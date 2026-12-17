@@ -1,10 +1,14 @@
 /// One person's public page.
 ///
 /// What the server publishes about somebody who opted in: a first name, the
-/// trust summary, the routes they chose to show, and their live trips or open
-/// requests. There is no message button. A viewer's only way to follow a person
-/// is a **route alert**, because chat begins inside a match and nowhere else
-/// (spec 4.4).
+/// trust summary, the routes they chose to show, their recent published
+/// reviews, and their live trips or open requests. There is no message button.
+/// A viewer's only way to follow a person is a **route alert**, because chat
+/// begins inside a match and nowhere else (spec 4.4).
+///
+/// It is deliberately distinct from the account hub in Profile: nothing here
+/// is a setting, and nothing private (surname, email, phone, address, payout,
+/// moderation) is ever in the payload or on the screen.
 library;
 
 import 'package:flutter/material.dart';
@@ -24,6 +28,7 @@ import '../../design/components/route.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/public_discovery.dart';
+import '../../domain/reviews.dart';
 import '../../l10n/app_localizations.dart';
 import '../auth/account_gate.dart';
 import '../common/listing_safety.dart';
@@ -106,14 +111,20 @@ class _PersonBody extends StatelessWidget {
     final l = L.of(context);
     final profile = page.profile;
     final name = profile.person.displayName;
-    // Default: follow this person's trips.
-    const watches = AlertWatch.trips;
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: AppScrollPadding.page(context),
       children: [
-        _PersonHeader(card: profile, profileId: profileId),
+        AppCard(
+          padding: EdgeInsets.zero,
+          child: PublicProfileSummary(
+            card: profile,
+            onRatingTap: profile.person.hasRating
+                ? () => context.openPersonReviews(profileId)
+                : null,
+          ),
+        ),
         SectionHeader(
           title: l.personUsualRoutes,
           subtitle: profile.usualRoutes.isEmpty
@@ -128,13 +139,10 @@ class _PersonBody extends StatelessWidget {
             ),
           )
         else
+          // Displayed as a route pair ("Paris ↔ Algiers"), never as a trip.
           for (final route in profile.usualRoutes)
-            _RouteAlertRow(
-              route: route,
-              profileId: profileId,
-              personName: name,
-              watches: watches,
-            ),
+            _RouteAlertRow(route: route, profileId: profileId),
+        if (profile.person.hasRating) _RecentReviews(profileId: profileId),
         if (page.trips.isNotEmpty) ...[
           SectionHeader(title: l.personTrips(name)),
           for (final trip in page.trips) ...[
@@ -167,11 +175,22 @@ class _PersonBody extends StatelessWidget {
   }
 }
 
-class _PersonHeader extends StatelessWidget {
-  const _PersonHeader({required this.card, required this.profileId});
+/// The trust summary every public profile surface shares: avatar, first name,
+/// identity status, published rating with its review count, completed
+/// deliveries and the month they joined.
+class PublicProfileSummary extends StatelessWidget {
+  const PublicProfileSummary({
+    required this.card,
+    this.onRatingTap,
+    this.padding = const EdgeInsets.all(AppSpace.lg),
+    super.key,
+  });
 
   final ProfileCard card;
-  final String profileId;
+
+  /// When given, the rating opens the person's full review list.
+  final VoidCallback? onRatingTap;
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
@@ -180,16 +199,17 @@ class _PersonHeader extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final locale = Localizations.localeOf(context);
     final person = card.person;
+    final name = person.displayName;
     final since = card.memberSince;
 
-    return AppCard(
-      padding: const EdgeInsets.all(AppSpace.lg),
+    return Padding(
+      padding: padding,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           AppAvatar(
-            initials: travelerInitial(person.displayName),
-            name: person.displayName,
+            initials: travelerInitial(name),
+            name: name,
             photo: person.photo,
             size: 56,
             isVerified: person.identityVerified,
@@ -200,43 +220,44 @@ class _PersonHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  person.displayName,
+                  name,
                   style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: AppSpace.xs),
+                Row(
+                  children: [
+                    Icon(
+                      person.identityVerified
+                          ? Icons.verified_rounded
+                          : Icons.badge_outlined,
+                      size: AppIconSize.small,
+                      color: person.identityVerified
+                          ? c.success
+                          : c.textTertiary,
+                    ),
+                    const SizedBox(width: AppSpace.xs),
+                    Flexible(
+                      child: Text(
+                        person.identityVerified
+                            ? l.findTravelersIdentityVerified
+                            : l.identityNotVerified,
+                        style: text.labelMedium,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpace.sm),
                 if (person.hasRating)
-                  ReviewsLink(
-                    rating: person.rating,
-                    onTap: () => context.openPersonReviews(profileId),
-                  )
+                  _RatingSummary(person: person, onTap: onRatingTap)
                 else
                   RatingOrNew(person: person, l: l),
-                if (person.identityVerified) ...[
-                  const SizedBox(height: AppSpace.sm),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.verified_rounded,
-                        size: AppIconSize.small,
-                        color: c.success,
-                      ),
-                      const SizedBox(width: AppSpace.xs),
-                      Flexible(
-                        child: Text(
-                          l.findTravelersIdentityVerified,
-                          style: text.labelMedium,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-                if (person.completedDeliveries > 0) ...[
-                  const SizedBox(height: AppSpace.xs),
-                  Text(
-                    l.findTravelersDeliveries(person.completedDeliveries),
-                    style: text.bodySmall?.copyWith(color: c.textSecondary),
-                  ),
-                ],
+                const SizedBox(height: AppSpace.xs),
+                Text(
+                  l.findTravelersDeliveries(person.completedDeliveries),
+                  style: text.bodySmall?.copyWith(color: c.textSecondary),
+                ),
                 if (since != null) ...[
                   const SizedBox(height: AppSpace.xs),
                   Text(
@@ -255,29 +276,237 @@ class _PersonHeader extends StatelessWidget {
   }
 }
 
+class _RatingSummary extends StatelessWidget {
+  const _RatingSummary({required this.person, this.onTap});
+
+  final PublicPerson person;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final rating = person.rating;
+    if (onTap != null) {
+      return ReviewsLink(rating: rating, onTap: onTap!);
+    }
+    final l = L.of(context);
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final value = rating.average!.toStringAsFixed(1);
+    return Semantics(
+      label: l.reviewsRatingA11y(value, rating.count),
+      excludeSemantics: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.star_rounded,
+            size: AppIconSize.medium,
+            color: c.attention,
+          ),
+          const SizedBox(width: AppSpace.xs),
+          Flexible(
+            child: Text(
+              '$value · ${l.reviewsCount(rating.count)}',
+              style: text.labelLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: c.brandInk,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Paris ↔ Algiers": a usual route pair, compact and not a trip. Screen
+/// readers hear the same direction word every route uses.
+class UsualRouteLabel extends StatelessWidget {
+  const UsualRouteLabel({required this.route, this.style, super.key});
+
+  final UsualRoute route;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final locale = Localizations.localeOf(context);
+    final stops = placeStops([route.origin, route.destination]);
+    return Semantics(
+      label: routeSemanticLabel(stops: stops, locale: locale),
+      excludeSemantics: true,
+      child: Text(
+        l.usualRoutePair(route.origin.label, route.destination.label),
+        style:
+            style ??
+            Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+  }
+}
+
+/// The most recent published reviews, with the way to the full list. Only a
+/// rated profile shows it; the rows never name an author or a delivery.
+class _RecentReviews extends ConsumerWidget {
+  const _RecentReviews({required this.profileId});
+
+  final String profileId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = L.of(context);
+    final provider = reviewsFeedProvider(PersonReviews(profileId));
+    final feedAsync = ref.watch(provider).ofCurrentAccount;
+    if (feedAsync.value?.disabled == true) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(
+          title: l.reviewsTitle,
+          actionLabel: l.actionSeeAll,
+          onAction: () => context.openPersonReviews(profileId),
+        ),
+        switch (feedAsync) {
+          AsyncData(:final value) when value.items.isEmpty => InfoNotice(
+            message: l.reviewsEmptyBody,
+            icon: Icons.star_outline_rounded,
+          ),
+          AsyncData(:final value) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final review in value.items.take(2)) ...[
+                _RecentReviewCard(review: review),
+                const SizedBox(height: AppSpace.md),
+              ],
+            ],
+          ),
+          AsyncError(:final error) => _reviewFailure(
+            context,
+            error,
+            () => ref.invalidate(provider),
+          ),
+          _ => const SkeletonCardList(count: 1),
+        },
+      ],
+    );
+  }
+
+  Widget _reviewFailure(
+    BuildContext context,
+    Object? error,
+    VoidCallback onRetry,
+  ) {
+    final copy = describeFailure(context, error);
+    return InfoNotice(
+      title: copy.title,
+      message: copy.body,
+      tone: copy.tone,
+      icon: copy.icon,
+      actionLabel: L.of(context).actionRetry,
+      onAction: onRetry,
+    );
+  }
+}
+
+class _RecentReviewCard extends StatelessWidget {
+  const _RecentReviewCard({required this.review});
+
+  final PublicReview review;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final locale = Localizations.localeOf(context);
+    final month = review.month;
+    final written = [
+      review.writtenBySender ? l.reviewsFromSender : l.reviewsFromTraveler,
+      if (month != null) LocaleFormats.monthYear(locale, month),
+    ].join(' · ');
+
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              ReviewStars(score: review.score),
+              const SizedBox(width: AppSpace.md),
+              Expanded(
+                child: Text(
+                  written,
+                  style: text.bodySmall?.copyWith(color: c.textTertiary),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          if (review.tags.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.sm),
+            ReviewTags(tags: review.tags),
+          ],
+          if (review.commentRemoved) ...[
+            const SizedBox(height: AppSpace.sm),
+            Row(
+              children: [
+                Icon(
+                  Icons.visibility_off_outlined,
+                  size: AppIconSize.small,
+                  color: c.textTertiary,
+                ),
+                const SizedBox(width: AppSpace.xs),
+                Expanded(
+                  child: Text(
+                    l.reviewsCommentRemoved,
+                    style: text.bodySmall?.copyWith(
+                      color: c.textTertiary,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ] else if (review.hasComment) ...[
+            const SizedBox(height: AppSpace.sm),
+            Text(
+              review.comment!,
+              style: text.bodyMedium?.copyWith(color: c.textSecondary),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 /// A usual route with its alert switch. The switch reads the member's own
 /// alerts, so it is on exactly when the server holds that alert.
 class _RouteAlertRow extends ConsumerStatefulWidget {
-  const _RouteAlertRow({
-    required this.route,
-    required this.profileId,
-    required this.personName,
-    required this.watches,
-  });
+  const _RouteAlertRow({required this.route, required this.profileId});
 
   final UsualRoute route;
   final String profileId;
-  final String personName;
-  final AlertWatch watches;
 
   @override
   ConsumerState<_RouteAlertRow> createState() => _RouteAlertRowState();
 }
 
 class _RouteAlertRowState extends ConsumerState<_RouteAlertRow> {
+  static const watches = AlertWatch.trips;
+
   bool _busy = false;
 
-  RouteAlert? _existing(List<RouteAlert> alerts, AlertWatch watches) {
+  RouteAlert? _existing(List<RouteAlert> alerts) {
     final route = widget.route;
     return alerts
         .where(
@@ -296,7 +525,6 @@ class _RouteAlertRowState extends ConsumerState<_RouteAlertRow> {
     // The side the person asked from. Signing in can move the page to the
     // account's own side; the alert they asked for is still this one, and the
     // server decides whether the account may hold it.
-    final watches = widget.watches;
     if (!await ensureAccount(context, AccountReason.alert) || !mounted) return;
     setState(() => _busy = true);
     try {
@@ -304,10 +532,7 @@ class _RouteAlertRowState extends ConsumerState<_RouteAlertRow> {
       var current = existing;
       if (wasGuest) {
         // Signed in just now: the member may already watch this route.
-        current = _existing(
-          await ref.read(routeAlertsProvider.future),
-          watches,
-        );
+        current = _existing(await ref.read(routeAlertsProvider.future));
       }
       if (on && current == null) {
         await repo.createAlert(
@@ -341,9 +566,7 @@ class _RouteAlertRowState extends ConsumerState<_RouteAlertRow> {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
     final alerts = ref.watch(routeAlertsProvider).ofCurrentAccount;
-    final existing = alerts.hasValue
-        ? _existing(alerts.requireValue, widget.watches)
-        : null;
+    final existing = alerts.hasValue ? _existing(alerts.requireValue) : null;
     final stops = placeStops([widget.route.origin, widget.route.destination]);
 
     return Padding(
@@ -361,11 +584,9 @@ class _RouteAlertRowState extends ConsumerState<_RouteAlertRow> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    InlineRoute(
-                      stops: stops,
-                      style: text.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                    UsualRouteLabel(
+                      route: widget.route,
+                      style: text.titleSmall,
                     ),
                     const SizedBox(height: AppSpace.xs),
                     Text(

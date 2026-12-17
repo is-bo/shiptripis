@@ -565,10 +565,10 @@ void main() {
       ]);
       await _pump(tester, const NotificationsScreen(), backend);
 
-      expect(find.text('A proposal is about to expire'), findsOneWidget);
+      expect(find.text('A sender is waiting for your answer'), findsOneWidget);
       expect(find.text('A parcel fits your trip'), findsOneWidget);
 
-      await tester.tap(find.text('A proposal is about to expire'));
+      await tester.tap(find.text('A sender is waiting for your answer'));
       await tester.pumpAndSettle();
       expect(find.textContaining('at negotiation {id: 77}'), findsOneWidget);
     });

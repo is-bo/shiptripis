@@ -370,7 +370,11 @@ void main() {
         'end_leg_id': 1,
         'note': '',
       });
-      expect(find.textContaining('at negotiation {id: 19}'), findsOneWidget);
+      expect(
+        find.text(l.findTravelersAskSentNoDeadline('Karim')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('at negotiation {id: 19}'), findsNothing);
     });
 
     testWidgets('a currency refusal keeps the sheet open with the sender '
@@ -415,7 +419,10 @@ void main() {
 
       expect(find.textContaining('at negotiation {id: 77}'), findsOneWidget);
       expect(find.text(l.discoveryOfferAlreadyPending), findsOneWidget);
-      expect(find.text(l.discoveryProposalSent), findsNothing);
+      expect(
+        find.text(l.findTravelersAskSentNoDeadline('Karim')),
+        findsNothing,
+      );
     });
 
     testWidgets('a traveler who declined says so and refreshes', (

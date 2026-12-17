@@ -433,9 +433,17 @@ void main() {
 
       expect(find.text("Change my parcel's dates"), findsOneWidget);
       expect(find.text('Pickup window'), findsOneWidget);
-      // No city field is editable or shown any more.
-      expect(find.text('Jijel'), findsNothing);
-      expect(find.text('Constantine'), findsNothing);
+      // No city field is editable or shown in the sheet any more; the
+      // parcel header behind it still shows the parcel's own route.
+      final sheet = find.byType(BottomSheet);
+      expect(
+        find.descendant(of: sheet, matching: find.text('Jijel')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: sheet, matching: find.text('Constantine')),
+        findsNothing,
+      );
       expect(
         find.textContaining('Any offer you already sent for this parcel'),
         findsOneWidget,

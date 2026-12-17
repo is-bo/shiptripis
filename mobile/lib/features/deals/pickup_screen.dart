@@ -431,6 +431,10 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
         ..._senderSections(deal: deal, canReveal: canReveal)
       else
         ..._travelerSections(deal: deal, canSubmit: canSubmit),
+      if (!_busy) ...[
+        const SizedBox(height: AppSpace.lg),
+        DeliveryHelpButton(deal: deal, variant: AppButtonVariant.tertiary),
+      ],
     ];
   }
 
@@ -608,11 +612,6 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
             if (mounted) setState(() => _codeError = null);
           },
         ),
-      ],
-
-      if (!_busy) ...[
-        const SizedBox(height: AppSpace.lg),
-        HandoverProblemAction(dealId: deal.id, allowRefusal: true),
       ],
     ];
   }

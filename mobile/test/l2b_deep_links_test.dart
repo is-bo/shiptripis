@@ -199,13 +199,16 @@ void main() {
       ]);
       await pumpDiscovery(tester, const NotificationsScreen(), backend);
 
-      expect(find.text('New on a route you follow'), findsOneWidget);
+      expect(
+        find.text('A new listing matches your route alert'),
+        findsOneWidget,
+      );
       expect(
         find.text('A traveler is interested in carrying your parcel'),
         findsOneWidget,
       );
 
-      await tester.tap(find.text('New on a route you follow'));
+      await tester.tap(find.text('A new listing matches your route alert'));
       await tester.pumpAndSettle();
 
       expect(find.textContaining('at browse-trips'), findsOneWidget);

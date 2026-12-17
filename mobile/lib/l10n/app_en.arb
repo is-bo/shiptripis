@@ -277,7 +277,7 @@
   "journeyLegDepartBeforePreviousArrival": "This leg departs before the previous one lands.",
   "journeyLegArriveRequired": "Add when this leg arrives.",
   "journeyLegArriveBeforeDepart": "Arrival has to be after departure.",
-  "journeyNotesLabel": "Anything senders should know",
+  "journeyNotesLabel": "Anything senders should know (optional)",
   "journeyNotesHint": "No liquids, small parcels only, meeting near the terminal…",
   "journeySaveDraft": "Save journey",
   "journeyCreatedDraft": "Saved as a draft. Add flight proof, then publish it.",
@@ -546,7 +546,6 @@
       }
     }
   },
-  "discoveryNoRatingsYet": "No ratings yet",
   "offerProposeTitle": "Request to carry",
   "offerLoweredBoost": "The sender lowered the Boost. New total {amount}.",
   "@offerLoweredBoost": {
@@ -557,7 +556,7 @@
     }
   },
   "offerTravelerMustConfirm": "The traveler must confirm the new total first.",
-  "notificationOfferTotalChanged": "Review your new total",
+  "notificationOfferTotalChanged": "The sender lowered the Boost",
   "offerAccept": "Accept",
   "offerDecline": "Decline",
   "offerWithdraw": "Withdraw request",
@@ -817,10 +816,10 @@
   },
   "disputeFileTypeNotAllowed": "Choose a JPEG, PNG or WebP photo.",
   "disputeEvidenceLimitReached": "You've added the maximum number of items.",
-  "disputeResolutionTitle": "Outcome",
-  "disputeResolutionRefunded": "Refunded to the sender",
-  "disputeResolutionTravelerPaid": "Paid to the traveler",
-  "disputeResolutionPartial": "Split between both sides",
+  "disputeResolutionTitle": "Decision",
+  "disputeResolutionRefunded": "Refund decided for the sender",
+  "disputeResolutionTravelerPaid": "Payout decided for the traveler",
+  "disputeResolutionPartial": "Costs split between both sides",
   "disputeWindowClosedTitle": "The dispute window has closed",
   "disputeWindowClosedBody": "Disputes can be opened for 48 hours after delivery.",
   "cancelTitle": "Cancel this delivery",
@@ -833,7 +832,7 @@
   "cancelOutcomeTitle": "What happens",
   "cancelCancelledTitle": "Cancelled",
   "cancelRefundOnWay": "Your refund is on the way.",
-  "ratingTitle": "How did it go?",
+  "ratingTitle": "How was your experience?",
   "ratingSenderPrompt": "Rate the traveler",
   "ratingTravelerPrompt": "Rate the sender",
   "ratingScoreLabel": "{score} out of 5",
@@ -846,7 +845,7 @@
   },
   "ratingTagsLabel": "What stood out?",
   "ratingCommentLabel": "Anything else? (optional)",
-  "ratingSubmit": "Submit rating",
+  "ratingSubmit": "Submit review",
   "ratingSubmitted": "Thanks for the rating",
   "ratingWaitingForOther": "Your rating is saved. You'll see theirs once they've rated you too.",
   "ratingHiddenUntilBoth": "Hidden until you both rate",
@@ -921,11 +920,9 @@
   "profilePhotoPrepareFailed": "We couldn't get that photo ready. Try again, or choose a different photo.",
   "profilePhotoDiscard": "Discard this photo",
   "profilePassportStamp": "Wassla · MEMBER",
-  "profileCompletedDeliveries": "Completed",
-  "profileRoles": "What you do",
-  "profileVerification": "Verification",
+  "profileCompletedDeliveries": "Completed deliveries",
+  "profileVerification": "Identity verification",
   "profileRatings": "Ratings",
-  "profilePayments": "Payments and payouts",
   "profileNotificationSettings": "Notifications",
   "profileLanguage": "Language",
   "profileLanguageSystem": "Device language",
@@ -1308,12 +1305,8 @@
   "kycBackNotNeeded": "A passport only needs its photo page.",
   "kycSelfieHelp": "A clear photo of your face, taken now — it's checked against your document.",
   "kycUnavailable": "Verification is temporarily unavailable. Please try again shortly.",
-  "notificationOffer": "Offer update",
-  "notificationPayment": "Payment update",
   "notificationChat": "New message",
-  "notificationRequest": "Request update",
-  "notificationDelivery": "Delivery update",
-  "notificationOther": "Update",
+  "notificationOther": "Update from Wassla",
   "chatBlockedPayAction": "Go to payment",
   "paymentProviderNewCheckoutsDisabled": "Not taking new payments right now",
   "paymentProviderPickAnother": "Try a different payment method.",
@@ -1377,7 +1370,6 @@
   "requestFragileYes": "Handle with care",
   "requestTargetedNotice": "You addressed this request to one traveler. Nobody else can see it.",
   "discoveryProposeBlocked": "We can't work out which part of this journey fits your parcel. Refresh and try again.",
-  "discoveryProposalSent": "Request sent",
   "discoveryViewOffer": "View offer",
   "discoveryDeclinedChooseAnother": "This traveler declined this parcel. Choose another traveler.",
   "discoveryOfferAlreadyPending": "You already asked this traveler to carry this parcel.",
@@ -1593,31 +1585,31 @@
   "@disputePayoutSettledBody": {
     "description": "Shown when payout_already_settled is true."
   },
-  "disputeOutcomeTravelerPaidSender": "The dispute was resolved in the traveler's favour. The payout goes to the traveler.",
+  "disputeOutcomeTravelerPaidSender": "Wassla decided in the traveler's favour: the payout goes to the traveler.",
   "@disputeOutcomeTravelerPaidSender": {
     "description": "Resolved dispute outcome shown to the sender when the traveler is paid."
   },
-  "disputeOutcomeTravelerPaidTraveler": "The dispute was resolved in your favour. Your payout goes to you.",
+  "disputeOutcomeTravelerPaidTraveler": "Wassla decided in your favour: the payout goes to you.",
   "@disputeOutcomeTravelerPaidTraveler": {
     "description": "Resolved dispute outcome shown to the traveler when the traveler is paid."
   },
-  "disputeOutcomeRefundedSender": "The dispute was resolved in your favour. The money is refunded to you.",
+  "disputeOutcomeRefundedSender": "Wassla decided in your favour: a refund goes to you.",
   "@disputeOutcomeRefundedSender": {
     "description": "Resolved dispute outcome shown to the sender when the sender is refunded."
   },
-  "disputeOutcomeRefundedTraveler": "The dispute was resolved in the sender's favour. The money is refunded to the sender.",
+  "disputeOutcomeRefundedTraveler": "Wassla decided in the sender's favour: a refund goes to the sender.",
   "@disputeOutcomeRefundedTraveler": {
     "description": "Resolved dispute outcome shown to the traveler when the sender is refunded."
   },
-  "disputeOutcomeSplitSender": "Part of the money is refunded to you and part goes to the traveler.",
+  "disputeOutcomeSplitSender": "Wassla decided a split: part is refunded to you and part goes to the traveler.",
   "@disputeOutcomeSplitSender": {
     "description": "Resolved dispute outcome shown to the sender for a partial split."
   },
-  "disputeOutcomeSplitTraveler": "Part of the money goes to you and part is refunded to the sender.",
+  "disputeOutcomeSplitTraveler": "Wassla decided a split: part goes to you and part is refunded to the sender.",
   "@disputeOutcomeSplitTraveler": {
     "description": "Resolved dispute outcome shown to the traveler for a partial split."
   },
-  "disputeAmountsTitle": "How this was settled",
+  "disputeAmountsTitle": "How the money was decided",
   "@disputeAmountsTitle": {
     "description": "Title of the settlement breakdown."
   },
@@ -1848,9 +1840,6 @@
   "pushMessagesBody": "New chat activity.",
   "pushMarketplaceTitle": "Marketplace activity",
   "pushMarketplaceBody": "Offers, matches, journeys and requests.",
-  "notificationAccount": "Verification update",
-  "notificationDispute": "Dispute update",
-  "notificationPayout": "Payout update",
   "payoutMethodsTitle": "Payout methods",
   "profilePayoutMethods": "Payout methods",
   "payoutPreferenceTitle": "Payout preference",
@@ -1945,7 +1934,6 @@
       }
     }
   },
-  "payoutHistoryTitle": "Payout history",
   "payoutDetailTitle": "Payout detail",
   "payoutRailLabel": "Payout rail",
   "payoutRailStripeEur": "Stripe EUR",
@@ -2348,8 +2336,8 @@
   "carryPublishTrip": "Add a journey to carry this",
   "carrySentTitle": "Sender notified",
   "carryAlreadySentTitle": "Already sent",
-  "carrySentBody": "The sender got one notification that you can carry this. They can look at your trip and propose a delivery. Nothing is reserved.",
-  "carrySentPartialBody": "We told the sender. They can change their parcel to fit your trip and then send you an offer.",
+  "carrySentBody": "We let the sender know. They can ask you to carry it.",
+  "carrySentPartialBody": "We let the sender know. They can change their parcel to fit your trip, then ask you to carry it.",
   "partialPickupMoves": "Pickup would move to {city} ({km} km away)",
   "@partialPickupMoves": {
     "placeholders": {
@@ -2553,7 +2541,7 @@
   "publicPreviewTitle": "Your public card",
   "publicPreviewVisible": "This is what others see right now.",
   "publicPreviewHidden": "This is what others would see if you turn it on.",
-  "notificationRouteAlert": "New on a route you follow",
+  "notificationRouteAlert": "A new listing matches your route alert",
   "notificationTravelerInterested": "A traveler is interested in carrying your parcel",
   "journeyModeSea": "Ferry",
   "routeSeaMode": "Ferry",
@@ -2590,11 +2578,11 @@
   },
   "routeCapacityMore": "More capacity options",
   "routeCapacityMoreHelp": "Optional. Leave a box empty to set no limit.",
-  "routeParcelsLabel": "Number of parcels",
+  "routeParcelsLabel": "Number of parcels (optional)",
   "routeParcelsInvalid": "Enter a whole number of parcels from 1 to 10,000.",
   "routeHandoverWindowFrom": "From",
   "routeHandoverWindowTo": "Until",
-  "routeHandoverNoteLabel": "Note",
+  "routeHandoverNoteLabel": "Note (optional)",
   "routeHandoverNoteHint": "For example: meet at the café by the ferry terminal.",
   "routeHandoverNoteSeen": "Only you see this until a delivery that uses this stop is paid for. Then the sender of that delivery sees it too.",
   "routeWindowIncomplete": "Set both a start and an end, or remove the window.",
@@ -3087,9 +3075,9 @@
   "trackingSubtitle": "Reported by your traveler, not GPS. Times on each city's clock. Only the recipient's code marks it delivered.",
   "trackingTitleTraveler": "The parcel you're carrying",
   "trackingSubtitleTraveler": "Times on each city's clock. Enter the recipient's code at delivery to mark it delivered.",
-  "notificationProgressReported": "Update from your traveler",
-  "notificationProgressEstimate": "Your traveler updated the expected time",
-  "notificationLegReminder": "How is your trip going?",
+  "notificationProgressReported": "Progress reported by your traveler",
+  "notificationProgressEstimate": "Expected time reported by your traveler",
+  "notificationLegReminder": "Share your trip progress",
   "problemsTitle": "Problems reported",
   "problemReportAction": "Report a problem",
   "problemSheetTitle": "Report a problem",
@@ -3132,9 +3120,8 @@
   "problemKindOther": "Something else",
   "problemNoteLabel": "Note (optional)",
   "problemNoteHint": "Both parties can read this note. Leave out private details.",
-  "problemNextBody": "The other person will be notified. This report does not cancel the delivery or change refunds or payouts. After pickup, use “Open a dispute” when available for a payment review.",
+  "problemNextBody": "This records the problem for Wassla to review. It does not cancel the delivery or refund anyone by itself.",
   "problemSendAction": "Send report",
-  "problemSent": "Report sent. The other person has been told.",
   "problemReportedByYou": "Reported by you",
   "problemReportedByOther": "Reported by the other person",
   "problemStatusOpen": "Sent",
@@ -3158,10 +3145,10 @@
   "noShowAgainstSenderBody": "If there is a mix-up, tell them in chat. Wassla staff will look at it. Nothing is cancelled or refunded yet.",
   "noShowAgainstTravelerTitle": "The sender says you did not come",
   "noShowAgainstTravelerBody": "If there is a mix-up, tell them in chat. Wassla staff will look at it. Nothing is cancelled or refunded yet.",
-  "notificationProblemReported": "A problem was reported on a delivery",
-  "notificationScheduleChangeProposed": "New times need your answer",
+  "notificationProblemReported": "A problem was reported",
+  "notificationScheduleChangeProposed": "New trip times need your answer",
   "notificationScheduleChangeAnswered": "A sender answered your new times",
-  "notificationScheduleChangeApplied": "The times of a trip changed",
+  "notificationScheduleChangeApplied": "New trip times applied",
   "notificationScheduleChangeWithdrawn": "New times were withdrawn",
   "scheduleDeparture": "Departure",
   "scheduleArrival": "Arrival",
@@ -3332,7 +3319,7 @@
   "offerExpiredBodyTraveler": "No answer came in time. Nothing was reserved or charged. Other parcels may fit your trip.",
   "offerExpiredActionSender": "Find another traveler",
   "offerExpiredActionTraveler": "Browse parcels",
-  "notificationOfferReminder": "A proposal is about to expire",
+  "notificationOfferReminder": "A sender is waiting for your answer",
   "notificationFitsTrip": "A parcel fits your trip",
   "requestFitsTripHint": "Suggested for your trip {route}",
   "@requestFitsTripHint": {
@@ -3468,7 +3455,6 @@
   "accountNameTitle": "What should we call you?",
   "accountNameBody": "Your account has no name yet. The people you send or carry with see it on your offers and deliveries.",
   "accountNameLabel": "Your name",
-  "chatSafetyTitle": "Safety",
   "chatSafetySubtitle": "To report a message, press and hold it.",
   "chatBlockAction": "Block",
   "chatBlockActionDetail": "Stop messages and new deliveries between you.",
@@ -4200,5 +4186,231 @@
       }
     }
   },
-  "deliveryPayoutAfterProtectionPending": "Paid out after the 48-hour protection period, if no dispute is opened."
+  "deliveryPayoutAfterProtectionPending": "Paid out after the 48-hour protection period, if no dispute is opened.",
+  "chatMenuTitle": "Conversation options",
+  "chatViewDelivery": "View delivery",
+  "chatViewOffer": "View offer",
+  "chatViewProfile": "View profile",
+  "chatReportPersonTitle": "Report this person",
+  "chatGetHelp": "Get help with this delivery",
+  "chatContextCollapse": "Hide delivery details",
+  "chatContextExpand": "Show delivery details",
+  "chatNoPublicProfile": "This person has not shared a public profile.",
+  "chatReportUnavailable": "There is no message from this person to report yet.",
+  "notificationActionNeeded": "Action needed",
+  "notificationOfferCreated": "A sender asks you to carry a parcel",
+  "notificationOfferChanged": "The offer changed",
+  "notificationOfferAccepted": "Your offer was accepted",
+  "notificationOfferAcceptedNamed": "{name} accepted your offer",
+  "@notificationOfferAcceptedNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationOfferDeclined": "Your request was declined",
+  "notificationOfferDeclinedNamed": "{name} declined your request",
+  "@notificationOfferDeclinedNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationOfferWithdrawn": "The offer was withdrawn",
+  "notificationOfferCancelled": "The offer was cancelled",
+  "notificationOfferExpired": "Proposal expired",
+  "notificationOfferBoostChanged": "The Boost changed",
+  "notificationOfferReminderNamed": "{name} is waiting for your answer",
+  "@notificationOfferReminderNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationPaymentCaptured": "Payment confirmed",
+  "notificationPaymentReceived": "The sender paid for the delivery",
+  "notificationPaymentRefunded": "Refund sent",
+  "notificationPaymentFailed": "Payment failed",
+  "notificationChatFrom": "New message from {name}",
+  "@notificationChatFrom": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationParcelCreated": "Your request is live",
+  "notificationParcelCancelled": "Your request was cancelled",
+  "notificationParcelCollected": "Parcel collected",
+  "notificationParcelCollectedNamed": "{name} collected your parcel",
+  "@notificationParcelCollectedNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationDeliveryComplete": "Delivery complete",
+  "notificationDeliveryCodeReady": "Delivery code ready",
+  "notificationDelivered": "Your parcel was delivered",
+  "notificationDeliveryConfirmed": "Delivery confirmed",
+  "notificationDealUpdated": "Delivery details updated",
+  "notificationDealCancelled": "Delivery cancelled",
+  "notificationDisputeOpened": "A dispute was opened",
+  "notificationDisputeOpenedNamed": "{name} opened a dispute",
+  "@notificationDisputeOpenedNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationDisputeResolved": "Dispute resolved",
+  "notificationPayoutReady": "Your payout is ready",
+  "notificationPayoutSetupNeeded": "Payout setup needed",
+  "notificationPayoutNeedsAttention": "Your payout needs attention",
+  "notificationPayoutProcessing": "Payout is being processed",
+  "notificationPayoutSent": "Payout sent",
+  "notificationPayoutPaid": "Payout paid",
+  "notificationPayoutReturned": "Payout returned",
+  "notificationPayoutMethodReady": "Payout method ready",
+  "notificationPayoutMethodNeedsAttention": "Payout method needs attention",
+  "notificationPayoutUpdated": "Payout updated",
+  "notificationProgressReportedNamed": "{name} reported progress",
+  "@notificationProgressReportedNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationProgressEstimateNamed": "{name} reported a new expected time",
+  "@notificationProgressEstimateNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationProblemReportedNamed": "{name} reported a problem",
+  "@notificationProblemReportedNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationKycApproved": "Identity verified",
+  "notificationKycRejected": "Identity check needs attention",
+  "notificationKycResubmit": "A new ID upload is needed",
+  "notificationKycUpdated": "Identity check updated",
+  "notificationTicketUpdated": "Ticket updated",
+  "profileTrustIdentity": "Trust and identity",
+  "profileMoney": "Money",
+  "profilePreferences": "Preferences",
+  "profileHelpAccount": "Help and account",
+  "profileViewPublicProfile": "View my public profile",
+  "profileNoReviewsYet": "No reviews yet",
+  "profileRatingsAndReviews": "My ratings and reviews",
+  "profileEarnings": "Earnings and payouts",
+  "profilePublicAndRoutes": "Public profile and usual routes",
+  "identityNotVerified": "Identity not verified",
+  "usualRoutePair": "{origin} ↔ {destination}",
+  "@usualRoutePair": {
+    "placeholders": {
+      "origin": {
+        "type": "String"
+      },
+      "destination": {
+        "type": "String"
+      }
+    }
+  },
+  "publicHiddenEffect": "While your profile is off, people cannot find you in discovery, open your public profile, or follow your routes. Deliveries you are part of are not affected.",
+  "earningsTitle": "Earnings",
+  "earningsOverviewTitle": "Earnings overview",
+  "earningsPaidOut": "Paid out",
+  "earningsInProtection": "In protection",
+  "earningsAwaitingPayout": "Awaiting payout",
+  "earningsHeld": "Held",
+  "earningsExpected": "Expected",
+  "earningsExpectedNote": "Not yet earned",
+  "ratingScreenTitle": "Review",
+  "ratingMaybeLater": "Maybe later",
+  "ratingReviewSubmitted": "Review submitted",
+  "ratingSubmittedBlindBody": "Thank you. It becomes visible when the other person has reviewed too or the review window closes.",
+  "findTravelersRouteFixedShort": "Route fixed",
+  "findTravelersAskSent": "Request sent · Waiting for {name} to answer by {deadline}",
+  "@findTravelersAskSent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "deadline": {
+        "type": "String"
+      }
+    }
+  },
+  "findTravelersAskSentNoDeadline": "Request sent · Waiting for {name} to answer",
+  "@findTravelersAskSentNoDeadline": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tripPublishChecklistTitle": "Finish your trip",
+  "tripPublishChecklistBody": "Your trip is saved. Complete these steps, then publish it.",
+  "tripPublishTripDetails": "Trip details",
+  "tripPublishDone": "Done",
+  "tripPublishIdentityCheck": "Identity check",
+  "tripPublishTicketAction": "Open ticket",
+  "tripPublishedTitle": "Your trip is published",
+  "tripPublishedBody": "Senders on this route can now find you and ask you to carry their parcel.",
+  "tripPublishedManage": "Manage my trip",
+  "deliveryHelpWhatHappened": "What happened?",
+  "deliveryHelpHandover": "Handover problem",
+  "deliveryHelpParcel": "Parcel problem",
+  "deliveryHelpTravel": "Travel problem",
+  "deliveryHelpPayment": "Payment or refund",
+  "deliveryHelpUnsafe": "Unsafe behaviour",
+  "deliveryHelpOther": "Something else",
+  "deliveryHelpReportPerson": "Report this person",
+  "deliveryHelpNothing": "There is nothing to report on this delivery right now.",
+  "deliveryHelpOtherProblem": "Describe another problem",
+  "problemReportedTitle": "Problem reported",
+  "problemReportedBody": "Your report has been received.",
+  "problemStatusLabel": "Status",
+  "problemConfirmationNote": "You can follow this report on the delivery.",
+  "problemBackToDelivery": "Back to the delivery",
+  "disputeOpenWhy": "Use a dispute for a formal review of a delivery problem: a missing, damaged or wrong parcel, a late delivery, a no-show, or a payment issue.",
+  "disputeOpenRequired": "You need to choose what happened and describe it. You can add photos or notes as evidence once the case is open.",
+  "disputeOpenNoGuarantee": "Opening a dispute does not guarantee a refund. Wassla decides after reviewing both sides.",
+  "disputeOpenDeadlineHint": "You can open a dispute until {deadline}.",
+  "@disputeOpenDeadlineHint": {
+    "placeholders": {
+      "deadline": {
+        "type": "String"
+      }
+    }
+  },
+  "disputeCaseReference": "Case reference",
+  "disputeViewDelivery": "View delivery",
+  "disputeWhatHappensNext": "What happens next",
+  "disputeNextOpen": "Wassla has received this dispute. It has not been reviewed yet.",
+  "disputeNextAwaitingEvidence": "Wassla needs more information. Add a note or photo evidence below.",
+  "disputeNextUnderReview": "Wassla is reviewing the information from both sides.",
+  "disputeNextResolved": "Wassla has made a decision. See the decision and amounts below.",
+  "disputeNextClosed": "This dispute is closed.",
+  "disputeNextUnknown": "There is no new update yet.",
+  "disputeRequiredActions": "Required actions",
+  "disputeActionAddEvidence": "Add the information Wassla asked for below.",
+  "disputeNoActionNeeded": "No action is needed from you right now.",
+  "disputeDecidedTitle": "Decision made",
+  "disputeDecisionNotReceipt": "This is Wassla's decision. It does not confirm that the money has already reached you; check your payment method for its status.",
+  "disputeNotAllowedReportHint": "You can still report a problem to Wassla or contact support.",
+  "disputeExistingBody": "You already have a dispute on this delivery."
 }

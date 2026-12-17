@@ -61,8 +61,10 @@ _SAFE_DATA_FIELDS = frozenset(
 )
 
 # category, Android channel, offline collapse key, localized (title, body).
+# Every line says what happened and what to do in plain words, never a name,
+# city, amount or code: a lock screen is not a trusted surface.
 # Delivery-code issuance is deliberately absent: its event payload can contain
-# the plaintext handover code and lock-screen previews are not trusted.
+# the plaintext handover code.
 _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
     "parcel.created": (
         "marketplace",
@@ -70,14 +72,14 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
         "shiptrip_activity",
         {
             "en": (
-                "Request published",
-                "Your delivery request is now visible to travelers.",
+                "Your request is live",
+                "Open Wassla to find a traveler.",
             ),
             "fr": (
-                "Demande publiée",
-                "Votre demande est désormais visible par les voyageurs.",
+                "Votre demande est en ligne",
+                "Ouvrez Wassla pour trouver un voyageur.",
             ),
-            "ar": ("تم نشر الطلب", "أصبح طلب التوصيل مرئيًا للمسافرين الآن."),
+            "ar": ("طلبك منشور الآن", "افتح Wassla للعثور على مسافر."),
         },
     ),
     "parcel.cancelled": (
@@ -85,9 +87,15 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
         "deliveries",
         "",
         {
-            "en": ("Request cancelled", "Your delivery request was cancelled."),
-            "fr": ("Demande annulée", "Votre demande de livraison a été annulée."),
-            "ar": ("تم إلغاء الطلب", "أُلغي طلب التوصيل."),
+            "en": (
+                "Your request was cancelled",
+                "No traveler can see it any more.",
+            ),
+            "fr": (
+                "Votre demande a été annulée",
+                "Les voyageurs ne la voient plus.",
+            ),
+            "ar": ("تم إلغاء طلبك", "لم يعد المسافرون يرونه."),
         },
     ),
     "parcel.deadline_passed": (
@@ -97,15 +105,15 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
         {
             "en": (
                 "No traveler by your deadline",
-                "Extend your deadline or get a full refund.",
+                "Open Wassla to extend the deadline or get a full refund.",
             ),
             "fr": (
                 "Aucun voyageur avant votre date limite",
-                "Prolongez votre date limite ou obtenez un remboursement complet.",
+                "Ouvrez Wassla pour prolonger le délai ou être remboursé.",
             ),
             "ar": (
-                "لم يتقدّم أي مسافر قبل موعدك النهائي",
-                "مدّد الموعد النهائي أو استرجع المبلغ كاملًا.",
+                "لم يتقدّم أي مسافر قبل الموعد",
+                "افتح Wassla لتمديد الموعد أو استرداد المبلغ كاملًا.",
             ),
         },
     ),
@@ -114,9 +122,18 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
         "deliveries",
         "shiptrip_activity",
         {
-            "en": ("New offer", "An offer needs your attention."),
-            "fr": ("Nouvelle offre", "Une offre nécessite votre attention."),
-            "ar": ("عرض جديد", "لديك عرض جديد يحتاج إلى ردّك."),
+            "en": (
+                "A sender asks you to carry a parcel",
+                "Open Wassla to accept or decline.",
+            ),
+            "fr": (
+                "Un expéditeur vous demande de transporter un colis",
+                "Ouvrez Wassla pour accepter ou refuser.",
+            ),
+            "ar": (
+                "يطلب منك أحد المُرسِلين نقل طرد",
+                "افتح Wassla للقبول أو الرفض.",
+            ),
         },
     ),
     "offer.updated": (
@@ -124,27 +141,36 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
         "deliveries",
         "shiptrip_activity",
         {
-            "en": ("Offer updated", "Open Wassla to review the changes."),
-            "fr": (
-                "Offre mise à jour",
-                "Ouvrez Wassla pour consulter les modifications.",
+            "en": (
+                "The offer changed",
+                "Open Wassla to see the latest.",
             ),
-            "ar": ("تم تحديث العرض", "افتح Wassla لمراجعة التغييرات."),
+            "fr": (
+                "L’offre a changé",
+                "Ouvrez Wassla pour voir les dernières nouvelles.",
+            ),
+            "ar": ("تغيّر العرض", "افتح Wassla لمعرفة آخر المستجدات."),
         },
     ),
-    # L12A. Sent once to the person who must answer a pending proposal, before
-    # its deadline. Same class as the proposal itself.
+    # L12A. Sent once to the person who must answer a pending offer, before
+    # its deadline. Same class as the offer itself.
     "offer.response_reminder": (
         "marketplace",
         "deliveries",
         "shiptrip_activity",
         {
-            "en": ("A proposal is waiting for your answer", "Answer soon: it expires shortly."),
-            "fr": (
-                "Une proposition attend votre réponse",
-                "Répondez vite : elle expire bientôt.",
+            "en": (
+                "An offer is waiting for your answer",
+                "Open Wassla to accept or decline before it expires.",
             ),
-            "ar": ("عرض بانتظار ردك", "أجب قريبًا قبل انتهاء صلاحية العرض."),
+            "fr": (
+                "Une offre attend votre réponse",
+                "Ouvrez Wassla pour accepter ou refuser avant son expiration.",
+            ),
+            "ar": (
+                "عرض بانتظار ردّك",
+                "افتح Wassla للقبول أو الرفض قبل انتهاء صلاحيته.",
+            ),
         },
     ),
     "offer.accepted": (
@@ -152,9 +178,15 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
         "deliveries",
         "",
         {
-            "en": ("Offer accepted", "Open Wassla to review the delivery."),
-            "fr": ("Offre acceptée", "Ouvrez Wassla pour consulter la livraison."),
-            "ar": ("تم قبول العرض", "افتح Wassla لمراجعة التوصيل."),
+            "en": (
+                "Your offer was accepted",
+                "Open Wassla to pay and confirm the delivery.",
+            ),
+            "fr": (
+                "Votre offre a été acceptée",
+                "Ouvrez Wassla pour payer et confirmer la livraison.",
+            ),
+            "ar": ("تم قبول عرضك", "افتح Wassla للدفع وتأكيد التوصيل."),
         },
     ),
     "payment.captured": (
@@ -162,9 +194,9 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
         "payments",
         "",
         {
-            "en": ("Payment received", "Your delivery payment was confirmed."),
-            "fr": ("Paiement reçu", "Le paiement de votre livraison a été confirmé."),
-            "ar": ("تم استلام الدفعة", "تم تأكيد الدفع لهذا التوصيل."),
+            "en": ("Payment confirmed", "Open Wassla to see your delivery."),
+            "fr": ("Paiement confirmé", "Ouvrez Wassla pour voir votre livraison."),
+            "ar": ("تم تأكيد الدفع", "افتح Wassla لرؤية التوصيل."),
         },
     ),
     "payment.refunded": (
@@ -172,12 +204,12 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
         "payments",
         "",
         {
-            "en": ("Refund update", "Your refund status was updated."),
+            "en": ("Refund sent", "Open Wassla to check your payments."),
             "fr": (
-                "Mise à jour du remboursement",
-                "Le statut de votre remboursement a été mis à jour.",
+                "Remboursement envoyé",
+                "Ouvrez Wassla pour vérifier vos paiements.",
             ),
-            "ar": ("تحديث الاسترداد", "تم تحديث حالة المبلغ المسترد."),
+            "ar": ("تم إرسال الاسترداد", "افتح Wassla لمراجعة مدفوعاتك."),
         },
     ),
     "payment.failed": (
@@ -187,13 +219,16 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
         {
             "en": (
                 "Payment failed",
-                "Open Wassla to retry or choose another method.",
+                "Open Wassla to try again or choose another method.",
             ),
             "fr": (
                 "Paiement échoué",
                 "Ouvrez Wassla pour réessayer ou choisir un autre moyen.",
             ),
-            "ar": ("تعذر الدفع", "افتح Wassla لإعادة المحاولة أو اختيار طريقة أخرى."),
+            "ar": (
+                "تعذّر الدفع",
+                "افتح Wassla لإعادة المحاولة أو اختيار طريقة أخرى.",
+            ),
         },
     ),
     "match.in_transit": (
@@ -201,9 +236,9 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
         "deliveries",
         "",
         {
-            "en": ("Pickup confirmed", "The parcel is now with the traveler."),
-            "fr": ("Collecte confirmée", "Le colis est maintenant avec le voyageur."),
-            "ar": ("تم تأكيد الاستلام", "الطرد الآن مع المسافر."),
+            "en": ("Parcel collected", "Open Wassla to follow the delivery."),
+            "fr": ("Colis récupéré", "Ouvrez Wassla pour suivre la livraison."),
+            "ar": ("تم استلام الطرد", "افتح Wassla لمتابعة التوصيل."),
         },
     ),
     "match.completed": (
@@ -211,12 +246,15 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
         "deliveries",
         "",
         {
-            "en": ("Delivery confirmed", "The 48-hour protection window has started."),
-            "fr": (
-                "Livraison confirmée",
-                "La période de protection de 48 heures a commencé.",
+            "en": (
+                "Delivery complete",
+                "Open Wassla to see the finished delivery.",
             ),
-            "ar": ("تم تأكيد التسليم", "بدأت فترة الحماية لمدة 48 ساعة."),
+            "fr": (
+                "Livraison terminée",
+                "Ouvrez Wassla pour voir la livraison terminée.",
+            ),
+            "ar": ("اكتمل التوصيل", "افتح Wassla لرؤية التوصيل المكتمل."),
         },
     ),
     "handover.delivery_code_available": (
@@ -225,14 +263,14 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
         "",
         {
             "en": (
-                "Delivery code available",
+                "Delivery code ready",
                 "Open Wassla when the recipient is ready.",
             ),
             "fr": (
-                "Code de livraison disponible",
+                "Code de livraison prêt",
                 "Ouvrez Wassla lorsque le destinataire est prêt.",
             ),
-            "ar": ("رمز التسليم متاح", "افتح Wassla عندما يكون المستلم جاهزًا."),
+            "ar": ("رمز التسليم جاهز", "افتح Wassla عندما يكون المستلم جاهزًا."),
         },
     ),
     "handover.delivery_confirmed": (
@@ -240,12 +278,9 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
         "deliveries",
         "",
         {
-            "en": ("Delivery confirmed", "The 48-hour protection window has started."),
-            "fr": (
-                "Livraison confirmée",
-                "La période de protection de 48 heures a commencé.",
-            ),
-            "ar": ("تم تأكيد التسليم", "بدأت فترة الحماية لمدة 48 ساعة."),
+            "en": ("Parcel delivered", "Open Wassla to see the delivery."),
+            "fr": ("Colis livré", "Ouvrez Wassla pour voir la livraison."),
+            "ar": ("تم تسليم الطرد", "افتح Wassla لرؤية التوصيل."),
         },
     ),
     "kyc.status_changed": (
@@ -254,14 +289,14 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
         "",
         {
             "en": (
-                "Identity verification updated",
-                "Open Wassla to review the decision.",
+                "Identity check updated",
+                "Open Wassla to see the decision.",
             ),
             "fr": (
                 "Vérification d'identité mise à jour",
-                "Ouvrez Wassla pour consulter la décision.",
+                "Ouvrez Wassla pour voir la décision.",
             ),
-            "ar": ("تم تحديث التحقق من الهوية", "افتح Wassla لمراجعة القرار."),
+            "ar": ("تم تحديث التحقق من الهوية", "افتح Wassla لرؤية القرار."),
         },
     ),
     "leg_proof.status_changed": (
@@ -269,12 +304,12 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
         "account",
         "",
         {
-            "en": ("Ticket updated", "Open Wassla to review the decision."),
+            "en": ("Ticket updated", "Open Wassla to see the decision."),
             "fr": (
                 "Billet mis à jour",
-                "Ouvrez Wassla pour consulter la décision.",
+                "Ouvrez Wassla pour voir la décision.",
             ),
-            "ar": ("تم تحديث التذكرة", "افتح Wassla لمراجعة القرار."),
+            "ar": ("تم تحديث التذكرة", "افتح Wassla لرؤية القرار."),
         },
     ),
     # L5A. The traveler's statement about a leg carrying the sender's parcel.
@@ -285,12 +320,18 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
         "deliveries",
         "",
         {
-            "en": ("Update from your traveler", "Open Wassla to see the progress."),
-            "fr": (
-                "Nouvelle du voyageur",
-                "Ouvrez Wassla pour voir l'avancement.",
+            "en": (
+                "Progress reported by your traveler",
+                "Open Wassla to see where your parcel is.",
             ),
-            "ar": ("تحديث من المسافر", "افتح Wassla لمعرفة التقدم."),
+            "fr": (
+                "Avancement signalé par votre voyageur",
+                "Ouvrez Wassla pour voir où en est votre colis.",
+            ),
+            "ar": (
+                "أبلغ مسافرُك عن تقدّم الرحلة",
+                "افتح Wassla لمعرفة مكان طردك.",
+            ),
         },
     ),
     # L5A. Asked of the traveler: did the leg depart or arrive. Essential,
@@ -300,12 +341,18 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
         "deliveries",
         "",
         {
-            "en": ("How is your trip going?", "Open Wassla to update your progress."),
+            "en": (
+                "How is your trip going?",
+                "Open Wassla to share your progress with senders.",
+            ),
             "fr": (
                 "Où en est votre trajet ?",
-                "Ouvrez Wassla pour mettre à jour votre progression.",
+                "Ouvrez Wassla pour partager votre avancement avec les expéditeurs.",
             ),
-            "ar": ("كيف تسير رحلتك؟", "افتح Wassla لتحديث تقدمك."),
+            "ar": (
+                "كيف تسير رحلتك؟",
+                "افتح Wassla لمشاركة تقدّمك مع المُرسِلين.",
+            ),
         },
     ),
     # L9A. The other party of a delivery reported a problem. Essential: a
@@ -315,7 +362,10 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
         "deliveries",
         "",
         {
-            "en": ("A problem was reported", "Open Wassla to see it and reply in chat."),
+            "en": (
+                "A problem was reported",
+                "Open Wassla to see it and reply in chat.",
+            ),
             "fr": (
                 "Un problème a été signalé",
                 "Ouvrez Wassla pour le voir et répondre dans la discussion.",
@@ -330,12 +380,15 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
         "deliveries",
         "",
         {
-            "en": ("New trip times", "Your traveler changed the times. Open Wassla to answer."),
-            "fr": (
-                "Nouveaux horaires",
-                "Votre voyageur a changé les horaires. Ouvrez Wassla pour répondre.",
+            "en": (
+                "New trip times need your answer",
+                "Open Wassla to accept or decline the change.",
             ),
-            "ar": ("مواعيد جديدة للرحلة", "غيّر المسافر المواعيد. افتح Wassla للرد."),
+            "fr": (
+                "De nouveaux horaires attendent votre réponse",
+                "Ouvrez Wassla pour accepter ou refuser le changement.",
+            ),
+            "ar": ("مواعيد جديدة تحتاج إلى ردّك", "افتح Wassla لقبول التغيير أو رفضه."),
         },
     ),
     "journey.schedule_change_answered": (
@@ -343,12 +396,18 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
         "deliveries",
         "",
         {
-            "en": ("A sender answered", "Open Wassla to see your new times."),
-            "fr": (
-                "Un expéditeur a répondu",
-                "Ouvrez Wassla pour voir vos nouveaux horaires.",
+            "en": (
+                "A sender answered the new times",
+                "Open Wassla to see what happens next.",
             ),
-            "ar": ("ردّ أحد المُرسِلين", "افتح Wassla لرؤية مواعيدك الجديدة."),
+            "fr": (
+                "Un expéditeur a répondu aux nouveaux horaires",
+                "Ouvrez Wassla pour voir la suite.",
+            ),
+            "ar": (
+                "ردّ أحد المُرسِلين على المواعيد الجديدة",
+                "افتح Wassla لمعرفة الخطوة التالية.",
+            ),
         },
     ),
     "journey.schedule_change_applied": (
@@ -356,12 +415,15 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
         "deliveries",
         "",
         {
-            "en": ("Trip times updated", "Open Wassla to see the new times."),
-            "fr": (
-                "Horaires mis à jour",
-                "Ouvrez Wassla pour voir les nouveaux horaires.",
+            "en": (
+                "New trip times applied",
+                "Open Wassla to see the updated trip.",
             ),
-            "ar": ("تم تحديث مواعيد الرحلة", "افتح Wassla لرؤية المواعيد الجديدة."),
+            "fr": (
+                "Nouveaux horaires appliqués",
+                "Ouvrez Wassla pour voir le trajet mis à jour.",
+            ),
+            "ar": ("تم تطبيق المواعيد الجديدة", "افتح Wassla لرؤية الرحلة المحدّثة."),
         },
     ),
     "journey.schedule_change_withdrawn": (
@@ -369,12 +431,15 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
         "deliveries",
         "",
         {
-            "en": ("Times unchanged", "The new times were withdrawn. Nothing changes."),
-            "fr": (
-                "Horaires inchangés",
-                "Les nouveaux horaires ont été retirés. Rien ne change.",
+            "en": (
+                "New times were withdrawn",
+                "Open Wassla to see your trip.",
             ),
-            "ar": ("المواعيد دون تغيير", "تم سحب المواعيد الجديدة. لا شيء يتغير."),
+            "fr": (
+                "Les nouveaux horaires ont été retirés",
+                "Ouvrez Wassla pour voir votre trajet.",
+            ),
+            "ar": ("تم سحب المواعيد الجديدة", "افتح Wassla لرؤية رحلتك."),
         },
     ),
     "deal.cancelled": (
@@ -382,9 +447,18 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
         "deliveries",
         "",
         {
-            "en": ("Delivery cancelled", "Open Wassla to review the cancellation."),
-            "fr": ("Livraison annulée", "Ouvrez Wassla pour consulter l'annulation."),
-            "ar": ("تم إلغاء التوصيل", "افتح Wassla لمراجعة الإلغاء."),
+            "en": (
+                "Delivery cancelled",
+                "Open Wassla to see the details and any refund.",
+            ),
+            "fr": (
+                "Livraison annulée",
+                "Ouvrez Wassla pour voir les détails et un éventuel remboursement.",
+            ),
+            "ar": (
+                "تم إلغاء التوصيل",
+                "افتح Wassla لرؤية التفاصيل وأي استرداد.",
+            ),
         },
     ),
     "dispute.opened": (
@@ -392,12 +466,18 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
         "deliveries",
         "",
         {
-            "en": ("Dispute opened", "Payout is paused while the dispute is reviewed."),
+            "en": (
+                "Dispute opened",
+                "Payout is paused while the dispute is reviewed. Open Wassla to see the case.",
+            ),
             "fr": (
                 "Litige ouvert",
-                "Le versement est suspendu pendant l'examen du litige.",
+                "Le versement est suspendu pendant l'examen du litige. Ouvrez Wassla pour voir le dossier.",
             ),
-            "ar": ("تم فتح نزاع", "يُعلَّق تحويل الأرباح أثناء مراجعة النزاع."),
+            "ar": (
+                "تم فتح نزاع",
+                "يُعلَّق تحويل الأرباح أثناء مراجعة النزاع. افتح Wassla لرؤية الملف.",
+            ),
         },
     ),
     "dispute.resolved": (
@@ -405,9 +485,9 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
         "deliveries",
         "",
         {
-            "en": ("Dispute resolved", "Open Wassla to review the outcome."),
-            "fr": ("Litige résolu", "Ouvrez Wassla pour consulter la décision."),
-            "ar": ("تم حل النزاع", "افتح Wassla لمراجعة النتيجة."),
+            "en": ("Dispute resolved", "Open Wassla to see the outcome."),
+            "fr": ("Litige résolu", "Ouvrez Wassla pour voir le résultat."),
+            "ar": ("تم حل النزاع", "افتح Wassla لمعرفة النتيجة."),
         },
     ),
     "payout.status_changed": (
@@ -415,12 +495,12 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
         "payments",
         "",
         {
-            "en": ("Payout update", "Your payout status was updated."),
+            "en": ("Payout updated", "Open Wassla to check your payout."),
             "fr": (
-                "Mise à jour du versement",
-                "Le statut de votre versement a été mis à jour.",
+                "Versement mis à jour",
+                "Ouvrez Wassla pour vérifier votre versement.",
             ),
-            "ar": ("تحديث تحويل الأرباح", "حُدّثت حالة تحويل أرباحك."),
+            "ar": ("تم تحديث تحويل الأرباح", "افتح Wassla لمراجعة تحويل أرباحك."),
         },
     ),
     # L2A. Non-essential marketplace signals: a member who turned marketplace
@@ -430,12 +510,18 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
         "deliveries",
         "shiptrip_activity",
         {
-            "en": ("New on your route", "Someone just published on a route you follow."),
-            "fr": (
-                "Nouveau sur votre trajet",
-                "Quelqu'un vient de publier sur un trajet que vous suivez.",
+            "en": (
+                "A new listing matches your route alert",
+                "Open Wassla to see the trip or parcel.",
             ),
-            "ar": ("جديد على مسارك", "نُشر محتوى جديد على مسار تتابعه."),
+            "fr": (
+                "Une nouvelle annonce correspond à votre alerte",
+                "Ouvrez Wassla pour voir le trajet ou le colis.",
+            ),
+            "ar": (
+                "إعلان جديد يطابق تنبيه مسارك",
+                "افتح Wassla لرؤية الرحلة أو الطرد.",
+            ),
         },
     ),
     "discovery.traveler_interested": (
@@ -444,14 +530,17 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
         "shiptrip_activity",
         {
             "en": (
-                "A traveler is interested in carrying your parcel",
-                "Open Wassla to see their trip and send an offer.",
+                "A traveler wants to carry your parcel",
+                "Open Wassla to see their trip and ask them.",
             ),
             "fr": (
                 "Un voyageur souhaite transporter votre colis",
-                "Ouvrez Wassla pour voir son trajet et envoyer une offre.",
+                "Ouvrez Wassla pour voir son trajet et lui proposer.",
             ),
-            "ar": ("مسافر مهتم بنقل طردك", "افتح Wassla لرؤية رحلته وإرسال عرض."),
+            "ar": (
+                "مسافر يرغب في حمل طردك",
+                "افتح Wassla لرؤية رحلته وطلب حمله.",
+            ),
         },
     ),
     # L12A trip-fit alert (spec 17.2). Ids only, so a lock screen never shows
@@ -461,12 +550,18 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
         "deliveries",
         "shiptrip_activity",
         {
-            "en": ("A parcel fits your trip", "Open Wassla to see it. The sender proposes first."),
+            "en": (
+                "A parcel fits your trip",
+                "Open Wassla to see it. The sender contacts you first.",
+            ),
             "fr": (
                 "Un colis correspond à votre trajet",
-                "Ouvrez Wassla pour le voir. L'expéditeur propose en premier.",
+                "Ouvrez Wassla pour le voir. L'expéditeur vous contacte en premier.",
             ),
-            "ar": ("طرد يناسب رحلتك", "افتح Wassla لرؤيته. يقدّم المُرسِل العرض أولًا."),
+            "ar": (
+                "طرد يناسب رحلتك",
+                "افتح Wassla لرؤيته. يتواصل معك المُرسِل أولًا.",
+            ),
         },
     ),
     "chat.message.new": (
@@ -474,9 +569,9 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
         "messages",
         "shiptrip_messages",
         {
-            "en": ("New message", "You have a new message on Wassla."),
-            "fr": ("Nouveau message", "Vous avez un nouveau message sur Wassla."),
-            "ar": ("رسالة جديدة", "لديك رسالة جديدة على Wassla."),
+            "en": ("New message", "Open Wassla to read it and reply."),
+            "fr": ("Nouveau message", "Ouvrez Wassla pour le lire et répondre."),
+            "ar": ("رسالة جديدة", "افتح Wassla لقراءتها والردّ عليها."),
         },
     ),
 }
@@ -484,37 +579,73 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
 _STATUS_PUSH_COPY: dict[
     tuple[str, str], dict[str, tuple[str, str]]
 ] = {
-    # L12A: a proposal reached its deadline unanswered. Told to both people;
+    # L12A: an offer reached its deadline unanswered. Told to both people;
     # neutral, because expiry leaves no mark on anyone (spec 17.1).
     ("offer.updated", "expired"): {
-        "en": ("Proposal expired", "It was not answered in time. Nothing was reserved or charged."),
-        "fr": (
-            "Proposition expirée",
-            "Elle n'a pas reçu de réponse à temps. Rien n'a été réservé ni facturé.",
+        "en": (
+            "Offer expired",
+            "It was not answered in time. Open Wassla to see your request.",
         ),
-        "ar": ("انتهت صلاحية العرض", "لم يتم الرد عليه في الوقت المحدد. لم يُحجز أو يُدفع أي شيء."),
+        "fr": (
+            "Offre expirée",
+            "Elle n'a pas reçu de réponse à temps. Ouvrez Wassla pour voir votre demande.",
+        ),
+        "ar": (
+            "انتهت صلاحية العرض",
+            "لم يُجب عليه في الوقت المحدد. افتح Wassla لرؤية طلبك.",
+        ),
     },
     ("offer.updated", "offer_total_changed"): {
-        "en": ("Review your total", "The sender lowered the Boost. Open Wassla to review your new total."),
-        "fr": ("Vérifiez votre total", "L’expéditeur a réduit le Boost. Ouvrez Wassla pour vérifier votre nouveau total."),
-        "ar": ("راجع المبلغ الإجمالي", "خفّض المرسل قيمة التعزيز. افتح Wassla لمراجعة المبلغ الإجمالي الجديد."),
+        "en": (
+            "The sender lowered the Boost",
+            "Open Wassla to review the new total before you answer.",
+        ),
+        "fr": (
+            "L'expéditeur a réduit le Boost",
+            "Ouvrez Wassla pour vérifier le nouveau total avant de répondre.",
+        ),
+        "ar": (
+            "خفّض المُرسِل قيمة التعزيز",
+            "افتح Wassla لمراجعة المجموع الجديد قبل الرد.",
+        ),
     },
     ("kyc.status_changed", "approved"): {
-        "en": ("Your KYC was approved", "You can now publish journeys."),
-        "fr": ("Votre KYC a été approuvé", "Vous pouvez maintenant publier des trajets."),
-        "ar": ("تم التحقق من هويتك", "يمكنك الآن نشر الرحلات."),
+        "en": ("Identity verified", "You can now publish trips on Wassla."),
+        "fr": (
+            "Identité vérifiée",
+            "Vous pouvez maintenant publier des trajets sur Wassla.",
+        ),
+        "ar": ("تم التحقق من هويتك", "يمكنك الآن نشر الرحلات على Wassla."),
     },
     ("kyc.status_changed", "rejected"): {
-        "en": ("KYC needs attention", "Open Wassla to review the decision and next step."),
-        "fr": ("Votre KYC nécessite votre attention", "Ouvrez Wassla pour consulter la décision et la prochaine étape."),
-        "ar": ("يلزم إجراء للتحقق من هويتك", "افتح Wassla لمراجعة القرار والخطوة التالية."),
+        "en": (
+            "Identity check needs attention",
+            "Open Wassla to see the decision and what to do next.",
+        ),
+        "fr": (
+            "Vérification d'identité : action requise",
+            "Ouvrez Wassla pour voir la décision et la prochaine étape.",
+        ),
+        "ar": (
+            "التحقق من الهوية يحتاج إلى إجراء",
+            "افتح Wassla لرؤية القرار والخطوة التالية.",
+        ),
     },
     # L6A: staff asked for a new upload rather than rejecting (spec 13). The
     # stored status is still rejected; the payload's `outcome` says which.
     ("kyc.status_changed", "resubmission_requested"): {
-        "en": ("We need a new upload", "Open Wassla to see why and upload your ID again."),
-        "fr": ("Nous avons besoin d'un nouvel envoi", "Ouvrez Wassla pour voir pourquoi et renvoyer votre pièce d'identité."),
-        "ar": ("أعد رفع وثيقة هويتك", "افتح Wassla لمعرفة السبب وإعادة رفع وثيقة هويتك."),
+        "en": (
+            "A new ID upload is needed",
+            "Open Wassla to see why and upload your ID again.",
+        ),
+        "fr": (
+            "Un nouvel envoi est nécessaire",
+            "Ouvrez Wassla pour voir pourquoi et renvoyer votre pièce d'identité.",
+        ),
+        "ar": (
+            "يلزم رفع وثيقة هوية جديدة",
+            "افتح Wassla لمعرفة السبب وإعادة رفع وثيقة هويتك.",
+        ),
     },
 }
 
@@ -526,34 +657,88 @@ _VERIFICATION_CHANNELS = frozenset(
 #: flight and a ferry on one journey must be told which ticket was decided.
 _TICKET_PUSH_COPY: dict[tuple[str, str], dict[str, tuple[str, str]]] = {
     ("FLIGHT", "approved"): {
-        "en": ("Flight ticket approved", "Your journey verification was updated."),
-        "fr": ("Billet d'avion approuvé", "La vérification de votre trajet a été mise à jour."),
-        "ar": ("تمت الموافقة على تذكرة الطيران", "تم تحديث التحقق من رحلتك."),
+        "en": (
+            "Flight ticket approved",
+            "Open Wassla to see your verified journey.",
+        ),
+        "fr": (
+            "Billet d'avion approuvé",
+            "Ouvrez Wassla pour voir votre trajet vérifié.",
+        ),
+        "ar": (
+            "تمت الموافقة على تذكرة الطيران",
+            "افتح Wassla لرؤية رحلتك الموثّقة.",
+        ),
     },
     ("FLIGHT", "rejected"): {
-        "en": ("Flight ticket needs attention", "Open Wassla to review the decision."),
-        "fr": ("Votre billet d'avion nécessite votre attention", "Ouvrez Wassla pour consulter la décision."),
-        "ar": ("تذكرة الطيران تتطلب إجراءً", "افتح Wassla لمراجعة القرار."),
+        "en": (
+            "Flight ticket needs attention",
+            "Open Wassla to see the decision.",
+        ),
+        "fr": (
+            "Votre billet d'avion nécessite votre attention",
+            "Ouvrez Wassla pour voir la décision.",
+        ),
+        "ar": (
+            "تذكرة الطيران تتطلب إجراءً",
+            "افتح Wassla لرؤية القرار.",
+        ),
     },
     ("SEA", "approved"): {
-        "en": ("Ferry ticket approved", "Your journey verification was updated."),
-        "fr": ("Billet de ferry approuvé", "La vérification de votre trajet a été mise à jour."),
-        "ar": ("تمت الموافقة على تذكرة العبّارة", "تم تحديث التحقق من رحلتك."),
+        "en": (
+            "Ferry ticket approved",
+            "Open Wassla to see your verified journey.",
+        ),
+        "fr": (
+            "Billet de ferry approuvé",
+            "Ouvrez Wassla pour voir votre trajet vérifié.",
+        ),
+        "ar": (
+            "تمت الموافقة على تذكرة العبّارة",
+            "افتح Wassla لرؤية رحلتك الموثّقة.",
+        ),
     },
     ("SEA", "rejected"): {
-        "en": ("Ferry ticket needs attention", "Open Wassla to review the decision."),
-        "fr": ("Votre billet de ferry nécessite votre attention", "Ouvrez Wassla pour consulter la décision."),
-        "ar": ("تذكرة العبّارة تتطلب إجراءً", "افتح Wassla لمراجعة القرار."),
+        "en": (
+            "Ferry ticket needs attention",
+            "Open Wassla to see the decision.",
+        ),
+        "fr": (
+            "Votre billet de ferry nécessite votre attention",
+            "Ouvrez Wassla pour voir la décision.",
+        ),
+        "ar": (
+            "تذكرة العبّارة تتطلب إجراءً",
+            "افتح Wassla لرؤية القرار.",
+        ),
     },
     ("FLIGHT", "resubmission_requested"): {
-        "en": ("We need a new flight ticket", "Open Wassla to see why and upload it again."),
-        "fr": ("Nous avons besoin d'un nouveau billet d'avion", "Ouvrez Wassla pour voir pourquoi et le renvoyer."),
-        "ar": ("نحتاج إلى تذكرة طيران جديدة", "افتح Wassla لمعرفة السبب وإعادة رفعها."),
+        "en": (
+            "We need a new flight ticket",
+            "Open Wassla to see why and upload it again.",
+        ),
+        "fr": (
+            "Nous avons besoin d'un nouveau billet d'avion",
+            "Ouvrez Wassla pour voir pourquoi et le renvoyer.",
+        ),
+        "ar": (
+            "نحتاج إلى تذكرة طيران جديدة",
+            "افتح Wassla لمعرفة السبب وإعادة رفعها.",
+        ),
     },
     ("SEA", "resubmission_requested"): {
-        "en": ("We need a new ferry ticket", "Open Wassla to see why and upload it again."),
-        "fr": ("Nous avons besoin d'un nouveau billet de ferry", "Ouvrez Wassla pour voir pourquoi et le renvoyer."),
-        "ar": ("نحتاج إلى تذكرة عبّارة جديدة", "افتح Wassla لمعرفة السبب وإعادة رفعها."),
+        "en": (
+            "We need a new ferry ticket",
+            "Open Wassla to see why and upload it again.",
+        ),
+        "fr": (
+            "Nous avons besoin d'un nouveau billet de ferry",
+            "Ouvrez Wassla pour voir pourquoi et le renvoyer.",
+        ),
+        "ar": (
+            "نحتاج إلى تذكرة عبّارة جديدة",
+            "افتح Wassla لمعرفة السبب وإعادة رفعها.",
+        ),
     },
 }
 
@@ -561,9 +746,9 @@ _TICKET_PUSH_COPY: dict[tuple[str, str], dict[str, tuple[str, str]]] = {
 #: "Have you boarded?" is not "Have you set off?". No city, time or amount on
 #: the lock screen; the app reads those.
 _REMINDER_BODY = {
-    "en": "Confirm it so your senders can follow their parcel. Running late? Tell them the new time.",
-    "fr": "Confirmez-le pour que vos expéditeurs suivent leur colis. En retard ? Indiquez-leur la nouvelle heure.",
-    "ar": "أكّد ذلك ليتمكن مُرسِلو الطرود من متابعة طرودهم. تأخرت؟ أخبرهم بالموعد الجديد.",
+    "en": "Open Wassla to confirm it so senders can follow their parcel. Running late? Tell them the new time.",
+    "fr": "Ouvrez Wassla pour confirmer afin que les expéditeurs suivent leur colis. En retard ? Indiquez-leur la nouvelle heure.",
+    "ar": "افتح Wassla للتأكيد ليتمكن المُرسِلون من متابعة طرودهم. تأخرت؟ أخبرهم بالموعد الجديد.",
 }
 _REMINDER_PUSH_COPY: dict[tuple[str, str], dict[str, tuple[str, str]]] = {
     ("departed", "FLIGHT"): {

@@ -63,6 +63,8 @@ class TravelerCandidateCard extends StatelessWidget {
     final traveler = candidate.traveler;
     final canView = candidate.can(CandidateAction.viewJourney);
     final partial = !candidate.isDirect;
+    final routeFixed =
+        partial && parcelUpdateMovesRoute(candidate.parcelUpdate);
     final partialTitle = partial
         ? partialMatchTitle(l, candidate.differences)
         : null;
@@ -73,6 +75,16 @@ class TravelerCandidateCard extends StatelessWidget {
             routeDifference: candidate.routeDifference,
           )
         : const <String>[];
+
+    // The server's capacity explanation, when it gave one. Documents carry no
+    // weight, so the reason is absent and the line is simply not shown.
+    String? capacity;
+    for (final reason in candidate.matchReasons) {
+      if (reason.code == 'has_room_for' && reason.weightKg != null) {
+        capacity = l.findTravelersHasRoomFor(reason.weightKg!);
+        break;
+      }
+    }
 
     // Stops for InlineRoute
     final stops = candidate.route.stops
@@ -126,15 +138,18 @@ class TravelerCandidateCard extends StatelessWidget {
         if (hasName) displayName,
         if (routeLabel.isNotEmpty) routeLabel,
         travelMeta,
+        ?capacity,
         if (negotiationStatus case final status?) status.label,
         if (travelerReceives case final amount?)
           l.discoveryTheyReceive(amount.format(locale)),
+        if (partial) ...partialLines.take(1),
+        if (routeFixed) l.findTravelersRouteFixedShort,
       ].join(' · '),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Row 1 — Person: Avatar / Name / Rating or New
+          // Row 1 — Traveler: photo, first name, identity, rating.
           Row(
             children: [
               AppAvatar(
@@ -160,20 +175,16 @@ class TravelerCandidateCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                    // What this traveler receives for the parcel, as the
-                    // server's request summary states it.
-                    if (travelerReceives case final amount?)
+                    if (traveler.identityVerified)
                       Text(
-                        l.discoveryTheyReceive(amount.format(locale)),
-                        style: text.labelMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: c.brandInk,
+                        l.findTravelersIdentityVerified,
+                        style: text.bodySmall?.copyWith(
+                          color: c.success,
+                          fontWeight: FontWeight.w500,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                      )
-                    else if (!hasName)
-                      const SizedBox.shrink(),
+                      ),
                   ],
                 ),
               ),
@@ -221,58 +232,85 @@ class TravelerCandidateCard extends StatelessWidget {
             ],
           ),
 
-          const SizedBox(height: AppSpace.xs),
+          const SizedBox(height: AppSpace.sm),
 
-          // Row 2 — Route: Horizontal InlineRoute with strict RTL travel sequence
+          // Row 2 — Route and dates.
           InlineRoute(
             stops: stops,
             continuesBefore: candidate.route.continuesBefore,
             continuesAfter: candidate.route.continuesAfter,
           ),
-          // The card gets the first line only; the full list is the trip
-          // sheet's job.
-          PartialMatchNotice(lines: partialLines.take(1).toList()),
-
           const SizedBox(height: AppSpace.xs),
-
-          // Row 3 — Travel meta (Mode · Date) + Match quality (Route fit)
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AppSpace.sm,
-            runSpacing: AppSpace.xs,
+          Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: MediaQuery.of(context).size.width - 64,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      candidate.primaryMode.icon,
-                      size: AppIconSize.small,
-                      color: modeAccentColor(context, candidate.primaryMode),
-                    ),
-                    const SizedBox(width: AppSpace.xs),
-                    Flexible(child: Text(travelMeta, style: text.titleMedium)),
-                  ],
-                ),
+              Icon(
+                candidate.primaryMode.icon,
+                size: AppIconSize.small,
+                color: modeAccentColor(context, candidate.primaryMode),
               ),
-              if (!partial)
-                _RouteFitBadge(routeFit: candidate.routeFit)
-              else if (partialTitle != null)
-                StatusPill(
-                  label: partialTitle,
-                  tone: StatusTone.waiting,
-                  icon: Icons.alt_route_rounded,
-                  compact: true,
-                ),
+              const SizedBox(width: AppSpace.xs),
+              Flexible(child: Text(travelMeta, style: text.titleMedium)),
             ],
           ),
 
-          // Row 3a — the sender's own request on this trip, when there is
-          // one: a waiting request or a decline.
+          // Row 3 — Capacity the server confirmed for this parcel.
+          if (capacity != null) ...[
+            const SizedBox(height: AppSpace.xs),
+            Text(
+              capacity,
+              style: text.bodySmall?.copyWith(
+                color: c.textSecondary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+
+          // Row 4 — What the traveler receives, from the server's request.
+          if (travelerReceives case final amount?) ...[
+            const SizedBox(height: AppSpace.xs),
+            Text(
+              l.discoveryTheyReceive(amount.format(locale)),
+              style: text.labelMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: c.brandInk,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+
+          // Row 5 — One-line compatibility explanation.
+          if (!partial)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpace.sm),
+              child: _RouteFitBadge(routeFit: candidate.routeFit),
+            )
+          else ...[
+            if (partialTitle != null) ...[
+              const SizedBox(height: AppSpace.sm),
+              StatusPill(
+                label: partialTitle,
+                tone: StatusTone.waiting,
+                icon: Icons.alt_route_rounded,
+                compact: true,
+              ),
+            ],
+            PartialMatchNotice(lines: partialLines.take(1).toList()),
+            if (routeFixed)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpace.xs),
+                child: Text(
+                  l.findTravelersRouteFixedShort,
+                  style: text.bodySmall?.copyWith(
+                    color: c.textSecondary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+          ],
+
+          // The sender's own request on this trip, when there is one.
           if (negotiationStatus case final status?) ...[
             const SizedBox(height: AppSpace.sm),
             StatusPill(
@@ -285,7 +323,7 @@ class TravelerCandidateCard extends StatelessWidget {
 
           const SizedBox(height: AppSpace.xs),
 
-          // Row 4 — Trust + Action (Deliveries count + View trip)
+          // Row 6 — Deliveries count and the way into the trip.
           Row(
             children: [
               Expanded(

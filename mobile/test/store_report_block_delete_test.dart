@@ -108,7 +108,7 @@ void main() {
       final server = _ChatServer([_message(1, senderId: 99)]);
       await _openThread(tester, server);
 
-      await tester.tap(find.byTooltip(_en.chatSafetyTitle));
+      await tester.tap(find.byTooltip(_en.chatMenuTitle));
       await tester.pumpAndSettle();
       expect(find.text(_en.chatSafetySubtitle), findsOneWidget);
       await tester.tap(find.text(_en.chatBlockAction));
@@ -120,7 +120,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(server.backend.to('POST', _ChatServer.blockPath), isEmpty);
 
-      await tester.tap(find.byTooltip(_en.chatSafetyTitle));
+      await tester.tap(find.byTooltip(_en.chatMenuTitle));
       await tester.pumpAndSettle();
       await tester.tap(find.text(_en.chatBlockAction));
       await tester.pumpAndSettle();

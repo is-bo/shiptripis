@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from apps.accounts.photos import public_photo
+from apps.discovery.profiles import is_visible, profiles_enabled_in
 from apps.locations.city_names import request_city
 from apps.matching.find_travelers import first_name
 from apps.parcels.projection import parcel_category, parcel_title
@@ -81,6 +82,7 @@ class ChatThreadSerializer(serializers.Serializer):
     counterparty_id = serializers.SerializerMethodField()
     counterparty_name = serializers.SerializerMethodField()
     counterparty_photo = serializers.SerializerMethodField()
+    counterparty_profile_id = serializers.SerializerMethodField()
     viewer_role = serializers.SerializerMethodField()
     parcel = serializers.SerializerMethodField()
     pickup_city = serializers.SerializerMethodField()
@@ -144,6 +146,20 @@ class ChatThreadSerializer(serializers.Serializer):
         """The other member deleted their account; the app names them so."""
 
         return self._counterparty(obj).deleted_at is not None
+
+    def get_counterparty_profile_id(self, obj) -> str | None:
+        """The other member's public profile id while it is visible and the
+        pair is not blocked; read from the joined profile, no query per row."""
+
+        member = self._counterparty(obj)
+        profile = getattr(member, "public_profile", None)
+        if (
+            not is_visible(profile, profiles_enabled=profiles_enabled_in(self.context))
+            or member.deleted_at is not None
+            or getattr(obj, "parties_blocked", False)
+        ):
+            return None
+        return str(profile.public_id)
 
     def get_last_message(self, obj) -> str | None:
         return "" if obj.last_removed else obj.last_body

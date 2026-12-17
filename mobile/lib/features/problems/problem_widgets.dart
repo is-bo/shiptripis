@@ -1,10 +1,11 @@
 /// Problem reports on a delivery: the no-show action and banner, the list of
-/// reports, and the sheet that makes one.
+/// reports, and the one help sheet and report flow.
 ///
 /// A report is a statement. It cancels nothing, refunds nothing and marks
-/// nobody; the sheet says so before it is sent. Which kinds can be reported,
-/// and whether the "did not come" window is open, are the server's answers
-/// (`DealProblems`): there is no clock and no status test on the phone.
+/// nobody; the flow says so before it is sent and its confirmation says what
+/// the server recorded. Which kinds can be reported, and whether the "did not
+/// come" window is open, are the server's answers (`DealProblems`): there is
+/// no clock and no status test on the phone.
 library;
 
 import 'dart:typed_data';
@@ -29,9 +30,14 @@ import '../../design/components/sheets.dart';
 import '../../design/components/status.dart';
 import '../../design/tokens.dart';
 import '../../domain/deal.dart';
+import '../../domain/delivery_request.dart' show ItemCategory;
 import '../../domain/problems.dart';
+import '../../domain/public_discovery.dart' show ListingTarget;
 import '../../l10n/app_localizations.dart';
 import '../common/contact_support.dart';
+import '../common/listing_safety.dart';
+import '../common/next_step.dart' show Perspective, dealParcelName;
+import '../common/parcel_context.dart';
 
 // ---------------------------------------------------------------------------
 // Words
@@ -117,6 +123,22 @@ String? problemFailureMessage(L l, ApiException error) {
   };
 }
 
+const _handoverKinds = {
+  ProblemKind.recipientUnavailable,
+  ProblemKind.parcelMismatch,
+};
+
+const _parcelKinds = {
+  ProblemKind.parcelDamaged,
+  ProblemKind.parcelLost,
+  ProblemKind.parcelStolen,
+  ProblemKind.parcelSeized,
+  ProblemKind.parcelDelayed,
+  ProblemKind.notDelivered,
+};
+
+const _travelKinds = {ProblemKind.tripDisrupted, ProblemKind.customsDelay};
+
 // ---------------------------------------------------------------------------
 // The no-show card and banner, above the delivery's actions
 // ---------------------------------------------------------------------------
@@ -175,6 +197,7 @@ class NoShowBlock extends ConsumerWidget {
             context,
             problems: problems,
             fixedKind: problems.noShowKind,
+            deal: deal,
           ),
         ),
       ],
@@ -192,13 +215,13 @@ class NoShowBlock extends ConsumerWidget {
 }
 
 class RefuseParcelAction extends ConsumerWidget {
-  const RefuseParcelAction({required this.dealId, super.key});
+  const RefuseParcelAction({required this.deal, super.key});
 
-  final int dealId;
+  final Deal deal;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final problems = ref.watch(dealProblemsProvider(dealId)).value;
+    final problems = ref.watch(dealProblemsProvider(deal.id)).value;
     if (problems == null ||
         problems.isSender ||
         !problems.reportableKinds.contains(ProblemKind.pickupRefused)) {
@@ -214,103 +237,12 @@ class RefuseParcelAction extends ConsumerWidget {
           context,
           problems: problems,
           fixedKind: ProblemKind.pickupRefused,
+          deal: deal,
         ),
       ),
     );
   }
 }
-
-/// "Having a problem?" on the pickup and delivery handover screens.
-///
-/// Offers only what the server allows for this traveller: refusing a parcel at
-/// pickup (when the handover screen allows it) and the general problem kinds.
-/// The refusal keeps its own fixed-kind sheet; the general option opens the
-/// existing problem sheet with the server's reportable kinds.
-class HandoverProblemAction extends ConsumerWidget {
-  const HandoverProblemAction({
-    required this.dealId,
-    this.allowRefusal = false,
-    super.key,
-  });
-
-  final int dealId;
-  final bool allowRefusal;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final problems = ref.watch(dealProblemsProvider(dealId)).value;
-    if (problems == null || problems.isSender) {
-      return const SizedBox.shrink();
-    }
-    final canRefuse =
-        allowRefusal &&
-        problems.reportableKinds.contains(ProblemKind.pickupRefused);
-    final general = problems.generalKinds;
-    if (!canRefuse && general.isEmpty) return const SizedBox.shrink();
-
-    final l = L.of(context);
-    return AppButton(
-      label: l.dealHavingProblem,
-      icon: Icons.help_outline_rounded,
-      variant: AppButtonVariant.secondary,
-      onPressed: () =>
-          _open(context, problems, canRefuse: canRefuse, general: general),
-    );
-  }
-
-  Future<void> _open(
-    BuildContext context,
-    DealProblems problems, {
-    required bool canRefuse,
-    required List<ProblemKind> general,
-  }) async {
-    final l = L.of(context);
-    final choice = await showAppSheet<_ProblemChoice>(
-      context,
-      builder: (sheetContext) => AppSheet(
-        title: l.dealHavingProblem,
-        scrollable: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (canRefuse)
-              AppButton(
-                label: l.problemRefuseAction,
-                icon: _kindIcon(ProblemKind.pickupRefused),
-                variant: AppButtonVariant.secondary,
-                onPressed: () =>
-                    Navigator.of(sheetContext).pop(_ProblemChoice.refuse),
-              ),
-            if (canRefuse && general.isNotEmpty)
-              const SizedBox(height: AppSpace.md),
-            if (general.isNotEmpty)
-              AppButton(
-                label: l.problemReportAction,
-                icon: Icons.report_problem_outlined,
-                variant: AppButtonVariant.secondary,
-                onPressed: () =>
-                    Navigator.of(sheetContext).pop(_ProblemChoice.report),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (!context.mounted || choice == null) return;
-    switch (choice) {
-      case _ProblemChoice.refuse:
-        await showProblemSheet(
-          context,
-          problems: problems,
-          fixedKind: ProblemKind.pickupRefused,
-        );
-      case _ProblemChoice.report:
-        await showProblemSheet(context, problems: problems);
-    }
-  }
-}
-
-enum _ProblemChoice { refuse, report }
 
 class _MyNoShowCard extends StatelessWidget {
   const _MyNoShowCard({
@@ -371,24 +303,19 @@ class _MyNoShowCard extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// The list, and "Report a problem"
+// The list of reports, and "Having a problem?"
 // ---------------------------------------------------------------------------
 
-/// Every report on the delivery, and the button for a new one. Hidden when
-/// there is neither.
+/// Every report on the delivery. Hidden when there is none.
 class ProblemsSection extends ConsumerWidget {
-  const ProblemsSection({required this.dealId, this.trackingNumber, super.key});
+  const ProblemsSection({required this.dealId, super.key});
 
   final int dealId;
-  final String? trackingNumber;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final problems = ref.watch(dealProblemsProvider(dealId)).value;
-    if (problems == null) return const SizedBox.shrink();
-
-    final general = problems.generalKinds;
-    if (problems.reports.isEmpty && general.isEmpty) {
+    if (problems == null || problems.reports.isEmpty) {
       return const SizedBox.shrink();
     }
 
@@ -398,23 +325,11 @@ class ProblemsSection extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (problems.reports.isNotEmpty) ...[
-            SectionHeader(title: l.problemsTitle),
-            for (final report in problems.reports) ...[
-              _ReportCard(report: report, problems: problems),
-              const SizedBox(height: AppSpace.sm),
-            ],
+          SectionHeader(title: l.problemsTitle),
+          for (final report in problems.reports) ...[
+            _ReportCard(report: report, problems: problems),
+            const SizedBox(height: AppSpace.sm),
           ],
-          if (general.isNotEmpty) ...[
-            const SizedBox(height: AppSpace.xs),
-            AppButton(
-              label: l.problemReportAction,
-              icon: Icons.report_problem_outlined,
-              variant: AppButtonVariant.tertiary,
-              onPressed: () => showProblemSheet(context, problems: problems),
-            ),
-          ],
-          ContactSupportButton(trackingNumber: trackingNumber),
         ],
       ),
     );
@@ -425,7 +340,6 @@ class _ReportCard extends StatelessWidget {
   const _ReportCard({required this.report, required this.problems});
 
   final DealProblems problems;
-
   final ShipmentProblem report;
 
   @override
@@ -530,8 +444,328 @@ class _ReportCard extends StatelessWidget {
   }
 }
 
+/// One "Having a problem?" entry per delivery: the delivery, pickup and
+/// delivery-code screens and (wired by the dashboard) the trip dashboard all
+/// call [showDeliveryHelp].
+class DeliveryHelpButton extends StatelessWidget {
+  const DeliveryHelpButton({
+    required this.deal,
+    this.variant = AppButtonVariant.secondary,
+    super.key,
+  });
+
+  final Deal deal;
+  final AppButtonVariant variant;
+
+  @override
+  Widget build(BuildContext context) => AppButton(
+    label: L.of(context).dealHavingProblem,
+    icon: Icons.support_agent_rounded,
+    variant: variant,
+    onPressed: () => showDeliveryHelp(context, deal),
+  );
+}
+
+/// What the help sheet was told to do after it closes.
+sealed class _HelpResult {
+  const _HelpResult();
+}
+
+class _HelpReport extends _HelpResult {
+  const _HelpReport(this.problems, this.kind);
+  final DealProblems problems;
+  final ProblemKind kind;
+}
+
+class _HelpDispute extends _HelpResult {
+  const _HelpDispute();
+}
+
+class _HelpCancel extends _HelpResult {
+  const _HelpCancel();
+}
+
+class _HelpReportPerson extends _HelpResult {
+  const _HelpReportPerson(this.target, this.name);
+  final ListingTarget target;
+  final String name;
+}
+
+class _HelpSupport extends _HelpResult {
+  const _HelpSupport(this.email);
+  final String email;
+}
+
+/// The delivery's contextual problem entry. Keeps the parcel at the top, asks
+/// what happened in groups mapped onto the existing server kinds and flows,
+/// and shows only what the server allows this viewer at this stage.
+Future<void> showDeliveryHelp(BuildContext context, Deal deal) async {
+  final result = await showAppSheet<_HelpResult>(
+    context,
+    builder: (_) => _DeliveryHelpSheet(deal: deal),
+  );
+  if (result == null || !context.mounted) return;
+  switch (result) {
+    case _HelpReport(:final problems, :final kind):
+      await showProblemSheet(
+        context,
+        problems: problems,
+        fixedKind: kind,
+        deal: deal,
+      );
+    case _HelpDispute():
+      context.openDisputeForm(deal.id);
+    case _HelpCancel():
+      context.openCancel(deal.id);
+    case _HelpReportPerson(:final target, :final name):
+      final repository = ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(listingSafetyRepositoryProvider);
+      await showListingReportSheet(
+        context,
+        target: target,
+        name: name,
+        repository: repository,
+      );
+    case _HelpSupport(:final email):
+      await openSupportEmail(
+        context,
+        email,
+        trackingNumber: deal.trackingNumber,
+      );
+  }
+}
+
+class _DeliveryHelpSheet extends ConsumerStatefulWidget {
+  const _DeliveryHelpSheet({required this.deal});
+
+  final Deal deal;
+
+  @override
+  ConsumerState<_DeliveryHelpSheet> createState() => _DeliveryHelpSheetState();
+}
+
+class _DeliveryHelpSheetState extends ConsumerState<_DeliveryHelpSheet> {
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final deal = widget.deal;
+    final accountId = ref.watch(accountProvider.select((a) => a?.id));
+    final sending = accountId == null || deal.isSender(accountId);
+    final problemsAsync = ref.watch(dealProblemsProvider(deal.id));
+    final problems = problemsAsync.value;
+    final supportEmail = ref.watch(supportEmailProvider).value;
+
+    Widget? group(String title, List<Widget> rows) {
+      if (rows.isEmpty) return null;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.xs),
+            child: Text(
+              title,
+              style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+            ),
+          ),
+          ...rows,
+          const SizedBox(height: AppSpace.md),
+        ],
+      );
+    }
+
+    Widget reportRow(ProblemKind kind) => _HelpOptionRow(
+      key: ValueKey('help-kind-${kind.wire}'),
+      icon: _kindIcon(kind),
+      label: kind == ProblemKind.other
+          ? l.deliveryHelpOtherProblem
+          : problemKindLabel(l, kind),
+      onTap: problems == null
+          ? null
+          : () => Navigator.of(context).pop(_HelpReport(problems, kind)),
+    );
+
+    Widget actionRow({
+      required Key key,
+      required IconData icon,
+      required String label,
+      required _HelpResult result,
+    }) => _HelpOptionRow(
+      key: key,
+      icon: icon,
+      label: label,
+      onTap: () => Navigator.of(context).pop(result),
+    );
+
+    final handoverRows = <Widget>[
+      if (problems != null && problems.canReportNoShow)
+        reportRow(problems.noShowKind),
+      if (problems != null &&
+          problems.reportableKinds.contains(ProblemKind.pickupRefused))
+        reportRow(ProblemKind.pickupRefused),
+      if (problems != null)
+        for (final kind in problems.generalKinds)
+          if (_handoverKinds.contains(kind)) reportRow(kind),
+    ];
+    final parcelRows = <Widget>[
+      if (problems != null)
+        for (final kind in problems.generalKinds)
+          if (_parcelKinds.contains(kind)) reportRow(kind),
+    ];
+    final travelRows = <Widget>[
+      if (problems != null)
+        for (final kind in problems.generalKinds)
+          if (_travelKinds.contains(kind)) reportRow(kind),
+    ];
+    final paymentRows = <Widget>[
+      if (deal.availableActions.contains('open_dispute'))
+        actionRow(
+          key: const ValueKey('help-dispute'),
+          icon: Icons.gavel_rounded,
+          label: l.dealActionDispute,
+          result: const _HelpDispute(),
+        ),
+      if (deal.cancellation?.allowed ?? false)
+        actionRow(
+          key: const ValueKey('help-cancel'),
+          icon: Icons.cancel_outlined,
+          label: l.dealActionCancel,
+          result: const _HelpCancel(),
+        ),
+    ];
+    final profileId = deal.counterparty?.publicProfileId;
+    final unsafeRows = <Widget>[
+      if (profileId != null && profileId.isNotEmpty)
+        actionRow(
+          key: const ValueKey('help-report-person'),
+          icon: Icons.flag_outlined,
+          label: l.deliveryHelpReportPerson,
+          result: _HelpReportPerson(
+            ListingTarget.profile(profileId),
+            deal.counterparty?.name ?? '',
+          ),
+        ),
+    ];
+    final otherRows = <Widget>[
+      if (problems != null && problems.generalKinds.contains(ProblemKind.other))
+        reportRow(ProblemKind.other),
+      if (supportEmail != null)
+        actionRow(
+          key: const ValueKey('help-support'),
+          icon: Icons.mail_outline_rounded,
+          label: l.actionContactSupport,
+          result: _HelpSupport(supportEmail),
+        ),
+    ];
+
+    final groups = [
+      group(l.deliveryHelpHandover, handoverRows),
+      group(l.deliveryHelpParcel, parcelRows),
+      group(l.deliveryHelpTravel, travelRows),
+      group(l.deliveryHelpPayment, paymentRows),
+      group(l.deliveryHelpUnsafe, unsafeRows),
+      group(l.deliveryHelpOther, otherRows),
+    ].whereType<Widget>().toList(growable: false);
+
+    return AppSheet(
+      title: l.dealHavingProblem,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ParcelContextHeader(
+            perspective: sending ? Perspective.sending : Perspective.carrying,
+            title: dealParcelName(l, deal),
+            category: deal.parcel?.category ?? ItemCategory.unknown,
+            fromLabel: deal.pickupCity,
+            toLabel: deal.deliveryCity,
+            weightKg: deal.parcel?.weightKg,
+            counterpartyName: deal.counterparty?.name,
+            trackingNumber: deal.trackingNumber,
+            compact: true,
+          ),
+          const SizedBox(height: AppSpace.lg),
+          Text(
+            l.deliveryHelpWhatHappened,
+            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: AppSpace.md),
+          if (problemsAsync.hasError && problems == null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.md),
+              child: InfoNotice(
+                message: l.problemErrorNotAllowed,
+                tone: StatusTone.waiting,
+                icon: Icons.sync_problem_rounded,
+              ),
+            ),
+          if (groups.isEmpty)
+            Text(
+              l.deliveryHelpNothing,
+              style: text.bodyMedium?.copyWith(color: c.textSecondary),
+            )
+          else
+            ...groups,
+        ],
+      ),
+    );
+  }
+}
+
+class _HelpOptionRow extends StatelessWidget {
+  const _HelpOptionRow({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    super.key,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: label,
+      onTap: onTap,
+      child: ExcludeSemantics(
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 52),
+            child: Row(
+              children: [
+                Icon(icon, color: c.textTertiary),
+                const SizedBox(width: AppSpace.md),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: Theme.of(context).textTheme.bodyLarge,
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: AppIconSize.small,
+                  color: c.textTertiary,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 // ---------------------------------------------------------------------------
-// The sheet
+// The report flow
 // ---------------------------------------------------------------------------
 
 Future<void> showProblemSheet(
@@ -539,21 +773,29 @@ Future<void> showProblemSheet(
   required DealProblems problems,
   ProblemKind? fixedKind,
   ShipmentProblem? existing,
+  Deal? deal,
 }) => showAppSheet<void>(
   context,
   builder: (_) => _ProblemSheet(
     problems: problems,
     fixedKind: fixedKind,
     existing: existing,
+    deal: deal,
   ),
 );
 
 class _ProblemSheet extends ConsumerStatefulWidget {
-  const _ProblemSheet({required this.problems, this.fixedKind, this.existing});
+  const _ProblemSheet({
+    required this.problems,
+    this.fixedKind,
+    this.existing,
+    this.deal,
+  });
 
   final DealProblems problems;
   final ProblemKind? fixedKind;
   final ShipmentProblem? existing;
+  final Deal? deal;
 
   @override
   ConsumerState<_ProblemSheet> createState() => _ProblemSheetState();
@@ -564,12 +806,15 @@ class _ProblemSheetState extends ConsumerState<_ProblemSheet> {
   final _claim = TextEditingController();
   late final AccountSession? _session;
   late ShipmentProblem? _saved = widget.existing;
+  late bool _useFixedKind = widget.fixedKind != null;
   ProblemKind? _kind;
   ({Uint8List bytes, String type})? _photo;
   bool _busy = false;
+  bool _done = false;
   String? _error;
 
-  ProblemKind? get _chosen => _saved?.kind ?? widget.fixedKind ?? _kind;
+  ProblemKind? get _chosen =>
+      _saved?.kind ?? (_useFixedKind ? widget.fixedKind : _kind);
   bool get _current =>
       mounted &&
       _session != null &&
@@ -688,6 +933,7 @@ class _ProblemSheetState extends ConsumerState<_ProblemSheet> {
         if (!_current) return;
         ref
           ..invalidate(dealProblemsProvider(dealId))
+          ..invalidate(dealDetailProvider(dealId))
           ..invalidate(unreadNotificationsProvider)
           ..invalidate(unreadActiveNotificationsProvider);
         if (report == null ||
@@ -711,11 +957,7 @@ class _ProblemSheetState extends ConsumerState<_ProblemSheet> {
         ref.invalidate(dealProblemsProvider(dealId));
       }
       if (!mounted) return;
-      AppSnack.success(
-        context,
-        photo == null ? l.problemSent : l.problemPhotoAttached,
-      );
-      Navigator.of(context).pop();
+      setState(() => _done = true);
     } on ApiException catch (error) {
       if (!mounted || !_current) return;
       ref.invalidate(dealProblemsProvider(dealId));
@@ -742,6 +984,24 @@ class _ProblemSheetState extends ConsumerState<_ProblemSheet> {
     }
   }
 
+  Widget? _contextHeader(BuildContext context, L l) {
+    final deal = widget.deal;
+    if (deal == null) return null;
+    final accountId = ref.watch(accountProvider.select((a) => a?.id));
+    final sending = accountId == null || deal.isSender(accountId);
+    return ParcelContextHeader(
+      perspective: sending ? Perspective.sending : Perspective.carrying,
+      title: dealParcelName(l, deal),
+      category: deal.parcel?.category ?? ItemCategory.unknown,
+      fromLabel: deal.pickupCity,
+      toLabel: deal.deliveryCity,
+      weightKg: deal.parcel?.weightKg,
+      counterpartyName: deal.counterparty?.name,
+      trackingNumber: deal.trackingNumber,
+      compact: true,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
@@ -749,7 +1009,72 @@ class _ProblemSheetState extends ConsumerState<_ProblemSheet> {
     final kind = _chosen;
     final noShow = kind?.isNoShow ?? false;
     final refusal = kind == ProblemKind.pickupRefused;
-    final attaching = _saved != null;
+    final attaching = _saved != null && !_done;
+    final confirming = _done && _saved != null;
+    final header = _contextHeader(context, l);
+
+    if (confirming) {
+      final report = _saved!;
+      final status = _statusCopy(l, report.status);
+      return AppSheet(
+        title: l.problemReportedTitle,
+        subtitle: problemKindLabel(l, report.kind),
+        footer: AppButton(
+          label: l.problemBackToDelivery,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (header != null) ...[
+              header,
+              const SizedBox(height: AppSpace.lg),
+            ],
+            AppCard(
+              accent: status.tone,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l.problemReportedBody,
+                    style: text.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.md),
+                  Row(
+                    children: [
+                      Text(
+                        '${l.problemStatusLabel}: ',
+                        style: text.bodySmall?.copyWith(
+                          color: context.colors.textSecondary,
+                        ),
+                      ),
+                      Flexible(
+                        child: StatusPill(
+                          label: status.label,
+                          tone: status.tone,
+                          icon: status.icon,
+                          compact: true,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpace.sm),
+                  Text(
+                    l.problemConfirmationNote,
+                    style: text.bodySmall?.copyWith(
+                      color: context.colors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     final title = attaching
         ? l.problemPhotoReadyTitle
         : refusal
@@ -757,18 +1082,20 @@ class _ProblemSheetState extends ConsumerState<_ProblemSheet> {
         : kind == null
         ? l.problemSheetTitle
         : problemKindLabel(l, kind);
-    final canSend = kind != null && (!attaching || _photo != null);
+    final canSend = attaching ? _photo != null : kind != null;
+    final canEditKind = !attaching && widget.existing == null && kind != null;
 
     return AppSheet(
       title: title,
       actions: [
-        if (_kind != null && !attaching)
+        if (canEditKind)
           AppIconButton(
             label: l.actionEdit,
             icon: Icons.edit_outlined,
             onPressed: _busy
                 ? null
                 : () => setState(() {
+                    _useFixedKind = false;
                     _kind = null;
                     _claim.clear();
                     _photo = null;
@@ -808,18 +1135,50 @@ class _ProblemSheetState extends ConsumerState<_ProblemSheet> {
             isLoading: _busy,
             onPressed: canSend ? _send : null,
           ),
+          if (attaching) ...[
+            const SizedBox(height: AppSpace.xs),
+            AppButton(
+              label: l.problemBackToDelivery,
+              variant: AppButtonVariant.secondary,
+              onPressed: _busy ? null : () => Navigator.of(context).pop(),
+            ),
+          ],
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (header != null) ...[header, const SizedBox(height: AppSpace.lg)],
           if (kind == null)
             for (final option in widget.problems.generalKinds)
               _KindRow(
                 kind: option,
                 onTap: () => setState(() => _kind = option),
               ),
-          if (kind != null && !attaching) ...[
+          if (attaching) ...[
+            if (widget.problems.photoKinds.contains(kind)) ...[
+              Text(l.problemPhotoIntro, style: text.bodySmall),
+              AppButton(
+                label: _photo == null
+                    ? l.disputeAddPhoto
+                    : l.requestItemPhotoRemove,
+                icon: _photo == null
+                    ? Icons.add_a_photo_outlined
+                    : Icons.delete_outline,
+                variant: AppButtonVariant.tertiary,
+                onPressed: _busy
+                    ? null
+                    : _photo == null
+                    ? _pick
+                    : () => setState(() {
+                        _photo = null;
+                        _error = null;
+                      }),
+              ),
+              if (_photo != null)
+                Text(l.problemPhotoReady, style: text.bodySmall),
+            ],
+          ] else if (kind != null) ...[
             if (refusal) ...[
               InfoNotice(
                 message: l.problemRefuseBody,
@@ -855,31 +1214,29 @@ class _ProblemSheetState extends ConsumerState<_ProblemSheet> {
               ),
             ],
             const SizedBox(height: AppSpace.md),
-          ],
-          if (widget.problems.photoKinds.contains(kind)) ...[
-            Text(l.problemPhotoIntro, style: text.bodySmall),
-            AppButton(
-              label: _photo == null
-                  ? l.disputeAddPhoto
-                  : l.requestItemPhotoRemove,
-              icon: _photo == null
-                  ? Icons.add_a_photo_outlined
-                  : Icons.delete_outline,
-              variant: AppButtonVariant.tertiary,
-              onPressed: _busy
-                  ? null
-                  : _photo == null
-                  ? _pick
-                  : () => setState(() {
-                      _photo = null;
-                      _error = null;
-                    }),
-            ),
-            if (_photo != null)
-              Text(l.problemPhotoReady, style: text.bodySmall),
-            const SizedBox(height: AppSpace.md),
-          ],
-          if (kind != null && !attaching)
+            if (widget.problems.photoKinds.contains(kind)) ...[
+              Text(l.problemPhotoIntro, style: text.bodySmall),
+              AppButton(
+                label: _photo == null
+                    ? l.disputeAddPhoto
+                    : l.requestItemPhotoRemove,
+                icon: _photo == null
+                    ? Icons.add_a_photo_outlined
+                    : Icons.delete_outline,
+                variant: AppButtonVariant.tertiary,
+                onPressed: _busy
+                    ? null
+                    : _photo == null
+                    ? _pick
+                    : () => setState(() {
+                        _photo = null;
+                        _error = null;
+                      }),
+              ),
+              if (_photo != null)
+                Text(l.problemPhotoReady, style: text.bodySmall),
+              const SizedBox(height: AppSpace.md),
+            ],
             InfoNotice(
               message: noShow
                   ? l.noShowNextBody
@@ -888,6 +1245,7 @@ class _ProblemSheetState extends ConsumerState<_ProblemSheet> {
                   : l.problemNextBody,
               icon: Icons.info_outline_rounded,
             ),
+          ],
         ],
       ),
     );

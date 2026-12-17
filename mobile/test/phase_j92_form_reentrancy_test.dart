@@ -120,9 +120,13 @@ void main() {
       );
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(DisputeOpenScreen)));
+      await tester.ensureVisible(find.text(l.actionSelect));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(l.actionSelect));
       await tester.pumpAndSettle();
       await tester.tap(find.text(l.disputeCategoryNotDelivered));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byType(TextFormField));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byType(TextFormField),

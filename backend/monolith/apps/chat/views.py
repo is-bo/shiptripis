@@ -324,6 +324,8 @@ class ChatThreadsView(APIView):
                 "traveler",
                 "sender__profile_photo",
                 "traveler__profile_photo",
+                "sender__public_profile",
+                "traveler__public_profile",
                 "parcel",
                 "parcel__deliveryrequest",
                 "parcel__deliveryrequest__pickup_place__parent",

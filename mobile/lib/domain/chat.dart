@@ -105,6 +105,7 @@ class ChatThread {
     this.lastMessageAt,
     this.lastMessageRemoved = false,
     this.counterpartyPhoto,
+    this.counterpartyProfileId,
     this.viewerRole,
     this.parcelTitle = '',
     this.parcelCategory = '',
@@ -123,6 +124,7 @@ class ChatThread {
       counterpartyId: readInt(json['counterparty_id']) ?? 0,
       counterpartyName: readText(json['counterparty_name']),
       counterpartyPhoto: PersonPhoto.maybe(json['counterparty_photo']),
+      counterpartyProfileId: readString(json['counterparty_profile_id']),
       viewerRole: readString(json['viewer_role']),
       parcelTitle: readText(parcel?['title']),
       parcelCategory: readText(parcel?['category']),
@@ -147,6 +149,10 @@ class ChatThread {
 
   /// Null when they have none, and when the account is gone.
   final PersonPhoto? counterpartyPhoto;
+
+  /// The other member's public profile id when their profile is visible to
+  /// this viewer; null otherwise.
+  final String? counterpartyProfileId;
 
   /// The viewer's side in this match: `sender` or `traveler`.
   final String? viewerRole;

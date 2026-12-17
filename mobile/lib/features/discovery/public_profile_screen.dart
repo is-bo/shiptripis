@@ -15,13 +15,13 @@ import '../../app/router.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
-import '../../design/components/route.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/public_discovery.dart';
 import '../../l10n/app_localizations.dart';
 import 'discovery_actions.dart';
 import 'discovery_widgets.dart';
+import 'person_screen.dart';
 
 /// The most usual routes a profile can show. The server enforces the same
 /// limit; the client uses it only to stop offering "Add" at the ceiling.
@@ -197,18 +197,19 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                       padding: const EdgeInsets.symmetric(
                         vertical: AppSpace.md,
                       ),
-                      child: InlineRoute(
-                        stops: placeStops([route.origin, route.destination]),
-                        style: text.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                      child: UsualRouteLabel(
+                        route: route,
+                        style: text.titleSmall,
                       ),
                     ),
                   ),
                   AppIconButton(
                     icon: Icons.delete_outline_rounded,
                     label: l.publicRouteRemove(
-                      '${route.origin.label} → ${route.destination.label}',
+                      l.usualRoutePair(
+                        route.origin.label,
+                        route.destination.label,
+                      ),
                     ),
                     onPressed: _busy
                         ? null
@@ -235,7 +236,49 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
           title: l.publicPreviewTitle,
           subtitle: visible ? l.publicPreviewVisible : l.publicPreviewHidden,
         ),
-        ProfileTile(card: profile.card, width: null, onTap: null),
+        if (!visible) ...[
+          InfoNotice(
+            message: l.publicHiddenEffect,
+            icon: Icons.visibility_off_outlined,
+          ),
+          const SizedBox(height: AppSpace.md),
+        ],
+        AppCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              PublicProfileSummary(card: profile.card),
+              Divider(height: 1, color: c.hairline),
+              Padding(
+                padding: const EdgeInsets.all(AppSpace.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l.personUsualRoutes,
+                      style: text.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpace.xs),
+                    if (profile.card.usualRoutes.isEmpty)
+                      Text(
+                        l.profileNoUsualRoutes,
+                        style: text.bodySmall?.copyWith(color: c.textTertiary),
+                      )
+                    else
+                      for (final route in profile.card.usualRoutes)
+                        Padding(
+                          padding: const EdgeInsets.only(top: AppSpace.xs),
+                          child: UsualRouteLabel(route: route),
+                        ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }

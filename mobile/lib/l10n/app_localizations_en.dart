@@ -775,7 +775,7 @@ class LEn extends L {
       'Arrival has to be after departure.';
 
   @override
-  String get journeyNotesLabel => 'Anything senders should know';
+  String get journeyNotesLabel => 'Anything senders should know (optional)';
 
   @override
   String get journeyNotesHint =>
@@ -1291,9 +1291,6 @@ class LEn extends L {
   }
 
   @override
-  String get discoveryNoRatingsYet => 'No ratings yet';
-
-  @override
   String get offerProposeTitle => 'Request to carry';
 
   @override
@@ -1306,7 +1303,7 @@ class LEn extends L {
       'The traveler must confirm the new total first.';
 
   @override
-  String get notificationOfferTotalChanged => 'Review your new total';
+  String get notificationOfferTotalChanged => 'The sender lowered the Boost';
 
   @override
   String get offerAccept => 'Accept';
@@ -1846,16 +1843,16 @@ class LEn extends L {
       'You\'ve added the maximum number of items.';
 
   @override
-  String get disputeResolutionTitle => 'Outcome';
+  String get disputeResolutionTitle => 'Decision';
 
   @override
-  String get disputeResolutionRefunded => 'Refunded to the sender';
+  String get disputeResolutionRefunded => 'Refund decided for the sender';
 
   @override
-  String get disputeResolutionTravelerPaid => 'Paid to the traveler';
+  String get disputeResolutionTravelerPaid => 'Payout decided for the traveler';
 
   @override
-  String get disputeResolutionPartial => 'Split between both sides';
+  String get disputeResolutionPartial => 'Costs split between both sides';
 
   @override
   String get disputeWindowClosedTitle => 'The dispute window has closed';
@@ -1897,7 +1894,7 @@ class LEn extends L {
   String get cancelRefundOnWay => 'Your refund is on the way.';
 
   @override
-  String get ratingTitle => 'How did it go?';
+  String get ratingTitle => 'How was your experience?';
 
   @override
   String get ratingSenderPrompt => 'Rate the traveler';
@@ -1917,7 +1914,7 @@ class LEn extends L {
   String get ratingCommentLabel => 'Anything else? (optional)';
 
   @override
-  String get ratingSubmit => 'Submit rating';
+  String get ratingSubmit => 'Submit review';
 
   @override
   String get ratingSubmitted => 'Thanks for the rating';
@@ -2129,19 +2126,13 @@ class LEn extends L {
   String get profilePassportStamp => 'Wassla · MEMBER';
 
   @override
-  String get profileCompletedDeliveries => 'Completed';
+  String get profileCompletedDeliveries => 'Completed deliveries';
 
   @override
-  String get profileRoles => 'What you do';
-
-  @override
-  String get profileVerification => 'Verification';
+  String get profileVerification => 'Identity verification';
 
   @override
   String get profileRatings => 'Ratings';
-
-  @override
-  String get profilePayments => 'Payments and payouts';
 
   @override
   String get profileNotificationSettings => 'Notifications';
@@ -2667,22 +2658,10 @@ class LEn extends L {
       'Verification is temporarily unavailable. Please try again shortly.';
 
   @override
-  String get notificationOffer => 'Offer update';
-
-  @override
-  String get notificationPayment => 'Payment update';
-
-  @override
   String get notificationChat => 'New message';
 
   @override
-  String get notificationRequest => 'Request update';
-
-  @override
-  String get notificationDelivery => 'Delivery update';
-
-  @override
-  String get notificationOther => 'Update';
+  String get notificationOther => 'Update from Wassla';
 
   @override
   String get chatBlockedPayAction => 'Go to payment';
@@ -2872,9 +2851,6 @@ class LEn extends L {
   @override
   String get discoveryProposeBlocked =>
       'We can\'t work out which part of this journey fits your parcel. Refresh and try again.';
-
-  @override
-  String get discoveryProposalSent => 'Request sent';
 
   @override
   String get discoveryViewOffer => 'View offer';
@@ -3150,30 +3126,30 @@ class LEn extends L {
 
   @override
   String get disputeOutcomeTravelerPaidSender =>
-      'The dispute was resolved in the traveler\'s favour. The payout goes to the traveler.';
+      'Wassla decided in the traveler\'s favour: the payout goes to the traveler.';
 
   @override
   String get disputeOutcomeTravelerPaidTraveler =>
-      'The dispute was resolved in your favour. Your payout goes to you.';
+      'Wassla decided in your favour: the payout goes to you.';
 
   @override
   String get disputeOutcomeRefundedSender =>
-      'The dispute was resolved in your favour. The money is refunded to you.';
+      'Wassla decided in your favour: a refund goes to you.';
 
   @override
   String get disputeOutcomeRefundedTraveler =>
-      'The dispute was resolved in the sender\'s favour. The money is refunded to the sender.';
+      'Wassla decided in the sender\'s favour: a refund goes to the sender.';
 
   @override
   String get disputeOutcomeSplitSender =>
-      'Part of the money is refunded to you and part goes to the traveler.';
+      'Wassla decided a split: part is refunded to you and part goes to the traveler.';
 
   @override
   String get disputeOutcomeSplitTraveler =>
-      'Part of the money goes to you and part is refunded to the sender.';
+      'Wassla decided a split: part goes to you and part is refunded to the sender.';
 
   @override
-  String get disputeAmountsTitle => 'How this was settled';
+  String get disputeAmountsTitle => 'How the money was decided';
 
   @override
   String get disputeAmountsExplainer =>
@@ -3547,15 +3523,6 @@ class LEn extends L {
   String get pushMarketplaceBody => 'Offers, matches, journeys and requests.';
 
   @override
-  String get notificationAccount => 'Verification update';
-
-  @override
-  String get notificationDispute => 'Dispute update';
-
-  @override
-  String get notificationPayout => 'Payout update';
-
-  @override
   String get payoutMethodsTitle => 'Payout methods';
 
   @override
@@ -3852,9 +3819,6 @@ class LEn extends L {
   String payoutRateLabel(String rate) {
     return 'Frozen rate: $rate';
   }
-
-  @override
-  String get payoutHistoryTitle => 'Payout history';
 
   @override
   String get payoutDetailTitle => 'Payout detail';
@@ -4545,11 +4509,11 @@ class LEn extends L {
 
   @override
   String get carrySentBody =>
-      'The sender got one notification that you can carry this. They can look at your trip and propose a delivery. Nothing is reserved.';
+      'We let the sender know. They can ask you to carry it.';
 
   @override
   String get carrySentPartialBody =>
-      'We told the sender. They can change their parcel to fit your trip and then send you an offer.';
+      'We let the sender know. They can change their parcel to fit your trip, then ask you to carry it.';
 
   @override
   String partialPickupMoves(String city, int km) {
@@ -4892,7 +4856,7 @@ class LEn extends L {
       'This is what others would see if you turn it on.';
 
   @override
-  String get notificationRouteAlert => 'New on a route you follow';
+  String get notificationRouteAlert => 'A new listing matches your route alert';
 
   @override
   String get notificationTravelerInterested =>
@@ -4989,7 +4953,7 @@ class LEn extends L {
       'Optional. Leave a box empty to set no limit.';
 
   @override
-  String get routeParcelsLabel => 'Number of parcels';
+  String get routeParcelsLabel => 'Number of parcels (optional)';
 
   @override
   String get routeParcelsInvalid =>
@@ -5002,7 +4966,7 @@ class LEn extends L {
   String get routeHandoverWindowTo => 'Until';
 
   @override
-  String get routeHandoverNoteLabel => 'Note';
+  String get routeHandoverNoteLabel => 'Note (optional)';
 
   @override
   String get routeHandoverNoteHint =>
@@ -5668,14 +5632,15 @@ class LEn extends L {
       'Times on each city\'s clock. Enter the recipient\'s code at delivery to mark it delivered.';
 
   @override
-  String get notificationProgressReported => 'Update from your traveler';
+  String get notificationProgressReported =>
+      'Progress reported by your traveler';
 
   @override
   String get notificationProgressEstimate =>
-      'Your traveler updated the expected time';
+      'Expected time reported by your traveler';
 
   @override
-  String get notificationLegReminder => 'How is your trip going?';
+  String get notificationLegReminder => 'Share your trip progress';
 
   @override
   String get problemsTitle => 'Problems reported';
@@ -5816,13 +5781,10 @@ class LEn extends L {
 
   @override
   String get problemNextBody =>
-      'The other person will be notified. This report does not cancel the delivery or change refunds or payouts. After pickup, use “Open a dispute” when available for a payment review.';
+      'This records the problem for Wassla to review. It does not cancel the delivery or refund anyone by itself.';
 
   @override
   String get problemSendAction => 'Send report';
-
-  @override
-  String get problemSent => 'Report sent. The other person has been told.';
 
   @override
   String get problemReportedByYou => 'Reported by you';
@@ -5904,18 +5866,18 @@ class LEn extends L {
       'If there is a mix-up, tell them in chat. Wassla staff will look at it. Nothing is cancelled or refunded yet.';
 
   @override
-  String get notificationProblemReported =>
-      'A problem was reported on a delivery';
+  String get notificationProblemReported => 'A problem was reported';
 
   @override
-  String get notificationScheduleChangeProposed => 'New times need your answer';
+  String get notificationScheduleChangeProposed =>
+      'New trip times need your answer';
 
   @override
   String get notificationScheduleChangeAnswered =>
       'A sender answered your new times';
 
   @override
-  String get notificationScheduleChangeApplied => 'The times of a trip changed';
+  String get notificationScheduleChangeApplied => 'New trip times applied';
 
   @override
   String get notificationScheduleChangeWithdrawn => 'New times were withdrawn';
@@ -6299,7 +6261,7 @@ class LEn extends L {
   String get offerExpiredActionTraveler => 'Browse parcels';
 
   @override
-  String get notificationOfferReminder => 'A proposal is about to expire';
+  String get notificationOfferReminder => 'A sender is waiting for your answer';
 
   @override
   String get notificationFitsTrip => 'A parcel fits your trip';
@@ -6623,9 +6585,6 @@ class LEn extends L {
 
   @override
   String get accountNameLabel => 'Your name';
-
-  @override
-  String get chatSafetyTitle => 'Safety';
 
   @override
   String get chatSafetySubtitle => 'To report a message, press and hold it.';
@@ -7844,4 +7803,437 @@ class LEn extends L {
   @override
   String get deliveryPayoutAfterProtectionPending =>
       'Paid out after the 48-hour protection period, if no dispute is opened.';
+
+  @override
+  String get chatMenuTitle => 'Conversation options';
+
+  @override
+  String get chatViewDelivery => 'View delivery';
+
+  @override
+  String get chatViewOffer => 'View offer';
+
+  @override
+  String get chatViewProfile => 'View profile';
+
+  @override
+  String get chatReportPersonTitle => 'Report this person';
+
+  @override
+  String get chatGetHelp => 'Get help with this delivery';
+
+  @override
+  String get chatContextCollapse => 'Hide delivery details';
+
+  @override
+  String get chatContextExpand => 'Show delivery details';
+
+  @override
+  String get chatNoPublicProfile =>
+      'This person has not shared a public profile.';
+
+  @override
+  String get chatReportUnavailable =>
+      'There is no message from this person to report yet.';
+
+  @override
+  String get notificationActionNeeded => 'Action needed';
+
+  @override
+  String get notificationOfferCreated => 'A sender asks you to carry a parcel';
+
+  @override
+  String get notificationOfferChanged => 'The offer changed';
+
+  @override
+  String get notificationOfferAccepted => 'Your offer was accepted';
+
+  @override
+  String notificationOfferAcceptedNamed(String name) {
+    return '$name accepted your offer';
+  }
+
+  @override
+  String get notificationOfferDeclined => 'Your request was declined';
+
+  @override
+  String notificationOfferDeclinedNamed(String name) {
+    return '$name declined your request';
+  }
+
+  @override
+  String get notificationOfferWithdrawn => 'The offer was withdrawn';
+
+  @override
+  String get notificationOfferCancelled => 'The offer was cancelled';
+
+  @override
+  String get notificationOfferExpired => 'Proposal expired';
+
+  @override
+  String get notificationOfferBoostChanged => 'The Boost changed';
+
+  @override
+  String notificationOfferReminderNamed(String name) {
+    return '$name is waiting for your answer';
+  }
+
+  @override
+  String get notificationPaymentCaptured => 'Payment confirmed';
+
+  @override
+  String get notificationPaymentReceived => 'The sender paid for the delivery';
+
+  @override
+  String get notificationPaymentRefunded => 'Refund sent';
+
+  @override
+  String get notificationPaymentFailed => 'Payment failed';
+
+  @override
+  String notificationChatFrom(String name) {
+    return 'New message from $name';
+  }
+
+  @override
+  String get notificationParcelCreated => 'Your request is live';
+
+  @override
+  String get notificationParcelCancelled => 'Your request was cancelled';
+
+  @override
+  String get notificationParcelCollected => 'Parcel collected';
+
+  @override
+  String notificationParcelCollectedNamed(String name) {
+    return '$name collected your parcel';
+  }
+
+  @override
+  String get notificationDeliveryComplete => 'Delivery complete';
+
+  @override
+  String get notificationDeliveryCodeReady => 'Delivery code ready';
+
+  @override
+  String get notificationDelivered => 'Your parcel was delivered';
+
+  @override
+  String get notificationDeliveryConfirmed => 'Delivery confirmed';
+
+  @override
+  String get notificationDealUpdated => 'Delivery details updated';
+
+  @override
+  String get notificationDealCancelled => 'Delivery cancelled';
+
+  @override
+  String get notificationDisputeOpened => 'A dispute was opened';
+
+  @override
+  String notificationDisputeOpenedNamed(String name) {
+    return '$name opened a dispute';
+  }
+
+  @override
+  String get notificationDisputeResolved => 'Dispute resolved';
+
+  @override
+  String get notificationPayoutReady => 'Your payout is ready';
+
+  @override
+  String get notificationPayoutSetupNeeded => 'Payout setup needed';
+
+  @override
+  String get notificationPayoutNeedsAttention => 'Your payout needs attention';
+
+  @override
+  String get notificationPayoutProcessing => 'Payout is being processed';
+
+  @override
+  String get notificationPayoutSent => 'Payout sent';
+
+  @override
+  String get notificationPayoutPaid => 'Payout paid';
+
+  @override
+  String get notificationPayoutReturned => 'Payout returned';
+
+  @override
+  String get notificationPayoutMethodReady => 'Payout method ready';
+
+  @override
+  String get notificationPayoutMethodNeedsAttention =>
+      'Payout method needs attention';
+
+  @override
+  String get notificationPayoutUpdated => 'Payout updated';
+
+  @override
+  String notificationProgressReportedNamed(String name) {
+    return '$name reported progress';
+  }
+
+  @override
+  String notificationProgressEstimateNamed(String name) {
+    return '$name reported a new expected time';
+  }
+
+  @override
+  String notificationProblemReportedNamed(String name) {
+    return '$name reported a problem';
+  }
+
+  @override
+  String get notificationKycApproved => 'Identity verified';
+
+  @override
+  String get notificationKycRejected => 'Identity check needs attention';
+
+  @override
+  String get notificationKycResubmit => 'A new ID upload is needed';
+
+  @override
+  String get notificationKycUpdated => 'Identity check updated';
+
+  @override
+  String get notificationTicketUpdated => 'Ticket updated';
+
+  @override
+  String get profileTrustIdentity => 'Trust and identity';
+
+  @override
+  String get profileMoney => 'Money';
+
+  @override
+  String get profilePreferences => 'Preferences';
+
+  @override
+  String get profileHelpAccount => 'Help and account';
+
+  @override
+  String get profileViewPublicProfile => 'View my public profile';
+
+  @override
+  String get profileNoReviewsYet => 'No reviews yet';
+
+  @override
+  String get profileRatingsAndReviews => 'My ratings and reviews';
+
+  @override
+  String get profileEarnings => 'Earnings and payouts';
+
+  @override
+  String get profilePublicAndRoutes => 'Public profile and usual routes';
+
+  @override
+  String get identityNotVerified => 'Identity not verified';
+
+  @override
+  String usualRoutePair(String origin, String destination) {
+    return '$origin ↔ $destination';
+  }
+
+  @override
+  String get publicHiddenEffect =>
+      'While your profile is off, people cannot find you in discovery, open your public profile, or follow your routes. Deliveries you are part of are not affected.';
+
+  @override
+  String get earningsTitle => 'Earnings';
+
+  @override
+  String get earningsOverviewTitle => 'Earnings overview';
+
+  @override
+  String get earningsPaidOut => 'Paid out';
+
+  @override
+  String get earningsInProtection => 'In protection';
+
+  @override
+  String get earningsAwaitingPayout => 'Awaiting payout';
+
+  @override
+  String get earningsHeld => 'Held';
+
+  @override
+  String get earningsExpected => 'Expected';
+
+  @override
+  String get earningsExpectedNote => 'Not yet earned';
+
+  @override
+  String get ratingScreenTitle => 'Review';
+
+  @override
+  String get ratingMaybeLater => 'Maybe later';
+
+  @override
+  String get ratingReviewSubmitted => 'Review submitted';
+
+  @override
+  String get ratingSubmittedBlindBody =>
+      'Thank you. It becomes visible when the other person has reviewed too or the review window closes.';
+
+  @override
+  String get findTravelersRouteFixedShort => 'Route fixed';
+
+  @override
+  String findTravelersAskSent(String name, String deadline) {
+    return 'Request sent · Waiting for $name to answer by $deadline';
+  }
+
+  @override
+  String findTravelersAskSentNoDeadline(String name) {
+    return 'Request sent · Waiting for $name to answer';
+  }
+
+  @override
+  String get tripPublishChecklistTitle => 'Finish your trip';
+
+  @override
+  String get tripPublishChecklistBody =>
+      'Your trip is saved. Complete these steps, then publish it.';
+
+  @override
+  String get tripPublishTripDetails => 'Trip details';
+
+  @override
+  String get tripPublishDone => 'Done';
+
+  @override
+  String get tripPublishIdentityCheck => 'Identity check';
+
+  @override
+  String get tripPublishTicketAction => 'Open ticket';
+
+  @override
+  String get tripPublishedTitle => 'Your trip is published';
+
+  @override
+  String get tripPublishedBody =>
+      'Senders on this route can now find you and ask you to carry their parcel.';
+
+  @override
+  String get tripPublishedManage => 'Manage my trip';
+
+  @override
+  String get deliveryHelpWhatHappened => 'What happened?';
+
+  @override
+  String get deliveryHelpHandover => 'Handover problem';
+
+  @override
+  String get deliveryHelpParcel => 'Parcel problem';
+
+  @override
+  String get deliveryHelpTravel => 'Travel problem';
+
+  @override
+  String get deliveryHelpPayment => 'Payment or refund';
+
+  @override
+  String get deliveryHelpUnsafe => 'Unsafe behaviour';
+
+  @override
+  String get deliveryHelpOther => 'Something else';
+
+  @override
+  String get deliveryHelpReportPerson => 'Report this person';
+
+  @override
+  String get deliveryHelpNothing =>
+      'There is nothing to report on this delivery right now.';
+
+  @override
+  String get deliveryHelpOtherProblem => 'Describe another problem';
+
+  @override
+  String get problemReportedTitle => 'Problem reported';
+
+  @override
+  String get problemReportedBody => 'Your report has been received.';
+
+  @override
+  String get problemStatusLabel => 'Status';
+
+  @override
+  String get problemConfirmationNote =>
+      'You can follow this report on the delivery.';
+
+  @override
+  String get problemBackToDelivery => 'Back to the delivery';
+
+  @override
+  String get disputeOpenWhy =>
+      'Use a dispute for a formal review of a delivery problem: a missing, damaged or wrong parcel, a late delivery, a no-show, or a payment issue.';
+
+  @override
+  String get disputeOpenRequired =>
+      'You need to choose what happened and describe it. You can add photos or notes as evidence once the case is open.';
+
+  @override
+  String get disputeOpenNoGuarantee =>
+      'Opening a dispute does not guarantee a refund. Wassla decides after reviewing both sides.';
+
+  @override
+  String disputeOpenDeadlineHint(String deadline) {
+    return 'You can open a dispute until $deadline.';
+  }
+
+  @override
+  String get disputeCaseReference => 'Case reference';
+
+  @override
+  String get disputeViewDelivery => 'View delivery';
+
+  @override
+  String get disputeWhatHappensNext => 'What happens next';
+
+  @override
+  String get disputeNextOpen =>
+      'Wassla has received this dispute. It has not been reviewed yet.';
+
+  @override
+  String get disputeNextAwaitingEvidence =>
+      'Wassla needs more information. Add a note or photo evidence below.';
+
+  @override
+  String get disputeNextUnderReview =>
+      'Wassla is reviewing the information from both sides.';
+
+  @override
+  String get disputeNextResolved =>
+      'Wassla has made a decision. See the decision and amounts below.';
+
+  @override
+  String get disputeNextClosed => 'This dispute is closed.';
+
+  @override
+  String get disputeNextUnknown => 'There is no new update yet.';
+
+  @override
+  String get disputeRequiredActions => 'Required actions';
+
+  @override
+  String get disputeActionAddEvidence =>
+      'Add the information Wassla asked for below.';
+
+  @override
+  String get disputeNoActionNeeded => 'No action is needed from you right now.';
+
+  @override
+  String get disputeDecidedTitle => 'Decision made';
+
+  @override
+  String get disputeDecisionNotReceipt =>
+      'This is Wassla\'s decision. It does not confirm that the money has already reached you; check your payment method for its status.';
+
+  @override
+  String get disputeNotAllowedReportHint =>
+      'You can still report a problem to Wassla or contact support.';
+
+  @override
+  String get disputeExistingBody =>
+      'You already have a dispute on this delivery.';
 }

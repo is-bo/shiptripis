@@ -4,6 +4,9 @@
 /// outlives the delivery: a completed or cancelled deal stays readable. Whether
 /// the composer opens is a *separate* server answer, `can_send`, and this list
 /// shows both facts rather than collapsing them into one.
+///
+/// Every row carries the parcel, route and perspective it belongs to, and two
+/// conversations with the same person for two parcels stay two rows.
 library;
 
 import 'package:flutter/material.dart';
@@ -74,12 +77,20 @@ class ChatListScreen extends ConsumerWidget {
               );
             }
 
+            // The server lists recent first; unread conversations move ahead
+            // of read ones without losing that order inside each group.
+            final ordered = [
+              ...all.where((thread) => thread.hasUnread),
+              ...all.where((thread) => !thread.hasUnread),
+            ];
+
             return ListView.separated(
               padding: AppScrollPadding.page(context),
-              itemCount: all.length,
+              itemCount: ordered.length,
               separatorBuilder: (context, _) =>
                   Divider(height: 1, color: context.colors.hairline),
-              itemBuilder: (context, index) => _ThreadRow(thread: all[index]),
+              itemBuilder: (context, index) =>
+                  _ThreadRow(thread: ordered[index]),
             );
           },
         ),
@@ -104,6 +115,9 @@ class _ThreadRow extends StatelessWidget {
     final preview = thread.lastMessageRemoved
         ? l.chatMessageRemoved
         : thread.lastMessage;
+    final sending = chatIsSending(thread.viewerRole);
+    final parcelName = chatParcelName(l, thread);
+    final routeStyle = text.bodySmall?.copyWith(color: c.textSecondary);
 
     return Semantics(
       button: true,
@@ -154,13 +168,33 @@ class _ThreadRow extends StatelessWidget {
                           ],
                         ],
                       ),
+                      if (sending != null) ...[
+                        const SizedBox(height: AppSpace.xs),
+                        ChatPerspectiveTag(sending: sending),
+                      ],
                       const SizedBox(height: AppSpace.xs),
                       Text(
-                        thread.route,
-                        style: text.bodySmall?.copyWith(color: c.textTertiary),
+                        parcelName,
+                        style: text.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
+                      if (chatHasRoute(
+                        thread.pickupCity,
+                        thread.deliveryCity,
+                        thread.route,
+                      )) ...[
+                        const SizedBox(height: 2),
+                        ChatRoute(
+                          pickupCity: thread.pickupCity,
+                          deliveryCity: thread.deliveryCity,
+                          fallback: thread.route,
+                          style: routeStyle,
+                          arrowColor: c.textTertiary,
+                        ),
+                      ],
                       if (preview != null && preview.isNotEmpty) ...[
                         const SizedBox(height: AppSpace.xs),
                         Text(

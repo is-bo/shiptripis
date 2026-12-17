@@ -316,6 +316,13 @@ No new ranking effect was invented.
 
 ## 9. What the Sender sees, and what they do not
 
+### Request identity — envelope only
+
+`request.title` and `request.category` identify the sender's parcel for the
+Find Travelers header (phase 4, UX redesign). They are the sender's own parcel
+fields and were already shown to them on the request screen; no candidate row
+repeats them.
+
 ### Request reward — envelope only
 
 `request.chosen_reward_eur_cents`, `boost_eur_cents` and

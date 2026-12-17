@@ -1,5 +1,13 @@
 # Waçla V1 Implementation Status
 
+## Mobile UX redesign, phase 4: messages, notifications, profile, discovery and problems (2026-12-17)
+
+Messages and notifications name the parcel, the route and the other person. The profile is one hub
+with trust, money and settings; earnings are split per currency with what is still expected. Finding
+a traveler keeps the parcel on top and stays on the list after asking. A new trip walks through its
+publication checklist. Every delivery screen has one "Having a problem?" sheet. See the
+[phase record](PHASE_UX_REDESIGN.md).
+
 ## Mobile UX redesign, phase 3: fixed-price offers, payments and handovers (2026-12-17)
 
 A traveler sees one request with what they earn and Accept or Decline; the sender sees what they paid

@@ -1,6 +1,7 @@
-/// The pre-Phase-5 passport concept restored with current V1 account facts.
+/// The profile overview uses current V1 account facts.
 library;
 
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/app/app_state.dart';
@@ -80,7 +81,7 @@ void main() {
     expect(container.read(completedDealsCountProvider).requireValue, 47);
   });
 
-  testWidgets('populated passport uses current authoritative facts', (
+  testWidgets('populated overview uses current authoritative facts', (
     tester,
   ) async {
     final container = _container(
@@ -97,16 +98,23 @@ void main() {
 
     expect(find.text('WASSLA · MEMBER'), findsOneWidget);
     expect(find.text('Amina Bouzid'), findsOneWidget);
-    expect(find.text('amina@example.com'), findsOneWidget);
-    expect(find.text('Sending · Traveling'), findsOneWidget);
+    expect(find.text('Identity verified'), findsOneWidget);
+    expect(find.text('4.5'), findsOneWidget);
+    expect(find.byIcon(Icons.star_rounded), findsOneWidget);
+    expect(find.text('2 reviews'), findsOneWidget);
+    expect(find.text('COMPLETED DELIVERIES'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
-    expect(find.text('4.5 ★'), findsOneWidget);
-    expect(find.textContaining('Français'), findsOneWidget);
-    expect(find.textContaining('With Wassla since'), findsOneWidget);
+    expect(find.text('View my public profile'), findsOneWidget);
+    expect(find.text('Trust and identity'), findsOneWidget);
+    expect(find.text('Money'), findsOneWidget);
+    expect(find.text('Preferences'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Help and account'), 240);
+    expect(find.text('Help and account'), findsOneWidget);
+    expect(find.text('Email verified'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('partially populated passport remains explicit and stable', (
+  testWidgets('partially populated overview remains explicit and stable', (
     tester,
   ) async {
     final container = _container(
@@ -129,7 +137,8 @@ void main() {
 
     expect(find.text('amina@example.com'), findsWidgets);
     expect(find.text('Not started'), findsWidgets);
-    expect(find.text('No ratings yet'), findsOneWidget);
+    expect(find.text('Start identity check'), findsOneWidget);
+    expect(find.text('No reviews yet'), findsOneWidget);
     expect(find.textContaining('With Wassla since'), findsNothing);
     expect(tester.takeException(), isNull);
   });

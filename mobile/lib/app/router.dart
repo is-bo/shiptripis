@@ -1069,10 +1069,12 @@ extension AppNavigation on BuildContext {
     queryParameters: {'leg': '$legId', 'ask': kind.wire},
   );
 
-  void openLegProof(int journeyId, int legId) => pushNamed(
-    Routes.legProof,
-    pathParameters: {'id': '$journeyId', 'legId': '$legId'},
-  );
+  Future<void> openLegProof(int journeyId, int legId) async {
+    await pushNamed(
+      Routes.legProof,
+      pathParameters: {'id': '$journeyId', 'legId': '$legId'},
+    );
+  }
 
   void openNegotiation(int matchId) =>
       pushNamed(Routes.negotiation, pathParameters: {'id': '$matchId'});

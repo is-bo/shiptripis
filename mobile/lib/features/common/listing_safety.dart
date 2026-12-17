@@ -57,6 +57,59 @@ String _listingReportTitle(L l, ListingKind kind) => switch (kind) {
   ListingKind.request => l.listingReportRequestTitle,
 };
 
+/// The shared report sheet for a person or listing. Used by the listing menu
+/// and by the delivery help sheet's unsafe-behaviour option, so one moderation
+/// reason set and one confirmation serve both.
+Future<void> showListingReportSheet(
+  BuildContext context, {
+  required ListingTarget target,
+  required String name,
+  required ListingSafetyRepository repository,
+  VoidCallback? onBlocked,
+}) async {
+  final l = L.of(context);
+  var blocked = false;
+  final sent = await showAppSheet<bool>(
+    context,
+    builder: (sheetContext) {
+      final sheetL = L.of(sheetContext);
+      return ReportSheet<ListingReportReason>(
+        title: _listingReportTitle(sheetL, target.kind),
+        subtitle: sheetL.listingReportSubtitle,
+        reasons: [
+          for (final reason in ListingReportReason.values)
+            ReportOption(
+              value: reason,
+              label: listingReportReasonLabel(sheetL, reason),
+            ),
+        ],
+        canBlock: true,
+        alsoBlockTitle: sheetL.chatReportAlsoBlock,
+        alsoBlockDetail: sheetL.listingReportAlsoBlockDetail,
+        failureMessage: listingFailureMessage,
+        onSubmit: (reason, note, alsoBlock) async {
+          await repository.report(
+            target: target,
+            reason: reason.code,
+            note: note,
+          );
+          if (alsoBlock) {
+            await repository.block(target);
+            blocked = true;
+          }
+        },
+      );
+    },
+  );
+  if (!context.mounted) return;
+  if (blocked) {
+    AppSnack.success(context, l.chatBlockDone);
+    onBlocked?.call();
+  } else if (sent == true) {
+    AppSnack.success(context, l.chatReportSent);
+  }
+}
+
 /// Whether [journeyId] is one of the viewer's own trips. That content is never
 /// reportable: the server refuses it too, but the menu must not offer it.
 bool isOwnJourney(WidgetRef ref, int journeyId) =>
@@ -131,41 +184,13 @@ class ListingSafetyMenu extends ConsumerWidget {
   }
 
   Future<void> _report(BuildContext context, WidgetRef ref) async {
-    final l = L.of(context);
-    final repo = ref.read(listingSafetyRepositoryProvider);
-    var blocked = false;
-    final sent = await showAppSheet<bool>(
+    await showListingReportSheet(
       context,
-      builder: (_) => ReportSheet<ListingReportReason>(
-        title: _listingReportTitle(l, target.kind),
-        subtitle: l.listingReportSubtitle,
-        reasons: [
-          for (final reason in ListingReportReason.values)
-            ReportOption(
-              value: reason,
-              label: listingReportReasonLabel(l, reason),
-            ),
-        ],
-        canBlock: true,
-        alsoBlockTitle: l.chatReportAlsoBlock,
-        alsoBlockDetail: l.listingReportAlsoBlockDetail,
-        failureMessage: listingFailureMessage,
-        onSubmit: (reason, note, alsoBlock) async {
-          await repo.report(target: target, reason: reason.code, note: note);
-          if (alsoBlock) {
-            await repo.block(target);
-            blocked = true;
-          }
-        },
-      ),
+      target: target,
+      name: name,
+      repository: ref.read(listingSafetyRepositoryProvider),
+      onBlocked: () => _afterBlock(context, ref),
     );
-    if (!context.mounted) return;
-    if (blocked) {
-      AppSnack.success(context, l.chatBlockDone);
-      _afterBlock(context, ref);
-    } else if (sent == true) {
-      AppSnack.success(context, l.chatReportSent);
-    }
   }
 
   Future<void> _block(BuildContext context, WidgetRef ref) async {

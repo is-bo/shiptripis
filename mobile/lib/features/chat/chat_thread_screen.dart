@@ -36,6 +36,7 @@ import '../../app/app_state.dart';
 import '../../app/router.dart';
 import '../../core/format/locale_formats.dart';
 import '../../core/session/session.dart';
+import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
@@ -44,11 +45,25 @@ import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/chat.dart';
+import '../../domain/deal.dart';
+import '../../domain/public_discovery.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/formatters.dart';
+import '../common/listing_safety.dart';
+import '../common/next_step.dart';
 import '../common/report_sheet.dart';
+import '../problems/problem_widgets.dart';
 import 'chat_copy.dart';
 import 'chat_thread_controller.dart';
+
+enum _ChatMenuAction {
+  viewDelivery,
+  viewProfile,
+  reportPerson,
+  block,
+  unblock,
+  getHelp,
+}
 
 class ChatThreadScreen extends ConsumerStatefulWidget {
   const ChatThreadScreen({required this.matchId, this.dealId, super.key});
@@ -64,6 +79,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
   final _composer = TextEditingController();
   final _scroll = ScrollController();
   bool _loadingOlderFromScroll = false;
+  bool _contextOpen = true;
 
   @override
   void initState() {
@@ -119,32 +135,185 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
     }
   }
 
-  Future<void> _openMenu(ChatThreadController controller) async {
+  Future<void> _openMenu(
+    ChatThreadController controller,
+    ChatThread? thread,
+  ) async {
     final l = L.of(context);
+    final dealId = widget.dealId ?? thread?.dealId;
     final blockedByMe = controller.eligibility?.blockedByMe ?? false;
-    final choice = await showAppSheet<bool>(
+    final offersSafety =
+        controller.eligibility?.canReadHistory == true &&
+        thread?.counterpartyDeleted != true;
+    final profileId = offersSafety ? thread?.counterpartyProfileId : null;
+    final reportableMessage = _lastReportableMessage(controller);
+    final canReport =
+        offersSafety && (profileId != null || reportableMessage != null);
+    final options = <AppSheetOption<_ChatMenuAction>>[
+      AppSheetOption(
+        value: _ChatMenuAction.viewDelivery,
+        label: dealId != null ? l.chatViewDelivery : l.chatViewOffer,
+        icon: Icons.inventory_2_outlined,
+      ),
+      if (thread != null)
+        AppSheetOption(
+          value: _ChatMenuAction.viewProfile,
+          label: l.chatViewProfile,
+          detail: profileId == null ? l.chatNoPublicProfile : null,
+          icon: Icons.person_outline_rounded,
+          enabled: profileId != null,
+        ),
+      if (offersSafety)
+        AppSheetOption(
+          value: _ChatMenuAction.reportPerson,
+          label: l.chatReportPersonTitle,
+          detail: canReport ? null : l.chatReportUnavailable,
+          icon: Icons.flag_outlined,
+          enabled: canReport,
+        ),
+      if (offersSafety)
+        AppSheetOption(
+          value: blockedByMe ? _ChatMenuAction.unblock : _ChatMenuAction.block,
+          label: blockedByMe ? l.chatUnblockAction : l.chatBlockAction,
+          detail: blockedByMe
+              ? l.chatUnblockActionDetail
+              : l.chatBlockActionDetail,
+          icon: blockedByMe ? Icons.lock_open_rounded : Icons.block_rounded,
+        ),
+      if (dealId != null)
+        AppSheetOption(
+          value: _ChatMenuAction.getHelp,
+          label: l.chatGetHelp,
+          icon: Icons.support_agent_rounded,
+        ),
+    ];
+    final choice = await showAppSheet<_ChatMenuAction>(
       context,
-      builder: (_) => AppChoiceSheet<bool>(
-        title: l.chatSafetyTitle,
+      builder: (_) => AppChoiceSheet<_ChatMenuAction>(
+        title: l.chatMenuTitle,
         subtitle: l.chatSafetySubtitle,
         selected: null,
-        options: [
-          AppSheetOption(
-            value: !blockedByMe,
-            label: blockedByMe ? l.chatUnblockAction : l.chatBlockAction,
-            detail: blockedByMe
-                ? l.chatUnblockActionDetail
-                : l.chatBlockActionDetail,
-            icon: blockedByMe ? Icons.lock_open_rounded : Icons.block_rounded,
-          ),
-        ],
+        options: options,
       ),
     );
     if (!mounted || choice == null) return;
-    if (choice) {
-      await _block(controller);
-    } else {
-      await _unblock(controller);
+    switch (choice) {
+      case _ChatMenuAction.viewDelivery:
+        if (dealId != null) {
+          context.openDeal(dealId);
+        } else {
+          context.openNegotiation(widget.matchId);
+        }
+      case _ChatMenuAction.viewProfile:
+        if (profileId != null) context.openPerson(profileId);
+      case _ChatMenuAction.reportPerson:
+        await _reportPerson(
+          controller,
+          profileId: profileId,
+          message: reportableMessage,
+          offersSafety: offersSafety,
+        );
+      case _ChatMenuAction.block:
+        await _block(controller);
+      case _ChatMenuAction.unblock:
+        await _unblock(controller);
+      case _ChatMenuAction.getHelp:
+        if (dealId != null) await _openHelp(dealId);
+    }
+  }
+
+  ChatMessage? _lastReportableMessage(ChatThreadController controller) {
+    final viewerId = controller.accountId;
+    if (viewerId == null) return null;
+    for (final message in controller.messages.reversed) {
+      if (message.senderId != viewerId && !message.removed) return message;
+    }
+    return null;
+  }
+
+  Future<void> _reportPerson(
+    ChatThreadController controller, {
+    required String? profileId,
+    required ChatMessage? message,
+    required bool offersSafety,
+  }) async {
+    final l = L.of(context);
+    final canBlock =
+        offersSafety && !(controller.eligibility?.blockedByMe ?? false);
+    if (profileId != null) {
+      final sent = await showAppSheet<bool>(
+        context,
+        builder: (_) => ReportSheet<String>(
+          title: l.chatReportPersonTitle,
+          subtitle: l.listingReportSubtitle,
+          reasons: [
+            for (final reason in ListingReportReason.values)
+              ReportOption(
+                value: reason.code,
+                label: listingReportReasonLabel(l, reason),
+              ),
+          ],
+          canBlock: canBlock,
+          alsoBlockTitle: l.chatReportAlsoBlock,
+          alsoBlockDetail: l.listingReportAlsoBlockDetail,
+          failureMessage: listingFailureMessage,
+          onSubmit: (reason, note, alsoBlock) async {
+            await ref
+                .read(listingSafetyRepositoryProvider)
+                .report(
+                  target: ListingTarget.profile(profileId),
+                  reason: reason,
+                  note: note,
+                );
+            if (alsoBlock) await controller.block();
+          },
+        ),
+      );
+      if (mounted && sent == true) AppSnack.success(context, l.chatReportSent);
+      return;
+    }
+    if (message == null) return;
+    final sent = await showAppSheet<bool>(
+      context,
+      builder: (_) => ReportSheet<ChatReportReason>(
+        title: l.chatReportPersonTitle,
+        subtitle: l.chatReportSubtitle,
+        reasons: [
+          for (final reason in ChatReportReason.values)
+            ReportOption(
+              value: reason,
+              label: chatReportReasonLabel(l, reason),
+            ),
+        ],
+        canBlock: canBlock,
+        alsoBlockTitle: l.chatReportAlsoBlock,
+        alsoBlockDetail: l.chatReportAlsoBlockDetail,
+        onSubmit: (reason, note, alsoBlock) => controller.report(
+          message,
+          reason: reason,
+          note: note,
+          alsoBlock: alsoBlock,
+        ),
+      ),
+    );
+    if (mounted && sent == true) AppSnack.success(context, l.chatReportSent);
+  }
+
+  Future<void> _openHelp(int dealId) async {
+    final deal = ref
+        .read(currentDealsProvider)
+        .value
+        ?.where((d) => d.id == dealId)
+        .firstOrNull;
+    if (deal != null) return showDeliveryHelp(context, deal);
+    try {
+      final problems = await ref
+          .read(problemRepositoryProvider)
+          .forDeal(dealId);
+      if (!mounted) return;
+      await showProblemSheet(context, problems: problems);
+    } on Object catch (error) {
+      if (mounted) AppSnack.failure(context, error);
     }
   }
 
@@ -271,11 +440,31 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
     final offersSafety =
         eligibility?.canReadHistory == true &&
         thread?.counterpartyDeleted != true;
+    final profileId = offersSafety ? thread?.counterpartyProfileId : null;
+    final currentDeal = dealId == null
+        ? null
+        : (ref.watch(currentDealsProvider).value ?? const <Deal>[])
+              .where((deal) => deal.id == dealId)
+              .firstOrNull;
+    final step = currentDeal != null && account != null
+        ? dealNextStep(currentDeal, account.id)
+        : null;
+    final situation = currentDeal == null || step == null
+        ? null
+        : dealSituation(l, currentDeal, step);
+    final sending = chatIsSending(thread?.viewerRole) ?? step?.isSending;
+    final showMenu = thread != null || eligibility?.canReadHistory == true;
+    void openDelivery() {
+      if (dealId != null) {
+        context.openDeal(dealId);
+      } else {
+        context.openNegotiation(widget.matchId);
+      }
+    }
 
     return AppScaffold(
       topBar: AppTopBar(
         title: thread == null ? l.chatTitle : chatCounterpartyName(l, thread),
-        subtitle: thread?.route,
         // No avatar while the thread row is unknown: nothing to draw yet.
         titleLeading: thread == null
             ? null
@@ -285,24 +474,32 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                 photo: chatCounterpartyPhoto(thread),
                 size: 32,
               ),
+        onTitleTap: profileId == null
+            ? null
+            : () => context.openPerson(profileId),
+        titleTapHint: l.chatViewProfile,
         showBack: true,
         actions: [
-          if (thread?.dealId != null)
-            AppIconButton(
-              icon: Icons.inventory_2_outlined,
-              label: l.deliveriesTitle,
-              onPressed: () => context.openDeal(thread!.dealId!),
-            ),
-          if (offersSafety)
+          if (showMenu)
             AppIconButton(
               icon: Icons.more_vert_rounded,
-              label: l.chatSafetyTitle,
-              onPressed: () => _openMenu(controller),
+              label: l.chatMenuTitle,
+              onPressed: () => _openMenu(controller, thread),
             ),
         ],
       ),
       body: Column(
         children: [
+          if (thread != null)
+            _ContextStrip(
+              thread: thread,
+              sending: sending,
+              situation: situation,
+              open: _contextOpen,
+              onToggle: () => setState(() => _contextOpen = !_contextOpen),
+              openLabel: dealId != null ? l.chatViewDelivery : l.chatViewOffer,
+              onOpen: openDelivery,
+            ),
           Expanded(
             child: Builder(
               builder: (context) {
@@ -402,6 +599,127 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
               sending: controller.isSending,
               onSend: _send,
             ),
+    );
+  }
+}
+
+/// The compact parcel context under the conversation header: which parcel,
+/// where it goes, the viewer's side, the delivery's next step and a direct way
+/// to open it. Collapsible so a long conversation keeps its room.
+class _ContextStrip extends StatelessWidget {
+  const _ContextStrip({
+    required this.thread,
+    required this.sending,
+    required this.situation,
+    required this.open,
+    required this.onToggle,
+    required this.openLabel,
+    required this.onOpen,
+  });
+
+  final ChatThread thread;
+  final bool? sending;
+  final String? situation;
+  final bool open;
+  final VoidCallback onToggle;
+  final String openLabel;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final routeStyle = text.bodySmall?.copyWith(color: c.textSecondary);
+    final hasRoute = chatHasRoute(
+      thread.pickupCity,
+      thread.deliveryCity,
+      thread.route,
+    );
+
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surface,
+        border: Border(bottom: BorderSide(color: c.hairline)),
+      ),
+      padding: const EdgeInsetsDirectional.only(
+        start: AppSpace.gutter,
+        end: AppSpace.xs,
+        bottom: AppSpace.xs,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(end: AppSpace.sm),
+                  child: Text(
+                    chatParcelName(l, thread),
+                    style: text.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+              AppIconButton(
+                icon: open
+                    ? Icons.expand_less_rounded
+                    : Icons.expand_more_rounded,
+                label: open ? l.chatContextCollapse : l.chatContextExpand,
+                onPressed: onToggle,
+              ),
+            ],
+          ),
+          if (open)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(
+                end: AppSpace.sm,
+                bottom: AppSpace.xs,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: AppSpace.md,
+                    runSpacing: AppSpace.xs,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (sending != null)
+                        ChatPerspectiveTag(sending: sending!),
+                      if (hasRoute)
+                        ChatRoute(
+                          pickupCity: thread.pickupCity,
+                          deliveryCity: thread.deliveryCity,
+                          fallback: thread.route,
+                          style: routeStyle,
+                          arrowColor: c.textTertiary,
+                        ),
+                    ],
+                  ),
+                  if (situation != null) ...[
+                    const SizedBox(height: AppSpace.xs),
+                    Text(
+                      situation!,
+                      style: text.bodySmall?.copyWith(color: c.textSecondary),
+                    ),
+                  ],
+                  const SizedBox(height: AppSpace.xs),
+                  AppButton(
+                    label: openLabel,
+                    icon: Icons.local_shipping_outlined,
+                    variant: AppButtonVariant.tertiary,
+                    expand: false,
+                    onPressed: onOpen,
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
