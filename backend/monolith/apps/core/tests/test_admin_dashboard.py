@@ -204,8 +204,7 @@ class PolicyReadingTests(TestCase):
             commission_rate_bps=self.revision.commission_rate_bps,
         )
         assert self._value(rows, "Commission") == "25.00% (2,500 bps)"
-        assert self._value(rows, "Posting deposit floor") == "€3.00"
-        assert self._value(rows, "Posting deposit ceiling") == "€7.00"
+        assert self._value(rows, "Pricing floor per delivery") == "€7.00"
 
     def test_every_row_names_a_key_that_exists_in_the_document(self):
         """A reading that silently reads nothing is worse than no reading."""

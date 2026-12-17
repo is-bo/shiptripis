@@ -105,21 +105,6 @@ def policy_rows(
     rows: list[PolicyRow] = [
         PolicyRow("Commission", _percent(commission_rate_bps), "commission_rate_bps"),
         PolicyRow(
-            "Posting deposit",
-            _percent(_dig(policy, "payments.posting_deposit.percent_bps")),
-            "payments.posting_deposit.percent_bps",
-        ),
-        PolicyRow(
-            "Posting deposit floor",
-            _money(_dig(policy, "payments.posting_deposit.min_eur_cents")),
-            "payments.posting_deposit.min_eur_cents",
-        ),
-        PolicyRow(
-            "Posting deposit ceiling",
-            _money(_dig(policy, "payments.posting_deposit.max_eur_cents")),
-            "payments.posting_deposit.max_eur_cents",
-        ),
-        PolicyRow(
             "Pricing floor per delivery",
             _money(_dig(policy, "pricing.global_floor_cents")),
             "pricing.global_floor_cents",
@@ -197,11 +182,6 @@ def policy_rows(
             "Largest boost",
             _money(_dig(policy, "boost.maximum_intent_eur_cents")),
             "boost.maximum_intent_eur_cents",
-        ),
-        PolicyRow(
-            "Smallest sender-chosen deposit",
-            _money(_dig(policy, "payments.posting_deposit.chosen_min_eur_cents")),
-            "payments.posting_deposit.chosen_min_eur_cents",
         ),
     ]
 

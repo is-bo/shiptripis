@@ -342,27 +342,7 @@ class PricingSettingsForm(ConsoleForm):
         max_digits=5,
         decimal_places=2,
         label="Wassla commission (%)",
-        help_text="Added on top of the Traveler reward for future offers.",
-    )
-    deposit_percent = forms.DecimalField(
-        min_value=Decimal("0"),
-        max_value=Decimal("100"),
-        max_digits=5,
-        decimal_places=2,
-        label="Posting deposit (%)",
-        help_text="Percentage of the recommended Sender total, clamped to the minimum and maximum below.",
-    )
-    deposit_min_eur = forms.DecimalField(
-        min_value=Decimal("0"),
-        max_digits=8,
-        decimal_places=2,
-        label="Minimum posting deposit (€)",
-    )
-    deposit_max_eur = forms.DecimalField(
-        min_value=Decimal("0"),
-        max_digits=8,
-        decimal_places=2,
-        label="Maximum posting deposit (€)",
+        help_text="Added on top of the Traveler reward for requests posted from now on.",
     )
     global_floor_eur = forms.DecimalField(
         min_value=Decimal("0.01"),
@@ -390,7 +370,11 @@ class PricingSettingsForm(ConsoleForm):
         max_value=Decimal("500"),
         max_digits=6,
         decimal_places=2,
-        label="Recommendation multiplier (%)",
+        label="Fixed price multiplier (%)",
+        help_text=(
+            "The fixed price a Sender pays is Wassla's minimum for the parcel "
+            "times this percentage, plus any urgency surcharge."
+        ),
     )
     reason = forms.CharField(
         max_length=500,
@@ -401,29 +385,10 @@ class PricingSettingsForm(ConsoleForm):
         label="Create and activate a new settings version for future pricing."
     )
 
-    def clean(self):
-        cleaned = super().clean()
-        minimum = cleaned.get("deposit_min_eur")
-        maximum = cleaned.get("deposit_max_eur")
-        if minimum is not None and maximum is not None and minimum > maximum:
-            self.add_error(
-                "deposit_max_eur", "The maximum must be at least the minimum."
-            )
-        return cleaned
-
     def scaled_values(self) -> dict[str, int]:
         return {
             "commission_rate_bps": decimal_to_scaled_integer(
                 self.cleaned_data["commission_percent"], 100, label="Commission"
-            ),
-            "deposit_percent_bps": decimal_to_scaled_integer(
-                self.cleaned_data["deposit_percent"], 100, label="Deposit percentage"
-            ),
-            "deposit_min_eur_cents": decimal_to_scaled_integer(
-                self.cleaned_data["deposit_min_eur"], 100, label="Minimum deposit"
-            ),
-            "deposit_max_eur_cents": decimal_to_scaled_integer(
-                self.cleaned_data["deposit_max_eur"], 100, label="Maximum deposit"
             ),
             "global_floor_cents": decimal_to_scaled_integer(
                 self.cleaned_data["global_floor_eur"], 100, label="Global floor"

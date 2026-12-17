@@ -3656,15 +3656,6 @@ def _settings_initial(active):
     return {
         "pricing": {
             "commission_percent": percent_from_bps(active.commission_rate_bps),
-            "deposit_percent": percent_from_bps(
-                _dig(active.policy, "payments.posting_deposit.percent_bps")
-            ),
-            "deposit_min_eur": decimal_eur(
-                _dig(active.policy, "payments.posting_deposit.min_eur_cents")
-            ),
-            "deposit_max_eur": decimal_eur(
-                _dig(active.policy, "payments.posting_deposit.max_eur_cents")
-            ),
             "global_floor_eur": decimal_eur(
                 _dig(active.policy, "pricing.global_floor_cents")
             ),
@@ -3801,15 +3792,6 @@ def business_settings(request):
                 _save_settings_revision(
                     request,
                     path_updates={
-                        "payments.posting_deposit.percent_bps": values[
-                            "deposit_percent_bps"
-                        ],
-                        "payments.posting_deposit.min_eur_cents": values[
-                            "deposit_min_eur_cents"
-                        ],
-                        "payments.posting_deposit.max_eur_cents": values[
-                            "deposit_max_eur_cents"
-                        ],
                         "pricing.global_floor_cents": values["global_floor_cents"],
                         "pricing.weight_rate_cents_per_kg": values[
                             "weight_rate_cents_per_kg"
@@ -4025,18 +4007,6 @@ def business_settings(request):
         + "%",
         "example": example,
     }
-    deposit = {
-        "percent": f"{percent_from_bps(_dig(active.policy, 'payments.posting_deposit.percent_bps')):.2f}".rstrip(
-            "0"
-        ).rstrip(".")
-        + "%",
-        "minimum": format_eur(
-            _dig(active.policy, "payments.posting_deposit.min_eur_cents")
-        ),
-        "maximum": format_eur(
-            _dig(active.policy, "payments.posting_deposit.max_eur_cents")
-        ),
-    }
     fx_rate = decimal_micros(
         _dig(active.policy, "payments.chargily.eur_dzd_rate_micros")
     )
@@ -4096,7 +4066,6 @@ def business_settings(request):
             "providers": _provider_rows(),
             "example": example,
             "commission": commission,
-            "deposit": deposit,
             "fx": fx,
         },
     )

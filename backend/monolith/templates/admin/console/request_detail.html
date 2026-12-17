@@ -22,11 +22,11 @@
     <p class="st-eyebrow">Availability</p>
     {% if visibility.hidden %}
       <h2>Hidden by staff</h2>
-      <p>Out of discovery and out of matching since {{ visibility.at|date:"d M Y, H:i" }}. Its status, deposit and payments are unchanged, and funded deals are not affected. The sender is told only to contact support and does not see the reason below.</p>
+      <p>Out of discovery and out of matching since {{ visibility.at|date:"d M Y, H:i" }}. Its status and payments are unchanged, and funded deals are not affected. The sender is told only to contact support and does not see the reason below.</p>
       <p><strong>Reason (internal):</strong> {{ visibility.reason }}</p>
     {% else %}
       <h2>Listed for travelers</h2>
-      <p>A staff hide takes the request out of every discovery surface and refuses new offers, interest and matches until it is lifted. Its status, deposit and payments are not changed, and funded deals are not affected.</p>
+      <p>A staff hide takes the request out of every discovery surface and refuses new offers, interest and matches until it is lifted. Its status and payments are not changed, and funded deals are not affected.</p>
     {% endif %}
     {% if visibility.action %}
     <div class="st-split-actions"><a class="button{% if visibility.action.name == 'hide' %} st-button-danger{% endif %}" href="{% url 'admin_console:request-visibility' delivery_request.pk visibility.action.name %}">{{ visibility.action.label }}</a></div>

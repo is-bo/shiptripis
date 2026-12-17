@@ -108,7 +108,7 @@ class PaymentOrder(models.Model):
     """
 
     class Purpose(models.TextChoices):
-        POSTING_DEPOSIT = "posting_deposit", "Posting deposit"
+        POSTING_DEPOSIT = "posting_deposit", "Posting payment"
         DEAL_BALANCE = "deal_balance", "Deal balance"
         #: The removed paid boost's order. Nothing creates one; it stays only
         #: because `fin_order_reference_required` names it, and that constraint
@@ -753,7 +753,7 @@ class PaymentRefund(models.Model):
         DEPOSIT_EXPIRY = "deposit_expiry", "Request expired unmatched"
         SENDER_CANCELLED = "sender_cancelled", "Sender cancelled before acceptance"
         UNAPPLIED_PAYMENT = "unapplied_payment", "Payment could not be applied"
-        DEPOSIT_UNUSED = "deposit_unused", "Unused part of a deposit returned"
+        DEPOSIT_UNUSED = "deposit_unused", "Unused part of a posting payment returned"
         DEAL_CANCELLED = "deal_cancelled", "Deal cancelled before funding"
         ADMIN = "admin", "Administrative refund"
         # --- Phase 4 ---
@@ -1482,7 +1482,7 @@ class ScheduledJob(models.Model):
     """
 
     class Kind(models.TextChoices):
-        DEPOSIT_EXPIRY_REFUND = "deposit_expiry_refund", "Deposit expiry refund"
+        DEPOSIT_EXPIRY_REFUND = "deposit_expiry_refund", "Deadline check and refund"
         PAYMENT_GRACE_RELEASE = "payment_grace_release", "Payment grace release"
         ATTEMPT_EXPIRY = "attempt_expiry", "Checkout attempt expiry"
         PROVIDER_RECONCILE = "provider_reconcile", "Provider reconciliation"

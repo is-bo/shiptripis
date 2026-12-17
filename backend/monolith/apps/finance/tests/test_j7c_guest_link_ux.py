@@ -60,7 +60,6 @@ from apps.finance.services import (
     cancel_order,
     create_guest_link,
     derive_guest_token,
-    ensure_posting_deposit_order,
     hash_guest_token,
     resolve_guest_link,
     revoke_guest_link,
@@ -72,6 +71,7 @@ from .factories import (
     deliver_mock_webhook,
     open_mock_checkout,
     pay_order_with_mock,
+    posting_order_for,
     succeed_attempt,
     visible_page_text,
 )
@@ -517,18 +517,16 @@ class PublicPageTests(_BalanceCase):
         for code in ("en", "fr", "ar"):
             assert f'href="?lang={code}"' in chosen
 
-    def test_a_deposit_is_named_as_a_deposit(self):
+    def test_a_posting_payment_is_named_for_what_it_pays(self):
         scenario = build_scenario(prefix="j7c-dep", open_request=False)
-        deposit = ensure_posting_deposit_order(
-            delivery_request=scenario.delivery_request,
-            chosen_amount_eur_cents=500,
-        )
+        deposit = posting_order_for(scenario.delivery_request)
         token = create_guest_link(order_id=deposit.pk, actor_id=scenario.sender.pk).token
         text = visible_page_text(
             APIClient().get(f"/pay/guest/{token}?lang=en").content.decode()
         )
-        assert "Deposit for a delivery request" in text
-        assert "€5.00" in text
+        assert "Payment for a delivery request" in text
+        euros, cents = divmod(deposit.amount_eur_cents, 100)
+        assert f"€{euros}.{cents:02d}" in text
 
     def test_every_dead_link_reads_the_same_in_the_readers_language(self):
         revoke_guest_link(order_id=self.order.pk, actor_id=self.scenario.sender.pk)

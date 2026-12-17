@@ -385,7 +385,7 @@ LEDGER_ACCOUNTS = {
     "platform_commission": "Platform share",
     "connect_funds": "Connected-account funds",
     "payout_in_transit": "Bank payout in transit",
-    "sender_deposit": "Sender deposit",
+    "sender_deposit": "Sender posting payments held",
     "deal_funds": "Deal funds",
 }
 
@@ -393,13 +393,13 @@ TRANSACTION_KINDS = {
     "customer_payment": "Customer payment",
     "refund": "Refund",
     "payout": "Payout",
-    "deposit_credit": "Deposit credit",
+    "deposit_credit": "Posting payment credit",
     "settlement": "Settlement",
     "correction": "Correction",
 }
 
 PURPOSES = {
-    "posting_deposit": "Posting deposit",
+    "posting_deposit": "Posting payment",
     "boost": "Boost",
     "deal_balance": "Deal balance",
 }

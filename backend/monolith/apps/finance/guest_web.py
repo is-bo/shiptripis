@@ -112,7 +112,7 @@ COPY: dict[str, dict[str, str]] = {
             "A payment for this order is being checked. Please don’t pay again."
         ),
         "check_again": "Check again",
-        "purpose_posting_deposit": "Deposit for a delivery request",
+        "purpose_posting_deposit": "Payment for a delivery request",
         "purpose_deal_balance": "Payment for a delivery",
         "purpose_boost": "Extra reward for a delivery",
         "purpose_other": "Wassla payment",
@@ -168,7 +168,7 @@ COPY: dict[str, dict[str, str]] = {
             "Ne payez pas une seconde fois."
         ),
         "check_again": "Vérifier à nouveau",
-        "purpose_posting_deposit": "Acompte pour une demande de livraison",
+        "purpose_posting_deposit": "Paiement d'une demande de livraison",
         "purpose_deal_balance": "Paiement d’une livraison",
         "purpose_boost": "Bonus pour une livraison",
         "purpose_other": "Paiement Wassla",
@@ -222,7 +222,7 @@ COPY: dict[str, dict[str, str]] = {
             "يجري التحقق من دفعة لهذا الطلب. يُرجى عدم الدفع مرة أخرى."
         ),
         "check_again": "تحقّق مرة أخرى",
-        "purpose_posting_deposit": "عربون لطلب توصيل",
+        "purpose_posting_deposit": "دفع ثمن طلب توصيل",
         "purpose_deal_balance": "دفع مقابل توصيل",
         "purpose_boost": "مكافأة إضافية لتوصيل",
         "purpose_other": "دفعة عبر Wassla",
