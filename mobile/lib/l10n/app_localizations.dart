@@ -1674,7 +1674,7 @@ abstract class L {
   /// No description provided for @journeyMatchesInfoBody.
   ///
   /// In en, this message translates to:
-  /// **'You can\'t offer on these. If one of these senders picks you, their offer arrives in Deliveries.'**
+  /// **'You can\'t offer on these. If one of these senders picks you, their offer arrives in Offers.'**
   String get journeyMatchesInfoBody;
 
   /// No description provided for @routeStopsHelp.
@@ -2138,12 +2138,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Travelers for this parcel'**
   String get discoveryTravelersTitle;
-
-  /// No description provided for @discoveryRequestsTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Parcels along your route'**
-  String get discoveryRequestsTitle;
 
   /// No description provided for @discoveryEmptyTravelersBody.
   ///
@@ -12973,6 +12967,150 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Parcels you carry without a trip'**
   String get tripsUnlinkedParcelsTitle;
+
+  /// No description provided for @tripTabDeliveries.
+  ///
+  /// In en, this message translates to:
+  /// **'Deliveries'**
+  String get tripTabDeliveries;
+
+  /// No description provided for @tripTabOffers.
+  ///
+  /// In en, this message translates to:
+  /// **'Offers'**
+  String get tripTabOffers;
+
+  /// No description provided for @tripTabDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Trip details'**
+  String get tripTabDetails;
+
+  /// No description provided for @tripFigureBooked.
+  ///
+  /// In en, this message translates to:
+  /// **'Booked'**
+  String get tripFigureBooked;
+
+  /// No description provided for @tripFigureCollected.
+  ///
+  /// In en, this message translates to:
+  /// **'Collected'**
+  String get tripFigureCollected;
+
+  /// No description provided for @tripFigureDelivered.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivered'**
+  String get tripFigureDelivered;
+
+  /// No description provided for @tripFigureExpected.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected earnings'**
+  String get tripFigureExpected;
+
+  /// No description provided for @tripGroupIssues.
+  ///
+  /// In en, this message translates to:
+  /// **'Issues'**
+  String get tripGroupIssues;
+
+  /// No description provided for @tripGroupToCollect.
+  ///
+  /// In en, this message translates to:
+  /// **'To collect'**
+  String get tripGroupToCollect;
+
+  /// No description provided for @tripGroupInCare.
+  ///
+  /// In en, this message translates to:
+  /// **'In my care'**
+  String get tripGroupInCare;
+
+  /// No description provided for @tripGroupAwaitingConfirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting confirmation'**
+  String get tripGroupAwaitingConfirmation;
+
+  /// No description provided for @tripGroupDelivered.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivered'**
+  String get tripGroupDelivered;
+
+  /// No description provided for @tripGroupHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} · {count}'**
+  String tripGroupHeader(String label, int count);
+
+  /// No description provided for @tripDeliveriesEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No deliveries yet'**
+  String get tripDeliveriesEmptyTitle;
+
+  /// No description provided for @tripDeliveriesEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Offers from senders on this trip appear in Offers. You can also find parcels to carry.'**
+  String get tripDeliveriesEmptyBody;
+
+  /// No description provided for @tripDeliveriesStopEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No deliveries at this stop.'**
+  String get tripDeliveriesStopEmpty;
+
+  /// No description provided for @tripViewOffersAction.
+  ///
+  /// In en, this message translates to:
+  /// **'View offers'**
+  String get tripViewOffersAction;
+
+  /// No description provided for @tripStopAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get tripStopAll;
+
+  /// No description provided for @tripDeliveryFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'From {name}'**
+  String tripDeliveryFrom(String name);
+
+  /// No description provided for @tripOffersSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Asks for this trip'**
+  String get tripOffersSection;
+
+  /// No description provided for @tripOffersCompatibleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Parcels you could carry'**
+  String get tripOffersCompatibleTitle;
+
+  /// No description provided for @tripDetailsTicketsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tickets'**
+  String get tripDetailsTicketsTitle;
+
+  /// No description provided for @tripProgressInCare.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No parcels are in your care.} =1{1 parcel is in your care.} other{{count} parcels are in your care.}}'**
+  String tripProgressInCare(int count);
+
+  /// No description provided for @journeyStatusPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get journeyStatusPaused;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

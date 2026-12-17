@@ -310,7 +310,7 @@
   "journeyErrorNotCancellable": "This journey can't be cancelled from where it is now.",
   "journeyErrorHasFundedDeal": "A paid delivery is riding on this journey. Sort that delivery out first.",
   "journeyMatchesInfoTitle": "Senders make the first move",
-  "journeyMatchesInfoBody": "You can't offer on these. If one of these senders picks you, their offer arrives in Deliveries.",
+  "journeyMatchesInfoBody": "You can't offer on these. If one of these senders picks you, their offer arrives in Offers.",
   "routeStopsHelp": "Add where you start, where you end, and anywhere you stop on the way. We work out the legs between them.",
   "routeStopLabel": "Stop",
   "routeAddStopHere": "Add a stop here",
@@ -444,7 +444,6 @@
   "kycBackImage": "Back of document",
   "kycSelfie": "Selfie",
   "discoveryTravelersTitle": "Travelers for this parcel",
-  "discoveryRequestsTitle": "Parcels along your route",
   "discoveryEmptyTravelersBody": "Nobody is going your way right now. We'll notify you when someone is.",
   "discoveryEmptyRequestsTitle": "No parcels yet",
   "discoveryEmptyRequestsBody": "Nothing matches your journey right now. We'll notify you when something does.",
@@ -4074,5 +4073,53 @@
   "tripNeedsIdentityCheck": "Identity check needed",
   "tripNeedsFlightTicket": "Flight ticket needed",
   "tripNeedsFerryTicket": "Ferry ticket needed",
-  "tripsUnlinkedParcelsTitle": "Parcels you carry without a trip"
+  "tripsUnlinkedParcelsTitle": "Parcels you carry without a trip",
+  "tripTabDeliveries": "Deliveries",
+  "tripTabOffers": "Offers",
+  "tripTabDetails": "Trip details",
+  "tripFigureBooked": "Booked",
+  "tripFigureCollected": "Collected",
+  "tripFigureDelivered": "Delivered",
+  "tripFigureExpected": "Expected earnings",
+  "tripGroupIssues": "Issues",
+  "tripGroupToCollect": "To collect",
+  "tripGroupInCare": "In my care",
+  "tripGroupAwaitingConfirmation": "Awaiting confirmation",
+  "tripGroupDelivered": "Delivered",
+  "tripGroupHeader": "{label} · {count}",
+  "@tripGroupHeader": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tripDeliveriesEmptyTitle": "No deliveries yet",
+  "tripDeliveriesEmptyBody": "Offers from senders on this trip appear in Offers. You can also find parcels to carry.",
+  "tripDeliveriesStopEmpty": "No deliveries at this stop.",
+  "tripViewOffersAction": "View offers",
+  "tripStopAll": "All",
+  "tripDeliveryFrom": "From {name}",
+  "@tripDeliveryFrom": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tripOffersSection": "Asks for this trip",
+  "tripOffersCompatibleTitle": "Parcels you could carry",
+  "tripDetailsTicketsTitle": "Tickets",
+  "tripProgressInCare": "{count, plural, =0{No parcels are in your care.} =1{1 parcel is in your care.} other{{count} parcels are in your care.}}",
+  "@tripProgressInCare": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "journeyStatusPaused": "Paused"
 }

@@ -128,6 +128,16 @@ FakeBackend _listsBackend({FakeResponse? parcels, FakeResponse? journeys}) =>
       ..on('GET', '/api/journeys', journeys ?? FakeResponse(200, <Object>[]))
       ..on(
         'GET',
+        '/api/journeys/7/progress',
+        FakeResponse(200, {'journey_id': 7, 'status': 'active', 'legs': []}),
+      )
+      ..on(
+        'GET',
+        '/api/journeys/7/schedule-changes',
+        FakeResponse(200, {'results': <Object>[]}),
+      )
+      ..on(
+        'GET',
         '/api/notifications/unread-count',
         FakeResponse(200, {'unread': 0}),
       )
@@ -223,6 +233,13 @@ void main() {
   group('Journey detail: compatible requests', () {
     FakeBackend backendWith(FakeResponse compatible) => FakeBackend()
       ..on('GET', '/api/journeys/7', FakeResponse(200, _liveJourney()))
+      ..on(
+        'GET',
+        '/api/journeys/7/progress',
+        FakeResponse(200, {'journey_id': 7, 'status': 'active', 'legs': []}),
+      )
+      ..on('GET', '/api/deals', FakeResponse(200, <Object>[]))
+      ..on('GET', '/api/matches', FakeResponse(200, <Object>[]))
       ..on('GET', '/api/matches/compatible-requests', compatible);
 
     testWidgets('a long result list is built as it scrolls', (tester) async {
@@ -242,6 +259,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(JourneyDetailScreen)));
+      await tester.tap(find.text(l.tripTabOffers));
+      await tester.pumpAndSettle();
 
       expect(_built('Pickup'), lessThan(15));
 
@@ -252,7 +271,11 @@ void main() {
       );
       expect(find.text('Pickup 0', skipOffstage: false), findsNothing);
 
-      // What follows the list is still there.
+      // Trip details sits behind its tab; the cancel action is still there.
+      await tester.drag(_mainScroll.first, const Offset(0, 100000));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.tripTabDetails));
+      await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.text(l.journeyCancel),
         400,
@@ -271,6 +294,9 @@ void main() {
         const JourneyDetailScreen(journeyId: 7),
         container: container,
       );
+      await tester.pumpAndSettle();
+      final l = L.of(tester.element(find.byType(JourneyDetailScreen)));
+      await tester.tap(find.text(l.tripTabOffers));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.byType(InlineFailure),

@@ -70,9 +70,16 @@ IconData _stepIcon(TransportMode mode, ProgressKind kind) {
 /// for the step to answer, the "running late" sheet, and an undo for the last
 /// update while the server still allows it.
 class JourneyProgressSection extends ConsumerStatefulWidget {
-  const JourneyProgressSection({required this.journeyId, super.key});
+  const JourneyProgressSection({
+    required this.journeyId,
+    this.inCareCount,
+    super.key,
+  });
 
   final int journeyId;
+
+  /// Parcels in the traveler's care, shown once the last leg has arrived.
+  final int? inCareCount;
 
   @override
   ConsumerState<JourneyProgressSection> createState() =>
@@ -291,6 +298,16 @@ class _JourneyProgressSectionState
                     leg: current,
                     serverTime: data.serverTime,
                   ),
+          ),
+        ],
+        if (data.legs.isNotEmpty &&
+            data.legs.every((leg) => leg.isFinished) &&
+            widget.inCareCount != null) ...[
+          const SizedBox(height: AppSpace.md),
+          InfoNotice(
+            message: l.tripProgressInCare(widget.inCareCount!),
+            tone: StatusTone.progress,
+            icon: Icons.luggage_outlined,
           ),
         ],
         if (_error != null) ...[

@@ -871,7 +871,7 @@ class LAr extends L {
 
   @override
   String get journeyMatchesInfoBody =>
-      'لا يمكنك تقديم عرض على هؤلاء. إذا اختارك أحد هؤلاء المُرسِلين، سيصلك عرضه في التوصيلات.';
+      'لا يمكنك تقديم عرض على هؤلاء. إذا اختارك أحد هؤلاء المُرسِلين، سيصلك عرضه في العروض.';
 
   @override
   String get routeStopsHelp =>
@@ -1145,9 +1145,6 @@ class LAr extends L {
 
   @override
   String get discoveryTravelersTitle => 'المسافرون المناسبون لهذا الطرد';
-
-  @override
-  String get discoveryRequestsTitle => 'الطرود على مسارك';
 
   @override
   String get discoveryEmptyTravelersBody =>
@@ -7602,4 +7599,93 @@ class LAr extends L {
 
   @override
   String get tripsUnlinkedParcelsTitle => 'طرود تحملها دون رحلة';
+
+  @override
+  String get tripTabDeliveries => 'التسليمات';
+
+  @override
+  String get tripTabOffers => 'العروض';
+
+  @override
+  String get tripTabDetails => 'تفاصيل الرحلة';
+
+  @override
+  String get tripFigureBooked => 'المحجوزة';
+
+  @override
+  String get tripFigureCollected => 'المستلمة';
+
+  @override
+  String get tripFigureDelivered => 'المسلّمة';
+
+  @override
+  String get tripFigureExpected => 'الأرباح المتوقعة';
+
+  @override
+  String get tripGroupIssues => 'المشاكل';
+
+  @override
+  String get tripGroupToCollect => 'للاستلام';
+
+  @override
+  String get tripGroupInCare => 'في عهدتي';
+
+  @override
+  String get tripGroupAwaitingConfirmation => 'بانتظار التأكيد';
+
+  @override
+  String get tripGroupDelivered => 'المسلّمة';
+
+  @override
+  String tripGroupHeader(String label, int count) {
+    return '$label · $count';
+  }
+
+  @override
+  String get tripDeliveriesEmptyTitle => 'لا توجد تسليمات بعد';
+
+  @override
+  String get tripDeliveriesEmptyBody =>
+      'تظهر طلبات المُرسِلين على هذه الرحلة في العروض. يمكنك أيضًا البحث عن طرود لحملها.';
+
+  @override
+  String get tripDeliveriesStopEmpty => 'لا توجد تسليمات في هذه المحطة.';
+
+  @override
+  String get tripViewOffersAction => 'عرض العروض';
+
+  @override
+  String get tripStopAll => 'الكل';
+
+  @override
+  String tripDeliveryFrom(String name) {
+    return 'من $name';
+  }
+
+  @override
+  String get tripOffersSection => 'طلبات هذه الرحلة';
+
+  @override
+  String get tripOffersCompatibleTitle => 'طرود يمكنك حملها';
+
+  @override
+  String get tripDetailsTicketsTitle => 'التذاكر';
+
+  @override
+  String tripProgressInCare(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count طرد في عهدتك',
+      many: '$count طردًا في عهدتك',
+      few: '$count طرود في عهدتك',
+      two: 'طردان في عهدتك',
+      one: 'طرد واحد في عهدتك',
+      zero: 'لا طرود في عهدتك',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get journeyStatusPaused => 'متوقفة مؤقتًا';
 }

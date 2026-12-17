@@ -588,13 +588,31 @@ class AppSegmentedChoice<T> extends StatelessWidget {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
 
-    final labelSize = MediaQuery.textScalerOf(
-      context,
-    ).scale(text.labelLarge!.fontSize!);
-    // Keep a short word per segment readable at large text scales.
+    final scaler = MediaQuery.textScalerOf(context);
+    final labelStyle = text.labelLarge!;
+    final textDirection = Directionality.maybeOf(context) ?? TextDirection.ltr;
+    // Measure each label as it will be drawn, so a segmented control only
+    // wraps to rows when the words and badges genuinely do not fit.
+    double optionWidth(AppChoice<T> option) {
+      final painter = TextPainter(
+        text: TextSpan(text: option.label, style: labelStyle),
+        textDirection: textDirection,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width +
+          (option.icon != null ? AppSpace.sm + AppIconSize.small : 0) +
+          (option.badgeCount > 0 ? AppSpace.xs + 18 : 0) +
+          2 * AppSpace.sm;
+    }
+
+    final optionWidths = [for (final option in options) optionWidth(option)];
+    final needed = optionWidths.fold<double>(0, (sum, width) => sum + width);
     final available =
         MediaQuery.sizeOf(context).width - 2 * (AppSpace.gutter + AppSpace.xs);
-    final stack = available < options.length * labelSize * 6;
+    final stack = available < needed;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -621,14 +639,19 @@ class AppSegmentedChoice<T> extends StatelessWidget {
             direction: stack ? Axis.vertical : Axis.horizontal,
             mainAxisSize: MainAxisSize.min,
             children: [
-              for (final option in options)
+              for (final (index, option) in options.indexed)
                 Flexible(
+                  flex: stack
+                      ? 1
+                      : (optionWidths[index] * 10).round().clamp(1, 100000),
                   fit: stack ? FlexFit.loose : FlexFit.tight,
                   child: Semantics(
                     button: true,
                     enabled: enabled,
                     selected: option.value == selected,
-                    label: option.label,
+                    label: option.badgeCount > 0
+                        ? '${option.label} (${option.badgeCount})'
+                        : option.label,
                     onTap: enabled ? () => onSelect(option.value) : null,
                     child: ExcludeSemantics(
                       child: Material(
@@ -675,6 +698,32 @@ class AppSegmentedChoice<T> extends StatelessWidget {
                                     ),
                                   ),
                                 ),
+                                if (option.badgeCount > 0) ...[
+                                  const SizedBox(width: AppSpace.xs),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: AppSpace.xs,
+                                    ),
+                                    constraints: const BoxConstraints(
+                                      minWidth: 18,
+                                    ),
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: c.attention,
+                                      borderRadius: AppRadius.rPill,
+                                    ),
+                                    child: Text(
+                                      option.badgeCount > 9
+                                          ? '9+'
+                                          : '${option.badgeCount}',
+                                      style: text.labelSmall?.copyWith(
+                                        color: c.onAttentionSoft,
+                                        fontWeight: FontWeight.w700,
+                                        height: 1.2,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                           ),
@@ -700,12 +749,16 @@ class AppChoice<T> {
     required this.label,
     this.detail,
     this.icon,
+    this.badgeCount = 0,
   });
 
   final T value;
   final String label;
   final String? detail;
   final IconData? icon;
+
+  /// A count shown beside the label; zero renders nothing.
+  final int badgeCount;
 }
 
 /// A tick-box with its statement beside it, sized so the whole row is the

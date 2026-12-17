@@ -1166,6 +1166,10 @@ void main() {
         ],
       );
       final l = _l(tester);
+      await tester.tap(find.text(l.tripTabDetails));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text(l.scheduleChangeAction), 300);
+      await tester.pumpAndSettle();
       expect(find.text(l.scheduleChangeAction), findsOneWidget);
       expect(find.text(l.scheduleWithdrawAction), findsNothing);
     });
@@ -1189,6 +1193,10 @@ void main() {
         device: _tall,
       );
       final l = _l(tester);
+      await tester.tap(find.text(l.tripTabDetails));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text(l.scheduleWaitingPill(1)), 300);
+      await tester.pumpAndSettle();
       expect(find.text(l.scheduleWaitingPill(1)), findsOneWidget);
       expect(find.text('WSL-3NZ5FHHQ'), findsOneWidget);
       // No second change while one waits.
@@ -1219,6 +1227,13 @@ void main() {
         ],
       );
       final l = _l(tester);
+      await tester.tap(find.text(l.tripTabDetails));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text(l.scheduleWithdrawnNoLongerValid),
+        300,
+      );
+      await tester.pumpAndSettle();
       expect(find.text(l.scheduleWithdrawnNoLongerValid), findsOneWidget);
       expect(find.text(l.scheduleChangeAction), findsOneWidget);
     });

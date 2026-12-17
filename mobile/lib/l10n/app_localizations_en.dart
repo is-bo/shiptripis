@@ -875,7 +875,7 @@ class LEn extends L {
 
   @override
   String get journeyMatchesInfoBody =>
-      'You can\'t offer on these. If one of these senders picks you, their offer arrives in Deliveries.';
+      'You can\'t offer on these. If one of these senders picks you, their offer arrives in Offers.';
 
   @override
   String get routeStopsHelp =>
@@ -1149,9 +1149,6 @@ class LEn extends L {
 
   @override
   String get discoveryTravelersTitle => 'Travelers for this parcel';
-
-  @override
-  String get discoveryRequestsTitle => 'Parcels along your route';
 
   @override
   String get discoveryEmptyTravelersBody =>
@@ -7607,4 +7604,90 @@ class LEn extends L {
 
   @override
   String get tripsUnlinkedParcelsTitle => 'Parcels you carry without a trip';
+
+  @override
+  String get tripTabDeliveries => 'Deliveries';
+
+  @override
+  String get tripTabOffers => 'Offers';
+
+  @override
+  String get tripTabDetails => 'Trip details';
+
+  @override
+  String get tripFigureBooked => 'Booked';
+
+  @override
+  String get tripFigureCollected => 'Collected';
+
+  @override
+  String get tripFigureDelivered => 'Delivered';
+
+  @override
+  String get tripFigureExpected => 'Expected earnings';
+
+  @override
+  String get tripGroupIssues => 'Issues';
+
+  @override
+  String get tripGroupToCollect => 'To collect';
+
+  @override
+  String get tripGroupInCare => 'In my care';
+
+  @override
+  String get tripGroupAwaitingConfirmation => 'Awaiting confirmation';
+
+  @override
+  String get tripGroupDelivered => 'Delivered';
+
+  @override
+  String tripGroupHeader(String label, int count) {
+    return '$label · $count';
+  }
+
+  @override
+  String get tripDeliveriesEmptyTitle => 'No deliveries yet';
+
+  @override
+  String get tripDeliveriesEmptyBody =>
+      'Offers from senders on this trip appear in Offers. You can also find parcels to carry.';
+
+  @override
+  String get tripDeliveriesStopEmpty => 'No deliveries at this stop.';
+
+  @override
+  String get tripViewOffersAction => 'View offers';
+
+  @override
+  String get tripStopAll => 'All';
+
+  @override
+  String tripDeliveryFrom(String name) {
+    return 'From $name';
+  }
+
+  @override
+  String get tripOffersSection => 'Asks for this trip';
+
+  @override
+  String get tripOffersCompatibleTitle => 'Parcels you could carry';
+
+  @override
+  String get tripDetailsTicketsTitle => 'Tickets';
+
+  @override
+  String tripProgressInCare(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count parcels are in your care.',
+      one: '1 parcel is in your care.',
+      zero: 'No parcels are in your care.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get journeyStatusPaused => 'Paused';
 }
