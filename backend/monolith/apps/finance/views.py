@@ -222,7 +222,6 @@ class PaymentProvidersView(APIView):
             return _finance_error_response(exc)
         rows = available_providers(policy)
         payload = {
-            "timing_mode": policy.timing_mode,
             "canonical_currency": "EUR",
             # No obligation in hand here, so the rows carry settlement currency
             # and readiness but no amount. The order endpoints below add the
