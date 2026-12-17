@@ -1,28 +1,46 @@
 """Disposable PostgreSQL backward/forward rehearsal with historical rows."""
 
-from django.db import connection
-from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase, override_settings
-from django.utils import timezone
 import unittest
 
-from .factories import build_scenario
-from apps.finance.models import Payout, PaymentAttempt
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import TransactionTestCase
+from django.utils import timezone
+
+from .factories import build_scenario, pay_posting_in_full
+from apps.deals.models import Deal
+from apps.finance.models import PaymentAttempt, PaymentOrder, Payout
+
+
+def _historical_deal(scenario):
+    """A Deal row for a historical Payout, without post-FP funding."""
+
+    pay_posting_in_full(scenario.delivery_request)
+    scenario.delivery_request.refresh_from_db()
+    offer = scenario.propose()
+    return Deal.objects.create(
+        accepted_offer=offer,
+        match=offer.match,
+        delivery_request=scenario.delivery_request,
+        journey=scenario.journey,
+        sender=scenario.sender,
+        traveler=scenario.traveler,
+        status=Deal.Status.PAYMENT_REQUIRED,
+    )
 
 
 @unittest.skipUnless(
     connection.vendor == "postgresql", "PostgreSQL migration rehearsal"
 )
 class PayoutMigrationTests(TransactionTestCase):
-    @override_settings(PAYOUT_PROFILES_ENABLED=False)
     def test_reverse_reapply_preserves_legacy_paid_and_unknown(self):
         from .test_concurrency import _seed_settings
 
         _seed_settings()
-        scenario = build_scenario(prefix="h1migration")
-        scenario.accept()
+        scenario = build_scenario(prefix="h1migration", open_request=False)
+        deal = _historical_deal(scenario)
         payout = Payout.objects.create(
-            deal=scenario.deal,
+            deal=deal,
             traveler=scenario.traveler,
             amount_eur_cents=2000,
             method="manual",
@@ -35,16 +53,22 @@ class PayoutMigrationTests(TransactionTestCase):
             payout_amount_minor=2000,
             payout_amount_exponent=2,
         )
-        other = build_scenario(prefix="h1migration-unpaid")
-        other.accept()
+        other = build_scenario(prefix="h1migration-unpaid", open_request=False)
+        other_deal = _historical_deal(other)
         unpaid = Payout.objects.create(
-            deal=other.deal,
+            deal=other_deal,
             traveler=other.traveler,
             amount_eur_cents=2000,
             method="manual",
         )
+        order = PaymentOrder.objects.create(
+            owner=other.sender,
+            purpose=PaymentOrder.Purpose.DEAL_BALANCE,
+            amount_eur_cents=2500,
+            deal=other_deal,
+        )
         attempt = PaymentAttempt.objects.create(
-            order=other.balance_order(),
+            order=order,
             provider="stripe",
             amount_eur_cents=2500,
             payment_currency="EUR",

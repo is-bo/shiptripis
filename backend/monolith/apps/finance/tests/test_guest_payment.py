@@ -100,7 +100,7 @@ class GuestPaymentTestCase(TestCase):
     def setUp(self):
         _enable_mock()
         self.scenario = build_scenario(prefix="guest")
-        self.scenario.accept(reward_eur_cents=3_200)
+        self.scenario.accept_with_balance_due()
         self.order = self.scenario.balance_order()
         self.issued = create_guest_link(
             order_id=self.order.pk, actor_id=self.scenario.sender.pk, label="Dad"
@@ -342,7 +342,9 @@ class GuestCheckoutTests(GuestPaymentTestCase):
         )
 
         assert PaymentAttempt.objects.filter(order=other_order).count() == 0
-        assert PaymentAttempt.objects.get().order_id == self.order.pk
+        assert PaymentAttempt.objects.filter(
+            order=self.order, guest_link=self.issued.link
+        ).count() == 1
 
 
 class GuestAuthorityDenialTests(GuestPaymentTestCase):

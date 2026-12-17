@@ -110,21 +110,15 @@ def record_capture(
 ):
     from uuid import uuid4
 
-    extra = build_scenario(prefix=f"h5extra-{uuid4().hex[:8]}")
-    if purpose == "deal_balance":
-        # The traveler chooses a payout currency before any acceptance (O-01).
-        ready_for_test_eur(extra.traveler)
-        extra.accept()
-        order = extra.balance_order()
-        PaymentOrder.objects.filter(pk=order.pk).update(amount_eur_cents=amount)
-        order.refresh_from_db()
-    else:
-        order = PaymentOrder.objects.create(
-            owner=extra.sender,
-            delivery_request=extra.delivery_request,
-            purpose=purpose,
-            amount_eur_cents=amount,
-        )
+    extra = build_scenario(
+        prefix=f"h5extra-{uuid4().hex[:8]}", open_request=False
+    )
+    order = PaymentOrder.objects.create(
+        owner=extra.sender,
+        delivery_request=extra.delivery_request,
+        purpose=purpose,
+        amount_eur_cents=amount,
+    )
     attempt = PaymentAttempt.objects.create(
         order=order,
         provider=provider,
@@ -284,27 +278,21 @@ def test_h501_unknown_and_conflicting_provenance_stays_isolated(case):
 
 def test_deposit_credit_and_duplicate_attempts_do_not_add_funding(world):
     s, _, _, original = world
-    deposit, attempt = record_capture(s.sender, amount=500)
-    balance, balance_attempt = record_capture(
-        s.sender, amount=5500, purpose="deal_balance"
-    )
-    PaymentOrder.objects.filter(pk=balance.pk).update(
-        amount_eur_cents=6000, credited_eur_cents=500, credit_source=deposit
-    )
-    ledger.record_deposit_credit(
-        deposit_order_id=deposit.pk,
-        balance_order_id=balance.pk,
-        owner_id=s.sender.pk,
-        amount_eur_cents=500,
-        deal_id=s.deal.pk,
-    )
+    balance = s.balance_order()
     # Replayed ledger posting and provider success are idempotent. A corrupt
     # duplicate succeeded attempt without a posting must not inflate volume.
-    ledger.record_customer_payment(
-        attempt_id=attempt.pk,
-        order_id=deposit.pk,
+    ledger.record_deposit_credit(
+        deposit_order_id=original.order_id,
+        balance_order_id=balance.pk,
         owner_id=s.sender.pk,
-        amount_eur_cents=500,
+        amount_eur_cents=original.amount_eur_cents,
+        deal_id=s.deal.pk,
+    )
+    ledger.record_customer_payment(
+        attempt_id=original.pk,
+        order_id=original.order_id,
+        owner_id=s.sender.pk,
+        amount_eur_cents=original.amount_eur_cents,
         purpose="posting_deposit",
     )
     reconcile_attempt(
@@ -315,9 +303,9 @@ def test_deposit_credit_and_duplicate_attempts_do_not_add_funding(world):
         provider_currency="EUR",
     )
     snapshot = build_snapshot(scope())
-    assert cents(snapshot, "gross_funded") == original.amount_eur_cents + 6000
-    assert cents(snapshot, "deposits_collected") == 500
-    assert cents(snapshot, "deposits_credited") == 500
+    assert cents(snapshot, "gross_funded") == original.amount_eur_cents
+    assert cents(snapshot, "deposits_collected") == original.amount_eur_cents
+    assert cents(snapshot, "deposits_credited") == original.amount_eur_cents
     assert cents(snapshot, "deposits_held") == 0
     assert snapshot["integrity"]["status"] == "ok"
     PaymentAttempt.objects.create(
@@ -325,9 +313,9 @@ def test_deposit_credit_and_duplicate_attempts_do_not_add_funding(world):
         provider="stripe",
         provider_mode="test",
         status="succeeded",
-        amount_eur_cents=5500,
+        amount_eur_cents=500,
         payment_currency="EUR",
-        provider_amount_minor=5500,
+        provider_amount_minor=500,
         succeeded_at=timezone.now(),
         idempotency_key="duplicate-without-ledger",
     )
@@ -684,8 +672,6 @@ def test_f1_boost_is_funded_once_and_recognised_only_at_close():
     from apps.boosts.services import set_boost_intent
     from apps.finance.models import LedgerTransaction
 
-    from .factories import ready_for_test_eur
-
     with override_settings(**H3_SETTINGS):
         s = build_scenario(prefix="h5boost")
         ready_for_test_eur(s.traveler)
@@ -716,17 +702,18 @@ def test_f1_boost_is_funded_once_and_recognised_only_at_close():
             )
             return amount
 
-        s.accept(reward_eur_cents=2000)
-        # base 2000 + base commission 500 + boost 777 + boost commission 195
+        s.accept()
+        # The posting payment covers the base; the balance is boost 777 +
+        # boost commission 195.
         balance_amount = pay(s.balance_order(), "h5boost-balance")
-        assert balance_amount == 3472
+        assert balance_amount == 777 + 195
 
     payout = Payout.objects.get(deal=s.deal)
     # The Traveler is owed the reward plus the whole boost.
     assert payout.amount_eur_cents == 2777
     before = build_snapshot(scope())
-    # Counted once, and only from the balance capture.
-    assert cents(before, "gross_funded") == balance_amount
+    # Base 2000 + base commission 500 + boost 777 + boost commission 195.
+    assert cents(before, "gross_funded") == 3472
     assert cents(before, "boost_commission") == 195
     assert cents(before, "pending_earnings") == 500 + 195
     assert cents(before, "recognized_revenue") == 0

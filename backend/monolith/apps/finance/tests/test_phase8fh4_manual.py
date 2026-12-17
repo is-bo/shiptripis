@@ -26,8 +26,14 @@ from apps.finance.payout_manual_profiles import review_profile, reveal_profile
 from apps.finance.payout_evidence import upload_evidence, read_evidence
 from apps.finance.payout_manual import prepare, begin, confirm, release
 from apps.finance.payout_domain import open_hold
-from apps.finance.services import reconcile_attempt
-from .factories import build_scenario, ccp_rip, enable_test_chargily
+from .factories import (
+    build_scenario,
+    ccp_rip,
+    enable_test_chargily,
+    pending_test_capture,
+    posting_order_for,
+    reconcile_test_capture,
+)
 from .test_phase8fh1_foundations import KEYS
 from apps.admin_panel.tests.two_step_helpers import staff_login
 
@@ -81,8 +87,16 @@ def configured_h4(db):
 
 def build_manual(prefix="h4", *, delivered=True, provider_mode="test"):
     with override_settings(PAYOUT_PROFILES_ENABLED=False):
-        s = build_scenario(prefix=prefix)
-        s.accept(reward_eur_cents=6000)
+        s = build_scenario(
+            prefix=prefix, open_request=False, reward_eur_cents=6000
+        )
+    enable_test_chargily()
+    posting = posting_order_for(s.delivery_request)
+    capture = pending_test_capture(
+        posting, provider="chargily", provider_mode=provider_mode, rate=260000000
+    )
+    assert reconcile_test_capture(capture) == "applied"
+    s.delivery_request.refresh_from_db()
     assign_admin_roles(s.admin, ["finance"])
     s.traveler.role = "traveler"
     s.traveler.save(update_fields=["role"])
@@ -110,30 +124,7 @@ def build_manual(prefix="h4", *, delivered=True, provider_mode="test"):
     )
     profile = method.current_version.dzd_profile_revision
     review_profile(actor=s.admin, reference=profile.public_reference, approve=True)
-    order = s.balance_order()
-    amount = order.outstanding_eur_cents
-    capture = PaymentAttempt.objects.create(
-        order=order,
-        provider="chargily",
-        provider_mode=provider_mode,
-        amount_eur_cents=amount,
-        payment_currency="DZD",
-        provider_amount_exponent=0,
-        provider_amount_minor=(amount * 260 + 99) // 100,
-        fx_rate_micros=260000000,
-        fx_settings_version=s.policy.settings_version,
-        fx_source="business_settings",
-        fx_snapshot_at=timezone.now(),
-        idempotency_key=f"{prefix}-capture",
-        status="checkout_pending",
-    )
-    reconcile_attempt(
-        attempt_id=capture.pk,
-        outcome="succeeded",
-        provider_payment_id=f"qa-{prefix}",
-        provider_amount_minor=capture.provider_amount_minor,
-        provider_currency="DZD",
-    )
+    s.accept()
     payout = Payout.objects.get(deal=s.deal)
     if not delivered:
         return s, payout, profile

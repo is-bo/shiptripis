@@ -254,10 +254,36 @@ class PayoutGatePreconditionTests(TestCase):
     def test_a_refund_in_flight_blocks_the_release(self):
         """Money on its way back out is not money that can be paid out."""
 
+        from apps.boosts.services import set_boost_intent
+        from apps.deals.tests.phase4_factories import (
+            Phase4Scenario,
+            confirm_delivery,
+            enable_mock_rail,
+            record_recipient,
+            release_delivery_code,
+        )
         from apps.finance.models import PaymentAttempt, PaymentOrder
-        from apps.finance.services import request_refund
+        from apps.finance.tests.factories import (
+            build_scenario,
+            pay_order_with_mock,
+            simulated_stripe_rail,
+        )
 
-        scenario = delivered_scenario(self.client, prefix="gate3")
+        with simulated_stripe_rail():
+            enable_mock_rail()
+            base = build_scenario(prefix="gate3")
+            set_boost_intent(
+                delivery_request_id=base.delivery_request.pk,
+                actor_id=base.sender.pk,
+                amount_eur_cents=500,
+            )
+            base.accept()
+            pay_order_with_mock(self.client, base.balance_order())
+            scenario = Phase4Scenario(base=base)
+            record_recipient(scenario)
+            confirm_pickup(scenario)
+            release_delivery_code(scenario)
+            confirm_delivery(scenario)
         order = PaymentOrder.objects.get(
             deal_id=scenario.deal.pk, purpose=PaymentOrder.Purpose.DEAL_BALANCE
         )
@@ -275,7 +301,6 @@ class PayoutGatePreconditionTests(TestCase):
             reason=PaymentRefund.Reason.ADMIN,
             status=PaymentRefund.Status.PENDING,
         )
-        del request_refund  # the row above is deliberately hand-made and pending
 
         rewind_deal(scenario.deal, timedelta(hours=49))
         result = evaluate_payout_release(deal_id=scenario.deal.pk)

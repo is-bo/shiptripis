@@ -194,7 +194,7 @@ class FinanceOperationsTests(TestCase):
         policy["payments"]["providers"]["stripe_enabled"] = True
         BusinessSettingsVersion.objects.filter(pk=active.pk).update(policy=policy)
         self.scenario = build_scenario(prefix="g1-ops")
-        self.scenario.accept(reward_eur_cents=3_200)
+        self.scenario.accept_with_balance_due()
         self.attempt = open_mock_checkout(self.scenario.balance_order())
 
     def test_normal_decline_is_history_but_amount_anomaly_needs_attention(self):

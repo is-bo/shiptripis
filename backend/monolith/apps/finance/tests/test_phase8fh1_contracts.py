@@ -20,7 +20,12 @@ from apps.finance.models import (
 from apps.finance.payout_domain import revise_amount_locked
 from apps.finance.payout_operations import prepare_attempt, prepare_provider_operation
 from apps.finance.payout_profiles import set_preference
-from .factories import build_scenario, pending_test_capture, reconcile_test_capture
+from .factories import (
+    build_scenario,
+    pending_test_capture,
+    posting_order_for,
+    reconcile_test_capture,
+)
 from .test_phase8fh1_foundations import KEYS
 
 
@@ -33,8 +38,9 @@ def configured():
 @pytest.fixture
 def eur_snapshot(configured, db, request):
     with override_settings(PAYOUT_PROFILES_ENABLED=False):
-        scenario = build_scenario(prefix="h1eur")
-        scenario.accept(reward_eur_cents=6000)
+        scenario = build_scenario(
+            prefix="h1eur", open_request=False, reward_eur_cents=6000
+        )
     method = set_preference(
         actor=scenario.traveler,
         currency="EUR",
@@ -69,10 +75,13 @@ def eur_snapshot(configured, db, request):
     )
     method.current_version, method.status = version, "ready"
     method.save(update_fields=["current_version", "status"])
-    capture = pending_test_capture(scenario.balance_order(), provider="stripe")
+    posting = posting_order_for(scenario.delivery_request)
+    capture = pending_test_capture(posting, provider="stripe")
     capture.provider_charge_id = "ch_fixture"
     capture.save(update_fields=["provider_charge_id"])
     assert reconcile_test_capture(capture) == "applied"
+    scenario.delivery_request.refresh_from_db()
+    scenario.accept()
     payout = Payout.objects.get(deal=scenario.deal)
     payout.status, payout.eligible_at = "eligible", timezone.now()
     payout.eligibility_basis = "delivery_protection"

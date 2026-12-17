@@ -50,7 +50,13 @@ from apps.finance.providers.chargily import (
 )
 from apps.finance.services import chargily_display, start_checkout
 
-from .factories import build_scenario, enable_test_chargily, pending_test_capture, reconcile_test_capture
+from .factories import (
+    build_scenario,
+    enable_test_chargily,
+    pending_test_capture,
+    posting_order_for,
+    reconcile_test_capture,
+)
 from .test_stripe import _FakeResponse, _FakeSession
 
 SECRET = "test_sk_chargily_secret"
@@ -532,16 +538,10 @@ class ChargilyFxSnapshotTests(TestCase):
             policy=policy
         )
         enable_test_chargily()
-        self.scenario = build_scenario(prefix="fx")
-        # The traveler chooses a payout currency before any acceptance (O-01).
-        self.select_dzd(self.scenario)
-        self.scenario.accept(reward_eur_cents=3_200)
-        self.order = self.scenario.balance_order()
-
-    def select_dzd(self, scenario):
-        from apps.finance.payout_profiles import set_preference
-
-        set_preference(actor=scenario.traveler, currency="DZD", enabled=True, expected_revision=0)
+        self.scenario = build_scenario(
+            prefix="fx", open_request=False, reward_eur_cents=3_200
+        )
+        self.order = posting_order_for(self.scenario.delivery_request)
 
     def _policy_at_rate(self, rate_micros: int) -> Phase3Policy:
         settings_version = get_active_business_settings()
@@ -620,9 +620,9 @@ class ChargilyFxSnapshotTests(TestCase):
         assert first.provider_amount_minor == first_amount
 
         # A new attempt on a fresh order picks up the new rate.
-        other = build_scenario(prefix="fx-second")
-        self.select_dzd(other)
-        other.accept(reward_eur_cents=3_200)
+        other = build_scenario(
+            prefix="fx-second", open_request=False, reward_eur_cents=3_200
+        )
         second = self._checkout(
             200_000_000,
             [
@@ -635,7 +635,7 @@ class ChargilyFxSnapshotTests(TestCase):
                     },
                 )
             ],
-            order=other.balance_order(),
+            order=posting_order_for(other.delivery_request),
         )
 
         assert second.fx_rate_micros == 200_000_000
@@ -767,12 +767,16 @@ class ChargilyFundingPayoutTests(TestCase):
         from apps.finance.payout_profiles import set_preference
 
         enable_test_chargily()
-        self.scenario = build_scenario(prefix="chg-payout")
+        self.scenario = build_scenario(
+            prefix="chg-payout", open_request=False, reward_eur_cents=3_200
+        )
+        posting = posting_order_for(self.scenario.delivery_request)
+        attempt = pending_test_capture(posting, provider="chargily")
+        assert reconcile_test_capture(attempt) == "applied"
+        self.scenario.delivery_request.refresh_from_db()
         # The traveler chooses a payout currency before any acceptance (O-01).
         set_preference(actor=self.scenario.traveler, currency="DZD", enabled=True, expected_revision=0)
-        self.scenario.accept(reward_eur_cents=3_200)
-        attempt = pending_test_capture(self.scenario.balance_order(), provider="chargily")
-        assert reconcile_test_capture(attempt) == "applied"
+        self.scenario.accept()
 
         payout = Payout.objects.get(deal=self.scenario.deal)
 

@@ -21,10 +21,9 @@ import pytest
 
 from django.db import connection, connections
 from django.test import Client, TestCase, TransactionTestCase
-from django.urls import reverse
 from django.utils import timezone
-from rest_framework.test import APIClient
 
+from apps.boosts.services import set_boost_intent
 from apps.core.business_settings import get_active_business_settings
 from apps.core.models import BusinessSettingsVersion
 from apps.core.tests.business_settings_seed import seed_business_settings
@@ -39,11 +38,7 @@ from apps.finance.jobs import JobDeferred
 from apps.finance.models import PaymentOrder, PaymentRefund, ScheduledJob
 from apps.finance.policy import Phase3Policy
 from apps.finance.providers.mock import MockGateway
-from apps.finance.services import (
-    FundingRefused,
-    OrderNotCollectable,
-    ensure_posting_deposit_order,
-)
+from apps.finance.services import FundingRefused, OrderNotCollectable
 from apps.handover.models import DealHandoverCode
 from apps.matching.v1_services import accept_offer, create_sender_offer
 from apps.parcels.models import DeliveryRequest, ParcelRequest
@@ -55,6 +50,8 @@ from .factories import (
     deliver_mock_webhook,
     open_mock_checkout,
     pay_order_with_mock,
+    pay_posting_in_full,
+    posting_order_for,
     reconcile_test_capture,
     request_like,
     succeed_attempt,
@@ -84,13 +81,19 @@ def _second_deal(scenario, **request_fields):
     """Accept another parcel on the same leg and return its Deal and order."""
 
     second_request = request_like(scenario.delivery_request, **request_fields)
+    pay_posting_in_full(second_request)
+    second_request.refresh_from_db()
+    set_boost_intent(
+        delivery_request_id=second_request.pk,
+        actor_id=scenario.sender.pk,
+        amount_eur_cents=500,
+    )
     offer = create_sender_offer(
         sender=scenario.sender,
         delivery_request=second_request,
         journey=scenario.journey,
         start_leg_id=scenario.leg.pk,
         end_leg_id=scenario.leg.pk,
-        traveler_reward_eur_cents=2_000,
     )
     deal = accept_offer(pending_offer=offer, actor=scenario.traveler).deal
     order = PaymentOrder.objects.get(
@@ -113,8 +116,8 @@ class LatePaymentTestCase(TestCase):
             get_active_business_settings()
         )
 
-    def accepted(self, *, reward_eur_cents: int = 3_200):
-        self.scenario.accept(reward_eur_cents=reward_eur_cents)
+    def accepted(self):
+        self.scenario.accept_with_balance_due()
         return self.scenario.deal, self.scenario.balance_order()
 
     def assert_refunded_as_unapplied(self, attempt, *, reason=None):
@@ -175,7 +178,7 @@ class LegCapacityPaymentTests(LatePaymentTestCase):
 
     def _funded_second_deal_scenario(self, *, prefix):
         scenario = build_scenario(prefix=f"{self.prefix}-{prefix}")
-        scenario.accept(reward_eur_cents=3_200)
+        scenario.accept()
         second_deal, second_order = _second_deal(
             scenario,
             actual_weight_kg=Decimal("2.00"),
@@ -183,7 +186,6 @@ class LegCapacityPaymentTests(LatePaymentTestCase):
             width_cm=Decimal("20"),
             height_cm=Decimal("20"),
         )
-        pay_order_with_mock(self.client, scenario.balance_order())
         scenario.deal.refresh_from_db()
         assert scenario.deal.status == Deal.Status.FUNDED
         # Opened while the leg is still free; the limit drops afterwards.
@@ -287,7 +289,7 @@ class FundingRefusalTests(LatePaymentTestCase):
         self.assert_deal_never_funded(deal)
 
     def test_an_overfull_leg_refuses_with_capacity_exceeded(self):
-        self.scenario.accept(reward_eur_cents=2_000)
+        self.scenario.accept()
         first_deal = self.scenario.deal
         second_deal, second_order = _second_deal(self.scenario)
         JourneyLeg.objects.filter(pk=self.scenario.leg.pk).update(
@@ -299,7 +301,8 @@ class FundingRefusalTests(LatePaymentTestCase):
 
         assert caught.value.code == "capacity_exceeded"
         self.assert_deal_never_funded(second_deal)
-        self.assert_deal_never_funded(first_deal)
+        first_deal.refresh_from_db()
+        assert first_deal.status == Deal.Status.FUNDED
 
 
 class CheckoutRefusalTests(LatePaymentTestCase):
@@ -364,41 +367,9 @@ class DepositOnlyWhileAwaitingTests(LatePaymentTestCase):
     def setUp(self):
         super().setUp()
         self.request = self.scenario.delivery_request
-        self.sender_client = APIClient()
-        self.sender_client.force_authenticate(user=self.scenario.sender)
-
-    def _post_deposit(self):
-        return self.sender_client.post(
-            reverse("finance-posting-deposit", args=[self.request.pk])
-        )
-
-    def test_no_deposit_is_created_for_a_cancelled_or_open_parcel(self):
-        ParcelRequest.objects.filter(pk=self.request.pk).update(
-            status=ParcelRequest.Status.CANCELLED
-        )
-        cancelled = self._post_deposit()
-        assert cancelled.status_code == 409, cancelled.data
-        assert cancelled.data["code"] == "order_not_collectable"
-        assert not PaymentOrder.objects.filter(
-            delivery_request_id=self.request.pk,
-            purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
-        ).exists()
-
-        ParcelRequest.objects.filter(pk=self.request.pk).update(
-            status=ParcelRequest.Status.OPEN
-        )
-        opened = self._post_deposit()
-        assert opened.status_code == 409, opened.data
-        assert opened.data["code"] == "order_not_collectable"
-        assert not PaymentOrder.objects.filter(
-            delivery_request_id=self.request.pk,
-            purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
-        ).exists()
 
     def test_a_cancelled_parcel_takes_no_deposit_checkout(self):
-        order = ensure_posting_deposit_order(
-            delivery_request=self.request, policy=self.scenario.policy
-        )
+        order = posting_order_for(self.request)
         ParcelRequest.objects.filter(pk=self.request.pk).update(
             status=ParcelRequest.Status.CANCELLED
         )
@@ -410,9 +381,7 @@ class DepositOnlyWhileAwaitingTests(LatePaymentTestCase):
         assert not order.attempts.exists()
 
     def test_a_deposit_captured_after_cancellation_is_unapplied(self):
-        order = ensure_posting_deposit_order(
-            delivery_request=self.request, policy=self.scenario.policy
-        )
+        order = posting_order_for(self.request)
         attempt = open_mock_checkout(order)
         ParcelRequest.objects.filter(pk=self.request.pk).update(
             status=ParcelRequest.Status.CANCELLED
@@ -426,9 +395,7 @@ class DepositOnlyWhileAwaitingTests(LatePaymentTestCase):
         assert self.request.status == ParcelRequest.Status.CANCELLED
 
     def test_a_stale_second_device_capture_is_unapplied_after_publication(self):
-        order = ensure_posting_deposit_order(
-            delivery_request=self.request, policy=self.scenario.policy
-        )
+        order = posting_order_for(self.request)
         stale = open_mock_checkout(order)
         # Device A replaces device B's checkout; B's provider session captures
         # anyway after A's payment has already published the parcel.
@@ -456,19 +423,17 @@ class DepositOnlyWhileAwaitingTests(LatePaymentTestCase):
         )
 
     def test_the_expiry_refund_waits_while_the_deal_awaits_payment(self):
-        deposit = ensure_posting_deposit_order(
-            delivery_request=self.request, policy=self.scenario.policy
-        )
+        deposit = posting_order_for(self.request)
         pay_order_with_mock(self.client, deposit)
         self.request.refresh_from_db()
         assert self.request.status == ParcelRequest.Status.OPEN
-        deal = self.scenario.accept()
-        # The whole window in the past: the request model refuses a deadline
-        # before its ready window, and a release re-saves it.
+        deal = self.scenario.accept_with_balance_due()
+        # Past the deadline and the 7-day sender choice window, so the
+        # automatic refund runs once the deal lapses.
         DeliveryRequest.objects.filter(pk=self.request.pk).update(
-            ready_window_start=timezone.now() - timedelta(hours=3),
-            ready_window_end=timezone.now() - timedelta(hours=2),
-            deadline_at=timezone.now() - timedelta(minutes=1),
+            ready_window_start=timezone.now() - timedelta(days=8, hours=3),
+            ready_window_end=timezone.now() - timedelta(days=8, hours=2),
+            deadline_at=timezone.now() - timedelta(days=8),
         )
 
         with pytest.raises(JobDeferred) as caught:
@@ -558,7 +523,7 @@ class JourneyCancellationPaymentRaceTests(LatePaymentConcurrencyTestCase):
     def test_a_journey_cancellation_and_the_balance_payment_never_both_win(self):
         for round_index in range(8):
             scenario = build_scenario(prefix=f"{self.prefix}-{round_index}")
-            scenario.accept(reward_eur_cents=3_200)
+            scenario.accept_with_balance_due()
             deal = scenario.deal
             order = scenario.balance_order()
             attempt = open_mock_checkout(order)
@@ -618,7 +583,7 @@ class ExpiredReservationRaceTests(LatePaymentConcurrencyTestCase):
         scenario = build_scenario(prefix=f"{self.prefix}-{prefix}")
         leg = scenario.leg
         JourneyLeg.objects.filter(pk=leg.pk).update(**{limit_field: limit_value})
-        scenario.accept(reward_eur_cents=3_200)
+        scenario.accept_with_balance_due()
         late_deal = scenario.deal
         late_attempt = open_mock_checkout(scenario.balance_order())
         MockGateway.mark(late_attempt.provider_session_id, "succeeded")
