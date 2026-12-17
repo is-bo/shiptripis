@@ -2,7 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shiptrip/domain/find_travelers.dart';
+import 'package:shiptrip/features/common/partial_match.dart';
 import 'package:shiptrip/features/requests/discovery_screen.dart';
+import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
 import 'support/harness.dart';
@@ -309,42 +312,127 @@ void main() {
     );
   });
 
-  testWidgets('a city-change suggestion explains the route is fixed', (
-    tester,
-  ) async {
-    final backend = _backend();
-    backend.on(
-      'GET',
-      '/api/matches/find-travelers',
-      FakeResponse(
-        200,
-        _page(
-          results: [
-            _partial(
-              journeyId: 401,
-              name: 'Karim',
-              parcelUpdate: const {'delivery_place_id': 77},
-            ),
-          ],
-          total: 1,
-        ),
-      ),
-    );
+  test('the update label names the changed side, the dates or the fit', () {
+    final l = lookupL(const Locale('en'));
+    String label(Map<String, dynamic> update, Map<String, dynamic>? diff) {
+      final row = _partial(
+        journeyId: 1,
+        name: 'Karim',
+        parcelUpdate: update,
+        newCity: null,
+      );
+      row['route_difference'] = diff;
+      return updateParcelButtonLabel(l, TravelerCandidate.fromJson(row));
+    }
 
-    await _open(tester, backend);
-    await tester.tap(find.text('Karim'));
-    await tester.pumpAndSettle();
+    Map<String, dynamic> side(int id, String city) => {
+      'place': _place(id, city),
+      'distance_km': 40,
+    };
 
     expect(
-      find.text(
-        'Your route is fixed by the price you paid. To change cities, '
-        'cancel for a full refund and post a new request.',
+      label(
+        const {'delivery_place_id': 77},
+        {'pickup': null, 'delivery': side(77, 'Constantine')},
       ),
-      findsOneWidget,
+      'Change delivery to Constantine',
     );
-    expect(find.text("Change my parcel's dates"), findsNothing);
-    expect(find.text('Request to carry'), findsNothing);
+    expect(
+      label(
+        const {'pickup_place_id': 78},
+        {'pickup': side(78, 'Riyadh'), 'delivery': null},
+      ),
+      'Change pickup to Riyadh',
+    );
+    expect(
+      label(const {'ready_window_start': '2026-12-03T08:00:00Z'}, null),
+      "Change my parcel's dates",
+    );
+    expect(
+      label(const {'delivery_place_id': 77, 'ready_window_end': 'x'}, null),
+      'Update my parcel to fit',
+    );
   });
+
+  testWidgets(
+    'a city-change row offers the update, confirms the new cities and price, '
+    'then offers the trip again',
+    (tester) async {
+      var reads = 0;
+      final backend = _backend();
+      backend.handle('GET', '/api/matches/find-travelers', (_) {
+        reads++;
+        return FakeResponse(
+          200,
+          reads == 1
+              ? _page(
+                  results: [
+                    _partial(
+                      journeyId: 401,
+                      name: 'Karim',
+                      parcelUpdate: const {'delivery_place_id': 77},
+                    ),
+                  ],
+                  total: 1,
+                )
+              : _page(
+                  results: [_direct(journeyId: 401, name: 'Karim')],
+                  total: 1,
+                  directTotal: 1,
+                ),
+        );
+      });
+      backend.on(
+        'PATCH',
+        '/api/parcels/$_requestId',
+        const FakeResponse(200, {
+          'id': _requestId,
+          'status': 'open',
+          'withdrawn_proposals': 1,
+        }),
+      );
+
+      await _open(tester, backend);
+      await tester.tap(find.text('Karim'));
+      await tester.pumpAndSettle();
+
+      final l = lookupL(const Locale('en'));
+      expect(
+        find.text(l.updateParcelDeliveryTo('Constantine')),
+        findsOneWidget,
+      );
+      expect(find.text(l.discoveryProposeBlocked), findsNothing);
+      expect(find.textContaining('route is fixed'), findsNothing);
+      expect(
+        find.text(l.partialDeliveryMoves('Constantine', 95)),
+        findsWidgets,
+      );
+      expect(find.text('Request to carry'), findsNothing);
+
+      await tester.tap(find.text(l.updateParcelDeliveryTo('Constantine')));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l.updateParcelTitle), findsOneWidget);
+      expect(find.text(l.requestDeliveryLocation), findsOneWidget);
+      expect(find.text('Constantine'), findsWidgets);
+      expect(find.textContaining(l.updateParcelPriceStays), findsOneWidget);
+      expect(
+        find.textContaining(l.updateParcelHandOver('Jijel', 'Constantine')),
+        findsOneWidget,
+      );
+      expect(find.textContaining(l.updateParcelOffersNote), findsOneWidget);
+
+      await tester.tap(find.text(l.updateParcelConfirm));
+      await tester.pumpAndSettle();
+
+      final patch = backend.lastTo('PATCH', '/api/parcels/$_requestId');
+      expect(patch, isNotNull);
+      expect(patch!.body, {'delivery_place_id': 77});
+      expect(backend.to('GET', '/api/matches/find-travelers').length, 2);
+      expect(find.text(l.updateParcelDone), findsOneWidget);
+      expect(find.text(l.discoveryAskToCarry('Karim')), findsOneWidget);
+    },
+  );
 
   testWidgets('a dates-only change reads "Change my parcel\'s dates"', (
     tester,
@@ -431,10 +519,10 @@ void main() {
       await tester.tap(find.text("Change my parcel's dates"));
       await tester.pumpAndSettle();
 
-      expect(find.text("Change my parcel's dates"), findsOneWidget);
+      final l = lookupL(const Locale('en'));
+      expect(find.text(l.updateParcelTitle), findsOneWidget);
       expect(find.text('Pickup window'), findsOneWidget);
-      // No city field is editable or shown in the sheet any more; the
-      // parcel header behind it still shows the parcel's own route.
+      // A dates-only change shows no city rows and no hand-over line.
       final sheet = find.byType(BottomSheet);
       expect(
         find.descendant(of: sheet, matching: find.text('Jijel')),
@@ -448,9 +536,10 @@ void main() {
         find.textContaining('Any offer you already sent for this parcel'),
         findsOneWidget,
       );
+      expect(find.textContaining(l.updateParcelPriceStays), findsOneWidget);
       expect(
-        find.textContaining('Your price and Boost stay the same.'),
-        findsOneWidget,
+        find.textContaining(l.updateParcelHandOver('Jijel', 'Constantine')),
+        findsNothing,
       );
 
       await tester.tap(find.text('Update parcel'));
@@ -525,7 +614,52 @@ void main() {
 
     expect(backend.to('PATCH', '/api/parcels/$_requestId').length, 1);
     expect(find.text("This parcel can't be changed any more."), findsOneWidget);
-    expect(find.text("Change my parcel's dates"), findsOneWidget);
+    expect(
+      find.text(lookupL(const Locale('en')).updateParcelTitle),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a city outside the parcel\'s country maps to the stale notice', (
+    tester,
+  ) async {
+    final backend = _backend();
+    backend.on(
+      'GET',
+      '/api/matches/find-travelers',
+      FakeResponse(
+        200,
+        _page(
+          results: [
+            _partial(
+              journeyId: 901,
+              name: 'Karim',
+              parcelUpdate: const {'delivery_place_id': 77},
+            ),
+          ],
+          total: 1,
+        ),
+      ),
+    );
+    backend.on(
+      'PATCH',
+      '/api/parcels/$_requestId',
+      const FakeResponse(400, {
+        'code': 'route_country_changed',
+        'detail': 'The new city is in another country.',
+      }),
+    );
+
+    await _open(tester, backend);
+    await tester.tap(find.text('Karim'));
+    await tester.pumpAndSettle();
+    final l = lookupL(const Locale('en'));
+    await tester.tap(find.text(l.updateParcelDeliveryTo('Constantine')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.updateParcelConfirm));
+    await tester.pumpAndSettle();
+
+    expect(find.text(l.updateParcelStale), findsOneWidget);
   });
 
   testWidgets('the dates confirm sheet holds at 360 px in Arabic', (
@@ -563,11 +697,57 @@ void main() {
     );
     await tester.tap(find.text('Karim'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('تغيير تواريخ طردي'));
+    final l = lookupL(const Locale('ar'));
+    await tester.tap(find.text(l.updateParcelDates));
     await tester.pumpAndSettle();
 
-    final title = find.text('تغيير تواريخ طردي');
+    final title = find.text(l.updateParcelTitle);
     expect(title, findsOneWidget);
+    expect(tester.takeException(), isNull);
+    expect(Directionality.of(tester.element(title)), TextDirection.rtl);
+  });
+
+  testWidgets('the city confirm sheet holds at 360 px in Arabic', (
+    tester,
+  ) async {
+    final backend = _backend();
+    backend.on(
+      'GET',
+      '/api/matches/find-travelers',
+      FakeResponse(
+        200,
+        _page(
+          results: [
+            _partial(
+              journeyId: 802,
+              name: 'Karim',
+              parcelUpdate: const {'delivery_place_id': 77},
+            ),
+          ],
+          total: 1,
+        ),
+      ),
+    );
+
+    await _open(
+      tester,
+      backend,
+      locale: const Locale('ar'),
+      device: const DeviceProfile(name: '360x740', size: Size(360, 740)),
+    );
+    await tester.tap(find.text('Karim'));
+    await tester.pumpAndSettle();
+    final l = lookupL(const Locale('ar'));
+    await tester.tap(find.text(l.updateParcelDeliveryTo('Constantine')));
+    await tester.pumpAndSettle();
+
+    final title = find.text(l.updateParcelTitle);
+    expect(title, findsOneWidget);
+    expect(find.textContaining(l.updateParcelPriceStays), findsOneWidget);
+    expect(
+      find.textContaining(l.updateParcelHandOver('Jijel', 'Constantine')),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
     expect(Directionality.of(tester.element(title)), TextDirection.rtl);
   });

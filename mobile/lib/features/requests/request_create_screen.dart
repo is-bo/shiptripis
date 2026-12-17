@@ -1691,7 +1691,6 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       }
       if (!mounted) return;
       refreshVolatileState(ref);
-      AppSnack.success(context, L.of(context).requestCreated);
 
       // A request with a posting payment owed is `awaiting_deposit`: it
       // exists, but no traveller can see it. Sending the sender anywhere other
@@ -1703,6 +1702,7 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
           pathParameters: {'id': id},
         );
       } else {
+        AppSnack.success(context, L.of(context).requestCreated);
         context.pushReplacementNamed(
           Routes.requestDetail,
           pathParameters: {'id': id},

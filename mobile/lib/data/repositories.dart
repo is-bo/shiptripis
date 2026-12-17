@@ -713,8 +713,8 @@ class RequestRepository {
     await _api.postObject('/api/parcels/$id/cancel'),
   );
 
-  /// The sender changes their open parcel's pickup window or deadline. The
-  /// route is fixed by the price paid; the server re-validates every field.
+  /// The sender changes their open parcel's cities, pickup window or deadline.
+  /// The server re-validates every field and keeps the price paid.
   Future<DeliveryRequest> update(int id, Map<String, dynamic> changes) async =>
       DeliveryRequest.fromJson(
         await _api.patchObject('/api/parcels/$id', body: changes),

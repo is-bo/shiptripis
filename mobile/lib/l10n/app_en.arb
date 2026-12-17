@@ -2338,7 +2338,7 @@
   "carryAlreadySentTitle": "Already sent",
   "carrySentBody": "We let the sender know. They can ask you to carry it.",
   "carrySentPartialBody": "We let the sender know. They can change their parcel to fit your trip, then ask you to carry it.",
-  "partialPickupMoves": "Pickup would move to {city} ({km} km away)",
+  "partialPickupMoves": "This trip leaves from {city}, {km} km from your pickup city.",
   "@partialPickupMoves": {
     "placeholders": {
       "city": {
@@ -2349,7 +2349,7 @@
       }
     }
   },
-  "partialDeliveryMoves": "Delivery would move to {city} ({km} km away)",
+  "partialDeliveryMoves": "It arrives in {city}, {km} km from your delivery city.",
   "@partialDeliveryMoves": {
     "placeholders": {
       "city": {
@@ -3632,17 +3632,52 @@
       }
     }
   },
+  "updateParcelTitle": "Update your parcel for this trip",
+  "@updateParcelTitle": {
+    "description": "updateParcelTitle"
+  },
+  "updateParcelDeliveryTo": "Change delivery to {city}",
+  "@updateParcelDeliveryTo": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "updateParcelPickupTo": "Change pickup to {city}",
+  "@updateParcelPickupTo": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
   "updateParcelDates": "Change my parcel's dates",
   "@updateParcelDates": {
     "description": "updateParcelDates"
+  },
+  "updateParcelToFit": "Update my parcel to fit",
+  "@updateParcelToFit": {
+    "description": "updateParcelToFit"
   },
   "updateParcelOffersNote": "Any offer you already sent for this parcel is withdrawn.",
   "@updateParcelOffersNote": {
     "description": "updateParcelOffersNote"
   },
-  "updateParcelMoneyNote": "Your price and Boost stay the same.",
-  "@updateParcelMoneyNote": {
-    "description": "updateParcelMoneyNote"
+  "updateParcelPriceStays": "Your price stays the same. No extra charge.",
+  "@updateParcelPriceStays": {
+    "description": "updateParcelPriceStays"
+  },
+  "updateParcelHandOver": "You hand the parcel over in {pickupCity}, and your recipient collects it in {deliveryCity}.",
+  "@updateParcelHandOver": {
+    "placeholders": {
+      "pickupCity": {
+        "type": "String"
+      },
+      "deliveryCity": {
+        "type": "String"
+      }
+    }
   },
   "updateParcelConfirm": "Update parcel",
   "@updateParcelConfirm": {
@@ -3845,7 +3880,6 @@
   "payResultPaymentNext": "Find a traveler going your way and ask them to carry it.",
   "notificationParcelDeadlinePassed": "No traveler by your deadline. Extend it or get a full refund.",
   "boostPaidWhenAccepted": "Paid when a traveler accepts",
-  "partialRouteFixedNotice": "Your route is fixed by the price you paid. To change cities, cancel for a full refund and post a new request.",
   "offerPaymentCurrencyTitle": "You can't be paid in this currency yet",
   "offerPaymentCurrencyTraveler": "This parcel was paid in a currency you can't be paid in yet. You can carry it once you can be paid in that currency: add it in your payout methods.",
   "offerPaymentCurrencySender": "This traveler can't be paid in the currency you paid in. Choose another traveler.",
@@ -4342,7 +4376,6 @@
   "ratingMaybeLater": "Maybe later",
   "ratingReviewSubmitted": "Review submitted",
   "ratingSubmittedBlindBody": "Thank you. It becomes visible when the other person has reviewed too or the review window closes.",
-  "findTravelersRouteFixedShort": "Route fixed",
   "findTravelersAskSent": "Request sent · Waiting for {name} to answer by {deadline}",
   "@findTravelersAskSent": {
     "placeholders": {

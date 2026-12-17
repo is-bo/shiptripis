@@ -1041,15 +1041,12 @@ class _TripDetailSheet extends StatelessWidget {
     final traveler = candidate.traveler;
     final canPropose = candidate.can(CandidateAction.proposeOffer);
     // The server offers the parcel update on partial rows only, and always
-    // with the changes that make this trip fit. A suggestion that moves the
-    // route can no longer be applied: the route is fixed by the price paid.
+    // with the changes that make this trip fit.
     final parcelUpdate = candidate.parcelUpdate;
-    final wantsRouteChange = parcelUpdateMovesRoute(parcelUpdate);
     final canUpdate =
         candidate.can(CandidateAction.updateParcel) &&
         parcelUpdate != null &&
-        parcelUpdate.isNotEmpty &&
-        !wantsRouteChange;
+        parcelUpdate.isNotEmpty;
     // An open request is viewed on its own screen; a decline closes the pair
     // and gets a notice with no button.
     final negotiation = candidate.negotiation;
@@ -1102,15 +1099,9 @@ class _TripDetailSheet extends StatelessWidget {
               tone: StatusTone.neutral,
               icon: Icons.do_not_disturb_on_rounded,
             )
-          : wantsRouteChange && candidate.can(CandidateAction.updateParcel)
-          ? InfoNotice(
-              message: l.partialRouteFixedNotice,
-              tone: StatusTone.waiting,
-              icon: Icons.info_outline_rounded,
-            )
           : canUpdate
           ? AppButton(
-              label: updateParcelButtonLabel(l),
+              label: updateParcelButtonLabel(l, candidate),
               onPressed: () =>
                   Navigator.of(context).pop(_TripSheetResult.updateParcel),
             )
@@ -1198,10 +1189,13 @@ class _TripDetailSheet extends StatelessWidget {
           _TripChecks(candidate: candidate),
           _TripCaveats(candidate: candidate),
 
-          // Saying "refresh and try again" would contradict the update button
-          // below, which is the real answer on a partial row — or the decline
-          // notice, which is the answer on a closed one.
-          if (!canPropose && !canUpdate && !declinedForGood) ...[
+          // Saying "refresh and try again" would contradict the action that is
+          // the real answer: propose, view an open offer, update the parcel, or
+          // a closed decline.
+          if (!canPropose &&
+              !canUpdate &&
+              !declinedForGood &&
+              viewMatchId == null) ...[
             const SizedBox(height: AppSpace.md),
             InfoNotice(
               message: l.discoveryProposeBlocked,
@@ -1239,11 +1233,8 @@ class _UpdateParcelSheetState extends ConsumerState<_UpdateParcelSheet> {
   bool _busy = false;
   String? _notice;
 
-  Map<String, dynamic> get _changes => {
-    for (final entry
-        in (widget.candidate.parcelUpdate ?? const <String, dynamic>{}).entries)
-      if (requestDateKeys.contains(entry.key)) entry.key: entry.value,
-  };
+  Map<String, dynamic> get _changes =>
+      widget.candidate.parcelUpdate ?? const <String, dynamic>{};
 
   Future<void> _confirm() async {
     if (_busy) return;
@@ -1264,11 +1255,14 @@ class _UpdateParcelSheetState extends ConsumerState<_UpdateParcelSheet> {
         await handleEmailVerificationRequired(context, error);
         return;
       }
-      final stale = error.statusCode == 400;
+      final stale =
+          error.statusCode == 400 ||
+          error.code == ApiErrorCode.routeCountryChanged;
       setState(() {
         _notice = switch (error.code) {
           ApiErrorCode.parcelHasDeal ||
           ApiErrorCode.parcelNotUpdatable => l.updateParcelNotAllowed,
+          ApiErrorCode.routeCountryChanged => l.updateParcelStale,
           _ =>
             stale ? l.updateParcelStale : describeFailure(context, error).body,
         };
@@ -1289,6 +1283,9 @@ class _UpdateParcelSheetState extends ConsumerState<_UpdateParcelSheet> {
     final locale = Localizations.localeOf(context);
     final summary = widget.requestSummary;
     final changes = _changes;
+    final routeDifference = widget.candidate.routeDifference;
+    final pickup = routeDifference?.pickup;
+    final delivery = routeDifference?.delivery;
 
     // A key not sent keeps the parcel's current value, so the new side is the
     // changed value merged over the old one.
@@ -1302,14 +1299,31 @@ class _UpdateParcelSheetState extends ConsumerState<_UpdateParcelSheet> {
       locale,
       _dateOf(changes['ready_window_start']) ?? summary?.readyWindowStart,
       _dateOf(changes['ready_window_end']) ?? summary?.readyWindowEnd,
-      zone: summary?.pickupPlace?.timeZone,
+      zone: pickup?.place.timeZone ?? summary?.pickupPlace?.timeZone,
     );
     final oldDeadline = summary?.deadlineAt;
     final newDeadline = _dateOf(changes['deadline_at']) ?? oldDeadline;
     final oldDeadlineZone = summary?.deliveryPlace?.timeZone;
-    final newDeadlineZone = summary?.deliveryPlace?.timeZone;
+    final newDeadlineZone =
+        delivery?.place.timeZone ?? summary?.deliveryPlace?.timeZone;
 
     final rows = <Widget>[
+      if (changes.containsKey('pickup_place_id') && pickup != null)
+        DetailRow(
+          label: l.requestPickupLocation,
+          value: _Change(
+            from: placeLabel(summary?.pickupPlace),
+            to: placeLabel(pickup.place),
+          ),
+        ),
+      if (changes.containsKey('delivery_place_id') && delivery != null)
+        DetailRow(
+          label: l.requestDeliveryLocation,
+          value: _Change(
+            from: placeLabel(summary?.deliveryPlace),
+            to: placeLabel(delivery.place),
+          ),
+        ),
       if ((changes.containsKey('ready_window_start') ||
               changes.containsKey('ready_window_end')) &&
           newWindow != null)
@@ -1337,8 +1351,23 @@ class _UpdateParcelSheetState extends ConsumerState<_UpdateParcelSheet> {
         ),
     ];
 
+    final pickupChanged = changes.containsKey('pickup_place_id');
+    final deliveryChanged = changes.containsKey('delivery_place_id');
+    final pickupCity = pickupChanged
+        ? placeLabel(pickup?.place) ?? placeLabel(summary?.pickupPlace)
+        : placeLabel(summary?.pickupPlace);
+    final deliveryCity = deliveryChanged
+        ? placeLabel(delivery?.place) ?? placeLabel(summary?.deliveryPlace)
+        : placeLabel(summary?.deliveryPlace);
+    final handOver =
+        (pickupChanged || deliveryChanged) &&
+            pickupCity != null &&
+            deliveryCity != null
+        ? l.updateParcelHandOver(pickupCity, deliveryCity)
+        : null;
+
     return AppSheet(
-      title: l.updateParcelDates,
+      title: l.updateParcelTitle,
       footer: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1370,8 +1399,9 @@ class _UpdateParcelSheetState extends ConsumerState<_UpdateParcelSheet> {
           const SizedBox(height: AppSpace.md),
           InfoNotice(
             message: [
+              l.updateParcelPriceStays,
+              ?handOver,
               l.updateParcelOffersNote,
-              l.updateParcelMoneyNote,
             ].join('\n'),
             tone: StatusTone.waiting,
             icon: Icons.info_outline_rounded,

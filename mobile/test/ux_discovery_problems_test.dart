@@ -139,7 +139,7 @@ Map<String, dynamic> _directCandidate({
   ],
 };
 
-Map<String, dynamic> _routeFixedCandidate({int journeyId = 102}) => {
+Map<String, dynamic> _partialCandidate({int journeyId = 102}) => {
   'journey_id': journeyId,
   'traveler': _traveler(journeyId, 'Amina'),
   'route': _route(),
@@ -585,7 +585,7 @@ void main() {
       tester,
     ) async {
       final backend = _discoveryBackend(
-        results: [_directCandidate(), _routeFixedCandidate()],
+        results: [_directCandidate(), _partialCandidate()],
       );
       await _openDiscovery(tester, backend);
       final l = L.of(tester.element(find.byType(DiscoveryScreen)));
@@ -618,7 +618,7 @@ void main() {
       expect(amountY, greaterThan(capacityY));
       expect(fitY, greaterThan(amountY));
 
-      // A partial trip says what does not fit, and that the route is fixed.
+      // A partial trip says what does not fit, without a route-fixed label.
       await tester.scrollUntilVisible(
         find.text('Amina'),
         240,
@@ -628,7 +628,7 @@ void main() {
         find.text(l.partialDeliveryMoves('Constantine', 95)),
         findsOneWidget,
       );
-      expect(find.text(l.findTravelersRouteFixedShort), findsOneWidget);
+      expect(find.text('Route fixed'), findsNothing);
       expect(find.text(l.findTravelersRouteFitExcellent), findsOneWidget);
     });
 
@@ -637,7 +637,7 @@ void main() {
     ) async {
       for (final locale in const [Locale('en'), Locale('ar')]) {
         final backend = _discoveryBackend(
-          results: [_directCandidate(), _routeFixedCandidate()],
+          results: [_directCandidate(), _partialCandidate()],
         );
         await _openDiscovery(
           tester,
@@ -1307,9 +1307,7 @@ void main() {
         final boundary = GlobalKey();
         await _openDiscovery(
           tester,
-          _discoveryBackend(
-            results: [_directCandidate(), _routeFixedCandidate()],
-          ),
+          _discoveryBackend(results: [_directCandidate(), _partialCandidate()]),
           locale: Locale(language),
           device: _phone,
           captureBoundary: boundary,
@@ -1529,7 +1527,7 @@ List<UxMatrixScreen> uxDiscoveryProblemsMatrixScreens() => [
     name: 'Find travelers',
     pump: (tester, device, locale) => _openDiscovery(
       tester,
-      _discoveryBackend(results: [_directCandidate(), _routeFixedCandidate()]),
+      _discoveryBackend(results: [_directCandidate(), _partialCandidate()]),
       locale: locale,
       device: device,
     ),
