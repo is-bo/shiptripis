@@ -105,27 +105,40 @@ class ChatThread {
     this.lastMessageAt,
     this.lastMessageRemoved = false,
     this.counterpartyPhoto,
+    this.viewerRole,
+    this.parcelTitle = '',
+    this.parcelCategory = '',
+    this.pickupCity,
+    this.deliveryCity,
     this.counterpartyDeleted = false,
     this.blockedByMe = false,
   });
 
-  factory ChatThread.fromJson(Map<String, dynamic> json) => ChatThread(
-    matchId: readInt(json['match_id']) ?? 0,
-    // Null on a legacy match that never became a Deal.
-    dealId: readInt(json['deal_id']),
-    counterpartyId: readInt(json['counterparty_id']) ?? 0,
-    counterpartyName: readText(json['counterparty_name']),
-    counterpartyPhoto: PersonPhoto.maybe(json['counterparty_photo']),
-    route: readText(json['route']),
-    statusRaw: readText(json['status']),
-    canSend: readBool(json['can_send']),
-    lastMessage: readString(json['last_message']),
-    lastMessageAt: readDate(json['last_message_at']),
-    lastMessageRemoved: readBool(json['last_message_removed']),
-    unreadCount: readInt(json['unread_count']) ?? 0,
-    counterpartyDeleted: readBool(json['counterparty_deleted']),
-    blockedByMe: readBool(json['blocked_by_me']),
-  );
+  factory ChatThread.fromJson(Map<String, dynamic> json) {
+    final parcel = readObject(json['parcel']);
+    return ChatThread(
+      matchId: readInt(json['match_id']) ?? 0,
+      // Null on a legacy match that never became a Deal.
+      dealId: readInt(json['deal_id']),
+      counterpartyId: readInt(json['counterparty_id']) ?? 0,
+      counterpartyName: readText(json['counterparty_name']),
+      counterpartyPhoto: PersonPhoto.maybe(json['counterparty_photo']),
+      viewerRole: readString(json['viewer_role']),
+      parcelTitle: readText(parcel?['title']),
+      parcelCategory: readText(parcel?['category']),
+      pickupCity: readString(json['pickup_city']),
+      deliveryCity: readString(json['delivery_city']),
+      route: readText(json['route']),
+      statusRaw: readText(json['status']),
+      canSend: readBool(json['can_send']),
+      lastMessage: readString(json['last_message']),
+      lastMessageAt: readDate(json['last_message_at']),
+      lastMessageRemoved: readBool(json['last_message_removed']),
+      unreadCount: readInt(json['unread_count']) ?? 0,
+      counterpartyDeleted: readBool(json['counterparty_deleted']),
+      blockedByMe: readBool(json['blocked_by_me']),
+    );
+  }
 
   final int matchId;
   final int? dealId;
@@ -134,6 +147,17 @@ class ChatThread {
 
   /// Null when they have none, and when the account is gone.
   final PersonPhoto? counterpartyPhoto;
+
+  /// The viewer's side in this match: `sender` or `traveler`.
+  final String? viewerRole;
+
+  /// The match's parcel, as a list row names it.
+  final String parcelTitle;
+  final String parcelCategory;
+
+  /// Public city labels; null on a payload that carries none.
+  final String? pickupCity;
+  final String? deliveryCity;
 
   /// Coarse city pair only — never an address.
   final String route;

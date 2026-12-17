@@ -1,7 +1,9 @@
 from rest_framework import serializers
 
 from apps.accounts.photos import public_photo
+from apps.locations.city_names import request_city
 from apps.matching.find_travelers import first_name
+from apps.parcels.projection import parcel_category, parcel_title
 
 from .models import ChatMessage, ChatMessageReport
 
@@ -79,6 +81,10 @@ class ChatThreadSerializer(serializers.Serializer):
     counterparty_id = serializers.SerializerMethodField()
     counterparty_name = serializers.SerializerMethodField()
     counterparty_photo = serializers.SerializerMethodField()
+    viewer_role = serializers.SerializerMethodField()
+    parcel = serializers.SerializerMethodField()
+    pickup_city = serializers.SerializerMethodField()
+    delivery_city = serializers.SerializerMethodField()
     status = serializers.CharField(read_only=True)
     can_send = serializers.SerializerMethodField()
     last_message = serializers.SerializerMethodField()
@@ -103,6 +109,27 @@ class ChatThreadSerializer(serializers.Serializer):
 
     def _counterparty(self, obj):
         return obj.traveler if self._viewer_id() == obj.sender_id else obj.sender
+
+    def _delivery(self, obj):
+        return getattr(obj.parcel, "deliveryrequest", None)
+
+    def get_viewer_role(self, obj) -> str:
+        return "sender" if self._viewer_id() == obj.sender_id else "traveler"
+
+    def get_parcel(self, obj) -> dict:
+        delivery = self._delivery(obj)
+        return {
+            "title": parcel_title(delivery),
+            "category": parcel_category(delivery),
+        }
+
+    def get_pickup_city(self, obj) -> str:
+        return request_city(self._delivery(obj), "pickup_place", "pickup_location")
+
+    def get_delivery_city(self, obj) -> str:
+        return request_city(
+            self._delivery(obj), "delivery_place", "delivery_location"
+        )
 
     def get_counterparty_id(self, obj) -> int:
         return self._counterparty(obj).id

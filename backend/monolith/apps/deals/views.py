@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import logging
 
-from django.db.models import Prefetch, Q
+from django.db.models import Exists, OuterRef, Prefetch, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import generics, status as http
@@ -37,7 +37,9 @@ from rest_framework.views import APIView
 
 from apps.core.business_settings import NoActiveBusinessSettings
 from apps.core.phase4_policy import InvalidPhase4Policy
+from apps.disputes.models import Dispute
 from apps.handover.services import live_handover_codes_prefetch
+from apps.problems.models import ShipmentProblem
 from apps.ratings.services import (
     review_window_open_q,
     with_review_deadline,
@@ -107,8 +109,26 @@ def _party_deals(user_id: int):
             "delivery_request__delivery_place__parent",
             "delivery_request__pickup_location",
             "delivery_request__delivery_location",
+            "sender",
+            "sender__profile_photo",
+            "traveler",
+            "traveler__profile_photo",
         )
-        .annotate(applied_pickup_shift=applied_pickup_shift())
+        .annotate(
+            applied_pickup_shift=applied_pickup_shift(),
+            has_live_problem=Exists(
+                ShipmentProblem.objects.filter(
+                    deal_id=OuterRef("pk"),
+                    status__in=ShipmentProblem.LIVE_STATUSES,
+                )
+            ),
+            has_open_dispute=Exists(
+                Dispute.objects.filter(
+                    deal_id=OuterRef("pk"),
+                    status__in=Dispute.ACTIVE_STATUSES,
+                )
+            ),
+        )
         .prefetch_related(
             Prefetch(
                 "leg_allocations",
@@ -123,7 +143,7 @@ def _detail_deals(user_id: int):
 
     return (
         _party_deals(user_id)
-        .select_related("recipient", "payout", "sender", "traveler")
+        .select_related("recipient", "payout")
         .prefetch_related("events")
     )
 
