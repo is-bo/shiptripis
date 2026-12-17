@@ -1273,8 +1273,7 @@ class JourneyRouteDraft extends ChangeNotifier {
         }
         return true;
       case JourneyFormStep.review:
-        // What the review shows has already been asked on its own step; the
-        // price is the screen's, because its fields belong to it.
+        // What the review shows has already been asked on its own step.
         return true;
     }
   }

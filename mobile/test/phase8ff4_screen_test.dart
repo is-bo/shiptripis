@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/core/live/live_updates.dart';
+import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/features/deals/deal_screen.dart';
 import 'package:shiptrip/features/deals/delivery_screen.dart';
 import 'package:shiptrip/features/deals/payment_screen.dart';
@@ -317,7 +318,7 @@ void main() {
     final initial = _offer(
       id: 1,
       status: 'pending',
-      allowedActions: const ['counter'],
+      allowedActions: const ['accept', 'decline'],
       reward: 3000,
     );
     final updated = _offer(
@@ -347,7 +348,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     final l = L.of(tester.element(find.byType(NegotiationScreen)));
-    expect(find.text(l.offerProposeAnotherPrice), findsOneWidget);
+    expect(find.widgetWithText(AppButton, l.offerAccept), findsOneWidget);
 
     accepted = true;
     await _emit(
@@ -359,9 +360,9 @@ void main() {
     );
 
     expect(find.text(l.offerStatusAccepted), findsWidgets);
-    expect(find.text(l.offerProposeAnotherPrice), findsNothing);
+    expect(find.widgetWithText(AppButton, l.offerAccept), findsNothing);
     expect(
-      backend.to('GET', '/api/matches/77/offers').length,
+      backend.to('GET', '/api/matches/77').length,
       greaterThanOrEqualTo(2),
     );
   });

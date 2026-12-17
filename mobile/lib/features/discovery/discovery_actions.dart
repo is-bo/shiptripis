@@ -23,7 +23,6 @@ import '../../core/format/locale_formats.dart';
 import '../../core/session/session.dart';
 import '../../data/discovery_repository.dart';
 import '../../design/components/feedback.dart';
-import '../../core/money/money.dart';
 import '../../design/components/money.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/route.dart';
@@ -362,7 +361,6 @@ class _TripPreviewSheet extends ConsumerWidget {
     final l = L.of(context);
     final c = context.colors;
     final text = Theme.of(context).textTheme;
-    final locale = Localizations.localeOf(context);
 
     final segment = tripSegmentFor(card.stops, filter);
     final first = segment == null
@@ -381,14 +379,6 @@ class _TripPreviewSheet extends ConsumerWidget {
             (first != 0 || last != card.stops.length - 1)
         ? (first: first, last: last)
         : null;
-
-    final price = card.price;
-    final priceLine = price == null
-        ? null
-        : l.tripPriceFrom(
-            Money.eurCents(price.perKgEurCents).format(locale),
-            Money.eurCents(price.minimumEurCents).format(locale),
-          );
 
     final requests = ref.watch(myRequestsProvider);
     final open = (requests.value ?? const <DeliveryRequest>[])
@@ -447,10 +437,7 @@ class _TripPreviewSheet extends ConsumerWidget {
             parcelPart: parcelPart,
           ),
           const SizedBox(height: AppSpace.lg),
-          CapacityPanel(
-            value: spaceLeftValue(l, card.freeWeightKg),
-            second: priceLine,
-          ),
+          CapacityPanel(value: spaceLeftValue(l, card.freeWeightKg)),
           if (canAct && open.isNotEmpty) ...[
             SectionHeader(title: l.tripChooseParcel),
             for (final request in open) ...[

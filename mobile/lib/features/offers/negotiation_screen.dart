@@ -1,4 +1,4 @@
-/// The negotiation on one match.
+/// A fixed-price request to carry, on one match.
 ///
 /// ## The rule this screen exists to obey
 ///
@@ -12,9 +12,8 @@
 /// server refuses, the refusal carries a machine code, and the screen refreshes
 /// and explains rather than insisting.
 ///
-/// The sender proposes first in V1. A traveller therefore never opens a
-/// negotiation here — only accept, decline, or propose another price in reply
-/// to what arrived.
+/// The sender asks a traveler to carry the parcel at the fixed price already
+/// paid. The traveler accepts or declines; there is no counter-offer.
 ///
 /// ## Money (J6.1)
 ///
@@ -43,11 +42,9 @@ import '../../app/router.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/api/error_codes.dart';
 import '../../core/live/live_updates.dart';
-import '../../core/money/money.dart';
 import '../../core/session/session.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
-import '../../design/components/forms.dart';
 import '../../design/components/money.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
@@ -83,8 +80,7 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
   /// The last payment or fit refusal, shown beside the offer it refused.
   ///
   /// It outlives a snackbar because its cause does: the fix may take the
-  /// traveler to another screen, and the sender needs the reason while they
-  /// decide whether to pick another traveler.
+  /// traveler to another screen, and the reason stays while they fix it.
   ({int offerId, ApiException error})? _refusal;
 
   /// Anchors the notice so it can be scrolled into view when it appears.
@@ -143,7 +139,7 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
     final figures = _shownFigures(offer, perspective);
     final previous = _lastShown;
     _lastShown = (offerId: offer.id, figures: figures);
-    // Same offer, different money: say so. A new offer (a counter) has its
+    // Same offer, different money: say so. A new request has its
     // own heading and needs no "updated" line.
     if (previous != null &&
         previous.offerId == offer.id &&
@@ -199,6 +195,7 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
     switch (error.code) {
       case ApiErrorCode.travelerConfirmationRequired ||
           ApiErrorCode.payoutPreferenceRequired ||
+          ApiErrorCode.paymentCurrencyNotAccepted ||
           ApiErrorCode.fundingRouteUnavailable ||
           ApiErrorCode.payoutProfilesDisabled ||
           ApiErrorCode.incompatibleCandidate:
@@ -222,22 +219,13 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
     try {
       final l = L.of(context);
       final locale = Localizations.localeOf(context);
-      final account = ref.read(accountProvider);
-      final match = ref.read(matchDetailProvider(widget.matchId)).value;
-      if (account == null || match == null) return;
-
-      final perspective = match.moneyPerspectiveFor(account.id);
-      if (perspective == null) return;
-      final amount = offer.amountFor(perspective);
-      final isSender = perspective.isSender;
+      final total = offer.travelerTotal;
       final confirmed = await confirmAction(
         context,
-        title: amount == null
+        title: total == null
             ? l.offerAccept
-            : isSender
-            ? l.offerAcceptSenderConfirmTitle(amount.format(locale))
-            : l.offerAcceptTravelerConfirmTitle(amount.format(locale)),
-        body: isSender ? l.offerAcceptSenderBody : l.offerAcceptTravelerBody,
+            : l.offerAcceptTravelerConfirmTitle(total.format(locale)),
+        body: l.offerAcceptTravelerBody,
         confirmLabel: l.offerAccept,
       );
       if (!confirmed || !mounted) return;
@@ -255,18 +243,9 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
             );
         if (!mounted) return;
         refreshVolatileState(ref);
-        // The sender's next step is paying; the traveller's is waiting. Both
-        // belong on the deal, so send the sender straight to the payment screen
-        // and the traveller to the deal itself.
-        if (isSender) {
-          context
-            ..pop()
-            ..openDealPayment(deal.id);
-        } else {
-          context
-            ..pop()
-            ..openDeal(deal.id);
-        }
+        context
+          ..pop()
+          ..openDeal(deal.id);
       });
     } finally {
       if (mounted) setState(() => _acceptPending = false);
@@ -280,49 +259,23 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
       await ref.read(matchingRepositoryProvider).confirmTotal(offer.id, total);
       if (!mounted) return;
       refreshVolatileState(ref);
-      ref.invalidate(matchOffersProvider(widget.matchId));
     });
   }
 
   Future<void> _decline(Offer offer) async {
     final l = L.of(context);
-    final account = ref.read(accountProvider);
-    final match = ref.read(matchDetailProvider(widget.matchId)).value;
-    final perspective = account == null || match == null
-        ? null
-        : match.moneyPerspectiveFor(account.id);
-    // The server records "no more offers" only when the traveler declines the
-    // sender's offer; the checkbox means nothing anywhere else.
-    final canCloseToParcel =
-        perspective != null &&
-        perspective.isTraveler &&
-        offer.proposedBy == ProposedBy.sender &&
-        offer.isV1;
-    var noMoreOffers = false;
     final confirmed = await confirmAction(
       context,
       title: l.offerDeclineConfirmTitle,
       body: l.offerDeclineConfirmBody,
       confirmLabel: l.offerDecline,
       isDestructive: true,
-      consequence: canCloseToParcel
-          ? StatefulBuilder(
-              builder: (_, setCheck) => AppCheckTile(
-                value: noMoreOffers,
-                onChanged: (value) => setCheck(() => noMoreOffers = value),
-                title: l.offerNoMoreOffers,
-              ),
-            )
-          : null,
     );
     if (!confirmed || !mounted) return;
     await _run(offer, () async {
-      await ref
-          .read(matchingRepositoryProvider)
-          .decline(offer.id, noMoreOffers: noMoreOffers);
+      await ref.read(matchingRepositoryProvider).decline(offer.id);
       if (!mounted) return;
       refreshVolatileState(ref);
-      ref.invalidate(matchOffersProvider(widget.matchId));
     });
   }
 
@@ -331,102 +284,7 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
       await ref.read(matchingRepositoryProvider).withdraw(offer.id);
       if (!mounted) return;
       refreshVolatileState(ref);
-      ref.invalidate(matchOffersProvider(widget.matchId));
     });
-  }
-
-  Future<void> _counter(Offer offer) =>
-      _openCounterSheet(offer, raising: false);
-
-  Future<void> _raise(Offer offer) => _openCounterSheet(offer, raising: true);
-
-  Future<void> _openCounterSheet(Offer offer, {required bool raising}) async {
-    final account = ref.read(accountProvider);
-    final match = ref.read(matchDetailProvider(widget.matchId)).value;
-    if (account == null || match == null) return;
-    final perspective = match.moneyPerspectiveFor(account.id);
-    if (perspective == null) return;
-
-    await showAppSheet<void>(
-      context,
-      builder: (sheetContext) => _CounterSheet(
-        current: offer.travelerReward,
-        boost: offer.hasBoost ? offer.boostTravelerBonus : null,
-        perspective: perspective,
-        raising: raising,
-        replacingOwnPrice: offer.canConfirmTotal,
-        onSend: (cents) => _sendCounter(
-          offer,
-          cents,
-          raising: raising,
-          shownTravelerTotal: perspective.isTraveler
-              ? offer.travelerTotal
-              : null,
-        ),
-      ),
-    );
-  }
-
-  /// Sends a counter or a raise from inside the sheet.
-  ///
-  /// A refusal the field can fix comes back as its message, so the sheet
-  /// stays open on the amount. Anything else is handled on the screen, and
-  /// the sheet closes.
-  Future<String?> _sendCounter(
-    Offer offer,
-    int cents, {
-    bool raising = false,
-    Money? shownTravelerTotal,
-  }) async {
-    setState(() {
-      _busy = true;
-      _refusal = null;
-    });
-    try {
-      final repository = ref.read(matchingRepositoryProvider);
-      if (raising) {
-        await repository.raise(
-          offerId: offer.id,
-          travelerRewardEurCents: cents,
-        );
-      } else {
-        await repository.counter(
-          offerId: offer.id,
-          travelerRewardEurCents: cents,
-          shownTravelerTotal: shownTravelerTotal,
-        );
-      }
-      if (!mounted) return null;
-      refreshVolatileState(ref);
-      ref.invalidate(matchOffersProvider(widget.matchId));
-      return null;
-    } on ApiException catch (error) {
-      if (!mounted) return null;
-      if (error.code == ApiErrorCode.rewardBelowMinimum) {
-        final l = L.of(context);
-        final locale = Localizations.localeOf(context);
-        final minimum = error.intExtra('minimum_reward_eur_cents');
-        return minimum == null
-            ? l.staleRewardBelowMinimum
-            : l.offerBelowMinimum(Money.eurCents(minimum).format(locale));
-      }
-      // A raise that no longer beats the waiting offer: correct the amount
-      // here with the server's own figure rather than close the sheet.
-      if (raising && error.code == ApiErrorCode.offerNotHigher) {
-        final l = L.of(context);
-        final locale = Localizations.localeOf(context);
-        final previous =
-            error.intExtra('previous_reward_eur_cents') ??
-            offer.travelerReward?.minorUnits;
-        return previous == null
-            ? l.staleTryAgain
-            : l.offerMoreThan(Money.eurCents(previous).format(locale));
-      }
-      _handleRefusal(offer, error);
-      return null;
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
   }
 
   @override
@@ -434,10 +292,9 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
     final l = L.of(context);
     final account = ref.watch(accountProvider);
     final match = ref.watch(matchDetailProvider(widget.matchId));
-    final offers = ref.watch(matchOffersProvider(widget.matchId));
 
     return AppScaffold(
-      topBar: AppTopBar(title: l.offerHistoryTitle, showBack: true),
+      topBar: AppTopBar(title: l.offerProposeTitle, showBack: true),
       body: AsyncView<Match>(
         value: match,
         onRetry: () => ref.invalidate(matchDetailProvider(widget.matchId)),
@@ -453,9 +310,7 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
 
           return RefreshIndicator(
             onRefresh: () async {
-              ref
-                ..invalidate(matchDetailProvider(widget.matchId))
-                ..invalidate(matchOffersProvider(widget.matchId));
+              ref.invalidate(matchDetailProvider(widget.matchId));
             },
             child: ListView(
               padding: AppScrollPadding.pageWithFooter(context),
@@ -473,28 +328,19 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
                 else ...[
                   if (_refusal case final refusal?
                       when refusal.offerId == current.id) ...[
-                    _RefusalNotice(
-                      key: _refusalKey,
-                      error: refusal.error,
-                      perspective: perspective,
-                    ),
+                    _RefusalNotice(key: _refusalKey, error: refusal.error),
                     const SizedBox(height: AppSpace.lg),
                   ],
                   _CurrentOffer(
                     offer: current,
                     viewerId: account.id,
                     perspective: perspective,
+                    counterpartyName: data.counterpartyName(account.id),
                     updated: _updatedOfferId == current.id,
                     onDeadlinePassed: () => refreshVolatileState(ref),
                   ),
                   const SizedBox(height: AppSpace.lg),
                 ],
-
-                _History(
-                  matchId: widget.matchId,
-                  offers: offers,
-                  perspective: perspective,
-                ),
               ],
             ),
           );
@@ -510,10 +356,8 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
             _refusal?.error.code == ApiErrorCode.travelerConfirmationRequired
             ? _refusal?.offerId
             : null,
-        onCounter: _counter,
         onDecline: _decline,
         onWithdraw: _withdraw,
-        onRaise: _raise,
       ),
     );
   }
@@ -657,6 +501,7 @@ class _CurrentOffer extends StatelessWidget {
     required this.offer,
     required this.viewerId,
     required this.perspective,
+    required this.counterpartyName,
     required this.onDeadlinePassed,
     this.updated = false,
   });
@@ -664,6 +509,7 @@ class _CurrentOffer extends StatelessWidget {
   final Offer offer;
   final int viewerId;
   final MoneyPerspective perspective;
+  final String counterpartyName;
 
   /// The countdown reached zero while this offer was on screen.
   final VoidCallback onDeadlinePassed;
@@ -694,15 +540,9 @@ class _CurrentOffer extends StatelessWidget {
               : l.offerBoostIncludedTraveler(boost!.format(locale)))
         : null;
 
-    final mine = offer.wasProposedBy(viewerId);
-    final heading = mine && offer.parentOfferId != null
-        ? l.offerYourCounterTitle
-        : switch ((perspective, mine)) {
-            (MoneyPerspective.sender, true) => l.offerYourOfferTitle,
-            (MoneyPerspective.sender, false) => l.offerTravelerCounterTitle,
-            (MoneyPerspective.traveler, true) => l.offerYourCounterTitle,
-            (MoneyPerspective.traveler, false) => l.offerSenderOfferTitle,
-          };
+    final heading = isSender
+        ? l.offerSenderHeading(counterpartyName)
+        : l.offerTravelerHeading(counterpartyName);
 
     final awaitingLabel = switch (offer.awaitingParty) {
       OfferParty.sender =>
@@ -871,26 +711,20 @@ class _CurrentOffer extends StatelessWidget {
   }
 }
 
-/// Why an accept or a counter was refused, kept beside the offer it refused.
+/// Why an accept was refused, kept beside the request it refused.
 ///
 /// A payment or fit refusal is a condition, not a failed tap: the traveler's
-/// payout setup is missing, the sender's deposit cannot fund this rail, or
-/// the parcel and trip stopped fitting. The traveler is sent to the fix; the
-/// sender is told what changed and what their choices are.
+/// payout setup is missing, the parcel was paid in a currency they cannot
+/// receive, or the parcel and trip stopped fitting. The traveler is sent to
+/// the fix.
 class _RefusalNotice extends StatelessWidget {
-  const _RefusalNotice({
-    required this.error,
-    required this.perspective,
-    super.key,
-  });
+  const _RefusalNotice({required this.error, super.key});
 
   final ApiException error;
-  final MoneyPerspective perspective;
 
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final isSender = perspective.isSender;
     var title = l.offerCannotAcceptTitle;
     var tone = StatusTone.waiting;
     var icon = Icons.info_outline_rounded;
@@ -901,8 +735,6 @@ class _RefusalNotice extends StatelessWidget {
     switch (error.code) {
       case ApiErrorCode.travelerConfirmationRequired:
         message = l.offerTravelerMustConfirm;
-      case ApiErrorCode.payoutPreferenceRequired when isSender:
-        message = l.offerPayoutCurrencySender;
       case ApiErrorCode.payoutPreferenceRequired:
         title = l.offerPayoutCurrencyTitle;
         message = l.offerPayoutCurrencyTraveler;
@@ -910,9 +742,13 @@ class _RefusalNotice extends StatelessWidget {
         icon = Icons.account_balance_wallet_outlined;
         actionLabel = l.offerChoosePayoutCurrency;
         onAction = () => context.openPayoutMethods();
-      case ApiErrorCode.fundingRouteUnavailable when isSender:
-        title = l.offerFundingUnavailableSenderTitle;
-        message = l.offerFundingUnavailableSender;
+      case ApiErrorCode.paymentCurrencyNotAccepted:
+        title = l.offerPaymentCurrencyTitle;
+        message = l.offerPaymentCurrencyTraveler;
+        tone = StatusTone.action;
+        icon = Icons.account_balance_wallet_outlined;
+        actionLabel = l.offerChoosePayoutCurrency;
+        onAction = () => context.openPayoutMethods();
       case ApiErrorCode.fundingRouteUnavailable:
         message = l.offerDepositRouteTraveler;
         icon = Icons.account_balance_wallet_outlined;
@@ -948,119 +784,10 @@ class _RefusalNotice extends StatelessWidget {
   }
 }
 
-class _History extends ConsumerWidget {
-  const _History({
-    required this.matchId,
-    required this.offers,
-    required this.perspective,
-  });
-
-  final int matchId;
-  final AsyncValue<List<Offer>> offers;
-  final MoneyPerspective perspective;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = L.of(context);
-    final c = context.colors;
-    final locale = Localizations.localeOf(context);
-    final account = ref.watch(accountProvider);
-
-    return AsyncView<List<Offer>>(
-      value: offers,
-      onRetry: () => ref.invalidate(matchOffersProvider(matchId)),
-      loading: SizedBox.shrink,
-      error: (error) => InlineFailure(
-        error: error,
-        onRetry: () => ref.invalidate(matchOffersProvider(matchId)),
-      ),
-      data: (all) {
-        // The newest offer is already shown in full above.
-        final past = all.skip(1).toList(growable: false);
-        if (past.isEmpty || account == null) return const SizedBox.shrink();
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SectionHeader(title: l.offerHistoryTitle),
-            for (final offer in past)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpace.md),
-                child: Row(
-                  children: [
-                    StatusDot(
-                      tone: offerStatusCopy(context, offer.status).tone,
-                    ),
-                    const SizedBox(width: AppSpace.md),
-                    Expanded(
-                      child: Text(
-                        _historyLabel(
-                          l,
-                          offer,
-                          perspective: perspective,
-                          viewerId: account.id,
-                          locale: locale,
-                        ),
-                        style: Theme.of(
-                          context,
-                        ).textTheme.bodySmall?.copyWith(color: c.textSecondary),
-                      ),
-                    ),
-                    Text(
-                      offerStatusCopy(context, offer.status).label,
-                      style: Theme.of(
-                        context,
-                      ).textTheme.labelSmall?.copyWith(color: c.textTertiary),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
-
-  static String _historyLabel(
-    L l,
-    Offer offer, {
-    required MoneyPerspective perspective,
-    required int viewerId,
-    required Locale locale,
-  }) {
-    final mine = offer.wasProposedBy(viewerId);
-    final title = perspective.isSender
-        ? (mine ? l.offerYourOfferTitle : l.offerTravelerCounterTitle)
-        : (mine ? l.offerYourCounterTitle : l.offerSenderOfferTitle);
-
-    // A past offer was countered, declined, withdrawn or expired, so the server
-    // publishes no Boost-inclusive total for it — the Boost at the time was
-    // never recorded on it. Its reward is then shown as what it is: the base.
-    // Rendering it as "you would receive" is the understatement J6.1 removed.
-    final total = perspective.isSender
-        ? (mine ? offer.senderTotalWithBoost : offer.travelerTotal)
-        : offer.travelerTotal;
-    if (total == null) {
-      final base = offer.travelerReward;
-      return base == null
-          ? title
-          : l.offerHistoryBaseReward(title, base.format(locale));
-    }
-    if (perspective.isSender) {
-      return mine
-          ? l.offerYouWouldPay(total.format(locale))
-          : l.offerTravelerAsks(total.format(locale));
-    }
-    return mine
-        ? l.offerYouWouldReceive(total.format(locale))
-        : l.offerSenderOffers(total.format(locale));
-  }
-}
-
 /// The action bar.
 ///
 /// Rendered entirely from `allowed_actions`. If the server sends nothing, this
-/// shows nothing — which is the correct answer for a closed negotiation.
+/// shows nothing — which is the correct answer for a closed request.
 class _Actions extends ConsumerWidget {
   const _Actions({
     required this.matchId,
@@ -1069,10 +796,8 @@ class _Actions extends ConsumerWidget {
     required this.onAccept,
     required this.onConfirmTotal,
     required this.awaitingConfirmationId,
-    required this.onCounter,
     required this.onDecline,
     required this.onWithdraw,
-    required this.onRaise,
   });
 
   final int matchId;
@@ -1081,10 +806,8 @@ class _Actions extends ConsumerWidget {
   final Future<void> Function(Offer) onAccept;
   final Future<void> Function(Offer) onConfirmTotal;
   final int? awaitingConfirmationId;
-  final Future<void> Function(Offer) onCounter;
   final Future<void> Function(Offer) onDecline;
   final Future<void> Function(Offer) onWithdraw;
-  final Future<void> Function(Offer) onRaise;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1096,14 +819,15 @@ class _Actions extends ConsumerWidget {
     }
     if (offer == null || !offer.hasAnyAction) return const SizedBox.shrink();
 
+    final showConfirm = offer.travelerTotal != null && offer.canConfirmTotal;
+    final hasPrimary = showConfirm || offer.canAccept;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (offer.travelerTotal case final total?
-            when offer.canConfirmTotal) ...[
+        if (showConfirm) ...[
           InfoNotice(
             message: l.offerLoweredBoost(
-              total.format(Localizations.localeOf(context)),
+              offer.travelerTotal!.format(Localizations.localeOf(context)),
             ),
             icon: Icons.price_change_outlined,
             tone: StatusTone.action,
@@ -1115,7 +839,8 @@ class _Actions extends ConsumerWidget {
             onPressed: disabled ? null : () => onConfirmTotal(offer),
           ),
         ],
-        if (offer.canAccept)
+        if (offer.canAccept) ...[
+          if (showConfirm) const SizedBox(height: AppSpace.sm),
           AppButton(
             label: l.offerAccept,
             isLoading: busy,
@@ -1123,33 +848,17 @@ class _Actions extends ConsumerWidget {
                 ? null
                 : () => onAccept(offer),
           ),
-        if (offer.canCounter) ...[
-          if (offer.canAccept || offer.canConfirmTotal)
-            const SizedBox(height: AppSpace.sm),
-          AppButton(
-            label: l.offerProposeAnotherPrice,
-            variant: AppButtonVariant.secondary,
-            onPressed: disabled ? null : () => onCounter(offer),
-          ),
         ],
         if (offer.canDecline) ...[
-          const SizedBox(height: AppSpace.sm),
+          if (hasPrimary) const SizedBox(height: AppSpace.sm),
           AppButton(
             label: l.offerDecline,
             variant: AppButtonVariant.tertiary,
             onPressed: disabled ? null : () => onDecline(offer),
           ),
         ],
-        if (offer.canRaise) ...[
-          const SizedBox(height: AppSpace.sm),
-          AppButton(
-            label: l.offerRaise,
-            variant: AppButtonVariant.secondary,
-            onPressed: disabled ? null : () => onRaise(offer),
-          ),
-        ],
         if (offer.canWithdraw) ...[
-          if (offer.canRaise || offer.canCounter)
+          if (hasPrimary || offer.canDecline)
             const SizedBox(height: AppSpace.sm),
           AppButton(
             label: l.offerWithdraw,
@@ -1192,144 +901,5 @@ class _ExpiredNextStep extends ConsumerWidget {
             icon: Icons.inventory_2_outlined,
             onPressed: context.openBrowseRequests,
           );
-  }
-}
-
-/// Enter a different price, or raise the sender's own waiting one.
-///
-/// Shows the current figure for reference. The minimum is still the server's
-/// to enforce, but a `reward_below_minimum` refusal now comes back into this
-/// field so the amount is corrected here rather than in a snackbar over a
-/// closed sheet. In raise mode the same happens for `offer_not_higher`: only a
-/// strictly higher amount replaces the waiting offer, and the traveler is told
-/// once.
-///
-/// The amount entered is always the **base** reward. With a Boost on the
-/// request, the field says so and names the Boost that is added on top, so
-/// nobody counters "€40" believing it is the whole payment.
-class _CounterSheet extends StatefulWidget {
-  const _CounterSheet({
-    required this.perspective,
-    required this.onSend,
-    this.current,
-    this.boost,
-    this.raising = false,
-    this.replacingOwnPrice = false,
-  });
-
-  final MoneyPerspective perspective;
-  final Money? current;
-
-  /// The Boost the Traveler receives on top, when there is one.
-  final Money? boost;
-
-  /// The sender replaces their own waiting offer instead of answering one.
-  final bool raising;
-  final bool replacingOwnPrice;
-
-  /// Sends the amount. A returned message is shown under the field and the
-  /// sheet stays open; null closes it.
-  final Future<String?> Function(int cents) onSend;
-
-  @override
-  State<_CounterSheet> createState() => _CounterSheetState();
-}
-
-class _CounterSheetState extends State<_CounterSheet> {
-  late final TextEditingController _amount = TextEditingController(
-    // A raise opens empty: the sheet names the waiting offer and the sender
-    // types the price. A counter starts from the current amount.
-    text: widget.raising ? '' : widget.current?.editableString ?? '',
-  );
-
-  String? _error;
-  bool _sending = false;
-
-  @override
-  void dispose() {
-    _amount.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    if (_sending) return;
-    final l = L.of(context);
-    final locale = Localizations.localeOf(context);
-    final cents = AppAmountField.centsOf(_amount);
-    if (cents == null || cents <= 0) {
-      setState(
-        () => _error = cents == null
-            ? AppAmountField.hasExcessPrecision(_amount)
-                  ? l.validationMoneyPrecision
-                  : l.validationNumberInvalid
-            : l.validationMustBePositive,
-      );
-      return;
-    }
-    // The server refuses a raise that does not beat the waiting offer; this
-    // says the same thing without a round trip.
-    final current = widget.current;
-    if (widget.replacingOwnPrice && cents == current?.minorUnits) {
-      setState(() => _error = l.offerChooseDifferentPrice);
-      return;
-    }
-    if (widget.raising && current != null && cents <= current.minorUnits) {
-      setState(() => _error = l.offerMoreThan(current.format(locale)));
-      return;
-    }
-    setState(() {
-      _sending = true;
-      _error = null;
-    });
-    final refusal = await widget.onSend(cents);
-    if (!mounted) return;
-    if (refusal == null) {
-      Navigator.of(context).pop();
-      return;
-    }
-    setState(() {
-      _sending = false;
-      _error = refusal;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final locale = Localizations.localeOf(context);
-    final boost = widget.boost;
-    final current = widget.current;
-    return AppSheet(
-      title: widget.raising ? l.offerRaiseTitle : l.offerProposeAnotherPrice,
-      subtitle: widget.raising
-          ? current == null
-                ? null
-                : l.offerRaiseExplainer(current.format(locale))
-          : widget.perspective.isTraveler
-          ? l.offerCounterTravelerExplainer
-          : l.offerProposeExplainer,
-      footer: AppButton(
-        label: widget.raising ? l.offerSendHigher : l.offerSendCounter,
-        isLoading: _sending,
-        onPressed: _sending ? null : _submit,
-      ),
-      child: AppAmountField(
-        label: boost != null
-            ? l.offerBaseRewardLabel
-            : widget.perspective.isTraveler
-            ? l.moneyYouReceive
-            : l.offerRewardLabel,
-        helper: boost == null
-            ? null
-            : widget.perspective.isTraveler
-            ? l.offerSenderBoostAddedOnTop(boost.format(locale))
-            : l.offerBoostAddedOnTop(boost.format(locale)),
-        controller: _amount,
-        errorText: _error,
-        onChanged: (_) {
-          if (_error != null) setState(() => _error = null);
-        },
-      ),
-    );
   }
 }

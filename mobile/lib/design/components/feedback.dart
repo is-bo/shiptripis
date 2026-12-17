@@ -213,7 +213,6 @@ String staleMessage(BuildContext context, ApiErrorCode code) {
     'offer_economics_confirmation_required' => l.staleOfferEconomicsChanged,
     'match_not_pending' => l.staleMatchNotPending,
     'capacity_exceeded' => l.staleCapacityExceeded,
-    'reward_below_minimum' => l.staleRewardBelowMinimum,
     'route_inputs_changed' || 'route_preflight_missing' => l.staleRouteChanged,
     'kyc_not_verified' || 'kyc_invalid' => l.staleKycInvalid,
     'flight_proof_not_approved' ||

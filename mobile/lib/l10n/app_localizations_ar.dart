@@ -293,9 +293,6 @@ class LAr extends L {
   String get staleCapacityExceeded => 'لم تعد هناك مساحة كافية في هذه الرحلة.';
 
   @override
-  String get staleRewardBelowMinimum => 'تغيّر الحد الأدنى للمكافأة.';
-
-  @override
   String get staleRouteChanged => 'تغيّرت تفاصيل المسار. لقد حدّثنا السعر.';
 
   @override
@@ -1347,48 +1344,7 @@ class LAr extends L {
   String get discoveryNoRatingsYet => 'لا توجد تقييمات بعد';
 
   @override
-  String get offerProposeTitle => 'قدّم عرضًا';
-
-  @override
-  String get offerProposeExplainer =>
-      'أنت تحدد ما سيربحه المسافر، وتُضاف رسوم Wassla إلى هذا المبلغ. يمكنه القبول أو الرفض أو اقتراح سعر آخر.';
-
-  @override
-  String get offerRewardLabel => 'مكافأة المسافر';
-
-  @override
-  String get offerUseRecommended => 'استخدم المقترح';
-
-  @override
-  String get offerSend => 'إرسال العرض';
-
-  @override
-  String get offerSendCounter => 'إرسال هذا السعر';
-
-  @override
-  String get offerCounter => 'عرض مقابل';
-
-  @override
-  String get offerProposeAnotherPrice => 'اقتراح سعر آخر';
-
-  @override
-  String get offerRaise => 'زيادة العرض';
-
-  @override
-  String get offerRaiseTitle => 'زِد عرضك';
-
-  @override
-  String offerRaiseExplainer(String amount) {
-    return 'عرضت $amount. يحل العرض الأعلى محله ويُبلَّغ المسافر مرة واحدة.';
-  }
-
-  @override
-  String get offerSendHigher => 'إرسال العرض الأعلى';
-
-  @override
-  String offerMoreThan(String amount) {
-    return 'اعرض أكثر من $amount';
-  }
+  String get offerProposeTitle => 'طلب الحمل';
 
   @override
   String offerLoweredBoost(String amount) {
@@ -1401,10 +1357,6 @@ class LAr extends L {
 
   @override
   String get notificationOfferTotalChanged => 'راجع المجموع الجديد';
-
-  @override
-  String get offerChooseDifferentPrice =>
-      'أدخل سعرًا آخر أو أكّد المجموع الجديد.';
 
   @override
   String get offerAccept => 'قبول';
@@ -1425,14 +1377,6 @@ class LAr extends L {
   String get offerAwaitingYou => 'دورك';
 
   @override
-  String offerYouProposed(String amount) {
-    return 'عرضت $amount';
-  }
-
-  @override
-  String get offerHistoryTitle => 'سجل العروض';
-
-  @override
   String get offerStatusPending => 'بانتظار الرد';
 
   @override
@@ -1448,30 +1392,14 @@ class LAr extends L {
   String get offerStatusExpired => 'منتهي الصلاحية';
 
   @override
-  String get offerStatusSuperseded => 'تمت زيادتها';
-
-  @override
   String get offerDeclineConfirmTitle => 'رفض هذا العرض؟';
 
   @override
   String get offerDeclineConfirmBody =>
-      'سيتم إعلام الطرف الآخر. لا يزال بإمكانكما التفاوض بعد ذلك.';
+      'سيتم إبلاغ الطرف الآخر. لن يمكن ربط هذا الطرد بهذه الرحلة مرة أخرى.';
 
   @override
-  String get offerNoMoreOffers => 'عدم استقبال عروض أخرى لهذا الطرد';
-
-  @override
-  String get offerAcceptTravelerBody =>
-      'تُحجز المساحة في رحلتك فور موافقتك. بعدها يتعين على المُرسِل الدفع.';
-
-  @override
-  String get offerAcceptSenderBody =>
-      'بمجرد موافقتك، سيُطلب منك الدفع لبدء التوصيل.';
-
-  @override
-  String offerAcceptSenderConfirmTitle(String amount) {
-    return 'هل تدفع $amount مقابل هذا التوصيل؟';
-  }
+  String get offerAcceptTravelerBody => 'يُحجز المكان في رحلتك فور قبولك.';
 
   @override
   String offerAcceptTravelerConfirmTitle(String amount) {
@@ -1479,70 +1407,17 @@ class LAr extends L {
   }
 
   @override
-  String get offerCounterTravelerExplainer =>
-      'اختر المبلغ الذي ستحصل عليه مقابل هذا التوصيل. تُضاف رسوم Wassla على المُرسِل، فلا تُخصم أبدًا من مبلغك. يمكن للمُرسِل القبول أو الرفض أو اقتراح سعر آخر.';
-
-  @override
-  String get offerYourOfferTitle => 'عرضك';
-
-  @override
-  String get offerTravelerCounterTitle => 'العرض المقابل للمسافر';
-
-  @override
-  String get offerYourCounterTitle => 'عرضك المقابل';
-
-  @override
-  String get offerSenderOfferTitle => 'عرض المُرسِل';
-
-  @override
-  String offerYouWouldPay(String amount) {
-    return 'ستدفع $amount';
-  }
-
-  @override
-  String offerTravelerAsks(String amount) {
-    return 'يطلب المسافر $amount';
-  }
-
-  @override
-  String offerYouWouldReceive(String amount) {
-    return 'ستحصل على $amount';
-  }
-
-  @override
-  String offerSenderOffers(String amount) {
-    return 'يعرض المُرسِل $amount';
-  }
-
-  @override
-  String offerBelowMinimum(String amount) {
-    return 'اعرض $amount على الأقل';
-  }
-
-  @override
   String get offerPayoutCurrencyTitle => 'اختر طريقة تحويل أرباحك';
 
   @override
   String get offerPayoutCurrencyTraveler =>
-      'قبل أن تقبل سعرًا أو تقترحه، اختر العملة التي تريد أن تُحوَّل بها أرباحك. يمكنك إضافة بياناتك المصرفية لاحقًا.';
+      'قبل القبول، اختر العملة التي تريد استلام مستحقاتك بها. يمكنك إضافة بياناتك البنكية لاحقًا.';
 
   @override
   String get offerChoosePayoutCurrency => 'اختيار عملة التحويل';
 
   @override
   String get offerCannotAcceptTitle => 'لا يمكن قبول هذا العرض بعد';
-
-  @override
-  String get offerPayoutCurrencySender =>
-      'لم يختر المسافر بعد طريقة تحويل أرباحه، لذا لا يمكن قبول هذا السعر. حاول مجددًا بعد قليل أو اختر مسافرًا آخر.';
-
-  @override
-  String get offerFundingUnavailableSenderTitle =>
-      'الدفع غير ممكن لهذا المسافر في الوقت الحالي';
-
-  @override
-  String get offerFundingUnavailableSender =>
-      'اختر مسافرًا آخر، أو ألغِ طلبك لاسترداد كامل مبلغ الدفع.';
 
   @override
   String get offerDepositRouteTraveler =>
@@ -1556,10 +1431,10 @@ class LAr extends L {
   String get offerNoLongerFits => 'تغيّر الطرد أو الرحلة، ولم يعودا متوافقين.';
 
   @override
-  String get offerEmptyTitle => 'لا توجد عروض بعد';
+  String get offerEmptyTitle => 'لا يوجد طلب بعد';
 
   @override
-  String get offerEmptyBody => 'عندما يقدم أحدهم عرضًا، سيظهر هنا.';
+  String get offerEmptyBody => 'سيظهر هنا طلب حمل الطرد.';
 
   @override
   String get paymentTitle => 'الدفع';
@@ -3096,22 +2971,10 @@ class LAr extends L {
       'تعذّر علينا تحديد أي جزء من هذه الرحلة يناسب طردك. حدّث الصفحة وأعد المحاولة.';
 
   @override
-  String get discoveryBreakdownNote =>
-      'هكذا يُحسب المبلغ المقترح. اعرض مبلغًا مختلفًا وسيتغير الإجمالي تبعًا لذلك.';
-
-  @override
-  String get discoveryProposalSent => 'تم إرسال العرض';
+  String get discoveryProposalSent => 'تم إرسال الطلب';
 
   @override
   String get discoveryViewOffer => 'مشاهدة العرض';
-
-  @override
-  String get discoveryAnswerCounterOffer => 'الرد على العرض المقابل';
-
-  @override
-  String discoveryDeclinedCanOfferMore(String name, String amount) {
-    return 'رفض $name مبلغ $amount. يمكنك عرض مبلغ أعلى.';
-  }
 
   @override
   String get discoveryDeclinedChooseAnother =>
@@ -3119,11 +2982,7 @@ class LAr extends L {
 
   @override
   String get discoveryOfferAlreadyPending =>
-      'لديك بالفعل عرض بانتظار رد هذا المسافر.';
-
-  @override
-  String get discoveryTravelerDeclined =>
-      'لا يقبل هذا المسافر عروضًا أخرى لهذا الطرد.';
+      'لقد طلبت من هذا المسافر حمل هذا الطرد بالفعل.';
 
   @override
   String get discoveryLegRangeMoved =>
@@ -4515,14 +4374,6 @@ class LAr extends L {
   String get findTravelersTrustTitle => 'عمليات تحقق أجرتها Wassla';
 
   @override
-  String get offerBaseRewardLabel => 'مكافأة التوصيل الأساسية';
-
-  @override
-  String offerBoostAddedOnTop(String amount) {
-    return 'يُضاف تعزيزك البالغ $amount فوق هذا المبلغ.';
-  }
-
-  @override
   String get deliveriesOpenOffersSection => 'العروض الجارية';
 
   @override
@@ -4536,16 +4387,6 @@ class LAr extends L {
   @override
   String offerBoostIncludedSender(String amount) {
     return 'يشمل تعزيزك البالغ $amount، ويُثبَّت عند قبول هذا العرض. تعديل التعزيز قبل ذلك يُحدِّث هذا العرض.';
-  }
-
-  @override
-  String offerSenderBoostAddedOnTop(String amount) {
-    return 'يُضاف تعزيز المُرسِل البالغ $amount فوق هذا المبلغ.';
-  }
-
-  @override
-  String offerHistoryBaseReward(String title, String amount) {
-    return '$title: المكافأة الأساسية $amount';
   }
 
   @override
@@ -5567,120 +5408,9 @@ class LAr extends L {
   String get dealHandoverDropoff => 'التسليم';
 
   @override
-  String get journeyPriceTitle => 'سعرك';
-
-  @override
-  String get journeyPriceOptional => 'اختياري';
-
-  @override
-  String get journeyPriceNote =>
-      'يرى المُرسِلون سعرك مضافًا إليه رسوم Wassla. ويبقى الحد الأدنى لـ Wassla لكل طرد ساريًا.';
-
-  @override
-  String get journeyPricePerKgLabel => 'السعر لكل كغ';
-
-  @override
-  String get journeyPriceMinimumLabel => 'الحد الأدنى لكل طرد';
-
-  @override
-  String get journeyPriceErrorBoth => 'أدخل المبلغين معًا أو اتركهما فارغين.';
-
-  @override
-  String journeyPriceErrorMaximum(String amount) {
-    return 'الحد الأقصى $amount.';
-  }
-
-  @override
-  String get journeyPriceErrorTooHigh => 'هذا المبلغ أعلى مما تسمح به Wassla.';
-
-  @override
-  String get journeyPriceDisabled => 'تحديد السعر غير متاح حاليًا.';
-
-  @override
-  String get journeyPriceNotEditable =>
-      'لم يعد بالإمكان تغيير السعر في هذه الرحلة.';
-
-  @override
-  String get journeyPriceNone =>
-      'لم يُحدَّد سعر. يقترح المُرسِلون مبلغهم بأنفسهم.';
-
-  @override
-  String get journeyPriceSet => 'حدّد سعرًا';
-
-  @override
-  String get journeyPriceChange => 'تغيير';
-
-  @override
-  String get journeyPriceSave => 'احفظ السعر';
-
-  @override
-  String get journeyPriceRemove => 'إزالة السعر';
-
-  @override
-  String get journeyPriceSaved => 'تم حفظ السعر.';
-
-  @override
-  String get journeyPriceCleared => 'تمت إزالة السعر.';
-
-  @override
-  String get journeyPriceAppliesToNew =>
-      'يسري السعر الجديد على العروض المقدَّمة من الآن فصاعدًا. وتحتفظ العروض والصفقات القائمة بسعرها.';
-
-  @override
-  String journeyPricePerKgValue(String amount) {
-    return '$amount لكل كغ';
-  }
-
-  @override
-  String journeyPriceMinimumValue(String amount) {
-    return 'الحد الأدنى $amount لكل طرد';
-  }
-
-  @override
-  String tripPriceFrom(String perKg, String minimum) {
-    return 'ابتداءً من $perKg لكل كغ، والحد الأدنى $minimum';
-  }
-
-  @override
-  String get findTravelersSortPrice => 'الأقل سعرًا';
-
-  @override
-  String findTravelersListedPrice(String amount) {
-    return '$amount لهذا الطرد';
-  }
-
-  @override
   String findTravelersOfferSent(String amount) {
     return 'تم إرسال العرض · $amount';
   }
-
-  @override
-  String findTravelersCounterOffer(String amount) {
-    return 'عرض مقابل · $amount';
-  }
-
-  @override
-  String findTravelersDeclinedAmount(String amount) {
-    return 'مرفوض · $amount';
-  }
-
-  @override
-  String get offerListedLabel => 'سعره لهذا الطرد';
-
-  @override
-  String offerSendListed(String amount) {
-    return 'اعرض $amount';
-  }
-
-  @override
-  String get offerDifferentAmount => 'اعرض مبلغًا آخر';
-
-  @override
-  String get offerBelowListedNote =>
-      'هذا أقل من سعره، لذا قد يرفض المسافر أو يقدّم عرضًا مقابلًا.';
-
-  @override
-  String get offerUseListed => 'استخدم سعره';
 
   @override
   String get trackingNumberLabel => 'رقم التتبع';
@@ -6660,14 +6390,14 @@ class LAr extends L {
 
   @override
   String get offerExpiredBodySender =>
-      'لم يصل رد في الوقت المناسب. لم يُحجز أو يُخصم شيء، وطردك ما زال متاحًا لمسافرين آخرين.';
+      'لم تصل إجابة في الوقت المحدد. لم يُخصم أي مبلغ إضافي، وما زال طردك متاحًا لمسافرين آخرين.';
 
   @override
   String get offerExpiredBodyTraveler =>
       'لم يصل رد في الوقت المناسب. لم يُحجز أو يُخصم شيء. قد تناسب رحلتك طرود أخرى.';
 
   @override
-  String get offerExpiredActionSender => 'اقترح على مسافر آخر';
+  String get offerExpiredActionSender => 'اطلب من مسافر آخر';
 
   @override
   String get offerExpiredActionTraveler => 'تصفّح الطرود';
@@ -6714,9 +6444,6 @@ class LAr extends L {
   }
 
   @override
-  String get reviewsOpenHint => 'عرض التقييمات';
-
-  @override
   String reviewsRatingA11y(String rating, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -6729,9 +6456,6 @@ class LAr extends L {
     );
     return 'التقييم $rating من 5، $_temp0. يفتح التقييمات.';
   }
-
-  @override
-  String get reviewsNewSummary => 'لا توجد تقييمات بعد';
 
   @override
   String get reviewsEmptyTitle => 'لا توجد تقييمات بعد';
@@ -7661,4 +7385,36 @@ class LAr extends L {
   @override
   String get partialRouteFixedNotice =>
       'مسارك ثابت بحسب السعر الذي دفعته. لتغيير المدن، ألغِ الطلب واسترد المبلغ كاملاً ثم انشر طلبًا جديدًا.';
+
+  @override
+  String get offerPaymentCurrencyTitle =>
+      'لا يمكنك استلام مستحقاتك بهذه العملة بعد';
+
+  @override
+  String get offerPaymentCurrencyTraveler =>
+      'دُفع ثمن هذا الطرد بعملة لا يمكنك استلام مستحقاتك بها بعد. يمكنك حمله عندما تتمكن من استلام مستحقاتك بتلك العملة: أضفها في طرق استلام الأموال.';
+
+  @override
+  String get offerPaymentCurrencySender =>
+      'لا يمكن دفع مستحقات هذا المسافر بالعملة التي دفعت بها. اختر مسافرًا آخر.';
+
+  @override
+  String offerSenderHeading(String name) {
+    return 'طلبك إلى $name';
+  }
+
+  @override
+  String offerTravelerHeading(String name) {
+    return 'يطلب منك $name حمل طرد';
+  }
+
+  @override
+  String discoveryAskToCarry(String name) {
+    return 'اطلب من $name حمله';
+  }
+
+  @override
+  String discoveryTheyReceive(String amount) {
+    return 'يحصل المسافر على $amount';
+  }
 }

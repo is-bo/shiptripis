@@ -59,20 +59,6 @@ Map<String, dynamic> _offer({
   'allowed_actions': allowedActions,
 };
 
-/// A countered offer as the server publishes it: closed, so no Boost-inclusive
-/// totals, only the base economics frozen on the row.
-Map<String, dynamic> _countered(Map<String, dynamic> offer) =>
-    Map<String, dynamic>.from(offer)
-      ..['status'] = 'countered'
-      ..['allowed_actions'] = <String>[]
-      ..['boost_terms_status'] = 'unavailable'
-      ..['boost_economics_version'] = null
-      ..['boost_amount_minor'] = null
-      ..['boost_traveler_bonus_minor'] = null
-      ..['boost_platform_fee_minor'] = null
-      ..['traveler_total_minor'] = null
-      ..['sender_total_with_boost_minor'] = null;
-
 Map<String, dynamic> _match({
   required bool viewerIsSender,
   required Map<String, dynamic> latestOffer,
@@ -136,71 +122,16 @@ Map<String, dynamic> _deal({
 FakeBackend _negotiationBackend({
   required bool viewerIsSender,
   required Map<String, dynamic> initialOffer,
-  bool counterChangesOffer = false,
-  bool senderCounterChangesOffer = false,
-}) {
-  var current = initialOffer;
-  var history = <Map<String, dynamic>>[initialOffer];
-  final backend = FakeBackend()
-    ..on('GET', '/api/me', FakeResponse(200, meFixture()))
-    ..handle(
-      'GET',
-      '/api/matches/77',
-      (_) => FakeResponse(
-        200,
-        _match(viewerIsSender: viewerIsSender, latestOffer: current),
-      ),
-    )
-    ..handle(
-      'GET',
-      '/api/matches/77/offers',
-      (_) => FakeResponse(200, history),
-    );
-
-  if (counterChangesOffer) {
-    backend.handle('POST', '/api/offers/1/counter', (request) {
-      expect(request.body, {
-        'traveler_reward_eur_cents': 3000,
-        'shown_traveler_total_minor': initialOffer['traveler_total_minor'],
-      });
-      final previous = _countered(initialOffer);
-      current = _offer(
-        id: 2,
-        parentOfferId: 1,
-        proposedBy: 'traveler',
-        proposerId: _viewerId,
-        reward: 3000,
-        fee: 300,
-        senderTotal: 3300,
-        awaitingParty: 'sender',
-        awaitingUserId: _otherPartyId,
-        allowedActions: const ['withdraw'],
-      );
-      history = [current, previous];
-      return FakeResponse(201, current);
-    });
-  } else if (senderCounterChangesOffer) {
-    backend.handle('POST', '/api/offers/4/counter', (request) {
-      expect(request.body, {'traveler_reward_eur_cents': 3200});
-      final previous = _countered(initialOffer);
-      current = _offer(
-        id: 5,
-        parentOfferId: 4,
-        proposedBy: 'sender',
-        proposerId: _viewerId,
-        reward: 3200,
-        fee: 320,
-        senderTotal: 3520,
-        awaitingParty: 'traveler',
-        awaitingUserId: _otherPartyId,
-        allowedActions: const ['withdraw'],
-      );
-      history = [current, previous];
-      return FakeResponse(201, current);
-    });
-  }
-  return backend;
-}
+}) => FakeBackend()
+  ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+  ..handle(
+    'GET',
+    '/api/matches/77',
+    (_) => FakeResponse(
+      200,
+      _match(viewerIsSender: viewerIsSender, latestOffer: initialOffer),
+    ),
+  );
 
 Future<L> _pumpNegotiation(
   WidgetTester tester,
@@ -261,67 +192,31 @@ void main() {
     expect(terms.totalFor(MoneyPerspective.traveler), Money.eurCents(3750));
   });
 
-  testWidgets(
-    'traveler counter stays earnings-oriented despite sender dashboard context',
-    (tester) async {
-      final initial = _offer(
-        id: 1,
-        proposedBy: 'sender',
-        proposerId: _otherPartyId,
-        reward: 2800,
-        fee: 280,
-        senderTotal: 3080,
-        awaitingParty: 'traveler',
-        awaitingUserId: _viewerId,
-        allowedActions: const ['accept', 'counter', 'decline'],
-      );
-      final backend = _negotiationBackend(
-        viewerIsSender: false,
-        initialOffer: initial,
-        counterChangesOffer: true,
-      );
-      final l = await _pumpNegotiation(tester, backend);
+  testWidgets('traveler request stays earnings-oriented', (tester) async {
+    final initial = _offer(
+      id: 1,
+      proposedBy: 'sender',
+      proposerId: _otherPartyId,
+      reward: 2800,
+      fee: 280,
+      senderTotal: 3080,
+      awaitingParty: 'traveler',
+      awaitingUserId: _viewerId,
+      allowedActions: const ['accept', 'decline'],
+    );
+    final l = await _pumpNegotiation(
+      tester,
+      _negotiationBackend(viewerIsSender: false, initialOffer: initial),
+    );
 
-      expect(find.text(l.offerSenderOfferTitle), findsOneWidget);
-      expect(find.text(l.moneyYouReceive), findsOneWidget);
-      expect(find.text(l.moneyYouPay), findsNothing);
-      expect(find.text(l.moneyPlatformFee), findsNothing);
-
-      await tester.tap(
-        find.widgetWithText(AppButton, l.offerProposeAnotherPrice),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text(l.moneyYouReceive), findsWidgets);
-      expect(find.text(l.offerCounterTravelerExplainer), findsOneWidget);
-      expect(find.text(l.offerSendCounter), findsOneWidget);
-      expect(find.text(l.moneyYouPay), findsNothing);
-
-      await tester.enterText(find.byType(TextFormField), '30.00');
-      await tester.tap(find.widgetWithText(AppButton, l.offerSendCounter));
-      await tester.pumpAndSettle();
-
-      final locale = Localizations.localeOf(
-        tester.element(find.byType(NegotiationScreen)),
-      );
-      expect(find.text(l.offerYourCounterTitle), findsOneWidget);
-      expect(find.text(l.moneyYouReceive), findsOneWidget);
-      expect(
-        find.textContaining(Money.eurCents(3000).format(locale)),
-        findsOneWidget,
-      );
-      // The countered offer is closed, so its reward is named as the base.
-      expect(
-        find.text(
-          l.offerHistoryBaseReward(
-            l.offerSenderOfferTitle,
-            Money.eurCents(2800).format(locale),
-          ),
-        ),
-        findsOneWidget,
-      );
-      expect(find.text(l.moneyYouPay), findsNothing);
-    },
-  );
+    expect(find.text(l.offerTravelerHeading('Karim')), findsOneWidget);
+    expect(find.text(l.moneyYouReceive), findsOneWidget);
+    expect(find.text(l.moneyYouPay), findsNothing);
+    expect(find.text(l.moneyPlatformFee), findsNothing);
+    expect(find.widgetWithText(AppButton, l.offerAccept), findsOneWidget);
+    expect(find.widgetWithText(AppButton, l.offerDecline), findsOneWidget);
+    expect(find.widgetWithText(AppButton, l.offerWithdraw), findsNothing);
+  });
 
   testWidgets('traveler acceptance confirms the reward they receive', (
     tester,
@@ -350,90 +245,34 @@ void main() {
       findsOneWidget,
     );
     expect(find.text(l.offerAcceptTravelerBody), findsOneWidget);
-    expect(find.text(l.offerAcceptSenderConfirmTitle(amount)), findsNothing);
   });
 
-  testWidgets('sender offer and acceptance use the server sender total', (
-    tester,
-  ) async {
-    final counter = _offer(
+  testWidgets('sender request uses the server sender total', (tester) async {
+    final initial = _offer(
       id: 4,
-      proposedBy: 'traveler',
-      proposerId: _otherPartyId,
+      proposedBy: 'sender',
+      proposerId: _viewerId,
       reward: 3000,
       fee: 300,
       senderTotal: 3300,
-      awaitingParty: 'sender',
-      awaitingUserId: _viewerId,
-      allowedActions: const ['accept', 'counter', 'decline'],
+      awaitingParty: 'traveler',
+      awaitingUserId: _otherPartyId,
+      allowedActions: const ['withdraw'],
     );
     final l = await _pumpNegotiation(
       tester,
-      _negotiationBackend(viewerIsSender: true, initialOffer: counter),
+      _negotiationBackend(viewerIsSender: true, initialOffer: initial),
     );
     final amount = Money.eurCents(3300).format(const Locale('en'));
 
-    expect(find.text(l.offerTravelerCounterTitle), findsOneWidget);
+    expect(find.text(l.offerSenderHeading('Karim')), findsOneWidget);
     expect(find.text(l.moneyTravelerReceives), findsOneWidget);
     expect(find.text(l.moneyPlatformFee), findsOneWidget);
     expect(find.text(l.moneyYouPay), findsOneWidget);
     expect(find.textContaining(amount), findsOneWidget);
     expect(find.text(l.moneyYouReceive), findsNothing);
-
-    await tester.tap(find.widgetWithText(AppButton, l.offerAccept));
-    await tester.pumpAndSettle();
-    expect(find.text(l.offerAcceptSenderConfirmTitle(amount)), findsOneWidget);
-    expect(find.text(l.offerAcceptSenderBody), findsOneWidget);
-  });
-
-  testWidgets('sender counter keeps payer wording and server total', (
-    tester,
-  ) async {
-    final counter = _offer(
-      id: 4,
-      proposedBy: 'traveler',
-      proposerId: _otherPartyId,
-      reward: 3000,
-      fee: 300,
-      senderTotal: 3300,
-      awaitingParty: 'sender',
-      awaitingUserId: _viewerId,
-      allowedActions: const ['accept', 'counter', 'decline'],
-    );
-    final backend = _negotiationBackend(
-      viewerIsSender: true,
-      initialOffer: counter,
-      senderCounterChangesOffer: true,
-    );
-    final l = await _pumpNegotiation(tester, backend);
-
-    await tester.tap(
-      find.widgetWithText(AppButton, l.offerProposeAnotherPrice),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text(l.moneyTravelerReceives), findsWidgets);
-    expect(find.text(l.offerSendCounter), findsOneWidget);
-    expect(find.text(l.moneyYouReceive), findsNothing);
-
-    await tester.enterText(find.byType(TextFormField), '32.00');
-    await tester.tap(find.widgetWithText(AppButton, l.offerSendCounter));
-    await tester.pumpAndSettle();
-
-    final locale = Localizations.localeOf(
-      tester.element(find.byType(NegotiationScreen)),
-    );
-    expect(find.text(l.offerYourCounterTitle), findsOneWidget);
-    expect(find.text(l.moneyYouPay), findsOneWidget);
-    expect(
-      find.textContaining(Money.eurCents(3520).format(locale)),
-      findsOneWidget,
-    );
-    expect(find.text(l.moneyYouReceive), findsNothing);
+    expect(find.widgetWithText(AppButton, l.offerWithdraw), findsOneWidget);
     expect(find.widgetWithText(AppButton, l.offerAccept), findsNothing);
-    expect(
-      find.widgetWithText(AppButton, l.offerProposeAnotherPrice),
-      findsNothing,
-    );
   });
 
   for (final locale in const [Locale('en'), Locale('fr'), Locale('ar')]) {
@@ -449,7 +288,7 @@ void main() {
           senderTotal: 3080,
           awaitingParty: 'traveler',
           awaitingUserId: _viewerId,
-          allowedActions: const ['counter'],
+          allowedActions: const ['accept', 'decline'],
         );
         final l = await _pumpNegotiation(
           tester,

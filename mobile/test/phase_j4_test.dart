@@ -122,23 +122,6 @@ Map<String, dynamic> serverPayload() => {
         {'code': 'flight_proof_approved', 'params': {}},
       ],
       'caveats': [],
-      'economics': {
-        'currency': 'EUR',
-        'minimum_reward_eur_cents': 2100,
-        'minimum_economics': {
-          'traveler_reward_minor': 2100,
-          'commission_rate_bps': 2500,
-          'platform_fee_minor': 525,
-          'sender_total_minor': 2625,
-        },
-        'recommended_reward_eur_cents': 2850,
-        'recommended_economics': {
-          'traveler_reward_minor': 2850,
-          'commission_rate_bps': 2500,
-          'platform_fee_minor': 713,
-          'sender_total_minor': 3563,
-        },
-      },
       'proposal': {'journey_id': 1, 'start_leg_id': 1, 'end_leg_id': 2},
       'actions': [
         {'code': 'view_journey', 'available': true, 'reason': null},
@@ -461,18 +444,14 @@ void main() {
     });
   });
 
-  group('economics', () {
-    test('carries the four numbers the propose sheet renders, and no more', () {
-      final economics = FindTravelersPage.fromJson(
-        serverPayload(),
-      ).candidates.single.economics;
+  group('fixed price', () {
+    test('the request carries the fixed reward, Boost and total', () {
+      final request = FindTravelersPage.fromJson(serverPayload()).request;
 
-      expect(economics, isNotNull);
-      expect(economics!.currency, 'EUR');
-      expect(economics.minimumReward, 2100);
-      expect(economics.recommendedReward, 2850);
-      expect(economics.minimumEconomics?['sender_total_minor'], 2625);
-      expect(economics.recommendedEconomics?['sender_total_minor'], 3563);
+      expect(request, isNotNull);
+      expect(request!.fixedRewardEurCents, 3000);
+      expect(request.boostEurCents, 0);
+      expect(request.totalOfferedRewardEurCents, 3000);
     });
   });
 

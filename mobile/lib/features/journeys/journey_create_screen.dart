@@ -31,7 +31,6 @@ import '../../design/components/feedback.dart';
 import '../../design/components/forms.dart';
 import '../../l10n/app_localizations.dart';
 import 'journey_form.dart';
-import 'journey_price.dart';
 import 'journey_route_draft.dart';
 
 class JourneyCreateScreen extends ConsumerStatefulWidget {
@@ -50,7 +49,6 @@ class JourneyCreateScreen extends ConsumerStatefulWidget {
 class _JourneyCreateScreenState extends ConsumerState<JourneyCreateScreen> {
   final _notes = TextEditingController();
   late final _draft = widget.debugDraft ?? JourneyRouteDraft();
-  final _price = JourneyPriceDraft();
 
   bool _busy = false;
 
@@ -60,7 +58,6 @@ class _JourneyCreateScreenState extends ConsumerState<JourneyCreateScreen> {
   void dispose() {
     _notes.dispose();
     _draft.dispose();
-    _price.dispose();
     super.dispose();
   }
 
@@ -85,7 +82,6 @@ class _JourneyCreateScreenState extends ConsumerState<JourneyCreateScreen> {
             acceptsFragile: _draft.acceptsFragile,
             maxParcelSize: _draft.maxParcelSize,
             notes: _notes.text.trim(),
-            price: _price.price,
           );
 
       if (!mounted) return null;
@@ -103,13 +99,11 @@ class _JourneyCreateScreenState extends ConsumerState<JourneyCreateScreen> {
       if (mounted) {
         setState(() => _fieldErrors = FieldErrorMap.from(error));
         showRouteRefusalOnLeg(_draft, error);
-        if (!_price.showRefusal(error)) {
-          AppSnack.failure(
-            context,
-            error,
-            fallback: journeyRouteFailure(context, error),
-          );
-        }
+        AppSnack.failure(
+          context,
+          error,
+          fallback: journeyRouteFailure(context, error),
+        );
       }
       return error;
     } finally {
@@ -123,7 +117,6 @@ class _JourneyCreateScreenState extends ConsumerState<JourneyCreateScreen> {
     return JourneyForm(
       title: l.journeyCreateTitle,
       draft: _draft,
-      price: _price,
       notes: _notes,
       busy: _busy,
       isEditing: false,
@@ -156,8 +149,6 @@ String? journeyRouteFailure(BuildContext context, ApiException error) {
     'journey_not_editable' => l.journeyEditBlockedStatus,
     'journey_has_dependent_state' => l.journeyEditBlockedDependent,
     'journey_not_owned' => l.journeyErrorNotOwned,
-    'traveler_pricing_disabled' => l.journeyPriceDisabled,
-    'journey_price_invalid' => l.journeyPriceErrorTooHigh,
     'journey_leg_not_found' => l.journeyEditStaleRoute,
     'journey_routes_invalid' => l.journeyErrorRoutesInvalid,
     _ => null,

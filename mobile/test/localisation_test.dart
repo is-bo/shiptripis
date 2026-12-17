@@ -98,7 +98,7 @@ void main() {
       for (final locale in [Locale('en'), Locale('fr'), Locale('ar')]) {
         final l = await _catalogue(tester, locale);
         // If a translator dropped `{amount}`, this is where it shows up.
-        expect(l.offerYouProposed('€27.50'), contains('€27.50'));
+        expect(l.discoveryTheyReceive('€27.50'), contains('€27.50'));
         expect(l.paymentPayAction('€27.50'), contains('€27.50'));
         expect(l.protectionSenderBody('Friday'), contains('Friday'));
       }
