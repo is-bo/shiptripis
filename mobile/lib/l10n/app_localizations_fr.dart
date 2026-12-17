@@ -1331,13 +1331,7 @@ class LFr extends L {
   String get offerDecline => 'Refuser';
 
   @override
-  String get offerWithdraw => 'Retirer';
-
-  @override
-  String get offerAwaitingTraveler => 'En attente du voyageur';
-
-  @override
-  String get offerAwaitingSender => 'En attente de l’expéditeur';
+  String get offerWithdraw => 'Retirer la demande';
 
   @override
   String get offerAwaitingYou => 'À vous de jouer';
@@ -1358,15 +1352,15 @@ class LFr extends L {
   String get offerStatusExpired => 'Expirée';
 
   @override
-  String get offerDeclineConfirmTitle => 'Refuser cette offre ?';
+  String get offerDeclineConfirmTitle => 'Refuser cette demande ?';
 
   @override
   String get offerDeclineConfirmBody =>
-      'L\'autre partie sera prévenue. Ce colis et ce trajet ne pourront plus être associés.';
+      'L\'autre partie sera prévenue. Ce colis se ferme pour ce trajet.';
 
   @override
   String get offerAcceptTravelerBody =>
-      'La place sur votre trajet est réservée dès que vous acceptez.';
+      'Le colis est payé. Vous rencontrerez l’expéditeur pour le récupérer.';
 
   @override
   String offerAcceptTravelerConfirmTitle(String amount) {
@@ -1544,11 +1538,11 @@ class LFr extends L {
       'Il a peut-être expiré, été annulé, ou déjà été payé.';
 
   @override
-  String get recipientTitle => 'Qui reçoit ce colis ?';
+  String get recipientTitle => 'Qui reçoit le colis ?';
 
   @override
   String get recipientExplainer =>
-      'Nous envoyons le code de livraison par e-mail au destinataire. Le voyageur ne peut terminer la livraison que si le destinataire lui donne ce code.';
+      'Wassla envoie à cette personne le code de livraison par e-mail, pour qu’elle confirme l’arrivée du colis.';
 
   @override
   String get recipientName => 'Nom du destinataire';
@@ -6394,7 +6388,7 @@ class LFr extends L {
   }
 
   @override
-  String get offerExpiredTitle => 'Cette proposition a expiré';
+  String get offerExpiredTitle => 'Cette demande a expiré';
 
   @override
   String get offerExpiredBodySender =>
@@ -6405,7 +6399,7 @@ class LFr extends L {
       'Aucune réponse n’est arrivée à temps. Rien n’a été réservé ni débité. D’autres colis peuvent convenir à votre trajet.';
 
   @override
-  String get offerExpiredActionSender => 'Demander à un autre voyageur';
+  String get offerExpiredActionSender => 'Trouver un autre voyageur';
 
   @override
   String get offerExpiredActionTraveler => 'Parcourir les colis';
@@ -7326,9 +7320,6 @@ class LFr extends L {
   String get postingPaymentTitle => 'Paiement requis';
 
   @override
-  String get postingPaymentTotal => 'Votre total pour cette livraison';
-
-  @override
   String get postingPaymentFullPriceNote =>
       'C’est le prix complet, payé maintenant. Il est intégralement remboursé si personne ne prend votre colis ou si vous annulez avant qu’un voyageur accepte.';
 
@@ -7416,13 +7407,8 @@ class LFr extends L {
       'Ce voyageur ne peut pas être payé dans la devise que vous avez utilisée. Choisissez un autre voyageur.';
 
   @override
-  String offerSenderHeading(String name) {
-    return 'Votre demande à $name';
-  }
-
-  @override
   String offerTravelerHeading(String name) {
-    return '$name vous demande de transporter un colis';
+    return '$name vous demande de transporter ce colis';
   }
 
   @override
@@ -7867,4 +7853,76 @@ class LFr extends L {
 
   @override
   String get requestOpenTitle => 'Votre colis est en ligne';
+
+  @override
+  String get offerSenderTitle => 'Votre demande';
+
+  @override
+  String offerWaitingForAnswer(String name) {
+    return 'En attente de la réponse de $name';
+  }
+
+  @override
+  String get offerYouEarn => 'Vous gagnez';
+
+  @override
+  String get offerYouPaid => 'Vous avez payé';
+
+  @override
+  String offerAcceptEarn(String amount) {
+    return 'Accepter · Gagner $amount';
+  }
+
+  @override
+  String get offerAcceptedTitle => 'Réservé.';
+
+  @override
+  String get offerAcceptedOpenAction => 'Ouvrir la livraison';
+
+  @override
+  String get offerIdentityTitle => 'Terminez votre vérification d’identité';
+
+  @override
+  String get offerIdentityTraveler =>
+      'Votre vérification d’identité n’est plus valide, cette demande ne peut pas être acceptée. Terminez-la pour continuer.';
+
+  @override
+  String get offerHistoryTitle => 'Historique';
+
+  @override
+  String get offerHistoryRequestSent => 'Demande envoyée';
+
+  @override
+  String get publishedTitle => 'Votre colis est publié';
+
+  @override
+  String get publishedBody =>
+      'Il est maintenant visible par les voyageurs sur ce trajet.';
+
+  @override
+  String get publishedViewParcelAction => 'Voir mon colis';
+
+  @override
+  String get paymentSummaryAlreadyPaid => 'Déjà payé';
+
+  @override
+  String get paymentExpiredTitle => 'Ce paiement a expiré';
+
+  @override
+  String get paymentExpiredBody =>
+      'Ce paiement n’est plus ouvert. Rien n’a été débité.';
+
+  @override
+  String get paymentRefundPendingBody =>
+      'Votre remboursement est en cours de traitement. Il sera reversé sur votre moyen de paiement d’origine.';
+
+  @override
+  String get paymentRefundedBody => 'Ce paiement a été remboursé.';
+
+  @override
+  String get situationWaitingSenderRecipient =>
+      'En attente de l’ajout du destinataire par l’expéditeur';
+
+  @override
+  String get offerYouWillPay => 'Vous paierez';
 }

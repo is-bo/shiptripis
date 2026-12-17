@@ -685,10 +685,8 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: 'recipient',
             name: Routes.dealRecipient,
             parentNavigatorKey: rootNavigatorKey,
-            builder: (context, state) => RecipientScreen(
-              dealId: _id(state, 'id'),
-              returnToDeal: state.uri.queryParameters['from'] == 'payment',
-            ),
+            builder: (context, state) =>
+                RecipientScreen(dealId: _id(state, 'id')),
           ),
           GoRoute(
             path: 'pickup',
@@ -1088,7 +1086,6 @@ extension AppNavigation on BuildContext {
   void replaceWithRecipient(int dealId) => pushReplacementNamed(
     Routes.dealRecipient,
     pathParameters: {'id': '$dealId'},
-    queryParameters: const {'from': 'payment'},
   );
 
   void openPickup(int dealId) =>
@@ -1124,9 +1121,9 @@ extension AppNavigation on BuildContext {
     queryParameters: {if (dealId != null) 'dealId': '$dealId'},
   );
 
-  void openKyc() => pushNamed(Routes.kyc);
+  Future<void> openKyc() => pushNamed(Routes.kyc);
 
-  void openPayoutMethods({PayoutRail? focus}) => pushNamed(
+  Future<void> openPayoutMethods({PayoutRail? focus}) => pushNamed(
     Routes.profilePayoutMethods,
     queryParameters: {if (focus != null) 'rail': focus.wire},
   );

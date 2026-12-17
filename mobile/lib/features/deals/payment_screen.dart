@@ -31,21 +31,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/app_state.dart';
 import '../../app/router.dart';
 import '../../core/live/live_updates.dart';
+import '../../core/money/money.dart';
 import '../../core/session/session.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/money.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
-import '../../design/components/tracking.dart';
 import '../../design/components/route.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/deal.dart';
-import '../../domain/payment.dart';
+import '../../domain/delivery_request.dart' show ItemCategory;
 import '../../domain/money_perspective.dart';
+import '../../domain/payment.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/next_step.dart' show Perspective, dealParcelName;
+import '../common/parcel_context.dart';
 import '../common/payment_result.dart';
 import '../common/status_copy.dart';
 import '../requests/checkout_section.dart';
@@ -188,54 +191,192 @@ class _DealPaymentScreenState extends ConsumerState<DealPaymentScreen> {
             if (!isTraveler && order != null) {
               _maybeOpenRecipient(deal, order);
             }
+            final header = _header(
+              context,
+              l,
+              deal,
+              isTraveler: isTraveler,
+              trackingNumber:
+                  state.trackingNumber ??
+                  order?.trackingNumber ??
+                  deal.trackingNumber,
+            );
             if (!isTraveler && order != null && order.status.isSettled) {
               return _SettledResult(
+                header: header,
                 order: order,
                 dealId: order.dealId ?? dealId,
                 requestId: deal.deliveryRequestId,
                 justPaid: _sawOutstanding,
               );
             }
+            if (!isTraveler && order != null) {
+              final closed = _closedState(context, l, header, order);
+              if (closed != null) return closed;
+            }
             if (!isTraveler && order != null) _sawOutstanding = true;
             final showsResult = !isTraveler && _checkoutShowsResult;
-            return ListView(
+            return SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: AppScrollPadding.page(context),
-              children: [
-                // The summary steps aside while a result shows, but its slot
-                // stays: shifting the checkout to another index would rebuild
-                // it and lose the payment it is waiting on.
-                if (showsResult)
-                  const SizedBox.shrink()
-                else
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpace.lg),
-                    child: _Summary(
-                      state: state,
-                      order: order,
-                      isTraveler: isTraveler,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  header,
+                  // The summary steps aside while a result shows, but its slot
+                  // stays: shifting the checkout to another index would rebuild
+                  // it and lose the payment it is waiting on.
+                  if (showsResult)
+                    const SizedBox.shrink()
+                  else
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpace.lg),
+                      child: _Summary(
+                        state: state,
+                        order: order,
+                        isTraveler: isTraveler,
+                      ),
                     ),
-                  ),
 
-                if (isTraveler)
-                  _TravelerView(state: state)
-                else
-                  _SenderView(
-                    reference: reference,
-                    order: order,
-                    dealId: dealId,
-                    onPhaseChanged: _onCheckoutPhase,
-                    onSettled: () {
-                      ref.invalidate(_dealPaymentProvider(key));
-                      refreshVolatileState(ref);
-                    },
-                  ),
-              ],
+                  if (isTraveler)
+                    _TravelerView(state: state)
+                  else
+                    _SenderView(
+                      reference: reference,
+                      order: order,
+                      dealId: dealId,
+                      onPhaseChanged: _onCheckoutPhase,
+                      onSettled: () {
+                        ref.invalidate(_dealPaymentProvider(key));
+                        refreshVolatileState(ref);
+                      },
+                    ),
+                ],
+              ),
             );
           },
         ),
       ),
     );
   }
+
+  Widget _header(
+    BuildContext context,
+    L l,
+    Deal deal, {
+    required bool isTraveler,
+    String? trackingNumber,
+  }) {
+    final route = deal.route;
+    var from = '';
+    var to = '';
+    if (route != null && route.legs.isNotEmpty) {
+      from = _endpointLabel(route.legs.first.origin);
+      to = _endpointLabel(route.legs.last.destination);
+    }
+    if (from.trim().isEmpty) from = deal.pickupCity ?? '';
+    if (to.trim().isEmpty) to = deal.deliveryCity ?? '';
+    final parcel = deal.parcel;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.lg),
+      child: ParcelContextHeader(
+        compact: true,
+        perspective: isTraveler ? Perspective.carrying : Perspective.sending,
+        title: dealParcelName(l, deal),
+        category: parcel?.category ?? ItemCategory.unknown,
+        fromLabel: from,
+        toLabel: to,
+        weightKg: parcel?.weightKg,
+        counterpartyName: deal.counterparty?.name,
+        trackingNumber: trackingNumber,
+      ),
+    );
+  }
+
+  /// Refund and expiry states for the sender's balance order.
+  Widget? _closedState(
+    BuildContext context,
+    L l,
+    Widget header,
+    PaymentOrder order,
+  ) {
+    switch (order.status) {
+      case PaymentOrderStatus.refundPending:
+        return _notice(
+          context,
+          l,
+          header,
+          title: l.paymentStatusRefundPending,
+          message: l.paymentRefundPendingBody,
+          tone: StatusTone.waiting,
+          icon: Icons.sync_rounded,
+          amount: order.refunded,
+          amountLabel: l.moneyRefundToYou,
+        );
+      case PaymentOrderStatus.refunded:
+      case PaymentOrderStatus.partiallyRefunded:
+        final copy = paymentOrderStatusCopy(context, order.status);
+        return _notice(
+          context,
+          l,
+          header,
+          title: copy.label,
+          message: l.paymentRefundedBody,
+          tone: copy.tone,
+          icon: copy.icon,
+          amount: order.refunded,
+          amountLabel: l.moneyRefundToYou,
+        );
+      case PaymentOrderStatus.cancelled:
+        return _notice(
+          context,
+          l,
+          header,
+          title: l.paymentOrderClosedTitle,
+          message: l.paymentOrderClosedBody,
+          tone: StatusTone.neutral,
+          icon: Icons.lock_outline_rounded,
+        );
+      default:
+        return null;
+    }
+  }
+
+  Widget _notice(
+    BuildContext context,
+    L l,
+    Widget header, {
+    required String title,
+    required String message,
+    required StatusTone tone,
+    required IconData icon,
+    Money? amount,
+    String? amountLabel,
+  }) {
+    return ListView(
+      padding: AppScrollPadding.page(context),
+      children: [
+        header,
+        InfoNotice(title: title, message: message, tone: tone, icon: icon),
+        if (amount != null && amount.isPositive) ...[
+          const SizedBox(height: AppSpace.lg),
+          AppCard(
+            child: MoneyHero(amount: amount, label: amountLabel ?? title),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+String _endpointLabel(DealRouteEndpoint? endpoint) {
+  if (endpoint == null) return '';
+  if (endpoint.isAirport && (endpoint.parentName ?? '').isNotEmpty) {
+    return endpoint.parentName!;
+  }
+  return endpoint.displayLabel.isNotEmpty
+      ? endpoint.displayLabel
+      : endpoint.name;
 }
 
 class _Summary extends StatelessWidget {
@@ -263,11 +404,6 @@ class _Summary extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (state.trackingNumber != null) ...[
-          TrackingNumberView(number: state.trackingNumber),
-          const SizedBox(height: AppSpace.lg),
-        ],
-
         if (hero != null)
           AppCard(
             child: MoneyHero(amount: hero, label: heroLabel),
@@ -309,10 +445,12 @@ class _Summary extends StatelessWidget {
                   label: l.moneyBoostFee,
                   amount: state.platformBoostRevenue!,
                 ),
-              if (state.senderTotalWithBoost != null)
+              if (state.senderTotalWithBoost ?? order?.amount case final total?)
+                MoneyLine(label: l.moneyTotal, amount: total),
+              if (order?.paid != null)
                 MoneyLine(
-                  label: l.moneyTotal,
-                  amount: state.senderTotalWithBoost!,
+                  label: l.paymentSummaryAlreadyPaid,
+                  amount: order!.paid!,
                 ),
               if (order?.depositCredit != null &&
                   order!.depositCredit!.isPositive)
@@ -376,12 +514,14 @@ class _TravelerView extends StatelessWidget {
 /// The page once the server reports the balance paid.
 class _SettledResult extends ConsumerWidget {
   const _SettledResult({
+    required this.header,
     required this.order,
     required this.dealId,
     required this.requestId,
     required this.justPaid,
   });
 
+  final Widget header;
   final PaymentOrder order;
 
   /// The order's own Deal. A result never manufactures one.
@@ -408,6 +548,7 @@ class _SettledResult extends ConsumerWidget {
     return ListView(
       padding: AppScrollPadding.page(context),
       children: [
+        header,
         PaymentResultView(
           content: settledPaymentResult(
             l: l,

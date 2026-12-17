@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/core/money/money.dart';
+import 'package:shiptrip/design/components/money.dart';
 import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/domain/deal.dart';
 import 'package:shiptrip/domain/money_perspective.dart';
@@ -209,10 +210,13 @@ void main() {
     );
 
     expect(find.text(l.offerTravelerHeading('Karim')), findsOneWidget);
-    expect(find.text(l.moneyYouReceive), findsOneWidget);
+    expect(find.text(l.offerYouEarn), findsOneWidget);
     expect(find.text(l.moneyYouPay), findsNothing);
     expect(find.text(l.moneyPlatformFee), findsNothing);
-    expect(find.widgetWithText(AppButton, l.offerAccept), findsOneWidget);
+    final accept = l.offerAcceptEarn(
+      Money.eurCents(2800).format(const Locale('en')),
+    );
+    expect(find.widgetWithText(AppButton, accept), findsOneWidget);
     expect(find.widgetWithText(AppButton, l.offerDecline), findsOneWidget);
     expect(find.widgetWithText(AppButton, l.offerWithdraw), findsNothing);
   });
@@ -237,13 +241,19 @@ void main() {
     );
     final amount = Money.eurCents(2800).format(const Locale('en'));
 
-    await tester.tap(find.widgetWithText(AppButton, l.offerAccept));
+    await tester.tap(find.widgetWithText(AppButton, l.offerAcceptEarn(amount)));
     await tester.pumpAndSettle();
     expect(
       find.text(l.offerAcceptTravelerConfirmTitle(amount)),
       findsOneWidget,
     );
-    expect(find.text(l.offerAcceptTravelerBody), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text(l.offerAcceptTravelerBody),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('sender request uses the server sender total', (tester) async {
@@ -264,14 +274,26 @@ void main() {
     );
     final amount = Money.eurCents(3300).format(const Locale('en'));
 
-    expect(find.text(l.offerSenderHeading('Karim')), findsOneWidget);
+    expect(find.text(l.offerSenderTitle), findsOneWidget);
+    expect(find.text(l.offerWaitingForAnswer('Karim')), findsOneWidget);
+    final hero = tester.widget<MoneyHero>(find.byType(MoneyHero));
+    expect(hero.amount, Money.eurCents(3300));
+    expect(hero.label, l.offerYouPaid);
+    await tester.tap(find.text(l.moneyBreakdownTitle));
+    await tester.pumpAndSettle();
     expect(find.text(l.moneyTravelerReceives), findsOneWidget);
     expect(find.text(l.moneyPlatformFee), findsOneWidget);
     expect(find.text(l.moneyYouPay), findsOneWidget);
-    expect(find.textContaining(amount), findsOneWidget);
-    expect(find.text(l.moneyYouReceive), findsNothing);
+    expect(find.textContaining(amount), findsWidgets);
+    expect(find.text(l.offerYouEarn), findsNothing);
     expect(find.widgetWithText(AppButton, l.offerWithdraw), findsOneWidget);
-    expect(find.widgetWithText(AppButton, l.offerAccept), findsNothing);
+    expect(
+      find.widgetWithText(
+        AppButton,
+        l.offerAcceptEarn(Money.eurCents(3300).format(const Locale('en'))),
+      ),
+      findsNothing,
+    );
   });
 
   for (final locale in const [Locale('en'), Locale('fr'), Locale('ar')]) {
@@ -298,7 +320,7 @@ void main() {
               : DeviceProfile.smallAndroid,
         );
 
-        expect(find.text(l.moneyYouReceive), findsOneWidget);
+        expect(find.text(l.offerYouEarn), findsOneWidget);
         expect(find.text(l.moneyYouPay), findsNothing);
         expect(tester.takeException(), isNull);
         if (locale.languageCode == 'ar') {

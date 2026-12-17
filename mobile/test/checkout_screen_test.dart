@@ -60,6 +60,7 @@ FakeBackend _backend({required bool deposit, required String state}) {
   final order = _order(deposit: deposit, state: state);
   return FakeBackend()
     ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+    ..on('GET', '/api/parcels/77', FakeResponse(200, ownRequestFixture(77)))
     ..on('GET', '/api/deals/7', FakeResponse(200, dealFixture(id: 7)))
     // Opening a checkout for any rail is answered as already under way: the
     // request is what these tests assert on, not the browser.
@@ -90,6 +91,8 @@ FakeBackend _backend({required bool deposit, required String state}) {
         'deposit_required': true,
         'request_status': state == 'inactive'
             ? 'cancelled'
+            : state == 'paid'
+            ? 'open'
             : 'awaiting_deposit',
         'order': order,
       }),
@@ -225,7 +228,8 @@ void main() {
           'settling' => l.payResultStillCheckingTitle,
           'in_progress' => l.paymentInProgressTitle,
           'under_review' => l.paymentUnderReviewTitle,
-          'paid' => l.payResultAlreadyCompleteTitle,
+          'paid' =>
+            deposit ? l.publishedTitle : l.payResultAlreadyCompleteTitle,
           _ => l.paymentOrderClosedTitle,
         };
         expect(find.text(title), findsOneWidget);

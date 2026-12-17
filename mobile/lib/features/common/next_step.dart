@@ -160,7 +160,9 @@ String dealSituation(L l, Deal deal, DealNextStep step) {
           ? l.situationRecipientNeeded
           : deal.status.needsFunding
           ? l.situationWaitingSenderPayment
-          : l.situationWaitingRecipient,
+          : sending
+          ? l.situationWaitingRecipient
+          : l.situationWaitingSenderRecipient,
     DeliveryStage.toCollect =>
       sending
           ? (name.isEmpty

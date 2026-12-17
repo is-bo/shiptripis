@@ -586,7 +586,13 @@ void main() {
         );
         await tester.pumpAndSettle();
         final l = _nl(tester);
-        expect(find.widgetWithText(AppButton, l.offerAccept), findsOneWidget);
+        expect(
+          find.widgetWithText(
+            AppButton,
+            l.offerAcceptEarn(Money.eurCents(2500).format(locale)),
+          ),
+          findsOneWidget,
+        );
         expect(find.widgetWithText(AppButton, l.offerDecline), findsOneWidget);
         expect(tester.takeException(), isNull);
         await saveFpScreenshot(tester, boundary, 'offer-traveler-$language');

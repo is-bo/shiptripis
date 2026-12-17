@@ -41,6 +41,7 @@ import '../../app/app_state.dart';
 import '../../app/router.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/api/error_codes.dart';
+import '../../core/format/locale_formats.dart';
 import '../../core/live/live_updates.dart';
 import '../../core/session/session.dart';
 import '../../data/repositories.dart';
@@ -48,20 +49,22 @@ import '../../design/components/feedback.dart';
 import '../../design/components/money.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
-import '../../design/components/tracking.dart';
-import '../../design/components/route.dart';
 import '../../design/components/sheets.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
-import '../../domain/offer.dart';
+import '../../domain/delivery_request.dart' show ItemCategory;
 import '../../domain/money_perspective.dart';
+import '../../domain/offer.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/formatters.dart';
+import '../common/next_step.dart' show Perspective;
+import '../common/parcel_context.dart';
 import '../common/size_pricing_note.dart';
 import '../common/status_copy.dart';
 import '../discovery/discovery_actions.dart' show rejectionReasons;
-import '../requests/request_labels.dart' show requestWeightLabel;
+import '../requests/request_labels.dart'
+    show itemCategoryLabel, requestWeightLabel;
 import 'offer_deadline.dart';
 
 class NegotiationScreen extends ConsumerStatefulWidget {
@@ -198,6 +201,7 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
           ApiErrorCode.paymentCurrencyNotAccepted ||
           ApiErrorCode.fundingRouteUnavailable ||
           ApiErrorCode.payoutProfilesDisabled ||
+          ApiErrorCode.travelerKycNotApproved ||
           ApiErrorCode.incompatibleCandidate:
         setState(() => _refusal = (offerId: offer.id, error: error));
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -211,6 +215,15 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
       default:
         AppSnack.failure(context, error);
     }
+  }
+
+  /// Sends the traveler to fix an acceptance prerequisite and back to this
+  /// same offer, which re-reads the server when they return.
+  Future<void> _openFix(Future<void> Function() open) async {
+    await open();
+    if (!mounted) return;
+    setState(() => _refusal = null);
+    ref.invalidate(matchDetailProvider(widget.matchId));
   }
 
   Future<void> _accept(Offer offer) async {
@@ -292,9 +305,15 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
     final l = L.of(context);
     final account = ref.watch(accountProvider);
     final match = ref.watch(matchDetailProvider(widget.matchId));
+    final loadedPerspective = account == null
+        ? null
+        : match.value?.moneyPerspectiveFor(account.id);
+    final title = (loadedPerspective?.isSender ?? false)
+        ? l.offerSenderTitle
+        : l.offerProposeTitle;
 
     return AppScaffold(
-      topBar: AppTopBar(title: l.offerProposeTitle, showBack: true),
+      topBar: AppTopBar(title: title, showBack: true),
       body: AsyncView<Match>(
         value: match,
         onRetry: () => ref.invalidate(matchDetailProvider(widget.matchId)),
@@ -307,6 +326,8 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
           final perspective = data.moneyPerspectiveFor(account.id);
           if (perspective == null) return const SizedBox.shrink();
           final current = data.latestOffer;
+          final isSender = perspective.isSender;
+          final counterpartyName = data.counterpartyName(account.id);
 
           return RefreshIndicator(
             onRefresh: () async {
@@ -315,7 +336,18 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
             child: ListView(
               padding: AppScrollPadding.pageWithFooter(context),
               children: [
-                _Header(match: data, viewerId: account.id),
+                _contextHeader(
+                  context,
+                  l,
+                  data,
+                  account.id,
+                  perspective: isSender
+                      ? Perspective.sending
+                      : Perspective.carrying,
+                ),
+                _ParcelDetails(match: data),
+                const SizedBox(height: AppSpace.md),
+                _CounterpartyRow(match: data, viewerId: account.id),
                 const SizedBox(height: AppSpace.lg),
 
                 if (current == null)
@@ -328,18 +360,25 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
                 else ...[
                   if (_refusal case final refusal?
                       when refusal.offerId == current.id) ...[
-                    _RefusalNotice(key: _refusalKey, error: refusal.error),
+                    _RefusalNotice(
+                      key: _refusalKey,
+                      error: refusal.error,
+                      onOpenPayout: () =>
+                          _openFix(() => context.openPayoutMethods()),
+                      onOpenKyc: () => _openFix(context.openKyc),
+                    ),
                     const SizedBox(height: AppSpace.lg),
                   ],
-                  _CurrentOffer(
+                  _DecisionCard(
                     offer: current,
                     viewerId: account.id,
                     perspective: perspective,
-                    counterpartyName: data.counterpartyName(account.id),
+                    counterpartyName: counterpartyName,
                     updated: _updatedOfferId == current.id,
                     onDeadlinePassed: () => refreshVolatileState(ref),
                   ),
                   const SizedBox(height: AppSpace.lg),
+                  _OfferHistory(offer: current),
                 ],
               ],
             ),
@@ -361,13 +400,41 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
       ),
     );
   }
+
+  Widget _contextHeader(
+    BuildContext context,
+    L l,
+    Match match,
+    int viewerId, {
+    required Perspective perspective,
+  }) {
+    final parcel = match.parcel;
+    final category = parcel?.category ?? ItemCategory.unknown;
+    final title = parcel == null
+        ? l.parcelFallbackName
+        : parcel.title.trim().isNotEmpty
+        ? parcel.title.trim()
+        : itemCategoryLabel(l, category);
+    return ParcelContextHeader(
+      compact: true,
+      perspective: perspective,
+      title: title,
+      category: category,
+      fromLabel: parcel?.origin?.coarseLabel,
+      toLabel: parcel?.destination?.coarseLabel,
+      weightKg: parcel?.actualWeightKg,
+      counterpartyName: match.counterpartyName(viewerId),
+      trackingNumber: match.trackingNumber,
+    );
+  }
 }
 
-class _Header extends StatelessWidget {
-  const _Header({required this.match, required this.viewerId});
+/// The parcel's weight, size, fragility and handling note, as the sender wrote
+/// them. Kept below the context header so the traveler sees what they carry.
+class _ParcelDetails extends StatelessWidget {
+  const _ParcelDetails({required this.match});
 
   final Match match;
-  final int viewerId;
 
   @override
   Widget build(BuildContext context) {
@@ -375,93 +442,60 @@ class _Header extends StatelessWidget {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
     final parcel = match.parcel;
-    final weight = parcel == null
+    if (parcel == null) return const SizedBox.shrink();
+    final weight = requestWeightLabel(
+      context,
+      parcel.actualWeightKg,
+      parcel.category,
+    );
+    final dimensions = formatDimensions(
+      context,
+      parcel.lengthCm,
+      parcel.widthCm,
+      parcel.heightCm,
+    );
+    // The weight already sits in the context header; only add a line here
+    // when it brings the dimensions too.
+    final sizeLine = dimensions.isEmpty
         ? ''
-        : requestWeightLabel(context, parcel.actualWeightKg, parcel.category);
-    final dimensions = parcel == null
-        ? ''
-        : formatDimensions(
-            context,
-            parcel.lengthCm,
-            parcel.widthCm,
-            parcel.heightCm,
-          );
-    // One line for what is being carried: the weight label it always showed,
-    // plus the size when the parcel has one. Documents keep saying
-    // "Documents" and carry no size.
-    final sizeLine = [
-      if (weight.isNotEmpty) weight,
-      if (dimensions.isNotEmpty) dimensions,
-    ].join(' · ');
+        : [if (weight.isNotEmpty) weight, dimensions].join(' · ');
     final termsPricing = match.latestOffer?.termsPricing;
+    final sizePriced = termsPricing?.isPricedBySize ?? false;
+    final hasDetails =
+        sizeLine.isNotEmpty ||
+        parcel.fragile ||
+        parcel.handlingNotes.isNotEmpty ||
+        sizePriced ||
+        match.matchedDistanceBand != null;
+    if (!hasDetails) return const SizedBox.shrink();
 
-    return AppCard(
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.sm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              AppAvatar(
-                initials: initialsFor(match.counterpartyName(viewerId)),
-                name: match.counterpartyName(viewerId),
-                photo: match.counterpartyPhoto(viewerId),
-              ),
-              const SizedBox(width: AppSpace.md),
-              Expanded(
-                child: Text(
-                  match.counterpartyName(viewerId),
-                  style: text.titleSmall,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-          if (match.trackingNumber != null) ...[
-            const SizedBox(height: AppSpace.lg),
-            TrackingNumberView(number: match.trackingNumber),
-          ],
-          if (parcel?.origin != null && parcel?.destination != null) ...[
-            const SizedBox(height: AppSpace.lg),
-            // Coarse labels only: locations stay city-level until the deal is
-            // funded, and this screen is by definition before that.
-            RouteSummary(
-              from: parcel!.origin!.coarseLabel,
-              to: parcel.destination!.coarseLabel,
-            ),
-          ],
-          if (parcel != null && parcel.title.isNotEmpty) ...[
-            const SizedBox(height: AppSpace.md),
-            Text(parcel.title, style: text.titleSmall),
-          ],
-          if (sizeLine.isNotEmpty) ...[
-            SizedBox(
-              height: parcel != null && parcel.title.isNotEmpty
-                  ? AppSpace.xs
-                  : AppSpace.md,
-            ),
+          if (sizeLine.isNotEmpty)
             Text(
               sizeLine,
               style: text.bodySmall?.copyWith(color: c.textSecondary),
             ),
-          ],
-          if (parcel != null && parcel.fragile) ...[
+          if (parcel.fragile) ...[
             const SizedBox(height: AppSpace.sm),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: StatusPill(
-                label: l.requestFragile,
-                tone: StatusTone.waiting,
-                icon: Icons.warning_amber_rounded,
-              ),
+            StatusPill(
+              label: l.requestFragile,
+              tone: StatusTone.waiting,
+              icon: Icons.warning_amber_rounded,
+              compact: true,
             ),
           ],
-          if (parcel != null && parcel.handlingNotes.isNotEmpty)
+          if (parcel.handlingNotes.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.sm),
             DetailRow(
               label: l.requestNoteLabel,
               value: Text(parcel.handlingNotes),
             ),
-          if (termsPricing != null && termsPricing.isPricedBySize) ...[
+          ],
+          if (termsPricing != null && sizePriced) ...[
             const SizedBox(height: AppSpace.sm),
             SizePricingNote(
               chargeableKg: termsPricing.chargeableWeightKg,
@@ -481,6 +515,40 @@ class _Header extends StatelessWidget {
   }
 }
 
+class _CounterpartyRow extends StatelessWidget {
+  const _CounterpartyRow({required this.match, required this.viewerId});
+
+  final Match match;
+  final int viewerId;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = match.counterpartyName(viewerId).trim();
+    if (name.isEmpty) return const SizedBox.shrink();
+    return Row(
+      children: [
+        AppAvatar(
+          initials: initialsFor(name),
+          name: name,
+          photo: match.counterpartyPhoto(viewerId),
+          size: 32,
+        ),
+        const SizedBox(width: AppSpace.md),
+        Expanded(
+          child: Text(
+            name,
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// The money a viewer is actually shown for one offer, in minor units.
 ///
 /// Compared, never computed: it is how the screen notices that a re-read
@@ -496,8 +564,8 @@ _ShownFigures _shownFigures(Offer offer, MoneyPerspective perspective) => (
   perspective.isSender ? offer.senderTotalWithBoost?.minorUnits : null,
 );
 
-class _CurrentOffer extends StatelessWidget {
-  const _CurrentOffer({
+class _DecisionCard extends StatelessWidget {
+  const _DecisionCard({
     required this.offer,
     required this.viewerId,
     required this.perspective,
@@ -520,8 +588,9 @@ class _CurrentOffer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final locale = Localizations.localeOf(context);
     final c = context.colors;
+    final locale = Localizations.localeOf(context);
+    final text = Theme.of(context).textTheme;
     final reward = offer.travelerReward;
     final fee = offer.platformFee;
     final isSender = perspective.isSender;
@@ -529,6 +598,20 @@ class _CurrentOffer extends StatelessWidget {
     final senderTotal = offer.senderTotalWithBoost;
     final boost = offer.boostTravelerBonus;
     final hasBoost = offer.hasBoost;
+    final pending = offer.status == OfferStatus.pending;
+
+    if (offer.status == OfferStatus.expired) {
+      return InfoNotice(
+        title: l.offerExpiredTitle,
+        message: isSender
+            ? l.offerExpiredBodySender
+            : l.offerExpiredBodyTraveler,
+        tone: StatusTone.neutral,
+        icon: Icons.timer_off_rounded,
+      );
+    }
+
+    final copy = offerStatusCopy(context, offer.status);
     // A pending offer's Boost is still the sender's to change. Say so, once,
     // rather than let a figure move without explanation.
     final provisionalBoostNote =
@@ -540,173 +623,223 @@ class _CurrentOffer extends StatelessWidget {
               : l.offerBoostIncludedTraveler(boost!.format(locale)))
         : null;
 
-    final heading = isSender
-        ? l.offerSenderHeading(counterpartyName)
-        : l.offerTravelerHeading(counterpartyName);
+    final String? heading;
+    if (pending) {
+      heading = isSender
+          ? l.offerWaitingForAnswer(counterpartyName)
+          : offer.isAwaiting(viewerId)
+          ? l.offerTravelerHeading(counterpartyName)
+          : l.offerWaitingForAnswer(counterpartyName);
+    } else if (offer.status == OfferStatus.accepted) {
+      heading = l.offerAcceptedTitle;
+    } else {
+      heading = null;
+    }
 
-    final awaitingLabel = switch (offer.awaitingParty) {
-      OfferParty.sender =>
-        offer.isAwaiting(viewerId) ? l.offerAwaitingYou : l.offerAwaitingSender,
-      OfferParty.traveler =>
-        offer.isAwaiting(viewerId)
-            ? l.offerAwaitingYou
-            : l.offerAwaitingTraveler,
-      OfferParty.unknown => offerStatusCopy(context, offer.status).label,
-    };
+    final senderLines = offer.hasTotals
+        ? [
+            if (hasBoost) ...[
+              if (reward != null)
+                MoneyLine(label: l.moneyBaseReward, amount: reward),
+              MoneyLine(label: l.moneyBoostBonus, amount: boost!),
+              MoneyLine.total(
+                label: l.moneyTravelerReceives,
+                amount: travelerTotal!,
+              ),
+            ] else
+              MoneyLine(label: l.moneyTravelerReceives, amount: travelerTotal!),
+            if (fee != null) MoneyLine(label: l.moneyPlatformFee, amount: fee),
+            if (offer.boostPlatformFee?.isPositive ?? false)
+              MoneyLine(
+                label: l.moneyBoostFee,
+                amount: offer.boostPlatformFee!,
+              ),
+            MoneyLine.total(label: l.moneyYouPay, amount: senderTotal!),
+          ]
+        : [
+            if (reward != null)
+              MoneyLine(label: l.moneyBaseReward, amount: reward),
+            if (fee != null) MoneyLine(label: l.moneyPlatformFee, amount: fee),
+            if (offer.senderTotal != null)
+              MoneyLine.total(
+                label: l.moneyTotalExcludingBoost,
+                amount: offer.senderTotal!,
+              ),
+          ];
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // A Wrap, not a Row: "En attente du voyageur" beside "Votre offre" does
-        // not fit a 320 px phone at larger text sizes, and a fixed-width pill
-        // next to an Expanded title crushes the title to nothing. When both
-        // fit they sit at opposite ends exactly as before; when they do not,
-        // the pill takes its own line instead of truncating either. Full width,
-        // or a Wrap in a start-aligned Column shrinks to its children and
-        // there is no space to put between them.
-        SizedBox(
-          width: double.infinity,
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AppSpace.sm,
-            runSpacing: AppSpace.xs,
-            children: [
-              Text(heading, style: Theme.of(context).textTheme.titleSmall),
-              StatusPill(
-                label: awaitingLabel,
-                tone: offer.isAwaiting(viewerId)
-                    ? StatusTone.action
-                    : offerStatusCopy(context, offer.status).tone,
-                icon: offer.isAwaiting(viewerId)
-                    ? Icons.reply_rounded
-                    : offerStatusCopy(context, offer.status).icon,
-                compact: true,
+    final senderHero = senderTotal ?? offer.senderTotal;
+    final senderWillPay =
+        hasBoost && offer.boostTermsStatus == BoostTermsStatus.provisional;
+
+    return AppCard(
+      accent: pending
+          ? (offer.isAwaiting(viewerId) ? StatusTone.action : null)
+          : copy.tone,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!pending && offer.status != OfferStatus.expired) ...[
+            StatusPill(
+              label: copy.label,
+              tone: copy.tone,
+              icon: copy.icon,
+              compact: true,
+            ),
+            const SizedBox(height: AppSpace.md),
+          ],
+          if (heading != null) ...[
+            Text(
+              heading,
+              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: AppSpace.md),
+          ],
+          if (pending)
+            OfferDeadline(
+              offer: offer,
+              viewerId: viewerId,
+              onElapsed: onDeadlinePassed,
+            ),
+          if (pending) const SizedBox(height: AppSpace.lg),
+
+          if (updated) ...[
+            InfoNotice(
+              message: l.offerEconomicsUpdated,
+              tone: StatusTone.progress,
+              icon: Icons.update_rounded,
+            ),
+            const SizedBox(height: AppSpace.md),
+          ],
+
+          // Every figure is a server field. The sender gets the payment
+          // build-up in a collapsible section; the traveller gets the one
+          // amount they earn and no checkout framing.
+          if (isSender) ...[
+            if (senderHero != null) ...[
+              MoneyHero(
+                amount: senderHero,
+                label: senderWillPay ? l.offerYouWillPay : l.offerYouPaid,
+              ),
+              const SizedBox(height: AppSpace.md),
+            ],
+            ParcelCollapsibleSection(
+              title: l.moneyBreakdownTitle,
+              child: MoneyBreakdown(
+                explainer: l.moneyRewardNotReduced,
+                lines: senderLines,
+              ),
+            ),
+          ] else if (travelerTotal != null) ...[
+            // The dominant number is what the traveller is actually paid.
+            MoneyHero(amount: travelerTotal, label: l.offerYouEarn),
+            if (hasBoost && reward != null) ...[
+              const SizedBox(height: AppSpace.md),
+              MoneyBreakdown(
+                lines: [
+                  MoneyLine(label: l.moneyBaseReward, amount: reward),
+                  MoneyLine(label: l.moneyBoostBonus, amount: boost!),
+                ],
               ),
             ],
-          ),
-        ),
-        // The expired state below says it in full; a line for the deadline
-        // would say it twice.
-        if (offer.status != OfferStatus.expired) ...[
-          const SizedBox(height: AppSpace.md),
-          OfferDeadline(
-            offer: offer,
-            viewerId: viewerId,
-            onElapsed: onDeadlinePassed,
-          ),
-        ],
-        const SizedBox(height: AppSpace.lg),
+          ] else if (reward != null)
+            MoneyHero(amount: reward, label: l.moneyBaseReward),
 
-        // The designed end of a proposal nobody answered in time. The next
-        // step is on the action bar below.
-        if (offer.status == OfferStatus.expired) ...[
-          InfoNotice(
-            title: l.offerExpiredTitle,
-            message: isSender
-                ? l.offerExpiredBodySender
-                : l.offerExpiredBodyTraveler,
-            tone: StatusTone.neutral,
-            icon: Icons.timer_off_rounded,
-          ),
-          const SizedBox(height: AppSpace.md),
-        ],
-
-        // Quiet, in place, and announced: the values below already are the new
-        // ones. No dialog, no navigation, nothing accepted on anyone's behalf.
-        if (updated) ...[
-          InfoNotice(
-            message: l.offerEconomicsUpdated,
-            tone: StatusTone.progress,
-            icon: Icons.update_rounded,
-          ),
-          const SizedBox(height: AppSpace.md),
-        ],
-
-        // Every figure is a server field. The sender gets the payment build-up;
-        // the traveller gets the one amount they earn and no checkout framing.
-        // Both read the same lines, in the same order, as the Deal screen.
-        if (isSender)
-          MoneyBreakdown(
-            title: l.moneyBreakdownTitle,
-            explainer: l.moneyRewardNotReduced,
-            lines: offer.hasTotals
-                ? [
-                    if (hasBoost) ...[
-                      if (reward != null)
-                        MoneyLine(label: l.moneyBaseReward, amount: reward),
-                      MoneyLine(label: l.moneyBoostBonus, amount: boost!),
-                      MoneyLine.total(
-                        label: l.moneyTravelerReceives,
-                        amount: travelerTotal!,
-                      ),
-                    ] else
-                      MoneyLine(
-                        label: l.moneyTravelerReceives,
-                        amount: travelerTotal!,
-                      ),
-                    if (fee != null)
-                      MoneyLine(label: l.moneyPlatformFee, amount: fee),
-                    if (offer.boostPlatformFee?.isPositive ?? false)
-                      MoneyLine(
-                        label: l.moneyBoostFee,
-                        amount: offer.boostPlatformFee!,
-                      ),
-                    MoneyLine.total(label: l.moneyYouPay, amount: senderTotal!),
-                  ]
-                // No total was published — a closed or legacy offer. What is
-                // left is the base economics, named as base.
-                : [
-                    if (reward != null)
-                      MoneyLine(label: l.moneyBaseReward, amount: reward),
-                    if (fee != null)
-                      MoneyLine(label: l.moneyPlatformFee, amount: fee),
-                    if (offer.senderTotal != null)
-                      MoneyLine.total(
-                        label: l.moneyTotalExcludingBoost,
-                        amount: offer.senderTotal!,
-                      ),
-                  ],
-          )
-        else if (travelerTotal != null) ...[
-          // The dominant number is what the traveller is actually paid.
-          AppCard(
-            child: MoneyHero(amount: travelerTotal, label: l.moneyYouReceive),
-          ),
-          if (hasBoost && reward != null) ...[
-            const SizedBox(height: AppSpace.md),
-            MoneyBreakdown(
-              lines: [
-                MoneyLine(label: l.moneyBaseReward, amount: reward),
-                MoneyLine(label: l.moneyBoostBonus, amount: boost!),
-              ],
+          if (provisionalBoostNote != null) ...[
+            const SizedBox(height: AppSpace.sm),
+            Text(
+              provisionalBoostNote,
+              style: text.bodySmall?.copyWith(color: c.textSecondary),
             ),
           ],
-        ] else if (reward != null)
-          AppCard(
-            child: MoneyHero(amount: reward, label: l.moneyBaseReward),
-          ),
 
-        if (provisionalBoostNote != null) ...[
-          const SizedBox(height: AppSpace.sm),
-          Text(
-            provisionalBoostNote,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: c.textSecondary),
-          ),
-        ],
-
-        if (offer.note.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.lg),
-          AppInsetGroup(
-            child: Text(
-              offer.note,
-              style: Theme.of(context).textTheme.bodyMedium,
+          if (!isSender && pending) ...[
+            const SizedBox(height: AppSpace.lg),
+            Text(
+              l.offerAcceptTravelerBody,
+              style: text.bodyMedium?.copyWith(color: c.textSecondary),
             ),
-          ),
+          ],
+
+          if (offer.note.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.lg),
+            AppInsetGroup(child: Text(offer.note, style: text.bodyMedium)),
+          ],
         ],
-      ],
+      ),
+    );
+  }
+}
+
+/// The history of what has happened to this request, folded below the current
+/// decision. Every row is a server timestamp and status.
+class _OfferHistory extends StatelessWidget {
+  const _OfferHistory({required this.offer});
+
+  final Offer offer;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final c = context.colors;
+    final locale = Localizations.localeOf(context);
+    final entries = <({String label, DateTime? at})>[
+      if (offer.createdAt != null)
+        (label: l.offerHistoryRequestSent, at: offer.createdAt),
+      if (offer.status == OfferStatus.accepted)
+        (
+          label: l.offerStatusAccepted,
+          at: offer.respondedAt ?? offer.updatedAt,
+        ),
+      if (offer.status == OfferStatus.declined)
+        (
+          label: l.offerStatusDeclined,
+          at: offer.respondedAt ?? offer.updatedAt,
+        ),
+      if (offer.status == OfferStatus.withdrawn)
+        (
+          label: l.offerStatusWithdrawn,
+          at: offer.respondedAt ?? offer.updatedAt,
+        ),
+      if (offer.status == OfferStatus.expired)
+        (label: l.offerStatusExpired, at: offer.expiresAt ?? offer.respondedAt),
+    ];
+    if (entries.isEmpty) return const SizedBox.shrink();
+
+    final tone = offerStatusCopy(context, offer.status).tone;
+    return ParcelCollapsibleSection(
+      title: l.offerHistoryTitle,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final entry in entries)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.md),
+              child: Row(
+                children: [
+                  StatusDot(tone: tone),
+                  const SizedBox(width: AppSpace.md),
+                  Expanded(
+                    child: Text(
+                      entry.label,
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodyMedium?.copyWith(color: c.textSecondary),
+                    ),
+                  ),
+                  if (entry.at != null) ...[
+                    const SizedBox(width: AppSpace.sm),
+                    Text(
+                      LocaleFormats.dateTime(locale, entry.at!),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.labelSmall?.copyWith(color: c.textTertiary),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -715,12 +848,19 @@ class _CurrentOffer extends StatelessWidget {
 ///
 /// A payment or fit refusal is a condition, not a failed tap: the traveler's
 /// payout setup is missing, the parcel was paid in a currency they cannot
-/// receive, or the parcel and trip stopped fitting. The traveler is sent to
-/// the fix.
+/// receive, their identity check is no longer valid, or the parcel and trip
+/// stopped fitting. The traveler is sent to the fix and comes back here.
 class _RefusalNotice extends StatelessWidget {
-  const _RefusalNotice({required this.error, super.key});
+  const _RefusalNotice({
+    required this.error,
+    required this.onOpenPayout,
+    required this.onOpenKyc,
+    super.key,
+  });
 
   final ApiException error;
+  final VoidCallback onOpenPayout;
+  final VoidCallback onOpenKyc;
 
   @override
   Widget build(BuildContext context) {
@@ -731,6 +871,7 @@ class _RefusalNotice extends StatelessWidget {
     String? actionLabel;
     VoidCallback? onAction;
     final String message;
+    final reasons = error.stringListExtra('rejection_codes');
 
     switch (error.code) {
       case ApiErrorCode.travelerConfirmationRequired:
@@ -741,24 +882,39 @@ class _RefusalNotice extends StatelessWidget {
         tone = StatusTone.action;
         icon = Icons.account_balance_wallet_outlined;
         actionLabel = l.offerChoosePayoutCurrency;
-        onAction = () => context.openPayoutMethods();
+        onAction = onOpenPayout;
       case ApiErrorCode.paymentCurrencyNotAccepted:
         title = l.offerPaymentCurrencyTitle;
         message = l.offerPaymentCurrencyTraveler;
         tone = StatusTone.action;
         icon = Icons.account_balance_wallet_outlined;
         actionLabel = l.offerChoosePayoutCurrency;
-        onAction = () => context.openPayoutMethods();
+        onAction = onOpenPayout;
       case ApiErrorCode.fundingRouteUnavailable:
         message = l.offerDepositRouteTraveler;
         icon = Icons.account_balance_wallet_outlined;
         actionLabel = l.payoutMethodsTitle;
-        onAction = () => context.openPayoutMethods();
+        onAction = onOpenPayout;
       case ApiErrorCode.payoutProfilesDisabled:
         message = l.offerPaymentsPaused;
+      case ApiErrorCode.travelerKycNotApproved:
+        title = l.offerIdentityTitle;
+        message = l.offerIdentityTraveler;
+        tone = StatusTone.action;
+        icon = Icons.verified_user_outlined;
+        actionLabel = l.kycStartAction;
+        onAction = onOpenKyc;
+      case ApiErrorCode.incompatibleCandidate
+          when reasons.contains('traveler_kyc_current'):
+        title = l.offerIdentityTitle;
+        message = l.offerIdentityTraveler;
+        tone = StatusTone.action;
+        icon = Icons.verified_user_outlined;
+        actionLabel = l.kycStartAction;
+        onAction = onOpenKyc;
       default:
         title = l.staleTitle;
-        message = _doesNotFitMessage(l);
+        message = _doesNotFitMessage(l, reasons);
     }
 
     return InfoNotice(
@@ -773,14 +929,11 @@ class _RefusalNotice extends StatelessWidget {
 
   /// The server's reasons, listed as `sendCarrySignal` lists them, or the
   /// plain line when it sent none.
-  String _doesNotFitMessage(L l) {
-    final reasons = rejectionReasons(
-      l,
-      error.stringListExtra('rejection_codes'),
-    );
-    return reasons.isEmpty
+  String _doesNotFitMessage(L l, List<String> reasons) {
+    final mapped = rejectionReasons(l, reasons);
+    return mapped.isEmpty
         ? l.offerNoLongerFits
-        : '${l.carryIncompatible}\n${reasons.map((r) => '• $r').join('\n')}';
+        : '${l.carryIncompatible}\n${mapped.map((r) => '• $r').join('\n')}';
   }
 }
 
@@ -812,23 +965,37 @@ class _Actions extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
+    final locale = Localizations.localeOf(context);
     final match = ref.watch(matchDetailProvider(matchId)).value;
     final offer = match?.latestOffer;
     if (offer != null && offer.status == OfferStatus.expired) {
       return _ExpiredNextStep(parcelId: match!.parcelId, matchId: matchId);
     }
+    if (offer != null && offer.status == OfferStatus.accepted) {
+      final dealId = match?.dealId;
+      if (dealId == null) return const SizedBox.shrink();
+      return AppButton(
+        label: l.offerAcceptedOpenAction,
+        icon: Icons.arrow_forward_rounded,
+        onPressed: () {
+          refreshVolatileState(ref);
+          context.openDeal(dealId);
+        },
+      );
+    }
     if (offer == null || !offer.hasAnyAction) return const SizedBox.shrink();
 
     final showConfirm = offer.travelerTotal != null && offer.canConfirmTotal;
     final hasPrimary = showConfirm || offer.canAccept;
+    final acceptLabel = offer.travelerTotal == null
+        ? l.offerAccept
+        : l.offerAcceptEarn(offer.travelerTotal!.format(locale));
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (showConfirm) ...[
           InfoNotice(
-            message: l.offerLoweredBoost(
-              offer.travelerTotal!.format(Localizations.localeOf(context)),
-            ),
+            message: l.offerLoweredBoost(offer.travelerTotal!.format(locale)),
             icon: Icons.price_change_outlined,
             tone: StatusTone.action,
           ),
@@ -842,7 +1009,7 @@ class _Actions extends ConsumerWidget {
         if (offer.canAccept) ...[
           if (showConfirm) const SizedBox(height: AppSpace.sm),
           AppButton(
-            label: l.offerAccept,
+            label: acceptLabel,
             isLoading: busy,
             onPressed: disabled || awaitingConfirmationId == offer.id
                 ? null
@@ -853,7 +1020,7 @@ class _Actions extends ConsumerWidget {
           if (hasPrimary) const SizedBox(height: AppSpace.sm),
           AppButton(
             label: l.offerDecline,
-            variant: AppButtonVariant.tertiary,
+            variant: AppButtonVariant.secondary,
             onPressed: disabled ? null : () => onDecline(offer),
           ),
         ],
@@ -862,7 +1029,7 @@ class _Actions extends ConsumerWidget {
             const SizedBox(height: AppSpace.sm),
           AppButton(
             label: l.offerWithdraw,
-            variant: AppButtonVariant.tertiary,
+            variant: AppButtonVariant.secondary,
             onPressed: disabled ? null : () => onWithdraw(offer),
           ),
         ],

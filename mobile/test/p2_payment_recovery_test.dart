@@ -95,6 +95,7 @@ FakeBackend _backend({String state = 'resumable', String? checkoutUrl}) {
   final order = _order(state: state);
   return FakeBackend()
     ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+    ..on('GET', '/api/parcels/77', FakeResponse(200, ownRequestFixture(77)))
     ..on('GET', _orderPath, FakeResponse(200, order))
     ..on(
       'GET',

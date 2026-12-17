@@ -560,18 +560,16 @@
   "notificationOfferTotalChanged": "Review your new total",
   "offerAccept": "Accept",
   "offerDecline": "Decline",
-  "offerWithdraw": "Withdraw",
-  "offerAwaitingTraveler": "Waiting for the traveler",
-  "offerAwaitingSender": "Waiting for the sender",
+  "offerWithdraw": "Withdraw request",
   "offerAwaitingYou": "Your move",
   "offerStatusPending": "Waiting",
   "offerStatusAccepted": "Accepted",
   "offerStatusDeclined": "Declined",
   "offerStatusWithdrawn": "Withdrawn",
   "offerStatusExpired": "Expired",
-  "offerDeclineConfirmTitle": "Decline this offer?",
-  "offerDeclineConfirmBody": "The other side will be told. This parcel and this trip can't be matched again.",
-  "offerAcceptTravelerBody": "Space on your journey is reserved as soon as you accept.",
+  "offerDeclineConfirmTitle": "Decline this request?",
+  "offerDeclineConfirmBody": "The other side will be told. This parcel closes for this trip.",
+  "offerAcceptTravelerBody": "The parcel is paid. You will meet the sender to collect it.",
   "offerAcceptTravelerConfirmTitle": "Receive {amount} for this delivery?",
   "@offerAcceptTravelerConfirmTitle": {
     "placeholders": {
@@ -675,8 +673,8 @@
   "guestPayPayerEmailHelp": "We’ll send your receipt here, and tell you if a refund is ever due. It doesn’t create an account.",
   "guestPayInvalidTitle": "This link isn't valid",
   "guestPayInvalidBody": "It may have expired, been cancelled, or already been paid.",
-  "recipientTitle": "Who's receiving this?",
-  "recipientExplainer": "We email the delivery code to the recipient. The traveler can only complete the delivery if the recipient gives them that code.",
+  "recipientTitle": "Who receives the parcel?",
+  "recipientExplainer": "Wassla emails this person the delivery code, so they can confirm the parcel arrived.",
   "recipientName": "Recipient's name",
   "recipientEmail": "Recipient's email",
   "recipientEmailUnavailable": "This email cannot be used. Enter another email for the recipient.",
@@ -3357,10 +3355,10 @@
       }
     }
   },
-  "offerExpiredTitle": "This proposal expired",
+  "offerExpiredTitle": "This request expired",
   "offerExpiredBodySender": "No answer came in time. Nothing extra was charged, and your parcel is still open for other travelers.",
   "offerExpiredBodyTraveler": "No answer came in time. Nothing was reserved or charged. Other parcels may fit your trip.",
-  "offerExpiredActionSender": "Ask another traveler",
+  "offerExpiredActionSender": "Find another traveler",
   "offerExpiredActionTraveler": "Browse parcels",
   "notificationOfferReminder": "A proposal is about to expire",
   "notificationFitsTrip": "A parcel fits your trip",
@@ -3846,7 +3844,6 @@
     "description": "tripYourParcel"
   },
   "postingPaymentTitle": "Payment needed",
-  "postingPaymentTotal": "Your total for this delivery",
   "postingPaymentFullPriceNote": "This is the full price, paid now. It is refunded in full if nobody takes your parcel or if you cancel before a traveler accepts.",
   "postingPaymentNoneTitle": "Nothing to pay",
   "postingPaymentNoneBody": "There is no payment to make for this request.",
@@ -3894,15 +3891,7 @@
   "offerPaymentCurrencyTitle": "You can't be paid in this currency yet",
   "offerPaymentCurrencyTraveler": "This parcel was paid in a currency you can't be paid in yet. You can carry it once you can be paid in that currency: add it in your payout methods.",
   "offerPaymentCurrencySender": "This traveler can't be paid in the currency you paid in. Choose another traveler.",
-  "offerSenderHeading": "Your request to {name}",
-  "@offerSenderHeading": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "offerTravelerHeading": "{name} asks you to carry a parcel",
+  "offerTravelerHeading": "{name} asks you to carry this parcel",
   "@offerTravelerHeading": {
     "placeholders": {
       "name": {
@@ -4161,5 +4150,29 @@
   "requestBookedExplain": "Your payment is protected. Follow the delivery for pickup, transit and delivery updates.",
   "requestPriceSection": "Price",
   "requestDatesSection": "Dates",
-  "requestOpenTitle": "Your parcel is live"
+  "requestOpenTitle": "Your parcel is live",
+  "offerSenderTitle": "Your request",
+  "offerWaitingForAnswer": "Waiting for {name} to answer",
+  "@offerWaitingForAnswer": {"placeholders": {"name": {"type": "String"}}},
+  "offerYouEarn": "You earn",
+  "offerYouPaid": "You paid",
+  "offerAcceptEarn": "Accept · Earn {amount}",
+  "@offerAcceptEarn": {"placeholders": {"amount": {"type": "String"}}},
+  "offerAcceptedTitle": "Booked.",
+  "offerAcceptedOpenAction": "Open the delivery",
+  "offerIdentityTitle": "Complete your identity check",
+  "offerIdentityTraveler": "Your identity check is no longer valid, so this request can't be accepted. Complete it to continue.",
+  "offerHistoryTitle": "History",
+  "offerHistoryRequestSent": "Request sent",
+  "publishedTitle": "Your parcel is published",
+  "publishedBody": "It is now visible to travelers on this route.",
+  "publishedViewParcelAction": "View my parcel",
+  "paymentSummaryAlreadyPaid": "Already paid",
+  "paymentExpiredTitle": "This payment expired",
+  "paymentExpiredBody": "This payment is no longer open. Nothing was charged.",
+  "paymentRefundPendingBody": "Your refund is being processed. It will go back to your original payment method.",
+  "paymentRefundedBody": "This payment has been refunded.",
+  "situationWaitingSenderRecipient": "Waiting for the sender to add the recipient",
+  "offerYouWillPay": "You'll pay",
+  "@offerYouWillPay": {"description": "Sender offer total when a Boost is still due"}
 }

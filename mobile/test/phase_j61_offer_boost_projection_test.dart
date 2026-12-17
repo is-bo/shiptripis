@@ -158,7 +158,10 @@ void main() {
         return const FakeResponse(409, {'code': 'offer_economics_changed'});
       });
     final l = await _pump(tester, backend);
-    final accept = find.widgetWithText(AppButton, l.offerAccept);
+    final accept = find.widgetWithText(
+      AppButton,
+      l.offerAcceptEarn(_eur(3500)),
+    );
 
     final action = tester
         .widget<FilledButton>(
@@ -251,7 +254,7 @@ void main() {
 
       final hero = tester.widget<MoneyHero>(find.byType(MoneyHero));
       expect(hero.amount, Money.eurCents(3500));
-      expect(hero.label, l.moneyYouReceive);
+      expect(hero.label, l.offerYouEarn);
       // The base and the Boost sit under it, as a breakdown, not as the hero.
       expect(find.text(l.moneyBaseReward), findsOneWidget);
       expect(find.text(l.moneyBoostBonus), findsOneWidget);
@@ -295,7 +298,9 @@ void main() {
         );
       final l = await _pump(tester, backend);
 
-      await tester.tap(find.widgetWithText(AppButton, l.offerAccept));
+      await tester.tap(
+        find.widgetWithText(AppButton, l.offerAcceptEarn(_eur(3500))),
+      );
       await tester.pumpAndSettle();
       expect(
         find.text(l.offerAcceptTravelerConfirmTitle(_eur(3500))),
@@ -338,7 +343,9 @@ void main() {
         Money.eurCents(3500),
       );
 
-      await tester.tap(find.widgetWithText(AppButton, l.offerAccept));
+      await tester.tap(
+        find.widgetWithText(AppButton, l.offerAcceptEarn(_eur(3500))),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(TextButton, l.offerAccept));
       await tester.pumpAndSettle();
@@ -367,7 +374,7 @@ void main() {
               : DeviceProfile.smallAndroid,
         );
 
-        expect(find.text(l.moneyYouReceive), findsOneWidget);
+        expect(find.text(l.offerYouEarn), findsOneWidget);
         expect(find.text(l.moneyBoostBonus), findsOneWidget);
         expect(tester.takeException(), isNull);
         if (locale.languageCode == 'ar') {
@@ -391,6 +398,11 @@ void main() {
       );
       final l = await _pump(tester, backend);
 
+      final hero = tester.widget<MoneyHero>(find.byType(MoneyHero));
+      expect(hero.amount, Money.eurCents(4375));
+      expect(hero.label, l.offerYouWillPay);
+      await tester.tap(find.text(l.moneyBreakdownTitle));
+      await tester.pumpAndSettle();
       expect(find.text(l.moneyBaseReward), findsOneWidget);
       expect(find.text(l.moneyBoostBonus), findsOneWidget);
       expect(find.text(l.moneyTravelerReceives), findsOneWidget);
@@ -400,13 +412,16 @@ void main() {
       // €30.00 + €5.00 = €35.00 for the Traveler, exactly as their own screen
       // says; €43.75 is everything the sender owes.
       expect(find.textContaining(_eur(3500)), findsOneWidget);
-      expect(find.textContaining(_eur(4375)), findsOneWidget);
+      expect(find.textContaining(_eur(4375)), findsWidgets);
       expect(find.textContaining(_eur(125)), findsOneWidget);
       expect(find.text(l.offerBoostIncludedSender(_eur(500))), findsOneWidget);
 
       // The sender proposes and may only withdraw; there is no accept step.
       expect(find.widgetWithText(AppButton, l.offerWithdraw), findsOneWidget);
-      expect(find.widgetWithText(AppButton, l.offerAccept), findsNothing);
+      expect(
+        find.widgetWithText(AppButton, l.offerAcceptEarn(_eur(4375))),
+        findsNothing,
+      );
     });
 
     testWidgets('a zero Boost keeps the original three lines', (tester) async {
@@ -421,6 +436,8 @@ void main() {
       );
       final l = await _pump(tester, backend);
 
+      await tester.tap(find.text(l.moneyBreakdownTitle));
+      await tester.pumpAndSettle();
       expect(find.text(l.moneyTravelerReceives), findsOneWidget);
       expect(find.text(l.moneyPlatformFee), findsOneWidget);
       expect(find.text(l.moneyYouPay), findsOneWidget);
@@ -444,6 +461,8 @@ void main() {
       );
       final l = await _pump(tester, backend);
 
+      await tester.tap(find.text(l.moneyBreakdownTitle));
+      await tester.pumpAndSettle();
       expect(find.text(l.moneyBaseReward), findsOneWidget);
       expect(find.text(l.moneyTotalExcludingBoost), findsOneWidget);
       expect(find.text(l.moneyYouPay), findsNothing);

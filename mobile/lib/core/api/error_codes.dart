@@ -257,6 +257,11 @@ class ApiErrorCode {
   static const payoutProfilesDisabled = ApiErrorCode(
     'payout_profiles_disabled',
   );
+
+  /// The traveler's identity check is missing, rejected or expired.
+  static const travelerKycNotApproved = ApiErrorCode(
+    'traveler_kyc_not_approved',
+  );
   static const routeInputsChanged = ApiErrorCode('route_inputs_changed');
   static const routePreflightMissing = ApiErrorCode('route_preflight_missing');
   static const routeProviderUnavailable = ApiErrorCode(

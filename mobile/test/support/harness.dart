@@ -101,6 +101,7 @@ Future<void> pumpRouted(
   Locale locale = const Locale('en'),
   ProviderContainer? container,
   double? keyboardInset,
+  List<RouteBase> extraRoutes = const [],
 }) => pumpApp(
   tester,
   child,
@@ -109,6 +110,7 @@ Future<void> pumpRouted(
   container: container,
   keyboardInset: keyboardInset,
   routed: true,
+  extraRoutes: extraRoutes,
 );
 
 /// Pumps [child] inside the app's own theme, localisations and providers,

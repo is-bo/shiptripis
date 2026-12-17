@@ -2394,20 +2394,8 @@ abstract class L {
   /// No description provided for @offerWithdraw.
   ///
   /// In en, this message translates to:
-  /// **'Withdraw'**
+  /// **'Withdraw request'**
   String get offerWithdraw;
-
-  /// No description provided for @offerAwaitingTraveler.
-  ///
-  /// In en, this message translates to:
-  /// **'Waiting for the traveler'**
-  String get offerAwaitingTraveler;
-
-  /// No description provided for @offerAwaitingSender.
-  ///
-  /// In en, this message translates to:
-  /// **'Waiting for the sender'**
-  String get offerAwaitingSender;
 
   /// No description provided for @offerAwaitingYou.
   ///
@@ -2448,19 +2436,19 @@ abstract class L {
   /// No description provided for @offerDeclineConfirmTitle.
   ///
   /// In en, this message translates to:
-  /// **'Decline this offer?'**
+  /// **'Decline this request?'**
   String get offerDeclineConfirmTitle;
 
   /// No description provided for @offerDeclineConfirmBody.
   ///
   /// In en, this message translates to:
-  /// **'The other side will be told. This parcel and this trip can\'t be matched again.'**
+  /// **'The other side will be told. This parcel closes for this trip.'**
   String get offerDeclineConfirmBody;
 
   /// No description provided for @offerAcceptTravelerBody.
   ///
   /// In en, this message translates to:
-  /// **'Space on your journey is reserved as soon as you accept.'**
+  /// **'The parcel is paid. You will meet the sender to collect it.'**
   String get offerAcceptTravelerBody;
 
   /// No description provided for @offerAcceptTravelerConfirmTitle.
@@ -2754,13 +2742,13 @@ abstract class L {
   /// No description provided for @recipientTitle.
   ///
   /// In en, this message translates to:
-  /// **'Who\'s receiving this?'**
+  /// **'Who receives the parcel?'**
   String get recipientTitle;
 
   /// No description provided for @recipientExplainer.
   ///
   /// In en, this message translates to:
-  /// **'We email the delivery code to the recipient. The traveler can only complete the delivery if the recipient gives them that code.'**
+  /// **'Wassla emails this person the delivery code, so they can confirm the parcel arrived.'**
   String get recipientExplainer;
 
   /// No description provided for @recipientName.
@@ -10859,7 +10847,7 @@ abstract class L {
   /// No description provided for @offerExpiredTitle.
   ///
   /// In en, this message translates to:
-  /// **'This proposal expired'**
+  /// **'This request expired'**
   String get offerExpiredTitle;
 
   /// No description provided for @offerExpiredBodySender.
@@ -10877,7 +10865,7 @@ abstract class L {
   /// No description provided for @offerExpiredActionSender.
   ///
   /// In en, this message translates to:
-  /// **'Ask another traveler'**
+  /// **'Find another traveler'**
   String get offerExpiredActionSender;
 
   /// No description provided for @offerExpiredActionTraveler.
@@ -12374,12 +12362,6 @@ abstract class L {
   /// **'Payment needed'**
   String get postingPaymentTitle;
 
-  /// No description provided for @postingPaymentTotal.
-  ///
-  /// In en, this message translates to:
-  /// **'Your total for this delivery'**
-  String get postingPaymentTotal;
-
   /// No description provided for @postingPaymentFullPriceNote.
   ///
   /// In en, this message translates to:
@@ -12518,16 +12500,10 @@ abstract class L {
   /// **'This traveler can\'t be paid in the currency you paid in. Choose another traveler.'**
   String get offerPaymentCurrencySender;
 
-  /// No description provided for @offerSenderHeading.
-  ///
-  /// In en, this message translates to:
-  /// **'Your request to {name}'**
-  String offerSenderHeading(String name);
-
   /// No description provided for @offerTravelerHeading.
   ///
   /// In en, this message translates to:
-  /// **'{name} asks you to carry a parcel'**
+  /// **'{name} asks you to carry this parcel'**
   String offerTravelerHeading(String name);
 
   /// No description provided for @discoveryAskToCarry.
@@ -13225,6 +13201,132 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Your parcel is live'**
   String get requestOpenTitle;
+
+  /// No description provided for @offerSenderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your request'**
+  String get offerSenderTitle;
+
+  /// No description provided for @offerWaitingForAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for {name} to answer'**
+  String offerWaitingForAnswer(String name);
+
+  /// No description provided for @offerYouEarn.
+  ///
+  /// In en, this message translates to:
+  /// **'You earn'**
+  String get offerYouEarn;
+
+  /// No description provided for @offerYouPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'You paid'**
+  String get offerYouPaid;
+
+  /// No description provided for @offerAcceptEarn.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept · Earn {amount}'**
+  String offerAcceptEarn(String amount);
+
+  /// No description provided for @offerAcceptedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Booked.'**
+  String get offerAcceptedTitle;
+
+  /// No description provided for @offerAcceptedOpenAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the delivery'**
+  String get offerAcceptedOpenAction;
+
+  /// No description provided for @offerIdentityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete your identity check'**
+  String get offerIdentityTitle;
+
+  /// No description provided for @offerIdentityTraveler.
+  ///
+  /// In en, this message translates to:
+  /// **'Your identity check is no longer valid, so this request can\'t be accepted. Complete it to continue.'**
+  String get offerIdentityTraveler;
+
+  /// No description provided for @offerHistoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get offerHistoryTitle;
+
+  /// No description provided for @offerHistoryRequestSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Request sent'**
+  String get offerHistoryRequestSent;
+
+  /// No description provided for @publishedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your parcel is published'**
+  String get publishedTitle;
+
+  /// No description provided for @publishedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It is now visible to travelers on this route.'**
+  String get publishedBody;
+
+  /// No description provided for @publishedViewParcelAction.
+  ///
+  /// In en, this message translates to:
+  /// **'View my parcel'**
+  String get publishedViewParcelAction;
+
+  /// No description provided for @paymentSummaryAlreadyPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Already paid'**
+  String get paymentSummaryAlreadyPaid;
+
+  /// No description provided for @paymentExpiredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This payment expired'**
+  String get paymentExpiredTitle;
+
+  /// No description provided for @paymentExpiredBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This payment is no longer open. Nothing was charged.'**
+  String get paymentExpiredBody;
+
+  /// No description provided for @paymentRefundPendingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your refund is being processed. It will go back to your original payment method.'**
+  String get paymentRefundPendingBody;
+
+  /// No description provided for @paymentRefundedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This payment has been refunded.'**
+  String get paymentRefundedBody;
+
+  /// No description provided for @situationWaitingSenderRecipient.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the sender to add the recipient'**
+  String get situationWaitingSenderRecipient;
+
+  /// Sender offer total when a Boost is still due
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ll pay'**
+  String get offerYouWillPay;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

@@ -15,11 +15,11 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/app_state.dart';
 import '../../app/router.dart';
+import '../../core/money/money.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/money.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
-import '../../design/components/route.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
@@ -27,7 +27,10 @@ import '../../domain/delivery_request.dart';
 import '../../domain/payment.dart';
 import '../../domain/pricing.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/next_step.dart' show Perspective;
+import '../common/parcel_context.dart';
 import '../common/payment_result.dart';
+import '../common/status_copy.dart';
 import 'checkout_section.dart';
 import 'request_detail_screen.dart' show requestPricingProvider;
 import 'request_labels.dart';
@@ -84,12 +87,17 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
         : ref.watch(paymentOrderProvider(reference));
     final settled = order?.value?.status.isSettled ?? false;
     if (order?.value?.status.isCollectable ?? false) _sawOutstanding = true;
-    final request = settled
-        ? ref.watch(requestDetailProvider(widget.requestId)).asData?.value
-        : null;
+    final request = ref
+        .watch(requestDetailProvider(widget.requestId))
+        .asData
+        ?.value;
+    final published = settled && request?.status == RequestStatus.open;
 
     return AppScaffold(
-      topBar: AppTopBar(title: l.postingPaymentTitle, showBack: true),
+      topBar: AppTopBar(
+        title: published ? l.requestOpenTitle : l.postingPaymentTitle,
+        showBack: true,
+      ),
       body: AsyncView<PostingPaymentState>(
         value: payment,
         onRetry: () => ref.invalidate(postingPaymentProvider(widget.requestId)),
@@ -98,7 +106,7 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
           children: const [SkeletonDetail()],
         ),
         data: (state) {
-          if (order == null) return _body(context, l, state);
+          if (order == null) return _body(context, l, state, request);
           return AsyncView<PaymentOrder>(
             value: order,
             onRetry: () => ref.invalidate(paymentOrderProvider(reference!)),
@@ -106,21 +114,139 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
               padding: AppScrollPadding.page(context),
               children: const [SkeletonDetail()],
             ),
-            data: (order) => order.status.isSettled
-                ? _paid(context, l, order, request)
-                : _outstanding(context, l, order, state.price),
+            data: (order) {
+              if (order.status.isSettled) {
+                return _paid(context, l, order, request);
+              }
+              if (state.requestStatusRaw == 'expired') {
+                return _notice(
+                  context,
+                  l,
+                  request,
+                  title: l.paymentExpiredTitle,
+                  message: l.paymentExpiredBody,
+                  tone: StatusTone.neutral,
+                  icon: Icons.timer_off_rounded,
+                );
+              }
+              if (order.status == PaymentOrderStatus.refundPending) {
+                return _notice(
+                  context,
+                  l,
+                  request,
+                  title: l.paymentStatusRefundPending,
+                  message: l.paymentRefundPendingBody,
+                  tone: StatusTone.waiting,
+                  icon: Icons.sync_rounded,
+                  amount: order.refunded,
+                  amountLabel: l.moneyRefundToYou,
+                );
+              }
+              if (order.status == PaymentOrderStatus.refunded ||
+                  order.status == PaymentOrderStatus.partiallyRefunded) {
+                final copy = paymentOrderStatusCopy(context, order.status);
+                return _notice(
+                  context,
+                  l,
+                  request,
+                  title: copy.label,
+                  message: l.paymentRefundedBody,
+                  tone: copy.tone,
+                  icon: copy.icon,
+                  amount: order.refunded,
+                  amountLabel: l.moneyRefundToYou,
+                );
+              }
+              if (state.requestStatusRaw == 'cancelled' ||
+                  order.status == PaymentOrderStatus.cancelled) {
+                return _notice(
+                  context,
+                  l,
+                  request,
+                  title: l.paymentOrderClosedTitle,
+                  message: l.paymentOrderClosedBody,
+                  tone: StatusTone.neutral,
+                  icon: Icons.lock_outline_rounded,
+                );
+              }
+              return _outstanding(context, l, order, state.price, request);
+            },
           );
         },
       ),
     );
   }
 
-  Widget _body(BuildContext context, L l, PostingPaymentState state) {
-    if (state.requestStatusRaw == 'cancelled' ||
-        state.requestStatusRaw == 'expired') {
+  Widget _header(BuildContext context, L l, DeliveryRequest? request) {
+    if (request == null) return const SizedBox.shrink();
+    final hasRoute = requestHasRoute(request);
+    final title = request.title.trim().isNotEmpty
+        ? request.title.trim()
+        : itemCategoryLabel(l, request.category);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.lg),
+      child: ParcelContextHeader(
+        compact: true,
+        perspective: Perspective.sending,
+        title: title,
+        category: request.category,
+        fromLabel: hasRoute ? requestPickupLabel(l, request) : null,
+        toLabel: hasRoute ? requestDeliveryLabel(l, request) : null,
+        routeMissingLabel: hasRoute ? null : l.requestRouteNotRecorded,
+        weightKg: request.actualWeightKg,
+        trackingNumber: request.trackingNumber,
+      ),
+    );
+  }
+
+  Widget _notice(
+    BuildContext context,
+    L l,
+    DeliveryRequest? request, {
+    required String title,
+    required String message,
+    required StatusTone tone,
+    required IconData icon,
+    Money? amount,
+    String? amountLabel,
+  }) {
+    return ListView(
+      padding: AppScrollPadding.page(context),
+      children: [
+        _header(context, l, request),
+        InfoNotice(title: title, message: message, tone: tone, icon: icon),
+        if (amount != null && amount.isPositive) ...[
+          const SizedBox(height: AppSpace.lg),
+          AppCard(
+            child: MoneyHero(amount: amount, label: amountLabel ?? title),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _body(
+    BuildContext context,
+    L l,
+    PostingPaymentState state,
+    DeliveryRequest? request,
+  ) {
+    if (state.requestStatusRaw == 'expired') {
+      return _notice(
+        context,
+        l,
+        request,
+        title: l.paymentExpiredTitle,
+        message: l.paymentExpiredBody,
+        tone: StatusTone.neutral,
+        icon: Icons.timer_off_rounded,
+      );
+    }
+    if (state.requestStatusRaw == 'cancelled') {
       return ListView(
         padding: AppScrollPadding.page(context),
         children: [
+          _header(context, l, request),
           AppEmptyState(
             title: l.paymentOrderClosedTitle,
             body: l.paymentOrderClosedBody,
@@ -132,6 +258,7 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
     return ListView(
       padding: AppScrollPadding.page(context),
       children: [
+        _header(context, l, request),
         AppEmptyState(
           title: l.postingPaymentNoneTitle,
           body: l.postingPaymentNoneBody,
@@ -148,6 +275,7 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
     L l,
     PaymentOrder order,
     PostingPrice? price,
+    DeliveryRequest? request,
   ) {
     final due = order.outstanding ?? price?.senderTotal ?? order.amount;
     final summary = Column(
@@ -156,7 +284,7 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
         if (due != null) ...[
           MoneyHero(
             amount: due,
-            label: l.postingPaymentTotal,
+            label: l.moneyRemainingToPay,
             tone: StatusTone.action,
           ),
           const SizedBox(height: AppSpace.lg),
@@ -171,6 +299,16 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
               ),
               MoneyLine(label: l.moneyPlatformFee, amount: price.platformFee),
               MoneyLine.total(label: l.moneyYouPay, amount: price.senderTotal),
+              if (order.paid != null)
+                MoneyLine(
+                  label: l.paymentSummaryAlreadyPaid,
+                  amount: order.paid!,
+                ),
+              if (order.outstanding != null)
+                MoneyLine.total(
+                  label: l.moneyRemainingToPay,
+                  amount: order.outstanding!,
+                ),
             ],
           ),
           const SizedBox(height: AppSpace.lg),
@@ -183,23 +321,28 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
       ],
     );
 
-    return ListView(
+    return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: AppScrollPadding.page(context),
-      children: [
-        // The summary steps aside while a result shows, but keeps its slot so
-        // the checkout below is never rebuilt mid-payment.
-        if (_checkoutShowsResult) const SizedBox.shrink() else summary,
-        CheckoutSection(
-          key: ValueKey(order.publicReference),
-          orderReference: order.publicReference,
-          onSettled: _onSettled,
-          onPhaseChanged: _onCheckoutPhase,
-          exitAction: PaymentResultAction(
-            label: l.paymentSuccessViewRequestAction,
-            onPressed: _leaveForRequest,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _header(context, l, request),
+          // The summary steps aside while a result shows, but keeps its slot so
+          // the checkout below is never rebuilt mid-payment.
+          if (_checkoutShowsResult) const SizedBox.shrink() else summary,
+          CheckoutSection(
+            key: ValueKey(order.publicReference),
+            orderReference: order.publicReference,
+            onSettled: _onSettled,
+            onPhaseChanged: _onCheckoutPhase,
+            exitAction: PaymentResultAction(
+              label: l.paymentSuccessViewRequestAction,
+              onPressed: _leaveForRequest,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -210,17 +353,14 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
     DeliveryRequest? request,
   ) {
     final locale = Localizations.localeOf(context);
-    // The route is the request's own two canonical places (J7B), and only when
-    // both are recorded. Nothing is assembled from other data.
-    final route = request != null && requestHasRoute(request)
-        ? [
-            InlineRouteStop(label: requestPickupLabel(l, request)),
-            InlineRouteStop(label: requestDeliveryLabel(l, request)),
-          ]
-        : null;
+    if (request?.status == RequestStatus.open) {
+      return _published(context, l, request);
+    }
+    // The server has not confirmed publication yet. Never announce it early.
     return ListView(
       padding: AppScrollPadding.page(context),
       children: [
+        _header(context, l, request),
         PaymentResultView(
           content: settledPaymentResult(
             l: l,
@@ -229,9 +369,8 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
             justPaid: _sawOutstanding,
             // Published is the request's own status, not an inference from the
             // payment: a request cancelled meanwhile is not "now published".
-            requestPublished: request?.status == RequestStatus.open,
+            requestPublished: false,
           ),
-          routeStops: route,
           primary: PaymentResultAction(
             label: l.paymentSuccessViewRequestAction,
             icon: Icons.arrow_forward_rounded,
@@ -244,6 +383,52 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
               context.goHome();
             },
           ),
+        ),
+      ],
+    );
+  }
+
+  /// The server has settled the payment and the request is open: the parcel
+  /// is published. The payment page is gone; this takes its place.
+  Widget _published(BuildContext context, L l, DeliveryRequest? request) {
+    final text = Theme.of(context).textTheme;
+    final c = context.colors;
+    return ListView(
+      padding: AppScrollPadding.page(context),
+      children: [
+        _header(context, l, request),
+        const SizedBox(height: AppSpace.lg),
+        const Center(
+          child: PaymentResultMark(kind: PaymentResultKind.received),
+        ),
+        const SizedBox(height: AppSpace.lg),
+        Semantics(
+          header: true,
+          liveRegion: true,
+          child: Text(
+            l.publishedTitle,
+            textAlign: TextAlign.center,
+            style: text.headlineMedium,
+          ),
+        ),
+        const SizedBox(height: AppSpace.sm),
+        Text(
+          l.publishedBody,
+          textAlign: TextAlign.center,
+          style: text.bodyLarge?.copyWith(color: c.textSecondary),
+        ),
+        const SizedBox(height: AppSpace.xxl),
+        AppButton(
+          label: l.requestFindTravelers,
+          icon: Icons.person_search_outlined,
+          onPressed: () => context.openDiscovery(widget.requestId),
+        ),
+        const SizedBox(height: AppSpace.sm),
+        AppButton(
+          label: l.publishedViewParcelAction,
+          icon: Icons.inventory_2_outlined,
+          variant: AppButtonVariant.secondary,
+          onPressed: () => context.openRequest(widget.requestId),
         ),
       ],
     );

@@ -126,7 +126,7 @@ void main() {
 
       // The card names only the Boost: not the delivery total, the traveler's
       // base reward, the sender's total or Wassla's commission on the parcel.
-      expect(find.text(l.postingPaymentTotal), findsNothing);
+      expect(find.text('Your total for this delivery'), findsNothing);
       expect(find.text(l.moneyTravelerReceives), findsNothing);
       expect(find.text(l.moneyYouPay), findsNothing);
       expect(find.text(l.moneyPlatformFee), findsNothing);
