@@ -4529,12 +4529,12 @@ class LEn extends L {
 
   @override
   String partialPickupMoves(String city, int km) {
-    return 'Pickup would move to $city ($km km away)';
+    return 'This trip leaves from $city, $km km from your pickup city.';
   }
 
   @override
   String partialDeliveryMoves(String city, int km) {
-    return 'Delivery would move to $city ($km km away)';
+    return 'This trip arrives in $city, $km km from your delivery city.';
   }
 
   @override
@@ -7045,14 +7045,36 @@ class LEn extends L {
   }
 
   @override
+  String get updateParcelTitle => 'Update your parcel for this trip';
+
+  @override
+  String updateParcelDeliveryTo(String city) {
+    return 'Change delivery to $city';
+  }
+
+  @override
+  String updateParcelPickupTo(String city) {
+    return 'Change pickup to $city';
+  }
+
+  @override
   String get updateParcelDates => 'Change my parcel\'s dates';
+
+  @override
+  String get updateParcelToFit => 'Update my parcel to fit';
 
   @override
   String get updateParcelOffersNote =>
       'Any offer you already sent for this parcel is withdrawn.';
 
   @override
-  String get updateParcelMoneyNote => 'Your price and Boost stay the same.';
+  String get updateParcelPriceStays =>
+      'Your price stays the same. No extra charge.';
+
+  @override
+  String updateParcelHandOver(String pickupCity, String deliveryCity) {
+    return 'You hand the parcel over in $pickupCity, and your recipient collects it in $deliveryCity.';
+  }
 
   @override
   String get updateParcelConfirm => 'Update parcel';
@@ -7237,10 +7259,6 @@ class LEn extends L {
 
   @override
   String get boostPaidWhenAccepted => 'Paid when a traveler accepts';
-
-  @override
-  String get partialRouteFixedNotice =>
-      'Your route is fixed by the price you paid. To change cities, cancel for a full refund and post a new request.';
 
   @override
   String get offerPaymentCurrencyTitle =>
@@ -8086,9 +8104,6 @@ class LEn extends L {
   @override
   String get ratingSubmittedBlindBody =>
       'Thank you. It becomes visible when the other person has reviewed too or the review window closes.';
-
-  @override
-  String get findTravelersRouteFixedShort => 'Route fixed';
 
   @override
   String findTravelersAskSent(String name, String deadline) {

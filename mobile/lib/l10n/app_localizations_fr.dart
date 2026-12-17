@@ -4579,12 +4579,12 @@ class LFr extends L {
 
   @override
   String partialPickupMoves(String city, int km) {
-    return 'Le retrait se ferait à $city ($km km).';
+    return 'Ce trajet part de $city, à $km km de votre ville de retrait.';
   }
 
   @override
   String partialDeliveryMoves(String city, int km) {
-    return 'La livraison se ferait à $city ($km km).';
+    return 'Ce trajet arrive à $city, à $km km de votre ville de livraison.';
   }
 
   @override
@@ -7148,15 +7148,37 @@ class LFr extends L {
   }
 
   @override
+  String get updateParcelTitle => 'Mettre à jour votre colis pour ce trajet';
+
+  @override
+  String updateParcelDeliveryTo(String city) {
+    return 'Changer la livraison pour $city';
+  }
+
+  @override
+  String updateParcelPickupTo(String city) {
+    return 'Changer le retrait pour $city';
+  }
+
+  @override
   String get updateParcelDates => 'Changer les dates de mon colis';
+
+  @override
+  String get updateParcelToFit =>
+      'Mettre à jour mon colis pour qu’il corresponde';
 
   @override
   String get updateParcelOffersNote =>
       'Toute offre déjà envoyée pour ce colis est retirée.';
 
   @override
-  String get updateParcelMoneyNote =>
-      'Votre prix et votre Boost restent inchangés.';
+  String get updateParcelPriceStays =>
+      'Votre prix reste le même. Aucun frais supplémentaire.';
+
+  @override
+  String updateParcelHandOver(String pickupCity, String deliveryCity) {
+    return 'Vous remettez le colis à $pickupCity, et votre destinataire le récupère à $deliveryCity.';
+  }
 
   @override
   String get updateParcelConfirm => 'Mettre à jour le colis';
@@ -7340,10 +7362,6 @@ class LFr extends L {
 
   @override
   String get boostPaidWhenAccepted => 'Payé lorsqu’un voyageur accepte';
-
-  @override
-  String get partialRouteFixedNotice =>
-      'Votre trajet est fixé par le prix que vous avez payé. Pour changer de ville, annulez pour un remboursement intégral et publiez une nouvelle demande.';
 
   @override
   String get offerPaymentCurrencyTitle =>
@@ -8200,9 +8218,6 @@ class LFr extends L {
   @override
   String get ratingSubmittedBlindBody =>
       'Merci. Il devient visible lorsque l’autre personne laisse aussi son avis ou quand la période d’avis se termine.';
-
-  @override
-  String get findTravelersRouteFixedShort => 'Trajet fixe';
 
   @override
   String findTravelersAskSent(String name, String deadline) {

@@ -18,6 +18,7 @@ from decimal import Decimal
 from unittest.mock import patch
 from uuid import uuid4
 
+import pytest
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -25,7 +26,10 @@ from rest_framework.test import APIClient
 
 from apps.accounts.models import User
 from apps.boosts.models import BoostIntentEvent
+from apps.core import channels
 from apps.finance.models import PaymentOrder
+from apps.finance.tests.factories import pay_posting_in_full
+from apps.notifications.models import Notification
 from apps.locations.models import Country, Place
 from apps.parcels.models import DeliveryRequest, ParcelMedia, ParcelRequest
 
@@ -308,3 +312,27 @@ class FixedPricePostingTests(_PostingFixtures, TestCase):
             res.data["traveler_reward_eur_cents"]
         )
         assert BoostIntentEvent.objects.count() == 0
+
+
+@pytest.mark.usefixtures("simulated_stripe")
+class LiveNoticeOnlyAfterPaymentTests(_PostingFixtures, TestCase):
+    """The sender is told the request is live only once the payment succeeds."""
+
+    def _notices(self):
+        return Notification.objects.filter(
+            recipient=self.sender, channel=channels.PARCEL_CREATED
+        )
+
+    def test_posting_tells_nobody_until_the_payment_publishes_the_request(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self._create()
+        self.assertEqual(response.status_code, 201, response.data)
+        request = DeliveryRequest.objects.get(pk=response.data["id"])
+        self.assertEqual(request.status, ParcelRequest.Status.AWAITING_DEPOSIT)
+        self.assertFalse(self._notices().exists())
+
+        with self.captureOnCommitCallbacks(execute=True):
+            pay_posting_in_full(request)
+
+        notice = self._notices().get()
+        self.assertEqual(notice.payload["status"], ParcelRequest.Status.OPEN)

@@ -19,7 +19,7 @@ from apps.matching.models import Match, MatchEvent, Offer
 from apps.matching.policy import Phase2Policy
 
 from .models import DeliveryRequest, ParcelRequest
-from .serializers import validate_ready_window
+from .serializers import validate_ready_window, validate_route_places
 
 
 CANCELLABLE_STATUSES = frozenset(
@@ -106,6 +106,10 @@ class ParcelUpdateForbidden(ParcelUpdateError):
 
 class ParcelUpdateHasDeal(ParcelUpdateError):
     code = "parcel_has_deal"
+
+
+class ParcelRouteCountryChanged(ParcelUpdateError):
+    code = "route_country_changed"
 
 
 class ParcelNotUpdatable(ParcelUpdateError):
@@ -221,20 +225,24 @@ class ParcelUpdateResult:
 
 
 #: The fields `update_delivery_request` may change that live on the child table.
-DELIVERY_UPDATE_FIELDS = frozenset({"ready_window_start", "ready_window_end"})
+DELIVERY_UPDATE_FIELDS = frozenset(
+    {"pickup_place", "delivery_place", "ready_window_start", "ready_window_end"}
+)
 
 
 @transaction.atomic
 def update_delivery_request(
     *, request_id: int, actor_id: int, changes: dict
 ) -> ParcelUpdateResult:
-    """Change an open request's dates, and withdraw what no longer holds.
+    """Change an open request's dates or places within the same countries.
 
-    Only dates: the route priced the fixed amount the sender paid (FP), and a
-    new deadline never reprices it. A pending proposal was evaluated against
-    the dates as they were, so the sender's own pending proposals are withdrawn
-    in the same commit rather than left for a traveler to accept against terms
-    the sender has left behind.
+    The route may move pickup or delivery to another city in the same country
+    to fit a trip (a partial match). The fixed price the sender paid at posting
+    stays locked: no extra charge and no refund of any difference (Ismail,
+    2026-12-17). A pending proposal was evaluated against the route and dates
+    as they were, so the sender's own pending proposals are withdrawn in the
+    same commit rather than left for a traveler to accept against terms the
+    sender has left behind.
     """
 
     graph = lock_request_graph(request_id, include_negotiation=True)
@@ -257,13 +265,39 @@ def update_delivery_request(
     if not changed:
         return ParcelUpdateResult(parcel_id=parcel.pk, withdrawn_proposals=0)
 
+    old_places = {
+        "pickup_place": delivery.pickup_place,
+        "delivery_place": delivery.delivery_place,
+    }
     for name, value in changed.items():
         setattr(delivery, name, value)
     # The posting rules, on the merged values as they are under the lock.
+    validate_route_places(delivery.pickup_place, delivery.delivery_place)
+    for place_field, old_place in old_places.items():
+        if place_field not in changed:
+            continue
+        old_locality = old_place.resolve_matching_locality()
+        new_locality = getattr(delivery, place_field).resolve_matching_locality()
+        if (
+            old_locality is None
+            or new_locality is None
+            or old_locality.country_id != new_locality.country_id
+        ):
+            raise ParcelRouteCountryChanged(
+                "A pickup or delivery place can only move within its country."
+            )
     validate_ready_window(
         delivery.ready_window_start, delivery.ready_window_end, delivery.deadline_at
     )
     child_fields = [name for name in changed if name in DELIVERY_UPDATE_FIELDS]
+    for place_field, location_field in (
+        ("pickup_place", "pickup_location"),
+        ("delivery_place", "delivery_location"),
+    ):
+        if place_field in changed:
+            # The preferred meeting point belonged to the old city.
+            setattr(delivery, location_field, None)
+            child_fields.append(location_field)
     if child_fields:
         delivery.save(update_fields=child_fields)
     # `deadline_at` and `updated_at` live on the parent table, so they are

@@ -7896,13 +7896,13 @@ abstract class L {
   /// No description provided for @partialPickupMoves.
   ///
   /// In en, this message translates to:
-  /// **'Pickup would move to {city} ({km} km away)'**
+  /// **'This trip leaves from {city}, {km} km from your pickup city.'**
   String partialPickupMoves(String city, int km);
 
   /// No description provided for @partialDeliveryMoves.
   ///
   /// In en, this message translates to:
-  /// **'Delivery would move to {city} ({km} km away)'**
+  /// **'This trip arrives in {city}, {km} km from your delivery city.'**
   String partialDeliveryMoves(String city, int km);
 
   /// No description provided for @partialPickupCityDiffers.
@@ -12074,11 +12074,35 @@ abstract class L {
   /// **'No traveler matches your parcel exactly yet. {count, plural, =1{1 trip could work} other{{count} trips could work}} if you change your parcel.'**
   String findTravelersNoDirectBody(int count);
 
+  /// updateParcelTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Update your parcel for this trip'**
+  String get updateParcelTitle;
+
+  /// No description provided for @updateParcelDeliveryTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Change delivery to {city}'**
+  String updateParcelDeliveryTo(String city);
+
+  /// No description provided for @updateParcelPickupTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Change pickup to {city}'**
+  String updateParcelPickupTo(String city);
+
   /// updateParcelDates
   ///
   /// In en, this message translates to:
   /// **'Change my parcel\'s dates'**
   String get updateParcelDates;
+
+  /// updateParcelToFit
+  ///
+  /// In en, this message translates to:
+  /// **'Update my parcel to fit'**
+  String get updateParcelToFit;
 
   /// updateParcelOffersNote
   ///
@@ -12086,11 +12110,17 @@ abstract class L {
   /// **'Any offer you already sent for this parcel is withdrawn.'**
   String get updateParcelOffersNote;
 
-  /// updateParcelMoneyNote
+  /// updateParcelPriceStays
   ///
   /// In en, this message translates to:
-  /// **'Your price and Boost stay the same.'**
-  String get updateParcelMoneyNote;
+  /// **'Your price stays the same. No extra charge.'**
+  String get updateParcelPriceStays;
+
+  /// No description provided for @updateParcelHandOver.
+  ///
+  /// In en, this message translates to:
+  /// **'You hand the parcel over in {pickupCity}, and your recipient collects it in {deliveryCity}.'**
+  String updateParcelHandOver(String pickupCity, String deliveryCity);
 
   /// updateParcelConfirm
   ///
@@ -12379,12 +12409,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Paid when a traveler accepts'**
   String get boostPaidWhenAccepted;
-
-  /// No description provided for @partialRouteFixedNotice.
-  ///
-  /// In en, this message translates to:
-  /// **'Your route is fixed by the price you paid. To change cities, cancel for a full refund and post a new request.'**
-  String get partialRouteFixedNotice;
 
   /// No description provided for @offerPaymentCurrencyTitle.
   ///
@@ -13795,12 +13819,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Thank you. It becomes visible when the other person has reviewed too or the review window closes.'**
   String get ratingSubmittedBlindBody;
-
-  /// No description provided for @findTravelersRouteFixedShort.
-  ///
-  /// In en, this message translates to:
-  /// **'Route fixed'**
-  String get findTravelersRouteFixedShort;
 
   /// No description provided for @findTravelersAskSent.
   ///

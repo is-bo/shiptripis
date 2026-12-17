@@ -31,8 +31,10 @@ traveler's own route price (price per kg and minimum per parcel) and the "Lowest
   total), recomputed from the posting order's own settings version and checked equal to the amount
   paid. There is no matched-route minimum any more: the traveler sees the fixed reward and accepts it
   or declines.
-- The route of a posted request can no longer be changed (the price depends on it). The ready window
-  and the deadline can, and never reprice.
+- After posting the sender may change the ready window and the deadline, and may move pickup or
+  delivery to another city in the same country to fit a trip (a partial match). The price stays
+  locked at what they paid: no extra charge and no refund of any difference (Ismail, 2026-12-17).
+  Weight, size and countries never change (cancel and post again); none of these edits reprice.
 
 ### 2. Full payment before posting
 
@@ -116,7 +118,7 @@ Money is EUR integer cents everywhere.
 | Parcel read payloads | `sender_proposed_reward_eur_cents` is renamed `traveler_reward_eur_cents` (the fixed reward). `total_offered_reward_eur_cents` unchanged. |
 | `GET /api/parcels/<id>/pricing` (sender only) | `price` (the frozen posting price), `boost`, `chosen_terms` (reward + fee + boost + boost fee), `payment` (`public_reference`, `amount_eur_cents`, `paid_eur_cents`, `outstanding_eur_cents`, `order_status`), `deadline_passed`, `auto_refund_at` (null unless the deadline passed), `actions` (`can_pay`, `can_edit_boost`, `can_extend_deadline`, `can_cancel`). No `minimum_*`, `recommended_*`, `chosen_*`, `deposit`. |
 | `GET /api/parcels/<id>/posting-deposit` | `request_status`, `order` (summary, payment options, settlement), `price`. No `timing_mode`, `deposit_required`, `quote`. `POST` is removed. |
-| `PATCH /api/parcels/<id>` | Only `ready_window_start`, `ready_window_end`, `deadline_at`. `pickup_place_id` / `delivery_place_id` are refused. This is also how a passed deadline is extended. |
+| `PATCH /api/parcels/<id>` | `ready_window_start`, `ready_window_end`, `deadline_at`, and `pickup_place_id` / `delivery_place_id` to another city in the same country (`route_country_changed` otherwise); the price stays locked. This is also how a passed deadline is extended. |
 | `POST /api/parcels/<id>/cancel` | Unchanged; on an open request it is the full refund. |
 | `POST /api/matches/propose` | No `traveler_reward_eur_cents`. New refusal `payment_currency_not_accepted`. After a decline of this parcel by this trip: `traveler_declined`. |
 | `POST /api/offers/<id>/counter`, `POST /api/offers/<id>/raise` | Removed. |

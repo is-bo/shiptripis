@@ -21,8 +21,10 @@ CLAUDE.md invariant.
   Chargily = dinars): `payment_currency_not_accepted` at propose and at acceptance.
 - **Deadline passed.** The sender gets `parcel.deadline_passed` and a card on the request: "Extend
   the deadline" (dates sheet) or "Get a full refund". With no choice, a full refund after 7 days.
-- **Dates only after posting.** Route, weight and size are fixed once posted (the price depends on
-  them).
+- **Route, weight and size fixed after posting, with one city exception.** After posting the sender
+  may change the dates and deadline and move pickup or delivery to another city in the same country
+  to fit a trip (a partial match), at the locked price: no extra charge and no refund of any
+  difference (Ismail, 2026-12-17). Weight, size and countries never change (cancel and post again).
 
 ## For the UX stage (read before following the ChatGPT redesign doc)
 
@@ -52,11 +54,11 @@ Known rough edges left for the UX stage:
 
 - The request status pill still says "Finding a traveler" while the deadline-passed card is shown.
 - The traveler's offer header shows an empty route line when the match payload has no place labels.
-- Find travelers: for a trip that only fits after a route change, the server still suggests the new
-  city (`parcel_update` with `pickup_place_id`/`delivery_place_id`, `update_parcel` available),
-  although the route can no longer change. The app hides the button and shows "route fixed"
-  (`parcelUpdateMovesRoute`). Decide in the UX stage whether such trips are listed at all; then the
-  server should stop offering the route keys and the app check can go.
+- Find travelers: for a trip that only fits after a route change, the server suggests the new city
+  (`parcel_update` with `pickup_place_id`/`delivery_place_id`, `update_parcel` available). Since
+  Ismail's decision of 2026-12-17 a place may move to another city in the same country at the locked
+  price, so the app should offer that update again instead of hiding it and showing "route fixed"
+  (`parcelUpdateMovesRoute`).
 
 ## Decisions taken in this stage (recorded on PR #213)
 
@@ -66,8 +68,9 @@ Known rough edges left for the UX stage:
   the formula's **suggested** price, not the bare minimum (one-line switch,
   `fixed_reward_eur_cents` in `apps/matching/posting_pricing.py`); only travelers paid in the
   sender's currency can carry a paid parcel.
-- Lead: 7-day choice window after the deadline (`EXPIRED_REQUEST_CHOICE_WINDOW`); route and weight
-  cannot change after posting.
+- Lead: 7-day choice window after the deadline (`EXPIRED_REQUEST_CHOICE_WINDOW`); weight and
+  countries cannot change after posting, while a city within the same country can (Ismail,
+  2026-12-17).
 
 ## Behaviour worth knowing
 

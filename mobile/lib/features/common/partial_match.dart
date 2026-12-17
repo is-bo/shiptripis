@@ -5,7 +5,7 @@ import '../../design/components/status.dart';
 import '../../design/tokens.dart';
 import '../../domain/canonical_place.dart';
 import '../../domain/find_travelers.dart'
-    show RouteDifference, RouteDifferenceSide;
+    show RouteDifference, RouteDifferenceSide, TravelerCandidate;
 import '../../l10n/app_localizations.dart';
 
 /// One sentence per adjustable difference, in the server's order of
@@ -58,22 +58,27 @@ String? placeLabel(CanonicalPlace? place) {
   return place.name.isEmpty ? null : place.name;
 }
 
-/// The keys a sender may still change on a posted request.
-const requestDateKeys = {
-  'ready_window_start',
-  'ready_window_end',
-  'deadline_at',
-};
+/// The footer action for a partial row, naming the one thing the update does
+/// when every changed key agrees on it.
+String updateParcelButtonLabel(L l, TravelerCandidate candidate) {
+  final update = candidate.parcelUpdate ?? const <String, dynamic>{};
+  String? city(RouteDifferenceSide? side) =>
+      side == null ? null : placeLabel(side.place);
 
-/// True when the server's suggested parcel change moves the route, which is
-/// fixed by the price paid and can no longer be changed.
-bool parcelUpdateMovesRoute(Map<String, dynamic>? update) =>
-    update != null &&
-    (update.containsKey('pickup_place_id') ||
-        update.containsKey('delivery_place_id'));
-
-/// The footer action for a partial row whose update only changes dates.
-String updateParcelButtonLabel(L l) => l.updateParcelDates;
+  if (update.length == 1 && update.containsKey('delivery_place_id')) {
+    final name = city(candidate.routeDifference?.delivery);
+    if (name != null) return l.updateParcelDeliveryTo(name);
+  }
+  if (update.length == 1 && update.containsKey('pickup_place_id')) {
+    final name = city(candidate.routeDifference?.pickup);
+    if (name != null) return l.updateParcelPickupTo(name);
+  }
+  const dateKeys = {'ready_window_start', 'ready_window_end', 'deadline_at'};
+  if (update.isNotEmpty && update.keys.every(dateKeys.contains)) {
+    return l.updateParcelDates;
+  }
+  return l.updateParcelToFit;
+}
 
 class PartialMatchNotice extends StatelessWidget {
   const PartialMatchNotice({required this.lines, super.key});

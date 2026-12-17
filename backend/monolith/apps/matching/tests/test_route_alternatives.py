@@ -27,6 +27,7 @@ from apps.matching.discovery import (
 )
 from apps.matching.tests.test_phase_j7b_route_matching import RouteMatchingFixture
 from apps.parcels.models import DeliveryRequest
+from apps.parcels.services import update_delivery_request
 from apps.trips.models import JourneyLeg, JourneyStopDetail
 
 FIND = "matches-find-travelers-v1"
@@ -629,7 +630,7 @@ class CrossCountryAlternativeTests(RouteAlternativeFixture, TestCase):
 
         return client_for(self.sender)
 
-    def test_the_owner_scenario_is_a_partial_match_and_the_route_cannot_change(self):
+    def test_the_owner_scenario_is_a_partial_match_and_the_update_makes_it_exact(self):
         request, journey = self.owner_pair()
 
         compatibility = self.evaluated(request, journey).compatibility
@@ -668,16 +669,13 @@ class CrossCountryAlternativeTests(RouteAlternativeFixture, TestCase):
         )
         self.assertTrue(actions["update_parcel"]["available"])
 
-        self.sender.is_email_verified = True
-        self.sender.save(update_fields=["is_email_verified"])
-        refused = self.client_for_authenticated().patch(
-            reverse("parcels-detail", args=(request.pk,)),
-            {"delivery_place_id": self.seville.pk},
-            format="json",
+        update_delivery_request(
+            request_id=request.pk,
+            actor_id=self.sender.pk,
+            changes={"delivery_place": self.seville},
         )
-        self.assertEqual(refused.status_code, 400, refused.data)
         request.refresh_from_db()
-        self.assertFalse(self.verdict(request, journey).compatible)
+        self.assertTrue(self.verdict(request, journey).compatible)
 
     def test_the_traveler_sees_the_same_parcel_as_a_partial_match(self):
         request, journey = self.owner_pair()

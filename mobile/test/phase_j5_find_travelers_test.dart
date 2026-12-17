@@ -1124,7 +1124,9 @@ void main() {
 
       expect(find.text('Other delivery city'), findsOneWidget);
       expect(
-        find.text('Delivery would move to Constantine (95 km away)'),
+        find.text(
+          'This trip arrives in Constantine, 95 km from your delivery city.',
+        ),
         findsOneWidget,
       );
       expect(find.text('Excellent route match'), findsNothing);
@@ -1140,7 +1142,9 @@ void main() {
 
       expect(find.text('مدينة تسليم أخرى'), findsOneWidget);
       expect(
-        find.text('سيصبح التسليم في Constantine (على بُعد 95 كم)'),
+        find.text(
+          'تصل هذه الرحلة إلى Constantine، على بُعد 95 كم من مدينة التسليم.',
+        ),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);

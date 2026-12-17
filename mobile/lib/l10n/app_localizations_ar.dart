@@ -4529,12 +4529,12 @@ class LAr extends L {
 
   @override
   String partialPickupMoves(String city, int km) {
-    return 'سيصبح الاستلام من $city (على بُعد $km كم)';
+    return 'تنطلق هذه الرحلة من $city، على بُعد $km كم من مدينة الاستلام.';
   }
 
   @override
   String partialDeliveryMoves(String city, int km) {
-    return 'سيصبح التسليم في $city (على بُعد $km كم)';
+    return 'تصل هذه الرحلة إلى $city، على بُعد $km كم من مدينة التسليم.';
   }
 
   @override
@@ -7026,13 +7026,35 @@ class LAr extends L {
   }
 
   @override
+  String get updateParcelTitle => 'حدّث طردك لهذه الرحلة';
+
+  @override
+  String updateParcelDeliveryTo(String city) {
+    return 'تغيير التوصيل إلى $city';
+  }
+
+  @override
+  String updateParcelPickupTo(String city) {
+    return 'تغيير الاستلام إلى $city';
+  }
+
+  @override
   String get updateParcelDates => 'تغيير تواريخ طردي';
+
+  @override
+  String get updateParcelToFit => 'تحديث طردي ليتوافق';
 
   @override
   String get updateParcelOffersNote => 'يُسحب أي عرض أرسلته لهذا الطرد.';
 
   @override
-  String get updateParcelMoneyNote => 'يبقى سعرك وتعزيزك كما هما.';
+  String get updateParcelPriceStays =>
+      'يبقى سعرك كما هو تمامًا. لا رسوم إضافية.';
+
+  @override
+  String updateParcelHandOver(String pickupCity, String deliveryCity) {
+    return 'تسلّم الطرد في $pickupCity، ويستلمه المستلم في $deliveryCity.';
+  }
 
   @override
   String get updateParcelConfirm => 'تحديث الطرد';
@@ -7217,10 +7239,6 @@ class LAr extends L {
 
   @override
   String get boostPaidWhenAccepted => 'يُدفع عند قبول مسافر';
-
-  @override
-  String get partialRouteFixedNotice =>
-      'مسارك ثابت بحسب السعر الذي دفعته. لتغيير المدن، ألغِ الطلب واسترد المبلغ كاملاً ثم انشر طلبًا جديدًا.';
 
   @override
   String get offerPaymentCurrencyTitle =>
@@ -8082,9 +8100,6 @@ class LAr extends L {
   @override
   String get ratingSubmittedBlindBody =>
       'شكرًا لك. يظهر تقييمك عندما يكتب الطرف الآخر تقييمه أيضًا أو عند انتهاء فترة التقييم.';
-
-  @override
-  String get findTravelersRouteFixedShort => 'المسار ثابت';
 
   @override
   String findTravelersAskSent(String name, String deadline) {

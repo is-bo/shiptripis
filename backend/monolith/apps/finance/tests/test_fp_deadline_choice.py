@@ -197,10 +197,11 @@ class DeadlineChoiceTests(TestCase):
             self.run_job()
         assert self.notices().count() == 2
 
-    def test_the_route_and_price_cannot_be_changed_with_the_deadline(self):
+    def test_the_price_weight_and_an_invalid_route_are_refused_with_the_deadline(self):
         self.pass_deadline()
         for field, value in (
             ("traveler_reward_eur_cents", 1),
+            # Same place as delivery: refused by the shared route rule.
             ("pickup_place_id", self.request.delivery_place_id),
             ("actual_weight_kg", "1.00"),
         ):
