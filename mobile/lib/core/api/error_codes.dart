@@ -144,7 +144,6 @@ class ApiErrorCode {
   // ---------------------------------------------------------------------------
   static const requestNotOpen = ApiErrorCode('request_not_open');
   static const requestAlreadyMatched = ApiErrorCode('request_already_matched');
-  static const requestNotDepositable = ApiErrorCode('request_not_depositable');
   static const requestWeightInvalid = ApiErrorCode('request_weight_invalid');
   static const parcelNotCancellable = ApiErrorCode('parcel_not_cancellable');
 
@@ -377,7 +376,6 @@ class ApiErrorCode {
   static const dealBalanceOrderMissing = ApiErrorCode(
     'deal_balance_order_missing',
   );
-  static const depositNotRequired = ApiErrorCode('deposit_not_required');
   static const guestLinkInvalid = ApiErrorCode('guest_link_invalid');
 
   /// Someone is paying with the sender's live guest link right now, so it can

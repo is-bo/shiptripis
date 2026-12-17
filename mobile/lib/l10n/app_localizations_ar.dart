@@ -368,19 +368,19 @@ class LAr extends L {
   String get moneyTotal => 'الإجمالي';
 
   @override
-  String get moneyDepositPaid => 'العربون مدفوع بالفعل';
+  String get moneyDepositPaid => 'دفعة النشر مدفوعة';
 
   @override
-  String get moneyDepositPaidFee => 'عربونك (يُحسب من رسوم Wassla)';
+  String get moneyDepositPaidFee => 'دفعتك (تُحتسب ضمن رسوم Wassla)';
 
   @override
   String moneyDepositFeeNotice(String currency) {
-    return 'دُفع عربونك بـ$currency، لذا يُحسب من رسوم خدمة Wassla. لا يزال مسافرك يتلقى سعره كاملًا.';
+    return 'تم دفع مبلغك بعملة $currency، لذا يُحتسب ضمن رسوم خدمة Wassla. لا يزال مسافرك يستلم سعره كاملاً.';
   }
 
   @override
   String moneyDepositRefundNotice(String amount, String currency) {
-    return 'لا حاجة إلى $amount من عربونك، ويُرد إليك بـ$currency بعد دفع هذا التوصيل بالكامل.';
+    return 'لا حاجة إلى $amount من دفعتك. يُرد إليك بعملة $currency عند سداد هذه التوصيل كاملاً.';
   }
 
   @override
@@ -411,7 +411,7 @@ class LAr extends L {
 
   @override
   String get moneyDepositNotExtra =>
-      'يُخصم هذا من دفعتك النهائية. إنه ليس رسمًا إضافيًا.';
+      'يُحتسب هذا من دفعتك النهائية. ليس رسمًا إضافيًا.';
 
   @override
   String get moneyAmountCharged => 'سيتم خصم';
@@ -492,7 +492,7 @@ class LAr extends L {
   String get deliveriesEmptyAwaitingBody => 'لا شيء بانتظارك.';
 
   @override
-  String get requestStatusAwaitingDeposit => 'العربون غير مدفوع';
+  String get requestStatusAwaitingDeposit => 'الدفع مطلوب';
 
   @override
   String get requestStatusOpen => 'جارٍ البحث عن مسافر';
@@ -730,47 +730,11 @@ class LAr extends L {
       'حُفظ طلبك السابق ولم تُطبَّق هذه التغييرات. راجع الطلب الأصلي قبل نشر طلب آخر.';
 
   @override
-  String get depositTitle => 'انشر طلبك';
-
-  @override
-  String get depositExplainer =>
-      'ادفع العربون لنشر طلبك. يُخصم كامل مبلغ العربون من الدفعة النهائية للتوصيل.';
-
-  @override
-  String get depositAmount => 'العربون';
-
-  @override
-  String get depositCreditedNote =>
-      'يُخصم من دفعتك النهائية عند قبول مسافر للعرض.';
-
-  @override
   String get depositRefundNote =>
-      'إذا لم يقبله أحد، أو ألغيت الطلب قبل قبول أي عرض، فسيُرد إليك بالكامل.';
-
-  @override
-  String get depositGuidanceTitle => 'تفاصيل العربون';
-
-  @override
-  String get depositSuggestedTotal => 'الإجمالي المقترح من Wassla';
-
-  @override
-  String get depositWholeAmount => 'إجمالي ما تدفعه لهذا التوصيل';
+      'يُرد المبلغ كاملاً إذا لم يأخذ أحد طردك أو إذا ألغيت قبل قبول مسافر.';
 
   @override
   String get pricingUpdating => 'جارٍ تحديث السعر';
-
-  @override
-  String get depositRecommended => 'العربون الموصى به';
-
-  @override
-  String get depositMinimumAllowed => 'الحد الأدنى للعربون';
-
-  @override
-  String get depositGuidanceNote =>
-      'تحسب Wassla العربون من الإجمالي المقترح وتطبق الحدين الأدنى والأقصى الحاليين. يُحتسب هذا المبلغ من الدفعة النهائية وليس رسماً إضافياً.';
-
-  @override
-  String get depositPayAction => 'ادفع العربون وانشر';
 
   @override
   String get journeyTitle => 'الرحلة';
@@ -1305,7 +1269,7 @@ class LAr extends L {
 
   @override
   String get findTravelersIneligibleAwaitingDeposit =>
-      'ادفع عربون النشر لنشر هذا الطلب.';
+      'ادفع لنشر هذا الطلب. لا يمكن للمسافرين رؤيته بعد.';
 
   @override
   String get findTravelersIneligibleAlreadyMatched =>
@@ -1601,7 +1565,7 @@ class LAr extends L {
 
   @override
   String get offerFundingUnavailableSender =>
-      'اختر مسافرًا آخر، أو ألغِ طلبك لاسترداد عربونك بالكامل.';
+      'اختر مسافرًا آخر، أو ألغِ طلبك لاسترداد كامل مبلغ الدفع.';
 
   @override
   String get offerDepositRouteTraveler =>
@@ -3062,17 +3026,6 @@ class LAr extends L {
   String get requestCategoryOther => 'شيء آخر';
 
   @override
-  String get requestProposedReward => 'ما تقترح دفعه';
-
-  @override
-  String get requestProposedRewardHelp =>
-      'نقطة انطلاق، لا سعر نهائي. يمكن للمسافرين قبوله أو الرد بمبلغ مختلف.';
-
-  @override
-  String get requestRewardIsIntent =>
-      'هذا ما اقترحته. يُحدد السعر النهائي عند قبول مسافر لعرض.';
-
-  @override
   String get requestReviewTitle => 'راجع هذا';
 
   @override
@@ -3106,17 +3059,14 @@ class LAr extends L {
   String get requestNoMatchesYet => 'لم تقترح على أحد بعد.';
 
   @override
-  String get requestNotPublishedTitle => 'لم يُنشر بعد';
+  String get requestNotPublishedTitle => 'لم يُنشر بعد: ادفع للنشر';
 
   @override
   String get requestAwaitingDepositNotice =>
-      'لا يمكن للمسافرين رؤية هذا بعد. ادفع العربون لنشره.';
+      'لا يمكن للمسافرين رؤية هذا الطلب حتى يتم دفع المبلغ كاملاً.';
 
   @override
   String get requestFindTravelers => 'ابحث عن مسافرين';
-
-  @override
-  String get requestPayDepositAction => 'ادفع العربون';
 
   @override
   String get requestCancelAction => 'إلغاء الطلب';
@@ -3126,7 +3076,7 @@ class LAr extends L {
 
   @override
   String get requestCancelConfirmBody =>
-      'لن يكون مرئيًا للمسافرين بعد الآن. سيُسترجع لك أي عربون دفعته.';
+      'لن يبقى مرئيًا للمسافرين. يُرد إليك مبلغ الدفع كاملاً، بما فيه رسوم Wassla.';
 
   @override
   String get requestCancelled => 'تم إلغاء الطلب';
@@ -3163,19 +3113,6 @@ class LAr extends L {
   @override
   String get requestTargetedNotice =>
       'لقد وجّهت هذا الطلب إلى مسافر واحد. لا يمكن لأي شخص آخر رؤيته.';
-
-  @override
-  String get depositNotRequiredTitle => 'لا حاجة إلى عربون';
-
-  @override
-  String get depositNotRequiredBody =>
-      'يُنشر هذا الطلب دون عربون. لا يوجد ما يجب دفعه هنا.';
-
-  @override
-  String get depositClampedMin => 'هذا أصغر عربون نقبله.';
-
-  @override
-  String get depositClampedMax => 'هذا أكبر عربون نقبله، مهما كانت قيمة الطرد.';
 
   @override
   String get discoveryProposeBlocked =>
@@ -4299,73 +4236,6 @@ class LAr extends L {
   String get routeBasisLive => 'المسار المباشر';
 
   @override
-  String get pricingMinimumLabel => 'الحد الأدنى للسعر';
-
-  @override
-  String get pricingRecommendedLabel => 'السعر الموصى به';
-
-  @override
-  String get pricingYourOfferLabel => 'عرضك';
-
-  @override
-  String get pricingBelowRecommended =>
-      'أقل من الموصى به — قد يستغرق قبول المسافرين وقتاً أطول.';
-
-  @override
-  String get pricingCompetitive => 'عرض منافس — يتطابق بشكل أسرع مع المسافرين.';
-
-  @override
-  String pricingBelowMinimumError(String amount) {
-    return 'يجب أن يكون العرض $amount على الأقل';
-  }
-
-  @override
-  String get pricingTravelerReceives => 'يستلم المسافر';
-
-  @override
-  String get pricingPlatformFee => 'رسوم Wassla';
-
-  @override
-  String get pricingTotalSenderCost => 'إجمالي تكلفة المُرسِل';
-
-  @override
-  String get pricingIncrementStep => 'زيادة بمقدار 1 €';
-
-  @override
-  String get pricingDecrementStep => 'إنقاص بمقدار 1 €';
-
-  @override
-  String get depositSectionTitle => 'عربون النشر';
-
-  @override
-  String depositPresetMin(String amount) {
-    return 'الحد الأدنى ($amount)';
-  }
-
-  @override
-  String depositPresetRecommended(String amount) {
-    return 'الموصى به ($amount)';
-  }
-
-  @override
-  String depositPresetFull(String amount) {
-    return 'دفع كامل المبلغ ($amount)';
-  }
-
-  @override
-  String get depositPresetCustom => 'مخصص';
-
-  @override
-  String get depositFullDepositNotice =>
-      'تم دفع المبلغ الحالي بالكامل. إذا قمت بزيادة المكافأة أو التعزيز لاحقاً، فقد يُطلب رصيد إضافي.';
-
-  @override
-  String get depositRemainingBalance => 'الرصيد المتبقي عند التسليم';
-
-  @override
-  String get depositCustomAmountLabel => 'مبلغ عربون مخصص';
-
-  @override
   String get boostSectionTitle => 'تعزيز هذا الطلب';
 
   @override
@@ -4529,7 +4399,7 @@ class LAr extends L {
       'المشاركة غير متاحة حاليًا. انسخ الرابط بدلًا من ذلك.';
 
   @override
-  String get guestPurposeDeposit => 'عربون طلبك';
+  String get guestPurposeDeposit => 'دفع طلبك';
 
   @override
   String get guestPurposeRemaining => 'المبلغ المتبقي للتوصيل';
@@ -4569,7 +4439,7 @@ class LAr extends L {
       'تعذّر تحديث حالة الدفع. تُعرض آخر حالة مؤكّدة.';
 
   @override
-  String get guestPayPurposeDeposit => 'عربون لطلب توصيل';
+  String get guestPayPurposeDeposit => 'دفع لطلب توصيل';
 
   @override
   String get guestPayPurposeDelivery => 'دفع مقابل توصيل';
@@ -4579,7 +4449,7 @@ class LAr extends L {
 
   @override
   String get guestPayHandoff =>
-      'ستُكمل الدفع على الصفحة الآمنة لشريك الدفع لدينا. لا تطّلع Wassla على بيانات بطاقتك أبدًا.';
+      'ستُكمل الدفع على الصفحة الآمنة لمزوّد الدفع لدينا. لا تطّلع Wassla على بيانات بطاقتك أبدًا.';
 
   @override
   String get paymentSuccessAmountPaid => 'المبلغ المدفوع';
@@ -4601,7 +4471,7 @@ class LAr extends L {
 
   @override
   String get boostAddsOnTop =>
-      'يُضاف التعزيز فوق مكافأة التوصيل التي عرضتها بالفعل. مكافأة أساسية + تعزيز هو ما يستلمه المسافر.';
+      'يُضاف التعزيز فوق سعر التوصيل الثابت. يستلم المسافر المكافأة زائد التعزيز.';
 
   @override
   String get boostEstimateNotice =>
@@ -4662,7 +4532,7 @@ class LAr extends L {
       'لا يمكن مطابقة هذا الطلب في الوقت الحالي.';
 
   @override
-  String get findTravelersPayDeposit => 'ادفع العربون';
+  String get findTravelersPayDeposit => 'ادفع للنشر';
 
   @override
   String get findTravelersTrustTitle => 'عمليات تحقق أجرتها Wassla';
@@ -4680,16 +4550,6 @@ class LAr extends L {
 
   @override
   String get journeyPostNew => 'انشر رحلة';
-
-  @override
-  String depositBelowMinimum(String amount) {
-    return 'أقل عربون هو $amount';
-  }
-
-  @override
-  String depositAboveMaximum(String amount) {
-    return 'هذا أكثر من المبلغ الكامل البالغ $amount';
-  }
 
   @override
   String offerBoostIncludedTraveler(String amount) {
@@ -4757,14 +4617,7 @@ class LAr extends L {
   String get payResultRequestPublished => 'طلبك منشور الآن';
 
   @override
-  String get payResultDepositNext => 'ابحث عن مسافر في طريقك وأرسل إليه عرضًا.';
-
-  @override
   String get payResultPaidInFull => 'مدفوع بالكامل';
-
-  @override
-  String get payResultDepositCoversTotal =>
-      'يغطي هذا إجمالي التوصيل الحالي. إن أضفت لاحقًا تعزيزًا أو رفعت المكافأة، فلن يُطلب منك سوى الفرق.';
 
   @override
   String get payResultPaidNow => 'المدفوع الآن';
@@ -4805,11 +4658,7 @@ class LAr extends L {
 
   @override
   String get guestPayHandoffBody =>
-      'أكمل الدفع على الصفحة الآمنة لشريك الدفع لدينا. ستُظهر لك تلك الصفحة النتيجة، وسيراها الشخص الذي طلب منك الدفع في Wassla.';
-
-  @override
-  String get payResultDepositCredited =>
-      'يُحتسب هذا العربون من إجمالي التوصيل عند قبول مسافر.';
+      'أكمل الدفع على الصفحة الآمنة لمزوّد الدفع لدينا. ستُظهر لك تلك الصفحة النتيجة، وسيراها الشخص الذي طلب منك الدفع في Wassla.';
 
   @override
   String get alertsTitle => 'تنبيهات المسارات';
@@ -7634,29 +7483,13 @@ class LAr extends L {
   }
 
   @override
-  String get updateParcelTitle => 'حدّث طردك لهذه الرحلة';
-
-  @override
-  String updateParcelDeliveryTo(String city) {
-    return 'تغيير التوصيل إلى $city';
-  }
-
-  @override
-  String updateParcelPickupTo(String city) {
-    return 'تغيير الاستلام إلى $city';
-  }
-
-  @override
   String get updateParcelDates => 'تغيير تواريخ طردي';
-
-  @override
-  String get updateParcelToFit => 'تحديث طردي ليتوافق';
 
   @override
   String get updateParcelOffersNote => 'يُسحب أي عرض أرسلته لهذا الطرد.';
 
   @override
-  String get updateParcelMoneyNote => 'يبقى سعرك وعربونك وتعزيزك كما هي.';
+  String get updateParcelMoneyNote => 'يبقى سعرك وتعزيزك كما هما.';
 
   @override
   String get updateParcelConfirm => 'تحديث الطرد';
@@ -7773,4 +7606,82 @@ class LAr extends L {
 
   @override
   String get homeNoDeliveriesYet => 'لا توجد عمليات توصيل جارية';
+
+  @override
+  String get postingPaymentTitle => 'الدفع مطلوب';
+
+  @override
+  String get postingPaymentTotal => 'إجمالي هذه التوصيل';
+
+  @override
+  String get postingPaymentFullPriceNote =>
+      'هذا هو السعر الكامل يُدفع الآن. يُرد إليك كاملاً إذا لم يأخذ أحد طردك أو إذا ألغيت قبل قبول مسافر.';
+
+  @override
+  String get postingPaymentNoneTitle => 'لا شيء للدفع';
+
+  @override
+  String get postingPaymentNoneBody => 'لا يوجد دفع مطلوب لهذا الطلب.';
+
+  @override
+  String postingPaymentPayAction(String amount) {
+    return 'ادفع $amount للنشر';
+  }
+
+  @override
+  String get postingPaymentPayActionGeneric => 'ادفع للنشر';
+
+  @override
+  String get pricingFixedPriceTitle => 'سعرك الثابت';
+
+  @override
+  String get pricingFixedPriceHelp =>
+      'تحسب Wassla هذا السعر من مسارك وطردك. يُثبّت عند الدفع.';
+
+  @override
+  String get requestTravelerReward => 'مكافأة المسافر';
+
+  @override
+  String get requestFixedPriceCaption =>
+      'هذا هو السعر الثابت الذي دفعته عند النشر. يستلمه مسافرك كاملاً.';
+
+  @override
+  String get requestDeadlinePassedTitle => 'لم يتسلم أي مسافر طردك قبل المهلة';
+
+  @override
+  String requestDeadlineAutoRefund(String date) {
+    return 'إذا لم تختر، سنرد إليك المبلغ كاملاً في $date';
+  }
+
+  @override
+  String get requestExtendDeadlineAction => 'تمديد المهلة';
+
+  @override
+  String get requestFullRefundAction => 'احصل على استرداد كامل';
+
+  @override
+  String get requestRefundConfirmTitle => 'هل تريد استرداد المبلغ كاملاً؟';
+
+  @override
+  String requestRefundConfirmBody(String amount) {
+    return 'يُرد إليك المبلغ كاملاً، $amount بما فيه رسوم Wassla. استرداد البطاقة تلقائي، أما استرداد الدينار فيرسله فريق Wassla.';
+  }
+
+  @override
+  String get payResultPaymentCoversTotal =>
+      'يغطي هذا سعر توصيلك كاملاً. أي تعزيز يُضاف لاحقًا يُدفع عند قبول مسافر.';
+
+  @override
+  String get payResultPaymentNext => 'ابحث عن مسافر في طريقك واطلب منه حمله.';
+
+  @override
+  String get notificationParcelDeadlinePassed =>
+      'لا مسافر قبل مهلك. مدّدها أو احصل على استرداد كامل.';
+
+  @override
+  String get boostPaidWhenAccepted => 'يُدفع عند قبول مسافر';
+
+  @override
+  String get partialRouteFixedNotice =>
+      'مسارك ثابت بحسب السعر الذي دفعته. لتغيير المدن، ألغِ الطلب واسترد المبلغ كاملاً ثم انشر طلبًا جديدًا.';
 }

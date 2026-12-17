@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/features/deals/payment_screen.dart';
 import 'package:shiptrip/features/guest/guest_pay_screen.dart';
-import 'package:shiptrip/features/requests/deposit_screen.dart';
+import 'package:shiptrip/features/requests/posting_payment_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
@@ -211,7 +211,7 @@ void main() {
         await pumpApp(
           tester,
           deposit
-              ? const DepositScreen(requestId: 77)
+              ? const PostingPaymentScreen(requestId: 77)
               : const DealPaymentScreen(dealId: 7),
           container: containerFor(_backend(deposit: deposit, state: state)),
           device: _phone,
@@ -250,7 +250,7 @@ void main() {
           await pumpApp(
             tester,
             deposit
-                ? const DepositScreen(requestId: 77)
+                ? const PostingPaymentScreen(requestId: 77)
                 : const DealPaymentScreen(dealId: 7),
             container: containerFor(backend),
             device: _phone,

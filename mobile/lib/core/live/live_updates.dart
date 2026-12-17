@@ -277,6 +277,8 @@ Set<LiveResource> resourcesForLiveEvent(
   const knownEvents = {
     'parcel.created',
     'parcel.cancelled',
+    'parcel.deadline_passed',
+    'parcel_deadline_passed',
     'match.in_transit',
     'match.completed',
     'offer.created',
@@ -395,7 +397,7 @@ Set<LiveResource> resourcesForLiveEvent(
     // payload names one. Nothing about money: these never move a deal.
     addJourney();
     if (dealId != null) addDeal();
-  } else if (type.startsWith('parcel.')) {
+  } else if (type.startsWith('parcel.') || type == 'parcel_deadline_passed') {
     addRequest(deposit: true);
   } else if (type.startsWith('leg_proof.')) {
     addJourney();
@@ -482,7 +484,7 @@ Set<LiveResource> liveResourcesForLocation(String location) {
       LiveResource.match(id),
       LiveResource.offers(id),
     },
-    ['requests', _, 'deposit'] when id != null => {
+    ['requests', _, 'payment'] when id != null => {
       LiveResource.request(id),
       LiveResource.deposit(id),
     },

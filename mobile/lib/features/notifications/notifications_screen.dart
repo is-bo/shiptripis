@@ -451,6 +451,10 @@ class _Row extends StatelessWidget {
         l.notificationRequest,
         Icons.inventory_2_rounded,
       ),
+      NotificationChannel.parcelDeadlinePassed => (
+        l.notificationParcelDeadlinePassed,
+        Icons.timer_off_rounded,
+      ),
       NotificationChannel.matchInTransit ||
       NotificationChannel.matchCompleted => (
         l.notificationDelivery,

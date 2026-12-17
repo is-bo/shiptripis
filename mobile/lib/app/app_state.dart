@@ -167,21 +167,21 @@ final parcelPhotoUrlProvider = Provider.autoDispose
       );
     });
 
-final _postingDepositQuery = FutureProvider.autoDispose
-    .family<PostingDepositState, _AccountArgument<int>>((ref, key) async {
+final _postingPaymentQuery = FutureProvider.autoDispose
+    .family<PostingPaymentState, _AccountArgument<int>>((ref, key) async {
       final repo = ref.watch(paymentRepositoryProvider);
       return _liveRead(
         ref,
         key.accountId,
         LiveResource.deposit(key.argument),
-        (cancel) => repo.postingDeposit(key.argument, cancelToken: cancel),
+        (cancel) => repo.postingPayment(key.argument, cancelToken: cancel),
       );
     });
-final postingDepositProvider = Provider.autoDispose
-    .family<AsyncValue<PostingDepositState>, int>((ref, requestId) {
+final postingPaymentProvider = Provider.autoDispose
+    .family<AsyncValue<PostingPaymentState>, int>((ref, requestId) {
       return _projectLiveQuery(
         ref,
-        _postingDepositQuery((
+        _postingPaymentQuery((
           accountId: _watchAccountId(ref),
           argument: requestId,
         )),
@@ -1286,7 +1286,7 @@ void refreshVolatileState(WidgetRef ref) {
     ..invalidate(pendingProgressProvider)
     ..invalidate(chatThreadsProvider)
     ..invalidate(unreadNotificationsProvider)
-    ..invalidate(postingDepositProvider)
+    ..invalidate(postingPaymentProvider)
     ..invalidate(payoutsProvider)
     ..invalidate(payoutHistoryProvider)
     ..invalidate(payoutMethodsProvider);

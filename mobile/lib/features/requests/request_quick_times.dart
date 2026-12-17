@@ -6,6 +6,8 @@
 /// hour off across a daylight-saving change.
 library;
 
+import 'package:flutter/material.dart';
+
 import '../../core/time/place_clock.dart';
 
 /// A pickup window a chip fills in: from [start] until [end].
@@ -87,3 +89,36 @@ DateTime deadlineEndOfDayIn(String? zone, DateTime until, int daysAfter) =>
       zone,
       deadlineEndOfDay(PlaceClock.wall(zone, until), daysAfter),
     );
+
+/// Picks a moment on the clock of [zone], and returns the instant that wall
+/// time means there. Without a zone the phone's own clock stands in.
+Future<DateTime?> pickMomentInZone(
+  BuildContext context, {
+  required DateTime? current,
+  required DateTime? notBefore,
+  required String? zone,
+}) async {
+  final now = DateTime.now();
+  final floor = notBefore != null && notBefore.isAfter(now) ? notBefore : now;
+  final seed = current != null && current.isAfter(now) ? current : floor;
+  final initial = PlaceClock.wall(zone, seed.isBefore(floor) ? floor : seed);
+
+  final date = await showDatePicker(
+    context: context,
+    initialDate: initial,
+    firstDate: PlaceClock.today(zone, floor),
+    lastDate: PlaceClock.today(zone, now.add(const Duration(days: 365))),
+  );
+  if (date == null || !context.mounted) return null;
+
+  final time = await showTimePicker(
+    context: context,
+    initialTime: TimeOfDay.fromDateTime(initial),
+  );
+  if (time == null) return null;
+
+  return PlaceClock.instant(
+    zone,
+    DateTime(date.year, date.month, date.day, time.hour, time.minute),
+  );
+}

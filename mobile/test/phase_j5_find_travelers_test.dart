@@ -733,12 +733,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Publish your request'), findsOneWidget);
+      expect(find.text('Payment needed'), findsOneWidget);
       // The button opens the deposit checkout. "Continue" named the flow the
       // sender was in rather than the thing they have to do, so the sender who
       // did not read the body could not tell that money was next.
       expect(find.text('Continue'), findsNothing);
-      expect(find.text('Pay deposit'), findsOneWidget);
+      expect(find.text('Pay to publish'), findsOneWidget);
     });
 
     testWidgets('ineligible state alreadyMatched offers Back CTA', (

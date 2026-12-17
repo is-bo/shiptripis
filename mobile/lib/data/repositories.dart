@@ -575,7 +575,6 @@ class DeliveryRequestDraft {
     required this.deadlineAt,
     this.actualWeightKg,
     required this.declaredValueEurCents,
-    required this.senderProposedRewardEurCents,
     required this.title,
     required this.category,
     required this.acknowledgements,
@@ -586,7 +585,6 @@ class DeliveryRequestDraft {
     this.handlingNotes = '',
     this.fragile = false,
     this.targetTravelerId,
-    this.postingDepositEurCents,
   });
 
   final int? pickupPlaceId;
@@ -609,12 +607,6 @@ class DeliveryRequestDraft {
   final double? heightCm;
 
   final int declaredValueEurCents;
-
-  /// The sender's posted intent, in cents. Not a price.
-  final int senderProposedRewardEurCents;
-
-  /// J2 sender chosen posting deposit, in cents.
-  final int? postingDepositEurCents;
 
   final String title;
   final ItemCategory category;
@@ -641,9 +633,6 @@ class DeliveryRequestDraft {
     if (widthCm != null) 'width_cm': widthCm!.toStringAsFixed(2),
     if (heightCm != null) 'height_cm': heightCm!.toStringAsFixed(2),
     'declared_value_eur_cents': declaredValueEurCents,
-    'sender_proposed_reward_eur_cents': senderProposedRewardEurCents,
-    if (postingDepositEurCents != null)
-      'posting_deposit_eur_cents': postingDepositEurCents,
     'title': title,
     'category': itemCategoryWire(category),
     'handling_notes': handlingNotes,
@@ -654,15 +643,22 @@ class DeliveryRequestDraft {
   };
 }
 
-/// A created request, plus the deposit obligation that came with it.
+/// A created request, plus the posting payment obligation that came with it.
 class CreatedRequest {
-  const CreatedRequest({required this.request, this.postingDeposit});
+  const CreatedRequest({
+    required this.request,
+    this.postingDeposit,
+    this.pricing,
+  });
 
   final DeliveryRequest request;
 
-  /// Null when the platform's timing policy does not charge a deposit at
-  /// posting time. This key exists **only** on the create response.
+  /// The posting payment order summary. This key exists **only** on the create
+  /// response.
   final PaymentOrder? postingDeposit;
+
+  /// The fixed posting price frozen with the order.
+  final PostingPrice? pricing;
 }
 
 class RequestRepository {
@@ -690,8 +686,8 @@ class RequestRepository {
         await _api.getObject('/api/parcels/$id', cancelToken: cancelToken),
       );
 
-  /// Quotes authoritative J2 pricing recommendation, minimums, deposit, and boost.
-  Future<PostingPricingQuote> quotePricingDraft({
+  /// Prices a draft parcel's fixed posting price.
+  Future<PostingPrice> quotePricingDraft({
     required int pickupPlaceId,
     required int deliveryPlaceId,
     double? actualWeightKg,
@@ -701,10 +697,8 @@ class RequestRepository {
     double? heightCm,
     required DateTime readyWindowEnd,
     required DateTime deadlineAt,
-    int? chosenRewardEurCents,
-    int? boostEurCents,
     CancelToken? cancelToken,
-  }) async => PostingPricingQuote.fromJson(
+  }) async => PostingPrice.fromJson(
     await _api.postObject(
       '/api/parcels/pricing-quote',
       body: {
@@ -718,14 +712,13 @@ class RequestRepository {
         if (heightCm != null) 'height_cm': heightCm.toStringAsFixed(2),
         'ready_window_end': readyWindowEnd.toUtc().toIso8601String(),
         'deadline_at': deadlineAt.toUtc().toIso8601String(),
-        'chosen_reward_eur_cents': ?chosenRewardEurCents,
-        'boost_eur_cents': ?boostEurCents,
       },
       cancelToken: cancelToken,
     ),
   );
 
-  /// Fetches authoritative J2 pricing, actions, deposit, and boost for an existing request.
+  /// Fetches the frozen price, boost, payment, deadline state and permitted
+  /// actions for an existing request.
   Future<RequestPricing> requestPricing(
     int requestId, {
     CancelToken? cancelToken,
@@ -744,12 +737,12 @@ class RequestRepository {
       '/api/parcels/delivery/v1',
       body: {...draft.toJson(), 'idempotency_key': idempotencyKey},
     );
-    final deposit = body['posting_deposit'];
+    final deposit = readObject(body['posting_deposit']);
+    final pricing = readObject(body['pricing']);
     return CreatedRequest(
       request: DeliveryRequest.fromJson(body),
-      postingDeposit: deposit is Map
-          ? PaymentOrder.fromJson(Map<String, dynamic>.from(deposit))
-          : null,
+      postingDeposit: deposit == null ? null : PaymentOrder.fromJson(deposit),
+      pricing: pricing == null ? null : PostingPrice.fromJson(pricing),
     );
   }
 
@@ -757,9 +750,8 @@ class RequestRepository {
     await _api.postObject('/api/parcels/$id/cancel'),
   );
 
-  /// The sender changes their open parcel to fit a partial match. The
-  /// body is exactly the candidate's `parcel_update` map; the server
-  /// re-validates every field against the current parcel.
+  /// The sender changes their open parcel's pickup window or deadline. The
+  /// route is fixed by the price paid; the server re-validates every field.
   Future<DeliveryRequest> update(int id, Map<String, dynamic> changes) async =>
       DeliveryRequest.fromJson(
         await _api.patchObject('/api/parcels/$id', body: changes),
@@ -1474,24 +1466,13 @@ class PaymentRepository {
     ),
   );
 
-  Future<PostingDepositState> postingDeposit(
+  Future<PostingPaymentState> postingPayment(
     int requestId, {
     CancelToken? cancelToken,
-  }) async => PostingDepositState.fromJson(
+  }) async => PostingPaymentState.fromJson(
     await _api.getObject(
       '/api/parcels/$requestId/posting-deposit',
       cancelToken: cancelToken,
-    ),
-  );
-
-  /// Idempotent create-or-return with optional sender-chosen deposit amount.
-  Future<PaymentOrder> createPostingDeposit(
-    int requestId, {
-    int? amountEurCents,
-  }) async => PaymentOrder.fromJson(
-    await _api.postObject(
-      '/api/parcels/$requestId/posting-deposit',
-      body: {'amount_eur_cents': ?amountEurCents},
     ),
   );
 

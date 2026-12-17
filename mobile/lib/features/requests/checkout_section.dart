@@ -1,7 +1,7 @@
 /// Paying one payment order.
 ///
 /// Extracted rather than repeated because every paying surface in the product
-/// — the posting deposit, a boost, the deal balance — is the same three
+/// — the posting payment, a boost, the deal balance — is the same three
 /// moments: choose a rail, leave for a hosted page, and then *wait to be told*
 /// what happened. The screens around it differ; this part must not.
 ///
@@ -102,7 +102,7 @@ class CheckoutSection extends ConsumerStatefulWidget {
   /// "what you owe" summary while a result is showing.
   final ValueChanged<CheckoutPhase>? onPhaseChanged;
 
-  /// Where a payer can go instead of retrying — *View request* for a deposit,
+  /// Where a payer can go instead of retrying — *View request* for a posting payment,
   /// *View delivery* for a Deal. Offered on failed, cancelled and partial
   /// results.
   final PaymentResultAction? exitAction;

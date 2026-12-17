@@ -768,25 +768,25 @@ abstract class L {
   /// No description provided for @moneyDepositPaid.
   ///
   /// In en, this message translates to:
-  /// **'Deposit already paid'**
+  /// **'Posting payment already paid'**
   String get moneyDepositPaid;
 
   /// No description provided for @moneyDepositPaidFee.
   ///
   /// In en, this message translates to:
-  /// **'Your deposit (counts toward Wassla\'s fee)'**
+  /// **'Your payment (counts toward Wassla\'s fee)'**
   String get moneyDepositPaidFee;
 
   /// No description provided for @moneyDepositFeeNotice.
   ///
   /// In en, this message translates to:
-  /// **'Your deposit was paid in {currency}, so it counts toward Wassla\'s service fee. Your traveler still receives their full price.'**
+  /// **'Your payment was paid in {currency}, so it counts toward Wassla\'s service fee. Your traveler still receives their full price.'**
   String moneyDepositFeeNotice(String currency);
 
   /// No description provided for @moneyDepositRefundNotice.
   ///
   /// In en, this message translates to:
-  /// **'{amount} of your deposit isn\'t needed. It is refunded to you in {currency} once this delivery is paid in full.'**
+  /// **'{amount} of your payment isn\'t needed. It is refunded to you in {currency} once this delivery is paid in full.'**
   String moneyDepositRefundNotice(String amount, String currency);
 
   /// No description provided for @moneyDepositRefundDzdNote.
@@ -990,7 +990,7 @@ abstract class L {
   /// No description provided for @requestStatusAwaitingDeposit.
   ///
   /// In en, this message translates to:
-  /// **'Deposit unpaid'**
+  /// **'Payment needed'**
   String get requestStatusAwaitingDeposit;
 
   /// No description provided for @requestStatusOpen.
@@ -1443,83 +1443,17 @@ abstract class L {
   /// **'Your earlier request was saved. These changes weren’t applied. Review the original request before posting another.'**
   String get requestAlreadyCreated;
 
-  /// No description provided for @depositTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Publish your request'**
-  String get depositTitle;
-
-  /// No description provided for @depositExplainer.
-  ///
-  /// In en, this message translates to:
-  /// **'Paid now to list your request. 100% credited toward your final delivery payment.'**
-  String get depositExplainer;
-
-  /// No description provided for @depositAmount.
-  ///
-  /// In en, this message translates to:
-  /// **'Deposit'**
-  String get depositAmount;
-
-  /// No description provided for @depositCreditedNote.
-  ///
-  /// In en, this message translates to:
-  /// **'It\'s credited towards your final payment when a traveler accepts.'**
-  String get depositCreditedNote;
-
   /// No description provided for @depositRefundNote.
   ///
   /// In en, this message translates to:
-  /// **'If nobody takes it, or you cancel before accepting an offer, you get it back in full.'**
+  /// **'It is refunded in full if nobody takes your parcel or if you cancel before a traveler accepts.'**
   String get depositRefundNote;
-
-  /// No description provided for @depositGuidanceTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Deposit guidance'**
-  String get depositGuidanceTitle;
-
-  /// No description provided for @depositSuggestedTotal.
-  ///
-  /// In en, this message translates to:
-  /// **'Wassla suggested total'**
-  String get depositSuggestedTotal;
-
-  /// No description provided for @depositWholeAmount.
-  ///
-  /// In en, this message translates to:
-  /// **'Your total for this delivery'**
-  String get depositWholeAmount;
 
   /// No description provided for @pricingUpdating.
   ///
   /// In en, this message translates to:
   /// **'Updating the price'**
   String get pricingUpdating;
-
-  /// No description provided for @depositRecommended.
-  ///
-  /// In en, this message translates to:
-  /// **'Recommended deposit'**
-  String get depositRecommended;
-
-  /// No description provided for @depositMinimumAllowed.
-  ///
-  /// In en, this message translates to:
-  /// **'Minimum deposit'**
-  String get depositMinimumAllowed;
-
-  /// No description provided for @depositGuidanceNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Wassla calculates the deposit from the suggested total and applies the current minimum and maximum. This is credit toward the final payment, not an extra fee.'**
-  String get depositGuidanceNote;
-
-  /// No description provided for @depositPayAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Pay deposit and publish'**
-  String get depositPayAction;
 
   /// No description provided for @journeyTitle.
   ///
@@ -2430,7 +2364,7 @@ abstract class L {
   /// No description provided for @findTravelersIneligibleAwaitingDeposit.
   ///
   /// In en, this message translates to:
-  /// **'Pay the posting deposit to publish this request.'**
+  /// **'Pay to publish this request. Travelers can\'t see it yet.'**
   String get findTravelersIneligibleAwaitingDeposit;
 
   /// No description provided for @findTravelersIneligibleAlreadyMatched.
@@ -2892,7 +2826,7 @@ abstract class L {
   /// No description provided for @offerFundingUnavailableSender.
   ///
   /// In en, this message translates to:
-  /// **'Choose another traveler, or cancel your request to get your deposit back in full.'**
+  /// **'Choose another traveler, or cancel your request to get your full payment back.'**
   String get offerFundingUnavailableSender;
 
   /// No description provided for @offerDepositRouteTraveler.
@@ -5373,24 +5307,6 @@ abstract class L {
   /// **'Something else'**
   String get requestCategoryOther;
 
-  /// No description provided for @requestProposedReward.
-  ///
-  /// In en, this message translates to:
-  /// **'What you propose to pay'**
-  String get requestProposedReward;
-
-  /// No description provided for @requestProposedRewardHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'A starting point, not a price. Travelers can accept it or come back with a different amount.'**
-  String get requestProposedRewardHelp;
-
-  /// No description provided for @requestRewardIsIntent.
-  ///
-  /// In en, this message translates to:
-  /// **'This is what you proposed. The price is settled when a traveler accepts an offer.'**
-  String get requestRewardIsIntent;
-
   /// No description provided for @requestReviewTitle.
   ///
   /// In en, this message translates to:
@@ -5460,13 +5376,13 @@ abstract class L {
   /// No description provided for @requestNotPublishedTitle.
   ///
   /// In en, this message translates to:
-  /// **'Not published yet'**
+  /// **'Not published yet: pay to publish'**
   String get requestNotPublishedTitle;
 
   /// No description provided for @requestAwaitingDepositNotice.
   ///
   /// In en, this message translates to:
-  /// **'Travelers can\'t see this yet. Pay the deposit to publish it.'**
+  /// **'Travelers can\'t see this request until the full payment is made.'**
   String get requestAwaitingDepositNotice;
 
   /// No description provided for @requestFindTravelers.
@@ -5474,12 +5390,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Find travelers'**
   String get requestFindTravelers;
-
-  /// No description provided for @requestPayDepositAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Pay deposit'**
-  String get requestPayDepositAction;
 
   /// No description provided for @requestCancelAction.
   ///
@@ -5496,7 +5406,7 @@ abstract class L {
   /// No description provided for @requestCancelConfirmBody.
   ///
   /// In en, this message translates to:
-  /// **'It stops being visible to travelers. Any deposit you paid comes back to you.'**
+  /// **'It stops being visible to travelers. Your full payment, Wassla\'s fee included, comes back to you.'**
   String get requestCancelConfirmBody;
 
   /// No description provided for @requestCancelled.
@@ -5540,30 +5450,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'You addressed this request to one traveler. Nobody else can see it.'**
   String get requestTargetedNotice;
-
-  /// No description provided for @depositNotRequiredTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'No deposit needed'**
-  String get depositNotRequiredTitle;
-
-  /// No description provided for @depositNotRequiredBody.
-  ///
-  /// In en, this message translates to:
-  /// **'This request publishes without one. There is nothing to pay here.'**
-  String get depositNotRequiredBody;
-
-  /// No description provided for @depositClampedMin.
-  ///
-  /// In en, this message translates to:
-  /// **'This is the smallest deposit we take.'**
-  String get depositClampedMin;
-
-  /// No description provided for @depositClampedMax.
-  ///
-  /// In en, this message translates to:
-  /// **'This is the largest deposit we take, whatever the parcel is worth.'**
-  String get depositClampedMax;
 
   /// No description provided for @discoveryProposeBlocked.
   ///
@@ -7503,120 +7389,6 @@ abstract class L {
   /// **'Live journey'**
   String get routeBasisLive;
 
-  /// No description provided for @pricingMinimumLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Minimum price'**
-  String get pricingMinimumLabel;
-
-  /// No description provided for @pricingRecommendedLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Recommended price'**
-  String get pricingRecommendedLabel;
-
-  /// No description provided for @pricingYourOfferLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Your offer'**
-  String get pricingYourOfferLabel;
-
-  /// No description provided for @pricingBelowRecommended.
-  ///
-  /// In en, this message translates to:
-  /// **'Below recommendation — travelers may take longer to accept.'**
-  String get pricingBelowRecommended;
-
-  /// No description provided for @pricingCompetitive.
-  ///
-  /// In en, this message translates to:
-  /// **'Competitive offer — matches more quickly with travelers.'**
-  String get pricingCompetitive;
-
-  /// No description provided for @pricingBelowMinimumError.
-  ///
-  /// In en, this message translates to:
-  /// **'Offer must be at least {amount}'**
-  String pricingBelowMinimumError(String amount);
-
-  /// No description provided for @pricingTravelerReceives.
-  ///
-  /// In en, this message translates to:
-  /// **'Traveler receives'**
-  String get pricingTravelerReceives;
-
-  /// No description provided for @pricingPlatformFee.
-  ///
-  /// In en, this message translates to:
-  /// **'Wassla fee'**
-  String get pricingPlatformFee;
-
-  /// No description provided for @pricingTotalSenderCost.
-  ///
-  /// In en, this message translates to:
-  /// **'Total sender cost'**
-  String get pricingTotalSenderCost;
-
-  /// No description provided for @pricingIncrementStep.
-  ///
-  /// In en, this message translates to:
-  /// **'Increase by €1'**
-  String get pricingIncrementStep;
-
-  /// No description provided for @pricingDecrementStep.
-  ///
-  /// In en, this message translates to:
-  /// **'Decrease by €1'**
-  String get pricingDecrementStep;
-
-  /// No description provided for @depositSectionTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Posting deposit'**
-  String get depositSectionTitle;
-
-  /// No description provided for @depositPresetMin.
-  ///
-  /// In en, this message translates to:
-  /// **'Minimum ({amount})'**
-  String depositPresetMin(String amount);
-
-  /// No description provided for @depositPresetRecommended.
-  ///
-  /// In en, this message translates to:
-  /// **'Recommended ({amount})'**
-  String depositPresetRecommended(String amount);
-
-  /// No description provided for @depositPresetFull.
-  ///
-  /// In en, this message translates to:
-  /// **'Pay in full ({amount})'**
-  String depositPresetFull(String amount);
-
-  /// No description provided for @depositPresetCustom.
-  ///
-  /// In en, this message translates to:
-  /// **'Custom'**
-  String get depositPresetCustom;
-
-  /// No description provided for @depositFullDepositNotice.
-  ///
-  /// In en, this message translates to:
-  /// **'Your current amount is paid in full. If you increase the reward or Boost later, an additional balance may be due.'**
-  String get depositFullDepositNotice;
-
-  /// No description provided for @depositRemainingBalance.
-  ///
-  /// In en, this message translates to:
-  /// **'Remaining balance at delivery'**
-  String get depositRemainingBalance;
-
-  /// No description provided for @depositCustomAmountLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Custom deposit amount'**
-  String get depositCustomAmountLabel;
-
   /// No description provided for @boostSectionTitle.
   ///
   /// In en, this message translates to:
@@ -7908,7 +7680,7 @@ abstract class L {
   /// No description provided for @guestPurposeDeposit.
   ///
   /// In en, this message translates to:
-  /// **'Deposit for your request'**
+  /// **'Payment for your request'**
   String get guestPurposeDeposit;
 
   /// No description provided for @guestPurposeRemaining.
@@ -7980,7 +7752,7 @@ abstract class L {
   /// No description provided for @guestPayPurposeDeposit.
   ///
   /// In en, this message translates to:
-  /// **'Deposit for a delivery request'**
+  /// **'Payment for a delivery request'**
   String get guestPayPurposeDeposit;
 
   /// No description provided for @guestPayPurposeDelivery.
@@ -7998,7 +7770,7 @@ abstract class L {
   /// No description provided for @guestPayHandoff.
   ///
   /// In en, this message translates to:
-  /// **'You’ll finish on our payment partner’s secure page. Wassla never sees your card details.'**
+  /// **'You’ll finish on our payment provider’s secure page. Wassla never sees your card details.'**
   String get guestPayHandoff;
 
   /// No description provided for @paymentSuccessAmountPaid.
@@ -8040,7 +7812,7 @@ abstract class L {
   /// boostAddsOnTop
   ///
   /// In en, this message translates to:
-  /// **'The Boost is added on top of the delivery reward you already offered. Base reward + Boost is what the Traveler receives.'**
+  /// **'The Boost is added on top of the fixed delivery price. The traveler receives the reward plus the Boost.'**
   String get boostAddsOnTop;
 
   /// boostEstimateNotice
@@ -8130,7 +7902,7 @@ abstract class L {
   /// findTravelersPayDeposit
   ///
   /// In en, this message translates to:
-  /// **'Pay deposit'**
+  /// **'Pay to publish'**
   String get findTravelersPayDeposit;
 
   /// findTravelersTrustTitle
@@ -8162,18 +7934,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Post a trip'**
   String get journeyPostNew;
-
-  /// depositBelowMinimum
-  ///
-  /// In en, this message translates to:
-  /// **'The smallest deposit is {amount}'**
-  String depositBelowMinimum(String amount);
-
-  /// depositAboveMaximum
-  ///
-  /// In en, this message translates to:
-  /// **'That\'s more than the whole amount of {amount}'**
-  String depositAboveMaximum(String amount);
 
   /// offerBoostIncludedTraveler
   ///
@@ -8277,23 +8037,11 @@ abstract class L {
   /// **'Your request is now published'**
   String get payResultRequestPublished;
 
-  /// No description provided for @payResultDepositNext.
-  ///
-  /// In en, this message translates to:
-  /// **'Find a traveler going your way and send them an offer.'**
-  String get payResultDepositNext;
-
   /// No description provided for @payResultPaidInFull.
   ///
   /// In en, this message translates to:
   /// **'Paid in full'**
   String get payResultPaidInFull;
-
-  /// Deposit result when the deposit paid the whole current delivery total. Must not promise that nothing can ever be due again.
-  ///
-  /// In en, this message translates to:
-  /// **'This covers your delivery total as it stands. If you later add a Boost or raise the reward, only the difference would be due.'**
-  String get payResultDepositCoversTotal;
 
   /// No description provided for @payResultPaidNow.
   ///
@@ -8358,14 +8106,8 @@ abstract class L {
   /// No description provided for @guestPayHandoffBody.
   ///
   /// In en, this message translates to:
-  /// **'Complete the payment on our payment partner\'s secure page. That page will show you the result, and the person who asked you will see it in Wassla.'**
+  /// **'Complete the payment on our payment provider\'s secure page. That page will show you the result, and the person who asked you will see it in Wassla.'**
   String get guestPayHandoffBody;
-
-  /// No description provided for @payResultDepositCredited.
-  ///
-  /// In en, this message translates to:
-  /// **'This deposit counts toward your delivery total when a traveler accepts.'**
-  String get payResultDepositCredited;
 
   /// No description provided for @alertsTitle.
   ///
@@ -13112,35 +12854,11 @@ abstract class L {
   /// **'No traveler matches your parcel exactly yet. {count, plural, =1{1 trip could work} other{{count} trips could work}} if you change your parcel.'**
   String findTravelersNoDirectBody(int count);
 
-  /// updateParcelTitle
-  ///
-  /// In en, this message translates to:
-  /// **'Update your parcel for this trip'**
-  String get updateParcelTitle;
-
-  /// No description provided for @updateParcelDeliveryTo.
-  ///
-  /// In en, this message translates to:
-  /// **'Change delivery to {city}'**
-  String updateParcelDeliveryTo(String city);
-
-  /// No description provided for @updateParcelPickupTo.
-  ///
-  /// In en, this message translates to:
-  /// **'Change pickup to {city}'**
-  String updateParcelPickupTo(String city);
-
   /// updateParcelDates
   ///
   /// In en, this message translates to:
   /// **'Change my parcel\'s dates'**
   String get updateParcelDates;
-
-  /// updateParcelToFit
-  ///
-  /// In en, this message translates to:
-  /// **'Update my parcel to fit'**
-  String get updateParcelToFit;
 
   /// updateParcelOffersNote
   ///
@@ -13151,7 +12869,7 @@ abstract class L {
   /// updateParcelMoneyNote
   ///
   /// In en, this message translates to:
-  /// **'Your price, deposit and Boost stay the same.'**
+  /// **'Your price and Boost stay the same.'**
   String get updateParcelMoneyNote;
 
   /// updateParcelConfirm
@@ -13327,6 +13045,138 @@ abstract class L {
   /// In en, this message translates to:
   /// **'No active deliveries'**
   String get homeNoDeliveriesYet;
+
+  /// No description provided for @postingPaymentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment needed'**
+  String get postingPaymentTitle;
+
+  /// No description provided for @postingPaymentTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Your total for this delivery'**
+  String get postingPaymentTotal;
+
+  /// No description provided for @postingPaymentFullPriceNote.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the full price, paid now. It is refunded in full if nobody takes your parcel or if you cancel before a traveler accepts.'**
+  String get postingPaymentFullPriceNote;
+
+  /// No description provided for @postingPaymentNoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to pay'**
+  String get postingPaymentNoneTitle;
+
+  /// No description provided for @postingPaymentNoneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no payment to make for this request.'**
+  String get postingPaymentNoneBody;
+
+  /// Button on an unpaid request to pay and publish it.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay {amount} to post'**
+  String postingPaymentPayAction(String amount);
+
+  /// No description provided for @postingPaymentPayActionGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay to post'**
+  String get postingPaymentPayActionGeneric;
+
+  /// No description provided for @pricingFixedPriceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your fixed price'**
+  String get pricingFixedPriceTitle;
+
+  /// No description provided for @pricingFixedPriceHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Wassla calculates this price from your route and parcel. It is fixed when you pay.'**
+  String get pricingFixedPriceHelp;
+
+  /// No description provided for @requestTravelerReward.
+  ///
+  /// In en, this message translates to:
+  /// **'Traveler\'s reward'**
+  String get requestTravelerReward;
+
+  /// No description provided for @requestFixedPriceCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the fixed price you paid when you posted. Your traveler receives it in full.'**
+  String get requestFixedPriceCaption;
+
+  /// No description provided for @requestDeadlinePassedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No traveler took your parcel by its deadline'**
+  String get requestDeadlinePassedTitle;
+
+  /// Automatic refund date shown when a request passed its deadline.
+  ///
+  /// In en, this message translates to:
+  /// **'If you don\'t choose, we refund you in full on {date}'**
+  String requestDeadlineAutoRefund(String date);
+
+  /// No description provided for @requestExtendDeadlineAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Extend the deadline'**
+  String get requestExtendDeadlineAction;
+
+  /// No description provided for @requestFullRefundAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Get a full refund'**
+  String get requestFullRefundAction;
+
+  /// No description provided for @requestRefundConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Get a full refund?'**
+  String get requestRefundConfirmTitle;
+
+  /// Confirmation before cancelling a request after its deadline for a full refund.
+  ///
+  /// In en, this message translates to:
+  /// **'The whole amount, {amount} including Wassla\'s fee, comes back to you. Card refunds are automatic; dinar refunds are sent by the Wassla team.'**
+  String requestRefundConfirmBody(String amount);
+
+  /// No description provided for @payResultPaymentCoversTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'This covers your delivery price in full. A Boost added later is paid when a traveler accepts.'**
+  String get payResultPaymentCoversTotal;
+
+  /// No description provided for @payResultPaymentNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Find a traveler going your way and ask them to carry it.'**
+  String get payResultPaymentNext;
+
+  /// No description provided for @notificationParcelDeadlinePassed.
+  ///
+  /// In en, this message translates to:
+  /// **'No traveler by your deadline. Extend it or get a full refund.'**
+  String get notificationParcelDeadlinePassed;
+
+  /// No description provided for @boostPaidWhenAccepted.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid when a traveler accepts'**
+  String get boostPaidWhenAccepted;
+
+  /// No description provided for @partialRouteFixedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Your route is fixed by the price you paid. To change cities, cancel for a full refund and post a new request.'**
+  String get partialRouteFixedNotice;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

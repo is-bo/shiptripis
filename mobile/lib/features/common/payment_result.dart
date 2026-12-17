@@ -1,6 +1,7 @@
 /// Every payment result in the app, in one visual system (J7D).
 ///
-/// A deposit that just published a request, a Deal balance paid in full, a
+/// A posting payment that just published a request, a Deal balance paid in
+/// full, a
 /// payment someone else made, a return from the provider that has not been
 /// confirmed yet, a declined card, an abandoned checkout, a payment opened long
 /// after it was settled — each used to be a generic receipt or a one-line
@@ -16,7 +17,7 @@
 ///  ┌──────────────────────────────┐
 ///  │ ✓ Payment protected           │ ← the outcome, in words
 ///  │ Paid now              €30.00  │
-///  │ Deposit already paid  −€12.00 │
+///  │ Posting payment paid  −€12.00 │
 ///  │ Delivery total        €42.00  │
 ///  │ [PAID IN FULL]                │ ← a stamp, never "Remaining €0.00"
 ///  └──────────────────────────────┘
@@ -217,16 +218,14 @@ bool lastPaidByGuest(PaymentOrder order) {
 ///
 /// [justPaid] distinguishes "Payment received" (the payer watched it settle)
 /// from "This payment is already complete" (it was settled when they came).
-/// A deposit passes [requestPublished] from the request's own status and
-/// [currentObligation] from the deposit quote's live `maximum`; a Deal passes
-/// neither.
+/// A posting payment passes [requestPublished] from the request's own status;
+/// a Deal passes nothing.
 PaymentResultContent settledPaymentResult({
   required L l,
   required Locale locale,
   required PaymentOrder order,
   required bool justPaid,
   bool requestPublished = false,
-  Money? currentObligation,
 }) {
   final settlement = order.settlement;
   final paidNow = lastPaymentOf(order);
@@ -234,7 +233,7 @@ PaymentResultContent settledPaymentResult({
   final remaining = settlement?.remaining ?? order.outstanding;
   final credit = order.depositCredit ?? settlement?.depositCredited;
   final total = order.amount ?? settlement?.amount;
-  final isDeposit = order.purpose == PaymentPurpose.postingDeposit;
+  final isPostingPayment = order.purpose == PaymentPurpose.postingDeposit;
   final hasRemaining = remaining != null && remaining.isPositive;
 
   final kind = justPaid
@@ -244,16 +243,9 @@ PaymentResultContent settledPaymentResult({
       ? l.payResultSomeoneElsePaid(paymentResultFigure(paidNow, locale))
       : null;
 
-  if (isDeposit) {
-    // Paid in full at posting: the deposit is at least the whole obligation
-    // *as it stands now*. Both figures are the server's; comparing them is not
-    // computing a price. The note refuses to promise that nothing can ever be
-    // due again — a later Boost or reward change can still create a balance.
-    final coversTotal =
-        currentObligation != null &&
-        order.amount != null &&
-        currentObligation.currency == order.amount!.currency &&
-        order.amount!.compareTo(currentObligation) >= 0;
+  if (isPostingPayment) {
+    // Paid in full before posting: the whole price is covered. A Boost added
+    // later is paid with the delivery when a traveler accepts.
     return PaymentResultContent(
       kind: kind,
       title: justPaid ? l.guestPaidTitle : l.payResultAlreadyCompleteTitle,
@@ -262,17 +254,15 @@ PaymentResultContent settledPaymentResult({
       amountLabel: l.paymentSuccessAmountPaid,
       lead: lead,
       outcome: requestPublished ? l.payResultRequestPublished : null,
-      paidInFull: coversTotal,
-      ledgerNote: coversTotal
-          ? l.payResultDepositCoversTotal
-          : l.payResultDepositCredited,
-      nextStep: requestPublished ? l.payResultDepositNext : null,
+      paidInFull: true,
+      ledgerNote: l.payResultPaymentCoversTotal,
+      nextStep: requestPublished ? l.payResultPaymentNext : null,
     );
   }
 
   // A Deal balance (or any other obligation on a Deal).
-  // Read top to bottom like a receipt: the total, what the deposit already
-  // covered, what was paid now, and anything still owed.
+  // Read top to bottom like a receipt: the total, what the posting payment
+  // already covered, what was paid now, and anything still owed.
   final lines = <PaymentResultLine>[
     if (total != null && ((credit?.isPositive ?? false) || hasRemaining))
       PaymentResultLine(label: l.payResultDeliveryTotal, amount: total),
