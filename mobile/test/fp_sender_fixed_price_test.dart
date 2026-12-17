@@ -14,6 +14,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/discovery_harness.dart';
 import 'support/fake_api.dart';
+import 'support/fp_screenshots.dart';
 import 'support/harness.dart';
 
 Map<String, dynamic> _place(int id, String name, String country) => {
@@ -137,6 +138,8 @@ FakeBackend _detailBackend({
   );
 
 void main() {
+  loadFpScreenshotFonts();
+
   group('parcel.deadline_passed', () {
     for (final raw in const ['parcel.deadline_passed']) {
       test('$raw parses, opens the request and refreshes it', () {
@@ -240,6 +243,7 @@ void main() {
       testWidgets('renders at the top in ${locale.languageCode}', (
         tester,
       ) async {
+        final boundary = GlobalKey();
         await pumpApp(
           tester,
           const RequestDetailScreen(requestId: 42),
@@ -247,6 +251,7 @@ void main() {
           locale: locale,
           device: const DeviceProfile(name: '360x740', size: Size(360, 740)),
           routed: true,
+          captureBoundary: boundary,
         );
         await tester.pumpAndSettle();
         final l = lookupL(locale);
@@ -258,30 +263,44 @@ void main() {
         expect(find.text(autoRefund), findsOneWidget);
         expect(find.text(l.requestExtendDeadlineAction), findsOneWidget);
         expect(find.text(l.requestFullRefundAction), findsOneWidget);
+        expect(find.text(l.requestFindTravelers), findsNothing);
+        expect(find.text(l.boostAddAction), findsNothing);
         expect(
           tester.getTopLeft(title).dy,
           lessThan(tester.getTopLeft(find.text(l.requestRouteSection)).dy),
         );
         expect(tester.takeException(), isNull);
+        if (locale.languageCode != 'fr') {
+          await saveFpScreenshot(
+            tester,
+            boundary,
+            'deadline-passed-${locale.languageCode}',
+          );
+        }
       });
     }
 
-    testWidgets('the dates sheet fits 360 px in Arabic', (tester) async {
-      await pumpApp(
-        tester,
-        const RequestDetailScreen(requestId: 42),
-        container: containerFor(backend()),
-        locale: const Locale('ar'),
-        device: const DeviceProfile(name: '360x740', size: Size(360, 740)),
-        routed: true,
-      );
-      await tester.pumpAndSettle();
-      final l = lookupL(const Locale('ar'));
-      await tester.tap(find.text(l.requestExtendDeadlineAction));
-      await tester.pumpAndSettle();
-      expect(find.text(l.updateParcelDates), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+    for (final language in const ['en', 'ar']) {
+      testWidgets('the dates sheet fits 360 px in $language', (tester) async {
+        final boundary = GlobalKey();
+        await pumpApp(
+          tester,
+          const RequestDetailScreen(requestId: 42),
+          container: containerFor(backend()),
+          locale: Locale(language),
+          device: const DeviceProfile(name: '360x740', size: Size(360, 740)),
+          routed: true,
+          captureBoundary: boundary,
+        );
+        await tester.pumpAndSettle();
+        final l = lookupL(Locale(language));
+        await tester.tap(find.text(l.requestExtendDeadlineAction));
+        await tester.pumpAndSettle();
+        expect(find.text(l.updateParcelDates), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await saveFpScreenshot(tester, boundary, 'dates-sheet-$language');
+      });
+    }
 
     testWidgets('Get a full refund confirms the whole amount and cancels', (
       tester,

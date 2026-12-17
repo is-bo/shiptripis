@@ -25,6 +25,7 @@ import 'package:shiptrip/l10n/app_localizations_en.dart';
 import 'phase_j5_find_travelers_test.dart' as j5;
 import 'support/discovery_harness.dart' show marker;
 import 'support/fake_api.dart';
+import 'support/fp_screenshots.dart';
 import 'support/harness.dart';
 
 const _en = Locale('en');
@@ -202,6 +203,8 @@ L _nl(WidgetTester tester) =>
 String _amount(int cents) => Money.eurCents(cents).format(_en);
 
 void main() {
+  loadFpScreenshotFonts();
+
   group('the row contract', () {
     test('each negotiation state is read as published', () {
       final sent = TravelerCandidate.fromJson(
@@ -560,5 +563,56 @@ void main() {
 
       expect(find.text(l.sizePricingWhy), findsNothing);
     });
+  });
+  group('360 px, English and Arabic', () {
+    const phone = DeviceProfile(name: '360x740', size: Size(360, 740));
+    for (final language in const ['en', 'ar']) {
+      final locale = Locale(language);
+
+      testWidgets('the traveler accepts or declines in $language', (
+        tester,
+      ) async {
+        final boundary = GlobalKey();
+        await pumpApp(
+          tester,
+          const NegotiationScreen(matchId: 77),
+          container: containerFor(
+            _negotiationBackend(_offer, senderIsMe: false),
+          ),
+          routed: true,
+          locale: locale,
+          device: phone,
+          captureBoundary: boundary,
+        );
+        await tester.pumpAndSettle();
+        final l = _nl(tester);
+        expect(find.widgetWithText(AppButton, l.offerAccept), findsOneWidget);
+        expect(find.widgetWithText(AppButton, l.offerDecline), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await saveFpScreenshot(tester, boundary, 'offer-traveler-$language');
+      });
+
+      testWidgets('the propose confirmation in $language', (tester) async {
+        final boundary = GlobalKey();
+        await pumpApp(
+          tester,
+          const DiscoveryScreen(requestId: _requestId),
+          container: containerFor(_discoveryBackend(j5.candidateFixture())),
+          routed: true,
+          extraRoutes: [marker(Routes.negotiation, '/matches/:id')],
+          locale: locale,
+          device: phone,
+          captureBoundary: boundary,
+        );
+        await _openTripSheet(tester);
+        final l = _l(tester);
+        await tester.tap(find.text(l.offerProposeTitle));
+        await tester.pumpAndSettle();
+        expect(find.text(l.discoveryAskToCarry('Karim')), findsOneWidget);
+        expect(find.byType(TextField), findsNothing);
+        expect(tester.takeException(), isNull);
+        await saveFpScreenshot(tester, boundary, 'propose-$language');
+      });
+    }
   });
 }

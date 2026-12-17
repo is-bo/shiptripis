@@ -611,6 +611,9 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
         pricing?.actions.canPay == false
             ? null
             : _paymentFooter(context, l, request),
+      // Past its deadline the request is the sender's choice (the card above),
+      // not something travelers can still match or a Boost can help.
+      RequestStatus.open when pricing?.deadlinePassed ?? false => null,
       RequestStatus.open => Column(
         mainAxisSize: MainAxisSize.min,
         children: [

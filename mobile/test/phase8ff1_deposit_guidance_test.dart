@@ -11,6 +11,7 @@ import 'package:shiptrip/features/requests/posting_payment_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
+import 'support/fp_screenshots.dart';
 import 'support/harness.dart';
 
 const _reference = 'pay-ref-42';
@@ -80,6 +81,25 @@ Future<L> pumpPayment(
 }
 
 void main() {
+  loadFpScreenshotFonts();
+
+  for (final language in const ['en', 'ar']) {
+    testWidgets('360 px posting payment in $language', (tester) async {
+      final boundary = GlobalKey();
+      await pumpApp(
+        tester,
+        const PostingPaymentScreen(requestId: 42),
+        container: containerFor(paymentBackend()),
+        locale: Locale(language),
+        device: const DeviceProfile(name: '360x740', size: Size(360, 740)),
+        captureBoundary: boundary,
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await saveFpScreenshot(tester, boundary, 'posting-payment-$language');
+    });
+  }
+
   for (final locale in const [Locale('en'), Locale('fr'), Locale('ar')]) {
     testWidgets(
       'the fixed price and breakdown render in ${locale.languageCode}',
