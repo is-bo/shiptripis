@@ -79,10 +79,8 @@ from .models import (
 )
 from .policy import InvalidPaymentPolicy, Phase3Policy, phase3_policy
 from .payout_snapshots import (
-    PROVIDER_FOR_SETTLEMENT,
     FundingRoute,
     applied_sources,
-    choose_method,
     create_snapshot,
     order_methods,
     preflight,
@@ -787,21 +785,15 @@ def apply_posting_deposit_credit(*, order: PaymentOrder, deal: Deal) -> int:
         raise FundingRefused("funding_route_unavailable", "The deposit has no verified payment source.")
 
     methods = order_methods(order, lock=True)
-    provider = deposit_attempt.provider
-    limit = order.amount_eur_cents
-    if choose_method(methods, provider) is None:
-        # A different currency can only cover fees. Validate the traveler's rail.
-        enabled = next((method for method in methods if method.enabled), None)
-        provider = PROVIDER_FOR_SETTLEMENT.get(enabled.currency, "") if enabled else ""
-        limit = deal.terms.platform_total_minor
-
-    credit = min(available, int(limit))
+    credit = min(available, int(order.amount_eur_cents))
     order.credit_source = deposit
     order.credited_eur_cents = credit
     try:
+        # FP: the posting payment pays the traveler, so the traveler must be
+        # paid in its currency (`payment_currency_not_accepted` otherwise).
         route = preflight(
-            order=order, provider=provider, mode=deposit_attempt.provider_mode,
-            methods=methods, sources=sources,
+            order=order, provider=deposit_attempt.provider,
+            mode=deposit_attempt.provider_mode, methods=methods, sources=sources,
         )
     except ProviderConfigurationInvalid as exc:
         raise FundingRefused("funding_route_unavailable", "The deposit is from another payment environment.") from exc
@@ -880,12 +872,12 @@ def _fund_deal_if_covered(order: PaymentOrder, *, route: FundingRoute | None = N
 
 
 def _refund_unused_deposit(order: PaymentOrder) -> None:
-    """Return the part of the credited deposit this Deal did not need.
+    """Return the part of the credited posting payment this Deal did not need.
 
-    A cross-currency deposit pays only the platform's fee, and even a
-    same-currency one can exceed the total that was finally agreed. What is
-    left over is the sender's money held against nothing, so it goes back on
-    the deposit's own capture at its frozen rate. The refund key makes a
+    The deal's terms carry the posting price exactly (FP), so nothing is left
+    over today; this stays as the guard that money is never held against
+    nothing. Anything left goes back on the posting payment's own capture at
+    its frozen rate. The refund key makes a
     replayed funding event answer the refund that exists instead of raising a
     second one; Chargily has no refund API, so its refund waits in the manual
     queue as any Chargily refund does.
