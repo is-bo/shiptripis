@@ -21,7 +21,6 @@ from __future__ import annotations
 import ast
 import pathlib
 import unittest
-from copy import deepcopy
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from unittest.mock import patch
@@ -34,9 +33,6 @@ from django.test import SimpleTestCase
 from django.test.client import Client
 from django.test.utils import CaptureQueriesContext
 
-from apps.core.business_settings import get_active_business_settings
-from apps.core.models import BusinessSettingsVersion
-from apps.core.tests.business_settings_seed import seed_business_settings
 from apps.finance.models import (
     LedgerEntry,
     LedgerTransaction,
@@ -53,7 +49,6 @@ from apps.finance.services import (
 )
 
 from .factories import (
-    build_scenario,
     deliver_mock_webhook,
     open_mock_checkout,
     pay_order_with_mock,
@@ -68,24 +63,6 @@ POSTGRES_ONLY = unittest.skipUnless(
     connection.vendor == "postgresql",
     "Row-lock strength is PostgreSQL behaviour.",
 )
-
-class FixedPriceConcurrencyCase(FinanceConcurrencyTestCase):
-    """The concurrency world on the fixed-price flow: a Boost leaves a balance due."""
-
-    def setUp(self):
-        publisher = patch("apps.core.redis_bus.publish_after_commit")
-        publisher.start()
-        self.addCleanup(publisher.stop)
-        MockGateway.reset()
-        seed_business_settings()
-        active = get_active_business_settings()
-        policy = deepcopy(active.policy)
-        policy["payments"]["providers"]["stripe_enabled"] = True
-        BusinessSettingsVersion.objects.filter(pk=active.pk).update(policy=policy)
-        self.scenario = build_scenario(prefix=self.prefix, reward_eur_cents=3_200)
-        self.scenario.accept_with_balance_due(boost_eur_cents=500)
-        self.order = self.scenario.balance_order()
-
 
 #: Every module that locks a row named in the canonical finance/deal lock order.
 #: L1A removed the legacy rails Phase 8D-R recorded as removal candidates (the
@@ -185,7 +162,7 @@ class FinanceLockContractTests(SimpleTestCase):
 
 
 @POSTGRES_ONLY
-class EmittedLockModeTests(FixedPriceConcurrencyCase):
+class EmittedLockModeTests(FinanceConcurrencyTestCase):
     """What the helpers actually send to PostgreSQL, not what they intend to."""
 
     prefix = "p8df-sql"
@@ -221,7 +198,7 @@ class EmittedLockModeTests(FixedPriceConcurrencyCase):
 
 
 @POSTGRES_ONLY
-class RefundReconciliationRaceTests(FixedPriceConcurrencyCase):
+class RefundReconciliationRaceTests(FinanceConcurrencyTestCase):
     """A. The reproduced deadlock, and the invariant it was hiding."""
 
     prefix = "p8df-refund"
@@ -368,7 +345,7 @@ class RefundReconciliationRaceTests(FixedPriceConcurrencyCase):
 
 
 @POSTGRES_ONLY
-class WebhookRefundRaceTests(FixedPriceConcurrencyCase):
+class WebhookRefundRaceTests(FinanceConcurrencyTestCase):
     """B. A first-time capture landing while a refund of another one runs."""
 
     prefix = "p8df-webhook"
@@ -451,7 +428,7 @@ class WebhookRefundRaceTests(FixedPriceConcurrencyCase):
 
 
 @POSTGRES_ONLY
-class DuplicateRefundRequestTests(FixedPriceConcurrencyCase):
+class DuplicateRefundRequestTests(FinanceConcurrencyTestCase):
     """C. Two refund requests, and the operator who clicks twice."""
 
     prefix = "p8df-dupe"
@@ -523,7 +500,7 @@ class DuplicateRefundRequestTests(FixedPriceConcurrencyCase):
 
 
 @POSTGRES_ONLY
-class ReconciliationConcurrencyTests(FixedPriceConcurrencyCase):
+class ReconciliationConcurrencyTests(FinanceConcurrencyTestCase):
     """D. Reconciliation against reconciliation, and the ordering around it."""
 
     prefix = "p8df-reconcile"
@@ -615,7 +592,7 @@ class ReconciliationConcurrencyTests(FixedPriceConcurrencyCase):
 
 
 @POSTGRES_ONLY
-class RefundRollbackTests(FixedPriceConcurrencyCase):
+class RefundRollbackTests(FinanceConcurrencyTestCase):
     """E. A transaction that dies mid-way leaves no half-refund behind."""
 
     prefix = "p8df-rollback"
