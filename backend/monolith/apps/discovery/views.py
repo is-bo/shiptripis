@@ -39,7 +39,6 @@ from apps.accounts.permissions import TermsAcceptedToWrite
 from apps.core.business_settings import NoActiveBusinessSettings
 from apps.core.marketplace_policy import (
     InvalidMarketplacePolicy,
-    MarketplacePolicy,
     marketplace_policy,
 )
 from apps.core.throttles import PUBLIC_READ_THROTTLES, MemberScopedRateThrottle
@@ -157,17 +156,11 @@ def _route_filter(values: dict) -> RouteFilter:
     )
 
 
-def _trip_cards(journeys: list, *, at, policy: MarketplacePolicy) -> list[dict]:
+def _trip_cards(journeys: list, *, at) -> list[dict]:
     traveler_ids = list(dict.fromkeys(journey.traveler_id for journey in journeys))
     trust = trust_signals(traveler_ids, at=at, side=TRUST_AS_TRAVELER)
-    pricing_enabled = policy.traveler_pricing.enabled
     return [
-        trip_card(
-            journey,
-            trust=trust[journey.traveler_id],
-            at=at,
-            pricing_enabled=pricing_enabled,
-        )
+        trip_card(journey, trust=trust[journey.traveler_id], at=at)
         for journey in journeys
     ]
 
@@ -248,7 +241,7 @@ class TripsView(_PublicDiscoveryView):
         if not route.has_origin:
             queryset = queryset.filter(next_departure__gte=departing_after)
         rows, next_offset = window(queryset, limit=values["limit"], offset=values["offset"])
-        return Response(_page(_trip_cards(rows, at=at, policy=policy), next_offset))
+        return Response(_page(_trip_cards(rows, at=at), next_offset))
 
 
 class RequestsView(_PublicDiscoveryView):
@@ -408,7 +401,7 @@ class PersonView(_PublicDiscoveryView):
                 .filter(traveler_id=profile.user_id)
                 .order_by("next_departure", "pk")[:PERSON_ITEMS_LIMIT]
             )
-            trips = _trip_cards(journeys, at=at, policy=policy)
+            trips = _trip_cards(journeys, at=at)
             requests = [
                 request_card(row)
                 for row in listable_requests(at=at)

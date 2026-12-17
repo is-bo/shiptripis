@@ -1,7 +1,7 @@
 """L10 final acceptance: the product's target, an urgent parcel carried the same day.
 
 Plan L10 item 2. Once on a flight with an approved ticket and once on a drive
-with two stops, from discovery to an offer at the listed price, payment,
+with two stops, from discovery to an offer, payment,
 pickup, the progress reports, delivery with the recipient's code, protection
 and payout. Also a traveler with a sea leg and a ticket, with the sea switch on
 for the test. The flight run also follows the parcel's tracking number from the
@@ -55,7 +55,6 @@ class SameDayDeliveryTests(AcceptanceWorld, TestCase):
         assert refusal_code(pending) == "flight_proof_not_approved", pending.data
         self.approve_ticket(proof)
         self.publish(journey)
-        self.set_price(journey, 600, 1_200)
         journey.refresh_from_db()
 
         parcel = self.post_parcel(
@@ -122,7 +121,6 @@ class SameDayDeliveryTests(AcceptanceWorld, TestCase):
         )
         first, second = journey.legs.order_by("position")
         self.publish(journey)
-        self.set_price(journey, 400, 1_000)
         journey.refresh_from_db()
 
         # The parcel boards at the middle stop and rides the second leg.
@@ -171,7 +169,6 @@ class SameDayDeliveryTests(AcceptanceWorld, TestCase):
         leg = journey.legs.get()
         self.approve_ticket(self.upload_ticket(leg))
         self.publish(journey)
-        self.set_price(journey, 300, 1_000)
         journey.refresh_from_db()
 
         parcel = self.post_parcel(

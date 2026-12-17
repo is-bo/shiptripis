@@ -248,7 +248,6 @@ class ExportsReconcileTests(AcceptanceWorld, TransactionTestCase):
             ]
         )
         self.publish(journey)
-        self.set_price(journey, 400, 1_000)
         journey.refresh_from_db()
         first, second = journey.legs.order_by("position")
         parcels = []

@@ -142,14 +142,6 @@ class AcceptanceWorld(SeaWorld):
             expected_leg_revision=proof.leg.updated_at,
         )
 
-    def set_price(self, journey: Journey, per_kg: int, minimum: int) -> None:
-        response = api(journey.traveler).patch(
-            reverse("journeys-pricing", args=(journey.pk,)),
-            {"price_per_kg_eur_cents": per_kg, "min_price_eur_cents": minimum},
-            format="json",
-        )
-        assert response.status_code == 200, response.data
-
     # -- the sender ---------------------------------------------------------
 
     def post_parcel(
@@ -344,17 +336,16 @@ class AcceptanceWorld(SeaWorld):
     # -- the whole journey of one parcel ------------------------------------
 
     def carry(self, journey, parcel, first_leg, last_leg) -> Deal:
-        """Discovery, the listed price, payment, handover, protection, payout."""
+        """Discovery, the proposal, payment, handover, protection, payout."""
 
         legs = list(journey.legs.order_by("position"))
         tracking = parcel.tracking_number
 
-        # Discovery: the trip is on Home with its price, and Find Travelers
-        # names the listed price for this parcel.
+        # Discovery: the trip is on Home, and Find Travelers finds it for the parcel.
         listing = api(self.sender).get(reverse("discovery-trips"))
         assert listing.status_code == 200, listing.data
         row = next(r for r in listing.data["results"] if r["journey_id"] == journey.pk)
-        assert row["price"]["price_per_kg_eur_cents"] == journey.price_per_kg_eur_cents
+        assert "price" not in row
         found = api(self.sender).get(
             reverse("matches-find-travelers-v1"), {"parcel_id": parcel.pk}
         )
@@ -367,19 +358,14 @@ class AcceptanceWorld(SeaWorld):
                 explain_candidate(delivery_request_id=parcel.pk, journey_id=journey.pk)
             )
         candidate = rows[0]
-        listed = candidate["economics"]["listed"]
-        assert (
-            listed["reward_eur_cents"]
-            >= candidate["economics"]["minimum_reward_eur_cents"]
-        )
+        reward = candidate["economics"]["minimum_reward_eur_cents"]
+        assert reward is not None
 
-        # The sender proposes first, at the listed price; the traveler accepts.
-        offer = self.propose(
-            parcel, journey, first_leg, last_leg, listed["reward_eur_cents"]
-        )
+        # The sender proposes first, at the minimum for this match; the traveler accepts.
+        offer = self.propose(parcel, journey, first_leg, last_leg, reward)
         assert offer["tracking_number"] == tracking
         deal = self.accept(offer)
-        assert deal.terms.traveler_reward_minor == listed["reward_eur_cents"]
+        assert deal.terms.traveler_reward_minor == reward
 
         # Exact places stay hidden until the deal is funded.
         self.pay_balance(deal)
@@ -426,7 +412,7 @@ class AcceptanceWorld(SeaWorld):
             run_due_jobs(limit=50)
         payout.refresh_from_db()
         assert payout.status == Payout.Status.ELIGIBLE, payout.status
-        assert payout.amount_eur_cents == listed["reward_eur_cents"]
+        assert payout.amount_eur_cents == reward
 
         # The EUR transfer and bank confirmation both follow protection.
         with freeze_at(deal.protection_ends_at + timedelta(seconds=2)):

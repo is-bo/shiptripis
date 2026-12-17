@@ -14,8 +14,6 @@ section stands for::
                            "trip_fit_alerts_enabled": true,
                            "trip_fit_max_travelers": 30, "trip_fit_daily_cap": 5},
       "sea_legs_enabled": false,
-      "traveler_pricing": {"enabled": true, "max_price_per_kg_eur_cents": 10000,
-                           "max_min_price_eur_cents": 50000},
       "reminders":        {"enabled": true, "depart_after_minutes": 30,
                            "arrive_after_minutes": 60, "repeat_after_minutes": 180,
                            "max_repeats": 2, "board_before_minutes": 20,
@@ -25,7 +23,7 @@ section stands for::
                            "reminder_before_hours": 1}
     }
 
-Three rules, all from the plan (section 2.1):
+Rules, all from the plan (section 2.1):
 
 * **Absent means defaults.** A revision written before this section existed is
   valid and behaves exactly as the defaults, so no stored row needs rewriting.
@@ -35,6 +33,8 @@ Three rules, all from the plan (section 2.1):
   The refusal happens when a revision is saved (`AdminSettingsCreateSerializer`
   runs this parser), so a bad revision never becomes active.
 * **Sea legs ship off.** Everything else ships on.
+* **Retired keys still validate.** A revision written before the fixed price
+  may still carry ``traveler_pricing``; it is accepted and ignored.
 """
 
 from __future__ import annotations
@@ -62,13 +62,6 @@ class DiscoveryPolicy:
     trip_fit_max_travelers: int
     #: At most this many trip-fit alerts reach one traveler in 24 hours.
     trip_fit_daily_cap: int
-
-
-@dataclass(frozen=True, slots=True)
-class TravelerPricingPolicy:
-    enabled: bool
-    max_price_per_kg_eur_cents: int
-    max_min_price_eur_cents: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,7 +97,6 @@ class OfferDeadlinePolicy:
 class MarketplacePolicy:
     discovery: DiscoveryPolicy
     sea_legs_enabled: bool
-    traveler_pricing: TravelerPricingPolicy
     reminders: ReminderPolicy
     route_change: RouteChangePolicy
     offers: OfferDeadlinePolicy
@@ -123,11 +115,6 @@ class MarketplacePolicy:
         section = _Section(raw, "marketplace", keys=_SCHEMA.keys())
         discovery = _Section(
             section.raw("discovery"), "marketplace.discovery", keys=_DISCOVERY_KEYS
-        )
-        pricing = _Section(
-            section.raw("traveler_pricing"),
-            "marketplace.traveler_pricing",
-            keys=_PRICING_KEYS,
         )
         reminders = _Section(
             section.raw("reminders"), "marketplace.reminders", keys=_REMINDER_KEYS
@@ -163,18 +150,6 @@ class MarketplacePolicy:
                 ),
             ),
             sea_legs_enabled=section.boolean("sea_legs_enabled", False),
-            traveler_pricing=TravelerPricingPolicy(
-                enabled=pricing.boolean("enabled", True),
-                # The same ceiling every sender-chosen money field carries is
-                # far above any honest per-kg price; these two are typo guards
-                # an operator can tighten, never a commercial rule.
-                max_price_per_kg_eur_cents=pricing.integer(
-                    "max_price_per_kg_eur_cents", 10_000, minimum=100, maximum=100_000
-                ),
-                max_min_price_eur_cents=pricing.integer(
-                    "max_min_price_eur_cents", 50_000, minimum=100, maximum=1_000_000
-                ),
-            ),
             reminders=ReminderPolicy(
                 enabled=reminders.boolean("enabled", True),
                 depart_after_minutes=reminders.integer(
@@ -217,9 +192,6 @@ _DISCOVERY_KEYS = frozenset(
         "trip_fit_daily_cap",
     }
 )
-_PRICING_KEYS = frozenset(
-    {"enabled", "max_price_per_kg_eur_cents", "max_min_price_eur_cents"}
-)
 _REMINDER_KEYS = frozenset(
     {
         "enabled",
@@ -236,7 +208,8 @@ _OFFER_KEYS = frozenset({"response_deadline_enabled", "response_hours", "reminde
 _SCHEMA = {
     "discovery": _DISCOVERY_KEYS,
     "sea_legs_enabled": None,
-    "traveler_pricing": _PRICING_KEYS,
+    # Retired with the fixed price: old revisions still carry it, unread.
+    "traveler_pricing": None,
     "reminders": _REMINDER_KEYS,
     "route_change": _ROUTE_CHANGE_KEYS,
     "offers": _OFFER_KEYS,
