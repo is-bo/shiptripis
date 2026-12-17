@@ -29,6 +29,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.boosts.services import set_boost_intent
 from apps.core import channels
 from apps.deals.models import DealEvent
 from apps.deals.tests.phase4_factories import freeze_at
@@ -827,7 +828,12 @@ class DealTrackingTests(TrackingActions, ProgressWorld, TestCase):
             journey=self.journey,
             start_leg_id=legs[1].pk,
             end_leg_id=legs[1].pk,
-            traveler_reward_eur_cents=3_000,
+        )
+        # A Boost leaves the deal unfunded after acceptance (FP).
+        set_boost_intent(
+            delivery_request_id=parcel.pk,
+            actor_id=self.sender.pk,
+            amount_eur_cents=500,
         )
         unfunded = accept_offer(pending_offer=offer, actor=self.traveler).deal
         assert unfunded.funded_at is None

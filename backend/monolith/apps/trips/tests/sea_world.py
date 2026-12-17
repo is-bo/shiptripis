@@ -250,7 +250,9 @@ class SeaWorld:
         from apps.finance.tests.factories import pay_posting_in_full
 
         pay_posting_in_full(delivery_request)
-        return delivery_request
+        return DeliveryRequest.objects.select_related(
+            "pickup_place", "delivery_place", "sender"
+        ).get(pk=delivery_request.pk)
 
     def request_over(self, sender, journey: Journey, first: int, last: int, **fields) -> DeliveryRequest:
         """A request boarding at leg ``first`` and leaving after leg ``last``."""

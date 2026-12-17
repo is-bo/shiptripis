@@ -101,7 +101,9 @@ def _delivery_request(
         customs_responsibilities_understood=True,
     )
     pay_posting_in_full(request)
-    return request
+    return DeliveryRequest.objects.select_related(
+        "pickup_place", "delivery_place", "sender"
+    ).get(pk=request.pk)
 
 
 def _journey(

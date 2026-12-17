@@ -31,6 +31,7 @@ from apps.matching.tests.test_phase8dr_offer_locks import CanonicalOfferFixture
 
 from apps.finance.tests.factories import ready_for_test_eur
 from apps.deals.tests.phase4_factories import enable_mock_rail
+from apps.parcels.models import DeliveryRequest
 
 
 pytestmark = pytest.mark.usefixtures("simulated_stripe")
@@ -241,6 +242,9 @@ class ReadCostTests(CanonicalOfferFixture, TestCase):
             )
         )
         fresh = self._request(self.paris, self.jijel, title="Discovery")
+        fresh = DeliveryRequest.objects.select_related(
+            "pickup_place", "delivery_place", "sender"
+        ).get(pk=fresh.pk)
 
         def scan():
             with CaptureQueriesContext(connection) as captured:

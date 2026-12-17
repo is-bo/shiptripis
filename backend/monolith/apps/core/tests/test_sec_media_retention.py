@@ -28,7 +28,7 @@ from apps.core.retention import MEDIA_BACKLOG_KEY, MEDIA_RETENTION_DAYS, purge_e
 from apps.core.retention_policy import InvalidRetentionPolicy
 from apps.deals.models import Deal
 from apps.disputes.models import Dispute, DisputeEvidence
-from apps.finance.models import PaymentOrder
+from apps.finance.models import PaymentAttempt, PaymentOrder, Payout
 from apps.finance import jobs
 from apps.finance.tests.factories import build_scenario, two_cities
 from apps.kyc.models import KycSubmission
@@ -39,6 +39,7 @@ pytestmark = pytest.mark.usefixtures("simulated_stripe")
 PASSWORD = "Sup3rStrong!42"
 NOW = timezone.now()
 PAST = NOW - timedelta(days=MEDIA_RETENTION_DAYS + 1)
+PAID = NOW - timedelta(days=200)
 
 
 def _user(email: str, **fields) -> User:
@@ -334,6 +335,23 @@ class DealScenarioMixin:
         defaults.update(fields)
         return DisputeEvidence.objects.create(**defaults)
 
+    def _age_payments(self, deal):
+        """Close and age every money row of a funded deal past both windows."""
+
+        PaymentOrder.objects.filter(
+            delivery_request_id=deal.delivery_request_id
+        ).update(
+            status=PaymentOrder.Status.CANCELLED,
+            cancelled_at=PAST,
+            updated_at=PAID,
+        )
+        PaymentAttempt.objects.filter(
+            order__delivery_request_id=deal.delivery_request_id
+        ).update(updated_at=PAID, succeeded_at=PAID)
+        Payout.objects.filter(deal=deal).update(
+            status=Payout.Status.CANCELLED, updated_at=PAID
+        )
+
 
 class DisputeEvidenceRetentionTests(DealScenarioMixin, MediaStoresMixin, TestCase):
     prefix = "s4-ev"
@@ -347,9 +365,7 @@ class DisputeEvidenceRetentionTests(DealScenarioMixin, MediaStoresMixin, TestCas
         other = build_scenario(prefix="another-closed")
         deal = other.accept()
         Deal.objects.filter(pk=deal.pk).update(status="cancelled", cancelled_at=PAST)
-        PaymentOrder.objects.filter(deal=deal).update(
-            status="cancelled", cancelled_at=PAST, updated_at=PAST
-        )
+        self._age_payments(deal)
         ParcelRequest.objects.filter(pk=deal.delivery_request_id).update(status="cancelled", updated_at=PAST)
         photo = ParcelMedia.objects.create(
             parcel_id=deal.delivery_request_id, uploaded_by=other.sender,
@@ -390,9 +406,7 @@ class DisputeEvidenceRetentionTests(DealScenarioMixin, MediaStoresMixin, TestCas
         Deal.objects.filter(pk=self.deal.pk).update(
             status=Deal.Status.CANCELLED, cancelled_at=PAST, updated_at=PAST
         )
-        PaymentOrder.objects.filter(deal=self.deal).update(
-            status=PaymentOrder.Status.CANCELLED, cancelled_at=PAST, updated_at=PAST
-        )
+        self._age_payments(self.deal)
         linked = self._dispute(status=Dispute.Status.OPEN)
         self.assertEqual(purge_expired_media(now=NOW), 0)
         self.dispute_store.delete.assert_not_called()

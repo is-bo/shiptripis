@@ -1154,7 +1154,6 @@ class AuthorizationTests(FindTravelersFixture, TestCase):
                 "primary_mode",
                 "match_reasons",
                 "caveats",
-                "economics",
                 "parcel_update",
                 "proposal",
                 "negotiation",
