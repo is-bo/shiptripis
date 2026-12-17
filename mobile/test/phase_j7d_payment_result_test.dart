@@ -349,6 +349,12 @@ Future<GoRouter> _pumpRouter(
               requestId: int.parse(state.pathParameters['id']!),
             ),
           ),
+          GoRoute(
+            path: 'discovery',
+            name: Routes.requestDiscovery,
+            builder: (_, state) =>
+                Scaffold(body: Text('discovery ${state.pathParameters['id']}')),
+          ),
         ],
       ),
       GoRoute(
@@ -567,7 +573,7 @@ void main() {
             (_) => FakeResponse(200, state()['order']),
           );
 
-    testWidgets('settling while watching publishes and offers View request', (
+    testWidgets('settling while watching publishes and offers Find travelers', (
       tester,
     ) async {
       var paid = false;
@@ -582,28 +588,29 @@ void main() {
         device: DeviceProfile.iphone,
       );
       await _settle(tester);
-      expect(find.text(_en.guestPaidTitle), findsNothing);
+      expect(find.text(_en.publishedTitle), findsNothing);
+      expect(find.text(_en.publishedBody), findsNothing);
 
       paid = true;
       await _emitPayment(tester, container, data: const {'request_id': 77});
 
-      expect(find.text('Payment received'), findsOneWidget);
-      expect(find.text('€5.00'), findsOneWidget);
-      expect(find.text('Your request is now published'), findsOneWidget);
+      expect(find.text(_en.publishedTitle), findsOneWidget);
+      expect(find.text(_en.publishedBody), findsOneWidget);
+      expect(find.text(_en.requestFindTravelers), findsOneWidget);
+      expect(find.text(_en.publishedViewParcelAction), findsOneWidget);
       expect(find.text('Jijel'), findsOneWidget);
       expect(find.text('Paris'), findsOneWidget);
-      expect(find.text('View request'), findsOneWidget);
-      expect(find.text('Back to Home'), findsOneWidget);
       // A deposit has no Deal: nothing points at a delivery.
       expect(find.text('View delivery'), findsNothing);
-      expect(find.text('Find travelers'), findsNothing);
       // Nothing payable is left on the page.
       expect(find.byType(CheckoutSection), findsNothing);
       expect(find.textContaining('Pay '), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('opened again later it is already complete', (tester) async {
+    testWidgets('opened again later it still shows the published parcel', (
+      tester,
+    ) async {
       final backend = depositBackend(() => _depositState(_depositOrder()));
       await pumpApp(
         tester,
@@ -611,12 +618,13 @@ void main() {
         container: containerFor(backend),
       );
       await _settle(tester);
-      expect(find.text('This payment is already complete'), findsOneWidget);
-      expect(find.text('Payment received'), findsNothing);
-      expect(find.text('View request'), findsOneWidget);
+      expect(find.text(_en.publishedTitle), findsOneWidget);
+      expect(find.text(_en.publishedBody), findsOneWidget);
+      expect(find.text(_en.requestFindTravelers), findsOneWidget);
+      expect(find.text(_en.publishedViewParcelAction), findsOneWidget);
     });
 
-    testWidgets('the full obligation paid at posting is "paid in full"', (
+    testWidgets('the full obligation paid at posting is published, not due', (
       tester,
     ) async {
       final backend = depositBackend(
@@ -628,9 +636,10 @@ void main() {
         container: containerFor(backend),
       );
       await _settle(tester);
-      expect(find.text('PAID IN FULL'), findsOneWidget);
-      expect(find.text(_en.payResultPaymentCoversTotal), findsOneWidget);
+      expect(find.text(_en.publishedTitle), findsOneWidget);
+      expect(find.text(_en.publishedBody), findsOneWidget);
       expect(find.textContaining('€0.00'), findsNothing);
+      expect(find.byType(CheckoutSection), findsNothing);
     });
 
     testWidgets('a request without a recorded route shows no route line', (
@@ -1038,23 +1047,23 @@ void main() {
         FakeResponse(200, _depositOrder()),
       );
 
-    testWidgets('from the request: View request returns to it', (tester) async {
-      final router = await _pumpRouter(
+    testWidgets('from the request: View my parcel opens the request', (
+      tester,
+    ) async {
+      await _pumpRouter(
         tester,
         container: containerFor(settledDeposit()),
         initialLocation: '/requests/77/payment',
       );
-      await _tap(tester, find.text('View request'));
+      await _tap(tester, find.text(_en.publishedViewParcelAction));
       await tester.pumpAndSettle();
       expect(find.text('request 77'), findsOneWidget);
-      expect(find.byType(PostingPaymentScreen), findsNothing);
-      // Popped, not pushed: there is no second copy of the request, and no
-      // settled payment waiting one Back away.
-      expect(router.canPop(), isFalse);
+      expect(find.text(_en.publishedTitle), findsNothing);
+      expect(find.textContaining('Pay '), findsNothing);
     });
 
-    testWidgets('straight from creation: the payment is replaced, never '
-        'one Back away', (tester) async {
+    testWidgets('straight from creation: the payment screen is replaced, '
+        'never one Back away', (tester) async {
       final router = await _pumpRouter(
         tester,
         container: containerFor(settledDeposit()),
@@ -1063,25 +1072,31 @@ void main() {
       unawaited(router.push('/requests/77/payment'));
       await tester.pumpAndSettle();
       expect(find.byType(PostingPaymentScreen), findsOneWidget);
+      expect(find.text(_en.publishedTitle), findsOneWidget);
 
-      await _tap(tester, find.text('View request'));
+      await _tap(tester, find.text(_en.publishedViewParcelAction));
       await tester.pumpAndSettle();
       expect(find.text('request 77'), findsOneWidget);
       router.pop();
       await tester.pumpAndSettle();
+      expect(find.text(_en.publishedTitle), findsOneWidget);
+      expect(find.byType(CheckoutSection), findsNothing);
+      router.pop();
+      await tester.pumpAndSettle();
       expect(find.text('start page'), findsOneWidget);
-      expect(find.byType(PostingPaymentScreen), findsNothing);
     });
 
-    testWidgets('Back to Home goes home', (tester) async {
+    testWidgets('Find travelers opens Find Travelers for this request', (
+      tester,
+    ) async {
       await _pumpRouter(
         tester,
         container: containerFor(settledDeposit()),
         initialLocation: '/requests/77/payment',
       );
-      await _tap(tester, find.text('Back to Home'));
+      await _tap(tester, find.text(_en.requestFindTravelers));
       await tester.pumpAndSettle();
-      expect(find.text('home page'), findsOneWidget);
+      expect(find.text('discovery 77'), findsOneWidget);
     });
 
     testWidgets('a Deal result goes to its delivery, never to the request', (

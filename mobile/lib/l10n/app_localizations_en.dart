@@ -1315,13 +1315,7 @@ class LEn extends L {
   String get offerDecline => 'Decline';
 
   @override
-  String get offerWithdraw => 'Withdraw';
-
-  @override
-  String get offerAwaitingTraveler => 'Waiting for the traveler';
-
-  @override
-  String get offerAwaitingSender => 'Waiting for the sender';
+  String get offerWithdraw => 'Withdraw request';
 
   @override
   String get offerAwaitingYou => 'Your move';
@@ -1342,15 +1336,15 @@ class LEn extends L {
   String get offerStatusExpired => 'Expired';
 
   @override
-  String get offerDeclineConfirmTitle => 'Decline this offer?';
+  String get offerDeclineConfirmTitle => 'Decline this request?';
 
   @override
   String get offerDeclineConfirmBody =>
-      'The other side will be told. This parcel and this trip can\'t be matched again.';
+      'The other side will be told. This parcel closes for this trip.';
 
   @override
   String get offerAcceptTravelerBody =>
-      'Space on your journey is reserved as soon as you accept.';
+      'The parcel is paid. You will meet the sender to collect it.';
 
   @override
   String offerAcceptTravelerConfirmTitle(String amount) {
@@ -1526,11 +1520,11 @@ class LEn extends L {
       'It may have expired, been cancelled, or already been paid.';
 
   @override
-  String get recipientTitle => 'Who\'s receiving this?';
+  String get recipientTitle => 'Who receives the parcel?';
 
   @override
   String get recipientExplainer =>
-      'We email the delivery code to the recipient. The traveler can only complete the delivery if the recipient gives them that code.';
+      'Wassla emails this person the delivery code, so they can confirm the parcel arrived.';
 
   @override
   String get recipientName => 'Recipient\'s name';
@@ -1578,7 +1572,7 @@ class LEn extends L {
       'The sender has provided the recipient\'s details.';
 
   @override
-  String get pickupSenderTitle => 'Pickup code';
+  String get pickupSenderTitle => 'Hand over your parcel';
 
   @override
   String get pickupSenderExplainer =>
@@ -1592,7 +1586,7 @@ class LEn extends L {
       'Don\'t send this code in a message. Say it in person, at handover.';
 
   @override
-  String get pickupTravelerTitle => 'Confirm pickup';
+  String get pickupTravelerTitle => 'Confirm collection';
 
   @override
   String get pickupTravelerExplainer =>
@@ -1602,7 +1596,7 @@ class LEn extends L {
   String get pickupCodeLabel => 'Pickup code';
 
   @override
-  String get pickupConfirmAction => 'Confirm pickup';
+  String get pickupConfirmAction => 'Confirm collection';
 
   @override
   String get pickupConfirmedTitle => 'Pickup confirmed';
@@ -1626,7 +1620,7 @@ class LEn extends L {
 
   @override
   String get deliveryTravelerExplainer =>
-      'Ask the recipient for the code that was emailed to them.';
+      'Hand the parcel to the recipient, then ask them for their delivery code.';
 
   @override
   String get deliveryCodeLabel => 'Delivery code';
@@ -1647,11 +1641,6 @@ class LEn extends L {
 
   @override
   String get deliverySenderTitle => 'Delivery code';
-
-  @override
-  String deliveryCodeLockedTitle(String countdown) {
-    return 'Available in $countdown';
-  }
 
   @override
   String get deliveryCodeLockedBody =>
@@ -1677,7 +1666,7 @@ class LEn extends L {
 
   @override
   String get deliveryCodeSenderWarning =>
-      'The recipient gives this to the traveler at the door. Only share it with the recipient.';
+      'Never give this code to the traveler before the parcel is in the recipient\'s hands. The recipient gives it to them at the door.';
 
   @override
   String get deliveryCodeTravelerNever =>
@@ -1695,14 +1684,14 @@ class LEn extends L {
   }
 
   @override
-  String get codeIncorrect => 'That code isn\'t right';
+  String get codeIncorrect => 'That code isn\'t right. Check it and try again.';
 
   @override
   String get codeLockedTitle => 'Too many wrong attempts';
 
   @override
   String codeLockedBody(String when) {
-    return 'Try again $when. If you\'re stuck, ask for a new code.';
+    return 'Try again $when. If you\'re stuck, ask the sender to issue a new code.';
   }
 
   @override
@@ -1719,7 +1708,8 @@ class LEn extends L {
       'The code you already shared will stop working immediately.';
 
   @override
-  String get codeNotAvailableYet => 'This code isn\'t available yet';
+  String get codeNotAvailableYet =>
+      'This code isn\'t available yet. Wait for the safety period to end, then try again.';
 
   @override
   String get codeCopyForReading =>
@@ -3016,17 +3006,6 @@ class LEn extends L {
   String get pickupTitle => 'Pickup';
 
   @override
-  String get pickupNextTitle => 'What happens next';
-
-  @override
-  String get pickupConfirmedSenderNext =>
-      'The delivery code is now available to your recipient. Only they can pass it to the traveler.';
-
-  @override
-  String get pickupConfirmedTravelerNext =>
-      'Carry the parcel to the recipient. They read you the delivery code at the door — you are never shown it yourself.';
-
-  @override
   String get deliverySafetyWaitingTitle => 'Waiting for the safety period';
 
   @override
@@ -3038,26 +3017,24 @@ class LEn extends L {
       'Pickup is confirmed. Continue to the recipient. After the safety period, ask them for the delivery code — Wassla never shows it to you.';
 
   @override
-  String get pickupGoToDeliveryAction => 'Go to delivery';
-
-  @override
   String get pickupNotFundedBody =>
-      'This delivery isn\'t funded yet, so there\'s no pickup code to show.';
+      'Payment for this delivery isn\'t confirmed yet. Try again once it is.';
 
   @override
-  String get pickupNotReadyBody => 'This delivery isn\'t ready for pickup yet.';
+  String get pickupNotReadyBody =>
+      'This delivery isn\'t ready for pickup yet. Try again at pickup time.';
 
   @override
   String get pickupAlreadyConfirmedBody =>
-      'Pickup is already confirmed on this delivery.';
+      'Pickup is already confirmed on this delivery. The latest state is shown below.';
 
   @override
   String get recipientRequiredTravelerBody =>
-      'The sender hasn\'t added the recipient yet. You can enter the pickup code once they do.';
+      'Only the sender can fix this: they must add the recipient first.';
 
   @override
   String get codeRequiresNewCodeBody =>
-      'This code can\'t be used again. A new one has to be issued before you can confirm.';
+      'This code can\'t be used again. Ask the sender to issue a new one, then try again.';
 
   @override
   String codeRateLimitedBody(int count) {
@@ -3083,15 +3060,11 @@ class LEn extends L {
 
   @override
   String get deliveryCodeBufferOpenBody =>
-      'The delivery code is still locked. It unlocks 30 minutes after pickup.';
+      'The delivery code is still locked. Wait for the safety period to end, then try again.';
 
   @override
   String get deliveryNotInCarriageBody =>
-      'This delivery isn\'t in transit, so a new code can\'t be issued.';
-
-  @override
-  String get deliveryConfirmedTravelerNext =>
-      'The protection window has started. Your payout is released once it closes — nothing is paid out before then.';
+      'This delivery isn\'t in transit, so a new code can\'t be issued. Try again once the parcel has been collected.';
 
   @override
   String get deliveryAwaitingTitle => 'Not yet';
@@ -3102,7 +3075,7 @@ class LEn extends L {
 
   @override
   String get deliveryAwaitingTravelerBody =>
-      'Confirm the pickup first. The delivery code can only be used after that.';
+      'Confirm the pickup first. Then ask the recipient for their delivery code.';
 
   @override
   String get protectionEndsInLabel => 'Ends in';
@@ -6309,7 +6282,7 @@ class LEn extends L {
   }
 
   @override
-  String get offerExpiredTitle => 'This proposal expired';
+  String get offerExpiredTitle => 'This request expired';
 
   @override
   String get offerExpiredBodySender =>
@@ -6320,7 +6293,7 @@ class LEn extends L {
       'No answer came in time. Nothing was reserved or charged. Other parcels may fit your trip.';
 
   @override
-  String get offerExpiredActionSender => 'Ask another traveler';
+  String get offerExpiredActionSender => 'Find another traveler';
 
   @override
   String get offerExpiredActionTraveler => 'Browse parcels';
@@ -7224,9 +7197,6 @@ class LEn extends L {
   String get postingPaymentTitle => 'Payment needed';
 
   @override
-  String get postingPaymentTotal => 'Your total for this delivery';
-
-  @override
   String get postingPaymentFullPriceNote =>
       'This is the full price, paid now. It is refunded in full if nobody takes your parcel or if you cancel before a traveler accepts.';
 
@@ -7314,13 +7284,8 @@ class LEn extends L {
       'This traveler can\'t be paid in the currency you paid in. Choose another traveler.';
 
   @override
-  String offerSenderHeading(String name) {
-    return 'Your request to $name';
-  }
-
-  @override
   String offerTravelerHeading(String name) {
-    return '$name asks you to carry a parcel';
+    return '$name asks you to carry this parcel';
   }
 
   @override
@@ -7762,4 +7727,121 @@ class LEn extends L {
 
   @override
   String get requestOpenTitle => 'Your parcel is live';
+
+  @override
+  String get offerSenderTitle => 'Your request';
+
+  @override
+  String offerWaitingForAnswer(String name) {
+    return 'Waiting for $name to answer';
+  }
+
+  @override
+  String get offerYouEarn => 'You earn';
+
+  @override
+  String get offerYouPaid => 'You paid';
+
+  @override
+  String offerAcceptEarn(String amount) {
+    return 'Accept · Earn $amount';
+  }
+
+  @override
+  String get offerAcceptedTitle => 'Booked.';
+
+  @override
+  String get offerAcceptedOpenAction => 'Open the delivery';
+
+  @override
+  String get offerIdentityTitle => 'Complete your identity check';
+
+  @override
+  String get offerIdentityTraveler =>
+      'Your identity check is no longer valid, so this request can\'t be accepted. Complete it to continue.';
+
+  @override
+  String get offerHistoryTitle => 'History';
+
+  @override
+  String get offerHistoryRequestSent => 'Request sent';
+
+  @override
+  String get publishedTitle => 'Your parcel is published';
+
+  @override
+  String get publishedBody => 'It is now visible to travelers on this route.';
+
+  @override
+  String get publishedViewParcelAction => 'View my parcel';
+
+  @override
+  String get paymentSummaryAlreadyPaid => 'Already paid';
+
+  @override
+  String get paymentExpiredTitle => 'This payment expired';
+
+  @override
+  String get paymentExpiredBody =>
+      'This payment is no longer open. Nothing was charged.';
+
+  @override
+  String get paymentRefundPendingBody =>
+      'Your refund is being processed. It will go back to your original payment method.';
+
+  @override
+  String get paymentRefundedBody => 'This payment has been refunded.';
+
+  @override
+  String get situationWaitingSenderRecipient =>
+      'Waiting for the sender to add the recipient';
+
+  @override
+  String get offerYouWillPay => 'You\'ll pay';
+
+  @override
+  String pickupSenderInstruction(String name) {
+    return 'Show this code only when you physically hand the parcel to $name.';
+  }
+
+  @override
+  String pickupTravelerInstruction(String name) {
+    return 'Ask $name for the pickup code after you receive and check the parcel.';
+  }
+
+  @override
+  String get pickupCollectedTitle => 'Parcel collected';
+
+  @override
+  String get pickupCollectedTravelerBody => 'This parcel is now in your care.';
+
+  @override
+  String pickupCollectedDeliveryFrom(String time) {
+    return 'You can confirm delivery from $time';
+  }
+
+  @override
+  String get pickupCollectedSenderTitle => 'Your parcel has been collected';
+
+  @override
+  String get pickupCollectedSenderBody =>
+      'Your recipient will get the delivery code by email.';
+
+  @override
+  String get handoverBackToTripAction => 'Back to my trip';
+
+  @override
+  String get handoverViewDeliveryAction => 'View delivery';
+
+  @override
+  String get deliveryConfirmedBody => 'The parcel is with its recipient.';
+
+  @override
+  String deliveryPayoutAfterProtection(String when) {
+    return 'Paid out after the 48-hour protection period, if no dispute is opened. Protection ends $when.';
+  }
+
+  @override
+  String get deliveryPayoutAfterProtectionPending =>
+      'Paid out after the 48-hour protection period, if no dispute is opened.';
 }

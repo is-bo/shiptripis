@@ -1312,13 +1312,7 @@ class LAr extends L {
   String get offerDecline => 'رفض';
 
   @override
-  String get offerWithdraw => 'سحب';
-
-  @override
-  String get offerAwaitingTraveler => 'بانتظار المسافر';
-
-  @override
-  String get offerAwaitingSender => 'بانتظار المُرسِل';
+  String get offerWithdraw => 'سحب الطلب';
 
   @override
   String get offerAwaitingYou => 'دورك';
@@ -1339,14 +1333,15 @@ class LAr extends L {
   String get offerStatusExpired => 'منتهي الصلاحية';
 
   @override
-  String get offerDeclineConfirmTitle => 'رفض هذا العرض؟';
+  String get offerDeclineConfirmTitle => 'رفض هذا الطلب؟';
 
   @override
   String get offerDeclineConfirmBody =>
-      'سيتم إبلاغ الطرف الآخر. لن يمكن ربط هذا الطرد بهذه الرحلة مرة أخرى.';
+      'سيتم إبلاغ الطرف الآخر. يُغلق هذا الطرد لهذه الرحلة.';
 
   @override
-  String get offerAcceptTravelerBody => 'يُحجز المكان في رحلتك فور قبولك.';
+  String get offerAcceptTravelerBody =>
+      'الطرد مدفوع. ستلتقي بالمُرسِل لاستلامه.';
 
   @override
   String offerAcceptTravelerConfirmTitle(String amount) {
@@ -1521,11 +1516,11 @@ class LAr extends L {
       'ربما انتهت صلاحيته، أو تم إلغاؤه، أو تم دفعه بالفعل.';
 
   @override
-  String get recipientTitle => 'من سيستلم هذا؟';
+  String get recipientTitle => 'من يستلم الطرد؟';
 
   @override
   String get recipientExplainer =>
-      'نرسل رمز التسليم بالبريد الإلكتروني إلى المستلِم. لا يمكن للمسافر إتمام التوصيل إلا إذا أعطاه المستلِم ذلك الرمز.';
+      'ترسل Wassla إلى هذا الشخص رمز التسليم عبر البريد الإلكتروني، ليؤكد وصول الطرد.';
 
   @override
   String get recipientName => 'اسم المستلِم';
@@ -1571,7 +1566,7 @@ class LAr extends L {
   String get recipientRecordedForTraveler => 'قدّم المُرسِل بيانات المستلِم.';
 
   @override
-  String get pickupSenderTitle => 'رمز الاستلام';
+  String get pickupSenderTitle => 'سلِّم طردك';
 
   @override
   String get pickupSenderExplainer =>
@@ -1619,7 +1614,7 @@ class LAr extends L {
 
   @override
   String get deliveryTravelerExplainer =>
-      'اطلب من المستلِم الرمز الذي أُرسل إليه بالبريد الإلكتروني.';
+      'سلِّم الطرد إلى المستلِم ثم اطلب منه رمز التسليم.';
 
   @override
   String get deliveryCodeLabel => 'رمز التسليم';
@@ -1640,11 +1635,6 @@ class LAr extends L {
 
   @override
   String get deliverySenderTitle => 'رمز التسليم';
-
-  @override
-  String deliveryCodeLockedTitle(String countdown) {
-    return 'متاح خلال $countdown';
-  }
 
   @override
   String get deliveryCodeLockedBody =>
@@ -1670,7 +1660,7 @@ class LAr extends L {
 
   @override
   String get deliveryCodeSenderWarning =>
-      'يعطي المستلِم هذا الرمز للمسافر عند الباب. شاركه فقط مع المستلِم.';
+      'لا تعطِ هذا الرمز للمسافر قبل أن يصل الطرد إلى يد المستلِم. المستلِم هو من يسلّمه له عند الباب.';
 
   @override
   String get deliveryCodeTravelerNever =>
@@ -1692,14 +1682,14 @@ class LAr extends L {
   }
 
   @override
-  String get codeIncorrect => 'هذا الرمز غير صحيح';
+  String get codeIncorrect => 'هذا الرمز غير صحيح. تحقق منه وحاول مرة أخرى.';
 
   @override
   String get codeLockedTitle => 'عدد كبير جدًا من المحاولات الخاطئة';
 
   @override
   String codeLockedBody(String when) {
-    return 'أعد المحاولة $when. إذا تعثرت، اطلب رمزًا جديدًا.';
+    return 'حاول مرة أخرى $when. إذا تعثرت، اطلب من المُرسِل إصدار رمز جديد.';
   }
 
   @override
@@ -1716,7 +1706,8 @@ class LAr extends L {
       'سيتوقف الرمز الذي شاركته بالفعل عن العمل فورًا.';
 
   @override
-  String get codeNotAvailableYet => 'هذا الرمز غير متاح بعد';
+  String get codeNotAvailableYet =>
+      'هذا الرمز غير متاح بعد. انتظر انتهاء فترة الأمان ثم حاول مرة أخرى.';
 
   @override
   String get codeCopyForReading => 'اقرأ الرمز بصوت مسموع بدلاً من إرساله.';
@@ -3022,17 +3013,6 @@ class LAr extends L {
   String get pickupTitle => 'الاستلام';
 
   @override
-  String get pickupNextTitle => 'ماذا سيحدث بعد ذلك';
-
-  @override
-  String get pickupConfirmedSenderNext =>
-      'أصبح رمز التسليم متاحًا الآن للمستلِم، وهو وحده من يمكنه إعطاؤه للمسافر.';
-
-  @override
-  String get pickupConfirmedTravelerNext =>
-      'احمل الطرد إلى المستلِم. سيقرأ لك رمز التسليم عند الباب — لن يُعرض عليك هذا الرمز أبدًا.';
-
-  @override
   String get deliverySafetyWaitingTitle => 'فترة الأمان قيد الانتظار';
 
   @override
@@ -3044,26 +3024,24 @@ class LAr extends L {
       'تم تأكيد الاستلام. واصل الطريق إلى المستلِم. بعد فترة الأمان، اطلب منه رمز التسليم — لن يعرضه Wassla لك مطلقًا.';
 
   @override
-  String get pickupGoToDeliveryAction => 'الانتقال إلى التوصيل';
-
-  @override
   String get pickupNotFundedBody =>
-      'لم يُموَّل هذا التوصيل بعد، لذا لا يوجد رمز استلام لعرضه.';
+      'لم يتأكد دفع ثمن هذا التسليم بعد. حاول مرة أخرى بعد تأكيده.';
 
   @override
-  String get pickupNotReadyBody => 'هذا التوصيل ليس جاهزًا للاستلام بعد.';
+  String get pickupNotReadyBody =>
+      'هذا التسليم ليس جاهزًا للاستلام بعد. حاول مرة أخرى في وقت الاستلام.';
 
   @override
   String get pickupAlreadyConfirmedBody =>
-      'تم تأكيد الاستلام بالفعل على هذا التوصيل.';
+      'تم تأكيد الاستلام بالفعل على هذا التسليم. تظهر الحالة المحدَّثة أدناه.';
 
   @override
   String get recipientRequiredTravelerBody =>
-      'لم يضف المُرسِل المستلِم بعد. يمكنك إدخال رمز الاستلام عندما يضيفه.';
+      'المُرسِل وحده يستطيع حل ذلك: عليه إضافة المستلِم أولًا.';
 
   @override
   String get codeRequiresNewCodeBody =>
-      'لا يمكن استخدام هذا الرمز مرة أخرى. يجب إصدار رمز جديد قبل أن تتمكن من التأكيد.';
+      'لم يعد هذا الرمز صالحًا. اطلب من المُرسِل إصدار رمز جديد ثم حاول مرة أخرى.';
 
   @override
   String codeRateLimitedBody(int count) {
@@ -3092,15 +3070,11 @@ class LAr extends L {
 
   @override
   String get deliveryCodeBufferOpenBody =>
-      'لا يزال رمز التسليم مقفلاً. يُفتح قفله بعد 30 دقيقة من الاستلام.';
+      'لا يزال رمز التسليم مقفلًا. انتظر انتهاء فترة الأمان ثم حاول مرة أخرى.';
 
   @override
   String get deliveryNotInCarriageBody =>
-      'هذا التوصيل ليس في الطريق، لذا لا يمكن إصدار رمز جديد.';
-
-  @override
-  String get deliveryConfirmedTravelerNext =>
-      'بدأت فترة الحماية. تُحوَّل أرباحك عند انتهائها.';
+      'هذا التوصيل ليس في الطريق، لذا لا يمكن إصدار رمز جديد. حاول مرة أخرى بعد استلام الطرد.';
 
   @override
   String get deliveryAwaitingTitle => 'ليس بعد';
@@ -3111,7 +3085,7 @@ class LAr extends L {
 
   @override
   String get deliveryAwaitingTravelerBody =>
-      'أكّد الاستلام أولاً. لا يمكن استخدام رمز التسليم إلا بعد ذلك.';
+      'أكِّد الاستلام أولًا، ثم اطلب رمز التسليم من المستلِم.';
 
   @override
   String get protectionEndsInLabel => 'تنتهي خلال';
@@ -6298,7 +6272,7 @@ class LAr extends L {
   }
 
   @override
-  String get offerExpiredTitle => 'انتهت صلاحية هذا العرض';
+  String get offerExpiredTitle => 'انتهت صلاحية هذا الطلب';
 
   @override
   String get offerExpiredBodySender =>
@@ -6309,7 +6283,7 @@ class LAr extends L {
       'لم يصل رد في الوقت المناسب. لم يُحجز أو يُخصم شيء. قد تناسب رحلتك طرود أخرى.';
 
   @override
-  String get offerExpiredActionSender => 'اطلب من مسافر آخر';
+  String get offerExpiredActionSender => 'ابحث عن مسافر آخر';
 
   @override
   String get offerExpiredActionTraveler => 'تصفّح الطرود';
@@ -7207,9 +7181,6 @@ class LAr extends L {
   String get postingPaymentTitle => 'الدفع مطلوب';
 
   @override
-  String get postingPaymentTotal => 'إجمالي هذه التوصيل';
-
-  @override
   String get postingPaymentFullPriceNote =>
       'هذا هو السعر الكامل يُدفع الآن. يُرد إليك كاملاً إذا لم يأخذ أحد طردك أو إذا ألغيت قبل قبول مسافر.';
 
@@ -7294,13 +7265,8 @@ class LAr extends L {
       'لا يمكن دفع مستحقات هذا المسافر بالعملة التي دفعت بها. اختر مسافرًا آخر.';
 
   @override
-  String offerSenderHeading(String name) {
-    return 'طلبك إلى $name';
-  }
-
-  @override
   String offerTravelerHeading(String name) {
-    return 'يطلب منك $name حمل طرد';
+    return 'يطلب منك $name حمل هذا الطرد';
   }
 
   @override
@@ -7758,4 +7724,121 @@ class LAr extends L {
 
   @override
   String get requestOpenTitle => 'طردك منشور';
+
+  @override
+  String get offerSenderTitle => 'طلبك';
+
+  @override
+  String offerWaitingForAnswer(String name) {
+    return 'بانتظار رد $name';
+  }
+
+  @override
+  String get offerYouEarn => 'ستحصل على';
+
+  @override
+  String get offerYouPaid => 'لقد دفعت';
+
+  @override
+  String offerAcceptEarn(String amount) {
+    return 'قبول · اكسب $amount';
+  }
+
+  @override
+  String get offerAcceptedTitle => 'تم الحجز.';
+
+  @override
+  String get offerAcceptedOpenAction => 'افتح التوصيل';
+
+  @override
+  String get offerIdentityTitle => 'أكمل التحقق من هويتك';
+
+  @override
+  String get offerIdentityTraveler =>
+      'لم يعد التحقق من هويتك صالحًا، لذا لا يمكن قبول هذا الطلب. أكمله للمتابعة.';
+
+  @override
+  String get offerHistoryTitle => 'السجل';
+
+  @override
+  String get offerHistoryRequestSent => 'تم إرسال الطلب';
+
+  @override
+  String get publishedTitle => 'تم نشر طردك';
+
+  @override
+  String get publishedBody => 'أصبح الآن ظاهرًا للمسافرين على هذا المسار.';
+
+  @override
+  String get publishedViewParcelAction => 'عرض طردي';
+
+  @override
+  String get paymentSummaryAlreadyPaid => 'مدفوع بالفعل';
+
+  @override
+  String get paymentExpiredTitle => 'انتهت صلاحية هذا الدفع';
+
+  @override
+  String get paymentExpiredBody =>
+      'لم يعد هذا الدفع متاحًا. لم يتم خصم أي مبلغ.';
+
+  @override
+  String get paymentRefundPendingBody =>
+      'تتم معالجة استرداد مبلغك. سيعود إلى وسيلة الدفع الأصلية.';
+
+  @override
+  String get paymentRefundedBody => 'تم استرداد هذا المبلغ.';
+
+  @override
+  String get situationWaitingSenderRecipient =>
+      'بانتظار أن يضيف المُرسِل المستلِم';
+
+  @override
+  String get offerYouWillPay => 'ستدفع';
+
+  @override
+  String pickupSenderInstruction(String name) {
+    return 'لا تعرض هذا الرمز إلا عند تسليم الطرد فعليًا إلى $name.';
+  }
+
+  @override
+  String pickupTravelerInstruction(String name) {
+    return 'اطلب من $name رمز الاستلام بعد استلام الطرد والتأكد منه.';
+  }
+
+  @override
+  String get pickupCollectedTitle => 'تم استلام الطرد';
+
+  @override
+  String get pickupCollectedTravelerBody => 'هذا الطرد الآن في عهدتك.';
+
+  @override
+  String pickupCollectedDeliveryFrom(String time) {
+    return 'يمكنك تأكيد التسليم بدءًا من $time';
+  }
+
+  @override
+  String get pickupCollectedSenderTitle => 'تم استلام طردك';
+
+  @override
+  String get pickupCollectedSenderBody =>
+      'سيصل رمز التسليم إلى المستلِم عبر البريد الإلكتروني.';
+
+  @override
+  String get handoverBackToTripAction => 'العودة إلى رحلتي';
+
+  @override
+  String get handoverViewDeliveryAction => 'عرض التسليم';
+
+  @override
+  String get deliveryConfirmedBody => 'الطرد الآن مع مستلِمه.';
+
+  @override
+  String deliveryPayoutAfterProtection(String when) {
+    return 'يُحوَّل المبلغ بعد فترة الحماية البالغة 48 ساعة، إن لم يُفتح أي نزاع. تنتهي الحماية في $when.';
+  }
+
+  @override
+  String get deliveryPayoutAfterProtectionPending =>
+      'يُحوَّل المبلغ بعد فترة الحماية البالغة 48 ساعة، إن لم يُفتح أي نزاع.';
 }

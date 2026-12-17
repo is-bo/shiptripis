@@ -95,3 +95,21 @@ Each phase's pull request lists what it built and the screenshots (EN and AR at 
   pay", "Pay for the Boost", "Waiting for the sender's Boost payment"); "Payment needed" / "Pay to
   publish" stays for the posting payment. The Home sample scenario uses a paid parcel waiting for its
   recipient instead of an unpaid deal.
+
+## Phase 3 record (offers and handovers)
+
+- Offer screen (`negotiation_screen.dart`), fixed price only: parcel header with the other person,
+  one decision card per side and state. Traveler: "{name} asks you to carry this parcel", answer-by
+  time, "You earn" (server amount), "Accept · Earn €X" and Decline (with confirmation). Sender:
+  "Waiting for {name} to answer", "You paid" (or "You'll pay" while a Boost is still provisional),
+  "How this adds up" folded, Withdraw request. Accepted, declined, expired and withdrawn states each
+  say what happens next; history folded. No counter-offer anywhere.
+- Payment screens: posting payment and deal (Boost) payment show total, already paid and left from
+  the server, and explicit processing / failed / expired / refund states. Posting success is the
+  "Your parcel is published" screen with Find travelers and View my parcel, shown only once the
+  server reports the request open.
+- Recipient: "Who receives the parcel?", saving returns to the delivery.
+- Handovers (`pickup_screen.dart`, `delivery_screen.dart`): parcel header, the code hidden until
+  tapped for the sender, actionable code errors (wrong code with attempts left, locked until a
+  server time, too early), "Having a problem?" with the right problem actions, success states
+  ("Collected", "Delivery confirmed" with payout timing) and "Back to my trip" for the traveler.

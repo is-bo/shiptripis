@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/app/app_settings.dart';
+import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/data/repositories.dart';
 import 'package:shiptrip/design/components/forms.dart';
@@ -31,6 +32,7 @@ import 'package:shiptrip/features/deals/recipient_screen.dart';
 import 'package:shiptrip/features/profile/language_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
+import 'support/discovery_harness.dart' show marker;
 import 'support/fake_api.dart';
 import 'support/harness.dart';
 
@@ -347,6 +349,7 @@ void main() {
         const RecipientScreen(dealId: 7),
         container: container,
         locale: locale,
+        extraRoutes: [marker(Routes.deal, '/deals/:id')],
       );
       await tester.pumpAndSettle();
       return backend;

@@ -456,9 +456,11 @@ class _CodeCountdownState extends State<CodeCountdown> {
           ),
           const SizedBox(width: AppSpace.sm),
           if (widget.label != null) ...[
-            Text(
-              widget.label!,
-              style: text.bodySmall?.copyWith(color: c.textSecondary),
+            Flexible(
+              child: Text(
+                widget.label!,
+                style: text.bodySmall?.copyWith(color: c.textSecondary),
+              ),
             ),
             const SizedBox(width: AppSpace.sm),
           ],

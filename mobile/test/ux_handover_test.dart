@@ -1,0 +1,1342 @@
+/// UX redesign phase 3B: the pickup and delivery handover screens.
+///
+/// Presentation and return navigation only: the code authorization, reveals,
+/// attempts, lockouts, 30-minute delivery lock and the traveller's inability
+/// to see the delivery code are unchanged and tested alongside the new copy.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shiptrip/app/router.dart';
+import 'package:shiptrip/core/format/locale_formats.dart';
+import 'package:shiptrip/core/money/money.dart';
+import 'package:shiptrip/design/components/codes.dart';
+import 'package:shiptrip/design/components/primitives.dart';
+import 'package:shiptrip/features/deals/delivery_screen.dart';
+import 'package:shiptrip/features/deals/pickup_screen.dart';
+import 'package:shiptrip/features/journeys/journey_detail_screen.dart';
+import 'package:shiptrip/l10n/app_localizations.dart';
+
+import 'support/discovery_harness.dart';
+import 'support/fake_api.dart';
+import 'support/harness.dart';
+import 'support/ux_screenshots.dart';
+
+const _phone = DeviceProfile(name: '360x760', size: Size(360, 760));
+const _large = DeviceProfile(
+  name: '360x760 @1.3',
+  size: Size(360, 760),
+  textScale: 1.3,
+);
+const _en = Locale('en');
+
+Map<String, dynamic> _deal({
+  required bool sender,
+  String status = 'pickup_ready',
+  bool pickupConfirmed = false,
+  bool deliveryConfirmed = false,
+  bool inBuffer = false,
+  bool canRevealPickup = false,
+  bool canSubmitPickup = false,
+  bool canRevealDelivery = false,
+  bool canSubmitDelivery = false,
+  bool recipientRecorded = true,
+  int? journeyId = 501,
+  String? deliveryCodeAvailableAt,
+  String? pickupConfirmedAt,
+  String? deliveryConfirmedAt,
+  String? protectionEndsAt,
+  bool canRate = false,
+  int travelerTotalMinor = 3000,
+}) {
+  final senderId = sender ? 42 : 99;
+  final travelerId = sender ? 99 : 42;
+  final confirmedPickupAt = pickupConfirmed ? '2026-12-17T10:00:00Z' : null;
+  final confirmedDeliveryAt = deliveryConfirmed ? '2026-12-17T12:00:00Z' : null;
+  return {
+    'id': 7,
+    'sender_id': senderId,
+    'traveler_id': travelerId,
+    'journey_id': journeyId,
+    'status': status,
+    'activity_state': 'active',
+    'is_legacy': false,
+    'leg_allocations': <Object>[],
+    'pickup_city': 'Paris',
+    'delivery_city': 'Algiers',
+    'counterparty': {
+      'id': sender ? travelerId : senderId,
+      'name': sender ? 'Karim' : 'Sarah',
+      'photo': null,
+    },
+    'parcel': {
+      'title': 'Winter clothes',
+      'category': 'clothing',
+      'weight_kg': 2.5,
+    },
+    'tracking_number': 'WSL-7K3M9QXD',
+    'open_issue': false,
+    'funded_at': '2026-12-17T09:00:00Z',
+    'pickup_confirmed_at': pickupConfirmedAt ?? confirmedPickupAt,
+    'delivery_code_available_at': deliveryCodeAvailableAt,
+    'delivery_confirmed_at': deliveryConfirmedAt ?? confirmedDeliveryAt,
+    'protection_ends_at': protectionEndsAt,
+    'recipient': recipientRecorded
+        ? (sender
+              ? {
+                  'full_name': 'Yamina Haddad',
+                  'email': 'recipient@example.invalid',
+                  'revision': 1,
+                }
+              : {'recorded': true})
+        : null,
+    'handover': {
+      'deal_status': status,
+      'pickup_confirmed_at': pickupConfirmedAt ?? confirmedPickupAt,
+      'delivery_code_available_at': deliveryCodeAvailableAt,
+      'delivery_confirmed_at': deliveryConfirmedAt ?? confirmedDeliveryAt,
+      'in_delivery_code_buffer': inBuffer,
+      'pickup': {
+        'exists': !pickupConfirmed,
+        'status': pickupConfirmed ? 'used' : 'active',
+        'rotation': 1,
+      },
+      'delivery': {
+        'exists': deliveryConfirmed || inBuffer,
+        'status': deliveryConfirmed
+            ? 'used'
+            : (inBuffer ? 'buffered' : 'active'),
+      },
+      'can_reveal_pickup_code': canRevealPickup,
+      'can_submit_pickup_code': canSubmitPickup,
+      'can_reveal_delivery_code': canRevealDelivery,
+      'can_submit_delivery_code': canSubmitDelivery,
+      'traveler_can_view_delivery_code': false,
+    },
+    'terms': {
+      'currency': 'EUR',
+      'is_legacy': false,
+      'traveler_reward_minor': travelerTotalMinor,
+      'traveler_total_minor': travelerTotalMinor,
+    },
+    'ratings': {
+      'deal_id': 7,
+      'state': canRate ? 'available' : 'expired',
+      'viewer_role': sender ? 'sender' : 'traveler',
+      'window_open': canRate,
+      'can_rate': canRate,
+      'submitted': false,
+      'counterparty_submitted': false,
+      'both_sides_submitted': false,
+      'allowed_tags': <String>[],
+      'ratings': <Object>[],
+    },
+    if (protectionEndsAt != null)
+      'protection': {
+        'protection_ends_at': protectionEndsAt,
+        'delivery_confirmed_at': confirmedDeliveryAt,
+      },
+  };
+}
+
+Map<String, dynamic> _problems({List<String> kinds = const []}) => {
+  'deal_id': 7,
+  'tracking_number': 'WSL-7K3M9QXD',
+  'viewer_role': 'traveler',
+  'no_show_kind': 'sender_unavailable',
+  'can_report_no_show': false,
+  'no_show_reason': 'not_open',
+  'no_show_available_at': null,
+  'reportable_kinds': kinds,
+  'claimable_kinds': <String>[],
+  'photo_kinds': <String>[],
+  'results': <Object>[],
+};
+
+FakeBackend _baseBackend(
+  Map<String, dynamic> deal, {
+  List<String> problemKinds = const [],
+}) => discoveryBackend()
+  ..on('GET', '/api/deals/7', FakeResponse(200, deal))
+  ..on(
+    'GET',
+    '/api/deals/7/problems',
+    FakeResponse(200, _problems(kinds: problemKinds)),
+  );
+
+Future<void> _pump(
+  WidgetTester tester,
+  Widget screen,
+  FakeBackend backend, {
+  Locale locale = _en,
+  DeviceProfile device = _phone,
+  GlobalKey? captureBoundary,
+}) async {
+  await pumpDiscovery(
+    tester,
+    screen,
+    backend,
+    locale: locale,
+    device: device,
+    captureBoundary: captureBoundary,
+  );
+}
+
+Future<void> _pumpRoutes(
+  WidgetTester tester,
+  Widget screen,
+  FakeBackend backend, {
+  required List<RouteBase> routes,
+  Locale locale = _en,
+  DeviceProfile device = _phone,
+  GlobalKey? captureBoundary,
+}) async {
+  final container = discoveryContainer(backend);
+  await launchPumped(tester, container);
+  await pumpApp(
+    tester,
+    screen,
+    container: container,
+    locale: locale,
+    device: device,
+    routed: true,
+    extraRoutes: routes,
+    captureBoundary: captureBoundary,
+  );
+  await tester.pumpAndSettle();
+}
+
+Finder get _verticalScroll => find.byWidgetPredicate(
+  (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+);
+
+class _StartTrip extends StatelessWidget {
+  const _StartTrip();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: Center(
+      child: TextButton(
+        onPressed: () => context.openJourney(501),
+        child: const Text('start-trip'),
+      ),
+    ),
+  );
+}
+
+Map<String, dynamic> _place(int id, String name, String country) => {
+  'id': id,
+  'name': name,
+  'display_label': name,
+  'place_type': 'locality',
+  'iata_code': null,
+  'country_code': country,
+  'parent_name': '',
+  'matching_locality_id': id,
+  'matching_locality_name': name,
+};
+
+Map<String, dynamic> _journey() => {
+  'id': 501,
+  'traveler_id': 42,
+  'traveler_name': 'Amina Bouzid',
+  'status': 'active',
+  'notes': '',
+  'editable': false,
+  'edit_blocked_code': 'journey_not_editable',
+  'published_at': '2026-12-01T08:00:00Z',
+  'start_place': _place(501, 'Paris', 'FR'),
+  'destination_place': _place(502, 'Algiers', 'DZ'),
+  'start_location': null,
+  'destination_location': null,
+  'legs': [
+    {
+      'id': 1,
+      'position': 0,
+      'mode': 'DRIVE',
+      'origin_place': _place(501, 'Paris', 'FR'),
+      'destination_place': _place(502, 'Algiers', 'DZ'),
+      'depart_at': '2026-12-22T10:00:00Z',
+      'arrive_at': '2026-12-22T13:00:00Z',
+      'capacity_kg': '12.00',
+      'capacity_parcels': 3,
+      'flight_number': '',
+      'has_approved_proof': false,
+      'proof_required': false,
+      'proof_state': 'not_required',
+      'distance_meters': 300000,
+      'proofs': <Object>[],
+    },
+  ],
+};
+
+Map<String, dynamic> _summaryDeal({required bool pickedUp}) => {
+  'id': 7,
+  'sender_id': 99,
+  'traveler_id': 42,
+  'status': pickedUp ? 'picked_up' : 'pickup_ready',
+  'activity_state': 'active',
+  'is_legacy': false,
+  'leg_allocations': <Object>[],
+  'journey_id': 501,
+  'match_id': 77,
+  'pickup_city': 'Paris',
+  'delivery_city': 'Algiers',
+  'counterparty': {'id': 99, 'name': 'Sarah'},
+  'parcel': {
+    'title': 'Winter clothes',
+    'category': 'clothing',
+    'weight_kg': 2.5,
+  },
+  'open_issue': false,
+  'attention': {
+    'can_reveal_pickup_code': false,
+    'can_submit_pickup_code': !pickedUp,
+    'can_reveal_delivery_code': false,
+    'can_submit_delivery_code': false,
+    'can_rate': false,
+  },
+  'terms': {
+    'currency': 'EUR',
+    'is_legacy': false,
+    'traveler_reward_minor': 3000,
+    'traveler_total_minor': 3000,
+  },
+  'funded_at': '2026-12-01T09:00:00Z',
+  'pickup_confirmed_at': pickedUp ? '2026-12-17T10:00:00Z' : null,
+  'delivery_confirmed_at': null,
+};
+
+void main() {
+  loadUxScreenshotFonts();
+
+  group('pickup, sender', () {
+    testWidgets('keeps the code hidden until tapped, then warns prominently', (
+      tester,
+    ) async {
+      final backend =
+          _baseBackend(
+            _deal(sender: true, status: 'pickup_ready', canRevealPickup: true),
+          )..on(
+            'GET',
+            '/api/deals/7/handover/pickup-code',
+            FakeResponse(200, {
+              'code': 'ABCD1234',
+              'formatted': 'ABCD-1234',
+              'kind': 'pickup',
+              'available_at': null,
+              'rotation': 1,
+            }),
+          );
+      await _pump(tester, const PickupScreen(dealId: 7), backend);
+      final l = lookupL(_en);
+
+      expect(find.text(l.perspectiveSending), findsOneWidget);
+      expect(find.text('Winter clothes'), findsOneWidget);
+      expect(find.text(l.parcelCardTraveler('Karim')), findsOneWidget);
+      expect(find.text('Hand over your parcel'), findsOneWidget);
+      expect(find.text(l.pickupSenderInstruction('Karim')), findsOneWidget);
+      expect(
+        find.widgetWithText(AppButton, l.pickupSenderReveal),
+        findsOneWidget,
+      );
+      expect(find.byType(CodeDisplay), findsNothing);
+      expect(find.text(l.pickupSenderWarning), findsNothing);
+      expect(backend.to('GET', '/api/deals/7/handover/pickup-code'), isEmpty);
+
+      await tester.tap(find.widgetWithText(AppButton, l.pickupSenderReveal));
+      await tester.pumpAndSettle();
+
+      expect(
+        backend.to('GET', '/api/deals/7/handover/pickup-code'),
+        hasLength(1),
+      );
+      expect(find.byType(CodeDisplay), findsOneWidget);
+      expect(
+        tester.widget<CodeDisplay>(find.byType(CodeDisplay)).formatted,
+        'ABCD-1234',
+      );
+      expect(find.text(l.pickupSenderWarning), findsOneWidget);
+      // Below the fold on a small phone; built either way.
+      expect(
+        find.widgetWithText(AppButton, l.codeRotate, skipOffstage: false),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a confirmed pickup speaks to the sender, not the traveller', (
+      tester,
+    ) async {
+      final backend = _baseBackend(
+        _deal(
+          sender: true,
+          status: 'picked_up',
+          pickupConfirmed: true,
+          pickupConfirmedAt: '2026-12-17T10:00:00Z',
+        ),
+      );
+      await _pump(tester, const PickupScreen(dealId: 7), backend);
+      final l = lookupL(_en);
+
+      expect(find.text('Your parcel has been collected'), findsOneWidget);
+      expect(find.text(l.pickupCollectedSenderBody), findsOneWidget);
+      expect(find.text('Parcel collected'), findsNothing);
+      expect(find.text("You're carrying this parcel now."), findsNothing);
+      expect(
+        find.widgetWithText(AppButton, l.handoverViewDeliveryAction),
+        findsOneWidget,
+      );
+      expect(
+        find.widgetWithText(AppButton, l.handoverBackToTripAction),
+        findsNothing,
+      );
+    });
+
+    testWidgets('a refused reveal says the sender must add the recipient', (
+      tester,
+    ) async {
+      final backend =
+          _baseBackend(
+            _deal(
+              sender: true,
+              status: 'funded',
+              recipientRecorded: false,
+              canRevealPickup: true,
+            ),
+          )..on(
+            'GET',
+            '/api/deals/7/handover/pickup-code',
+            const FakeResponse(409, {
+              'code': 'recipient_required',
+              'detail': 'Add the recipient to get your pickup code.',
+            }),
+          );
+      await _pump(tester, const PickupScreen(dealId: 7), backend);
+      final l = lookupL(_en);
+
+      await tester.tap(find.widgetWithText(AppButton, l.pickupSenderReveal));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l.recipientRequiredBody), findsOneWidget);
+    });
+  });
+
+  group('pickup, traveller', () {
+    testWidgets('success returns to the trip route and never opens delivery', (
+      tester,
+    ) async {
+      final availableAt = DateTime.now().toUtc().add(
+        const Duration(minutes: 30),
+      );
+      var pickedUp = false;
+      final backend = discoveryBackend()
+        ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+        ..on(
+          'GET',
+          '/api/deals/7/problems',
+          FakeResponse(200, _problems(kinds: const ['pickup_refused'])),
+        )
+        ..handle(
+          'GET',
+          '/api/deals/7',
+          (_) => FakeResponse(
+            200,
+            _deal(
+              sender: false,
+              status: pickedUp ? 'picked_up' : 'pickup_ready',
+              pickupConfirmed: pickedUp,
+              canSubmitPickup: !pickedUp,
+              deliveryCodeAvailableAt: availableAt.toIso8601String(),
+            ),
+          ),
+        )
+        ..handle('POST', '/api/deals/7/handover/pickup', (request) {
+          expect(request.body, {'code': 'ABCD1234'});
+          pickedUp = true;
+          return const FakeResponse(200, {
+            'deal_id': 7,
+            'kind': 'pickup',
+            'status': 'picked_up',
+            'changed': true,
+          });
+        });
+      await _pump(tester, const PickupScreen(dealId: 7), backend);
+      final l = lookupL(_en);
+
+      expect(find.text(l.pickupTravelerTitle), findsWidgets);
+      expect(find.text(l.pickupTravelerInstruction('Sarah')), findsOneWidget);
+      expect(find.byType(CodeEntryField), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'ABCD1234');
+      await tester.tap(find.widgetWithText(AppButton, l.pickupConfirmAction));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l.pickupCollectedTitle), findsWidgets);
+      expect(find.text(l.pickupCollectedTravelerBody), findsOneWidget);
+      expect(
+        find.text(
+          l.pickupCollectedDeliveryFrom(
+            LocaleFormats.time(_en, availableAt.toLocal()),
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(l.deliveryConfirmAction), findsNothing);
+      expect(find.byType(DeliveryScreen), findsNothing);
+      expect(backend.to('GET', '/api/deals/7').length, greaterThanOrEqualTo(2));
+
+      await tester.tap(
+        find.widgetWithText(AppButton, l.handoverBackToTripAction),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('at journey-detail'), findsOneWidget);
+      expect(find.textContaining('501'), findsOneWidget);
+    });
+
+    testWidgets('wrong code shows remaining attempts and what to do next', (
+      tester,
+    ) async {
+      final backend =
+          _baseBackend(
+            _deal(sender: false, status: 'pickup_ready', canSubmitPickup: true),
+          )..on(
+            'POST',
+            '/api/deals/7/handover/pickup',
+            const FakeResponse(400, {
+              'code': 'handover_code_invalid',
+              'attempts_remaining': 4,
+              'requires_new_code': false,
+            }),
+          );
+      await _pump(tester, const PickupScreen(dealId: 7), backend);
+      final l = lookupL(_en);
+
+      await tester.enterText(find.byType(TextField), 'ZZZZZZZZ');
+      await tester.tap(find.widgetWithText(AppButton, l.pickupConfirmAction));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l.codeIncorrect), findsOneWidget);
+      expect(find.text(l.codeAttemptsRemaining(4)), findsOneWidget);
+      expect(find.byType(CodeEntryField), findsOneWidget);
+    });
+
+    testWidgets('a superseded code asks the sender for a new one', (
+      tester,
+    ) async {
+      final backend =
+          _baseBackend(
+            _deal(sender: false, status: 'pickup_ready', canSubmitPickup: true),
+          )..on(
+            'POST',
+            '/api/deals/7/handover/pickup',
+            const FakeResponse(400, {
+              'code': 'handover_code_invalid',
+              'requires_new_code': true,
+            }),
+          );
+      await _pump(tester, const PickupScreen(dealId: 7), backend);
+      final l = lookupL(_en);
+
+      await tester.enterText(find.byType(TextField), 'ZZZZZZZZ');
+      await tester.tap(find.widgetWithText(AppButton, l.pickupConfirmAction));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l.codeRequiresNewCodeBody), findsOneWidget);
+      expect(l.codeRequiresNewCodeBody, contains('Ask the sender'));
+    });
+
+    testWidgets('a lockout names the server time and disables entry', (
+      tester,
+    ) async {
+      final lockedUntil = DateTime.now().toUtc().add(
+        const Duration(minutes: 5),
+      );
+      final backend =
+          _baseBackend(
+            _deal(sender: false, status: 'pickup_ready', canSubmitPickup: true),
+          )..on(
+            'POST',
+            '/api/deals/7/handover/pickup',
+            FakeResponse(409, {
+              'code': 'handover_code_locked',
+              'locked_until': lockedUntil.toIso8601String(),
+            }),
+          );
+      await _pump(tester, const PickupScreen(dealId: 7), backend);
+      final l = lookupL(_en);
+
+      await tester.enterText(find.byType(TextField), 'ZZZZZZZZ');
+      await tester.tap(find.widgetWithText(AppButton, l.pickupConfirmAction));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l.codeLockedTitle), findsWidgets);
+      expect(
+        find.text(
+          l.codeLockedBody(LocaleFormats.time(_en, lockedUntil.toLocal())),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(CodeCountdown, skipOffstage: false), findsOneWidget);
+      expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+    });
+
+    testWidgets('recipient not set says only the sender can fix it', (
+      tester,
+    ) async {
+      final backend =
+          _baseBackend(
+            _deal(sender: false, status: 'pickup_ready', canSubmitPickup: true),
+          )..on(
+            'POST',
+            '/api/deals/7/handover/pickup',
+            const FakeResponse(409, {
+              'code': 'recipient_not_set',
+              'detail': 'No recipient recorded yet.',
+            }),
+          );
+      await _pump(tester, const PickupScreen(dealId: 7), backend);
+      final l = lookupL(_en);
+
+      await tester.enterText(find.byType(TextField), 'ABCD1234');
+      await tester.tap(find.widgetWithText(AppButton, l.pickupConfirmAction));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l.recipientRequiredTravelerBody), findsOneWidget);
+      expect(
+        l.recipientRequiredTravelerBody,
+        'Only the sender can fix this: they must add the recipient first.',
+      );
+    });
+
+    testWidgets('Having a problem? offers refusal and reporting', (
+      tester,
+    ) async {
+      final backend = _baseBackend(
+        _deal(sender: false, status: 'pickup_ready', canSubmitPickup: true),
+        problemKinds: const ['pickup_refused', 'parcel_damaged'],
+      );
+      await _pump(tester, const PickupScreen(dealId: 7), backend);
+      final l = lookupL(_en);
+
+      await tester.tap(find.widgetWithText(AppButton, l.dealHavingProblem));
+      await tester.pumpAndSettle();
+      expect(find.text(l.problemRefuseAction), findsOneWidget);
+      expect(find.text(l.problemReportAction), findsOneWidget);
+
+      await tester.tap(find.text(l.problemReportAction));
+      await tester.pumpAndSettle();
+      expect(find.text(l.problemSheetTitle), findsOneWidget);
+    });
+  });
+
+  group('delivery, traveller', () {
+    testWidgets('the safety lock names the server time and re-reads at zero', (
+      tester,
+    ) async {
+      final availableAt = DateTime.now().toUtc().add(
+        const Duration(minutes: 24),
+      );
+      final backend = _baseBackend(
+        _deal(
+          sender: false,
+          status: 'picked_up',
+          pickupConfirmed: true,
+          pickupConfirmedAt: '2026-12-17T10:00:00Z',
+          inBuffer: true,
+          deliveryCodeAvailableAt: availableAt.toIso8601String(),
+        ),
+      );
+      await _pump(tester, const DeliveryScreen(dealId: 7), backend);
+      final l = lookupL(_en);
+
+      expect(
+        find.text(
+          l.dealDeliveryConfirmationOpensAt(
+            LocaleFormats.time(_en, availableAt.toLocal()),
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(LockedCodePanel), findsOneWidget);
+      expect(find.byType(CodeCountdown), findsOneWidget);
+      expect(find.text(l.deliverySafetyWaitingTravelerBody), findsOneWidget);
+      expect(find.byType(CodeEntryField), findsNothing);
+      expect(
+        find.widgetWithText(AppButton, l.deliveryConfirmAction),
+        findsNothing,
+      );
+      expect(
+        find.widgetWithText(AppButton, l.deliveryCodeReveal),
+        findsNothing,
+      );
+    });
+
+    testWidgets('an elapsed countdown asks the server instead of unlocking', (
+      tester,
+    ) async {
+      final past = DateTime.now()
+          .toUtc()
+          .subtract(const Duration(minutes: 1))
+          .toIso8601String();
+      var calls = 0;
+      final backend = discoveryBackend()
+        ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+        ..on('GET', '/api/deals/7/problems', FakeResponse(200, _problems()))
+        ..handle('GET', '/api/deals/7', (_) {
+          calls++;
+          return FakeResponse(
+            200,
+            calls == 1
+                ? _deal(
+                    sender: false,
+                    status: 'picked_up',
+                    pickupConfirmed: true,
+                    inBuffer: true,
+                    deliveryCodeAvailableAt: past,
+                  )
+                : _deal(
+                    sender: false,
+                    status: 'delivery_ready',
+                    pickupConfirmed: true,
+                    canSubmitDelivery: true,
+                    deliveryCodeAvailableAt: past,
+                  ),
+          );
+        });
+      await _pump(tester, const DeliveryScreen(dealId: 7), backend);
+      final l = lookupL(_en);
+
+      expect(calls, greaterThanOrEqualTo(2));
+      expect(
+        find.widgetWithText(AppButton, l.deliveryConfirmAction),
+        findsOneWidget,
+      );
+      expect(find.byType(LockedCodePanel), findsNothing);
+    });
+
+    testWidgets('shows the code entry, instruction and problem access', (
+      tester,
+    ) async {
+      final backend = _baseBackend(
+        _deal(
+          sender: false,
+          status: 'delivery_ready',
+          pickupConfirmed: true,
+          pickupConfirmedAt: '2026-12-17T10:00:00Z',
+          canSubmitDelivery: true,
+        ),
+        problemKinds: const ['recipient_unavailable'],
+      );
+      await _pump(tester, const DeliveryScreen(dealId: 7), backend);
+      final l = lookupL(_en);
+
+      expect(find.text('Confirm delivery'), findsWidgets);
+      expect(
+        find.text(
+          'Hand the parcel to the recipient, then ask them for their delivery code.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(CodeEntryField), findsOneWidget);
+      expect(find.text(l.deliveryCodeTravelerNever), findsOneWidget);
+      expect(
+        find.widgetWithText(AppButton, l.deliveryConfirmAction),
+        findsOneWidget,
+      );
+      expect(
+        find.widgetWithText(AppButton, l.dealHavingProblem),
+        findsOneWidget,
+      );
+      expect(
+        find.widgetWithText(AppButton, l.deliveryCodeReveal),
+        findsNothing,
+      );
+      expect(find.byType(CodeDisplay), findsNothing);
+
+      await tester.tap(find.widgetWithText(AppButton, l.dealHavingProblem));
+      await tester.pumpAndSettle();
+      expect(find.text(l.problemReportAction), findsOneWidget);
+      expect(find.text(l.problemRefuseAction), findsNothing);
+    });
+
+    testWidgets('confirming the recipient code shows the success state', (
+      tester,
+    ) async {
+      final endsAt = DateTime.now().toUtc().add(const Duration(hours: 47));
+      var delivered = false;
+      final backend = discoveryBackend()
+        ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+        ..on('GET', '/api/deals/7/problems', FakeResponse(200, _problems()))
+        ..handle(
+          'GET',
+          '/api/deals/7',
+          (_) => FakeResponse(
+            200,
+            _deal(
+              sender: false,
+              status: delivered ? 'protection_window' : 'delivery_ready',
+              pickupConfirmed: true,
+              pickupConfirmedAt: '2026-12-17T10:00:00Z',
+              deliveryConfirmed: delivered,
+              canSubmitDelivery: !delivered,
+              protectionEndsAt: delivered ? endsAt.toIso8601String() : null,
+              canRate: delivered,
+            ),
+          ),
+        )
+        ..handle('POST', '/api/deals/7/handover/delivery', (request) {
+          expect(request.body, {'code': 'ABCD1234'});
+          delivered = true;
+          return const FakeResponse(200, {
+            'deal_id': 7,
+            'kind': 'delivery',
+            'status': 'protection_window',
+            'changed': true,
+          });
+        });
+      await _pump(tester, const DeliveryScreen(dealId: 7), backend);
+      final l = lookupL(_en);
+
+      await tester.enterText(find.byType(TextField), 'ABCD1234');
+      await tester.tap(find.widgetWithText(AppButton, l.deliveryConfirmAction));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l.deliveryConfirmedTitle), findsWidgets);
+      expect(find.text(l.deliveryConfirmedBody), findsOneWidget);
+      expect(find.byType(CodeEntryField), findsNothing);
+      expect(find.text(l.nextActionRate), findsOneWidget);
+      expect(backend.to('GET', '/api/deals/7').length, greaterThanOrEqualTo(2));
+    });
+  });
+
+  group('delivery, sender', () {
+    testWidgets('the recipient gets the code and the sender may reveal it', (
+      tester,
+    ) async {
+      final backend =
+          _baseBackend(
+            _deal(
+              sender: true,
+              status: 'delivery_ready',
+              pickupConfirmed: true,
+              pickupConfirmedAt: '2026-12-17T10:00:00Z',
+              canRevealDelivery: true,
+            ),
+          )..on(
+            'GET',
+            '/api/deals/7/handover/delivery-code',
+            FakeResponse(200, {
+              'code': 'WXYZ5678',
+              'formatted': 'WXYZ-5678',
+              'kind': 'delivery',
+              'available_at': null,
+              'rotation': 1,
+            }),
+          );
+      await _pump(tester, const DeliveryScreen(dealId: 7), backend);
+      final l = lookupL(_en);
+
+      expect(find.text(l.deliverySenderTitle), findsOneWidget);
+      expect(find.text(l.deliverySenderExplainer), findsOneWidget);
+      expect(find.text(l.deliveryCodeSenderWarning), findsOneWidget);
+      expect(
+        find.text(l.deliveryCodeSentToRecipient('recipient@example.invalid')),
+        findsOneWidget,
+      );
+      expect(
+        find.widgetWithText(AppButton, l.deliveryCodeReveal),
+        findsOneWidget,
+      );
+      expect(find.byType(CodeDisplay), findsNothing);
+
+      await tester.ensureVisible(
+        find.widgetWithText(AppButton, l.deliveryCodeReveal),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(AppButton, l.deliveryCodeReveal));
+      await tester.pumpAndSettle();
+
+      expect(
+        backend.to('GET', '/api/deals/7/handover/delivery-code'),
+        hasLength(1),
+      );
+      expect(find.byType(CodeDisplay), findsOneWidget);
+      expect(
+        tester.widget<CodeDisplay>(find.byType(CodeDisplay)).formatted,
+        'WXYZ-5678',
+      );
+    });
+
+    testWidgets('success gives the sender View delivery, not a trip return', (
+      tester,
+    ) async {
+      final endsAt = DateTime.now().toUtc().add(const Duration(hours: 47));
+      final backend = _baseBackend(
+        _deal(
+          sender: true,
+          status: 'protection_window',
+          pickupConfirmed: true,
+          deliveryConfirmed: true,
+          protectionEndsAt: endsAt.toIso8601String(),
+        ),
+      );
+      await _pump(tester, const DeliveryScreen(dealId: 7), backend);
+      final l = lookupL(_en);
+
+      expect(find.text(l.deliveryConfirmedTitle), findsOneWidget);
+      expect(find.text(l.deliveryConfirmedBody), findsOneWidget);
+      expect(
+        find.widgetWithText(AppButton, l.handoverViewDeliveryAction),
+        findsOneWidget,
+      );
+      expect(
+        find.widgetWithText(AppButton, l.handoverBackToTripAction),
+        findsNothing,
+      );
+      expect(find.text(l.moneyTotalYouReceive), findsNothing);
+    });
+  });
+
+  group('delivery success money and review', () {
+    testWidgets('shows earnings and protection wording, never paid now', (
+      tester,
+    ) async {
+      final endsAt = DateTime.now().toUtc().add(const Duration(hours: 47));
+      final backend = _baseBackend(
+        _deal(
+          sender: false,
+          status: 'protection_window',
+          pickupConfirmed: true,
+          pickupConfirmedAt: '2026-12-17T10:00:00Z',
+          deliveryConfirmed: true,
+          protectionEndsAt: endsAt.toIso8601String(),
+          canRate: true,
+          travelerTotalMinor: 3000,
+        ),
+      );
+      await _pump(tester, const DeliveryScreen(dealId: 7), backend);
+      final l = lookupL(_en);
+
+      expect(find.text(l.deliveryConfirmedTitle), findsOneWidget);
+      expect(find.text('The parcel is with its recipient.'), findsOneWidget);
+      expect(find.text(l.moneyTotalYouReceive), findsOneWidget);
+      expect(find.text(Money.eurCents(3000).format(_en)), findsWidgets);
+      expect(
+        find.text(
+          l.deliveryPayoutAfterProtection(
+            LocaleFormats.dateTime(_en, endsAt.toLocal()),
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(
+          'Paid out after the 48-hour protection period, if no dispute is opened',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.widgetWithText(AppButton, l.handoverBackToTripAction),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(AppButton, l.nextActionRate), findsOneWidget);
+      expect(find.text(l.ratingTitle), findsNothing);
+      await tester.drag(_verticalScroll.first, const Offset(0, -800));
+      await tester.pumpAndSettle();
+      expect(find.text(l.protectionTitle), findsWidgets);
+    });
+
+    testWidgets('review link appears only when the server allows it', (
+      tester,
+    ) async {
+      final endsAt = DateTime.now().toUtc().add(const Duration(hours: 47));
+      final backend = _baseBackend(
+        _deal(
+          sender: false,
+          status: 'protection_window',
+          pickupConfirmed: true,
+          deliveryConfirmed: true,
+          protectionEndsAt: endsAt.toIso8601String(),
+          canRate: false,
+        ),
+      );
+      await _pump(tester, const DeliveryScreen(dealId: 7), backend);
+      final l = lookupL(_en);
+
+      expect(
+        find.widgetWithText(AppButton, l.handoverBackToTripAction),
+        findsOneWidget,
+      );
+      expect(find.text(l.nextActionRate), findsNothing);
+    });
+  });
+
+  group('handover from the trip dashboard', () {
+    testWidgets(
+      'Back to my trip pops to the same dashboard, refreshes it and keeps '
+      'the scroll position',
+      (tester) async {
+        var pickedUp = false;
+        final backend = discoveryBackend()
+          ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+          ..on('GET', '/api/journeys/501', FakeResponse(200, _journey()))
+          ..on(
+            'GET',
+            '/api/journeys/501/progress',
+            const FakeResponse(200, {
+              'journey_id': 501,
+              'status': 'active',
+              'legs': <Object>[],
+            }),
+          )
+          ..on(
+            'GET',
+            '/api/journeys/501/schedule-changes',
+            const FakeResponse(200, {'results': <Object>[]}),
+          )
+          ..on('GET', '/api/deals/7/problems', FakeResponse(200, _problems()))
+          ..handle('GET', '/api/deals', (request) {
+            if (request.query['scope'] == 'history') {
+              return const FakeResponse(200, <Object>[]);
+            }
+            return FakeResponse(200, [
+              for (var i = 0; i < 5; i++)
+                if (i == 4)
+                  _summaryDeal(pickedUp: pickedUp)
+                else
+                  {
+                    ..._summaryDeal(pickedUp: false),
+                    'id': 100 + i,
+                    'status': 'completed',
+                    'pickup_confirmed_at': '2026-12-10T10:00:00Z',
+                    'delivery_confirmed_at': '2026-12-10T12:00:00Z',
+                    'parcel': {
+                      'title': 'Extra parcel $i',
+                      'category': 'other',
+                      'weight_kg': 1.0,
+                    },
+                    'attention': {
+                      'can_reveal_pickup_code': false,
+                      'can_submit_pickup_code': false,
+                      'can_reveal_delivery_code': false,
+                      'can_submit_delivery_code': false,
+                      'can_rate': false,
+                    },
+                  },
+            ]);
+          })
+          ..handle(
+            'GET',
+            '/api/deals/7',
+            (_) => FakeResponse(
+              200,
+              _deal(
+                sender: false,
+                status: pickedUp ? 'picked_up' : 'pickup_ready',
+                pickupConfirmed: pickedUp,
+                canSubmitPickup: !pickedUp,
+              ),
+            ),
+          )
+          ..handle('POST', '/api/deals/7/handover/pickup', (_) {
+            pickedUp = true;
+            return const FakeResponse(200, {
+              'deal_id': 7,
+              'kind': 'pickup',
+              'status': 'picked_up',
+              'changed': true,
+            });
+          });
+        await _pumpRoutes(
+          tester,
+          const _StartTrip(),
+          backend,
+          device: _phone,
+          routes: [
+            GoRoute(
+              path: '/journeys/:id',
+              name: Routes.journeyDetail,
+              builder: (_, state) => JourneyDetailScreen(
+                journeyId: int.parse(state.pathParameters['id']!),
+              ),
+            ),
+            GoRoute(
+              path: '/deals/:id/pickup',
+              name: Routes.dealPickup,
+              builder: (_, state) =>
+                  PickupScreen(dealId: int.parse(state.pathParameters['id']!)),
+            ),
+          ],
+        );
+        final l = lookupL(_en);
+
+        await tester.tap(find.text('start-trip'));
+        await tester.pumpAndSettle();
+        expect(find.byType(JourneyDetailScreen), findsOneWidget);
+        expect(
+          find.text(l.tripGroupHeader(l.tripGroupToCollect, 1)),
+          findsOneWidget,
+        );
+
+        final action = find.widgetWithText(
+          AppButton,
+          l.nextActionConfirmCollection,
+        );
+        await tester.scrollUntilVisible(
+          action,
+          200,
+          scrollable: _verticalScroll.first,
+        );
+        await tester.ensureVisible(action);
+        await tester.pumpAndSettle();
+        final offsetBefore = tester
+            .state<ScrollableState>(_verticalScroll.first)
+            .position
+            .pixels;
+        expect(offsetBefore, greaterThan(0));
+
+        await tester.tap(action);
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), 'ABCD1234');
+        await tester.tap(find.widgetWithText(AppButton, l.pickupConfirmAction));
+        await tester.pumpAndSettle();
+        expect(find.byType(PickupScreen), findsOneWidget);
+        final journeyCalls = backend.to('GET', '/api/journeys/501').length;
+        final dealsCalls = backend.to('GET', '/api/deals').length;
+
+        await tester.tap(
+          find.widgetWithText(AppButton, l.handoverBackToTripAction),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(PickupScreen), findsNothing);
+        expect(find.byType(JourneyDetailScreen), findsOneWidget);
+        expect(
+          find.byType(JourneyDetailScreen, skipOffstage: false),
+          findsOneWidget,
+        );
+        expect(
+          backend.to('GET', '/api/journeys/501').length,
+          greaterThan(journeyCalls),
+        );
+        expect(backend.to('GET', '/api/deals').length, greaterThan(dealsCalls));
+        expect(
+          tester.state<ScrollableState>(_verticalScroll.first).position.pixels,
+          closeTo(offsetBefore, 0.5),
+        );
+        await tester.drag(_verticalScroll.first, const Offset(0, 3000));
+        await tester.pumpAndSettle();
+        expect(
+          find.text(l.tripGroupHeader(l.tripGroupInCare, 1)),
+          findsOneWidget,
+        );
+        expect(
+          find.text(l.tripGroupHeader(l.tripGroupToCollect, 1)),
+          findsNothing,
+        );
+      },
+    );
+  });
+
+  group('360 x 760, 1.3x text, English and Arabic', () {
+    for (final locale in const [Locale('en'), Locale('ar')]) {
+      testWidgets('handover screens fit in ${locale.languageCode}', (
+        tester,
+      ) async {
+        final l = lookupL(locale);
+        final rtl = locale.languageCode == 'ar';
+
+        await _pump(
+          tester,
+          const PickupScreen(dealId: 7),
+          _baseBackend(
+            _deal(sender: true, status: 'pickup_ready', canRevealPickup: true),
+          ),
+          locale: locale,
+          device: _large,
+        );
+        expect(
+          Directionality.of(tester.element(find.byType(PickupScreen))),
+          rtl ? TextDirection.rtl : TextDirection.ltr,
+        );
+        expect(find.text(l.pickupSenderTitle), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.drag(_verticalScroll.first, const Offset(0, -400));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+
+        await _pump(
+          tester,
+          const PickupScreen(dealId: 7),
+          _baseBackend(
+            _deal(sender: false, status: 'pickup_ready', canSubmitPickup: true),
+            problemKinds: const ['pickup_refused'],
+          ),
+          locale: locale,
+          device: _large,
+        );
+        expect(tester.takeException(), isNull);
+        await tester.drag(_verticalScroll.first, const Offset(0, -400));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+
+        await _pump(
+          tester,
+          const DeliveryScreen(dealId: 7),
+          _baseBackend(
+            _deal(
+              sender: false,
+              status: 'delivery_ready',
+              pickupConfirmed: true,
+              canSubmitDelivery: true,
+            ),
+            problemKinds: const ['recipient_unavailable'],
+          ),
+          locale: locale,
+          device: _large,
+        );
+        expect(tester.takeException(), isNull);
+        await tester.drag(_verticalScroll.first, const Offset(0, -500));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+
+        final endsAt = DateTime.now().toUtc().add(const Duration(hours: 47));
+        await _pump(
+          tester,
+          const DeliveryScreen(dealId: 7),
+          _baseBackend(
+            _deal(
+              sender: false,
+              status: 'protection_window',
+              pickupConfirmed: true,
+              deliveryConfirmed: true,
+              protectionEndsAt: endsAt.toIso8601String(),
+              canRate: true,
+            ),
+          ),
+          locale: locale,
+          device: _large,
+        );
+        expect(tester.takeException(), isNull);
+        await tester.drag(_verticalScroll.first, const Offset(0, -900));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+    }
+  });
+
+  group('screenshots', () {
+    testWidgets('pickup and delivery handover screens', (tester) async {
+      for (final locale in const [Locale('en'), Locale('ar')]) {
+        final boundary = GlobalKey();
+        await _pump(
+          tester,
+          const PickupScreen(dealId: 7),
+          _baseBackend(
+            _deal(sender: false, status: 'pickup_ready', canSubmitPickup: true),
+            problemKinds: const ['pickup_refused', 'parcel_damaged'],
+          ),
+          locale: locale,
+          device: _phone,
+          captureBoundary: boundary,
+        );
+        expect(tester.takeException(), isNull);
+        await saveUxScreenshot(
+          tester,
+          boundary,
+          'pickup-traveler-${locale.languageCode}',
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      }
+
+      final senderBoundary = GlobalKey();
+      await _pump(
+        tester,
+        const PickupScreen(dealId: 7),
+        _baseBackend(
+          _deal(sender: true, status: 'pickup_ready', canRevealPickup: true),
+        ),
+        device: _phone,
+        captureBoundary: senderBoundary,
+      );
+      expect(tester.takeException(), isNull);
+      await saveUxScreenshot(tester, senderBoundary, 'pickup-sender-en');
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+
+      final collectedBoundary = GlobalKey();
+      final availableAt = DateTime.now().toUtc().add(
+        const Duration(minutes: 30),
+      );
+      await _pump(
+        tester,
+        const PickupScreen(dealId: 7),
+        _baseBackend(
+          _deal(
+            sender: false,
+            status: 'picked_up',
+            pickupConfirmed: true,
+            deliveryCodeAvailableAt: availableAt.toIso8601String(),
+          ),
+        ),
+        device: _phone,
+        captureBoundary: collectedBoundary,
+      );
+      expect(tester.takeException(), isNull);
+      await saveUxScreenshot(tester, collectedBoundary, 'collected-en');
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+
+      final deliveryBoundary = GlobalKey();
+      await _pump(
+        tester,
+        const DeliveryScreen(dealId: 7),
+        _baseBackend(
+          _deal(
+            sender: false,
+            status: 'delivery_ready',
+            pickupConfirmed: true,
+            canSubmitDelivery: true,
+          ),
+          problemKinds: const ['recipient_unavailable'],
+        ),
+        locale: const Locale('ar'),
+        device: _phone,
+        captureBoundary: deliveryBoundary,
+      );
+      expect(tester.takeException(), isNull);
+      await saveUxScreenshot(tester, deliveryBoundary, 'delivery-traveler-ar');
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+
+      final deliveredBoundary = GlobalKey();
+      final endsAt = DateTime.now().toUtc().add(const Duration(hours: 47));
+      await _pump(
+        tester,
+        const DeliveryScreen(dealId: 7),
+        _baseBackend(
+          _deal(
+            sender: false,
+            status: 'protection_window',
+            pickupConfirmed: true,
+            deliveryConfirmed: true,
+            protectionEndsAt: endsAt.toIso8601String(),
+            canRate: true,
+          ),
+        ),
+        device: _phone,
+        captureBoundary: deliveredBoundary,
+      );
+      expect(tester.takeException(), isNull);
+      await saveUxScreenshot(tester, deliveredBoundary, 'delivered-en');
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+  });
+}

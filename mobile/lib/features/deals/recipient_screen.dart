@@ -45,17 +45,9 @@ import '../../domain/deal.dart';
 import '../../l10n/app_localizations.dart';
 
 class RecipientScreen extends ConsumerStatefulWidget {
-  const RecipientScreen({
-    required this.dealId,
-    this.returnToDeal = false,
-    super.key,
-  });
+  const RecipientScreen({required this.dealId, super.key});
 
   final int dealId;
-
-  /// Reached from a settled payment: saving lands on the delivery screen
-  /// rather than the stale payment result or wherever the payment opened from.
-  final bool returnToDeal;
 
   @override
   ConsumerState<RecipientScreen> createState() => _RecipientScreenState();
@@ -149,23 +141,22 @@ class _RecipientScreenState extends ConsumerState<RecipientScreen> {
       if (!mounted) return;
       refreshVolatileState(ref);
       AppSnack.success(context, l.recipientSaved);
-      if (widget.returnToDeal) {
-        final matches =
-            GoRouter.maybeOf(
-              context,
-            )?.routerDelegate.currentConfiguration.matches ??
-            const <RouteMatchBase>[];
-        final below = matches.length >= 2 ? matches[matches.length - 2] : null;
-        if (below?.matchedLocation == '/deals/${widget.dealId}') {
-          context.pop();
-        } else {
-          context.pushReplacementNamed(
-            Routes.deal,
-            pathParameters: {'id': '${widget.dealId}'},
-          );
-        }
-      } else {
+      // Saving returns to the delivery screen, which re-reads the deal and
+      // shows the next step. A caller that pushed the form from elsewhere
+      // lands there too rather than back on a stale page.
+      final matches =
+          GoRouter.maybeOf(
+            context,
+          )?.routerDelegate.currentConfiguration.matches ??
+          const <RouteMatchBase>[];
+      final below = matches.length >= 2 ? matches[matches.length - 2] : null;
+      if (below?.matchedLocation == '/deals/${widget.dealId}') {
         context.pop();
+      } else {
+        context.pushReplacementNamed(
+          Routes.deal,
+          pathParameters: {'id': '${widget.dealId}'},
+        );
       }
     } on ApiException catch (error) {
       if (!mounted) return;

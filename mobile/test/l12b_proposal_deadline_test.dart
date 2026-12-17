@@ -14,6 +14,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/core/api/error_codes.dart';
+import 'package:shiptrip/core/money/money.dart';
 import 'package:shiptrip/core/live/live_updates.dart';
 import 'package:shiptrip/core/push/push_coordinator.dart';
 import 'package:shiptrip/app/router.dart';
@@ -117,6 +118,9 @@ Future<void> _pump(
 );
 
 L _l(WidgetTester tester) => L.of(tester.element(find.byType(Scaffold).first));
+
+String _acceptLabel(L l) =>
+    l.offerAcceptEarn(Money.eurCents(3000).format(const Locale('en')));
 
 Map<String, dynamic> _row(
   int id,
@@ -296,7 +300,10 @@ void main() {
       );
       await _pump(tester, const NegotiationScreen(matchId: 77), backend);
       expect(find.textContaining('Answer by'), findsOneWidget);
-      expect(find.text('Accept'), findsOneWidget);
+      expect(
+        find.text(_acceptLabel(lookupL(const Locale('en')))),
+        findsOneWidget,
+      );
     });
 
     testWidgets('in the last hour it is a countdown in minutes', (
@@ -335,7 +342,10 @@ void main() {
       await _pump(tester, const NegotiationScreen(matchId: 77), backend);
       expect(find.textContaining('Answer by'), findsNothing);
       expect(find.textContaining('Answer within'), findsNothing);
-      expect(find.text('Accept'), findsOneWidget);
+      expect(
+        find.text(_acceptLabel(lookupL(const Locale('en')))),
+        findsOneWidget,
+      );
     });
 
     testWidgets('the countdown ticks, and at zero the screen re-reads', (
@@ -383,17 +393,18 @@ void main() {
       );
       await _pump(tester, const NegotiationScreen(matchId: 77), backend);
 
-      expect(find.text('This proposal expired'), findsOneWidget);
+      final l = lookupL(const Locale('en'));
+      expect(find.text(l.offerExpiredTitle), findsOneWidget);
       expect(find.textContaining('Nothing extra was charged'), findsOne);
       expect(
         find.textContaining('Expired '),
         findsNothing,
         reason: 'the notice says it; no second line for the deadline',
       );
-      expect(find.text('Accept'), findsNothing);
-      expect(find.text('Decline'), findsNothing);
+      expect(find.text(_acceptLabel(l)), findsNothing);
+      expect(find.text(l.offerDecline), findsNothing);
 
-      await tester.tap(find.text('Ask another traveler'));
+      await tester.tap(find.text(l.offerExpiredActionSender));
       await tester.pumpAndSettle();
       expect(find.textContaining('at request-discovery {id: 12}'), findsOne);
     });
@@ -410,7 +421,8 @@ void main() {
       );
       await _pump(tester, const NegotiationScreen(matchId: 77), backend);
 
-      expect(find.text('This proposal expired'), findsOneWidget);
+      final l = lookupL(const Locale('en'));
+      expect(find.text(l.offerExpiredTitle), findsOneWidget);
       expect(find.textContaining('Other parcels may fit'), findsOneWidget);
       await tester.tap(find.text('Browse parcels'));
       await tester.pumpAndSettle();
@@ -449,7 +461,10 @@ void main() {
       await tester.tap(find.text('Decline').last);
       await tester.pumpAndSettle();
 
-      expect(find.text('This proposal expired'), findsOneWidget);
+      expect(
+        find.text(lookupL(const Locale('en')).offerExpiredTitle),
+        findsOneWidget,
+      );
       expect(find.text('Browse parcels'), findsOneWidget);
       expect(find.text('This proposal has expired.'), findsNothing);
     });

@@ -2394,20 +2394,8 @@ abstract class L {
   /// No description provided for @offerWithdraw.
   ///
   /// In en, this message translates to:
-  /// **'Withdraw'**
+  /// **'Withdraw request'**
   String get offerWithdraw;
-
-  /// No description provided for @offerAwaitingTraveler.
-  ///
-  /// In en, this message translates to:
-  /// **'Waiting for the traveler'**
-  String get offerAwaitingTraveler;
-
-  /// No description provided for @offerAwaitingSender.
-  ///
-  /// In en, this message translates to:
-  /// **'Waiting for the sender'**
-  String get offerAwaitingSender;
 
   /// No description provided for @offerAwaitingYou.
   ///
@@ -2448,19 +2436,19 @@ abstract class L {
   /// No description provided for @offerDeclineConfirmTitle.
   ///
   /// In en, this message translates to:
-  /// **'Decline this offer?'**
+  /// **'Decline this request?'**
   String get offerDeclineConfirmTitle;
 
   /// No description provided for @offerDeclineConfirmBody.
   ///
   /// In en, this message translates to:
-  /// **'The other side will be told. This parcel and this trip can\'t be matched again.'**
+  /// **'The other side will be told. This parcel closes for this trip.'**
   String get offerDeclineConfirmBody;
 
   /// No description provided for @offerAcceptTravelerBody.
   ///
   /// In en, this message translates to:
-  /// **'Space on your journey is reserved as soon as you accept.'**
+  /// **'The parcel is paid. You will meet the sender to collect it.'**
   String get offerAcceptTravelerBody;
 
   /// No description provided for @offerAcceptTravelerConfirmTitle.
@@ -2754,13 +2742,13 @@ abstract class L {
   /// No description provided for @recipientTitle.
   ///
   /// In en, this message translates to:
-  /// **'Who\'s receiving this?'**
+  /// **'Who receives the parcel?'**
   String get recipientTitle;
 
   /// No description provided for @recipientExplainer.
   ///
   /// In en, this message translates to:
-  /// **'We email the delivery code to the recipient. The traveler can only complete the delivery if the recipient gives them that code.'**
+  /// **'Wassla emails this person the delivery code, so they can confirm the parcel arrived.'**
   String get recipientExplainer;
 
   /// No description provided for @recipientName.
@@ -2844,7 +2832,7 @@ abstract class L {
   /// No description provided for @pickupSenderTitle.
   ///
   /// In en, this message translates to:
-  /// **'Pickup code'**
+  /// **'Hand over your parcel'**
   String get pickupSenderTitle;
 
   /// No description provided for @pickupSenderExplainer.
@@ -2868,7 +2856,7 @@ abstract class L {
   /// No description provided for @pickupTravelerTitle.
   ///
   /// In en, this message translates to:
-  /// **'Confirm pickup'**
+  /// **'Confirm collection'**
   String get pickupTravelerTitle;
 
   /// No description provided for @pickupTravelerExplainer.
@@ -2886,7 +2874,7 @@ abstract class L {
   /// No description provided for @pickupConfirmAction.
   ///
   /// In en, this message translates to:
-  /// **'Confirm pickup'**
+  /// **'Confirm collection'**
   String get pickupConfirmAction;
 
   /// No description provided for @pickupConfirmedTitle.
@@ -2928,7 +2916,7 @@ abstract class L {
   /// No description provided for @deliveryTravelerExplainer.
   ///
   /// In en, this message translates to:
-  /// **'Ask the recipient for the code that was emailed to them.'**
+  /// **'Hand the parcel to the recipient, then ask them for their delivery code.'**
   String get deliveryTravelerExplainer;
 
   /// No description provided for @deliveryCodeLabel.
@@ -2966,12 +2954,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Delivery code'**
   String get deliverySenderTitle;
-
-  /// No description provided for @deliveryCodeLockedTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Available in {countdown}'**
-  String deliveryCodeLockedTitle(String countdown);
 
   /// No description provided for @deliveryCodeLockedBody.
   ///
@@ -3012,7 +2994,7 @@ abstract class L {
   /// No description provided for @deliveryCodeSenderWarning.
   ///
   /// In en, this message translates to:
-  /// **'The recipient gives this to the traveler at the door. Only share it with the recipient.'**
+  /// **'Never give this code to the traveler before the parcel is in the recipient\'s hands. The recipient gives it to them at the door.'**
   String get deliveryCodeSenderWarning;
 
   /// No description provided for @deliveryCodeTravelerNever.
@@ -3030,7 +3012,7 @@ abstract class L {
   /// No description provided for @codeIncorrect.
   ///
   /// In en, this message translates to:
-  /// **'That code isn\'t right'**
+  /// **'That code isn\'t right. Check it and try again.'**
   String get codeIncorrect;
 
   /// No description provided for @codeLockedTitle.
@@ -3042,7 +3024,7 @@ abstract class L {
   /// No description provided for @codeLockedBody.
   ///
   /// In en, this message translates to:
-  /// **'Try again {when}. If you\'re stuck, ask for a new code.'**
+  /// **'Try again {when}. If you\'re stuck, ask the sender to issue a new code.'**
   String codeLockedBody(String when);
 
   /// No description provided for @codeRotate.
@@ -3072,7 +3054,7 @@ abstract class L {
   /// No description provided for @codeNotAvailableYet.
   ///
   /// In en, this message translates to:
-  /// **'This code isn\'t available yet'**
+  /// **'This code isn\'t available yet. Wait for the safety period to end, then try again.'**
   String get codeNotAvailableYet;
 
   /// No description provided for @codeCopyForReading.
@@ -5283,24 +5265,6 @@ abstract class L {
   /// **'Pickup'**
   String get pickupTitle;
 
-  /// Section header shown once pickup is confirmed.
-  ///
-  /// In en, this message translates to:
-  /// **'What happens next'**
-  String get pickupNextTitle;
-
-  /// Sender copy after pickup is confirmed.
-  ///
-  /// In en, this message translates to:
-  /// **'The delivery code is now available to your recipient. Only they can pass it to the traveler.'**
-  String get pickupConfirmedSenderNext;
-
-  /// Traveller copy after pickup is confirmed. States the invariant plainly.
-  ///
-  /// In en, this message translates to:
-  /// **'Carry the parcel to the recipient. They read you the delivery code at the door — you are never shown it yourself.'**
-  String get pickupConfirmedTravelerNext;
-
   /// No description provided for @deliverySafetyWaitingTitle.
   ///
   /// In en, this message translates to:
@@ -5319,40 +5283,34 @@ abstract class L {
   /// **'Pickup is confirmed. Continue to the recipient. After the safety period, ask them for the delivery code — Wassla never shows it to you.'**
   String get deliverySafetyWaitingTravelerBody;
 
-  /// Action that moves from the pickup screen to the delivery screen.
-  ///
-  /// In en, this message translates to:
-  /// **'Go to delivery'**
-  String get pickupGoToDeliveryAction;
-
   /// Shown when the server refuses a pickup code with deal_not_funded.
   ///
   /// In en, this message translates to:
-  /// **'This delivery isn\'t funded yet, so there\'s no pickup code to show.'**
+  /// **'Payment for this delivery isn\'t confirmed yet. Try again once it is.'**
   String get pickupNotFundedBody;
 
   /// Shown when the server refuses a pickup submission with deal_not_pickup_ready.
   ///
   /// In en, this message translates to:
-  /// **'This delivery isn\'t ready for pickup yet.'**
+  /// **'This delivery isn\'t ready for pickup yet. Try again at pickup time.'**
   String get pickupNotReadyBody;
 
   /// Shown when the server refuses with pickup_already_confirmed.
   ///
   /// In en, this message translates to:
-  /// **'Pickup is already confirmed on this delivery.'**
+  /// **'Pickup is already confirmed on this delivery. The latest state is shown below.'**
   String get pickupAlreadyConfirmedBody;
 
   /// Traveller-facing form of recipient_not_set and recipient_required. Never blames the traveller.
   ///
   /// In en, this message translates to:
-  /// **'The sender hasn\'t added the recipient yet. You can enter the pickup code once they do.'**
+  /// **'Only the sender can fix this: they must add the recipient first.'**
   String get recipientRequiredTravelerBody;
 
   /// Shown when handover_code_invalid carries requires_new_code.
   ///
   /// In en, this message translates to:
-  /// **'This code can\'t be used again. A new one has to be issued before you can confirm.'**
+  /// **'This code can\'t be used again. Ask the sender to issue a new one, then try again.'**
   String get codeRequiresNewCodeBody;
 
   /// Shown when handover_rate_limited carries retry_after_seconds.
@@ -5382,20 +5340,14 @@ abstract class L {
   /// Shown when the server refuses with delivery_code_buffer_open.
   ///
   /// In en, this message translates to:
-  /// **'The delivery code is still locked. It unlocks 30 minutes after pickup.'**
+  /// **'The delivery code is still locked. Wait for the safety period to end, then try again.'**
   String get deliveryCodeBufferOpenBody;
 
   /// Shown when a delivery-code rotation is refused with deal_not_in_carriage.
   ///
   /// In en, this message translates to:
-  /// **'This delivery isn\'t in transit, so a new code can\'t be issued.'**
+  /// **'This delivery isn\'t in transit, so a new code can\'t be issued. Try again once the parcel has been collected.'**
   String get deliveryNotInCarriageBody;
-
-  /// Traveller copy immediately after a delivery is confirmed.
-  ///
-  /// In en, this message translates to:
-  /// **'The protection window has started. Your payout is released once it closes — nothing is paid out before then.'**
-  String get deliveryConfirmedTravelerNext;
 
   /// Title of the delivery screen before the code exists.
   ///
@@ -5412,7 +5364,7 @@ abstract class L {
   /// Traveller copy before the delivery code can be submitted.
   ///
   /// In en, this message translates to:
-  /// **'Confirm the pickup first. The delivery code can only be used after that.'**
+  /// **'Confirm the pickup first. Then ask the recipient for their delivery code.'**
   String get deliveryAwaitingTravelerBody;
 
   /// Label placed before a live protection-window countdown.
@@ -10859,7 +10811,7 @@ abstract class L {
   /// No description provided for @offerExpiredTitle.
   ///
   /// In en, this message translates to:
-  /// **'This proposal expired'**
+  /// **'This request expired'**
   String get offerExpiredTitle;
 
   /// No description provided for @offerExpiredBodySender.
@@ -10877,7 +10829,7 @@ abstract class L {
   /// No description provided for @offerExpiredActionSender.
   ///
   /// In en, this message translates to:
-  /// **'Ask another traveler'**
+  /// **'Find another traveler'**
   String get offerExpiredActionSender;
 
   /// No description provided for @offerExpiredActionTraveler.
@@ -12374,12 +12326,6 @@ abstract class L {
   /// **'Payment needed'**
   String get postingPaymentTitle;
 
-  /// No description provided for @postingPaymentTotal.
-  ///
-  /// In en, this message translates to:
-  /// **'Your total for this delivery'**
-  String get postingPaymentTotal;
-
   /// No description provided for @postingPaymentFullPriceNote.
   ///
   /// In en, this message translates to:
@@ -12518,16 +12464,10 @@ abstract class L {
   /// **'This traveler can\'t be paid in the currency you paid in. Choose another traveler.'**
   String get offerPaymentCurrencySender;
 
-  /// No description provided for @offerSenderHeading.
-  ///
-  /// In en, this message translates to:
-  /// **'Your request to {name}'**
-  String offerSenderHeading(String name);
-
   /// No description provided for @offerTravelerHeading.
   ///
   /// In en, this message translates to:
-  /// **'{name} asks you to carry a parcel'**
+  /// **'{name} asks you to carry this parcel'**
   String offerTravelerHeading(String name);
 
   /// No description provided for @discoveryAskToCarry.
@@ -13225,6 +13165,204 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Your parcel is live'**
   String get requestOpenTitle;
+
+  /// No description provided for @offerSenderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your request'**
+  String get offerSenderTitle;
+
+  /// No description provided for @offerWaitingForAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for {name} to answer'**
+  String offerWaitingForAnswer(String name);
+
+  /// No description provided for @offerYouEarn.
+  ///
+  /// In en, this message translates to:
+  /// **'You earn'**
+  String get offerYouEarn;
+
+  /// No description provided for @offerYouPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'You paid'**
+  String get offerYouPaid;
+
+  /// No description provided for @offerAcceptEarn.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept · Earn {amount}'**
+  String offerAcceptEarn(String amount);
+
+  /// No description provided for @offerAcceptedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Booked.'**
+  String get offerAcceptedTitle;
+
+  /// No description provided for @offerAcceptedOpenAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the delivery'**
+  String get offerAcceptedOpenAction;
+
+  /// No description provided for @offerIdentityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete your identity check'**
+  String get offerIdentityTitle;
+
+  /// No description provided for @offerIdentityTraveler.
+  ///
+  /// In en, this message translates to:
+  /// **'Your identity check is no longer valid, so this request can\'t be accepted. Complete it to continue.'**
+  String get offerIdentityTraveler;
+
+  /// No description provided for @offerHistoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get offerHistoryTitle;
+
+  /// No description provided for @offerHistoryRequestSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Request sent'**
+  String get offerHistoryRequestSent;
+
+  /// No description provided for @publishedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your parcel is published'**
+  String get publishedTitle;
+
+  /// No description provided for @publishedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It is now visible to travelers on this route.'**
+  String get publishedBody;
+
+  /// No description provided for @publishedViewParcelAction.
+  ///
+  /// In en, this message translates to:
+  /// **'View my parcel'**
+  String get publishedViewParcelAction;
+
+  /// No description provided for @paymentSummaryAlreadyPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Already paid'**
+  String get paymentSummaryAlreadyPaid;
+
+  /// No description provided for @paymentExpiredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This payment expired'**
+  String get paymentExpiredTitle;
+
+  /// No description provided for @paymentExpiredBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This payment is no longer open. Nothing was charged.'**
+  String get paymentExpiredBody;
+
+  /// No description provided for @paymentRefundPendingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your refund is being processed. It will go back to your original payment method.'**
+  String get paymentRefundPendingBody;
+
+  /// No description provided for @paymentRefundedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This payment has been refunded.'**
+  String get paymentRefundedBody;
+
+  /// No description provided for @situationWaitingSenderRecipient.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the sender to add the recipient'**
+  String get situationWaitingSenderRecipient;
+
+  /// Sender offer total when a Boost is still due
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ll pay'**
+  String get offerYouWillPay;
+
+  /// No description provided for @pickupSenderInstruction.
+  ///
+  /// In en, this message translates to:
+  /// **'Show this code only when you physically hand the parcel to {name}.'**
+  String pickupSenderInstruction(String name);
+
+  /// No description provided for @pickupTravelerInstruction.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask {name} for the pickup code after you receive and check the parcel.'**
+  String pickupTravelerInstruction(String name);
+
+  /// No description provided for @pickupCollectedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Parcel collected'**
+  String get pickupCollectedTitle;
+
+  /// No description provided for @pickupCollectedTravelerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This parcel is now in your care.'**
+  String get pickupCollectedTravelerBody;
+
+  /// No description provided for @pickupCollectedDeliveryFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'You can confirm delivery from {time}'**
+  String pickupCollectedDeliveryFrom(String time);
+
+  /// No description provided for @pickupCollectedSenderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your parcel has been collected'**
+  String get pickupCollectedSenderTitle;
+
+  /// No description provided for @pickupCollectedSenderBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your recipient will get the delivery code by email.'**
+  String get pickupCollectedSenderBody;
+
+  /// No description provided for @handoverBackToTripAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to my trip'**
+  String get handoverBackToTripAction;
+
+  /// No description provided for @handoverViewDeliveryAction.
+  ///
+  /// In en, this message translates to:
+  /// **'View delivery'**
+  String get handoverViewDeliveryAction;
+
+  /// No description provided for @deliveryConfirmedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The parcel is with its recipient.'**
+  String get deliveryConfirmedBody;
+
+  /// No description provided for @deliveryPayoutAfterProtection.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid out after the 48-hour protection period, if no dispute is opened. Protection ends {when}.'**
+  String deliveryPayoutAfterProtection(String when);
+
+  /// No description provided for @deliveryPayoutAfterProtectionPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid out after the 48-hour protection period, if no dispute is opened.'**
+  String get deliveryPayoutAfterProtectionPending;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

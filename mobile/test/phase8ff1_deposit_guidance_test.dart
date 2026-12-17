@@ -53,6 +53,7 @@ Map<String, dynamic> _price() => const {
 
 FakeBackend paymentBackend() => FakeBackend()
   ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+  ..on('GET', '/api/parcels/42', FakeResponse(200, ownRequestFixture(42)))
   ..on(
     'GET',
     '/api/parcels/42/posting-deposit',

@@ -554,6 +554,8 @@ void main() {
         find.widgetWithText(AppButton, l.pickupConfirmAction),
         findsOneWidget,
       );
+      await tester.tap(find.text(l.dealHavingProblem));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(l.problemRefuseAction));
       await tester.pumpAndSettle();
       expect(find.text(l.problemRefuseBody), findsOneWidget);

@@ -160,7 +160,9 @@ String dealSituation(L l, Deal deal, DealNextStep step) {
           ? l.situationRecipientNeeded
           : deal.status.needsFunding
           ? l.situationWaitingSenderPayment
-          : l.situationWaitingRecipient,
+          : sending
+          ? l.situationWaitingRecipient
+          : l.situationWaitingSenderRecipient,
     DeliveryStage.toCollect =>
       sending
           ? (name.isEmpty
@@ -230,6 +232,31 @@ String dealParcelName(L l, Deal deal) {
   if (parcel == null) return l.parcelFallbackName;
   if (parcel.title.trim().isNotEmpty) return parcel.title.trim();
   return itemCategoryLabel(l, parcel.category);
+}
+
+/// The route a parcel header names: the funded route when present, else the
+/// server's city labels. Airports show the city they serve.
+(String?, String?) dealRouteLabels(Deal deal) {
+  String label(DealRouteEndpoint? endpoint) {
+    if (endpoint == null) return '';
+    if (endpoint.isAirport && (endpoint.parentName ?? '').isNotEmpty) {
+      return endpoint.parentName!;
+    }
+    return endpoint.displayLabel.isNotEmpty
+        ? endpoint.displayLabel
+        : endpoint.name;
+  }
+
+  final route = deal.route;
+  String? from;
+  String? to;
+  if (route != null && route.legs.isNotEmpty) {
+    from = label(route.legs.first.origin);
+    to = label(route.legs.last.destination);
+  }
+  if ((from ?? '').trim().isEmpty) from = deal.pickupCity;
+  if ((to ?? '').trim().isEmpty) to = deal.deliveryCity;
+  return (from, to);
 }
 
 /// The category's icon, so a list of parcels is scannable without photos.
