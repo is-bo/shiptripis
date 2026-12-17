@@ -61,8 +61,6 @@ from apps.finance.services import (
 from apps.locations.models import AirportLocalityMapping
 from apps.matching.policy import InvalidPhase2Policy
 from apps.matching.posting_pricing import (
-    PriceBelowPostingMinimum,
-    assert_chosen_price_allowed,
     draft_request as posting_draft_request,
     quote_posting_price,
 )
@@ -341,12 +339,11 @@ class DeliveryV1CreateView(APIView):
         pickup_place = data["pickup_place"]
         delivery_place = data["delivery_place"]
 
-        # Publication timing is a server decision read from versioned policy.
-        # In posting-deposit mode the request is created unpublished and only
-        # becomes discoverable when a reconciled payment says so — the client
-        # never asserts that it paid.
+        # The request is created unpublished and becomes discoverable only when
+        # a reconciled payment of its full price says so: the client never
+        # asserts that it paid. The payment policy must be readable to take one.
         try:
-            payment_policy = phase3_policy()
+            phase3_policy()
         except (NoActiveBusinessSettings, InvalidPaymentPolicy) as exc:
             return Response(
                 {
@@ -355,19 +352,10 @@ class DeliveryV1CreateView(APIView):
                 },
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
-        deposit_required = payment_policy.deposit_required
-        initial_status = (
-            ParcelRequest.Status.AWAITING_DEPOSIT
-            if deposit_required
-            else ParcelRequest.Status.OPEN
-        )
 
-        # The one price rule that binds: a chosen reward may sit anywhere the
-        # sender likes relative to the *recommendation*, above or below, but
-        # never below the platform minimum for this route and weight. It is
-        # checked here, against a draft, because the sender must be refused
-        # before a row exists -- and because a client cannot be trusted to have
-        # checked it, whatever the posting screen showed them.
+        # The fixed price (FP): computed here, by the server, from the draft,
+        # because the sender pays it before a row is published and a client
+        # cannot be trusted with any part of it.
         try:
             weight_kg = effective_weight_kg(
                 category=data["category"],
@@ -384,7 +372,6 @@ class DeliveryV1CreateView(APIView):
                     ready_window_end=data["ready_window_end"],
                     deadline_at=data["deadline_at"],
                 ),
-                chosen_reward_eur_cents=data["traveler_reward_eur_cents"],
             )
         except (PricingError, InvalidPhase2Policy) as exc:
             return Response(
@@ -393,24 +380,6 @@ class DeliveryV1CreateView(APIView):
                     "detail": str(exc),
                 },
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
-            )
-        try:
-            assert_chosen_price_allowed(
-                quote=price_quote,
-                chosen_reward_eur_cents=data["traveler_reward_eur_cents"],
-            )
-        except PriceBelowPostingMinimum as exc:
-            return Response(
-                {
-                    "code": exc.code,
-                    "detail": str(exc),
-                    "sender_proposed_reward_eur_cents": [str(exc)],
-                    **exc.details(),
-                    "recommended_reward_eur_cents": (
-                        price_quote.recommended_reward_eur_cents
-                    ),
-                },
-                status=status.HTTP_400_BAD_REQUEST,
             )
 
         try:
@@ -423,9 +392,6 @@ class DeliveryV1CreateView(APIView):
                 delivery_place=delivery_place,
                 pickup_location=pickup_location,
                 delivery_location=delivery_location,
-                payment_policy=payment_policy,
-                deposit_required=deposit_required,
-                initial_status=initial_status,
                 price_quote=price_quote,
                 weight_kg=weight_kg,
             )
@@ -453,9 +419,6 @@ class DeliveryV1CreateView(APIView):
         delivery_place,
         pickup_location,
         delivery_location,
-        payment_policy,
-        deposit_required: bool,
-        initial_status: str,
         price_quote,
         weight_kg,
     ) -> Response:
@@ -512,7 +475,7 @@ class DeliveryV1CreateView(APIView):
                 # A Boost is offered only once the request is published.
                 boost_eur_cents=0,
                 kind=ParcelRequest.Kind.DELIVERY,
-                status=initial_status,
+                status=ParcelRequest.Status.AWAITING_DEPOSIT,
                 pickup_place=pickup_place,
                 delivery_place=delivery_place,
                 pickup_location=pickup_location,
@@ -528,7 +491,7 @@ class DeliveryV1CreateView(APIView):
                 width_cm=data.get("width_cm"),
                 height_cm=data.get("height_cm"),
                 declared_value_eur_cents=data["declared_value_eur_cents"],
-                traveler_reward_eur_cents=data["traveler_reward_eur_cents"],
+                traveler_reward_eur_cents=price_quote.traveler_reward_eur_cents,
                 title=data["title"],
                 category=data["category"],
                 handling_notes=data.get("handling_notes", ""),
@@ -549,28 +512,15 @@ class DeliveryV1CreateView(APIView):
             photo.parcel_id = parcel.parcelrequest_ptr_id
             photo.save(update_fields=["parcel"])
 
-            deposit_order = None
-            if deposit_required:
-                try:
-                    deposit_order = ensure_posting_deposit_order(
-                        delivery_request=parcel,
-                        policy=payment_policy,
-                        chosen_amount_eur_cents=data.get(
-                            "posting_deposit_eur_cents"
-                        ),
-                    )
-                except FinanceError as exc:
-                    # Raised inside the create transaction on purpose: a
-                    # deposit the sender cannot be charged means the request
-                    # should not exist either, and rolling both back is the
-                    # honest outcome. Nothing has been published yet.
-                    raise _DepositRefused(exc) from exc
-            if parcel.status == ParcelRequest.Status.OPEN:
-                # Posted straight to the open pool: route alerts are recorded
-                # with it. A deposit-gated request records them when it opens.
-                from apps.discovery.alerts import schedule_route_alerts
-
-                schedule_route_alerts(request_id=parcel.pk)
+            try:
+                deposit_order = ensure_posting_deposit_order(
+                    delivery_request=parcel, price=price_quote
+                )
+            except FinanceError as exc:
+                # Raised inside the create transaction on purpose: a payment
+                # the sender cannot be charged means the request should not
+                # exist either, and rolling both back is the honest outcome.
+                raise _DepositRefused(exc) from exc
             redis_bus.publish_after_commit(
                 channels.PARCEL_CREATED,
                 {

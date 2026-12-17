@@ -453,23 +453,6 @@ class CheckoutCreateSerializer(serializers.Serializer):
         return attrs
 
 
-class PostingDepositCreateSerializer(serializers.Serializer):
-    """Optionally, the deposit the sender chose for themselves.
-
-    One integer or nothing. Omitting it accepts the server's recommendation;
-    supplying it is a choice the server then bounds -- below by the configured
-    floor, above by the obligation the deposit is being paid against. Neither
-    bound is expressed here, because both are properties of the request and the
-    active settings revision rather than of the wire format.
-    """
-
-    amount_eur_cents = serializers.IntegerField(
-        required=False,
-        min_value=1,
-        max_value=100_000_000,
-    )
-
-
 class GuestLinkCreateSerializer(serializers.Serializer):
     label = serializers.CharField(
         required=False, allow_blank=True, max_length=80

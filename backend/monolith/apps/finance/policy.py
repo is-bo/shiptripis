@@ -9,14 +9,6 @@ entry point fails closed rather than guessing a default.
 The seeded shape is::
 
     "payments": {
-      "timing_mode": "posting_deposit",
-      "posting_deposit": {
-        "percent_bps": 1000,
-        "min_eur_cents": 300,
-        "max_eur_cents": 700,
-        "chosen_min_eur_cents": 300,
-        "expiry_grace_seconds": 0
-      },
       "providers": {
         "stripe_enabled": true,
         "chargily_enabled": true,
@@ -35,6 +27,10 @@ The seeded shape is::
         "manual_eur_enabled": true    (absent reads as true)
       }
     }
+
+Older revisions also carry ``timing_mode`` and ``posting_deposit``. Since the
+fixed price (FP, 2026-12-17) the sender always pays the full amount before
+posting, so neither is read.
 
 Two Chargily switches exist deliberately and mean different things.
 ``providers.chargily_enabled`` removes Chargily from the client's provider list.
@@ -94,35 +90,6 @@ def _bool(value: object, name: str) -> bool:
     return value
 
 
-class PaymentTimingMode:
-    AFTER_ACCEPTANCE = "after_acceptance"
-    POSTING_DEPOSIT = "posting_deposit"
-
-    CHOICES = (AFTER_ACCEPTANCE, POSTING_DEPOSIT)
-
-
-@dataclass(frozen=True, slots=True)
-class PostingDepositPolicy:
-    """Two different numbers, deliberately not one.
-
-    ``percent_bps`` with ``min_eur_cents``/``max_eur_cents`` produces the
-    *recommendation*: a tenth of the recommended sender total, clamped into the
-    EUR 3-7 band. It is guidance, and the clamp is what keeps the suggestion
-    sensible at both ends of the price range.
-
-    ``chosen_min_eur_cents`` is the floor under a deposit the sender picks for
-    themselves (J2). There is deliberately no matching ceiling: a sender may
-    pre-pay any amount up to the obligation they are pre-paying against, and
-    the recommendation's EUR 7 clamp is not a limit on what they may choose.
-    """
-
-    percent_bps: int
-    min_eur_cents: int
-    max_eur_cents: int
-    chosen_min_eur_cents: int
-    expiry_grace_seconds: int
-
-
 @dataclass(frozen=True, slots=True)
 class ChargilyPolicy:
     eur_dzd_rate_micros: int
@@ -147,78 +114,16 @@ class PayoutPolicy:
 @dataclass(frozen=True, slots=True)
 class Phase3Policy:
     settings_version: BusinessSettingsVersion
-    timing_mode: str
-    posting_deposit: PostingDepositPolicy
     providers: ProviderPolicy
     chargily: ChargilyPolicy
     payout: PayoutPolicy
     attempt_ttl_seconds: int
     guest_link_ttl_seconds: int
 
-    @property
-    def deposit_required(self) -> bool:
-        return self.timing_mode == PaymentTimingMode.POSTING_DEPOSIT
-
     @classmethod
     def from_settings(cls, settings_version: BusinessSettingsVersion) -> "Phase3Policy":
         policy = _object(settings_version.policy, "policy")
         payments = _object(policy.get("payments"), "payments")
-
-        timing_mode = payments.get("timing_mode")
-        if timing_mode not in PaymentTimingMode.CHOICES:
-            raise InvalidPaymentPolicy(
-                "Business setting 'payments.timing_mode' must be "
-                f"one of {PaymentTimingMode.CHOICES}."
-            )
-
-        deposit = _object(payments.get("posting_deposit"), "payments.posting_deposit")
-        deposit_policy = PostingDepositPolicy(
-            percent_bps=_int(
-                deposit.get("percent_bps"),
-                "payments.posting_deposit.percent_bps",
-                minimum=0,
-                maximum=10_000,
-            ),
-            min_eur_cents=_int(
-                deposit.get("min_eur_cents"),
-                "payments.posting_deposit.min_eur_cents",
-                minimum=1,
-                maximum=100_000,
-            ),
-            max_eur_cents=_int(
-                deposit.get("max_eur_cents"),
-                "payments.posting_deposit.max_eur_cents",
-                minimum=1,
-                maximum=100_000,
-            ),
-            # Defaulted to the recommendation floor so a revision written
-            # before J2 keeps taking deposits at exactly the amount it always
-            # did, rather than failing closed on a key it never had.
-            chosen_min_eur_cents=_int(
-                deposit.get(
-                    "chosen_min_eur_cents",
-                    _int(
-                        deposit.get("min_eur_cents"),
-                        "payments.posting_deposit.min_eur_cents",
-                        minimum=1,
-                        maximum=100_000,
-                    ),
-                ),
-                "payments.posting_deposit.chosen_min_eur_cents",
-                minimum=1,
-                maximum=100_000,
-            ),
-            expiry_grace_seconds=_int(
-                deposit.get("expiry_grace_seconds", 0),
-                "payments.posting_deposit.expiry_grace_seconds",
-                minimum=0,
-                maximum=30 * 24 * 3_600,
-            ),
-        )
-        if deposit_policy.min_eur_cents > deposit_policy.max_eur_cents:
-            raise InvalidPaymentPolicy(
-                "Posting-deposit minimum cannot exceed the maximum."
-            )
 
         providers = _object(payments.get("providers"), "payments.providers")
         provider_policy = ProviderPolicy(
@@ -280,8 +185,6 @@ class Phase3Policy:
 
         return cls(
             settings_version=settings_version,
-            timing_mode=timing_mode,
-            posting_deposit=deposit_policy,
             providers=provider_policy,
             chargily=chargily_policy,
             payout=payout_policy,

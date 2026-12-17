@@ -62,7 +62,6 @@ from .serializers import (
     ManualRefundSettleSerializer,
     PaymentOrderSerializer,
     PaymentOrderSummarySerializer,
-    PostingDepositCreateSerializer,
     PayoutSerializer,
     RefundRequestSerializer,
     payment_settlement_payload,
@@ -73,8 +72,7 @@ from .services import (
     NotAuthorized,
     chargily_display,
     create_guest_link,
-    ensure_posting_deposit_order,
-    deposit_quote_payload,
+    posting_price_payload,
     guest_link_status,
     checkout_attempt_facts,
     guest_payment_view,
@@ -487,7 +485,7 @@ class GuestCheckoutView(APIView):
 
 
 class PostingDepositView(APIView):
-    """The sender's deposit quote and its payment state for one request."""
+    """The sender's posting payment (the full fixed price) and its state."""
 
     permission_classes = (IsAuthenticated,)
 
@@ -500,18 +498,14 @@ class PostingDepositView(APIView):
         )
         if delivery_request.sender_id != request.user.id:
             return _finance_error_response(
-                NotAuthorized("Only the sender may see this deposit.")
+                NotAuthorized("Only the sender may see this payment.")
             )
         try:
-            policy = phase3_policy()
+            phase3_policy()
         except (NoActiveBusinessSettings, InvalidPaymentPolicy) as exc:
             return _finance_error_response(exc)
 
-        payload: dict = {
-            "timing_mode": policy.timing_mode,
-            "deposit_required": policy.deposit_required,
-            "request_status": delivery_request.status,
-        }
+        payload: dict = {"request_status": delivery_request.status}
         orders = PaymentOrder.objects.filter(
             delivery_request_id=delivery_request.pk,
             purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
@@ -527,66 +521,11 @@ class PostingDepositView(APIView):
                 PaymentOrderSummarySerializer(order).data, order
             )
             # J7D: the same settlement block the Deal balance already serves, so
-            # the deposit's result screen states what the server applied (and
+            # the payment's result screen states what the server applied (and
             # whether someone else paid it) rather than inferring it.
             payload["order"]["settlement"] = payment_settlement_payload(order)
-            try:
-                payload["quote"] = deposit_quote_payload(
-                    delivery_request=delivery_request, order=order, policy=policy
-                )
-            except FinanceError as exc:
-                return _finance_error_response(exc)
-            return Response(payload)
-        if closed_request or not policy.deposit_required:
-            return Response(payload)
-        try:
-            payload["quote"] = deposit_quote_payload(
-                delivery_request=delivery_request, order=None, policy=policy
-            )
-        except FinanceError as exc:
-            return _finance_error_response(exc)
+            payload["price"] = posting_price_payload(order)
         return Response(payload)
-
-    def post(self, request: Request, pk: int) -> Response:
-        """Create, return, or reprice the deposit obligation for a request.
-
-        The body may carry `amount_eur_cents`: the sender's own choice, which
-        the server bounds below by the configured floor and above by the
-        obligation it pre-pays. Omitting it takes the recommendation. A client
-        never invents either limit -- both come back in the quote.
-        """
-
-        delivery_request = get_object_or_404(
-            DeliveryRequest.objects.select_related(
-                "pickup_location", "delivery_location"
-            ),
-            pk=pk,
-        )
-        if delivery_request.sender_id != request.user.id:
-            return _finance_error_response(
-                NotAuthorized("Only the sender may create this deposit.")
-            )
-        serializer = PostingDepositCreateSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        try:
-            order = ensure_posting_deposit_order(
-                delivery_request=delivery_request,
-                chosen_amount_eur_cents=serializer.validated_data.get(
-                    "amount_eur_cents"
-                ),
-            )
-        except (FinanceError, NoActiveBusinessSettings, InvalidPaymentPolicy) as exc:
-            return _finance_error_response(exc)
-        payload = _with_payment_options(
-            PaymentOrderSummarySerializer(order).data, order
-        )
-        try:
-            payload["quote"] = deposit_quote_payload(
-                delivery_request=delivery_request, order=order
-            )
-        except FinanceError as exc:
-            return _finance_error_response(exc)
-        return Response(payload, status=http.HTTP_201_CREATED)
 
 
 # --- deal balance ------------------------------------------------------------
