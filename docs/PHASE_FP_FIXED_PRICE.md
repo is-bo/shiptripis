@@ -129,10 +129,34 @@ Money is EUR integer cents everywhere.
 
 `parcel.deadline_passed` to the sender at the deadline, opening the request, with `auto_refund_at`.
 
+## Also removed with the old rules
+
+- Settlement's M4 path (`_foreign_credit_cents`, `_require_split_stays_payable`, the deposit-first
+  refund share and the `settlement_split_not_fundable` refusal): it existed only for a deposit paid in
+  another currency than the payout's, which acceptance now refuses. Refunds are taken from the
+  balance (a Boost) first, then the posting payment, as for every other deal.
+- `apps/finance/money.py` `clamp` / `percentage_of` (only the deposit band used them), the provider
+  `timing_mode` and the order's `deposit_credit_*` fields, the console's "Posting deposit" card and
+  its four policy rows.
+- App: the deposit screen and its presets, the reward stepper and band, the traveler price card and
+  journey price step, the counter and raise sheets, "No more offers", the fee-only credit notices.
+
+## Gate evidence
+
+- Screenshots, 360 px, English and Arabic (`docs/screenshots/fp/`, regenerate with
+  `flutter test --dart-define=FP_SCREENSHOTS=true test/fp_sender_fixed_price_test.dart
+  test/phase8ff1_deposit_guidance_test.dart test/o2_repeat_offers_test.dart`): posting payment,
+  deadline-passed choice, dates sheet, the traveler's accept/decline screen, the propose
+  confirmation.
+- Second pass on money, races, authorization and idempotency: on the pull request.
+
 ## Left for later (needs Ismail's approval for any column drop)
 
-- Unused columns: the journey's price per kg and minimum per parcel, `Offer` decline flags if any.
+- Unused columns: `Journey.price_per_kg_eur_cents` and `min_price_eur_cents` (with their check
+  constraint), the `JourneyPriceChange` table, `Offer.parent_offer` and the `countered` /
+  `superseded` offer statuses (kept for old rows), `MatchEvent` kinds for counters.
 - Unused settings keys: `payments.timing_mode`, `payments.posting_deposit.*` percent/band/chosen
   minimum, traveler pricing switch and maxima. They stay in old settings rows and are no longer read.
-- Identifiers still say "deposit" (`POSTING_DEPOSIT`, `awaiting_deposit`, `/posting-deposit`): they
-  now name the full posting payment. Renaming them (with their database values) is a separate cleanup.
+- Identifiers still say "deposit" (`POSTING_DEPOSIT`, `awaiting_deposit`, `/posting-deposit`,
+  `DEPOSIT_EXPIRY_REFUND`, refund reasons `deposit_unused` / `deposit_expiry`): they now name the
+  full posting payment. Renaming them (with their database values) is a separate cleanup.
