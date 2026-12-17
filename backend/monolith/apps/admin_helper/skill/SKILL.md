@@ -79,7 +79,7 @@ question crosses topics.** Then answer from it only.
 | What Wassla is, who is who, every status word, what is not in the app | `knowledge/overview-and-glossary.md` |
 | Structure, how it all fits, "draw me ..." (diagrams) | `knowledge/architecture-and-diagrams.md` |
 | What an outsider asks: income, markets, privacy, security, safety, limits, risks | `knowledge/stakeholder-questions.md` |
-| Price, fees, the traveler's price, boost, EUR and dinars | `knowledge/pricing.md` |
+| Price, fees, the fixed price at posting, boost, EUR and dinars | `knowledge/pricing.md` |
 | Paying, refunds, payouts, protection time, holds, finance pages | `knowledge/money.md` |
 | A parcel request and its delivery from proposal to done, codes, cancellations, tracking number | `knowledge/deliveries.md` |
 | Trips, legs, tickets, routes, countries, matching, Home discovery, reminders | `knowledge/trips-and-matching.md` |

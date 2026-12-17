@@ -23,7 +23,7 @@ Important for the assistant: the helper has NO endpoint that reads business sett
 - The staff API refuses any setting name containing secret, password, token, private_key or webhook ("Provider credentials and secrets are environment-only."). The console forms only write fixed names.
 - Activation also refuses pricing distance bands finer than the public distance privacy ladder (100, 300, 750, 1500, 3000, 5000 km maxima, then open). Finer bands would leak location.
 - Audit: one audit entry "settings.version_created" with who, reason, before and after values.
-- Pricing changes apply to future offers. Funded deals keep their handover, protection, cancellation and review terms. Retention changes also apply to existing data at the next cleanup.
+- Pricing changes apply to requests posted from then on. Prices already frozen on a posting payment, and funded deals' handover, protection, cancellation and review terms, keep their values. Retention changes also apply to existing data at the next cleanup.
 - A staff API also exists: list the last 50 versions (`view_settings`) and create a version (`manage_settings`). Create takes a full policy object, a commission in basis points, a pricing version label, "activate" and a reason (max 500). Sent without "activate", the version is saved as a draft, and no route activates a draft later.
 - A missing or unreadable active version makes money and lifecycle actions refuse (fail closed, a 503-style "settings unavailable" answer).
 <!-- src: core/models.py, core/business_settings.py, admin_panel/console_views.py (_save_settings_revision), admin_panel/ops_serializers.py, admin_panel/views.py -->
@@ -31,11 +31,11 @@ Important for the assistant: the helper has NO endpoint that reads business sett
 ## Which forms does the Settings page have?
 | Form (section on the page) | What it saves |
 |---|---|
-| Commission, deposit and floors | Commission %, posting deposit %, deposit min, deposit max, minimum traveler reward, weight rate per kg, volumetric divisor, recommendation multiplier |
+| Commission and the fixed price | Commission %, minimum traveler reward, weight rate per kg, volumetric divisor, fixed price multiplier |
 | Chargily exchange rate | 100 to 500 DZD for 1 EUR. Use this form to confirm any change over 10%. |
 | Provider availability | Stripe on/off, Chargily on/off, Chargily new checkouts on/off |
 | Data retention | Days to keep delivery photos, chat, payment evidence and contact details |
-| Discovery, routes, prices and proposals | The marketplace switches (below) |
+| Discovery, routes and proposals | The marketplace switches (below) |
 | Admins' own AI assistants | The AI helper switch and its four numbers |
 | Boost commission | Wassla commission on boosts |
 The page also shows read-only "guardrails" (delivery-code buffer, payout protection window, payment grace, cancellation cutoff and compensation, rating window, dispute evidence limit, checkout and guest-link lifetimes). These are NOT editable on the console. They change only through a full new version via the staff API.
@@ -49,27 +49,24 @@ Not on any console form either: matching limits, ranking weights, distance bands
 - Invalid periods pause cleanup for these four categories. The helper cannot see or change the active periods.
 <!-- src: core/retention_policy.py, admin_panel/console_forms.py, admin_panel/console_views.py, admin_panel/views.py -->
 
-## Commission and pricing numbers (form "Commission, deposit and floors")
+## Commission and pricing numbers (form "Commission and the fixed price")
 Percent fields are stored in basis points (1% = 100). Money is stored in euro cents.
 | Setting | Meaning | Default | Console limits |
 |---|---|---|---|
 | Wassla commission | Added ON TOP of the traveler reward | 25% (2500 bps) | 0 to 100% |
-| Posting deposit % | Recommended deposit = this % of recommended sender total, clamped between min and max | 10% | 0 to 100% |
-| Minimum posting deposit | Lower clamp of the recommendation | 3.00 EUR | the form accepts 0, but the payment rules refuse anything under 0.01 EUR; must not be above max |
-| Maximum posting deposit | Upper clamp of the recommendation | 7.00 EUR | not below min; at most 1,000.00 EUR |
 | Minimum traveler reward (global floor) | No reward below this | 7.00 EUR | at least 0.01 |
-| Weight rate per kg | Price per kg in the recommendation | 2.50 EUR | at least 0 |
+| Weight rate per kg | Price per kg in the fixed price formula | 2.50 EUR | at least 0 |
 | Volumetric divisor | Length × width × height (cm) ÷ this number gives the pricing weight when that is more than the real weight. Never reduces a trip's kg capacity | 6,000 cm³ per kg | 1,000 to 10,000 |
-| Recommendation multiplier | Scales the recommended price | 120% (12000 bps) | 100% to 500% on the form (engine allows 10000 to 100000 bps) |
+| Fixed price multiplier | Scales Wassla's minimum to the fixed traveler reward (stored as `recommendation_multiplier_bps`) | 120% (12000 bps) | 100% to 500% on the form (engine allows 10000 to 100000 bps) |
 Worked example (console shows this): traveler reward 30.00 EUR, commission 25% = fee 7.50 EUR, sender pays 37.50 EUR. The fee is rounded UP to the next cent (3.01 EUR reward at 25% gives fee 0.76 EUR).
-- The chosen deposit floor (`chosen_min_eur_cents`, default 3.00 EUR) is the minimum a sender may choose for their own deposit. It has no ceiling except the amount owed. Not on a console form.
-- Payment timing mode `payments.timing_mode`: `posting_deposit` (default, a deposit is paid when the request is posted) or `after_acceptance`. Not on a console form.
-<!-- src: finance/policy.py, matching/policy.py, core/business_settings.py, migrations 0004-0010 -->
+- The whole fixed price (reward + fee) is paid before the request is published. There is no deposit, no deposit percentage/floor/ceiling and no payment timing setting.
+- Old settings keys from the removed deposit and traveler pricing (`payments.posting_deposit.*`, `payments.timing_mode`, `traveler_pricing.*`, `max_price_per_kg`, `max_min_price`) stay in old versions and are no longer read or shown.
+<!-- src: finance/policy.py, matching/policy.py, matching/posting_pricing.py, core/business_settings.py, migrations 0004-0010, 0046 -->
 
 ## Matching, pricing engine and ranking settings (full-version only)
 Defaults (migration 0004 and later). All change only through a full new version.
 - Matching: max pickup detour 15,000 m (limit 200,000); max drop-off detour 15,000 m (200,000); max total added distance 30,000 m (500,000); max total added time 3,600 s (86,400); candidates scanned 200 (max 1,000); results returned 50 (max 100, and not above candidates scanned); spatial fallback on.
-- Pricing: volumetric divisor 6,000 (editable on the console, 1,000 to 10,000); weight step 0.5 kg; weight rate 250 cents/kg; global floor 700 cents; recommendation multiplier 12,000 bps; reward rounding step 50 cents (max 10,000); detour adjustment 25 cents per km.
+- Pricing: volumetric divisor 6,000 (editable on the console, 1,000 to 10,000); weight step 0.5 kg; weight rate 250 cents/kg; global floor 700 cents; fixed price multiplier 12,000 bps; reward rounding step 50 cents (max 10,000); detour adjustment 25 cents per km.
 - Distance bands (base reward by carried distance): up to 100 km 4.00 EUR; to 300 km 6.00; to 750 km 9.00; to 1,500 km 12.00; to 3,000 km 16.00; to 5,000 km 20.00; beyond 24.00 EUR. Maxima must strictly increase, only the last band is open, and each maximum must be on the privacy ladder.
 - Urgency adjustments: slack up to 1,440 minutes adds 3.00 EUR; up to 4,320 minutes adds 1.50 EUR.
 - Ranking weights (must be exactly these six, none negative, sum above 0): route fit 30, detour 25, time fit 20, verification 10, freshness 5, neutral reputation 10. Boost points per weight 25, max boost points 200.
@@ -80,7 +77,6 @@ Rank only orders results after compatibility. A boost never bypasses compatibili
 ## Payment settings (section "payments")
 | Key | Meaning | Default | Limits |
 |---|---|---|---|
-| timing_mode | When the sender pays | posting_deposit | posting_deposit or after_acceptance |
 | providers.stripe_enabled | Stripe offered | OFF in the pre-launch version | on/off (console) |
 | providers.chargily_enabled | Chargily offered to clients | OFF in the pre-launch version | on/off (console) |
 | providers.mock_enabled | Test provider | off | works only if the server environment also allows it (`PAYMENTS_ALLOW_MOCK_PROVIDER`, off by default); not on a console form |
@@ -91,7 +87,6 @@ Rank only orders results after compatibility. A boost never bypasses compatibili
 | guest.link_ttl_seconds | Guest payment link lifetime | 259,200 s (72 h) | 600 s to 30 days; read only on the console |
 | payout.protection_window_seconds | Payout protection | 172,800 s (48 h) | 2 to 30 days |
 | payout.auto_stripe_enabled | Automatic Stripe payouts | off (manual payout) | on/off |
-| posting_deposit.expiry_grace_seconds | Extra time before an unmatched deposit expires | 0 | 0 to 30 days |
 - Two Chargily switches differ: "Allow Chargily" removes it from the client list; "Accept new Chargily checkouts" only stops new ones (use in an incident).
 - EUR is canonical. The DZD shown on Chargily is the EUR amount times the rate, set by the server. Each payment attempt keeps its own rate snapshot ("Used only for new Chargily attempts; old attempts keep their snapshot").
 - The seeded live version (version 5 onward, "pre-launch") has Stripe, Chargily and new Chargily checkouts all OFF. An admin must switch them on in Provider availability ("I checked provider readiness"). Credentials and webhook setup are environment-only, never in settings.
@@ -129,7 +124,7 @@ Rank only orders results after compatibility. A boost never bypasses compatibili
 - Old "visibility packages" (24 h, 3 days, 7 days) and traveler_share_bps 75%, min amount 5.00 EUR are left over from the removed paid boost. They stay in the stored settings and are still checked when a settings version loads, but nothing uses them and no boost is sold.
 <!-- src: core/phase4_policy.py, migrations 0009, 0010, console_forms.py -->
 
-## Marketplace switches ("Discovery, routes, prices and proposals" form)
+## Marketplace switches ("Discovery, routes and proposals" form)
 Section `marketplace`. Absent means the defaults below. Unknown names are refused. Everything ships ON except sea legs.
 | Switch or number | Meaning | Default | Limits |
 |---|---|---|---|
@@ -140,9 +135,6 @@ Section `marketplace`. Absent means the defaults below. Unknown names are refuse
 | trip_fit_max_travelers | Travelers told about one request, best ranked first | 30 | 1 to 100 |
 | trip_fit_daily_cap | "A parcel fits your trip" alerts per traveler per 24 h | 5 | 1 to 50 |
 | sea_legs_enabled | Allow sea legs | OFF | on/off |
-| traveler_pricing.enabled | Travelers may set a price per kg and a per-parcel minimum | on | on/off |
-| max_price_per_kg | Typo guard on a traveler's per-kg price | 100.00 EUR | 1.00 to 1,000.00 |
-| max_min_price | Typo guard on per-parcel minimum | 500.00 EUR | 1.00 to 10,000.00 |
 | offers.response_deadline_enabled | Proposals need an answer by a deadline | on | on/off |
 | offers.response_hours | Hours to answer | 6 | 1 to 168 |
 | offers.reminder_before_hours | Reminder to the answerer this long before the deadline; 0 means none | 1 | 0 to 167; must be below response_hours |
@@ -151,8 +143,7 @@ Not on any console form (full version only):
 - route_change.material_shift_minutes 360 (30 to 10,080): a changed arrival or pickup moved more than this needs the sender's consent.
 Effects:
 - Sea legs OFF: no sea leg can be created, published or matched; offers on a journey with one stop are refused. Funded deals are never touched. Owner must confirm legal and customs rules before ON. An unreadable setting counts as OFF.
-- Traveler pricing OFF: no new price can be set, none shown or pre-filled. Wassla's minimum still applies and the fee is still added on top. Existing offers and deals keep their amounts.
-- Proposal deadline: deadline = time sent plus response_hours, or the pickup time if sooner. Unanswered, the proposal expires for both; nothing was reserved or charged. After the deadline it cannot be accepted, countered, declined or withdrawn ("offer_expired"). Off: new proposals have no deadline; those that have one keep it.
+- Proposal deadline: deadline = time sent plus response_hours, or the pickup time if sooner. Unanswered, the proposal expires for both; nothing was reserved or charged. After the deadline it cannot be accepted, declined or withdrawn ("offer_expired"). Off: new proposals have no deadline; those that have one keep it.
 - Daily cap reached: "You have reached today's limit. Try again tomorrow."
 <!-- src: core/marketplace_policy.py, console_forms.py MarketplaceFeaturesForm, matching/offer_deadlines.py, discovery/interest.py, trips/progress.py -->
 
