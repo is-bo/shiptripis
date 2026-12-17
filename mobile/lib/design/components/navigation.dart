@@ -89,7 +89,7 @@ class AppNavigationBar extends StatelessWidget {
                     destination: destinations[i],
                     isSelected: i == currentIndex,
                     onTap: () => onSelect(i),
-                    // Screen readers announce position, so "Deliveries, tab 2
+                    // Screen readers announce position, so "My parcels, tab 2
                     // of 4" rather than a bare word in a row of words.
                     position: i + 1,
                     total: destinations.length,

@@ -286,17 +286,18 @@ Future<void> _openFilter(WidgetTester tester, String label) async {
 Future<void> _openHistoryFilter(WidgetTester tester) =>
     _openFilter(tester, 'History');
 
-Finder _cardFor(int dealId) => find.byWidgetPredicate(
-  (w) => w is DeliveryCard && w.deal.id == dealId,
-  description: 'DeliveryCard for Deal $dealId',
-);
+Finder _parcelCardFor(int dealId) =>
+    find.byKey(ValueKey('parcel-deal-$dealId'), skipOffstage: false);
 
 /// Every Deal card in the tree, including tabs the shell keeps offstage.
 Set<int> _renderedDealIds(WidgetTester tester) => {
-  for (final card in tester.widgetList<DeliveryCard>(
-    find.byType(DeliveryCard, skipOffstage: false),
+  for (final card in tester.widgetList<ParcelCard>(
+    find.byType(ParcelCard, skipOffstage: false),
   ))
-    card.deal.id,
+    if (card.key case ValueKey<String>(
+      :final value,
+    ) when value.startsWith('parcel-deal-'))
+      int.parse(value.substring('parcel-deal-'.length)),
 };
 
 Set<int> _ids(AsyncValue<List<Deal>> value) => {
@@ -379,7 +380,7 @@ void main() {
     expect(history.single.query['page'], isNull);
     expect(history.single.query['page_size'], 20);
     expect(_ids(container.read(historyDealsProvider)), hasLength(20));
-    expect(_cardFor(76), findsNothing);
+    expect(_parcelCardFor(76), findsNothing);
 
     // Scroll to the end of the first page; the second is asked for then.
     final scrollable = find
@@ -388,12 +389,12 @@ void main() {
           matching: find.byType(Scrollable),
         )
         .first;
-    for (var i = 0; i < 40 && _cardFor(76).evaluate().isEmpty; i++) {
+    for (var i = 0; i < 40 && _parcelCardFor(76).evaluate().isEmpty; i++) {
       await tester.drag(scrollable, const Offset(0, -400));
       await _settle(tester, 3);
     }
 
-    expect(_cardFor(76), findsOneWidget, reason: 'a row from page 2');
+    expect(_parcelCardFor(76), findsOneWidget, reason: 'a row from page 2');
     history = _history(server.since(0));
     expect(history.map((r) => r.query['page']).toList(), [null, 2]);
     expect(_ids(container.read(historyDealsProvider)), hasLength(22));
@@ -575,7 +576,7 @@ void main() {
     // A Deal detail carries money and handover state; it is never kept.
     final beforeDetail = server.backend.requests.length;
     for (var visit = 0; visit < 2; visit++) {
-      await tester.tap(_cardFor(97));
+      await tester.tap(_parcelCardFor(97));
       await _settle(tester);
       container.read(routerProvider).pop();
       await _settle(tester);
@@ -615,7 +616,9 @@ void main() {
     );
     final homeRow = tester.widget<AppCard>(homeRowFinder());
     await _openTab(tester, Icons.inventory_2_outlined);
-    final deliveriesRow = tester.widget(_cardFor(99));
+    final parcelRow = tester.widget(
+      find.byKey(const ValueKey('parcel-deal-99')),
+    );
 
     server.fullName = 'Amina B.';
     await _drive(
@@ -624,7 +627,13 @@ void main() {
     );
     expect(container.read(accountProvider)?.fullName, 'Amina B.');
 
-    expect(identical(tester.widget(_cardFor(99)), deliveriesRow), isTrue);
+    expect(
+      identical(
+        tester.widget(find.byKey(const ValueKey('parcel-deal-99'))),
+        parcelRow,
+      ),
+      isTrue,
+    );
     await _openTab(tester, Icons.home_outlined);
     expect(identical(tester.widget<AppCard>(homeRowFinder()), homeRow), isTrue);
 

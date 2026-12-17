@@ -33,18 +33,18 @@ const _destinations = [
   NavDestination(
     icon: Icons.inventory_2_outlined,
     selectedIcon: Icons.inventory_2_rounded,
-    label: 'Deliveries',
+    label: 'My parcels',
+  ),
+  NavDestination(
+    icon: Icons.flight_takeoff_outlined,
+    selectedIcon: Icons.flight_takeoff_rounded,
+    label: 'My trips',
   ),
   NavDestination(
     icon: Icons.forum_outlined,
     selectedIcon: Icons.forum_rounded,
-    label: 'Chat',
+    label: 'Messages',
     badgeCount: 3,
-  ),
-  NavDestination(
-    icon: Icons.person_outline_rounded,
-    selectedIcon: Icons.person_rounded,
-    label: 'Profile',
   ),
 ];
 
@@ -65,9 +65,9 @@ void main() {
       );
 
       expect(find.text('Home'), findsOneWidget);
-      expect(find.text('Deliveries'), findsOneWidget);
-      expect(find.text('Chat'), findsOneWidget);
-      expect(find.text('Profile'), findsOneWidget);
+      expect(find.text('My parcels'), findsOneWidget);
+      expect(find.text('My trips'), findsOneWidget);
+      expect(find.text('Messages'), findsOneWidget);
 
       // Notifications live in the header bell. A fifth tab would cost every
       // screen the same space forever to serve a rare trip.
@@ -75,9 +75,9 @@ void main() {
 
       final labels = [
         'Home',
-        'Deliveries',
-        'Chat',
-        'Profile',
+        'My parcels',
+        'My trips',
+        'Messages',
       ].map((t) => tester.getCenter(find.text(t)).dx).toList();
       expect(
         labels,
@@ -122,7 +122,7 @@ void main() {
           ),
           locale: locale,
         );
-        expect(find.text('Deliveries'), findsOneWidget);
+        expect(find.text('My parcels'), findsOneWidget);
       }
     });
 
@@ -143,7 +143,7 @@ void main() {
 
       // Position is announced too — "3 of 4" is what makes a row of words
       // navigable without sight.
-      expect(find.bySemanticsLabel(RegExp('Chat')), findsWidgets);
+      expect(find.bySemanticsLabel(RegExp('My trips')), findsWidgets);
       handle.dispose();
     });
   });

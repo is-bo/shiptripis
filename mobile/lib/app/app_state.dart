@@ -135,6 +135,24 @@ final requestDetailProvider = Provider.autoDispose
 /// Which photo, on which request.
 typedef ParcelPhotoRef = ({int requestId, int mediaId});
 
+/// Parcel photo URLs already loaded this session, by photo.
+///
+/// A list card draws a parcel's photo only when one was loaded (opening the
+/// request); it never asks for a signed URL per row.
+class ParcelPhotoCache extends Notifier<Map<ParcelPhotoRef, String>> {
+  @override
+  Map<ParcelPhotoRef, String> build() => const {};
+
+  void put(ParcelPhotoRef photo, String url) {
+    state = {...state, photo: url};
+  }
+}
+
+final parcelPhotoCacheProvider =
+    NotifierProvider<ParcelPhotoCache, Map<ParcelPhotoRef, String>>(
+      ParcelPhotoCache.new,
+    );
+
 /// A short-lived signed URL for one parcel photo.
 ///
 /// The bucket is private and its object keys never leave the server, so this
@@ -154,6 +172,9 @@ final _parcelPhotoUrlQuery = FutureProvider.autoDispose
       );
       if (ref.read(accountSessionProvider) != key.session) {
         throw const _StaleSessionRead();
+      }
+      if (url.isNotEmpty) {
+        ref.read(parcelPhotoCacheProvider.notifier).put(key.photo, url);
       }
       return url;
     });
@@ -314,7 +335,7 @@ final _currentDealsQuery = FutureProvider.autoDispose.family<List<Deal>, int?>((
 
 /// Every live Deal, plus delivered ones whose review window may still be open.
 ///
-/// The one Deal read Home and active Deliveries share. It is bounded by
+/// The one Deal read Home and active My parcels share. It is bounded by
 /// construction — finished history is paged separately — and complete: every
 /// page is read, so an account with more Deals than one page no longer loses
 /// the older ones (K5). Each row carries the server's `attention` flags.
@@ -381,7 +402,7 @@ class DealHistory {
 class DealHistoryController extends AsyncNotifier<DealHistory> {
   DealHistoryController(this.accountId);
 
-  /// How long history outlives its last viewer (K5). Switching Deliveries'
+  /// How long history outlives its last viewer (K5). Switching My parcels'
   /// filter away and back used to start again from page one and drop every
   /// page already scrolled through. History is list presentation only: each
   /// Deal it shows opens onto a fresh detail read, and a live Deal event still
@@ -1216,6 +1237,39 @@ final attentionProvider = Provider.autoDispose<List<AttentionItem>>((ref) {
       return rank != 0 ? rank : a.$1.compareTo(b.$1);
     });
   return [for (final entry in ordered) entry.$2];
+});
+
+/// How many things currently need this member on each tab, split by side.
+///
+/// One row of [attentionProvider] is the sender's business when the viewer is
+/// the sender of its Deal (or Match), and the traveler's otherwise. Counted by
+/// Deal or Match, so one delivery needing two things is still one badge.
+typedef AttentionBadges = ({int parcels, int trips});
+
+final attentionBadgesProvider = Provider.autoDispose<AttentionBadges>((ref) {
+  final accountId = _watchAccountId(ref);
+  if (accountId == null) return (parcels: 0, trips: 0);
+
+  final deals = {
+    for (final deal in ref.watch(currentDealsProvider).value ?? const <Deal>[])
+      deal.id: deal,
+  };
+  final matches = {
+    for (final match in ref.watch(matchesProvider).value ?? const <Match>[])
+      match.id: match,
+  };
+  final parcels = <int>{};
+  final trips = <int>{};
+  for (final item in ref.watch(attentionProvider)) {
+    final key = item.dealId ?? item.matchId ?? item.requestId;
+    if (key == null) continue;
+    final deal = item.dealId == null ? null : deals[item.dealId];
+    final match = item.matchId == null ? null : matches[item.matchId];
+    final isSender = deal?.isSender(accountId) ?? match?.isSender(accountId);
+    if (isSender == null) continue;
+    (isSender ? parcels : trips).add(key);
+  }
+  return (parcels: parcels.length, trips: trips.length);
 });
 
 // ---------------------------------------------------------------------------

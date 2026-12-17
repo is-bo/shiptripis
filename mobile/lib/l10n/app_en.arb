@@ -26,9 +26,6 @@
   "actionStartOver": "Start over",
   "actionContactSupport": "Contact support",
   "navHome": "Home",
-  "navDeliveries": "Deliveries",
-  "navChat": "Chat",
-  "navProfile": "Profile",
   "navNotifications": "Notifications",
   "navNotificationsWithCount": "Notifications, {count} unread",
   "@navNotificationsWithCount": {
@@ -154,16 +151,9 @@
   "dealUnavailableTitle": "Delivery unavailable",
   "dealUnavailableBody": "This delivery is not available for this account. It may have changed, or the link may be out of date.",
   "deliveriesFilterActive": "Active",
-  "deliveriesFilterAwaitingYou": "Needs you",
   "deliveriesFilterHistory": "History",
   "deliveriesSenderSection": "Sending",
   "deliveriesJourneysSection": "My journeys",
-  "deliveriesEmptyActiveTitle": "Nothing active",
-  "deliveriesEmptyActiveBody": "Deliveries you're sending or carrying will appear here.",
-  "deliveriesEmptyHistoryTitle": "No history yet",
-  "deliveriesEmptyHistoryBody": "Completed and cancelled deliveries stay here.",
-  "deliveriesEmptyAwaitingTitle": "You're all caught up",
-  "deliveriesEmptyAwaitingBody": "Nothing is waiting on you.",
   "requestStatusAwaitingDeposit": "Payment needed",
   "requestStatusOpen": "Finding a traveler",
   "requestStatusMatched": "Matched",
@@ -884,7 +874,7 @@
       }
     }
   },
-  "chatTitle": "Chat",
+  "chatTitle": "Messages",
   "chatEmptyTitle": "No conversations",
   "chatEmptyBody": "Chat opens once a delivery is paid for.",
   "chatThreadEmptyTitle": "Say hello",
@@ -3487,8 +3477,6 @@
   "guestNoticeDismiss": "Dismiss",
   "guestHowItWorks": "How Wassla works",
   "guestAccountAction": "Sign in or create an account",
-  "guestDeliveriesTitle": "Your deliveries appear here",
-  "guestDeliveriesBody": "Sign in to follow the parcels you send and the ones you carry.",
   "guestChatTitle": "Your conversations appear here",
   "guestChatBody": "Chat opens between a sender and a traveler once a delivery is paid for.",
   "guestProfileTitle": "You are looking around as a guest",
@@ -3603,11 +3591,11 @@
   "deleteAccountBlockerDisputes": "A dispute that is still open",
   "deleteAccountBlockerPayouts": "A payout that hasn’t reached you yet",
   "deleteAccountBlockerRefunds": "A refund that hasn’t reached you yet",
-  "deleteAccountBlockerRequests": "A parcel request that is still open. Cancel it from Deliveries.",
-  "deleteAccountBlockerJourneys": "A trip that is published or under way. Cancel or finish it from Deliveries.",
+  "deleteAccountBlockerRequests": "A parcel request that is still open. Cancel it from My parcels.",
+  "deleteAccountBlockerJourneys": "A trip that is published or under way. Cancel or finish it from My trips.",
   "deleteAccountBlockerPreservation": "We must keep your records for now. Contact support for help.",
   "deleteAccountBlockerOther": "Something still open on your account",
-  "deleteAccountOpenDeliveries": "Open Deliveries",
+  "deleteAccountOpenDeliveries": "Open My parcels",
   "deleteAccountCheckAgain": "Check again",
   "deleteAccountGoogleNote": "To confirm deletion, sign in again with the Google account you use for Wassla.",
   "deleteAccountAppleNote": "You use Sign in with Apple. Apple asks you to confirm, then Wassla stops using your Apple ID.",
@@ -4017,5 +4005,74 @@
         "type": "int"
       }
     }
-  }
+  },
+  "navParcels": "My parcels",
+  "navTrips": "My trips",
+  "guestParcelsTitle": "Your parcels appear here",
+  "guestParcelsBody": "Sign in to follow the parcels you send.",
+  "guestTripsTitle": "Your trips appear here",
+  "guestTripsBody": "Sign in to post trips and follow the parcels you carry.",
+  "parcelsEmptyTitle": "Send your first parcel",
+  "parcelsEmptyBody": "Post a parcel and find a traveler already going that way.",
+  "parcelsHistoryEmptyBody": "Completed, cancelled and expired parcels stay here.",
+  "listHistoryEmptyTitle": "No history yet",
+  "tripsEmptyTitle": "Post your next trip",
+  "tripsEmptyBody": "Tell us where you are going and what you can carry.",
+  "tripsHistoryEmptyBody": "Finished trips stay here.",
+  "parcelStatusDeadlinePassed": "Deadline passed",
+  "parcelStatusLookingForTraveler": "Looking for a traveler",
+  "parcelStatusWaitingForAnswer": "Waiting for {name} to answer",
+  "@parcelStatusWaitingForAnswer": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "parcelActionExtendOrRefund": "Extend or refund",
+  "parcelCardTraveler": "Traveler: {name}",
+  "@parcelCardTraveler": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tripCardBooked": "{count, plural, =1{1 parcel booked} other{{count} parcels booked}}",
+  "@tripCardBooked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tripCardToCollect": "{count, plural, =1{1 to collect} other{{count} to collect}}",
+  "@tripCardToCollect": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tripCardInCare": "{count, plural, =1{1 in your care} other{{count} in your care}}",
+  "@tripCardInCare": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tripCardAsksWaiting": "{count, plural, =1{1 ask waiting for you} other{{count} asks waiting for you}}",
+  "@tripCardAsksWaiting": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tripManageAction": "Manage trip",
+  "tripNeedsIdentityCheck": "Identity check needed",
+  "tripNeedsFlightTicket": "Flight ticket needed",
+  "tripNeedsFerryTicket": "Ferry ticket needed",
+  "tripsUnlinkedParcelsTitle": "Parcels you carry without a trip"
 }

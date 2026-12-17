@@ -1,6 +1,6 @@
 /// P3B second pass: every state the photo section can be in, on every phone
 /// shape and in every language, and the same states inside the real Profile
-/// screen under the bottom navigation.
+/// screen, pushed above the tabs.
 ///
 /// Each state is driven the way a member reaches it (a real pick against a fake
 /// server), then four things are asserted: the message the member should read
@@ -20,7 +20,6 @@ import 'package:flutter/services.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shiptrip/core/media/photo_prepare.dart' show PhotoPrepareFailed;
-import 'package:shiptrip/design/components/navigation.dart';
 import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/features/profile/profile_photo_section.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
@@ -464,126 +463,121 @@ void main() {
     }
   });
 
-  group(
-    'inside the real app, on the Profile tab under the bottom navigation',
-    () {
-      // The states a member lives in most, and the two that add the most height.
-      final shellScenarios = {
-        'empty',
-        'active',
-        'removed by Wassla, with a reason',
-        'storage unavailable (503)',
-        'a failed replacement of an active photo',
-      };
+  group('inside the real app, on the pushed Profile screen', () {
+    // The states a member lives in most, and the two that add the most height.
+    final shellScenarios = {
+      'empty',
+      'active',
+      'removed by Wassla, with a reason',
+      'storage unavailable (503)',
+      'a failed replacement of an active photo',
+    };
 
-      Future<PhotoRig> pumpProfile(
-        WidgetTester tester,
-        _Scenario scenario, {
-        required DeviceProfile device,
-        required Locale locale,
-      }) async {
-        final rig = scenario.make();
-        await rig.pumpRealApp(tester, locale: locale, device: device);
-        return rig;
-      }
+    Future<PhotoRig> pumpProfile(
+      WidgetTester tester,
+      _Scenario scenario, {
+      required DeviceProfile device,
+      required Locale locale,
+    }) async {
+      final rig = scenario.make();
+      await rig.pumpRealApp(tester, locale: locale, device: device);
+      return rig;
+    }
 
-      for (final device in [
-        DeviceProfile.android,
-        DeviceProfile.androidGesture,
-        DeviceProfile.iphone,
-        DeviceProfile.smallAndroid,
-        DeviceProfile.landscape,
-      ]) {
-        for (final locale in const [Locale('en'), Locale('ar')]) {
-          testWidgets('${device.name} / ${locale.languageCode}', (
-            tester,
-          ) async {
-            for (final scenario in _scenarios().where(
-              (s) => shellScenarios.contains(s.name),
-            )) {
-              final rig = await pumpProfile(
-                tester,
-                scenario,
-                device: device,
-                locale: locale,
-              );
-              final l = rig.l(tester);
+    for (final device in [
+      DeviceProfile.android,
+      DeviceProfile.androidGesture,
+      DeviceProfile.iphone,
+      DeviceProfile.smallAndroid,
+      DeviceProfile.landscape,
+    ]) {
+      for (final locale in const [Locale('en'), Locale('ar')]) {
+        testWidgets('${device.name} / ${locale.languageCode}', (tester) async {
+          for (final scenario in _scenarios().where(
+            (s) => shellScenarios.contains(s.name),
+          )) {
+            final rig = await pumpProfile(
+              tester,
+              scenario,
+              device: device,
+              locale: locale,
+            );
+            final l = rig.l(tester);
+            expect(
+              find.byIcon(Icons.arrow_back_rounded),
+              findsOneWidget,
+              reason: 'Profile is a pushed screen with a back arrow',
+            );
+            final reason =
+                '${scenario.name}, ${device.name}, ${locale.languageCode}';
+            // The passport card is at the top of the list: bring it into
+            // being first.
+            await tester.scrollUntilVisible(
+              find.byType(ProfilePhotoAvatar),
+              300,
+              scrollable: find.byType(Scrollable).first,
+            );
+            try {
+              await scenario.drive(tester, rig);
+
+              // Scrolled to the very end, the last line sits above the
+              // system bottom inset.
+              final list = find.byType(Scrollable).first;
+              await tester.fling(list, const Offset(0, -4000), 3000);
+              await tester.pumpAndSettle();
+              final floor = device.size.height - device.viewPadding.bottom;
               expect(
-                find.text(l.navProfile),
-                findsWidgets,
-                reason: 'the real tab bar, in the app\'s language',
+                tester.getRect(find.text(l.profileDeleteAccount)).bottom,
+                lessThanOrEqualTo(floor + 0.5),
+                reason: 'the end of the list clears the bottom: $reason',
               );
-              final reason =
-                  '${scenario.name}, ${device.name}, ${locale.languageCode}';
-              // The passport card is at the top of the list: bring it into
-              // being first.
+
+              // Back up at the card, the avatar and every notice action are
+              // reachable, and none sits under the bottom edge.
               await tester.scrollUntilVisible(
                 find.byType(ProfilePhotoAvatar),
-                300,
-                scrollable: find.byType(Scrollable).first,
+                -300,
+                scrollable: list,
               );
-              try {
-                await scenario.drive(tester, rig);
-
-                // Scrolled to the very end, the last line sits above the bar.
-                final list = find.byType(Scrollable).first;
-                await tester.fling(list, const Offset(0, -4000), 3000);
-                await tester.pumpAndSettle();
-                final bar = tester.getTopLeft(find.byType(AppNavigationBar)).dy;
-                expect(
-                  tester.getRect(find.text(l.profileDeleteAccount)).bottom,
-                  lessThanOrEqualTo(bar + 0.5),
-                  reason:
-                      'the end of the list is above the navigation: $reason',
-                );
-
-                // Back up at the card, the avatar and every notice action are
-                // reachable, and none sits under the bar.
-                await tester.scrollUntilVisible(
-                  find.byType(ProfilePhotoAvatar),
-                  -300,
-                  scrollable: list,
-                );
+              await _expectReachable(
+                tester,
+                find.byType(ProfilePhotoAvatar),
+                'the avatar ($reason)',
+              );
+              expect(
+                tester.getRect(find.byType(ProfilePhotoAvatar).first).bottom,
+                lessThanOrEqualTo(floor + 0.5),
+                reason: 'the avatar clears the bottom: $reason',
+              );
+              for (final action in scenario.actions) {
                 await _expectReachable(
                   tester,
-                  find.byType(ProfilePhotoAvatar),
-                  'the avatar ($reason)',
+                  _noticeAction(action(l)),
+                  '"${action(l)}" ($reason)',
                 );
+                final rect = tester.getRect(_noticeAction(action(l)).first);
                 expect(
-                  tester.getRect(find.byType(ProfilePhotoAvatar).first).bottom,
-                  lessThanOrEqualTo(bar + 0.5),
-                  reason: 'the avatar is above the navigation: $reason',
+                  rect.bottom,
+                  lessThanOrEqualTo(floor + 0.5),
+                  reason: '"${action(l)}" clears the bottom: $reason',
                 );
-                for (final action in scenario.actions) {
-                  await _expectReachable(
-                    tester,
-                    _noticeAction(action(l)),
-                    '"${action(l)}" ($reason)',
-                  );
-                  final rect = tester.getRect(_noticeAction(action(l)).first);
-                  expect(
-                    rect.bottom,
-                    lessThanOrEqualTo(bar + 0.5),
-                    reason: '"${action(l)}" is above the navigation: $reason',
-                  );
-                }
-                // The sheet lies over the bar, so its options only have to be
-                // inside it, not above the navigation.
-                await openPhotoSheet(tester);
-                for (final option in scenario.sheetOptions) {
-                  await _expectSheetOption(tester, option(l), reason);
-                }
-                expect(tester.takeException(), isNull, reason: reason);
-              } on TestFailure catch (error) {
-                fail('${scenario.name}: ${error.message}');
               }
+              // The sheet lies over the bar, so its options only have to be
+              // inside it, not above the navigation.
+              await openPhotoSheet(tester);
+              for (final option in scenario.sheetOptions) {
+                await _expectSheetOption(tester, option(l), reason);
+              }
+              expect(tester.takeException(), isNull, reason: reason);
+            } on TestFailure catch (error) {
+              fail('${scenario.name}: ${error.message}');
             }
-            // The screen's polling timers run out once it is gone.
-            await tester.pumpWidget(const SizedBox.shrink());
-            await tester.pump(const Duration(seconds: 10));
-          });
-        }
+          }
+          // The screen's polling timers run out once it is gone.
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump(const Duration(seconds: 10));
+        });
       }
-    },
-  );
+    }
+  });
 }

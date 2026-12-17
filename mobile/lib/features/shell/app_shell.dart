@@ -38,6 +38,7 @@ class AppShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
     final unreadChats = ref.watch(unreadChatCountProvider);
+    final badges = ref.watch(attentionBadgesProvider);
 
     final keyboardIsUp = MediaQuery.viewInsetsOf(context).bottom > 0;
     final barHeight = keyboardIsUp
@@ -53,18 +54,20 @@ class AppShell extends ConsumerWidget {
       NavDestination(
         icon: Icons.inventory_2_outlined,
         selectedIcon: Icons.inventory_2_rounded,
-        label: l.navDeliveries,
+        label: l.navParcels,
+        badgeCount: badges.parcels,
+      ),
+      NavDestination(
+        icon: Icons.flight_takeoff_outlined,
+        selectedIcon: Icons.flight_takeoff_rounded,
+        label: l.navTrips,
+        badgeCount: badges.trips,
       ),
       NavDestination(
         icon: Icons.forum_outlined,
         selectedIcon: Icons.forum_rounded,
-        label: l.navChat,
+        label: l.chatTitle,
         badgeCount: unreadChats,
-      ),
-      NavDestination(
-        icon: Icons.person_outline_rounded,
-        selectedIcon: Icons.person_rounded,
-        label: l.navProfile,
       ),
     ];
 

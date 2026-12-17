@@ -202,8 +202,8 @@ does not replace it). The ponytail plugin's hooks, its cost board and its webhoo
 
 ## Mobile rules
 
-- Main navigation is Home, Deliveries, Chat and Profile. Notifications live in the header bell.
-- A traveler's trips and the parcels they carry are in the same Deliveries experience.
+- Main navigation is Home, My parcels, My trips and Messages. Profile and notifications live in the header.
+- A traveler's trips and the parcels they carry are in the same My trips experience.
 - Nothing may hide behind the bottom navigation: check forms, lists, maps, chat, the keyboard,
   sheets, small phones, Android gesture navigation, the iPhone home indicator, landscape and Arabic
   right-to-left.
