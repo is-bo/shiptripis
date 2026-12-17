@@ -297,10 +297,11 @@ class Command(BaseCommand):
                     or not place.iata_code.isalpha()
                 ):
                     raise CommandError(f"Invalid IATA code for {source}:{source_id}.")
+                # Real ICAO identifiers may hold digits (Canada's CAJ4, the US's K1RL).
                 if place.icao_code and (
                     len(place.icao_code) != 4
                     or not place.icao_code.isascii()
-                    or not place.icao_code.isalpha()
+                    or not place.icao_code.isalnum()
                 ):
                     raise CommandError(f"Invalid ICAO code for {source}:{source_id}.")
                 passenger_use = _bool(row.get("passenger_use"), False)
