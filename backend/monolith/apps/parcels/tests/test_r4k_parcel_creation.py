@@ -1,4 +1,4 @@
-"""A retried posting must never reserve a second deposit or consume another photo."""
+"""A retried posting must never reserve a second payment or consume another photo."""
 
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
@@ -13,7 +13,7 @@ from apps.core.tests.business_settings_seed import seed_business_settings
 from apps.finance.models import PaymentOrder
 from apps.parcels.models import DeliveryRequest, ParcelMedia
 
-from .test_j2_posting import CREATE_URL, _PostingFixtures
+from .test_fp_posting import CREATE_URL, _PostingFixtures
 
 
 @patch("apps.core.redis_bus.publish_after_commit")
@@ -44,10 +44,9 @@ class PostingRetryTests(_PostingFixtures, TestCase):
         assert self.client.post(CREATE_URL, body, format="json").status_code == 201
         other_photo = self._photo()
         for change in (
-            {"sender_proposed_reward_eur_cents": 3200},
+            {"actual_weight_kg": "3.00"},
             {"item_photo_media_id": other_photo.pk},
             {"title": "Different package"},
-            {"posting_deposit_eur_cents": 1200},
         ):
             response = self.client.post(CREATE_URL, body | change, format="json")
             assert response.status_code == 409
@@ -58,13 +57,16 @@ class PostingRetryTests(_PostingFixtures, TestCase):
         assert other_photo.parcel_id is None
         assert PaymentOrder.objects.count() == DeliveryRequest.objects.count() == 1
 
-    def test_a_refused_deposit_leaves_the_key_and_photo_free(self, _publish):
-        body = self._payload(idempotency_key="post-one", posting_deposit_eur_cents=3751)
+    def test_a_refused_posting_leaves_the_key_and_photo_free(self, _publish):
+        body = self._payload(idempotency_key="post-one", actual_weight_kg="100.01")
         assert self.client.post(CREATE_URL, body, format="json").status_code == 400
         assert not DeliveryRequest.objects.exists()
-        body["posting_deposit_eur_cents"] = 2000
-        assert self.client.post(CREATE_URL, body, format="json").status_code == 201
-        assert PaymentOrder.objects.get().amount_eur_cents == 2000
+        body["actual_weight_kg"] = "2.00"
+        created = self.client.post(CREATE_URL, body, format="json")
+        assert created.status_code == 201, created.data
+        assert PaymentOrder.objects.get().amount_eur_cents == (
+            created.data["pricing"]["economics"]["sender_total_minor"]
+        )
 
     def test_two_senders_can_use_the_same_key_but_not_each_others_photo(self, _publish):
         body = self._payload(idempotency_key="same-key")

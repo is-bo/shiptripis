@@ -796,7 +796,7 @@ def apply_posting_deposit_credit(*, order: PaymentOrder, deal: Deal) -> int:
             mode=deposit_attempt.provider_mode, methods=methods, sources=sources,
         )
     except ProviderConfigurationInvalid as exc:
-        raise FundingRefused("funding_route_unavailable", "The deposit is from another payment environment.") from exc
+        raise FundingRefused("funding_route_unavailable", "The posting payment is from another payment environment.") from exc
 
     try:
         with transaction.atomic():

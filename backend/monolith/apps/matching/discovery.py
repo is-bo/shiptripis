@@ -87,7 +87,7 @@ class CandidateEvaluation:
             "ready_window_end": self.delivery_request.ready_window_end,
             "pickup_window_passed": self.pickup_window_passed,
             "deadline_at": self.delivery_request.deadline_at,
-            "sender_proposed_reward_eur_cents": (
+            "traveler_reward_eur_cents": (
                 self.delivery_request.traveler_reward_eur_cents
             ),
             # J2. A Boost is extra reward the sender has attached to this

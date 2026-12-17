@@ -864,7 +864,7 @@ def _delivery_request_block(request_row) -> dict:
         "width_cm": _decimal(request_row.width_cm),
         "height_cm": _decimal(request_row.height_cm),
         "declared_value_eur_cents": request_row.declared_value_eur_cents,
-        "sender_proposed_reward_eur_cents": request_row.traveler_reward_eur_cents,
+        "traveler_reward_eur_cents": request_row.traveler_reward_eur_cents,
         "ready_window_start": _instant(request_row.ready_window_start),
         "ready_window_end": _instant(request_row.ready_window_end),
         "deadline_at": _instant(parcel.deadline_at),
