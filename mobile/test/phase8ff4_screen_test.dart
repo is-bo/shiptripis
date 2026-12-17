@@ -266,9 +266,9 @@ void main() {
       await tester.tap(find.text(l.pickupConfirmAction).last);
       await tester.pumpAndSettle();
 
-      expect(find.text(l.pickupConfirmedTitle), findsWidgets);
-      expect(find.text(l.pickupConfirmedBody), findsOneWidget);
-      expect(find.text(l.deliverySafetyWaitingTravelerBody), findsOneWidget);
+      expect(find.text(l.pickupCollectedTitle), findsWidgets);
+      expect(find.text(l.pickupCollectedTravelerBody), findsOneWidget);
+      expect(find.text(l.handoverBackToTripAction), findsOneWidget);
       expect(find.text(l.deliveryConfirmAction), findsNothing);
       expect(backend.to('GET', '/api/deals/7').length, greaterThanOrEqualTo(2));
     },

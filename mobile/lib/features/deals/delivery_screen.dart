@@ -32,8 +32,6 @@
 /// payout, because there is no such thing here.
 library;
 
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -55,11 +53,16 @@ import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/deal.dart';
+import '../../domain/delivery_request.dart' show ItemCategory;
 import '../../domain/handover.dart';
+import '../../domain/money_perspective.dart';
 import '../../domain/payout.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/contact_support.dart';
+import '../common/next_step.dart';
+import '../common/parcel_context.dart';
 import '../common/status_copy.dart';
+import '../problems/problem_widgets.dart';
 
 /// Eight alphanumeric characters, per the server's contract.
 const _deliveryCodeLength = 8;
@@ -132,7 +135,11 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
       if (!mounted) return;
       refreshVolatileState(ref);
       _code.clear();
-      setState(() => _attempt = null);
+      setState(() {
+        _attempt = null;
+        _codeError = null;
+        _blocking = null;
+      });
       AppSnack.success(context, l.deliveryConfirmedTitle);
     } on ApiException catch (error) {
       if (!mounted) return;
@@ -240,6 +247,24 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
   }
 
   // -------------------------------------------------------------------------
+  // Navigation
+  // -------------------------------------------------------------------------
+
+  void _viewDelivery(Deal deal) {
+    refreshVolatileState(ref);
+    context.leaveHandoverForDeal(deal.id);
+  }
+
+  void _backToTrip(Deal deal) {
+    refreshVolatileState(ref);
+    context.returnToJourney(deal.journeyId);
+  }
+
+  bool _isConfirmed(Deal deal) =>
+      (deal.handover?.isDeliveryConfirmed ?? false) ||
+      deal.deliveryConfirmedAt != null;
+
+  // -------------------------------------------------------------------------
   // Build
   // -------------------------------------------------------------------------
 
@@ -254,24 +279,26 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
     final isSender =
         deal != null && viewerId != null && deal.isSender(viewerId);
     final handover = deal?.handover;
+    final isConfirmed = deal != null && _isConfirmed(deal);
 
     final canSubmit =
         deal != null &&
         viewerId != null &&
         !isSender &&
-        !(handover?.isDeliveryConfirmed ?? false) &&
+        !isConfirmed &&
         (handover?.canSubmitDeliveryCode ?? false);
+
+    final footer = _footer(
+      deal,
+      isSender: isSender,
+      isConfirmed: isConfirmed,
+      canSubmit: canSubmit,
+    );
 
     return DismissKeyboardOnTap(
       child: AppScaffold(
         topBar: AppTopBar(title: l.deliveryTitle, showBack: true),
-        footer: canSubmit
-            ? AppButton(
-                label: l.deliveryConfirmAction,
-                isLoading: _busy,
-                onPressed: _isLockedOut ? null : _submit,
-              )
-            : null,
+        footer: footer,
         body: AsyncView<Deal>(
           value: value,
           onRetry: _refetch,
@@ -282,13 +309,13 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
           data: (loaded) {
             if (viewerId == null) return const SkeletonDetail();
             return ListView(
-              padding: canSubmit
-                  ? AppScrollPadding.pageWithFooter(context)
-                  : AppScrollPadding.page(context),
+              padding: footer == null
+                  ? AppScrollPadding.page(context)
+                  : AppScrollPadding.pageWithFooter(context),
               children: _sections(
                 loaded,
                 isSender: loaded.isSender(viewerId),
-                canSubmit: canSubmit,
+                canSubmit: loaded.isSender(viewerId) ? false : canSubmit,
               ),
             );
           },
@@ -297,18 +324,62 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
     );
   }
 
+  Widget? _footer(
+    Deal? deal, {
+    required bool isSender,
+    required bool isConfirmed,
+    required bool canSubmit,
+  }) {
+    if (deal == null) return null;
+    final l = L.of(context);
+    if (isConfirmed) {
+      if (isSender) {
+        return AppButton(
+          label: l.handoverViewDeliveryAction,
+          icon: Icons.arrow_forward_rounded,
+          onPressed: () => _viewDelivery(deal),
+        );
+      }
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppButton(
+            label: l.handoverBackToTripAction,
+            icon: Icons.luggage_rounded,
+            onPressed: () => _backToTrip(deal),
+          ),
+          const SizedBox(height: AppSpace.sm),
+          AppButton(
+            label: l.handoverViewDeliveryAction,
+            variant: AppButtonVariant.secondary,
+            onPressed: () => _viewDelivery(deal),
+          ),
+        ],
+      );
+    }
+    if (canSubmit) {
+      return AppButton(
+        label: l.deliveryConfirmAction,
+        isLoading: _busy,
+        onPressed: _isLockedOut ? null : _submit,
+      );
+    }
+    return null;
+  }
+
   List<Widget> _sections(
     Deal deal, {
     required bool isSender,
     required bool canSubmit,
   }) {
     final l = L.of(context);
-    final handover = deal.handover;
-    final isConfirmed =
-        (handover?.isDeliveryConfirmed ?? false) ||
-        deal.deliveryConfirmedAt != null;
+    final isConfirmed = _isConfirmed(deal);
 
     return [
+      _contextHeader(deal, isSender: isSender),
+      const SizedBox(height: AppSpace.lg),
+
       if (_blocking != null) ...[
         InfoNotice(
           title: l.staleTitle,
@@ -328,21 +399,72 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
     ];
   }
 
+  Widget _contextHeader(Deal deal, {required bool isSender}) {
+    final l = L.of(context);
+    final (from, to) = dealRouteLabels(deal);
+    final parcel = deal.parcel;
+    return ParcelContextHeader(
+      perspective: isSender ? Perspective.sending : Perspective.carrying,
+      title: dealParcelName(l, deal),
+      category: parcel?.category ?? ItemCategory.unknown,
+      fromLabel: from,
+      toLabel: to,
+      weightKg: parcel?.weightKg,
+      counterpartyName: deal.counterparty?.name,
+      trackingNumber: deal.trackingNumber,
+      compact: true,
+    );
+  }
+
+  Widget _heading(String title) => Semantics(
+    header: true,
+    child: Text(
+      title,
+      style: Theme.of(
+        context,
+      ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+    ),
+  );
+
+  Widget _headingAndInstruction(String title, String instruction) {
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _heading(title),
+        const SizedBox(height: AppSpace.sm),
+        Text(
+          instruction,
+          style: text.bodyMedium?.copyWith(color: context.colors.textSecondary),
+        ),
+      ],
+    );
+  }
+
   // -------------------------------------------------------------------------
   // Sender
   // -------------------------------------------------------------------------
 
   List<Widget> _senderSections(Deal deal) {
     final l = L.of(context);
+    final locale = Localizations.localeOf(context);
     final handover = deal.handover;
+
+    final heading = _headingAndInstruction(
+      l.deliverySenderTitle,
+      l.deliverySenderExplainer,
+    );
 
     if (_recipientConflict) {
       return [
+        heading,
+        const SizedBox(height: AppSpace.lg),
         InfoNotice(
           message: l.recipientEmailConflictAfterPickup,
           tone: StatusTone.action,
           icon: Icons.mail_outline_rounded,
         ),
+        const SizedBox(height: AppSpace.md),
         ContactSupportButton(trackingNumber: deal.trackingNumber),
       ];
     }
@@ -359,39 +481,30 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
         ((handover?.inDeliveryCodeBuffer ?? false) ||
             (availableAt != null && availableAt.isAfter(DateTime.now())));
 
-    final header = [
-      AppInsetGroup(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              l.deliverySenderTitle,
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            const SizedBox(height: AppSpace.sm),
-            Text(
-              l.deliverySenderExplainer,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: context.colors.textSecondary,
-              ),
-            ),
-          ],
-        ),
-      ),
-      const SizedBox(height: AppSpace.lg),
-    ];
-
-    if (inBuffer && availableAt != null) {
+    if (inBuffer) {
       return [
-        ...header,
-        _BufferPanel(availableAt: availableAt, onAvailable: _refetch),
+        heading,
+        const SizedBox(height: AppSpace.lg),
+        LockedCodePanel(
+          title: availableAt == null
+              ? l.deliverySafetyWaitingTitle
+              : l.dealDeliveryConfirmationOpensAt(
+                  LocaleFormats.time(locale, availableAt),
+                ),
+          body: l.deliverySafetyWaitingSenderBody,
+          availableAt: availableAt,
+          onAvailable: availableAt == null ? null : _refetch,
+          explainerTitle: l.deliveryCodeLockedWhy,
+          explainerBody: l.deliveryCodeLockedWhyBody,
+        ),
       ];
     }
 
     if (handover?.canRevealDeliveryCode ?? false) {
       final recipient = deal.recipient;
       return [
-        ...header,
+        heading,
+        const SizedBox(height: AppSpace.lg),
         _SenderCodePanel(
           dealId: deal.id,
           // Sender-only projection: the sender supplied these details, and the
@@ -403,7 +516,8 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
     }
 
     return [
-      ...header,
+      heading,
+      const SizedBox(height: AppSpace.lg),
       AppEmptyState(
         title: l.deliveryAwaitingTitle,
         body: l.deliveryAwaitingSenderBody,
@@ -422,35 +536,15 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
     final handover = deal.handover;
     final lockedUntil = _attempt?.lockedUntil;
     final availableAt =
-        handover?.deliveryCodeAvailableAt ?? deal.deliveryCodeAvailableAt;
+        handover?.deliveryCodeAvailableAt ??
+        deal.deliveryCodeAvailableAt ??
+        _bufferUntil;
     final waitingForSafetyPeriod =
-        !canSubmit && (handover?.inDeliveryCodeBuffer ?? false);
+        !canSubmit &&
+        ((handover?.inDeliveryCodeBuffer ?? false) ||
+            (availableAt != null && availableAt.isAfter(DateTime.now())));
 
-    return [
-      AppInsetGroup(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              waitingForSafetyPeriod
-                  ? l.deliverySafetyWaitingTitle
-                  : l.deliveryTravelerTitle,
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            const SizedBox(height: AppSpace.sm),
-            Text(
-              waitingForSafetyPeriod
-                  ? l.pickupConfirmedTravelerNext
-                  : l.deliveryTravelerExplainer,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: context.colors.textSecondary,
-              ),
-            ),
-          ],
-        ),
-      ),
-      const SizedBox(height: AppSpace.lg),
-
+    final travelerNever = [
       // Rendered from the server's own flag rather than from a hard-coded
       // sentence, so the reassurance is the API's word and a test can assert
       // it. The flag is contractually false and there is no branch for true.
@@ -460,50 +554,77 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
           tone: StatusTone.progress,
           icon: Icons.shield_outlined,
         ),
+    ];
 
-      if (waitingForSafetyPeriod) ...[
+    if (waitingForSafetyPeriod) {
+      return [
+        ...travelerNever,
         const SizedBox(height: AppSpace.lg),
         LockedCodePanel(
-          title: l.deliverySafetyWaitingTitle,
+          title: availableAt == null
+              ? l.deliverySafetyWaitingTitle
+              : l.dealDeliveryConfirmationOpensAt(
+                  LocaleFormats.time(locale, availableAt),
+                ),
           body: l.deliverySafetyWaitingTravelerBody,
           availableAt: availableAt,
           onAvailable: availableAt == null ? null : _refetch,
         ),
-      ] else if (!canSubmit) ...[
+      ];
+    }
+
+    if (!canSubmit) {
+      return [
+        _heading(l.deliveryTravelerTitle),
+        const SizedBox(height: AppSpace.lg),
+        ...travelerNever,
         const SizedBox(height: AppSpace.lg),
         AppEmptyState(
           title: l.deliveryAwaitingTitle,
           body: l.deliveryAwaitingTravelerBody,
           icon: Icons.lock_clock_rounded,
         ),
-      ] else ...[
+      ];
+    }
+
+    return [
+      _headingAndInstruction(
+        l.deliveryTravelerTitle,
+        l.deliveryTravelerExplainer,
+      ),
+      const SizedBox(height: AppSpace.lg),
+      ...travelerNever,
+      const SizedBox(height: AppSpace.lg),
+      CodeEntryField(
+        controller: _code,
+        label: l.deliveryCodeLabel,
+        length: _deliveryCodeLength,
+        allowLetters: true,
+        errorText: _codeError,
+        attemptsRemaining: _attempt?.attemptsRemaining,
+        enabled: !_busy && !_isLockedOut,
+        onSubmitted: (_) => _submit(),
+      ),
+      if (lockedUntil != null && _isLockedOut) ...[
         const SizedBox(height: AppSpace.lg),
-        CodeEntryField(
-          controller: _code,
-          label: l.deliveryCodeLabel,
-          length: _deliveryCodeLength,
-          allowLetters: true,
-          errorText: _codeError,
-          attemptsRemaining: _attempt?.attemptsRemaining,
-          enabled: !_busy && !_isLockedOut,
-          onSubmitted: (_) => _submit(),
+        InfoNotice(
+          title: l.codeLockedTitle,
+          message: l.codeLockedBody(LocaleFormats.time(locale, lockedUntil)),
+          tone: StatusTone.bad,
+          icon: Icons.lock_clock_rounded,
         ),
-        if (lockedUntil != null && _isLockedOut) ...[
-          const SizedBox(height: AppSpace.lg),
-          InfoNotice(
-            title: l.codeLockedTitle,
-            message: l.codeLockedBody(LocaleFormats.time(locale, lockedUntil)),
-            tone: StatusTone.bad,
-            icon: Icons.lock_clock_rounded,
-          ),
-          const SizedBox(height: AppSpace.md),
-          CodeCountdown(
-            target: lockedUntil,
-            onElapsed: () {
-              if (mounted) setState(() {});
-            },
-          ),
-        ],
+        const SizedBox(height: AppSpace.md),
+        CodeCountdown(
+          target: lockedUntil,
+          // The countdown only re-enables the field; the server still decides.
+          onElapsed: () {
+            if (mounted) setState(() => _codeError = null);
+          },
+        ),
+      ],
+      if (!_busy) ...[
+        const SizedBox(height: AppSpace.lg),
+        HandoverProblemAction(dealId: deal.id),
       ],
     ];
   }
@@ -515,7 +636,14 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
   List<Widget> _confirmedSections(Deal deal, {required bool isSender}) {
     final l = L.of(context);
     final locale = Localizations.localeOf(context);
-    final at = deal.handover?.deliveryConfirmedAt ?? deal.deliveryConfirmedAt;
+    final text = Theme.of(context).textTheme;
+    final success = StatusStyle.of(context, StatusTone.good);
+    final endsAt = deal.protection?.protectionEndsAt ?? deal.protectionEndsAt;
+    final earnings =
+        deal.terms?.totalFor(MoneyPerspective.traveler) ??
+        deal.payoutSummary?.canonicalEurAmount ??
+        deal.protection?.payout?.amount;
+    final canRate = deal.ratings?.canRate ?? deal.attention?.canRate ?? false;
 
     return [
       AppCard(
@@ -523,41 +651,68 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            StatusPill(
-              label: l.deliveryConfirmedTitle,
-              tone: StatusTone.good,
-              icon: Icons.check_circle_rounded,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.check_circle_rounded,
+                  size: AppIconSize.large,
+                  color: success.accent,
+                ),
+                const SizedBox(width: AppSpace.md),
+                Expanded(
+                  child: Text(
+                    l.deliveryConfirmedTitle,
+                    style: text.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: AppSpace.md),
             Text(
-              isSender
-                  ? l.deliveryConfirmedSenderBody
-                  : l.deliveryConfirmedTravelerBody,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              l.deliveryConfirmedBody,
+              style: text.bodyMedium?.copyWith(
                 color: context.colors.textSecondary,
               ),
             ),
-            if (at != null) ...[
-              const SizedBox(height: AppSpace.md),
-              DetailRow(
-                label: l.timelineDone,
-                value: Text(
-                  LocaleFormats.dateTime(locale, at),
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-              ),
-            ],
           ],
         ),
       ),
 
-      if (!isSender) ...[
+      if (canRate) ...[
         const SizedBox(height: AppSpace.lg),
-        InfoNotice(
-          message: l.deliveryConfirmedTravelerNext,
-          tone: StatusTone.waiting,
-          icon: Icons.schedule_rounded,
+        AppButton(
+          label: l.nextActionRate,
+          icon: Icons.star_outline_rounded,
+          variant: AppButtonVariant.tertiary,
+          onPressed: () => context.openRate(deal.id),
         ),
+      ],
+
+      if (!isSender) ...[
+        if (earnings != null) ...[
+          const SizedBox(height: AppSpace.lg),
+          AppInsetGroup(
+            child: DetailRow(
+              label: l.moneyTotalYouReceive,
+              value: MoneyText(earnings, semanticPrefix: l.a11yMoneyAmount),
+            ),
+          ),
+        ],
+        if (!deal.hasActiveDispute) ...[
+          const SizedBox(height: AppSpace.lg),
+          InfoNotice(
+            message: endsAt == null
+                ? l.deliveryPayoutAfterProtectionPending
+                : l.deliveryPayoutAfterProtection(
+                    LocaleFormats.dateTime(locale, endsAt),
+                  ),
+            tone: StatusTone.waiting,
+            icon: Icons.schedule_rounded,
+          ),
+        ],
       ],
 
       const SizedBox(height: AppSpace.lg),
@@ -700,89 +855,10 @@ class _SenderCodePanelState extends ConsumerState<_SenderCodePanel> {
         AppButton(
           label: l.codeRotate,
           icon: Icons.autorenew_rounded,
-          variant: AppButtonVariant.tertiary,
-          expand: false,
+          variant: AppButtonVariant.secondary,
           onPressed: _busy ? null : _rotate,
         ),
       ],
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// The 30-minute buffer
-// ---------------------------------------------------------------------------
-
-/// The locked panel, with a countdown that ticks in its own heading.
-///
-/// The countdown lives in the title rather than in [LockedCodePanel]'s own
-/// `availableAt` row so the screen shows one clock instead of two. Reaching
-/// zero fires [onAvailable] exactly once, and the only thing that callback is
-/// allowed to do is ask the server again.
-class _BufferPanel extends StatefulWidget {
-  const _BufferPanel({required this.availableAt, required this.onAvailable});
-
-  final DateTime availableAt;
-  final VoidCallback onAvailable;
-
-  @override
-  State<_BufferPanel> createState() => _BufferPanelState();
-}
-
-class _BufferPanelState extends State<_BufferPanel> {
-  Timer? _timer;
-  late CountdownParts _parts;
-  bool _notified = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _parts = CountdownParts.until(widget.availableAt);
-    _schedule();
-  }
-
-  @override
-  void didUpdateWidget(_BufferPanel old) {
-    super.didUpdateWidget(old);
-    if (old.availableAt != widget.availableAt) {
-      _notified = false;
-      _parts = CountdownParts.until(widget.availableAt);
-      _schedule();
-    }
-  }
-
-  void _schedule() {
-    _timer?.cancel();
-    if (_parts.hasElapsed) {
-      if (_notified) return;
-      _notified = true;
-      // Out of the build phase: the callback invalidates a provider.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) widget.onAvailable();
-      });
-      return;
-    }
-    _timer = Timer(_parts.tickInterval, () {
-      if (!mounted) return;
-      setState(() => _parts = CountdownParts.until(widget.availableAt));
-      _schedule();
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    return LockedCodePanel(
-      title: l.deliveryCodeLockedTitle(formatCountdown(context, _parts)),
-      body: l.deliveryCodeLockedBody,
-      explainerTitle: l.deliveryCodeLockedWhy,
-      explainerBody: l.deliveryCodeLockedWhyBody,
     );
   }
 }

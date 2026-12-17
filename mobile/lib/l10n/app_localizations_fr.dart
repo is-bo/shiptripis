@@ -1590,7 +1590,7 @@ class LFr extends L {
       'L’expéditeur a fourni les coordonnées du destinataire.';
 
   @override
-  String get pickupSenderTitle => 'Code de remise';
+  String get pickupSenderTitle => 'Remettez votre colis';
 
   @override
   String get pickupSenderExplainer =>
@@ -1604,7 +1604,7 @@ class LFr extends L {
       'N’envoyez pas ce code par message. Communiquez-le de vive voix, au moment de la remise.';
 
   @override
-  String get pickupTravelerTitle => 'Confirmer la remise';
+  String get pickupTravelerTitle => 'Confirmer la récupération';
 
   @override
   String get pickupTravelerExplainer =>
@@ -1614,7 +1614,7 @@ class LFr extends L {
   String get pickupCodeLabel => 'Code de remise';
 
   @override
-  String get pickupConfirmAction => 'Confirmer la remise';
+  String get pickupConfirmAction => 'Confirmer la récupération';
 
   @override
   String get pickupConfirmedTitle => 'Remise confirmée';
@@ -1638,7 +1638,7 @@ class LFr extends L {
 
   @override
   String get deliveryTravelerExplainer =>
-      'Demandez au destinataire le code qui lui a été envoyé par e-mail.';
+      'Remettez le colis au destinataire, puis demandez-lui son code de livraison.';
 
   @override
   String get deliveryCodeLabel => 'Code de livraison';
@@ -1659,11 +1659,6 @@ class LFr extends L {
 
   @override
   String get deliverySenderTitle => 'Code de livraison';
-
-  @override
-  String deliveryCodeLockedTitle(String countdown) {
-    return 'Disponible dans $countdown';
-  }
 
   @override
   String get deliveryCodeLockedBody =>
@@ -1689,7 +1684,7 @@ class LFr extends L {
 
   @override
   String get deliveryCodeSenderWarning =>
-      'Le destinataire le donne au voyageur à la porte. Partagez-le uniquement avec le destinataire.';
+      'Ne donnez jamais ce code au voyageur avant que le colis ne soit entre les mains du destinataire. Le destinataire le lui communique à la porte.';
 
   @override
   String get deliveryCodeTravelerNever =>
@@ -1707,14 +1702,15 @@ class LFr extends L {
   }
 
   @override
-  String get codeIncorrect => 'Ce code n’est pas correct';
+  String get codeIncorrect =>
+      'Ce code n’est pas correct. Vérifiez-le et réessayez.';
 
   @override
   String get codeLockedTitle => 'Trop de tentatives incorrectes';
 
   @override
   String codeLockedBody(String when) {
-    return 'Réessayez $when. Si vous êtes bloqué, demandez un nouveau code.';
+    return 'Réessayez $when. Si vous êtes bloqué, demandez à l’expéditeur d’émettre un nouveau code.';
   }
 
   @override
@@ -1731,7 +1727,8 @@ class LFr extends L {
       'Le code que vous avez déjà partagé cessera de fonctionner immédiatement.';
 
   @override
-  String get codeNotAvailableYet => 'Ce code n’est pas encore disponible';
+  String get codeNotAvailableYet =>
+      'Ce code n’est pas encore disponible. Attendez la fin de la période de sécurité, puis réessayez.';
 
   @override
   String get codeCopyForReading =>
@@ -3042,17 +3039,6 @@ class LFr extends L {
   String get pickupTitle => 'Remise';
 
   @override
-  String get pickupNextTitle => 'Et ensuite ?';
-
-  @override
-  String get pickupConfirmedSenderNext =>
-      'Le code de livraison est maintenant disponible pour votre destinataire. Lui seul peut le transmettre au voyageur.';
-
-  @override
-  String get pickupConfirmedTravelerNext =>
-      'Transportez le colis jusqu’au destinataire. Il vous lira le code de livraison à la porte — vous ne le voyez jamais vous-même.';
-
-  @override
   String get deliverySafetyWaitingTitle => 'Période de sécurité en cours';
 
   @override
@@ -3064,27 +3050,24 @@ class LFr extends L {
       'La remise est confirmée. Continuez jusqu’au destinataire. Après la période de sécurité, demandez-lui le code de livraison — Wassla ne vous l’affiche jamais.';
 
   @override
-  String get pickupGoToDeliveryAction => 'Aller à la livraison';
-
-  @override
   String get pickupNotFundedBody =>
-      'Cette livraison n’est pas encore financée, il n’y a donc aucun code de remise à afficher.';
+      'Le paiement de cette livraison n’est pas encore confirmé. Réessayez une fois qu’il le sera.';
 
   @override
   String get pickupNotReadyBody =>
-      'Cette livraison n’est pas encore prête pour la remise.';
+      'Cette livraison n’est pas encore prête pour la remise. Réessayez au moment du retrait.';
 
   @override
   String get pickupAlreadyConfirmedBody =>
-      'La remise est déjà confirmée sur cette livraison.';
+      'La remise est déjà confirmée sur cette livraison. L’état à jour s’affiche ci-dessous.';
 
   @override
   String get recipientRequiredTravelerBody =>
-      'L’expéditeur n’a pas encore ajouté le destinataire. Vous pourrez saisir le code de remise une fois qu’il l’aura fait.';
+      'Seul l’expéditeur peut régler ce point : il doit d’abord ajouter le destinataire.';
 
   @override
   String get codeRequiresNewCodeBody =>
-      'Ce code ne peut plus être utilisé. Un nouveau doit être émis avant que vous puissiez confirmer.';
+      'Ce code ne peut plus être utilisé. Demandez à l’expéditeur d’en émettre un nouveau, puis réessayez.';
 
   @override
   String codeRateLimitedBody(int count) {
@@ -3110,15 +3093,11 @@ class LFr extends L {
 
   @override
   String get deliveryCodeBufferOpenBody =>
-      'Le code de livraison est encore verrouillé. Il se débloque 30 minutes après la remise.';
+      'Le code de livraison est encore verrouillé. Attendez la fin de la période de sécurité, puis réessayez.';
 
   @override
   String get deliveryNotInCarriageBody =>
-      'Cette livraison n’est pas en cours de transport, un nouveau code ne peut donc pas être émis.';
-
-  @override
-  String get deliveryConfirmedTravelerNext =>
-      'La période de protection a commencé. Votre versement est débloqué une fois celle-ci terminée — rien n’est versé avant.';
+      'Cette livraison n’est pas en cours d’acheminement, un nouveau code ne peut donc pas être émis. Réessayez une fois le colis récupéré.';
 
   @override
   String get deliveryAwaitingTitle => 'Pas encore';
@@ -3129,7 +3108,7 @@ class LFr extends L {
 
   @override
   String get deliveryAwaitingTravelerBody =>
-      'Confirmez d’abord la remise. Le code de livraison ne peut être utilisé qu’ensuite.';
+      'Confirmez d’abord la remise. Demandez ensuite son code de livraison au destinataire.';
 
   @override
   String get protectionEndsInLabel => 'Se termine dans';
@@ -7925,4 +7904,52 @@ class LFr extends L {
 
   @override
   String get offerYouWillPay => 'Vous paierez';
+
+  @override
+  String pickupSenderInstruction(String name) {
+    return 'N’affichez ce code qu’au moment de remettre le colis en main propre à $name.';
+  }
+
+  @override
+  String pickupTravelerInstruction(String name) {
+    return 'Demandez à $name le code de remise après avoir reçu et vérifié le colis.';
+  }
+
+  @override
+  String get pickupCollectedTitle => 'Colis récupéré';
+
+  @override
+  String get pickupCollectedTravelerBody =>
+      'Ce colis est désormais sous votre garde.';
+
+  @override
+  String pickupCollectedDeliveryFrom(String time) {
+    return 'Vous pourrez confirmer la livraison à partir de $time';
+  }
+
+  @override
+  String get pickupCollectedSenderTitle => 'Votre colis a été récupéré';
+
+  @override
+  String get pickupCollectedSenderBody =>
+      'Votre destinataire recevra le code de livraison par e-mail.';
+
+  @override
+  String get handoverBackToTripAction => 'Retour à mon trajet';
+
+  @override
+  String get handoverViewDeliveryAction => 'Voir la livraison';
+
+  @override
+  String get deliveryConfirmedBody =>
+      'Le colis est entre les mains de son destinataire.';
+
+  @override
+  String deliveryPayoutAfterProtection(String when) {
+    return 'Versé après la période de protection de 48 heures, si aucun litige n’est ouvert. Fin de la protection : $when.';
+  }
+
+  @override
+  String get deliveryPayoutAfterProtectionPending =>
+      'Versé après la période de protection de 48 heures, si aucun litige n’est ouvert.';
 }

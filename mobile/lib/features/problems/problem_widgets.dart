@@ -220,6 +220,98 @@ class RefuseParcelAction extends ConsumerWidget {
   }
 }
 
+/// "Having a problem?" on the pickup and delivery handover screens.
+///
+/// Offers only what the server allows for this traveller: refusing a parcel at
+/// pickup (when the handover screen allows it) and the general problem kinds.
+/// The refusal keeps its own fixed-kind sheet; the general option opens the
+/// existing problem sheet with the server's reportable kinds.
+class HandoverProblemAction extends ConsumerWidget {
+  const HandoverProblemAction({
+    required this.dealId,
+    this.allowRefusal = false,
+    super.key,
+  });
+
+  final int dealId;
+  final bool allowRefusal;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final problems = ref.watch(dealProblemsProvider(dealId)).value;
+    if (problems == null || problems.isSender) {
+      return const SizedBox.shrink();
+    }
+    final canRefuse =
+        allowRefusal &&
+        problems.reportableKinds.contains(ProblemKind.pickupRefused);
+    final general = problems.generalKinds;
+    if (!canRefuse && general.isEmpty) return const SizedBox.shrink();
+
+    final l = L.of(context);
+    return AppButton(
+      label: l.dealHavingProblem,
+      icon: Icons.help_outline_rounded,
+      variant: AppButtonVariant.secondary,
+      onPressed: () =>
+          _open(context, problems, canRefuse: canRefuse, general: general),
+    );
+  }
+
+  Future<void> _open(
+    BuildContext context,
+    DealProblems problems, {
+    required bool canRefuse,
+    required List<ProblemKind> general,
+  }) async {
+    final l = L.of(context);
+    final choice = await showAppSheet<_ProblemChoice>(
+      context,
+      builder: (sheetContext) => AppSheet(
+        title: l.dealHavingProblem,
+        scrollable: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (canRefuse)
+              AppButton(
+                label: l.problemRefuseAction,
+                icon: _kindIcon(ProblemKind.pickupRefused),
+                variant: AppButtonVariant.secondary,
+                onPressed: () =>
+                    Navigator.of(sheetContext).pop(_ProblemChoice.refuse),
+              ),
+            if (canRefuse && general.isNotEmpty)
+              const SizedBox(height: AppSpace.md),
+            if (general.isNotEmpty)
+              AppButton(
+                label: l.problemReportAction,
+                icon: Icons.report_problem_outlined,
+                variant: AppButtonVariant.secondary,
+                onPressed: () =>
+                    Navigator.of(sheetContext).pop(_ProblemChoice.report),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!context.mounted || choice == null) return;
+    switch (choice) {
+      case _ProblemChoice.refuse:
+        await showProblemSheet(
+          context,
+          problems: problems,
+          fixedKind: ProblemKind.pickupRefused,
+        );
+      case _ProblemChoice.report:
+        await showProblemSheet(context, problems: problems);
+    }
+  }
+}
+
+enum _ProblemChoice { refuse, report }
+
 class _MyNoShowCard extends StatelessWidget {
   const _MyNoShowCard({
     required this.problems,

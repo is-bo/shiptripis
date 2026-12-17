@@ -234,6 +234,31 @@ String dealParcelName(L l, Deal deal) {
   return itemCategoryLabel(l, parcel.category);
 }
 
+/// The route a parcel header names: the funded route when present, else the
+/// server's city labels. Airports show the city they serve.
+(String?, String?) dealRouteLabels(Deal deal) {
+  String label(DealRouteEndpoint? endpoint) {
+    if (endpoint == null) return '';
+    if (endpoint.isAirport && (endpoint.parentName ?? '').isNotEmpty) {
+      return endpoint.parentName!;
+    }
+    return endpoint.displayLabel.isNotEmpty
+        ? endpoint.displayLabel
+        : endpoint.name;
+  }
+
+  final route = deal.route;
+  String? from;
+  String? to;
+  if (route != null && route.legs.isNotEmpty) {
+    from = label(route.legs.first.origin);
+    to = label(route.legs.last.destination);
+  }
+  if ((from ?? '').trim().isEmpty) from = deal.pickupCity;
+  if ((to ?? '').trim().isEmpty) to = deal.deliveryCity;
+  return (from, to);
+}
+
 /// The category's icon, so a list of parcels is scannable without photos.
 IconData itemCategoryIcon(ItemCategory category) => switch (category) {
   ItemCategory.documents => Icons.description_outlined,

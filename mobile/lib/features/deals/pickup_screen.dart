@@ -43,8 +43,11 @@ import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/deal.dart';
+import '../../domain/delivery_request.dart' show ItemCategory;
 import '../../domain/handover.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/next_step.dart';
+import '../common/parcel_context.dart';
 import '../problems/problem_widgets.dart';
 
 /// Handover codes are eight alphanumeric characters (`3F7KQP9M`). Declared
@@ -87,6 +90,10 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
     final until = _attempt?.lockedUntil;
     return until != null && until.isAfter(DateTime.now());
   }
+
+  bool _isConfirmed(Deal deal) =>
+      (deal.handover?.isPickupConfirmed ?? false) ||
+      deal.pickupConfirmedAt != null;
 
   // -------------------------------------------------------------------------
   // Sender actions
@@ -175,8 +182,12 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
       if (!mounted) return;
       refreshVolatileState(ref);
       _code.clear();
-      setState(() => _attempt = null);
-      AppSnack.success(context, l.pickupConfirmedTitle);
+      setState(() {
+        _attempt = null;
+        _codeError = null;
+        _blocking = null;
+      });
+      AppSnack.success(context, l.pickupCollectedTitle);
     } on ApiException catch (error) {
       if (!mounted) return;
       _applyFailure(error);
@@ -258,6 +269,20 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
   }
 
   // -------------------------------------------------------------------------
+  // Navigation
+  // -------------------------------------------------------------------------
+
+  void _viewDelivery(Deal deal) {
+    refreshVolatileState(ref);
+    context.leaveHandoverForDeal(deal.id);
+  }
+
+  void _backToTrip(Deal deal) {
+    refreshVolatileState(ref);
+    context.returnToJourney(deal.journeyId);
+  }
+
+  // -------------------------------------------------------------------------
   // Build
   // -------------------------------------------------------------------------
 
@@ -272,7 +297,7 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
     final isSender =
         deal != null && viewerId != null && deal.isSender(viewerId);
     final handover = deal?.handover;
-    final isConfirmed = handover?.isPickupConfirmed ?? false;
+    final isConfirmed = deal != null && _isConfirmed(deal);
 
     // The reveal is gated on both facts, and the same expression feeds the
     // button and the action it calls.
@@ -285,21 +310,13 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
         !isConfirmed &&
         (handover?.canSubmitPickupCode ?? false);
 
-    Widget? footer;
-    if (canReveal && _revealed == null) {
-      footer = AppButton(
-        label: l.pickupSenderReveal,
-        icon: Icons.visibility_rounded,
-        isLoading: _busy,
-        onPressed: () => _reveal(allowed: canReveal),
-      );
-    } else if (canSubmit) {
-      footer = AppButton(
-        label: l.pickupConfirmAction,
-        isLoading: _busy,
-        onPressed: _isLockedOut ? null : _submit,
-      );
-    }
+    final footer = _footer(
+      deal,
+      isSender: isSender,
+      isConfirmed: isConfirmed,
+      canReveal: canReveal,
+      canSubmit: canSubmit,
+    );
 
     return DismissKeyboardOnTap(
       child: AppScaffold(
@@ -321,14 +338,67 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
               children: _sections(
                 loaded,
                 viewerId: viewerId,
-                canReveal: canReveal,
-                canSubmit: canSubmit,
+                canReveal: loaded.isSender(viewerId) ? canReveal : false,
+                canSubmit: loaded.isSender(viewerId) ? false : canSubmit,
               ),
             );
           },
         ),
       ),
     );
+  }
+
+  Widget? _footer(
+    Deal? deal, {
+    required bool isSender,
+    required bool isConfirmed,
+    required bool canReveal,
+    required bool canSubmit,
+  }) {
+    if (deal == null) return null;
+    final l = L.of(context);
+    if (isConfirmed) {
+      if (isSender) {
+        return AppButton(
+          label: l.handoverViewDeliveryAction,
+          icon: Icons.arrow_forward_rounded,
+          onPressed: () => _viewDelivery(deal),
+        );
+      }
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppButton(
+            label: l.handoverBackToTripAction,
+            icon: Icons.luggage_rounded,
+            onPressed: () => _backToTrip(deal),
+          ),
+          const SizedBox(height: AppSpace.sm),
+          AppButton(
+            label: l.handoverViewDeliveryAction,
+            variant: AppButtonVariant.secondary,
+            onPressed: () => _viewDelivery(deal),
+          ),
+        ],
+      );
+    }
+    if (isSender && canReveal && _revealed == null) {
+      return AppButton(
+        label: l.pickupSenderReveal,
+        icon: Icons.visibility_rounded,
+        isLoading: _busy,
+        onPressed: () => _reveal(allowed: canReveal),
+      );
+    }
+    if (!isSender && canSubmit) {
+      return AppButton(
+        label: l.pickupConfirmAction,
+        isLoading: _busy,
+        onPressed: _isLockedOut ? null : _submit,
+      );
+    }
+    return null;
   }
 
   List<Widget> _sections(
@@ -339,9 +409,12 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
   }) {
     final l = L.of(context);
     final isSender = deal.isSender(viewerId);
-    final handover = deal.handover;
+    final confirmed = _isConfirmed(deal);
 
     return [
+      _contextHeader(deal, isSender: isSender),
+      const SizedBox(height: AppSpace.lg),
+
       if (_blocking != null) ...[
         InfoNotice(
           title: l.staleTitle,
@@ -352,15 +425,57 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
         const SizedBox(height: AppSpace.lg),
       ],
 
-      if (handover?.isPickupConfirmed ?? false)
+      if (confirmed)
         ..._confirmed(deal, isSender: isSender)
       else if (isSender)
         ..._senderSections(deal: deal, canReveal: canReveal)
-      else ...[
+      else
         ..._travelerSections(deal: deal, canSubmit: canSubmit),
-        if (!_busy) RefuseParcelAction(dealId: deal.id),
-      ],
     ];
+  }
+
+  Widget _contextHeader(Deal deal, {required bool isSender}) {
+    final l = L.of(context);
+    final (from, to) = dealRouteLabels(deal);
+    final parcel = deal.parcel;
+    return ParcelContextHeader(
+      perspective: isSender ? Perspective.sending : Perspective.carrying,
+      title: dealParcelName(l, deal),
+      category: parcel?.category ?? ItemCategory.unknown,
+      fromLabel: from,
+      toLabel: to,
+      weightKg: parcel?.weightKg,
+      counterpartyName: deal.counterparty?.name,
+      trackingNumber: deal.trackingNumber,
+      compact: true,
+    );
+  }
+
+  Widget _headingAndInstruction(String title, String instruction) {
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            title,
+            style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+          ),
+        ),
+        const SizedBox(height: AppSpace.sm),
+        Text(
+          instruction,
+          style: text.bodyMedium?.copyWith(color: context.colors.textSecondary),
+        ),
+      ],
+    );
+  }
+
+  String _firstName(String? name) {
+    final trimmed = (name ?? '').trim();
+    if (trimmed.isEmpty) return '';
+    return trimmed.split(RegExp(r'\s+')).first;
   }
 
   // -------------------------------------------------------------------------
@@ -371,37 +486,23 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
     final l = L.of(context);
     final revealed = _revealed;
     final recipientRecorded = deal.recipient?.recorded ?? false;
+    final traveler = _firstName(deal.counterparty?.name);
+    final instruction = traveler.isEmpty
+        ? l.pickupSenderExplainer
+        : l.pickupSenderInstruction(traveler);
 
     return [
-      AppInsetGroup(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              l.pickupSenderTitle,
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            const SizedBox(height: AppSpace.sm),
-            Text(
-              l.pickupSenderExplainer,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: context.colors.textSecondary,
-              ),
-            ),
-          ],
-        ),
-      ),
+      _headingAndInstruction(l.pickupSenderTitle, instruction),
       const SizedBox(height: AppSpace.lg),
 
-      // The single most important sentence on this screen: a code sent by
-      // message is a code that confirms a pickup that never happened.
-      InfoNotice(
-        message: l.pickupSenderWarning,
-        tone: StatusTone.action,
-        icon: Icons.record_voice_over_rounded,
-      ),
-
       if (revealed != null) ...[
+        // The single most important sentence on this screen: a code sent by
+        // message is a code that confirms a pickup that never happened.
+        InfoNotice(
+          message: l.pickupSenderWarning,
+          tone: StatusTone.action,
+          icon: Icons.record_voice_over_rounded,
+        ),
         const SizedBox(height: AppSpace.lg),
         CodeDisplay(
           // `code` is the plaintext that gets copied and spelled out;
@@ -419,8 +520,7 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
         AppButton(
           label: l.codeRotate,
           icon: Icons.autorenew_rounded,
-          variant: AppButtonVariant.tertiary,
-          expand: false,
+          variant: AppButtonVariant.secondary,
           onPressed: _busy ? null : () => _rotate(allowed: canReveal),
         ),
       ] else if (revealed == null) ...[
@@ -456,9 +556,17 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
     final l = L.of(context);
     final locale = Localizations.localeOf(context);
     final lockedUntil = _attempt?.lockedUntil;
+    final sender = _firstName(deal.counterparty?.name);
+    final instruction = sender.isEmpty
+        ? l.pickupTravelerExplainer
+        : l.pickupTravelerInstruction(sender);
+
+    final heading = _headingAndInstruction(l.pickupTravelerTitle, instruction);
 
     if (!canSubmit) {
       return [
+        heading,
+        const SizedBox(height: AppSpace.lg),
         AppEmptyState(
           title: l.pickupAwaitingTitle,
           body: (deal.recipient?.recorded ?? false)
@@ -470,26 +578,8 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
     }
 
     return [
-      AppInsetGroup(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              l.pickupTravelerTitle,
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            const SizedBox(height: AppSpace.sm),
-            Text(
-              l.pickupTravelerExplainer,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: context.colors.textSecondary,
-              ),
-            ),
-          ],
-        ),
-      ),
+      heading,
       const SizedBox(height: AppSpace.lg),
-
       CodeEntryField(
         controller: _code,
         label: l.pickupCodeLabel,
@@ -515,9 +605,14 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
           // The lockout expiring only re-enables the field. Whether the code
           // works remains entirely the server's answer.
           onElapsed: () {
-            if (mounted) setState(() {});
+            if (mounted) setState(() => _codeError = null);
           },
         ),
+      ],
+
+      if (!_busy) ...[
+        const SizedBox(height: AppSpace.lg),
+        HandoverProblemAction(dealId: deal.id, allowRefusal: true),
       ],
     ];
   }
@@ -529,72 +624,96 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
   List<Widget> _confirmed(Deal deal, {required bool isSender}) {
     final l = L.of(context);
     final locale = Localizations.localeOf(context);
+    final text = Theme.of(context).textTheme;
+    final success = StatusStyle.of(context, StatusTone.good);
+
+    if (isSender) {
+      return [
+        AppCard(
+          accent: StatusTone.good,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.check_circle_rounded,
+                    size: AppIconSize.large,
+                    color: success.accent,
+                  ),
+                  const SizedBox(width: AppSpace.md),
+                  Expanded(
+                    child: Text(
+                      l.pickupCollectedSenderTitle,
+                      style: text.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpace.md),
+              Text(
+                l.pickupCollectedSenderBody,
+                style: text.bodyMedium?.copyWith(
+                  color: context.colors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ];
+    }
+
     final handover = deal.handover;
-    final at = handover?.pickupConfirmedAt ?? deal.pickupConfirmedAt;
     final availableAt =
         handover?.deliveryCodeAvailableAt ?? deal.deliveryCodeAvailableAt;
-    final waiting = handover?.inDeliveryCodeBuffer ?? false;
-
     return [
       AppCard(
         accent: StatusTone.good,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            StatusPill(
-              label: l.pickupConfirmedTitle,
-              tone: StatusTone.good,
-              icon: Icons.check_circle_rounded,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.check_circle_rounded,
+                  size: AppIconSize.large,
+                  color: success.accent,
+                ),
+                const SizedBox(width: AppSpace.md),
+                Expanded(
+                  child: Text(
+                    l.pickupCollectedTitle,
+                    style: text.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: AppSpace.md),
             Text(
-              l.pickupConfirmedBody,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              l.pickupCollectedTravelerBody,
+              style: text.bodyMedium?.copyWith(
                 color: context.colors.textSecondary,
               ),
             ),
-            if (at != null) ...[
+            if (availableAt != null) ...[
               const SizedBox(height: AppSpace.md),
-              DetailRow(
-                label: l.timelineDone,
-                value: Text(
-                  LocaleFormats.dateTime(locale, at),
-                  style: Theme.of(context).textTheme.bodyMedium,
+              Text(
+                l.pickupCollectedDeliveryFrom(
+                  LocaleFormats.time(locale, availableAt),
+                ),
+                style: text.bodyMedium?.copyWith(
+                  color: context.colors.textSecondary,
                 ),
               ),
             ],
           ],
         ),
-      ),
-      const SizedBox(height: AppSpace.lg),
-
-      SectionHeader(title: l.pickupNextTitle),
-      if (waiting)
-        LockedCodePanel(
-          title: l.deliverySafetyWaitingTitle,
-          body: isSender
-              ? l.deliverySafetyWaitingSenderBody
-              : l.deliverySafetyWaitingTravelerBody,
-          availableAt: availableAt,
-          onAvailable: availableAt == null
-              ? null
-              : () => ref.invalidate(dealDetailProvider(deal.id)),
-        )
-      else
-        InfoNotice(
-          message: isSender
-              ? l.pickupConfirmedSenderNext
-              : l.pickupConfirmedTravelerNext,
-          tone: StatusTone.progress,
-          icon: Icons.schedule_rounded,
-        ),
-      const SizedBox(height: AppSpace.lg),
-
-      AppButton(
-        label: l.pickupGoToDeliveryAction,
-        variant: AppButtonVariant.secondary,
-        icon: Icons.arrow_forward_rounded,
-        onPressed: () => context.openDelivery(deal.id),
       ),
     ];
   }

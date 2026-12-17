@@ -688,35 +688,27 @@
   "recipientSaved": "Recipient saved",
   "recipientRequiredBody": "Add the recipient to get your pickup code.",
   "recipientRecordedForTraveler": "The sender has provided the recipient's details.",
-  "pickupSenderTitle": "Pickup code",
+  "pickupSenderTitle": "Hand over your parcel",
   "pickupSenderExplainer": "Give this code to the traveler only when you're physically handing over the parcel. It's how they confirm they have it.",
   "pickupSenderReveal": "Show pickup code",
   "pickupSenderWarning": "Don't send this code in a message. Say it in person, at handover.",
-  "pickupTravelerTitle": "Confirm pickup",
+  "pickupTravelerTitle": "Confirm collection",
   "pickupTravelerExplainer": "Ask the sender for their pickup code when they hand you the parcel.",
   "pickupCodeLabel": "Pickup code",
-  "pickupConfirmAction": "Confirm pickup",
+  "pickupConfirmAction": "Confirm collection",
   "pickupConfirmedTitle": "Pickup confirmed",
   "pickupConfirmedBody": "You're carrying this parcel now.",
   "pickupAwaitingTitle": "Waiting for pickup",
   "pickupAwaitingSenderBody": "The traveler will ask for your pickup code when you meet.",
   "pickupAwaitingTravelerBody": "Meet the sender and ask for their pickup code.",
   "deliveryTravelerTitle": "Confirm delivery",
-  "deliveryTravelerExplainer": "Ask the recipient for the code that was emailed to them.",
+  "deliveryTravelerExplainer": "Hand the parcel to the recipient, then ask them for their delivery code.",
   "deliveryCodeLabel": "Delivery code",
   "deliveryConfirmAction": "Confirm delivery",
   "deliveryConfirmedTitle": "Delivery confirmed",
   "deliveryConfirmedTravelerBody": "Thank you. Your payout is being prepared.",
   "deliveryConfirmedSenderBody": "Your parcel arrived. Your payment stays protected for a little longer.",
   "deliverySenderTitle": "Delivery code",
-  "deliveryCodeLockedTitle": "Available in {countdown}",
-  "@deliveryCodeLockedTitle": {
-    "placeholders": {
-      "countdown": {
-        "type": "String"
-      }
-    }
-  },
   "deliveryCodeLockedBody": "For safety, the delivery code stays locked for 30 minutes after pickup. The recipient hasn't been emailed yet either.",
   "deliveryCodeLockedWhy": "Why the wait?",
   "deliveryCodeLockedWhyBody": "The pause means a code can't be handed over at the same moment as the parcel. It's what stops a delivery being marked complete before it happens.",
@@ -730,7 +722,7 @@
     }
   },
   "deliveryCodeReveal": "Show delivery code",
-  "deliveryCodeSenderWarning": "The recipient gives this to the traveler at the door. Only share it with the recipient.",
+  "deliveryCodeSenderWarning": "Never give this code to the traveler before the parcel is in the recipient's hands. The recipient gives it to them at the door.",
   "deliveryCodeTravelerNever": "Only the recipient has this code. Ask them for it when you arrive.",
   "codeAttemptsRemaining": "{count, plural, =1{1 attempt left} other{{count} attempts left}}",
   "@codeAttemptsRemaining": {
@@ -740,9 +732,9 @@
       }
     }
   },
-  "codeIncorrect": "That code isn't right",
+  "codeIncorrect": "That code isn't right. Check it and try again.",
   "codeLockedTitle": "Too many wrong attempts",
-  "codeLockedBody": "Try again {when}. If you're stuck, ask for a new code.",
+  "codeLockedBody": "Try again {when}. If you're stuck, ask the sender to issue a new code.",
   "@codeLockedBody": {
     "placeholders": {
       "when": {
@@ -754,7 +746,7 @@
   "codeRotated": "New code issued. The old one no longer works.",
   "codeRotateConfirmTitle": "Issue a new code?",
   "codeRotateConfirmBody": "The code you already shared will stop working immediately.",
-  "codeNotAvailableYet": "This code isn't available yet",
+  "codeNotAvailableYet": "This code isn't available yet. Wait for the safety period to end, then try again.",
   "codeCopyForReading": "Read the code out loud rather than sending it.",
   "protectionTitle": "Payment protected",
   "protectionSenderBody": "Your payment is held until {when}. If something's wrong with the delivery, open a dispute before then.",
@@ -1449,42 +1441,26 @@
   "@pickupTitle": {
     "description": "Top bar of the pickup handover screen. Neutral: the same screen serves both parties."
   },
-  "pickupNextTitle": "What happens next",
-  "@pickupNextTitle": {
-    "description": "Section header shown once pickup is confirmed."
-  },
-  "pickupConfirmedSenderNext": "The delivery code is now available to your recipient. Only they can pass it to the traveler.",
-  "@pickupConfirmedSenderNext": {
-    "description": "Sender copy after pickup is confirmed."
-  },
-  "pickupConfirmedTravelerNext": "Carry the parcel to the recipient. They read you the delivery code at the door — you are never shown it yourself.",
   "deliverySafetyWaitingTitle": "Waiting for the safety period",
   "deliverySafetyWaitingSenderBody": "Pickup is confirmed. Delivery confirmation becomes available after the safety period; then Wassla emails the delivery code to your recipient.",
   "deliverySafetyWaitingTravelerBody": "Pickup is confirmed. Continue to the recipient. After the safety period, ask them for the delivery code — Wassla never shows it to you.",
-  "@pickupConfirmedTravelerNext": {
-    "description": "Traveller copy after pickup is confirmed. States the invariant plainly."
-  },
-  "pickupGoToDeliveryAction": "Go to delivery",
-  "@pickupGoToDeliveryAction": {
-    "description": "Action that moves from the pickup screen to the delivery screen."
-  },
-  "pickupNotFundedBody": "This delivery isn't funded yet, so there's no pickup code to show.",
+  "pickupNotFundedBody": "Payment for this delivery isn't confirmed yet. Try again once it is.",
   "@pickupNotFundedBody": {
     "description": "Shown when the server refuses a pickup code with deal_not_funded."
   },
-  "pickupNotReadyBody": "This delivery isn't ready for pickup yet.",
+  "pickupNotReadyBody": "This delivery isn't ready for pickup yet. Try again at pickup time.",
   "@pickupNotReadyBody": {
     "description": "Shown when the server refuses a pickup submission with deal_not_pickup_ready."
   },
-  "pickupAlreadyConfirmedBody": "Pickup is already confirmed on this delivery.",
+  "pickupAlreadyConfirmedBody": "Pickup is already confirmed on this delivery. The latest state is shown below.",
   "@pickupAlreadyConfirmedBody": {
     "description": "Shown when the server refuses with pickup_already_confirmed."
   },
-  "recipientRequiredTravelerBody": "The sender hasn't added the recipient yet. You can enter the pickup code once they do.",
+  "recipientRequiredTravelerBody": "Only the sender can fix this: they must add the recipient first.",
   "@recipientRequiredTravelerBody": {
     "description": "Traveller-facing form of recipient_not_set and recipient_required. Never blames the traveller."
   },
-  "codeRequiresNewCodeBody": "This code can't be used again. A new one has to be issued before you can confirm.",
+  "codeRequiresNewCodeBody": "This code can't be used again. Ask the sender to issue a new one, then try again.",
   "@codeRequiresNewCodeBody": {
     "description": "Shown when handover_code_invalid carries requires_new_code."
   },
@@ -1509,17 +1485,13 @@
   "@deliveryCodeSentToRecipientUnknown": {
     "description": "Fallback for deliveryCodeSentToRecipient when no recipient contact is on the record."
   },
-  "deliveryCodeBufferOpenBody": "The delivery code is still locked. It unlocks 30 minutes after pickup.",
+  "deliveryCodeBufferOpenBody": "The delivery code is still locked. Wait for the safety period to end, then try again.",
   "@deliveryCodeBufferOpenBody": {
     "description": "Shown when the server refuses with delivery_code_buffer_open."
   },
-  "deliveryNotInCarriageBody": "This delivery isn't in transit, so a new code can't be issued.",
+  "deliveryNotInCarriageBody": "This delivery isn't in transit, so a new code can't be issued. Try again once the parcel has been collected.",
   "@deliveryNotInCarriageBody": {
     "description": "Shown when a delivery-code rotation is refused with deal_not_in_carriage."
-  },
-  "deliveryConfirmedTravelerNext": "The protection window has started. Your payout is released once it closes — nothing is paid out before then.",
-  "@deliveryConfirmedTravelerNext": {
-    "description": "Traveller copy immediately after a delivery is confirmed."
   },
   "deliveryAwaitingTitle": "Not yet",
   "@deliveryAwaitingTitle": {
@@ -1529,7 +1501,7 @@
   "@deliveryAwaitingSenderBody": {
     "description": "Sender copy before the delivery code exists."
   },
-  "deliveryAwaitingTravelerBody": "Confirm the pickup first. The delivery code can only be used after that.",
+  "deliveryAwaitingTravelerBody": "Confirm the pickup first. Then ask the recipient for their delivery code.",
   "@deliveryAwaitingTravelerBody": {
     "description": "Traveller copy before the delivery code can be submitted."
   },
@@ -4153,11 +4125,23 @@
   "requestOpenTitle": "Your parcel is live",
   "offerSenderTitle": "Your request",
   "offerWaitingForAnswer": "Waiting for {name} to answer",
-  "@offerWaitingForAnswer": {"placeholders": {"name": {"type": "String"}}},
+  "@offerWaitingForAnswer": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "offerYouEarn": "You earn",
   "offerYouPaid": "You paid",
   "offerAcceptEarn": "Accept · Earn {amount}",
-  "@offerAcceptEarn": {"placeholders": {"amount": {"type": "String"}}},
+  "@offerAcceptEarn": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "offerAcceptedTitle": "Booked.",
   "offerAcceptedOpenAction": "Open the delivery",
   "offerIdentityTitle": "Complete your identity check",
@@ -4174,5 +4158,47 @@
   "paymentRefundedBody": "This payment has been refunded.",
   "situationWaitingSenderRecipient": "Waiting for the sender to add the recipient",
   "offerYouWillPay": "You'll pay",
-  "@offerYouWillPay": {"description": "Sender offer total when a Boost is still due"}
+  "@offerYouWillPay": {
+    "description": "Sender offer total when a Boost is still due"
+  },
+  "pickupSenderInstruction": "Show this code only when you physically hand the parcel to {name}.",
+  "@pickupSenderInstruction": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pickupTravelerInstruction": "Ask {name} for the pickup code after you receive and check the parcel.",
+  "@pickupTravelerInstruction": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pickupCollectedTitle": "Parcel collected",
+  "pickupCollectedTravelerBody": "This parcel is now in your care.",
+  "pickupCollectedDeliveryFrom": "You can confirm delivery from {time}",
+  "@pickupCollectedDeliveryFrom": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "pickupCollectedSenderTitle": "Your parcel has been collected",
+  "pickupCollectedSenderBody": "Your recipient will get the delivery code by email.",
+  "handoverBackToTripAction": "Back to my trip",
+  "handoverViewDeliveryAction": "View delivery",
+  "deliveryConfirmedBody": "The parcel is with its recipient.",
+  "deliveryPayoutAfterProtection": "Paid out after the 48-hour protection period, if no dispute is opened. Protection ends {when}.",
+  "@deliveryPayoutAfterProtection": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "deliveryPayoutAfterProtectionPending": "Paid out after the 48-hour protection period, if no dispute is opened."
 }

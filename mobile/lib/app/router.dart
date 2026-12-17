@@ -1021,8 +1021,46 @@ extension AppNavigation on BuildContext {
   Future<void> openJourneyEdit(int id) =>
       pushNamed(Routes.journeyEdit, pathParameters: {'id': '$id'});
 
-  void openJourney(int id) =>
-      pushNamed(Routes.journeyDetail, pathParameters: {'id': '$id'});
+  /// Opens a trip's dashboard, or returns to it when it is already below this
+  /// screen so its scroll position and widget state survive.
+  void openJourney(int id) {
+    final router = GoRouter.maybeOf(this);
+    if (router != null) {
+      final target = '/journeys/$id';
+      final matches = router.routerDelegate.currentConfiguration.matches;
+      if (matches.isNotEmpty && matches.last.matchedLocation == target) return;
+      final hasDashboard = matches.any(
+        (match) =>
+            match.matchedLocation == target &&
+            match.route is GoRoute &&
+            (match.route as GoRoute).name == Routes.journeyDetail,
+      );
+      if (hasDashboard) {
+        final navigator = Navigator.of(this, rootNavigator: true);
+        if (navigator.canPop()) {
+          navigator.popUntil(
+            (route) =>
+                route.settings.name == Routes.journeyDetail &&
+                route.settings.arguments is Map &&
+                (route.settings.arguments as Map)['id']?.toString() == '$id',
+          );
+          return;
+        }
+      }
+    }
+    pushNamed(Routes.journeyDetail, pathParameters: {'id': '$id'});
+  }
+
+  /// Back to the relevant trip after a handover, or to the previous screen
+  /// when the deal carries no trip.
+  void returnToJourney(int? id) {
+    if (id == null) {
+      final router = GoRouter.maybeOf(this);
+      if (router != null && router.canPop()) router.pop();
+      return;
+    }
+    openJourney(id);
+  }
 
   /// A reminder's destination: the journey, with the question as a sheet.
   void openJourneyQuestion(int id, int legId, ProgressKind kind) => pushNamed(
@@ -1061,6 +1099,9 @@ extension AppNavigation on BuildContext {
   /// Leave a finished payment for its delivery. See [leavePaymentForRequest].
   void leavePaymentForDeal(int dealId) =>
       _leavePaymentFor(Routes.deal, '/deals/$dealId', {'id': '$dealId'});
+
+  /// Leave a finished handover for its delivery. See [leavePaymentForRequest].
+  void leaveHandoverForDeal(int dealId) => leavePaymentForDeal(dealId);
 
   void _leavePaymentFor(
     String name,
