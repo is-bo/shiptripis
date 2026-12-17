@@ -1291,9 +1291,6 @@ class LEn extends L {
   }
 
   @override
-  String get discoveryNoRatingsYet => 'No ratings yet';
-
-  @override
   String get offerProposeTitle => 'Request to carry';
 
   @override
@@ -1897,7 +1894,7 @@ class LEn extends L {
   String get cancelRefundOnWay => 'Your refund is on the way.';
 
   @override
-  String get ratingTitle => 'How did it go?';
+  String get ratingTitle => 'How was your experience?';
 
   @override
   String get ratingSenderPrompt => 'Rate the traveler';
@@ -1917,7 +1914,7 @@ class LEn extends L {
   String get ratingCommentLabel => 'Anything else? (optional)';
 
   @override
-  String get ratingSubmit => 'Submit rating';
+  String get ratingSubmit => 'Submit review';
 
   @override
   String get ratingSubmitted => 'Thanks for the rating';
@@ -2129,19 +2126,13 @@ class LEn extends L {
   String get profilePassportStamp => 'Wassla · MEMBER';
 
   @override
-  String get profileCompletedDeliveries => 'Completed';
+  String get profileCompletedDeliveries => 'Completed deliveries';
 
   @override
-  String get profileRoles => 'What you do';
-
-  @override
-  String get profileVerification => 'Verification';
+  String get profileVerification => 'Identity verification';
 
   @override
   String get profileRatings => 'Ratings';
-
-  @override
-  String get profilePayments => 'Payments and payouts';
 
   @override
   String get profileNotificationSettings => 'Notifications';
@@ -3831,9 +3822,6 @@ class LEn extends L {
   String payoutRateLabel(String rate) {
     return 'Frozen rate: $rate';
   }
-
-  @override
-  String get payoutHistoryTitle => 'Payout history';
 
   @override
   String get payoutDetailTitle => 'Payout detail';
@@ -8016,4 +8004,80 @@ class LEn extends L {
 
   @override
   String get notificationTicketUpdated => 'Ticket updated';
+
+  @override
+  String get profileTrustIdentity => 'Trust and identity';
+
+  @override
+  String get profileMoney => 'Money';
+
+  @override
+  String get profilePreferences => 'Preferences';
+
+  @override
+  String get profileHelpAccount => 'Help and account';
+
+  @override
+  String get profileViewPublicProfile => 'View my public profile';
+
+  @override
+  String get profileNoReviewsYet => 'No reviews yet';
+
+  @override
+  String get profileRatingsAndReviews => 'My ratings and reviews';
+
+  @override
+  String get profileEarnings => 'Earnings and payouts';
+
+  @override
+  String get profilePublicAndRoutes => 'Public profile and usual routes';
+
+  @override
+  String get identityNotVerified => 'Identity not verified';
+
+  @override
+  String usualRoutePair(String origin, String destination) {
+    return '$origin ↔ $destination';
+  }
+
+  @override
+  String get publicHiddenEffect =>
+      'While your profile is off, people cannot find you in discovery, open your public profile, or follow your routes. Deliveries you are part of are not affected.';
+
+  @override
+  String get earningsTitle => 'Earnings';
+
+  @override
+  String get earningsOverviewTitle => 'Earnings overview';
+
+  @override
+  String get earningsPaidOut => 'Paid out';
+
+  @override
+  String get earningsInProtection => 'In protection';
+
+  @override
+  String get earningsAwaitingPayout => 'Awaiting payout';
+
+  @override
+  String get earningsHeld => 'Held';
+
+  @override
+  String get earningsExpected => 'Expected';
+
+  @override
+  String get earningsExpectedNote => 'Not yet earned';
+
+  @override
+  String get ratingScreenTitle => 'Review';
+
+  @override
+  String get ratingMaybeLater => 'Maybe later';
+
+  @override
+  String get ratingReviewSubmitted => 'Review submitted';
+
+  @override
+  String get ratingSubmittedBlindBody =>
+      'Thank you. It becomes visible when the other person has reviewed too or the review window closes.';
 }

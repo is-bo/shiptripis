@@ -421,7 +421,9 @@ void main() {
       await phone.signInB();
       await _settle(tester);
       await _open(tester, '/profile/payouts');
-      expect(find.text('€30.00'), findsOneWidget);
+      // B's complete history shows the protection amount in the overview and
+      // on its row; A's paid amount appears nowhere.
+      expect(find.text('€30.00'), findsNWidgets(2));
       expect(find.text('€45.00'), findsNothing);
       lateA.complete(
         FakeResponse(200, {
@@ -429,7 +431,7 @@ void main() {
         }),
       );
       await _settle(tester);
-      expect(find.text('€30.00'), findsOneWidget);
+      expect(find.text('€30.00'), findsNWidgets(2));
       expect(find.text('€45.00'), findsNothing);
       expect(aPageTwo.cancelled, true);
     });

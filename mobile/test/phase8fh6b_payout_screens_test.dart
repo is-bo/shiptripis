@@ -1330,27 +1330,32 @@ void main() {
       await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
       expect(find.text('€45.00'), findsOneWidget);
-      expect(find.text('€30.00'), findsOneWidget);
+      // Once complete, the overview shows the same protection amount above
+      // its history row.
+      expect(find.text('In protection'), findsOneWidget);
+      expect(find.text('€30.00'), findsNWidgets(2));
       expect(find.text('Load more payouts'), findsNothing);
       expect(pageTwoCalls, 2);
     });
 
     testWidgets('renders paginated payout history items', (tester) async {
-      final backend = FakeBackend();
-      backend.on(
-        'GET',
-        '/api/payouts',
-        FakeResponse(200, payoutHistoryFixture()),
-      );
+      final backend = FakeBackend()
+        ..on('GET', '/api/payouts', FakeResponse(200, payoutHistoryFixture()))
+        ..on('GET', '/api/deals', const FakeResponse(200, <Object>[]));
 
       final container = containerFor(backend);
       await pumpRouted(tester, const PayoutsScreen(), container: container);
       await tester.pumpAndSettle();
 
-      expect(find.text('Payout history'), findsOneWidget);
+      expect(find.text('Earnings'), findsOneWidget);
+      expect(find.text('Earnings overview'), findsOneWidget);
+      expect(find.text('Paid out'), findsOneWidget);
+      expect(find.text('In protection'), findsOneWidget);
+      expect(find.text('DZD'), findsOneWidget);
+      expect(find.text('EUR'), findsOneWidget);
       expect(find.text('€45.00'), findsOneWidget);
-      expect(find.textContaining('11,700'), findsOneWidget);
-      expect(find.text('€30.00'), findsOneWidget);
+      expect(find.textContaining('11,700'), findsNWidgets(2));
+      expect(find.text('€30.00'), findsNWidgets(2));
     });
   });
 

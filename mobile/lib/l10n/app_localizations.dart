@@ -2349,12 +2349,6 @@ abstract class L {
   /// **'{rating} ({count})'**
   String discoveryRatingCount(String rating, int count);
 
-  /// No description provided for @discoveryNoRatingsYet.
-  ///
-  /// In en, this message translates to:
-  /// **'No ratings yet'**
-  String get discoveryNoRatingsYet;
-
   /// No description provided for @offerProposeTitle.
   ///
   /// In en, this message translates to:
@@ -3390,7 +3384,7 @@ abstract class L {
   /// No description provided for @ratingTitle.
   ///
   /// In en, this message translates to:
-  /// **'How did it go?'**
+  /// **'How was your experience?'**
   String get ratingTitle;
 
   /// No description provided for @ratingSenderPrompt.
@@ -3426,7 +3420,7 @@ abstract class L {
   /// No description provided for @ratingSubmit.
   ///
   /// In en, this message translates to:
-  /// **'Submit rating'**
+  /// **'Submit review'**
   String get ratingSubmit;
 
   /// No description provided for @ratingSubmitted.
@@ -3786,19 +3780,13 @@ abstract class L {
   /// No description provided for @profileCompletedDeliveries.
   ///
   /// In en, this message translates to:
-  /// **'Completed'**
+  /// **'Completed deliveries'**
   String get profileCompletedDeliveries;
-
-  /// No description provided for @profileRoles.
-  ///
-  /// In en, this message translates to:
-  /// **'What you do'**
-  String get profileRoles;
 
   /// No description provided for @profileVerification.
   ///
   /// In en, this message translates to:
-  /// **'Verification'**
+  /// **'Identity verification'**
   String get profileVerification;
 
   /// No description provided for @profileRatings.
@@ -3806,12 +3794,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Ratings'**
   String get profileRatings;
-
-  /// No description provided for @profilePayments.
-  ///
-  /// In en, this message translates to:
-  /// **'Payments and payouts'**
-  String get profilePayments;
 
   /// No description provided for @profileNotificationSettings.
   ///
@@ -6674,12 +6656,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Frozen rate: {rate}'**
   String payoutRateLabel(String rate);
-
-  /// No description provided for @payoutHistoryTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Payout history'**
-  String get payoutHistoryTitle;
 
   /// No description provided for @payoutDetailTitle.
   ///
@@ -13663,6 +13639,150 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Ticket updated'**
   String get notificationTicketUpdated;
+
+  /// No description provided for @profileTrustIdentity.
+  ///
+  /// In en, this message translates to:
+  /// **'Trust and identity'**
+  String get profileTrustIdentity;
+
+  /// No description provided for @profileMoney.
+  ///
+  /// In en, this message translates to:
+  /// **'Money'**
+  String get profileMoney;
+
+  /// No description provided for @profilePreferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferences'**
+  String get profilePreferences;
+
+  /// No description provided for @profileHelpAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Help and account'**
+  String get profileHelpAccount;
+
+  /// No description provided for @profileViewPublicProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'View my public profile'**
+  String get profileViewPublicProfile;
+
+  /// No description provided for @profileNoReviewsYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No reviews yet'**
+  String get profileNoReviewsYet;
+
+  /// No description provided for @profileRatingsAndReviews.
+  ///
+  /// In en, this message translates to:
+  /// **'My ratings and reviews'**
+  String get profileRatingsAndReviews;
+
+  /// No description provided for @profileEarnings.
+  ///
+  /// In en, this message translates to:
+  /// **'Earnings and payouts'**
+  String get profileEarnings;
+
+  /// No description provided for @profilePublicAndRoutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Public profile and usual routes'**
+  String get profilePublicAndRoutes;
+
+  /// No description provided for @identityNotVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Identity not verified'**
+  String get identityNotVerified;
+
+  /// No description provided for @usualRoutePair.
+  ///
+  /// In en, this message translates to:
+  /// **'{origin} ↔ {destination}'**
+  String usualRoutePair(String origin, String destination);
+
+  /// No description provided for @publicHiddenEffect.
+  ///
+  /// In en, this message translates to:
+  /// **'While your profile is off, people cannot find you in discovery, open your public profile, or follow your routes. Deliveries you are part of are not affected.'**
+  String get publicHiddenEffect;
+
+  /// No description provided for @earningsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Earnings'**
+  String get earningsTitle;
+
+  /// No description provided for @earningsOverviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Earnings overview'**
+  String get earningsOverviewTitle;
+
+  /// No description provided for @earningsPaidOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid out'**
+  String get earningsPaidOut;
+
+  /// No description provided for @earningsInProtection.
+  ///
+  /// In en, this message translates to:
+  /// **'In protection'**
+  String get earningsInProtection;
+
+  /// No description provided for @earningsAwaitingPayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting payout'**
+  String get earningsAwaitingPayout;
+
+  /// No description provided for @earningsHeld.
+  ///
+  /// In en, this message translates to:
+  /// **'Held'**
+  String get earningsHeld;
+
+  /// No description provided for @earningsExpected.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected'**
+  String get earningsExpected;
+
+  /// No description provided for @earningsExpectedNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Not yet earned'**
+  String get earningsExpectedNote;
+
+  /// No description provided for @ratingScreenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get ratingScreenTitle;
+
+  /// No description provided for @ratingMaybeLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Maybe later'**
+  String get ratingMaybeLater;
+
+  /// No description provided for @ratingReviewSubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Review submitted'**
+  String get ratingReviewSubmitted;
+
+  /// No description provided for @ratingSubmittedBlindBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Thank you. It becomes visible when the other person has reviewed too or the review window closes.'**
+  String get ratingSubmittedBlindBody;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

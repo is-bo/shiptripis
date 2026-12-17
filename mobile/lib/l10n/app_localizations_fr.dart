@@ -1307,9 +1307,6 @@ class LFr extends L {
   }
 
   @override
-  String get discoveryNoRatingsYet => 'Aucune évaluation pour le moment';
-
-  @override
   String get offerProposeTitle => 'Demande de transport';
 
   @override
@@ -1917,7 +1914,7 @@ class LFr extends L {
   String get cancelRefundOnWay => 'Votre remboursement est en cours.';
 
   @override
-  String get ratingTitle => 'Comment cela s’est-il passé ?';
+  String get ratingTitle => 'Comment s’est passée votre expérience ?';
 
   @override
   String get ratingSenderPrompt => 'Évaluer le voyageur';
@@ -1937,7 +1934,7 @@ class LFr extends L {
   String get ratingCommentLabel => 'Autre chose ? (facultatif)';
 
   @override
-  String get ratingSubmit => 'Envoyer l’évaluation';
+  String get ratingSubmit => 'Envoyer l’avis';
 
   @override
   String get ratingSubmitted => 'Merci pour votre évaluation';
@@ -2152,19 +2149,13 @@ class LFr extends L {
   String get profilePassportStamp => 'Wassla · MEMBRE';
 
   @override
-  String get profileCompletedDeliveries => 'Terminées';
+  String get profileCompletedDeliveries => 'Livraisons terminées';
 
   @override
-  String get profileRoles => 'Votre activité';
-
-  @override
-  String get profileVerification => 'Vérification';
+  String get profileVerification => 'Vérification d’identité';
 
   @override
   String get profileRatings => 'Évaluations';
-
-  @override
-  String get profilePayments => 'Paiements et versements';
 
   @override
   String get profileNotificationSettings => 'Notifications';
@@ -3873,9 +3864,6 @@ class LFr extends L {
   String payoutRateLabel(String rate) {
     return 'Taux figé : $rate';
   }
-
-  @override
-  String get payoutHistoryTitle => 'Historique des versements';
 
   @override
   String get payoutDetailTitle => 'Détail du versement';
@@ -8127,4 +8115,80 @@ class LFr extends L {
 
   @override
   String get notificationTicketUpdated => 'Billet mis à jour';
+
+  @override
+  String get profileTrustIdentity => 'Confiance et identité';
+
+  @override
+  String get profileMoney => 'Argent';
+
+  @override
+  String get profilePreferences => 'Préférences';
+
+  @override
+  String get profileHelpAccount => 'Aide et compte';
+
+  @override
+  String get profileViewPublicProfile => 'Voir mon profil public';
+
+  @override
+  String get profileNoReviewsYet => 'Aucun avis pour le moment';
+
+  @override
+  String get profileRatingsAndReviews => 'Mes notes et avis';
+
+  @override
+  String get profileEarnings => 'Gains et versements';
+
+  @override
+  String get profilePublicAndRoutes => 'Profil public et itinéraires habituels';
+
+  @override
+  String get identityNotVerified => 'Identité non vérifiée';
+
+  @override
+  String usualRoutePair(String origin, String destination) {
+    return '$origin ↔ $destination';
+  }
+
+  @override
+  String get publicHiddenEffect =>
+      'Tant que votre profil est désactivé, vous n’apparaissez pas dans la découverte, personne ne peut ouvrir votre profil public ni suivre vos itinéraires. Les livraisons auxquelles vous participez ne sont pas concernées.';
+
+  @override
+  String get earningsTitle => 'Gains';
+
+  @override
+  String get earningsOverviewTitle => 'Aperçu des gains';
+
+  @override
+  String get earningsPaidOut => 'Versé';
+
+  @override
+  String get earningsInProtection => 'En protection';
+
+  @override
+  String get earningsAwaitingPayout => 'En attente de versement';
+
+  @override
+  String get earningsHeld => 'Bloqué';
+
+  @override
+  String get earningsExpected => 'Prévu';
+
+  @override
+  String get earningsExpectedNote => 'Pas encore acquis';
+
+  @override
+  String get ratingScreenTitle => 'Avis';
+
+  @override
+  String get ratingMaybeLater => 'Plus tard';
+
+  @override
+  String get ratingReviewSubmitted => 'Avis envoyé';
+
+  @override
+  String get ratingSubmittedBlindBody =>
+      'Merci. Il devient visible lorsque l’autre personne laisse aussi son avis ou quand la période d’avis se termine.';
 }

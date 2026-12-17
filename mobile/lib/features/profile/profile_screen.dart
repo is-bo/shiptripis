@@ -1,13 +1,13 @@
 /// Profile.
 ///
-/// The account, and the settings that belong to it. Ordered by how often a
-/// person actually comes here: verification first (because it gates carrying),
-/// then money, then preferences, then the legal and support links, then the
-/// way out.
+/// The account hub: who I am, how trustworthy I am, my money, my preferences
+/// and the way out. It is a pushed screen opened from the avatar in every tab
+/// header, so the back arrow always returns to where the person was.
 ///
-/// Verification is not buried in a list row. For a traveller it is the
-/// difference between a journey that can go live and one that cannot, so it
-/// gets its own card with its real status and a way to act on it.
+/// Everything here is the server's own answer: the account's KYC state, the
+/// published rating summary and the completed-delivery count. Nothing is
+/// averaged or guessed on the phone; an unrated member reads "No reviews yet",
+/// never a zero-star score.
 library;
 
 import 'package:flutter/material.dart';
@@ -18,7 +18,6 @@ import '../../app/app_settings.dart';
 import '../../app/app_state.dart';
 import '../../app/router.dart';
 import '../../core/env/app_version.dart';
-import '../../core/format/locale_formats.dart';
 import '../../core/session/session.dart';
 import '../../core/session/session_core.dart';
 import '../../design/components/feedback.dart';
@@ -75,7 +74,7 @@ class ProfileScreen extends ConsumerWidget {
         child: ListView(
           padding: AppScrollPadding.page(context),
           children: [
-            _PassportCard(
+            _OverviewCard(
               account: account,
               completedDeals: completedDeals,
               rating: rating,
@@ -83,26 +82,36 @@ class ProfileScreen extends ConsumerWidget {
             ProfilePhotoNotices(account: account),
             const SizedBox(height: AppSpace.lg),
 
+            SectionHeader(title: l.profileTrustIdentity),
             _VerificationCard(account: account),
-            if (!account.isEmailVerified) ...[
-              const SizedBox(height: AppSpace.sm),
+            if (!account.isEmailVerified)
               _Row(
                 icon: Icons.mark_email_unread_outlined,
                 label: l.profileVerifyEmail,
+                value: l.profileEmailUnverified,
                 onTap: () async {
                   final confirmed = await openVerifyEmail(context);
                   if (confirmed) {
                     await ref.read(sessionProvider.notifier).refreshAccount();
                   }
                 },
+              )
+            else
+              _Row(
+                icon: Icons.mark_email_read_outlined,
+                label: l.profileEmailVerified,
               ),
-            ],
+            _Row(
+              icon: Icons.star_outline_rounded,
+              label: l.profileRatingsAndReviews,
+              onTap: () => context.pushNamed(Routes.profileRatings),
+            ),
             const SizedBox(height: AppSpace.lg),
 
-            SectionHeader(title: l.profilePayments),
+            SectionHeader(title: l.profileMoney),
             _Row(
               icon: Icons.payments_outlined,
-              label: l.payoutTitle,
+              label: l.profileEarnings,
               onTap: () => context.pushNamed(Routes.profilePayouts),
             ),
             _Row(
@@ -110,17 +119,12 @@ class ProfileScreen extends ConsumerWidget {
               label: l.payoutMethodsTitle,
               onTap: () => context.pushNamed(Routes.profilePayoutMethods),
             ),
-            _Row(
-              icon: Icons.star_outline_rounded,
-              label: l.profileRatings,
-              onTap: () => context.pushNamed(Routes.profileRatings),
-            ),
             const SizedBox(height: AppSpace.lg),
 
-            SectionHeader(title: l.profileAccount),
+            SectionHeader(title: l.profilePreferences),
             _Row(
               icon: Icons.public_rounded,
-              label: l.publicProfileTitle,
+              label: l.profilePublicAndRoutes,
               onTap: () => context.openPublicProfile(),
             ),
             _Row(
@@ -152,7 +156,13 @@ class ProfileScreen extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpace.lg),
 
-            SectionHeader(title: l.profileSupport),
+            SectionHeader(title: l.profileHelpAccount),
+            if (supportEmail != null)
+              _Row(
+                icon: Icons.mail_outline_rounded,
+                label: l.actionContactSupport,
+                onTap: () => openSupportEmail(context, supportEmail),
+              ),
             _Row(
               icon: Icons.description_outlined,
               label: l.profileTerms,
@@ -163,26 +173,19 @@ class ProfileScreen extends ConsumerWidget {
               label: l.profilePrivacy,
               onTap: () => openLegalUrl(context, '/privacy'),
             ),
-            if (supportEmail != null)
-              _Row(
-                icon: Icons.mail_outline_rounded,
-                label: l.actionContactSupport,
-                onTap: () => openSupportEmail(context, supportEmail),
-              ),
-            const SizedBox(height: AppSpace.xxl),
-
-            AppButton(
-              label: l.authSignOut,
-              variant: AppButtonVariant.destructive,
-              icon: Icons.logout_rounded,
-              onPressed: () => _signOut(context, ref),
-            ),
             const SizedBox(height: AppSpace.sm),
-            AppButton(
-              label: l.profileDeleteAccount,
-              variant: AppButtonVariant.tertiary,
+            const Divider(height: 1),
+            _Row(
+              icon: Icons.logout_rounded,
+              label: l.authSignOut,
+              destructive: true,
+              onTap: () => _signOut(context, ref),
+            ),
+            _Row(
               icon: Icons.delete_outline_rounded,
-              onPressed: () => context.pushNamed(Routes.profileDeleteAccount),
+              label: l.profileDeleteAccount,
+              destructive: true,
+              onTap: () => context.pushNamed(Routes.profileDeleteAccount),
             ),
             const SizedBox(height: AppSpace.lg),
             const _VersionFooter(),
@@ -238,6 +241,48 @@ void _closeProfile(BuildContext context) {
   } else {
     context.goHome();
   }
+}
+
+/// The identity state the account already carries, in one place so the
+/// overview and the verification card can never disagree.
+({String label, StatusTone tone, IconData icon, String? action, String? body})
+_kycState(BuildContext context, Account account) {
+  final l = L.of(context);
+  final status = account.isKycVerified ? KycStatus.verified : account.kycStatus;
+  return switch (status) {
+    KycStatus.verified => (
+      label: l.kycStatusApproved,
+      tone: StatusTone.good,
+      icon: Icons.verified_rounded,
+      action: null,
+      body: null,
+    ),
+    KycStatus.pending => (
+      label: l.kycStatusPending,
+      tone: StatusTone.waiting,
+      icon: Icons.hourglass_top_rounded,
+      action: null,
+      body: l.kycPendingBody,
+    ),
+    KycStatus.rejected => (
+      label: l.kycStatusRejected,
+      tone: StatusTone.bad,
+      icon: Icons.error_outline_rounded,
+      action: l.kycRetryAction,
+      body:
+          account.kycRejectionReason != null &&
+              account.kycRejectionReason!.trim().isNotEmpty
+          ? l.proofRejectedReason(account.kycRejectionReason!.trim())
+          : l.kycRejectedBody,
+    ),
+    KycStatus.unverified || KycStatus.unknown => (
+      label: l.kycStatusNotStarted,
+      tone: StatusTone.action,
+      icon: Icons.badge_outlined,
+      action: l.kycStartAction,
+      body: null,
+    ),
+  };
 }
 
 /// Profile for someone without an account: the way in, and the settings
@@ -369,15 +414,11 @@ class _VersionFooter extends ConsumerWidget {
   }
 }
 
-/// The useful account-passport concept from the original pre-Phase-5 client,
-/// mapped onto current V1 authority.
-///
-/// The historical card's hard-coded member number, DZD wallet and demo trip
-/// counts are deliberately gone. In their place are only facts supplied by
-/// current endpoints: identity, capabilities, verification, received ratings,
-/// completed Deals, join date and the stored communication language.
-class _PassportCard extends StatelessWidget {
-  const _PassportCard({
+/// The account at a glance: who they are, whether their identity is verified,
+/// the server's published rating and completed-delivery count, and the way to
+/// the public profile others see.
+class _OverviewCard extends StatelessWidget {
+  const _OverviewCard({
     required this.account,
     required this.completedDeals,
     required this.rating,
@@ -392,240 +433,134 @@ class _PassportCard extends StatelessWidget {
     final l = L.of(context);
     final c = context.colors;
     final text = Theme.of(context).textTheme;
-    final locale = Localizations.localeOf(context);
-    final joined = account.dateJoined;
     final displayName = account.fullName.trim().isEmpty
         ? account.email
         : account.fullName;
-    final completed = completedDeals.value;
+    final identity = _kycState(context, account);
+    final identityLabel = identity.tone == StatusTone.good
+        ? l.findTravelersIdentityVerified
+        : identity.label;
     final summary = rating.value;
+    final completed = completedDeals.value;
 
     return Semantics(
       container: true,
       label: '${l.profileAccount}, $displayName',
-      child: ClipRRect(
-        borderRadius: AppRadius.rLg,
-        child: ColoredBox(
-          color: c.surfaceInverse,
-          child: Stack(
-            children: [
-              const Positioned.fill(child: PaperGrain(density: 0.7)),
-              Padding(
-                padding: const EdgeInsets.all(AppSpace.lg),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    StampChip(
-                      label: l.profilePassportStamp,
-                      color: c.accent,
-                      angle: -0.025,
-                    ),
-                    const SizedBox(height: AppSpace.lg),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ProfilePhotoAvatar(account: account),
-                        const SizedBox(width: AppSpace.lg),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                displayName,
-                                style: text.titleLarge?.copyWith(
-                                  color: c.textOnInverse,
-                                ),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: AppSpace.xs),
-                              Text(
-                                account.email,
-                                style: text.bodySmall?.copyWith(
-                                  color: c.textOnInverse.withValues(
-                                    alpha: 0.72,
-                                  ),
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: AppSpace.md),
-                              Wrap(
-                                spacing: AppSpace.sm,
-                                runSpacing: AppSpace.sm,
-                                children: [
-                                  _PassportMarker(
-                                    label: account.isKycVerified
-                                        ? l.kycStatusApproved
-                                        : _kycLabel(context, account.kycStatus),
-                                    icon: account.isKycVerified
-                                        ? Icons.verified_rounded
-                                        : Icons.badge_outlined,
-                                    highlighted: account.isKycVerified,
-                                  ),
-                                  _PassportMarker(
-                                    label: account.isEmailVerified
-                                        ? l.profileEmailVerified
-                                        : l.profileEmailUnverified,
-                                    icon: account.isEmailVerified
-                                        ? Icons.mark_email_read_rounded
-                                        : Icons.mark_email_unread_rounded,
-                                    highlighted: account.isEmailVerified,
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpace.lg),
-                    Divider(
-                      height: 1,
-                      color: c.textOnInverse.withValues(alpha: 0.16),
-                    ),
-                    const SizedBox(height: AppSpace.lg),
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final labelSize = MediaQuery.textScalerOf(
-                          context,
-                        ).scale(text.labelSmall!.fontSize!);
-                        final width = constraints.maxWidth < labelSize * 21
-                            ? constraints.maxWidth
-                            : (constraints.maxWidth - AppSpace.lg * 2) / 3;
-                        return Wrap(
-                          spacing: AppSpace.lg,
-                          runSpacing: AppSpace.lg,
-                          children: [
-                            _PassportFact(
-                              width: width,
-                              label: l.profileRoles,
-                              value: _roleLabel(context, account.role),
-                            ),
-                            _PassportFact(
-                              width: width,
-                              label: l.profileCompletedDeliveries,
-                              value: completed?.toString() ?? '—',
-                            ),
-                            _PassportFact(
-                              width: width,
-                              label: l.profileRating,
-                              // The server's figure, as on my public card.
-                              value: summary == null
-                                  ? '—'
-                                  : summary.hasScore
-                                  ? '${summary.average!.toStringAsFixed(1)} ★'
-                                  : l.discoveryNoRatingsYet,
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                    const SizedBox(height: AppSpace.lg),
-                    Text(
-                      '${l.profileEmailLanguage}: '
-                      '${account.preferredLanguage.nativeLabel}',
-                      style: text.bodySmall?.copyWith(
-                        color: c.textOnInverse.withValues(alpha: 0.78),
-                      ),
-                    ),
-                    if (joined != null) ...[
-                      const SizedBox(height: AppSpace.xs),
+      child: AppCard(
+        padding: const EdgeInsets.all(AppSpace.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            StampChip(
+              label: l.profilePassportStamp,
+              color: c.brandStrong,
+              angle: -0.025,
+            ),
+            const SizedBox(height: AppSpace.md),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ProfilePhotoAvatar(account: account),
+                const SizedBox(width: AppSpace.lg),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Text(
-                        l.profileMemberSince(
-                          LocaleFormats.fullDate(locale, joined),
+                        displayName,
+                        style: text.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
                         ),
-                        style: text.bodySmall?.copyWith(
-                          color: c.textOnInverse.withValues(alpha: 0.62),
-                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: AppSpace.sm),
+                      StatusPill(
+                        label: identityLabel,
+                        tone: identity.tone,
+                        icon: identity.icon,
+                        compact: true,
                       ),
                     ],
-                  ],
+                  ),
                 ),
+              ],
+            ),
+            const SizedBox(height: AppSpace.lg),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final twoColumns = constraints.maxWidth >= 240;
+                final width = twoColumns
+                    ? (constraints.maxWidth - AppSpace.lg) / 2
+                    : constraints.maxWidth;
+                final ratingValue = summary == null
+                    ? '—'
+                    : summary.hasScore
+                    ? summary.average!.toStringAsFixed(1)
+                    : l.profileNoReviewsYet;
+                final ratingCaption = summary != null && summary.hasScore
+                    ? l.reviewsCount(summary.count)
+                    : null;
+                return Wrap(
+                  spacing: AppSpace.lg,
+                  runSpacing: AppSpace.md,
+                  children: [
+                    _OverviewStat(
+                      width: width,
+                      label: l.profileRating,
+                      value: ratingValue,
+                      showStar: summary?.hasScore ?? false,
+                      caption: ratingCaption,
+                    ),
+                    _OverviewStat(
+                      width: width,
+                      label: l.profileCompletedDeliveries,
+                      value: completed?.toString() ?? '—',
+                    ),
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: AppSpace.md),
+            Divider(height: 1, color: c.hairline),
+            const SizedBox(height: AppSpace.sm),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AppButton(
+                label: l.profileViewPublicProfile,
+                variant: AppButtonVariant.tertiary,
+                icon: Icons.public_rounded,
+                expand: false,
+                onPressed: () => context.openPublicProfile(),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
-
-  String _kycLabel(BuildContext context, KycStatus status) {
-    final l = L.of(context);
-    return switch (status) {
-      KycStatus.verified => l.kycStatusApproved,
-      KycStatus.pending => l.kycStatusPending,
-      KycStatus.rejected => l.kycStatusRejected,
-      KycStatus.unverified || KycStatus.unknown => l.kycStatusNotStarted,
-    };
-  }
-
-  String _roleLabel(BuildContext context, AccountRole role) {
-    final l = L.of(context);
-    return switch (role) {
-      AccountRole.sender => l.roleSender,
-      AccountRole.traveler => l.roleTraveler,
-      // The most common case, and the one the product is actually about: one
-      // account, both jobs.
-      AccountRole.both => '${l.roleSender} · ${l.roleTraveler}',
-      AccountRole.admin || AccountRole.unknown => l.profileAccount,
-    };
-  }
 }
 
-class _PassportMarker extends StatelessWidget {
-  const _PassportMarker({
-    required this.label,
-    required this.icon,
-    required this.highlighted,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool highlighted;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(
-          icon,
-          size: AppIconSize.small,
-          color: highlighted
-              ? c.accent
-              : c.textOnInverse.withValues(alpha: 0.65),
-        ),
-        const SizedBox(width: AppSpace.xs),
-        Flexible(
-          child: Text(
-            label,
-            style: Theme.of(
-              context,
-            ).textTheme.labelSmall?.copyWith(color: c.textOnInverse),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _PassportFact extends StatelessWidget {
-  const _PassportFact({
+class _OverviewStat extends StatelessWidget {
+  const _OverviewStat({
     required this.width,
     required this.label,
     required this.value,
+    this.caption,
+    this.showStar = false,
   });
 
   final double width;
   final String label;
   final String value;
+  final String? caption;
+  final bool showStar;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
+    final figure = Text(value, style: text.titleMedium);
     return SizedBox(
       width: width,
       child: Column(
@@ -634,22 +569,41 @@ class _PassportFact extends StatelessWidget {
           Text(
             label.toUpperCase(),
             style: text.labelSmall?.copyWith(
-              color: c.textOnInverse.withValues(alpha: 0.58),
+              color: c.textTertiary,
               letterSpacing: 0.7,
             ),
           ),
           const SizedBox(height: AppSpace.xs),
-          Text(value, style: text.titleSmall?.copyWith(color: c.textOnInverse)),
+          if (showStar)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.star_rounded,
+                  size: AppIconSize.medium,
+                  color: c.attention,
+                ),
+                const SizedBox(width: AppSpace.xs),
+                Flexible(child: figure),
+              ],
+            )
+          else
+            figure,
+          if (caption != null) ...[
+            const SizedBox(height: AppSpace.xs),
+            Text(
+              caption!,
+              style: text.bodySmall?.copyWith(color: c.textSecondary),
+            ),
+          ],
         ],
       ),
     );
   }
 }
 
-/// Verification gets a card, not a list row.
-///
-/// `is_kyc_verified` is the authoritative gate on carrying, and a traveller who
-/// cannot see why their journey will not publish has no way to fix it.
+/// Identity verification keeps its own card in Trust and identity: the status
+/// and, when the member must act, the action that resolves it.
 class _VerificationCard extends StatelessWidget {
   const _VerificationCard({required this.account});
 
@@ -658,37 +612,11 @@ class _VerificationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-
-    final (label, tone, icon, action) = switch (account.kycStatus) {
-      KycStatus.verified => (
-        l.kycStatusApproved,
-        StatusTone.good,
-        Icons.verified_rounded,
-        null,
-      ),
-      KycStatus.pending => (
-        l.kycStatusPending,
-        StatusTone.waiting,
-        Icons.hourglass_top_rounded,
-        null,
-      ),
-      KycStatus.rejected => (
-        l.kycStatusRejected,
-        StatusTone.bad,
-        Icons.error_outline_rounded,
-        l.kycRetryAction,
-      ),
-      KycStatus.unverified || KycStatus.unknown => (
-        l.kycStatusNotStarted,
-        StatusTone.action,
-        Icons.badge_outlined,
-        l.kycStartAction,
-      ),
-    };
+    final state = _kycState(context, account);
 
     return AppCard(
-      accent: tone,
-      onTap: action == null ? null : () => context.openKyc(),
+      accent: state.tone,
+      onTap: state.action == null ? null : () => context.openKyc(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -700,25 +628,29 @@ class _VerificationCard extends StatelessWidget {
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
               ),
-              StatusPill(label: label, tone: tone, icon: icon, compact: true),
+              StatusPill(
+                label: state.label,
+                tone: state.tone,
+                icon: state.icon,
+                compact: true,
+              ),
             ],
           ),
-          if (account.kycRejectionReason != null &&
-              account.kycRejectionReason!.isNotEmpty) ...[
+          if (state.body != null) ...[
             const SizedBox(height: AppSpace.md),
             Text(
-              account.kycRejectionReason!,
+              state.body!,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: context.colors.textSecondary,
               ),
             ),
           ],
-          if (action != null) ...[
+          if (state.action != null) ...[
             const SizedBox(height: AppSpace.md),
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: AppButton(
-                label: action,
+                label: state.action!,
                 variant: AppButtonVariant.secondary,
                 expand: false,
                 onPressed: () => context.openKyc(),
@@ -731,19 +663,29 @@ class _VerificationCard extends StatelessWidget {
   }
 }
 
+/// One settings row for the whole profile: icon, label, optional value and
+/// chevron. A row with no action is a status, and carries no chevron.
 class _Row extends StatelessWidget {
-  const _Row({required this.icon, required this.label, this.value, this.onTap});
+  const _Row({
+    required this.icon,
+    required this.label,
+    this.value,
+    this.onTap,
+    this.destructive = false,
+  });
 
   final IconData icon;
   final String label;
   final String? value;
   final VoidCallback? onTap;
+  final bool destructive;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
     final enabled = onTap != null;
+    final color = destructive ? c.danger : c.textPrimary;
 
     return Semantics(
       button: enabled,
@@ -760,9 +702,18 @@ class _Row extends StatelessWidget {
             child: LayoutBuilder(
               builder: (context, box) => Row(
                 children: [
-                  Icon(icon, size: AppIconSize.medium, color: c.textTertiary),
+                  Icon(
+                    icon,
+                    size: AppIconSize.medium,
+                    color: destructive ? c.danger : c.textTertiary,
+                  ),
                   const SizedBox(width: AppSpace.lg),
-                  Expanded(child: Text(label, style: text.bodyLarge)),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: text.bodyLarge?.copyWith(color: color),
+                    ),
+                  ),
                   if (value != null) ...[
                     const SizedBox(width: AppSpace.sm),
                     // Its own width, but never more than 40% of the row: a
@@ -779,12 +730,14 @@ class _Row extends StatelessWidget {
                       ),
                     ),
                   ],
-                  const SizedBox(width: AppSpace.sm),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: AppIconSize.medium,
-                    color: enabled ? c.textTertiary : c.hairlineStrong,
-                  ),
+                  if (enabled) ...[
+                    const SizedBox(width: AppSpace.sm),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: AppIconSize.medium,
+                      color: c.textTertiary,
+                    ),
+                  ],
                 ],
               ),
             ),

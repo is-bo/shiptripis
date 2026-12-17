@@ -1,4 +1,4 @@
-/// Leave a rating.
+/// Leave a review.
 ///
 /// Double-blind: neither side sees the other's review until both have written
 /// one or the fourteen-day window closes. The screen states that up front,
@@ -7,7 +7,8 @@
 /// first.
 ///
 /// The tag vocabulary and the comment limit are **server policy**, delivered in
-/// the rating state. Nothing here hard-codes either.
+/// the rating state. Nothing here hard-codes either. Leaving a review is never
+/// forced: "Maybe later" leaves without sending anything.
 library;
 
 import 'package:flutter/material.dart';
@@ -15,17 +16,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/app_state.dart';
+import '../../app/router.dart';
 import '../../core/api/api_exception.dart';
-import '../../core/session/session.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/forms.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
+import '../../design/components/route.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/deal.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/next_step.dart';
+import '../common/traveler_candidate_card.dart';
 
 class RateScreen extends ConsumerStatefulWidget {
   const RateScreen({required this.dealId, super.key});
@@ -43,17 +47,28 @@ class _RateScreenState extends ConsumerState<RateScreen> {
   int _score = 0;
   bool _busy = false;
 
+  /// Set once this screen's own submit was accepted (or answered as already
+  /// submitted), so the confirmation appears without waiting for a re-read.
+  bool _submitted = false;
+
   @override
   void dispose() {
     _comment.dispose();
     super.dispose();
   }
 
+  void _close() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.goHome();
+    }
+  }
+
   Future<void> _submit() async {
     if (_busy) return;
     if (_score == 0) return;
     setState(() => _busy = true);
-    final l = L.of(context);
 
     try {
       await ref
@@ -66,15 +81,13 @@ class _RateScreenState extends ConsumerState<RateScreen> {
           );
       if (!mounted) return;
       refreshVolatileState(ref);
-      AppSnack.success(context, l.ratingSubmitted);
-      context.pop();
+      setState(() => _submitted = true);
     } on ApiException catch (error) {
       if (!mounted) return;
       // `rating_already_submitted` is not really a failure — the rating exists.
       if (error.code.raw == 'rating_already_submitted') {
         refreshVolatileState(ref);
-        AppSnack.info(context, l.ratingSubmitted);
-        context.pop();
+        setState(() => _submitted = true);
         return;
       }
       AppSnack.failure(context, error);
@@ -86,12 +99,22 @@ class _RateScreenState extends ConsumerState<RateScreen> {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final account = ref.watch(accountProvider);
     final deal = ref.watch(dealDetailProvider(widget.dealId));
+    final row = ref
+        .watch(currentDealsProvider)
+        .value
+        ?.where((candidate) => candidate.id == widget.dealId)
+        .firstOrNull;
+    final ratings = deal.value?.ratings;
+    final showForm =
+        !_submitted &&
+        ratings != null &&
+        !ratings.submitted &&
+        ratings.windowOpen;
 
     return DismissKeyboardOnTap(
       child: AppScaffold(
-        topBar: AppTopBar(title: l.ratingTitle, showBack: true),
+        topBar: AppTopBar(title: l.ratingScreenTitle, showBack: true),
         body: AsyncView<Deal>(
           value: deal,
           onRetry: () => ref.invalidate(dealDetailProvider(widget.dealId)),
@@ -101,9 +124,7 @@ class _RateScreenState extends ConsumerState<RateScreen> {
           ),
           data: (data) {
             final ratings = data.ratings;
-            final isSender = account != null && data.isSender(account.id);
-
-            if (ratings == null || !ratings.windowOpen) {
+            if (ratings == null) {
               return AppEmptyState(
                 title: l.ratingWindowClosed,
                 body: l.ratingEmptyBody,
@@ -111,18 +132,29 @@ class _RateScreenState extends ConsumerState<RateScreen> {
               );
             }
 
-            if (ratings.submitted) {
+            if (_submitted || ratings.submitted) {
+              final revealed = ratings.isRevealed || ratings.bothSidesSubmitted;
               return ListView(
                 padding: AppScrollPadding.page(context),
                 children: [
                   AppEmptyState(
-                    title: l.ratingSubmittedTitle,
-                    body: ratings.bothSidesSubmitted
-                        ? l.ratingSubmitted
-                        : l.ratingWaitingForOther,
+                    title: l.ratingReviewSubmitted,
+                    body: revealed
+                        ? l.ratingRevealedNote
+                        : l.ratingSubmittedBlindBody,
                     icon: Icons.check_circle_outline_rounded,
+                    actionLabel: l.actionDone,
+                    onAction: _close,
                   ),
                 ],
+              );
+            }
+
+            if (!ratings.windowOpen) {
+              return AppEmptyState(
+                title: l.ratingWindowClosed,
+                body: l.ratingEmptyBody,
+                icon: Icons.star_outline_rounded,
               );
             }
 
@@ -132,9 +164,11 @@ class _RateScreenState extends ConsumerState<RateScreen> {
               padding: AppScrollPadding.pageWithFooter(context),
               children: [
                 Text(
-                  isSender ? l.ratingSenderPrompt : l.ratingTravelerPrompt,
-                  style: Theme.of(context).textTheme.titleMedium,
+                  l.ratingTitle,
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
+                const SizedBox(height: AppSpace.lg),
+                _ReviewContext(deal: data, row: row),
                 const SizedBox(height: AppSpace.lg),
                 InfoNotice(
                   message: l.ratingBlindNote,
@@ -180,11 +214,116 @@ class _RateScreenState extends ConsumerState<RateScreen> {
             );
           },
         ),
-        footer: AppButton(
-          label: l.ratingSubmit,
-          isLoading: _busy,
-          onPressed: _score == 0 ? null : _submit,
-        ),
+        footer: showForm
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppButton(
+                    label: l.ratingSubmit,
+                    isLoading: _busy,
+                    onPressed: _score == 0 ? null : _submit,
+                  ),
+                  const SizedBox(height: AppSpace.xs),
+                  AppButton(
+                    label: l.ratingMaybeLater,
+                    variant: AppButtonVariant.tertiary,
+                    onPressed: _busy ? null : _close,
+                  ),
+                ],
+              )
+            : null,
+      ),
+    );
+  }
+}
+
+/// Who and what is being reviewed: the counterparty's name and avatar, the
+/// parcel and its route, from the server's own projections.
+class _ReviewContext extends StatelessWidget {
+  const _ReviewContext({required this.deal, this.row});
+
+  final Deal deal;
+
+  /// The current-deals row, which carries the counterparty and parcel
+  /// projections the detail read omits.
+  final Deal? row;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final counterparty = row?.counterparty ?? deal.counterparty;
+    final counterpartyName = counterparty?.name.trim() ?? '';
+    final parcelName = row == null
+        ? l.parcelFallbackName
+        : dealParcelName(l, row!);
+
+    String? from = row?.pickupCity?.trim();
+    String? to = row?.deliveryCity?.trim();
+    if ((from == null || from.isEmpty) || (to == null || to.isEmpty)) {
+      final legs = deal.route?.legs ?? const [];
+      if (legs.isNotEmpty) {
+        final origin = legs.first.origin;
+        final destination = legs.last.destination;
+        from = origin == null
+            ? null
+            : (origin.displayLabel.trim().isNotEmpty
+                  ? origin.displayLabel.trim()
+                  : origin.name.trim());
+        to = destination == null
+            ? null
+            : (destination.displayLabel.trim().isNotEmpty
+                  ? destination.displayLabel.trim()
+                  : destination.name.trim());
+      }
+    }
+    final hasRoute =
+        from != null && from.isNotEmpty && to != null && to.isNotEmpty;
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (counterparty != null && counterpartyName.isNotEmpty) ...[
+            Row(
+              children: [
+                AppAvatar(
+                  initials: travelerInitial(counterpartyName),
+                  name: counterpartyName,
+                  photo: counterparty.photo,
+                  size: 44,
+                ),
+                const SizedBox(width: AppSpace.md),
+                Expanded(
+                  child: Text(
+                    counterpartyName,
+                    style: text.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpace.md),
+          ],
+          Text(
+            parcelName,
+            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          if (hasRoute) ...[
+            const SizedBox(height: AppSpace.xs),
+            InlineRoute(
+              stops: [
+                InlineRouteStop(label: from),
+                InlineRouteStop(label: to),
+              ],
+              style: text.bodySmall?.copyWith(color: c.textSecondary),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -266,14 +405,19 @@ class _TagChip extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             borderRadius: AppRadius.rPill,
-            child: Container(
+            child: ConstrainedBox(
               constraints: AppSpace.tapConstraints,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
-              alignment: Alignment.center,
-              child: Text(
-                label,
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: selected ? c.brandStrong : c.textSecondary,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+                child: Center(
+                  widthFactor: 1,
+                  heightFactor: 1,
+                  child: Text(
+                    label,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      color: selected ? c.brandStrong : c.textSecondary,
+                    ),
+                  ),
                 ),
               ),
             ),

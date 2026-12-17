@@ -72,7 +72,8 @@ void main() {
         );
       await _pumpProfile(tester, backend);
       final l = _l(tester);
-      expect(find.text('4.5 ★'), findsOneWidget);
+      expect(find.text('4.5'), findsOneWidget);
+      expect(find.byIcon(Icons.star_rounded), findsOneWidget);
       expect(find.text(l.profileRating.toUpperCase()), findsOneWidget);
       expect(find.textContaining('recent', findRichText: true), findsNothing);
       expect(find.textContaining('RECENT'), findsNothing);
@@ -83,7 +84,8 @@ void main() {
 
     testWidgets('a member with nothing counted is told so', (tester) async {
       await _pumpProfile(tester, discoveryBackend());
-      expect(find.text(_l(tester).discoveryNoRatingsYet), findsOneWidget);
+      expect(find.text(_l(tester).profileNoReviewsYet), findsOneWidget);
+      expect(find.textContaining('0.0'), findsNothing);
     });
 
     test('the label says "Rating" in all three languages', () {

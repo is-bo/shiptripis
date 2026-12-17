@@ -546,7 +546,6 @@
       }
     }
   },
-  "discoveryNoRatingsYet": "No ratings yet",
   "offerProposeTitle": "Request to carry",
   "offerLoweredBoost": "The sender lowered the Boost. New total {amount}.",
   "@offerLoweredBoost": {
@@ -833,7 +832,7 @@
   "cancelOutcomeTitle": "What happens",
   "cancelCancelledTitle": "Cancelled",
   "cancelRefundOnWay": "Your refund is on the way.",
-  "ratingTitle": "How did it go?",
+  "ratingTitle": "How was your experience?",
   "ratingSenderPrompt": "Rate the traveler",
   "ratingTravelerPrompt": "Rate the sender",
   "ratingScoreLabel": "{score} out of 5",
@@ -846,7 +845,7 @@
   },
   "ratingTagsLabel": "What stood out?",
   "ratingCommentLabel": "Anything else? (optional)",
-  "ratingSubmit": "Submit rating",
+  "ratingSubmit": "Submit review",
   "ratingSubmitted": "Thanks for the rating",
   "ratingWaitingForOther": "Your rating is saved. You'll see theirs once they've rated you too.",
   "ratingHiddenUntilBoth": "Hidden until you both rate",
@@ -921,11 +920,9 @@
   "profilePhotoPrepareFailed": "We couldn't get that photo ready. Try again, or choose a different photo.",
   "profilePhotoDiscard": "Discard this photo",
   "profilePassportStamp": "Wassla · MEMBER",
-  "profileCompletedDeliveries": "Completed",
-  "profileRoles": "What you do",
-  "profileVerification": "Verification",
+  "profileCompletedDeliveries": "Completed deliveries",
+  "profileVerification": "Identity verification",
   "profileRatings": "Ratings",
-  "profilePayments": "Payments and payouts",
   "profileNotificationSettings": "Notifications",
   "profileLanguage": "Language",
   "profileLanguageSystem": "Device language",
@@ -1938,7 +1935,6 @@
       }
     }
   },
-  "payoutHistoryTitle": "Payout history",
   "payoutDetailTitle": "Payout detail",
   "payoutRailLabel": "Payout rail",
   "payoutRailStripeEur": "Stripe EUR",
@@ -4313,5 +4309,39 @@
   "notificationKycRejected": "Identity check needs attention",
   "notificationKycResubmit": "A new ID upload is needed",
   "notificationKycUpdated": "Identity check updated",
-  "notificationTicketUpdated": "Ticket updated"
+  "notificationTicketUpdated": "Ticket updated",
+  "profileTrustIdentity": "Trust and identity",
+  "profileMoney": "Money",
+  "profilePreferences": "Preferences",
+  "profileHelpAccount": "Help and account",
+  "profileViewPublicProfile": "View my public profile",
+  "profileNoReviewsYet": "No reviews yet",
+  "profileRatingsAndReviews": "My ratings and reviews",
+  "profileEarnings": "Earnings and payouts",
+  "profilePublicAndRoutes": "Public profile and usual routes",
+  "identityNotVerified": "Identity not verified",
+  "usualRoutePair": "{origin} ↔ {destination}",
+  "@usualRoutePair": {
+    "placeholders": {
+      "origin": {
+        "type": "String"
+      },
+      "destination": {
+        "type": "String"
+      }
+    }
+  },
+  "publicHiddenEffect": "While your profile is off, people cannot find you in discovery, open your public profile, or follow your routes. Deliveries you are part of are not affected.",
+  "earningsTitle": "Earnings",
+  "earningsOverviewTitle": "Earnings overview",
+  "earningsPaidOut": "Paid out",
+  "earningsInProtection": "In protection",
+  "earningsAwaitingPayout": "Awaiting payout",
+  "earningsHeld": "Held",
+  "earningsExpected": "Expected",
+  "earningsExpectedNote": "Not yet earned",
+  "ratingScreenTitle": "Review",
+  "ratingMaybeLater": "Maybe later",
+  "ratingReviewSubmitted": "Review submitted",
+  "ratingSubmittedBlindBody": "Thank you. It becomes visible when the other person has reviewed too or the review window closes."
 }

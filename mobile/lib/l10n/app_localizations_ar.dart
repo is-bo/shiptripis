@@ -1288,9 +1288,6 @@ class LAr extends L {
   }
 
   @override
-  String get discoveryNoRatingsYet => 'لا توجد تقييمات بعد';
-
-  @override
   String get offerProposeTitle => 'طلب الحمل';
 
   @override
@@ -1892,7 +1889,7 @@ class LAr extends L {
   String get cancelRefundOnWay => 'استردادك في الطريق.';
 
   @override
-  String get ratingTitle => 'كيف سارت الأمور؟';
+  String get ratingTitle => 'كيف كانت تجربتك؟';
 
   @override
   String get ratingSenderPrompt => 'قيّم المسافر';
@@ -2128,19 +2125,13 @@ class LAr extends L {
   String get profilePassportStamp => 'Wassla · عضو';
 
   @override
-  String get profileCompletedDeliveries => 'مكتملة';
+  String get profileCompletedDeliveries => 'عمليات التسليم المكتملة';
 
   @override
-  String get profileRoles => 'ما تقوم به';
-
-  @override
-  String get profileVerification => 'التحقق';
+  String get profileVerification => 'التحقق من الهوية';
 
   @override
   String get profileRatings => 'التقييمات';
-
-  @override
-  String get profilePayments => 'المدفوعات وتحويلات الأرباح';
 
   @override
   String get profileNotificationSettings => 'الإشعارات';
@@ -3835,9 +3826,6 @@ class LAr extends L {
   String payoutRateLabel(String rate) {
     return 'سعر الصرف المعتمد: $rate';
   }
-
-  @override
-  String get payoutHistoryTitle => 'سجل تحويلات الأرباح';
 
   @override
   String get payoutDetailTitle => 'تفاصيل تحويل الأرباح';
@@ -8012,4 +8000,80 @@ class LAr extends L {
 
   @override
   String get notificationTicketUpdated => 'تم تحديث التذكرة';
+
+  @override
+  String get profileTrustIdentity => 'الثقة والهوية';
+
+  @override
+  String get profileMoney => 'المال';
+
+  @override
+  String get profilePreferences => 'التفضيلات';
+
+  @override
+  String get profileHelpAccount => 'المساعدة والحساب';
+
+  @override
+  String get profileViewPublicProfile => 'عرض ملفي العام';
+
+  @override
+  String get profileNoReviewsYet => 'لا توجد تقييمات بعد';
+
+  @override
+  String get profileRatingsAndReviews => 'تقييماتي ومراجعاتي';
+
+  @override
+  String get profileEarnings => 'الأرباح والمدفوعات';
+
+  @override
+  String get profilePublicAndRoutes => 'الملف العام والمسارات المعتادة';
+
+  @override
+  String get identityNotVerified => 'الهوية غير موثّقة';
+
+  @override
+  String usualRoutePair(String origin, String destination) {
+    return '$origin ↔ $destination';
+  }
+
+  @override
+  String get publicHiddenEffect =>
+      'عند إيقاف ملفك العام، لا يظهر لك أحد في الاكتشاف ولا يمكن للآخرين فتح ملفك العام أو متابعة مساراتك. لا تتأثر عمليات التسليم التي تشارك فيها.';
+
+  @override
+  String get earningsTitle => 'الأرباح';
+
+  @override
+  String get earningsOverviewTitle => 'نظرة عامة على الأرباح';
+
+  @override
+  String get earningsPaidOut => 'مدفوع';
+
+  @override
+  String get earningsInProtection => 'في فترة الحماية';
+
+  @override
+  String get earningsAwaitingPayout => 'في انتظار الدفع';
+
+  @override
+  String get earningsHeld => 'محتجز';
+
+  @override
+  String get earningsExpected => 'متوقع';
+
+  @override
+  String get earningsExpectedNote => 'لم يُكتسب بعد';
+
+  @override
+  String get ratingScreenTitle => 'تقييم';
+
+  @override
+  String get ratingMaybeLater => 'ربما لاحقًا';
+
+  @override
+  String get ratingReviewSubmitted => 'تم إرسال التقييم';
+
+  @override
+  String get ratingSubmittedBlindBody =>
+      'شكرًا لك. يظهر تقييمك عندما يكتب الطرف الآخر تقييمه أيضًا أو عند انتهاء فترة التقييم.';
 }
