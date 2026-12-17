@@ -219,7 +219,7 @@ class _MyTripsScreenState extends ConsumerState<MyTripsScreen> {
                         fromLabel: deal.pickupCity,
                         toLabel: deal.deliveryCity,
                         weightKg: deal.parcel?.weightKg,
-                        situation: dealSituation(l, deal, step),
+                        situation: dealSituationCopy(l, deal, step),
                         actionLabel: action == null
                             ? null
                             : nextActionLabel(l, action),

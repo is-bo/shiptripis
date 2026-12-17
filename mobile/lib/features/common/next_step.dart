@@ -10,10 +10,12 @@ library;
 import 'package:flutter/material.dart';
 
 import '../../app/router.dart';
+import '../../design/components/status.dart';
 import '../../domain/deal.dart';
 import '../../domain/delivery_request.dart';
 import '../../l10n/app_localizations.dart';
 import '../requests/request_labels.dart';
+import 'status_copy.dart';
 
 /// The viewer's side of one delivery.
 enum Perspective { sending, carrying }
@@ -187,6 +189,31 @@ String dealSituation(L l, Deal deal, DealNextStep step) {
     DeliveryStage.closed => l.situationClosed,
   };
 }
+
+/// [dealSituation] as a badge: the tone says whose move it is (yours, theirs,
+/// done, a problem), the icon says what kind of step it is.
+StatusCopy dealSituationCopy(L l, Deal deal, DealNextStep step) => StatusCopy(
+  label: dealSituation(l, deal, step),
+  tone: switch (step.stage) {
+    DeliveryStage.delivered => StatusTone.good,
+    DeliveryStage.issue => StatusTone.bad,
+    DeliveryStage.closed => StatusTone.neutral,
+    _ when step.action != null => StatusTone.action,
+    DeliveryStage.inPossession => StatusTone.progress,
+    _ => StatusTone.waiting,
+  },
+  icon: switch (step.stage) {
+    DeliveryStage.awaitingConfirmation =>
+      step.action == NextAction.pay
+          ? Icons.credit_card_rounded
+          : Icons.person_add_alt_1_rounded,
+    DeliveryStage.toCollect => Icons.handshake_rounded,
+    DeliveryStage.inPossession => Icons.local_shipping_rounded,
+    DeliveryStage.delivered => Icons.check_circle_rounded,
+    DeliveryStage.issue => Icons.report_problem_rounded,
+    DeliveryStage.closed => Icons.block_rounded,
+  },
+);
 
 /// The label of the button that performs [action].
 String nextActionLabel(L l, NextAction action) => switch (action) {

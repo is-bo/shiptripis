@@ -27,7 +27,9 @@ enum AppButtonVariant {
   /// If two of these are visible at once, one of them is wrong.
   hero,
 
-  /// A real alternative to the primary action.
+  /// A real alternative to the primary action, and the action on every card
+  /// but the most urgent one: a soft brand fill, so it reads as a button
+  /// without competing with the one ink [primary].
   secondary,
 
   /// Low-emphasis, inline.
@@ -88,8 +90,12 @@ class AppButton extends StatelessWidget {
         ),
         child: child,
       ),
-      AppButtonVariant.secondary => OutlinedButton(
+      AppButtonVariant.secondary => FilledButton(
         onPressed: enabled ? onPressed : null,
+        style: FilledButton.styleFrom(
+          backgroundColor: c.brandSoft,
+          foregroundColor: c.brandInk,
+        ),
         child: child,
       ),
       AppButtonVariant.tertiary => TextButton(
@@ -293,6 +299,8 @@ class AppCard extends StatelessWidget {
     this.onTap,
     this.padding = AppSpace.cardPadding,
     this.accent,
+    this.rail,
+    this.color,
     this.semanticLabel,
     super.key,
   });
@@ -306,14 +314,21 @@ class AppCard extends StatelessWidget {
   /// reads as urgent.
   final StatusTone? accent;
 
+  /// The leading edge in a colour that is not a status, such as the sending
+  /// or carrying side. Wins over [accent].
+  final Color? rail;
+
+  /// The fill, for the few cards that carry a colour of their own.
+  final Color? color;
+
   final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final accentColor = accent == null
-        ? null
-        : StatusStyle.of(context, accent!).accent;
+    final accentColor =
+        rail ??
+        (accent == null ? null : StatusStyle.of(context, accent!).accent);
 
     Widget body = Padding(padding: padding, child: child);
 
@@ -336,9 +351,9 @@ class AppCard extends StatelessWidget {
 
     final surface = DecoratedBox(
       decoration: BoxDecoration(
-        color: c.surface,
+        color: color ?? c.surface,
         borderRadius: AppRadius.card,
-        border: Border.all(color: c.hairline),
+        border: Border.all(color: color == null ? c.hairline : color!),
         boxShadow: context.elevation.card,
       ),
       child: ClipRRect(borderRadius: AppRadius.card, child: body),

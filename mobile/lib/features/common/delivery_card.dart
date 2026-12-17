@@ -57,9 +57,9 @@ class ParcelCard extends ConsumerWidget {
   final ItemCategory category;
   final VoidCallback onTap;
 
-  /// The human sentence for where this parcel stands, from `dealSituation`
-  /// after a deal or from the request itself before one.
-  final String situation;
+  /// Where this parcel stands, as a badge: from `dealSituationCopy` after a
+  /// deal or from the request itself before one.
+  final StatusCopy situation;
 
   /// The parcel photo already loaded this session, when there is one.
   final int? requestId;
@@ -177,7 +177,12 @@ class ParcelCard extends ConsumerWidget {
             const SizedBox(height: AppSpace.md),
             const DashedDivider(),
             const SizedBox(height: AppSpace.md),
-            Text(situation, style: text.bodyMedium),
+            StatusPill(
+              label: situation.label,
+              tone: situation.tone,
+              icon: situation.icon,
+              compact: true,
+            ),
             if ((actionLabel != null && onAction != null) ||
                 onMessage != null) ...[
               const SizedBox(height: AppSpace.md),
@@ -191,6 +196,7 @@ class ParcelCard extends ConsumerWidget {
                     if (actionLabel != null && onAction != null)
                       AppButton(
                         label: actionLabel!,
+                        variant: AppButtonVariant.secondary,
                         expand: false,
                         onPressed: onAction,
                       ),
@@ -419,6 +425,7 @@ class TripCard extends StatelessWidget {
               alignment: AlignmentDirectional.centerStart,
               child: AppButton(
                 label: actionLabel,
+                variant: AppButtonVariant.secondary,
                 expand: false,
                 onPressed: onAction,
               ),

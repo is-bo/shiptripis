@@ -130,6 +130,7 @@ Future<ProviderContainer> pumpDiscovery(
   List<RouteBase> extraRoutes = const [],
   DateTime Function()? now,
   GlobalKey? captureBoundary,
+  Brightness brightness = Brightness.light,
 }) async {
   final container = discoveryContainer(backend, now: now);
   addTearDown(container.dispose);
@@ -144,6 +145,7 @@ Future<ProviderContainer> pumpDiscovery(
     routed: true,
     extraRoutes: [...discoveryMarkers(), ...extraRoutes],
     captureBoundary: captureBoundary,
+    brightness: brightness,
   );
   if (settle) await tester.pumpAndSettle();
   return container;

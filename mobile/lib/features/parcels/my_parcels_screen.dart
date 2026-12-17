@@ -14,6 +14,7 @@ import '../../core/session/session.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/forms.dart';
 import '../../design/components/navigation.dart';
+import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/deal.dart';
@@ -296,14 +297,14 @@ class _MyParcelsScreenState extends ConsumerState<MyParcelsScreen> {
     final weight = request?.actualWeightKg ?? deal?.parcel?.weightKg;
     final travelerName = _firstName(deal?.counterparty?.name);
 
-    String situation;
+    StatusCopy situation;
     String? actionLabel;
     VoidCallback? onAction;
     VoidCallback onTap;
 
     if (deal != null) {
       final step = dealNextStep(deal, viewerId);
-      situation = dealSituation(l, deal, step);
+      situation = dealSituationCopy(l, deal, step);
       final action = step.action;
       if (action != null) {
         actionLabel = nextActionLabel(l, action);
@@ -313,25 +314,41 @@ class _MyParcelsScreenState extends ConsumerState<MyParcelsScreen> {
     } else {
       onTap = () => context.openRequest(request!.id);
       if (request!.status == RequestStatus.awaitingDeposit) {
-        situation = l.situationPaymentNeeded;
+        situation = StatusCopy(
+          label: l.situationPaymentNeeded,
+          tone: StatusTone.action,
+          icon: Icons.credit_card_rounded,
+        );
         actionLabel = l.findTravelersPayDeposit;
         onAction = () => context.openPostingPayment(request.id);
       } else if (request.status == RequestStatus.open && request.isExpired) {
-        situation = l.parcelStatusDeadlinePassed;
+        situation = StatusCopy(
+          label: l.parcelStatusDeadlinePassed,
+          tone: StatusTone.action,
+          icon: Icons.event_busy_rounded,
+        );
         actionLabel = l.parcelActionExtendOrRefund;
         onAction = () => context.openRequest(request.id);
       } else {
         final waiting = _waitingAsk(request.id, viewerId, matches);
         if (waiting != null) {
-          situation = l.parcelStatusWaitingForAnswer(
-            waiting.counterpartyName(viewerId),
+          situation = StatusCopy(
+            label: l.parcelStatusWaitingForAnswer(
+              waiting.counterpartyName(viewerId),
+            ),
+            tone: StatusTone.waiting,
+            icon: Icons.hourglass_top_rounded,
           );
         } else if (request.status == RequestStatus.open) {
-          situation = l.parcelStatusLookingForTraveler;
+          situation = StatusCopy(
+            label: l.parcelStatusLookingForTraveler,
+            tone: StatusTone.progress,
+            icon: Icons.travel_explore_rounded,
+          );
           actionLabel = l.requestFindTravelers;
           onAction = () => context.openDiscovery(request.id);
         } else {
-          situation = requestStatusCopy(context, request.status).label;
+          situation = requestStatusCopy(context, request.status);
         }
       }
     }

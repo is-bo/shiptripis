@@ -110,8 +110,9 @@ class _Ramp {
   static const plum3 = Color(0xFFBFA6EA);
 
   // Sun — the signature ShipTrip accent. Reserved for the one marquee action
-  // on a screen and for the selected navigation destination. It is the colour
-  // people remember the app by, so it is never used as a status or a fill.
+  // on a screen, the selected navigation destination and the sending side of
+  // a delivery. It is the colour people remember the app by, so it is never
+  // used as a status.
   static const sun0 = Color(0xFFA87A00);
   static const sun1 = Color(0xFFD89E00);
   static const sun2 = Color(0xFFFBBC04);
@@ -195,6 +196,10 @@ class AppColorScheme {
     required this.modeFlight,
     required this.modeDrive,
     required this.modeSea,
+    required this.sending,
+    required this.onSending,
+    required this.carrying,
+    required this.onCarrying,
   });
 
   final Brightness brightness;
@@ -294,11 +299,21 @@ class AppColorScheme {
   final Color modeDrive;
   final Color modeSea;
 
+  /// The viewer's side of a delivery, so a parcel you send and one you carry
+  /// never look alike: the Home tile, the card rail and the side tag. Shapes
+  /// and fills only; words on them use [onSending] / [onCarrying].
+  final Color sending;
+  final Color onSending;
+  final Color carrying;
+  final Color onCarrying;
+
   static const light = AppColorScheme(
     brightness: Brightness.light,
     canvas: _Ramp.parchment,
-    surface: _Ramp.parchmentSoft,
-    surfaceRaised: _Ramp.parchmentLift,
+    // Cards a clear step lighter than the ground, so they lift off it instead
+    // of reading as cream on cream.
+    surface: _Ramp.parchmentLift,
+    surfaceRaised: _Ramp.white,
     surfaceSunken: _Ramp.parchmentDeep,
     surfaceInverse: _Ramp.ink0,
     hairline: Color(0x1A0E1F2C),
@@ -348,6 +363,10 @@ class AppColorScheme {
     modeFlight: _Ramp.lapis2,
     modeDrive: _Ramp.emerald3,
     modeSea: _Ramp.plum2,
+    sending: _Ramp.sun2,
+    onSending: _Ramp.ink0,
+    carrying: _Ramp.navy,
+    onCarrying: _Ramp.white,
   );
 
   static const dark = AppColorScheme(
@@ -367,7 +386,9 @@ class AppColorScheme {
     textOnInverse: _Ramp.ink0,
     brand: _Ramp.navy,
     brandStrong: _Ramp.ivory,
-    brandSoft: _Ramp.midnight,
+    // A step above the card, not below it: soft brand fills (secondary
+    // buttons, chips, own chat bubbles) must lift off a dark surface.
+    brandSoft: Color(0xFF1C3850),
     onBrand: _Ramp.white,
     success: _Ramp.emerald4,
     successSoft: Color(0xFF0E332C),
@@ -405,6 +426,11 @@ class AppColorScheme {
     modeFlight: _Ramp.lapis3,
     modeDrive: _Ramp.emerald4,
     modeSea: _Ramp.plum3,
+    sending: _Ramp.sun2,
+    onSending: _Ramp.ink0,
+    // Navy disappears on this ground; lapis keeps the same side readable.
+    carrying: _Ramp.lapis1,
+    onCarrying: _Ramp.white,
   );
 
   AppColorScheme lerpTo(AppColorScheme other, double t) {
@@ -458,6 +484,10 @@ class AppColorScheme {
       modeFlight: c(modeFlight, other.modeFlight),
       modeDrive: c(modeDrive, other.modeDrive),
       modeSea: c(modeSea, other.modeSea),
+      sending: c(sending, other.sending),
+      onSending: c(onSending, other.onSending),
+      carrying: c(carrying, other.carrying),
+      onCarrying: c(onCarrying, other.onCarrying),
     );
   }
 }
@@ -539,7 +569,8 @@ class AppElevation {
 
   static const light = AppElevation(
     card: [
-      BoxShadow(color: Color(0x0D0B1A24), blurRadius: 16, offset: Offset(0, 4)),
+      BoxShadow(color: Color(0x170B1A24), blurRadius: 18, offset: Offset(0, 6)),
+      BoxShadow(color: Color(0x0F0B1A24), blurRadius: 3, offset: Offset(0, 1)),
     ],
     raised: [
       BoxShadow(

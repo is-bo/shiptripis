@@ -100,7 +100,7 @@ class ParcelContextHeader extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _PerspectiveTag(sending: sending),
+                PerspectiveTag(sending: sending),
                 const SizedBox(height: AppSpace.xs),
                 Text(
                   title,
@@ -166,8 +166,9 @@ class ParcelContextHeader extends StatelessWidget {
   }
 }
 
-class _PerspectiveTag extends StatelessWidget {
-  const _PerspectiveTag({required this.sending});
+/// "You're sending" or "You're carrying", as a pill in that side's colour.
+class PerspectiveTag extends StatelessWidget {
+  const PerspectiveTag({required this.sending, super.key});
 
   final bool sending;
 
@@ -175,25 +176,41 @@ class _PerspectiveTag extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = L.of(context);
     final c = context.colors;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(
-          sending ? Icons.outbox_rounded : Icons.luggage_rounded,
-          size: AppIconSize.small,
-          color: c.brandStrong,
+    final ink = sending ? c.onSending : c.onCarrying;
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Container(
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          AppSpace.sm,
+          AppSpace.xs,
+          AppSpace.md,
+          AppSpace.xs,
         ),
-        const SizedBox(width: AppSpace.xs),
-        Flexible(
-          child: Text(
-            sending ? l.perspectiveSending : l.perspectiveCarrying,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: c.brandStrong,
-              fontWeight: FontWeight.w700,
+        decoration: BoxDecoration(
+          color: sending ? c.sending : c.carrying,
+          borderRadius: AppRadius.rPill,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              sending ? Icons.outbox_rounded : Icons.luggage_rounded,
+              size: AppIconSize.small,
+              color: ink,
             ),
-          ),
+            const SizedBox(width: AppSpace.xs),
+            Flexible(
+              child: Text(
+                sending ? l.perspectiveSending : l.perspectiveCarrying,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: ink,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }

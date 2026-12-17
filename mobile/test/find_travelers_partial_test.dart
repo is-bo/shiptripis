@@ -513,10 +513,11 @@ void main() {
     await tester.tap(find.text("Change my parcel's dates"));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byType(FilledButton));
+    // The confirm button comes first; Cancel below it is a soft filled one.
+    await tester.tap(find.byType(FilledButton).first);
     await tester.pump();
     // The button is a spinner now; a second tap must not send a second PATCH.
-    await tester.tap(find.byType(FilledButton), warnIfMissed: false);
+    await tester.tap(find.byType(FilledButton).first, warnIfMissed: false);
     await tester.pump();
 
     gate.complete();
