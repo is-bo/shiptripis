@@ -368,11 +368,13 @@ class DeliveryV1CreateSerializer(serializers.Serializer):
 
 
 class ParcelUpdateSerializer(serializers.Serializer):
-    """The parcel dates a sender may change while their request is open.
+    """The parcel dates and route places a sender may change while open.
 
-    The route is not among them: the fixed price the sender paid was computed
-    from it (FP). A new deadline is also how a sender keeps a request whose
-    deadline passed with nobody to carry it.
+    The pickup or delivery place may move to another city in the same country
+    to fit a trip (a partial match); the fixed price the sender paid stays
+    locked (Ismail, 2026-12-17). Weight, size and countries never change. A
+    new deadline is also how a sender keeps a request whose deadline passed
+    with nobody to carry it.
 
     Every field is optional, and the values not sent keep the parcel's current
     ones. The create contract's rules are applied to the merged result by
@@ -380,6 +382,18 @@ class ParcelUpdateSerializer(serializers.Serializer):
     still refused when it crosses the current end.
     """
 
+    pickup_place_id = serializers.PrimaryKeyRelatedField(
+        source="pickup_place",
+        queryset=Place.objects.filter(active=True),
+        required=False,
+        allow_null=False,
+    )
+    delivery_place_id = serializers.PrimaryKeyRelatedField(
+        source="delivery_place",
+        queryset=Place.objects.filter(active=True),
+        required=False,
+        allow_null=False,
+    )
     ready_window_start = serializers.DateTimeField(required=False)
     ready_window_end = serializers.DateTimeField(required=False)
     deadline_at = serializers.DateTimeField(required=False)

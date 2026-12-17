@@ -838,8 +838,11 @@ a negotiated price, a counter-offer, a raise, a traveler's listed price or a dep
 - **No negotiation.** The sender asks a traveler to carry the parcel at the fixed price; the traveler
   accepts or declines. Declining closes that parcel for that trip. There are no counter-offers, no
   raises and no traveler-listed prices; "I can carry this" stays a signal of interest.
-- **The route is fixed by the price.** After posting, the sender may change dates and the deadline,
-  never the route, the weight or the size (cancel and post again for that).
+- **A city can move within its country, at the same price.** After posting the sender may change
+  dates and the deadline, and may move pickup or delivery to another city in the same country to fit
+  a trip (a partial match); the price stays exactly what they paid, with no extra charge and no
+  refund of any difference (Ismail, 2026-12-17); weight, size and countries never change (cancel and
+  post again).
 - **A traveler is paid in the currency the sender paid.** A traveler can carry a paid parcel only if
   they accept that payout currency (`payment_currency_not_accepted` otherwise, shown before the
   sender asks). Section 24's fee-only credit for another currency is gone with the deposit.
