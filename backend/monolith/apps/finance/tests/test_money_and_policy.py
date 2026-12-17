@@ -10,6 +10,8 @@ from __future__ import annotations
 from copy import deepcopy
 from decimal import Decimal
 
+import pytest
+
 from django.test import TestCase
 
 from apps.core.business_settings import (
@@ -33,6 +35,8 @@ from apps.finance.policy import (
     Phase3Policy,
     phase3_policy,
 )
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 class MoneyArithmeticTests(TestCase):
