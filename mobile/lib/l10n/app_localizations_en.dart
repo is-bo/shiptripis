@@ -448,7 +448,7 @@ class LEn extends L {
   String get dealStatusOfferAccepted => 'Offer accepted';
 
   @override
-  String get dealStatusPaymentRequired => 'Payment needed';
+  String get dealStatusPaymentRequired => 'Boost to pay';
 
   @override
   String get dealStatusFunded => 'Paid and protected';
@@ -2988,7 +2988,8 @@ class LEn extends L {
   }
 
   @override
-  String get dealTravelerAwaitingPayment => 'Waiting for the sender to pay.';
+  String get dealTravelerAwaitingPayment =>
+      'The delivery is paid. Waiting for the sender to pay the Boost they added.';
 
   @override
   String get dealTravelerPaymentFunded =>
@@ -7336,11 +7337,14 @@ class LEn extends L {
   String get situationPaymentNeeded => 'Payment needed';
 
   @override
+  String get situationBoostPaymentNeeded => 'Boost still to pay';
+
+  @override
   String get situationRecipientNeeded => 'Add who receives the parcel';
 
   @override
   String get situationWaitingSenderPayment =>
-      'Waiting for the sender\'s payment';
+      'Waiting for the sender\'s Boost payment';
 
   @override
   String get situationWaitingRecipient =>
@@ -7389,7 +7393,7 @@ class LEn extends L {
   String get situationClosed => 'Closed';
 
   @override
-  String get nextActionPay => 'Pay';
+  String get nextActionPay => 'Pay for the Boost';
 
   @override
   String get nextActionAddRecipient => 'Add recipient';
@@ -7701,7 +7705,7 @@ class LEn extends L {
 
   @override
   String get dealExplainPay =>
-      'Complete the payment to continue this delivery.';
+      'Your parcel is paid. Pay the Boost you added to confirm this delivery.';
 
   @override
   String get dealExplainMeetTraveler =>

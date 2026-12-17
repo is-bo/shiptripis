@@ -443,7 +443,7 @@ class LAr extends L {
   String get dealStatusOfferAccepted => 'تم قبول العرض';
 
   @override
-  String get dealStatusPaymentRequired => 'الدفع مطلوب';
+  String get dealStatusPaymentRequired => 'التعزيز بانتظار الدفع';
 
   @override
   String get dealStatusFunded => 'مدفوع ومحمي';
@@ -2995,7 +2995,8 @@ class LAr extends L {
   }
 
   @override
-  String get dealTravelerAwaitingPayment => 'بانتظار دفع المُرسِل.';
+  String get dealTravelerAwaitingPayment =>
+      'التوصيل مدفوع. بانتظار أن يدفع المُرسِل التعزيز الذي أضافه.';
 
   @override
   String get dealTravelerPaymentFunded => 'تم تأكيد دفعة المُرسِل وهي محمية.';
@@ -7316,10 +7317,13 @@ class LAr extends L {
   String get situationPaymentNeeded => 'الدفع مطلوب';
 
   @override
+  String get situationBoostPaymentNeeded => 'التعزيز بانتظار الدفع';
+
+  @override
   String get situationRecipientNeeded => 'أضِف من سيستلم الطرد';
 
   @override
-  String get situationWaitingSenderPayment => 'في انتظار دفع المرسِل';
+  String get situationWaitingSenderPayment => 'بانتظار دفع المُرسِل للتعزيز';
 
   @override
   String get situationWaitingRecipient => 'في انتظار بيانات المستلِم';
@@ -7366,7 +7370,7 @@ class LAr extends L {
   String get situationClosed => 'مغلق';
 
   @override
-  String get nextActionPay => 'ادفع';
+  String get nextActionPay => 'ادفع التعزيز';
 
   @override
   String get nextActionAddRecipient => 'أضِف المستلِم';
@@ -7697,7 +7701,8 @@ class LAr extends L {
   String get dealAwaitingTravelerUpdate => 'بانتظار تحديث من مسافرك';
 
   @override
-  String get dealExplainPay => 'أكمل الدفع لمتابعة هذا التسليم.';
+  String get dealExplainPay =>
+      'طردك مدفوع. ادفع التعزيز الذي أضفته لتأكيد هذا التسليم.';
 
   @override
   String get dealExplainMeetTraveler =>

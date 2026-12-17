@@ -384,7 +384,7 @@ void main() {
                 status: 'payment_required',
                 funded: false,
               ),
-              title: l.situationPaymentNeeded,
+              title: l.situationBoostPaymentNeeded,
               button: l.nextActionPay,
             ),
             (

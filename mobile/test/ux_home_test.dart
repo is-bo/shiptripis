@@ -76,12 +76,13 @@ FakeBackend _backend({
   return backend;
 }
 
-/// The two deals of the shared scenario: a sender payment and a carried
-/// parcel ready to collect.
+/// The two deals of the shared scenario: a paid parcel waiting for its
+/// recipient (the fixed price is paid before posting) and a carried parcel
+/// ready to collect.
 List<Map<String, dynamic>> _twoPerspectives() => [
   _deal(
     id: 1,
-    status: 'payment_required',
+    status: 'funded',
     senderId: 42,
     pickup: 'Paris',
     delivery: 'Algiers',
@@ -186,7 +187,7 @@ void main() {
       });
 
       testWidgets(
-        'both perspectives show, payment first, each with its one button',
+        'both perspectives show, the recipient first, each with its one button',
         (tester) async {
           await _pumpMember(
             tester,
@@ -201,9 +202,9 @@ void main() {
           expect(find.text('Documents'), findsOneWidget);
           expect(find.text(l.homeCounterparty('Karim')), findsOneWidget);
           expect(find.text(l.homeCounterparty('Sarah')), findsOneWidget);
-          expect(find.text(l.situationPaymentNeeded), findsOneWidget);
+          expect(find.text(l.situationRecipientNeeded), findsOneWidget);
           expect(find.text(l.situationCollectFrom('Sarah')), findsOneWidget);
-          expect(find.text(l.nextActionPay), findsOneWidget);
+          expect(find.text(l.nextActionAddRecipient), findsOneWidget);
           expect(find.text(l.nextActionConfirmCollection), findsOneWidget);
           expect(find.text('Paris'), findsOneWidget);
           expect(find.text('Algiers'), findsOneWidget);

@@ -163,7 +163,7 @@
   "requestStatusCancelled": "Cancelled",
   "requestStatusExpired": "Expired",
   "dealStatusOfferAccepted": "Offer accepted",
-  "dealStatusPaymentRequired": "Payment needed",
+  "dealStatusPaymentRequired": "Boost to pay",
   "dealStatusFunded": "Paid and protected",
   "dealStatusPickupReady": "Ready for pickup",
   "dealStatusPickedUp": "Picked up",
@@ -1440,7 +1440,7 @@
       }
     }
   },
-  "dealTravelerAwaitingPayment": "Waiting for the sender to pay.",
+  "dealTravelerAwaitingPayment": "The delivery is paid. Waiting for the sender to pay the Boost they added.",
   "dealTravelerPaymentFunded": "The sender's payment is confirmed and protected.",
   "ratingBlindNote": "Neither of you sees the other's rating until you've both left one, or the window closes.",
   "ratingSubmittedTitle": "Rating saved",
@@ -3927,8 +3927,9 @@
     }
   },
   "situationPaymentNeeded": "Payment needed",
+  "situationBoostPaymentNeeded": "Boost still to pay",
   "situationRecipientNeeded": "Add who receives the parcel",
-  "situationWaitingSenderPayment": "Waiting for the sender's payment",
+  "situationWaitingSenderPayment": "Waiting for the sender's Boost payment",
   "situationWaitingRecipient": "Waiting for the recipient's details",
   "situationReadyForPickup": "Ready for pickup",
   "situationMeetTraveler": "Meet {name} and hand over your parcel",
@@ -3956,7 +3957,7 @@
   "situationDeliveredPayoutPending": "Delivered · paid out after the protection period",
   "situationProblemReported": "A problem is open",
   "situationClosed": "Closed",
-  "nextActionPay": "Pay",
+  "nextActionPay": "Pay for the Boost",
   "nextActionAddRecipient": "Add recipient",
   "nextActionShowPickupCode": "Show pickup code",
   "nextActionConfirmCollection": "Confirm collection",
@@ -4137,7 +4138,7 @@
     }
   },
   "dealAwaitingTravelerUpdate": "Awaiting an update from your traveler",
-  "dealExplainPay": "Complete the payment to continue this delivery.",
+  "dealExplainPay": "Your parcel is paid. Pay the Boost you added to confirm this delivery.",
   "dealExplainMeetTraveler": "Show your pickup code only when you hand over the parcel.",
   "dealExplainInTransit": "The parcel is with the traveler.",
   "dealExplainLocked": "Pickup is confirmed. The delivery code unlocks 30 minutes after pickup.",

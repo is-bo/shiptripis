@@ -90,3 +90,8 @@ Each phase's pull request lists what it built and the screenshots (EN and AR at 
 - The dense tracking-number line wraps under its label on narrow cards instead of fading the number.
 - Screenshots: `docs/screenshots/ux/trip-*`, `parcel-open-*`, `delivery-sender-*`,
   `delivery-traveler-*`.
+- Fixed price wording: a deal can still wait on a payment after acceptance only when the sender added
+  a Boost (the parcel itself is paid before posting). Those deal states now say so ("Boost still to
+  pay", "Pay for the Boost", "Waiting for the sender's Boost payment"); "Payment needed" / "Pay to
+  publish" stays for the posting payment. The Home sample scenario uses a paid parcel waiting for its
+  recipient instead of an unpaid deal.

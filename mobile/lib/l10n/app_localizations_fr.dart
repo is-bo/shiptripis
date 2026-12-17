@@ -452,7 +452,7 @@ class LFr extends L {
   String get dealStatusOfferAccepted => 'Offre acceptée';
 
   @override
-  String get dealStatusPaymentRequired => 'Paiement requis';
+  String get dealStatusPaymentRequired => 'Boost à payer';
 
   @override
   String get dealStatusFunded => 'Payé et protégé';
@@ -3021,7 +3021,7 @@ class LFr extends L {
 
   @override
   String get dealTravelerAwaitingPayment =>
-      'En attente du paiement de l’expéditeur.';
+      'La livraison est payée. En attente du paiement du Boost ajouté par l’expéditeur.';
 
   @override
   String get dealTravelerPaymentFunded =>
@@ -7439,11 +7439,14 @@ class LFr extends L {
   String get situationPaymentNeeded => 'Paiement requis';
 
   @override
+  String get situationBoostPaymentNeeded => 'Boost à payer';
+
+  @override
   String get situationRecipientNeeded => 'Indiquez qui reçoit le colis';
 
   @override
   String get situationWaitingSenderPayment =>
-      'En attente du paiement de l’expéditeur';
+      'En attente du paiement du Boost par l’expéditeur';
 
   @override
   String get situationWaitingRecipient =>
@@ -7492,7 +7495,7 @@ class LFr extends L {
   String get situationClosed => 'Clôturé';
 
   @override
-  String get nextActionPay => 'Payer';
+  String get nextActionPay => 'Payer le Boost';
 
   @override
   String get nextActionAddRecipient => 'Ajouter le destinataire';
@@ -7806,7 +7809,7 @@ class LFr extends L {
 
   @override
   String get dealExplainPay =>
-      'Terminez le paiement pour poursuivre cette livraison.';
+      'Votre colis est payé. Payez le Boost ajouté pour confirmer cette livraison.';
 
   @override
   String get dealExplainMeetTraveler =>

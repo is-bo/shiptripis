@@ -906,7 +906,7 @@ abstract class L {
   /// No description provided for @dealStatusPaymentRequired.
   ///
   /// In en, this message translates to:
-  /// **'Payment needed'**
+  /// **'Boost to pay'**
   String get dealStatusPaymentRequired;
 
   /// No description provided for @dealStatusFunded.
@@ -5238,7 +5238,7 @@ abstract class L {
   /// No description provided for @dealTravelerAwaitingPayment.
   ///
   /// In en, this message translates to:
-  /// **'Waiting for the sender to pay.'**
+  /// **'The delivery is paid. Waiting for the sender to pay the Boost they added.'**
   String get dealTravelerAwaitingPayment;
 
   /// No description provided for @dealTravelerPaymentFunded.
@@ -12548,6 +12548,12 @@ abstract class L {
   /// **'Payment needed'**
   String get situationPaymentNeeded;
 
+  /// No description provided for @situationBoostPaymentNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Boost still to pay'**
+  String get situationBoostPaymentNeeded;
+
   /// No description provided for @situationRecipientNeeded.
   ///
   /// In en, this message translates to:
@@ -12557,7 +12563,7 @@ abstract class L {
   /// No description provided for @situationWaitingSenderPayment.
   ///
   /// In en, this message translates to:
-  /// **'Waiting for the sender\'s payment'**
+  /// **'Waiting for the sender\'s Boost payment'**
   String get situationWaitingSenderPayment;
 
   /// No description provided for @situationWaitingRecipient.
@@ -12641,7 +12647,7 @@ abstract class L {
   /// No description provided for @nextActionPay.
   ///
   /// In en, this message translates to:
-  /// **'Pay'**
+  /// **'Pay for the Boost'**
   String get nextActionPay;
 
   /// No description provided for @nextActionAddRecipient.
@@ -13121,7 +13127,7 @@ abstract class L {
   /// No description provided for @dealExplainPay.
   ///
   /// In en, this message translates to:
-  /// **'Complete the payment to continue this delivery.'**
+  /// **'Your parcel is paid. Pay the Boost you added to confirm this delivery.'**
   String get dealExplainPay;
 
   /// No description provided for @dealExplainMeetTraveler.
