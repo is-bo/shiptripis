@@ -7439,4 +7439,93 @@ class LEn extends L {
   String discoveryTheyReceive(String amount) {
     return 'They receive $amount';
   }
+
+  @override
+  String get situationPaymentNeeded => 'Payment needed';
+
+  @override
+  String get situationRecipientNeeded => 'Add who receives the parcel';
+
+  @override
+  String get situationWaitingSenderPayment =>
+      'Waiting for the sender\'s payment';
+
+  @override
+  String get situationWaitingRecipient =>
+      'Waiting for the recipient\'s details';
+
+  @override
+  String get situationReadyForPickup => 'Ready for pickup';
+
+  @override
+  String situationMeetTraveler(String name) {
+    return 'Meet $name and hand over your parcel';
+  }
+
+  @override
+  String get situationToCollect => 'Ready to collect';
+
+  @override
+  String situationCollectFrom(String name) {
+    return 'Collect $name\'s parcel';
+  }
+
+  @override
+  String get situationOnTheWay => 'Collected and on its way';
+
+  @override
+  String get situationHandToRecipient =>
+      'Hand it to the recipient, then ask for their code';
+
+  @override
+  String get situationInYourCare => 'In your care';
+
+  @override
+  String get situationCompleted => 'Completed';
+
+  @override
+  String get situationDelivered => 'Delivered';
+
+  @override
+  String get situationDeliveredPayoutPending =>
+      'Delivered · paid out after the protection period';
+
+  @override
+  String get situationProblemReported => 'A problem is open';
+
+  @override
+  String get situationClosed => 'Closed';
+
+  @override
+  String get nextActionPay => 'Pay';
+
+  @override
+  String get nextActionAddRecipient => 'Add recipient';
+
+  @override
+  String get nextActionShowPickupCode => 'Show pickup code';
+
+  @override
+  String get nextActionConfirmCollection => 'Confirm collection';
+
+  @override
+  String get nextActionShowDeliveryCode => 'Delivery code';
+
+  @override
+  String get nextActionConfirmDelivery => 'Confirm delivery';
+
+  @override
+  String get nextActionViewIssue => 'View problem';
+
+  @override
+  String get nextActionRate => 'Leave a review';
+
+  @override
+  String get parcelFallbackName => 'Parcel';
+
+  @override
+  String get perspectiveSending => 'You\'re sending';
+
+  @override
+  String get perspectiveCarrying => 'You\'re carrying';
 }

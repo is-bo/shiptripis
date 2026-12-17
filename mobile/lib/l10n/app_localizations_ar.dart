@@ -7417,4 +7417,90 @@ class LAr extends L {
   String discoveryTheyReceive(String amount) {
     return 'يحصل المسافر على $amount';
   }
+
+  @override
+  String get situationPaymentNeeded => 'الدفع مطلوب';
+
+  @override
+  String get situationRecipientNeeded => 'أضِف من سيستلم الطرد';
+
+  @override
+  String get situationWaitingSenderPayment => 'في انتظار دفع المرسِل';
+
+  @override
+  String get situationWaitingRecipient => 'في انتظار بيانات المستلِم';
+
+  @override
+  String get situationReadyForPickup => 'جاهز للتسليم إلى المسافر';
+
+  @override
+  String situationMeetTraveler(String name) {
+    return 'قابِل $name وسلِّمه طردك';
+  }
+
+  @override
+  String get situationToCollect => 'جاهز للاستلام';
+
+  @override
+  String situationCollectFrom(String name) {
+    return 'استلِم طرد $name';
+  }
+
+  @override
+  String get situationOnTheWay => 'تم استلامه وهو في الطريق';
+
+  @override
+  String get situationHandToRecipient => 'سلِّمه إلى المستلِم ثم اطلب رمزه';
+
+  @override
+  String get situationInYourCare => 'في عهدتك';
+
+  @override
+  String get situationCompleted => 'مكتمل';
+
+  @override
+  String get situationDelivered => 'تم التسليم';
+
+  @override
+  String get situationDeliveredPayoutPending =>
+      'تم التسليم · يُدفع بعد فترة الحماية';
+
+  @override
+  String get situationProblemReported => 'توجد مشكلة قيد المعالجة';
+
+  @override
+  String get situationClosed => 'مغلق';
+
+  @override
+  String get nextActionPay => 'ادفع';
+
+  @override
+  String get nextActionAddRecipient => 'أضِف المستلِم';
+
+  @override
+  String get nextActionShowPickupCode => 'اعرض رمز الاستلام';
+
+  @override
+  String get nextActionConfirmCollection => 'أكِّد الاستلام';
+
+  @override
+  String get nextActionShowDeliveryCode => 'رمز التسليم';
+
+  @override
+  String get nextActionConfirmDelivery => 'أكِّد التسليم';
+
+  @override
+  String get nextActionViewIssue => 'عرض المشكلة';
+
+  @override
+  String get nextActionRate => 'اترك تقييمًا';
+
+  @override
+  String get parcelFallbackName => 'طرد';
+
+  @override
+  String get perspectiveSending => 'أنت ترسل';
+
+  @override
+  String get perspectiveCarrying => 'أنت تحمل';
 }

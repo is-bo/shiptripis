@@ -12745,6 +12745,168 @@ abstract class L {
   /// In en, this message translates to:
   /// **'They receive {amount}'**
   String discoveryTheyReceive(String amount);
+
+  /// No description provided for @situationPaymentNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment needed'**
+  String get situationPaymentNeeded;
+
+  /// No description provided for @situationRecipientNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Add who receives the parcel'**
+  String get situationRecipientNeeded;
+
+  /// No description provided for @situationWaitingSenderPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the sender\'s payment'**
+  String get situationWaitingSenderPayment;
+
+  /// No description provided for @situationWaitingRecipient.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the recipient\'s details'**
+  String get situationWaitingRecipient;
+
+  /// No description provided for @situationReadyForPickup.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready for pickup'**
+  String get situationReadyForPickup;
+
+  /// No description provided for @situationMeetTraveler.
+  ///
+  /// In en, this message translates to:
+  /// **'Meet {name} and hand over your parcel'**
+  String situationMeetTraveler(String name);
+
+  /// No description provided for @situationToCollect.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready to collect'**
+  String get situationToCollect;
+
+  /// No description provided for @situationCollectFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Collect {name}\'s parcel'**
+  String situationCollectFrom(String name);
+
+  /// No description provided for @situationOnTheWay.
+  ///
+  /// In en, this message translates to:
+  /// **'Collected and on its way'**
+  String get situationOnTheWay;
+
+  /// No description provided for @situationHandToRecipient.
+  ///
+  /// In en, this message translates to:
+  /// **'Hand it to the recipient, then ask for their code'**
+  String get situationHandToRecipient;
+
+  /// No description provided for @situationInYourCare.
+  ///
+  /// In en, this message translates to:
+  /// **'In your care'**
+  String get situationInYourCare;
+
+  /// No description provided for @situationCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get situationCompleted;
+
+  /// No description provided for @situationDelivered.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivered'**
+  String get situationDelivered;
+
+  /// No description provided for @situationDeliveredPayoutPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivered · paid out after the protection period'**
+  String get situationDeliveredPayoutPending;
+
+  /// No description provided for @situationProblemReported.
+  ///
+  /// In en, this message translates to:
+  /// **'A problem is open'**
+  String get situationProblemReported;
+
+  /// No description provided for @situationClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed'**
+  String get situationClosed;
+
+  /// No description provided for @nextActionPay.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay'**
+  String get nextActionPay;
+
+  /// No description provided for @nextActionAddRecipient.
+  ///
+  /// In en, this message translates to:
+  /// **'Add recipient'**
+  String get nextActionAddRecipient;
+
+  /// No description provided for @nextActionShowPickupCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Show pickup code'**
+  String get nextActionShowPickupCode;
+
+  /// No description provided for @nextActionConfirmCollection.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm collection'**
+  String get nextActionConfirmCollection;
+
+  /// No description provided for @nextActionShowDeliveryCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery code'**
+  String get nextActionShowDeliveryCode;
+
+  /// No description provided for @nextActionConfirmDelivery.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm delivery'**
+  String get nextActionConfirmDelivery;
+
+  /// No description provided for @nextActionViewIssue.
+  ///
+  /// In en, this message translates to:
+  /// **'View problem'**
+  String get nextActionViewIssue;
+
+  /// No description provided for @nextActionRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave a review'**
+  String get nextActionRate;
+
+  /// No description provided for @parcelFallbackName.
+  ///
+  /// In en, this message translates to:
+  /// **'Parcel'**
+  String get parcelFallbackName;
+
+  /// No description provided for @perspectiveSending.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re sending'**
+  String get perspectiveSending;
+
+  /// No description provided for @perspectiveCarrying.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re carrying'**
+  String get perspectiveCarrying;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

@@ -7544,4 +7544,93 @@ class LFr extends L {
   String discoveryTheyReceive(String amount) {
     return 'Le voyageur reçoit $amount';
   }
+
+  @override
+  String get situationPaymentNeeded => 'Paiement requis';
+
+  @override
+  String get situationRecipientNeeded => 'Indiquez qui reçoit le colis';
+
+  @override
+  String get situationWaitingSenderPayment =>
+      'En attente du paiement de l’expéditeur';
+
+  @override
+  String get situationWaitingRecipient =>
+      'En attente des coordonnées du destinataire';
+
+  @override
+  String get situationReadyForPickup => 'Prêt pour la remise';
+
+  @override
+  String situationMeetTraveler(String name) {
+    return 'Retrouvez $name et remettez-lui votre colis';
+  }
+
+  @override
+  String get situationToCollect => 'Prêt à récupérer';
+
+  @override
+  String situationCollectFrom(String name) {
+    return 'Récupérez le colis de $name';
+  }
+
+  @override
+  String get situationOnTheWay => 'Récupéré et en route';
+
+  @override
+  String get situationHandToRecipient =>
+      'Remettez-le au destinataire, puis demandez son code';
+
+  @override
+  String get situationInYourCare => 'Sous votre garde';
+
+  @override
+  String get situationCompleted => 'Terminé';
+
+  @override
+  String get situationDelivered => 'Livré';
+
+  @override
+  String get situationDeliveredPayoutPending =>
+      'Livré · versé après la période de protection';
+
+  @override
+  String get situationProblemReported => 'Un problème est en cours';
+
+  @override
+  String get situationClosed => 'Clôturé';
+
+  @override
+  String get nextActionPay => 'Payer';
+
+  @override
+  String get nextActionAddRecipient => 'Ajouter le destinataire';
+
+  @override
+  String get nextActionShowPickupCode => 'Afficher le code de remise';
+
+  @override
+  String get nextActionConfirmCollection => 'Confirmer la récupération';
+
+  @override
+  String get nextActionShowDeliveryCode => 'Code de livraison';
+
+  @override
+  String get nextActionConfirmDelivery => 'Confirmer la livraison';
+
+  @override
+  String get nextActionViewIssue => 'Voir le problème';
+
+  @override
+  String get nextActionRate => 'Laisser un avis';
+
+  @override
+  String get parcelFallbackName => 'Colis';
+
+  @override
+  String get perspectiveSending => 'Vous envoyez';
+
+  @override
+  String get perspectiveCarrying => 'Vous transportez';
 }
