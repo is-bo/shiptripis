@@ -12,8 +12,8 @@ from apps.core import channels, redis_bus
 from apps.core.business_settings import get_active_business_settings
 from apps.core.event_resources import match_resources
 from apps.core.financial_locks import lock_request_graph
-from apps.finance.models import PaymentOrder, PaymentRefund
-from apps.finance.services import cancel_order, refund_order_in_full
+from apps.finance.models import PaymentOrder, PaymentRefund, ScheduledJob
+from apps.finance.services import cancel_order, refund_order_in_full, schedule_job
 from apps.matching.compatibility import ACTIVE_DEAL_STATUSES
 from apps.matching.models import Match, MatchEvent, Offer
 from apps.matching.policy import Phase2Policy
@@ -276,6 +276,13 @@ def update_delivery_request(
 
         # A Boost's ranking lasts exactly as long as the request's deadline.
         recompute_request_boost(delivery)
+        # The deadline check (notice, then full refund) follows the new deadline.
+        schedule_job(
+            kind=ScheduledJob.Kind.DEPOSIT_EXPIRY_REFUND,
+            key=f"deposit_expiry_refund:request:{parcel.pk}",
+            run_at=parcel.deadline_at,
+            payload={"delivery_request_id": parcel.pk},
+        )
 
     now = timezone.now()
     pending_matches = tuple(
