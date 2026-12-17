@@ -57,8 +57,7 @@ from apps.finance.tests.factories import (
     approve_kyc,
     build_scenario,
     make_user,
-    pending_test_capture,
-    reconcile_test_capture,
+    pay_posting_in_full,
 )
 from apps.finance.tests.test_phase8fh4_manual import (  # noqa: F401
     configured_h4,  # noqa: F811
@@ -184,9 +183,9 @@ def _setup_manual_eur_on(
 
 
 def make_manual_eur_scenario(prefix: str, *, approve: bool = True):
-    with override_settings(PAYOUT_PROFILES_ENABLED=False):
-        scenario = build_scenario(prefix=prefix)
-        scenario.accept(reward_eur_cents=6000)
+    scenario = build_scenario(
+        prefix=prefix, open_request=False, reward_eur_cents=6000
+    )
     scenario.traveler.role = "traveler"
     scenario.traveler.save(update_fields=["role"])
     assign_admin_roles(scenario.admin, ["finance"])
@@ -197,6 +196,8 @@ def make_manual_eur_scenario(prefix: str, *, approve: bool = True):
         scenario.outsider,
         approve=approve,
     )
+    pay_posting_in_full(scenario.delivery_request)
+    scenario.accept()
     return scenario, method, profile, admin, reviewer, proof
 
 
@@ -204,10 +205,11 @@ def build_funded_manual_eur(prefix: str, *, approve: bool = True):
     scenario, method, profile, admin, reviewer, proof = make_manual_eur_scenario(
         prefix, approve=approve
     )
-    capture = pending_test_capture(scenario.balance_order(), provider="stripe")
-    assert reconcile_test_capture(capture) == "applied"
     payout = Payout.objects.get(deal=scenario.deal)
     assert payout.traveler_id == scenario.traveler.pk
+    capture = scenario.deposit_order().attempts.get(
+        status=PaymentAttempt.Status.SUCCEEDED
+    )
     return scenario, payout, method, profile, admin, capture
 
 
@@ -665,8 +667,6 @@ def test_snapshot_blocks_until_profile_approved(configured_h4):  # noqa: F811
     scenario, method, profile, admin, reviewer, proof = make_manual_eur_scenario(
         "eur-block", approve=False
     )
-    capture = pending_test_capture(scenario.balance_order(), provider="stripe")
-    assert reconcile_test_capture(capture) == "applied"
     payout = Payout.objects.get(deal=scenario.deal)
     assert payout.method == "manual"
     assert payout.payout_currency == "EUR"
@@ -881,22 +881,19 @@ def test_db_refuses_wrong_method_and_version_pairings(configured_h4):  # noqa: F
 
 
 def test_db_refuses_wrong_attempt_and_snapshot_pairings(configured_h4):  # noqa: F811
-    with override_settings(PAYOUT_PROFILES_ENABLED=False):
-        scenario = build_scenario(prefix="eur-db-snapshot")
-        deal = scenario.accept()
-    traveler = scenario.traveler
-    method = TravelerPayoutMethod.objects.create(
-        traveler=traveler, method="manual", currency="EUR"
-    )
-    version = PayoutMethodVersion.objects.create(
-        method=method,
-        sequence=1,
-        rail="manual",
+    scenario = build_scenario(prefix="eur-db-snapshot", open_request=False)
+    set_preference(
+        actor=scenario.traveler,
         currency="EUR",
-        policy_version="payout_profile_v1",
-        consent_at=timezone.now(),
-        content_hash="x",
+        enabled=True,
+        country="AE",
+        expected_revision=0,
     )
+    pay_posting_in_full(scenario.delivery_request)
+    deal = scenario.accept_with_balance_due()
+    traveler = scenario.traveler
+    method = TravelerPayoutMethod.objects.get(traveler=traveler, currency="EUR")
+    version = method.current_version
     base = dict(
         deal=deal,
         traveler=traveler,

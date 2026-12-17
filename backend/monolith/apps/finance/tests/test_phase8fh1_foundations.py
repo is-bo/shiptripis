@@ -28,7 +28,14 @@ from apps.finance.payout_domain import revise_amount_locked, validate_transition
 from apps.finance.payout_snapshots import create_snapshot
 from apps.finance.models import PaymentAttempt, Payout, PayoutMethodVersion
 from apps.finance.money import convert_eur_cents
-from .factories import build_scenario, ccp_rip, enable_test_chargily, pending_test_capture, reconcile_test_capture
+from .factories import (
+    build_scenario,
+    ccp_rip,
+    enable_test_chargily,
+    pay_posting_in_full,
+    pending_test_capture,
+    reconcile_test_capture,
+)
 
 KEYS = dict(
     PAYOUT_PROFILES_ENABLED=True,
@@ -166,10 +173,18 @@ def test_profile_version_and_safe_projection(configured):
     ],
 )
 def test_routing_snapshot(configured, currencies, provider, expected):
-    # Acceptance is built before enabling profile preflight.
-    with override_settings(PAYOUT_PROFILES_ENABLED=False):
-        scenario = build_scenario(prefix="h1route")
-        scenario.accept(reward_eur_cents=6000)
+    from apps.boosts.services import set_boost_intent
+
+    scenario = build_scenario(
+        prefix="h1route", open_request=False, reward_eur_cents=6_000
+    )
+    # The posting payment settled in a currency the traveler accepts; a
+    # foreign capture is therefore a Boost payment on the deal balance.
+    posting_provider = (
+        provider
+        if expected is not None
+        else ("chargily" if currencies == ["DZD"] else "stripe")
+    )
     for currency in currencies:
         set_preference(
             actor=scenario.traveler,
@@ -178,6 +193,13 @@ def test_routing_snapshot(configured, currencies, provider, expected):
             expected_revision=0,
             country="FR" if currency == "EUR" else "",
         )
+    pay_posting_in_full(scenario.delivery_request, provider=posting_provider)
+    set_boost_intent(
+        delivery_request_id=scenario.delivery_request.pk,
+        actor_id=scenario.sender.pk,
+        amount_eur_cents=500,
+    )
+    scenario.accept()
     source = pending_test_capture(scenario.balance_order(), provider=provider)
     outcome = reconcile_test_capture(source)
     source.refresh_from_db()
@@ -195,7 +217,7 @@ def test_routing_snapshot(configured, currencies, provider, expected):
     if expected == "EUR":
         assert payout.fx_rate_micros is None
     else:
-        assert payout.payout_amount_minor == 15600
+        assert payout.payout_amount_minor == 16900
     method = payout.method_version.method
     set_preference(
         actor=scenario.traveler,
@@ -207,7 +229,7 @@ def test_routing_snapshot(configured, currencies, provider, expected):
     assert payout.method_version_id == method.current_version_id
     original_fx = payout.fx_rate_micros
     assert create_snapshot(
-        deal_id=scenario.deal.pk, traveler_id=scenario.traveler.pk, amount_eur_cents=6000,
+        deal_id=scenario.deal.pk, traveler_id=scenario.traveler.pk, amount_eur_cents=6500,
     ).pk == payout.pk
     payout.refresh_from_db()
     assert payout.fx_rate_micros == original_fx
@@ -219,7 +241,7 @@ def test_routing_snapshot(configured, currencies, provider, expected):
             reason_code="cancellation",
         )
     payout.refresh_from_db()
-    assert payout.amount_eur_cents == 0 and payout.funded_amount_eur_cents == 6000
+    assert payout.amount_eur_cents == 0 and payout.funded_amount_eur_cents == 6500
     assert payout.status == Payout.Status.CANCELLED
     assert payout.amount_revisions.count() == 1
 
@@ -391,24 +413,35 @@ def test_postgres_raw_history_update_refused(configured):
 
 @pytest.fixture
 def funded_snapshot(configured, db):
-    scenario = build_scenario(prefix="h1funded")
+    scenario = build_scenario(
+        prefix="h1funded", open_request=False, reward_eur_cents=6_000
+    )
     # The traveler chooses a payout currency before any acceptance (O-01).
     set_preference(
         actor=scenario.traveler, currency="DZD", enabled=True, expected_revision=0
     )
-    scenario.accept(reward_eur_cents=6000)
-    source = pending_test_capture(scenario.balance_order(), provider="chargily")
-    assert reconcile_test_capture(source) == "applied"
+    pay_posting_in_full(scenario.delivery_request, provider="chargily")
+    scenario.accept()
     payout = Payout.objects.get(deal=scenario.deal)
     return scenario, payout
 
 
 @pytest.mark.django_db
 def test_missing_fx_provenance_returns_capture_without_funding(configured):
-    scenario = build_scenario(prefix="h1-missing-fx")
+    from apps.boosts.services import set_boost_intent
+
+    scenario = build_scenario(
+        prefix="h1-missing-fx", open_request=False, reward_eur_cents=6_000
+    )
     # The traveler chooses a payout currency before any acceptance (O-01).
     set_preference(actor=scenario.traveler, currency="DZD", enabled=True, expected_revision=0)
-    scenario.accept(reward_eur_cents=6000)
+    pay_posting_in_full(scenario.delivery_request, provider="chargily")
+    set_boost_intent(
+        delivery_request_id=scenario.delivery_request.pk,
+        actor_id=scenario.sender.pk,
+        amount_eur_cents=500,
+    )
+    scenario.accept()
     source = pending_test_capture(scenario.balance_order(), provider="chargily")
     source.fx_source = ""
     source.save(update_fields=["fx_source"])

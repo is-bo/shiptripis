@@ -44,7 +44,7 @@ from apps.deals.models import Deal, DealEvent
 from apps.deals.recipient import set_recipient
 from apps.disputes.models import Dispute
 from apps.disputes.services import DisputeError, open_dispute, resolve_dispute
-from apps.finance.models import PaymentRefund, Payout
+from apps.finance.models import PaymentOrder, PaymentRefund, Payout
 from apps.finance.payout_release import evaluate_payout_release
 from apps.finance.providers.mock import MockGateway
 from apps.finance.settlement import assert_deal_reconciles, read_deal_money
@@ -52,7 +52,7 @@ from apps.handover.models import DealHandoverCode
 from apps.handover.services import HandoverError, reveal_code, submit_code
 from apps.notifications.models import OutboundMessage
 
-from .factories import build_scenario, make_user, pay_order_with_mock
+from .factories import build_scenario, make_user
 
 
 pytestmark = pytest.mark.usefixtures("simulated_stripe")
@@ -91,8 +91,21 @@ def _enable_mock_rail() -> None:
 
 
 def _refunded(deal_id: int) -> int:
+    request_id = (
+        Deal.objects.filter(pk=deal_id)
+        .values_list("delivery_request_id", flat=True)
+        .first()
+    )
+    order_ids = set(
+        PaymentOrder.objects.filter(deal_id=deal_id).values_list("pk", flat=True)
+    ) | set(
+        PaymentOrder.objects.filter(
+            delivery_request_id=request_id,
+            purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
+        ).values_list("pk", flat=True)
+    )
     return int(
-        PaymentRefund.objects.filter(order__deal_id=deal_id)
+        PaymentRefund.objects.filter(order_id__in=order_ids)
         .exclude(status=PaymentRefund.Status.FAILED)
         .aggregate(total=Sum("amount_eur_cents"))["total"]
         or 0
@@ -115,10 +128,8 @@ class Phase4ConcurrencyTestCase(TransactionTestCase):
     # -- scenario construction ------------------------------------------------
 
     def build_funded(self, suffix: str, *, reward: int = 20_000):
-        scenario = build_scenario(prefix=f"{self.prefix}-{suffix}")
-        scenario.accept(reward_eur_cents=reward)
-        pay_order_with_mock(self.client, scenario.balance_order())
-        scenario.deal.refresh_from_db()
+        scenario = build_scenario(prefix=f"{self.prefix}-{suffix}", reward_eur_cents=reward)
+        scenario.accept()
         assert scenario.deal.status == Deal.Status.FUNDED
         set_recipient(
             deal_id=scenario.deal.pk,

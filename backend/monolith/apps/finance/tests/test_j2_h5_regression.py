@@ -1,15 +1,16 @@
 """J2's mandatory H5 financial regression, on synthetic TEST data.
 
 J2 changes economics: a Boost now arrives inside the Deal balance instead of on
-its own order, its commission is a separately configured rate charged on top,
-and a deposit can be any amount the sender chooses. Each of those touches a
+its own order, and its commission is a separately configured rate charged on
+top. Since the fixed price (FP), the sender pays the whole price before posting
+and only the Boost can remain due after acceptance. Each of those touches a
 number H5 reports, so the phase does not pass on "the unit tests are green" --
 it passes on the control plane's own reconciliation coming back clean over a
 world built the way a real one is built.
 
 The world below runs the whole sender-side path through production services and
-the real mock provider rail: a chosen deposit, a Boost, a guest paying the
-deposit, the sender paying the balance, funding, and a settled Deal. Then every
+the real mock provider rail: the full posting price paid by a guest, a Boost,
+the sender paying the Boost balance, funding, and a settled Deal. Then every
 comparison H5 makes has to report a zero difference and zero row mismatches, the
 ledger has to balance transaction by transaction, and integrity has to say `ok`.
 
@@ -45,12 +46,11 @@ from apps.finance.models import (
 from apps.finance.payout_profiles import set_preference
 from apps.finance.services import (
     create_guest_link,
-    ensure_posting_deposit_order,
     reconcile_attempt,
 )
 from apps.finance.settlement import assert_deal_reconciles
 
-from .factories import build_scenario
+from .factories import build_scenario, posting_order_for
 from .payout_execution_harness import BANK, CONNECTED, CONTROLLER_SUMMARY, H3_SETTINGS
 
 pytestmark = [
@@ -62,7 +62,8 @@ pytestmark = [
 
 #: Reward 2000 + commission 500 + boost 800 + boost commission 200.
 EXPECTED_BALANCE = 3_500
-DEPOSIT = 1_000
+#: Reward 2000 + commission 500: the full fixed posting price.
+DEPOSIT = 2_500
 
 
 @pytest.fixture(autouse=True)
@@ -167,10 +168,8 @@ def _build_world():
     scenario = build_scenario(prefix="j2h5", open_request=False)
     request = scenario.delivery_request
 
-    # A deposit the sender chose -- neither the recommendation nor a fixed fee.
-    deposit = ensure_posting_deposit_order(
-        delivery_request=request, chosen_amount_eur_cents=DEPOSIT
-    )
+    # The full fixed posting price, computed and frozen by the server.
+    deposit = posting_order_for(request)
 
     # Somebody else pays the deposit. Same order, same rail, same ledger.
     issued = create_guest_link(order_id=deposit.pk, actor_id=scenario.sender.pk)
@@ -191,7 +190,7 @@ def _build_world():
     request.refresh_from_db()
 
     _give_traveler_a_eur_payout_route(scenario.traveler)
-    deal = scenario.accept(reward_eur_cents=2_000)
+    deal = scenario.accept()
     balance = scenario.balance_order()
     _capture(balance, tag="balance")
     return scenario, deal, balance, deposit
