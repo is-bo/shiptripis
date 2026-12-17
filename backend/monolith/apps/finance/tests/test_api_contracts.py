@@ -31,7 +31,12 @@ from apps.finance.providers import (
 )
 from apps.finance.policy import Phase3Policy, phase3_policy
 
-from .factories import build_scenario, pay_order_with_mock, posting_order_for
+from .factories import (
+    build_scenario,
+    pay_order_with_mock,
+    posting_order_for,
+    simulated_stripe_rail,
+)
 
 
 def _enable_mock():
@@ -48,8 +53,12 @@ def _enable_mock():
 class FinanceApiTestCase(TestCase):
     def setUp(self):
         _enable_mock()
-        self.scenario = build_scenario(prefix="api")
-        self.scenario.accept(reward_eur_cents=3_200)
+        # A Boost leaves a balance to pay; without one the deal is funded at
+        # acceptance. Acceptance credits the posting payment, so it needs a
+        # payout rail; the provider tests below then see Stripe unconfigured.
+        with simulated_stripe_rail():
+            self.scenario = build_scenario(prefix="api", reward_eur_cents=3_200)
+            self.scenario.accept_with_balance_due()
         self.order = self.scenario.balance_order()
         self.reference = str(self.order.public_reference)
 
