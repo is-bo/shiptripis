@@ -869,7 +869,7 @@ void main() {
 
           // Country stage: every country reachable, no English leaking into a
           // translated build.
-          expect(find.byType(CountryChoiceTile), findsNWidgets(15));
+          expect(find.byType(CountryChoiceTile), findsNWidgets(19));
           if (locale.languageCode == 'ar') {
             expect(find.text('Algeria'), findsNothing);
           }
