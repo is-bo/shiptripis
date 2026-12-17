@@ -127,7 +127,7 @@ Money is EUR integer cents everywhere.
 
 ### Notification
 
-`parcel_deadline_passed` to the sender at the deadline, opening the request, with `auto_refund_at`.
+`parcel.deadline_passed` to the sender at the deadline, opening the request, with `auto_refund_at`.
 
 ## Left for later (needs Ismail's approval for any column drop)
 
