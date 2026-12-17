@@ -36,7 +36,6 @@ from apps.finance.tests.factories import build_scenario, make_user
 from apps.parcels import tracking
 from apps.finance.tests.test_phase8fh5_control_plane import (  # noqa: F401
     no_provider_network,
-    record_capture,
     world,
 )
 
@@ -289,7 +288,7 @@ def test_a_refused_range_explains_itself_and_records_nothing():
 def test_a_download_is_audited_before_it_streams_and_listed_afterwards():
     staff = finance_staff()
     client = signed_in(staff)
-    s = build_scenario(prefix=f"exp-{uuid4().hex[:6]}")
+    s = build_scenario(prefix=f"exp-{uuid4().hex[:6]}", open_request=False)
     order = PaymentOrder.objects.create(
         owner=s.sender,
         delivery_request=s.delivery_request,
@@ -344,8 +343,7 @@ def test_a_download_is_audited_before_it_streams_and_listed_afterwards():
 @PLAIN_STATIC
 def test_the_page_writes_no_finance_row():
     client = signed_in(finance_staff())
-    s = build_scenario(prefix=f"exw-{uuid4().hex[:6]}")
-    record_capture(s.sender, amount=900)
+    build_scenario(prefix=f"exw-{uuid4().hex[:6]}")
     finance_rows = LedgerEntry.objects.count(), PaymentAttempt.objects.count()
     url = reverse("admin_console:finance-exports")
     for kind in exports.KINDS:
@@ -382,8 +380,39 @@ def test_totals_match_the_finance_dashboard(world):  # noqa: F811
     assert [row["Payout reference"] for row in payouts] == [str(payout.public_reference)]
     assert sum(cents(row["Amount"]) for row in payouts) == total("traveler_outstanding")
 
-    order, extra = record_capture(s.sender, amount=1000)
-    _, unapplied = record_capture(s.sender, amount=700, unapplied=True)
+    def extra_capture(amount: int, *, unapplied: bool = False) -> PaymentAttempt:
+        other = build_scenario(
+            prefix=f"expx-{uuid4().hex[:8]}", open_request=False
+        )
+        order = PaymentOrder.objects.create(
+            owner=other.sender,
+            delivery_request=other.delivery_request,
+            purpose="posting_deposit",
+            amount_eur_cents=amount,
+        )
+        attempt = PaymentAttempt.objects.create(
+            order=order,
+            provider="stripe",
+            provider_mode="test",
+            amount_eur_cents=amount,
+            payment_currency="EUR",
+            provider_amount_minor=amount,
+            idempotency_key=f"expx-{order.pk}",
+            status="succeeded",
+            is_unapplied=unapplied,
+            succeeded_at=timezone.now(),
+        )
+        ledger.record_customer_payment(
+            attempt_id=attempt.pk,
+            order_id=order.pk,
+            owner_id=order.owner_id,
+            amount_eur_cents=amount,
+            purpose="posting_deposit",
+        )
+        return attempt
+
+    extra = extra_capture(1000)
+    unapplied = extra_capture(700, unapplied=True)
     for attempt, amount in ((extra, 400), (unapplied, 700)):
         refund = PaymentRefund.objects.create(
             order=attempt.order,
@@ -424,6 +453,7 @@ def test_totals_match_the_finance_dashboard(world):  # noqa: F811
         assert export(kind, mode="live") == []
 
 
+@pytest.mark.usefixtures("simulated_stripe")
 def test_no_private_detail_reaches_any_cell():
     s = build_scenario(prefix=f"exp-{uuid4().hex[:6]}")
     secrets = []
@@ -463,7 +493,10 @@ def test_no_private_detail_reaches_any_cell():
     )
     secrets.append("guest-payer")
     text = "".join(exports.csv_chunks(spec("transactions")))
-    rows = read(text)
+    rows = [
+        row for row in read(text)
+        if row["Payment reference"] == str(order.public_reference)
+    ]
     assert rows and rows[0]["Dinar amount"] == exports._minor(order.amount_eur_cents * 150, 2)
     assert rows[0]["Sender name"].startswith("'=HYPERLINK")
     assert rows[0]["Paid by"] == "owner" and rows[0]["Purpose"] == "delivery"
@@ -476,7 +509,7 @@ def test_no_private_detail_reaches_any_cell():
 
 
 def test_the_query_count_does_not_grow_with_the_file():
-    s = build_scenario(prefix=f"exq-{uuid4().hex[:6]}")
+    s = build_scenario(prefix=f"exq-{uuid4().hex[:6]}", open_request=False)
     order = PaymentOrder.objects.create(
         owner=s.sender,
         delivery_request=s.delivery_request,
