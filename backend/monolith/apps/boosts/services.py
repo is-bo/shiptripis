@@ -290,7 +290,6 @@ def set_boost_intent(
         previous = int(request.boost_eur_cents)
         if previous == amount:
             return boost_state(delivery_request=request, viewer_id=actor_id)
-        if amount < previous:
 
         reward = calculate_boost_reward(amount_eur_cents=amount, policy=policy)
         # `QuerySet.update`, not `save`: `DeliveryRequest.save` runs
