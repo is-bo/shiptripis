@@ -57,7 +57,6 @@ from django.utils import timezone
 from apps.core import channels, redis_bus
 from apps.core.financial_locks import lock_request_graph
 from apps.core.phase4_policy import Phase4Policy, phase4_policy
-from apps.finance.models import PaymentOrder
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 
 from .models import BoostIntentEvent
