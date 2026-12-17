@@ -1,0 +1,225 @@
+/// What a delivery means to the person looking at it, and what they do next.
+///
+/// One reading of a Deal, shared by Home, My parcels, the trip dashboard and
+/// the delivery screen, so a delivery says the same thing wherever it is
+/// opened. It only reads what the server published: the status, the
+/// `attention` permissions and the open-problem flag. It decides nothing the
+/// server did not state, and the screens it opens re-check everything.
+library;
+
+import 'package:flutter/material.dart';
+
+import '../../app/router.dart';
+import '../../domain/deal.dart';
+import '../../domain/delivery_request.dart';
+import '../../l10n/app_localizations.dart';
+import '../requests/request_labels.dart';
+
+/// The viewer's side of one delivery.
+enum Perspective { sending, carrying }
+
+/// Where a delivery stands, from the viewer's side. The trip dashboard groups
+/// a traveler's deliveries by it.
+enum DeliveryStage {
+  /// Accepted, but a payment or the recipient's details are still missing.
+  awaitingConfirmation,
+
+  /// Ready to be handed from the sender to the traveler.
+  toCollect,
+
+  /// Collected and not yet delivered.
+  inPossession,
+
+  /// Delivered with the recipient's code (protection or completed).
+  delivered,
+
+  /// A problem or a dispute is open.
+  issue,
+
+  /// Cancelled, expired or refunded.
+  closed,
+}
+
+/// The one thing the viewer can do next, when there is one.
+enum NextAction {
+  pay,
+  addRecipient,
+  showPickupCode,
+  confirmCollection,
+  showDeliveryCode,
+  confirmDelivery,
+  viewIssue,
+  rate,
+}
+
+@immutable
+class DealNextStep {
+  const DealNextStep({
+    required this.perspective,
+    required this.stage,
+    this.action,
+  });
+
+  final Perspective perspective;
+  final DeliveryStage stage;
+  final NextAction? action;
+
+  bool get isSending => perspective == Perspective.sending;
+}
+
+/// Reads one Deal for one viewer.
+DealNextStep dealNextStep(Deal deal, int viewerId) {
+  final perspective = deal.isSender(viewerId)
+      ? Perspective.sending
+      : Perspective.carrying;
+  final sending = perspective == Perspective.sending;
+  final flags = deal.attention;
+  final status = deal.status;
+
+  DealNextStep step(DeliveryStage stage, [NextAction? action]) =>
+      DealNextStep(perspective: perspective, stage: stage, action: action);
+
+  if (status.isFinished && status != DealStatus.completed) {
+    return step(DeliveryStage.closed);
+  }
+  if (deal.openIssue ||
+      deal.hasActiveDispute ||
+      status == DealStatus.disputed) {
+    return step(DeliveryStage.issue, NextAction.viewIssue);
+  }
+  if (status.needsFunding) {
+    return step(
+      DeliveryStage.awaitingConfirmation,
+      sending ? NextAction.pay : null,
+    );
+  }
+  if (status == DealStatus.funded &&
+      !(flags?.canRevealPickupCode ?? false) &&
+      !(flags?.canSubmitPickupCode ?? false)) {
+    return step(
+      DeliveryStage.awaitingConfirmation,
+      sending ? NextAction.addRecipient : null,
+    );
+  }
+  if (deal.pickupConfirmedAt == null &&
+      (status == DealStatus.funded || status == DealStatus.pickupReady)) {
+    final action = sending
+        ? (flags?.canRevealPickupCode ?? false)
+              ? NextAction.showPickupCode
+              : null
+        : (flags?.canSubmitPickupCode ?? false)
+        ? NextAction.confirmCollection
+        : null;
+    return step(DeliveryStage.toCollect, action);
+  }
+  if (deal.deliveryConfirmedAt == null &&
+      (status == DealStatus.pickedUp ||
+          status == DealStatus.inTransit ||
+          status == DealStatus.deliveryReady)) {
+    final action = sending
+        ? (flags?.canRevealDeliveryCode ?? false)
+              ? NextAction.showDeliveryCode
+              : null
+        : (flags?.canSubmitDeliveryCode ?? false)
+        ? NextAction.confirmDelivery
+        : null;
+    return step(DeliveryStage.inPossession, action);
+  }
+  return step(
+    DeliveryStage.delivered,
+    (flags?.canRate ?? false) ? NextAction.rate : null,
+  );
+}
+
+/// The short sentence for where the delivery stands, worded for the viewer.
+String dealSituation(L l, Deal deal, DealNextStep step) {
+  final name = deal.counterparty?.name ?? '';
+  final sending = step.isSending;
+  return switch (step.stage) {
+    DeliveryStage.awaitingConfirmation =>
+      step.action == NextAction.pay
+          ? l.situationPaymentNeeded
+          : step.action == NextAction.addRecipient
+          ? l.situationRecipientNeeded
+          : deal.status.needsFunding
+          ? l.situationWaitingSenderPayment
+          : l.situationWaitingRecipient,
+    DeliveryStage.toCollect =>
+      sending
+          ? (name.isEmpty
+                ? l.situationReadyForPickup
+                : l.situationMeetTraveler(name))
+          : (name.isEmpty
+                ? l.situationToCollect
+                : l.situationCollectFrom(name)),
+    DeliveryStage.inPossession =>
+      sending
+          ? l.situationOnTheWay
+          : step.action == NextAction.confirmDelivery
+          ? l.situationHandToRecipient
+          : l.situationInYourCare,
+    DeliveryStage.delivered =>
+      deal.status == DealStatus.completed
+          ? l.situationCompleted
+          : sending
+          ? l.situationDelivered
+          : l.situationDeliveredPayoutPending,
+    DeliveryStage.issue => l.situationProblemReported,
+    DeliveryStage.closed => l.situationClosed,
+  };
+}
+
+/// The label of the button that performs [action].
+String nextActionLabel(L l, NextAction action) => switch (action) {
+  NextAction.pay => l.nextActionPay,
+  NextAction.addRecipient => l.nextActionAddRecipient,
+  NextAction.showPickupCode => l.nextActionShowPickupCode,
+  NextAction.confirmCollection => l.nextActionConfirmCollection,
+  NextAction.showDeliveryCode => l.nextActionShowDeliveryCode,
+  NextAction.confirmDelivery => l.nextActionConfirmDelivery,
+  NextAction.viewIssue => l.nextActionViewIssue,
+  NextAction.rate => l.nextActionRate,
+};
+
+/// Opens the screen that performs [action] on [deal]. The screen re-reads
+/// the deal and the server decides; this only chooses where to go.
+void openNextAction(BuildContext context, Deal deal, NextAction action) {
+  switch (action) {
+    case NextAction.pay:
+      context.openDealPayment(deal.id);
+    case NextAction.addRecipient:
+      context.openRecipient(deal.id);
+    case NextAction.showPickupCode:
+    case NextAction.confirmCollection:
+      context.openPickup(deal.id);
+    case NextAction.showDeliveryCode:
+    case NextAction.confirmDelivery:
+      context.openDelivery(deal.id);
+    case NextAction.viewIssue:
+      final dispute = deal.dispute;
+      if (dispute != null && dispute.isActive) {
+        context.openDispute(dispute.id);
+      } else {
+        context.openDeal(deal.id);
+      }
+    case NextAction.rate:
+      context.openRate(deal.id);
+  }
+}
+
+/// The parcel's name as people say it: the sender's title, else the category.
+String dealParcelName(L l, Deal deal) {
+  final parcel = deal.parcel;
+  if (parcel == null) return l.parcelFallbackName;
+  if (parcel.title.trim().isNotEmpty) return parcel.title.trim();
+  return itemCategoryLabel(l, parcel.category);
+}
+
+/// The category's icon, so a list of parcels is scannable without photos.
+IconData itemCategoryIcon(ItemCategory category) => switch (category) {
+  ItemCategory.documents => Icons.description_outlined,
+  ItemCategory.smallBox => Icons.inventory_2_outlined,
+  ItemCategory.electronics => Icons.devices_other_outlined,
+  ItemCategory.clothing => Icons.checkroom_outlined,
+  ItemCategory.other || ItemCategory.unknown => Icons.local_shipping_outlined,
+};

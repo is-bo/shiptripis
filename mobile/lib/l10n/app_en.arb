@@ -3962,5 +3962,46 @@
         "type": "String"
       }
     }
-  }
+  },
+  "situationPaymentNeeded": "Payment needed",
+  "situationRecipientNeeded": "Add who receives the parcel",
+  "situationWaitingSenderPayment": "Waiting for the sender's payment",
+  "situationWaitingRecipient": "Waiting for the recipient's details",
+  "situationReadyForPickup": "Ready for pickup",
+  "situationMeetTraveler": "Meet {name} and hand over your parcel",
+  "@situationMeetTraveler": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "situationToCollect": "Ready to collect",
+  "situationCollectFrom": "Collect {name}'s parcel",
+  "@situationCollectFrom": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "situationOnTheWay": "Collected and on its way",
+  "situationHandToRecipient": "Hand it to the recipient, then ask for their code",
+  "situationInYourCare": "In your care",
+  "situationCompleted": "Completed",
+  "situationDelivered": "Delivered",
+  "situationDeliveredPayoutPending": "Delivered · paid out after the protection period",
+  "situationProblemReported": "A problem is open",
+  "situationClosed": "Closed",
+  "nextActionPay": "Pay",
+  "nextActionAddRecipient": "Add recipient",
+  "nextActionShowPickupCode": "Show pickup code",
+  "nextActionConfirmCollection": "Confirm collection",
+  "nextActionShowDeliveryCode": "Delivery code",
+  "nextActionConfirmDelivery": "Confirm delivery",
+  "nextActionViewIssue": "View problem",
+  "nextActionRate": "Leave a review",
+  "parcelFallbackName": "Parcel",
+  "perspectiveSending": "You're sending",
+  "perspectiveCarrying": "You're carrying"
 }
