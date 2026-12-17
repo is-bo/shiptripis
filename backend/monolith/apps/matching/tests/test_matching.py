@@ -19,6 +19,7 @@ from django.urls import reverse
 from rest_framework.test import APIClient, APITestCase
 
 from apps.accounts.models import User
+from apps.boosts.services import set_boost_intent
 from apps.chat.tests.test_chat import _fund
 from apps.deals.models import Deal
 from apps.finance.tests.factories import build_scenario
@@ -178,6 +179,12 @@ class ChatEligibilityTests(APITestCase):
         assert r.data["reason"] == "no_accepted_offer"
 
     def test_accepted_offer_without_payment_blocked(self):
+        # A Boost leaves a balance outstanding after acceptance.
+        set_boost_intent(
+            delivery_request_id=self.scenario.delivery_request.pk,
+            actor_id=self.sender.pk,
+            amount_eur_cents=500,
+        )
         self.scenario.accept()
         c = _client(self.sender)
         r = c.get(reverse("matches-chat-eligibility", args=[self.match.id]))

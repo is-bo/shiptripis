@@ -27,6 +27,7 @@ from decimal import Decimal
 from threading import Barrier, Event
 from unittest.mock import patch
 
+import pytest
 from django.db import (
     IntegrityError,
     OperationalError,
@@ -41,6 +42,7 @@ from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.deals.models import Deal, DealLegAllocation
+from apps.finance.tests.factories import pay_posting_in_full
 from apps.locations.models import AirportLocalityMapping, Country, Place
 from apps.matching.models import Match, MatchEvent, Offer
 from apps.matching.v1_services import (
@@ -50,13 +52,14 @@ from apps.matching.v1_services import (
     OfferStateError,
     RequestNotOpen,
     accept_offer,
-    counter_offer,
     create_sender_offer,
 )
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 from apps.trips.models import Journey, JourneyLeg, JourneyLegProof
 
 from .test_v1_matching import _approve_kyc, _ensure_business_settings, _user
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 REWARD_EUR_CENTS = 3_000
 
@@ -177,9 +180,10 @@ class CanonicalOfferFixture:
     def _request(
         self, origin: Place, destination: Place, *, title: str = "Canonical request"
     ) -> DeliveryRequest:
-        return DeliveryRequest.objects.create(
+        request = DeliveryRequest.objects.create(
             sender=self.sender,
             kind=ParcelRequest.Kind.DELIVERY,
+            status=ParcelRequest.Status.AWAITING_DEPOSIT,
             pickup_place=origin,
             delivery_place=destination,
             ready_window_start=self.depart - timedelta(hours=1),
@@ -201,6 +205,8 @@ class CanonicalOfferFixture:
             declared_value_is_accurate=True,
             customs_responsibilities_understood=True,
         )
+        pay_posting_in_full(request)
+        return request
 
     def _journey(
         self, traveler: User, *, origin: Place | None = None
@@ -253,7 +259,6 @@ class CanonicalOfferFixture:
             "journey": self.journey,
             "start_leg_id": self.flight_leg.pk,
             "end_leg_id": self.drive_leg.pk,
-            "traveler_reward_eur_cents": REWARD_EUR_CENTS,
         }
         kwargs.update(overrides)
         return create_sender_offer(**kwargs)
@@ -401,21 +406,6 @@ class CanonicalSenderOfferTests(CanonicalOfferFixture, TestCase):
             self.propose(start_leg_id=self.drive_leg.pk, end_leg_id=self.drive_leg.pk)
         self.assertEqual(Match.objects.count(), 0)
 
-    def test_the_traveler_can_counter_the_canonical_offer(self):
-        offer = self.propose()
-
-        child = counter_offer(
-            pending_offer=offer,
-            actor=self.traveler,
-            traveler_reward_eur_cents=REWARD_EUR_CENTS + 400,
-        )
-
-        offer.refresh_from_db()
-        self.assertEqual(offer.status, Offer.Status.COUNTERED)
-        self.assertEqual(child.parent_offer_id, offer.pk)
-        self.assertEqual(child.proposed_by, Offer.ProposedBy.TRAVELER)
-        self.assertEqual(child.traveler_reward_minor, REWARD_EUR_CENTS + 400)
-
     def test_cancellation_wins_between_acceptance_preflight_and_durable_cleanup(self):
         from apps.matching import v1_services
         from apps.trips.services import cancel_journey
@@ -486,15 +476,10 @@ class CanonicalOfferLockShapeTests(CanonicalOfferFixture, TestCase):
                 )
         return len(locking)
 
-    def test_create_counter_and_accept_emit_only_well_formed_locks(self):
+    def test_create_and_accept_emit_only_well_formed_locks(self):
         with CaptureQueriesContext(connection) as captured:
             offer = self.propose()
-            child = counter_offer(
-                pending_offer=offer,
-                actor=self.traveler,
-                traveler_reward_eur_cents=REWARD_EUR_CENTS + 400,
-            )
-            accept_offer(pending_offer=child, actor=self.sender)
+            accept_offer(pending_offer=offer, actor=self.traveler)
 
         locking = self._assert_locks_are_well_formed(captured)
         if connection.features.has_select_for_update:

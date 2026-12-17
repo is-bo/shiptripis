@@ -19,11 +19,13 @@ import json
 from datetime import timedelta
 from decimal import Decimal
 
+import pytest
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.deals.models import Deal
 from apps.locations.serializers import PublicLocationSerializer
 from apps.matching.compatibility import PUBLIC_LOCATION_SUMMARY_FIELDS
 from apps.matching.models import Match, Offer
@@ -31,6 +33,9 @@ from apps.routing.geometry import GeoPoint, haversine_meters, project_to_corrido
 from apps.trips.models import Journey, JourneyLeg
 
 from .test_phase2_matching import _approve_kyc, _journey, _leg, _location, _request, _user
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 #: The Location coarse quantum is 0.1 degrees, i.e. ~11.1 km of latitude and
@@ -339,9 +344,6 @@ class Phase2BDerivedGeometryPrivacyTests(TestCase):
                 "journey_id": self.journey.pk,
                 "start_leg_id": candidate["journey"]["start_leg_id"],
                 "end_leg_id": candidate["journey"]["end_leg_id"],
-                "traveler_reward_eur_cents": candidate["pricing"][
-                    "recommended_reward_eur_cents"
-                ],
             },
             format="json",
         )
@@ -355,8 +357,8 @@ class Phase2BDerivedGeometryPrivacyTests(TestCase):
         )
         assert accepted.status_code == 201, accepted.data
         deal_id = accepted.data["id"]
-        # Acceptance is explicitly not funding.
-        assert accepted.data["funded_at"] is None
+        # The fixed posting payment covers the deal, so acceptance funds it.
+        assert Deal.objects.get(pk=deal_id).funded_at is not None
         self._assert_no_forbidden_keys(accepted.data, "offers/accept")
 
         surfaces = {
@@ -393,9 +395,6 @@ class Phase2BDerivedGeometryPrivacyTests(TestCase):
                 "journey_id": self.journey.pk,
                 "start_leg_id": candidate["journey"]["start_leg_id"],
                 "end_leg_id": candidate["journey"]["end_leg_id"],
-                "traveler_reward_eur_cents": candidate["pricing"][
-                    "recommended_reward_eur_cents"
-                ],
             },
             format="json",
         )

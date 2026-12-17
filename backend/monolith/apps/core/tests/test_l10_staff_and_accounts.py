@@ -268,7 +268,7 @@ class ExportsReconcileTests(AcceptanceWorld, TransactionTestCase):
         # goes first: carrying the other one runs every job due in the next
         # two days, the expiry of a parcel nobody accepted among them.
         parcel, leg, second_tracking = parcels[1]
-        offer = self.propose(parcel, journey, leg, leg, 3_000)
+        offer = self.propose(parcel, journey, leg, leg)
         refunded = self.accept(offer)
         self.pay_balance(refunded)
         self.set_recipient(refunded)

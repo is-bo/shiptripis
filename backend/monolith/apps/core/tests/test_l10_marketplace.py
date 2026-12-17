@@ -75,7 +75,7 @@ class MarketplaceAcceptanceTests(AcceptanceWorld, TestCase):
         parcel = self.open_parcel(depart)
         sent = self.now
         with freeze_at(sent):
-            offer = self.propose(parcel, journey, leg, leg, 3_000)
+            offer = self.propose(parcel, journey, leg, leg)
         expires_at = datetime.fromisoformat(offer["expires_at"].replace("Z", "+00:00"))
         assert expires_at == sent + timedelta(hours=6)
 
@@ -101,7 +101,7 @@ class MarketplaceAcceptanceTests(AcceptanceWorld, TestCase):
         assert not Deal.objects.exists()
         # Expiry leaves no mark: the sender may propose to the same trip again.
         with freeze_at(expires_at + timedelta(minutes=5)):
-            again = self.propose(parcel, journey, leg, leg, 3_000)
+            again = self.propose(parcel, journey, leg, leg)
         assert again["status"] == Offer.Status.PENDING
 
     def test_a_proposal_expires_at_the_pickup_time_when_that_comes_first(self):
@@ -109,7 +109,7 @@ class MarketplaceAcceptanceTests(AcceptanceWorld, TestCase):
         journey = self.flight(depart)
         leg = journey.legs.get()
         parcel = self.open_parcel(depart)
-        offer = self.propose(parcel, journey, leg, leg, 3_000)
+        offer = self.propose(parcel, journey, leg, leg)
         expires_at = datetime.fromisoformat(offer["expires_at"].replace("Z", "+00:00"))
         assert expires_at == leg.depart_at, (expires_at, leg.depart_at)
 
@@ -161,7 +161,7 @@ class MarketplaceAcceptanceTests(AcceptanceWorld, TestCase):
             not Offer.objects.exists()
         ), "interest is not an offer: the sender proposes first"
 
-        offer = self.propose(parcel, journey, leg, leg, 3_000)
+        offer = self.propose(parcel, journey, leg, leg)
         assert offer["status"] == Offer.Status.PENDING
         deal = self.accept(offer)
         assert deal.status == Deal.Status.PAYMENT_REQUIRED
@@ -176,7 +176,7 @@ class MarketplaceAcceptanceTests(AcceptanceWorld, TestCase):
         self.publish(journey)
         leg = journey.legs.get()
         parcel = self.open_parcel(depart, destination=self.setif)
-        deal = self.accept(self.propose(parcel, journey, leg, leg, 3_000))
+        deal = self.accept(self.propose(parcel, journey, leg, leg))
         self.pay_balance(deal)
         self.set_recipient(deal)
         deal.refresh_from_db()

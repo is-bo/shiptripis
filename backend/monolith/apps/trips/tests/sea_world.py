@@ -221,9 +221,10 @@ class SeaWorld:
         reward: int = 3_000,
     ) -> DeliveryRequest:
         length, width, height = dimensions or (None, None, None)
-        return DeliveryRequest.objects.create(
+        delivery_request = DeliveryRequest.objects.create(
             sender=sender,
             kind=ParcelRequest.Kind.DELIVERY,
+            status=ParcelRequest.Status.AWAITING_DEPOSIT,
             pickup_place=origin,
             delivery_place=destination,
             ready_window_start=pickup_at - timedelta(hours=2),
@@ -246,6 +247,10 @@ class SeaWorld:
             declared_value_is_accurate=True,
             customs_responsibilities_understood=True,
         )
+        from apps.finance.tests.factories import pay_posting_in_full
+
+        pay_posting_in_full(delivery_request)
+        return delivery_request
 
     def request_over(self, sender, journey: Journey, first: int, last: int, **fields) -> DeliveryRequest:
         """A request boarding at leg ``first`` and leaving after leg ``last``."""

@@ -15,7 +15,7 @@ import json
 import pytest
 
 from django.db import connection
-from django.test import Client, TestCase
+from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
@@ -23,7 +23,6 @@ from apps.deals.serializers import _request_city
 from apps.deals.tests.phase4_factories import enable_mock_rail
 from apps.finance.tests.factories import (
     make_location,
-    pay_order_with_mock,
     ready_for_test_eur,
 )
 from apps.matching.tests.test_phase8dr_offer_locks import CanonicalOfferFixture
@@ -53,14 +52,6 @@ class DealCardRouteTests(CanonicalOfferFixture, TestCase):
         ready_for_test_eur(self.traveler)
         offer = self.propose()
         self.deal = accept_offer(pending_offer=offer, actor=self.traveler).deal
-        from apps.finance.models import PaymentOrder
-
-        pay_order_with_mock(
-            Client(),
-            PaymentOrder.objects.get(
-                deal=self.deal, purpose=PaymentOrder.Purpose.DEAL_BALANCE
-            ),
-        )
         self.deal.refresh_from_db()
 
     def _rows(self, user) -> list[dict]:

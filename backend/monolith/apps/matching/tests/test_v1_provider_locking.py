@@ -6,6 +6,7 @@ from decimal import Decimal
 from importlib import import_module
 from unittest.mock import patch
 
+import pytest
 from django.conf import settings
 from django.db import connection
 from django.test import TransactionTestCase
@@ -13,13 +14,21 @@ from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.core.models import BusinessSettingsVersion
-from apps.finance.tests.factories import make_location, place_for
+from apps.finance.tests.factories import (
+    make_location,
+    pay_posting_in_full,
+    place_for,
+    ready_for_test_eur,
+)
 from apps.kyc.models import KycSubmission
 from apps.locations.models import Location
-from apps.matching.v1_services import accept_offer, counter_offer, create_sender_offer
+from apps.matching.v1_services import accept_offer, create_sender_offer
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 from apps.routing.testing import DeterministicFixtureRouteProvider
 from apps.trips.models import Journey, JourneyLeg
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 class AtomicGuardRouteProvider(DeterministicFixtureRouteProvider):
@@ -74,6 +83,9 @@ class V1ProviderLockBoundaryTests(TransactionTestCase):
             status=KycSubmission.Status.APPROVED,
             reviewed_at=timezone.now(),
         )
+        self.traveler.is_email_verified = True
+        self.traveler.save(update_fields=["is_email_verified"])
+        ready_for_test_eur(self.traveler)
         origin = self._location("Origin", "36.700000", "3.000000")
         destination = self._location("Destination", "36.800000", "3.000000")
         pickup = make_location(
@@ -109,6 +121,7 @@ class V1ProviderLockBoundaryTests(TransactionTestCase):
         self.delivery_request = DeliveryRequest.objects.create(
             sender=self.sender,
             kind=ParcelRequest.Kind.DELIVERY,
+            status=ParcelRequest.Status.AWAITING_DEPOSIT,
             pickup_location=pickup,
             pickup_place=pickup.canonical_place,
             delivery_location=delivery,
@@ -132,6 +145,8 @@ class V1ProviderLockBoundaryTests(TransactionTestCase):
             declared_value_is_accurate=True,
             customs_responsibilities_understood=True,
         )
+        pay_posting_in_full(self.delivery_request)
+        self.delivery_request.refresh_from_db()
 
     def _location(self, label: str, latitude: str, longitude: str) -> Location:
         return place_for(Location.objects.create(
@@ -149,7 +164,7 @@ class V1ProviderLockBoundaryTests(TransactionTestCase):
             created_by=self.sender if hasattr(self, "sender") else None,
         ))
 
-    def test_route_provider_io_precedes_create_counter_and_accept_locks(self):
+    def test_route_provider_io_precedes_create_and_accept_locks(self):
         provider = AtomicGuardRouteProvider()
         with patch(
             "apps.matching.v1_services.get_route_provider",
@@ -161,21 +176,13 @@ class V1ProviderLockBoundaryTests(TransactionTestCase):
                 journey=self.journey,
                 start_leg_id=self.leg.pk,
                 end_leg_id=self.leg.pk,
-                traveler_reward_eur_cents=2_000,
             )
             calls_after_create = provider.call_counts["directions"]
-            counter = counter_offer(
-                pending_offer=proposal,
-                actor=self.traveler,
-                traveler_reward_eur_cents=2_200,
-            )
-            calls_after_counter = provider.call_counts["directions"]
-            accepted = accept_offer(pending_offer=counter, actor=self.sender)
+            accepted = accept_offer(pending_offer=proposal, actor=self.traveler)
 
         self.assertGreater(calls_after_create, 0)
-        self.assertGreater(calls_after_counter, calls_after_create)
-        self.assertGreater(provider.call_counts["directions"], calls_after_counter)
-        self.assertEqual(provider_factory.call_count, 3)
+        self.assertGreater(provider.call_counts["directions"], calls_after_create)
+        self.assertEqual(provider_factory.call_count, 2)
         for call in provider_factory.call_args_list:
             self.assertEqual(
                 call.kwargs,

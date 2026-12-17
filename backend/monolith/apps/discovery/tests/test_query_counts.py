@@ -16,7 +16,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from apps.parcels.models import DeliveryRequest
+from apps.parcels.models import DeliveryRequest, ParcelRequest
 
 from .support import DiscoveryWorld, client_for
 
@@ -170,7 +170,8 @@ class QueryCountTests(DiscoveryWorld, TestCase):
 
     def test_sender_matches_do_not_grow_with_candidates(self):
         request = self._request(self.algiers, self.jijel, title="Matches")
-        self.request.delete()
+        self.request.status = ParcelRequest.Status.CANCELLED
+        self.request.save(update_fields=["status", "updated_at"])
 
         def results(data):
             [group] = data["groups"]
@@ -198,7 +199,8 @@ class QueryCountTests(DiscoveryWorld, TestCase):
     def test_traveler_matches_do_not_grow_with_candidates(self):
         journey = self.drive_journey(self.traveler, days=2)
         self.journey.delete()
-        self.request.delete()
+        self.request.status = ParcelRequest.Status.CANCELLED
+        self.request.save(update_fields=["status", "updated_at"])
 
         def results(data):
             [group] = data["groups"]

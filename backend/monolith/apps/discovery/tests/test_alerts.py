@@ -147,7 +147,10 @@ class AlertFanOutTests(DiscoveryWorld, TestCase):
 
         publish_journey(journey=journey, actor=traveler)
 
-        job = ScheduledJob.objects.get(kind=ScheduledJob.Kind.DISCOVERY_ROUTE_ALERTS)
+        job = ScheduledJob.objects.get(
+            kind=ScheduledJob.Kind.DISCOVERY_ROUTE_ALERTS,
+            payload__journey_id=journey.pk,
+        )
         self.assertEqual(job.key, f"discovery_route_alerts:journey:{journey.pk}")
         self.assertIn(job.kind, HANDLERS)
         outcome, publish = self.fan_out(**job.payload)

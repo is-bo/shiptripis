@@ -101,15 +101,20 @@ def _request_like(template: DeliveryRequest, **overrides) -> DeliveryRequest:
 def _second_deal(scenario) -> Deal:
     """A second request and deal between the same two people."""
 
-    request = _request_like(scenario.delivery_request, status=ParcelRequest.Status.OPEN)
+    from apps.finance.tests.factories import pay_posting_in_full
+
+    request = _request_like(
+        scenario.delivery_request, status=ParcelRequest.Status.AWAITING_DEPOSIT
+    )
     request.save()
+    pay_posting_in_full(request)
+    request.refresh_from_db()
     offer = create_sender_offer(
         sender=scenario.sender,
         delivery_request=request,
         journey=scenario.journey,
         start_leg_id=scenario.leg.pk,
         end_leg_id=scenario.leg.pk,
-        traveler_reward_eur_cents=2_000,
     )
     return accept_offer(pending_offer=offer, actor=scenario.traveler).deal
 

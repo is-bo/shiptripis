@@ -18,6 +18,7 @@ from __future__ import annotations
 from datetime import timedelta
 from decimal import Decimal
 
+import pytest
 from django.test import TestCase
 from django.utils import timezone
 
@@ -31,6 +32,9 @@ from apps.matching.tests.test_phase8dr_offer_locks import (
 from apps.matching.v1_services import CapacityExceeded, accept_offer, create_sender_offer
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 from apps.trips.models import Journey, JourneyLeg, JourneyLegProof, JourneyStopDetail
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 class SharedCapacityFixture(CanonicalOfferFixture):
@@ -98,9 +102,10 @@ class SharedCapacityFixture(CanonicalOfferFixture):
         ready_end=None,
         deadline=None,
     ) -> DeliveryRequest:
-        return DeliveryRequest.objects.create(
+        request = DeliveryRequest.objects.create(
             sender=self.sender,
             kind=ParcelRequest.Kind.DELIVERY,
+            status=ParcelRequest.Status.AWAITING_DEPOSIT,
             pickup_place=origin,
             delivery_place=destination,
             ready_window_start=ready_start or self.depart - timedelta(hours=12),
@@ -119,6 +124,11 @@ class SharedCapacityFixture(CanonicalOfferFixture):
             declared_value_is_accurate=True,
             customs_responsibilities_understood=True,
         )
+        from apps.finance.tests.factories import pay_posting_in_full
+
+        pay_posting_in_full(request)
+        request.refresh_from_db()
+        return request
 
     def evaluation(self, delivery_request):
         return evaluate_candidate(
@@ -141,9 +151,6 @@ class SharedCapacityFixture(CanonicalOfferFixture):
             journey=self.journey,
             start_leg_id=covered[0].pk,
             end_leg_id=covered[-1].pk,
-            traveler_reward_eur_cents=max(
-                REWARD_EUR_CENTS, evaluation.pricing.minimum_reward_eur_cents
-            ),
         )
         return accept_offer(pending_offer=offer, actor=self.traveler)
 
@@ -162,7 +169,6 @@ class SharedCapacityFixture(CanonicalOfferFixture):
                 journey=self.journey,
                 start_leg_id=covered[0].pk,
                 end_leg_id=covered[-1].pk,
-                traveler_reward_eur_cents=REWARD_EUR_CENTS,
             )
 
 

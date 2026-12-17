@@ -19,7 +19,7 @@ PARCEL_DEADLINE_PASSED = "parcel.deadline_passed"
 MATCH_IN_TRANSIT = "match.in_transit"
 MATCH_COMPLETED = "match.completed"
 OFFER_CREATED = "offer.created"
-OFFER_UPDATED = "offer.updated"  # countered / accepted / declined
+OFFER_UPDATED = "offer.updated"  # accepted / declined / withdrawn
 OFFER_ACCEPTED = "offer.accepted"
 #: J6.2. The sender changed their Boost under a pending offer, so the offer's
 #: provisional totals moved. A neutral refresh hint carrying identifiers only --

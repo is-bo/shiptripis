@@ -4,9 +4,10 @@ Per ARCHITECTURE.md §11 + CLAUDE.md §6:
 
 - A Match links one ParcelRequest to one Journey's leg range. Multiple Matches per parcel
   are fine (the sender shops around) until one Match's Offer is accepted.
-- An Offer is a price proposal on a Match. Offers form a counter chain via
-  `parent_offer` (each side counters the previous one). In V1 the first Offer
-  is the **sender's** proposal (`v1_services.create_sender_offer`).
+- An Offer is a price proposal on a Match. Since the fixed price (FP) the
+  sender makes one offer at the request's fixed posting price
+  (`v1_services.create_sender_offer`); the traveler accepts or declines. The
+  legacy counter chain columns stay for audit and old rows only.
 - Pricing is FROZEN on the Offer row at creation and never recomputed. V1
   offers carry EUR economics (`economics_version="v1_eur"`) and zero in the
   DZD columns (`commission_dzd`, `base_fee_dzd`, `total_dzd`), which hold
@@ -16,15 +17,14 @@ Status machines:
 
   Match:   pending → accepted → ... → completed | cancelled | expired
 
-  Offer:   pending  → countered  (a child Offer takes over)
-                   → superseded (the proposer raised it; a new Offer takes over)
-                   → accepted   (terminal — also moves Match to accepted)
-                   → declined   (terminal)
+  Offer:   pending  → accepted   (terminal — also moves Match to accepted)
+                   → declined   (terminal; closes this parcel and journey)
                    → withdrawn  (proposer cancels before counterparty acts)
                    → expired    (TTL lapsed)
+  Legacy terminal statuses `countered` and `superseded` stay for old rows.
 
-Only the side that DID NOT propose the current Offer can act on it
-(accept / decline / counter). The proposer can withdraw it.
+Only the side that DID NOT propose an Offer can accept or decline it. The
+proposer can withdraw it.
 
 A Match has at most ONE accepted Offer. Enforced at the DB level via a
 partial unique index.

@@ -199,6 +199,7 @@ class Scenario:
             self.propose()
         accepted = accept_offer(pending_offer=self.offer, actor=self.traveler)
         self.deal = accepted.deal
+        self.deal.refresh_from_db()
         self.delivery_request.refresh_from_db()
         return self.deal
 
@@ -208,6 +209,7 @@ def build_scenario(
     prefix: str = "fin",
     open_request: bool = True,
     places: tuple[Place, Place] | None = None,
+    reward_eur_cents: int = 2_000,
 ) -> Scenario:
     """One sender, one traveler, one corridor, one matchable request.
 
@@ -282,7 +284,7 @@ def build_scenario(
         width_cm=Decimal("20"),
         height_cm=Decimal("20"),
         declared_value_eur_cents=10_000,
-        traveler_reward_eur_cents=2_000,
+        traveler_reward_eur_cents=reward_eur_cents,
         title="Phase 3 parcel",
         description="Safe test parcel",
         category=ParcelRequest.ItemType.DOCUMENTS,
@@ -361,21 +363,38 @@ def enable_test_chargily():
 
 
 def posting_order_for(delivery_request: DeliveryRequest) -> PaymentOrder:
-    """The request's posting payment order, priced and created as posting does.
+    """The request's posting payment order, priced and created as posting does (FP).
 
-    Prices the request with the server's own formula, writes the fixed reward
-    onto it and creates the full-price order (FP). For requests built straight
-    in the database, so they hold exactly what posting would have produced.
+    The server's formula prices it. A request built straight in the database
+    with its own reward keeps that reward as its fixed price, so a test can fix
+    the amount it needs; one without a reward gets the formula's.
     """
 
+    from dataclasses import replace
+
+    from apps.core.business_settings import (
+        calculate_offer_economics,
+        get_active_business_settings,
+    )
     from apps.finance.services import ensure_posting_deposit_order
     from apps.matching.posting_pricing import quote_posting_price
 
-    price = quote_posting_price(delivery_request=delivery_request)
-    DeliveryRequest.objects.filter(pk=delivery_request.pk).update(
-        traveler_reward_eur_cents=price.traveler_reward_eur_cents
+    settings_version = get_active_business_settings()
+    price = quote_posting_price(
+        delivery_request=delivery_request, settings_version=settings_version
     )
-    delivery_request.traveler_reward_eur_cents = price.traveler_reward_eur_cents
+    reward = int(delivery_request.traveler_reward_eur_cents or 0)
+    if reward and reward != price.traveler_reward_eur_cents:
+        price = replace(
+            price,
+            traveler_reward_eur_cents=reward,
+            economics=calculate_offer_economics(reward, settings_version),
+        )
+    else:
+        DeliveryRequest.objects.filter(pk=delivery_request.pk).update(
+            traveler_reward_eur_cents=price.traveler_reward_eur_cents
+        )
+        delivery_request.traveler_reward_eur_cents = price.traveler_reward_eur_cents
     return ensure_posting_deposit_order(delivery_request=delivery_request, price=price)
 
 
@@ -384,14 +403,21 @@ def pay_posting_in_full(
 ) -> PaymentOrder:
     """Pay a request's fixed price before posting, which publishes it (FP).
 
-    The request must still be `awaiting_deposit`: a payment for a request that
-    is already published is refunded, exactly as in production.
+    A request built straight in the database as `open` is put back to
+    `awaiting_deposit` first, so publication happens the way the server does it.
+    A payment for a request that is already published is refunded, exactly as
+    in production, so this never pays twice.
     """
 
     order = posting_order_for(delivery_request)
-    capture = pending_test_capture(order, provider=provider, rate=rate)
-    assert reconcile_test_capture(capture) == "applied"
-    order.refresh_from_db()
+    if delivery_request.status == ParcelRequest.Status.OPEN:
+        ParcelRequest.objects.filter(pk=delivery_request.pk).update(
+            status=ParcelRequest.Status.AWAITING_DEPOSIT
+        )
+    if order.status != PaymentOrder.Status.PAID:
+        capture = pending_test_capture(order, provider=provider, rate=rate)
+        assert reconcile_test_capture(capture) == "applied"
+        order.refresh_from_db()
     delivery_request.refresh_from_db()
     return order
 
@@ -458,10 +484,27 @@ def simulated_stripe_rail():
 
 
 def ready_for_test_eur(traveler):
+    from apps.finance.models import TravelerPayoutMethod
     from apps.finance.payout_profiles import set_preference
 
+    existing = (
+        TravelerPayoutMethod.objects.filter(traveler=traveler, currency="EUR")
+        .select_related("current_version__stripe_account")
+        .first()
+    )
+    if (
+        existing is not None
+        and existing.enabled
+        and existing.current_version is not None
+        and existing.current_version.stripe_account_id is not None
+    ):
+        return existing
     method = set_preference(
-        actor=traveler, currency="EUR", enabled=True, country="FR", expected_revision=0,
+        actor=traveler,
+        currency="EUR",
+        enabled=True,
+        country="FR",
+        expected_revision=existing.revision if existing is not None else 0,
     )
     return attach_test_eur_account(method)
 

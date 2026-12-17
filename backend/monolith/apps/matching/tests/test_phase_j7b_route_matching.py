@@ -26,6 +26,8 @@ capacity, lifecycle and route negatives do not; ineligible requests say so.
 
 from __future__ import annotations
 
+import pytest
+
 from datetime import timedelta, timezone as dt_timezone
 from decimal import Decimal
 from unittest.mock import patch
@@ -77,6 +79,9 @@ def client_for(user, *, language: str | None = None) -> APIClient:
     return client
 
 
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
+
+
 class RouteMatchingFixture(FindTravelersFixture):
     """The J4 canonical world, plus journeys and requests shaped per case.
 
@@ -105,10 +110,14 @@ class RouteMatchingFixture(FindTravelersFixture):
         status: str = ParcelRequest.Status.OPEN,
     ) -> DeliveryRequest:
         sizes = dimensions or (None, None, None)
-        return DeliveryRequest.objects.create(
+        request = DeliveryRequest.objects.create(
             sender=self.sender,
             kind=ParcelRequest.Kind.DELIVERY,
-            status=status,
+            status=(
+                ParcelRequest.Status.AWAITING_DEPOSIT
+                if status == ParcelRequest.Status.OPEN
+                else status
+            ),
             pickup_place=origin,
             delivery_place=destination,
             ready_window_start=ready_start,
@@ -130,6 +139,12 @@ class RouteMatchingFixture(FindTravelersFixture):
             declared_value_is_accurate=True,
             customs_responsibilities_understood=True,
         )
+        if status == ParcelRequest.Status.OPEN:
+            from apps.finance.tests.factories import pay_posting_in_full
+
+            pay_posting_in_full(request)
+            request.refresh_from_db()
+        return request
 
     def journey_over(self, traveler, stops, *, status=Journey.Status.ACTIVE):
         """A published canonical journey over `stops`.
@@ -276,7 +291,6 @@ class OwnerScenarioTests(RouteMatchingFixture, TestCase):
             "width_cm": "15",
             "height_cm": "10",
             "declared_value_eur_cents": 5_000,
-            "sender_proposed_reward_eur_cents": 4_000,
             "title": "Documents for Paris",
             "description": "A sealed folder of documents.",
             "category": "small_box",
@@ -710,7 +724,6 @@ class IncidentPairTests(RouteMatchingFixture, TestCase):
             "journey_id": self.journey_11.pk,
             "start_leg_id": self.flight_11.pk,
             "end_leg_id": self.flight_11.pk,
-            "traveler_reward_eur_cents": REWARD_EUR_CENTS,
         }
         for boosted in (False, True):
             if boosted:

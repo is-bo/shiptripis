@@ -81,7 +81,7 @@ class OfferEconomicsSignalTests(TestCase):
     def test_increase_decrease_and_removal_each_signal_the_traveler_once(self):
         scenario = build_scenario(prefix="j62s")
         set_boost(scenario, 500)
-        proposed = propose(scenario, reward=2_000)
+        proposed = propose(scenario)
         match_id = proposed["match"]
         assert latest_offer(scenario.traveler, match_id)["traveler_total_minor"] == 2_500
         badge = self._active_count(scenario.traveler)
@@ -139,15 +139,11 @@ class OfferEconomicsSignalTests(TestCase):
             self.redis.return_value.publish.assert_not_called()
         assert pending
 
-        # A refused cut writes nothing, so it tells nobody anything.
-        with patch(
-            "apps.boosts.services._assert_deposit_still_covered",
-            side_effect=BoostError("refused", code="boost_below_prepaid_deposit"),
-        ):
-            before = len(self._signals())
-            with self.assertRaises(BoostError):
-                set_boost(scenario, 100)
-            assert len(self._signals()) == before
+        # A refused edit writes nothing, so it tells nobody anything.
+        before = len(self._signals())
+        with self.assertRaises(BoostError):
+            set_boost(scenario, -1)
+        assert len(self._signals()) == before
 
     def test_only_open_offers_on_this_request_are_signalled(self):
         enable_mock_rail()
@@ -155,31 +151,24 @@ class OfferEconomicsSignalTests(TestCase):
         elsewhere = build_scenario(prefix="j62o")
         propose(elsewhere)
 
-        # A countered offer is history; the counter that replaced it is open.
         proposed = propose(edited)
-        counter = client_for(edited.traveler).post(
-            reverse("offers-counter-v1", args=[proposed["id"]]),
-            {"traveler_reward_eur_cents": 2_400},
-            format="json",
-        )
-        assert counter.status_code == 201, counter.data
         signals = self._edit(edited, 600)
-        assert [row.payload["offer_id"] for row in signals] == [counter.data["id"]]
+        assert [row.payload["offer_id"] for row in signals] == [proposed["id"]]
         assert [row.recipient_id for row in signals] == [edited.traveler.pk]
         assert not Notification.objects.filter(
             channel=CHANNEL, recipient=elsewhere.traveler
         ).exists()
 
         # An expired pending offer's figures bind nothing, so it is not told.
-        open_offer = Offer.objects.filter(pk=counter.data["id"])
+        open_offer = Offer.objects.filter(pk=proposed["id"])
         expires_at = open_offer.get().expires_at
         open_offer.update(expires_at=timezone.now() - timedelta(minutes=1))
         assert self._edit(edited, 700) == []
         open_offer.update(expires_at=expires_at)
 
         # A declined offer is closed.
-        declined = client_for(edited.sender).post(
-            reverse("offers-decline", args=[counter.data["id"]]), format="json"
+        declined = client_for(edited.traveler).post(
+            reverse("offers-decline", args=[proposed["id"]]), format="json"
         )
         assert declined.status_code == 200, declined.data
         assert self._edit(edited, 800) == []

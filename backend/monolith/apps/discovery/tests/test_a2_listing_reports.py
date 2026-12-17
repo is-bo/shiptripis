@@ -700,7 +700,7 @@ class ListingReportsMoveNoMoneyTests(AcceptanceWorld, TestCase):
             deliver_by=depart + timedelta(hours=12),
         )
         self.pay_deposit(parcel)
-        self.deal = self.accept(self.propose(parcel, self.journey, leg, leg, 3_000))
+        self.deal = self.accept(self.propose(parcel, self.journey, leg, leg))
         self.pay_balance(self.deal)
         self.parcel = DeliveryRequest.objects.get(pk=parcel.pk)
 

@@ -69,4 +69,4 @@ Known rough edges left for the UX stage:
 - Cleanup needing Ismail's approval: the unused columns and settings keys listed at the end of the
   phase record (journey price columns, `JourneyPriceChange`, counter-offer columns and statuses,
   deposit settings keys), and renaming the "deposit" identifiers that now mean the posting payment.
-- Deploy notes from stage 1 still apply (Connect countries, finance migrations 0044–0046).
+- Deploy notes from stage 1 still apply (Connect countries); migrations to run: finance 0044–0046, parcels 0018.
