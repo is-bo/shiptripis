@@ -1,5 +1,15 @@
 # Waçla V1 Implementation Status
 
+## Mobile UX redesign, phase 1: navigation, Home, My parcels and My trips (2026-12-17)
+
+Tabs are Home, My parcels, My trips and Messages; profile and notifications sit in every tab header
+and the global sender/traveler switch is gone (each parcel, trip or delivery says which side the
+member is on). Home shows two permanent actions (Send a parcel, I'm traveling), what needs the
+member, what is in progress and Explore. My parcels holds one card per parcel from posting to
+completion; My trips lists trips with their delivery counts. Deal and chat list rows now carry the
+parcel name, the other person (first name) and an open-problem flag. See the
+[phase record](PHASE_UX_REDESIGN.md).
+
 ## Fixed price: the sender pays in full before posting, no negotiation (2026-12-17)
 
 The traveler's reward is the formula's suggested price for the parcel's route, weight, size and

@@ -47,3 +47,18 @@ sun). Nothing about money, codes, matching or permissions changes: every screen 
 
 Each phase's pull request lists what it built and the screenshots (EN and AR at 360 px) under
 `docs/screenshots/ux/`.
+
+## Phase 1 record (PR #214)
+
+- Server: `DealSummarySerializer` adds `counterparty {id, name, photo}`, `parcel {title, category,
+  weight_kg}` (shared `apps/parcels/projection.py`, also used by the match payload) and `open_issue`
+  (`Exists` annotations); chat thread rows add `viewer_role`, `parcel {title, category}`,
+  `pickup_city`, `delivery_city` (`request_city` moved to `apps/locations/city_names.py`). Privacy
+  walks for both viewers; list query counts unchanged.
+- App: `next_step.dart` (one reading of a delivery), `RoleContext` and its storage removed, new
+  Home (`home_screen.dart`), `MyParcelsScreen`, `MyTripsScreen`, `ParcelCard` and `TripCard`
+  (`delivery_card.dart`), `ProfileAvatarButton`, tab badges split by side
+  (`attentionBadgesProvider`). `DeliveriesScreen`, `DeliveryCard` and `JourneyCard` removed.
+- `attentionProvider` also lists unpaid postings, passed deadlines, identity check needed, travel
+  questions and open problems, ordered payments and handovers first, ratings last.
+- Screenshots: `docs/screenshots/ux/home-*`, `parcels-*`, `trips-*`.
