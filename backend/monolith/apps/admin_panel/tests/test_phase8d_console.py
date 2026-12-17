@@ -525,22 +525,21 @@ class ConsoleOwnerWorkflowTests(ConsoleHttpMixin, TestCase):
         for secret_name in ("STRIPE_SECRET_KEY", "CHARGILY_API_KEY", "SMTP_PASSWORD"):
             self.assertNotIn(secret_name, body)
 
+        # FP: the fixed price is never below Wassla's minimum.
         invalid = PricingSettingsForm(
             data={
                 "commission_percent": "25",
-                "deposit_percent": "10",
-                "deposit_min_eur": "8",
-                "deposit_max_eur": "3",
                 "global_floor_eur": "20",
                 "weight_rate_eur": "2",
                 "volumetric_divisor": "6000",
-                "recommendation_multiplier_percent": "100",
+                "recommendation_multiplier_percent": "99",
                 "reason": "test",
                 "confirm": "on",
             }
         )
         self.assertFalse(invalid.is_valid())
-        self.assertIn("deposit_max_eur", invalid.errors)
+        self.assertIn("recommendation_multiplier_percent", invalid.errors)
+        self.assertNotIn("deposit_percent", invalid.fields)
 
         fx = FxSettingsForm(
             current_rate=Decimal("150"),
