@@ -23,6 +23,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 
 from .models import LedgerAccount, LedgerEntry, LedgerTransaction
 
@@ -99,9 +100,12 @@ def post(
                 ).values_list("provider_mode", flat=True)
             )
             if not modes:
+                order_ids = [leg.order_id for leg in legs if leg.order_id]
+                # An order paid only by a credited posting payment takes that
+                # payment's mode: it has no attempt of its own.
                 modes.update(
                     PaymentAttempt.objects.filter(
-                        order_id__in=[leg.order_id for leg in legs if leg.order_id],
+                        Q(order_id__in=order_ids) | Q(order__credited_into__in=order_ids),
                         status="succeeded",
                         is_unapplied=False,
                     ).values_list("provider_mode", flat=True)

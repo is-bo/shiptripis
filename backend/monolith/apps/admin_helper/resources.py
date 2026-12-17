@@ -389,7 +389,9 @@ def _deal_fields(deal, ctx: Context) -> dict:
         # L17: the assistant needs the payment to prepare a refund on it.
         "payments": [
             ctx.link("payment", attempt.pk, attempt.get_status_display())
-            for attempt in PaymentAttempt.objects.filter(order__deal=deal).order_by("pk")
+            for attempt in PaymentAttempt.objects.filter(
+                Q(order__deal=deal) | Q(order__credited_into__deal=deal)
+            ).order_by("pk")
         ],
     }
 
