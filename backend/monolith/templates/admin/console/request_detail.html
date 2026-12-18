@@ -59,6 +59,7 @@
     {% empty %}
     <p class="st-muted">No product declaration is stored on this request.</p>
     {% endfor %}
+    <p class="st-muted">Open every product proof before approving. If a required proof is missing, reject the request to start a full refund.</p>
     {% if approval.expired %}
     <p><strong>Deadline passed.</strong> Approval is blocked until the sender extends the deadline. Rejecting still starts a full refund.</p>
     {% endif %}

@@ -1544,7 +1544,7 @@ def _checkout_step(
         ):
             from apps.parcels.approval import pin_approval  # noqa: WPS433 (late import)
 
-            pin_approval(locked.request_graph.request)
+            pin_approval(locked.request_graph.request, checkout=True)
         if order.purpose == PaymentOrder.Purpose.DEAL_BALANCE and order.is_collectable:
             from apps.deals.services import funding_refusal  # noqa: WPS433 (late import)
 
