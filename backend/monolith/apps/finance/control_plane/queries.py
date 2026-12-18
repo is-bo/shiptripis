@@ -587,12 +587,7 @@ class Queries:
             "deposits_collected": MetricQuery(
                 funding.filter(order__purpose="posting_deposit")
             ),
-            # A Boost carries no payment order of its own -- the amount and its
-            # commission ride inside the Deal balance -- so the funding split
-            # above cannot see it. This reads the recognition entry instead,
-            # which is why it is a commission figure rather than a funding one.
-            # A display metric, not a reconciliation input, and not an amount
-            # to add to gross.
+            # Captures count once in gross. Commission is recognized at funding.
             "boost_commission": MetricQuery(
                 ledger.filter(
                     account="platform_commission",

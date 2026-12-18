@@ -122,11 +122,12 @@ Audit actions: `admin.two_step_enrolled`, `admin.two_step_locked`,
 | commissions | Funded date (UTC), Tracking number, Traveler reward, Wassla fee, Sender total, Refunded to sender, Fee kept, Currency, Deal status, Sender id, Sender name, Traveler id, Traveler name |
 | payouts | Created date (UTC), Tracking number, Payout reference, Method, Status, Amount, Currency, Dinar amount, Eligible date (UTC), Paid date (UTC), Failure reason, Traveler id, Traveler name |
 
-Sources: transactions read the payment attempt and refund rows (a capture the order could not
-absorb is listed with status `succeeded_unapplied`; a refund has no stored dinar amount, so that
-cell is empty). Commissions read the deal's terms snapshot and, from the ledger, the refund leg on
-provider clearing ("Refunded to sender") and the platform-commission entries ("Fee kept"), in the
-chosen mode. Payouts read the payout row. People are their Wassla id and name; no email, phone,
+Transactions read payment attempts and refund records. Unapplied captures have status
+`succeeded_unapplied`. Since the [paid Boost change](PHASE_PAID_BOOST.md), dinar refunds
+show their stored provider amounts. Commissions use the frozen deal terms, completed settlement
+refunds across the posting, Boost and balance payments ("Refunded to sender") and platform
+commission ledger entries ("Fee kept"), all in the chosen mode. Payouts read the payout row.
+People are their Wassla id and name; no email, phone,
 address, bank, card or document detail is selected (a test walks every cell, including a guest
 payer's stored email).
 

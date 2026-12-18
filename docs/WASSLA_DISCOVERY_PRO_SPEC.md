@@ -731,9 +731,8 @@ compatible", and replaces package M3 of the phone test 2 plan (browse-only other
   than the agreed total. No credit is kept for a later parcel and the fee is not raised for it.
 - **The exchange rate stays the one staff set in the console**, frozen on each payment; a refund
   uses the rate of the payment it returns. Wassla never converts money between currencies.
-- **Boosts stay as they are.** A boost is extra money on the traveler's price, charged only with the
-  deal balance in the traveler's currency (no separate boost payment, so no euro-only boost and no
-  manual conversion).
+- **Boost (updated 2026-12-18).** The sender prepays extra reward and commission in the
+  posting currency. Section 30 describes increases, acceptance and refunds.
 - **Euro payout setup can wait (Ismail, 2026-12-04).** Once the traveler chooses euros, either
   party can accept an offer and the sender can pay before the traveler connects Stripe. The
   payout waits for a ready account and the usual release checks. Dinar payouts need no Stripe account.
@@ -783,10 +782,9 @@ compatible", and replaces package M3 of the phone test 2 plan (browse-only other
   waiting", with Continue payment, Start over and the other rails; after a failed open it says so
   and also offers "Copy payment link". **Start over** closes the old checkout at its provider first
   and opens a new one; a payment taken or settling through the old checkout is never replaced.
-- **Boost is offered only once a request is published** (`open`), as decided in J7E: not at
-  creation and not while the deposit is unpaid. An unpaid request shows "Not published yet" and
-  "Deposit unpaid", with Pay deposit (or Continue payment) and Cancel, and no Boost or approached
-  travelers.
+- **Boost is offered only after publication** (`open`), before the deadline and acceptance.
+  An unpaid posting shows payment and cancellation actions. A pending Boost checkout leaves
+  the paid amount, ranking and traveler offer unchanged until the server confirms payment.
 
 ## 28. Offer price buttons and repeat offers (Ismail, 2026-12-02)
 
@@ -833,8 +831,13 @@ a negotiated price, a counter-offer, a raise, a traveler's listed price or a dep
   to the commission or the formula never restates it.
 - **Paid in full before posting, no deposit.** The request is published only once the whole amount is
   paid (card in euros, or dinars at the console rate, frozen per payment). When a traveler accepts,
-  the deal is funded at once from that payment. A Boost is still added only after publishing and
-  paid with the deal at acceptance (section 24's boost rule stands).
+  the deal is funded from the posting payment and all confirmed Boost payments.
+- **Pay before Boost takes effect (Ismail, 2026-12-18).** After publishing, the sender can
+  add or increase a Boost. The traveler gets all of the extra reward. The sender pays only
+  the increase and the difference in rounded commission, on the posting rail at its frozen
+  rate. The first paid Boost fixes the commission rate for increases. A paid Boost cannot
+  be lowered, removed or cancelled separately. Only verified payment changes the ranking
+  and traveler total. Acceptance credits that money once. Funded settlement rules still apply.
 - **No negotiation.** The sender asks a traveler to carry the parcel at the fixed price; the traveler
   accepts or declines. Declining closes that parcel for that trip. There are no counter-offers, no
   raises and no traveler-listed prices; "I can carry this" stays a signal of interest.
@@ -847,6 +850,7 @@ a negotiated price, a counter-offer, a raise, a traveler's listed price or a dep
   they accept that payout currency (`payment_currency_not_accepted` otherwise, shown before the
   sender asks). Section 24's fee-only credit for another currency is gone with the deposit.
 - **Nobody by the deadline.** The sender is told and chooses: a new deadline (the request stays
-  published, the payment stays) or cancel for a full refund, Wassla's fee included. With no choice
-  after 7 days, the full refund happens by itself.
+  published and its paid Boost continues for free) or cancel for a full refund of the posting
+  payment, every paid Boost and all fees. After 7 days without a choice the same refund starts
+  automatically. Money already returned or reserved for refund is counted only once.
 - **No cash option** (Ismail, 2026-12-16 19:17).

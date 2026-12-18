@@ -658,8 +658,7 @@ def test_revenue_correction_keeps_original_period_and_final_settlement_evidence(
 def test_f1_boost_is_funded_once_and_recognised_only_at_close():
     """A J2 Boost reconciles without confusing any existing H5 definition.
 
-    It has no payment order of its own, so it reaches H5 inside the Deal
-    balance: `gross_funded` counts it once, `traveler_outstanding` carries the
+    Its own payment order reaches H5 once in `gross_funded`, `traveler_outstanding` carries the
     Traveler's bonus, and its commission sits in `pending_earnings` until the
     Deal closes -- exactly like the base commission, and never twice.
 
@@ -669,13 +668,13 @@ def test_f1_boost_is_funded_once_and_recognised_only_at_close():
     volume and it is not a reconciliation input.
     """
 
-    from apps.boosts.services import set_boost_intent
+    from apps.finance.tests.factories import boost_order
     from apps.finance.models import LedgerTransaction
 
     with override_settings(**H3_SETTINGS):
         s = build_scenario(prefix="h5boost")
         ready_for_test_eur(s.traveler)
-        set_boost_intent(
+        boost = boost_order(
             delivery_request_id=s.delivery_request.pk,
             actor_id=s.sender.pk,
             amount_eur_cents=777,
@@ -702,11 +701,9 @@ def test_f1_boost_is_funded_once_and_recognised_only_at_close():
             )
             return amount
 
+        assert pay(boost, "h5boost") == 777 + 195
         s.accept()
-        # The posting payment covers the base; the balance is boost 777 +
-        # boost commission 195.
-        balance_amount = pay(s.balance_order(), "h5boost-balance")
-        assert balance_amount == 777 + 195
+        assert s.balance_order().outstanding_eur_cents == 0
 
     payout = Payout.objects.get(deal=s.deal)
     # The Traveler is owed the reward plus the whole boost.

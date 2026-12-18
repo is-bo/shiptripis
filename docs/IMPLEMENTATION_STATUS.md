@@ -1,5 +1,12 @@
 # Waçla V1 Implementation Status
 
+## Paid Boost before ranking (server, 2026-12-18)
+
+The sender prepays each increase and its fee. Only confirmation changes the traveler reward,
+the ranking and open offers. The posting payment and paid increases fund the deal together.
+A deadline extension carries them forward for free. Unmatched refunds cover every payment
+and fee. See [Paid Boost](PHASE_PAID_BOOST.md) and the companion app change in PR #227.
+
 ## Member password reset excludes staff (2026-12-18)
 
 Staff addresses receive the same responses as unknown addresses. The app sends no reset email

@@ -115,7 +115,7 @@ class _BalanceCase(TestCase):
     def setUp(self):
         _enable_mock()
         self.scenario = build_scenario(prefix=self.prefix, reward_eur_cents=2_000)
-        self.scenario.accept_with_balance_due(boost_eur_cents=500)
+        self.scenario.accept_with_balance_due()
         self.order = self.scenario.balance_order()
         self.sender = APIClient()
         self.sender.force_authenticate(self.scenario.sender)
@@ -925,7 +925,7 @@ class BrowserCheckoutTests(_BalanceCase):
     @override_settings(TRANSACTIONAL_EMAIL_ENABLED=False)
     def test_fields_the_payer_adds_cannot_steer_the_payment(self):
         other = build_scenario(prefix="g1-other", reward_eur_cents=2_000)
-        other.accept_with_balance_due(boost_eur_cents=500)
+        other.accept_with_balance_due()
         other_order = other.balance_order()
         other_token = create_guest_link(
             order_id=other_order.pk, actor_id=other.sender.pk
@@ -1124,6 +1124,7 @@ class BrowserCheckoutTests(_BalanceCase):
         staff_login(console, staff)
         secret = get_random_string(32)
         console.cookies[settings.CSRF_COOKIE_NAME] = secret
+        prior_refunds = set(PaymentRefund.objects.values_list("pk", flat=True))
         attempt = open_mock_checkout(self.order)
         form = f"/admin/finance/refunds/new/{attempt.pk}/"
         same_origin = {"secure": True, "HTTP_ORIGIN": "https://testserver"}
@@ -1142,7 +1143,7 @@ class BrowserCheckoutTests(_BalanceCase):
         allowed = console.post(form, {"csrfmiddlewaretoken": secret}, **same_origin)
         assert allowed.status_code == 200
         assert "CSRF verification failed" not in allowed.content.decode()
-        assert not PaymentRefund.objects.exists()
+        assert set(PaymentRefund.objects.values_list("pk", flat=True)) == prior_refunds
 
         # And the guest page takes that browser's shell submission as a guest's.
         assert self.tap(console).status_code == 302

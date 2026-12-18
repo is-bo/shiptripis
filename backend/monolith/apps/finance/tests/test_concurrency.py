@@ -1238,7 +1238,7 @@ class ManualPayoutRaceTests(FinanceConcurrencyTestCase):
         assert self.payout.status == Payout.Status.ELIGIBLE
         assert self.payout.payout_currency == "EUR"
         assert LedgerTransaction.objects.filter(kind="payout").count() == 0
-        assert ledger.account_balance("traveler_payable", user_id=self.scenario.traveler.pk) == -3700
+        assert ledger.account_balance("traveler_payable", user_id=self.scenario.traveler.pk) == -3200
 
 
 @POSTGRES_ONLY

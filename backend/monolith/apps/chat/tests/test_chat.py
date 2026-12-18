@@ -20,7 +20,7 @@ from rest_framework.test import APIClient, APITestCase
 
 from apps.accounts.models import User
 from apps.chat.models import ChatMessage
-from apps.boosts.services import set_boost_intent
+from apps.finance.tests.factories import refund_posting_share
 from apps.deals.models import Deal
 from apps.deals.tests.phase4_factories import enable_mock_rail
 from apps.finance.models import PaymentOrder
@@ -71,13 +71,9 @@ class ChatSendTests(APITestCase):
         self.scenario = build_scenario(prefix="chat-send")
         self.sender = self.scenario.sender
         self.traveler = self.scenario.traveler
-        # A Boost leaves a balance outstanding, so acceptance alone does not
+        # A partial posting refund leaves a balance outstanding, so acceptance alone does not
         # fund this Deal: the chat gate has something to block.
-        set_boost_intent(
-            delivery_request_id=self.scenario.delivery_request.pk,
-            actor_id=self.sender.pk,
-            amount_eur_cents=500,
-        )
+        refund_posting_share(self.scenario.delivery_request)
         self.deal = self.scenario.accept()
         self.match = self.deal.match
 

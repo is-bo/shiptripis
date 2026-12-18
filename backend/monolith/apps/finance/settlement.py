@@ -20,14 +20,9 @@ administrators resolving the same dispute at the same moment serialize on the
 Dispute row lock, and a retry of the winner is a no-op rather than a second
 refund.
 
-**Payment sources.** A funded Deal's money can sit in its balance order and the
-posting-deposit order whose cash was credited into it. A Boost has no order of
-its own: it rides inside the balance. Refunds are taken from the balance first,
-then the posting payment. Every source settles in the payout's own currency
-(`preflight` refuses any other at acceptance), so either can fund the award.
-The deposit credit is released in *exactly* the amount refunded out of it --
-not all of it -- because releasing more would leave a phantom deposit liability
-against a sender who is owed nothing.
+**Payment sources.** Refund any balance capture first, then paid Boost
+increases newest first, then the original posting payment. Release exactly
+the credit returned to each payer, in that payment's currency.
 """
 
 from __future__ import annotations
@@ -94,6 +89,7 @@ class DealMoney:
     #: though the Traveler has not seen it yet. Both are money this settlement
     #: no longer has to allocate.
     paid_out_eur_cents: int = 0
+    boost_order_ids: tuple[int, ...] = ()
 
     @property
     def collected_eur_cents(self) -> int:
@@ -141,7 +137,7 @@ class SettlementResult:
 # --- reading ------------------------------------------------------------------
 
 
-def _applied_cash(order_id: int) -> int:
+def _applied_cash(*order_ids: int) -> int:
     """Captured, applied, not-yet-refunded cash on one order.
 
     `is_unapplied` attempts are excluded: that money is real but was never
@@ -152,7 +148,7 @@ def _applied_cash(order_id: int) -> int:
 
     captured = int(
         PaymentAttempt.objects.filter(
-            order_id=order_id,
+            order_id__in=order_ids,
             status=PaymentAttempt.Status.SUCCEEDED,
             is_unapplied=False,
         ).aggregate(total=Sum("amount_eur_cents"))["total"]
@@ -160,7 +156,7 @@ def _applied_cash(order_id: int) -> int:
     )
     refunded = int(
         PaymentRefund.objects.filter(
-            order_id=order_id,
+            order_id__in=order_ids,
             status__in=(
                 PaymentRefund.Status.PENDING,
                 PaymentRefund.Status.PROCESSING,
@@ -214,19 +210,22 @@ def read_deal_money(deal: Deal) -> DealMoney:
         .first()
     )
     deposit_id = None
+    boost_ids = ()
     deposit_cash = 0
     credited = 0
     if balance is not None:
         credited = int(balance.credited_eur_cents)
         if balance.credit_source_id is not None:
             deposit_id = balance.credit_source_id
-            deposit_cash = _applied_cash(deposit_id)
+            boost_ids = tuple(balance.terms_snapshot.get("boost_order_ids", ()))
+            deposit_cash = _applied_cash(deposit_id, *boost_ids)
     settled_payout = _externally_committed_cents(deal.pk)
     return DealMoney(
         deal_id=deal.pk,
         paid_out_eur_cents=int(settled_payout or 0),
         balance_order_id=balance.pk if balance else None,
         deposit_order_id=deposit_id,
+        boost_order_ids=boost_ids,
         balance_cash_eur_cents=_applied_cash(balance.pk) if balance else 0,
         deposit_cash_eur_cents=min(deposit_cash, credited) if deposit_id else 0,
         credited_eur_cents=credited,
@@ -383,6 +382,7 @@ def apply_settlement(
     order_ids = sorted(
         {
             money.balance_order_id,
+            *money.boost_order_ids,
             *([money.deposit_order_id] if money.deposit_order_id is not None else []),
         }
     )
@@ -535,24 +535,24 @@ def _refund_sender_share(
     )
     refund_ids.extend(ids)
 
-    if outstanding_refund > 0 and money.deposit_order_id is not None:
-        released = _release_deposit_credit_share(
-            plan=plan,
-            settlement_key=settlement_key,
-            amount=min(outstanding_refund, int(money.credited_eur_cents)),
+    credit_left = money.credited_eur_cents
+    for order_id in (*reversed(money.boost_order_ids), money.deposit_order_id):
+        if not order_id or not outstanding_refund or not credit_left:
+            break
+        amount = min(outstanding_refund, credit_left, _applied_cash(order_id))
+        if not amount:
+            continue
+        _release_deposit_credit_share(
+            plan=plan, settlement_key=settlement_key, amount=amount, order_id=order_id,
         )
-        if released > 0:
-            close_order_to_collection(
-                order_id=money.deposit_order_id, reason=refund_reason[:64]
-            )
-            outstanding_refund, ids = _refund_from_order(
-                order_id=money.deposit_order_id,
-                amount=min(outstanding_refund, released),
-                settlement_key=settlement_key,
-                refund_reason=refund_reason,
-                actor_id=actor_id,
-            )
-            refund_ids.extend(ids)
+        close_order_to_collection(order_id=order_id, reason=refund_reason[:64])
+        remainder, ids = _refund_from_order(
+            order_id=order_id, amount=amount, settlement_key=settlement_key,
+            refund_reason=refund_reason, actor_id=actor_id,
+        )
+        refund_ids.extend(ids)
+        outstanding_refund -= amount - remainder
+        credit_left -= amount
 
     if outstanding_refund > 0:
         # Reachable only if captured cash disagrees with the terms snapshot,
@@ -622,8 +622,8 @@ def _refund_from_order(
 
 
 def _release_deposit_credit_share(
-    *, plan: SettlementPlan, settlement_key: str, amount: int
-) -> int:
+    *, plan: SettlementPlan, settlement_key: str, amount: int, order_id: int
+) -> None:
     """Hand back exactly the deposit credit that is about to be refunded.
 
     Releasing the whole credit when only part is refunded would leave the
@@ -633,11 +633,12 @@ def _release_deposit_credit_share(
     """
 
     money = plan.money
-    if amount <= 0 or money.deposit_order_id is None:
-        return 0
-
+    order = PaymentOrder.objects.select_for_update(no_key=True).get(
+        pk=money.balance_order_id
+    )
+    suffix = "" if order_id == money.deposit_order_id else f":boost:{order_id}"
     posted = ledger.record_correction(
-        key=f"settlement_deposit_release:{settlement_key}",
+        key=f"settlement_deposit_release:{settlement_key}{suffix}",
         note=f"Deposit credit released for settlement of deal #{money.deal_id}",
         legs=[
             ledger.Leg(
@@ -645,13 +646,15 @@ def _release_deposit_credit_share(
                 amount_eur_cents=amount,
                 order_id=money.balance_order_id,
                 deal_id=money.deal_id,
+                user_id=order.owner_id,
                 note="Deal funds released for deposit refund",
             ),
             ledger.Leg(
                 account=LedgerAccount.SENDER_DEPOSIT,
                 amount_eur_cents=-amount,
-                order_id=money.deposit_order_id,
+                order_id=order_id,
                 deal_id=money.deal_id,
+                user_id=order.owner_id,
                 note="Deposit liability restored",
             ),
         ],
@@ -659,18 +662,14 @@ def _release_deposit_credit_share(
     if not posted.created:
         # A retry. The credit was already reduced by the winning run; reducing
         # it again would let the same cents be refunded twice.
-        return amount
+        return
 
-    order = PaymentOrder.objects.select_for_update(no_key=True).get(
-        pk=money.balance_order_id
-    )
     order.credited_eur_cents = max(0, int(order.credited_eur_cents) - amount)
     fields = ["credited_eur_cents", "updated_at"]
     if order.credited_eur_cents == 0:
         order.credit_source = None
         fields.append("credit_source")
     order.save(update_fields=fields)
-    return amount
 
 
 def _apply_payout_share(

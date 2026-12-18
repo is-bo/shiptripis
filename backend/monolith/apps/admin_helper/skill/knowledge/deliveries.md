@@ -8,7 +8,7 @@ Words used here: the sender posts a parcel request. The traveler carries it on a
 ## What are the steps of a delivery, start to finish?
 1. Sender posts a parcel request. The server fixes the price; the request stays `awaiting_deposit` (shown "Payment needed") until the sender pays the whole amount, then becomes `open`.
 2. Sender asks a traveler to carry the parcel at that fixed price (the sender always proposes first). The traveler accepts or declines; there is no counter-offer, and a decline closes that parcel for that trip.
-3. When the traveler accepts, a deal is created and the posting payment is credited to it. Without a Boost the deal is funded at once. A Boost added after publishing is paid with its commission at acceptance, and the deal waits `payment_required` for that balance during the payment grace period.
+3. Acceptance credits the posting payment and confirmed Boosts, normally funding the deal straight away.
 4. The deal is `funded`. Exact addresses are revealed to the traveler. Sender gets a pickup code.
 5. Sender records the recipient (name and email). Deal becomes `pickup_ready`.
 6. At pickup the traveler types the sender's pickup code. Deal becomes `in_transit`. A 30-minute safety wait starts.
@@ -54,7 +54,7 @@ The server fixes one price and the sender cannot change it. The traveler's rewar
 |---|---|
 | `awaiting_deposit` | Created and waiting for the full posting payment (shown "Payment needed"). Not visible to travelers, cannot be proposed on. |
 | `open` | Published. Travelers can see it and the sender can propose. |
-| `matched` | An offer was accepted; the deal is funded at acceptance or waits for a Boost payment, and is not yet picked up. |
+| `matched` | Accepted and awaiting pickup. A shortfall can still leave a balance to pay. |
 | `in_transit` | Parcel picked up. |
 | `delivered` | Delivery confirmed (protection window). |
 | `completed` | Deal completed. |
@@ -67,7 +67,7 @@ The status shown is worked out from the latest deal: no deal = the request's own
 Every request is paid in full before it is published. There is no deposit and no deposit setting: no percentage, floor, ceiling, chosen amount or payment timing mode on the console.
 - Creating a request always starts it at `awaiting_deposit` (shown "Payment needed") with one posting payment order for the whole fixed total (traveler reward + Wassla fee). The purpose and status keep the names `posting_deposit` and `awaiting_deposit`, shown in the console as "Posting payment" and "Payment needed".
 - Paying it publishes the request (`open`). The provider's confirmation does that on the server; the app never decides it itself. The sender cannot choose another amount.
-- At acceptance the posting payment is credited to the deal balance. Without a Boost the deal is funded at once. A Boost is added only after publishing and is paid with its commission at acceptance on the same rail and frozen rate as the posting payment.
+- A paid Boost and its commission are credited with the posting payment at acceptance. The sender pays only for increases before acceptance.
 - A traveler can carry the parcel only if they can be paid in the currency the sender paid in (`payment_currency_not_accepted` otherwise).
 - If the sender cancels before acceptance, or nobody accepts by the deadline and the sender cancels (or chooses nothing for 7 days), the posting payment is refunded in full, Wassla's fee included. A card refund is automatic; a Chargily refund waits in the staff refund queue. See money.md and pricing.md.
 <!-- src: backend/monolith/apps/finance/services.py ensure_posting_deposit_order/_publish_request_after_deposit, finance/jobs.py, finance/models.py -->
@@ -77,13 +77,13 @@ A request is listed to travelers only while its deadline is in the future, it is
 - At the deadline of an open request with no deal, the "Deadline check and refund" background job (`deposit_expiry_refund`) tells the sender once per deadline: "No traveler by your deadline. Extend it, or get a full refund." (`parcel_deadline_passed`, with `auto_refund_at`). The request stays the sender's to decide for 7 days (`EXPIRED_REQUEST_CHOICE_WINDOW`, fixed in code). Travelers cannot match it in the meantime because its deadline has passed.
 - Extend: the sender sets a new deadline (and pickup window if needed) through the usual parcel update. The request is open again at the same paid price; pending proposals made on the old dates are withdrawn and the deadline check moves to the new deadline.
 - Full refund: the sender cancels; the posting payment is refunded in full, fee included (the usual cancel path: card refunds automatic, dinar refunds in the staff queue).
-- With no choice after 7 days, the job marks the request `expired`, refunds the posting payment in full automatically (refund reason `deposit_expiry`, shown "Request expired unmatched") and ends its unpaid Boost.
+- After 7 days without a choice, the job marks the request `expired`, closes any pending Boost and refunds all remaining posting and Boost payments including fees (reason `deposit_expiry`, shown "Request expired unmatched").
 - A request that found a traveler is not expired; its posting payment is credited, not refunded. The deal carries the posting price exactly, so nothing is left over today.
 <!-- src: backend/monolith/apps/discovery/listings.py, finance/services.py _publish_request_after_deposit, finance/jobs.py handle_deposit_expiry_refund, parcels/services.py update_delivery_request -->
 
 ## Can the sender cancel a parcel request?
 - Only the sender, only while `open` or `awaiting_deposit`, and only if the request has no live deal (an unpaid deal that expired or was cancelled does not block it: its posting payment credit was handed back, so the posting payment is refunded in full).
-- Pending proposals on it are withdrawn and the negotiations cancelled. The posting payment (if paid) is refunded in full, Wassla's fee included, and the order cancelled. Any unpaid Boost ends. On an open request this is also the full refund the sender chooses when the deadline has passed.
+- The sender can cancel an unmatched request for a full refund, including after a missed deadline. The server withdraws pending proposals, closes unpaid checkouts and returns all remaining posting and Boost payments with fees.
 - Errors: "Only the sender can cancel." (403); "A request with a Deal must use the Deal cancellation workflow." (409); "Cannot cancel a parcel in status '<status>'." (409).
 <!-- src: backend/monolith/apps/parcels/services.py -->
 
@@ -126,7 +126,7 @@ A traveler tells a sender that one of the traveler's journeys could carry that r
 ## What happens when an offer is accepted?
 - Only the other party may accept. The server rechecks compatibility, capacity (weight, volume, parcel count on every leg), that the request is still open, and that the traveler can be paid in the currency the sender paid in (`payment_currency_not_accepted`).
 - If a Boost is included, the acceptor must confirm the total; if it changed they get `offer_economics_changed` and must review again.
-- A deal is created with the frozen terms: the fixed reward and fee from the posting payment, plus any Boost. The balance order is credited with the posting payment. Without a Boost the balance is fully covered and the deal moves to `funded` at once. With a Boost, only the Boost and its commission remain to pay and the deal waits `payment_required`; space on the traveler's legs is reserved for the payment grace period (seeded 3600 seconds = 1 hour, stored setting `reservation.payment_grace_seconds`, shown read-only in Settings; no console form).
+- Acceptance freezes the fixed reward and fee plus paid Boosts and their fees. These payments normally cover the total and the deal becomes `funded` immediately. A shortfall, for instance from a staff refund, reserves space for the payment grace period (seeded 3600 seconds, setting `reservation.payment_grace_seconds`, shown read-only in Settings).
 - Offer becomes `accepted`, negotiation `accepted`, request `matched`. Competing pending offers on the same request are expired.
 - Accepting the same offer again returns the existing deal.
 - Other refusals: `request_already_matched`, `journey_not_active`, `capacity_exceeded`, `incompatible_candidate`, `payout_preference_required` (the traveler has no payout currency yet), `payment_currency_not_accepted` and `payout_profiles_disabled`. Nothing is created or moved on a refusal; the sender can choose another traveler or cancel for a full posting payment refund.
@@ -136,8 +136,8 @@ A traveler tells a sender that one of the traveler's journeys could carry that r
 | Status | Meaning |
 |---|---|
 | `offer_accepted` | Exists in the list but new deals start at `payment_required`. |
-| `payment_required` | Waiting for the sender's payment; space reserved. With the fixed price, only a Boost and its commission can be owed here (or the difference after a staff refund of part of the posting payment). |
-| `funded` | Paid in full. At acceptance when there is no Boost; after the Boost balance otherwise. Waiting for the sender to record the recipient. |
+| `payment_required` | Waiting for the sender to cover a shortfall, such as a previous partial posting refund. Space is reserved. |
+| `funded` | Paid in full and awaiting recipient details. |
 | `pickup_ready` | Recipient recorded; traveler may confirm pickup. |
 | `picked_up` | Pickup code accepted (passes straight on to `in_transit`). |
 | `in_transit` | Traveler carries the parcel; delivery code still locked. |
@@ -155,7 +155,7 @@ Only one active deal can exist per request at a time. For lists the server group
 <!-- src: backend/monolith/apps/deals/models.py, deals/activity.py, deals/lifecycle.py -->
 
 ## What happens if the sender does not pay in time?
-The reservation lasts the payment grace period (seed 1 hour). It applies to a balance left after acceptance (a Boost and its commission). A background job and a sweep then release it: deal `expired`, negotiation `expired`, space freed, the balance order closed, request back to `open` (its posting payment credit is handed back and its unpaid Boost comes back with it). A payment that arrives after this is recorded and refunded; it does not revive the deal.
+The reservation for an unpaid shortfall lasts the payment grace period (seed 1 hour). When the deal expires the space is freed, the balance order closes and the request reopens with its posting and Boost credits restored. A late payment is recorded and refunded.
 Before paying, either party can cancel: the deal becomes `cancelled`, space freed, request back to `open`, free of charge.
 <!-- src: backend/monolith/apps/deals/services.py, finance/jobs.py -->
 

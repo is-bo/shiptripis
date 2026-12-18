@@ -150,6 +150,8 @@ def payment_settlement_payload(order: PaymentOrder) -> dict:
     )
     if order.purpose == PaymentOrder.Purpose.POSTING_DEPOSIT:
         next_step = "await_offers" if settled else "pay_posting_deposit"
+    elif order.purpose == PaymentOrder.Purpose.BOOST:
+        next_step = "await_offers" if settled else "pay_boost"
     else:
         next_step = "await_pickup" if settled else "pay_deal_balance"
     return {

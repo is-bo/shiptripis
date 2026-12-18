@@ -198,7 +198,7 @@ Three outcomes. All amounts are in EUR cents; every cent collected is refunded, 
 <!-- src: backend/monolith/apps/deals/cancellation.py, backend/monolith/apps/trips/schedule_changes.py -->
 
 ## What are the cancellation consequences?
-- Before payment (`payment_required`, which with the fixed price is a Boost balance waiting): free, nothing to refund; the request reopens with its posting payment still paid. New deals start in `payment_required` only when a Boost is owed, otherwise they are funded at acceptance; the current code never puts a deal in `offer_accepted`. A deal left in `offer_accepted` from old data is refused with "This delivery can no longer be cancelled."
+- Before full funding (`payment_required`, for example after a partial posting refund), cancellation releases the reservation. The request reopens with its remaining posting payment and paid Boosts.
 - After funding and before pickup (`funded`, `pickup_ready`): the quote is computed by the server (`GET /api/deals/<id>/cancellation`) and the app only shows it.
   - Traveler cancels: sender refunded in full, no compensation.
   - Sender cancels early (more than 24 hours before the agreed pickup): full refund. The cutoff is a stored business setting, shown read-only as "Sender free-cancellation cutoff" in the Business settings "Lifecycle guardrails" table; default 86,400 seconds (24 hours). Exactly 24 hours before or later counts as late.

@@ -931,7 +931,7 @@ def _current_terms(offer: Offer, request_row: DeliveryRequest) -> DealTermsSnaps
 
     return commitment_terms(
         offer,
-        resolve_committed_boost(boost_intent_eur_cents=request_row.boost_eur_cents),
+        resolve_committed_boost(request_row),
     )
 
 
@@ -1189,9 +1189,7 @@ def _accept_offer_locked(
     from apps.boosts.services import resolve_committed_boost  # noqa: WPS433
     from apps.boosts.models import BoostIntentEvent  # noqa: WPS433
 
-    boost = resolve_committed_boost(
-        boost_intent_eur_cents=request_row.boost_eur_cents,
-    )
+    boost = resolve_committed_boost(request_row)
     terms = commitment_terms(current, boost)
     _confirm_committed_economics(terms, confirmation)
     if needs_traveler_confirmation(current, terms.traveler_total_minor):
@@ -1285,14 +1283,21 @@ def _accept_offer_locked(
     # the payment happens, so an offer negotiated under an older revision still
     # accepts cleanly after a policy change.
     payment_policy = phase3_policy()
-    # The balance is what the sender owes *in total*: the agreed reward, its
-    # commission, and the Boost with its own commission. A Boost has no payment
-    # order of its own, so if it were left out of this number the Traveler
-    # would be promised a bonus nobody was ever charged for.
-    boost_due = boost.amount_eur_cents + boost.platform_fee_eur_cents
+    # Funding can consume the Boost immediately. Record the freeze first.
+    request_row.status = ParcelRequest.Status.MATCHED
+    request_row.save(update_fields=["status", "updated_at"])
+    if boost.reward is not None and boost.amount_eur_cents > 0:
+        from apps.boosts.services import record_boost_transition  # noqa: WPS433
+
+        record_boost_transition(
+            delivery_request=request_row,
+            reason=BoostIntentEvent.Reason.FROZEN_INTO_DEAL,
+            deal_id=deal.pk,
+            actor_id=getattr(actor, "pk", None),
+            commission_rate_bps=boost.commission_rate_bps,
+        )
     create_deal_balance_order(
-        deal=deal,
-        sender_total_eur_cents=int(current.sender_total_minor) + boost_due,
+        deal=deal, sender_total_eur_cents=terms.sender_total_with_boost_minor,
         policy=payment_policy,
     )
     # Durable companion to the reservation sweep: the release obligation exists
@@ -1310,23 +1315,6 @@ def _accept_offer_locked(
     current.save(update_fields=["status", "responded_at", "updated_at"])
     match.status = Match.Status.ACCEPTED
     match.save(update_fields=["status", "updated_at"])
-    request_row.status = ParcelRequest.Status.MATCHED
-    request_row.save(update_fields=["status", "updated_at"])
-    if boost.reward is not None and boost.amount_eur_cents > 0:
-        from apps.boosts.services import record_boost_transition  # noqa: WPS433
-
-        # Recorded after the status flip so the audit row says what the request
-        # actually became. The amount itself does not move: it is the request's
-        # own and it stays there, so an unfunded release returns it to the open
-        # pool intact. What this row records is that it is no longer the
-        # sender's to change.
-        record_boost_transition(
-            delivery_request=request_row,
-            reason=BoostIntentEvent.Reason.FROZEN_INTO_DEAL,
-            deal_id=deal.pk,
-            actor_id=getattr(actor, "pk", None),
-            commission_rate_bps=boost.commission_rate_bps,
-        )
     MatchEvent.objects.create(
         match=match,
         offer=current,
