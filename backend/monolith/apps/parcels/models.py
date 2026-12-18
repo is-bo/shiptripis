@@ -814,3 +814,69 @@ class ParcelMedia(models.Model):
         """Uploaded, but not yet consumed by a request."""
 
         return self.parcel_id is None
+
+
+class ParcelProof(models.Model):
+    """Private product proof, staged before the request exists and attached later.
+
+    Separate from `ParcelMedia`: a proof is evidence for one product line on a
+    request, carries the prompt snapshot it answers, and lives in the proof
+    store. A staged row has no parcel and no line; an attached row has both.
+    """
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="parcel_proofs",
+    )
+    parcel = models.ForeignKey(
+        ParcelRequest,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="product_proofs",
+    )
+    line_index = models.PositiveIntegerField(null=True, blank=True)
+    prompt = models.JSONField(default=dict, blank=True)
+    bucket = models.CharField(max_length=64)
+    object_key = models.CharField(max_length=255, unique=True)
+    mime_type = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        db_table = "parcels_proof"
+        ordering = ["created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(line_index__isnull=True)
+                | models.Q(line_index__gte=0),
+                name="parcels_proof_line_index_nonnegative",
+            ),
+            models.UniqueConstraint(
+                fields=["parcel", "line_index"],
+                condition=models.Q(parcel__isnull=False, line_index__isnull=False),
+                name="parcels_proof_unique_parcel_line",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    (models.Q(parcel__isnull=True) & models.Q(line_index__isnull=True))
+                    | (
+                        models.Q(parcel__isnull=False)
+                        & models.Q(line_index__isnull=False)
+                    )
+                ),
+                name="parcels_proof_stage_coherence",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"proof#{self.pk or 'staged'}"
+
+    def clean(self):
+        super().clean()
+        if not isinstance(self.prompt, dict):
+            raise ValidationError({"prompt": "Prompt must be a JSON object."})
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
