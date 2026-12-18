@@ -47,12 +47,12 @@ class Command(BaseCommand):
             # a caller it was a safety net that had been documented but
             # never hung -- and the one message it protects goes to a
             # recipient with no account and no way to ask again.
-            dispatched = dispatch_due_messages(limit=options["limit"])
-            push_results = consume_fcm_results(limit=options["limit"])
             try:
                 run_staff_alerts()
             except Exception as exc:  # noqa: BLE001 - alerts never stop money jobs
                 self.stderr.write(f"staff alerts failed: {exc!r}")
+            dispatched = dispatch_due_messages(limit=options["limit"])
+            push_results = consume_fcm_results(limit=options["limit"])
             if report.claimed or dispatched or push_results:
                 self.stdout.write(
                     f"claimed={report.claimed} succeeded={report.succeeded} "
