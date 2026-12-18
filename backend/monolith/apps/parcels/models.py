@@ -705,6 +705,25 @@ class DeliveryRequest(ParcelRequest):
                     return label.strip()
         return self.category or ""
 
+    @property
+    def is_envelope(self) -> bool:
+        """Whether the frozen product lines are one documents envelope.
+
+        Read from the immutable snapshots, never the live catalogue or the
+        summary category: an actual-weight child under an envelope root keeps
+        that root's key. Rows with no snapshots (fixtures) fall back to the
+        summary category.
+        """
+        products = self.products
+        if isinstance(products, list) and products:
+            if len(products) != 1 or not isinstance(products[0], dict):
+                return False
+            return (
+                "total_weight_kg" in products[0]
+                and products[0]["total_weight_kg"] is None
+            )
+        return self.category == ParcelRequest.ItemType.DOCUMENTS
+
     def is_ranking_boost_active(self, *, at=None) -> bool:
         at = at or timezone.now()
         return bool(

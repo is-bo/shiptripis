@@ -677,7 +677,7 @@ def candidate_payload(
     # room for" would quote a number nobody entered.
     weight_kg = (
         None
-        if evaluation.delivery_request.category == ParcelRequest.ItemType.DOCUMENTS
+        if evaluation.delivery_request.is_envelope
         else evaluation.delivery_request.actual_weight_kg
     )
     route_difference = public_route_difference(evaluation.compatibility)

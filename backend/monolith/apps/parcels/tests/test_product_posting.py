@@ -32,7 +32,10 @@ from apps.parcels.models import (
     ParcelRequest,
 )
 from apps.parcels.products import declare_products, validate_product_facts
-from apps.parcels.services import effective_weight_kg as real_effective_weight_kg
+from apps.parcels.services import (
+    effective_weight_kg as real_effective_weight_kg,
+    parcel_size_class,
+)
 
 from .test_fp_posting import CREATE_URL, _PostingFixtures
 
@@ -373,6 +376,81 @@ class ProductPostingTests(_PostingFixtures, TestCase):
         line_errors = missing.data["products"][0]
         assert line_errors["quantity"][0].code == "required"
         assert line_errors["total_weight_kg"][0].code == "required"
+
+    def test_envelope_flag_is_frozen_from_products_and_spares_no_queries(self, _publish):
+        documents = ParcelCategory.objects.get(key="documents")
+        assert documents.weight_mode == ParcelCategory.WeightMode.ENVELOPE
+        ParcelCategory.objects.create(
+            key="books",
+            parent=documents,
+            label_en="Books",
+            label_fr="Livres",
+            label_ar="كتب",
+            weight_mode=ParcelCategory.WeightMode.ACTUAL,
+            sort_order=10,
+        )
+        large = {"length_cm": "50.00", "width_cm": "40.00", "height_cm": "30.00"}
+        child_line = self._line(
+            "documents", subcategory="books", quantity=2, weight="1.25"
+        )
+
+        direct = self._create(
+            products=[self._line("documents", quantity=None, weight=None)],
+            length_cm=None,
+            width_cm=None,
+            height_cm=None,
+        )
+        child = self._create(products=[child_line], **large)
+        mixed = self._create(
+            products=[
+                self._line("documents", quantity=None, weight=None),
+                child_line,
+            ],
+            **large,
+        )
+        assert (direct.status_code, child.status_code, mixed.status_code) == (
+            201,
+            201,
+            201,
+        ), (direct.data, child.data, mixed.data)
+
+        envelope = DeliveryRequest.objects.get(pk=direct.data["id"])
+        actual_child = DeliveryRequest.objects.get(pk=child.data["id"])
+        mixed_parcel = DeliveryRequest.objects.get(pk=mixed.data["id"])
+        # The summary category is the documents root for all three, so only
+        # the mounted products can tell the envelope from the actual lines.
+        assert (
+            envelope.category,
+            actual_child.category,
+            mixed_parcel.category,
+        ) == ("documents", "documents", "documents")
+        assert envelope.is_envelope is True
+        assert parcel_size_class(envelope) == "small"
+        assert actual_child.is_envelope is False
+        assert parcel_size_class(actual_child) == "large"
+        assert mixed_parcel.is_envelope is False
+        assert parcel_size_class(mixed_parcel) == "large"
+
+        # A later catalogue change cannot restate the frozen answer.
+        ParcelCategory.objects.filter(key="documents").update(
+            weight_mode=ParcelCategory.WeightMode.ACTUAL, default_weight_kg=None
+        )
+        ParcelCategory.objects.filter(key="books").update(
+            weight_mode=ParcelCategory.WeightMode.ENVELOPE,
+            default_weight_kg=Decimal("0.50"),
+        )
+        for parcel in (envelope, actual_child, mixed_parcel):
+            parcel.refresh_from_db()
+        with CaptureQueriesContext(connection) as captured:
+            assert envelope.is_envelope is True
+            assert parcel_size_class(envelope) == "small"
+            assert actual_child.is_envelope is False
+            assert parcel_size_class(actual_child) == "large"
+            assert mixed_parcel.is_envelope is False
+            assert parcel_size_class(mixed_parcel) == "large"
+            assert DeliveryRequest(category="documents").is_envelope is True
+            assert DeliveryRequest(category="other").is_envelope is False
+        assert captured.captured_queries == []
 
     def test_declaration_carries_effective_proof_prompts_outside_snapshots(
         self, _publish
