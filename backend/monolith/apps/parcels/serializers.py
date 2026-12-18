@@ -14,12 +14,8 @@ from apps.locations.serializers import (
 )
 
 from . import tracking
-from .models import (
-    CATEGORIES_NEEDING_SIZE,
-    DeliveryRequest,
-    ParcelMedia,
-    ParcelRequest,
-)
+from .models import DeliveryRequest, ParcelMedia, ParcelRequest
+from .products import ProductsField, validate_product_facts
 
 
 class ParcelMediaSerializer(serializers.ModelSerializer):
@@ -77,56 +73,6 @@ def validate_ready_window(ready_start, ready_end, deadline) -> None:
         )
 
 
-def validate_category_facts(category: str | None, attrs: dict) -> None:
-    """The category rules every parcel write shares: create, and the draft quote.
-
-    A documents envelope has no weight or dimensions of its own. Every other
-    category declares a weight, and a box or electronics also declares its
-    size: pricing charges the space it takes, not only its weight. Clothing
-    and Other keep the size optional (all three or none): the app asks whether
-    the item is packed in a box, but the server cannot verify packaging, so it
-    accepts both answers. One helper so the create contract and the draft
-    quote cannot disagree.
-    """
-
-    errors = {}
-    if category == ParcelRequest.ItemType.DOCUMENTS:
-        if attrs.get("actual_weight_kg") is not None:
-            errors["actual_weight_kg"] = serializers.ErrorDetail(
-                "A documents request has no weight.",
-                code="documents_have_no_weight",
-            )
-        for field in ("length_cm", "width_cm", "height_cm"):
-            if attrs.get(field) is not None:
-                errors[field] = serializers.ErrorDetail(
-                    "A documents request has no dimensions.",
-                    code="documents_have_no_dimensions",
-                )
-    else:
-        if attrs.get("actual_weight_kg") is None:
-            errors["actual_weight_kg"] = serializers.ErrorDetail(
-                "This field is required.", code="required"
-            )
-        dimensions = [
-            attrs.get(name) for name in ("length_cm", "width_cm", "height_cm")
-        ]
-        present = [value for value in dimensions if value is not None]
-        if category in CATEGORIES_NEEDING_SIZE and not present:
-            errors["dimensions"] = serializers.ErrorDetail(
-                "A box or electronics needs its size: length, width and height.",
-                code="dimensions_required",
-            )
-        elif present and len(present) != 3:
-            # A partial set is not a volume: pricing and capacity read three
-            # sides or none.
-            errors["dimensions"] = (
-                "Enter length, width and height together, or leave all "
-                "three empty."
-            )
-    if errors:
-        raise serializers.ValidationError(errors)
-
-
 class DeliveryV1CreateSerializer(serializers.Serializer):
     """Canonical geography write contract for every new V1 request.
 
@@ -137,6 +83,7 @@ class DeliveryV1CreateSerializer(serializers.Serializer):
 
     idempotency_key = serializers.CharField(max_length=64, required=False)
     previous: ParcelRequest | None = None
+    product_facts = None
 
     pickup_place_id = serializers.PrimaryKeyRelatedField(
         source="pickup_place",
@@ -166,16 +113,10 @@ class DeliveryV1CreateSerializer(serializers.Serializer):
     ready_window_start = serializers.DateTimeField()
     ready_window_end = serializers.DateTimeField()
     deadline_at = serializers.DateTimeField()
-    #: Required for every physical parcel and refused for documents, which are
-    #: priced and stored with the policy's weight step (see `validate`).
-    actual_weight_kg = serializers.DecimalField(
-        max_digits=6,
-        decimal_places=2,
-        min_value=Decimal("0.01"),
-        max_value=Decimal("100.00"),
-        required=False,
-        allow_null=True,
-    )
+    #: Required product lines. Each line's totals cover all its units; weight
+    #: and declared value are summed once by the server, never sent by the
+    #: client. Documents-only lines carry no weight and keep the policy step.
+    products = ProductsField()
     # Optional since Phase 8F-B. A sender who has not measured the box must
     # still be able to post; weight is the required physical fact. Supplying
     # one measurement without the other two is still refused, because pricing
@@ -204,10 +145,6 @@ class DeliveryV1CreateSerializer(serializers.Serializer):
         required=False,
         allow_null=True,
     )
-    declared_value_eur_cents = serializers.IntegerField(
-        min_value=0,
-        max_value=100_000_000,
-    )
     title = serializers.CharField(max_length=160, trim_whitespace=True)
     #: Optional for every category (owner decision, 2026-12-02); the app no
     #: longer asks for it. The title is the "What's inside?" line and
@@ -219,7 +156,6 @@ class DeliveryV1CreateSerializer(serializers.Serializer):
         allow_blank=True,
         default="",
     )
-    category = serializers.ChoiceField(choices=ParcelRequest.ItemType.choices)
     handling_notes = serializers.CharField(
         max_length=2000,
         required=False,
@@ -315,7 +251,7 @@ class DeliveryV1CreateSerializer(serializers.Serializer):
             attrs["deadline_at"],
         )
 
-        validate_category_facts(attrs["category"], attrs)
+        self.product_facts = validate_product_facts(attrs["products"], attrs)
 
         # The staged photo must be this sender's, and must not already belong
         # to a request. Both checks are the server's, not the client's: the
@@ -438,6 +374,7 @@ class ParcelRequestSerializer(serializers.ModelSerializer):
     total_offered_reward_eur_cents = serializers.SerializerMethodField()
     title = serializers.SerializerMethodField()
     category = serializers.SerializerMethodField()
+    products = serializers.SerializerMethodField()
     handling_notes = serializers.SerializerMethodField()
     fragile = serializers.SerializerMethodField()
     description_is_accurate = serializers.SerializerMethodField()
@@ -476,6 +413,7 @@ class ParcelRequestSerializer(serializers.ModelSerializer):
             "total_offered_reward_eur_cents",
             "title",
             "category",
+            "products",
             "handling_notes",
             "fragile",
             "description_is_accurate",
@@ -496,6 +434,7 @@ class ParcelRequestSerializer(serializers.ModelSerializer):
         viewer_id = getattr(getattr(request, "user", None), "id", None)
         if viewer_id is None or viewer_id != instance.sender_id:
             data.pop("tracking_number", None)
+            data.pop("products", None)
         return data
 
     def get_tracking_number(self, obj: ParcelRequest) -> str:
@@ -647,6 +586,9 @@ class ParcelRequestSerializer(serializers.ModelSerializer):
 
     def get_category(self, obj: ParcelRequest) -> str | None:
         return self._delivery_value(obj, "category")
+
+    def get_products(self, obj: ParcelRequest) -> list | None:
+        return self._delivery_value(obj, "products")
 
     def get_handling_notes(self, obj: ParcelRequest) -> str | None:
         return self._delivery_value(obj, "handling_notes")

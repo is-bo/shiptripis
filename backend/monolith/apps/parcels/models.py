@@ -1,6 +1,7 @@
 """Parcels schema.
 
 Per ARCHITECTURE.md §11:
+- `ParcelCategory` — the admin-editable category catalogue (one level deep).
 - `ParcelRequest` — base row via Django multi-table inheritance.
 - `DeliveryRequest(ParcelRequest)` — sender ships an item they already own.
 - `ParcelMedia` — photos referencing object storage (bucket + object_key).
@@ -16,15 +17,137 @@ the request opens (FP); `awaiting_deposit` is that full posting payment.
 
 from __future__ import annotations
 
+import re
+from copy import deepcopy
 from decimal import Decimal
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.utils import timezone
 
 from . import tracking
+
+
+category_key_validator = RegexValidator(
+    regex=r"^[a-z0-9_]+$",
+    message="Use lowercase letters, digits and underscores only.",
+)
+
+
+class ParcelCategory(models.Model):
+    """An admin-editable category option, globally keyed and one level deep.
+
+    The key is the stable identifier the parcel rows and product snapshots
+    carry. A root without children is selectable itself; a root with children
+    is only a grouping. `apps.parcels.catalogue` decides what a destination
+    may select.
+    """
+
+    key = models.CharField(
+        max_length=32,
+        unique=True,
+        validators=[category_key_validator],
+    )
+    parent = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="children",
+    )
+    active = models.BooleanField(default=True)
+    label_en = models.CharField(max_length=120)
+    label_fr = models.CharField(max_length=120)
+    label_ar = models.CharField(max_length=120)
+    icon = models.CharField(max_length=64, blank=True, default="")
+    sort_order = models.IntegerField(default=0)
+    #: Uppercase ISO 3166-1 alpha-2 codes this category may not be delivered to.
+    blocked_destination_countries = models.JSONField(default=list, blank=True)
+    requires_approval = models.BooleanField(default=False)
+
+    class Meta:
+        db_table = "parcels_category"
+        ordering = ["sort_order", "key"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(key__regex=r"^[a-z0-9_]+$"),
+                name="parcels_category_key_format",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(parent__isnull=True)
+                | ~models.Q(parent=models.F("id")),
+                name="parcels_category_parent_not_self",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.key
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        stored = None
+        if self.pk is not None:
+            stored = (
+                ParcelCategory.objects.filter(pk=self.pk)
+                .values("key", "parent_id")
+                .first()
+            )
+        if stored is not None:
+            if self.key != stored["key"]:
+                errors["key"] = "A category key cannot change after creation."
+            if self.parent_id != stored["parent_id"]:
+                errors["parent"] = "A category's parent cannot change after creation."
+        for field in ("label_en", "label_fr", "label_ar"):
+            if not str(getattr(self, field, "") or "").strip():
+                errors[field] = "This label is required."
+        blocked = self.blocked_destination_countries
+        if not isinstance(blocked, list):
+            errors["blocked_destination_countries"] = (
+                "Blocked destination countries must be a list of ISO codes."
+            )
+        else:
+            seen = set()
+            for code in blocked:
+                if not isinstance(code, str) or not re.fullmatch(r"[A-Z]{2}", code):
+                    errors["blocked_destination_countries"] = (
+                        "Use uppercase ISO 3166-1 alpha-2 country codes."
+                    )
+                    break
+                if code in seen:
+                    errors["blocked_destination_countries"] = (
+                        "List each blocked destination country once."
+                    )
+                    break
+                seen.add(code)
+        if self.parent_id is not None:
+            if self.pk is not None and self.parent_id == self.pk:
+                errors.setdefault("parent", "A category cannot be its own parent.")
+            else:
+                parent_of_parent = (
+                    ParcelCategory.objects.filter(pk=self.parent_id)
+                    .values_list("parent_id", flat=True)
+                    .first()
+                )
+                if parent_of_parent is not None:
+                    errors.setdefault(
+                        "parent", "A parent must itself be a top-level category."
+                    )
+                elif (
+                    self.pk is not None
+                    and ParcelCategory.objects.filter(parent_id=self.pk).exists()
+                ):
+                    errors.setdefault(
+                        "parent", "A category with children cannot have a parent."
+                    )
+        if errors:
+            raise ValidationError(errors)
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
 
 
 class ParcelRequest(models.Model):
@@ -47,6 +170,9 @@ class ParcelRequest(models.Model):
         CANCELLED = "cancelled", "Cancelled"
         EXPIRED = "expired", "Expired"
 
+    #: Constants kept for modules that still read them (journeys' refused
+    #: categories, the size rules). Parcel categories are dynamic keys from
+    #: `ParcelCategory`, so neither field below carries these choices anymore.
     class ItemType(models.TextChoices):
         DOCUMENTS = "documents", "Documents"
         SMALL_BOX = "small_box", "Box"
@@ -65,9 +191,7 @@ class ParcelRequest(models.Model):
     client_operation_pricing = models.JSONField(null=True, editable=False)
     kind = models.CharField(max_length=12, choices=Kind.choices, db_index=True)
 
-    item_type = models.CharField(
-        max_length=16, choices=ItemType.choices, default=ItemType.OTHER
-    )
+    item_type = models.CharField(max_length=32, default=ItemType.OTHER)
     description = models.TextField(blank=True, default="", max_length=2000)
 
     deadline_at = models.DateTimeField(
@@ -164,14 +288,6 @@ class ParcelRequest(models.Model):
             )
 
 
-#: A box and electronics are volumetric by nature: the sender must give their
-#: size so pricing charges the space they take, not only their weight. The
-#: posting contract enforces it (one rule in `parcels.serializers`).
-CATEGORIES_NEEDING_SIZE = frozenset(
-    {ParcelRequest.ItemType.SMALL_BOX, ParcelRequest.ItemType.ELECTRONICS}
-)
-
-
 class DeliveryRequest(ParcelRequest):
     """Sender already owns the item; offers a base amount, traveler keeps 75%.
 
@@ -265,12 +381,10 @@ class DeliveryRequest(ParcelRequest):
         ),
     )
     title = models.CharField(max_length=160, blank=True, default="")
-    category = models.CharField(
-        max_length=32,
-        choices=ParcelRequest.ItemType.choices,
-        blank=True,
-        default="",
-    )
+    category = models.CharField(max_length=32, blank=True, default="")
+    #: Immutable declaration snapshots (one JSON object per product), locked
+    #: at posting from the catalogue option through `apps.parcels.catalogue`.
+    products = models.JSONField(default=list, blank=True)
     handling_notes = models.TextField(blank=True, default="", max_length=2000)
     fragile = models.BooleanField(default=False)
     #: J2 Boost: extra reward the sender is willing to add to this request, in
@@ -454,12 +568,56 @@ class DeliveryRequest(ParcelRequest):
             and self.ready_window_end > self.deadline_at
         ):
             errors["deadline_at"] = "Deadline must not precede the ready-window end."
+        if not isinstance(self.products, list):
+            errors["products"] = "Products must be a list of declaration snapshots."
+        elif any(not isinstance(item, dict) for item in self.products):
+            errors["products"] = "Each product snapshot must be a JSON object."
         if errors:
             raise ValidationError(errors)
 
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        instance = super().from_db(db, field_names, values)
+        if "products" in instance.__dict__:
+            instance._stored_products = deepcopy(instance.products)
+        return instance
+
+    def _refuse_products_change(self) -> None:
+        if "products" not in self.__dict__:
+            # Deferred and never assigned: nothing can have changed.
+            return
+        stored = getattr(self, "_stored_products", None)
+        if stored is None:
+            stored = (
+                DeliveryRequest.objects.filter(pk=self.pk)
+                .values_list("products", flat=True)
+                .first()
+            )
+        if stored is not None and stored != self.products:
+            raise ValidationError(
+                {"products": "Product declarations cannot change after posting."}
+            )
+
     def save(self, *args, **kwargs):
+        if not self._state.adding:
+            self._refuse_products_change()
         self.full_clean()
-        return super().save(*args, **kwargs)
+        result = super().save(*args, **kwargs)
+        self._stored_products = deepcopy(self.products)
+        return result
+
+    def get_category_display(self) -> str:
+        """The English label frozen in the product snapshot; never a query."""
+        for item in self.products or ():
+            if (
+                isinstance(item, dict)
+                and item.get("category") == self.category
+                and isinstance(item.get("category_labels"), dict)
+            ):
+                label = item["category_labels"].get("en")
+                if isinstance(label, str) and label.strip():
+                    return label.strip()
+        return self.category or ""
 
     def is_ranking_boost_active(self, *, at=None) -> bool:
         at = at or timezone.now()

@@ -11,7 +11,7 @@ from apps.locations.models import Location, Place, SeaCrossing
 from apps.locations.serializers import PublicLocationSerializer
 from apps.matching.find_travelers import name_seen_by
 from apps.matching.public_contract import distance_band
-from apps.parcels.models import ParcelRequest
+from apps.parcels.catalogue import category_tree
 from apps.routing.geometry import GeoPoint
 from apps.routing.providers import RouteProviderError, get_route_provider
 
@@ -267,10 +267,9 @@ class JourneyRouteWriteSerializer(serializers.Serializer):
         many=True, required=False, default=list, max_length=21
     )
     refused_categories = serializers.ListField(
-        child=serializers.ChoiceField(choices=ParcelRequest.ItemType.choices),
+        child=serializers.CharField(max_length=32),
         required=False,
         default=list,
-        max_length=len(ParcelRequest.ItemType.choices),
     )
     accepts_fragile = serializers.BooleanField(required=False, default=True)
     # T2. The routes the trip refuses and its biggest accepted parcel, part of
@@ -286,11 +285,21 @@ class JourneyRouteWriteSerializer(serializers.Serializer):
     )
 
     def validate_refused_categories(self, value: list[str]) -> list[str]:
-        if len(set(value)) == len(ParcelRequest.ItemType.choices):
+        unique = sorted(set(value))
+        if not unique:
+            return unique
+        # One read of the active catalogue roots; child keys are not roots.
+        active_roots = {root.key for root, _ in category_tree()}
+        unknown = sorted(set(unique) - active_roots)
+        if unknown:
+            raise serializers.ValidationError(
+                f"Unknown category: {', '.join(unknown)}."
+            )
+        if active_roots.issubset(unique):
             raise serializers.ValidationError(
                 "A journey must accept at least one kind of item."
             )
-        return sorted(set(value))
+        return unique
 
     @staticmethod
     def _matching_place_id(place: Place) -> int | None:

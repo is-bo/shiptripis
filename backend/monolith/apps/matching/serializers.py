@@ -211,6 +211,7 @@ class _MatchParcelMini(serializers.Serializer):
     kind = serializers.CharField()
     title = serializers.SerializerMethodField()
     category = serializers.SerializerMethodField()
+    products = serializers.SerializerMethodField()
     fragile = serializers.SerializerMethodField()
     handling_notes = serializers.SerializerMethodField()
     actual_weight_kg = serializers.SerializerMethodField()
@@ -254,6 +255,24 @@ class _MatchParcelMini(serializers.Serializer):
         """The ItemType value; the app shows it instead of a documents weight."""
 
         return parcel_category(self._delivery(obj))
+
+    def get_products(self, obj) -> list[dict]:
+        """Allowlisted product lines; declared values never reach a party."""
+
+        delivery = self._delivery(obj)
+        products = getattr(delivery, "products", None)
+        if not isinstance(products, list):
+            return []
+        return [
+            {
+                "category": product.get("category"),
+                "subcategory": product.get("subcategory"),
+                "quantity": product.get("quantity"),
+                "total_weight_kg": product.get("total_weight_kg"),
+            }
+            for product in products
+            if isinstance(product, dict)
+        ]
 
     def get_origin(self, obj) -> dict:
         from apps.locations.serializers import PublicLocationSerializer

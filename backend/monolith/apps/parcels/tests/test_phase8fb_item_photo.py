@@ -73,6 +73,25 @@ def _auth(user: User) -> APIClient:
     return client
 
 
+def _product_line(
+    category: str,
+    *,
+    subcategory: str | None = None,
+    weight: str | None = "2.50",
+    value_eur_cents: int = 12_500,
+) -> dict:
+    line = {
+        "category": category,
+        "quantity": 1,
+        "total_value_eur_cents": value_eur_cents,
+    }
+    if subcategory is not None:
+        line["subcategory"] = subcategory
+    if weight is not None:
+        line["total_weight_kg"] = weight
+    return line
+
+
 class _PhotoTestBase(APITestCase):
     """A sender, two canonical places, and a stubbed object store.
 
@@ -137,14 +156,12 @@ class _PhotoTestBase(APITestCase):
             "ready_window_start": (now + timedelta(days=1)).isoformat(),
             "ready_window_end": (now + timedelta(days=1, hours=2)).isoformat(),
             "deadline_at": (now + timedelta(days=3)).isoformat(),
-            "actual_weight_kg": "2.50",
+            "products": [_product_line("electronics", subcategory="phones")],
             "length_cm": "30.00",
             "width_cm": "20.00",
             "height_cm": "15.00",
-            "declared_value_eur_cents": 12_500,
             "title": "Documents for Algiers",
             "description": "A sealed folder of personal documents.",
-            "category": "small_box",
             "handling_notes": "",
             "fragile": False,
             "description_is_accurate": True,
@@ -475,10 +492,14 @@ class RequiredItemPhotoTests(_PhotoTestBase):
 @patch("apps.parcels.views.redis_bus.publish_after_commit")
 class OptionalDimensionsTests(_PhotoTestBase):
     def test_all_three_empty_is_accepted_for_clothing_and_other(self, _publish):
-        for category in ("clothing", "other"):
+        lines = {
+            "clothing": _product_line("clothing", subcategory="clothes"),
+            "other": _product_line("other"),
+        }
+        for category, line in lines.items():
             with self.subTest(category=category):
                 response = self.create(
-                    category=category,
+                    products=[line],
                     length_cm=None,
                     width_cm=None,
                     height_cm=None,
@@ -492,7 +513,10 @@ class OptionalDimensionsTests(_PhotoTestBase):
 
     def test_explicit_nulls_are_accepted_for_clothing(self, _publish):
         response = self.create(
-            category="clothing", length_cm=None, width_cm=None, height_cm=None
+            products=[_product_line("clothing", subcategory="clothes")],
+            length_cm=None,
+            width_cm=None,
+            height_cm=None,
         )
         assert response.status_code == 201, response.data
 
@@ -515,17 +539,46 @@ class OptionalDimensionsTests(_PhotoTestBase):
         assert DeliveryRequest.objects.count() == 0
 
     def test_weight_is_still_required(self, _publish):
-        response = self.create(actual_weight_kg=_ABSENT)
+        response = self.create(
+            products=[
+                _product_line("electronics", subcategory="phones", weight=None)
+            ]
+        )
 
         assert response.status_code == 400
-        assert "actual_weight_kg" in response.data
+        assert (
+            response.data["products"][0]["total_weight_kg"][0].code == "required"
+        )
         assert DeliveryRequest.objects.count() == 0
 
     def test_weight_bounds_are_unchanged(self, _publish):
-        assert self.create(actual_weight_kg="0.00").status_code == 400
-        assert self.create(actual_weight_kg="100.01").status_code == 400
+        light = self.create(
+            products=[
+                _product_line("electronics", subcategory="phones", weight="0.00")
+            ]
+        )
+        assert light.status_code == 400
+        assert "total_weight_kg" in light.data["products"][0]
+        heavy = self.create(
+            products=[
+                _product_line(
+                    "electronics", subcategory="phones", weight="100.01"
+                )
+            ]
+        )
+        assert heavy.status_code == 400
+        assert "total_weight_kg" in heavy.data["products"][0]
         # The server prices the heaviest allowed parcel itself.
-        assert self.create(actual_weight_kg="100.00").status_code == 201
+        assert (
+            self.create(
+                products=[
+                    _product_line(
+                        "electronics", subcategory="phones", weight="100.00"
+                    )
+                ]
+            ).status_code
+            == 201
+        )
 
     def test_the_model_refuses_a_partial_set_too(self, _publish):
         """The API is not the only writer, so the rule lives on the row.
@@ -537,7 +590,10 @@ class OptionalDimensionsTests(_PhotoTestBase):
         from django.core.exceptions import ValidationError
 
         response = self.create(
-            category="other", length_cm=None, width_cm=None, height_cm=None
+            products=[_product_line("other")],
+            length_cm=None,
+            width_cm=None,
+            height_cm=None,
         )
         parcel = DeliveryRequest.objects.get()
         assert response.status_code == 201
