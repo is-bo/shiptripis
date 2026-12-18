@@ -185,7 +185,7 @@ Related files: admin-console.md, money.md, trips-and-matching.md, deliveries.md,
 - Staff see "Email verified" or "Email not verified" on the person page.
 
 ## What if a user forgets the password?
-- They enter their email. The answer is always "accepted" (202) even for unknown emails.
+- Only members can reset a password in the app. A staff address gets the same answer as an unknown address (202) and receives no reset email. Once someone joins staff, the app refuses even a code issued earlier.
 - A 6-digit code is emailed, valid 15 minutes, 5 tries. Asking for a code and using it share a limit of 5 per hour per network address and 5 per hour per email address. Only the newest code counts.
 - With the code and a new password (same rules as sign-up) the password changes, every other signed-in session ends (refresh tokens revoked, phones stop getting notifications), and the email counts as confirmed, because the code went to it. A security email "password reset completed" is sent. Wrong or used code: "Invalid code." and nothing changes. A sign-in already open keeps working for at most 5 minutes (the access token's life, `JWT_ACCESS_TTL_SECONDS`).
 - Google-only and Apple-only accounts have no password; they can set one this way.

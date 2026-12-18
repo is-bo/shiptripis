@@ -136,6 +136,7 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | Review A6 | Apply the member no-show window to staff | Claude | | merged | `codex/enforce-staff-no-show-window` | #197 | `1c4b074d` | `docs/PHASE_FINAL_STAFF_NO_SHOW_WINDOW.md` |
 | Review A8 | Merge the mobile design system with Bold Text intact | Claude | | merged | `ui/wassla-design-system` | #190 | `df1dcd88` | `docs/PHASE_FINAL_TYPOGRAPHY_WEIGHTS.md` |
 | Review A9 | Release payout holds from the Stripe payout page and keep stuck payouts visible | Claude | | merged | `codex/review-followups` | #199 | `ebe8a137` | `docs/PHASE_REVIEW_A9_HOLDS_AND_NO_SHOW_NOTE.md` |
+| Member reset | Exclude staff from public password reset | Astra | | in_review | `codex/member-reset` | #226 | | `docs/PHASE_MEMBER_PASSWORD_RESET.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
@@ -218,6 +219,16 @@ cards; L6B is parked, so nothing is owed. L5A's note that route changes must cal
 
 One block per package, written by that package's agent in its pull request. Keep each block short and
 factual. Use exactly these headings.
+
+### Member password reset (2026-12-18)
+
+- Contract as built — staff addresses follow the unknown-address path at both reset endpoints.
+  [Phase record](PHASE_MEMBER_PASSWORD_RESET.md).
+- Left for a later package — staff self-service recovery in the console.
+- Switches added and their defaults — none.
+- Deviations from the plan — separate defensive change in PR #226 into `codex/wassla-next`.
+- Tests — six new cases cover staff requests, promotion, pending email and extra email proof.
+- Known limits — a message already sent cannot be recalled. The app refuses its code for staff.
 
 ### Mobile design system (2026-12-13)
 
