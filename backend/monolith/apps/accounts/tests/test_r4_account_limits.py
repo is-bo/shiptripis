@@ -239,6 +239,8 @@ class AccountLimitsTests(APITestCase):
         row, primary = PasswordResetCode.issue(user)
         assert confirm(email, primary).data["code"] == "email_challenge_required"
         proof = self.mailbox_code("reset")
+        # Let the resend cooldown lapse so it cannot mask a second email.
+        EmailChallenge.objects.update(sent_at=timezone.now() - timedelta(minutes=2))
         # Promotion must invalidate both proofs even if the session epoch has not moved.
         User.objects.filter(pk=user.pk).update(is_staff=True)
         with self.assertRaises(SecretUnavailable):
