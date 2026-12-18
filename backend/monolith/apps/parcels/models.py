@@ -68,6 +68,43 @@ class ParcelCategory(models.Model):
     #: None on a child inherits its root; roots normalise None to False in `clean`.
     requires_approval = models.BooleanField(null=True, blank=True, default=None)
 
+    class WeightMode(models.TextChoices):
+        #: A child inherits its root; a root resolves inherit to actual.
+        INHERIT = "inherit", "Inherit"
+        ACTUAL = "actual", "Actual weight"
+        ENVELOPE = "envelope", "Envelope"
+
+    class ProofMode(models.TextChoices):
+        #: A child inherits its root; a root resolves inherit to off.
+        INHERIT = "inherit", "Inherit"
+        OFF = "off", "Off"
+        REQUIRED = "required", "Required"
+
+    weight_mode = models.CharField(
+        max_length=16,
+        choices=WeightMode.choices,
+        default=WeightMode.INHERIT,
+    )
+    #: Only allowed on a row whose own weight_mode is envelope.
+    default_weight_kg = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[
+            MinValueValidator(Decimal("0.01")),
+            MaxValueValidator(Decimal("100.00")),
+        ],
+    )
+    proof_mode = models.CharField(
+        max_length=16,
+        choices=ProofMode.choices,
+        default=ProofMode.INHERIT,
+    )
+    proof_prompt_en = models.CharField(max_length=240, blank=True, default="")
+    proof_prompt_fr = models.CharField(max_length=240, blank=True, default="")
+    proof_prompt_ar = models.CharField(max_length=240, blank=True, default="")
+
     class Meta:
         db_table = "parcels_category"
         ordering = ["sort_order", "key"]
@@ -145,6 +182,28 @@ class ParcelCategory(models.Model):
                     errors.setdefault(
                         "parent", "A category with children cannot have a parent."
                     )
+        prompts = {}
+        for lang in ("en", "fr", "ar"):
+            field = f"proof_prompt_{lang}"
+            prompts[field] = str(getattr(self, field, "") or "").strip()
+            setattr(self, field, prompts[field])
+        if self.proof_mode == self.ProofMode.REQUIRED:
+            for field, value in prompts.items():
+                if not value:
+                    errors[field] = "A proof prompt is required in all three languages."
+        else:
+            for field, value in prompts.items():
+                if value:
+                    errors[field] = (
+                        "A proof prompt is only allowed when proof is required."
+                    )
+        if (
+            self.default_weight_kg is not None
+            and self.weight_mode != self.WeightMode.ENVELOPE
+        ):
+            errors["default_weight_kg"] = (
+                "A default weight is only allowed with the envelope weight mode."
+            )
         if errors:
             raise ValidationError(errors)
 
