@@ -495,7 +495,7 @@ ORDINARY_CONTEXT = {
 @pytest.mark.django_db
 @pytest.mark.parametrize(
     "kind",
-    sorted(set(OutboundMessage.Kind.values) - set(outbox._SECRET_PROVIDER_KINDS)),
+    sorted(set(OutboundMessage.Kind.values) - set(outbox._DIRECT_PROVIDER_KINDS)),
 )
 def test_every_ordinary_kind_travels_the_stream_in_the_go_sender_contract(kind):
     """The Go service's Sender.net sender reads exactly this payload
@@ -523,3 +523,72 @@ def test_every_ordinary_kind_travels_the_stream_in_the_go_sender_contract(kind):
     assert payload["to"] == RECIPIENT and payload["kind"] == kind
     assert payload["subject"] and payload["body"] and payload["html"]
     assert payload["event_id"] == fields["event_id"]
+
+
+def test_staff_alert_is_a_direct_kind_without_a_secret():
+    assert OutboundMessage.Kind.STAFF_ALERT not in outbox._SECRET_PROVIDER_KINDS
+    assert set(outbox._DIRECT_PROVIDER_KINDS) == set(SECRET_KINDS) | {
+        OutboundMessage.Kind.STAFF_ALERT
+    }
+
+
+@pytest.mark.django_db
+def test_staff_alert_goes_direct_without_a_secret():
+    from apps.admin_panel.models import StaffAlertSetting
+    from apps.admin_panel.permissions import AdminRole, assign_admin_roles
+
+    staff = _user("staff.sender@example.invalid")
+    staff.is_staff = True
+    staff.save(update_fields=["is_staff"])
+    assign_admin_roles(staff, [AdminRole.SUPER_ADMIN])
+    StaffAlertSetting.objects.create(
+        user=staff, mode=StaffAlertSetting.Mode.IMMEDIATE_DAILY
+    )
+    message = outbox.enqueue_message(
+        kind=OutboundMessage.Kind.STAFF_ALERT,
+        key="egs:staff:direct",
+        to_email=staff.email,
+        recipient_user_id=staff.pk,
+        context={
+            "immediate": True,
+            "summary": False,
+            "items": [
+                {
+                    "title": "Open disputes",
+                    "count": 1,
+                    "waiting_since": "2026-12-14T06:00:00+00:00",
+                }
+            ],
+        },
+    )
+    with (
+        override_settings(
+            TRANSACTIONAL_EMAIL_ENABLED=True,
+            FRONTEND_BASE_URL="https://wassla.example",
+            **SENDER_SETTINGS,
+        ),
+        mock.patch.object(outbox, "_xadd_email") as stream,
+        api() as post,
+    ):
+        assert outbox.dispatch_message(message_id=message.pk) == "dispatched"
+    stream.assert_not_called()
+    post.assert_called_once()
+    payload = post.call_args.kwargs["json"]
+    assert payload["to"] == {"email": staff.email}
+    assert payload["from"] == {"email": "contact@wassla.eu", "name": "Wassla"}
+    assert "headers" not in payload
+    assert payload["subject"] == "Wassla: work needs you now"
+    assert "Open disputes" in payload["text"] and "Open disputes" in payload["html"]
+    assert "These queues have work waiting." in payload["text"]
+    assert "https://wassla.example/admin/" in payload["html"]
+
+    message.refresh_from_db()
+    assert message.secret_ref == ""
+    assert message.status == OutboundMessage.Status.DISPATCHED
+    assert message.last_error == ""
+    with (
+        override_settings(TRANSACTIONAL_EMAIL_ENABLED=True, **SENDER_SETTINGS),
+        api() as again,
+    ):
+        assert outbox.dispatch_message(message_id=message.pk) == "already_dispatched"
+    again.assert_not_called()

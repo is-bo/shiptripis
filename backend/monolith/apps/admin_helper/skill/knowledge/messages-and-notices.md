@@ -152,11 +152,13 @@ Every email is tied to a durable record (visible in Django admin "Outbound messa
 | Payout update | traveler | payout becomes eligible, needs payout setup, is processing, sent, paid, needs attention, or the bank returned it |
 | Delivery cancelled | sender and traveler | deal cancelled (reason: by sender, traveler, admin, or declined new times) |
 | Leave a review | sender and traveler | at delivery confirmation (review window opens) |
+| Wassla: work needs you now / Wassla: your daily work summary | staff who can open the console | New work, urgent work or the 09:00 Algeria time summary, depending on their choice. Emails show queue names, counts and waiting times with a private `/admin/` link. |
 
 - Not used by any code path today (templates exist but nothing arms them): "Payment needed for your Wassla delivery", "Your Wassla payment is processing", "Wassla payment confirmed" for account owners, and "More information is needed for your Wassla case" (evidence request). Do not promise these emails.
 - Offers, chat, route alerts and similar marketplace events are NOT emailed; they are bell/push only.
+- Staff choose Off, Urgent only, Urgent and a daily summary, or New work immediately and a daily summary on the console overview. Super Admins start with immediate emails and a daily summary. Other staff start with urgent emails and a daily summary. Each immediate email groups cases new since the previous worker check. Staff work emails exclude the operator's own cases, failed staff alerts and the jobs that send those alerts. The sender checks the recipient's permissions again before delivery.
 - Emails are plain, branded layout with code box, fact rows (tracking number, payment reference, amount in EUR, dispute reference).
-<!-- src: backend/monolith/apps/notifications/outbox.py (subjects), models.py; finance/payout_reconciliation.py (NOTIFIABLE_CODES); callers in accounts/views.py, admin_panel/services.py, handover/services.py, finance/*.py, disputes/services.py, deals/cancellation.py -->
+<!-- src: backend/monolith/apps/notifications/outbox.py (subjects), models.py; finance/payout_reconciliation.py (NOTIFIABLE_CODES); callers in accounts/views.py, admin_panel/services.py, handover/services.py, finance/*.py, disputes/services.py, deals/cancellation.py, admin_panel/staff_alerts.py, admin_panel/worklist.py -->
 
 ## How does the recipient get the delivery code by email?
 - The recipient (the person named by the sender after funding) does not need an account. Their email comes from the recipient details the sender entered ("The delivery code is sent here. Make sure it's right.").

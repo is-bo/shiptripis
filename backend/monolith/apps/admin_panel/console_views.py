@@ -688,7 +688,7 @@ def overview_context(request) -> dict:
     return {
         "title": "What needs attention",
         "alert_modes": StaffAlertSetting.Mode.choices,
-        "alert_mode": alert_setting.mode if alert_setting else StaffAlertSetting.Mode.URGENT_DAILY,
+        "alert_mode": alert_setting.mode if alert_setting else StaffAlertSetting.default_mode(request.user),
         "media_backlog": has_admin_permission(request.user, "view_settings")
         and cache.get(MEDIA_BACKLOG_KEY, False),
         "attention": attention,
@@ -720,7 +720,13 @@ def staff_alerts(request):
     if mode not in StaffAlertSetting.Mode.values:
         messages.error(request, "Choose one of the email options. Nothing was changed.")
     else:
-        StaffAlertSetting.objects.update_or_create(user=request.user, defaults={"mode": mode})
+        with transaction.atomic():
+            setting, _ = StaffAlertSetting.objects.select_for_update().get_or_create(user=request.user)
+            if setting.mode != mode:
+                setting.mode = mode
+                setting.notified = {}
+                setting.last_checked_at = None
+                setting.save(update_fields=("mode", "notified", "last_checked_at"))
         messages.success(request, "Your work emails are saved.")
     return redirect(f"{reverse('admin_console:overview')}#st-work-emails")
 

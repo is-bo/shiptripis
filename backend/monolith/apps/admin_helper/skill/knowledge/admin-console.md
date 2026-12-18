@@ -117,17 +117,25 @@ Items are shown only if the staff member can open the page the item links to. Ra
 | Open disputes | Disputes open, awaiting evidence or under review | Always Urgent |
 | Problems to look at | Problem reports in state Escalated | Always Urgent |
 | Reported reviews | Reviews with an open report | Today; Urgent after 72 hours |
+| Reported chat messages | Messages with an open report | Today, then Urgent after 24 hours |
+| Reported listings | Profiles, trips or requests with an open report | Today, then Urgent after 24 hours |
+| Account deletion requests | Open requests for account deletion | Today, then Urgent after 24 hours |
 | Payout methods awaiting approval | DZD payout methods waiting for review | Today; Urgent after 48 hours |
 | Payout identity checks assigned to you | Open checks assigned to this person | Today; Urgent after 48 hours |
 | Payments needing finance review | Payment attempts needing attention (unapplied captures, amount or currency anomalies) | Always Urgent |
 | Refunds requiring operator action | Refunds needing manual action, pending or processing | Always Urgent |
 | Payouts requiring action | Failed payouts, plus eligible manual payouts | Today; Urgent after 24 hours |
+| Unresolved payout operations | Payouts awaiting confirmation of a provider operation | Today, then Urgent after 30 minutes |
 | Failed transactional email | Email messages with status failed | Today (never urgent) |
 | Background jobs needing attention | Failed, unresolved jobs | Always Urgent |
 | Changes waiting for your confirmation | AI helper changes prepared for this admin | Today (never urgent; they expire) |
 | Provider configuration warnings | Providers shown in red (enabled without valid configuration) | Always Urgent |
 The Overview also shows provider status (for those with view_provider_health), the 6 latest audit rows (view_audit_log) and the AI helper card.
 <!-- src: backend/monolith/apps/admin_panel/worklist.py -->
+
+## How can I get an email as soon as an ID or ticket needs review?
+On Overview, under Work emails, choose **New work immediately, and a daily summary**. This is the default for Super Admins. The worker checks all queues you can open on each pass, normally every 30 seconds. The Urgent thresholds above still apply to the dashboard and to the two Urgent email options. The daily summary covers work still waiting at 09:00 Algeria time. Choose Off to stop work emails.
+<!-- src: backend/monolith/apps/admin_panel/staff_alerts.py, backend/monolith/templates/admin/console/overview.html -->
 
 ## How does search and filtering work in the console lists?
 - Each list has a search box (max 200 characters) and a state filter. Lists show 50 rows per page.

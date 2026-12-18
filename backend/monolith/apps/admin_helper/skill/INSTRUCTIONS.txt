@@ -468,16 +468,23 @@ Items are shown only if the staff member can open the page the item links to. Ra
 | Open disputes | Disputes open, awaiting evidence or under review | Always Urgent |
 | Problems to look at | Problem reports in state Escalated | Always Urgent |
 | Reported reviews | Reviews with an open report | Today; Urgent after 72 hours |
+| Reported chat messages | Messages with an open report | Today, then Urgent after 24 hours |
+| Reported listings | Profiles, trips or requests with an open report | Today, then Urgent after 24 hours |
+| Account deletion requests | Open requests for account deletion | Today, then Urgent after 24 hours |
 | Payout methods awaiting approval | DZD payout methods waiting for review | Today; Urgent after 48 hours |
 | Payout identity checks assigned to you | Open checks assigned to this person | Today; Urgent after 48 hours |
 | Payments needing finance review | Payment attempts needing attention (unapplied captures, amount or currency anomalies) | Always Urgent |
 | Refunds requiring operator action | Refunds needing manual action, pending or processing | Always Urgent |
 | Payouts requiring action | Failed payouts, plus eligible manual payouts | Today; Urgent after 24 hours |
+| Unresolved payout operations | Payouts awaiting confirmation of a provider operation | Today, then Urgent after 30 minutes |
 | Failed transactional email | Email messages with status failed | Today (never urgent) |
 | Background jobs needing attention | Failed, unresolved jobs | Always Urgent |
 | Changes waiting for your confirmation | AI helper changes prepared for this admin | Today (never urgent; they expire) |
 | Provider configuration warnings | Providers shown in red (enabled without valid configuration) | Always Urgent |
 The Overview also shows provider status (for those with view_provider_health), the 6 latest audit rows (view_audit_log) and the AI helper card.
+
+## How can I get an email as soon as an ID or ticket needs review?
+On Overview, under Work emails, choose **New work immediately, and a daily summary**. This is the default for Super Admins. The worker checks all queues you can open on each pass, normally every 30 seconds. The Urgent thresholds above still apply to the dashboard and to the two Urgent email options. The daily summary covers work still waiting at 09:00 Algeria time. Choose Off to stop work emails.
 
 ## How does search and filtering work in the console lists?
 - Each list has a search box (max 200 characters) and a state filter. Lists show 50 rows per page.
@@ -1594,9 +1601,11 @@ Every email is tied to a durable record (visible in Django admin "Outbound messa
 | Payout update | traveler | payout becomes eligible, needs payout setup, is processing, sent, paid, needs attention, or the bank returned it |
 | Delivery cancelled | sender and traveler | deal cancelled (reason: by sender, traveler, admin, or declined new times) |
 | Leave a review | sender and traveler | at delivery confirmation (review window opens) |
+| Wassla: work needs you now / Wassla: your daily work summary | staff who can open the console | New work, urgent work or the 09:00 Algeria time summary, depending on their choice. Emails show queue names, counts and waiting times with a private `/admin/` link. |
 
 - Not used by any code path today (templates exist but nothing arms them): "Payment needed for your Wassla delivery", "Your Wassla payment is processing", "Wassla payment confirmed" for account owners, and "More information is needed for your Wassla case" (evidence request). Do not promise these emails.
 - Offers, chat, route alerts and similar marketplace events are NOT emailed; they are bell/push only.
+- Staff choose Off, Urgent only, Urgent and a daily summary, or New work immediately and a daily summary on the console overview. Super Admins start with immediate emails and a daily summary. Other staff start with urgent emails and a daily summary. Each immediate email groups cases new since the previous worker check. Staff work emails exclude the operator's own cases, failed staff alerts and the jobs that send those alerts. The sender checks the recipient's permissions again before delivery.
 - Emails are plain, branded layout with code box, fact rows (tracking number, payment reference, amount in EUR, dispute reference).
 
 ## How does the recipient get the delivery code by email?

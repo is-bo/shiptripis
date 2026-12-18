@@ -71,7 +71,8 @@
     <div class="st-card-head">
       <div><p class="st-eyebrow">Email</p><h2 id="st-work-emails-title">Work emails to {{ request.user.email }}</h2></div>
     </div>
-    <p>Urgent work is emailed within minutes, at most once every 30 minutes. The daily summary lists everything waiting at 9:00, Algeria time, on days with work waiting. The emails name queues and counts only.</p>
+    <p>Immediate emails group new work, including ID checks and tickets, on the next worker pass (normally within 30 seconds). Urgent emails wait for the urgency threshold and arrive at most once every 30 minutes.</p>
+    <p>The daily summary lists work still waiting at 9:00, Algeria time. Emails show only queue names, counts and waiting times.</p>
     <form method="post" action="{% url 'admin_console:staff-alerts' %}" class="st-split-actions">{% csrf_token %}
       <div class="st-field">
         <label for="st-work-emails-mode">Email me</label>

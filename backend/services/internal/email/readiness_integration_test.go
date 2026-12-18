@@ -201,6 +201,32 @@ func TestPostgresRejectsProtectionReminderThatExpiredInRedis(t *testing.T) {
 	}
 }
 
+func TestPostgresDjangoOwnedKindsAreNeverSentOnTheStream(t *testing.T) {
+	pool := emailDatabase(t)
+	for _, kind := range []string{"email_verification", "password_reset", "admin_invitation", "recipient_delivery_code", "staff_alert"} {
+		t.Run(kind, func(t *testing.T) {
+			p := guardedObligation(t, pool)
+			p.Kind = kind
+			if _, err := pool.Exec(context.Background(), "UPDATE notification_outbound_message SET kind=$2 WHERE transport_event_id=$1", p.EventID, kind); err != nil {
+				t.Fatal(err)
+			}
+			store := guardStore(t, pool, DeliveryPolicy{RateLimitPerMinute: 60})
+			ack, err := store.Deliver(context.Background(), p, func() error {
+				t.Errorf("%s was sent on the stream", kind)
+				return nil
+			})
+			if !ack || err != nil {
+				t.Fatalf("%s: %v %v", kind, ack, err)
+			}
+			var status string
+			pool.QueryRow(context.Background(), "SELECT status FROM notification_outbound_message WHERE transport_event_id=$1", p.EventID).Scan(&status)
+			if status != "pending" {
+				t.Fatalf("%s status = %s, want pending", kind, status)
+			}
+		})
+	}
+}
+
 type pacedSender struct{ sender EmailSender }
 
 func (s pacedSender) Send(ctx context.Context, p EmailPayload) error {

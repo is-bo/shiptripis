@@ -38,6 +38,7 @@ from django.db.models import (
     Q,
     QuerySet,
     Subquery,
+    TextField,
     Value,
 )
 from django.db.models.functions import Cast, Coalesce, Concat, Now
@@ -522,13 +523,133 @@ QUEUES: tuple[_Queue, ...] = (
     ),
 )
 _BY_CODE = {queue.code: queue for queue in QUEUES}
+_BY_TITLE = {queue.title: queue for queue in QUEUES}
 CODES = tuple(_BY_CODE)
+
+#: The lookups of rows about the admin's own account (S6): alert emails never
+#: ask staff to decide a case about themselves.
+_OWN_CASE_LOOKUPS: dict[str, tuple[str, ...]] = {
+    "id_checks": ("user",),
+    "tickets": ("leg__journey__traveler",),
+    "disputes": ("deal__sender", "deal__traveler"),
+    "problems": ("deal__sender", "deal__traveler"),
+    "reviews": ("rater", "ratee"),
+    "chat_reports": ("message__sender",),
+    "listing_reports": ("subject",),
+    "deletion_requests": ("user",),
+    "payout_methods": ("traveler",),
+    "payout_identity": ("traveler",),
+    "payments": ("payer", "order__owner", "order__deal__traveler"),
+    "refunds": ("attempt__payer", "order__owner", "order__deal__traveler"),
+    "payouts": ("traveler", "deal__sender"),
+    "unresolved_payouts": ("traveler", "deal__sender"),
+    "email": ("recipient_user",),
+}
 
 
 def visible(queue: _Queue, admin) -> bool:
     """The admin may open the item's console page, so they see the item."""
 
     return any(has_admin_permission(admin, code) for code in queue.permission)
+
+
+def _without_own_cases(queryset: QuerySet, code: str, admin) -> QuerySet:
+    for lookup in _OWN_CASE_LOOKUPS.get(code, ()):
+        queryset = queryset.filter(
+            ~Q(**{lookup: admin}) | Q(**{f"{lookup}__isnull": True})
+        )
+    return queryset
+
+
+def _alert_rows(
+    queue: _Queue, admin, provider_rows
+) -> list[tuple[str, datetime | None]]:
+    """One queue's active alert cases as ``(identifier, waiting_since)``.
+
+    One query per queue, selecting only identifiers and waiting dates. Own
+    cases, the alert system's own failed staff alert mail and the outbound jobs
+    that reference those messages stay out so an email never loops back into
+    another email; other failed outbound jobs stay in.
+    """
+
+    if queue.code == "providers":
+        return [
+            (str(row["name"]), None)
+            for row in provider_rows
+            if row.get("tone") == "bad"
+        ]
+    if queue.code == "chat_reports":
+        queryset = _without_own_cases(
+            ChatMessageReport.objects.filter(status=ChatMessageReport.Status.OPEN),
+            queue.code,
+            admin,
+        )
+        rows = (
+            queryset.order_by()
+            .values("message_id")
+            .annotate(waiting_since=Min("created_at"))
+            .values_list("message_id", "waiting_since")
+        )
+        return [(str(identity), since) for identity, since in rows]
+    if queue.code == "listing_reports":
+        queryset = _without_own_cases(
+            ListingReport.objects.filter(status=ListingReport.Status.OPEN),
+            queue.code,
+            admin,
+        )
+        rows = (
+            queryset.order_by()
+            .values("kind", "target_id")
+            .annotate(waiting_since=Min("created_at"))
+            .values_list("kind", "target_id", "waiting_since")
+        )
+        return [
+            (f"{kind}:{target}", since) for kind, target, since in rows
+        ]
+    queryset = queue.rows(admin)
+    if queue.code == "email":
+        queryset = queryset.exclude(kind=OutboundMessage.Kind.STAFF_ALERT)
+    elif queue.code == "jobs":
+        staff_alert_mail = OutboundMessage.objects.annotate(
+            identity_text=Cast("pk", TextField())
+        ).filter(
+            kind=OutboundMessage.Kind.STAFF_ALERT,
+            identity_text=Cast(OuterRef("payload__message_id"), TextField()),
+        )
+        queryset = queryset.exclude(
+            Exists(staff_alert_mail),
+            kind=ScheduledJob.Kind.OUTBOUND_MESSAGE,
+        )
+    queryset = _without_own_cases(queryset, queue.code, admin)
+    field = "current_version_id" if queue.code == "payout_methods" else "pk"
+    rows = queryset.order_by().values_list(field, "waiting_since")
+    return [(str(identity), since) for identity, since in rows]
+
+
+def alert_cases(
+    admin, *, provider_rows=None
+) -> dict[str, list[tuple[str, datetime | None]]]:
+    """Active alert cases per visible queue, by identifier and waiting date.
+
+    The dashboard and helper keep using ``work_items``; staff alert emails use
+    this narrower read so a pass costs one identifier-only query per visible
+    queue.
+    """
+
+    cases: dict[str, list[tuple[str, datetime | None]]] = {}
+    for queue in QUEUES:
+        if not visible(queue, admin):
+            continue
+        if queue.code == "providers":
+            provider_rows = _providers(queue, provider_rows)
+        cases[queue.code] = _alert_rows(queue, admin, provider_rows or ())
+    return cases
+
+
+def _alert_measure(queue: _Queue, admin, provider_rows) -> tuple[int, datetime | None]:
+    rows = _alert_rows(queue, admin, provider_rows)
+    dates = [since for _identity, since in rows if since is not None]
+    return len(rows), min(dates) if dates else None
 
 
 def _measure(queue: _Queue, admin, provider_rows) -> tuple[int, datetime | None]:
@@ -540,9 +661,7 @@ def _measure(queue: _Queue, admin, provider_rows) -> tuple[int, datetime | None]
     return totals["count"], totals["oldest"]
 
 
-def _item(queue: _Queue, admin, provider_rows, now: datetime) -> WorkItem:
-    count, oldest = _measure(queue, admin, provider_rows)
-    count = int(count or 0)
+def _work_item(queue: _Queue, count: int, oldest: datetime | None, now: datetime) -> WorkItem:
     return WorkItem(
         code=queue.code,
         permission=queue.permission,
@@ -558,6 +677,11 @@ def _item(queue: _Queue, admin, provider_rows, now: datetime) -> WorkItem:
     )
 
 
+def _item(queue: _Queue, admin, provider_rows, now: datetime) -> WorkItem:
+    count, oldest = _measure(queue, admin, provider_rows)
+    return _work_item(queue, int(count or 0), oldest, now)
+
+
 def _providers(queue: _Queue, provider_rows):
     if queue.code != "providers" or provider_rows is not None:
         return provider_rows or ()
@@ -566,12 +690,15 @@ def _providers(queue: _Queue, provider_rows):
     return _provider_rows()
 
 
-def work_items(admin, *, provider_rows=None, now: datetime | None = None) -> list[WorkItem]:
+def work_items(
+    admin, *, provider_rows=None, now: datetime | None = None, for_alerts: bool = False
+) -> list[WorkItem]:
     """The admin's work list: raised items in order, then the clear ones.
 
     ``provider_rows`` are the console's provider readiness rows; pass them when
     the caller already built them, otherwise they are built here for an admin
-    who may see them.
+    who may see them. ``for_alerts`` counts only the alert cases
+    (``alert_cases``) without changing the console's own list.
     """
 
     now = now or timezone.now()
@@ -581,7 +708,12 @@ def work_items(admin, *, provider_rows=None, now: datetime | None = None) -> lis
             continue
         if queue.code == "providers":
             provider_rows = _providers(queue, provider_rows)
-        items.append((position, _item(queue, admin, provider_rows or (), now)))
+        if for_alerts:
+            count, oldest = _alert_measure(queue, admin, provider_rows or ())
+            item = _work_item(queue, int(count or 0), oldest, now)
+        else:
+            item = _item(queue, admin, provider_rows or (), now)
+        items.append((position, item))
 
     def order(entry):
         position, item = entry
@@ -616,6 +748,10 @@ def sees_providers(admin) -> bool:
 
 def queue_definition(code: str) -> _Queue | None:
     return _BY_CODE.get(code)
+
+
+def queue_by_title(title: str) -> _Queue | None:
+    return _BY_TITLE.get(title)
 
 
 def rows(code: str, admin) -> QuerySet:
