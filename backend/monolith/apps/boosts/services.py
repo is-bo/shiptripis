@@ -17,7 +17,13 @@ from django.utils import timezone
 from apps.core import channels, redis_bus
 from apps.core.financial_locks import lock_request_graph
 from apps.core.phase4_policy import Phase4Policy, phase4_policy
-from apps.finance.models import CREDITABLE_POSTING_STATUSES, PaymentAttempt, PaymentOrder
+from apps.finance.models import (
+    CREDITABLE_POSTING_STATUSES,
+    HELD_PAYMENT,
+    LIVE_CHECKOUT,
+    PaymentAttempt,
+    PaymentOrder,
+)
 from apps.finance.payout_snapshots import source_matches
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 
@@ -249,6 +255,20 @@ def _posting_source(request):
     return source
 
 
+def _check_other_attempts(attempts, *, include_live: bool = False) -> None:
+    if attempts.filter(HELD_PAYMENT).exists():
+        raise BoostError(
+            "A payment for this boost is under review.", code="payment_under_review"
+        )
+    in_flight = Q(status=PaymentAttempt.Status.PROCESSING)
+    if include_live:
+        in_flight |= LIVE_CHECKOUT
+    if attempts.filter(in_flight).exists():
+        raise BoostError(
+            "A boost checkout is still in progress.", code="checkout_in_progress"
+        )
+
+
 @transaction.atomic
 def set_boost_intent(
     *, delivery_request_id: int, actor_id: int, amount_eur_cents: int,
@@ -274,6 +294,7 @@ def set_boost_intent(
     if pending and pending.terms_snapshot["boost_eur_cents"] == amount:
         return boost_state(delivery_request=request, viewer_id=actor_id)
     if pending:
+        _check_other_attempts(pending.attempts)
         close_pending_boost(request)
 
     before = calculate_boost_reward(amount_eur_cents=previous, policy=policy)
@@ -318,6 +339,11 @@ def boost_payment_source(order, request, *, incoming=None):
         )
     ):
         raise BoostError("This boost payment is no longer usable.", code="boost_request_not_active")
+    others = PaymentAttempt.objects.filter(
+        order__delivery_request_id=request.pk,
+        order__purpose=PaymentOrder.Purpose.BOOST,
+    ).exclude(order_id=order.pk)
+    _check_other_attempts(others, include_live=True)
     return source
 
 
@@ -502,7 +528,12 @@ def recompute_request_boost(
     intent = int(delivery_request.boost_eur_cents or 0)
     deadline = delivery_request.deadline_at
     weight = 0
-    if intent > 0 and deadline is not None and deadline > at:
+    if (
+        intent > 0
+        and deadline is not None
+        and deadline > at
+        and delivery_request.status == ParcelRequest.Status.OPEN
+    ):
         if policy is None:
             try:
                 policy = phase4_policy()
@@ -548,7 +579,15 @@ def boost_state(*, delivery_request: DeliveryRequest, viewer_id: int) -> dict:
         ).as_dict()
         policy_payload = boost_policy_payload(policy)
 
-    pending = pending_boost(delivery_request) if is_owner and editable_status else None
+    can_edit = bool(
+        is_owner
+        and editable_status
+        and deadline is not None
+        and deadline > at
+        and policy is not None
+        and policy.boost.enabled
+    )
+    pending = pending_boost(delivery_request) if can_edit else None
     payment = None
     if pending:
         terms = pending.terms_snapshot
@@ -574,14 +613,7 @@ def boost_state(*, delivery_request: DeliveryRequest, viewer_id: int) -> dict:
         "boost_eur_cents": amount,
         "economics": economics,
         "policy": policy_payload,
-        "can_edit": bool(
-            is_owner
-            and editable_status
-            and deadline is not None
-            and deadline > at
-            and policy is not None
-            and policy.boost.enabled
-        ),
+        "can_edit": can_edit,
         # Boost has no timer. It lasts exactly as long as the request can still
         # be matched, which is what this instant is.
         "eligible_until": deadline,

@@ -13,7 +13,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.boosts.models import BoostIntentEvent
-from apps.boosts.services import boost_state, set_boost_intent
+from apps.boosts.services import BoostError, boost_state, set_boost_intent
 from apps.core.tests.business_settings_seed import seed_business_settings
 from apps.deals.cancellation import cancel_funded_deal
 from apps.finance import ledger
@@ -106,12 +106,24 @@ class PrepaidBoostTests(TestCase):
         with patch("apps.boosts.services._signal_open_offer_economics") as signal:
             reconcile_attempt(attempt_id=attempt.pk, outcome="processing")
             assert not self.state()["ranking_boost_active"]
+            with pytest.raises(BoostError) as refused:
+                set_boost_intent(
+                    delivery_request_id=self.request.pk, actor_id=self.sender.pk, amount_eur_cents=700,
+                )
+            assert refused.value.code == "checkout_in_progress"
+            assert self.state()["pending_payment"]["boost_eur_cents"] == 500
             assert reconcile_attempt(
                 attempt_id=attempt.pk, outcome="succeeded",
                 provider_currency="EUR", provider_amount_minor=624,
             ) == "amount_mismatch"
             assert PaymentAttempt.objects.filter(HELD_PAYMENT, pk=attempt.pk).exists()
             assert not self.state()["ranking_boost_active"]
+            with pytest.raises(BoostError) as refused:
+                set_boost_intent(
+                    delivery_request_id=self.request.pk, actor_id=self.sender.pk, amount_eur_cents=700,
+                )
+            assert refused.value.code == "payment_under_review"
+            assert self.state()["pending_payment"]["boost_eur_cents"] == 500
             signal.assert_not_called()
             assert reconcile_test_capture(attempt) == "applied"
             reconcile_test_capture(attempt)
@@ -148,6 +160,7 @@ class PrepaidBoostTests(TestCase):
         DeliveryRequest.objects.filter(pk=self.request.pk).update(
             deadline_at=at - timedelta(minutes=1),
         )
+        assert self.state()["pending_payment"] is None
         new_deadline = at + timedelta(days=2)
         update_delivery_request(
             request_id=self.request.pk, actor_id=self.sender.pk, changes={"deadline_at": new_deadline},
@@ -173,6 +186,8 @@ class PrepaidBoostTests(TestCase):
         assert self.state()["boost_eur_cents"] == 500
 
     def test_refund_quote_uses_captured_dinars_less_amounts_already_promised(self):
+        from apps.admin_panel.tests.test_l14_exports import export
+
         enable_test_chargily()
         world = build_scenario(prefix="dzd-quote", open_request=False)
         request = world.delivery_request
@@ -189,8 +204,22 @@ class PrepaidBoostTests(TestCase):
         refunds = list(PaymentRefund.objects.exclude(pk=refund.pk))
         assert len(refunds) == 3
         assert quote["refundable_amount_minor"] == sum(r.provider_amount_minor for r in refunds)
+        boost_refunds = [
+            r for r in refunds if r.order.purpose == PaymentOrder.Purpose.BOOST
+        ]
+        assert len(boost_refunds) == 2
+        rows = [
+            row
+            for row in export("transactions")
+            if row["Type"] == "refund" and row["Purpose"] == "boost"
+        ]
+        assert sorted(int(row["Dinar amount"]) for row in rows) == sorted(
+            r.provider_amount_minor for r in boost_refunds
+        )
 
     def test_traveler_cancellation_unwinds_every_credit(self):
+        from apps.admin_panel.tests.test_l14_exports import cents, export
+
         pay_boost(*self.args, 500)
         pay_boost(*self.args, 1200)
         deal = self.world.accept()
@@ -200,8 +229,58 @@ class PrepaidBoostTests(TestCase):
         assert PaymentRefund.objects.filter(status="succeeded").count() == 3
         assert self.world.balance_order().credited_eur_cents == 0
         assert ledger.account_balance(LedgerAccount.SENDER_DEPOSIT) == 0
+        assert ledger.account_balance(LedgerAccount.SENDER_DEPOSIT, user_id=self.sender.pk) == 0
         assert ledger.account_balance(LedgerAccount.PROVIDER_CLEARING) == 0
         assert assert_deal_reconciles(deal.pk)["net"] == 0
+        rows = export("commissions")
+        assert len(rows) == 1
+        row = rows[0]
+        assert cents(row["Refunded to sender"]) == 4000
+        assert cents(row["Fee kept"]) == 0
+
+    def test_tiny_dzd_increase_between_chargily_floor_and_above(self):
+        from django.test import override_settings
+        from apps.finance.services import order_payment_options
+        from apps.finance.tests.test_fp_payout_paths import CHARGILY
+
+        enable_test_chargily()
+        world = build_scenario(prefix="dzd-tiny", open_request=False)
+        request = world.delivery_request
+        pay_posting_in_full(request, provider="chargily", rate=261234567)
+        pay_boost(request.pk, world.sender.pk, 501)
+        order = boost_order(request.pk, world.sender.pk, 502)
+        with override_settings(**CHARGILY):
+            options = order_payment_options(order)
+        assert options.providers == []
+        assert options.refusal == "amount_below_provider_minimum"
+        request.refresh_from_db()
+        state = boost_state(delivery_request=request, viewer_id=world.sender.pk)
+        assert state["boost_eur_cents"] == 501
+        assert state["pending_payment"]["boost_eur_cents"] == 502
+        larger = boost_order(request.pk, world.sender.pk, 3000)
+        with override_settings(**CHARGILY):
+            options = order_payment_options(larger)
+        assert options.refusal is None and options.providers
+        state = pay_boost(request.pk, world.sender.pk, 3000)
+        assert state["boost_eur_cents"] == 3000
+
+    def test_superseded_live_checkout_blocks_new_target_until_final(self):
+        from apps.deals.tests.phase4_factories import enable_mock_rail
+        from apps.finance.services import order_payment_options
+
+        enable_mock_rail()
+        order = boost_order(*self.args, 500)
+        attempt = pending_test_capture(order, provider="stripe")
+        attempt.provider_session_id = "cs_superseded"
+        attempt.save(update_fields=["provider_session_id"])
+        newer = boost_order(*self.args, 900)
+        assert order_payment_options(newer).refusal == "checkout_in_progress"
+        attempt.checkout_final_at = timezone.now()
+        attempt.save(update_fields=["checkout_final_at"])
+        options = order_payment_options(newer)
+        assert options.refusal is None and options.providers
+        assert reconcile_test_capture(attempt) == "unapplied_payment_refunded"
+        assert attempt.refunds.exists()
 
 
 @pytest.mark.django_db(transaction=True)

@@ -206,6 +206,7 @@ def _expire_and_refund(graph, request_row: ParcelRequest) -> str:
     from apps.boosts.services import close_request_boost
 
     # Retire ranking and refund every funded increase.
+    graph.request.status = request_row.status
     close_request_boost(delivery_request=graph.request)
 
     from .services import cancel_order

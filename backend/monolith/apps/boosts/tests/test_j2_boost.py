@@ -442,6 +442,8 @@ class BoostLifetimeTests(TestCase):
             amount_eur_cents=800,
         )
         deal = scenario.accept_with_balance_due()
+        request.refresh_from_db()
+        assert not request.is_ranking_boost_active()
 
         release_pending_deal_reservation(
             deal_id=deal.pk, reason="payment_grace_expired"

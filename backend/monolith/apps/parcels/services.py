@@ -186,6 +186,7 @@ def cancel_delivery_request(
     from apps.boosts.services import close_request_boost  # noqa: WPS433
 
     # End ranking and return all applied captures in this transaction.
+    delivery.status = parcel.status
     close_request_boost(delivery_request=delivery, actor_id=actor_id)
 
     request_orders = tuple(

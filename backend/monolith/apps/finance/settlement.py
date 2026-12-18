@@ -137,7 +137,7 @@ class SettlementResult:
 # --- reading ------------------------------------------------------------------
 
 
-def _applied_cash(order_id: int) -> int:
+def _applied_cash(*order_ids: int) -> int:
     """Captured, applied, not-yet-refunded cash on one order.
 
     `is_unapplied` attempts are excluded: that money is real but was never
@@ -148,7 +148,7 @@ def _applied_cash(order_id: int) -> int:
 
     captured = int(
         PaymentAttempt.objects.filter(
-            order_id=order_id,
+            order_id__in=order_ids,
             status=PaymentAttempt.Status.SUCCEEDED,
             is_unapplied=False,
         ).aggregate(total=Sum("amount_eur_cents"))["total"]
@@ -156,7 +156,7 @@ def _applied_cash(order_id: int) -> int:
     )
     refunded = int(
         PaymentRefund.objects.filter(
-            order_id=order_id,
+            order_id__in=order_ids,
             status__in=(
                 PaymentRefund.Status.PENDING,
                 PaymentRefund.Status.PROCESSING,
@@ -218,7 +218,7 @@ def read_deal_money(deal: Deal) -> DealMoney:
         if balance.credit_source_id is not None:
             deposit_id = balance.credit_source_id
             boost_ids = tuple(balance.terms_snapshot.get("boost_order_ids", ()))
-            deposit_cash = _applied_cash(deposit_id) + sum(_applied_cash(pk) for pk in boost_ids)
+            deposit_cash = _applied_cash(deposit_id, *boost_ids)
     settled_payout = _externally_committed_cents(deal.pk)
     return DealMoney(
         deal_id=deal.pk,
@@ -633,6 +633,9 @@ def _release_deposit_credit_share(
     """
 
     money = plan.money
+    order = PaymentOrder.objects.select_for_update(no_key=True).get(
+        pk=money.balance_order_id
+    )
     suffix = "" if order_id == money.deposit_order_id else f":boost:{order_id}"
     posted = ledger.record_correction(
         key=f"settlement_deposit_release:{settlement_key}{suffix}",
@@ -643,6 +646,7 @@ def _release_deposit_credit_share(
                 amount_eur_cents=amount,
                 order_id=money.balance_order_id,
                 deal_id=money.deal_id,
+                user_id=order.owner_id,
                 note="Deal funds released for deposit refund",
             ),
             ledger.Leg(
@@ -650,6 +654,7 @@ def _release_deposit_credit_share(
                 amount_eur_cents=-amount,
                 order_id=order_id,
                 deal_id=money.deal_id,
+                user_id=order.owner_id,
                 note="Deposit liability restored",
             ),
         ],
@@ -659,9 +664,6 @@ def _release_deposit_credit_share(
         # it again would let the same cents be refunded twice.
         return
 
-    order = PaymentOrder.objects.select_for_update(no_key=True).get(
-        pk=money.balance_order_id
-    )
     order.credited_eur_cents = max(0, int(order.credited_eur_cents) - amount)
     fields = ["credited_eur_cents", "updated_at"]
     if order.credited_eur_cents == 0:
