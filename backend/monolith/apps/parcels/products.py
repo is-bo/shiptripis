@@ -92,6 +92,7 @@ class ProductFacts:
 class ProductDeclaration:
     snapshots: list[dict]
     facts: ProductFacts
+    requires_approval: bool
 
 
 def validate_product_facts(products: list[dict], attrs: dict) -> ProductFacts:
@@ -202,7 +203,9 @@ def declare_products(
 ) -> ProductDeclaration:
     """Validate a declaration against the destination catalogue and freeze it.
 
-    One bulk catalogue read for the whole list; no per-line queries. The
+    A valid line whose root or selected child needs staff approval is kept and
+    flags the whole declaration rather than being refused. One bulk catalogue
+    read for the whole list; no per-line queries. The
     `lock` read takes the chosen branches' catalogue rows for update, so
     posting checks the same rows it snapshots without serializing other
     branches. When the caller already validated the facts, pass them to avoid
@@ -222,6 +225,7 @@ def declare_products(
     }
     line_errors = [{} for _ in products]
     snapshots = []
+    requires_approval = False
     for index, line in enumerate(products):
         root_entry = roots.get(line["category"])
         if root_entry is None:
@@ -233,13 +237,6 @@ def declare_products(
             ]
             continue
         root, children = root_entry
-        if root.requires_approval:
-            line_errors[index]["category"] = [
-                serializers.ErrorDetail(
-                    "This category needs approval before it can be posted.",
-                    code="requires_approval",
-                )
-            ]
         child = None
         if "subcategory" in line:
             child = children.get(line["subcategory"])
@@ -257,15 +254,12 @@ def declare_products(
                     code="required",
                 )
             ]
-        if child is not None and child.requires_approval:
-            line_errors[index]["subcategory"] = [
-                serializers.ErrorDetail(
-                    "This subcategory needs approval before it can be posted.",
-                    code="requires_approval",
-                )
-            ]
         if line_errors[index]:
             continue
+        requires_approval = requires_approval or bool(
+            root.requires_approval
+            or (child is not None and child.requires_approval)
+        )
         snapshots.append(
             {
                 "category": root.key,
@@ -285,4 +279,8 @@ def declare_products(
         )
     if any(line_errors):
         raise serializers.ValidationError({"products": line_errors})
-    return ProductDeclaration(snapshots=snapshots, facts=facts)
+    return ProductDeclaration(
+        snapshots=snapshots,
+        facts=facts,
+        requires_approval=requires_approval,
+    )

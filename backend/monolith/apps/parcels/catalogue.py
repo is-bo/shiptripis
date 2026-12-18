@@ -92,6 +92,7 @@ def _public_node(row: ParcelCategory, children: list[dict]) -> dict:
         "icon": row.icon or None,
         "sort_order": row.sort_order,
         "warning_code": WARNING_CODES.get(row.key),
+        "requires_approval": row.requires_approval,
         "children": children,
     }
 

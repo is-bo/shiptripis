@@ -51,6 +51,7 @@ from apps.discovery.models import ListingReport
 from apps.disputes.models import Dispute
 from apps.finance.models import (
     PaymentAttempt,
+    PaymentOrder,
     PaymentRefund,
     Payout,
     PayoutProviderOperation,
@@ -58,6 +59,7 @@ from apps.finance.models import (
 )
 from apps.finance.operations import payment_attention_queryset
 from apps.notifications.models import OutboundMessage
+from apps.parcels.models import DeliveryRequest
 from apps.ratings.models import Rating, RatingReport
 
 from . import verification_inbox as inbox
@@ -283,6 +285,19 @@ def _helper_changes(admin):
     return _since(waiting_for(admin), F("created_at"))
 
 
+def _parcel_approvals(admin=None):
+    return _since(
+        DeliveryRequest.objects.filter(
+            status=DeliveryRequest.Status.PENDING_APPROVAL,
+            requires_approval=True,
+            payment_orders__purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
+            payment_orders__status=PaymentOrder.Status.PAID,
+            payment_orders__paid_at__isnull=False,
+        ),
+        F("payment_orders__paid_at"),
+    )
+
+
 #: The work list, in the order equal items are shown. Each severity rule is the
 #: whole rule for its item.
 QUEUES: tuple[_Queue, ...] = (
@@ -375,6 +390,18 @@ QUEUES: tuple[_Queue, ...] = (
         severity=Severity(TODAY, urgent_after=timedelta(hours=24)),
         measure=_measure_listing_reports,
         # A count and a link only: reported people's words never reach the helper.
+    ),
+    _Queue(
+        code="parcel_approvals",
+        permission=("manage_requests",),
+        title="Paid parcels awaiting approval",
+        hint="Paid requests whose declared categories need approval before publication.",
+        next_step="Open each paid parcel, read its product declaration and deadline, then approve or reject with a reason.",
+        route="admin_console:requests",
+        query="status=pending_approval",
+        # A paid parcel is waiting to be published: today.
+        severity=Severity(TODAY),
+        rows=_parcel_approvals,
     ),
     _Queue(
         code="deletion_requests",
@@ -536,6 +563,7 @@ _OWN_CASE_LOOKUPS: dict[str, tuple[str, ...]] = {
     "reviews": ("rater", "ratee"),
     "chat_reports": ("message__sender",),
     "listing_reports": ("subject",),
+    "parcel_approvals": ("sender",),
     "deletion_requests": ("user",),
     "payout_methods": ("traveler",),
     "payout_identity": ("traveler",),

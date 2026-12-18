@@ -1455,6 +1455,14 @@ def flight_proof_evidence(request, pk: int):
 
 @capability_required("view_requests")
 def delivery_requests(request):
+    approval_queue = (
+        request.GET.get("status", "").strip()
+        == DeliveryRequest.Status.PENDING_APPROVAL
+    )
+    if approval_queue and not has_admin_permission(request.user, "manage_requests"):
+        raise PermissionDenied(
+            "Paid parcels awaiting approval require manage_requests."
+        )
     queryset = DeliveryRequest.objects.select_related(
         "sender",
         "pickup_place__parent",
@@ -1464,6 +1472,19 @@ def delivery_requests(request):
         "pickup_location",
         "delivery_location",
     ).order_by("-created_at")
+    if approval_queue:
+        from apps.finance.models import PaymentOrder
+
+        queryset = (
+            queryset.filter(
+                requires_approval=True,
+                payment_orders__purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
+                payment_orders__status=PaymentOrder.Status.PAID,
+                payment_orders__paid_at__isnull=False,
+            )
+            .exclude(sender=request.user)
+            .distinct()
+        )
     queryset = _filter_choice(queryset, request)
     queryset = _search(
         queryset,
@@ -1497,14 +1518,31 @@ def delivery_requests(request):
     ]
     return _table(
         request,
-        title="Delivery requests",
-        description="Sender requests in product language, against the canonical route they were posted for.",
+        title=(
+            "Paid parcels awaiting approval"
+            if approval_queue
+            else "Delivery requests"
+        ),
+        description=(
+            "Paid requests whose declared categories need staff approval. "
+            "Requests you posted yourself are left out; another staff member decides them."
+            if approval_queue
+            else "Sender requests in product language, against the canonical route they were posted for."
+        ),
         eyebrow="Marketplace",
         columns=("Tracking number", "Sender", "Route", "State", "Created"),
         rows=rows,
         page_obj=page_obj,
-        empty_title="No delivery requests found",
-        empty_text="There are no requests in this state or search.",
+        empty_title=(
+            "No paid parcels awaiting approval"
+            if approval_queue
+            else "No delivery requests found"
+        ),
+        empty_text=(
+            "No paid request you may decide is waiting for approval."
+            if approval_queue
+            else "There are no requests in this state or search."
+        ),
         filter_choices=tuple(DeliveryRequest.Status.choices),
         search_placeholder="Search tracking number, request or Sender",
     )

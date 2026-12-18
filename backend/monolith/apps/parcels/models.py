@@ -162,6 +162,9 @@ class ParcelRequest(models.Model):
         #: not discoverable and not proposable. Publication is the effect of a
         #: reconciled payment, never a client assertion.
         AWAITING_DEPOSIT = "awaiting_deposit", "Awaiting posting payment"
+        #: The full posting payment is paid, but a category or subcategory on
+        #: the declaration needs staff approval before the request is published.
+        PENDING_APPROVAL = "pending_approval", "Awaiting approval"
         OPEN = "open", "Open"
         MATCHED = "matched", "Matched"
         IN_TRANSIT = "in_transit", "In transit"
@@ -169,6 +172,7 @@ class ParcelRequest(models.Model):
         COMPLETED = "completed", "Completed"
         CANCELLED = "cancelled", "Cancelled"
         EXPIRED = "expired", "Expired"
+        REJECTED = "rejected", "Rejected"
 
     #: Constants kept for modules that still read them (journeys' refused
     #: categories, the size rules). Parcel categories are dynamic keys from
@@ -214,6 +218,9 @@ class ParcelRequest(models.Model):
     status = models.CharField(
         max_length=16, choices=Status.choices, default=Status.OPEN, db_index=True
     )
+    #: Frozen at posting from the product declaration: any valid line's chosen
+    #: category or subcategory needs staff approval before publication.
+    requires_approval = models.BooleanField(default=False, editable=False)
 
     #: The parcel's number for its whole life (spec 16). Drawn when the row is
     #: created, never changed and never reused. Read it through
@@ -250,6 +257,9 @@ class ParcelRequest(models.Model):
     def from_db(cls, db, field_names, values):
         instance = super().from_db(db, field_names, values)
         instance._stored_tracking_number = instance.__dict__.get("tracking_number")
+        instance._stored_requires_approval = instance.__dict__.get(
+            "requires_approval"
+        )
         return instance
 
     def validate_unique(self, exclude=None):
@@ -261,6 +271,7 @@ class ParcelRequest(models.Model):
     def save(self, *args, **kwargs):
         if not self._state.adding:
             self._refuse_tracking_number_change()
+            self._refuse_requires_approval_change()
             return super().save(*args, **kwargs)
         if not tracking.is_valid(self.tracking_number):
             raise ValidationError(
@@ -270,6 +281,27 @@ class ParcelRequest(models.Model):
             self, lambda: super(ParcelRequest, self).save(*args, **kwargs)
         )
         self._stored_tracking_number = self.tracking_number
+        self._stored_requires_approval = self.requires_approval
+
+    def _refuse_requires_approval_change(self) -> None:
+        if "requires_approval" not in self.__dict__:
+            # Deferred and never assigned: nothing can have changed.
+            return
+        stored = getattr(self, "_stored_requires_approval", None)
+        if stored is None:
+            stored = (
+                ParcelRequest.objects.filter(pk=self.pk)
+                .values_list("requires_approval", flat=True)
+                .first()
+            )
+        if stored and not self.requires_approval:
+            raise ValidationError(
+                {
+                    "requires_approval": (
+                        "A parcel's approval requirement cannot change after posting."
+                    )
+                }
+            )
 
     def _refuse_tracking_number_change(self) -> None:
         if "tracking_number" not in self.__dict__:

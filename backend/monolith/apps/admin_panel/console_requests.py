@@ -14,8 +14,11 @@ from django.contrib import messages
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from apps.parcels import tracking
+from apps.parcels.approval import decide_approval
 from apps.parcels.models import DeliveryRequest
 from apps.parcels.moderation import PERMISSION as REQUEST_HIDE_PERMISSION
 from apps.parcels.moderation import RequestModerationError, set_request_hidden
@@ -38,6 +41,18 @@ class RequestVisibilityForm(ConsoleForm):
     )
 
 
+class RequestApprovalForm(ConsoleForm):
+    reason = forms.CharField(
+        max_length=500,
+        label="Reason",
+        widget=forms.Textarea(attrs={"rows": 3}),
+        help_text=(
+            "Required. Recorded in the audit log and kept internal: the sender "
+            "sees only that the request was approved or rejected."
+        ),
+    )
+
+
 def _request_queryset():
     return DeliveryRequest.objects.select_related(
         "sender",
@@ -54,9 +69,16 @@ def _request_queryset():
 def _visibility(request, delivery_request) -> dict:
     hidden = delivery_request.hidden_at is not None
     action = None
-    # Staff never act on their own request; the service refuses it too.
+    # Staff never act on their own request; the service refuses it too. Pending
+    # and rejected requests are not listed for travelers, so hide/show is not
+    # offered on them either.
     if (
-        has_admin_permission(request.user, REQUEST_HIDE_PERMISSION)
+        delivery_request.status
+        not in (
+            DeliveryRequest.Status.PENDING_APPROVAL,
+            DeliveryRequest.Status.REJECTED,
+        )
+        and has_admin_permission(request.user, REQUEST_HIDE_PERMISSION)
         and delivery_request.sender_id != request.user.pk
     ):
         action = {
@@ -69,6 +91,48 @@ def _visibility(request, delivery_request) -> dict:
         "by": delivery_request.hidden_by.email if delivery_request.hidden_by else "—",
         "reason": delivery_request.hidden_reason,
         "action": action,
+    }
+
+
+def _approval(request, delivery_request) -> dict | None:
+    if (
+        delivery_request.status != DeliveryRequest.Status.PENDING_APPROVAL
+        or not delivery_request.requires_approval
+        or delivery_request.sender_id == request.user.pk
+        or not has_admin_permission(request.user, "manage_requests")
+    ):
+        return None
+    products = []
+    for item in delivery_request.products or []:
+        if not isinstance(item, dict):
+            continue
+        labels = item.get("category_labels") or {}
+        sub_labels = item.get("subcategory_labels") or {}
+        products.append(
+            {
+                "category": labels.get("en") or item.get("category") or "—",
+                "subcategory": (
+                    (sub_labels.get("en") or item.get("subcategory"))
+                    if item.get("subcategory")
+                    else ""
+                ),
+                "quantity": item.get("quantity"),
+                "total_weight_kg": item.get("total_weight_kg"),
+                "total_value_eur_cents": item.get("total_value_eur_cents"),
+            }
+        )
+    expired = (
+        delivery_request.deadline_at is not None
+        and delivery_request.deadline_at <= timezone.now()
+    )
+    return {
+        "products": products,
+        "expired": expired,
+        "deadline_at": delivery_request.deadline_at,
+        "form": RequestApprovalForm(),
+        "action": reverse(
+            "admin_console:request-approval", args=(delivery_request.pk,)
+        ),
     }
 
 
@@ -88,8 +152,50 @@ def request_detail(request, pk: int):
             "route": request_route(delivery_request),
             "route_nodes": request_route_nodes(delivery_request),
             "visibility": _visibility(request, delivery_request),
+            "approval": _approval(request, delivery_request),
         },
     )
+
+
+@require_POST
+def request_approval(request, pk: int):
+    """`manage_requests` only, POST only; `decide_approval` re-checks the rules."""
+
+    from .console_views import _operation_error
+
+    delivery_request = get_object_or_404(_request_queryset(), pk=pk)
+    back = reverse("admin_console:request-detail", args=(delivery_request.pk,))
+    decision = request.POST.get("decision", "")
+    form = RequestApprovalForm(request.POST)
+    if decision not in ("approve", "reject"):
+        messages.error(request, "Choose approve or reject.")
+        return redirect(back)
+    if not form.is_valid():
+        messages.error(
+            request,
+            " ".join(
+                str(error) for errors in form.errors.values() for error in errors
+            ),
+        )
+        return redirect(back)
+    approving = decision == "approve"
+    try:
+        decide_approval(
+            actor=request.user,
+            request_id=delivery_request.pk,
+            approve=approving,
+            reason=form.cleaned_data["reason"],
+        )
+    except RequestModerationError as exc:
+        _operation_error(request, "Deciding the parcel approval", exc)
+    else:
+        messages.success(
+            request,
+            "The request is approved and published to matching."
+            if approving
+            else "The request is rejected and the posting payment is refunded in full.",
+        )
+    return redirect(back)
 
 
 def request_visibility(request, pk: int, action: str):

@@ -647,18 +647,87 @@ def posting_payment_economics(delivery_request: DeliveryRequest) -> dict:
     return economics
 
 
+def _arm_deadline_job(request_row: ParcelRequest, *, deadline) -> None:
+    """Arm the request's expiry choice job once, whichever status follows."""
+
+    if deadline is None:
+        return
+    schedule_job(
+        kind=ScheduledJob.Kind.DEPOSIT_EXPIRY_REFUND,
+        key=f"deposit_expiry_refund:request:{request_row.pk}",
+        run_at=deadline,
+        payload={"delivery_request_id": request_row.pk},
+    )
+
+
+def publish_paid_request(request: ParcelRequest) -> bool:
+    """Open a fully paid request, alert travelers and announce it once.
+
+    Called by the ordinary capture path for an unflagged request and by an
+    approval decision for a flagged request. A request still pending approval,
+    already moved on, or rejected is never published.
+    """
+
+    if request.status == ParcelRequest.Status.AWAITING_DEPOSIT:
+        if request.requires_approval:
+            return False
+    elif request.status == ParcelRequest.Status.PENDING_APPROVAL:
+        if not request.requires_approval:
+            return False
+    else:
+        return False
+    base = getattr(request, "parcelrequest_ptr", request)
+    order = (
+        PaymentOrder.objects.filter(
+            delivery_request_id=base.pk,
+            purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
+        )
+        .exclude(status=PaymentOrder.Status.CANCELLED)
+        .order_by("-pk")
+        .first()
+    )
+    if (
+        order is None
+        or order.status != PaymentOrder.Status.PAID
+        or order.outstanding_eur_cents != 0
+    ):
+        return False
+    base.status = ParcelRequest.Status.OPEN
+    base.save(update_fields=["status", "updated_at"])
+    if request is not base:
+        request.status = ParcelRequest.Status.OPEN
+    from apps.discovery.alerts import schedule_route_alerts
+
+    schedule_route_alerts(request_id=base.pk)
+    _publish(
+        channels.PARCEL_CREATED,
+        {
+            "parcel_id": base.pk,
+            "sender_id": base.sender_id,
+            "status": ParcelRequest.Status.OPEN,
+            "reason": "posting_deposit_paid",
+        },
+        targets=[base.sender_id],
+    )
+    return True
+
+
 def _publish_request_after_deposit(order: PaymentOrder, *, at: datetime) -> None:
-    """Move a paid request from awaiting_deposit to open, once.
+    """After a paid posting payment: arm expiry, then publish or await approval.
 
     Publication is the *effect* of a paid posting payment, never a client
-    assertion. The deadline job is armed in the same transaction, so a request
-    can never become publicly discoverable without its expiry obligation (the
-    sender's extend-or-refund choice, then the automatic full refund) also
-    existing in the database.
+    assertion. The deadline job is armed in the same transaction for either
+    outcome, so a request can never wait for a traveler or for staff approval
+    without its expiry obligation (the sender's extend-or-refund choice, then
+    the automatic full refund) also existing in the database. A flagged
+    request waits in pending_approval instead of opening.
     """
 
     request_row = (
-        ParcelRequest.objects.select_for_update(no_key=True)
+        DeliveryRequest.objects.select_for_update(
+            no_key=True, of=("self", "parcelrequest_ptr")
+        )
+        .select_related("parcelrequest_ptr")
         .filter(pk=order.delivery_request_id)
         .first()
     )
@@ -666,32 +735,17 @@ def _publish_request_after_deposit(order: PaymentOrder, *, at: datetime) -> None
         return
     if request_row.status != ParcelRequest.Status.AWAITING_DEPOSIT:
         return
-    request_row.status = ParcelRequest.Status.OPEN
-    request_row.save(update_fields=["status", "updated_at"])
-    from apps.discovery.alerts import schedule_route_alerts
+    from apps.parcels.approval import pin_approval
 
-    schedule_route_alerts(request_id=request_row.pk)
-
-    delivery = DeliveryRequest.objects.filter(pk=order.delivery_request_id).first()
-    deadline = getattr(delivery, "deadline_at", None)
-    if deadline is not None:
-        schedule_job(
-            kind=ScheduledJob.Kind.DEPOSIT_EXPIRY_REFUND,
-            key=f"deposit_expiry_refund:request:{order.delivery_request_id}",
-            run_at=deadline,
-            payload={"delivery_request_id": order.delivery_request_id},
-        )
-
-    _publish(
-        channels.PARCEL_CREATED,
-        {
-            "parcel_id": order.delivery_request_id,
-            "sender_id": order.owner_id,
-            "status": ParcelRequest.Status.OPEN,
-            "reason": "posting_deposit_paid",
-        },
-        targets=[order.owner_id],
-    )
+    pin_approval(request_row)
+    base = request_row.parcelrequest_ptr
+    _arm_deadline_job(base, deadline=request_row.deadline_at)
+    if request_row.requires_approval:
+        base.status = ParcelRequest.Status.PENDING_APPROVAL
+        base.save(update_fields=["status", "updated_at"])
+        request_row.status = ParcelRequest.Status.PENDING_APPROVAL
+        return
+    publish_paid_request(base)
 
 
 # --- deal balance ------------------------------------------------------------
@@ -1504,6 +1558,14 @@ def _checkout_step(
             raise OrderNotCollectable(
                 "This parcel no longer takes a deposit.", order_status=order.status
             )
+        if (
+            order.purpose == PaymentOrder.Purpose.POSTING_DEPOSIT
+            and order.is_collectable
+            and locked.request_graph is not None
+        ):
+            from apps.parcels.approval import pin_approval  # noqa: WPS433 (late import)
+
+            pin_approval(locked.request_graph.request)
         if order.purpose == PaymentOrder.Purpose.DEAL_BALANCE and order.is_collectable:
             from apps.deals.services import funding_refusal  # noqa: WPS433 (late import)
 
@@ -2915,18 +2977,26 @@ def reconcile_attempt(
     elif order.purpose == PaymentOrder.Purpose.DEAL_BALANCE:
         _fund_deal_if_covered(order, route=route)
 
-    _publish(
-        channels.PAYMENT_CAPTURED,
-        {
-            **payment_resources(order),
-            "order_reference": str(order.public_reference),
-            "attempt_id": attempt.pk,
-            "purpose": order.purpose,
-            "amount_eur_cents": int(attempt.amount_eur_cents),
-            "currency": "EUR",
-        },
-        targets=[order.owner_id],
-    )
+    captured = {
+        **payment_resources(order),
+        "order_reference": str(order.public_reference),
+        "attempt_id": attempt.pk,
+        "purpose": order.purpose,
+        "amount_eur_cents": int(attempt.amount_eur_cents),
+        "currency": "EUR",
+    }
+    if (
+        order.purpose == PaymentOrder.Purpose.POSTING_DEPOSIT
+        and order.delivery_request_id is not None
+    ):
+        request_status = (
+            ParcelRequest.objects.filter(pk=order.delivery_request_id)
+            .values_list("status", flat=True)
+            .first()
+        )
+        if request_status is not None:
+            captured["request_status"] = request_status
+    _publish(channels.PAYMENT_CAPTURED, captured, targets=[order.owner_id])
     _enqueue_guest_payment_receipt(attempt=attempt, order=order)
     return "applied"
 
@@ -3104,6 +3174,19 @@ def request_refund(
         attempt.order = order
         if standalone:
             refuse_own_payment(requested_by_id, attempt)
+        if (
+            standalone
+            and order.purpose == PaymentOrder.Purpose.POSTING_DEPOSIT
+            and not attempt.is_unapplied
+            and order.delivery_request_id is not None
+            and ParcelRequest.objects.filter(
+                pk=order.delivery_request_id,
+                status=ParcelRequest.Status.PENDING_APPROVAL,
+            ).exists()
+        ):
+            raise RefundNotPermitted(
+                "A posting payment awaiting approval cannot be refunded by staff."
+            )
         existing = PaymentRefund.objects.select_for_update(no_key=True).filter(
             idempotency_key=key
         ).first()

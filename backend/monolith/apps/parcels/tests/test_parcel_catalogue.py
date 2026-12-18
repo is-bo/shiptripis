@@ -80,7 +80,15 @@ SEED = {
     "medicine": ("Medicine", "Médicaments", "أدوية", "medication"),
     "other": ("Other", "Autre", "أخرى", "category"),
 }
-PUBLIC_NODE_KEYS = {"key", "labels", "icon", "sort_order", "warning_code", "children"}
+PUBLIC_NODE_KEYS = {
+    "key",
+    "labels",
+    "icon",
+    "sort_order",
+    "warning_code",
+    "requires_approval",
+    "children",
+}
 
 
 def _custom_category(key: str, *, sort_order: int = 0, **overrides) -> ParcelCategory:
@@ -381,7 +389,8 @@ class ParcelCategoryEndpointTests(TestCase):
                 node["labels"], {"en": label_en, "fr": label_fr, "ar": label_ar}
             )
             self.assertEqual(
-                (node["icon"], node["warning_code"]), (icon, WARNING_CODES.get(key))
+                (node["icon"], node["warning_code"], node["requires_approval"]),
+                (icon, WARNING_CODES.get(key), False),
             )
             self.assertEqual(
                 [child["key"] for child in node["children"]], CHILDREN.get(key, [])
@@ -488,7 +497,6 @@ class ParcelCategoryEndpointTests(TestCase):
         self.assertEqual(response.status_code, 200)
         body = response.content.decode()
         for forbidden in (
-            "requires_approval",
             "blocked_destination_countries",
             "blocked",
             '"DZ"',
@@ -498,7 +506,10 @@ class ParcelCategoryEndpointTests(TestCase):
             '"id"',
         ):
             self.assertNotIn(forbidden, body)
-        self.assertEqual(set(_nodes(response.json())["restricted"]), PUBLIC_NODE_KEYS)
+        nodes = _nodes(response.json())
+        self.assertEqual(set(nodes["restricted"]), PUBLIC_NODE_KEYS)
+        self.assertIs(nodes["restricted"]["requires_approval"], True)
+        self.assertIs(nodes["documents"]["requires_approval"], False)
 
     def test_guest_and_member_public_read_throttles(self):
         view = ParcelCategoryListView

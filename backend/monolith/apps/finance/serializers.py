@@ -100,6 +100,26 @@ class PaymentRefundSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+_MISSING = object()
+
+
+def _posting_request(order: PaymentOrder):
+    """The posting order's request, fetched only when the posting outcome needs it."""
+
+    if (
+        order.purpose != PaymentOrder.Purpose.POSTING_DEPOSIT
+        or order.delivery_request_id is None
+    ):
+        return None
+    cached = getattr(order, "_approval_request", _MISSING)
+    if cached is _MISSING:
+        from apps.parcels.models import DeliveryRequest
+
+        cached = DeliveryRequest.objects.filter(pk=order.delivery_request_id).first()
+        order._approval_request = cached
+    return cached
+
+
 def payment_settlement_payload(order: PaymentOrder) -> dict:
     """What actually happened to this obligation, in one block.
 
@@ -149,7 +169,19 @@ def payment_settlement_payload(order: PaymentOrder) -> dict:
         PaymentOrder.Status.REFUNDED,
     )
     if order.purpose == PaymentOrder.Purpose.POSTING_DEPOSIT:
-        next_step = "await_offers" if settled else "pay_posting_deposit"
+        if not settled:
+            next_step = "pay_posting_deposit"
+        else:
+            from apps.parcels.models import ParcelRequest
+
+            request_row = _posting_request(order)
+            status = request_row.status if request_row is not None else None
+            if status == ParcelRequest.Status.PENDING_APPROVAL:
+                next_step = "await_approval"
+            elif status == ParcelRequest.Status.REJECTED:
+                next_step = "refund"
+            else:
+                next_step = "await_offers"
     elif order.purpose == PaymentOrder.Purpose.BOOST:
         next_step = "await_offers" if settled else "pay_boost"
     else:
@@ -196,6 +228,7 @@ class PaymentOrderSerializer(serializers.ModelSerializer):
     delivery_request_id = serializers.IntegerField(read_only=True)
     tracking_number = serializers.CharField(read_only=True)
     settlement = serializers.SerializerMethodField()
+    requires_approval = serializers.SerializerMethodField()
 
     class Meta:
         model = PaymentOrder
@@ -217,11 +250,20 @@ class PaymentOrderSerializer(serializers.ModelSerializer):
             "attempts",
             "refunds",
             "settlement",
+            "requires_approval",
         )
         read_only_fields = fields
 
     def get_settlement(self, obj: PaymentOrder) -> dict:
         return payment_settlement_payload(obj)
+
+    def get_requires_approval(self, obj: PaymentOrder) -> bool:
+        request_row = _posting_request(obj)
+        if request_row is None:
+            return False
+        from apps.parcels.approval import selected_flag
+
+        return selected_flag(request_row)
 
 
 class PaymentOrderSummarySerializer(serializers.ModelSerializer):

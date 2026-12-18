@@ -23,7 +23,11 @@ from .serializers import validate_ready_window, validate_route_places
 
 
 CANCELLABLE_STATUSES = frozenset(
-    {ParcelRequest.Status.OPEN, ParcelRequest.Status.AWAITING_DEPOSIT}
+    {
+        ParcelRequest.Status.OPEN,
+        ParcelRequest.Status.AWAITING_DEPOSIT,
+        ParcelRequest.Status.PENDING_APPROVAL,
+    }
 )
 #: The app's two size cards, longest side first (T2). They mirror `_SizePreset`
 #: in mobile/lib/features/requests/request_create_screen.dart.
@@ -256,7 +260,10 @@ def update_delivery_request(
     # deal keeps it frozen.
     if delivery.deals.filter(status__in=ACTIVE_DEAL_STATUSES).exists():
         raise ParcelUpdateHasDeal("A request with a Deal cannot be changed.")
-    if parcel.status != ParcelRequest.Status.OPEN:
+    if parcel.status not in (
+        ParcelRequest.Status.OPEN,
+        ParcelRequest.Status.PENDING_APPROVAL,
+    ):
         raise ParcelNotUpdatable(parcel.status)
 
     changed = {
