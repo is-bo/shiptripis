@@ -33,6 +33,7 @@ MAX_PRODUCTS = 20
 MAX_LINE_QUANTITY = 2_147_483_647
 MAX_TOTAL_WEIGHT_KG = Decimal("100.00")
 MAX_TOTAL_VALUE_EUR_CENTS = 100_000_000
+MAX_BIGINT_ID = 9_223_372_036_854_775_807
 
 
 class ProductLineSerializer(serializers.Serializer):
@@ -55,7 +56,9 @@ class ProductLineSerializer(serializers.Serializer):
         min_value=0,
         max_value=MAX_TOTAL_VALUE_EUR_CENTS,
     )
-    proof_id = serializers.IntegerField(min_value=1, required=False)
+    proof_id = serializers.IntegerField(
+        min_value=1, max_value=MAX_BIGINT_ID, required=False
+    )
 
     def to_internal_value(self, data):
         if isinstance(data, Mapping):

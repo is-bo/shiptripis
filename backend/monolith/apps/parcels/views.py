@@ -69,6 +69,7 @@ from apps.matching.pricing import PricingError
 from .models import DeliveryRequest, ParcelMedia, ParcelRequest
 from .lifecycle import with_lifecycle
 from .products import declare_products
+from .proofs import attach_product_proofs
 from .serializers import (
     DeliveryV1CreateSerializer,
     ParcelMediaSerializer,
@@ -514,6 +515,9 @@ class DeliveryV1CreateView(APIView):
                 customs_responsibilities_understood=data[
                     "customs_responsibilities_understood"
                 ],
+            )
+            attach_product_proofs(
+                parcel, data["products"], proof_prompts=declaration.proof_prompts
             )
             # The photo is attached in the same commit as the request it
             # belongs to. There is therefore no window in which a request

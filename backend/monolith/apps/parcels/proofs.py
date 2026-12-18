@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import re
+from datetime import timedelta
 from io import BytesIO
 
+from django.conf import settings
+from django.utils import timezone
 from pypdf import PdfReader
 from pypdf.generic import IndirectObject, NameObject
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
@@ -117,8 +120,87 @@ def _validate_pdf(body: bytes) -> None:
     if reader.is_encrypted or "/Encrypt" in reader.trailer:
         raise ValueError("Encrypted PDFs are not accepted.")
     _assert_passive_pdf_objects(reader.trailer)
-    for _page in reader.pages:
+    pages = reader.pages
+    if len(pages) == 0:
+        raise ValueError("PDF has no pages.")
+    for _page in pages:
         pass
+
+
+def attach_product_proofs(
+    parcel, products: list[dict], *, proof_prompts: list[dict | None]
+) -> None:
+    """Attach each line's staged proof once, locking rows in pk order."""
+
+    line_errors = [{} for _ in products]
+    requested: list[tuple[int, int]] = []
+    seen: set[int] = set()
+    for index, (line, prompt) in enumerate(zip(products, proof_prompts, strict=True)):
+        proof_id = line.get("proof_id")
+        if prompt is None:
+            if proof_id is not None:
+                line_errors[index]["proof_id"] = [
+                    serializers.ErrorDetail(
+                        "This product line does not require a proof.",
+                        code="proof_not_required",
+                    )
+                ]
+            continue
+        if proof_id is None:
+            line_errors[index]["proof_id"] = [
+                serializers.ErrorDetail("This field is required.", code="required")
+            ]
+        elif proof_id in seen:
+            line_errors[index]["proof_id"] = [
+                serializers.ErrorDetail(
+                    "Each proof may only be attached once.", code="duplicate_proof"
+                )
+            ]
+        else:
+            seen.add(proof_id)
+            requested.append((index, proof_id))
+    if any(line_errors):
+        raise serializers.ValidationError({"products": line_errors})
+    if not requested:
+        return
+
+    locked = {
+        proof.pk: proof
+        for proof in ParcelProof.objects.select_for_update()
+        .filter(pk__in=[proof_id for _, proof_id in requested])
+        .order_by("pk")
+    }
+    ttl_hours = int(getattr(settings, "PARCEL_STAGED_MEDIA_TTL_HOURS", 48) or 48)
+    cutoff = timezone.now() - timedelta(hours=ttl_hours)
+    attached: list[ParcelProof] = []
+    for index, proof_id in requested:
+        proof = locked.get(proof_id)
+        error = None
+        if proof is None or proof.owner_id != parcel.sender_id:
+            error = serializers.ErrorDetail(
+                "This proof is not available. Upload it again.",
+                code="proof_unavailable",
+            )
+        elif proof.parcel_id is not None:
+            error = serializers.ErrorDetail(
+                "This proof is already attached to a request.",
+                code="proof_already_attached",
+            )
+        elif proof.created_at < cutoff:
+            error = serializers.ErrorDetail(
+                "This proof has expired. Upload it again.",
+                code="proof_expired",
+            )
+        if error is not None:
+            line_errors[index]["proof_id"] = [error]
+            continue
+        proof.parcel_id = parcel.pk
+        proof.line_index = index
+        proof.prompt = dict(proof_prompts[index])
+        attached.append(proof)
+    if any(line_errors):
+        raise serializers.ValidationError({"products": line_errors})
+    ParcelProof.objects.bulk_update(attached, ["parcel", "line_index", "prompt"])
 
 
 class ParcelProofStageView(APIView):
@@ -156,6 +238,8 @@ class ParcelProofStageView(APIView):
                     "proof_invalid",
                     "File is not a valid image of the declared type.",
                 )
+            if len(clean_body) > MAX_UPLOAD_BYTES:
+                return _refuse("proof_file_too_large", "File exceeds 10 MiB.")
             ext = "jpg" if expected == "JPEG" else "png"
             mime_type = declared
         elif declared == "application/pdf":
