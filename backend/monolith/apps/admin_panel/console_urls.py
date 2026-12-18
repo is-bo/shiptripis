@@ -24,7 +24,12 @@ from .console_photos import photo_remove
 from .console_problems import deal_no_show, problem_detail, problems
 from .console_chat_reports import chat_report_detail, chat_reports
 from .console_listing_reports import listing_report_detail, listing_reports
-from .console_requests import request_approval, request_detail, request_visibility
+from .console_requests import (
+    request_approval,
+    request_detail,
+    request_proof,
+    request_visibility,
+)
 from .console_reviews import review_detail, reviews
 from .console_payout_reviews import (
     payout_review_detail,
@@ -227,6 +232,12 @@ urlpatterns = [
         "marketplace/requests/<int:pk>/approval/",
         capability_required("manage_requests")(request_approval),
         name="request-approval",
+    ),
+    # Private proof of a paid request awaiting approval. POST only.
+    path(
+        "marketplace/requests/<int:pk>/proofs/<int:line_index>/",
+        capability_required("manage_requests")(request_proof),
+        name="request-proof",
     ),
     # A2. Hide or show a request, the mirror of the journey pause.
     path(

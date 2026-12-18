@@ -95,6 +95,8 @@ def _visibility(request, delivery_request) -> dict:
 
 
 def _approval(request, delivery_request) -> dict | None:
+    from apps.parcels.models import ParcelProof
+
     if (
         delivery_request.status != DeliveryRequest.Status.PENDING_APPROVAL
         or not delivery_request.requires_approval
@@ -102,12 +104,26 @@ def _approval(request, delivery_request) -> dict | None:
         or not has_admin_permission(request.user, "manage_requests")
     ):
         return None
+    proofs = {
+        proof.line_index: proof
+        for proof in ParcelProof.objects.filter(
+            parcel_id=delivery_request.pk,
+            owner_id=delivery_request.sender_id,
+            line_index__isnull=False,
+        )
+    }
     products = []
-    for item in delivery_request.products or []:
+    for index, item in enumerate(delivery_request.products or []):
         if not isinstance(item, dict):
             continue
         labels = item.get("category_labels") or {}
         sub_labels = item.get("subcategory_labels") or {}
+        proof = proofs.get(index)
+        prompt = (
+            proof.prompt
+            if proof is not None and isinstance(proof.prompt, dict)
+            else {}
+        )
         products.append(
             {
                 "category": labels.get("en") or item.get("category") or "—",
@@ -119,6 +135,17 @@ def _approval(request, delivery_request) -> dict | None:
                 "quantity": item.get("quantity"),
                 "total_weight_kg": item.get("total_weight_kg"),
                 "total_value_eur_cents": item.get("total_value_eur_cents"),
+                "proof": (
+                    {
+                        "action": reverse(
+                            "admin_console:request-proof",
+                            args=(delivery_request.pk, index),
+                        ),
+                        "prompt": str(prompt.get("en") or ""),
+                    }
+                    if proof is not None
+                    else None
+                ),
             }
         )
     expired = (
@@ -197,6 +224,127 @@ def request_approval(request, pk: int):
             "to the original payment source has started.",
         )
     return redirect(back)
+
+
+_PROOF_MIME_TYPES = ("image/jpeg", "image/png", "application/pdf")
+
+
+def _proof_review_allowed(actor, delivery_request, proof, *, lock: bool = False) -> bool:
+    """The fresh rule for showing one product proof on a paid request."""
+
+    from apps.finance.models import PaymentOrder
+
+    if (
+        not actor.is_active
+        or not has_admin_permission(actor, "manage_requests")
+        or actor.pk == delivery_request.sender_id
+        or delivery_request.status != DeliveryRequest.Status.PENDING_APPROVAL
+        or not delivery_request.requires_approval
+        or proof.parcel_id != delivery_request.pk
+        or proof.line_index is None
+        or proof.owner_id != delivery_request.sender_id
+        or proof.mime_type not in _PROOF_MIME_TYPES
+    ):
+        return False
+    orders = (
+        PaymentOrder.objects.filter(
+            delivery_request_id=delivery_request.pk,
+            purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
+        )
+        .exclude(status=PaymentOrder.Status.CANCELLED)
+        .order_by("-pk")
+    )
+    if lock:
+        orders = orders.select_for_update(no_key=True)
+    order = orders.first()
+    return (
+        order is not None
+        and order.owner_id == delivery_request.sender_id
+        and order.status == PaymentOrder.Status.PAID
+        and order.outstanding_eur_cents == 0
+    )
+
+
+@require_POST
+def request_proof(request, pk: int, line_index: int):
+    """`manage_requests` only, POST only: one private proof of a paid request.
+
+    The bytes are read with no row lock held, then the reviewer, the request's
+    paid pending state and the proof are checked again under the request and
+    reviewer locks before anything is returned.
+    """
+
+    from django.contrib.auth import get_user_model
+    from django.db import transaction
+    from django.http import HttpResponse
+
+    from apps.admin_panel.services import record_admin_action
+    from apps.core.financial_locks import lock_request_graph
+    from apps.core.storage import store_for_bucket
+    from apps.parcels.models import ParcelProof
+
+    User = get_user_model()
+    actor = User.objects.filter(pk=request.user.pk).first()
+    delivery_request = DeliveryRequest.objects.filter(pk=pk).first()
+    proof = (
+        ParcelProof.objects.filter(
+            parcel_id=delivery_request.pk, line_index=line_index
+        ).first()
+        if delivery_request is not None
+        else None
+    )
+    if (
+        actor is None
+        or delivery_request is None
+        or proof is None
+        or not _proof_review_allowed(actor, delivery_request, proof)
+    ):
+        raise Http404
+    try:
+        body = store_for_bucket(proof.bucket, default="proof").get(proof.object_key)
+    except Exception:
+        raise Http404 from None
+    with transaction.atomic():
+        locked_request = lock_request_graph(
+            delivery_request.pk, include_negotiation=False
+        ).request
+        actor = (
+            User.objects.select_for_update(no_key=True)
+            .filter(pk=request.user.pk)
+            .first()
+        )
+        locked_proof = (
+            ParcelProof.objects.select_for_update(no_key=True)
+            .filter(pk=proof.pk, parcel_id=locked_request.pk, line_index=line_index)
+            .first()
+        )
+        if (
+            actor is None
+            or locked_proof is None
+            or locked_proof.owner_id != locked_request.sender_id
+            or locked_proof.bucket != proof.bucket
+            or locked_proof.object_key != proof.object_key
+            or locked_proof.mime_type != proof.mime_type
+            or not _proof_review_allowed(actor, locked_request, locked_proof, lock=True)
+        ):
+            raise Http404
+        record_admin_action(
+            actor=actor, action="request.proof_viewed", target=locked_proof
+        )
+        mime = locked_proof.mime_type
+    if mime == "application/pdf":
+        disposition = 'attachment; filename="proof.pdf"'
+    elif mime == "image/jpeg":
+        disposition = 'inline; filename="proof.jpg"'
+    else:
+        disposition = 'inline; filename="proof.png"'
+    response = HttpResponse(body, content_type=mime)
+    response["Cache-Control"] = "private, no-store"
+    response["Content-Security-Policy"] = "sandbox"
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Content-Disposition"] = disposition
+    response["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 def request_visibility(request, pk: int, action: str):

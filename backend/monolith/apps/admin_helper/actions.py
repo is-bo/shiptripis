@@ -1266,6 +1266,7 @@ NEVER: dict[str, str] = {
     "listing-report-detail": "Deciding reported listings: staff read the reports and the listing themselves.",
     "request-visibility": "Hiding a parcel request: staff decide it on the request page.",
     "request-approval": "Approving or rejecting a paid parcel: staff decide it on the request page.",
+    "request-proof": "Private product proofs: staff look at them on the request page.",
 }
 
 #: Operations of a page in `CONSOLE_POSTS` that the helper still never does.
