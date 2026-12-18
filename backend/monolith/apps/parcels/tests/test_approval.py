@@ -10,10 +10,12 @@ from django.core.exceptions import PermissionDenied
 from django.db import connections
 from django.utils import timezone
 
+from apps.accounts.deletion import blockers_for
 from apps.admin_panel.models import AdminAuditLog
 from apps.admin_panel.permissions import AdminRole, assign_admin_roles, has_admin_permission
 from apps.admin_panel.tests.test_parcel_review import make_staff, pending_request
 from apps.core import channels
+from apps.core.case_retention import request_due
 from apps.core.tests.business_settings_seed import seed_business_settings
 from apps.core.tests.test_l10_staff_and_accounts import seed_admin_roles
 from apps.finance.jobs import EXPIRED_REQUEST_CHOICE_WINDOW, JobDeferred, handle_deposit_expiry_refund
@@ -27,6 +29,7 @@ from apps.finance.tests.factories import (
     reconcile_test_capture,
     simulated_stripe_rail,
 )
+from apps.matching.find_travelers import request_ineligibility
 from apps.matching.v1_services import RequestNotOpen
 from apps.parcels.approval import decide_approval
 from apps.parcels.models import DeliveryRequest, ParcelRequest
@@ -265,4 +268,50 @@ def test_reject_races_with_opponent(opponent):
         assert len(_created_calls(publish)) == int(open_now)
         assert AdminAuditLog.objects.filter(action__startswith="request.approval_").count() == (
             0 if request.status in (S.CANCELLED, S.EXPIRED) else 1
+        )
+
+
+@pytest.mark.django_db
+def test_rejected_request_keeps_request_and_refund_blockers_until_settled(
+    django_capture_on_commit_callbacks,
+):
+    seed_business_settings()
+    seed_admin_roles()
+    with simulated_stripe_rail():
+        scenario, order = pending_request("ap-retention")
+        request = scenario.delivery_request
+        sender = scenario.sender
+        ops = make_staff("ap-retention-ops@example.test", AdminRole.OPS)
+        future_cutoff = timezone.now() + timedelta(days=1)
+
+        assert request_ineligibility(request) == "pending_approval"
+        assert "open_requests" in blockers_for(sender)
+        assert "pending_refunds" not in blockers_for(sender)
+        assert not request_due(request, cutoff=future_cutoff, lock=False)
+
+        with django_capture_on_commit_callbacks(execute=False) as staged:
+            decide_approval(
+                actor=ops, request_id=request.pk, approve=False, reason="Not allowed."
+            )
+        request.refresh_from_db()
+        assert request.status == S.REJECTED
+        assert request_ineligibility(request) == "closed"
+        assert "open_requests" not in blockers_for(sender)
+        assert "pending_refunds" in blockers_for(sender)
+        assert PaymentRefund.objects.get(order=order).status == PaymentRefund.Status.PENDING
+        assert not request_due(request, cutoff=future_cutoff, lock=False)
+
+        with django_capture_on_commit_callbacks(execute=True):
+            for callback in staged:
+                callback()
+        request.refresh_from_db()
+        assert PaymentRefund.objects.get(order=order).status == PaymentRefund.Status.SUCCEEDED
+        assert "open_requests" not in blockers_for(sender)
+        assert "pending_refunds" not in blockers_for(sender)
+        assert not request_due(request, cutoff=future_cutoff, lock=False)
+        assert request_due(
+            request,
+            cutoff=future_cutoff,
+            lock=False,
+            now=timezone.now() + timedelta(days=1200),
         )

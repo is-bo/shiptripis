@@ -151,6 +151,7 @@ FINANCE_ISSUE_CAPS = ("view_payment_attempts", "view_payouts")
 
 ACTIVE_REQUEST_STATES = (
     ParcelRequest.Status.AWAITING_DEPOSIT,
+    ParcelRequest.Status.PENDING_APPROVAL,
     ParcelRequest.Status.OPEN,
     ParcelRequest.Status.MATCHED,
     ParcelRequest.Status.IN_TRANSIT,
