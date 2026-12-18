@@ -21,7 +21,7 @@ See pricing.md and money.md for the full formulas.
 |---|---|---|
 | Traveler reward | Sender | Fixed by the server at posting from the parcel's route, weight, size and dates. Never below Wassla's minimum |
 | Commission | Sender | 25% of the reward, on top (shipped default) |
-| Boost plus its commission | Sender | Optional, added after publishing and paid when a traveler accepts; 1.00 EUR minimum when used, commission 25% on top |
+| Boost plus its commission | Sender | Optional after publication, paid before it counts. EUR 1 minimum for the first Boost, 25% default fee on top |
 | Posting payment | Sender, before publishing | The whole fixed price (reward + commission). It is credited to the deal when a traveler accepts, and refunded in full (fee included) if the sender cancels before accepting or nobody takes the request and it expires. It is not an extra fee |
 | Cost to the traveler | Nobody | The traveler pays no fee in the code |
 - The traveler earns the whole reward plus the whole Boost. Nothing is deducted for Wassla.
@@ -135,8 +135,8 @@ See admin-console.md for the role table.
 | Situation | What happens | Money |
 |---|---|---|
 | Sender does not pay the posting payment | Request stays unpublished (Payment needed), not visible to travelers | Nothing charged |
-| Sender does not pay a Boost balance in time | Deal expires after 1 hour grace; the traveler's space is released; request reopens | Boost not charged; posting payment stays |
-| Payment fails | Attempt marked failed. The request stays unpublished (posting payment) or the deal stays `payment_required` (Boost balance). The payer is emailed ("Your Wassla payment needs attention") and the app shows "Payment didn't go through"; sender can retry or switch method | Nothing charged |
+| Boost payment fails | Sender may retry. The existing reward and rank stay unchanged | Check the payment record before retrying any unresolved attempt |
+| Posting or balance payment fails | Request stays unpublished or delivery waits for payment until the reservation expires | Sender may retry a confirmed failure |
 | Money captured but not usable | Refunded in full automatically (reason "Payment could not be applied"); shown to Finance | Full refund |
 | Nobody takes the request | At the deadline the sender chooses a new deadline or a full refund; with no choice after 7 days the request expires and the whole posting payment is refunded automatically | Full refund, fee included |
 | Sender cancels before accepting a traveler | Free | Nothing charged, or the posting payment refunded in full |

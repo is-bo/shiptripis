@@ -137,7 +137,7 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | Review A8 | Merge the mobile design system with Bold Text intact | Claude | | merged | `ui/wassla-design-system` | #190 | `df1dcd88` | `docs/PHASE_FINAL_TYPOGRAPHY_WEIGHTS.md` |
 | Review A9 | Release payout holds from the Stripe payout page and keep stuck payouts visible | Claude | | merged | `codex/review-followups` | #199 | `ebe8a137` | `docs/PHASE_REVIEW_A9_HOLDS_AND_NO_SHOW_NOTE.md` |
 | Member reset | Exclude staff from public password reset | Astra | | merged | `codex/member-reset` | #226 | `c92f5ccf` | `docs/PHASE_MEMBER_PASSWORD_RESET.md` |
-| Staff work emails | Email staff when new work arrives | Astra and DeepSeek | | in_review | `codex/immediate-staff-alerts` | #229 | | `docs/PHASE_IMMEDIATE_STAFF_ALERTS.md` |
+| Paid Boost | Confirm payment before ranking and reward increases | Astra + DeepSeek Flash | max | in_review | `codex/boost-server` | #228 | | `docs/PHASE_PAID_BOOST.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
@@ -221,16 +221,15 @@ cards; L6B is parked, so nothing is owed. L5A's note that route changes must cal
 One block per package, written by that package's agent in its pull request. Keep each block short and
 factual. Use exactly these headings.
 
-### Immediate staff work emails (2026-12-18)
+### Paid Boost server (2026-12-18)
 
-- Contract as built — the worker groups newly waiting cases by queue before the outbox sweep.
-  [Phase record](PHASE_IMMEDIATE_STAFF_ALERTS.md).
-- Left for a later package — [category approval and console settings](handoff/STAGE4_STAFF_EMAILS_AND_RECOVERY_2026-12-18.md).
-- Switches added and their defaults — immediate plus daily is the new Super Admin preference.
-  Off, urgent only and other roles' defaults stay unchanged.
-- Deviations from the plan — Ismail requested this change in PR #229 into `codex/wassla-next`.
-- Tests — queue coverage, promotion of the old default, delivery checks, retries and restart.
-- Known limits — the normal worker interval is 30 seconds. Delivery still depends on the email provider.
+- Contract as built — [Paid Boost](PHASE_PAID_BOOST.md) covers verified incremental payments,
+  owner checkout, protected earnings, free extensions and refunds of every unmatched payment.
+- Left for a later package — companion app checkout and refund display in #227.
+- Switches added and their defaults — none.
+- Deviations from the plan — Ismail moved payment ahead of ranking on 2026-12-18.
+- Tests — payment replay and races, provider amounts, matching, credit, payout and refunds.
+- Known limits — provider minimums can prevent tiny increases. Dinar refunds require staff.
 
 ### Member password reset (2026-12-18)
 

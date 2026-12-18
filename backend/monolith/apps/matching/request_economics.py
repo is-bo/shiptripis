@@ -71,27 +71,6 @@ _DEAD_DEAL_STATUSES = (
 )
 
 
-def project_request_terms(
-    *,
-    economics: dict,
-    boost_intent_eur_cents: int,
-    policy_loader=None,
-) -> DealTermsSnapshot:
-    """The unsaved terms committing `economics` with this Boost would freeze.
-
-    `economics` is a `calculate_offer_economics` result for the chosen reward.
-    Raises what `resolve_committed_boost` raises when a Boost cannot be priced.
-    """
-
-    from apps.boosts.services import resolve_committed_boost  # noqa: WPS433
-
-    boost = resolve_committed_boost(
-        boost_intent_eur_cents=int(boost_intent_eur_cents or 0),
-        policy_loader=policy_loader,
-    )
-    return build_terms(economics=economics, boost=boost)
-
-
 def request_terms_payload(terms: DealTermsSnapshot, *, status: str) -> dict:
     return {
         "terms_status": status,
@@ -118,17 +97,6 @@ def unavailable_request_terms() -> dict:
     }
 
 
-def draft_request_terms(*, chosen_economics: dict | None, boost_eur_cents: int) -> dict:
-    """`chosen_terms` for a request that does not exist yet."""
-
-    if chosen_economics is None:
-        return unavailable_request_terms()
-    terms = project_request_terms(
-        economics=chosen_economics, boost_intent_eur_cents=boost_eur_cents
-    )
-    return request_terms_payload(terms, status=BOOST_TERMS_PROVISIONAL)
-
-
 def saved_request_terms(delivery_request, *, chosen_economics: dict | None) -> dict:
     """`chosen_terms` for a saved request, from the source that is authoritative.
 
@@ -138,14 +106,13 @@ def saved_request_terms(delivery_request, *, chosen_economics: dict | None) -> d
     terms are the only truth; the request's own Boost column is not.
     """
 
-    from apps.boosts.services import PRE_COMMITMENT_STATUSES  # noqa: WPS433
+    from apps.boosts.services import PRE_COMMITMENT_STATUSES, resolve_committed_boost  # noqa: WPS433
 
     if delivery_request.status in PRE_COMMITMENT_STATUSES:
         if chosen_economics is None:
             return unavailable_request_terms()
-        terms = project_request_terms(
-            economics=chosen_economics,
-            boost_intent_eur_cents=int(delivery_request.boost_eur_cents or 0),
+        terms = build_terms(
+            economics=chosen_economics, boost=resolve_committed_boost(delivery_request),
         )
         return request_terms_payload(terms, status=BOOST_TERMS_PROVISIONAL)
 

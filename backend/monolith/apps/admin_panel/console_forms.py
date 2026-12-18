@@ -302,7 +302,7 @@ class BoostEconomicsSettingsForm(ConsoleForm):
     equal, and neither one is derived from the other.
 
     Like every commercial input, a change here creates a new audited settings
-    revision and binds **future commitments only**. A Deal that already exists
+    revision and binds new Boost orders. A Deal that already exists
     carries the rate it was frozen with.
     """
 
@@ -315,7 +315,7 @@ class BoostEconomicsSettingsForm(ConsoleForm):
         help_text=(
             "Charged on top of the boost, exactly as the delivery commission is "
             "charged on top of the reward. The Traveler receives the whole "
-            "boost. Applies to future commitments only."
+            "boost. New rates apply to the first Boost order on a request. Paid increases keep its rate."
         ),
     )
     reason = forms.CharField(

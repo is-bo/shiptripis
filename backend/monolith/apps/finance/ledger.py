@@ -190,7 +190,7 @@ def record_customer_payment(
 
     holding_account = (
         LedgerAccount.SENDER_DEPOSIT
-        if purpose == "posting_deposit"
+        if purpose in ("posting_deposit", "boost")
         else LedgerAccount.DEAL_FUNDS
     )
     return post(
@@ -219,6 +219,22 @@ def record_customer_payment(
     )
 
 
+def request_credit_legs(deposit_id, boosts, credited, owner_id, deal_id, *, release=False):
+    amounts = {b.pk: b.paid_eur_cents for b in boosts}
+    amounts[deposit_id] = credited - sum(amounts.values())
+    return [
+        Leg(
+            account=LedgerAccount.SENDER_DEPOSIT,
+            amount_eur_cents=-amount if release else amount,
+            user_id=owner_id,
+            order_id=order_id,
+            deal_id=deal_id,
+            note="Request credit released" if release else "Request payment credited",
+        )
+        for order_id, amount in amounts.items() if amount
+    ]
+
+
 def record_deposit_credit(
     *,
     deposit_order_id: int,
@@ -226,6 +242,7 @@ def record_deposit_credit(
     owner_id: int,
     amount_eur_cents: int,
     deal_id: int,
+    boosts=(),
 ) -> PostResult:
     """A paid posting deposit is applied to the accepted Deal's balance.
 
@@ -239,14 +256,7 @@ def record_deposit_credit(
         kind=LedgerTransaction.Kind.DEPOSIT_CREDIT,
         note=f"Deposit #{deposit_order_id} credited to balance #{balance_order_id}",
         legs=[
-            Leg(
-                account=LedgerAccount.SENDER_DEPOSIT,
-                amount_eur_cents=amount_eur_cents,
-                user_id=owner_id,
-                order_id=deposit_order_id,
-                deal_id=deal_id,
-                note="Deposit discharged",
-            ),
+            *request_credit_legs(deposit_order_id, boosts, amount_eur_cents, owner_id, deal_id),
             Leg(
                 account=LedgerAccount.DEAL_FUNDS,
                 amount_eur_cents=-amount_eur_cents,
@@ -320,8 +330,7 @@ def record_deal_boost_allocation(
 ) -> PostResult:
     """Recognise a J2 Boost and its commission out of the funded deal balance.
 
-    The Boost arrived inside the Deal's own balance order, so the held deal
-    funds already contain it. This releases exactly that portion and splits it
+    The paid Boost has been credited to the Deal. This releases exactly that portion and splits it
     the way J2 defines: the Traveler receives the whole Boost as a bonus, and
     ShipTrip's Boost commission -- a separately configured rate, charged on top
     -- is recognised as platform revenue.
@@ -387,7 +396,7 @@ def record_refund(
 
     holding_account = (
         LedgerAccount.SENDER_DEPOSIT
-        if purpose == "posting_deposit"
+        if purpose in ("posting_deposit", "boost")
         else LedgerAccount.DEAL_FUNDS
     )
     key = f"refund:{refund_id}" if sequence == 0 else f"refund:{refund_id}:{sequence}"
@@ -434,7 +443,7 @@ def record_refund_reversal(
 
     holding_account = (
         LedgerAccount.SENDER_DEPOSIT
-        if purpose == "posting_deposit"
+        if purpose in ("posting_deposit", "boost")
         else LedgerAccount.DEAL_FUNDS
     )
     earlier = LedgerTransaction.objects.filter(

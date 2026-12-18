@@ -82,7 +82,7 @@ class PayoutMethodSetRaceTest(TransactionTestCase):
         self.dzd = set_preference(
             actor=self.traveler, currency="DZD", enabled=True, expected_revision=0
         )
-        self.deal = scenario.accept_with_balance_due(boost_eur_cents=500)
+        self.deal = scenario.accept_with_balance_due()
         self.capture = pending_test_capture(scenario.balance_order(), provider="chargily")
 
     def change_to_eur_only(self):
@@ -243,7 +243,7 @@ class PayoutMethodSetRaceTest(TransactionTestCase):
         self.traveler = world.traveler
 
         def accept_and_checkout():
-            world.accept_with_balance_due(boost_eur_cents=500)
+            world.accept_with_balance_due()
             order = world.balance_order()
             return start_checkout(
                 order_id=order.pk, provider="chargily", actor_id=order.owner_id

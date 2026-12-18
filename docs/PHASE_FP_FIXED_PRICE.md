@@ -6,7 +6,7 @@ Owner decision (Ismail, 2026-12-16): **the sender pays a fixed amount**, compute
 formula for every route, **with no negotiation and no deposit: the full amount is paid before the
 request is posted.** If no traveler takes the parcel by its deadline, **the sender chooses: extend
 the deadline, or a full refund (Wassla's fee included).** There is no cash option. The console-set
-exchange rate stays locked per payment, boosts stay as they are, and the dinar rail stays hidden when
+exchange rate stays locked per payment and the dinar rail stays hidden when
 Chargily is off.
 
 This replaces: the sender's chosen reward and its minimum/recommendation band, the posting deposit
@@ -41,12 +41,10 @@ traveler's own route price (price per kg and minimum per parcel) and the "Lowest
 - Creating a request always creates it unpublished (`awaiting_deposit`, shown as "Payment needed")
   with one posting payment order for the **full total** (`PaymentOrder.Purpose.POSTING_DEPOSIT`).
   Paying it publishes the request (unchanged mechanism). The sender cannot choose another amount.
-- At acceptance the deal's balance order is credited with the posting payment. Without a boost the
-  balance is fully covered and **the deal is funded at acceptance**: nobody pays again.
-- **Boosts stay as they are** (spec section 24): a boost is added after publishing and is paid with
-  the deal balance in the traveler's currency. So the only amount that can remain after acceptance is
-  the boost and its fee.
-- Cancelling an unmatched request refunds the posting payment in full, fee included (unchanged).
+- After publishing, the sender prepays each Boost increase and its incremental commission before
+  the ranking or traveler reward changes. See [Paid Boost](PHASE_PAID_BOOST.md) (2026-12-18).
+- At acceptance the posting payment and paid Boosts fund the deal. A separate shortfall, such as
+  an earlier partial staff refund, can still leave a balance due.
 
 ### 3. Currency (pending Ismail's answer on the decision card)
 
@@ -75,16 +73,16 @@ traveler's own route price (price per kg and minimum per parcel) and the "Lowest
   (lead choice, `EXPIRED_REQUEST_CHOICE_WINDOW`); travelers cannot match it in the meantime because
   its deadline has passed.
 - **Extend**: the sender sets a new deadline (and pickup window if needed) through the usual parcel
-  update. The request is open again at the same paid price; pending proposals made on the old dates
+  update. The same paid price and Boost carry over for free. Pending proposals for the old dates
   are withdrawn (unchanged rule).
-- **Full refund**: the sender cancels; the posting payment is refunded in full, fee included
+- **Full refund** returns the posting and Boost payments including all fees
   (unchanged cancel path; card refunds are automatic, dinar refunds wait in the staff refund queue).
 - With no choice after 7 days the request expires and is refunded in full automatically (the
   existing expiry refund, moved from the deadline to the end of the choice window).
 
 ## Contracts
 
-Money is EUR integer cents everywhere.
+Money is in integer EUR cents except for explicit provider amounts in the payment currency.
 
 ### Posting price (`PostingPriceQuote.as_dict()`)
 
@@ -116,7 +114,7 @@ Money is EUR integer cents everywhere.
 | `POST /api/parcels/pricing-quote` | Body: route, category, weight, size, `ready_window_end`, `deadline_at`. No `chosen_reward_eur_cents`, no `boost_eur_cents`. Answer: the posting price above. |
 | `POST /api/parcels/delivery/v1` | No `sender_proposed_reward_eur_cents`, no `posting_deposit_eur_cents`. Always `awaiting_deposit`. Answer: the parcel, `posting_deposit` (the order summary: `public_reference`, `amount_eur_cents`, `status`, ...) and `pricing` (the posting price). |
 | Parcel read payloads | `sender_proposed_reward_eur_cents` is renamed `traveler_reward_eur_cents` (the fixed reward). `total_offered_reward_eur_cents` unchanged. |
-| `GET /api/parcels/<id>/pricing` (sender only) | `price` (the frozen posting price), `boost`, `chosen_terms` (reward + fee + boost + boost fee), `payment` (`public_reference`, `amount_eur_cents`, `paid_eur_cents`, `outstanding_eur_cents`, `order_status`), `deadline_passed`, `auto_refund_at` (null unless the deadline passed), `actions` (`can_pay`, `can_edit_boost`, `can_extend_deadline`, `can_cancel`). No `minimum_*`, `recommended_*`, `chosen_*`, `deposit`. |
+| `GET /api/parcels/<id>/pricing` (sender only) | `price` (the frozen posting price), `boost`, `chosen_terms` (reward + fee + boost + boost fee), `payment` (`public_reference`, `amount_eur_cents`, `paid_eur_cents`, `outstanding_eur_cents`, `order_status`, and the remaining refund in `refundable_eur_cents`, `refundable_amount_minor`, `refundable_currency` when known), `deadline_passed`, `auto_refund_at` (null unless the deadline passed), `actions` (`can_pay`, `can_edit_boost`, `can_extend_deadline`, `can_cancel`). No `minimum_*`, `recommended_*`, `chosen_*`, `deposit`. |
 | `GET /api/parcels/<id>/posting-deposit` | `request_status`, `order` (summary, payment options, settlement), `price`. No `timing_mode`, `deposit_required`, `quote`. `POST` is removed. |
 | `PATCH /api/parcels/<id>` | `ready_window_start`, `ready_window_end`, `deadline_at`, and `pickup_place_id` / `delivery_place_id` to another city in the same country (`route_country_changed` otherwise); the price stays locked. This is also how a passed deadline is extended. |
 | `POST /api/parcels/<id>/cancel` | Unchanged; on an open request it is the full refund. |
@@ -136,7 +134,7 @@ Money is EUR integer cents everywhere.
 - Settlement's M4 path (`_foreign_credit_cents`, `_require_split_stays_payable`, the deposit-first
   refund share and the `settlement_split_not_fundable` refusal): it existed only for a deposit paid in
   another currency than the payout's, which acceptance now refuses. Refunds are taken from the
-  balance (a Boost) first, then the posting payment, as for every other deal.
+  balance first, then paid Boosts in reverse order and finally the posting payment.
 - `apps/finance/money.py` `clamp` / `percentage_of` (only the deposit band used them), the provider
   `timing_mode` and the order's `deposit_credit_*` fields, the console's "Posting deposit" card and
   its four policy rows.

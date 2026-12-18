@@ -568,7 +568,7 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 - Validation runs all policy checks before saving; secrets and credentials cannot be put in settings.
 - Forms and ranges:
   - Pricing ("Commission and the fixed price"): commission 0 to 100 percent; minimum Traveler reward at least 0.01 EUR; weight rate per kg EUR; volumetric divisor; fixed price multiplier 100 to 500 percent.
-  - Boost commission: 0 to 100 percent, future boosts only (the traveler receives the whole boost; the commission is added on top).
+  - Boost commission: 0 to 100 percent, new Boosts only, with the first payment fixing the rate for increases (the traveler receives the whole boost; the commission is added on top).
   - Chargily accepts 100 to 500 DZD per euro with up to six decimal places for new attempts. A change of more than 10% requires a second check of both rates in the console.
   - Provider availability: accept new Stripe payments, allow Chargily, accept new Chargily checkouts. Does not change credentials.
   - Data retention defaults to 90 days each for delivery photos, chat, payment evidence and contact details after the last related delivery, dispute, refund or payout closes. Card cases also require at least 180 days from the last card payment. Open cases, chargebacks and preservation orders prevent deletion. See settings-and-helper for the limits and confirmation.
@@ -677,18 +677,18 @@ Home > "Send a parcel" (or Deliveries > Sending section). Four steps: **Route**,
 - Offers live in Deliveries under "Open offers" and on the negotiation screen (history under "Offer history"). The top of that screen shows both people what is inside, the weight and size (for example "2 kg · 40 × 30 × 25 cm"), Fragile, the sender's note, and the same "Counts as … because of its size" line when the size set the price. Public cards never show the size.
 - Who moves: "Your move" / "Waiting for the traveler" / "Waiting for the sender". Statuses: **Waiting**, **Accepted**, **Declined**, **Withdrawn**, **Expired**.
 - Buttons: **Accept**, **Decline** (declining closes this parcel for that trip; the sender cannot propose the same parcel to that trip again), **Withdraw** for the sender. There is no counter-offer and no raise.
-- Accept confirmation: traveler "Receive {amount} for this delivery?"; the sender already paid the posting payment, so the delivery is funded when the traveler accepts (or after the sender pays a Boost, if any). Sender: if a Boost is involved, "Pay {amount} for this delivery?" for the Boost balance only.
+- The traveler confirms the total reward including any paid Boost. The sender already paid the posting payment and Boosts.
 - Deadline: each proposal has an answer-by time. Default 6 hours (marketplace > offers > response_hours, 1 to 168 hours, can be switched off) with a reminder 1 hour before. The app shows "Answer by {time}", then in the last hour a minutes countdown, then "This proposal expired / No answer came in time. Nothing was reserved or charged." with "Propose to another traveler" or "Browse parcels".
-- Money breakdown ("How this adds up"): Base delivery reward, Boost bonus (if any), Traveler receives, Wassla fee, Boost fee, total "You pay". "The traveler receives this full amount. The Wassla fee is added on top, not taken out of it." The base reward and fee were paid before publishing; only a Boost balance can be left to pay. If amounts changed: "The amounts on this offer changed. Check the new figures before accepting."
-- Boost: on a live request the sender can "Add Boost" (presets none, +EUR 5, +EUR 10, custom). "Travelers receive 100% of the Boost bonus. Boosted requests appear higher in traveler search." Boost never overrides compatibility. Cannot change once an offer is accepted or the request expired.
+- The breakdown shows the base delivery reward, Boost, traveler total, Wassla fee, Boost fee and sender total. A traveler must review a changed total before accepting.
+- On a live request the sender can add or raise a Boost. Each increase needs confirmation of payment. Travelers get the whole increase. Boost cannot bypass compatibility or be lowered after payment.
 
 ## How does the sender pay for a delivery?
-- The posting payment for the fixed price is paid before the request is published. When a traveler accepts, it is credited to the deal; without a Boost the deal is funded at once and the sender pays nothing more. With a Boost, the deal is created as `payment_required` ("Payment needed") for only the Boost and its commission; the delivery screen shows "Pay before {time} or the space is released" and "Pay now". The space is held for 1 hour by default (3,600 s, Settings: reservation payment grace).
+- Acceptance credits all paid amounts. A shortfall can still leave a deal in `payment_required` with space held for the payment grace period (default 3600 seconds).
 - Payment screen: "How would you like to pay?" **Stripe** (Visa, Mastercard and other cards) or **Chargily** (Algerian cards, CIB and Edahabia). Unavailable options say why: "Not available yet", "Temporarily switched off", "Not ready yet", "Below this method's minimum", "Not taking new payments right now".
 - Chargily shows "Equivalent to {amount}", "Rate: EUR 1 = {rate} DA"; "The rate is locked when you start the payment. The delivery price stays in euros." The DZD figure is calculated by the server from EUR. Button "Pay {amount} with {provider}".
 - The user is sent to the provider's secure page. Coming back is not proof: "We confirm every payment with the provider before marking it paid." The app shows "Checking your payment" and re-checks on a back-off schedule (3, 3, 5, 5, 10, 10, 20, 20, 20 seconds, about two minutes), then "We're still confirming your payment ... you won't be charged twice" with "Check again".
 - If a checkout is open: "A checkout is already open / Continue your payment". Failed: "Payment didn't go through / Nothing was charged." Cancelled: "Payment cancelled". None available: "No payment method available / Payment is temporarily unavailable."
-- The posting payment already paid is shown and subtracted from the total; only a Boost balance (if any) is left to pay: "Remaining to pay". Paid in full: "Paid in full", "Payment protected". If more is owed: "Pay remaining {amount}"; "The traveler can't collect the parcel until it's paid."
+- The balance reflects payments already credited. Collection needs full funding.
 - Paid statuses: deal **Paid and protected** (`funded`). Payment states: Payment needed, Paid, Refund on the way, Partly refunded, Refunded. A failed payment leaves the deal in `payment_required` so the sender can try again (no code sets `payment_failed`).
 - Someone else can pay: "Someone else can pay" > "Create payment link" > "Share link" / "Copy link". The payer needs no account, enters an email for the receipt, and pays. The link only pays that amount. Link states: ready, expires {when}, "Someone is paying now", expired, revoked ("Revoke link"), "Payment received". Creating a new link stops the earlier one.
 - Chat opens only after payment is confirmed ("Chat opens once a delivery is paid for.").
@@ -885,14 +885,14 @@ One line per folder in `backend/monolith/apps`. A member never sees these names;
 | `finance` | The real money system: payment orders and attempts, Stripe and Chargily, refunds, ledger, payouts, guest payment links, scheduled jobs, exports |
 | `handover` | Pickup and delivery codes, attempts, lockouts, rotation |
 | `disputes`, `problems` | Disputes with evidence and settlement; lighter problem reports (no-show, damage, delay) |
-| `ratings`, `boosts` | Two-sided blind reviews and moderation; the sender's extra reward (there is no paid boost) |
+| `ratings`, `boosts` | Two-sided blind reviews and moderation, prepaid extra reward |
 | `discovery` | Home discovery: public profiles, route alerts, "I can carry this" |
 | `notifications` | Bell notices, push, email queue, delivery rules |
 | `chat` | One-to-one messages between sender and traveler of a match |
 | `admin_panel` | Staff identity, the five roles, the console pages, audit log, two-step sign-in, invitations |
 | `admin_helper` | AI helper keys, call log, prepared changes, read API and this skill |
 ## How does one delivery go, from request to payout?
-Short answer: sender posts and pays the fixed price in full, asks a traveler, the traveler accepts and the deal is funded from that payment (a Boost is paid on top if added), parcel is handed over with a code, delivered with a second code, then 48 hours of protection, then the traveler is paid. Details: deliveries.md, money.md.
+Short answer: sender posts and pays the fixed price in full, asks a traveler, the traveler accepts and the deal is funded from that payment and confirmed Boosts, parcel is handed over with a code, delivered with a second code, then 48 hours of protection, then the traveler is paid. Details: deliveries.md, money.md.
 ```
  SENDER                    WASSLA                       TRAVELER
  ------                    ------                       --------
@@ -901,8 +901,7 @@ Short answer: sender posts and pays the fixed price in full, asks a traveler, th
                                               (needs ID + ticket ok)
  ask traveler at fixed price -> match + offer pending
                           (fee in the fixed price) <--- accept / decline
-                          deal funded at acceptance (no Boost)
-                          or payment_required for Boost only -> pay Boost
+                          deal funded from posting and paid Boosts
                           (exact places unlock at funding)
  set recipient ---------> deal pickup_ready
  give parcel +             picked_up -> in_transit  <-- confirm pickup
@@ -918,14 +917,14 @@ Short answer: sender posts and pays the fixed price in full, asks a traveler, th
 ```mermaid
 flowchart TD
     A["Traveler publishes journey: ID and ticket approved"] --> B["Sender posts request: awaiting_deposit, pays fixed price, then open"]
-    B --> C["Sender asks at fixed price, traveler accepts: deal funded from posting payment (Boost balance if added)"]
+    B --> C["Sender asks at fixed price, traveler accepts: deal funded from posting payment and paid Boosts"]
     C --> D["Recipient set: pickup_ready"]
     D --> E["Pickup code: picked_up then in_transit"]
     E --> F["30 min later delivery code emailed: delivery_ready"]
     F --> G["Traveler enters code: delivery_confirmed"]
     G --> H["protection_window 48 h"] --> I["completed: payout eligible then paid"]
 ```
-Request status path: `awaiting_deposit`, `open`, `matched`, `in_transit`, `delivered`, `completed` (side exits `cancelled`, `expired`). A deal with no Boost is funded at acceptance at once; with a Boost it waits in `payment_required` for the Boost balance.
+Request status path: `awaiting_deposit`, `open`, `matched`, `in_transit`, `delivered`, `completed` (side exits `cancelled`, `expired`). Acceptance credits the posting payment and paid Boosts. A shortfall may leave the deal in `payment_required`.
 ## What is the deal status machine?
 Every status change happens in one place on the server (never in the app). Each change is idempotent: a replayed webhook or a double click does nothing the second time. Deadlines come from values frozen on the deal at funding, so later Settings changes do not affect a running deal.
 ```
@@ -991,8 +990,7 @@ Short answer: the sender pays the fixed reward plus Wassla's fee (25% seeded, ro
    |                                ledger "customer payment"
    v
  TRAVELER accepts (the sender asked first)
-   |  posting payment credited into the deal balance
-   |  no Boost: deal funded at once; with a Boost: pay the Boost and its fee
+   |  posting payment and paid Boosts credited into the deal balance
    v
  HELD (escrow) ---- 48 h protection after delivery_confirmed ----+
    |            \                                                |
@@ -1015,7 +1013,7 @@ flowchart TD
     A["Sender pays fixed price before publishing"] --> B["Posting payment order and attempt"]
     B -->|Stripe EUR or Chargily DZD| C{"Provider confirms by webhook"}
     C -->|yes| P["Request open, price frozen, ledger entry"]
-    P --> Q["Traveler accepts: posting payment credit funds the deal (Boost paid if added)"]
+    P --> Q["Traveler accepts: posting payment and paid Boosts fund the deal"]
     Q --> D["Ledger entries, deal funded, money held"]
     C -->|no| E["Attempt failed, request stays awaiting_deposit"]
     D -->|cancel before pickup| F["Refund: full, or traveler 25 percent capped, fee kept"]
@@ -1060,7 +1058,7 @@ Short answer: a traveler builds a journey from legs (flight, drive; sea is off b
  match pending: offer pending --> declined / withdrawn
    |                                / expired (6 h default)
    +-- accept --> offer accepted, match accepted,
-                  deal funded from the posting payment (Boost balance if any)
+                  deal funded from the posting payment and paid Boosts
  later: journey in_progress -> completed (or cancelled, expired)
 ```
 ```mermaid
@@ -1068,7 +1066,7 @@ flowchart LR
     J["Journey draft"] -->|ID and tickets approved| JA["Journey active"] --> C{"Compatible with open request?"}
     C -->|yes| O["Sender asks at fixed price: offer pending"]
     O -->|decline, withdraw or no answer| DE["offer declined, withdrawn or expired"]
-    O -->|accept| AC["offer accepted, match accepted"] --> D["deal funded from posting payment (Boost balance if any)"]
+    O -->|accept| AC["offer accepted, match accepted"] --> D["deal funded from posting payment and paid Boosts"]
 ```
 - There is no counter-offer and no raise. A decline closes that parcel for that trip; the sender can ask another trip or post another parcel.
 - Journey `in_progress`, `completed` and `expired` are worked out when the journey is read (pickup done, legs over, nothing left to sell); the stored status changes only on publish (`active`) and cancel (`cancelled`). A paused journey cannot be found or offered on.
@@ -1185,7 +1183,7 @@ flowchart TD
 - Backups: a daily encrypted database backup to an offsite restic repository (timer at 02:15 UTC). How many daily, weekly and monthly copies are kept is owner configuration, not in the code: the backup script refuses to run until the operator sets the three counts (`BACKUP_KEEP_DAILY`, `BACKUP_KEEP_WEEKLY`, `BACKUP_KEEP_MONTHLY`), and the example file only says "REPLACE_WITH_COUNT".
 ## Which scheduled jobs run, and what do they do?
 Jobs are durable rows in the database (status `pending`, `running`, `succeeded`, `failed`, `cancelled`), so a restart or a Redis flush loses nothing. One finance worker checks them every 30 seconds; one reservation releaser polls every 60 seconds. Staff see failures in System > Background jobs. These are the job kinds:
-- Money: `deposit_expiry_refund` (shown "Deadline check and refund": tell the sender at the deadline, then refund the posting payment in full after 7 days without a choice), `payment_grace_release` (free the space and expire the deal if its balance is unpaid), `attempt_expiry` (close an old checkout), `provider_reconcile` and `provider_event_process` (re-check payments, apply stored webhooks), `refund_reconcile` (check refund results).
+- Money: `deposit_expiry_refund` (shown "Deadline check and refund": tell the sender at the deadline, then refund all remaining posting and Boost payments with fees after 7 days without a choice), `payment_grace_release` (free the space and expire the deal if its balance is unpaid), `attempt_expiry` (close an old checkout), `provider_reconcile` and `provider_event_process` (re-check payments, apply stored webhooks), `refund_reconcile` (check refund results).
 - Payout: `payout_release_check` (at protection end: `eligible`, `blocked` or `frozen`), `payout_execute`, `payout_reconcile`, `payout_account_refresh`, `payout_sweep` (automatic EUR payout steps, execution off by default).
 - Deal lifecycle: `delivery_code_release` (after the 30 min buffer, emails the recipient), `protection_expiry` (ends the 48 h and completes the deal), `rating_reveal`.
 - Messages: `outbound_message`, `notification_dispatch` (send queued email and notices).
@@ -1218,7 +1216,7 @@ Words used here: the sender posts a parcel request. The traveler carries it on a
 ## What are the steps of a delivery, start to finish?
 1. Sender posts a parcel request. The server fixes the price; the request stays `awaiting_deposit` (shown "Payment needed") until the sender pays the whole amount, then becomes `open`.
 2. Sender asks a traveler to carry the parcel at that fixed price (the sender always proposes first). The traveler accepts or declines; there is no counter-offer, and a decline closes that parcel for that trip.
-3. When the traveler accepts, a deal is created and the posting payment is credited to it. Without a Boost the deal is funded at once. A Boost added after publishing is paid with its commission at acceptance, and the deal waits `payment_required` for that balance during the payment grace period.
+3. Acceptance credits the posting payment and confirmed Boosts, normally funding the deal straight away.
 4. The deal is `funded`. Exact addresses are revealed to the traveler. Sender gets a pickup code.
 5. Sender records the recipient (name and email). Deal becomes `pickup_ready`.
 6. At pickup the traveler types the sender's pickup code. Deal becomes `in_transit`. A 30-minute safety wait starts.
@@ -1260,7 +1258,7 @@ The server fixes one price and the sender cannot change it. The traveler's rewar
 |---|---|
 | `awaiting_deposit` | Created and waiting for the full posting payment (shown "Payment needed"). Not visible to travelers, cannot be proposed on. |
 | `open` | Published. Travelers can see it and the sender can propose. |
-| `matched` | An offer was accepted; the deal is funded at acceptance or waits for a Boost payment, and is not yet picked up. |
+| `matched` | Accepted and awaiting pickup. A shortfall can still leave a balance to pay. |
 | `in_transit` | Parcel picked up. |
 | `delivered` | Delivery confirmed (protection window). |
 | `completed` | Deal completed. |
@@ -1272,7 +1270,7 @@ The status shown is worked out from the latest deal: no deal = the request's own
 Every request is paid in full before it is published. There is no deposit and no deposit setting: no percentage, floor, ceiling, chosen amount or payment timing mode on the console.
 - Creating a request always starts it at `awaiting_deposit` (shown "Payment needed") with one posting payment order for the whole fixed total (traveler reward + Wassla fee). The purpose and status keep the names `posting_deposit` and `awaiting_deposit`, shown in the console as "Posting payment" and "Payment needed".
 - Paying it publishes the request (`open`). The provider's confirmation does that on the server; the app never decides it itself. The sender cannot choose another amount.
-- At acceptance the posting payment is credited to the deal balance. Without a Boost the deal is funded at once. A Boost is added only after publishing and is paid with its commission at acceptance on the same rail and frozen rate as the posting payment.
+- A paid Boost and its commission are credited with the posting payment at acceptance. The sender pays only for increases before acceptance.
 - A traveler can carry the parcel only if they can be paid in the currency the sender paid in (`payment_currency_not_accepted` otherwise).
 - If the sender cancels before acceptance, or nobody accepts by the deadline and the sender cancels (or chooses nothing for 7 days), the posting payment is refunded in full, Wassla's fee included. A card refund is automatic; a Chargily refund waits in the staff refund queue. See money.md and pricing.md.
 
@@ -1281,12 +1279,12 @@ A request is listed to travelers only while its deadline is in the future, it is
 - At the deadline of an open request with no deal, the "Deadline check and refund" background job (`deposit_expiry_refund`) tells the sender once per deadline: "No traveler by your deadline. Extend it, or get a full refund." (`parcel_deadline_passed`, with `auto_refund_at`). The request stays the sender's to decide for 7 days (`EXPIRED_REQUEST_CHOICE_WINDOW`, fixed in code). Travelers cannot match it in the meantime because its deadline has passed.
 - Extend: the sender sets a new deadline (and pickup window if needed) through the usual parcel update. The request is open again at the same paid price; pending proposals made on the old dates are withdrawn and the deadline check moves to the new deadline.
 - Full refund: the sender cancels; the posting payment is refunded in full, fee included (the usual cancel path: card refunds automatic, dinar refunds in the staff queue).
-- With no choice after 7 days, the job marks the request `expired`, refunds the posting payment in full automatically (refund reason `deposit_expiry`, shown "Request expired unmatched") and ends its unpaid Boost.
+- After 7 days without a choice, the job marks the request `expired`, closes any pending Boost and refunds all remaining posting and Boost payments including fees (reason `deposit_expiry`, shown "Request expired unmatched").
 - A request that found a traveler is not expired; its posting payment is credited, not refunded. The deal carries the posting price exactly, so nothing is left over today.
 
 ## Can the sender cancel a parcel request?
 - Only the sender, only while `open` or `awaiting_deposit`, and only if the request has no live deal (an unpaid deal that expired or was cancelled does not block it: its posting payment credit was handed back, so the posting payment is refunded in full).
-- Pending proposals on it are withdrawn and the negotiations cancelled. The posting payment (if paid) is refunded in full, Wassla's fee included, and the order cancelled. Any unpaid Boost ends. On an open request this is also the full refund the sender chooses when the deadline has passed.
+- The sender can cancel an unmatched request for a full refund, including after a missed deadline. The server withdraws pending proposals, closes unpaid checkouts and returns all remaining posting and Boost payments with fees.
 - Errors: "Only the sender can cancel." (403); "A request with a Deal must use the Deal cancellation workflow." (409); "Cannot cancel a parcel in status '<status>'." (409).
 
 ## Can the sender change a parcel request?
@@ -1324,7 +1322,7 @@ A traveler tells a sender that one of the traveler's journeys could carry that r
 ## What happens when an offer is accepted?
 - Only the other party may accept. The server rechecks compatibility, capacity (weight, volume, parcel count on every leg), that the request is still open, and that the traveler can be paid in the currency the sender paid in (`payment_currency_not_accepted`).
 - If a Boost is included, the acceptor must confirm the total; if it changed they get `offer_economics_changed` and must review again.
-- A deal is created with the frozen terms: the fixed reward and fee from the posting payment, plus any Boost. The balance order is credited with the posting payment. Without a Boost the balance is fully covered and the deal moves to `funded` at once. With a Boost, only the Boost and its commission remain to pay and the deal waits `payment_required`; space on the traveler's legs is reserved for the payment grace period (seeded 3600 seconds = 1 hour, stored setting `reservation.payment_grace_seconds`, shown read-only in Settings; no console form).
+- Acceptance freezes the fixed reward and fee plus paid Boosts and their fees. These payments normally cover the total and the deal becomes `funded` immediately. A shortfall, for instance from a staff refund, reserves space for the payment grace period (seeded 3600 seconds, setting `reservation.payment_grace_seconds`, shown read-only in Settings).
 - Offer becomes `accepted`, negotiation `accepted`, request `matched`. Competing pending offers on the same request are expired.
 - Accepting the same offer again returns the existing deal.
 - Other refusals: `request_already_matched`, `journey_not_active`, `capacity_exceeded`, `incompatible_candidate`, `payout_preference_required` (the traveler has no payout currency yet), `payment_currency_not_accepted` and `payout_profiles_disabled`. Nothing is created or moved on a refusal; the sender can choose another traveler or cancel for a full posting payment refund.
@@ -1333,8 +1331,8 @@ A traveler tells a sender that one of the traveler's journeys could carry that r
 | Status | Meaning |
 |---|---|
 | `offer_accepted` | Exists in the list but new deals start at `payment_required`. |
-| `payment_required` | Waiting for the sender's payment; space reserved. With the fixed price, only a Boost and its commission can be owed here (or the difference after a staff refund of part of the posting payment). |
-| `funded` | Paid in full. At acceptance when there is no Boost; after the Boost balance otherwise. Waiting for the sender to record the recipient. |
+| `payment_required` | Waiting for the sender to cover a shortfall, such as a previous partial posting refund. Space is reserved. |
+| `funded` | Paid in full and awaiting recipient details. |
 | `pickup_ready` | Recipient recorded; traveler may confirm pickup. |
 | `picked_up` | Pickup code accepted (passes straight on to `in_transit`). |
 | `in_transit` | Traveler carries the parcel; delivery code still locked. |
@@ -1351,7 +1349,7 @@ A traveler tells a sender that one of the traveler's journeys could carry that r
 Only one active deal can exist per request at a time. For lists the server groups deals: active (anything still moving), completed (delivery confirmed, protection, completed), cancelled (cancelled, expired, refunded, partially refunded).
 
 ## What happens if the sender does not pay in time?
-The reservation lasts the payment grace period (seed 1 hour). It applies to a balance left after acceptance (a Boost and its commission). A background job and a sweep then release it: deal `expired`, negotiation `expired`, space freed, the balance order closed, request back to `open` (its posting payment credit is handed back and its unpaid Boost comes back with it). A payment that arrives after this is recorded and refunded; it does not revive the deal.
+The reservation for an unpaid shortfall lasts the payment grace period (seed 1 hour). When the deal expires the space is freed, the balance order closes and the request reopens with its posting and Boost credits restored. A late payment is recorded and refunded.
 Before paying, either party can cancel: the deal becomes `cancelled`, space freed, request back to `open`, free of charge.
 
 ## What changes at funding?
@@ -1702,15 +1700,15 @@ Related files: pricing.md (how the price and commission are set), deliveries.md 
 - The sender pays the traveler's fixed reward plus the platform commission on top. Commission is 25% (`commission_rate_bps` = 2500), rounded up to the cent. The whole amount is paid before the request is published.
 - Example: reward 8.00 EUR gives commission 2.00 EUR, sender total 10.00 EUR. Reward 8.01 EUR gives commission 2.0025 so 2.01 EUR, total 10.02 EUR.
 - The traveler is paid the full reward (plus the whole Boost, if any). The commission stays with the platform.
-- A Boost is extra reward the sender adds after publishing; it carries its own commission (seeded 25%, `boost.commission_rate_bps`). The Boost amount plus its commission is the only amount that can remain to pay at acceptance; it is paid with the deal balance on the same rail and rate as the posting payment. See pricing.md.
+- The sender prepays a Boost on the posting rail at its frozen exchange rate. Commission is added on top (seed 25%, `boost.commission_rate_bps`). Only a confirmed payment increases the reward or rank. See pricing.md.
 
 ## What payment obligations ("orders") exist?
 Each obligation is a payment order in EUR with a purpose:
 | Purpose | Meaning |
 |---|---|
 | `posting_deposit` | Posting payment: the whole fixed price (traveler reward + Wassla fee), paid before the request is published |
-| `deal_balance` | The deal total after an offer is accepted; credited with the posting payment. Only a Boost and its commission can remain to pay |
-| `boost` | Not used. There is no paid boost: a Boost is folded into the deal balance. |
+| `deal_balance` | Total due at acceptance, credited with the available posting payment and every paid Boost |
+| `boost` | One increase in traveler reward plus the increase in rounded commission, charged after publication |
 
 Order fields staff see: amount owed, credited (covered by the posting payment, no new cash), paid (cash captured), refunded. Outstanding = owed - credited - paid. The database refuses over-collecting and refunding more than was captured.
 
@@ -1720,8 +1718,8 @@ Order statuses: `pending`, `partially_paid`, `paid`, `refund_pending`, `partiall
 - Every request for delivery has one posting payment for the whole fixed price: the traveler's fixed reward plus Wassla's fee. There is no deposit, no percentage, floor, ceiling or chosen amount, and no payment timing setting.
 - Creating a request always starts it at `awaiting_deposit` (shown "Payment needed") with one payment order whose purpose is still stored as `posting_deposit` (shown "Posting payment" in the console). The sender pays the full amount; only the provider's confirmation publishes the request (`open`). The sender cannot choose another amount.
 - The server computes the fixed price for the parcel's route, weight, size and dates and freezes it on the posting order (`terms_snapshot["posting_price"]`) when the order is created. A later settings change, a deadline change or a Boost never recomputes it.
-- At acceptance the posting payment is credited towards the deal balance. It is the smaller of what remains after any staff refunds (including refunds still in progress) and the amount owed, and it is used at most once. Without a Boost the balance is fully covered and the deal is funded at acceptance; with a Boost added after publishing, only the Boost and its commission remain to pay. A credited DZD posting payment also fixes the balance and award rate.
-- If the sender cancels before acceptance, or the request is unmatched and refunded, the posting payment comes back in full, Wassla's fee included (a card refund is automatic; a Chargily refund waits in the manual refund queue). When the deadline passes unmatched, the sender is notified and has 7 days to choose a new deadline or cancel for a full refund; with no choice the "Deadline check and refund" job (`deposit_expiry_refund`) expires the request and refunds it in full (refund reason `deposit_expiry`, shown "Request expired unmatched").
+- Acceptance credits the available posting payment and all paid Boosts once. The posting payment is reduced for any earlier staff refunds, including those in progress. A credited DZD payment fixes the balance and payout rate.
+- If the sender cancels before acceptance, or the request is unmatched and refunded, all remaining posting and Boost payments come back, fees included (a card refund is automatic; a Chargily refund waits in the manual refund queue). When the deadline passes unmatched, the sender is notified and has 7 days to choose a new deadline or cancel for a full refund; with no choice the "Deadline check and refund" job (`deposit_expiry_refund`) expires the request and refunds it in full (refund reason `deposit_expiry`, shown "Request expired unmatched").
 - A traveler can carry the parcel only if they can be paid in the currency the sender paid in (`payment_currency_not_accepted` otherwise). There is no fee-only cross-currency credit.
 - Old deposit settings keys (`payments.timing_mode`, `payments.posting_deposit.*`) stay in old settings versions and are no longer read.
 
@@ -1748,7 +1746,7 @@ Unapplied payment: money captured that no order could take (for example the orde
 - Staff cannot see or re-create the link; only a hash is stored. The owner cannot see it again either ("For security it can't be shown again."); they create a new one, which stops the old one.
 
 ## When is a deal "funded"?
-When the deal balance order is fully covered (posting payment credit plus any cash paid for a Boost). At acceptance the posting payment is credited to the deal balance; without a Boost the balance is fully covered and the deal is funded at once. With a Boost added after publishing, only the Boost and its commission remain to pay; the sender pays that balance during the payment grace period (seeded 3600 s = 1 hour, setting `payment_grace_seconds`, no console form; see deliveries.md). Then: the deal moves to funded, the ledger records the sender's money as held (traveler part and platform commission part), a Boost's traveler/platform split is recorded, and the traveler's payout record is created (amount = traveler reward plus the whole Boost). Exact locations unlock after funding.
+Normally the deal is funded on acceptance. A shortfall after a staff refund can leave a balance for the sender to pay during the grace period (seeded 3600 seconds, setting `payment_grace_seconds`). Once fully covered, the deal moves to funded, exact locations unlock and the ledger records the traveler and platform shares. The traveler payout includes the full Boost.
 New deal funding waits for payout profiles and the traveler's explicit currency choice, including when the posting payment credit could cover it fully. The server offers only rails that can pay the traveler in the currency the sender paid in, and checks the current choice again when it applies a capture. A genuine incompatible capture is recorded once and refunded on its original rail. If the grace time runs out unpaid, the deal expires and the request reopens with its posting payment still available.
 
 ## Who can request a refund and for what reasons?
@@ -1936,7 +1934,7 @@ Staff roles (slugs in brackets):
 
 1. EUR is the canonical currency (cents). DZD is only a display conversion at Chargily.
 2. The sender proposes first, at one fixed price computed by the server. A traveler cannot start a deal or name a price; the traveler accepts or declines, and a decline closes that parcel for that trip.
-3. Boost cannot bypass compatibility. A boost is only extra reward; it never makes an incompatible parcel/journey pair match.
+3. Boost raises the reward and ranking only for compatible matches after payment.
 4. Exact locations stay hidden until the deal is funded. Before that, parties see only coarse places and distance bands.
 5. The delivery code belongs to the recipient. The traveler cannot retrieve it. After pickup the code is created "buffered" and nobody can see it for 30 minutes (1,800 s, a Settings value, frozen on the deal at funding). Then it is released and the recipient is emailed.
 6. Payout protection window is 48 hours (172,800 s, Settings: Payments > Payout) after delivery is confirmed.
@@ -1952,7 +1950,7 @@ A worked example. Sender in Paris wants a parcel carried to Algiers. A traveler 
 2. Sender posts a delivery request. The server fixes one price: a traveler reward (say 16.50 EUR) plus Wassla's commission on top (25%, 2,500 bps, rounded up to a cent = 4.13 EUR), sender total 20.63 EUR. The sender sees price, fee and total before posting and cannot change them. The request starts `awaiting_deposit` ("Payment needed") and is not visible until the whole amount is paid.
 3. Sender pays the full posting payment by Stripe (EUR) or Chargily (DZD shown, converted from EUR at a frozen rate). When the provider confirms it, the request becomes `open` and is published. The price is frozen on that payment.
 4. Match and offer. Sender asks a traveler to carry the parcel at the fixed price. Offers wait for an answer for 6 hours by default (or until pickup time if sooner). The traveler accepts or declines; there is no counter-offer, and a decline closes that parcel for that trip.
-5. Traveler accepts. A deal is created with the frozen terms (reward, fee, Boost, rates). The posting payment is credited to the deal; without a Boost the deal is funded at once. A Boost added after publishing is paid with its commission at acceptance, and the space is held for 1 hour by default (3,600 s, Settings: reservation payment grace). Exact locations unlock at funding.
+5. Acceptance freezes the reward, fees, Boost and rates. The posting payment and paid Boosts normally fund the deal at once. Exact locations unlock at funding.
 6. Recipient details are set; deal becomes `pickup_ready`. Pickup cannot be confirmed before that. Sender gives the parcel to the traveler, who confirms pickup with the pickup code: `picked_up`, then at once `in_transit`. The delivery code is created `buffered`.
 7. Travel: `in_transit`. The traveler can report leg progress (at the port, departed, arrived).
 8. After the 30-minute buffer the delivery code is released; deal is `delivery_ready`. Recipient gives the code, traveler enters it: `delivery_confirmed`, then `protection_window`.
@@ -1967,7 +1965,7 @@ A worked example. Sender in Paris wants a parcel carried to Algiers. A traveler 
 | Code | Meaning |
 |---|---|
 | `offer_accepted` | Exists in the status list, but a new deal is created straight in `payment_required`. |
-| `payment_required` | Waiting for the sender (or guest) to pay the balance. With the fixed price, only a Boost and its commission can be owed here. |
+| `payment_required` | A balance remains, for instance after a partial posting refund. |
 | `funded` | Provider confirmed the money. Exact locations unlocked. |
 | `pickup_ready` | Recipient details are on file; ready for pickup. |
 | `picked_up` | Traveler confirmed pickup with the pickup code. |
@@ -1987,8 +1985,8 @@ Other statuses:
 - Match: `pending`, `accepted`, `in_transit`, `delivered`, `completed`, `cancelled`, `expired`.
 - Offer: `pending`, `accepted`, `declined`, `withdrawn`, `expired`.
 - Deal leg allocation (one slice of a deal per leg): `pending_payment`, `funded`, `in_transit`, `released`, `completed`, `cancelled`.
-- Boost today is a plain extra reward amount on the request (smallest non-zero Boost 1.00 EUR, Settings: boost). It has no status, timer or expiry of its own; it is frozen into the deal when an offer is accepted.
-- There is no paid boost and no visibility package to buy.
+- The sender pays extra reward after publishing. The smallest initial Boost is EUR 1. It ranks only after payment and lasts until the request deadline.
+- A paid Boost can only increase. A deadline extension carries it forward for free. An unmatched refund includes it and its fee.
 
 ## Glossary: journeys and legs
 
@@ -2003,7 +2001,7 @@ Other statuses:
 
 | Term | Meaning |
 |---|---|
-| Payment order | One amount to collect. Purpose: `posting_deposit` (shown "Posting payment"; the whole fixed price paid before publishing), `deal_balance` (`boost` exists but is not used). Status: `pending`, `partially_paid`, `paid`, `refund_pending`, `partially_refunded`, `refunded`, `cancelled`. |
+| Payment order | One amount to collect. Purpose: `posting_deposit` (shown "Posting payment"; the whole fixed price paid before publishing), `boost` (increase and fee), `deal_balance` (deal total after credits). Status: `pending`, `partially_paid`, `paid`, `refund_pending`, `partially_refunded`, `refunded`, `cancelled`. |
 | Payment attempt | One try to pay an order at a provider. `created`, `checkout_pending`, `processing`, `succeeded`, `failed`, `expired`, `cancelled`. Checkout attempt lives 3600 s (Settings: Payments > Checkout). |
 | Provider | Stripe (EUR cards), Chargily (Algerian cards / Edahabia, DZD). A mock provider exists for tests only and is forbidden in production. |
 | Refund | Money back. Status `pending`, `processing`, `succeeded`, `failed`. Reasons: request expired unmatched, sender cancelled before acceptance, payment could not be applied, unused part of a posting payment returned, deal cancelled before funding, administrative, deal cancelled after funding, dispute resolution, verified no-show. |
@@ -2147,20 +2145,20 @@ Server-side, per parcel and route. At posting no journey exists yet, so the dist
 - The sender proposes first, at the fixed price, to one trip; the proposal carries no reward. The traveler accepts or declines. There are no counter-offers and no raises.
 - Every offer carries exactly the request's frozen price numbers (reward, commission rate, fee, total), computed from the posting payment's own settings version and checked equal to the amount paid.
 - A decline closes that parcel for that trip: the sender cannot propose the same parcel to the same trip again (`traveler_declined`). Another trip or another parcel starts fresh.
-- A pending offer shows the totals including the sender's current boost ("provisional"). If the sender changes the boost while an offer is open, the traveler is notified and acceptance refuses stale numbers with `offer_economics_changed` ("This offer's amounts changed. Review them before accepting."). The acceptor must confirm the total they were shown.
+- A pending offer shows the confirmed Boost. Each paid increase tells the traveler to review the new total. Acceptance refuses stale amounts with `offer_economics_changed`.
 - Offers have a response deadline (setting, default on): 6 hours to answer, never after the pickup time; one reminder 1 hour before. Unanswered, it expires with nothing reserved or charged.
-- At acceptance the numbers freeze into the deal and the posting payment is credited to it. Without a Boost the deal is funded at once; only a Boost added after publishing and its commission remain to pay.
+- Acceptance freezes these figures. The posting payment and confirmed Boost payments fund the deal together.
 - A traveler can accept only if they can be paid in the currency the sender paid in (`payment_currency_not_accepted`). A traveler with no payout method chosen yet is asked to choose one (`payout_preference_required`).
 
 ## What is a boost, and how is it priced?
 - A boost is extra reward the sender adds on a request. The traveler receives 100% of it. Wassla's fee on the boost is charged on top to the sender, at its own rate (default 25%, separate from the delivery commission), rounded up to the cent.
 - Smallest boost 1.00 EUR, largest 1,000,000.00 EUR (100,000,000 cents). 0 means no boost. Refusals: `boost_amount_below_minimum`, `boost_amount_above_maximum` ("That boost is below the minimum." / "above the maximum.").
 - Worked example: reward 24.00 EUR, boost 5.00 EUR. Boost fee = 1.25. Traveler gets 24.00 + 5.00 = 29.00. Sender pays 30.00 (reward + fee) + 5.00 + 1.25 = 36.25.
-- Boost is not a timer or package. Its ranking effect lasts until the request's deadline, while the request is open for matching. There is no paid boost and no visibility package to buy.
-- Editable only while the request is open (published, before any offer is accepted), by the sender, before its deadline. A request still awaiting its posting payment is not published and has no boost to set. After an offer is accepted: "This request's boost is no longer editable." (`boost_request_not_active`); after deadline `boost_request_expired`. If boosts are switched off: `boost_disabled` ("Boosts are not available at the moment.").
-- Changing a boost never changes the fixed price already paid. The boost and its commission are paid when a traveler accepts, on the same rail and frozen exchange rate as the posting payment. A capture on another rail is returned.
-- In the app, a boost is added after publishing (presets +5 EUR, +10 EUR, custom). A boost is not accepted when the request is created.
-- Boost history (set, raised, lowered, removed, frozen, consumed, released) is recorded.
+- Only verified payment activates a Boost. Its ranking lasts while the request is open and before its deadline. Extending the deadline keeps the paid amount for free.
+- The sender can only increase the paid Boost while the request is open before its deadline. An equal or lower total, including zero, is refused with `boost_increase_required`. After acceptance the refusal is `boost_request_not_active`, after the deadline `boost_request_expired`, and when switched off `boost_disabled`.
+- Each increase uses the posting currency, payment method and frozen exchange rate. The first paid Boost fixes its commission rate. The sender pays the increase plus the difference between the new and previous rounded fees. A failed or pending checkout leaves the old paid amount in place. A provider may refuse a very small increase.
+- The sender adds Boost after publication. A paid Boost cannot be cancelled or refunded separately. Cancelling an unmatched request or letting its choice window expire returns the remaining posting and Boost payments including fees.
+- Boost history records paid increases, acceptance, funding, release and request closure.
 
 ## How does a boost change ranking, and why can it not bypass compatibility?
 - Compatibility (route, capacity, timing, verification, safety) is decided first. Ranking runs only on candidates that already passed; it refuses to rank an incompatible one. A boost cannot make an incompatible request compatible. The app says: "Only travelers who already match your parcel ever see it."
@@ -2171,17 +2169,17 @@ Server-side, per parcel and route. At posting no journey exists yet, so the dist
 - Traveler receives = reward + boost. (field `traveler_total_minor`)
 - Wassla receives = reward fee + boost fee. (`platform_total_minor`)
 - Sender pays = reward + reward fee + boost + boost fee. (`sender_total_with_boost_minor`)
-- The fixed price (reward + reward fee) is paid before publishing; the Boost part (boost + boost fee) is paid when a traveler accepts.
+- The fixed price is paid before publishing. Each Boost is paid before it affects the reward or ranking.
 - Cancellation compensation uses only the base reward, not the boost.
 
 ## How does the posting payment work?
 - Every request is paid in full before it is published. There is no deposit and no deposit setting: no percentage, floor, ceiling, chosen amount or timing mode on the console.
 - Creating a request starts it at `awaiting_deposit` (shown "Payment needed") with one posting payment order (`posting_deposit`, shown "Posting payment") for the whole fixed total (traveler reward + Wassla fee). The sender pays it and the request becomes `open` only when the provider confirms the money; the app never decides that itself.
 - The price is computed by the server for the parcel's route, weight, size and dates and frozen on the order. The sender cannot choose another amount. A later settings change, deadline change or Boost never changes it.
-- At acceptance the posting payment is credited towards the deal total (the smaller of what remains of it and the amount owed). Without a Boost the deal is funded at once; with a Boost added after publishing, only the Boost and its commission remain to pay.
+- The deal receives credit for all paid Boosts and the available posting payment after any earlier refunds. A shortfall can leave a balance due.
 - If the sender cancels before acceptance, or the request is unmatched and refunded, the posting payment comes back in full, Wassla's fee included.
 - A traveler can carry a paid parcel only if they can be paid in the currency the sender paid in (`payment_currency_not_accepted` otherwise).
-- Guest payer: someone else can pay the posting payment (or a Boost balance) through a share link that only pays that amount (no access to the delivery). Link lifetime: 3 days (259,200 s, setting). Checkout attempt lifetime 1 hour (3,600 s, setting).
+- Guest payer: someone else can pay the posting payment (or an outstanding order) through a share link that only pays that amount (no access to the delivery). Link lifetime: 3 days (259,200 s, setting). Checkout attempt lifetime 1 hour (3,600 s, setting).
 
 ## How does the DZD (Chargily) amount work?
 - EUR is always the real amount. Stripe charges in EUR. Chargily charges in Algerian dinars (DZD) using a server-calculated conversion; the app shows "Rate: EUR 1 = {rate} DA" and "You'll be charged". The app never calculates it.
@@ -2190,13 +2188,13 @@ Server-side, per parcel and route. At posting no journey exists yet, so the dist
 - A new rate applies only to Chargily attempts started afterwards. Each attempt keeps its own frozen rate and DZD amount; refunds use that frozen rate (full refund returns the exact dinars charged).
 - Minimum Chargily charge 75 DZD; below that: "The converted amount is below the provider's minimum charge." (`amount_below_provider_minimum`).
 - Default state: the shipped seed settings have Stripe, Chargily and new Chargily checkouts switched OFF until an admin enables them. The live values are on Settings > "Provider availability" (admins can change them: "Accept new Stripe payments", "Allow Chargily", "Accept new Chargily checkouts").
-- DZD payouts to travelers also use a rate frozen at payout creation (rounded up whole dinars). For a parcel paid with Chargily, the whole posting payment, any Boost balance and the DZD payout use that posting attempt's frozen rate.
+- DZD payouts to travelers also use a rate frozen at payout creation (rounded up whole dinars). For a parcel paid with Chargily, the whole posting payment, every Boost payment and the DZD payout use that posting attempt's frozen rate.
 
 ## What does each person see, and where?
 - Sender, posting: the fixed price with "Traveler receives", "Wassla fee" and "Total sender cost"; the posting payment screen shows the whole amount to pay before publishing.
 - Sender, proposing to a traveler: the fixed traveler reward and the total with any boost; there is no amount to choose.
 - Traveler, on an offer: "You receive" / "Total you receive"; includes the sender's boost ("Includes the sender's boost of {amount}. The total is locked in when you accept").
-- Deal money: "You pay", "Wassla fee", "Posting payment already paid", "Remaining to pay" (only a Boost and its commission), "Refund to you", "Traveler compensation".
+- Deal money: "You pay", "Wassla fee", "Posting payment already paid", "Remaining to pay" (for example after a partial refund), "Refund to you", "Traveler compensation".
 - Staff: the console deal and export pages show traveler total, platform total, and sender total with boost; the posting order shows as "Posting payment".
 
 ## Which price settings can an admin change, and where?
@@ -2415,7 +2413,7 @@ Three outcomes. All amounts are in EUR cents; every cent collected is refunded, 
 - App: "Counted as the traveler's cancellation, because they changed the times."
 
 ## What are the cancellation consequences?
-- Before payment (`payment_required`, which with the fixed price is a Boost balance waiting): free, nothing to refund; the request reopens with its posting payment still paid. New deals start in `payment_required` only when a Boost is owed, otherwise they are funded at acceptance; the current code never puts a deal in `offer_accepted`. A deal left in `offer_accepted` from old data is refused with "This delivery can no longer be cancelled."
+- Before full funding (`payment_required`, for example after a partial posting refund), cancellation releases the reservation. The request reopens with its remaining posting payment and paid Boosts.
 - After funding and before pickup (`funded`, `pickup_ready`): the quote is computed by the server (`GET /api/deals/<id>/cancellation`) and the app only shows it.
   - Traveler cancels: sender refunded in full, no compensation.
   - Sender cancels early (more than 24 hours before the agreed pickup): full refund. The cutoff is a stored business setting, shown read-only as "Sender free-cancellation cutoff" in the Business settings "Lifecycle guardrails" table; default 86,400 seconds (24 hours). Exactly 24 hours before or later counts as late.
@@ -2733,10 +2731,10 @@ Rank only orders results after compatibility. A boost never bypasses compatibili
 - A change here only touches deals funded after it.
 
 ## Boost settings (section "boost")
-- Boost is the sender's own extra reward on a request. The traveler receives the whole boost; Wassla's boost commission is charged on top. Default boost commission 25% (2500 bps). Editable on the console (0 to 100%, "applies to future commitments only").
+- The traveler receives the full Boost. Wassla adds its commission on top (default 25%, 2500 bps). The console sets the rate on new Boosts between 0 and 100%. The first paid Boost fixes the rate for later increases on that request.
 - Smallest non-zero boost 1.00 EUR (limits 0.01 to 1,000 EUR); largest 1,000,000.00 EUR (the ceiling). Zero means no boost.
 - Ranking weight: weight = boost amount divided by 5.00 EUR (rounded up, at least 1), capped at 30 (max allowed 100). Only affects ranking, after compatibility.
-- Old "visibility packages" (24 h, 3 days, 7 days) and traveler_share_bps 75%, min amount 5.00 EUR are left over from the removed paid boost. They stay in the stored settings and are still checked when a settings version loads, but nothing uses them and no boost is sold.
+- The stored visibility packages and traveler share settings are inactive. Paid Boosts use the extra reward and commission rules above.
 
 ## Marketplace switches ("Discovery, routes and proposals" form)
 Section `marketplace`. Absent means the defaults below. Unknown names are refused. Everything ships ON except sea legs.
@@ -2896,7 +2894,7 @@ See pricing.md and money.md for the full formulas.
 |---|---|---|
 | Traveler reward | Sender | Fixed by the server at posting from the parcel's route, weight, size and dates. Never below Wassla's minimum |
 | Commission | Sender | 25% of the reward, on top (shipped default) |
-| Boost plus its commission | Sender | Optional, added after publishing and paid when a traveler accepts; 1.00 EUR minimum when used, commission 25% on top |
+| Boost plus its commission | Sender | Optional after publication, paid before it counts. EUR 1 minimum for the first Boost, 25% default fee on top |
 | Posting payment | Sender, before publishing | The whole fixed price (reward + commission). It is credited to the deal when a traveler accepts, and refunded in full (fee included) if the sender cancels before accepting or nobody takes the request and it expires. It is not an extra fee |
 | Cost to the traveler | Nobody | The traveler pays no fee in the code |
 - The traveler earns the whole reward plus the whole Boost. Nothing is deducted for Wassla.
@@ -3001,8 +2999,8 @@ See admin-console.md for the role table.
 | Situation | What happens | Money |
 |---|---|---|
 | Sender does not pay the posting payment | Request stays unpublished (Payment needed), not visible to travelers | Nothing charged |
-| Sender does not pay a Boost balance in time | Deal expires after 1 hour grace; the traveler's space is released; request reopens | Boost not charged; posting payment stays |
-| Payment fails | Attempt marked failed. The request stays unpublished (posting payment) or the deal stays `payment_required` (Boost balance). The payer is emailed ("Your Wassla payment needs attention") and the app shows "Payment didn't go through"; sender can retry or switch method | Nothing charged |
+| Boost payment fails | Sender may retry. The existing reward and rank stay unchanged | Check the payment record before retrying any unresolved attempt |
+| Posting or balance payment fails | Request stays unpublished or delivery waits for payment until the reservation expires | Sender may retry a confirmed failure |
 | Money captured but not usable | Refunded in full automatically (reason "Payment could not be applied"); shown to Finance | Full refund |
 | Nobody takes the request | At the deadline the sender chooses a new deadline or a full refund; with no choice after 7 days the request expires and the whole posting payment is refunded automatically | Full refund, fee included |
 | Sender cancels before accepting a traveler | Free | Nothing charged, or the posting payment refunded in full |
@@ -3299,7 +3297,7 @@ Check in order:
 - Primary mode shown: flight beats sea beats drive.
 
 ## What can boost do, and what can it not do?
-- A boost adds ranking points to a request only while the boost is active (weight above 0 and not expired). Points = boost weight x 25, capped at 200 (settings `boost_points_per_weight`, `max_boost_points`), added to the score of about 0 to 1000.
+- A confirmed paid boost adds ranking points to a request only while the boost is active (weight above 0 and not expired). Points = boost weight x 25, capped at 200 (settings `boost_points_per_weight`, `max_boost_points`), added to the score of about 0 to 1000.
 - Boost never bypasses compatibility: ranking only happens after every check passes (`compatibility_override` is always false). A boosted request that does not fit a trip still does not show. Boost also adds extra reward money, see pricing.md.
 - The sender always proposes first.
 

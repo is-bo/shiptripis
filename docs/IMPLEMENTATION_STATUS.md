@@ -1,11 +1,11 @@
 # Waçla V1 Implementation Status
 
-## Immediate staff work emails (2026-12-18)
+## Paid Boost before ranking (server, 2026-12-18)
 
-Super Admins get one email for new work on each worker pass and keep their daily summary.
-Fresh ID checks and tickets qualify immediately. The existing Off and Urgent only choices
-stay in effect. See the [phase record](PHASE_IMMEDIATE_STAFF_ALERTS.md) and
-[console handoff](handoff/STAGE4_STAFF_EMAILS_AND_RECOVERY_2026-12-18.md).
+The sender prepays each increase and its fee. Only confirmation changes the traveler reward,
+the ranking and open offers. The posting payment and paid increases fund the deal together.
+A deadline extension carries them forward for free. Unmatched refunds cover every payment
+and fee. See [Paid Boost](PHASE_PAID_BOOST.md) and the companion app change in PR #227.
 
 ## Member password reset excludes staff (2026-12-18)
 

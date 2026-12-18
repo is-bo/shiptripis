@@ -203,23 +203,47 @@ class Scenario:
         self.delivery_request.refresh_from_db()
         return self.deal
 
-    def accept_with_balance_due(self, boost_eur_cents: int = 500) -> Deal:
-        """Accept with a Boost, the only thing left to pay after acceptance (FP).
+    def accept_with_balance_due(self, shortfall: int = 625) -> Deal:
+        """A partial staff refund makes a genuine remaining balance possible."""
 
-        For tests of a deal still waiting for its balance: grace expiry, a
-        pending cancellation, a failed or a captured balance payment.
-        """
-
-        from apps.boosts.services import set_boost_intent
-
-        set_boost_intent(
-            delivery_request_id=self.delivery_request.pk,
-            actor_id=self.sender.pk,
-            amount_eur_cents=boost_eur_cents,
-        )
+        refund_posting_share(self.delivery_request, shortfall)
         deal = self.accept()
         assert deal.status == Deal.Status.PAYMENT_REQUIRED, deal.status
+        assert self.balance_order().outstanding_eur_cents == shortfall
         return deal
+
+
+def refund_posting_share(request, shortfall=625):
+    from apps.finance.services import request_refund
+
+    posting = PaymentOrder.objects.get(
+        delivery_request=request, purpose=PaymentOrder.Purpose.POSTING_DEPOSIT
+    )
+    return request_refund(
+        order_id=posting.pk, attempt_id=posting.attempts.get(status="succeeded", is_unapplied=False).pk,
+        amount_eur_cents=shortfall, reason="admin", requested_by_id=None,
+    )
+
+
+def boost_order(delivery_request_id, actor_id, amount_eur_cents):
+    from apps.boosts.services import set_boost_intent
+
+    pending = set_boost_intent(
+        delivery_request_id=delivery_request_id, actor_id=actor_id, amount_eur_cents=amount_eur_cents,
+    )["pending_payment"]
+    return PaymentOrder.objects.get(public_reference=pending["public_reference"])
+
+
+def pay_boost(delivery_request_id, actor_id, amount_eur_cents):
+    from apps.boosts.services import boost_state
+
+    order = boost_order(delivery_request_id, actor_id, amount_eur_cents)
+    source = PaymentAttempt.objects.get(pk=order.terms_snapshot["posting_attempt_id"])
+    attempt = pending_test_capture(order, provider=source.provider, rate=source.fx_rate_micros)
+    assert reconcile_test_capture(attempt) == "applied"
+    return boost_state(
+        delivery_request=DeliveryRequest.objects.get(pk=delivery_request_id), viewer_id=actor_id,
+    )
 
 
 def build_scenario(

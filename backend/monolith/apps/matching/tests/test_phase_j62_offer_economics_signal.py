@@ -36,6 +36,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.boosts.services import BoostError
+from apps.core import channels
 from apps.deals.models import Deal
 from apps.deals.tests.phase4_factories import enable_mock_rail
 from apps.finance.tests.factories import build_scenario
@@ -78,7 +79,7 @@ class OfferEconomicsSignalTests(TestCase):
         assert response.status_code == 200, response.data
         return response.data["active"]
 
-    def test_increase_decrease_and_removal_each_signal_the_traveler_once(self):
+    def test_three_paid_increases_each_signal_the_traveler_once(self):
         scenario = build_scenario(prefix="j62s")
         set_boost(scenario, 500)
         proposed = propose(scenario)
@@ -86,12 +87,12 @@ class OfferEconomicsSignalTests(TestCase):
         assert latest_offer(scenario.traveler, match_id)["traveler_total_minor"] == 2_500
         badge = self._active_count(scenario.traveler)
 
-        # Each edit: one signal, to the Traveler only, identifiers only -- and
-        # the offer API, re-read, is where the new figure comes from.
+        # Each paid increase: one signal, to the Traveler only, identifiers only
+        # -- and the offer API, re-read, is where the new figure comes from.
         for amount, traveler_total, boost_row in (
-            (800, 2_800, 800),  # increase
-            (300, 2_300, 300),  # decrease
-            (0, 2_000, 0),  # removal
+            (800, 2_800, 800),
+            (1_000, 3_000, 1_000),
+            (1_200, 3_200, 1_200),
         ):
             self.redis.reset_mock()
             signals = self._edit(scenario, amount)
@@ -104,9 +105,10 @@ class OfferEconomicsSignalTests(TestCase):
             assert payload["match_id"] == match_id
             assert payload["offer_id"] == proposed["id"]
             assert payload["targets"] == [scenario.traveler.pk]
-            # Relayed to the socket after commit, on its own channel.
+            # Relayed to the socket after commit, on its own channel, beside the
+            # payment capture that paid for it.
             published = [call.args[0] for call in self.redis.return_value.publish.call_args_list]
-            assert published == [CHANNEL]
+            assert published == [CHANNEL, channels.PAYMENT_CAPTURED]
 
             reread = latest_offer(scenario.traveler, match_id)
             assert reread["id"] == proposed["id"]
@@ -131,7 +133,12 @@ class OfferEconomicsSignalTests(TestCase):
         set_boost(scenario, 500)
         propose(scenario)
 
-        assert self._edit(scenario, 500) == []
+        # Paid boosts only increase: an equal, lower or zero edit is refused
+        # and signals nothing.
+        for amount in (500, 400, 0):
+            with self.assertRaises(BoostError):
+                set_boost(scenario, amount)
+            assert self._signals() == []
 
         with self.captureOnCommitCallbacks(execute=False) as pending:
             set_boost(scenario, 900)

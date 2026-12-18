@@ -25,7 +25,7 @@ from django.db.models import Q
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from apps.boosts.services import set_boost_intent
+from apps.finance.tests.factories import pay_boost
 from apps.core.business_settings import get_active_business_settings
 from apps.core.models import BusinessSettingsVersion
 from apps.deals.cancellation import (
@@ -264,13 +264,13 @@ class BoostedLateCancellationTests(TestCase):
     def test_the_boost_and_its_commission_go_back_to_the_sender(self):
         enable_mock_rail()
         scenario = build_scenario(prefix="m4-boost", reward_eur_cents=2_000)
-        set_boost_intent(
+        pay_boost(
             delivery_request_id=scenario.delivery_request.pk,
             actor_id=scenario.sender.pk,
             amount_eur_cents=1_000,
         )
         deal = scenario.accept()
-        pay_order_with_mock(self.client, scenario.balance_order())
+        assert scenario.balance_order().outstanding_eur_cents == 0
         wrapped = Phase4Scenario(base=scenario)
         record_recipient(wrapped)
         _late(wrapped)
@@ -511,11 +511,10 @@ class PostingFundedSplitTests(PostingPaymentTestCase):
     def test_a_boosted_split_refunds_the_boost_payment_first(self):
         posting = self._paid()
         posting_capture = posting.attempts.get(status=PaymentAttempt.Status.SUCCEEDED)
-        self._boost()
+        with self.captureOnCommitCallbacks(execute=True):
+            boost_capture = pay_order_with_mock(self.client, self._boost())
         deal = self.scenario.accept()
         balance = self.scenario.balance_order()
-        with self.captureOnCommitCallbacks(execute=True):
-            boost_capture = pay_order_with_mock(self.client, balance)
         deal.refresh_from_db()
         assert deal.status == Deal.Status.FUNDED
         boost_cash = int(boost_capture.amount_eur_cents)

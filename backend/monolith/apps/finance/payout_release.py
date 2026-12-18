@@ -84,7 +84,7 @@ def _financial_state_is_clean(deal_id: int) -> tuple[bool, str]:
     if int(balance.refunded_eur_cents) > 0:
         return False, "balance_refunded"
     pending_refund = PaymentRefund.objects.filter(
-        order_id=balance.pk,
+        order_id__in=[balance.pk, *balance.terms_snapshot.get("boost_order_ids", ())],
         status__in=(PaymentRefund.Status.PENDING, PaymentRefund.Status.PROCESSING),
     ).exists()
     if pending_refund:

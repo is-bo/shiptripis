@@ -207,7 +207,7 @@ class MoneyTestCase(TransactionTestCase):
         MockGateway.reset()
         _seed_and_enable_stripe()
         self.scenario = build_scenario(prefix="money-m1", reward_eur_cents=3_200)
-        self.scenario.accept_with_balance_due(boost_eur_cents=2_000)
+        self.scenario.accept_with_balance_due(shortfall=2_500)
         self.order = self.scenario.balance_order()
         self.attempt = pending_test_capture(self.order, provider="stripe")
         assert reconcile_test_capture(self.attempt) == "applied"
@@ -293,7 +293,14 @@ class RefundObservationTests(MoneyTestCase):
         assert len(fake.posts()) == 1
         assert len(fake.gets()) == 1
         assert len(fake.refunds) == 1
-        assert LedgerTransaction.objects.filter(kind="refund").count() == 1
+        assert (
+            LedgerTransaction.objects.filter(
+                kind="refund", entries__refund_id=refund.pk
+            )
+            .distinct()
+            .count()
+            == 1
+        )
 
     def test_a_refund_event_finishes_the_local_refund(self):
         fake = FakeStripe()

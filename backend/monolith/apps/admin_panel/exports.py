@@ -311,9 +311,11 @@ def _refund_lines(spec: ExportRequest) -> Iterator[tuple[datetime, int, list]]:
                 _paid_by(refund.attempt),
                 _eur(refund.amount_eur_cents),
                 "EUR",
-                # A refund records its euro amount only; a dinar figure would
-                # have to be computed, so the cell stays empty.
-                "",
+                _dinars(
+                    refund.attempt.payment_currency,
+                    refund.provider_amount_minor,
+                    refund.attempt.provider_amount_exponent,
+                ),
                 refund.status,
                 order.owner_id,
                 order.owner.full_name,
@@ -368,14 +370,30 @@ def _commission_lines(spec: ExportRequest) -> Iterator[list]:
         _funded_deals(spec)
         .select_related("terms", "sender", "traveler", "delivery_request")
         .annotate(
-            # Money sent back to the sender for this deal: the provider leg of
-            # each refund transaction (negative on the clearing asset).
-            refunded=_deal_ledger_total(
-                spec.mode,
-                Q(
-                    transaction__kind=LedgerTransaction.Kind.REFUND,
-                    account=LedgerAccount.PROVIDER_CLEARING,
+            # Money sent back to the sender for this deal: the succeeded
+            # settlement refunds of its request. A request has only one funded
+            # deal, and earlier reservations never received settlement refunds.
+            refunded=Coalesce(
+                Subquery(
+                    PaymentRefund.objects.filter(
+                        order__delivery_request_id=OuterRef("delivery_request_id"),
+                        reason__in=(
+                            PaymentRefund.Reason.DEAL_CANCELLED_FUNDED,
+                            PaymentRefund.Reason.DISPUTE_RESOLUTION,
+                            PaymentRefund.Reason.NO_SHOW,
+                        ),
+                        attempt__is_unapplied=False,
+                        provider_mode=spec.mode,
+                        status=PaymentRefund.Status.SUCCEEDED,
+                    )
+                    .order_by()
+                    .values("order__delivery_request_id")
+                    .annotate(total=Sum("amount_eur_cents"))
+                    .values("total")[:1],
+                    output_field=BigIntegerField(),
                 ),
+                Value(0),
+                output_field=BigIntegerField(),
             ),
             # What Wassla holds as commission for this deal now: every
             # platform-commission entry, recognition and corrections alike
@@ -394,7 +412,7 @@ def _commission_lines(spec: ExportRequest) -> Iterator[list]:
             _eur(terms.traveler_total_minor),
             _eur(terms.platform_total_minor),
             _eur(terms.sender_total_with_boost_minor),
-            _eur(-deal.refunded),
+            _eur(deal.refunded),
             _eur(-deal.commission),
             terms.currency,
             deal.status,

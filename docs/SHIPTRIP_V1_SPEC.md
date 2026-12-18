@@ -1058,31 +1058,20 @@ Recommended:
 
 ## 23. Boost
 
-Only sender delivery requests can be boosted.
+The sender can pay extra reward for their own published, unmatched delivery request before
+its deadline. The traveler receives the entire Boost. Wassla adds its separate commission
+to the sender's payment. The server quotes the total increase, fee, currency and resulting
+traveler reward. Default limits for the total Boost are EUR 1 to EUR 1,000,000.
 
-Boost:
-
-- raises an otherwise-compatible request in ranking, without changing ranking
-  math or any compatibility input
-- is a variable sender-funded EUR-cent amount with a €5 minimum and no product
-  maximum
-- allocates a configurable strict majority to the eventual Traveler and the
-  remainder to Waçla; the seeded split is 75% / 25%
-- uses integer arithmetic: Traveler receives
-  `floor(amount × traveler_share_bps / 10,000)` and Waçla receives the
-  exact-cent remainder
-- is previewed before checkout with sender amount, Traveler bonus, Waçla
-  revenue and visibility duration
-- adds its Traveler portion to protected Deal earnings and payout only when a
-  paid boost is bound to an accepted Deal
-- is refunded when the request or pre-funded Deal ends without reaching an
-  earning outcome; funded cancellation and dispute use the protected settlement
-  flow
-- keeps historical visibility-only purchases explicitly versioned rather than
-  retroactively reinterpreting them
-- has admin-configurable visibility packages and Traveler revenue share
-- separate payment order
-- cannot bypass route/capacity/KYC/safety/time eligibility
+- Each increase has its own payment order in the posting currency, at the posting exchange rate.
+  Only a verified payment increases the reward and ranking. Compatibility checks always run first.
+- A paid Boost can only increase. The sender pays the difference between the new and paid totals,
+  including the difference in rounded fees at the original Boost rate. No separate removal,
+  cancellation or refund is available.
+- A deadline extension carries the paid Boost forward for free. If nobody takes the parcel,
+  cancellation or expiry returns all remaining posting and Boost payments, including fees.
+- Acceptance credits every applied payment once. The traveler receives the full Boost as part of
+  protected earnings. Funded cancellation and disputes follow the existing settlement rules.
 
 ---
 
@@ -1255,7 +1244,7 @@ At minimum:
 - cancellation cutoff/compensation
 - 30m code buffer
 - 48h protection
-- boost packages
+- Boost limits and commission
 
 ---
 
@@ -1521,7 +1510,7 @@ Recommended new concepts:
 - Dispute
 - DisputeEvidence
 - Rating
-- BoostPurchase
+- BoostIntentEvent and Boost payment orders
 - versioned BusinessSetting
 - AdminInvite
 - AdminAuditEvent

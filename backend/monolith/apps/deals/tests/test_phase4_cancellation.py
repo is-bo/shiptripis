@@ -110,18 +110,14 @@ class AcceptedPickupTests(TestCase):
     def _older_deal(self, *, prefix, snapshot_pickup):
         """A deal accepted before acceptance froze its pickup instant."""
 
-        from apps.boosts.services import set_boost_intent
+        from apps.finance.tests.factories import refund_posting_share
         from apps.deals.tests.phase4_factories import enable_mock_rail
         from apps.finance.tests.factories import build_scenario
 
         enable_mock_rail()
         scenario = build_scenario(prefix=prefix)
-        # A Boost leaves a balance to fund, so funding runs its legacy backfill.
-        set_boost_intent(
-            delivery_request_id=scenario.delivery_request.pk,
-            actor_id=scenario.sender.pk,
-            amount_eur_cents=500,
-        )
+        # A partial posting refund leaves a balance to fund, so funding runs its legacy backfill.
+        refund_posting_share(scenario.delivery_request)
         offer = scenario.propose()
         snapshot = dict(offer.match.compatibility_snapshot)
         snapshot["pickup_at"] = snapshot_pickup

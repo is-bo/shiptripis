@@ -3793,7 +3793,7 @@ def business_settings(request):
                 messages.success(
                     request,
                     "The boost commission was saved as a new audited version. "
-                    "It applies to future commitments only.",
+                    "Paid Boosts keep their original rate for any increase.",
                 )
                 return admin_redirect(
                     request,
