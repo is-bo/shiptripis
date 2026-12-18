@@ -1,5 +1,13 @@
 # Waçla V1 Implementation Status
 
+## Pay for a Boost or its increase in the app (2026-12-18)
+
+The sender reviews the server's quote (the increase plus its fee) and pays before a Boost applies.
+Only increases are possible, at the delta plus fee. Extending the deadline keeps the paid Boost
+free, and an unmatched request refunds fees and Boost in full. No Boost charge at acceptance.
+API confirmed with backend PR #228 and Flutter PR #227. See the [phase record](PHASE_BOOST_APP.md)
+and [handoff](handoff/BOOST_APP_2026-12-18.md).
+
 ## Paid Boost before ranking (server, 2026-12-18)
 
 The sender prepays each increase and its fee. Only confirmation changes the traveler reward,

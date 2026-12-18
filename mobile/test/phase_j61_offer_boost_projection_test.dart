@@ -400,7 +400,7 @@ void main() {
 
       final hero = tester.widget<MoneyHero>(find.byType(MoneyHero));
       expect(hero.amount, Money.eurCents(4375));
-      expect(hero.label, l.offerYouWillPay);
+      expect(hero.label, l.offerYouPaid);
       await tester.tap(find.text(l.moneyBreakdownTitle));
       await tester.pumpAndSettle();
       expect(find.text(l.moneyBaseReward), findsOneWidget);

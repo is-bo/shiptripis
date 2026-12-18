@@ -117,6 +117,64 @@ class BoostIntentHistoryEvent {
   final DateTime createdAt;
 }
 
+/// A quote for a separate order. None of this money is active yet.
+class PendingBoost {
+  const PendingBoost._(
+    this.reference,
+    this.currency,
+    this.target,
+    this.increase,
+    this.fee,
+    this.cost,
+    this.travelerTotal,
+  );
+
+  static PendingBoost? maybe(Object? raw) {
+    final json = readObject(raw);
+    if (json == null) return null;
+    final reference = readText(json['public_reference']);
+    final currency = readText(json['payment_currency']);
+    final target = Money.eurCentsOrNull(json['boost_eur_cents']);
+    final increase = Money.eurCentsOrNull(json['increase_eur_cents']);
+    final fee = Money.eurCentsOrNull(json['platform_fee_eur_cents']);
+    final cost = Money.eurCentsOrNull(json['amount_eur_cents']);
+    final travelerTotal = Money.eurCentsOrNull(
+      json['traveler_total_eur_cents'],
+    );
+    if (!RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(reference) ||
+        (currency != 'EUR' && currency != 'DZD') ||
+        target == null ||
+        !target.isPositive ||
+        increase == null ||
+        !increase.isPositive ||
+        fee == null ||
+        fee.minorUnits < 0 ||
+        cost == null ||
+        !cost.isPositive ||
+        travelerTotal == null ||
+        !travelerTotal.isPositive) {
+      return null;
+    }
+    return PendingBoost._(
+      reference,
+      currency,
+      target,
+      increase,
+      fee,
+      cost,
+      travelerTotal,
+    );
+  }
+
+  final String reference;
+  final String currency;
+  final Money target;
+  final Money increase;
+  final Money fee;
+  final Money cost;
+  final Money travelerTotal;
+}
+
 /// `GET /api/parcels/<id>/boost`.
 class BoostState {
   const BoostState({
@@ -129,6 +187,7 @@ class BoostState {
     this.rankingBoostExpiresAt,
     this.boostEur = Money.zeroEur,
     this.economics,
+    this.pendingPayment,
     this.policy,
     this.canEdit = false,
     this.eligibleUntil,
@@ -147,6 +206,9 @@ class BoostState {
     economics: readObject(json['economics']) == null
         ? null
         : BoostEconomics.fromJson(readObject(json['economics'])!),
+    pendingPayment: readBool(json['is_owner'])
+        ? PendingBoost.maybe(json['pending_payment'])
+        : null,
     policy: readObject(json['policy']) == null
         ? null
         : BoostPolicy.fromJson(readObject(json['policy'])!),
@@ -170,6 +232,7 @@ class BoostState {
   /// J2 additive boost reward.
   final Money boostEur;
   final BoostEconomics? economics;
+  final PendingBoost? pendingPayment;
   final BoostPolicy? policy;
   final bool canEdit;
   final DateTime? eligibleUntil;

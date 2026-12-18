@@ -4,7 +4,7 @@
 /// **The product rule.** The sender pays one fixed price, computed by the
 /// server, with no reward choice, no deposit choice and no Boost while the
 /// request is being written. Boost is what a *published* request can be given
-/// afterwards, and it is paid when a traveler accepts.
+/// afterwards, and it takes effect only after payment.
 library;
 
 import 'dart:async';
@@ -270,7 +270,7 @@ FakeBackend _publishedBackend({
   void Function(RecordedRequest)? onSetBoost,
   Future<void>? holdSetBoost,
 }) {
-  var boost = boostCents;
+  final boost = boostCents;
   return FakeBackend()
     ..on('GET', '/api/me', FakeResponse(200, meFixture()))
     ..handle(
@@ -294,9 +294,31 @@ FakeBackend _publishedBackend({
     ..handle('PUT', '/api/parcels/42/boost', (request) async {
       onSetBoost?.call(request);
       if (holdSetBoost != null) await holdSetBoost;
-      boost = request.body['boost_eur_cents'] as int;
-      return FakeResponse(200, _boostStateFixture(boostCents: boost));
+      return FakeResponse(200, {
+        ..._boostStateFixture(boostCents: boost),
+        'pending_payment': {
+          'public_reference': 'boost-ref',
+          'payment_currency': 'EUR',
+          'boost_eur_cents': request.body['boost_eur_cents'],
+          'increase_eur_cents': 500,
+          'platform_fee_eur_cents': 75,
+          'amount_eur_cents': 575,
+          'traveler_total_eur_cents': 3500,
+        },
+      });
     })
+    ..on(
+      'GET',
+      '/api/payments/orders/boost-ref',
+      const FakeResponse(200, {
+        'public_reference': 'boost-ref',
+        'amount_eur_cents': 575,
+        'purpose': 'boost',
+        'delivery_request_id': 42,
+        'outstanding_eur_cents': 575,
+        'status': 'pending',
+      }),
+    )
     ..on('GET', '/api/matches', FakeResponse(200, <Object>[]));
 }
 
@@ -370,7 +392,7 @@ void main() {
 
       for (final gone in [
         l.boostSectionTitle,
-        l.boostPresetNone,
+        'No Boost (€0)',
         l.boostPreset5,
         l.boostPreset10,
         l.boostPresetCustom,
@@ -635,11 +657,11 @@ void main() {
 
       expect(find.text(l.boostAddAction), findsWidgets);
       expect(find.text(l.boostPostPublicationOnly), findsOneWidget);
-      expect(find.text(l.boostPaidWhenAccepted), findsOneWidget);
+      expect(find.text(l.boostPayFirst), findsOneWidget);
       expect(find.text(l.boostEditAction), findsNothing);
     });
 
-    testWidgets('a boosted request offers Change Boost and states it', (
+    testWidgets('a boosted request offers Increase Boost and states it', (
       tester,
     ) async {
       final l = await pumpDetail(tester, _publishedBackend(boostCents: 500));
@@ -673,20 +695,21 @@ void main() {
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(BoostScreen)));
 
-      expect(find.text(l.boostPaidWhenAccepted), findsOneWidget);
+      expect(find.text(l.boostPayFirst), findsOneWidget);
       await tester.tap(find.text(l.boostPreset5));
+      await tester.pumpAndSettle();
+      expect(find.text('€0.75'), findsNothing);
+      await tester.tap(find.text(l.boostReview));
       await tester.pumpAndSettle();
       expect(find.text('€0.75'), findsOneWidget);
       expect(find.text('€5.75'), findsOneWidget);
-
-      await tester.tap(find.text(l.actionSave));
-      await tester.pumpAndSettle();
+      expect(find.text(l.boostCurrentActive('€5.00')), findsNothing);
 
       expect(sent, isNotNull);
       expect(sent!.body['boost_eur_cents'], 500);
     });
 
-    testWidgets('Boost save locks selection and shows the server result', (
+    testWidgets('Boost review locks selection and shows the server result', (
       tester,
     ) async {
       final release = Completer<void>();
@@ -702,7 +725,7 @@ void main() {
       await tester.tap(find.text(l.boostPreset5));
       await tester.pump();
 
-      final save = find.text(l.actionSave);
+      final save = find.text(l.boostReview);
       tester
           .widget<FilledButton>(
             find.ancestor(of: save, matching: find.byType(FilledButton)),
@@ -728,13 +751,10 @@ void main() {
       release.complete();
       await tester.pumpAndSettle();
       expect(backend.to('PUT', '/api/parcels/42/boost'), hasLength(1));
-      expect(
-        tester
-            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, l.boostPreset5))
-            .selected,
-        isTrue,
-      );
+      expect(find.text(l.boostQuoteTitle), findsOneWidget);
+      expect(find.text('€5.00'), findsNWidgets(2));
       expect(find.text('€5.75'), findsOneWidget);
+      expect(find.text(l.boostCurrentActive('€5.00')), findsNothing);
     });
   });
 }

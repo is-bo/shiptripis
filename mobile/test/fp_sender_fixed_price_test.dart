@@ -81,6 +81,8 @@ Map<String, dynamic> _pricing({required DateTime autoRefundAt}) => {
     'reference': 'pay-42',
     'amount_eur_cents': 2063,
     'paid_eur_cents': 2063,
+    'refundable_currency': 'EUR',
+    'refundable_amount_minor': 2063,
     'outstanding_eur_cents': 0,
     'order_status': 'paid',
   },
@@ -329,6 +331,47 @@ void main() {
       await tester.pumpAndSettle();
       expect(server.to('POST', '/api/parcels/42/cancel'), hasLength(1));
     });
+
+    testWidgets(
+      'the Boost refund uses net captured dinars after a partial refund',
+      (tester) async {
+        final server = backend();
+        final pricing = _pricing(autoRefundAt: autoRefundAt);
+        pricing['boost'] = {
+          'boost_eur_cents': 500,
+          'boost_platform_fee_eur_cents': 125,
+        };
+        pricing['payment'] = {
+          'paid_eur_cents': 2688,
+          'amount_eur_cents': 2688,
+          'refundable_currency': 'DZD',
+          'refundable_amount_minor': 3120,
+        };
+        server.on('GET', '/api/parcels/42/pricing', FakeResponse(200, pricing));
+        await pumpApp(
+          tester,
+          const RequestDetailScreen(requestId: 42),
+          container: containerFor(server),
+          routed: true,
+        );
+        await tester.pumpAndSettle();
+        final l = lookupL(const Locale('en'));
+        expect(find.text(l.boostAddsOnTop), findsOneWidget);
+        expect(find.text(l.boostRefund), findsOneWidget);
+        await tester.ensureVisible(find.text(l.requestFullRefundAction));
+        await tester.tap(find.text(l.requestFullRefundAction));
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            l.requestRefundConfirmBody(
+              Money.minor(3120, 'DZD', 0).format(const Locale('en')),
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(find.textContaining('€26.88'), findsNothing);
+      },
+    );
 
     testWidgets('Extend the deadline patches only dates', (tester) async {
       final server = backend();

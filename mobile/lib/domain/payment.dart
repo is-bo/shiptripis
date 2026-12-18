@@ -420,6 +420,7 @@ enum PaymentSettlementNextStep {
   payPostingDeposit,
   awaitPickup,
   payDealBalance,
+  payBoost,
   unknown;
 
   static PaymentSettlementNextStep parse(String? raw) {
@@ -428,6 +429,7 @@ enum PaymentSettlementNextStep {
       'pay_posting_deposit' => PaymentSettlementNextStep.payPostingDeposit,
       'await_pickup' => PaymentSettlementNextStep.awaitPickup,
       'pay_deal_balance' => PaymentSettlementNextStep.payDealBalance,
+      'pay_boost' => PaymentSettlementNextStep.payBoost,
       _ => PaymentSettlementNextStep.unknown,
     };
   }
