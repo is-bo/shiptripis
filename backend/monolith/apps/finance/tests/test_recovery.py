@@ -301,7 +301,9 @@ class RefundRecoveryTests(RecoveryTestCase):
         assert refund.status == PaymentRefund.Status.PROCESSING
         assert MockGateway.refund_count(key) == 1
         assert MockGateway.refund_call_count(key) == 1
-        assert not LedgerTransaction.objects.filter(kind="refund").exists()
+        assert not LedgerTransaction.objects.filter(
+            kind="refund", key=f"refund:{refund.pk}"
+        ).exists()
 
         ScheduledJob.objects.filter(
             kind=ScheduledJob.Kind.REFUND_RECONCILE,
@@ -320,7 +322,9 @@ class RefundRecoveryTests(RecoveryTestCase):
         # did not post a second refund under a key Stripe has forgotten.
         assert MockGateway.refund_count(key) == 1
         assert MockGateway.refund_call_count(key) == 1
-        assert LedgerTransaction.objects.filter(kind="refund").count() == 1
+        assert LedgerTransaction.objects.filter(
+            kind="refund", key=f"refund:{refund.pk}"
+        ).count() == 1
 
     def test_provider_refund_call_runs_after_financial_locks_commit(self):
         observed: list[bool] = []
@@ -492,7 +496,9 @@ class RefundRecoveryTests(RecoveryTestCase):
         # refund the provider never made.
         assert refund.next_retry_at is not None
         assert refund.succeeded_at is None
-        assert not LedgerTransaction.objects.filter(kind="refund").exists()
+        assert not LedgerTransaction.objects.filter(
+            kind="refund", key=f"refund:{refund.pk}"
+        ).exists()
         assert ScheduledJob.objects.filter(
             kind=ScheduledJob.Kind.REFUND_RECONCILE,
             payload__refund_id=refund.pk,
@@ -726,5 +732,7 @@ class ChargilyLateSuccessTests(TransactionTestCase):
         )
 
         assert duplicate.pk == settled.pk
-        assert LedgerTransaction.objects.filter(kind="refund").count() == 1
+        assert LedgerTransaction.objects.filter(
+            kind="refund", key=f"refund:{refund.pk}"
+        ).count() == 1
         assert PaymentProviderEvent.objects.filter(pk=event.pk).exists()

@@ -54,12 +54,17 @@ pytestmark = pytest.mark.usefixtures("simulated_stripe")
 class CaseRetentionTests(TestCase):
     def setUp(self):
         self.world = build_scenario(prefix="case-retention")
-        self.deal = self.world.accept_with_balance_due()
+        with self.captureOnCommitCallbacks(execute=True):
+            self.deal = self.world.accept_with_balance_due()
         self.order = self.world.balance_order()
-        # The fixed price's card capture is old news: these tests are about
-        # the 90-day case windows, not the 180-day chargeback window.
+        # The fixed price's card capture and its partial refund are old news:
+        # these tests are about the 90-day case windows, not the 180-day
+        # chargeback window.
         posting_age = timezone.now() - timedelta(days=400)
         PaymentAttempt.objects.filter(
+            order__delivery_request_id=self.deal.delivery_request_id
+        ).update(succeeded_at=posting_age, updated_at=posting_age)
+        PaymentRefund.objects.filter(
             order__delivery_request_id=self.deal.delivery_request_id
         ).update(succeeded_at=posting_age, updated_at=posting_age)
         self.now = timezone.now() + timedelta(days=91)

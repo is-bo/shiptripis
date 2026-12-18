@@ -293,7 +293,9 @@ class RefundObservationTests(MoneyTestCase):
         assert len(fake.posts()) == 1
         assert len(fake.gets()) == 1
         assert len(fake.refunds) == 1
-        assert LedgerTransaction.objects.filter(kind="refund").count() == 1
+        assert LedgerTransaction.objects.filter(
+            kind="refund", key=f"refund:{refund.pk}"
+        ).count() == 1
 
     def test_a_refund_event_finishes_the_local_refund(self):
         fake = FakeStripe()

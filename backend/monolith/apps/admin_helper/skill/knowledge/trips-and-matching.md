@@ -185,7 +185,7 @@ Check in order:
 <!-- src: matching/ranking.py, matching/find_travelers.py -->
 
 ## What can boost do, and what can it not do?
-- A boost adds ranking points to a request only while the boost is active (weight above 0 and not expired). Points = boost weight x 25, capped at 200 (settings `boost_points_per_weight`, `max_boost_points`), added to the score of about 0 to 1000.
+- A confirmed paid boost adds ranking points to a request only while the boost is active (weight above 0 and not expired). Points = boost weight x 25, capped at 200 (settings `boost_points_per_weight`, `max_boost_points`), added to the score of about 0 to 1000.
 - Boost never bypasses compatibility: ranking only happens after every check passes (`compatibility_override` is always false). A boosted request that does not fit a trip still does not show. Boost also adds extra reward money, see pricing.md.
 - The sender always proposes first.
 <!-- src: matching/ranking.py, parcels/models.py -->

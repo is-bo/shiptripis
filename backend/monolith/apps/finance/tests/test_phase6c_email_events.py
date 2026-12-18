@@ -144,6 +144,7 @@ class RefundStatusEmailTests(TestCase):
         messages = OutboundMessage.objects.filter(
             kind=OutboundMessage.Kind.REFUND_STATUS,
             recipient_user=self.scenario.sender,
+            key__startswith=f"refund_status:refund:{refund.pk}:",
         ).order_by("created_at")
         self.assertEqual(messages.count(), 2)
         self.assertEqual(

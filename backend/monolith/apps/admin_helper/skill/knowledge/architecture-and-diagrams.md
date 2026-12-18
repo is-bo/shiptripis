@@ -92,7 +92,7 @@ One line per folder in `backend/monolith/apps`. A member never sees these names;
 | `finance` | The real money system: payment orders and attempts, Stripe and Chargily, refunds, ledger, payouts, guest payment links, scheduled jobs, exports |
 | `handover` | Pickup and delivery codes, attempts, lockouts, rotation |
 | `disputes`, `problems` | Disputes with evidence and settlement; lighter problem reports (no-show, damage, delay) |
-| `ratings`, `boosts` | Two-sided blind reviews and moderation; the sender's extra reward (there is no paid boost) |
+| `ratings`, `boosts` | Two-sided blind reviews and moderation, prepaid extra reward |
 | `discovery` | Home discovery: public profiles, route alerts, "I can carry this" |
 | `notifications` | Bell notices, push, email queue, delivery rules |
 | `chat` | One-to-one messages between sender and traveler of a match |
@@ -100,7 +100,7 @@ One line per folder in `backend/monolith/apps`. A member never sees these names;
 | `admin_helper` | AI helper keys, call log, prepared changes, read API and this skill |
 <!-- src: backend/monolith/apps/*/models.py docstrings, config/settings/base.py INSTALLED_APPS, config/urls.py -->
 ## How does one delivery go, from request to payout?
-Short answer: sender posts and pays the fixed price in full, asks a traveler, the traveler accepts and the deal is funded from that payment (a Boost is paid on top if added), parcel is handed over with a code, delivered with a second code, then 48 hours of protection, then the traveler is paid. Details: deliveries.md, money.md.
+Short answer: sender posts and pays the fixed price in full, asks a traveler, the traveler accepts and the deal is funded from that payment and confirmed Boosts, parcel is handed over with a code, delivered with a second code, then 48 hours of protection, then the traveler is paid. Details: deliveries.md, money.md.
 ```
  SENDER                    WASSLA                       TRAVELER
  ------                    ------                       --------
@@ -109,8 +109,7 @@ Short answer: sender posts and pays the fixed price in full, asks a traveler, th
                                               (needs ID + ticket ok)
  ask traveler at fixed price -> match + offer pending
                           (fee in the fixed price) <--- accept / decline
-                          deal funded at acceptance (no Boost)
-                          or payment_required for Boost only -> pay Boost
+                          deal funded from posting and paid Boosts
                           (exact places unlock at funding)
  set recipient ---------> deal pickup_ready
  give parcel +             picked_up -> in_transit  <-- confirm pickup
@@ -126,14 +125,14 @@ Short answer: sender posts and pays the fixed price in full, asks a traveler, th
 ```mermaid
 flowchart TD
     A["Traveler publishes journey: ID and ticket approved"] --> B["Sender posts request: awaiting_deposit, pays fixed price, then open"]
-    B --> C["Sender asks at fixed price, traveler accepts: deal funded from posting payment (Boost balance if added)"]
+    B --> C["Sender asks at fixed price, traveler accepts: deal funded from posting payment and paid Boosts"]
     C --> D["Recipient set: pickup_ready"]
     D --> E["Pickup code: picked_up then in_transit"]
     E --> F["30 min later delivery code emailed: delivery_ready"]
     F --> G["Traveler enters code: delivery_confirmed"]
     G --> H["protection_window 48 h"] --> I["completed: payout eligible then paid"]
 ```
-Request status path: `awaiting_deposit`, `open`, `matched`, `in_transit`, `delivered`, `completed` (side exits `cancelled`, `expired`). A deal with no Boost is funded at acceptance at once; with a Boost it waits in `payment_required` for the Boost balance.
+Request status path: `awaiting_deposit`, `open`, `matched`, `in_transit`, `delivered`, `completed` (side exits `cancelled`, `expired`). Acceptance credits the posting payment and paid Boosts. A shortfall may leave the deal in `payment_required`.
 <!-- src: apps/parcels/models.py, apps/deals/lifecycle.py, apps/matching/models.py, overview-and-glossary.md -->
 ## What is the deal status machine?
 Every status change happens in one place on the server (never in the app). Each change is idempotent: a replayed webhook or a double click does nothing the second time. Deadlines come from values frozen on the deal at funding, so later Settings changes do not affect a running deal.
@@ -201,8 +200,7 @@ Short answer: the sender pays the fixed reward plus Wassla's fee (25% seeded, ro
    |                                ledger "customer payment"
    v
  TRAVELER accepts (the sender asked first)
-   |  posting payment credited into the deal balance
-   |  no Boost: deal funded at once; with a Boost: pay the Boost and its fee
+   |  posting payment and paid Boosts credited into the deal balance
    v
  HELD (escrow) ---- 48 h protection after delivery_confirmed ----+
    |            \                                                |
@@ -225,7 +223,7 @@ flowchart TD
     A["Sender pays fixed price before publishing"] --> B["Posting payment order and attempt"]
     B -->|Stripe EUR or Chargily DZD| C{"Provider confirms by webhook"}
     C -->|yes| P["Request open, price frozen, ledger entry"]
-    P --> Q["Traveler accepts: posting payment credit funds the deal (Boost paid if added)"]
+    P --> Q["Traveler accepts: posting payment and paid Boosts fund the deal"]
     Q --> D["Ledger entries, deal funded, money held"]
     C -->|no| E["Attempt failed, request stays awaiting_deposit"]
     D -->|cancel before pickup| F["Refund: full, or traveler 25 percent capped, fee kept"]
@@ -271,7 +269,7 @@ Short answer: a traveler builds a journey from legs (flight, drive; sea is off b
  match pending: offer pending --> declined / withdrawn
    |                                / expired (6 h default)
    +-- accept --> offer accepted, match accepted,
-                  deal funded from the posting payment (Boost balance if any)
+                  deal funded from the posting payment and paid Boosts
  later: journey in_progress -> completed (or cancelled, expired)
 ```
 ```mermaid
@@ -279,7 +277,7 @@ flowchart LR
     J["Journey draft"] -->|ID and tickets approved| JA["Journey active"] --> C{"Compatible with open request?"}
     C -->|yes| O["Sender asks at fixed price: offer pending"]
     O -->|decline, withdraw or no answer| DE["offer declined, withdrawn or expired"]
-    O -->|accept| AC["offer accepted, match accepted"] --> D["deal funded from posting payment (Boost balance if any)"]
+    O -->|accept| AC["offer accepted, match accepted"] --> D["deal funded from posting payment and paid Boosts"]
 ```
 - There is no counter-offer and no raise. A decline closes that parcel for that trip; the sender can ask another trip or post another parcel.
 - Journey `in_progress`, `completed` and `expired` are worked out when the journey is read (pickup done, legs over, nothing left to sell); the stored status changes only on publish (`active`) and cancel (`cancelled`). A paused journey cannot be found or offered on.
@@ -401,7 +399,7 @@ flowchart TD
 <!-- src: infra/vps/compose.yml, infra/vps/ENVIRONMENT.md, infra/vps/backup/backup.sh, infra/vps/backup.env.example, infra/vps/systemd/*.timer, apps/admin_helper/skill/knowledge/accounts-and-verification.md -->
 ## Which scheduled jobs run, and what do they do?
 Jobs are durable rows in the database (status `pending`, `running`, `succeeded`, `failed`, `cancelled`), so a restart or a Redis flush loses nothing. One finance worker checks them every 30 seconds; one reservation releaser polls every 60 seconds. Staff see failures in System > Background jobs. These are the job kinds:
-- Money: `deposit_expiry_refund` (shown "Deadline check and refund": tell the sender at the deadline, then refund the posting payment in full after 7 days without a choice), `payment_grace_release` (free the space and expire the deal if its balance is unpaid), `attempt_expiry` (close an old checkout), `provider_reconcile` and `provider_event_process` (re-check payments, apply stored webhooks), `refund_reconcile` (check refund results).
+- Money: `deposit_expiry_refund` (shown "Deadline check and refund": tell the sender at the deadline, then refund all remaining posting and Boost payments with fees after 7 days without a choice), `payment_grace_release` (free the space and expire the deal if its balance is unpaid), `attempt_expiry` (close an old checkout), `provider_reconcile` and `provider_event_process` (re-check payments, apply stored webhooks), `refund_reconcile` (check refund results).
 - Payout: `payout_release_check` (at protection end: `eligible`, `blocked` or `frozen`), `payout_execute`, `payout_reconcile`, `payout_account_refresh`, `payout_sweep` (automatic EUR payout steps, execution off by default).
 - Deal lifecycle: `delivery_code_release` (after the 30 min buffer, emails the recipient), `protection_expiry` (ends the 48 h and completes the deal), `rating_reveal`.
 - Messages: `outbound_message`, `notification_dispatch` (send queued email and notices).

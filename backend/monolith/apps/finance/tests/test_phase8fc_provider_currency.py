@@ -996,7 +996,8 @@ class TravelerCurrencyTests(PolicyTestCase):
         assert payout.funding_attempt_id == attempt.pk
         assert payout.fx_source_attempt_id == self.posting_capture.pk
         assert payout.fx_rate_micros == self.DZD_RATE
-        assert payout.payout_amount_minor == 15608
+        # No bonus now: the 5500-cent reward is 14307 dinars at this rate.
+        assert payout.payout_amount_minor == 14307
         set_preference(
             actor=self.world.traveler, currency="DZD", enabled=False,
             expected_revision=self.dzd.revision,
@@ -1008,7 +1009,7 @@ class TravelerCurrencyTests(PolicyTestCase):
         payout.refresh_from_db()
         assert payout.payout_currency == "DZD"
         assert payout.fx_rate_micros == 260123456
-        assert payout.payout_amount_minor == 15608
+        assert payout.payout_amount_minor == 14307
 
 
     def test_verified_capture_during_refund_is_returned_without_funding(self):

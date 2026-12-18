@@ -18,7 +18,14 @@ from apps.core.tests.business_settings_seed import seed_business_settings
 from apps.deals.cancellation import cancel_funded_deal
 from apps.finance import ledger
 from apps.finance.jobs import EXPIRED_REQUEST_CHOICE_WINDOW, handle_deposit_expiry_refund
-from apps.finance.models import LedgerAccount, PaymentOrder, PaymentRefund, Payout
+from apps.finance.models import (
+    HELD_PAYMENT,
+    LedgerAccount,
+    PaymentAttempt,
+    PaymentOrder,
+    PaymentRefund,
+    Payout,
+)
 from apps.finance.payout_execution import plan_source_slices
 from apps.finance.payout_snapshots import applied_sources
 from apps.finance.services import (
@@ -102,7 +109,8 @@ class PrepaidBoostTests(TestCase):
             assert reconcile_attempt(
                 attempt_id=attempt.pk, outcome="succeeded",
                 provider_currency="EUR", provider_amount_minor=624,
-            ) == "payment_held"
+            ) == "amount_mismatch"
+            assert PaymentAttempt.objects.filter(HELD_PAYMENT, pk=attempt.pk).exists()
             assert not self.state()["ranking_boost_active"]
             signal.assert_not_called()
             assert reconcile_test_capture(attempt) == "applied"
