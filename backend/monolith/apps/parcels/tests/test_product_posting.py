@@ -31,7 +31,7 @@ from apps.parcels.models import (
     ParcelMedia,
     ParcelRequest,
 )
-from apps.parcels.products import validate_product_facts
+from apps.parcels.products import declare_products, validate_product_facts
 from apps.parcels.services import effective_weight_kg as real_effective_weight_kg
 
 from .test_fp_posting import CREATE_URL, _PostingFixtures
@@ -52,24 +52,25 @@ class ProductPostingTests(_PostingFixtures, TestCase):
         category: str,
         *,
         subcategory: str | None = None,
-        quantity: int = 1,
+        quantity: int | None = 1,
         weight: str | None = "1.00",
         value: int = 1_000,
     ) -> dict:
-        line = {
-            "category": category,
-            "quantity": quantity,
-            "total_value_eur_cents": value,
-        }
+        line = {"category": category, "total_value_eur_cents": value}
         if subcategory is not None:
             line["subcategory"] = subcategory
+        if quantity is not None:
+            line["quantity"] = quantity
         if weight is not None:
             line["total_weight_kg"] = weight
         return line
 
     def test_mixed_lines_sum_once_and_quote_matches_posted_price(self, _publish):
+        step = Phase2Policy.from_settings(
+            get_active_business_settings()
+        ).weight_increment_kg
         lines = [
-            self._line("documents", quantity=2, weight="0.50", value=1_500),
+            self._line("documents", quantity=None, weight=None, value=1_500),
             self._line(
                 "electronics",
                 subcategory="phones",
@@ -81,34 +82,51 @@ class ProductPostingTests(_PostingFixtures, TestCase):
                 "clothing", subcategory="clothes", quantity=2, weight="1.00", value=3_000
             ),
         ]
-        quote = self._draft_quote(products=lines, **DIMENSIONS)
-        assert quote.status_code == 200, quote.data
-
         with (
             patch(
-                "apps.parcels.serializers.validate_product_facts",
+                "apps.parcels.products.validate_product_facts",
                 wraps=validate_product_facts,
-            ) as serializer_facts,
+            ) as quote_facts,
+            patch(
+                "apps.parcels.services.effective_weight_kg",
+                wraps=real_effective_weight_kg,
+            ) as quote_step,
+        ):
+            quote = self._draft_quote(products=lines, **DIMENSIONS)
+        assert quote.status_code == 200, quote.data
+        assert (quote_facts.call_count, quote_step.call_count) == (1, 1)
+
+        with (
             patch(
                 "apps.parcels.products.validate_product_facts",
                 wraps=validate_product_facts,
             ) as posting_facts,
+            patch(
+                "apps.parcels.services.effective_weight_kg",
+                wraps=real_effective_weight_kg,
+            ) as posting_step,
         ):
             posted = self._create(products=lines)
 
         assert posted.status_code == 201, posted.data
-        assert (serializer_facts.call_count, posting_facts.call_count) == (1, 0)
+        assert (posting_facts.call_count, posting_step.call_count) == (1, 1)
         parcel = DeliveryRequest.objects.get(pk=posted.data["id"])
-        assert parcel.actual_weight_kg == Decimal("4.00")
+        assert parcel.actual_weight_kg == Decimal("3.50") + step
         assert parcel.declared_value_eur_cents == 16_500
         assert [
-            (line["category"], line["subcategory"], line["quantity"])
+            (
+                line["category"],
+                line["subcategory"],
+                line["quantity"],
+                line["total_weight_kg"],
+            )
             for line in parcel.products
         ] == [
-            ("documents", None, 2),
-            ("electronics", "phones", 3),
-            ("clothing", "clothes", 2),
+            ("documents", None, 1, None),
+            ("electronics", "phones", 3, "2.50"),
+            ("clothing", "clothes", 2, "1.00"),
         ]
+        assert parcel.category == "electronics"
         assert quote.data["requires_approval"] is False
         assert posted.data["requires_approval"] is False
         assert posted.data["pricing"] == _pricing_without_approval(quote.data)
@@ -120,7 +138,7 @@ class ProductPostingTests(_PostingFixtures, TestCase):
         policy_step = Phase2Policy.from_settings(
             get_active_business_settings()
         ).weight_increment_kg
-        lines = [self._line("documents", quantity=2, weight=None, value=2_000)]
+        lines = [self._line("documents", quantity=None, weight=None, value=2_000)]
 
         with patch(
             "apps.parcels.services.effective_weight_kg",
@@ -144,6 +162,8 @@ class ProductPostingTests(_PostingFixtures, TestCase):
         parcel = DeliveryRequest.objects.get(pk=posted.data["id"])
         assert parcel.actual_weight_kg == policy_step
         assert Decimal(posted.data["actual_weight_kg"]) == policy_step
+        assert parcel.products[0]["quantity"] == 1
+        assert parcel.products[0]["total_weight_kg"] is None
         assert posted.data["pricing"] == _pricing_without_approval(quote.data)
 
     def test_line_and_aggregate_bounds_are_enforced_on_the_server(self, _publish):
@@ -205,21 +225,176 @@ class ProductPostingTests(_PostingFixtures, TestCase):
                 == "invalid_subcategory"
             )
 
-    def test_a_mixed_parcel_requires_the_documents_line_weight(self, _publish):
+    def test_an_envelope_in_a_mixed_parcel_needs_no_line_weight(self, _publish):
+        step = Phase2Policy.from_settings(
+            get_active_business_settings()
+        ).weight_increment_kg
         lines = [
-            self._line("documents", weight=None),
+            self._line("documents", quantity=None, weight=None),
             self._line("clothing", subcategory="clothes"),
         ]
+        with patch(
+            "apps.parcels.services.effective_weight_kg",
+            wraps=real_effective_weight_kg,
+        ) as quote_step:
+            quote = self._draft_quote(products=lines)
+        assert quote.status_code == 200, quote.data
+        assert quote_step.call_count == 1
+        assert Decimal(quote.data["actual_weight_kg"]) == Decimal("1.00") + step
+        with patch(
+            "apps.parcels.services.effective_weight_kg",
+            wraps=real_effective_weight_kg,
+        ) as post_step:
+            posted = self._create(products=lines)
+        assert posted.status_code == 201, posted.data
+        assert post_step.call_count == 1
+        parcel = DeliveryRequest.objects.get(pk=posted.data["id"])
+        assert parcel.category == "clothing"
+        assert parcel.actual_weight_kg == Decimal("1.00") + step
+        assert parcel.products[0]["total_weight_kg"] is None
+        assert parcel.products[1]["total_weight_kg"] == "1.00"
+
+    def test_an_envelope_is_single_with_quantity_one(self, _publish):
+        duplicates = [
+            self._line("documents", quantity=None, weight=None),
+            self._line("documents", quantity=1, weight=None),
+        ]
         for response in (
-            self._draft_quote(products=lines),
-            self._create(products=lines),
+            self._draft_quote(products=duplicates),
+            self._create(
+                products=duplicates,
+                length_cm=None,
+                width_cm=None,
+                height_cm=None,
+            ),
         ):
             assert response.status_code == 400, response.data
             assert (
-                response.data["products"][0]["total_weight_kg"][0].code
-                == "required"
+                response.data["products"][1]["category"][0].code == "envelope_max_one"
             )
+        too_many = [self._line("documents", quantity=2, weight=None)]
+        for response in (
+            self._draft_quote(products=too_many),
+            self._create(
+                products=too_many,
+                length_cm=None,
+                width_cm=None,
+                height_cm=None,
+            ),
+        ):
+            assert response.status_code == 400, response.data
+            assert response.data["products"][0]["quantity"][0].code == "max_value"
+        weighted = self._draft_quote(
+            products=[
+                self._line("documents", quantity=None, weight="0.50"),
+                self._line("other", weight="1.00"),
+            ]
+        )
+        assert weighted.status_code == 400, weighted.data
+        assert (
+            weighted.data["products"][0]["total_weight_kg"][0].code
+            == "documents_have_no_weight"
+        )
+        accepted = self._draft_quote(
+            products=[self._line("documents", quantity=1, weight=None)]
+        )
+        assert accepted.status_code == 200, accepted.data
         assert DeliveryRequest.objects.count() == 0
+
+    def test_direct_envelope_root_and_actual_child_weight_rules(self, _publish):
+        root = ParcelCategory.objects.create(
+            key="paperwork",
+            label_en="Paperwork",
+            label_fr="Papiers",
+            label_ar="أوراق",
+            weight_mode=ParcelCategory.WeightMode.ENVELOPE,
+            default_weight_kg=Decimal("0.75"),
+            sort_order=80,
+        )
+        ParcelCategory.objects.create(
+            key="books",
+            parent=root,
+            label_en="Books",
+            label_fr="Livres",
+            label_ar="كتب",
+            weight_mode=ParcelCategory.WeightMode.ACTUAL,
+            sort_order=10,
+        )
+        direct = [self._line("paperwork", quantity=None, weight=None)]
+        with patch("apps.parcels.services.effective_weight_kg") as marketplace_step:
+            quote = self._draft_quote(products=direct)
+            posted = self._create(
+                products=direct,
+                length_cm=None,
+                width_cm=None,
+                height_cm=None,
+            )
+        assert quote.status_code == 200, quote.data
+        assert Decimal(quote.data["actual_weight_kg"]) == Decimal("0.75")
+        assert posted.status_code == 201, posted.data
+        marketplace_step.assert_not_called()
+        parcel = DeliveryRequest.objects.get(pk=posted.data["id"])
+        assert parcel.category == "paperwork"
+        assert parcel.actual_weight_kg == Decimal("0.75")
+        assert (
+            parcel.products[0]["quantity"],
+            parcel.products[0]["subcategory"],
+            parcel.products[0]["total_weight_kg"],
+        ) == (1, None, None)
+
+        mixed = [
+            self._line("paperwork", quantity=None, weight=None),
+            self._line("books", quantity=2, weight="1.25"),
+        ]
+        quote_mixed = self._draft_quote(products=mixed)
+        assert quote_mixed.status_code == 200, quote_mixed.data
+        assert Decimal(quote_mixed.data["actual_weight_kg"]) == Decimal("2.00")
+        missing = self._draft_quote(
+            products=[self._line("books", quantity=None, weight=None)]
+        )
+        assert missing.status_code == 400, missing.data
+        line_errors = missing.data["products"][0]
+        assert line_errors["quantity"][0].code == "required"
+        assert line_errors["total_weight_kg"][0].code == "required"
+
+    def test_declaration_carries_effective_proof_prompts_outside_snapshots(
+        self, _publish
+    ):
+        ParcelCategory.objects.filter(key="medicine").update(
+            proof_mode=ParcelCategory.ProofMode.REQUIRED,
+            proof_prompt_en="Show the prescription",
+            proof_prompt_fr="Montrez l'ordonnance",
+            proof_prompt_ar="أظهر الوصفة",
+        )
+        try:
+            declaration = declare_products(
+                products=[
+                    self._line("medicine", quantity=1, weight="1.00"),
+                    self._line("other", quantity=1, weight="1.00"),
+                ],
+                attrs={},
+                delivery_place=self.delivery_place,
+            )
+        finally:
+            ParcelCategory.objects.filter(key="medicine").update(
+                proof_mode=ParcelCategory.ProofMode.INHERIT,
+                proof_prompt_en="",
+                proof_prompt_fr="",
+                proof_prompt_ar="",
+            )
+        assert declaration.proof_prompts == [
+            {
+                "en": "Show the prescription",
+                "fr": "Montrez l'ordonnance",
+                "ar": "أظهر الوصفة",
+            },
+            None,
+        ]
+        hidden = {"proof_id", "proof_prompt", "proof_prompts", "requires_approval"}
+        assert all(not (hidden & set(snapshot)) for snapshot in declaration.snapshots)
+        line = self._line("other", weight="1.00")
+        assert self._draft_quote(products=[line | {"proof_id": 7}]).status_code == 200
+        assert self._draft_quote(products=[line | {"proof_id": 0}]).status_code == 400
 
     def test_a_second_electronics_line_still_needs_dimensions(self, _publish):
         lines = [

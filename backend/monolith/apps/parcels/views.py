@@ -354,33 +354,6 @@ class DeliveryV1CreateView(APIView):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
-        # The fixed price (FP): computed here, by the server, from the draft,
-        # because the sender pays it before a row is published and a client
-        # cannot be trusted with any part of it. The effective weight is
-        # resolved once here and is the exact weight stored with the request.
-        try:
-            weight_kg = serializer.product_facts.weight_kg
-            price_quote = quote_posting_price(
-                delivery_request=posting_draft_request(
-                    pickup_place=pickup_place,
-                    delivery_place=delivery_place,
-                    actual_weight_kg=weight_kg,
-                    length_cm=data.get("length_cm"),
-                    width_cm=data.get("width_cm"),
-                    height_cm=data.get("height_cm"),
-                    ready_window_end=data["ready_window_end"],
-                    deadline_at=data["deadline_at"],
-                ),
-            )
-        except (PricingError, InvalidPhase2Policy) as exc:
-            return Response(
-                {
-                    "code": getattr(exc, "code", "pricing_unavailable"),
-                    "detail": str(exc),
-                },
-                status=status.HTTP_503_SERVICE_UNAVAILABLE,
-            )
-
         try:
             return self._create(
                 request=request,
@@ -391,9 +364,6 @@ class DeliveryV1CreateView(APIView):
                 delivery_place=delivery_place,
                 pickup_location=pickup_location,
                 delivery_location=delivery_location,
-                price_quote=price_quote,
-                weight_kg=weight_kg,
-                product_facts=serializer.product_facts,
             )
         except _DepositRefused as refusal:
             return _finance_refusal_response(refusal.cause)
@@ -419,9 +389,6 @@ class DeliveryV1CreateView(APIView):
         delivery_place,
         pickup_location,
         delivery_location,
-        price_quote,
-        weight_kg,
-        product_facts,
     ) -> Response:
         with transaction.atomic():
             from apps.accounts.deletion import hold_active_member
@@ -451,8 +418,37 @@ class DeliveryV1CreateView(APIView):
                 attrs=data,
                 delivery_place=delivery_place,
                 lock=True,
-                facts=product_facts,
             )
+            # The fixed price (FP): computed here, by the server, from the
+            # locked declaration, because the sender pays it before a row is
+            # published and a client cannot be trusted with any part of it.
+            # The effective weight is resolved once and is what is stored.
+            try:
+                weight_kg = declaration.facts.weight_kg
+                price_quote = quote_posting_price(
+                    delivery_request=posting_draft_request(
+                        pickup_place=pickup_place,
+                        delivery_place=delivery_place,
+                        actual_weight_kg=weight_kg,
+                        length_cm=data.get("length_cm"),
+                        width_cm=data.get("width_cm"),
+                        height_cm=data.get("height_cm"),
+                        ready_window_end=data["ready_window_end"],
+                        deadline_at=data["deadline_at"],
+                    ),
+                )
+            except (
+                PricingError,
+                InvalidPhase2Policy,
+                NoActiveBusinessSettings,
+            ) as exc:
+                return Response(
+                    {
+                        "code": getattr(exc, "code", "pricing_unavailable"),
+                        "detail": str(exc),
+                    },
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                )
 
             # Re-read the staged photo under a row lock. The serializer
             # already checked that it is this sender's and unattached, but

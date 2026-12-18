@@ -15,7 +15,7 @@ from apps.locations.serializers import (
 
 from . import tracking
 from .models import DeliveryRequest, ParcelMedia, ParcelRequest
-from .products import ProductsField, validate_product_facts
+from .products import ProductsField
 
 
 class ParcelMediaSerializer(serializers.ModelSerializer):
@@ -250,8 +250,6 @@ class DeliveryV1CreateSerializer(serializers.Serializer):
             attrs["ready_window_end"],
             attrs["deadline_at"],
         )
-
-        self.product_facts = validate_product_facts(attrs["products"], attrs)
 
         # The staged photo must be this sender's, and must not already belong
         # to a request. Both checks are the server's, not the client's: the
