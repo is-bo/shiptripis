@@ -105,7 +105,7 @@ Short answer: sender posts and pays the fixed price in full, asks a traveler, th
  SENDER                    WASSLA                       TRAVELER
  ------                    ------                       --------
  post request  ---------> request awaiting_deposit
- pay posting payment ----> request open  <----- publishes journey
+ pay + any required review -> request open  <----- publishes journey
                                               (needs ID + ticket ok)
  ask traveler at fixed price -> match + offer pending
                           (fee in the fixed price) <--- accept / decline
@@ -124,7 +124,7 @@ Short answer: sender posts and pays the fixed price in full, asks a traveler, th
 ```
 ```mermaid
 flowchart TD
-    A["Traveler publishes journey: ID and ticket approved"] --> B["Sender posts request: awaiting_deposit, pays fixed price, then open"]
+    A["Traveler publishes journey: ID and ticket approved"] --> B["Sender posts request: awaiting_deposit, pays fixed price, staff approve if required, then open"]
     B --> C["Sender asks at fixed price, traveler accepts: deal funded from posting payment and paid Boosts"]
     C --> D["Recipient set: pickup_ready"]
     D --> E["Pickup code: picked_up then in_transit"]
@@ -132,7 +132,7 @@ flowchart TD
     F --> G["Traveler enters code: delivery_confirmed"]
     G --> H["protection_window 48 h"] --> I["completed: payout eligible then paid"]
 ```
-Request status path: `awaiting_deposit`, `open`, `matched`, `in_transit`, `delivered`, `completed` (side exits `cancelled`, `expired`). Acceptance credits the posting payment and paid Boosts. A shortfall may leave the deal in `payment_required`.
+Request status path: `awaiting_deposit`, `pending_approval` if required (rejection ends in `rejected` and triggers a full refund), `open`, `matched`, `in_transit`, `delivered`, `completed` (side exits `cancelled`, `expired`). Acceptance credits the posting payment and paid Boosts. A shortfall may leave the deal in `payment_required`.
 <!-- src: apps/parcels/models.py, apps/deals/lifecycle.py, apps/matching/models.py, overview-and-glossary.md -->
 ## What is the deal status machine?
 Every status change happens in one place on the server (never in the app). Each change is idempotent: a replayed webhook or a double click does nothing the second time. Deadlines come from values frozen on the deal at funding, so later Settings changes do not affect a running deal.
@@ -196,7 +196,7 @@ Short answer: the sender pays the fixed reward plus Wassla's fee (25% seeded, ro
 ```
  SENDER pays fixed price 25.00 EUR before publishing (reward 20.00 + fee 5.00)
    |  posting payment order -> attempt -> Stripe (EUR) or Chargily (DZD shown)
-   |  provider webhook confirms --> request published, price frozen,
+   |  provider confirms --> staff approve if required --> request published, price frozen,
    |                                ledger "customer payment"
    v
  TRAVELER accepts (the sender asked first)

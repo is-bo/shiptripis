@@ -55,7 +55,7 @@ Server-side, per parcel and route. At posting no journey exists yet, so the dist
 ## What price does the sender see when posting a request, and what is enforced?
 - Before posting, the app asks the server for a quote (`POST /api/parcels/pricing-quote` with the route, category, weight, size, `ready_window_end` and `deadline_at`). The answer is the fixed price: the traveler reward, Wassla fee and sender total (`economics`), the commission rate, the weights and the pricing version. The app does no arithmetic itself.
 - The sender sees the price, fee and total before posting and cannot change them. There is no chosen reward, minimum band or recommendation to edit, and no reward or boost is accepted with the create call.
-- Creating a request always starts it unpublished (`awaiting_deposit`, shown "Payment needed") with one posting payment order for the whole total. Paying it publishes the request.
+- Creating a request always starts it unpublished (`awaiting_deposit`, shown "Payment needed") with one posting payment order for the whole total. It opens after payment and any required category approval.
 - The price is frozen on the posting payment order (`terms_snapshot["posting_price"]`) when the order is created and is never recomputed: a later settings change, a deadline change or a Boost never changes it.
 - Every offer for the request carries exactly the frozen numbers (reward, commission rate, fee, total), recomputed from the posting order's own settings version and checked equal to the amount paid. There is no matched-route minimum: the traveler accepts the fixed reward or declines.
 - At posting time no journey exists yet, so the estimate uses the straight-line distance between the pickup and delivery places and no detour. If a place has no coordinates the distance counts as 0, so the minimum falls to the lowest distance band (or the 7.00 EUR floor).
@@ -106,7 +106,7 @@ Server-side, per parcel and route. At posting no journey exists yet, so the dist
 
 ## How does the posting payment work?
 - Every request is paid in full before it is published. There is no deposit and no deposit setting: no percentage, floor, ceiling, chosen amount or timing mode on the console.
-- Creating a request starts it at `awaiting_deposit` (shown "Payment needed") with one posting payment order (`posting_deposit`, shown "Posting payment") for the whole fixed total (traveler reward + Wassla fee). The sender pays it and the request becomes `open` only when the provider confirms the money; the app never decides that itself.
+- Creating a request starts it at `awaiting_deposit` (shown "Payment needed") with one posting payment order (`posting_deposit`, shown "Posting payment") for the whole fixed total (traveler reward + Wassla fee). The sender pays it and the request becomes `open` after provider confirmation and any required staff approval.
 - The price is computed by the server for the parcel's route, weight, size and dates and frozen on the order. The sender cannot choose another amount. A later settings change, deadline change or Boost never changes it.
 - The deal receives credit for all paid Boosts and the available posting payment after any earlier refunds. A shortfall can leave a balance due.
 - If the sender cancels before acceptance, or the request is unmatched and refunded, the posting payment comes back in full, Wassla's fee included.

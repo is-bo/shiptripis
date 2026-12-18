@@ -6,7 +6,7 @@ Related files: pricing.md, money.md, problems-and-disputes.md, trips-and-matchin
 Words used here: the sender posts a parcel request. The traveler carries it on a journey. A "deal" is created when a proposal is accepted. The recipient is the person who receives the parcel; they need no account.
 
 ## What are the steps of a delivery, start to finish?
-1. Sender posts a parcel request. The server fixes the price; the request stays `awaiting_deposit` (shown "Payment needed") until the sender pays the whole amount, then becomes `open`.
+1. Sender posts a parcel request. The server fixes the price; the request stays `awaiting_deposit` (shown "Payment needed") until full payment. A request needing approval also waits for staff before it opens.
 2. Sender asks a traveler to carry the parcel at that fixed price (the sender always proposes first). The traveler accepts or declines; there is no counter-offer, and a decline closes that parcel for that trip.
 3. Acceptance credits the posting payment and confirmed Boosts, normally funding the deal straight away.
 4. The deal is `funded`. Exact addresses are revealed to the traveler. Sender gets a pickup code.
@@ -34,7 +34,7 @@ Size and other options:
 - Description (max 2000, optional), handling notes (max 2000), fragile flag.
 - Preferred pickup/drop-off point (a saved location of the sender, inside the chosen place).
 - Boost: added only after publishing, never in the create call (see pricing.md).
-- Target traveler: makes the request private to one traveler (a sender cannot target themselves). A targeted request stays private to its sender and target. Parcel details and photos share one rule. The sender and travelers with a negotiation or deal keep access, including after closure. Other members need a visible listing or a request addressed to them. A block in either direction or a staff hide prevents that access ("This request is not available.").
+- Target traveler: makes the request private to one traveler (a sender cannot target themselves). A targeted request stays private to its sender and target. The target cannot view a request or its photo while it awaits staff approval or after a rejection. Parcel details and photos share one rule. The sender and travelers with a negotiation or deal keep access, including after closure. Other members need a visible listing or a request addressed to them. A block in either direction or a staff hide prevents that access ("This request is not available.").
 - Posting payment: the whole fixed price is paid before the request is published. There is no deposit amount for the sender to choose.
 Not allowed: extra unknown fields ("This field is not accepted by the V1 delivery contract.").
 <!-- src: backend/monolith/apps/parcels/serializers.py, parcels/views.py, matching/posting_pricing.py -->
@@ -53,6 +53,8 @@ The server fixes one price and the sender cannot change it. The traveler's rewar
 | Status | Meaning |
 |---|---|
 | `awaiting_deposit` | Created and waiting for the full posting payment (shown "Payment needed"). Not visible to travelers, cannot be proposed on. |
+| `pending_approval` | Paid in full and private while staff review it. No matching or Boost. |
+| `rejected` | Staff declined publication. A full refund including the fee starts automatically. |
 | `open` | Published. Travelers can see it and the sender can propose. |
 | `matched` | Accepted and awaiting pickup. A shortfall can still leave a balance to pay. |
 | `in_transit` | Parcel picked up. |
@@ -66,7 +68,7 @@ The status shown is worked out from the latest deal: no deal = the request's own
 ## How does the posting payment work?
 Every request is paid in full before it is published. There is no deposit and no deposit setting: no percentage, floor, ceiling, chosen amount or payment timing mode on the console.
 - Creating a request always starts it at `awaiting_deposit` (shown "Payment needed") with one posting payment order for the whole fixed total (traveler reward + Wassla fee). The purpose and status keep the names `posting_deposit` and `awaiting_deposit`, shown in the console as "Posting payment" and "Payment needed".
-- Paying it publishes the request (`open`). The provider's confirmation does that on the server; the app never decides it itself. The sender cannot choose another amount.
+- The server waits for confirmed payment. If any selected product requires approval, the whole parcel waits privately for staff. Otherwise it opens immediately. A subcategory inherits its category’s rule unless explicitly set to on or off. The sender cannot choose another amount.
 - A paid Boost and its commission are credited with the posting payment at acceptance. The sender pays only for increases before acceptance.
 - A traveler can carry the parcel only if they can be paid in the currency the sender paid in (`payment_currency_not_accepted` otherwise).
 - If the sender cancels before acceptance, or nobody accepts by the deadline and the sender cancels (or chooses nothing for 7 days), the posting payment is refunded in full, Wassla's fee included. A card refund is automatic; a Chargily refund waits in the staff refund queue. See money.md and pricing.md.
@@ -74,15 +76,15 @@ Every request is paid in full before it is published. There is no deposit and no
 
 ## When does a request expire?
 A request is listed to travelers only while its deadline is in the future, it is `open`, has no active deal and is not targeted at one traveler. A request whose ready window has passed stays listed until the deadline, because its sender can still change the dates (see "Can the sender change a parcel request?").
-- At the deadline of an open request with no deal, the "Deadline check and refund" background job (`deposit_expiry_refund`) tells the sender once per deadline: "No traveler by your deadline. Extend it, or get a full refund." (`parcel_deadline_passed`, with `auto_refund_at`). The request stays the sender's to decide for 7 days (`EXPIRED_REQUEST_CHOICE_WINDOW`, fixed in code). Travelers cannot match it in the meantime because its deadline has passed.
-- Extend: the sender sets a new deadline (and pickup window if needed) through the usual parcel update. The request is open again at the same paid price; pending proposals made on the old dates are withdrawn and the deadline check moves to the new deadline.
+- At the deadline of an open or pending approval request with no deal, the "Deadline check and refund" background job (`deposit_expiry_refund`) tells the sender once per deadline: "No traveler by your deadline. Extend it, or get a full refund." (`parcel_deadline_passed`, with `auto_refund_at`). The request stays the sender's to decide for 7 days (`EXPIRED_REQUEST_CHOICE_WINDOW`, fixed in code). Travelers cannot match it in the meantime because its deadline has passed.
+- Extend: the sender sets a new deadline (and pickup window if needed) through the usual parcel update. An open request keeps the same paid price. A request awaiting approval stays private at the same price. Pending proposals made on the old dates are withdrawn and the deadline check moves to the new deadline.
 - Full refund: the sender cancels; the posting payment is refunded in full, fee included (the usual cancel path: card refunds automatic, dinar refunds in the staff queue).
 - After 7 days without a choice, the job marks the request `expired`, closes any pending Boost and refunds all remaining posting and Boost payments including fees (reason `deposit_expiry`, shown "Request expired unmatched").
 - A request that found a traveler is not expired; its posting payment is credited, not refunded. The deal carries the posting price exactly, so nothing is left over today.
 <!-- src: backend/monolith/apps/discovery/listings.py, finance/services.py _publish_request_after_deposit, finance/jobs.py handle_deposit_expiry_refund, parcels/services.py update_delivery_request -->
 
 ## Can the sender cancel a parcel request?
-- Only the sender, only while `open` or `awaiting_deposit`, and only if the request has no live deal (an unpaid deal that expired or was cancelled does not block it: its posting payment credit was handed back, so the posting payment is refunded in full).
+- Only the sender, only while `open`, `pending_approval` or `awaiting_deposit`, and only if the request has no live deal (an unpaid deal that expired or was cancelled does not block it: its posting payment credit was handed back, so the posting payment is refunded in full).
 - The sender can cancel an unmatched request for a full refund, including after a missed deadline. The server withdraws pending proposals, closes unpaid checkouts and returns all remaining posting and Boost payments with fees.
 - Errors: "Only the sender can cancel." (403); "A request with a Deal must use the Deal cancellation workflow." (409); "Cannot cancel a parcel in status '<status>'." (409).
 <!-- src: backend/monolith/apps/parcels/services.py -->
