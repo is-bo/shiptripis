@@ -76,6 +76,10 @@ _SECRET_PROVIDER_KINDS = frozenset(
         OutboundMessage.Kind.RECIPIENT_DELIVERY_CODE,
     }
 )
+#: Kinds Django sends directly through its trusted email backend: the
+#: secret-bearing kinds and the staff work alerts, which need no secret but
+#: re-check the recipient's fresh permissions under the send lock.
+_DIRECT_PROVIDER_KINDS = _SECRET_PROVIDER_KINDS | {OutboundMessage.Kind.STAFF_ALERT}
 
 
 class SecretUnavailable(RuntimeError):
@@ -437,6 +441,7 @@ def _staff_alert(context: dict) -> EmailDocument:
     from django.urls import reverse
 
     summary = bool(context.get("summary"))
+    immediate = bool(context.get("immediate"))
     rows = []
     items = context.get("items")
     for item in items if isinstance(items, list) else ():
@@ -462,11 +467,13 @@ def _staff_alert(context: dict) -> EmailDocument:
         preheader=_("Work is waiting for you on the console."),
         eyebrow=_("Operations"),
         heading=(
-            _("What is waiting for you today") if summary else _("Something needs you on the console")
+            _("What is waiting for you today")
+            if summary or immediate
+            else _("Something needs you on the console")
         ),
         paragraphs=(
             _("These queues have work waiting.")
-            if summary
+            if summary or immediate
             else _("These queues have urgent work waiting."),
         ),
         action=console,
@@ -1253,7 +1260,7 @@ def dispatch_message(*, message_id: int) -> str:
     from .delivery_policy import acquire_send_lock
 
     kind = OutboundMessage.objects.only("kind").get(pk=message_id).kind
-    if kind not in _SECRET_PROVIDER_KINDS:
+    if kind not in _DIRECT_PROVIDER_KINDS:
         # The claim and event handle must commit before Redis publication so
         # a fast Go consumer can find its authoritative obligation/receipt.
         return _dispatch_message_locked(message_id=message_id)
@@ -1269,6 +1276,68 @@ def dispatch_message(*, message_id: int) -> str:
     if error:
         raise error from None
     return result
+
+
+def _staff_alert_refusal(message: OutboundMessage) -> str:
+    """Why a staff work alert must not be sent now, or ``""`` when it may go.
+
+    Called inside the send-lock transaction, so a fresh read of the staff
+    account (row-locked: staff role writes take the same lock), its email, its
+    email choice (row-locked) and the visibility of every queue the message
+    names decides, on the first try and on retries.
+    """
+
+    from django.contrib.auth import get_user_model
+
+    from apps.admin_panel import worklist
+    from apps.admin_panel.models import StaffAlertSetting
+    from apps.admin_panel.permissions import has_admin_permission
+
+    if message.recipient_user_id is None:
+        return "staff_alert_recipient_missing"
+    user = (
+        get_user_model()
+        .objects.select_for_update(no_key=True)
+        .filter(pk=message.recipient_user_id)
+        .first()
+    )
+    if user is None or not has_admin_permission(user, "view_dashboard"):
+        return "staff_alert_recipient_inactive"
+    if not user.email or user.email != message.to_email:
+        return "staff_alert_email_changed"
+    setting = (
+        StaffAlertSetting.objects.select_for_update()
+        .filter(user_id=user.pk)
+        .first()
+    )
+    mode = setting.mode if setting else StaffAlertSetting.default_mode(user)
+    context = message.context if isinstance(message.context, dict) else {}
+    if context.get("immediate"):
+        allowed = {StaffAlertSetting.Mode.IMMEDIATE_DAILY}
+    elif context.get("summary"):
+        allowed = {
+            StaffAlertSetting.Mode.URGENT_DAILY,
+            StaffAlertSetting.Mode.IMMEDIATE_DAILY,
+        }
+    else:
+        allowed = {StaffAlertSetting.Mode.URGENT, StaffAlertSetting.Mode.URGENT_DAILY}
+    if mode not in allowed:
+        return (
+            "staff_alert_opted_out"
+            if mode == StaffAlertSetting.Mode.OFF
+            else "staff_alert_mode_changed"
+        )
+    items = context.get("items")
+    if not isinstance(items, list) or not items:
+        return "staff_alert_unknown_queue"
+    for item in items:
+        title = item.get("title") if isinstance(item, dict) else None
+        if not isinstance(title, str) or not title:
+            return "staff_alert_unknown_queue"
+        queue = worklist.queue_by_title(title)
+        if queue is None or not worklist.visible(queue, user):
+            return "staff_alert_queue_hidden"
+    return ""
 
 
 def _dispatch_message_locked(*, message_id: int) -> str:
@@ -1298,7 +1367,17 @@ def _dispatch_message_locked(*, message_id: int) -> str:
         now = timezone.now()
         if message.last_error and message.next_attempt_at and message.next_attempt_at > now:
             return "retry_wait"
-        if message.kind in _SECRET_PROVIDER_KINDS and rate_limited():
+        if message.kind == OutboundMessage.Kind.STAFF_ALERT:
+            refusal = _staff_alert_refusal(message)
+            if refusal:
+                message.status = OutboundMessage.Status.CANCELLED
+                message.last_error = refusal
+                message.next_attempt_at = None
+                message.save(
+                    update_fields=("status", "last_error", "next_attempt_at", "updated_at")
+                )
+                return "cancelled"
+        if message.kind in _DIRECT_PROVIDER_KINDS and rate_limited():
             return "rate_limited"
         if (
             message.transport_event_id
@@ -1318,7 +1397,7 @@ def _dispatch_message_locked(*, message_id: int) -> str:
             return "receipt_unconfirmed"
         message.attempts = int(message.attempts) + 1
         fields = ["attempts", "updated_at"]
-        if message.kind not in _SECRET_PROVIDER_KINDS:
+        if message.kind not in _DIRECT_PROVIDER_KINDS:
             message.transport_event_id = message.transport_event_id or uuid.uuid4().hex
             message.next_attempt_at = now + _DELIVERY_RECEIPT_TIMEOUT
             message.last_error = ""
@@ -1351,7 +1430,7 @@ def _dispatch_message_locked(*, message_id: int) -> str:
         )
         return "unrenderable"
 
-    if message.kind in _SECRET_PROVIDER_KINDS:
+    if message.kind in _DIRECT_PROVIDER_KINDS:
         try:
             _send_email_via_provider(
                 to=message.to_email,

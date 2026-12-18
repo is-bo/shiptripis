@@ -1,5 +1,12 @@
 # Waçla V1 Implementation Status
 
+## Immediate staff work emails (2026-12-18)
+
+Super Admins get one email for new work on each worker pass and keep their daily summary.
+Fresh ID checks and tickets qualify immediately. The existing Off and Urgent only choices
+stay in effect. See the [phase record](PHASE_IMMEDIATE_STAFF_ALERTS.md) and
+[console handoff](handoff/STAGE4_STAFF_EMAILS_AND_RECOVERY_2026-12-18.md).
+
 ## Member password reset excludes staff (2026-12-18)
 
 Staff addresses receive the same responses as unknown addresses. The app sends no reset email

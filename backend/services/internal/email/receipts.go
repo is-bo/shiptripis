@@ -28,6 +28,17 @@ type DeliveryPolicy struct {
 	ActivationNotBefore time.Time
 	RateLimitPerMinute  int
 }
+
+// djangoOwnedKind reports whether Django sends this kind itself instead of the
+// stream worker: the secret-bearing kinds and the staff work alerts.
+func djangoOwnedKind(kind string) bool {
+	switch kind {
+	case "email_verification", "password_reset", "admin_invitation", "recipient_delivery_code", "staff_alert":
+		return true
+	}
+	return false
+}
+
 type postgresReceiptStore struct {
 	pool   *pgxpool.Pool
 	policy DeliveryPolicy
@@ -82,8 +93,7 @@ func (s *postgresReceiptStore) Deliver(ctx context.Context, p EmailPayload, send
 	if status != "pending" || recipient != p.To || kind != p.Kind {
 		return true, nil
 	}
-	switch kind {
-	case "email_verification", "password_reset", "admin_invitation", "recipient_delivery_code":
+	if djangoOwnedKind(kind) {
 		return true, nil // these obligations belong to Django's trusted send path
 	}
 	if (reviewed == nil || reviewed.Before(time.Now().Add(-24*time.Hour))) && ((!s.policy.ActivationNotBefore.IsZero() && created.Before(s.policy.ActivationNotBefore)) || created.Before(time.Now().Add(-48*time.Hour))) {
