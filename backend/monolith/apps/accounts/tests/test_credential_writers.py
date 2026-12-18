@@ -134,11 +134,22 @@ def a_reset_meanwhile(user, password: str = "Reset-password-789!"):
 
     pk = user.pk
     done = []
+    # Public reset excludes staff. A second administrator resets this password.
+    client = APIClient()
+    other = User.objects.create_superuser(
+        username="other-ops@example.com", email="other-ops@example.com", password=OLD,
+    )
+    staff_login(client, other)
 
     def reset(sender, instance, **kwargs):
         if instance.pk == pk and not done:
             done.append(True)
-            _reset(User.objects.get(pk=pk), password)
+            response = client.post(
+                f"/admin/accounts/user/{pk}/password/",
+                {"password1": password, "password2": password},
+            )
+            assert response.status_code == 302
+            assert User.objects.get(pk=pk).check_password(password)
 
     pre_save.connect(reset, sender=User, weak=False)
     try:
