@@ -203,6 +203,7 @@ class RequestPayment {
     this.amount,
     this.paid,
     this.outstanding,
+    this.refundable,
     required this.orderStatus,
   });
 
@@ -213,6 +214,13 @@ class RequestPayment {
       amount: Money.eurCentsOrNull(json['amount_eur_cents']),
       paid: Money.eurCentsOrNull(json['paid_eur_cents']),
       outstanding: Money.eurCentsOrNull(json['outstanding_eur_cents']),
+      refundable: switch (json['refundable_currency']) {
+        'EUR' || 'DZD' => Money.minorOrNull(
+          json['refundable_amount_minor'],
+          currency: readString(json['refundable_currency']),
+        ),
+        _ => null,
+      },
       orderStatus: readText(json['order_status']),
     );
   }
@@ -220,6 +228,7 @@ class RequestPayment {
   final Money? amount;
   final Money? paid;
   final Money? outstanding;
+  final Money? refundable;
   final String orderStatus;
 }
 

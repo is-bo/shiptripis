@@ -612,7 +612,7 @@ class _DecisionCard extends StatelessWidget {
     }
 
     final copy = offerStatusCopy(context, offer.status);
-    // A pending offer's Boost is still the sender's to change. Say so, once,
+    // Paying for a bigger Boost can still change a pending offer. Say so, once,
     // rather than let a figure move without explanation.
     final provisionalBoostNote =
         hasBoost &&
@@ -668,8 +668,6 @@ class _DecisionCard extends StatelessWidget {
           ];
 
     final senderHero = senderTotal ?? offer.senderTotal;
-    final senderWillPay =
-        hasBoost && offer.boostTermsStatus == BoostTermsStatus.provisional;
 
     return AppCard(
       accent: pending
@@ -716,10 +714,7 @@ class _DecisionCard extends StatelessWidget {
           // amount they earn and no checkout framing.
           if (isSender) ...[
             if (senderHero != null) ...[
-              MoneyHero(
-                amount: senderHero,
-                label: senderWillPay ? l.offerYouWillPay : l.offerYouPaid,
-              ),
+              MoneyHero(amount: senderHero, label: l.offerYouPaid),
               const SizedBox(height: AppSpace.md),
             ],
             ParcelCollapsibleSection(

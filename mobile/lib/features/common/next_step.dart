@@ -154,10 +154,8 @@ String dealSituation(L l, Deal deal, DealNextStep step) {
   final sending = step.isSending;
   return switch (step.stage) {
     DeliveryStage.awaitingConfirmation =>
-      // Under the fixed price the parcel is paid before posting: only a Boost
-      // added afterwards can still be due once a traveler accepts.
       step.action == NextAction.pay
-          ? l.situationBoostPaymentNeeded
+          ? l.situationBalancePaymentNeeded
           : step.action == NextAction.addRecipient
           ? l.situationRecipientNeeded
           : deal.status.needsFunding

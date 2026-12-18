@@ -2152,7 +2152,7 @@ class BoostRepository {
     ),
   );
 
-  /// Sets, raises, lowers, or removes (0) the additive boost reward on a request.
+  /// Requests payment for a new or higher total. Only payment applies it.
   Future<BoostState> setBoost({
     required int requestId,
     required int amountEurCents,
