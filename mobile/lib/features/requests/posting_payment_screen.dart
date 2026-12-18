@@ -92,10 +92,19 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
         .asData
         ?.value;
     final published = settled && request?.status == RequestStatus.open;
+    final awaitingApproval =
+        settled &&
+        request?.status == RequestStatus.pendingApproval &&
+        ((order?.value?.requiresApproval ?? false) ||
+            (request?.requiresApproval ?? false));
 
     return AppScaffold(
       topBar: AppTopBar(
-        title: published ? l.requestOpenTitle : l.postingPaymentTitle,
+        title: published
+            ? l.requestOpenTitle
+            : awaitingApproval
+            ? l.parcelAwaitingApproval
+            : l.postingPaymentTitle,
         showBack: true,
       ),
       body: AsyncView<PostingPaymentState>(
@@ -130,11 +139,14 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
                 );
               }
               if (order.status == PaymentOrderStatus.refundPending) {
+                final rejected = request?.status == RequestStatus.rejected;
                 return _notice(
                   context,
                   l,
                   request,
-                  title: l.paymentStatusRefundPending,
+                  title: rejected
+                      ? l.parcelRefundPending
+                      : l.paymentStatusRefundPending,
                   message: l.paymentRefundPendingBody,
                   tone: StatusTone.waiting,
                   icon: Icons.sync_rounded,
@@ -145,11 +157,14 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
               if (order.status == PaymentOrderStatus.refunded ||
                   order.status == PaymentOrderStatus.partiallyRefunded) {
                 final copy = paymentOrderStatusCopy(context, order.status);
+                final rejected = request?.status == RequestStatus.rejected;
                 return _notice(
                   context,
                   l,
                   request,
-                  title: copy.label,
+                  title: rejected && order.status == PaymentOrderStatus.refunded
+                      ? l.parcelRefunded
+                      : copy.label,
                   message: l.paymentRefundedBody,
                   tone: copy.tone,
                   icon: copy.icon,
@@ -180,15 +195,12 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
   Widget _header(BuildContext context, L l, DeliveryRequest? request) {
     if (request == null) return const SizedBox.shrink();
     final hasRoute = requestHasRoute(request);
-    final title = request.title.trim().isNotEmpty
-        ? request.title.trim()
-        : itemCategoryLabel(l, request.category);
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.lg),
       child: ParcelContextHeader(
         compact: true,
         perspective: Perspective.sending,
-        title: title,
+        title: requestTitleLabel(context, l, request),
         category: request.category,
         fromLabel: hasRoute ? requestPickupLabel(l, request) : null,
         toLabel: hasRoute ? requestDeliveryLabel(l, request) : null,
@@ -278,9 +290,21 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
     DeliveryRequest? request,
   ) {
     final due = order.outstanding ?? price?.senderTotal ?? order.amount;
+    final needsApproval =
+        (price?.requiresApproval ?? false) ||
+        order.requiresApproval ||
+        (request?.requiresApproval ?? false);
     final summary = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (needsApproval) ...[
+          InfoNotice(
+            message: l.parcelApprovalNotice,
+            tone: StatusTone.progress,
+            icon: Icons.fact_check_outlined,
+          ),
+          const SizedBox(height: AppSpace.lg),
+        ],
         if (due != null) ...[
           MoneyHero(
             amount: due,
@@ -356,6 +380,10 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
     if (request?.status == RequestStatus.open) {
       return _published(context, l, request);
     }
+    if (request?.status == RequestStatus.pendingApproval &&
+        (order.requiresApproval || (request?.requiresApproval ?? false))) {
+      return _awaitingApproval(context, l, request);
+    }
     // The server has not confirmed publication yet. Never announce it early.
     return ListView(
       padding: AppScrollPadding.page(context),
@@ -383,6 +411,49 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
               context.goHome();
             },
           ),
+        ),
+      ],
+    );
+  }
+
+  /// The server has settled the payment and holds the request for staff
+  /// review: paid, not yet published.
+  Widget _awaitingApproval(
+    BuildContext context,
+    L l,
+    DeliveryRequest? request,
+  ) {
+    final text = Theme.of(context).textTheme;
+    final c = context.colors;
+    return ListView(
+      padding: AppScrollPadding.page(context),
+      children: [
+        _header(context, l, request),
+        const SizedBox(height: AppSpace.lg),
+        const Center(
+          child: PaymentResultMark(kind: PaymentResultKind.received),
+        ),
+        const SizedBox(height: AppSpace.lg),
+        Semantics(
+          header: true,
+          liveRegion: true,
+          child: Text(
+            l.guestPaidTitle,
+            textAlign: TextAlign.center,
+            style: text.headlineMedium,
+          ),
+        ),
+        const SizedBox(height: AppSpace.sm),
+        Text(
+          l.parcelApprovalPostPaymentBody,
+          textAlign: TextAlign.center,
+          style: text.bodyLarge?.copyWith(color: c.textSecondary),
+        ),
+        const SizedBox(height: AppSpace.xxl),
+        AppButton(
+          label: l.publishedViewParcelAction,
+          icon: Icons.inventory_2_outlined,
+          onPressed: () => context.openRequest(widget.requestId),
         ),
       ],
     );

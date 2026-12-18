@@ -21,6 +21,7 @@ import '../../core/api/api_exception.dart';
 import '../../core/api/error_codes.dart';
 import '../../core/format/locale_formats.dart';
 import '../../core/live/live_updates.dart';
+import '../../core/money/money.dart';
 import '../../core/session/session.dart';
 import '../../core/time/place_clock.dart';
 import '../../data/repositories.dart';
@@ -37,6 +38,7 @@ import '../../design/tokens.dart';
 import '../../domain/delivery_request.dart';
 import '../../domain/location.dart';
 import '../../domain/offer.dart';
+import '../../domain/parcel_catalogue.dart';
 import '../../domain/payment.dart';
 import '../../domain/pricing.dart';
 import '../../l10n/app_localizations.dart';
@@ -162,12 +164,6 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
     AppSnack.success(context, L.of(context).updateParcelDone);
   }
 
-  static String _parcelName(L l, DeliveryRequest request) {
-    final title = request.title.trim();
-    if (title.isNotEmpty) return title;
-    return itemCategoryLabel(l, request.category);
-  }
-
   static String? _firstName(String? name) {
     final trimmed = (name ?? '').trim();
     if (trimmed.isEmpty) return null;
@@ -182,7 +178,9 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
 
     return AppScaffold(
       topBar: AppTopBar(
-        title: data == null ? l.requestDetailTitle : _parcelName(l, data),
+        title: data == null
+            ? l.requestDetailTitle
+            : requestTitleLabel(context, l, data),
         showBack: true,
       ),
       body: RefreshIndicator(
@@ -210,7 +208,8 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
     final locale = Localizations.localeOf(context);
     final pricing = ref.watch(requestPricingProvider(request.id)).asData?.value;
     final deadlinePassed =
-        request.status == RequestStatus.open &&
+        (request.status == RequestStatus.open ||
+            request.status == RequestStatus.pendingApproval) &&
         (pricing != null ? pricing.deadlinePassed : request.deadlinePassed);
     final bookedByStatus = switch (request.status) {
       RequestStatus.matched ||
@@ -242,7 +241,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
       children: [
         ParcelContextHeader(
           perspective: Perspective.sending,
-          title: _parcelName(l, request),
+          title: requestTitleLabel(context, l, request),
           category: request.category,
           fromLabel: hasRoute ? requestPickupLabel(l, request) : null,
           toLabel: hasRoute ? requestDeliveryLabel(l, request) : null,
@@ -283,7 +282,10 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
           ),
         ],
 
-        if (request.status != RequestStatus.awaitingDeposit && !booked) ...[
+        if (request.status != RequestStatus.awaitingDeposit &&
+            request.status != RequestStatus.pendingApproval &&
+            request.status != RequestStatus.rejected &&
+            !booked) ...[
           const SizedBox(height: AppSpace.lg),
           _MatchesSection(requestId: request.id),
         ],
@@ -305,7 +307,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
             canBoost:
                 !booked &&
                 !deadlinePassed &&
-                request.status != RequestStatus.awaitingDeposit,
+                request.status == RequestStatus.open,
           ),
         ),
         ParcelCollapsibleSection(
@@ -318,8 +320,8 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
           ),
         ),
 
-        if (pricing?.actions.canCancel ??
-            request.status.isCancellableAsRequest) ...[
+        if (request.status.isCancellableAsRequest &&
+            (pricing?.actions.canCancel ?? true)) ...[
           const SizedBox(height: AppSpace.md),
           AppButton(
             label: l.requestCancelAction,
@@ -363,10 +365,12 @@ class _RequestStatusCard extends StatelessWidget {
     final locale = Localizations.localeOf(context);
     final text = Theme.of(context).textTheme;
     final baseCopy = requestStatusCopy(context, request.status);
+    final needsApproval = pricing?.requiresApproval ?? request.requiresApproval;
 
     StatusCopy pill = baseCopy;
     String title = baseCopy.label;
     String? explanation;
+    Widget? notice;
     Widget? action;
     var tone = baseCopy.tone;
 
@@ -387,9 +391,46 @@ class _RequestStatusCard extends StatelessWidget {
       title = l.requestNotPublishedTitle;
       explanation = l.requestAwaitingDepositNotice;
       tone = StatusTone.action;
+      if (needsApproval) {
+        notice = InfoNotice(
+          message: l.parcelApprovalNotice,
+          tone: StatusTone.progress,
+          icon: Icons.fact_check_outlined,
+        );
+      }
       if (pricing?.actions.canPay != false) {
         action = _PostingPaymentButton(requestId: request.id);
       }
+    } else if (request.status == RequestStatus.pendingApproval) {
+      title = l.guestPaidTitle;
+      explanation = l.parcelApprovalPostPaymentBody;
+      tone = StatusTone.waiting;
+      if (deadlinePassed && pricing != null) {
+        action = AppButton(
+          label: l.requestExtendDeadlineAction,
+          icon: Icons.event_repeat_rounded,
+          onPressed: pricing!.actions.canExtendDeadline ? onExtend : null,
+        );
+      }
+    } else if (request.status == RequestStatus.rejected) {
+      final orderStatus = (pricing?.payment?.orderStatus ?? '').toLowerCase();
+      if (orderStatus == 'refund_pending') {
+        pill = StatusCopy(
+          label: l.parcelRefundPending,
+          tone: StatusTone.waiting,
+          icon: Icons.sync_rounded,
+        );
+        tone = StatusTone.waiting;
+      } else if (orderStatus == 'refunded') {
+        pill = StatusCopy(
+          label: l.parcelRefunded,
+          tone: StatusTone.neutral,
+          icon: Icons.undo_rounded,
+        );
+        tone = StatusTone.neutral;
+      }
+      title = l.parcelRejectedTitle;
+      explanation = l.parcelRejectedBody;
     } else if (deadlinePassed) {
       pill = StatusCopy(
         label: l.parcelStatusDeadlinePassed,
@@ -466,6 +507,7 @@ class _RequestStatusCard extends StatelessWidget {
               ),
             ),
           ],
+          if (notice != null) ...[const SizedBox(height: AppSpace.md), notice],
           if (action != null) ...[const SizedBox(height: AppSpace.lg), action],
         ],
       ),
@@ -495,6 +537,56 @@ class _PostingPaymentButton extends ConsumerWidget {
           : l.postingPaymentPayActionGeneric,
       icon: Icons.account_balance_wallet_rounded,
       onPressed: () => context.openPostingPayment(requestId),
+    );
+  }
+}
+
+/// One declared product line from the sender's payload: stored labels,
+/// quantity, total weight and total value. Envelope lines carry no quantity or
+/// weight.
+class _ProductLine extends StatelessWidget {
+  const _ProductLine({required this.product});
+
+  final ParcelProduct product;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final locale = Localizations.localeOf(context);
+    final text = Theme.of(context).textTheme;
+    final name = productSnapshotLabel(locale, product);
+    final value = product.totalValueEurCents > 0
+        ? Money.eurCents(product.totalValueEurCents)
+        : null;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (name.isNotEmpty)
+            Text(
+              name,
+              style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+            ),
+          if (!product.isEnvelope) ...[
+            DetailRow(
+              label: l.parcelQuantity,
+              value: Text('${product.quantity}'),
+            ),
+            if (product.totalWeightKg != null)
+              DetailRow(
+                label: l.parcelLineWeight,
+                value: Text(formatWeight(context, product.totalWeightKg)),
+              ),
+            if (value != null)
+              DetailRow(
+                label: l.parcelLineValue,
+                value: MoneyText(value, semanticPrefix: l.parcelLineValue),
+              ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -549,14 +641,31 @@ class _ParcelDetails extends StatelessWidget {
           ),
           const SizedBox(height: AppSpace.md),
         ],
+        if (request.products.isNotEmpty) ...[
+          AppInsetGroup(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l.parcelProducts,
+                  style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                for (final product in request.products)
+                  _ProductLine(product: product),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpace.md),
+        ],
         AppInsetGroup(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              DetailRow(
-                label: l.requestCategory,
-                value: Text(itemCategoryLabel(l, request.category)),
-              ),
+              if (request.products.isEmpty)
+                DetailRow(
+                  label: l.requestCategory,
+                  value: Text(itemCategoryLabel(l, request.category)),
+                ),
               // Documents have no weight of their own; the category row says
               // what they are.
               if (request.category != ItemCategory.documents)

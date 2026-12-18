@@ -25,6 +25,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 import 'support/fake_api.dart';
 import 'support/harness.dart';
 import 'support/journey_form_walk.dart';
+import 'support/parcel_catalogue_fixture.dart';
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -47,6 +48,13 @@ CanonicalPlace _city(int id, String name, String country) => CanonicalPlace(
   matchingLocalityId: id,
   matchingLocalityName: name,
 );
+
+/// The active parent keys the server offers, in fixture order
+/// (`documents` first).
+final List<String> _carryRoots = [
+  for (final root in testParcelCategories['categories']! as List)
+    (root as Map<String, dynamic>)['key'] as String,
+];
 
 final _lille = _city(1, 'Lille', 'FR');
 final _marseille = _city(2, 'Marseille', 'FR');
@@ -171,7 +179,13 @@ Future<ProviderContainer> _signedIn(
   WidgetTester tester,
   FakeBackend backend,
 ) async {
-  backend.on('GET', '/api/me', FakeResponse(200, meFixture()));
+  backend
+    ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+    ..on(
+      'GET',
+      '/api/parcels/categories',
+      FakeResponse(200, testParcelCategories),
+    );
   final container = containerFor(backend);
   addTearDown(container.dispose);
   await launchPumped(tester, container);
@@ -393,7 +407,7 @@ void main() {
       final l = _l(tester);
       draft.setSegmentMode(1, LegMode.sea);
       draft
-        ..setCarries(carryableCategories.first, carries: false)
+        ..setCarries(_carryRoots.first, carries: false, available: _carryRoots)
         ..setAcceptsFragile(false);
       draft.stops[1].note.text = 'Café by the terminal';
       await tester.pumpAndSettle();
@@ -556,17 +570,18 @@ void main() {
       draft.setSegmentMode(1, LegMode.sea);
       await tester.pumpAndSettle();
       await journeyWalkTo(tester, l, 3);
-      for (final category in carryableCategories.skip(1)) {
-        draft.setCarries(category, carries: false);
+      for (final category in _carryRoots.skip(1)) {
+        draft.setCarries(category, carries: false, available: _carryRoots);
       }
       await tester.pumpAndSettle();
       await _scrollTo(tester, find.text(l.routeCarryLastOne));
       expect(find.text(l.routeCarryLastOne), findsOneWidget);
-      draft.setCarries(carryableCategories.first, carries: false);
-      expect(
-        draft.refusedCategories,
-        isNot(contains(carryableCategories.first)),
+      draft.setCarries(
+        _carryRoots.first,
+        carries: false,
+        available: _carryRoots,
       );
+      expect(draft.refusedCategories, isNot(contains(_carryRoots.first)));
       // Let the rebuilt step finish laying out.
       await tester.pumpAndSettle();
     });

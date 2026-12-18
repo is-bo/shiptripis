@@ -64,7 +64,7 @@ import '../common/size_pricing_note.dart';
 import '../common/status_copy.dart';
 import '../discovery/discovery_actions.dart' show rejectionReasons;
 import '../requests/request_labels.dart'
-    show itemCategoryLabel, requestWeightLabel;
+    show itemCategoryLabel, matchProductLineLabel, requestWeightLabel;
 import 'offer_deadline.dart';
 
 class NegotiationScreen extends ConsumerStatefulWidget {
@@ -429,20 +429,27 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
   }
 }
 
-/// The parcel's weight, size, fragility and handling note, as the sender wrote
-/// them. Kept below the context header so the traveler sees what they carry.
-class _ParcelDetails extends StatelessWidget {
+/// The parcel's weight, size, fragility, handling note and product lines, as
+/// the sender wrote them. Kept below the context header so the traveler sees
+/// what they carry.
+class _ParcelDetails extends ConsumerWidget {
   const _ParcelDetails({required this.match});
 
   final Match match;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
     final c = context.colors;
     final text = Theme.of(context).textTheme;
     final parcel = match.parcel;
     if (parcel == null) return const SizedBox.shrink();
+    final products = parcel.products;
+    // Only a parcel with product lines needs the catalogue's current labels;
+    // a legacy summary keeps no extra request.
+    final categories = products.isEmpty
+        ? null
+        : ref.watch(parcelCategoriesProvider(null)).value;
     final weight = requestWeightLabel(
       context,
       parcel.actualWeightKg,
@@ -465,9 +472,11 @@ class _ParcelDetails extends StatelessWidget {
         sizeLine.isNotEmpty ||
         parcel.fragile ||
         parcel.handlingNotes.isNotEmpty ||
+        products.isNotEmpty ||
         sizePriced ||
         match.matchedDistanceBand != null;
     if (!hasDetails) return const SizedBox.shrink();
+    final locale = Localizations.localeOf(context);
 
     return Padding(
       padding: const EdgeInsets.only(top: AppSpace.sm),
@@ -495,6 +504,18 @@ class _ParcelDetails extends StatelessWidget {
               value: Text(parcel.handlingNotes),
             ),
           ],
+          if (products.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.md),
+            Text(
+              l.parcelProducts,
+              style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            for (final product in products)
+              _MatchProductLine(
+                product: product,
+                label: matchProductLineLabel(locale, product, categories),
+              ),
+          ],
           if (termsPricing != null && sizePriced) ...[
             const SizedBox(height: AppSpace.sm),
             SizePricingNote(
@@ -509,6 +530,42 @@ class _ParcelDetails extends StatelessWidget {
               style: text.bodySmall?.copyWith(color: c.textTertiary),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// One product line on a proposal: its catalogue name, quantity and line
+/// weight. Declared value is never exposed to either party here.
+class _MatchProductLine extends StatelessWidget {
+  const _MatchProductLine({required this.product, required this.label});
+
+  final MatchParcelProduct product;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final text = Theme.of(context).textTheme;
+    final weight = formatWeight(context, product.totalWeightKg);
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (label.isNotEmpty)
+            Text(
+              label,
+              style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+            ),
+          if (product.totalWeightKg != null && product.quantity > 0)
+            DetailRow(
+              label: l.parcelQuantity,
+              value: Text('${product.quantity}'),
+            ),
+          if (weight.isNotEmpty)
+            DetailRow(label: l.parcelLineWeight, value: Text(weight)),
         ],
       ),
     );

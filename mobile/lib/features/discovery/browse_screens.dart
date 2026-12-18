@@ -125,6 +125,7 @@ class BrowseRequestsScreen extends ConsumerWidget {
       ),
       openItem: (context, card, _) =>
           showRequestPreview(context, card, carryJourneyId: carryJourneyId),
+      showCategories: true,
       focusGoneTitle: l.discoveryFocusGoneRequestTitle,
       focusGoneBody: l.discoveryFocusGoneRequestBody,
       alertWatches: AlertWatch.requests,
@@ -162,6 +163,7 @@ class _BrowseView<T> extends ConsumerStatefulWidget {
     required this.emptyAction,
     required this.onEmptyAction,
     required this.emptyIcon,
+    this.showCategories = false,
   });
 
   final String title;
@@ -169,6 +171,9 @@ class _BrowseView<T> extends ConsumerStatefulWidget {
   final Corridor? corridor;
   final int? alertId;
   final int? focusId;
+
+  /// Root category chips, for Browse requests only.
+  final bool showCategories;
   final AsyncValue<DiscoveryFeed<T>> Function(WidgetRef, BrowseFilter) feed;
   final Future<void> Function(WidgetRef, BrowseFilter) loadMore;
   final void Function(WidgetRef, BrowseFilter) reload;
@@ -278,9 +283,16 @@ class _BrowseViewState<T> extends ConsumerState<_BrowseView<T>> {
         origin: origin ? city : _filter.origin,
         destination: origin ? _filter.destination : city,
         departingAfter: _filter.departingAfter,
+        category: _filter.category,
       );
     });
   }
+
+  void _selectCategory(String? key) => setState(
+    () => _filter = key == null
+        ? _filter.copyWith(clearCategory: true)
+        : _filter.copyWith(category: key),
+  );
 
   Future<void> _pickDate() async {
     final now = DateTime.now();
@@ -327,6 +339,7 @@ class _BrowseViewState<T> extends ConsumerState<_BrowseView<T>> {
                 destinationCountry: _filter.destinationCountry,
                 destination: _filter.destination,
                 departingAfter: _filter.departingAfter,
+                category: _filter.category,
               ),
             ),
             onClearTo: () => setState(
@@ -334,11 +347,20 @@ class _BrowseViewState<T> extends ConsumerState<_BrowseView<T>> {
                 originCountry: _filter.originCountry,
                 origin: _filter.origin,
                 departingAfter: _filter.departingAfter,
+                category: _filter.category,
               ),
             ),
             onClearDate: () =>
                 setState(() => _filter = _filter.copyWith(clearDate: true)),
           ),
+          if (widget.showCategories)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpace.sm),
+              child: RequestCategoryChips(
+                selected: _filter.category,
+                onSelected: _selectCategory,
+              ),
+            ),
           if (_focusGone)
             Padding(
               padding: const EdgeInsets.fromLTRB(

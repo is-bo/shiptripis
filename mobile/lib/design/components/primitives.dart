@@ -128,6 +128,44 @@ class AppButton extends StatelessWidget {
   }
 }
 
+/// A pair of actions side by side, stacked full width when the space is tight
+/// or the text is enlarged. Two icon-and-label buttons need about 420 dp to
+/// stay on one line.
+class AppActionPair extends StatelessWidget {
+  const AppActionPair({required this.first, required this.second, super.key});
+
+  final Widget first;
+  final Widget second;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final stack =
+            constraints.maxWidth < 420 ||
+            MediaQuery.textScalerOf(context).scale(1) > 1.25;
+        if (stack) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              first,
+              const SizedBox(height: AppSpace.sm),
+              second,
+            ],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: first),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(child: second),
+          ],
+        );
+      },
+    );
+  }
+}
+
 /// The original ShipTrip press feel: the button shrinks a shade under the
 /// thumb and springs back.
 ///

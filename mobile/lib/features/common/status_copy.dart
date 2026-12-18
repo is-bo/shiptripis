@@ -149,6 +149,11 @@ StatusCopy requestStatusCopy(BuildContext context, RequestStatus status) {
       tone: StatusTone.action,
       icon: Icons.account_balance_wallet_rounded,
     ),
+    RequestStatus.pendingApproval => StatusCopy(
+      label: l.parcelAwaitingApproval,
+      tone: StatusTone.waiting,
+      icon: Icons.fact_check_outlined,
+    ),
     RequestStatus.open => StatusCopy(
       label: l.requestStatusOpen,
       tone: StatusTone.progress,
@@ -183,6 +188,11 @@ StatusCopy requestStatusCopy(BuildContext context, RequestStatus status) {
       label: l.requestStatusExpired,
       tone: StatusTone.neutral,
       icon: Icons.timer_off_rounded,
+    ),
+    RequestStatus.rejected => StatusCopy(
+      label: l.parcelRejected,
+      tone: StatusTone.bad,
+      icon: Icons.block_rounded,
     ),
     RequestStatus.unknown => StatusCopy(
       label: l.stateUnexpectedTitle,

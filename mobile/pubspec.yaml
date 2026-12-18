@@ -32,6 +32,8 @@ dependencies:
 
   # Media
   image_picker: ^1.1.2
+  # PDF proofs: image_picker returns photos only.
+  file_selector: ^1.0.3
   cached_network_image: ^3.4.1
   # The disk cache behind profile photos (`core/media/avatar_cache.dart`) is
   # built on the manager `cached_network_image` already drives.

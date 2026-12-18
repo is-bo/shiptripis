@@ -2759,6 +2759,14 @@ class LFr extends L {
       'Ce paiement a été clôturé ou remboursé, aucun nouveau paiement ne peut donc être ouvert.';
 
   @override
+  String get paymentProofRequiredTitle =>
+      'Un justificatif est désormais requis';
+
+  @override
+  String get paymentProofRequiredBody =>
+      'Le justificatif demandé pour ce colis a changé après sa publication. Annulez ce colis impayé et publiez-le à nouveau avec le justificatif requis.';
+
+  @override
   String get requestReadyUntil => 'Retrait possible jusqu’au';
 
   @override
@@ -2826,7 +2834,7 @@ class LFr extends L {
       'Nous avons conservé ce que vous avez saisi la dernière fois.';
 
   @override
-  String get requestPostAction => 'Publier cette demande';
+  String get requestPostAction => 'Continuer';
 
   @override
   String get requestDetailTitle => 'Votre demande';
@@ -8398,4 +8406,143 @@ class LFr extends L {
   @override
   String get disputeExistingBody =>
       'Vous avez déjà un litige sur cette livraison.';
+
+  @override
+  String get parcelProducts => 'Produits';
+
+  @override
+  String get parcelQuantity => 'Quantité';
+
+  @override
+  String get parcelLineWeight => 'Poids total';
+
+  @override
+  String get parcelLineValue => 'Valeur totale';
+
+  @override
+  String get parcelLineTotalsHelp =>
+      'Le poids et la valeur couvrent toutes les unités de cette ligne.';
+
+  @override
+  String get parcelChooseCategory => 'Choisissez une catégorie';
+
+  @override
+  String get parcelChooseSubcategory => 'Choisissez un type';
+
+  @override
+  String get parcelAddProduct => 'Ajouter un produit';
+
+  @override
+  String get parcelRemoveProduct => 'Retirer le produit';
+
+  @override
+  String get parcelChangeProduct => 'Changer de produit';
+
+  @override
+  String get parcelCategoryUnavailable =>
+      'Cette catégorie n’est plus disponible. Choisissez-en une autre.';
+
+  @override
+  String get parcelMedicineWarning =>
+      'Médicaments : vérifiez l’emballage d’origine, l’ordonnance et les restrictions à destination.';
+
+  @override
+  String get parcelPerfumesWarning =>
+      'Les parfums sont des liquides inflammables. Vérifiez les restrictions du transporteur.';
+
+  @override
+  String get parcelApprovalNotice =>
+      'Wassla vérifie ce colis après le paiement et avant sa publication. S’il est refusé, vous êtes intégralement remboursé.';
+
+  @override
+  String get parcelApprovalPostPaymentBody =>
+      'Wassla vérifie ce colis avant de le publier. S’il est refusé, vous recevez un remboursement intégral.';
+
+  @override
+  String get parcelAwaitingApproval => 'En attente d’approbation';
+
+  @override
+  String get parcelRejected => 'Refusé';
+
+  @override
+  String get parcelRejectedTitle => 'Ce colis a été refusé';
+
+  @override
+  String get parcelRejectedBody =>
+      'Wassla n’a pas pu l’approuver : il n’a donc pas été publié et les voyageurs ne peuvent pas le voir.';
+
+  @override
+  String get parcelRefundPending => 'Remboursement en attente';
+
+  @override
+  String get parcelRefunded => 'Remboursé';
+
+  @override
+  String get parcelQuantityRange =>
+      'Saisissez un nombre entier de 1 à 2 147 483 647';
+
+  @override
+  String get parcelLineValueRange => 'Saisissez un montant jusqu’à 1 000 000 €';
+
+  @override
+  String get parcelTotalWeightExceeded =>
+      'Le poids total de tous les produits ne peut pas dépasser 100 kg.';
+
+  @override
+  String get parcelTotalValueExceeded =>
+      'La valeur totale de tous les produits ne peut pas dépasser 1 000 000 €.';
+
+  @override
+  String get parcelEnvelopeOnce =>
+      'Une seule enveloppe peut être déclarée par colis.';
+
+  @override
+  String parcelEnvelopeWeight(String weight) {
+    return 'Poids de l’enveloppe : $weight';
+  }
+
+  @override
+  String get parcelProofRequired =>
+      'Téléversez le justificatif demandé pour ce produit.';
+
+  @override
+  String get parcelOptionalType => 'Facultatif : choisissez un type';
+
+  @override
+  String get parcelProofPrivacy =>
+      'Visible uniquement par les réviseurs Wassla';
+
+  @override
+  String get parcelProofFormatRule => 'JPEG, PNG ou PDF, jusqu’à 10 Mo.';
+
+  @override
+  String get parcelProofChooseFile => 'Choisir un fichier';
+
+  @override
+  String get parcelProofReplace => 'Remplacer';
+
+  @override
+  String get parcelProofTakePhoto => 'Prendre une photo';
+
+  @override
+  String get parcelProofUploading => 'Envoi de votre justificatif…';
+
+  @override
+  String get parcelProofReady => 'Justificatif ajouté';
+
+  @override
+  String get parcelProofUploadFailed =>
+      'Le justificatif n’a pas été envoyé. Réessayez.';
+
+  @override
+  String get parcelProofTooLarge =>
+      'Ce fichier dépasse 10 Mo. Choisissez-en un plus petit.';
+
+  @override
+  String get parcelProofTypeNotAllowed =>
+      'Seuls les fichiers JPEG, PNG et PDF sont acceptés.';
+
+  @override
+  String get parcelProofPickFailed =>
+      'Impossible d’ouvrir cet élément. Réessayez.';
 }

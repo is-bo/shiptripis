@@ -2730,6 +2730,13 @@ class LAr extends L {
       'تم إغلاق هذا الدفع أو استرداده، لذا لا يمكن فتح عملية دفع جديدة.';
 
   @override
+  String get paymentProofRequiredTitle => 'أصبح الإثبات مطلوبًا الآن';
+
+  @override
+  String get paymentProofRequiredBody =>
+      'تغيّر الإثبات المطلوب لهذه الشحنة بعد نشرها. ألغِ هذه الشحنة غير المدفوعة وانشرها من جديد مع الإثبات المطلوب.';
+
+  @override
   String get requestReadyUntil => 'متاح للاستلام حتى';
 
   @override
@@ -2795,7 +2802,7 @@ class LAr extends L {
   String get requestDraftKept => 'احتفظنا بما أدخلته في المرة السابقة.';
 
   @override
-  String get requestPostAction => 'انشر هذا الطلب';
+  String get requestPostAction => 'متابعة';
 
   @override
   String get requestDetailTitle => 'طلبك';
@@ -8275,4 +8282,137 @@ class LAr extends L {
 
   @override
   String get disputeExistingBody => 'لديك بالفعل نزاع على هذا التسليم.';
+
+  @override
+  String get parcelProducts => 'المنتجات';
+
+  @override
+  String get parcelQuantity => 'الكمية';
+
+  @override
+  String get parcelLineWeight => 'الوزن الإجمالي';
+
+  @override
+  String get parcelLineValue => 'القيمة الإجمالية';
+
+  @override
+  String get parcelLineTotalsHelp =>
+      'الوزن والقيمة يشملان جميع الوحدات في هذا السطر.';
+
+  @override
+  String get parcelChooseCategory => 'اختر فئة';
+
+  @override
+  String get parcelChooseSubcategory => 'اختر النوع';
+
+  @override
+  String get parcelAddProduct => 'إضافة منتج';
+
+  @override
+  String get parcelRemoveProduct => 'إزالة المنتج';
+
+  @override
+  String get parcelChangeProduct => 'تغيير المنتج';
+
+  @override
+  String get parcelCategoryUnavailable =>
+      'لم تعد هذه الفئة متاحة. اختر فئة أخرى.';
+
+  @override
+  String get parcelMedicineWarning =>
+      'الأدوية: تحقّق من العبوة الأصلية والوصفة الطبية وقيود بلد الوجهة.';
+
+  @override
+  String get parcelPerfumesWarning =>
+      'العطور سوائل قابلة للاشتعال. تحقّق من قيود الناقل.';
+
+  @override
+  String get parcelApprovalNotice =>
+      'تراجع Wassla هذا الطرد بعد الدفع وقبل نشره. إذا رُفض الطلب، تُسترد الأموال كاملة.';
+
+  @override
+  String get parcelApprovalPostPaymentBody =>
+      'تراجع Wassla هذا الطرد قبل نشره. إذا رُفض الطلب، تُسترد الأموال كاملة.';
+
+  @override
+  String get parcelAwaitingApproval => 'بانتظار الموافقة';
+
+  @override
+  String get parcelRejected => 'مرفوض';
+
+  @override
+  String get parcelRejectedTitle => 'تم رفض هذا الطرد';
+
+  @override
+  String get parcelRejectedBody =>
+      'لم تتمكن Wassla من الموافقة عليه، لذا لم يُنشر ولا يمكن للمسافرين رؤيته.';
+
+  @override
+  String get parcelRefundPending => 'الاسترداد في الطريق';
+
+  @override
+  String get parcelRefunded => 'تم الاسترداد';
+
+  @override
+  String get parcelQuantityRange => 'أدخل عددًا صحيحًا من 1 إلى 2,147,483,647';
+
+  @override
+  String get parcelLineValueRange => 'أدخل مبلغًا حتى 1,000,000 €';
+
+  @override
+  String get parcelTotalWeightExceeded =>
+      'لا يجوز أن يتجاوز الوزن الإجمالي لجميع المنتجات 100 كغ.';
+
+  @override
+  String get parcelTotalValueExceeded =>
+      'لا يجوز أن تتجاوز القيمة الإجمالية لجميع المنتجات 1,000,000 €.';
+
+  @override
+  String get parcelEnvelopeOnce =>
+      'لا يمكن الإعلان عن أكثر من مغلف واحد لكل طرد.';
+
+  @override
+  String parcelEnvelopeWeight(String weight) {
+    return 'وزن المغلف: $weight';
+  }
+
+  @override
+  String get parcelProofRequired => 'ارفع الإثبات المطلوب لهذا المنتج.';
+
+  @override
+  String get parcelOptionalType => 'اختياري: اختر النوع';
+
+  @override
+  String get parcelProofPrivacy => 'مرئي لمراجعي Wassla فقط';
+
+  @override
+  String get parcelProofFormatRule => 'JPEG أو PNG أو PDF، حتى 10 ميغابايت.';
+
+  @override
+  String get parcelProofChooseFile => 'اختر ملفًا';
+
+  @override
+  String get parcelProofReplace => 'استبدال';
+
+  @override
+  String get parcelProofTakePhoto => 'التقاط صورة';
+
+  @override
+  String get parcelProofUploading => 'جارٍ رفع الإثبات…';
+
+  @override
+  String get parcelProofReady => 'تمت إضافة الإثبات';
+
+  @override
+  String get parcelProofUploadFailed => 'لم يتم رفع الإثبات. أعد المحاولة.';
+
+  @override
+  String get parcelProofTooLarge =>
+      'حجم هذا الملف يتجاوز 10 ميغابايت. اختر ملفًا أصغر.';
+
+  @override
+  String get parcelProofTypeNotAllowed => 'لا تُقبل إلا ملفات JPEG وPNG وPDF.';
+
+  @override
+  String get parcelProofPickFailed => 'تعذّر فتح هذا العنصر. أعد المحاولة.';
 }

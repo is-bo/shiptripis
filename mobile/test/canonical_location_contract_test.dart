@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/data/repositories.dart';
 import 'package:shiptrip/domain/canonical_place.dart';
 import 'package:shiptrip/domain/delivery_request.dart';
+import 'package:shiptrip/domain/parcel_catalogue.dart';
 
 void main() {
   test('airport place parses the backend-owned matching locality', () {
@@ -37,11 +38,16 @@ void main() {
       readyWindowStart: DateTime.utc(2026, 9, 3, 10),
       readyWindowEnd: DateTime.utc(2026, 9, 3, 12),
       deadlineAt: DateTime.utc(2026, 9, 5),
-      actualWeightKg: 2,
-      declaredValueEurCents: 10000,
+      products: const [
+        ParcelProduct(
+          category: 'clothing',
+          subcategory: 'clothes',
+          quantity: 1,
+          totalWeightKg: 2,
+          totalValueEurCents: 10000,
+        ),
+      ],
       title: 'A sealed box',
-      // Documents carry no weight; this draft is about the route fields.
-      category: ItemCategory.smallBox,
       itemPhotoMediaId: 7001,
       acknowledgements: const SafetyAcknowledgements(
         descriptionIsAccurate: true,
@@ -54,6 +60,23 @@ void main() {
 
     expect(base.toJson()['pickup_place_id'], 101);
     expect(base.toJson()['delivery_place_id'], 202);
+    // The draft names each product line; parcel totals are never sent.
+    expect(base.toJson()['products'], [
+      {
+        'category': 'clothing',
+        'subcategory': 'clothes',
+        'quantity': 1,
+        'total_weight_kg': '2.00',
+        'total_value_eur_cents': 10000,
+      },
+    ]);
+    for (final singleton in [
+      'actual_weight_kg',
+      'declared_value_eur_cents',
+      'category',
+    ]) {
+      expect(base.toJson().containsKey(singleton), isFalse, reason: singleton);
+    }
     // Senders no longer choose an exact meeting point (R3).
     expect(base.toJson().containsKey('pickup_location_id'), isFalse);
     expect(base.toJson().containsKey('delivery_location_id'), isFalse);

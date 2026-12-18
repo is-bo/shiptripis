@@ -286,7 +286,7 @@ class _MyParcelsScreenState extends ConsumerState<MyParcelsScreen> {
     final deal = entry.deal;
     final category =
         request?.category ?? deal?.parcel?.category ?? ItemCategory.unknown;
-    final title = _title(l, request, deal, category);
+    final title = _title(context, l, request, deal, category);
     final hasRequestRoute = request != null && requestHasRoute(request);
     final from = hasRequestRoute
         ? requestPickupLabel(l, request)
@@ -321,6 +321,12 @@ class _MyParcelsScreenState extends ConsumerState<MyParcelsScreen> {
         );
         actionLabel = l.findTravelersPayDeposit;
         onAction = () => context.openPostingPayment(request.id);
+      } else if (request.status == RequestStatus.pendingApproval) {
+        situation = StatusCopy(
+          label: l.parcelAwaitingApproval,
+          tone: StatusTone.waiting,
+          icon: Icons.fact_check_outlined,
+        );
       } else if (request.status == RequestStatus.open && request.isExpired) {
         situation = StatusCopy(
           label: l.parcelStatusDeadlinePassed,
@@ -330,7 +336,9 @@ class _MyParcelsScreenState extends ConsumerState<MyParcelsScreen> {
         actionLabel = l.parcelActionExtendOrRefund;
         onAction = () => context.openRequest(request.id);
       } else {
-        final waiting = _waitingAsk(request.id, viewerId, matches);
+        final waiting = request.status == RequestStatus.open
+            ? _waitingAsk(request.id, viewerId, matches)
+            : null;
         if (waiting != null) {
           situation = StatusCopy(
             label: l.parcelStatusWaitingForAnswer(
@@ -373,6 +381,7 @@ class _MyParcelsScreenState extends ConsumerState<MyParcelsScreen> {
   }
 
   static String _title(
+    BuildContext context,
     L l,
     DeliveryRequest? request,
     Deal? deal,
@@ -380,6 +389,15 @@ class _MyParcelsScreenState extends ConsumerState<MyParcelsScreen> {
   ) {
     final requestTitle = request?.title.trim() ?? '';
     if (requestTitle.isNotEmpty) return requestTitle;
+    if (request != null && request.products.isNotEmpty) {
+      final label = productSnapshotLabel(
+        Localizations.localeOf(context),
+        request.products.first,
+      );
+      // Stored labels only: a legacy row with an empty label must not fall
+      // back to a raw key such as "box".
+      if (label.isNotEmpty) return label;
+    }
     if (deal != null) return dealParcelName(l, deal);
     return itemCategoryLabel(l, category);
   }

@@ -48,14 +48,18 @@ import 'package:shiptrip/design/components/status.dart';
 import 'package:shiptrip/design/theme.dart';
 import 'package:shiptrip/domain/canonical_place.dart';
 import 'package:shiptrip/domain/delivery_request.dart';
+import 'package:shiptrip/domain/parcel_catalogue.dart';
+import 'package:shiptrip/features/requests/product_editor.dart';
 import 'package:shiptrip/features/requests/request_create_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
 import 'support/fake_image_picker.dart';
+import 'support/parcel_catalogue_fixture.dart';
 
 const _stagePath = '/api/parcels/media';
 const _createPath = '/api/parcels/delivery/v1';
+const _categoriesPath = '/api/parcels/categories';
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -144,6 +148,7 @@ class _FormHarness {
     bool restoringPhoto = false,
   }) async {
     backend.on('GET', '/api/me', FakeResponse(200, meFixture()));
+    backend.on('GET', _categoriesPath, FakeResponse(200, testParcelCategories));
     final tokens = FakeTokenStore(storage: storage);
     container = ProviderContainer(
       overrides: [
@@ -331,6 +336,7 @@ Future<void> _tapPhotoAction(
   required bool Function() until,
   int maxFrames = 200,
 }) async {
+  await _reveal(tester, control);
   await tester.tap(control);
   for (var frame = 0; frame < maxFrames; frame++) {
     await tester.runAsync(
@@ -363,6 +369,17 @@ Finder _select(String label) =>
 Future<void> _choosePlace(WidgetTester tester, String label) async {
   await tester.tap(_select(label));
   await tester.pumpAndSettle();
+}
+
+/// Taps each category chip in order through the product editor: a grouping
+/// root opens its children, then the child is the selected product.
+Future<void> _chooseProduct(WidgetTester tester, List<String> labels) async {
+  for (final label in labels) {
+    final chip = find.widgetWithText(ChoiceChip, label);
+    await _reveal(tester, chip);
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+  }
 }
 
 /// Walks the form from the route step to the parcel step.
@@ -464,39 +481,33 @@ void main() {
       expect(find.text(l.requestTitle), findsOneWidget);
     });
 
-    testWidgets('a box without a size cannot leave the parcel step, and says '
+    testWidgets('a phone without a size cannot leave the parcel step, and says '
         'which size to choose', (tester) async {
       final harness = _FormHarness(FakeBackend());
       await harness.pump(tester);
       await _completeRouteStep(tester, harness);
       final l = harness.l(tester);
 
-      await tester.tap(
-        find.widgetWithText(ChoiceChip, l.requestCategorySmallBox),
-      );
-      await tester.pumpAndSettle();
+      await _chooseProduct(tester, ['Electronics', 'Phones']);
       await tester.tap(_button(l.actionNext));
       await tester.pumpAndSettle();
 
       // Still on the parcel step, and the size says what is missing. The
-      // photo, title and weight are missing too — the point is that the size
-      // is now one of them.
+      // photo, title, quantity, weight and value are missing too — the point
+      // is that the size is now one of them.
       await _reveal(tester, find.text(l.requestSizeSmall));
       expect(_showsError(tester, l.requestSizeRequired), isTrue);
       expect(_showsError(tester, l.requestDimensionsPartialFix), isFalse);
     });
 
     testWidgets('electronics without a size cannot leave the parcel step, '
-        'like a box', (tester) async {
+        'like a phone', (tester) async {
       final harness = _FormHarness(FakeBackend());
       await harness.pump(tester);
       await _completeRouteStep(tester, harness);
       final l = harness.l(tester);
 
-      await tester.tap(
-        find.widgetWithText(ChoiceChip, l.requestCategoryElectronics),
-      );
-      await tester.pumpAndSettle();
+      await _chooseProduct(tester, ['Electronics', 'Phones']);
       await tester.tap(_button(l.actionNext));
       await tester.pumpAndSettle();
 
@@ -513,10 +524,7 @@ void main() {
       await _completeRouteStep(tester, harness);
       final l = harness.l(tester);
 
-      await tester.tap(
-        find.widgetWithText(ChoiceChip, l.requestCategorySmallBox),
-      );
-      await tester.pumpAndSettle();
+      await _chooseProduct(tester, ['Electronics', 'Phones']);
       await _reveal(tester, find.text(l.requestSizeExact));
       await tester.tap(find.text(l.requestSizeExact));
       await tester.pumpAndSettle();
@@ -550,10 +558,7 @@ void main() {
       await _completeRouteStep(tester, harness);
       final l = harness.l(tester);
 
-      await tester.tap(
-        find.widgetWithText(ChoiceChip, l.requestCategorySmallBox),
-      );
-      await tester.pumpAndSettle();
+      await _chooseProduct(tester, ['Electronics', 'Phones']);
 
       // Nothing chosen: no measurement is asked for yet.
       expect(find.text(l.requestLength), findsNothing);
@@ -584,46 +589,54 @@ void main() {
       expect(value(l.requestHeight), '20');
     });
 
-    testWidgets('clothing and "something else" ask for a size only when the '
-        'box tick says so', (tester) async {
+    testWidgets('clothing asks for a size only as an option, never as a '
+        'requirement', (tester) async {
       final harness = _FormHarness(FakeBackend());
       await harness.pump(tester);
       await _completeRouteStep(tester, harness);
       final l = harness.l(tester);
 
-      await tester.tap(
-        find.widgetWithText(ChoiceChip, l.requestCategoryClothing),
-      );
-      await tester.pumpAndSettle();
+      await _chooseProduct(tester, ['Clothing', 'Clothes']);
 
-      await _reveal(tester, find.text(l.requestPackedInBox));
-      expect(find.text(l.requestDimensions), findsNothing);
-
-      await tester.tap(find.text(l.requestPackedInBox));
-      await tester.pumpAndSettle();
+      // The size stays on offer, marked optional rather than required.
       await _reveal(tester, find.text(l.requestDimensions));
       expect(find.text(l.requestDimensions), findsOneWidget);
+      final sizeChoice = tester.widget<AppSegmentedChoice<dynamic>>(
+        find.byWidgetPredicate((w) => w is AppSegmentedChoice),
+      );
+      expect(sizeChoice.isRequired, isFalse);
 
       await tester.tap(_button(l.actionNext));
       await tester.pumpAndSettle();
-      await _reveal(tester, find.text(l.requestSizeSmall));
-      expect(_showsError(tester, l.requestSizeRequired), isTrue);
+      expect(_showsError(tester, l.requestSizeRequired), isFalse);
     });
 
-    testWidgets('documents are asked for no size at all', (tester) async {
+    testWidgets('direct documents are one tap and ask for no item entry, size, '
+        'quantity, weight or value', (tester) async {
       final harness = _FormHarness(FakeBackend());
       await harness.pump(tester);
       await _completeRouteStep(tester, harness);
       final l = harness.l(tester);
 
-      await tester.tap(
-        find.widgetWithText(ChoiceChip, l.requestCategoryDocuments),
-      );
-      await tester.pumpAndSettle();
-
+      // One tap on Documents: no sub-type to pick, and the server's envelope
+      // weight is stated in place of the typed fields.
+      await _chooseProduct(tester, ['Documents']);
+      expect(find.text(l.parcelEnvelopeWeight('0.50 kg')), findsOneWidget);
+      expect(find.text(l.requestTitle), findsNothing);
       expect(find.text(l.requestDimensions), findsNothing);
-      expect(find.text(l.requestPackedInBox), findsNothing);
-      expect(find.text(l.requestWeight), findsNothing);
+      expect(find.text(l.parcelQuantity), findsNothing);
+      expect(find.text(l.parcelLineWeight), findsNothing);
+      expect(find.text(l.parcelLineValue), findsNothing);
+      expect(find.byType(AppAmountField), findsNothing);
+
+      // The shared photo and note still apply to direct documents.
+      expect(find.text(l.requestItemPhoto), findsOneWidget);
+      expect(find.text(l.requestItemPhotoHelpDocuments), findsOneWidget);
+      expect(_button(l.requestItemPhotoFromGallery), findsOneWidget);
+      expect(
+        find.text('${l.requestHandlingNotes} · ${l.fieldOptional}'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('the title asks what is inside and there is no description '
@@ -647,6 +660,7 @@ void main() {
       await _completeRouteStep(tester, harness);
       final l = harness.l(tester);
 
+      await _chooseProduct(tester, ['Clothing', 'Clothes']);
       // 8F-A moved `kg` and `€` off the top edge of a 48-point icon slot.
       // Nothing here may put them back.
       await _reveal(tester, find.text(l.requestWeightUnit));
@@ -853,6 +867,7 @@ void main() {
       );
       expect(find.text(l.requestItemPhotoReady), findsWidgets);
 
+      await _reveal(tester, _button(l.requestItemPhotoRemove));
       await tester.tap(_button(l.requestItemPhotoRemove));
       await tester.pumpAndSettle();
 
@@ -1221,7 +1236,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(offsetOf(tester), 0);
-      expect(find.text(l.requestCategory), findsOneWidget);
+      expect(find.text(l.parcelProducts), findsOneWidget);
       expect(categoryChips().first.hitTestable(), findsOneWidget);
     });
 
@@ -1315,11 +1330,16 @@ void main() {
         readyWindowStart: DateTime.utc(2026, 9, 5, 10),
         readyWindowEnd: DateTime.utc(2026, 9, 5, 12),
         deadlineAt: DateTime.utc(2026, 9, 8),
-        actualWeightKg: 2.5,
-        declaredValueEurCents: 12500,
+        products: const [
+          ParcelProduct(
+            category: 'clothing',
+            subcategory: 'clothes',
+            quantity: 1,
+            totalWeightKg: 2.5,
+            totalValueEurCents: 12500,
+          ),
+        ],
         title: 'Small box',
-        // A small box: documents carry no weight at all now.
-        category: ItemCategory.smallBox,
         itemPhotoMediaId: 501,
         acknowledgements: const SafetyAcknowledgements(
           descriptionIsAccurate: true,
@@ -1339,7 +1359,49 @@ void main() {
       expect(json.containsKey('length_cm'), isFalse);
       expect(json.containsKey('width_cm'), isFalse);
       expect(json.containsKey('height_cm'), isFalse);
-      expect(json['actual_weight_kg'], '2.50');
+      // Weight and value travel per product line, never as parcel totals.
+      expect(json.containsKey('actual_weight_kg'), isFalse);
+      expect(json.containsKey('declared_value_eur_cents'), isFalse);
+      expect(json['products'], [
+        {
+          'category': 'clothing',
+          'subcategory': 'clothes',
+          'quantity': 1,
+          'total_weight_kg': '2.50',
+          'total_value_eur_cents': 12500,
+        },
+      ]);
+    });
+
+    test('a documents envelope becomes value zero with no weight or quantity '
+        'on the wire', () {
+      final categories = [
+        for (final raw in testParcelCategories['categories']! as List)
+          ParcelCategory.fromJson(raw as Map<String, dynamic>),
+      ];
+      final products = parsedProducts(const [
+        ProductDraft(category: 'documents'),
+      ], categories);
+      expect(products, isNotNull);
+
+      final draft = DeliveryRequestDraft(
+        pickupPlaceId: 101,
+        deliveryPlaceId: 202,
+        readyWindowStart: DateTime.utc(2026, 9, 5, 10),
+        readyWindowEnd: DateTime.utc(2026, 9, 5, 12),
+        deadlineAt: DateTime.utc(2026, 9, 8),
+        products: products!,
+        // What the screen defaults to for a direct-documents parcel.
+        title: 'Documents',
+        itemPhotoMediaId: 501,
+        acknowledgements: const SafetyAcknowledgements.none(),
+      );
+
+      final json = draft.toJson();
+      expect(json['title'], 'Documents');
+      expect(json['products'], [
+        {'category': 'documents', 'total_value_eur_cents': 0},
+      ]);
     });
 
     test('all three dimensions travel together when they are given', () {
@@ -1349,14 +1411,19 @@ void main() {
         readyWindowStart: DateTime.utc(2026, 9, 5, 10),
         readyWindowEnd: DateTime.utc(2026, 9, 5, 12),
         deadlineAt: DateTime.utc(2026, 9, 8),
-        actualWeightKg: 2.5,
+        products: const [
+          ParcelProduct(
+            category: 'clothing',
+            subcategory: 'clothes',
+            quantity: 1,
+            totalWeightKg: 2.5,
+            totalValueEurCents: 12500,
+          ),
+        ],
         lengthCm: 30,
         widthCm: 20,
         heightCm: 10,
-        declaredValueEurCents: 12500,
         title: 'Small box',
-        // A small box: documents carry no dimensions at all now.
-        category: ItemCategory.smallBox,
         itemPhotoMediaId: 501,
         acknowledgements: const SafetyAcknowledgements(
           descriptionIsAccurate: true,
@@ -1561,6 +1628,7 @@ void main() {
 
       // Announced *and* operable. A control a screen reader names but cannot
       // press is the defect Phase 8E went through the app to remove.
+      await _reveal(tester, _button(l.requestItemPhotoFromGallery));
       final gallery = find.bySemanticsLabel(l.requestItemPhotoFromGallery);
       expect(gallery, findsWidgets);
       expect(

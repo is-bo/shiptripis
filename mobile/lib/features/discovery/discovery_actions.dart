@@ -22,6 +22,7 @@ import '../../core/api/error_codes.dart';
 import '../../core/format/locale_formats.dart';
 import '../../core/session/session.dart';
 import '../../data/discovery_repository.dart';
+import '../../data/repositories.dart' show parcelCategoriesProvider;
 import '../../design/components/feedback.dart';
 import '../../design/components/money.dart';
 import '../../design/components/primitives.dart';
@@ -638,6 +639,12 @@ class _RequestPreviewSheetState extends ConsumerState<_RequestPreviewSheet> {
     final text = Theme.of(context).textTheme;
     final locale = Localizations.localeOf(context);
     final card = widget.card;
+    final categoryLabel = requestCategoryLabel(
+      l: l,
+      locale: locale,
+      keys: card.categoryKeys,
+      roots: ref.watch(parcelCategoriesProvider(null)).value,
+    );
 
     final guest = ref.watch(isGuestProvider);
     final myJourneys = ref.watch(myJourneysProvider);
@@ -751,11 +758,12 @@ class _RequestPreviewSheetState extends ConsumerState<_RequestPreviewSheet> {
                 ),
               ),
             ),
-          DetailRow(
-            label: l.requestCategory,
-            icon: Icons.category_outlined,
-            value: Text(itemCategoryLabel(l, card.category)),
-          ),
+          if (categoryLabel.isNotEmpty)
+            DetailRow(
+              label: l.requestCategory,
+              icon: Icons.category_outlined,
+              value: Text(categoryLabel),
+            ),
           // Documents have no weight of their own; the category row above
           // says what they are.
           if (card.category != ItemCategory.documents && card.weightKg != null)

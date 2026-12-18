@@ -27,6 +27,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_state.dart';
 import '../../core/api/api_exception.dart';
+import '../../data/repositories.dart' show parcelCategoriesProvider;
 import '../../design/components/forms.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
@@ -169,6 +170,13 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
       (_, next) => widget.draft.setSeaCrossings(next.value),
       fireImmediately: true,
     );
+    // The active catalogue decides which saved refusals still exist; a
+    // loading, failed or empty read never prunes them.
+    ref.listenManual(parcelCategoriesProvider(null), (_, next) {
+      final roots = next.value;
+      if (roots == null || roots.isEmpty) return;
+      widget.draft.syncActiveCategories(roots.map((root) => root.key));
+    }, fireImmediately: true);
   }
 
   @override
