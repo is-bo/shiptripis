@@ -43,6 +43,7 @@ from apps.core.admin_display import (
     tone_for,
 )
 from apps.core.business_settings import (
+    NoActiveBusinessSettings,
     activate_business_settings,
     calculate_offer_economics,
     get_active_business_settings,
@@ -84,7 +85,7 @@ from apps.finance.operations import (
     resolve_payment_attention,
     retry_failed_job,
 )
-from apps.finance.policy import InvalidPaymentPolicy, phase3_policy
+from apps.finance.policy import InvalidPaymentPolicy, Phase3Policy, phase3_policy
 from apps.finance.providers import (
     MODE_LIVE,
     MODE_NOT_CONFIGURED,
@@ -529,10 +530,14 @@ def _storage_rows() -> list[dict]:
     return rows
 
 
-def _provider_rows() -> list[dict]:
+def _provider_rows(settings_version=None) -> list[dict]:
     rows: list[dict] = []
     try:
-        policy = phase3_policy()
+        policy = (
+            phase3_policy()
+            if settings_version is None
+            else Phase3Policy.from_settings(settings_version)
+        )
         for item in available_providers(policy):
             if item.provider not in (PaymentProvider.STRIPE, PaymentProvider.CHARGILY):
                 continue
@@ -599,7 +604,7 @@ def _provider_rows() -> list[dict]:
                     "detail": detail,
                 }
             )
-    except InvalidPaymentPolicy:
+    except (InvalidPaymentPolicy, NoActiveBusinessSettings):
         rows.extend(
             {
                 "name": name,
@@ -672,7 +677,13 @@ def overview_context(request) -> dict:
     from django.core.cache import cache
     from apps.core.retention import MEDIA_BACKLOG_KEY
 
-    provider_rows = _provider_rows() if worklist.sees_providers(request.user) else []
+    try:
+        settings_version = get_active_business_settings()
+    except NoActiveBusinessSettings:
+        settings_version = None
+    provider_rows = (
+        _provider_rows(settings_version) if worklist.sees_providers(request.user) else []
+    )
     attention = _work_rows(
         worklist.work_items(request.user, provider_rows=provider_rows)
     )
@@ -701,7 +712,7 @@ def overview_context(request) -> dict:
             else []
         ),
         "recent_audit": recent,
-        "helper": helper_console.card(request),
+        "helper": helper_console.card(request, settings_version=settings_version),
     }
 
 

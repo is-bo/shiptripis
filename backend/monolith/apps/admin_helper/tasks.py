@@ -243,6 +243,26 @@ TASKS: tuple[Task, ...] = (
         covers=("request-visibility",),
     ),
     Task(
+        code="decide_parcel_approval",
+        title="Approve or reject a paid parcel awaiting approval",
+        asks=(
+            "How do I approve a paid parcel?",
+            "What do I do with a paid request whose declared categories need approval?",
+        ),
+        steps=(
+            "Open Marketplace, then Delivery requests. Paid parcels awaiting approval are listed there, "
+            "and the Overview work list opens the same queue.",
+            "Open the request and read its product declaration and deadline.",
+            "Choose approve or reject, write the reason and confirm. The reason is kept internal: "
+            "the sender only sees that the request was approved or rejected.",
+            "Approving publishes the request to matching. Rejecting it starts a full refund of the "
+            "posting payment to the original payment source.",
+        ),
+        permission=("manage_requests",),
+        route="admin_console:requests",
+        covers=("request-approval",),
+    ),
+    Task(
         code="look_at_journey",
         title="Look at a traveler's trip",
         asks=("What trip is this traveler on?", "Is this trip's ticket approved?"),

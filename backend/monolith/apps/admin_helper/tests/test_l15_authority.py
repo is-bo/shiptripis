@@ -80,12 +80,25 @@ class AuthorityMatrixTests(TestCase):
 
     @override_settings(PAYOUT_PROFILES_ENABLED=True)  # The payout method queue's page.
     def test_queues_answer_exactly_when_their_console_page_opens(self):
+        support = None
         for role in ROLES:
             admin, console, plain = self.pair(role)
+            if role == AdminRole.SUPPORT:
+                support = console
             for queue in worklist.QUEUES:
                 page = reverse(queue.route)
+                if queue.query:
+                    page = (
+                        f"{page}{queue.query}"
+                        if queue.query.startswith("#")
+                        else f"{page}?{queue.query}"
+                    )
                 helper = self.helper(plain, f"queues/{queue.code}")
                 assert helper == self.allowed(console, page), (role, queue.code)
+        # Support reaches the requests list, but not the paid-approval queue.
+        requests_url = reverse("admin_console:requests")
+        assert self.allowed(support, requests_url) is True
+        assert self.allowed(support, f"{requests_url}?status=pending_approval") is False
 
     def test_the_overall_endpoints_answer_exactly_when_the_overview_opens(self):
         for role in ROLES:
