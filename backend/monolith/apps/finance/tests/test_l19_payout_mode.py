@@ -32,6 +32,7 @@ from apps.finance.models import (
     Payout,
 )
 from apps.finance.payout_snapshots import deal_funding_order, funding_attempt
+from apps.parcels.tests.catalogue_seed import seed_parcel_categories
 from .factories import (
     build_scenario,
     pending_test_capture,
@@ -68,6 +69,7 @@ class FundedPayoutModeTests(AcceptanceWorld, TransactionTestCase):
     def setUp(self):
         cache.clear()
         seed_business_settings()
+        seed_parcel_categories()
         seed_admin_roles()
         self.build_acceptance_world()
 

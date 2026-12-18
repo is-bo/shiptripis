@@ -435,6 +435,7 @@ class ParcelRequestSerializer(serializers.ModelSerializer):
         if viewer_id is None or viewer_id != instance.sender_id:
             data.pop("tracking_number", None)
             data.pop("products", None)
+            data.pop("declared_value_eur_cents", None)
         return data
 
     def get_tracking_number(self, obj: ParcelRequest) -> str:

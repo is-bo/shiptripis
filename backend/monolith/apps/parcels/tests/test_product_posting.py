@@ -389,6 +389,10 @@ class ProductPostingTests(_PostingFixtures, TestCase):
         assert owner_read.status_code == 200
         assert owner_read.data["products"] == created.data["products"]
         assert owner_read.data["tracking_number"] == created.data["tracking_number"]
+        assert (
+            owner_read.data["declared_value_eur_cents"]
+            == created.data["declared_value_eur_cents"]
+        )
 
         other_client = APIClient()
         other_client.force_authenticate(user=other)
@@ -396,6 +400,7 @@ class ProductPostingTests(_PostingFixtures, TestCase):
         assert other_read.status_code == 200
         assert "products" not in other_read.data
         assert "tracking_number" not in other_read.data
+        assert "declared_value_eur_cents" not in other_read.data
 
     def test_multi_line_posting_keeps_exactly_one_item_photo(self, _publish):
         photo = self._photo()
