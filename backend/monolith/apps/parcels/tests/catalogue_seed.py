@@ -16,3 +16,6 @@ def seed_parcel_categories() -> None:
     import_module(
         "apps.parcels.migrations.0020_seed_parcel_categories"
     ).seed_categories(registry, None)
+    import_module(
+        "apps.parcels.migrations.0022_inherit_category_approval"
+    ).inherit_seeded_children(registry, None)

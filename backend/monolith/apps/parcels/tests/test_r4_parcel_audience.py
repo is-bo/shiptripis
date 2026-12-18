@@ -66,8 +66,14 @@ class ParcelAudienceTests(TestCase):
                     self.check_access(None, 401)
                     self.check_access(self.world.sender, 200)
                     listed = status == Status.OPEN and target is None
+                    hidden = status in (
+                        Status.PENDING_APPROVAL, Status.REJECTED,
+                    )
                     self.check_access(self.world.outsider, 200 if listed else 403)
-                    self.check_access(self.world.traveler, 200 if target or listed else 403)
+                    self.check_access(
+                        self.world.traveler,
+                        200 if listed or (target and not hidden) else 403,
+                    )
 
     def test_pending_and_past_negotiations_keep_history(self):
         match = self.world.propose().match
@@ -76,7 +82,13 @@ class ParcelAudienceTests(TestCase):
             Match.objects.filter(pk=match.pk).update(status=status)
             for parcel_status in Status.values:
                 ParcelRequest.objects.filter(pk=self.parcel.pk).update(status=parcel_status)
-                self.check_access(self.world.traveler, 200)
+                self.check_access(
+                    self.world.traveler,
+                    403
+                    if parcel_status
+                    in (Status.PENDING_APPROVAL, Status.REJECTED)
+                    else 200,
+                )
 
     def test_active_deal_overrides_a_stale_open_status_and_keeps_history(self):
         deal = self.world.accept()
@@ -90,7 +102,13 @@ class ParcelAudienceTests(TestCase):
         Deal.objects.filter(pk=deal.pk).update(status=Deal.Status.CANCELLED)
         for status in Status.values:
             ParcelRequest.objects.filter(pk=self.parcel.pk).update(status=status)
-            self.check_access(self.world.traveler, 200, exact=True)
+            self.check_access(
+                self.world.traveler,
+                403
+                if status in (Status.PENDING_APPROVAL, Status.REJECTED)
+                else 200,
+                exact=True,
+            )
 
     def test_blocks_in_either_direction_suppress_new_access(self):
         block(blocker=self.world.sender, blocked_id=self.world.traveler.pk)

@@ -15,7 +15,7 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
-from .catalogue import category_labels, category_tree
+from .catalogue import category_labels, category_tree, effective_approval
 
 DOCUMENTS = "documents"
 ELECTRONICS = "electronics"
@@ -256,10 +256,7 @@ def declare_products(
             ]
         if line_errors[index]:
             continue
-        requires_approval = requires_approval or bool(
-            root.requires_approval
-            or (child is not None and child.requires_approval)
-        )
+        requires_approval = requires_approval or effective_approval(root, child)
         snapshots.append(
             {
                 "category": root.key,

@@ -33,6 +33,19 @@ def category_labels(row: ParcelCategory) -> dict[str, str]:
     return {"en": row.label_en, "fr": row.label_fr, "ar": row.label_ar}
 
 
+def effective_approval(
+    root: ParcelCategory, child: ParcelCategory | None = None
+) -> bool:
+    """Whether a root, or its selected child, needs staff approval.
+
+    A child left unset (None) inherits its root; an explicit True or False
+    overrides the root.
+    """
+    if child is not None and child.requires_approval is not None:
+        return bool(child.requires_approval)
+    return bool(root.requires_approval)
+
+
 def _country(country_code: str | None) -> str | None:
     value = (country_code or "").strip().upper()
     return value or None
@@ -85,14 +98,18 @@ def category_tree(
     return tree
 
 
-def _public_node(row: ParcelCategory, children: list[dict]) -> dict:
+def _public_node(
+    row: ParcelCategory, children: list[dict], root: ParcelCategory
+) -> dict:
     return {
         "key": row.key,
         "labels": category_labels(row),
         "icon": row.icon or None,
         "sort_order": row.sort_order,
         "warning_code": WARNING_CODES.get(row.key),
-        "requires_approval": row.requires_approval,
+        "requires_approval": effective_approval(
+            root, None if row is root else row
+        ),
         "children": children,
     }
 
@@ -123,7 +140,11 @@ class ParcelCategoryListView(APIView):
             if country_code is None:
                 return _invalid_delivery_place()
         categories = [
-            _public_node(root, [_public_node(child, []) for child in children])
+            _public_node(
+                root,
+                [_public_node(child, [], root) for child in children],
+                root,
+            )
             for root, children in category_tree(country_code=country_code)
         ]
         return Response({"categories": categories})

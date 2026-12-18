@@ -7,6 +7,7 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.utils import timezone
 
+from .catalogue import effective_approval
 from .moderation import PERMISSION, RequestModerationError
 from .models import ParcelCategory, ParcelRequest
 
@@ -23,25 +24,38 @@ def selected_flag(request, *, lock: bool = False) -> bool:
     products = getattr(request, "products", None) or ()
     if not products:
         return False
+    selected: list[tuple[str, str | None]] = []
     keys: set[str] = set()
     for item in products:
-        if not isinstance(item, dict):
+        if not isinstance(item, dict) or not item.get("category"):
             return True
-        for field in ("category", "subcategory"):
-            value = item.get(field)
-            if value:
-                keys.add(str(value))
-    if not keys:
-        return True
+        category = str(item["category"])
+        subcategory = item.get("subcategory")
+        subcategory = str(subcategory) if subcategory else None
+        selected.append((category, subcategory))
+        keys.add(category)
+        if subcategory is not None:
+            keys.add(subcategory)
     query = ParcelCategory.objects.filter(key__in=sorted(keys)).order_by(
         "sort_order", "key"
     )
     if lock:
         query = query.select_for_update()
-    rows = {row.key: row.requires_approval for row in query}
-    if any(key not in rows for key in keys):
-        return True
-    return any(rows[key] for key in keys)
+    rows = {row.key: row for row in query}
+    for category, subcategory in selected:
+        root = rows.get(category)
+        if root is None:
+            return True
+        if subcategory is None:
+            if effective_approval(root):
+                return True
+            continue
+        child = rows.get(subcategory)
+        if child is None or child.parent_id != root.pk:
+            return True
+        if effective_approval(root, child):
+            return True
+    return False
 
 
 def pin_approval(request) -> bool:

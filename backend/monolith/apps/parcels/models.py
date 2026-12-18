@@ -65,7 +65,8 @@ class ParcelCategory(models.Model):
     sort_order = models.IntegerField(default=0)
     #: Uppercase ISO 3166-1 alpha-2 codes this category may not be delivered to.
     blocked_destination_countries = models.JSONField(default=list, blank=True)
-    requires_approval = models.BooleanField(default=False)
+    #: None on a child inherits its root; roots normalise None to False in `clean`.
+    requires_approval = models.BooleanField(null=True, blank=True, default=None)
 
     class Meta:
         db_table = "parcels_category"
@@ -87,6 +88,8 @@ class ParcelCategory(models.Model):
 
     def clean(self):
         super().clean()
+        if self.parent_id is None and self.requires_approval is None:
+            self.requires_approval = False
         errors = {}
         stored = None
         if self.pk is not None:

@@ -347,6 +347,82 @@ class ProductPostingTests(_PostingFixtures, TestCase):
         assert "requires_approval" in posted.data
         assert DeliveryRequest.objects.count() == 0
 
+    def test_child_approval_inherits_and_a_live_flag_is_pinned(self, _publish):
+        root = ParcelCategory.objects.filter(key="clothing")
+        child = ParcelCategory.objects.filter(key="clothes")
+        lines = [self._line("clothing", subcategory="clothes")]
+
+        def order_view(order):
+            response = self.client.get(
+                reverse("finance-order-detail", args=[order.public_reference])
+            )
+            assert response.status_code == 200, response.data
+            return response.data
+
+        # Explicit child False overrides an enabled root: paid and open.
+        root.update(requires_approval=True)
+        child.update(requires_approval=False)
+        posted = self._create(products=lines)
+        assert posted.status_code == 201, posted.data
+        assert posted.data["requires_approval"] is False
+        parcel = DeliveryRequest.objects.get(pk=posted.data["id"])
+        order = pay_posting_in_full(parcel)
+        parcel.refresh_from_db()
+        assert parcel.status == ParcelRequest.Status.OPEN
+        assert parcel.requires_approval is False
+        body = order_view(order)
+        assert body["requires_approval"] is False
+        assert body["settlement"]["next_step"] == "await_offers"
+
+        # Inherited null under an enabled root waits for staff approval.
+        child.update(requires_approval=None)
+        quote = self._draft_quote(products=lines, **DIMENSIONS)
+        assert quote.status_code == 200, quote.data
+        assert quote.data["requires_approval"] is True
+        posted = self._create(products=lines)
+        assert posted.status_code == 201, posted.data
+        assert posted.data["requires_approval"] is True
+        parcel = DeliveryRequest.objects.get(pk=posted.data["id"])
+        order = pay_posting_in_full(parcel)
+        parcel.refresh_from_db()
+        assert parcel.status == ParcelRequest.Status.PENDING_APPROVAL
+        assert parcel.requires_approval is True
+        body = order_view(order)
+        assert body["requires_approval"] is True
+        assert body["settlement"]["next_step"] == "await_approval"
+
+        # The live flag turned on between create and pay pins the request.
+        root.update(requires_approval=False)
+        posted = self._create(products=lines)
+        assert posted.status_code == 201, posted.data
+        assert posted.data["requires_approval"] is False
+        parcel = DeliveryRequest.objects.get(pk=posted.data["id"])
+        root.update(requires_approval=True)
+        pricing = self.client.get(reverse("parcels-pricing", args=[parcel.pk]))
+        assert pricing.status_code == 200, pricing.data
+        assert pricing.data["requires_approval"] is True
+        order = pay_posting_in_full(parcel)
+        parcel.refresh_from_db()
+        assert parcel.status == ParcelRequest.Status.PENDING_APPROVAL
+        assert parcel.requires_approval is True
+        body = order_view(order)
+        assert body["requires_approval"] is True
+        assert body["settlement"]["next_step"] == "await_approval"
+
+        # Clearing the live flag cannot downgrade the pinned requirement.
+        root.update(requires_approval=False)
+        parcel.refresh_from_db()
+        assert parcel.status == ParcelRequest.Status.PENDING_APPROVAL
+        assert parcel.requires_approval is True
+        body = order_view(order)
+        assert body["requires_approval"] is True
+        assert body["settlement"]["next_step"] == "await_approval"
+        pinned = DeliveryRequest.objects.get(pk=parcel.pk)
+        pinned.requires_approval = False
+        with self.assertRaises(ValidationError) as caught:
+            pinned.save()
+        assert "requires_approval" in caught.exception.message_dict
+
     def test_a_mismatched_child_is_refused_on_posting(self, _publish):
         for line in (
             self._line("electronics", subcategory="clothes"),
