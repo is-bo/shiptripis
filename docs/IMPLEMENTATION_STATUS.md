@@ -1,5 +1,11 @@
 # Waçla V1 Implementation Status
 
+## Member password reset excludes staff (2026-12-18)
+
+Staff addresses receive the same responses as unknown addresses. The app sends no reset email
+and refuses codes issued before promotion, including the extra mailbox challenge. See the
+[phase record](PHASE_MEMBER_PASSWORD_RESET.md).
+
 ## Belgium, the Netherlands, Italy and Switzerland (2026-12-17)
 
 The catalogue and the app add Belgium, the Netherlands, Italy and Switzerland: 14,735 towns, 61
