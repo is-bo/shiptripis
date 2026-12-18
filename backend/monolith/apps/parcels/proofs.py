@@ -213,7 +213,10 @@ class ParcelProofStageView(APIView):
 
     @sensitive_variables()
     def post(self, request: Request) -> Response:
-        upload = request.FILES.get("file")
+        uploads = request.FILES.getlist("file")
+        if len(uploads) > 1 or len(request.FILES) > 1:
+            return _refuse("proof_multiple_files", "Send exactly one file.")
+        upload = uploads[0] if uploads else None
         if upload is None:
             return _refuse("proof_file_missing", "Send the file under the 'file' field.")
         if upload.size is not None and upload.size > MAX_UPLOAD_BYTES:

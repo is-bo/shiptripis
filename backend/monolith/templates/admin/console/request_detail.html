@@ -51,9 +51,9 @@
       <div><dt>Declared value</dt><dd>{% if product.total_value_eur_cents is not None %}{{ product.total_value_eur_cents|eur }}{% else %}—{% endif %}</dd></div>
     </dl>
     {% if product.proof %}
-    {% if product.proof.prompt %}<p class="st-muted">Proof instruction (English): {{ product.proof.prompt }}</p>{% endif %}
-    <form method="post" action="{{ product.proof.action }}" target="_blank" rel="noopener" class="st-split-actions">{% csrf_token %}
-      <button type="submit" class="button">Open proof</button>
+    {% if product.proof.prompt %}<p class="st-muted">Requested proof<br>{{ product.proof.prompt }}</p>{% endif %}
+    <form method="post" action="{{ product.proof.action }}" target="_blank" rel="noopener" class="st-form st-split-actions">{% csrf_token %}
+      <button type="submit">Open proof</button>
     </form>
     {% endif %}
     {% empty %}

@@ -363,3 +363,174 @@ class ProductProofTests(_PostingFixtures, TestCase):
         assert "proof_id" in posted.data["products"][0]
         assert DeliveryRequest.objects.count() == 0
         assert PaymentOrder.objects.count() == 0
+
+    def test_stage_denied_for_unauthenticated_and_unverified_users(self, _publish):
+        store = _ProofStore()
+        with patch("apps.parcels.proofs.storage_for", return_value=store):
+            self.client.force_authenticate(user=None)
+            anonymous = self.client.post(
+                STAGE_URL,
+                {
+                    "file": SimpleUploadedFile(
+                        "proof.jpg", _jpeg(), content_type="image/jpeg"
+                    )
+                },
+                format="multipart",
+            )
+            unverified = User.objects.create_user(
+                username="proof-unverified@example.com",
+                email="proof-unverified@example.com",
+                full_name="Unverified Sender",
+                is_email_verified=False,
+            )
+            self.client.force_authenticate(user=unverified)
+            denied = self.client.post(
+                STAGE_URL,
+                {
+                    "file": SimpleUploadedFile(
+                        "proof.jpg", _jpeg(), content_type="image/jpeg"
+                    )
+                },
+                format="multipart",
+            )
+        assert anonymous.status_code in (401, 403)
+        assert denied.status_code == 403
+        assert denied.data["code"] == "email_verification_required"
+        assert store.puts == [] and store.deleted == []
+        assert ParcelProof.objects.count() == 0
+        for response in (anonymous, denied):
+            assert "parcel-proofs/" not in str(response.data)
+
+    def test_stage_refuses_multiple_files_and_oversize_uploads(self, _publish):
+        store = _ProofStore()
+        with patch("apps.parcels.proofs.storage_for", return_value=store):
+            separate_fields = self.client.post(
+                STAGE_URL,
+                {
+                    "file": SimpleUploadedFile(
+                        "a.jpg", _jpeg(), content_type="image/jpeg"
+                    ),
+                    "extra": SimpleUploadedFile(
+                        "b.jpg", _jpeg(), content_type="image/jpeg"
+                    ),
+                },
+                format="multipart",
+            )
+            repeated_field = self.client.post(
+                STAGE_URL,
+                {
+                    "file": [
+                        SimpleUploadedFile(
+                            "a.jpg", _jpeg(), content_type="image/jpeg"
+                        ),
+                        SimpleUploadedFile(
+                            "b.jpg", _jpeg(), content_type="image/jpeg"
+                        ),
+                    ]
+                },
+                format="multipart",
+            )
+            oversize = self.client.post(
+                STAGE_URL,
+                {
+                    "file": SimpleUploadedFile(
+                        "big.jpg",
+                        b"x" * (10 * 1024 * 1024 + 1),
+                        content_type="image/jpeg",
+                    )
+                },
+                format="multipart",
+            )
+        for response in (separate_fields, repeated_field):
+            assert response.status_code == 400, response.data
+            assert response.data["code"] == "proof_multiple_files"
+        assert oversize.status_code == 400, oversize.data
+        assert oversize.data["code"] == "proof_file_too_large"
+        assert store.puts == [] and store.deleted == []
+        assert ParcelProof.objects.count() == 0
+        for response in (separate_fields, repeated_field, oversize):
+            text = str(response.data)
+            assert "parcel-proofs/" not in text
+            assert "shiptrip-parcel-test" not in text
+
+    def test_stage_strips_image_metadata(self, _publish):
+        exif = Image.Exif()
+        exif[0x010F] = "SecretCamMake"
+        out = BytesIO()
+        Image.new("RGB", (8, 8), (200, 10, 10)).save(
+            out, format="JPEG", exif=exif
+        )
+        body = out.getvalue()
+        assert b"SecretCamMake" in body
+        response, store = self._stage(body, "image/jpeg", "proof.jpg")
+        assert response.status_code == 201, response.data
+        assert len(store.puts) == 1
+        stored_body = store.puts[0][1]
+        assert b"SecretCamMake" not in stored_body
+        with Image.open(BytesIO(stored_body)) as stored:
+            assert stored.size == (8, 8)
+            assert not stored.getexif()
+        assert ParcelProof.objects.count() == 1
+
+    def test_stage_storage_failure_stages_nothing_and_hides_paths(self, _publish):
+        store = _ProofStore()
+
+        def fail_put(object_key, body, mime_type):
+            raise RuntimeError(
+                f"private bucket shiptrip-parcel-test refused {object_key}"
+            )
+
+        with (
+            patch("apps.parcels.proofs.storage_for", return_value=store),
+            patch.object(store, "put", side_effect=fail_put),
+        ):
+            response = self.client.post(
+                STAGE_URL,
+                {
+                    "file": SimpleUploadedFile(
+                        "proof.jpg", _jpeg(), content_type="image/jpeg"
+                    )
+                },
+                format="multipart",
+            )
+        assert response.status_code == 503, response.data
+        assert response.data["code"] == "proof_storage_unavailable"
+        assert store.puts == [] and store.deleted == []
+        assert ParcelProof.objects.count() == 0
+        text = str(response.data)
+        assert "parcel-proofs/" not in text
+        assert "shiptrip-parcel-test" not in text
+
+    def test_stage_database_failure_deletes_stored_object_and_hides_paths(
+        self, _publish
+    ):
+        store = _ProofStore()
+
+        def fail_create(**kwargs):
+            raise RuntimeError(
+                f"database failed for {kwargs['object_key']} on shiptrip-parcel-test"
+            )
+
+        with (
+            patch("apps.parcels.proofs.storage_for", return_value=store),
+            patch.object(ParcelProof.objects, "create", side_effect=fail_create),
+        ):
+            response = self.client.post(
+                STAGE_URL,
+                {
+                    "file": SimpleUploadedFile(
+                        "proof.jpg", _jpeg(), content_type="image/jpeg"
+                    )
+                },
+                format="multipart",
+            )
+        assert response.status_code == 503, response.data
+        assert response.data["code"] == "proof_storage_unavailable"
+        assert len(store.puts) == 1
+        object_key = store.puts[0][0]
+        assert object_key.startswith("parcel-proofs/")
+        assert store.deleted == [object_key]
+        assert ParcelProof.objects.count() == 0
+        text = str(response.data)
+        assert object_key not in text
+        assert "shiptrip-parcel-test" not in text
