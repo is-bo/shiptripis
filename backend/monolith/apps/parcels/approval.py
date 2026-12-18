@@ -156,6 +156,7 @@ def decide_approval(
                 "parcel_id": request.pk,
                 "sender_id": request.sender_id,
                 "reason": "approval_rejected",
+                "status": "rejected",
             },
             targets=[request.sender_id],
         )

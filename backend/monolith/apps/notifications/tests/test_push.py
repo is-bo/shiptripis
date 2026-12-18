@@ -756,6 +756,100 @@ class PushPublicationTests(TestCase):
         self.assertNotIn("status", payload["data"])
 
     @patch("apps.core.redis_bus.get_client")
+    def test_approval_status_overrides_are_localized_and_safe(self, get_client):
+        recorder = _RedisRecorder()
+        get_client.return_value = recorder
+        rejected = {
+            "en": (
+                "Your request was not approved",
+                "A full refund has been started. Open Wassla to see the details.",
+            ),
+            "fr": (
+                "Votre demande n'a pas été approuvée",
+                "Un remboursement complet a été lancé. Ouvrez Wassla pour voir les détails.",
+            ),
+            "ar": (
+                "لم تتم الموافقة على طلبك",
+                "بدأ استرداد المبلغ كاملًا. افتح Wassla لمعرفة التفاصيل.",
+            ),
+        }
+        pending = {
+            "en": (
+                "Payment received",
+                "Your request is paid and awaiting staff review. Open Wassla to follow it.",
+            ),
+            "fr": (
+                "Paiement reçu",
+                "Votre demande est payée et en attente de l'examen de notre équipe. Ouvrez Wassla pour suivre son état.",
+            ),
+            "ar": (
+                "تم استلام الدفع",
+                "تم دفع طلبك وهو بانتظار مراجعة فريقنا. افتح Wassla لمتابعة حالته.",
+            ),
+        }
+        default_payment_titles = {
+            "en": "Payment confirmed",
+            "fr": "Paiement confirmé",
+            "ar": "تم تأكيد الدفع",
+        }
+        for language in ("en", "fr", "ar"):
+            user = _user(f"approval-{language}@example.com", language)
+            self._device(user, f"approval-{language}")
+            for channel, event_id, payload, expected in (
+                (
+                    "parcel.cancelled",
+                    f"rejected-{language}",
+                    {
+                        "parcel_id": 9,
+                        "status": "rejected",
+                        "reason": "approval_rejected",
+                        "secret": "never",
+                    },
+                    rejected[language],
+                ),
+                (
+                    "payment.captured",
+                    f"pending-{language}",
+                    {
+                        "payment_order_id": 11,
+                        "status": "paid",
+                        "request_status": "pending_approval",
+                        "amount_eur_cents": 9999,
+                    },
+                    pending[language],
+                ),
+            ):
+                Notification.objects.create(
+                    recipient=user, channel=channel, event_id=event_id, payload={}
+                )
+                enqueue_fcm_for_event(
+                    channel=channel,
+                    event_id=event_id,
+                    payload=payload,
+                    targets=[user.pk],
+                )
+                pushed = json.loads(recorder.entries[-1][1]["payload"])
+                self.assertEqual((pushed["title"], pushed["body"]), expected)
+                serialized = json.dumps(pushed)
+                self.assertNotIn("never", serialized)
+                self.assertNotIn("9999", serialized)
+                for private in ("status", "reason", "request_status"):
+                    self.assertNotIn(private, pushed["data"])
+
+            event_id = f"paid-{language}"
+            Notification.objects.create(
+                recipient=user, channel="payment.captured", event_id=event_id, payload={}
+            )
+            enqueue_fcm_for_event(
+                channel="payment.captured",
+                event_id=event_id,
+                payload={"payment_order_id": 12, "status": "pending_approval"},
+                targets=[user.pk],
+            )
+            pushed = json.loads(recorder.entries[-1][1]["payload"])
+            self.assertEqual(pushed["title"], default_payment_titles[language])
+
+    @patch("apps.core.redis_bus.get_client")
     def test_no_active_tokens_is_a_safe_noop(self, get_client):
         user = _user("no-device@example.com")
         self.assertEqual(
