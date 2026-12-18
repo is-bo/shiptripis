@@ -59,13 +59,15 @@ def test_coherent_test_and_explicit_live():
     validate_payment_configuration(config(**LIVE))
 
 
-def test_funding_sources_are_the_order_and_its_credited_deposit_only():
+def test_funding_sources_include_only_credited_request_payments():
     from apps.finance.payout_snapshots import source_order_ids
 
     credited = SimpleNamespace(
-        pk=11, deal_id=7, credit_source_id=12, credited_eur_cents=100
+        pk=11, deal_id=7, credit_source_id=12, credited_eur_cents=100, terms_snapshot={}
     )
     assert source_order_ids(credited) == [11, 12]
+    credited.terms_snapshot["boost_order_ids"] = [13, 14]
+    assert source_order_ids(credited) == [11, 12, 13, 14]
     # A linked deposit that credited nothing is not a funding source.
     uncredited = SimpleNamespace(
         pk=11, deal_id=7, credit_source_id=12, credited_eur_cents=0

@@ -24,11 +24,11 @@ import pytest
 from django.test import TestCase
 from django.urls import reverse
 
-from apps.boosts.services import set_boost_intent
+from apps.finance.tests.factories import pay_boost
 from apps.boosts.tests.test_j2_boost import set_boost_commission
 from apps.deals.models import Deal
 from apps.deals.tests.phase4_factories import enable_mock_rail
-from apps.finance.tests.factories import build_scenario, pay_order_with_mock
+from apps.finance.tests.factories import build_scenario
 from apps.matching.tests.test_phase_j61_offer_boost_projection import (
     TERMS_FIELDS,
     accept,
@@ -65,7 +65,7 @@ def pricing(user, request_id: int):
 
 
 def boost(scenario, amount: int) -> None:
-    set_boost_intent(
+    pay_boost(
         delivery_request_id=scenario.delivery_request.pk,
         actor_id=scenario.sender.pk,
         amount_eur_cents=amount,
@@ -101,7 +101,7 @@ class SavedRequestTotalsTests(TestCase):
         assert data["payment"]["amount_eur_cents"] == 2_500
         assert data["payment"]["outstanding_eur_cents"] == 0
 
-    def test_a_boost_is_in_both_totals_and_never_in_the_paid_price(self):
+    def test_paid_boost_is_in_both_totals_and_never_changes_the_base(self):
         boost(self.scenario, 500)
         data = self._pricing()
 
@@ -121,7 +121,8 @@ class SavedRequestTotalsTests(TestCase):
         assert data["boost"]["total_offered_reward_eur_cents"] == 2_500
         # The posting payment is the fixed price alone.
         assert data["price"]["economics"]["sender_total_minor"] == 2_500
-        assert data["payment"]["amount_eur_cents"] == 2_500
+        assert data["payment"]["amount_eur_cents"] == 3_125
+        assert data["payment"]["paid_eur_cents"] == 3_125
 
     def test_a_different_boost_rate_rounds_the_fee_up(self):
         set_boost_commission(1_500)
@@ -136,23 +137,23 @@ class SavedRequestTotalsTests(TestCase):
 
     def test_changing_the_boost_moves_the_totals(self):
         totals = []
-        for amount in (500, 1_000, 0):
+        for amount in (500, 1_000, 1_200):
             boost(self.scenario, amount)
             terms = self._pricing()["chosen_terms"]
             totals.append(
                 (terms["traveler_total_minor"], terms["sender_total_with_boost_minor"])
             )
-        assert totals == [(2_500, 3_125), (3_000, 3_750), (2_000, 2_500)]
+        assert totals == [(2_500, 3_125), (3_000, 3_750), (3_200, 4_000)]
 
-    def test_an_admin_boost_rate_change_reaches_the_boost_fee_only(self):
+    def test_an_admin_rate_change_cannot_reprice_a_paid_boost(self):
         boost(self.scenario, 500)
         before = self._pricing()
         set_boost_commission(1_000)
         after = self._pricing()
 
         assert before["chosen_terms"]["boost_platform_fee_minor"] == 125
-        assert after["chosen_terms"]["boost_platform_fee_minor"] == 50
-        assert after["chosen_terms"]["sender_total_with_boost_minor"] == 3_050
+        assert after["chosen_terms"]["boost_platform_fee_minor"] == 125
+        assert after["chosen_terms"]["sender_total_with_boost_minor"] == 3_125
         assert after["price"] == before["price"]
 
 
@@ -176,7 +177,7 @@ class RequestOfferDealConsistencyTests(TestCase):
         assert offer["sender_total_minor"] == request_terms["sender_total_minor"]
         assert offer["platform_fee_minor"] == request_terms["platform_fee_minor"]
 
-        # Offer -> Deal, funded from the posting payment except the Boost.
+        # The posting payment and the paid increase fund the deal.
         shown = latest_offer(scenario.traveler, offer["match"])
         response = accept(scenario.traveler, shown["id"], **confirmed(shown))
         assert response.status_code == 201, response.data
@@ -188,8 +189,8 @@ class RequestOfferDealConsistencyTests(TestCase):
             int(balance.amount_eur_cents)
             == request_terms["sender_total_with_boost_minor"]
         )
-        assert int(balance.credited_eur_cents) == request_terms["sender_total_minor"]
-        assert balance.outstanding_eur_cents == 625
+        assert int(balance.credited_eur_cents) == request_terms["sender_total_with_boost_minor"]
+        assert balance.outstanding_eur_cents == 0
 
         # Committed: the request pricing reports the frozen Deal, and a later
         # Admin rate change does not reach it.
@@ -199,14 +200,14 @@ class RequestOfferDealConsistencyTests(TestCase):
         assert money(frozen["chosen_terms"]) == money(request_terms)
 
         # Funding clears the request's Boost column; the frozen total stands.
-        pay_order_with_mock(self.client, balance)
+        assert not balance.attempts.exists()
         scenario.delivery_request.refresh_from_db()
         assert scenario.delivery_request.boost_eur_cents == 0
         funded = pricing(scenario.sender, scenario.delivery_request.pk)
         assert funded["chosen_terms"]["terms_status"] == "frozen"
         assert money(funded["chosen_terms"]) == money(request_terms)
 
-    def test_a_rate_change_before_commitment_moves_request_offer_and_deal_together(
+    def test_a_rate_change_after_payment_preserves_all_projections(
         self,
     ):
         enable_mock_rail()
@@ -219,7 +220,7 @@ class RequestOfferDealConsistencyTests(TestCase):
             "chosen_terms"
         ]
         shown = latest_offer(scenario.traveler, match_id)
-        assert request_terms["boost_platform_fee_minor"] == 80
+        assert request_terms["boost_platform_fee_minor"] == 200
         for field in TERMS_FIELDS:
             assert shown[field] == request_terms[field], field
 

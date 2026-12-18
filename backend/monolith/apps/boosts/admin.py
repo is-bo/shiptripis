@@ -1,4 +1,4 @@
-"""Operations view over the J2 Boost audit trail."""
+"""Read-only audit of paid Boosts and their transfer to a Deal."""
 
 from __future__ import annotations
 
@@ -11,14 +11,6 @@ from .models import BoostIntentEvent
 
 @admin.register(BoostIntentEvent)
 class BoostIntentEventAdmin(admin.ModelAdmin):
-    """The J2 Boost audit trail. Append-only, so read-only here too.
-
-    A Boost moves money without a payment of its own, so who changed it, from
-    what, to what and under which settings revision is the whole evidence base
-    for a Boost figure on a Deal. An operator who could edit a row here could
-    rewrite that evidence after the fact.
-    """
-
     list_display = (
         "id",
         "delivery_request",

@@ -140,8 +140,8 @@ class MatchListView(APIView):
             qs = qs.filter(status=s)
         def serialize(page):
             matches = list(page)
-            # One reader for the whole page, so the Boost policy is read once.
-            economics = OfferEconomicsReader()
+            # Batch the paid Boost rates for the page.
+            economics = OfferEconomicsReader(matches)
             return MatchListSerializer(
                 matches,
                 many=True,

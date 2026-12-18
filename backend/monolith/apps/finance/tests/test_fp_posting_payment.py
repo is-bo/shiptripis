@@ -20,7 +20,7 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.boosts.services import set_boost_intent
+from apps.finance.tests.factories import boost_order
 from apps.core.business_settings import get_active_business_settings
 from apps.deals.models import Deal
 from apps.finance import jobs
@@ -86,7 +86,7 @@ class PostingPaymentTestCase(TestCase):
         return order
 
     def _boost(self):
-        set_boost_intent(
+        return boost_order(
             delivery_request_id=self.scenario.delivery_request.pk,
             actor_id=self.scenario.sender.pk,
             amount_eur_cents=BOOST_EUR_CENTS,
@@ -285,23 +285,16 @@ class FundingTests(PostingPaymentTestCase):
         stranger_order.refresh_from_db()
         assert not PaymentOrder.objects.filter(credit_source=stranger_order).exists()
 
-    def test_a_boost_is_the_only_thing_left_to_pay(self):
+    def test_a_paid_boost_is_credited_without_a_second_charge(self):
         posting = self._paid()
-        self._boost()
+        attempt = pay_order_with_mock(self.client, self._boost())
         deal = self.scenario.accept()
         balance = self.scenario.balance_order()
 
-        assert deal.status == Deal.Status.PAYMENT_REQUIRED
-        assert balance.credited_eur_cents == posting.paid_eur_cents
-        assert balance.outstanding_eur_cents == (
-            deal.terms.sender_total_with_boost_minor - int(posting.paid_eur_cents)
-        )
-        attempt = pay_order_with_mock(self.client, balance)
-
-        deal.refresh_from_db()
-        balance.refresh_from_db()
         assert deal.status == Deal.Status.FUNDED
+        assert balance.credited_eur_cents == posting.paid_eur_cents + attempt.amount_eur_cents
         assert balance.outstanding_eur_cents == 0
+        assert not balance.attempts.exists()
         assert int(attempt.amount_eur_cents) == (
             deal.terms.sender_total_with_boost_minor - int(posting.paid_eur_cents)
         )
@@ -447,16 +440,14 @@ class CurrencyTests(PostingPaymentTestCase):
         capture = pending_test_capture(posting, provider="chargily", rate=rate)
         assert reconcile_test_capture(capture) == "applied"
         self.scenario.delivery_request.refresh_from_db()
-        self._boost()
+        order = self._boost()
         traveler = self.scenario.traveler
         eur = TravelerPayoutMethod.objects.get(traveler=traveler, currency="EUR")
         set_preference(
             actor=traveler, currency="EUR", enabled=False, expected_revision=eur.revision
         )
         set_preference(actor=traveler, currency="DZD", enabled=True, expected_revision=0)
-        deal = self.scenario.accept()
-        order = self.scenario.balance_order()
-        assert order.credit_source_id == posting.pk
+        assert order.terms_snapshot["posting_attempt_id"] == capture.pk
         assert order.outstanding_eur_cents > 0
         policy = phase3_policy()
         changed = replace(
@@ -494,6 +485,7 @@ class CurrencyTests(PostingPaymentTestCase):
         assert attempt.fx_settings_version_id == capture.fx_settings_version_id
         assert attempt.fx_snapshot_at == capture.fx_snapshot_at
         assert reconcile_test_capture(attempt) == "applied"
+        deal = self.scenario.accept()
         payout = Payout.objects.get(deal=deal)
         assert payout.fx_source_attempt_id == capture.pk
         assert payout.funding_attempt_id == attempt.pk
@@ -512,18 +504,16 @@ class CurrencyTests(PostingPaymentTestCase):
         )
 
         posting = self._paid()
-        self._boost()
+        order = self._boost()
         enable_test_chargily()
-        deal = self.scenario.accept()
-        order = self.scenario.balance_order()
         remaining = order.outstanding_eur_cents
         incompatible = pending_test_capture(order, provider="chargily")
         assert reconcile_test_capture(incompatible) == "unapplied_payment_refunded"
         order.refresh_from_db()
-        assert order.credit_source_id == posting.pk
+        assert order.terms_snapshot["posting_attempt_id"] == posting.attempts.get().pk
         assert order.outstanding_eur_cents == remaining
         assert incompatible.refunds.get().provider == "chargily"
-        assert not Payout.objects.filter(deal=deal).exists()
+        assert not Payout.objects.exists()
 
     def test_a_boost_capture_at_another_rate_or_mode_is_returned(self):
         from apps.finance.models import Payout, TravelerPayoutMethod
@@ -540,15 +530,13 @@ class CurrencyTests(PostingPaymentTestCase):
         source = pending_test_capture(posting, provider="chargily")
         assert reconcile_test_capture(source) == "applied"
         self.scenario.delivery_request.refresh_from_db()
-        self._boost()
+        order = self._boost()
         traveler = self.scenario.traveler
         eur = TravelerPayoutMethod.objects.get(traveler=traveler, currency="EUR")
         set_preference(
             actor=traveler, currency="EUR", enabled=False, expected_revision=eur.revision
         )
         set_preference(actor=traveler, currency="DZD", enabled=True, expected_revision=0)
-        deal = self.scenario.accept()
-        order = self.scenario.balance_order()
         outstanding = order.outstanding_eur_cents
         for rate, mode in ((280000000, "test"), (source.fx_rate_micros, "live")):
             with self.subTest(rate=rate, mode=mode):
@@ -559,7 +547,7 @@ class CurrencyTests(PostingPaymentTestCase):
                 assert attempt.refunds.get().provider_mode == mode
                 order.refresh_from_db()
                 assert order.outstanding_eur_cents == outstanding
-                assert not Payout.objects.filter(deal=deal).exists()
+                assert not Payout.objects.exists()
 
 
 class RefundTests(PostingPaymentTestCase):
@@ -600,9 +588,10 @@ class RefundTests(PostingPaymentTestCase):
         from apps.deals.services import release_pending_deal_reservation
 
         deposit = self._paid()
-        # Only a Boost leaves a deal unpaid after acceptance (FP).
-        self._boost()
-        deal = self.scenario.accept()
+        boost = self._boost()
+        pay_order_with_mock(self.client, boost)
+        with self.captureOnCommitCallbacks(execute=True):
+            deal = self.scenario.accept_with_balance_due()
         balance = self.scenario.balance_order()
         assert balance.credit_source_id == deposit.pk
         assert deal.status == Deal.Status.PAYMENT_REQUIRED
@@ -625,9 +614,8 @@ class RefundTests(PostingPaymentTestCase):
         assert self.scenario.delivery_request.status == ParcelRequest.Status.CANCELLED
         assert balance.credit_source_id is None
         assert deposit.refunded_eur_cents == deposit.paid_eur_cents
-        assert PaymentRefund.objects.get(order=deposit).reason == (
-            PaymentRefund.Reason.SENDER_CANCELLED
-        )
+        assert deposit.refunds.get(reason=PaymentRefund.Reason.SENDER_CANCELLED).amount_eur_cents == deposit.paid_eur_cents - 625
+        assert boost.refunds.get().amount_eur_cents == boost.amount_eur_cents
 
     def test_cancelling_an_unpaid_request_closes_the_obligation(self):
         order = posting_order_for(self.scenario.delivery_request)

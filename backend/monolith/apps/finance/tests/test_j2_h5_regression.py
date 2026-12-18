@@ -1,12 +1,7 @@
 """J2's mandatory H5 financial regression, on synthetic TEST data.
 
-J2 changes economics: a Boost now arrives inside the Deal balance instead of on
-its own order, and its commission is a separately configured rate charged on
-top. Since the fixed price (FP), the sender pays the whole price before posting
-and only the Boost can remain due after acceptance. Each of those touches a
-number H5 reports, so the phase does not pass on "the unit tests are green" --
-it passes on the control plane's own reconciliation coming back clean over a
-world built the way a real one is built.
+Boosts have their own order. A paid increase counts once toward the deal,
+and the commission only enters earnings at funding.
 
 The world below runs the whole sender-side path through production services and
 the real mock provider rail: the full posting price paid by a guest, a Boost,
@@ -32,7 +27,7 @@ from django.db.models import Sum
 from django.test import override_settings
 from django.utils import timezone
 
-from apps.boosts.services import set_boost_intent
+from apps.finance.tests.factories import boost_order
 from apps.finance.control_plane.filters import Scope
 from apps.finance.control_plane.snapshot import build_snapshot
 from apps.finance.models import (
@@ -182,17 +177,17 @@ def _build_world():
     request.refresh_from_db()
 
     # Paying it published the request, so the Boost is now the sender's to set.
-    set_boost_intent(
+    boost = boost_order(
         delivery_request_id=request.pk,
         actor_id=scenario.sender.pk,
         amount_eur_cents=800,
     )
     request.refresh_from_db()
 
+    _capture(boost, tag="boost")
     _give_traveler_a_eur_payout_route(scenario.traveler)
     deal = scenario.accept()
     balance = scenario.balance_order()
-    _capture(balance, tag="balance")
     return scenario, deal, balance, deposit
 
 
@@ -203,8 +198,8 @@ def test_j2_economics_reconcile_in_the_finance_control_plane():
     # --- the money is what J2 says it is ---------------------------------
     assert balance.amount_eur_cents == EXPECTED_BALANCE
     balance.refresh_from_db()
-    assert balance.credited_eur_cents == DEPOSIT
-    assert balance.paid_eur_cents == EXPECTED_BALANCE - DEPOSIT
+    assert balance.credited_eur_cents == EXPECTED_BALANCE
+    assert balance.paid_eur_cents == 0
     assert balance.outstanding_eur_cents == 0
     assert deal.terms.boost_amount_minor == 800
     assert deal.terms.boost_platform_fee_minor == 200
@@ -230,7 +225,7 @@ def test_j2_economics_reconcile_in_the_finance_control_plane():
     # the balance still needed. The Boost is inside it, counted once.
     assert metrics["gross_funded"]["amount_eur_cents"] == EXPECTED_BALANCE
     assert metrics["deposits_collected"]["amount_eur_cents"] == DEPOSIT
-    # A Boost has no payment order, so its commission is reported on its own.
+    # Boost commission is recognized only at funding.
     assert metrics["boost_commission"]["amount_eur_cents"] == 200
     # Base commission and Boost commission are both pending until the Deal
     # closes, and neither is double counted.
@@ -250,16 +245,17 @@ def test_j2_economics_reconcile_in_the_finance_control_plane():
     assert unbalanced == 0
 
     # --- and nothing real was charged -------------------------------------
-    assert not PaymentOrder.objects.filter(purpose=PaymentOrder.Purpose.BOOST).exists()
+    boost = PaymentOrder.objects.get(purpose=PaymentOrder.Purpose.BOOST, deal=deal)
+    assert boost.paid_eur_cents == EXPECTED_BALANCE - DEPOSIT
     providers = set(
-        PaymentOrder.objects.filter(pk__in=[balance.pk, deposit.pk])
+        PaymentOrder.objects.filter(pk__in=[boost.pk, deposit.pk])
         .values_list("attempts__provider", flat=True)
         .distinct()
     )
     assert providers == {"stripe"}
     assert settings.STRIPE_SECRET_KEY.startswith("sk_test_")
     modes = set(
-        PaymentOrder.objects.filter(pk__in=[balance.pk, deposit.pk])
+        PaymentOrder.objects.filter(pk__in=[boost.pk, deposit.pk])
         .values_list("attempts__provider_mode", flat=True)
         .distinct()
     )

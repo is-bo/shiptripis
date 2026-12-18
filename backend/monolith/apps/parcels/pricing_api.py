@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from django.db.models import Sum
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.permissions import IsAuthenticated
@@ -24,8 +25,8 @@ from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 
 from apps.core.business_settings import NoActiveBusinessSettings
-from apps.core.phase4_policy import InvalidPhase4Policy, phase4_policy
-from apps.finance.models import PaymentOrder
+from apps.core.phase4_policy import InvalidPhase4Policy
+from apps.finance.models import PaymentAttempt, PaymentOrder, PaymentRefund
 from apps.finance.policy import InvalidPaymentPolicy
 from apps.finance.services import FinanceError, posting_price_payload
 from apps.locations.models import Place
@@ -140,7 +141,7 @@ class PricingQuoteDraftSerializer(serializers.Serializer):
         return attrs
 
 
-def _boost_block(*, amount_eur_cents: int, base_reward_eur_cents: int | None) -> dict:
+def _boost_block(delivery_request) -> dict:
     """The Boost, its commission, and the reward a traveler is actually offered.
 
     `total_offered_reward_eur_cents` is the number a traveler should see: the
@@ -149,9 +150,11 @@ def _boost_block(*, amount_eur_cents: int, base_reward_eur_cents: int | None) ->
     Computing it here rather than in the client is the point of the field.
     """
 
-    from apps.boosts.services import boost_policy_payload, calculate_boost_reward
+    from apps.boosts.services import _request_policy, boost_policy_payload, calculate_boost_reward
 
-    policy = phase4_policy()
+    policy = _request_policy(delivery_request)
+    amount_eur_cents = delivery_request.boost_eur_cents
+    base_reward_eur_cents = delivery_request.traveler_reward_eur_cents
     reward = calculate_boost_reward(
         amount_eur_cents=int(amount_eur_cents or 0), policy=policy
     )
@@ -231,10 +234,7 @@ class RequestPricingView(APIView):
         try:
             payload = {
                 "price": price,
-                "boost": _boost_block(
-                    amount_eur_cents=int(delivery_request.boost_eur_cents or 0),
-                    base_reward_eur_cents=delivery_request.traveler_reward_eur_cents,
-                ),
+                "boost": _boost_block(delivery_request),
                 "chosen_terms": saved_request_terms(
                     delivery_request, chosen_economics=price.get("economics")
                 ),
@@ -242,7 +242,7 @@ class RequestPricingView(APIView):
         except PRICING_FAILURES as exc:
             return _pricing_error_response(exc)
         deadline_passed = _deadline_passed(delivery_request)
-        payload["payment"] = _payment_block(order)
+        payload["payment"] = _payment_block(order, delivery_request)
         payload["delivery_request_id"] = delivery_request.pk
         payload["request_status"] = delivery_request.status
         payload["deadline_passed"] = deadline_passed
@@ -255,16 +255,40 @@ class RequestPricingView(APIView):
         return Response(payload)
 
 
-def _payment_block(order: PaymentOrder | None) -> dict | None:
-    """The posting payment: the full price, paid before publication."""
+def _payment_block(order: PaymentOrder | None, delivery_request: DeliveryRequest) -> dict | None:
+    """Gross captures and, while unmatched, what would actually go back."""
 
     if order is None:
         return None
+    captures = PaymentAttempt.objects.filter(
+        order__delivery_request_id=delivery_request.pk, order__owner_id=delivery_request.sender_id,
+        order__purpose__in=(PaymentOrder.Purpose.POSTING_DEPOSIT, PaymentOrder.Purpose.BOOST),
+        status=PaymentAttempt.Status.SUCCEEDED, is_unapplied=False,
+    )
+    boosts = captures.filter(order__purpose=PaymentOrder.Purpose.BOOST).aggregate(
+        total=Sum("amount_eur_cents")
+    )["total"] or 0
+    refundable = {}
+    if delivery_request.status == delivery_request.Status.OPEN:
+        totals = captures.values("payment_currency").order_by().annotate(
+            cents=Sum("amount_eur_cents"), minor=Sum("provider_amount_minor")
+        )
+        if len(totals) == 1:
+            paid = totals[0]
+            returned = PaymentRefund.objects.filter(attempt__in=captures).exclude(
+                status=PaymentRefund.Status.FAILED
+            ).aggregate(cents=Sum("amount_eur_cents"), minor=Sum("provider_amount_minor"))
+            refundable = {
+                "refundable_eur_cents": paid["cents"] - (returned["cents"] or 0),
+                "refundable_amount_minor": paid["minor"] - (returned["minor"] or 0),
+                "refundable_currency": paid["payment_currency"],
+            }
     return {
+        **refundable,
         "public_reference": str(order.public_reference),
         "currency": "EUR",
-        "amount_eur_cents": int(order.amount_eur_cents),
-        "paid_eur_cents": int(order.paid_eur_cents),
+        "amount_eur_cents": int(order.amount_eur_cents) + boosts,
+        "paid_eur_cents": int(order.paid_eur_cents) + boosts,
         "outstanding_eur_cents": order.outstanding_eur_cents,
         "order_status": order.status,
     }
