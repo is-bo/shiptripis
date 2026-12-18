@@ -16,6 +16,30 @@ def parcel_category(delivery_request) -> str:
     return (delivery_request.category if delivery_request is not None else "") or ""
 
 
+def parcel_category_keys(delivery_request) -> list[str]:
+    """Ordered unique product parent category keys, read from the row alone.
+
+    Falls back to the summary category for rows written before product
+    declarations.
+    """
+
+    if delivery_request is None:
+        return []
+    keys: list[str] = []
+    products = getattr(delivery_request, "products", None)
+    for product in products if isinstance(products, list) else ():
+        if not isinstance(product, dict):
+            continue
+        key = product.get("category")
+        if isinstance(key, str) and key and key not in keys:
+            keys.append(key)
+    if not keys:
+        category = parcel_category(delivery_request)
+        if category:
+            keys.append(category)
+    return keys
+
+
 def parcel_weight_kg(delivery_request) -> str | None:
     weight = (
         delivery_request.actual_weight_kg if delivery_request is not None else None

@@ -45,6 +45,7 @@ from apps.matching.compatibility import ACTIVE_DEAL_STATUSES
 from apps.matching.discovery import _matching_journey_queryset, _place_matching_prefetches
 from apps.matching.find_travelers import first_name, project_route
 from apps.parcels.models import DeliveryRequest, ParcelRequest
+from apps.parcels.projection import parcel_category_keys
 from apps.trips.lifecycle import discoverable
 from apps.trips.models import Journey, JourneyLeg
 from apps.trips.proofs import proof_gap_exists
@@ -341,6 +342,8 @@ def request_card(delivery_request: DeliveryRequest) -> dict:
         "delivery": locality_block(delivery_request.delivery_place),
         "title": delivery_request.title,
         "category": delivery_request.category,
+        # Only the root keys: a public card never shows line weights or values.
+        "category_keys": parcel_category_keys(delivery_request),
         "fragile": bool(delivery_request.fragile),
         "weight_kg": str(delivery_request.actual_weight_kg),
         "ready_window_start": _isoformat(delivery_request.ready_window_start),

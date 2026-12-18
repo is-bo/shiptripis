@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import logging
 
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -92,6 +93,7 @@ from .serializers import (
     MatchesQuerySerializer,
     PeopleQuerySerializer,
     ProfileUpdateSerializer,
+    RequestListingQuerySerializer,
     ReviewsQuerySerializer,
 )
 
@@ -248,7 +250,7 @@ class RequestsView(_PublicDiscoveryView):
     """`GET /api/discovery/requests`: open requests, newest first."""
 
     def get(self, request: Request) -> Response:
-        query = ListingQuerySerializer(data=request.query_params)
+        query = RequestListingQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
         values = query.validated_data
         at = timezone.now()
@@ -266,6 +268,13 @@ class RequestsView(_PublicDiscoveryView):
                 not_blocked_with(viewer_id, "sender_id")
             )
         queryset = queryset.filter(request_route_q(route)).order_by("-created_at", "-pk")
+        if category := values.get("category"):
+            # Product snapshots carry parent keys only; rows without snapshots
+            # fall back to their summary category, like the card's keys.
+            queryset = queryset.filter(
+                Q(products__contains=[{"category": category}])
+                | (Q(products=[]) & Q(category=category))
+            )
         if departing_after := values.get("departing_after"):
             # "Ready to leave on or after": the parcel can still be handed over then.
             queryset = queryset.filter(ready_window_end__gte=departing_after)

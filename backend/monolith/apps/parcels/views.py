@@ -68,6 +68,7 @@ from apps.matching.pricing import PricingError
 
 from .models import DeliveryRequest, ParcelMedia, ParcelRequest
 from .lifecycle import with_lifecycle
+from .products import declare_products
 from .serializers import (
     DeliveryV1CreateSerializer,
     ParcelMediaSerializer,
@@ -83,7 +84,6 @@ from .services import (
     ParcelUpdateForbidden,
     ParcelUpdateHasDeal,
     cancel_delivery_request,
-    effective_weight_kg,
     update_delivery_request,
 )
 
@@ -356,12 +356,10 @@ class DeliveryV1CreateView(APIView):
 
         # The fixed price (FP): computed here, by the server, from the draft,
         # because the sender pays it before a row is published and a client
-        # cannot be trusted with any part of it.
+        # cannot be trusted with any part of it. The effective weight is
+        # resolved once here and is the exact weight stored with the request.
         try:
-            weight_kg = effective_weight_kg(
-                category=data["category"],
-                actual_weight_kg=data.get("actual_weight_kg"),
-            )
+            weight_kg = serializer.product_facts.weight_kg
             price_quote = quote_posting_price(
                 delivery_request=posting_draft_request(
                     pickup_place=pickup_place,
@@ -395,6 +393,7 @@ class DeliveryV1CreateView(APIView):
                 delivery_location=delivery_location,
                 price_quote=price_quote,
                 weight_kg=weight_kg,
+                product_facts=serializer.product_facts,
             )
         except _DepositRefused as refusal:
             return _finance_refusal_response(refusal.cause)
@@ -422,6 +421,7 @@ class DeliveryV1CreateView(APIView):
         delivery_location,
         price_quote,
         weight_kg,
+        product_facts,
     ) -> Response:
         with transaction.atomic():
             from apps.accounts.deletion import hold_active_member
@@ -441,6 +441,18 @@ class DeliveryV1CreateView(APIView):
                 ).first()
                 if previous is not None:
                     return _replay(request, previous, operation_hash)
+
+            # The catalogue rules are re-checked under the lock, after a
+            # duplicate operation key has had its chance to replay: a retry
+            # whose category has since been disabled must still answer with
+            # the request it already created.
+            declaration = declare_products(
+                products=data["products"],
+                attrs=data,
+                delivery_place=delivery_place,
+                lock=True,
+                facts=product_facts,
+            )
 
             # Re-read the staged photo under a row lock. The serializer
             # already checked that it is this sender's and unattached, but
@@ -481,7 +493,7 @@ class DeliveryV1CreateView(APIView):
                 delivery_place=delivery_place,
                 pickup_location=pickup_location,
                 delivery_location=delivery_location,
-                item_type=data["category"],
+                item_type=declaration.facts.category,
                 description=data["description"],
                 deadline_at=data["deadline_at"],
                 target_traveler=data.get("target_traveler"),
@@ -491,10 +503,11 @@ class DeliveryV1CreateView(APIView):
                 length_cm=data.get("length_cm"),
                 width_cm=data.get("width_cm"),
                 height_cm=data.get("height_cm"),
-                declared_value_eur_cents=data["declared_value_eur_cents"],
+                declared_value_eur_cents=declaration.facts.value_eur_cents,
                 traveler_reward_eur_cents=price_quote.traveler_reward_eur_cents,
                 title=data["title"],
-                category=data["category"],
+                category=declaration.facts.category,
+                products=declaration.snapshots,
                 handling_notes=data.get("handling_notes", ""),
                 fragile=data.get("fragile", False),
                 description_is_accurate=data["description_is_accurate"],

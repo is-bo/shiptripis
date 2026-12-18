@@ -71,6 +71,25 @@ def _make_location(
     )
 
 
+def _product_line(
+    category: str,
+    *,
+    subcategory: str | None = None,
+    weight: str | None = "2.50",
+    value_eur_cents: int = 12_500,
+) -> dict:
+    line = {
+        "category": category,
+        "quantity": 1,
+        "total_value_eur_cents": value_eur_cents,
+    }
+    if subcategory is not None:
+        line["subcategory"] = subcategory
+    if weight is not None:
+        line["total_weight_kg"] = weight
+    return line
+
+
 def _delivery_v1_payload(pickup: Location, delivery: Location, **overrides) -> dict:
     now = timezone.now()
     base = {
@@ -79,14 +98,12 @@ def _delivery_v1_payload(pickup: Location, delivery: Location, **overrides) -> d
         "ready_window_start": (now + timedelta(days=1)).isoformat(),
         "ready_window_end": (now + timedelta(days=1, hours=2)).isoformat(),
         "deadline_at": (now + timedelta(days=3)).isoformat(),
-        "actual_weight_kg": "2.50",
+        "products": [_product_line("electronics", subcategory="phones")],
         "length_cm": "20.00",
         "width_cm": "10.00",
         "height_cm": "5.00",
-        "declared_value_eur_cents": 12_500,
         "title": "Documents for Algiers",
         "description": "A sealed folder of personal documents.",
-        "category": "small_box",
         "handling_notes": "Keep dry.",
         "fragile": False,
         "description_is_accurate": True,
@@ -402,9 +419,10 @@ class DeliveryV1CreateTests(APITestCase):
         ).weight_increment_kg
 
     def _documents_payload(self, **overrides) -> dict:
-        payload = self._canonical_payload(category="documents")
+        payload = self._canonical_payload(
+            products=[_product_line("documents", weight=None)]
+        )
         for field in (
-            "actual_weight_kg",
             "length_cm",
             "width_cm",
             "height_cm",
@@ -448,12 +466,17 @@ class DeliveryV1CreateTests(APITestCase):
     def test_a_documents_request_refuses_a_weight(self):
         response = self.client.post(
             reverse("parcels-delivery-v1-create"),
-            self._documents_payload(actual_weight_kg="2.50"),
+            self._documents_payload(
+                products=[_product_line("documents", weight="2.50")]
+            ),
             format="json",
         )
 
         assert response.status_code == 400
-        assert response.data["actual_weight_kg"][0].code == "documents_have_no_weight"
+        assert (
+            response.data["products"][0]["total_weight_kg"][0].code
+            == "documents_have_no_weight"
+        )
         assert DeliveryRequest.objects.count() == 0
 
     def test_a_documents_request_refuses_a_dimension(self):
@@ -464,17 +487,21 @@ class DeliveryV1CreateTests(APITestCase):
         )
 
         assert response.status_code == 400
-        assert response.data["length_cm"][0].code == "documents_have_no_dimensions"
+        assert (
+            response.data["length_cm"][0].code == "documents_have_no_dimensions"
+        )
         assert DeliveryRequest.objects.count() == 0
 
     def test_a_physical_parcel_still_needs_a_weight_but_no_description(self):
         missing_weight = self._canonical_payload()
-        missing_weight.pop("actual_weight_kg")
+        missing_weight["products"][0].pop("total_weight_kg")
         response = self.client.post(
             reverse("parcels-delivery-v1-create"), missing_weight, format="json"
         )
         assert response.status_code == 400
-        assert response.data["actual_weight_kg"][0].code == "required"
+        assert (
+            response.data["products"][0]["total_weight_kg"][0].code == "required"
+        )
 
     @patch("apps.parcels.views.redis_bus.publish_after_commit")
     def test_the_description_is_optional_for_every_category(self, _publish):
@@ -492,45 +519,70 @@ class DeliveryV1CreateTests(APITestCase):
             "",
         ]
 
-    def test_a_box_and_electronics_need_their_size(self):
-        for category in ("small_box", "electronics"):
-            with self.subTest(category=category):
-                response = self.client.post(
-                    reverse("parcels-delivery-v1-create"),
-                    self._without(
-                        self._canonical_payload(category=category),
-                        "length_cm",
-                        "width_cm",
-                        "height_cm",
-                    ),
-                    format="json",
-                )
-                assert response.status_code == 400
-                assert response.data["dimensions"][0].code == "dimensions_required"
-                assert response.data["dimensions"][0] == (
-                    "A box or electronics needs its size: length, width and height."
-                )
+    def test_electronics_needs_its_size_and_the_box_is_rejected(self):
+        response = self.client.post(
+            reverse("parcels-delivery-v1-create"),
+            self._without(
+                self._canonical_payload(),
+                "length_cm",
+                "width_cm",
+                "height_cm",
+            ),
+            format="json",
+        )
+        assert response.status_code == 400
+        assert response.data["dimensions"][0].code == "dimensions_required"
+        assert response.data["dimensions"][0] == (
+            "An electronics item needs its size: length, width and height."
+        )
+
+        response = self.client.post(
+            reverse("parcels-delivery-v1-create"),
+            self._canonical_payload(
+                products=[_product_line("small_box")]
+            ),
+            format="json",
+        )
+        assert response.status_code == 400
+        assert (
+            response.data["products"][0]["category"][0].code == "invalid_category"
+        )
         assert DeliveryRequest.objects.count() == 0
 
     @patch("apps.parcels.views.redis_bus.publish_after_commit")
-    def test_a_box_and_electronics_with_their_size_are_accepted(self, _publish):
-        for category in ("small_box", "electronics"):
-            with self.subTest(category=category):
-                response = self.client.post(
-                    reverse("parcels-delivery-v1-create"),
-                    self._canonical_payload(category=category),
-                    format="json",
-                )
-                assert response.status_code == 201, response.data
+    def test_electronics_with_its_size_is_accepted_and_the_box_is_rejected(
+        self, _publish
+    ):
+        response = self.client.post(
+            reverse("parcels-delivery-v1-create"),
+            self._canonical_payload(),
+            format="json",
+        )
+        assert response.status_code == 201, response.data
+
+        response = self.client.post(
+            reverse("parcels-delivery-v1-create"),
+            self._canonical_payload(products=[_product_line("small_box")]),
+            format="json",
+        )
+        assert response.status_code == 400
+        assert (
+            response.data["products"][0]["category"][0].code == "invalid_category"
+        )
+        assert DeliveryRequest.objects.count() == 1
 
     @patch("apps.parcels.views.redis_bus.publish_after_commit")
     def test_clothing_and_other_keep_their_size_optional(self, _publish):
-        for category in ("clothing", "other"):
+        lines = {
+            "clothing": _product_line("clothing", subcategory="clothes"),
+            "other": _product_line("other"),
+        }
+        for category, line in lines.items():
             with self.subTest(category=category):
                 response = self.client.post(
                     reverse("parcels-delivery-v1-create"),
                     self._without(
-                        self._canonical_payload(category=category),
+                        self._canonical_payload(products=[line]),
                         "length_cm",
                         "width_cm",
                         "height_cm",
@@ -542,7 +594,9 @@ class DeliveryV1CreateTests(APITestCase):
         partial = self.client.post(
             reverse("parcels-delivery-v1-create"),
             self._without(
-                self._canonical_payload(category="clothing"), "length_cm", "height_cm"
+                self._canonical_payload(products=[lines["clothing"]]),
+                "length_cm",
+                "height_cm",
             ),
             format="json",
         )
@@ -556,9 +610,13 @@ class DeliveryV1CreateTests(APITestCase):
         return payload
 
     def test_a_documents_draft_quote_prices_at_the_policy_step(self):
-        documents = self._draft_quote(category="documents")
+        documents = self._draft_quote(
+            products=[_product_line("documents", weight=None)]
+        )
         weighted = self._draft_quote(
-            category="other", actual_weight_kg=str(self._policy_weight_step())
+            products=[
+                _product_line("other", weight=str(self._policy_weight_step()))
+            ]
         )
 
         assert documents.status_code == 200, documents.data
@@ -573,28 +631,50 @@ class DeliveryV1CreateTests(APITestCase):
         assert documents_data == weighted_data
 
     def test_a_documents_draft_quote_refuses_a_weight(self):
-        response = self._draft_quote(category="documents", actual_weight_kg="2.50")
+        response = self._draft_quote(
+            products=[_product_line("documents", weight="2.50")]
+        )
 
         assert response.status_code == 400
-        assert response.data["actual_weight_kg"][0].code == "documents_have_no_weight"
+        assert (
+            response.data["products"][0]["total_weight_kg"][0].code
+            == "documents_have_no_weight"
+        )
 
     def test_a_physical_draft_quote_still_needs_a_weight(self):
-        response = self._draft_quote(category="other")
+        response = self._draft_quote(products=[_product_line("other", weight=None)])
 
         assert response.status_code == 400
-        assert response.data["actual_weight_kg"][0].code == "required"
+        assert (
+            response.data["products"][0]["total_weight_kg"][0].code == "required"
+        )
 
-    def test_a_box_draft_quote_needs_its_size(self):
-        for category in ("small_box", "electronics"):
-            with self.subTest(category=category):
-                response = self._draft_quote(
-                    category=category, actual_weight_kg="2.00"
-                )
-                assert response.status_code == 400
-                assert response.data["dimensions"][0].code == "dimensions_required"
+    def test_electronics_draft_quote_needs_its_size_and_the_box_is_rejected(self):
+        response = self._draft_quote(
+            products=[
+                _product_line("electronics", subcategory="phones", weight="2.00")
+            ]
+        )
+        assert response.status_code == 400
+        assert response.data["dimensions"][0].code == "dimensions_required"
+        assert response.data["dimensions"][0] == (
+            "An electronics item needs its size: length, width and height."
+        )
+
+        response = self._draft_quote(
+            products=[_product_line("small_box", weight="2.00")]
+        )
+        assert response.status_code == 400
+        assert (
+            response.data["products"][0]["category"][0].code == "invalid_category"
+        )
 
     def test_a_clothing_draft_quote_without_size_is_priced(self):
-        response = self._draft_quote(category="clothing", actual_weight_kg="2.00")
+        response = self._draft_quote(
+            products=[
+                _product_line("clothing", subcategory="clothes", weight="2.00")
+            ]
+        )
 
         assert response.status_code == 200, response.data
 
@@ -602,8 +682,9 @@ class DeliveryV1CreateTests(APITestCase):
         """S2: 2 kg measuring 40x30x25 cm prices as 5 kg at the 6,000 divisor."""
 
         response = self._draft_quote(
-            category="small_box",
-            actual_weight_kg="2.00",
+            products=[
+                _product_line("electronics", subcategory="phones", weight="2.00")
+            ],
             length_cm="40.00",
             width_cm="30.00",
             height_cm="25.00",

@@ -1,5 +1,6 @@
 from django.urls import path
 
+from .catalogue import ParcelCategoryListView
 from .pricing_api import PricingQuoteDraftView, RequestPricingView
 from .views import (
     DeliveryV1CreateView,
@@ -18,6 +19,11 @@ urlpatterns = [
         "parcels/pricing-quote",
         PricingQuoteDraftView.as_view(),
         name="parcels-pricing-quote",
+    ),
+    path(
+        "parcels/categories",
+        ParcelCategoryListView.as_view(),
+        name="parcels-categories",
     ),
     # Ahead of `parcels/<int:pk>` only by being a literal; kept adjacent to the
     # other collection routes so the ordering is visible rather than lucky.

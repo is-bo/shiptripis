@@ -13,6 +13,7 @@ from apps.core.tests.business_settings_seed import seed_business_settings
 from apps.finance.models import PaymentOrder
 from apps.parcels.models import DeliveryRequest, ParcelMedia
 
+from .catalogue_seed import seed_parcel_categories
 from .test_fp_posting import CREATE_URL, _PostingFixtures
 
 
@@ -44,7 +45,7 @@ class PostingRetryTests(_PostingFixtures, TestCase):
         assert self.client.post(CREATE_URL, body, format="json").status_code == 201
         other_photo = self._photo()
         for change in (
-            {"actual_weight_kg": "3.00"},
+            {"products": [{**body["products"][0], "total_weight_kg": "3.00"}]},
             {"item_photo_media_id": other_photo.pk},
             {"title": "Different package"},
         ):
@@ -58,10 +59,11 @@ class PostingRetryTests(_PostingFixtures, TestCase):
         assert PaymentOrder.objects.count() == DeliveryRequest.objects.count() == 1
 
     def test_a_refused_posting_leaves_the_key_and_photo_free(self, _publish):
-        body = self._payload(idempotency_key="post-one", actual_weight_kg="100.01")
+        body = self._payload(idempotency_key="post-one")
+        body["products"][0]["total_weight_kg"] = "100.01"
         assert self.client.post(CREATE_URL, body, format="json").status_code == 400
         assert not DeliveryRequest.objects.exists()
-        body["actual_weight_kg"] = "2.00"
+        body["products"][0]["total_weight_kg"] = "2.00"
         created = self.client.post(CREATE_URL, body, format="json")
         assert created.status_code == 201, created.data
         assert PaymentOrder.objects.get().amount_eur_cents == (
@@ -100,6 +102,7 @@ class ConcurrentPostingTests(_PostingFixtures, TransactionTestCase):
     @patch("apps.core.redis_bus.publish_after_commit")
     def test_parallel_retries_post_once(self, _publish):
         seed_business_settings()
+        seed_parcel_categories()
         body = self._payload(idempotency_key="same-key")
         barrier = Barrier(2)
 

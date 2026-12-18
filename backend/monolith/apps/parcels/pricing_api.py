@@ -36,8 +36,7 @@ from apps.matching.pricing import PricingError
 from apps.matching.request_economics import saved_request_terms
 
 from .models import DeliveryRequest
-from .serializers import validate_category_facts
-from .services import effective_weight_kg
+from .products import ProductsField, declare_products
 
 PRICING_FAILURES = (
     PricingError,
@@ -88,20 +87,7 @@ class PricingQuoteDraftSerializer(serializers.Serializer):
     delivery_place_id = serializers.PrimaryKeyRelatedField(
         queryset=Place.objects.filter(active=True)
     )
-    #: Optional so a documents draft can be priced without one; required for
-    #: every other category in `validate`.
-    category = serializers.ChoiceField(
-        choices=DeliveryRequest.ItemType.choices,
-        required=False,
-    )
-    actual_weight_kg = serializers.DecimalField(
-        max_digits=6,
-        decimal_places=2,
-        min_value=Decimal("0.01"),
-        max_value=Decimal("100.00"),
-        required=False,
-        allow_null=True,
-    )
+    products = ProductsField()
     length_cm = serializers.DecimalField(
         max_digits=6,
         decimal_places=2,
@@ -128,12 +114,23 @@ class PricingQuoteDraftSerializer(serializers.Serializer):
     )
     ready_window_end = serializers.DateTimeField()
     deadline_at = serializers.DateTimeField()
+    declaration = None
 
     def validate(self, attrs: dict) -> dict:
-        # The create contract's category rules, applied before a draft is
-        # priced. `category` may be absent here: documents can be priced
-        # without one, and any other draft is still held to the weight rule.
-        validate_category_facts(attrs.get("category"), attrs)
+        unexpected = set(self.initial_data) - set(self.fields)
+        if unexpected:
+            raise serializers.ValidationError(
+                {
+                    field: "This field is not accepted by the V1 delivery contract."
+                    for field in sorted(unexpected)
+                }
+            )
+        self.declaration = declare_products(
+            products=attrs["products"],
+            attrs=attrs,
+            delivery_place=attrs["delivery_place_id"],
+            lock=False,
+        )
         if attrs["ready_window_end"] > attrs["deadline_at"]:
             raise serializers.ValidationError(
                 {"deadline_at": "Deadline must be at or after the ready window end."}
@@ -182,10 +179,7 @@ class PricingQuoteDraftView(APIView):
             draft = draft_request(
                 pickup_place=data["pickup_place_id"],
                 delivery_place=data["delivery_place_id"],
-                actual_weight_kg=effective_weight_kg(
-                    category=data.get("category", ""),
-                    actual_weight_kg=data.get("actual_weight_kg"),
-                ),
+                actual_weight_kg=serializer.declaration.facts.weight_kg,
                 length_cm=data.get("length_cm"),
                 width_cm=data.get("width_cm"),
                 height_cm=data.get("height_cm"),

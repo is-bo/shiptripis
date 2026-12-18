@@ -12,6 +12,7 @@ from django.utils import timezone
 from apps.deals.models import Deal, DealLegAllocation
 from apps.locations.models import AirportLocalityMapping, Location, Place
 from apps.parcels.models import DeliveryRequest, ParcelRequest
+from apps.parcels.projection import parcel_category_keys
 from apps.routing.geometry import GeoPoint, haversine_meters
 from apps.routing.providers import RouteProvider, RouteProviderError, get_route_provider
 from apps.trips.models import Journey, JourneyLeg, JourneyStopDetail
@@ -651,12 +652,13 @@ def evaluate_compatibility(
         delivery_request.customs_responsibilities_understood,
     )
     check("item_safety_eligible", all(safety_fields))
-    # Spec 5.6. A request with no category (none can be posted since V1) is
-    # never refused by category; fragility is an explicit sender declaration.
+    # Spec 5.6. Every declared product category is judged: the summary
+    # category cannot stand in for a mixed parcel. A request with no category
+    # at all (none can be posted since V1) is never refused by category;
+    # fragility is an explicit sender declaration.
     refused_categories = set(journey.refused_categories or ())
-    category_accepted = (
-        not delivery_request.category
-        or delivery_request.category not in refused_categories
+    category_accepted = not refused_categories.intersection(
+        parcel_category_keys(delivery_request)
     )
     fragile_accepted = journey.accepts_fragile or not delivery_request.fragile
     # T2: the trip's biggest accepted parcel. Imported here because

@@ -45,6 +45,8 @@ from apps.locations.sea_crossings import (
     deactivate_crossing,
     great_circle_meters,
 )
+from apps.parcels.catalogue import category_tree
+from apps.parcels.models import ParcelCategory
 from apps.trips.models import Journey, JourneyLegProof, JourneyStopDetail
 from apps.trips.services import JourneyDomainError, pause_journey, resume_journey
 from apps.trips.transport_rules import (
@@ -520,12 +522,50 @@ class RouteOptionsApiTests(RouteApiMixin, APITestCase):
         assert data["accepts_fragile"] is False
 
     def test_a_journey_must_accept_some_kind_of_item(self):
-        every = ["documents", "small_box", "electronics", "clothing", "other"]
-        for refused, field in ((every, "refused_categories"), (["weapons"], "refused_categories")):
+        every = [root.key for root, _ in category_tree()]
+        for refused in (every, ["weapons"]):
             with self.subTest(refused=refused):
                 response = self.create(self.three_stop_route(refused_categories=refused))
                 assert response.status_code == 400, response.data
-                assert field in response.data
+                assert "refused_categories" in response.data
+
+    def test_refused_categories_use_the_active_catalogue_roots(self):
+        custom = ParcelCategory.objects.create(
+            key="fragile_goods",
+            label_en="Fragile goods",
+            label_fr="Objets fragiles",
+            label_ar="مواد قابلة للكسر",
+            sort_order=80,
+        )
+        ParcelCategory.objects.create(
+            key="glassware",
+            parent=custom,
+            label_en="Glassware",
+            label_fr="Verrerie",
+            label_ar="زجاجيات",
+            sort_order=10,
+        )
+        journey = self.created(
+            self.three_stop_route(
+                refused_categories=["fragile_goods", "electronics", "fragile_goods"]
+            )
+        )
+        assert journey.refused_categories == ["electronics", "fragile_goods"]
+        assert self.detail(journey).data["refused_categories"] == [
+            "electronics",
+            "fragile_goods",
+        ]
+        # A child key is not a root, and an unknown key is refused.
+        for bad in (["glassware"], ["unknown_category"]):
+            with self.subTest(refused=bad):
+                response = self.create(self.three_stop_route(refused_categories=bad))
+                assert response.status_code == 400, response.data
+                assert "refused_categories" in response.data
+        # An inactive root is no longer selectable.
+        ParcelCategory.objects.filter(pk=custom.pk).update(active=False)
+        response = self.create(self.three_stop_route(refused_categories=["fragile_goods"]))
+        assert response.status_code == 400, response.data
+        assert "refused_categories" in response.data
 
     def test_volume_and_parcel_limits_are_optional_and_bounded(self):
         payload = self.three_stop_route()

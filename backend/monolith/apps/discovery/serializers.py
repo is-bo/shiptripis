@@ -28,6 +28,12 @@ class ListingQuerySerializer(_PageSerializer):
     departing_after = serializers.DateTimeField(required=False)
 
 
+class RequestListingQuerySerializer(ListingQuerySerializer):
+    """Requests can be narrowed to one product parent key."""
+
+    category = serializers.RegexField(r"^[a-z0-9_]{1,32}$", required=False)
+
+
 class ReviewsQuerySerializer(_PageSerializer):
     """A page of reviews (L13A). `request` is the Find Travelers context."""
 

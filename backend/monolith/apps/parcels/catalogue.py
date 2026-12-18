@@ -1,0 +1,138 @@
+"""Parcel category catalogue reads: one ordered query decides what a
+destination may select, for the public list and for posting's locked read.
+
+A root without children is selectable itself; a root with children is only a
+grouping and is never offered directly when every child is disabled or
+blocked for the destination.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+
+from django.db.models import Q
+from rest_framework import status
+from rest_framework.permissions import AllowAny
+from rest_framework.request import Request
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.core.throttles import PUBLIC_READ_THROTTLES, MemberScopedRateThrottle
+from apps.locations.models import Place
+
+from .models import ParcelCategory
+
+#: Keys that carry a warning before posting; every other key answers null.
+WARNING_CODES = {"medicine": "medicine", "perfumes": "perfumes"}
+
+MAX_PLACE_ID = 9_223_372_036_854_775_807
+
+
+def category_labels(row: ParcelCategory) -> dict[str, str]:
+    """The stored labels of one category, keyed by language."""
+    return {"en": row.label_en, "fr": row.label_fr, "ar": row.label_ar}
+
+
+def _country(country_code: str | None) -> str | None:
+    value = (country_code or "").strip().upper()
+    return value or None
+
+
+def _eligible(row: ParcelCategory, country: str | None) -> bool:
+    return bool(row.active) and (
+        country is None or country not in (row.blocked_destination_countries or ())
+    )
+
+
+def category_tree(
+    *,
+    country_code: str | None = None,
+    lock: bool = False,
+    root_keys: Iterable[str] | None = None,
+) -> list[tuple[ParcelCategory, list[ParcelCategory]]]:
+    """Selectable roots with their selectable children, in display order.
+
+    One bulk read. A root disappears with its branch when it is inactive or
+    blocked for the destination; a root with children left with none eligible
+    is dropped rather than offered alone. `root_keys` narrows the read to the
+    chosen roots and all their children, inactive ones included so a grouping
+    root is still known to have children. `lock` takes `SELECT ... FOR UPDATE`
+    on those rows only, so the caller must hold a transaction.
+    """
+    country = _country(country_code)
+    query = ParcelCategory.objects.all()
+    if root_keys is not None:
+        chosen = ParcelCategory.objects.filter(
+            parent_id__isnull=True, key__in=root_keys
+        ).values("pk")
+        query = query.filter(Q(parent_id__in=chosen) | Q(pk__in=chosen))
+    if lock:
+        query = query.select_for_update()
+    rows = list(query.order_by("sort_order", "key"))
+    children_by_parent: dict[int, list[ParcelCategory]] = {}
+    for row in rows:
+        if row.parent_id is not None:
+            children_by_parent.setdefault(row.parent_id, []).append(row)
+    tree = []
+    for root in rows:
+        if root.parent_id is not None or not _eligible(root, country):
+            continue
+        all_children = children_by_parent.get(root.pk, [])
+        children = [row for row in all_children if _eligible(row, country)]
+        if all_children and not children:
+            continue
+        tree.append((root, children))
+    return tree
+
+
+def _public_node(row: ParcelCategory, children: list[dict]) -> dict:
+    return {
+        "key": row.key,
+        "labels": category_labels(row),
+        "icon": row.icon or None,
+        "sort_order": row.sort_order,
+        "warning_code": WARNING_CODES.get(row.key),
+        "children": children,
+    }
+
+
+class ParcelCategoryListView(APIView):
+    """`GET /api/parcels/categories[?delivery_place_id=]` — public read."""
+
+    permission_classes = (AllowAny,)
+    throttle_classes = (*PUBLIC_READ_THROTTLES, MemberScopedRateThrottle)
+    throttle_scope = "matching_discovery"
+
+    def get(self, request: Request) -> Response:
+        raw_place_id = (request.query_params.get("delivery_place_id") or "").strip()
+        country_code = None
+        if raw_place_id:
+            if (
+                not raw_place_id.isascii()
+                or not raw_place_id.isdecimal()
+                or len(raw_place_id) > 19
+                or int(raw_place_id) > MAX_PLACE_ID
+            ):
+                return _invalid_delivery_place()
+            country_code = (
+                Place.objects.filter(pk=int(raw_place_id), active=True)
+                .values_list("country_id", flat=True)
+                .first()
+            )
+            if country_code is None:
+                return _invalid_delivery_place()
+        categories = [
+            _public_node(root, [_public_node(child, []) for child in children])
+            for root, children in category_tree(country_code=country_code)
+        ]
+        return Response({"categories": categories})
+
+
+def _invalid_delivery_place() -> Response:
+    return Response(
+        {
+            "code": "invalid_delivery_place",
+            "detail": "delivery_place_id must name an active place.",
+        },
+        status=status.HTTP_400_BAD_REQUEST,
+    )

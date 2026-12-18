@@ -48,7 +48,7 @@ from apps.matching.v1_services import (
     accept_offer,
     create_sender_offer,
 )
-from apps.parcels.models import ParcelRequest
+from apps.parcels.models import DeliveryRequest, ParcelRequest
 from apps.trips.models import Journey, JourneyLegProof
 from apps.trips.services import pause_own_journey, resume_own_journey
 from apps.trips.tests.sea_world import DRIVE, MARSEILLE_ALGIERS_METERS, SEA, SeaWorld
@@ -446,6 +446,8 @@ class SeaAvailabilityTests(MatchingWorld, APITestCase):
         )
         request_row = row["delivery_request"]
         assert request_row["category"] == ParcelRequest.ItemType.DOCUMENTS
+        assert request_row["category_keys"] == ["documents"]
+        assert "products" not in request_row
         assert request_row["actual_weight_kg"] == "2.00"
 
 
@@ -506,6 +508,130 @@ class StopAndItemRuleTests(MatchingWorld, TestCase):
             "size_accepted": True,
         }
         self.assert_matches(self.request_over(self.sender, self.journey, 0, 1))
+
+    def test_a_refused_category_on_the_second_product_refuses_the_parcel(self):
+        Journey.objects.filter(pk=self.journey.pk).update(refused_categories=["electronics"])
+        delivery_request = self.request_over(
+            self.sender, self.journey, 0, 1, category="clothing"
+        )
+        products = [
+            {
+                "category": "clothing",
+                "subcategory": "clothes",
+                "category_labels": {
+                    "en": "Clothing",
+                    "fr": "Habillement",
+                    "ar": "الملابس",
+                },
+                "subcategory_labels": {
+                    "en": "Clothes",
+                    "fr": "Vêtements",
+                    "ar": "ملابس",
+                },
+                "quantity": 1,
+                "total_weight_kg": "1.00",
+                "total_value_eur_cents": 1_000,
+            },
+            {
+                "category": "electronics",
+                "subcategory": "phones",
+                "category_labels": {
+                    "en": "Electronics",
+                    "fr": "Électronique",
+                    "ar": "إلكترونيات",
+                },
+                "subcategory_labels": {
+                    "en": "Phones",
+                    "fr": "Téléphones",
+                    "ar": "هواتف",
+                },
+                "quantity": 1,
+                "total_weight_kg": "1.00",
+                "total_value_eur_cents": 50_000,
+            },
+        ]
+        DeliveryRequest.objects.filter(pk=delivery_request.pk).update(products=products)
+        delivery_request.products = products
+
+        check = self.assert_refused(delivery_request, "item_accepted_by_traveler")
+        assert check["details"]["category_accepted"] is False
+
+        # Without the refused second product the same summary category matches.
+        DeliveryRequest.objects.filter(pk=delivery_request.pk).update(
+            products=products[:1]
+        )
+        delivery_request.products = products[:1]
+        self.assert_matches(delivery_request)
+
+    def test_match_detail_shows_allowlisted_product_lines_without_values(self):
+        products = [
+            {
+                "category": "clothing",
+                "subcategory": "clothes",
+                "category_labels": {
+                    "en": "Clothing",
+                    "fr": "Habillement",
+                    "ar": "الملابس",
+                },
+                "subcategory_labels": {
+                    "en": "Clothes",
+                    "fr": "Vêtements",
+                    "ar": "ملابس",
+                },
+                "quantity": 2,
+                "total_weight_kg": "1.50",
+                "total_value_eur_cents": 12_345,
+            },
+            {
+                "category": "electronics",
+                "subcategory": "phones",
+                "category_labels": {
+                    "en": "Electronics",
+                    "fr": "Électronique",
+                    "ar": "إلكترونيات",
+                },
+                "subcategory_labels": {
+                    "en": "Phones",
+                    "fr": "Téléphones",
+                    "ar": "هواتف",
+                },
+                "quantity": 1,
+                "total_weight_kg": "2.00",
+                "total_value_eur_cents": 98_765,
+            },
+        ]
+        delivery_request = self.request_over(
+            self.sender, self.journey, 0, 1, category="clothing"
+        )
+        DeliveryRequest.objects.filter(pk=delivery_request.pk).update(products=products)
+        delivery_request.products = products
+        offer = self.propose(delivery_request, self.journey, first=0, last=1)
+
+        response = client_for(self.sender).get(
+            reverse("matches-detail", args=(offer.match_id,))
+        )
+
+        assert response.status_code == 200, response.data
+        parcel = response.data["parcel"]
+        assert parcel["category"] == "clothing"
+        assert parcel["products"] == [
+            {
+                "category": "clothing",
+                "subcategory": "clothes",
+                "quantity": 2,
+                "total_weight_kg": "1.50",
+            },
+            {
+                "category": "electronics",
+                "subcategory": "phones",
+                "quantity": 1,
+                "total_weight_kg": "2.00",
+            },
+        ]
+        body = json.dumps(parcel)
+        assert "total_value_eur_cents" not in body
+        assert "category_labels" not in body
+        assert "subcategory_labels" not in body
 
     def test_a_fragile_parcel_needs_a_traveler_who_takes_one(self):
         fragile = self.request_over(self.sender, self.journey, 0, 1, fragile=True)

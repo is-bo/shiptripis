@@ -53,6 +53,7 @@ from apps.finance.control_plane.snapshot import build_snapshot
 from apps.finance.models import Payout
 from apps.notifications.models import PushDevice
 from apps.notifications.push import enqueue_fcm_for_event
+from apps.parcels.tests.catalogue_seed import seed_parcel_categories
 
 from .l10_world import DRIVE, AcceptanceWorld
 
@@ -211,6 +212,7 @@ class ExportsReconcileTests(AcceptanceWorld, TransactionTestCase):
     def setUp(self):
         cache.clear()
         seed_business_settings()
+        seed_parcel_categories()
         seed_admin_roles()
         self.build_acceptance_world()
 
