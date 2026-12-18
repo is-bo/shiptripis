@@ -163,7 +163,7 @@
   "requestStatusCancelled": "Cancelled",
   "requestStatusExpired": "Expired",
   "dealStatusOfferAccepted": "Offer accepted",
-  "dealStatusPaymentRequired": "Boost to pay",
+  "dealStatusPaymentRequired": "Payment due",
   "dealStatusFunded": "Paid and protected",
   "dealStatusPickupReady": "Ready for pickup",
   "dealStatusPickedUp": "Picked up",
@@ -853,7 +853,7 @@
   "ratingEmptyTitle": "No ratings yet",
   "ratingEmptyBody": "Ratings appear after a delivery is completed.",
   "boostTitle": "Boost this request",
-  "boostExplainer": "Travelers receive 100% of the Boost bonus. Boosted requests appear higher in traveler search.",
+  "boostExplainer": "A Boost moves your parcel higher in search results. The traveler gets the full bonus.",
   "boostDurationDays": "{days, plural, =1{1 day} other{{days} days}}",
   "@boostDurationDays": {
     "placeholders": {
@@ -1358,7 +1358,7 @@
   "requestFindTravelers": "Find travelers",
   "requestCancelAction": "Cancel request",
   "requestCancelConfirmTitle": "Cancel this request?",
-  "requestCancelConfirmBody": "It stops being visible to travelers. Your full payment, Wassla's fee included, comes back to you.",
+  "requestCancelConfirmBody": "Travelers will stop seeing your parcel. You’ll get a full refund, including any paid Boost and all fees.",
   "requestCancelled": "Request cancelled",
   "requestCancelNotCancellableBody": "A traveler is already matched with this request, so it can't be cancelled here.",
   "requestCancelViaDealBody": "This request has become a delivery. Cancel it from the delivery instead.",
@@ -1426,7 +1426,7 @@
       }
     }
   },
-  "dealTravelerAwaitingPayment": "The delivery is paid. Waiting for the sender to pay the Boost they added.",
+  "dealTravelerAwaitingPayment": "Waiting for the sender to pay the remaining balance.",
   "dealTravelerPaymentFunded": "The sender's payment is confirmed and protected.",
   "ratingBlindNote": "Neither of you sees the other's rating until you've both left one, or the window closes.",
   "ratingSubmittedTitle": "Rating saved",
@@ -1972,11 +1972,10 @@
   "routeBasisSnapshot": "Frozen at booking",
   "routeBasisLive": "Live journey",
   "boostSectionTitle": "Boost this request",
-  "boostPresetNone": "No Boost (€0)",
-  "boostPreset5": "+€5",
-  "boostPreset10": "+€10",
+  "boostPreset5": "€5",
+  "boostPreset10": "€10",
   "boostPresetCustom": "Custom",
-  "boostCustomAmountLabel": "Custom Boost amount",
+  "boostCustomAmountLabel": "New Boost total",
   "boostCurrentActive": "Active Boost: {amount}",
   "@boostCurrentActive": {
     "placeholders": {
@@ -1985,12 +1984,29 @@
       }
     }
   },
-  "boostEditAction": "Change Boost",
+  "boostEditAction": "Increase Boost",
   "boostAddAction": "Add Boost",
-  "boostPostPublicationOnly": "You can add a Boost now that this request is live. Travelers receive all of it.",
-  "boostRemoveAction": "Remove Boost",
+  "boostPostPublicationOnly": "You can now add a Boost to this published parcel.",
+  "boostPayFirst": "A Boost takes effect after payment is confirmed. Once paid, you can only increase it.",
+  "boostRefund": "If nobody takes your parcel, your full refund includes the Boost and all fees.",
+  "boostReview": "Review payment",
+  "boostQuoteTitle": "Boost after payment",
+  "boostCharge": "To pay now",
+  "boostIncrease": "Boost increase",
+  "boostHigherRequired": "Enter a total higher than your paid Boost.",
+  "boostAmountBelowMinimum": "Enter at least {amount}",
+  "boostChangeQuote": "Edit amount",
+  "boostRefresh": "Check the current Boost and payment details before continuing.",
+  "situationBalancePaymentNeeded": "Balance due",
+  "@boostAmountBelowMinimum": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "boostHistoryTitle": "Boost history",
-  "boostNotEditable": "Boost cannot be edited once an offer has been accepted or the request has expired.",
+  "boostNotEditable": "You can’t add or increase a Boost on this parcel right now.",
   "guestPaymentTitle": "Someone else can pay",
   "guestCreateAction": "Create payment link",
   "guestShareLead": "Share this secure payment link with someone you trust. They can pay without a Wassla account.",
@@ -2069,25 +2085,21 @@
   "paymentSuccessAmountPaid": "Amount paid",
   "paymentSuccessViewRequestAction": "View request",
   "paymentSuccessViewDeliveryAction": "View delivery",
-  "boostBreakdownTitle": "What the Boost costs",
+  "boostBreakdownTitle": "Paid Boost",
   "@boostBreakdownTitle": {
     "description": "boostBreakdownTitle"
   },
-  "boostTravelerBonusLabel": "Added to the Traveler reward",
+  "boostTravelerBonusLabel": "Traveler bonus",
   "@boostTravelerBonusLabel": {
     "description": "boostTravelerBonusLabel"
   },
-  "boostYourCostLabel": "You pay for the Boost",
+  "boostYourCostLabel": "Paid for the Boost",
   "@boostYourCostLabel": {
     "description": "boostYourCostLabel"
   },
-  "boostAddsOnTop": "The Boost is added on top of the fixed delivery price. The traveler receives the reward plus the Boost.",
+  "boostAddsOnTop": "You only pay for the increase and its fee. Extending your deadline keeps your paid Boost at no extra cost.",
   "@boostAddsOnTop": {
     "description": "boostAddsOnTop"
-  },
-  "boostEstimateNotice": "An estimate until you save. Wassla confirms the final amounts.",
-  "@boostEstimateNotice": {
-    "description": "boostEstimateNotice"
   },
   "boostAmountAboveMaximum": "The most you can Boost is {amount}",
   "@boostAmountAboveMaximum": {
@@ -2176,7 +2188,7 @@
       }
     }
   },
-  "offerBoostIncludedSender": "Includes your Boost of {amount}, locked in when this offer is accepted. Changing your Boost before then updates this offer.",
+  "offerBoostIncludedSender": "Includes your paid Boost of {amount}. Paying for an increase updates this request.",
   "@offerBoostIncludedSender": {
     "description": "offerBoostIncludedSender",
     "placeholders": {
@@ -3871,7 +3883,7 @@
   "requestExtendDeadlineAction": "Extend the deadline",
   "requestFullRefundAction": "Get a full refund",
   "requestRefundConfirmTitle": "Get a full refund?",
-  "requestRefundConfirmBody": "The whole amount, {amount} including Wassla's fee, comes back to you. Card refunds are automatic; dinar refunds are sent by the Wassla team.",
+  "requestRefundConfirmBody": "You’ll get {amount} back, including any paid Boost and all fees. Card refunds are automatic. Wassla handles dinar refunds.",
   "@requestRefundConfirmBody": {
     "description": "Confirmation before cancelling a request after its deadline for a full refund.",
     "placeholders": {
@@ -3880,10 +3892,9 @@
       }
     }
   },
-  "payResultPaymentCoversTotal": "This covers your delivery price in full. A Boost added later is paid when a traveler accepts.",
+  "payResultPaymentCoversTotal": "You’ve paid the full delivery price. You can pay separately for an optional Boost.",
   "payResultPaymentNext": "Find a traveler going your way and ask them to carry it.",
   "notificationParcelDeadlinePassed": "No traveler by your deadline. Extend it or get a full refund.",
-  "boostPaidWhenAccepted": "Paid when a traveler accepts",
   "offerPaymentCurrencyTitle": "You can't be paid in this currency yet",
   "offerPaymentCurrencyTraveler": "This parcel was paid in a currency you can't be paid in yet. You can carry it once you can be paid in that currency: add it in your payout methods.",
   "offerPaymentCurrencySender": "This traveler can't be paid in the currency you paid in. Choose another traveler.",
@@ -3912,9 +3923,8 @@
     }
   },
   "situationPaymentNeeded": "Payment needed",
-  "situationBoostPaymentNeeded": "Boost still to pay",
   "situationRecipientNeeded": "Add who receives the parcel",
-  "situationWaitingSenderPayment": "Waiting for the sender's Boost payment",
+  "situationWaitingSenderPayment": "Waiting for the sender’s payment",
   "situationWaitingRecipient": "Waiting for the recipient's details",
   "situationReadyForPickup": "Ready for pickup",
   "situationMeetTraveler": "Meet {name} and hand over your parcel",
@@ -3942,7 +3952,7 @@
   "situationDeliveredPayoutPending": "Delivered · paid out after the protection period",
   "situationProblemReported": "A problem is open",
   "situationClosed": "Closed",
-  "nextActionPay": "Pay for the Boost",
+  "nextActionPay": "Pay the balance",
   "nextActionAddRecipient": "Add recipient",
   "nextActionShowPickupCode": "Show pickup code",
   "nextActionConfirmCollection": "Confirm collection",
@@ -4123,7 +4133,7 @@
     }
   },
   "dealAwaitingTravelerUpdate": "Awaiting an update from your traveler",
-  "dealExplainPay": "Your parcel is paid. Pay the Boost you added to confirm this delivery.",
+  "dealExplainPay": "Pay the remaining balance to confirm this delivery.",
   "dealExplainMeetTraveler": "Show your pickup code only when you hand over the parcel.",
   "dealExplainInTransit": "The parcel is with the traveler.",
   "dealExplainLocked": "Pickup is confirmed. The delivery code unlocks 30 minutes after pickup.",
@@ -4181,10 +4191,6 @@
   "paymentRefundPendingBody": "Your refund is being processed. It will go back to your original payment method.",
   "paymentRefundedBody": "This payment has been refunded.",
   "situationWaitingSenderRecipient": "Waiting for the sender to add the recipient",
-  "offerYouWillPay": "You'll pay",
-  "@offerYouWillPay": {
-    "description": "Sender offer total when a Boost is still due"
-  },
   "pickupSenderInstruction": "Show this code only when you physically hand the parcel to {name}.",
   "@pickupSenderInstruction": {
     "placeholders": {

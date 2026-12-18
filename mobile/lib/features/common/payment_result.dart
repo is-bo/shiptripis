@@ -244,8 +244,6 @@ PaymentResultContent settledPaymentResult({
       : null;
 
   if (isPostingPayment) {
-    // Paid in full before posting: the whole price is covered. A Boost added
-    // later is paid with the delivery when a traveler accepts.
     return PaymentResultContent(
       kind: kind,
       title: justPaid ? l.guestPaidTitle : l.payResultAlreadyCompleteTitle,
@@ -257,6 +255,26 @@ PaymentResultContent settledPaymentResult({
       paidInFull: true,
       ledgerNote: l.payResultPaymentCoversTotal,
       nextStep: requestPublished ? l.payResultPaymentNext : null,
+    );
+  }
+
+  if (order.purpose == PaymentPurpose.boost) {
+    return PaymentResultContent(
+      kind: kind,
+      title: justPaid ? l.guestPaidTitle : l.payResultAlreadyCompleteTitle,
+      eyebrow: l.guestPurposeBoost,
+      amount: paidNow,
+      amountLabel: l.paymentSuccessAmountPaid,
+      lead: lead,
+      paidInFull: order.status.isSettled && !hasRemaining,
+      lines: [
+        if (hasRemaining)
+          PaymentResultLine(
+            label: l.payResultRemaining,
+            amount: remaining,
+            isEmphasised: true,
+          ),
+      ],
     );
   }
 

@@ -126,11 +126,13 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
   Future<void> _refund(DeliveryRequest request, RequestPricing pricing) async {
     final l = L.of(context);
     final locale = Localizations.localeOf(context);
-    final amount = pricing.payment?.amount ?? pricing.price.senderTotal;
+    final amount = pricing.payment?.refundable;
     await _cancel(
       request,
       title: l.requestRefundConfirmTitle,
-      body: l.requestRefundConfirmBody(amount.format(locale)),
+      body: amount != null && amount.isPositive
+          ? l.requestRefundConfirmBody(amount.format(locale))
+          : l.requestCancelConfirmBody,
       confirmLabel: l.requestFullRefundAction,
     );
   }
@@ -399,6 +401,12 @@ class _RequestStatusCard extends StatelessWidget {
         action = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (pricing!.boost.amount.isPositive) ...[
+              Text(l.boostAddsOnTop),
+              const SizedBox(height: AppSpace.sm),
+              Text(l.boostRefund),
+              const SizedBox(height: AppSpace.md),
+            ],
             AppButton(
               label: l.requestExtendDeadlineAction,
               icon: Icons.event_repeat_rounded,
@@ -634,9 +642,15 @@ class _PriceSection extends StatelessWidget {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
     final price = pricing?.price;
-    final reward = request.travelerReward ?? price?.travelerReward;
     final boostAmount = pricing?.boost.amount ?? request.boostEur;
     final isBoosted = boostAmount != null && boostAmount.isPositive;
+    final terms = pricing?.chosenTerms;
+    final reward =
+        terms?.travelerTotal ??
+        pricing?.boost.totalOfferedReward ??
+        request.totalOfferedReward ??
+        request.travelerReward ??
+        price?.travelerReward;
     final canEditBoost = canBoost && (pricing?.actions.canEditBoost ?? false);
 
     final children = <Widget>[];
@@ -646,7 +660,7 @@ class _PriceSection extends StatelessWidget {
           child: MoneyHero(
             amount: reward,
             label: l.requestTravelerReward,
-            caption: l.requestFixedPriceCaption,
+            caption: isBoosted ? null : l.requestFixedPriceCaption,
           ),
         ),
       );
@@ -660,11 +674,23 @@ class _PriceSection extends StatelessWidget {
           title: l.moneyBreakdownTitle,
           lines: [
             MoneyLine(
-              label: l.moneyTravelerReceives,
+              label: isBoosted ? l.moneyBaseReward : l.moneyTravelerReceives,
               amount: price.travelerReward,
             ),
+            if (isBoosted)
+              MoneyLine(label: l.moneyBoostBonus, amount: boostAmount),
             MoneyLine(label: l.moneyPlatformFee, amount: price.platformFee),
-            MoneyLine.total(label: l.moneyYouPay, amount: price.senderTotal),
+            if (isBoosted && pricing != null)
+              MoneyLine(
+                label: l.moneyBoostFee,
+                amount: terms?.boostFee ?? pricing!.boost.commissionFee,
+              ),
+            if (isBoosted) ...[
+              if (pricing?.payment?.paid ?? terms?.senderTotalWithBoost
+                  case final total?)
+                MoneyLine.total(label: l.offerYouPaid, amount: total),
+            ] else
+              MoneyLine.total(label: l.moneyYouPay, amount: price.senderTotal),
           ],
         ),
       );
@@ -686,53 +712,26 @@ class _PriceSection extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (isBoosted) ...[
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            l.boostCurrentActive(boostAmount.format(locale)),
-                            style: text.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: c.brandInk,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: AppSpace.sm),
-                        StatusPill(
-                          label: l.boostSectionTitle,
-                          tone: StatusTone.good,
-                          icon: Icons.rocket_launch_rounded,
-                          compact: true,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpace.xs),
+                  if (isBoosted)
                     Text(
-                      l.boostExplainer,
-                      style: text.bodySmall?.copyWith(color: c.textSecondary),
-                    ),
-                    const SizedBox(height: AppSpace.xs),
-                    Text(
-                      l.boostPaidWhenAccepted,
-                      style: text.bodySmall?.copyWith(color: c.textSecondary),
-                    ),
-                    const SizedBox(height: AppSpace.md),
-                  ] else ...[
+                      l.boostCurrentActive(boostAmount.format(locale)),
+                      style: text.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    )
+                  else
                     Text(l.boostPostPublicationOnly, style: text.bodyMedium),
-                    const SizedBox(height: AppSpace.xs),
-                    Text(
-                      l.boostExplainer,
-                      style: text.bodySmall?.copyWith(color: c.textSecondary),
-                    ),
-                    const SizedBox(height: AppSpace.xs),
-                    Text(
-                      l.boostPaidWhenAccepted,
-                      style: text.bodySmall?.copyWith(color: c.textSecondary),
-                    ),
-                    const SizedBox(height: AppSpace.md),
-                  ],
+                  const SizedBox(height: AppSpace.xs),
+                  Text(
+                    l.boostExplainer,
+                    style: text.bodySmall?.copyWith(color: c.textSecondary),
+                  ),
+                  const SizedBox(height: AppSpace.xs),
+                  Text(
+                    isBoosted ? l.boostAddsOnTop : l.boostPayFirst,
+                    style: text.bodySmall?.copyWith(color: c.textSecondary),
+                  ),
+                  const SizedBox(height: AppSpace.md),
                   if (canEditBoost)
                     AppButton(
                       label: isBoosted ? l.boostEditAction : l.boostAddAction,

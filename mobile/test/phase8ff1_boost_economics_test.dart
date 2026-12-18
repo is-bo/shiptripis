@@ -53,19 +53,40 @@ FakeBackend j3BoostBackend({
         'delivery_request_id': 42,
         'request_status': 'open',
         'is_owner': true,
-        'ranking_boost_active': expectedPutCents > 0,
+        'ranking_boost_active': false,
         'ranking_boost_weight': 1,
         'affects_compatibility': false,
         'active_count': expectedPutCents > 0 ? 1 : 0,
         'occupied_slots': 0,
         'purchases': <Object>[],
-        'boost_eur_cents': expectedPutCents,
+        'boost_eur_cents': currentBoostCents,
+        'pending_payment': {
+          'public_reference': 'quote',
+          'boost_eur_cents': expectedPutCents,
+          'increase_eur_cents': 1000,
+          'amount_eur_cents': 1250,
+          'platform_fee_eur_cents': 250,
+          'payment_currency': 'EUR',
+          'traveler_total_eur_cents': 4000,
+        },
         'can_edit': canEdit,
         'history': <Object>[],
       });
     });
   }
 
+  backend.on(
+    'GET',
+    '/api/payments/orders/quote',
+    const FakeResponse(200, {
+      'public_reference': 'quote',
+      'amount_eur_cents': 1250,
+      'purpose': 'boost',
+      'delivery_request_id': 42,
+      'outstanding_eur_cents': 1250,
+      'status': 'pending',
+    }),
+  );
   return backend;
 }
 
@@ -94,9 +115,9 @@ void main() {
         final l = await pumpBoost(tester, locale);
         expect(find.text(l.boostSectionTitle), findsWidgets);
         expect(find.text(l.boostExplainer), findsOneWidget);
-        expect(find.text(l.actionSave), findsOneWidget);
+        expect(find.text(l.boostReview), findsOneWidget);
         final action = find.ancestor(
-          of: find.text(l.actionSave),
+          of: find.text(l.boostReview),
           matching: find.byType(AppButton),
         );
         expect(
@@ -115,20 +136,31 @@ void main() {
     );
   });
 
-  testWidgets('sender can select a preset chip and apply boost', (
+  testWidgets('sender can select a preset chip to request a Boost quote', (
     tester,
   ) async {
     final backend = j3BoostBackend(
       currentBoostCents: 0,
       expectedPutCents: 1000,
     );
-    final l = await pumpBoost(tester, const Locale('en'), backend: backend);
+    final container = containerFor(backend);
+    await launchPumped(tester, container);
+    await pumpApp(
+      tester,
+      const BoostScreen(requestId: 42),
+      container: container,
+    );
+    await tester.pumpAndSettle();
+    final l = lookupL(const Locale('en'));
 
     await tester.tap(find.text(l.boostPreset10));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text(l.actionSave));
+    await tester.tap(find.text(l.boostReview));
     await tester.pumpAndSettle();
+    expect(backend.to('PUT', '/api/parcels/42/boost'), hasLength(1));
+    expect(find.text(l.boostQuoteTitle), findsOneWidget);
+    expect(find.text(l.boostCurrentActive('€10.00')), findsNothing);
   });
 
   testWidgets('disables editing when can_edit is false from server', (

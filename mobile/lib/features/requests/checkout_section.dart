@@ -87,6 +87,7 @@ class CheckoutSection extends ConsumerStatefulWidget {
     required this.onSettled,
     this.onPhaseChanged,
     this.exitAction,
+    this.editAction,
     super.key,
   });
 
@@ -106,6 +107,9 @@ class CheckoutSection extends ConsumerStatefulWidget {
   /// *View delivery* for a Deal. Offered on failed, cancelled and partial
   /// results.
   final PaymentResultAction? exitAction;
+
+  /// An unpaid Boost can be requoted until checkout starts.
+  final PaymentResultAction? editAction;
 
   @override
   ConsumerState<CheckoutSection> createState() => _CheckoutSectionState();
@@ -652,6 +656,17 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _buildChooser(context, order, refreshing: refreshing),
+          if (widget.editAction case final edit?
+              when canPayAgain &&
+                  order.checkoutState == CheckoutState.ready &&
+                  !order.isSettling)
+            AppButton(
+              label: edit.label,
+              onPressed: refreshing || _busyProvider != null
+                  ? null
+                  : edit.onPressed,
+              variant: AppButtonVariant.tertiary,
+            ),
           if (canPayAgain)
             _GuestLinkAction(order: order, refreshing: refreshing),
         ],

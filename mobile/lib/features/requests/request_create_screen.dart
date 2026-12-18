@@ -49,7 +49,7 @@
 ///
 /// A Boost is what a *published* request can be given later, when the sender
 /// has watched it sit unmatched; it lives on the request detail screen and on
-/// [BoostScreen], and is paid when a traveler accepts. Creation sends no Boost
+/// [BoostScreen], and is paid separately before it takes effect. Creation sends no Boost
 /// field.
 library;
 

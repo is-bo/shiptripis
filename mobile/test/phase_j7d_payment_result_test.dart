@@ -416,7 +416,7 @@ void main() {
       expect(content.lines, isEmpty);
     });
 
-    test('a posting payment note still names the Boost paid later', () {
+    test('a posting payment note explains a Boost is paid separately', () {
       final content = settledPaymentResult(
         l: _en,
         locale: _locale,
@@ -430,7 +430,8 @@ void main() {
       final note = content.ledgerNote!.toLowerCase();
       expect(note, isNot(contains('never')));
       expect(note, contains('boost'));
-      expect(note, contains('when a traveler accepts'));
+      expect(note, contains('pay separately'));
+      expect(note, isNot(contains('when a traveler accepts')));
     });
 
     test('a request that is not open is not announced as published', () {

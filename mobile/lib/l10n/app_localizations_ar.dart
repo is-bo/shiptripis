@@ -443,7 +443,7 @@ class LAr extends L {
   String get dealStatusOfferAccepted => 'تم قبول العرض';
 
   @override
-  String get dealStatusPaymentRequired => 'التعزيز بانتظار الدفع';
+  String get dealStatusPaymentRequired => 'الدفع مطلوب';
 
   @override
   String get dealStatusFunded => 'مدفوع ومحمي';
@@ -1936,7 +1936,7 @@ class LAr extends L {
 
   @override
   String get boostExplainer =>
-      'يحصل المسافر على 100% من مكافأة التعزيز. تظهر الطلبات المعززة في مقدمة نتائج البحث.';
+      'يرفع التعزيز ترتيب طردك في نتائج البحث. يحصل المسافر على المكافأة كاملة.';
 
   @override
   String boostDurationDays(int days) {
@@ -2828,7 +2828,7 @@ class LAr extends L {
 
   @override
   String get requestCancelConfirmBody =>
-      'لن يبقى مرئيًا للمسافرين. يُرد إليك مبلغ الدفع كاملاً، بما فيه رسوم Wassla.';
+      'لن يظهر طردك للمسافرين. ستسترد المبلغ كاملًا بما في ذلك أي تعزيز مدفوع وجميع الرسوم.';
 
   @override
   String get requestCancelled => 'تم إلغاء الطلب';
@@ -2976,7 +2976,7 @@ class LAr extends L {
 
   @override
   String get dealTravelerAwaitingPayment =>
-      'التوصيل مدفوع. بانتظار أن يدفع المُرسِل التعزيز الذي أضافه.';
+      'بانتظار دفع المرسل للمبلغ المتبقي.';
 
   @override
   String get dealTravelerPaymentFunded => 'تم تأكيد دفعة المُرسِل وهي محمية.';
@@ -3944,19 +3944,16 @@ class LAr extends L {
   String get boostSectionTitle => 'تعزيز هذا الطلب';
 
   @override
-  String get boostPresetNone => 'بدون تعزيز (0 €)';
+  String get boostPreset5 => '5 €';
 
   @override
-  String get boostPreset5 => '+5 €';
-
-  @override
-  String get boostPreset10 => '+10 €';
+  String get boostPreset10 => '10 €';
 
   @override
   String get boostPresetCustom => 'مخصص';
 
   @override
-  String get boostCustomAmountLabel => 'مبلغ تعزيز مخصص';
+  String get boostCustomAmountLabel => 'إجمالي التعزيز الجديد';
 
   @override
   String boostCurrentActive(String amount) {
@@ -3964,24 +3961,59 @@ class LAr extends L {
   }
 
   @override
-  String get boostEditAction => 'تعديل التعزيز';
+  String get boostEditAction => 'زيادة التعزيز';
 
   @override
   String get boostAddAction => 'أضف تعزيزًا';
 
   @override
-  String get boostPostPublicationOnly =>
-      'يمكنك إضافة تعزيز الآن بعد نشر هذا الطلب. يحصل المسافرون عليه بالكامل.';
+  String get boostPostPublicationOnly => 'يمكنك الآن تعزيز هذا الطرد المنشور.';
 
   @override
-  String get boostRemoveAction => 'إزالة التعزيز';
+  String get boostPayFirst =>
+      'يُفعّل التعزيز بعد تأكيد الدفع. بعد الدفع يمكنك زيادته فقط.';
+
+  @override
+  String get boostRefund =>
+      'إذا لم يأخذ أيّ مسافر طردك، تسترد المبلغ كاملًا بما فيه التعزيز وكل الرسوم.';
+
+  @override
+  String get boostReview => 'مراجعة الدفع';
+
+  @override
+  String get boostQuoteTitle => 'التعزيز بعد الدفع';
+
+  @override
+  String get boostCharge => 'المطلوب دفعه الآن';
+
+  @override
+  String get boostIncrease => 'زيادة التعزيز';
+
+  @override
+  String get boostHigherRequired =>
+      'أدخل إجماليًا أعلى من قيمة التعزيز المدفوع.';
+
+  @override
+  String boostAmountBelowMinimum(String amount) {
+    return 'أدخل $amount على الأقل';
+  }
+
+  @override
+  String get boostChangeQuote => 'تعديل المبلغ';
+
+  @override
+  String get boostRefresh =>
+      'تحقّق من التعزيز الحالي وتفاصيل الدفع قبل المتابعة.';
+
+  @override
+  String get situationBalancePaymentNeeded => 'رصيد مستحق';
 
   @override
   String get boostHistoryTitle => 'سجل التعزيز';
 
   @override
   String get boostNotEditable =>
-      'لا يمكن تعديل التعزيز بعد قبول العرض أو انتهاء صلاحية الطلب.';
+      'لا يمكنك حاليًا إضافة تعزيز لهذا الطرد أو زيادته.';
 
   @override
   String get guestPaymentTitle => 'اطلب من شخص آخر أن يدفع';
@@ -4166,21 +4198,17 @@ class LAr extends L {
   String get paymentSuccessViewDeliveryAction => 'عرض التوصيل';
 
   @override
-  String get boostBreakdownTitle => 'تكلفة التعزيز';
+  String get boostBreakdownTitle => 'التعزيز المدفوع';
 
   @override
-  String get boostTravelerBonusLabel => 'يُضاف إلى مكافأة المسافر';
+  String get boostTravelerBonusLabel => 'مكافأة المسافر';
 
   @override
-  String get boostYourCostLabel => 'تدفع مقابل التعزيز';
+  String get boostYourCostLabel => 'المبلغ المدفوع للتعزيز';
 
   @override
   String get boostAddsOnTop =>
-      'يُضاف التعزيز فوق سعر التوصيل الثابت. يستلم المسافر المكافأة زائد التعزيز.';
-
-  @override
-  String get boostEstimateNotice =>
-      'تقدير حتى تحفظ. تؤكّد Wassla المبالغ النهائية.';
+      'تدفع فقط قيمة الزيادة ورسومها. إذا مدّدت المهلة، تحتفظ بالتعزيز المدفوع دون تكلفة إضافية.';
 
   @override
   String boostAmountAboveMaximum(String amount) {
@@ -4255,7 +4283,7 @@ class LAr extends L {
 
   @override
   String offerBoostIncludedSender(String amount) {
-    return 'يشمل تعزيزك البالغ $amount، ويُثبَّت عند قبول هذا العرض. تعديل التعزيز قبل ذلك يُحدِّث هذا العرض.';
+    return 'يشمل التعزيز المدفوع بقيمة $amount. يتحدّث هذا الطلب عند دفع قيمة الزيادة.';
   }
 
   @override
@@ -7223,12 +7251,12 @@ class LAr extends L {
 
   @override
   String requestRefundConfirmBody(String amount) {
-    return 'يُرد إليك المبلغ كاملاً، $amount بما فيه رسوم Wassla. استرداد البطاقة تلقائي، أما استرداد الدينار فيرسله فريق Wassla.';
+    return 'ستسترد $amount بما في ذلك أي تعزيز مدفوع وجميع الرسوم. تُردّ مدفوعات البطاقة تلقائيًا وتتولى وصلة ردّ المدفوعات بالدينار.';
   }
 
   @override
   String get payResultPaymentCoversTotal =>
-      'يغطي هذا سعر توصيلك كاملاً. أي تعزيز يُضاف لاحقًا يُدفع عند قبول مسافر.';
+      'دفعت سعر التوصيل كاملًا. يمكنك دفع قيمة تعزيز اختياري بشكل منفصل.';
 
   @override
   String get payResultPaymentNext => 'ابحث عن مسافر في طريقك واطلب منه حمله.';
@@ -7236,9 +7264,6 @@ class LAr extends L {
   @override
   String get notificationParcelDeadlinePassed =>
       'لا مسافر قبل مهلك. مدّدها أو احصل على استرداد كامل.';
-
-  @override
-  String get boostPaidWhenAccepted => 'يُدفع عند قبول مسافر';
 
   @override
   String get offerPaymentCurrencyTitle =>
@@ -7271,13 +7296,10 @@ class LAr extends L {
   String get situationPaymentNeeded => 'الدفع مطلوب';
 
   @override
-  String get situationBoostPaymentNeeded => 'التعزيز بانتظار الدفع';
-
-  @override
   String get situationRecipientNeeded => 'أضِف من سيستلم الطرد';
 
   @override
-  String get situationWaitingSenderPayment => 'بانتظار دفع المُرسِل للتعزيز';
+  String get situationWaitingSenderPayment => 'بانتظار دفع المرسل';
 
   @override
   String get situationWaitingRecipient => 'في انتظار بيانات المستلِم';
@@ -7324,7 +7346,7 @@ class LAr extends L {
   String get situationClosed => 'مغلق';
 
   @override
-  String get nextActionPay => 'ادفع التعزيز';
+  String get nextActionPay => 'دفع المبلغ المتبقي';
 
   @override
   String get nextActionAddRecipient => 'أضِف المستلِم';
@@ -7655,8 +7677,7 @@ class LAr extends L {
   String get dealAwaitingTravelerUpdate => 'بانتظار تحديث من مسافرك';
 
   @override
-  String get dealExplainPay =>
-      'طردك مدفوع. ادفع التعزيز الذي أضفته لتأكيد هذا التسليم.';
+  String get dealExplainPay => 'ادفع المبلغ المتبقي لتأكيد هذا التوصيل.';
 
   @override
   String get dealExplainMeetTraveler =>
@@ -7780,9 +7801,6 @@ class LAr extends L {
   @override
   String get situationWaitingSenderRecipient =>
       'بانتظار أن يضيف المُرسِل المستلِم';
-
-  @override
-  String get offerYouWillPay => 'ستدفع';
 
   @override
   String pickupSenderInstruction(String name) {
