@@ -20,6 +20,7 @@ import '../../app/router.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/api/error_codes.dart';
 import '../../core/format/locale_formats.dart';
+import '../../core/live/live_updates.dart';
 import '../../core/session/session.dart';
 import '../../core/time/place_clock.dart';
 import '../../data/repositories.dart';
@@ -49,6 +50,12 @@ import 'request_labels.dart';
 
 final requestPricingProvider = FutureProvider.autoDispose
     .family<RequestPricing, int>((ref, id) async {
+      // A hosted payment can finish after the sender has left checkout.
+      ref.onDispose(
+        ref
+            .read(liveUpdatesProvider)
+            .register(LiveResource.request(id), ref.invalidateSelf),
+      );
       return ref
           .watch(requestRepositoryProvider)
           .requestPricing(id, cancelToken: cancelOnDispose(ref));

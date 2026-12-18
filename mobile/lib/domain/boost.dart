@@ -152,8 +152,9 @@ class PendingBoost {
         cost == null ||
         !cost.isPositive ||
         travelerTotal == null ||
-        !travelerTotal.isPositive)
+        !travelerTotal.isPositive) {
       return null;
+    }
     return PendingBoost._(
       reference,
       currency,

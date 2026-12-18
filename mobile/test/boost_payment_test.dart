@@ -27,6 +27,18 @@ class _Server {
   bool paid = false;
   String? attempt;
   String purpose = 'boost';
+  String? editRefusal;
+  Map<String, dynamic>? badQuote;
+
+  Map<String, dynamic> pendingPayment({int target = 1000}) => {
+    'public_reference': 'boost-ref',
+    'payment_currency': dinars ? 'DZD' : 'EUR',
+    'boost_eur_cents': target,
+    'increase_eur_cents': 499,
+    'platform_fee_eur_cents': 124,
+    'amount_eur_cents': 623,
+    'traveler_total_eur_cents': 4000,
+  };
 
   Map<String, dynamic> state() => {
     'delivery_request_id': 42,
@@ -45,22 +57,19 @@ class _Server {
       'minimum_boost_eur_cents': 100,
       'maximum_boost_eur_cents': 10000,
     },
-    if (pending && !paid)
-      'pending_payment': {
-        'public_reference': 'boost-ref',
-        'payment_currency': dinars ? 'DZD' : 'EUR',
-        'boost_eur_cents': 1000,
-        'increase_eur_cents': 499,
-        'platform_fee_eur_cents': 124,
-        'amount_eur_cents': 623,
-        'traveler_total_eur_cents': 4000,
-      },
+    if (pending && !paid) 'pending_payment': pendingPayment(),
   };
 
   late final api = FakeBackend()
     ..on('GET', '/api/me', FakeResponse(200, meFixture()))
     ..handle('GET', _boost, (_) => FakeResponse(200, state()))
     ..handle('PUT', _boost, (request) {
+      if (editRefusal != null) {
+        return FakeResponse(409, {'code': editRefusal, 'detail': 'busy'});
+      }
+      if (badQuote != null) {
+        return FakeResponse(200, {...state(), ...badQuote!});
+      }
       expect(request.body, {'boost_eur_cents': 1000});
       pending = true;
       return FakeResponse(200, state());
@@ -243,6 +252,96 @@ void main() {
     await _open(tester, server);
     expect(find.text(_l.boostRefresh), findsOneWidget);
     expect(find.byType(CheckoutSection), findsNothing);
+  });
+
+  testWidgets('mismatch refresh reloads order and Boost once without looping', (
+    tester,
+  ) async {
+    final server = _Server()..purpose = 'deal_balance';
+    await _open(tester, server);
+    expect(find.text(_l.boostRefresh), findsOneWidget);
+    final boostGets = server.api.to('GET', _boost).length;
+    final orderGets = server.api.to('GET', _order).length;
+    await _tap(tester, _l.actionRefresh);
+    await tester.pumpAndSettle();
+    expect(server.api.to('GET', _boost), hasLength(boostGets + 1));
+    expect(server.api.to('GET', _order), hasLength(orderGets + 1));
+    expect(find.text(_l.boostRefresh), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(server.api.to('GET', _boost), hasLength(boostGets + 1));
+    expect(server.api.to('GET', _order), hasLength(orderGets + 1));
+    server.purpose = 'boost';
+    await _tap(tester, _l.actionRefresh);
+    await tester.pumpAndSettle();
+    expect(
+      find.text(_l.paymentPayWith('€6.23', _l.paymentProviderStripe)),
+      findsOneWidget,
+    );
+    expect(find.text(_l.boostRefresh), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final code in ['checkout_in_progress', 'payment_under_review']) {
+    testWidgets(
+      'a blocked edit at $code returns to the server pending checkout',
+      (tester) async {
+        final server = _Server()..editRefusal = code;
+        await _open(tester, server);
+        final pay = _l.paymentPayWith('€6.23', _l.paymentProviderStripe);
+        expect(find.text(pay), findsOneWidget);
+        await _tap(tester, _l.boostChangeQuote);
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.byType(AppAmountField),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.ensureVisible(find.byType(AppAmountField));
+        await tester.enterText(find.byType(EditableText), '12.00');
+        await tester.pumpAndSettle();
+        final boostGets = server.api.to('GET', _boost).length;
+        await _tap(tester, _l.boostReview);
+        await tester.pumpAndSettle();
+        expect(server.api.to('PUT', _boost).single.body, {
+          'boost_eur_cents': 1200,
+        });
+        expect(server.api.to('GET', _boost), hasLength(boostGets + 1));
+        expect(find.text(pay), findsOneWidget);
+        expect(find.byType(AppAmountField), findsNothing);
+        expect(find.text(_l.boostRefresh), findsNothing);
+        expect(server.api.to('POST', '$_order/checkout'), isEmpty);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets('a malformed quote is refused and the screen reloads', (
+    tester,
+  ) async {
+    final server = _Server(pending: false);
+    await _open(tester, server);
+    await _tap(tester, _l.boostPreset10);
+    await tester.pumpAndSettle();
+    final badQuotes = <Map<String, dynamic>>[
+      {'delivery_request_id': 43},
+      {'is_owner': false},
+      {'can_edit': false},
+      {'pending_payment': server.pendingPayment(target: 1200)},
+    ];
+    final boostGets = server.api.to('GET', _boost).length;
+    for (final (index, bad) in badQuotes.indexed) {
+      server.badQuote = bad;
+      await _tap(tester, _l.boostReview);
+      await tester.pumpAndSettle();
+      expect(server.api.to('PUT', _boost), hasLength(index + 1));
+      expect(server.api.to('PUT', _boost).last.body, {'boost_eur_cents': 1000});
+      expect(server.api.to('GET', _boost), hasLength(boostGets + index + 1));
+      expect(find.text(_l.boostRefresh), findsOneWidget);
+      expect(find.byType(CheckoutSection), findsNothing);
+    }
+    expect(server.api.to('POST', '$_order/checkout'), isEmpty);
+    expect(tester.takeException(), isNull);
   });
 
   for (final outcome in ['failed', 'cancelled', 'paid']) {

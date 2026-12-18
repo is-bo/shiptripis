@@ -738,7 +738,7 @@ abstract class L {
   /// No description provided for @moneyDepositPaid.
   ///
   /// In en, this message translates to:
-  /// **'Posting payment already paid'**
+  /// **'Payments already applied'**
   String get moneyDepositPaid;
 
   /// No description provided for @moneyRemainingToPay.
@@ -2646,7 +2646,7 @@ abstract class L {
   /// No description provided for @paymentFailedBody.
   ///
   /// In en, this message translates to:
-  /// **'Nothing was charged. You can try again or use a different method.'**
+  /// **'Nothing was charged. You can try again.'**
   String get paymentFailedBody;
 
   /// No description provided for @paymentStatusRequired.

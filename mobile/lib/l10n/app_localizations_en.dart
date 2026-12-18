@@ -358,7 +358,7 @@ class LEn extends L {
   String get moneyTotal => 'Total';
 
   @override
-  String get moneyDepositPaid => 'Posting payment already paid';
+  String get moneyDepositPaid => 'Payments already applied';
 
   @override
   String get moneyRemainingToPay => 'Remaining to pay';
@@ -1464,8 +1464,7 @@ class LEn extends L {
   String get paymentFailedTitle => 'Payment didn\'t go through';
 
   @override
-  String get paymentFailedBody =>
-      'Nothing was charged. You can try again or use a different method.';
+  String get paymentFailedBody => 'Nothing was charged. You can try again.';
 
   @override
   String get paymentStatusRequired => 'Payment needed';

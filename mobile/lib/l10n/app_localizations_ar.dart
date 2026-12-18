@@ -353,7 +353,7 @@ class LAr extends L {
   String get moneyTotal => 'الإجمالي';
 
   @override
-  String get moneyDepositPaid => 'دفعة النشر مدفوعة';
+  String get moneyDepositPaid => 'المدفوعات المطبّقة مسبقًا';
 
   @override
   String get moneyRemainingToPay => 'المتبقي للدفع';
@@ -1461,8 +1461,7 @@ class LAr extends L {
   String get paymentFailedTitle => 'لم تكتمل عملية الدفع';
 
   @override
-  String get paymentFailedBody =>
-      'لم يُخصم أي مبلغ. يمكنك إعادة المحاولة أو استخدام وسيلة أخرى.';
+  String get paymentFailedBody => 'لم يُخصم أي مبلغ. يمكنك إعادة المحاولة.';
 
   @override
   String get paymentStatusRequired => 'الدفع مطلوب';

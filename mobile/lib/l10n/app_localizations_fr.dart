@@ -362,7 +362,7 @@ class LFr extends L {
   String get moneyTotal => 'Total';
 
   @override
-  String get moneyDepositPaid => 'Paiement de publication déjà payé';
+  String get moneyDepositPaid => 'Paiements déjà appliqués';
 
   @override
   String get moneyRemainingToPay => 'Reste à payer';
@@ -1483,8 +1483,7 @@ class LFr extends L {
   String get paymentFailedTitle => 'Le paiement n’a pas abouti';
 
   @override
-  String get paymentFailedBody =>
-      'Rien n’a été débité. Vous pouvez réessayer ou utiliser un autre moyen de paiement.';
+  String get paymentFailedBody => 'Rien n’a été débité. Vous pouvez réessayer.';
 
   @override
   String get paymentStatusRequired => 'Paiement requis';

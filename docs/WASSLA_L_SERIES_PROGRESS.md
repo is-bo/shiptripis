@@ -137,6 +137,7 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | Review A8 | Merge the mobile design system with Bold Text intact | Claude | | merged | `ui/wassla-design-system` | #190 | `df1dcd88` | `docs/PHASE_FINAL_TYPOGRAPHY_WEIGHTS.md` |
 | Review A9 | Release payout holds from the Stripe payout page and keep stuck payouts visible | Claude | | merged | `codex/review-followups` | #199 | `ebe8a137` | `docs/PHASE_REVIEW_A9_HOLDS_AND_NO_SHOW_NOTE.md` |
 | Member reset | Exclude staff from public password reset | Astra | | in_review | `codex/member-reset` | #226 | | `docs/PHASE_MEMBER_PASSWORD_RESET.md` |
+| Boost app | Review and pay for a Boost or its increase before it applies (Flutter, companion to #228) | Astra + DeepSeek | | in_review | `codex/boost-app` | #227 | | `docs/PHASE_BOOST_APP.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
@@ -229,6 +230,23 @@ factual. Use exactly these headings.
 - Deviations from the plan — separate defensive change in PR #226 into `codex/wassla-next`.
 - Tests — six new cases cover staff requests, promotion, pending email and extra email proof.
 - Known limits — a message already sent cannot be recalled. The app refuses its code for staff.
+
+### Boost app (2026-12-18)
+
+- Contract as built — the sender reviews the server's quote (increase plus fee) and pays before a
+  Boost or increase applies, using the existing checkout. Confirmed with backend PR #228.
+  [Phase record](PHASE_BOOST_APP.md) and [handoff](handoff/BOOST_APP_2026-12-18.md).
+- Left for a later package — none here. Backend PR #228 must merge before release.
+- Switches added and their defaults — none.
+- Deviations from the plan — Ismail's decisions are payment before applying, increases only at
+  delta plus fee, no separate lowering or removal, a free extension, a full unmatched refund
+  including fees and Boost, and no Boost charge at acceptance. A blocked edit returns to the
+  pending checkout, a mismatch refresh reloads order and Boost once, and malformed quotes are
+  refused.
+- Tests — `mobile/test/boost_payment_test.dart`, with focused cases for blocked edit, mismatched
+  refresh and malformed quote.
+- Known limits — screenshots live outside git
+  (`boost-{new,increase,checkout,confirming,cancelled,failed,receipt}-{en,ar}-{light,dark}.png`).
 
 ### Mobile design system (2026-12-13)
 

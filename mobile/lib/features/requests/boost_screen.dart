@@ -46,6 +46,15 @@ class _BoostController extends AsyncNotifier<BoostState> {
     final result = await ref
         .read(boostRepositoryProvider)
         .setBoost(requestId: id, amountEurCents: cents);
+    if (!result.canEdit ||
+        !result.isOwner ||
+        result.deliveryRequestId != id ||
+        result.pendingPayment?.target.minorUnits != cents) {
+      throw ApiException(
+        kind: ApiFailureKind.malformed,
+        code: ApiErrorCode.unknown,
+      );
+    }
     if (ref.mounted) state = AsyncData(result);
   }
 }
@@ -91,20 +100,19 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
           .read(_boostStateProvider(widget.requestId).notifier)
           .quote(cents);
       if (!mounted) return;
-      final quote = ref
-          .read(_boostStateProvider(widget.requestId))
-          .value
-          ?.pendingPayment;
-      if (quote == null || quote.target.minorUnits != cents) {
-        _error = L.of(context).boostRefresh;
-        _refresh();
-        return;
-      }
       _editing = null;
       _amount.clear();
     } on ApiException catch (e) {
       if (!mounted) return;
-      if (e.code == ApiErrorCode.boostIncreaseRequired ||
+      if (e.code == ApiErrorCode.checkoutInProgress ||
+          e.code == ApiErrorCode.paymentUnderReview) {
+        // The server keeps its pending order while payment is under way.
+        _editing = null;
+        _amount.clear();
+        _error = null;
+        _refresh();
+      } else if (e.kind == ApiFailureKind.malformed ||
+          e.code == ApiErrorCode.boostIncreaseRequired ||
           e.code.impliesStaleClientState) {
         _refresh();
         _error = L.of(context).boostRefresh;
@@ -146,7 +154,7 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
     final provider = _boostStateProvider(widget.requestId);
     final value = ref.watch(provider);
     final state = value.value;
-    final pending = state?.pendingPayment;
+    final pending = state?.canEdit == true ? state?.pendingPayment : null;
     final reviewing = pending != null && pending.reference != _editing;
     final receipt = _receipt;
     final editable =
@@ -176,6 +184,14 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
                     locale: Localizations.localeOf(context),
                     order: receipt,
                     justPaid: true,
+                    activeBoost:
+                        !value.isLoading &&
+                            !value.hasError &&
+                            state != null &&
+                            state.rankingBoostActive &&
+                            state.pendingPayment == null
+                        ? state.boostEur
+                        : null,
                   ),
                   primary: PaymentResultAction(
                     label: l.paymentSuccessViewRequestAction,
@@ -184,22 +200,12 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
                   ),
                 ),
                 if (value.hasError)
-                  InlineFailure(error: value.error, onRetry: _refresh)
-                else if (!value.isLoading &&
-                    state != null &&
-                    state.rankingBoostActive &&
-                    state.pendingPayment == null)
-                  InfoNotice(
-                    message: l.boostCurrentActive(
-                      state.boostEur.format(Localizations.localeOf(context)),
-                    ),
-                    tone: StatusTone.good,
-                    icon: Icons.rocket_launch_rounded,
-                  ),
+                  InlineFailure(error: value.error, onRetry: _refresh),
               ],
             )
-          : value.hasError
-          ? AppErrorState(error: value.error!, onRetry: _refresh)
+          : value.hasError ||
+                state != null && state.deliveryRequestId != widget.requestId
+          ? AppErrorState(error: value.error, onRetry: _refresh)
           : state == null
           ? const SkeletonDetail()
           : reviewing
@@ -417,6 +423,11 @@ class _BoostCheckoutState extends ConsumerState<_BoostCheckout> {
       order.deliveryRequestId == widget.state.deliveryRequestId &&
       order.amount == widget.pending.cost;
 
+  void _reload() {
+    ref.invalidate(paymentOrderProvider(widget.pending.reference));
+    widget.onRefresh();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
@@ -448,7 +459,7 @@ class _BoostCheckoutState extends ConsumerState<_BoostCheckout> {
               message: l.boostRefresh,
               tone: StatusTone.waiting,
               actionLabel: l.actionRefresh,
-              onAction: widget.onRefresh,
+              onAction: _reload,
             );
           }
           if (!order.status.isCollectable) {
@@ -459,7 +470,7 @@ class _BoostCheckoutState extends ConsumerState<_BoostCheckout> {
               icon: copy.icon,
               message: l.boostRefresh,
               actionLabel: l.actionRefresh,
-              onAction: widget.onRefresh,
+              onAction: _reload,
             );
           }
           return Column(

@@ -226,6 +226,7 @@ PaymentResultContent settledPaymentResult({
   required PaymentOrder order,
   required bool justPaid,
   bool requestPublished = false,
+  Money? activeBoost,
 }) {
   final settlement = order.settlement;
   final paidNow = lastPaymentOf(order);
@@ -266,6 +267,9 @@ PaymentResultContent settledPaymentResult({
       amount: paidNow,
       amountLabel: l.paymentSuccessAmountPaid,
       lead: lead,
+      outcome: activeBoost == null
+          ? null
+          : l.boostCurrentActive(activeBoost.format(locale)),
       paidInFull: order.status.isSettled && !hasRemaining,
       lines: [
         if (hasRemaining)
