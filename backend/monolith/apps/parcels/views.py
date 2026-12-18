@@ -561,10 +561,26 @@ def may_read_parcel(user, parcel: ParcelRequest) -> bool:
 
     if not user.is_authenticated:
         return False
-    if user.pk == parcel.sender_id or parcel.matches.filter(traveler_id=user.pk).exists():
+    if user.pk == parcel.sender_id:
+        return True
+    if parcel.status in (
+        ParcelRequest.Status.PENDING_APPROVAL,
+        ParcelRequest.Status.REJECTED,
+    ) or (
+        parcel.requires_approval
+        and parcel.status == ParcelRequest.Status.AWAITING_DEPOSIT
+    ):
+        # A flagged request awaiting a staff decision stays private to its sender.
+        return False
+    if parcel.matches.filter(traveler_id=user.pk).exists():
         return True
     if Deal.objects.filter(delivery_request_id=parcel.pk, traveler_id=user.pk).exists():
         return True
+    if parcel.requires_approval and parcel.status in (
+        ParcelRequest.Status.EXPIRED,
+        ParcelRequest.Status.CANCELLED,
+    ):
+        return False
 
     if parcel.target_traveler_id is not None:
         if parcel.target_traveler_id != user.pk:

@@ -286,16 +286,16 @@ def _helper_changes(admin):
 
 
 def _parcel_approvals(admin=None):
-    return _since(
-        DeliveryRequest.objects.filter(
-            status=DeliveryRequest.Status.PENDING_APPROVAL,
-            requires_approval=True,
-            payment_orders__purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
-            payment_orders__status=PaymentOrder.Status.PAID,
-            payment_orders__paid_at__isnull=False,
-        ),
-        F("payment_orders__paid_at"),
+    queryset = DeliveryRequest.objects.filter(
+        status=DeliveryRequest.Status.PENDING_APPROVAL,
+        requires_approval=True,
+        payment_orders__purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
+        payment_orders__status=PaymentOrder.Status.PAID,
+        payment_orders__paid_at__isnull=False,
     )
+    if admin is not None:
+        queryset = queryset.exclude(sender=admin)
+    return _since(queryset, F("payment_orders__paid_at"))
 
 
 #: The work list, in the order equal items are shown. Each severity rule is the
@@ -399,8 +399,8 @@ QUEUES: tuple[_Queue, ...] = (
         next_step="Open each paid parcel, read its product declaration and deadline, then approve or reject with a reason.",
         route="admin_console:requests",
         query="status=pending_approval",
-        # A paid parcel is waiting to be published: today.
-        severity=Severity(TODAY),
+        # A paid parcel is waiting to be published: always urgent.
+        severity=Severity(URGENT),
         rows=_parcel_approvals,
     ),
     _Queue(

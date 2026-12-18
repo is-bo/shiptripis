@@ -31,7 +31,7 @@
     {% if visibility.action %}
     <div class="st-split-actions"><a class="button{% if visibility.action.name == 'hide' %} st-button-danger{% endif %}" href="{% url 'admin_console:request-visibility' delivery_request.pk visibility.action.name %}">{{ visibility.action.label }}</a></div>
     {% elif delivery_request.sender_id == request.user.pk %}
-    <p class="st-muted">This is your own request; another staff member decides it.</p>
+    <p class="st-muted">This is your own request. Another staff member decides it.</p>
     {% endif %}
   </section>
   {% endif %}
@@ -40,7 +40,7 @@
   <section class="st-card st-decision-card" id="st-request-approval">
     <p class="st-eyebrow">Approval review</p>
     <h2>Paid parcel awaiting approval</h2>
-    <p>Tracking number <span class="st-tracking-number">{{ tracking_number }}</span>. The posting payment is fully paid. Approving publishes the request for matching; rejecting starts a full refund of the posting payment to the sender.</p>
+    <p>{% if tracking_number %}Tracking number <span class="st-tracking-number">{{ tracking_number }}</span>. {% endif %}The posting payment is fully paid. Approving publishes the request for matching. Rejecting starts a full refund of the posting payment to the original payment source.</p>
     <h3>Declared products</h3>
     {% for product in approval.products %}
     <dl class="st-facts">

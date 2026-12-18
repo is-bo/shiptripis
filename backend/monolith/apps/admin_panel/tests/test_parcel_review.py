@@ -8,7 +8,8 @@ the authority for every decision.
 from __future__ import annotations
 
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
+from datetime import timezone as dt_timezone
 
 import pytest
 from django.contrib.messages import get_messages
@@ -30,6 +31,14 @@ from apps.notifications.models import OutboundMessage
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("simulated_stripe")]
+
+#: 08:00 in Algiers: before the daily summary hour, so only urgent mail can go out.
+MORNING = datetime(2026, 12, 14, 7, 0, tzinfo=dt_timezone.utc)
+
+TEST_STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
 
 PRODUCT = {
     "category": "electronics",
@@ -68,6 +77,7 @@ def pending_request(prefix: str):
     return scenario, order
 
 
+@override_settings(STORAGES=TEST_STORAGES)
 def test_worklist_queue_and_list_visibility_by_role():
     scenario, order = pending_request("pr-queue")
     ops = make_staff("pr-queue-ops@example.test", AdminRole.OPS)
@@ -79,7 +89,7 @@ def test_worklist_queue_and_list_visibility_by_role():
     assert item.permission == ("manage_requests",)
     assert item.queue_type is None
     assert item.count == 1
-    assert item.severity == worklist.TODAY
+    assert item.severity == worklist.URGENT
     assert item.oldest_waiting_since == order.paid_at
     assert item.url == reverse("admin_console:requests") + "?status=pending_approval"
     assert worklist.work_item("parcel_approvals", support) is None
@@ -101,6 +111,7 @@ def test_worklist_queue_and_list_visibility_by_role():
     assert support_client.get(listing).status_code == 200
 
 
+@override_settings(STORAGES=TEST_STORAGES)
 def test_request_detail_shows_review_card_and_blocks_expired_approval():
     scenario, _order = pending_request("pr-detail")
     ops = make_staff("pr-detail-ops@example.test", AdminRole.OPS)
@@ -119,6 +130,7 @@ def test_request_detail_shows_review_card_and_blocks_expired_approval():
     assert 'name="reason"' in html
     assert 'value="approve"' in html and 'value="reject"' in html
     assert "full refund" in html.lower()
+    assert "original payment source" in html.lower()
     assert "disabled" not in html.split('value="approve"')[1].split(">")[0]
 
     ParcelRequest.objects.filter(pk=pk).update(
@@ -143,6 +155,7 @@ def test_request_detail_shows_review_card_and_blocks_expired_approval():
     ).exists()
 
 
+@override_settings(STORAGES=TEST_STORAGES)
 def test_own_parcel_is_excluded_even_for_a_superuser():
     scenario, _order = pending_request("pr-own")
     sender = scenario.sender
@@ -154,6 +167,9 @@ def test_own_parcel_is_excluded_even_for_a_superuser():
     tracking_number = scenario.delivery_request.tracking_number
 
     assert worklist.alert_cases(sender)["parcel_approvals"] == []
+    own_item = worklist.work_item("parcel_approvals", sender)
+    assert own_item is not None
+    assert own_item.count == 0
     client = signed_in(sender)
     detail = reverse("admin_console:request-detail", args=(pk,))
     page = client.get(detail)
@@ -180,6 +196,7 @@ def test_own_parcel_is_excluded_even_for_a_superuser():
     ).exists()
 
 
+@override_settings(STORAGES=TEST_STORAGES)
 def test_missing_permissions_are_refused():
     scenario, _order = pending_request("pr-perm")
     support = make_staff("pr-perm-support@example.test", AdminRole.SUPPORT)
@@ -295,6 +312,9 @@ def test_rejection_by_ops_staff_refunds_in_full_and_audits():
     )
     assert response.status_code == 302
     assert response["Location"] == detail
+    [message] = list(get_messages(response.wsgi_request))
+    assert "full refund" in str(message)
+    assert "original payment source" in str(message)
     scenario.delivery_request.refresh_from_db()
     assert scenario.delivery_request.status == ParcelRequest.Status.REJECTED
     refund = PaymentRefund.objects.get(reason=PaymentRefund.Reason.APPROVAL_REJECTED)
@@ -315,7 +335,7 @@ def test_alerts_include_the_paid_queue_and_never_leak_case_details():
     assert cases["parcel_approvals"] == [
         (str(scenario.delivery_request.pk), order.paid_at)
     ]
-    assert staff_alerts.run_due(timezone.now() + timedelta(minutes=1)) == 1
+    assert staff_alerts.run_due(MORNING) == 1
     [message] = list(
         OutboundMessage.objects.filter(kind=OutboundMessage.Kind.STAFF_ALERT)
     )

@@ -193,7 +193,8 @@ def request_approval(request, pk: int):
             request,
             "The request is approved and published to matching."
             if approving
-            else "The request is rejected and the posting payment is refunded in full.",
+            else "The request is rejected and a full refund of the posting payment "
+            "to the original payment source has started.",
         )
     return redirect(back)
 
