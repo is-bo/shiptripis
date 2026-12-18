@@ -74,7 +74,7 @@ BLOCKERS = (
     BLOCKER_PRESERVATION,
 )
 
-_CLOSED_REQUEST_STATUSES = ("completed", "cancelled", "expired")
+_CLOSED_REQUEST_STATUSES = ("completed", "cancelled", "expired", "rejected")
 _OPEN_JOURNEY_STATUSES = ("pending_verification", "active", "in_progress")
 _CLOSED_DEAL_STATUSES = (
     "completed",

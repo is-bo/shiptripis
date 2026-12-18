@@ -23,7 +23,11 @@ from .serializers import validate_ready_window, validate_route_places
 
 
 CANCELLABLE_STATUSES = frozenset(
-    {ParcelRequest.Status.OPEN, ParcelRequest.Status.AWAITING_DEPOSIT}
+    {
+        ParcelRequest.Status.OPEN,
+        ParcelRequest.Status.AWAITING_DEPOSIT,
+        ParcelRequest.Status.PENDING_APPROVAL,
+    }
 )
 #: The app's two size cards, longest side first (T2). They mirror `_SizePreset`
 #: in mobile/lib/features/requests/request_create_screen.dart.
@@ -256,7 +260,10 @@ def update_delivery_request(
     # deal keeps it frozen.
     if delivery.deals.filter(status__in=ACTIVE_DEAL_STATUSES).exists():
         raise ParcelUpdateHasDeal("A request with a Deal cannot be changed.")
-    if parcel.status != ParcelRequest.Status.OPEN:
+    if parcel.status not in (
+        ParcelRequest.Status.OPEN,
+        ParcelRequest.Status.PENDING_APPROVAL,
+    ):
         raise ParcelNotUpdatable(parcel.status)
 
     changed = {
@@ -266,6 +273,17 @@ def update_delivery_request(
     }
     if not changed:
         return ParcelUpdateResult(parcel_id=parcel.pk, withdrawn_proposals=0)
+    if parcel.status == ParcelRequest.Status.PENDING_APPROVAL:
+        # Staff review the route as posted: while awaiting approval only a
+        # later deadline and the ready window may move.
+        if set(changed) - {"deadline_at", "ready_window_start", "ready_window_end"}:
+            raise ParcelNotUpdatable(parcel.status)
+        if (
+            "deadline_at" in changed
+            and delivery.deadline_at is not None
+            and changed["deadline_at"] <= delivery.deadline_at
+        ):
+            raise ParcelNotUpdatable(parcel.status)
 
     old_places = {
         "pickup_place": delivery.pickup_place,

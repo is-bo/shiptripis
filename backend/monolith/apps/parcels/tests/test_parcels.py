@@ -288,7 +288,10 @@ class DeliveryV1CreateTests(APITestCase):
         self, publish
     ):
         from apps.finance.models import PaymentOrder, ScheduledJob
-        from apps.finance.services import _publish_request_after_deposit
+        from apps.finance.tests.factories import (
+            pay_posting_in_full,
+            simulated_stripe_rail,
+        )
 
         alert_jobs = ScheduledJob.objects.filter(
             kind=ScheduledJob.Kind.DISCOVERY_ROUTE_ALERTS
@@ -307,8 +310,8 @@ class DeliveryV1CreateTests(APITestCase):
             delivery_request_id=response.data["id"],
             purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
         )
-        with transaction.atomic():
-            _publish_request_after_deposit(order, at=timezone.now())
+        with simulated_stripe_rail():
+            pay_posting_in_full(order.delivery_request)
         assert ParcelRequest.objects.get(pk=response.data["id"]).status == (
             ParcelRequest.Status.OPEN
         )

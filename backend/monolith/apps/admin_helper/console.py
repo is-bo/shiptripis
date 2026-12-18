@@ -83,12 +83,19 @@ def _key_line(key: AdminHelperKey | None, now: datetime) -> dict | None:
     return {"id": key.pk, "hint": key.hint, "until": _until(key.expires_at, now)}
 
 
-def card(request, *, issued=None) -> dict:
+def card(request, *, issued=None, settings_version=None) -> dict:
     """The overview card's context. ``issued`` is the `IssuedKey` this response
-    shows once, or ``None``."""
+    shows once, or ``None``. ``settings_version`` is the active settings
+    revision when the caller already read it for this request."""
 
     now = timezone.now()
-    policy = current_policy()
+    if settings_version is None:
+        policy = current_policy()
+    else:
+        try:
+            policy = helper_policy.AdminHelperPolicy.from_settings(settings_version)
+        except helper_policy.InvalidAdminHelperPolicy:
+            policy = None
     if policy is None or not policy.enabled:
         return {"enabled": False}
     keys = _live_keys(request.user, now)

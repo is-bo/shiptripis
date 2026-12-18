@@ -210,6 +210,7 @@ CLOSED_PARCELS = (
     ParcelRequest.Status.COMPLETED,
     ParcelRequest.Status.EXPIRED,
     ParcelRequest.Status.CANCELLED,
+    ParcelRequest.Status.REJECTED,
 )
 
 

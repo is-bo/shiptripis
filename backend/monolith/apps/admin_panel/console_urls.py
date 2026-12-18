@@ -24,7 +24,7 @@ from .console_photos import photo_remove
 from .console_problems import deal_no_show, problem_detail, problems
 from .console_chat_reports import chat_report_detail, chat_reports
 from .console_listing_reports import listing_report_detail, listing_reports
-from .console_requests import request_detail, request_visibility
+from .console_requests import request_approval, request_detail, request_visibility
 from .console_reviews import review_detail, reviews
 from .console_payout_reviews import (
     payout_review_detail,
@@ -221,6 +221,12 @@ urlpatterns = [
         "marketplace/requests/<int:pk>/",
         request_detail,
         name="request-detail",
+    ),
+    # Paid parcels awaiting approval. POST only; decide_approval re-checks all rules.
+    path(
+        "marketplace/requests/<int:pk>/approval/",
+        capability_required("manage_requests")(request_approval),
+        name="request-approval",
     ),
     # A2. Hide or show a request, the mirror of the journey pause.
     path(

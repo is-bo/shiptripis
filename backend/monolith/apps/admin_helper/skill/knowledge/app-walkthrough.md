@@ -62,15 +62,15 @@ Home > "Send a parcel" (or Deliveries > Sending section). Four steps: **Route**,
 3. **Timing**: "Available for pickup from" / "Available for pickup until" with quick chips **Today**, **Tomorrow**, **Next 7 days**, **Choose dates**; "Must arrive by" (deadline, must be in the future and not before the window closes; the date picker allows up to 365 days ahead) with chips **Same day**, **Next day**, **Within 3 days**, **Choose**. The chips only fill the fields, which stay editable.
 - Leaving the form keeps what was entered on that phone for the same account ("We kept what you entered last time.", "Start over"); posting clears it. A form opened from a trip starts fresh.
 4. **Review** ("Check this over"): the fixed price (Traveler receives, Wassla fee, Total sender cost; the sender cannot change it); when the size decides the price, a line such as "Counts as 5 kg because of its size (actual weight 2 kg)" and "Larger parcels take more luggage space."; and five required tick boxes: description accurate, item legal, no prohibited goods, declared value accurate, customs responsibility understood ("Confirm all five before you post."). Link "See what can't be sent". Button "Post this request".
-- A request is created with no Boost and unpublished. The sender then goes to "Publish your request" to pay the whole fixed price; the request becomes visible to travelers only after payment is confirmed.
+- A request is created with no Boost and unpublished. The sender then goes to "Publish your request" to pay the whole fixed price; the request becomes visible to travelers only after payment and any required category approval.
 - The price, fee and total come from the server's quote; the app only displays what the server quotes ("Updating the price" while loading).
 <!-- src: mobile/lib/features/requests/request_create_screen.dart -->
 
 ## What is the posting payment and how does the sender pay it?
 - Request status `awaiting_deposit` shows as **Payment needed**; travelers cannot see it until the request is paid.
-- Screen "Publish your request" shows the whole fixed price (Traveler receives, Wassla fee, Total) and the payment methods. There is no deposit preset or custom amount: the sender pays the full total and the request is published. Button to pay and publish.
+- Screen "Publish your request" shows the whole fixed price (Traveler receives, Wassla fee, Total) and the payment methods. There is no deposit preset or custom amount: the sender pays the full total. Where staff approval applies, the sender sees that requirement before payment. Button to pay and publish.
 - Refund: if the sender cancels before accepting an offer, or nobody accepts, the whole amount comes back, Wassla's fee included.
-- After payment: the request is published and the sender looks for a traveler.
+- After payment, a request requiring approval stays private until staff approve it. Rejection starts a full refund including the fee. Once the request opens, the sender can look for a traveler.
 - Request statuses in the app: Payment needed, **Finding a traveler** (`open`), Matched, On the way, Delivered, Completed, Cancelled, Expired.
 - Cancel a request: the request stops being visible to travelers and the posting payment is refunded in full. Not possible once a traveler is matched ("A traveler is already matched with this request, so it can't be cancelled here."); then cancel from the delivery.
 - Nobody accepts by the deadline: the sender is told "No traveler by your deadline. Extend it, or get a full refund." and chooses a new deadline or cancel for a full refund. With no choice after 7 days, the request expires and is refunded in full automatically.

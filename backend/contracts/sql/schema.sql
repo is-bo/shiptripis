@@ -3791,7 +3791,7 @@ CREATE TABLE public.parcels_category (
     icon character varying(64) NOT NULL,
     sort_order integer NOT NULL,
     blocked_destination_countries jsonb NOT NULL,
-    requires_approval boolean NOT NULL,
+    requires_approval boolean,
     parent_id bigint,
     CONSTRAINT parcels_category_key_format CHECK (((key)::text ~ '^[a-z0-9_]+$'::text)),
     CONSTRAINT parcels_category_parent_not_self CHECK (((parent_id IS NULL) OR (NOT ((parent_id = id) AND (parent_id IS NOT NULL)))))
@@ -3912,7 +3912,8 @@ CREATE TABLE public.parcels_request (
     tracking_number character varying(12) NOT NULL,
     client_operation_hash character varying(64) NOT NULL,
     client_operation_key character varying(64) NOT NULL,
-    client_operation_pricing jsonb
+    client_operation_pricing jsonb,
+    requires_approval boolean NOT NULL
 );
 
 

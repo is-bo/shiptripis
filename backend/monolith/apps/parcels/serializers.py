@@ -395,6 +395,7 @@ class ParcelRequestSerializer(serializers.ModelSerializer):
             "description",
             "deadline_at",
             "status",
+            "requires_approval",
             "media",
             "item_photo_media_id",
             "pickup_location",
@@ -436,6 +437,7 @@ class ParcelRequestSerializer(serializers.ModelSerializer):
             data.pop("tracking_number", None)
             data.pop("products", None)
             data.pop("declared_value_eur_cents", None)
+            data.pop("requires_approval", None)
         return data
 
     def get_tracking_number(self, obj: ParcelRequest) -> str:

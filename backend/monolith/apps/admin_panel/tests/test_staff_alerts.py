@@ -33,9 +33,11 @@ from apps.finance.models import (
     ScheduledJob,
     TravelerPayoutMethod,
 )
+from apps.finance.tests.factories import build_scenario, pay_posting_in_full
 from apps.kyc.models import KycSubmission
 from apps.notifications import outbox
 from apps.notifications.models import OutboundMessage
+from apps.parcels.models import ParcelRequest
 from apps.ratings.models import RatingReport
 from apps.trips.models import JourneyLegProof
 
@@ -453,6 +455,14 @@ def test_alert_cases_cover_every_queue_and_keep_distinct_identities(monkeypatch)
     other = make_staff("alerts-other@example.test", "super_admin")
     extra = make_member("extra@example.test")
     now = timezone.now()
+    pending = build_scenario(prefix="alerts-pending", open_request=False)
+    ParcelRequest.objects.filter(pk=pending.delivery_request.pk).update(
+        requires_approval=True
+    )
+    posting_order = pay_posting_in_full(pending.delivery_request)
+    pending.delivery_request.refresh_from_db()
+    posting_order.refresh_from_db()
+    assert pending.delivery_request.status == ParcelRequest.Status.PENDING_APPROVAL
 
     proof = JourneyLegProof.objects.create(
         leg=world.journey.legs.order_by("position").first(),
@@ -611,6 +621,9 @@ def test_alert_cases_cover_every_queue_and_keep_distinct_identities(monkeypatch)
     assert cases["payouts"] == [(str(world.payout.pk), world.payout.eligible_at or world.payout.created_at)]
     assert cases["unresolved_payouts"] == [
         (str(world.payout.pk), operation.last_request_at)
+    ]
+    assert cases["parcel_approvals"] == [
+        (str(pending.delivery_request.pk), posting_order.paid_at)
     ]
     assert cases["jobs"] == [(str(world.job.pk), world.job.completed_at)]
     assert cases["id_checks"] == [

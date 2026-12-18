@@ -824,9 +824,15 @@ def request_ineligibility(delivery_request: DeliveryRequest) -> str | None:
         return None
     if status == ParcelRequest.Status.AWAITING_DEPOSIT:
         return "awaiting_deposit"
+    if status == ParcelRequest.Status.PENDING_APPROVAL:
+        return "pending_approval"
     if status == ParcelRequest.Status.MATCHED:
         return "already_matched"
-    if status in (ParcelRequest.Status.CANCELLED, ParcelRequest.Status.EXPIRED):
+    if status in (
+        ParcelRequest.Status.CANCELLED,
+        ParcelRequest.Status.EXPIRED,
+        ParcelRequest.Status.REJECTED,
+    ):
         return "closed"
     return "in_progress"
 

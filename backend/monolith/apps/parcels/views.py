@@ -489,6 +489,7 @@ class DeliveryV1CreateView(APIView):
                 boost_eur_cents=0,
                 kind=ParcelRequest.Kind.DELIVERY,
                 status=ParcelRequest.Status.AWAITING_DEPOSIT,
+                requires_approval=declaration.requires_approval,
                 pickup_place=pickup_place,
                 delivery_place=delivery_place,
                 pickup_location=pickup_location,
@@ -535,18 +536,20 @@ class DeliveryV1CreateView(APIView):
                 # the sender cannot be charged means the request should not
                 # exist either, and rolling both back is the honest outcome.
                 raise _DepositRefused(exc) from exc
-            redis_bus.publish_after_commit(
-                channels.PARCEL_CREATED,
-                {
-                    "parcel_id": parcel.id,
-                    "kind": parcel.kind,
-                    "sender_id": request.user.id,
-                    "currency": "EUR",
-                    "status": parcel.status,
-                },
-                targets=[request.user.id],
-                actor_id=request.user.id,
-            )
+            if not parcel.requires_approval:
+                # A request awaiting staff approval stays private and unannounced.
+                redis_bus.publish_after_commit(
+                    channels.PARCEL_CREATED,
+                    {
+                        "parcel_id": parcel.id,
+                        "kind": parcel.kind,
+                        "sender_id": request.user.id,
+                        "currency": "EUR",
+                        "status": parcel.status,
+                    },
+                    targets=[request.user.id],
+                    actor_id=request.user.id,
+                )
 
         return _posting_response(
             request, parcel, deposit_order, price_quote.as_dict(), status.HTTP_201_CREATED
@@ -558,10 +561,26 @@ def may_read_parcel(user, parcel: ParcelRequest) -> bool:
 
     if not user.is_authenticated:
         return False
-    if user.pk == parcel.sender_id or parcel.matches.filter(traveler_id=user.pk).exists():
+    if user.pk == parcel.sender_id:
+        return True
+    if parcel.status in (
+        ParcelRequest.Status.PENDING_APPROVAL,
+        ParcelRequest.Status.REJECTED,
+    ) or (
+        parcel.requires_approval
+        and parcel.status == ParcelRequest.Status.AWAITING_DEPOSIT
+    ):
+        # A flagged request awaiting a staff decision stays private to its sender.
+        return False
+    if parcel.matches.filter(traveler_id=user.pk).exists():
         return True
     if Deal.objects.filter(delivery_request_id=parcel.pk, traveler_id=user.pk).exists():
         return True
+    if parcel.requires_approval and parcel.status in (
+        ParcelRequest.Status.EXPIRED,
+        ParcelRequest.Status.CANCELLED,
+    ):
+        return False
 
     if parcel.target_traveler_id is not None:
         if parcel.target_traveler_id != user.pk:

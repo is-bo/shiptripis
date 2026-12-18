@@ -647,6 +647,34 @@ _STATUS_PUSH_COPY: dict[
             "افتح Wassla لمعرفة السبب وإعادة رفع وثيقة هويتك.",
         ),
     },
+    ("parcel.cancelled", "rejected"): {
+        "en": (
+            "Your request was not approved",
+            "A full refund has been started. Open Wassla to see the details.",
+        ),
+        "fr": (
+            "Votre demande n'a pas été approuvée",
+            "Un remboursement complet a été lancé. Ouvrez Wassla pour voir les détails.",
+        ),
+        "ar": (
+            "لم تتم الموافقة على طلبك",
+            "بدأ استرداد المبلغ كاملًا. افتح Wassla لمعرفة التفاصيل.",
+        ),
+    },
+    ("payment.captured", "pending_approval"): {
+        "en": (
+            "Payment received",
+            "Your request is paid and awaiting staff review. Open Wassla to follow it.",
+        ),
+        "fr": (
+            "Paiement reçu",
+            "Votre demande est payée et en attente de l'examen de notre équipe. Ouvrez Wassla pour suivre son état.",
+        ),
+        "ar": (
+            "تم استلام الدفع",
+            "تم دفع طلبك وهو بانتظار مراجعة فريقنا. افتح Wassla لمتابعة حالته.",
+        ),
+    },
 }
 
 _VERIFICATION_CHANNELS = frozenset(
@@ -1093,6 +1121,9 @@ def enqueue_fcm_for_event(
         # A verification decision is worded by its outcome: "ask for more"
         # stores the rejected status but must not read as a rejection (L6A).
         status = str(payload.get("outcome") or status).strip().lower()
+    elif channel == channels.PAYMENT_CAPTURED:
+        # Awaiting-review wording follows the request, not the payment event.
+        status = str(payload.get("request_status", "")).strip().lower()
     localized = _STATUS_PUSH_COPY.get((channel, status), localized)
     if channel == channels.LEG_PROOF_STATUS_CHANGED:
         mode = str(payload.get("mode", "")).strip().upper()

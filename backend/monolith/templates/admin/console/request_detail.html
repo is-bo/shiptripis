@@ -31,8 +31,40 @@
     {% if visibility.action %}
     <div class="st-split-actions"><a class="button{% if visibility.action.name == 'hide' %} st-button-danger{% endif %}" href="{% url 'admin_console:request-visibility' delivery_request.pk visibility.action.name %}">{{ visibility.action.label }}</a></div>
     {% elif delivery_request.sender_id == request.user.pk %}
-    <p class="st-muted">This is your own request; another staff member decides it.</p>
+    <p class="st-muted">This is your own request. Another staff member decides it.</p>
     {% endif %}
+  </section>
+  {% endif %}
+
+  {% if approval %}
+  <section class="st-card st-decision-card" id="st-request-approval">
+    <p class="st-eyebrow">Approval review</p>
+    <h2>Paid parcel awaiting approval</h2>
+    <p>{% if tracking_number %}Tracking number <span class="st-tracking-number">{{ tracking_number }}</span>. {% endif %}The posting payment is fully paid. Approving publishes the request for matching. Rejecting starts a full refund of the posting payment to the original payment source.</p>
+    <h3>Declared products</h3>
+    {% for product in approval.products %}
+    <dl class="st-facts">
+      <div><dt>Category</dt><dd>{{ product.category }}</dd></div>
+      {% if product.subcategory %}<div><dt>Subcategory</dt><dd>{{ product.subcategory }}</dd></div>{% endif %}
+      <div><dt>Quantity</dt><dd>{{ product.quantity|default:"—" }}</dd></div>
+      <div><dt>Declared weight</dt><dd>{% if product.total_weight_kg %}{{ product.total_weight_kg }} kg{% else %}—{% endif %}</dd></div>
+      <div><dt>Declared value</dt><dd>{% if product.total_value_eur_cents is not None %}{{ product.total_value_eur_cents|eur }}{% else %}—{% endif %}</dd></div>
+    </dl>
+    {% empty %}
+    <p class="st-muted">No product declaration is stored on this request.</p>
+    {% endfor %}
+    {% if approval.expired %}
+    <p><strong>Deadline passed.</strong> Approval is blocked until the sender extends the deadline. Rejecting still starts a full refund.</p>
+    {% endif %}
+    <form method="post" action="{{ approval.action }}" class="st-form">{% csrf_token %}
+      <p>{{ approval.form.reason.label_tag }} {{ approval.form.reason }}</p>
+      <p class="st-muted">{{ approval.form.reason.help_text }}</p>
+      <div class="st-split-actions">
+        <button type="submit" name="decision" value="reject" class="st-button-danger">Reject and start full refund</button>
+        <span class="st-spacer"></span>
+        <button type="submit" name="decision" value="approve"{% if approval.expired %} disabled{% endif %}>Approve request</button>
+      </div>
+    </form>
   </section>
   {% endif %}
 

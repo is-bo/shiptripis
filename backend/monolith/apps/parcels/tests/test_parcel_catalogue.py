@@ -26,6 +26,7 @@ from apps.parcels.catalogue import (
     ParcelCategoryListView,
     category_labels,
     category_tree,
+    effective_approval,
 )
 from apps.parcels.models import DeliveryRequest, ParcelCategory, ParcelRequest
 
@@ -80,7 +81,15 @@ SEED = {
     "medicine": ("Medicine", "Médicaments", "أدوية", "medication"),
     "other": ("Other", "Autre", "أخرى", "category"),
 }
-PUBLIC_NODE_KEYS = {"key", "labels", "icon", "sort_order", "warning_code", "children"}
+PUBLIC_NODE_KEYS = {
+    "key",
+    "labels",
+    "icon",
+    "sort_order",
+    "warning_code",
+    "requires_approval",
+    "children",
+}
 
 
 def _custom_category(key: str, *, sort_order: int = 0, **overrides) -> ParcelCategory:
@@ -125,9 +134,15 @@ class ParcelCategorySeedTests(TestCase):
             )
             self.assertTrue(any("؀" <= char <= "ۿ" for char in row.label_ar))
             self.assertEqual(
-                (row.active, row.requires_approval, row.blocked_destination_countries),
-                (True, False, []),
+                (row.active, row.blocked_destination_countries), (True, [])
             )
+            if row.parent_id is None:
+                self.assertIs(row.requires_approval, False)
+                self.assertIs(effective_approval(row), False)
+            else:
+                root = next(r for r in rows if r.pk == row.parent_id)
+                self.assertIsNone(row.requires_approval)
+                self.assertIs(effective_approval(root, row), False)
         self.assertEqual(len({row.icon for row in rows}), len(rows))
         self.assertFalse(
             ParcelCategory.objects.filter(key="small_box").exists()
@@ -381,7 +396,8 @@ class ParcelCategoryEndpointTests(TestCase):
                 node["labels"], {"en": label_en, "fr": label_fr, "ar": label_ar}
             )
             self.assertEqual(
-                (node["icon"], node["warning_code"]), (icon, WARNING_CODES.get(key))
+                (node["icon"], node["warning_code"], node["requires_approval"]),
+                (icon, WARNING_CODES.get(key), False),
             )
             self.assertEqual(
                 [child["key"] for child in node["children"]], CHILDREN.get(key, [])
@@ -488,7 +504,6 @@ class ParcelCategoryEndpointTests(TestCase):
         self.assertEqual(response.status_code, 200)
         body = response.content.decode()
         for forbidden in (
-            "requires_approval",
             "blocked_destination_countries",
             "blocked",
             '"DZ"',
@@ -498,7 +513,36 @@ class ParcelCategoryEndpointTests(TestCase):
             '"id"',
         ):
             self.assertNotIn(forbidden, body)
-        self.assertEqual(set(_nodes(response.json())["restricted"]), PUBLIC_NODE_KEYS)
+        nodes = _nodes(response.json())
+        self.assertEqual(set(nodes["restricted"]), PUBLIC_NODE_KEYS)
+        self.assertIs(nodes["restricted"]["requires_approval"], True)
+        self.assertIs(nodes["documents"]["requires_approval"], False)
+
+    def test_public_nodes_expose_tri_state_inheritance_and_overrides(self):
+        root = _custom_category(
+            "restricted_root", sort_order=20, requires_approval=True
+        )
+        _custom_category("inherited_on", parent=root)
+        _custom_category("overridden_off", parent=root, requires_approval=False)
+        plain = _custom_category("plain_root", sort_order=21)
+        _custom_category("inherited_off", parent=plain)
+        _custom_category("overridden_on", parent=plain, requires_approval=True)
+        nodes = _nodes(self._get().json())
+        self.assertIs(nodes["restricted_root"]["requires_approval"], True)
+        self.assertIs(nodes["inherited_on"]["requires_approval"], True)
+        self.assertIs(nodes["overridden_off"]["requires_approval"], False)
+        self.assertIs(nodes["plain_root"]["requires_approval"], False)
+        self.assertIs(nodes["inherited_off"]["requires_approval"], False)
+        self.assertIs(nodes["overridden_on"]["requires_approval"], True)
+        stored = {
+            row.key: row.requires_approval for row in ParcelCategory.objects.all()
+        }
+        self.assertIs(stored["restricted_root"], True)
+        self.assertIsNone(stored["inherited_on"])
+        self.assertIs(stored["overridden_off"], False)
+        self.assertIs(stored["plain_root"], False)
+        self.assertIsNone(stored["inherited_off"])
+        self.assertIs(stored["overridden_on"], True)
 
     def test_guest_and_member_public_read_throttles(self):
         view = ParcelCategoryListView

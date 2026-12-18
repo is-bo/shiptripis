@@ -470,6 +470,7 @@ Items are shown only if the staff member can open the page the item links to. Ra
 | Reported reviews | Reviews with an open report | Today; Urgent after 72 hours |
 | Reported chat messages | Messages with an open report | Today, then Urgent after 24 hours |
 | Reported listings | Profiles, trips or requests with an open report | Today, then Urgent after 24 hours |
+| Paid parcels awaiting approval | Fully paid requests requiring a category review, excluding your own requests | Always Urgent |
 | Account deletion requests | Open requests for account deletion | Today, then Urgent after 24 hours |
 | Payout methods awaiting approval | DZD payout methods waiting for review | Today; Urgent after 48 hours |
 | Payout identity checks assigned to you | Open checks assigned to this person | Today; Urgent after 48 hours |
@@ -483,7 +484,12 @@ Items are shown only if the staff member can open the page the item links to. Ra
 | Provider configuration warnings | Providers shown in red (enabled without valid configuration) | Always Urgent |
 The Overview also shows provider status (for those with view_provider_health), the 6 latest audit rows (view_audit_log) and the AI helper card.
 
-## How can I get an email as soon as an ID or ticket needs review?
+## How do I review a paid parcel?
+Open **Paid parcels awaiting approval** on Overview. Ops or Super Admin staff with `manage_requests` can review another member's request. Check the declared products, quantity, weight, value and deadline on the request page. Enter an internal reason before approving or rejecting the whole parcel. Only staff can make this decision. The helper cannot submit it. Work emails contain queue counts and waiting times only.
+
+Approval publishes the request once. A missed deadline blocks approval until the sender extends it. Rejection starts a full refund to the original payment source, including the fee. Check refund progress in Finance. Dinar refunds require manual settlement. Neither the internal reason nor the reviewer's name goes to the sender.
+
+## How can I get an email as soon as an ID, ticket or paid parcel needs review?
 On Overview, under Work emails, choose **New work immediately, and a daily summary**. This is the default for Super Admins. The worker checks all queues you can open on each pass, normally every 30 seconds. The Urgent thresholds above still apply to the dashboard and to the two Urgent email options. The daily summary covers work still waiting at 09:00 Algeria time. Choose Off to stop work emails.
 
 ## How does search and filtering work in the console lists?
@@ -653,14 +659,14 @@ Home > "Send a parcel" (or Deliveries > Sending section). Four steps: **Route**,
 3. **Timing**: "Available for pickup from" / "Available for pickup until" with quick chips **Today**, **Tomorrow**, **Next 7 days**, **Choose dates**; "Must arrive by" (deadline, must be in the future and not before the window closes; the date picker allows up to 365 days ahead) with chips **Same day**, **Next day**, **Within 3 days**, **Choose**. The chips only fill the fields, which stay editable.
 - Leaving the form keeps what was entered on that phone for the same account ("We kept what you entered last time.", "Start over"); posting clears it. A form opened from a trip starts fresh.
 4. **Review** ("Check this over"): the fixed price (Traveler receives, Wassla fee, Total sender cost; the sender cannot change it); when the size decides the price, a line such as "Counts as 5 kg because of its size (actual weight 2 kg)" and "Larger parcels take more luggage space."; and five required tick boxes: description accurate, item legal, no prohibited goods, declared value accurate, customs responsibility understood ("Confirm all five before you post."). Link "See what can't be sent". Button "Post this request".
-- A request is created with no Boost and unpublished. The sender then goes to "Publish your request" to pay the whole fixed price; the request becomes visible to travelers only after payment is confirmed.
+- A request is created with no Boost and unpublished. The sender then goes to "Publish your request" to pay the whole fixed price; the request becomes visible to travelers only after payment and any required category approval.
 - The price, fee and total come from the server's quote; the app only displays what the server quotes ("Updating the price" while loading).
 
 ## What is the posting payment and how does the sender pay it?
 - Request status `awaiting_deposit` shows as **Payment needed**; travelers cannot see it until the request is paid.
-- Screen "Publish your request" shows the whole fixed price (Traveler receives, Wassla fee, Total) and the payment methods. There is no deposit preset or custom amount: the sender pays the full total and the request is published. Button to pay and publish.
+- Screen "Publish your request" shows the whole fixed price (Traveler receives, Wassla fee, Total) and the payment methods. There is no deposit preset or custom amount: the sender pays the full total. Where staff approval applies, the sender sees that requirement before payment. Button to pay and publish.
 - Refund: if the sender cancels before accepting an offer, or nobody accepts, the whole amount comes back, Wassla's fee included.
-- After payment: the request is published and the sender looks for a traveler.
+- After payment, a request requiring approval stays private until staff approve it. Rejection starts a full refund including the fee. Once the request opens, the sender can look for a traveler.
 - Request statuses in the app: Payment needed, **Finding a traveler** (`open`), Matched, On the way, Delivered, Completed, Cancelled, Expired.
 - Cancel a request: the request stops being visible to travelers and the posting payment is refunded in full. Not possible once a traveler is matched ("A traveler is already matched with this request, so it can't be cancelled here."); then cancel from the delivery.
 - Nobody accepts by the deadline: the sender is told "No traveler by your deadline. Extend it, or get a full refund." and chooses a new deadline or cancel for a full refund. With no choice after 7 days, the request expires and is refunded in full automatically.
@@ -897,7 +903,7 @@ Short answer: sender posts and pays the fixed price in full, asks a traveler, th
  SENDER                    WASSLA                       TRAVELER
  ------                    ------                       --------
  post request  ---------> request awaiting_deposit
- pay posting payment ----> request open  <----- publishes journey
+ pay + any required review -> request open  <----- publishes journey
                                               (needs ID + ticket ok)
  ask traveler at fixed price -> match + offer pending
                           (fee in the fixed price) <--- accept / decline
@@ -916,7 +922,7 @@ Short answer: sender posts and pays the fixed price in full, asks a traveler, th
 ```
 ```mermaid
 flowchart TD
-    A["Traveler publishes journey: ID and ticket approved"] --> B["Sender posts request: awaiting_deposit, pays fixed price, then open"]
+    A["Traveler publishes journey: ID and ticket approved"] --> B["Sender posts request: awaiting_deposit, pays fixed price, staff approve if required, then open"]
     B --> C["Sender asks at fixed price, traveler accepts: deal funded from posting payment and paid Boosts"]
     C --> D["Recipient set: pickup_ready"]
     D --> E["Pickup code: picked_up then in_transit"]
@@ -924,7 +930,7 @@ flowchart TD
     F --> G["Traveler enters code: delivery_confirmed"]
     G --> H["protection_window 48 h"] --> I["completed: payout eligible then paid"]
 ```
-Request status path: `awaiting_deposit`, `open`, `matched`, `in_transit`, `delivered`, `completed` (side exits `cancelled`, `expired`). Acceptance credits the posting payment and paid Boosts. A shortfall may leave the deal in `payment_required`.
+Request status path: `awaiting_deposit`, `pending_approval` if required (rejection ends in `rejected` and triggers a full refund), `open`, `matched`, `in_transit`, `delivered`, `completed` (side exits `cancelled`, `expired`). Acceptance credits the posting payment and paid Boosts. A shortfall may leave the deal in `payment_required`.
 ## What is the deal status machine?
 Every status change happens in one place on the server (never in the app). Each change is idempotent: a replayed webhook or a double click does nothing the second time. Deadlines come from values frozen on the deal at funding, so later Settings changes do not affect a running deal.
 ```
@@ -986,7 +992,7 @@ Short answer: the sender pays the fixed reward plus Wassla's fee (25% seeded, ro
 ```
  SENDER pays fixed price 25.00 EUR before publishing (reward 20.00 + fee 5.00)
    |  posting payment order -> attempt -> Stripe (EUR) or Chargily (DZD shown)
-   |  provider webhook confirms --> request published, price frozen,
+   |  provider confirms --> staff approve if required --> request published, price frozen,
    |                                ledger "customer payment"
    v
  TRAVELER accepts (the sender asked first)
@@ -1214,7 +1220,7 @@ Related files: pricing.md, money.md, problems-and-disputes.md, trips-and-matchin
 Words used here: the sender posts a parcel request. The traveler carries it on a journey. A "deal" is created when a proposal is accepted. The recipient is the person who receives the parcel; they need no account.
 
 ## What are the steps of a delivery, start to finish?
-1. Sender posts a parcel request. The server fixes the price; the request stays `awaiting_deposit` (shown "Payment needed") until the sender pays the whole amount, then becomes `open`.
+1. Sender posts a parcel request. The server fixes the price; the request stays `awaiting_deposit` (shown "Payment needed") until full payment. A request needing approval also waits for staff before it opens.
 2. Sender asks a traveler to carry the parcel at that fixed price (the sender always proposes first). The traveler accepts or declines; there is no counter-offer, and a decline closes that parcel for that trip.
 3. Acceptance credits the posting payment and confirmed Boosts, normally funding the deal straight away.
 4. The deal is `funded`. Exact addresses are revealed to the traveler. Sender gets a pickup code.
@@ -1241,7 +1247,7 @@ Size and other options:
 - Description (max 2000, optional), handling notes (max 2000), fragile flag.
 - Preferred pickup/drop-off point (a saved location of the sender, inside the chosen place).
 - Boost: added only after publishing, never in the create call (see pricing.md).
-- Target traveler: makes the request private to one traveler (a sender cannot target themselves). A targeted request stays private to its sender and target. Parcel details and photos share one rule. The sender and travelers with a negotiation or deal keep access, including after closure. Other members need a visible listing or a request addressed to them. A block in either direction or a staff hide prevents that access ("This request is not available.").
+- Target traveler: makes the request private to one traveler (a sender cannot target themselves). A targeted request stays private to its sender and target. The target cannot view a request or its photo while it awaits staff approval or after a rejection. Parcel details and photos share one rule. The sender and travelers with a negotiation or deal keep access, including after closure. Other members need a visible listing or a request addressed to them. A block in either direction or a staff hide prevents that access ("This request is not available.").
 - Posting payment: the whole fixed price is paid before the request is published. There is no deposit amount for the sender to choose.
 Not allowed: extra unknown fields ("This field is not accepted by the V1 delivery contract.").
 
@@ -1257,6 +1263,8 @@ The server fixes one price and the sender cannot change it. The traveler's rewar
 | Status | Meaning |
 |---|---|
 | `awaiting_deposit` | Created and waiting for the full posting payment (shown "Payment needed"). Not visible to travelers, cannot be proposed on. |
+| `pending_approval` | Paid in full and private while staff review it. No matching or Boost. |
+| `rejected` | Staff declined publication. A full refund including the fee starts automatically. |
 | `open` | Published. Travelers can see it and the sender can propose. |
 | `matched` | Accepted and awaiting pickup. A shortfall can still leave a balance to pay. |
 | `in_transit` | Parcel picked up. |
@@ -1269,21 +1277,21 @@ The status shown is worked out from the latest deal: no deal = the request's own
 ## How does the posting payment work?
 Every request is paid in full before it is published. There is no deposit and no deposit setting: no percentage, floor, ceiling, chosen amount or payment timing mode on the console.
 - Creating a request always starts it at `awaiting_deposit` (shown "Payment needed") with one posting payment order for the whole fixed total (traveler reward + Wassla fee). The purpose and status keep the names `posting_deposit` and `awaiting_deposit`, shown in the console as "Posting payment" and "Payment needed".
-- Paying it publishes the request (`open`). The provider's confirmation does that on the server; the app never decides it itself. The sender cannot choose another amount.
+- The server waits for confirmed payment. If any selected product requires approval, the whole parcel waits privately for staff. Otherwise it opens immediately. A subcategory inherits its category’s rule unless explicitly set to on or off. The sender cannot choose another amount.
 - A paid Boost and its commission are credited with the posting payment at acceptance. The sender pays only for increases before acceptance.
 - A traveler can carry the parcel only if they can be paid in the currency the sender paid in (`payment_currency_not_accepted` otherwise).
 - If the sender cancels before acceptance, or nobody accepts by the deadline and the sender cancels (or chooses nothing for 7 days), the posting payment is refunded in full, Wassla's fee included. A card refund is automatic; a Chargily refund waits in the staff refund queue. See money.md and pricing.md.
 
 ## When does a request expire?
 A request is listed to travelers only while its deadline is in the future, it is `open`, has no active deal and is not targeted at one traveler. A request whose ready window has passed stays listed until the deadline, because its sender can still change the dates (see "Can the sender change a parcel request?").
-- At the deadline of an open request with no deal, the "Deadline check and refund" background job (`deposit_expiry_refund`) tells the sender once per deadline: "No traveler by your deadline. Extend it, or get a full refund." (`parcel_deadline_passed`, with `auto_refund_at`). The request stays the sender's to decide for 7 days (`EXPIRED_REQUEST_CHOICE_WINDOW`, fixed in code). Travelers cannot match it in the meantime because its deadline has passed.
-- Extend: the sender sets a new deadline (and pickup window if needed) through the usual parcel update. The request is open again at the same paid price; pending proposals made on the old dates are withdrawn and the deadline check moves to the new deadline.
+- At the deadline of an open or pending approval request with no deal, the "Deadline check and refund" background job (`deposit_expiry_refund`) tells the sender once per deadline: "No traveler by your deadline. Extend it, or get a full refund." (`parcel_deadline_passed`, with `auto_refund_at`). The request stays the sender's to decide for 7 days (`EXPIRED_REQUEST_CHOICE_WINDOW`, fixed in code). Travelers cannot match it in the meantime because its deadline has passed.
+- Extend: the sender sets a new deadline (and pickup window if needed) through the usual parcel update. An open request keeps the same paid price. A request awaiting approval stays private at the same price. Pending proposals made on the old dates are withdrawn and the deadline check moves to the new deadline.
 - Full refund: the sender cancels; the posting payment is refunded in full, fee included (the usual cancel path: card refunds automatic, dinar refunds in the staff queue).
 - After 7 days without a choice, the job marks the request `expired`, closes any pending Boost and refunds all remaining posting and Boost payments including fees (reason `deposit_expiry`, shown "Request expired unmatched").
 - A request that found a traveler is not expired; its posting payment is credited, not refunded. The deal carries the posting price exactly, so nothing is left over today.
 
 ## Can the sender cancel a parcel request?
-- Only the sender, only while `open` or `awaiting_deposit`, and only if the request has no live deal (an unpaid deal that expired or was cancelled does not block it: its posting payment credit was handed back, so the posting payment is refunded in full).
+- Only the sender, only while `open`, `pending_approval` or `awaiting_deposit`, and only if the request has no live deal (an unpaid deal that expired or was cancelled does not block it: its posting payment credit was handed back, so the posting payment is refunded in full).
 - The sender can cancel an unmatched request for a full refund, including after a missed deadline. The server withdraws pending proposals, closes unpaid checkouts and returns all remaining posting and Boost payments with fees.
 - Errors: "Only the sender can cancel." (403); "A request with a Deal must use the Deal cancellation workflow." (409); "Cannot cancel a parcel in status '<status>'." (409).
 
@@ -1716,7 +1724,7 @@ Order statuses: `pending`, `partially_paid`, `paid`, `refund_pending`, `partiall
 
 ## What is the posting payment and how much is it?
 - Every request for delivery has one posting payment for the whole fixed price: the traveler's fixed reward plus Wassla's fee. There is no deposit, no percentage, floor, ceiling or chosen amount, and no payment timing setting.
-- Creating a request always starts it at `awaiting_deposit` (shown "Payment needed") with one payment order whose purpose is still stored as `posting_deposit` (shown "Posting payment" in the console). The sender pays the full amount; only the provider's confirmation publishes the request (`open`). The sender cannot choose another amount.
+- Creating a request always starts it at `awaiting_deposit` (shown "Payment needed") with one payment order whose purpose is still stored as `posting_deposit` (shown "Posting payment" in the console). The sender pays the full amount. Provider confirmation opens an unrestricted request. A flagged parcel stays private in `pending_approval`. Staff approval publishes it and rejection returns the full amount including fees to the original payment source (`approval_rejected`). The sender cannot choose another amount.
 - The server computes the fixed price for the parcel's route, weight, size and dates and freezes it on the posting order (`terms_snapshot["posting_price"]`) when the order is created. A later settings change, a deadline change or a Boost never recomputes it.
 - Acceptance credits the available posting payment and all paid Boosts once. The posting payment is reduced for any earlier staff refunds, including those in progress. A credited DZD payment fixes the balance and payout rate.
 - If the sender cancels before acceptance, or the request is unmatched and refunded, all remaining posting and Boost payments come back, fees included (a card refund is automatic; a Chargily refund waits in the manual refund queue). When the deadline passes unmatched, the sender is notified and has 7 days to choose a new deadline or cancel for a full refund; with no choice the "Deadline check and refund" job (`deposit_expiry_refund`) expires the request and refunds it in full (refund reason `deposit_expiry`, shown "Request expired unmatched").
@@ -1948,7 +1956,7 @@ A worked example. Sender in Paris wants a parcel carried to Algiers. A traveler 
 
 1. Traveler publishes a journey (legs, dates, optional stops). Publishing needs an approved identity check (KYC) and an approved ticket for every flight and ferry leg, so staff review those first (Verification pages). A published journey goes straight from `draft` to `active`.
 2. Sender posts a delivery request. The server fixes one price: a traveler reward (say 16.50 EUR) plus Wassla's commission on top (25%, 2,500 bps, rounded up to a cent = 4.13 EUR), sender total 20.63 EUR. The sender sees price, fee and total before posting and cannot change them. The request starts `awaiting_deposit` ("Payment needed") and is not visible until the whole amount is paid.
-3. Sender pays the full posting payment by Stripe (EUR) or Chargily (DZD shown, converted from EUR at a frozen rate). When the provider confirms it, the request becomes `open` and is published. The price is frozen on that payment.
+3. Sender pays the full posting payment by Stripe (EUR) or Chargily (DZD shown, converted from EUR at a frozen rate). The request becomes `open` after provider confirmation and any required staff approval. The price is frozen on that payment.
 4. Match and offer. Sender asks a traveler to carry the parcel at the fixed price. Offers wait for an answer for 6 hours by default (or until pickup time if sooner). The traveler accepts or declines; there is no counter-offer, and a decline closes that parcel for that trip.
 5. Acceptance freezes the reward, fees, Boost and rates. The posting payment and paid Boosts normally fund the deal at once. Exact locations unlock at funding.
 6. Recipient details are set; deal becomes `pickup_ready`. Pickup cannot be confirmed before that. Sender gives the parcel to the traveler, who confirms pickup with the pickup code: `picked_up`, then at once `in_transit`. The delivery code is created `buffered`.
@@ -2129,7 +2137,7 @@ Server-side, per parcel and route. At posting no journey exists yet, so the dist
 ## What price does the sender see when posting a request, and what is enforced?
 - Before posting, the app asks the server for a quote (`POST /api/parcels/pricing-quote` with the route, category, weight, size, `ready_window_end` and `deadline_at`). The answer is the fixed price: the traveler reward, Wassla fee and sender total (`economics`), the commission rate, the weights and the pricing version. The app does no arithmetic itself.
 - The sender sees the price, fee and total before posting and cannot change them. There is no chosen reward, minimum band or recommendation to edit, and no reward or boost is accepted with the create call.
-- Creating a request always starts it unpublished (`awaiting_deposit`, shown "Payment needed") with one posting payment order for the whole total. Paying it publishes the request.
+- Creating a request always starts it unpublished (`awaiting_deposit`, shown "Payment needed") with one posting payment order for the whole total. It opens after payment and any required category approval.
 - The price is frozen on the posting payment order (`terms_snapshot["posting_price"]`) when the order is created and is never recomputed: a later settings change, a deadline change or a Boost never changes it.
 - Every offer for the request carries exactly the frozen numbers (reward, commission rate, fee, total), recomputed from the posting order's own settings version and checked equal to the amount paid. There is no matched-route minimum: the traveler accepts the fixed reward or declines.
 - At posting time no journey exists yet, so the estimate uses the straight-line distance between the pickup and delivery places and no detour. If a place has no coordinates the distance counts as 0, so the minimum falls to the lowest distance band (or the 7.00 EUR floor).
@@ -2174,7 +2182,7 @@ Server-side, per parcel and route. At posting no journey exists yet, so the dist
 
 ## How does the posting payment work?
 - Every request is paid in full before it is published. There is no deposit and no deposit setting: no percentage, floor, ceiling, chosen amount or timing mode on the console.
-- Creating a request starts it at `awaiting_deposit` (shown "Payment needed") with one posting payment order (`posting_deposit`, shown "Posting payment") for the whole fixed total (traveler reward + Wassla fee). The sender pays it and the request becomes `open` only when the provider confirms the money; the app never decides that itself.
+- Creating a request starts it at `awaiting_deposit` (shown "Payment needed") with one posting payment order (`posting_deposit`, shown "Posting payment") for the whole fixed total (traveler reward + Wassla fee). The sender pays it and the request becomes `open` after provider confirmation and any required staff approval.
 - The price is computed by the server for the parcel's route, weight, size and dates and frozen on the order. The sender cannot choose another amount. A later settings change, deadline change or Boost never changes it.
 - The deal receives credit for all paid Boosts and the available posting payment after any earlier refunds. A shortfall can leave a balance due.
 - If the sender cancels before acceptance, or the request is unmatched and refunded, the posting payment comes back in full, Wassla's fee included.

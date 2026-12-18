@@ -119,6 +119,7 @@ Items are shown only if the staff member can open the page the item links to. Ra
 | Reported reviews | Reviews with an open report | Today; Urgent after 72 hours |
 | Reported chat messages | Messages with an open report | Today, then Urgent after 24 hours |
 | Reported listings | Profiles, trips or requests with an open report | Today, then Urgent after 24 hours |
+| Paid parcels awaiting approval | Fully paid requests requiring a category review, excluding your own requests | Always Urgent |
 | Account deletion requests | Open requests for account deletion | Today, then Urgent after 24 hours |
 | Payout methods awaiting approval | DZD payout methods waiting for review | Today; Urgent after 48 hours |
 | Payout identity checks assigned to you | Open checks assigned to this person | Today; Urgent after 48 hours |
@@ -133,7 +134,13 @@ Items are shown only if the staff member can open the page the item links to. Ra
 The Overview also shows provider status (for those with view_provider_health), the 6 latest audit rows (view_audit_log) and the AI helper card.
 <!-- src: backend/monolith/apps/admin_panel/worklist.py -->
 
-## How can I get an email as soon as an ID or ticket needs review?
+## How do I review a paid parcel?
+Open **Paid parcels awaiting approval** on Overview. Ops or Super Admin staff with `manage_requests` can review another member's request. Check the declared products, quantity, weight, value and deadline on the request page. Enter an internal reason before approving or rejecting the whole parcel. Only staff can make this decision. The helper cannot submit it. Work emails contain queue counts and waiting times only.
+
+Approval publishes the request once. A missed deadline blocks approval until the sender extends it. Rejection starts a full refund to the original payment source, including the fee. Check refund progress in Finance. Dinar refunds require manual settlement. Neither the internal reason nor the reviewer's name goes to the sender.
+<!-- src: backend/monolith/apps/parcels/approval.py, apps/admin_panel/console_requests.py, apps/admin_panel/worklist.py -->
+
+## How can I get an email as soon as an ID, ticket or paid parcel needs review?
 On Overview, under Work emails, choose **New work immediately, and a daily summary**. This is the default for Super Admins. The worker checks all queues you can open on each pass, normally every 30 seconds. The Urgent thresholds above still apply to the dashboard and to the two Urgent email options. The daily summary covers work still waiting at 09:00 Algeria time. Choose Off to stop work emails.
 <!-- src: backend/monolith/apps/admin_panel/staff_alerts.py, backend/monolith/templates/admin/console/overview.html -->
 

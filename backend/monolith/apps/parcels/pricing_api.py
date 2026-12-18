@@ -35,6 +35,7 @@ from apps.matching.posting_pricing import draft_request, quote_posting_price
 from apps.matching.pricing import PricingError
 from apps.matching.request_economics import saved_request_terms
 
+from .approval import selected_flag
 from .models import DeliveryRequest
 from .products import ProductsField, declare_products
 
@@ -189,6 +190,7 @@ class PricingQuoteDraftView(APIView):
             payload = quote_posting_price(delivery_request=draft).as_dict()
         except PRICING_FAILURES as exc:
             return _pricing_error_response(exc)
+        payload["requires_approval"] = serializer.declaration.requires_approval
         return Response(payload)
 
 
@@ -239,6 +241,11 @@ class RequestPricingView(APIView):
         payload["payment"] = _payment_block(order, delivery_request)
         payload["delivery_request_id"] = delivery_request.pk
         payload["request_status"] = delivery_request.status
+        payload["requires_approval"] = (
+            selected_flag(delivery_request)
+            if delivery_request.status == DeliveryRequest.Status.AWAITING_DEPOSIT
+            else delivery_request.requires_approval
+        )
         payload["deadline_passed"] = deadline_passed
         payload["auto_refund_at"] = (
             _auto_refund_at(delivery_request) if deadline_passed else None
@@ -263,7 +270,10 @@ def _payment_block(order: PaymentOrder | None, delivery_request: DeliveryRequest
         total=Sum("amount_eur_cents")
     )["total"] or 0
     refundable = {}
-    if delivery_request.status == delivery_request.Status.OPEN:
+    if delivery_request.status in (
+        delivery_request.Status.OPEN,
+        delivery_request.Status.PENDING_APPROVAL,
+    ):
         totals = captures.values("payment_currency").order_by().annotate(
             cents=Sum("amount_eur_cents"), minor=Sum("provider_amount_minor")
         )
@@ -289,12 +299,13 @@ def _payment_block(order: PaymentOrder | None, delivery_request: DeliveryRequest
 
 
 def _deadline_passed(delivery_request: DeliveryRequest) -> bool:
-    """An open request nobody took by its deadline: the sender's choice is due."""
+    """An open or awaiting-approval request past its deadline: choice is due."""
 
     from django.utils import timezone
 
     return (
-        delivery_request.status == DeliveryRequest.Status.OPEN
+        delivery_request.status
+        in (DeliveryRequest.Status.OPEN, DeliveryRequest.Status.PENDING_APPROVAL)
         and delivery_request.deadline_at is not None
         and delivery_request.deadline_at <= timezone.now()
     )
@@ -313,10 +324,15 @@ def _permitted_actions(delivery_request: DeliveryRequest, *, deadline_passed: bo
 
     from apps.boosts.services import PRE_COMMITMENT_STATUSES
 
-    is_open = delivery_request.status == delivery_request.Status.OPEN
+    status = delivery_request.status
     return {
-        "can_pay": delivery_request.status == delivery_request.Status.AWAITING_DEPOSIT,
-        "can_edit_boost": is_open and not deadline_passed,
+        "can_pay": status == DeliveryRequest.Status.AWAITING_DEPOSIT,
+        "can_edit_boost": (
+            status == DeliveryRequest.Status.OPEN and not deadline_passed
+        ),
         "can_extend_deadline": deadline_passed,
-        "can_cancel": delivery_request.status in PRE_COMMITMENT_STATUSES,
+        "can_cancel": (
+            status in PRE_COMMITMENT_STATUSES
+            or status == DeliveryRequest.Status.PENDING_APPROVAL
+        ),
     }

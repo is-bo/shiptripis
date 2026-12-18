@@ -2,21 +2,35 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
+import pytest
+from django.core.exceptions import ValidationError
 from django.db import connection, transaction
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
+from apps.admin_helper.tests.world import make_staff
+from apps.admin_panel.permissions import AdminRole
+from apps.core import channels
 from apps.core.business_settings import get_active_business_settings
-from apps.finance.models import PaymentOrder
+from apps.finance.models import PaymentOrder, PaymentRefund
+from apps.finance.tests.factories import pay_posting_in_full
 from apps.matching.policy import Phase2Policy
+from apps.parcels.approval import decide_approval
 from apps.parcels.catalogue import category_tree
-from apps.parcels.models import DeliveryRequest, ParcelCategory, ParcelMedia
+from apps.parcels.models import (
+    DeliveryRequest,
+    ParcelCategory,
+    ParcelMedia,
+    ParcelRequest,
+)
 from apps.parcels.products import validate_product_facts
 from apps.parcels.services import effective_weight_kg as real_effective_weight_kg
 
@@ -25,6 +39,12 @@ from .test_fp_posting import CREATE_URL, _PostingFixtures
 DIMENSIONS = {"length_cm": "30.00", "width_cm": "20.00", "height_cm": "15.00"}
 
 
+def _pricing_without_approval(payload: dict) -> dict:
+    """The price fields the create response's pricing keeps from a draft quote."""
+    return {key: value for key, value in payload.items() if key != "requires_approval"}
+
+
+@pytest.mark.usefixtures("simulated_stripe")
 @patch("apps.core.redis_bus.publish_after_commit")
 class ProductPostingTests(_PostingFixtures, TestCase):
     def _line(
@@ -89,7 +109,9 @@ class ProductPostingTests(_PostingFixtures, TestCase):
             ("electronics", "phones", 3),
             ("clothing", "clothes", 2),
         ]
-        assert posted.data["pricing"] == quote.data
+        assert quote.data["requires_approval"] is False
+        assert posted.data["requires_approval"] is False
+        assert posted.data["pricing"] == _pricing_without_approval(quote.data)
         assert posted.data["pricing"]["economics"]["sender_total_minor"] == (
             PaymentOrder.objects.get().amount_eur_cents
         )
@@ -122,7 +144,7 @@ class ProductPostingTests(_PostingFixtures, TestCase):
         parcel = DeliveryRequest.objects.get(pk=posted.data["id"])
         assert parcel.actual_weight_kg == policy_step
         assert Decimal(posted.data["actual_weight_kg"]) == policy_step
-        assert posted.data["pricing"] == quote.data
+        assert posted.data["pricing"] == _pricing_without_approval(quote.data)
 
     def test_line_and_aggregate_bounds_are_enforced_on_the_server(self, _publish):
         at_cap = [
@@ -217,30 +239,189 @@ class ProductPostingTests(_PostingFixtures, TestCase):
             assert response.data["dimensions"][0].code == "dimensions_required"
         assert DeliveryRequest.objects.count() == 0
 
-    def test_a_category_that_needs_approval_is_refused(self, _publish):
+    def test_a_category_that_needs_approval_posts_unpublished_at_full_price(
+        self, publish
+    ):
         cases = (
-            ("medicine", "medicine", None, "category"),
-            ("clothing", "clothing", "clothes", "category"),
-            ("phones", "electronics", "phones", "subcategory"),
+            ("medicine", "medicine", None),
+            ("clothing", "clothing", "clothes"),
+            ("phones", "electronics", "phones"),
         )
-        for key, category, subcategory, field_name in cases:
+        for key, category, subcategory in cases:
             with self.subTest(key=key):
                 ParcelCategory.objects.filter(key=key).update(requires_approval=True)
                 try:
-                    line = self._line(category, subcategory=subcategory)
-                    quote = self._draft_quote(products=[line], **DIMENSIONS)
-                    posted = self._create(products=[line])
+                    lines = [self._line(category, subcategory=subcategory)]
+                    quote = self._draft_quote(products=lines, **DIMENSIONS)
+                    assert quote.status_code == 200, quote.data
+                    assert quote.data["requires_approval"] is True
+                    publish.reset_mock()
+                    posted = self._create(products=lines)
                 finally:
                     ParcelCategory.objects.filter(key=key).update(
                         requires_approval=False
                     )
-                for response in (quote, posted):
-                    assert response.status_code == 400, response.data
-                    assert (
-                        response.data["products"][0][field_name][0].code
-                        == "requires_approval"
-                    )
+                assert posted.status_code == 201, posted.data
+                assert posted.data["requires_approval"] is True
+                assert posted.data["status"] == ParcelRequest.Status.AWAITING_DEPOSIT
+                assert posted.data["pricing"] == _pricing_without_approval(quote.data)
+                parcel = DeliveryRequest.objects.get(pk=posted.data["id"])
+                assert parcel.requires_approval is True
+                assert channels.PARCEL_CREATED not in [
+                    call.args[0] for call in publish.call_args_list if call.args
+                ]
+                order = PaymentOrder.objects.get(
+                    delivery_request_id=parcel.pk,
+                    purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
+                )
+                assert order.amount_eur_cents == (
+                    quote.data["economics"]["sender_total_minor"]
+                )
+                assert posted.data["posting_deposit"]["amount_eur_cents"] == (
+                    order.amount_eur_cents
+                )
+                # The requirement lives on the request, not the catalogue: the
+                # category flag being cleared later changes neither copy.
+                parcel.refresh_from_db()
+                assert parcel.requires_approval is True
+                parcel.requires_approval = False
+                with self.assertRaises(ValidationError) as caught:
+                    parcel.save()
+                assert "requires_approval" in caught.exception.message_dict
+                parcel.refresh_from_db()
+                assert parcel.requires_approval is True
+
+    def test_mixed_lines_flag_approval_when_any_line_needs_it(self, publish):
+        unflagged = self._line("other", weight="1.00")
+        flagged = self._line("medicine", weight="1.00")
+        ParcelCategory.objects.filter(key="medicine").update(requires_approval=True)
+        try:
+            for lines, expected, label in (
+                ([unflagged, flagged], True, "second-flagged"),
+                ([flagged, unflagged], True, "first-flagged"),
+                ([unflagged], False, "none-flagged"),
+            ):
+                with self.subTest(label=label):
+                    quote = self._draft_quote(products=lines, **DIMENSIONS)
+                    assert quote.status_code == 200, quote.data
+                    assert quote.data["requires_approval"] is expected
+                    publish.reset_mock()
+                    posted = self._create(products=lines)
+                    assert posted.status_code == 201, posted.data
+                    assert posted.data["requires_approval"] is expected
+                    parcel = DeliveryRequest.objects.get(pk=posted.data["id"])
+                    assert parcel.requires_approval is expected
+                    sent = [
+                        call.args[0] for call in publish.call_args_list if call.args
+                    ]
+                    assert (channels.PARCEL_CREATED in sent) is not expected
+                    if expected:
+                        assert posted.data["status"] == (
+                            ParcelRequest.Status.AWAITING_DEPOSIT
+                        )
+        finally:
+            ParcelCategory.objects.filter(key="medicine").update(
+                requires_approval=False
+            )
+
+    def test_client_cannot_choose_the_approval_requirement(self, _publish):
+        for response in (
+            self._draft_quote(
+                products=[self._line("medicine")], requires_approval=False
+            ),
+            self._create(requires_approval=True),
+        ):
+            assert response.status_code == 400, response.data
+            assert "requires_approval" in response.data
         assert DeliveryRequest.objects.count() == 0
+        ParcelCategory.objects.filter(key="medicine").update(requires_approval=True)
+        try:
+            posted = self._create(
+                products=[self._line("medicine")], requires_approval=False
+            )
+        finally:
+            ParcelCategory.objects.filter(key="medicine").update(
+                requires_approval=False
+            )
+        assert posted.status_code == 400, posted.data
+        assert "requires_approval" in posted.data
+        assert DeliveryRequest.objects.count() == 0
+
+    def test_child_approval_inherits_and_a_live_flag_is_pinned(self, _publish):
+        root = ParcelCategory.objects.filter(key="clothing")
+        child = ParcelCategory.objects.filter(key="clothes")
+        lines = [self._line("clothing", subcategory="clothes")]
+
+        def order_view(order):
+            response = self.client.get(
+                reverse("finance-order-detail", args=[order.public_reference])
+            )
+            assert response.status_code == 200, response.data
+            return response.data
+
+        # Explicit child False overrides an enabled root: paid and open.
+        root.update(requires_approval=True)
+        child.update(requires_approval=False)
+        posted = self._create(products=lines)
+        assert posted.status_code == 201, posted.data
+        assert posted.data["requires_approval"] is False
+        parcel = DeliveryRequest.objects.get(pk=posted.data["id"])
+        order = pay_posting_in_full(parcel)
+        parcel.refresh_from_db()
+        assert parcel.status == ParcelRequest.Status.OPEN
+        assert parcel.requires_approval is False
+        body = order_view(order)
+        assert body["requires_approval"] is False
+        assert body["settlement"]["next_step"] == "await_offers"
+
+        # Inherited null under an enabled root waits for staff approval.
+        child.update(requires_approval=None)
+        quote = self._draft_quote(products=lines, **DIMENSIONS)
+        assert quote.status_code == 200, quote.data
+        assert quote.data["requires_approval"] is True
+        posted = self._create(products=lines)
+        assert posted.status_code == 201, posted.data
+        assert posted.data["requires_approval"] is True
+        parcel = DeliveryRequest.objects.get(pk=posted.data["id"])
+        order = pay_posting_in_full(parcel)
+        parcel.refresh_from_db()
+        assert parcel.status == ParcelRequest.Status.PENDING_APPROVAL
+        assert parcel.requires_approval is True
+        body = order_view(order)
+        assert body["requires_approval"] is True
+        assert body["settlement"]["next_step"] == "await_approval"
+
+        # The live flag turned on between create and pay pins the request.
+        root.update(requires_approval=False)
+        posted = self._create(products=lines)
+        assert posted.status_code == 201, posted.data
+        assert posted.data["requires_approval"] is False
+        parcel = DeliveryRequest.objects.get(pk=posted.data["id"])
+        root.update(requires_approval=True)
+        pricing = self.client.get(reverse("parcels-pricing", args=[parcel.pk]))
+        assert pricing.status_code == 200, pricing.data
+        assert pricing.data["requires_approval"] is True
+        order = pay_posting_in_full(parcel)
+        parcel.refresh_from_db()
+        assert parcel.status == ParcelRequest.Status.PENDING_APPROVAL
+        assert parcel.requires_approval is True
+        body = order_view(order)
+        assert body["requires_approval"] is True
+        assert body["settlement"]["next_step"] == "await_approval"
+
+        # Clearing the live flag cannot downgrade the pinned requirement.
+        root.update(requires_approval=False)
+        parcel.refresh_from_db()
+        assert parcel.status == ParcelRequest.Status.PENDING_APPROVAL
+        assert parcel.requires_approval is True
+        body = order_view(order)
+        assert body["requires_approval"] is True
+        assert body["settlement"]["next_step"] == "await_approval"
+        pinned = DeliveryRequest.objects.get(pk=parcel.pk)
+        pinned.requires_approval = False
+        with self.assertRaises(ValidationError) as caught:
+            pinned.save()
+        assert "requires_approval" in caught.exception.message_dict
 
     def test_a_mismatched_child_is_refused_on_posting(self, _publish):
         for line in (
@@ -383,6 +564,7 @@ class ProductPostingTests(_PostingFixtures, TestCase):
         )
         created = self._create(target_traveler_id=other.pk)
         assert created.status_code == 201, created.data
+        assert created.data["requires_approval"] is False
         assert created.data["products"][0]["category"] == "electronics"
         url = reverse("parcels-detail", args=[created.data["id"]])
         owner_read = self.client.get(url)
@@ -393,6 +575,10 @@ class ProductPostingTests(_PostingFixtures, TestCase):
             owner_read.data["declared_value_eur_cents"]
             == created.data["declared_value_eur_cents"]
         )
+        assert owner_read.data["requires_approval"] is False
+        listed = self.client.get(reverse("parcels-list")).json()
+        row = next(item for item in listed if item["id"] == created.data["id"])
+        assert row["requires_approval"] is False
 
         other_client = APIClient()
         other_client.force_authenticate(user=other)
@@ -401,6 +587,7 @@ class ProductPostingTests(_PostingFixtures, TestCase):
         assert "products" not in other_read.data
         assert "tracking_number" not in other_read.data
         assert "declared_value_eur_cents" not in other_read.data
+        assert "requires_approval" not in other_read.data
 
     def test_multi_line_posting_keeps_exactly_one_item_photo(self, _publish):
         photo = self._photo()
@@ -434,3 +621,234 @@ class ProductPostingTests(_PostingFixtures, TestCase):
             self._line("other", weight="2.00", value=2_000),
         ]
         assert post(one) == post(many)
+
+    def _create_flagged(self, **overrides):
+        ParcelCategory.objects.filter(key="medicine").update(requires_approval=True)
+        try:
+            posted = self._create(products=[self._line("medicine")], **overrides)
+        finally:
+            ParcelCategory.objects.filter(key="medicine").update(
+                requires_approval=False
+            )
+        assert posted.status_code == 201, posted.data
+        return posted, DeliveryRequest.objects.get(pk=posted.data["id"])
+
+    def _flagged_paid_order(self):
+        _posted, parcel = self._create_flagged()
+        order = pay_posting_in_full(parcel)
+        parcel.refresh_from_db()
+        order.refresh_from_db()
+        assert parcel.status == ParcelRequest.Status.PENDING_APPROVAL
+        assert order.status == PaymentOrder.Status.PAID
+        assert order.outstanding_eur_cents == 0
+        return parcel, order
+
+    def test_pending_approval_pricing_offers_deadline_choice_and_blocks_actions(
+        self, _publish
+    ):
+        parcel, order = self._flagged_paid_order()
+        url = reverse("parcels-pricing", args=[parcel.pk])
+
+        before = self.client.get(url).json()
+        assert before["request_status"] == ParcelRequest.Status.PENDING_APPROVAL
+        assert before["requires_approval"] is True
+        assert before["deadline_passed"] is False
+        assert before["auto_refund_at"] is None
+        assert before["payment"]["order_status"] == PaymentOrder.Status.PAID
+        assert before["price"]["economics"]["sender_total_minor"] == (
+            order.amount_eur_cents
+        )
+        assert before["payment"]["refundable_eur_cents"] == order.amount_eur_cents
+        assert before["payment"]["refundable_amount_minor"] == order.amount_eur_cents
+        assert before["payment"]["refundable_currency"] == "EUR"
+        assert before["actions"] == {
+            "can_pay": False,
+            "can_edit_boost": False,
+            "can_extend_deadline": False,
+            "can_cancel": True,
+        }
+
+        ParcelRequest.objects.filter(pk=parcel.pk).update(
+            deadline_at=timezone.now() - timedelta(minutes=5)
+        )
+        at_deadline = self.client.get(url).json()
+        assert at_deadline["deadline_passed"] is True
+        assert at_deadline["auto_refund_at"] is not None
+        assert at_deadline["actions"] == {
+            "can_pay": False,
+            "can_edit_boost": False,
+            "can_extend_deadline": True,
+            "can_cancel": True,
+        }
+
+    def test_approved_request_keeps_its_paid_price_and_requires_approval(
+        self, _publish
+    ):
+        posted, parcel = self._create_flagged()
+        order = pay_posting_in_full(parcel)
+        parcel.refresh_from_db()
+        order.refresh_from_db()
+        assert parcel.status == ParcelRequest.Status.PENDING_APPROVAL
+        url = reverse("parcels-pricing", args=[parcel.pk])
+        before = self.client.get(url).json()
+        assert before["price"] == posted.data["pricing"]
+        assert before["price"]["economics"]["sender_total_minor"] == (
+            order.amount_eur_cents
+        )
+        ops = make_staff("product-approve-ops@example.test", AdminRole.OPS)
+
+        decide_approval(
+            actor=ops, request_id=parcel.pk, approve=True, reason="reviewed"
+        )
+
+        parcel.refresh_from_db()
+        order.refresh_from_db()
+        assert parcel.status == ParcelRequest.Status.OPEN
+        assert parcel.requires_approval is True
+        assert order.status == PaymentOrder.Status.PAID
+        after = self.client.get(url).json()
+        assert after["request_status"] == ParcelRequest.Status.OPEN
+        assert after["requires_approval"] is True
+        assert after["price"] == before["price"]
+        assert after["deadline_passed"] is False
+        assert after["auto_refund_at"] is None
+        assert after["payment"]["order_status"] == PaymentOrder.Status.PAID
+        assert after["actions"] == {
+            "can_pay": False,
+            "can_edit_boost": True,
+            "can_extend_deadline": False,
+            "can_cancel": True,
+        }
+
+    def test_rejected_request_has_no_actions_and_keeps_the_order_status(
+        self, _publish
+    ):
+        posted, parcel = self._create_flagged()
+        order = pay_posting_in_full(parcel)
+        parcel.refresh_from_db()
+        order.refresh_from_db()
+        assert parcel.status == ParcelRequest.Status.PENDING_APPROVAL
+        url = reverse("parcels-pricing", args=[parcel.pk])
+        before = self.client.get(url).json()
+        assert before["price"] == posted.data["pricing"]
+        ops = make_staff("product-reject-ops@example.test", AdminRole.OPS)
+
+        with self.captureOnCommitCallbacks(execute=False) as callbacks:
+            decide_approval(
+                actor=ops, request_id=parcel.pk, approve=False, reason="reviewed"
+            )
+            order.refresh_from_db()
+            assert order.status == PaymentOrder.Status.REFUND_PENDING
+            body = self.client.get(url).json()
+            assert body["request_status"] == ParcelRequest.Status.REJECTED
+            assert body["requires_approval"] is True
+            assert body["deadline_passed"] is False
+            assert body["auto_refund_at"] is None
+            assert body["payment"]["order_status"] == (
+                PaymentOrder.Status.REFUND_PENDING
+            )
+            assert body["price"] == before["price"]
+            assert body["actions"] == {
+                "can_pay": False,
+                "can_edit_boost": False,
+                "can_extend_deadline": False,
+                "can_cancel": False,
+            }
+        for callback in callbacks:
+            callback()
+
+        order.refresh_from_db()
+        parcel.refresh_from_db()
+        assert order.status == PaymentOrder.Status.REFUNDED
+        assert (
+            PaymentRefund.objects.get(order=order).reason
+            == PaymentRefund.Reason.APPROVAL_REJECTED
+        )
+        assert parcel.status == ParcelRequest.Status.REJECTED
+        assert parcel.requires_approval is True
+        body = self.client.get(url).json()
+        assert body["request_status"] == ParcelRequest.Status.REJECTED
+        assert body["requires_approval"] is True
+        assert body["deadline_passed"] is False
+        assert body["auto_refund_at"] is None
+        assert body["payment"]["order_status"] == PaymentOrder.Status.REFUNDED
+        assert body["price"] == before["price"]
+        assert body["actions"] == {
+            "can_pay": False,
+            "can_edit_boost": False,
+            "can_extend_deadline": False,
+            "can_cancel": False,
+        }
+
+    def test_target_traveler_is_refused_flagged_parcel_and_photo(self, _publish):
+        target = User.objects.create_user(
+            username="flagged-target@example.com",
+            email="flagged-target@example.com",
+            full_name="Flagged Target",
+            is_email_verified=True,
+        )
+        _posted, parcel = self._create_flagged(target_traveler_id=target.pk)
+        photo = ParcelMedia.objects.get(parcel_id=parcel.pk)
+        detail_url = reverse("parcels-detail", args=[parcel.pk])
+        photo_url = reverse("parcels-media-url", args=[parcel.pk, photo.pk])
+        target_client = APIClient()
+        target_client.force_authenticate(user=target)
+
+        def assert_refused():
+            with patch("apps.parcels.views.s3_client") as store:
+                detail = target_client.get(detail_url)
+                photo_response = target_client.get(photo_url)
+            assert detail.status_code == 403
+            assert detail.data == {"detail": "This request is not available."}
+            assert photo_response.status_code == 403
+            assert photo_response.data["code"] == "not_authorized"
+            store.assert_not_called()
+            assert self.client.get(detail_url).status_code == 200
+
+        assert parcel.status == ParcelRequest.Status.AWAITING_DEPOSIT
+        assert parcel.requires_approval is True
+        assert_refused()
+
+        pay_posting_in_full(parcel)
+        parcel.refresh_from_db()
+        assert parcel.status == ParcelRequest.Status.PENDING_APPROVAL
+        assert_refused()
+
+        ops = make_staff("flagged-target-ops@example.test", AdminRole.OPS)
+        with self.captureOnCommitCallbacks(execute=True):
+            decide_approval(
+                actor=ops, request_id=parcel.pk, approve=False, reason="reviewed"
+            )
+        parcel.refresh_from_db()
+        assert parcel.status == ParcelRequest.Status.REJECTED
+        assert_refused()
+
+        for status in (
+            ParcelRequest.Status.EXPIRED,
+            ParcelRequest.Status.CANCELLED,
+        ):
+            ParcelRequest.objects.filter(pk=parcel.pk).update(status=status)
+            assert_refused()
+
+        normal_posted = self._create(
+            products=[self._line("other")], target_traveler_id=target.pk
+        )
+        assert normal_posted.status_code == 201, normal_posted.data
+        normal = DeliveryRequest.objects.get(pk=normal_posted.data["id"])
+        normal_photo = ParcelMedia.objects.get(parcel_id=normal.pk)
+        normal_detail = reverse("parcels-detail", args=[normal.pk])
+        normal_photo_url = reverse(
+            "parcels-media-url", args=[normal.pk, normal_photo.pk]
+        )
+        for status in (
+            ParcelRequest.Status.AWAITING_DEPOSIT,
+            ParcelRequest.Status.EXPIRED,
+            ParcelRequest.Status.CANCELLED,
+        ):
+            ParcelRequest.objects.filter(pk=normal.pk).update(status=status)
+            with patch("apps.parcels.views.s3_client") as store:
+                store.return_value.generate_presigned_url.return_value = (
+                    "https://storage.invalid/signed"
+                )
+                assert target_client.get(normal_detail).status_code == 200
+                assert target_client.get(normal_photo_url).status_code == 200

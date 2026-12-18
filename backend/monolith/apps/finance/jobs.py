@@ -137,6 +137,8 @@ def handle_deposit_expiry_refund(payload: dict) -> str:
         except DeliveryRequest.DoesNotExist:
             return "request_missing"
         request_row = graph.request.parcelrequest_ptr
+        if request_row.status == ParcelRequest.Status.REJECTED:
+            return "request_rejected"
         if request_row.status in (
             ParcelRequest.Status.MATCHED,
             ParcelRequest.Status.IN_TRANSIT,
@@ -169,7 +171,8 @@ def handle_deposit_expiry_refund(payload: dict) -> str:
                 delay=deadline - now,
             )
         choice_open = (
-            request_row.status == ParcelRequest.Status.OPEN
+            request_row.status
+            in (ParcelRequest.Status.OPEN, ParcelRequest.Status.PENDING_APPROVAL)
             and deadline is not None
             and now < deadline + EXPIRED_REQUEST_CHOICE_WINDOW
         )
@@ -192,7 +195,10 @@ def _expire_and_refund(graph, request_row: ParcelRequest) -> str:
     from .services import refund_order_in_full
 
     request_id = request_row.pk
-    if request_row.status == ParcelRequest.Status.OPEN:
+    if request_row.status in (
+        ParcelRequest.Status.OPEN,
+        ParcelRequest.Status.PENDING_APPROVAL,
+    ):
         request_row.status = ParcelRequest.Status.EXPIRED
         request_row.save(update_fields=["status", "updated_at"])
 

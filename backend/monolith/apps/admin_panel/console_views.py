@@ -43,6 +43,7 @@ from apps.core.admin_display import (
     tone_for,
 )
 from apps.core.business_settings import (
+    NoActiveBusinessSettings,
     activate_business_settings,
     calculate_offer_economics,
     get_active_business_settings,
@@ -84,7 +85,7 @@ from apps.finance.operations import (
     resolve_payment_attention,
     retry_failed_job,
 )
-from apps.finance.policy import InvalidPaymentPolicy, phase3_policy
+from apps.finance.policy import InvalidPaymentPolicy, Phase3Policy, phase3_policy
 from apps.finance.providers import (
     MODE_LIVE,
     MODE_NOT_CONFIGURED,
@@ -529,10 +530,14 @@ def _storage_rows() -> list[dict]:
     return rows
 
 
-def _provider_rows() -> list[dict]:
+def _provider_rows(settings_version=None) -> list[dict]:
     rows: list[dict] = []
     try:
-        policy = phase3_policy()
+        policy = (
+            phase3_policy()
+            if settings_version is None
+            else Phase3Policy.from_settings(settings_version)
+        )
         for item in available_providers(policy):
             if item.provider not in (PaymentProvider.STRIPE, PaymentProvider.CHARGILY):
                 continue
@@ -599,7 +604,7 @@ def _provider_rows() -> list[dict]:
                     "detail": detail,
                 }
             )
-    except InvalidPaymentPolicy:
+    except (InvalidPaymentPolicy, NoActiveBusinessSettings):
         rows.extend(
             {
                 "name": name,
@@ -672,7 +677,13 @@ def overview_context(request) -> dict:
     from django.core.cache import cache
     from apps.core.retention import MEDIA_BACKLOG_KEY
 
-    provider_rows = _provider_rows() if worklist.sees_providers(request.user) else []
+    try:
+        settings_version = get_active_business_settings()
+    except NoActiveBusinessSettings:
+        settings_version = None
+    provider_rows = (
+        _provider_rows(settings_version) if worklist.sees_providers(request.user) else []
+    )
     attention = _work_rows(
         worklist.work_items(request.user, provider_rows=provider_rows)
     )
@@ -701,7 +712,7 @@ def overview_context(request) -> dict:
             else []
         ),
         "recent_audit": recent,
-        "helper": helper_console.card(request),
+        "helper": helper_console.card(request, settings_version=settings_version),
     }
 
 
@@ -1455,6 +1466,14 @@ def flight_proof_evidence(request, pk: int):
 
 @capability_required("view_requests")
 def delivery_requests(request):
+    approval_queue = (
+        request.GET.get("status", "").strip()
+        == DeliveryRequest.Status.PENDING_APPROVAL
+    )
+    if approval_queue and not has_admin_permission(request.user, "manage_requests"):
+        raise PermissionDenied(
+            "Paid parcels awaiting approval require manage_requests."
+        )
     queryset = DeliveryRequest.objects.select_related(
         "sender",
         "pickup_place__parent",
@@ -1464,6 +1483,19 @@ def delivery_requests(request):
         "pickup_location",
         "delivery_location",
     ).order_by("-created_at")
+    if approval_queue:
+        from apps.finance.models import PaymentOrder
+
+        queryset = (
+            queryset.filter(
+                requires_approval=True,
+                payment_orders__purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
+                payment_orders__status=PaymentOrder.Status.PAID,
+                payment_orders__paid_at__isnull=False,
+            )
+            .exclude(sender=request.user)
+            .distinct()
+        )
     queryset = _filter_choice(queryset, request)
     queryset = _search(
         queryset,
@@ -1497,14 +1529,31 @@ def delivery_requests(request):
     ]
     return _table(
         request,
-        title="Delivery requests",
-        description="Sender requests in product language, against the canonical route they were posted for.",
+        title=(
+            "Paid parcels awaiting approval"
+            if approval_queue
+            else "Delivery requests"
+        ),
+        description=(
+            "Paid requests whose declared categories need staff approval. "
+            "Requests you posted yourself are left out; another staff member decides them."
+            if approval_queue
+            else "Sender requests in product language, against the canonical route they were posted for."
+        ),
         eyebrow="Marketplace",
         columns=("Tracking number", "Sender", "Route", "State", "Created"),
         rows=rows,
         page_obj=page_obj,
-        empty_title="No delivery requests found",
-        empty_text="There are no requests in this state or search.",
+        empty_title=(
+            "No paid parcels awaiting approval"
+            if approval_queue
+            else "No delivery requests found"
+        ),
+        empty_text=(
+            "No paid request you may decide is waiting for approval."
+            if approval_queue
+            else "There are no requests in this state or search."
+        ),
         filter_choices=tuple(DeliveryRequest.Status.choices),
         search_placeholder="Search tracking number, request or Sender",
     )
