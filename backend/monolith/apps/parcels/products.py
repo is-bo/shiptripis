@@ -82,7 +82,6 @@ class ProductsField(serializers.ListField):
 
 @dataclass(frozen=True, slots=True)
 class ProductFacts:
-    envelope_only: bool
     category: str
     actual_weight_kg: Decimal | None
     envelope_default_weight_kg: Decimal | None
@@ -96,15 +95,28 @@ class ProductFacts:
         The marketplace step for an envelope without a catalogue default is
         resolved at use time, so a missing business-settings row surfaces in
         the pricing caller's existing error handling rather than validation.
+        The total is capped here so that fallback step counts too.
         """
         weight = self.actual_weight_kg or Decimal("0.00")
-        if not self.has_envelope:
-            return weight
-        if self.envelope_default_weight_kg is not None:
-            return weight + self.envelope_default_weight_kg
-        from .services import effective_weight_kg
+        if self.has_envelope:
+            if self.envelope_default_weight_kg is not None:
+                weight += self.envelope_default_weight_kg
+            else:
+                from .services import effective_weight_kg
 
-        return weight + effective_weight_kg(category=DOCUMENTS, actual_weight_kg=None)
+                weight += effective_weight_kg(category=DOCUMENTS, actual_weight_kg=None)
+        if weight > MAX_TOTAL_WEIGHT_KG:
+            raise serializers.ValidationError(
+                {
+                    "products": [
+                        serializers.ErrorDetail(
+                            "Total weight must not exceed 100 kg.",
+                            code="max_value",
+                        )
+                    ]
+                }
+            )
+        return weight
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,7 +137,7 @@ def validate_product_facts(
     one may be declared and its quantity is one. An envelope-only parcel has no
     dimensions; any actual lines need quantity and weight, and dimensions are
     mandatory when any line is electronics. The marketplace step is not
-    resolved here: it surfaces in the pricing caller's error handling.
+    resolved here: the aggregate weight cap is enforced by `ProductFacts.weight_kg`.
     """
 
     envelope = [
@@ -175,10 +187,12 @@ def validate_product_facts(
     if envelope_only:
         for field in ("length_cm", "width_cm", "height_cm"):
             if attrs.get(field) is not None:
-                errors[field] = serializers.ErrorDetail(
-                    "A documents request has no dimensions.",
-                    code="documents_have_no_dimensions",
-                )
+                errors[field] = [
+                    serializers.ErrorDetail(
+                        "A documents request has no dimensions.",
+                        code="documents_have_no_dimensions",
+                    )
+                ]
     else:
         present = [
             attrs.get(field)
@@ -186,16 +200,18 @@ def validate_product_facts(
             if attrs.get(field) is not None
         ]
         if has_electronics and not present:
-            errors["dimensions"] = serializers.ErrorDetail(
-                "An electronics item needs its size: length, width and height.",
-                code="dimensions_required",
-            )
+            errors["dimensions"] = [
+                serializers.ErrorDetail(
+                    "An electronics item needs its size: length, width and height.",
+                    code="dimensions_required",
+                )
+            ]
         elif present and len(present) != 3:
             # A partial set is not a volume: pricing and capacity read three
             # sides or none.
-            errors["dimensions"] = (
+            errors["dimensions"] = [
                 "Enter length, width and height together, or leave all three empty."
-            )
+            ]
     if any(line_errors):
         errors["products"] = line_errors
     if errors:
@@ -213,20 +229,6 @@ def validate_product_facts(
         if has_envelope
         else None
     )
-    known_weight = (actual_weight_kg or Decimal("0.00")) + (
-        envelope_default or Decimal("0.00")
-    )
-    if known_weight > MAX_TOTAL_WEIGHT_KG:
-        raise serializers.ValidationError(
-            {
-                "products": [
-                    serializers.ErrorDetail(
-                        "Total weight must not exceed 100 kg.",
-                        code="max_value",
-                    )
-                ]
-            }
-        )
     value_eur_cents = sum(line["total_value_eur_cents"] for line in products)
     if value_eur_cents > MAX_TOTAL_VALUE_EUR_CENTS:
         raise serializers.ValidationError(
@@ -244,7 +246,6 @@ def validate_product_facts(
         products[0]["category"] if products else DOCUMENTS,
     )
     return ProductFacts(
-        envelope_only=envelope_only,
         category=category,
         actual_weight_kg=actual_weight_kg,
         envelope_default_weight_kg=envelope_default,
@@ -291,8 +292,6 @@ def declare_products(
                     code="invalid_category",
                 )
             ]
-            resolved.append(None)
-            rules.append(("actual", None))
             continue
         root, children = root_entry
         child = None
@@ -313,14 +312,13 @@ def declare_products(
                 )
             ]
         if line_errors[index]:
-            resolved.append(None)
-            rules.append(effective_weight(root))
-        else:
-            resolved.append((root, child))
-            rules.append(effective_weight(root, child))
-    facts = validate_product_facts(products, attrs, rules)
+            continue
+        resolved.append((root, child))
+        rules.append(effective_weight(root, child))
+    # Refuse unknown categories before the facts fall back to a wrong rule.
     if any(line_errors):
         raise serializers.ValidationError({"products": line_errors})
+    facts = validate_product_facts(products, attrs, rules)
 
     snapshots = []
     proof_prompts = []

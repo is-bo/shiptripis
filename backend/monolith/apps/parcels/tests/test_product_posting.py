@@ -53,7 +53,7 @@ class ProductPostingTests(_PostingFixtures, TestCase):
         *,
         subcategory: str | None = None,
         quantity: int | None = 1,
-        weight: str | None = "1.00",
+        weight: str | Decimal | None = "1.00",
         value: int = 1_000,
     ) -> dict:
         line = {"category": category, "total_value_eur_cents": value}
@@ -206,6 +206,21 @@ class ProductPostingTests(_PostingFixtures, TestCase):
             response = self._draft_quote(**extra)
             assert response.status_code == 400, response.data
 
+        step = Phase2Policy.from_settings(
+            get_active_business_settings()
+        ).weight_increment_kg
+        assert step > 0
+        envelope_at_cap = [
+            self._line("other", weight="100.00"),
+            self._line("documents", quantity=None, weight=None),
+        ]
+        for response in (
+            self._draft_quote(products=envelope_at_cap),
+            self._create(products=envelope_at_cap),
+        ):
+            assert response.status_code == 400, response.data
+            assert response.data["products"][0].code == "max_value"
+
     def test_children_are_required_and_must_belong_to_the_chosen_root(self, _publish):
         missing = self._draft_quote(products=[self._line("clothing")])
         assert missing.status_code == 400
@@ -344,13 +359,15 @@ class ProductPostingTests(_PostingFixtures, TestCase):
 
         mixed = [
             self._line("paperwork", quantity=None, weight=None),
-            self._line("books", quantity=2, weight="1.25"),
+            self._line("paperwork", subcategory="books", quantity=2, weight="1.25"),
         ]
         quote_mixed = self._draft_quote(products=mixed)
         assert quote_mixed.status_code == 200, quote_mixed.data
         assert Decimal(quote_mixed.data["actual_weight_kg"]) == Decimal("2.00")
         missing = self._draft_quote(
-            products=[self._line("books", quantity=None, weight=None)]
+            products=[
+                self._line("paperwork", subcategory="books", quantity=None, weight=None)
+            ]
         )
         assert missing.status_code == 400, missing.data
         line_errors = missing.data["products"][0]
@@ -369,8 +386,8 @@ class ProductPostingTests(_PostingFixtures, TestCase):
         try:
             declaration = declare_products(
                 products=[
-                    self._line("medicine", quantity=1, weight="1.00"),
-                    self._line("other", quantity=1, weight="1.00"),
+                    self._line("medicine", quantity=1, weight=Decimal("1.00")),
+                    self._line("other", quantity=1, weight=Decimal("1.00")),
                 ],
                 attrs={},
                 delivery_place=self.delivery_place,

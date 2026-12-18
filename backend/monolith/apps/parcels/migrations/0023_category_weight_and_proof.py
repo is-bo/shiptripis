@@ -5,6 +5,22 @@ from decimal import Decimal
 from django.db import migrations, models
 
 
+def mark_documents_envelope(apps, schema_editor):
+    del schema_editor
+    ParcelCategory = apps.get_model("parcels", "ParcelCategory")
+    ParcelCategory.objects.filter(key="documents", parent__isnull=True).update(
+        weight_mode="envelope"
+    )
+
+
+def restore_documents_weight_mode(apps, schema_editor):
+    del schema_editor
+    ParcelCategory = apps.get_model("parcels", "ParcelCategory")
+    ParcelCategory.objects.filter(key="documents", parent__isnull=True).update(
+        weight_mode="inherit"
+    )
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -41,5 +57,8 @@ class Migration(migrations.Migration):
             model_name='parcelcategory',
             name='weight_mode',
             field=models.CharField(choices=[('inherit', 'Inherit'), ('actual', 'Actual weight'), ('envelope', 'Envelope')], default='inherit', max_length=16),
+        ),
+        migrations.RunPython(
+            mark_documents_envelope, restore_documents_weight_mode
         ),
     ]
