@@ -17,7 +17,7 @@ Related files: pricing.md (how the price and commission are set), deliveries.md 
 - The sender pays the traveler's fixed reward plus the platform commission on top. Commission is 25% (`commission_rate_bps` = 2500), rounded up to the cent. The whole amount is paid before the request is published.
 - Example: reward 8.00 EUR gives commission 2.00 EUR, sender total 10.00 EUR. Reward 8.01 EUR gives commission 2.0025 so 2.01 EUR, total 10.02 EUR.
 - The traveler is paid the full reward (plus the whole Boost, if any). The commission stays with the platform.
-- A Boost is extra reward the sender adds after publishing; it carries its own commission (seeded 25%, `boost.commission_rate_bps`). The Boost amount plus its commission is the only amount that can remain to pay at acceptance; it is paid with the deal balance on the same rail and rate as the posting payment. See pricing.md.
+- The sender prepays a Boost on the posting rail at its frozen exchange rate. Commission is added on top (seed 25%, `boost.commission_rate_bps`). Only a confirmed payment increases the reward or rank. See pricing.md.
 <!-- src: core/business_settings.py calculate_offer_economics, core/migrations/0003,0010 -->
 
 ## What payment obligations ("orders") exist?
@@ -25,8 +25,8 @@ Each obligation is a payment order in EUR with a purpose:
 | Purpose | Meaning |
 |---|---|
 | `posting_deposit` | Posting payment: the whole fixed price (traveler reward + Wassla fee), paid before the request is published |
-| `deal_balance` | The deal total after an offer is accepted; credited with the posting payment. Only a Boost and its commission can remain to pay |
-| `boost` | Not used. There is no paid boost: a Boost is folded into the deal balance. |
+| `deal_balance` | Total due at acceptance, credited with the available posting payment and every paid Boost |
+| `boost` | One increase in traveler reward plus the increase in rounded commission, charged after publication |
 
 Order fields staff see: amount owed, credited (covered by the posting payment, no new cash), paid (cash captured), refunded. Outstanding = owed - credited - paid. The database refuses over-collecting and refunding more than was captured.
 
@@ -37,8 +37,8 @@ Order statuses: `pending`, `partially_paid`, `paid`, `refund_pending`, `partiall
 - Every request for delivery has one posting payment for the whole fixed price: the traveler's fixed reward plus Wassla's fee. There is no deposit, no percentage, floor, ceiling or chosen amount, and no payment timing setting.
 - Creating a request always starts it at `awaiting_deposit` (shown "Payment needed") with one payment order whose purpose is still stored as `posting_deposit` (shown "Posting payment" in the console). The sender pays the full amount; only the provider's confirmation publishes the request (`open`). The sender cannot choose another amount.
 - The server computes the fixed price for the parcel's route, weight, size and dates and freezes it on the posting order (`terms_snapshot["posting_price"]`) when the order is created. A later settings change, a deadline change or a Boost never recomputes it.
-- At acceptance the posting payment is credited towards the deal balance. It is the smaller of what remains after any staff refunds (including refunds still in progress) and the amount owed, and it is used at most once. Without a Boost the balance is fully covered and the deal is funded at acceptance; with a Boost added after publishing, only the Boost and its commission remain to pay. A credited DZD posting payment also fixes the balance and award rate.
-- If the sender cancels before acceptance, or the request is unmatched and refunded, the posting payment comes back in full, Wassla's fee included (a card refund is automatic; a Chargily refund waits in the manual refund queue). When the deadline passes unmatched, the sender is notified and has 7 days to choose a new deadline or cancel for a full refund; with no choice the "Deadline check and refund" job (`deposit_expiry_refund`) expires the request and refunds it in full (refund reason `deposit_expiry`, shown "Request expired unmatched").
+- Acceptance credits the available posting payment and all paid Boosts once. The posting payment is reduced for any earlier staff refunds, including those in progress. A credited DZD payment fixes the balance and payout rate.
+- If the sender cancels before acceptance, or the request is unmatched and refunded, all remaining posting and Boost payments come back, fees included (a card refund is automatic; a Chargily refund waits in the manual refund queue). When the deadline passes unmatched, the sender is notified and has 7 days to choose a new deadline or cancel for a full refund; with no choice the "Deadline check and refund" job (`deposit_expiry_refund`) expires the request and refunds it in full (refund reason `deposit_expiry`, shown "Request expired unmatched").
 - A traveler can carry the parcel only if they can be paid in the currency the sender paid in (`payment_currency_not_accepted` otherwise). There is no fee-only cross-currency credit.
 - Old deposit settings keys (`payments.timing_mode`, `payments.posting_deposit.*`) stay in old settings versions and are no longer read.
 <!-- src: finance/services.py ensure_posting_deposit_order/apply_posting_deposit_credit, finance/jobs.py handle_deposit_expiry_refund, matching/posting_pricing.py -->
@@ -69,7 +69,7 @@ Unapplied payment: money captured that no order could take (for example the orde
 <!-- src: finance/services.py create_guest_link etc., models GuestPaymentLink, l10n guest* -->
 
 ## When is a deal "funded"?
-When the deal balance order is fully covered (posting payment credit plus any cash paid for a Boost). At acceptance the posting payment is credited to the deal balance; without a Boost the balance is fully covered and the deal is funded at once. With a Boost added after publishing, only the Boost and its commission remain to pay; the sender pays that balance during the payment grace period (seeded 3600 s = 1 hour, setting `payment_grace_seconds`, no console form; see deliveries.md). Then: the deal moves to funded, the ledger records the sender's money as held (traveler part and platform commission part), a Boost's traveler/platform split is recorded, and the traveler's payout record is created (amount = traveler reward plus the whole Boost). Exact locations unlock after funding.
+Normally the deal is funded on acceptance. A shortfall after a staff refund can leave a balance for the sender to pay during the grace period (seeded 3600 seconds, setting `payment_grace_seconds`). Once fully covered, the deal moves to funded, exact locations unlock and the ledger records the traveler and platform shares. The traveler payout includes the full Boost.
 New deal funding waits for payout profiles and the traveler's explicit currency choice, including when the posting payment credit could cover it fully. The server offers only rails that can pay the traveler in the currency the sender paid in, and checks the current choice again when it applies a capture. A genuine incompatible capture is recorded once and refunded on its original rail. If the grace time runs out unpaid, the deal expires and the request reopens with its posting payment still available.
 <!-- src: finance/services.py _fund_deal_if_covered, payout_snapshots.preflight, core/policy_display -->
 

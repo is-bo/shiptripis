@@ -21,7 +21,7 @@ from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.boosts.services import set_boost_intent
+from apps.finance.tests.factories import boost_order, pay_boost
 from apps.core.business_settings import get_active_business_settings
 from apps.core.models import BusinessSettingsVersion
 from apps.deals.models import Deal
@@ -46,7 +46,6 @@ from .factories import (
     build_scenario,
     enable_test_chargily,
     make_user,
-    pay_order_with_mock,
     pay_posting_in_full,
     pending_test_capture,
     posting_order_for,
@@ -179,15 +178,9 @@ class ReleasedCreditTests(PayoutPathCase):
         from apps.deals.services import release_pending_deal_reservation
 
         posting = self._paid()
-        # Only a Boost leaves a deal unpaid after acceptance.
-        set_boost_intent(
-            delivery_request_id=self.scenario.delivery_request.pk,
-            actor_id=self.scenario.sender.pk,
-            amount_eur_cents=BOOST_EUR_CENTS,
-        )
-        deal = self.scenario.accept()
+        deal = self.scenario.accept_with_balance_due()
         balance = self.scenario.balance_order()
-        assert balance.credited_eur_cents == posting.paid_eur_cents
+        assert balance.credited_eur_cents == posting.paid_eur_cents - 625
 
         release_pending_deal_reservation(
             deal_id=deal.pk, reason="payment_grace_expired"
@@ -200,7 +193,7 @@ class ReleasedCreditTests(PayoutPathCase):
         assert balance.credited_eur_cents == 0
         assert self.scenario.delivery_request.status == ParcelRequest.Status.OPEN
         assert posting.refunded_eur_cents == 0
-        assert not PaymentRefund.objects.filter(order=posting).exists()
+        assert PaymentRefund.objects.get(order=posting).amount_eur_cents == 625
 
         later = make_user(f"{self.prefix}-later@example.com", is_email_verified=True)
         approve_kyc(later, f"{self.prefix}-later")
@@ -220,8 +213,8 @@ class ReleasedCreditTests(PayoutPathCase):
             deal=accepted.deal, purpose=PaymentOrder.Purpose.DEAL_BALANCE
         )
         assert second_balance.credit_source_id == posting.pk
-        assert second_balance.credited_eur_cents == posting.paid_eur_cents
-        assert not PaymentRefund.objects.filter(order=posting).exists()
+        assert second_balance.credited_eur_cents == posting.paid_eur_cents - 625
+        assert PaymentRefund.objects.get(order=posting).amount_eur_cents == 625
 
 
 class BoostedDealTests(PayoutPathCase):
@@ -229,7 +222,7 @@ class BoostedDealTests(PayoutPathCase):
 
     def test_the_boost_fee_is_inside_the_platform_total_and_the_bonus_in_the_payout(self):
         posting = self._paid()
-        set_boost_intent(
+        pay_boost(
             delivery_request_id=self.scenario.delivery_request.pk,
             actor_id=self.scenario.sender.pk,
             amount_eur_cents=BOOST_EUR_CENTS,
@@ -249,12 +242,8 @@ class BoostedDealTests(PayoutPathCase):
 
         balance = self.scenario.balance_order()
         assert balance.amount_eur_cents == terms.sender_total_with_boost_minor
-        assert balance.credited_eur_cents == posting.paid_eur_cents
-        assert balance.outstanding_eur_cents == (
-            BOOST_EUR_CENTS + terms.boost_platform_fee_minor
-        )
-
-        pay_order_with_mock(self.client, balance)
+        assert balance.credited_eur_cents == posting.paid_eur_cents + BOOST_EUR_CENTS + terms.boost_platform_fee_minor
+        assert balance.outstanding_eur_cents == 0
         deal.refresh_from_db()
         assert deal.status == Deal.Status.FUNDED
         payout = Payout.objects.get(deal=deal)
@@ -272,14 +261,12 @@ class ChargilyFloorTests(PayoutPathCase):
         capture = pending_test_capture(posting, provider="chargily")
         assert reconcile_test_capture(capture) == "applied"
         scenario.delivery_request.refresh_from_db()
-        set_boost_intent(
+        balance = boost_order(
             delivery_request_id=scenario.delivery_request.pk,
             actor_id=scenario.sender.pk,
             amount_eur_cents=BOOST_EUR_CENTS,
         )
 
-        scenario.accept()
-        balance = scenario.balance_order()
         assert balance.outstanding_eur_cents > 0
 
         version = get_active_business_settings()

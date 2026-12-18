@@ -1,28 +1,4 @@
-"""J2 Boost: extra reward, editable until commitment, frozen once, consumed once.
-
-What is being defended here, in the order the money moves:
-
-**A Boost is priced additively.** The Traveler receives the whole Boost and
-ShipTrip's commission is charged on top, at a rate the Admin sets separately from
-the delivery commission. Integer cents, ceiling to the platform, no float.
-
-**A Boost has no timer.** It lasts exactly as long as the request can still be
-matched. Nothing retires it early and no job exists to.
-
-**A Boost is editable only before commitment.** Up, down, or away to zero while
-the request is unmatched; refused the instant an offer is accepted, so a sender
-can never reduce compensation a Traveler has already agreed to.
-
-**A Boost freezes once and is consumed once.** Acceptance copies the amount and
-the rate onto the Deal; funding clears the column. An unfunded release therefore
-revives an unpaid Boost with its request, and a Boost that was actually paid for
-cannot revive onto a reopened one -- the column is already zero.
-
-**A Boost funds, refunds and reconciles with the reward it belongs to.** There is
-no separate Boost obligation in J2: it rides inside the Deal balance, so no
-orphan Boost revenue can exist and no Boost commission is recognised on
-economics that were refunded.
-"""
+"""The sender pays for each reward increase before it is shown or ranked."""
 
 from __future__ import annotations
 
@@ -58,7 +34,9 @@ from apps.finance.models import (
     Payout,
 )
 from apps.finance.settlement import assert_deal_reconciles, read_deal_money
-from apps.finance.tests.factories import build_scenario, pay_order_with_mock
+from apps.finance.tests.factories import (
+    boost_order, build_scenario, pay_boost, pay_order_with_mock, pay_posting_in_full,
+)
 from apps.matching.policy import Phase2Policy
 from apps.matching.ranking import rank_compatible_candidate
 from apps.matching.compatibility import evaluate_compatibility
@@ -157,12 +135,12 @@ class BoostEconomicsTests(TestCase):
 
 
 class BoostIntentEditingTests(TestCase):
-    def test_add_increase_decrease_and_remove_while_the_request_is_open(self):
+    def test_only_paid_increases_change_the_open_request(self):
         scenario = build_scenario(prefix="bi1")
         request_id = scenario.delivery_request.pk
         sender_id = scenario.sender.pk
 
-        added = set_boost_intent(
+        added = pay_boost(
             delivery_request_id=request_id, actor_id=sender_id, amount_eur_cents=500
         )
         assert added["boost_eur_cents"] == 500
@@ -174,18 +152,17 @@ class BoostIntentEditingTests(TestCase):
         assert added["policy"]["has_expiry"] is False
         assert added["eligible_until"] == scenario.delivery_request.deadline_at
 
-        raised = set_boost_intent(
+        raised = pay_boost(
             delivery_request_id=request_id, actor_id=sender_id, amount_eur_cents=1_200
         )
         assert raised["boost_eur_cents"] == 1_200
-        lowered = set_boost_intent(
-            delivery_request_id=request_id, actor_id=sender_id, amount_eur_cents=300
-        )
-        assert lowered["boost_eur_cents"] == 300
-        removed = set_boost_intent(
-            delivery_request_id=request_id, actor_id=sender_id, amount_eur_cents=0
-        )
-        assert removed["boost_eur_cents"] == 0
+        for target in (300, 0, 1200):
+            with self.assertRaises(BoostError) as caught:
+                set_boost_intent(
+                    delivery_request_id=request_id, actor_id=sender_id, amount_eur_cents=target,
+                )
+            assert caught.exception.code == "boost_increase_required"
+        assert PaymentOrder.objects.filter(purpose="boost").count() == 2
 
         reasons = list(
             BoostIntentEvent.objects.filter(delivery_request_id=request_id)
@@ -195,8 +172,6 @@ class BoostIntentEditingTests(TestCase):
         assert reasons == [
             ("sender_set", 0, 500),
             ("sender_increased", 500, 1_200),
-            ("sender_decreased", 1_200, 300),
-            ("sender_removed", 300, 0),
         ]
 
     def test_a_boost_is_offered_only_once_the_request_is_published(self):
@@ -221,9 +196,7 @@ class BoostIntentEditingTests(TestCase):
             )
         assert caught.exception.code == "boost_request_not_active"
 
-        ParcelRequest.objects.filter(pk=request.pk).update(
-            status=ParcelRequest.Status.OPEN
-        )
+        pay_posting_in_full(request)
         request.refresh_from_db()
         assert (
             boost_state(
@@ -234,7 +207,7 @@ class BoostIntentEditingTests(TestCase):
         assert _permitted_actions(request, deadline_passed=False)["can_edit_boost"] is True
         assert _permitted_actions(request, deadline_passed=False)["can_cancel"] is True
         assert (
-            set_boost_intent(
+            pay_boost(
                 delivery_request_id=request.pk,
                 actor_id=scenario.sender.pk,
                 amount_eur_cents=500,
@@ -250,9 +223,10 @@ class BoostIntentEditingTests(TestCase):
                 actor_id=scenario.sender.pk,
                 amount_eur_cents=500,
             )
-        assert BoostIntentEvent.objects.count() == 1
+        assert BoostIntentEvent.objects.count() == 0
+        assert PaymentOrder.objects.filter(purpose="boost", status="pending").count() == 1
 
-    def test_the_band_is_enforced_and_zero_is_always_allowed(self):
+    def test_the_configured_band_is_enforced(self):
         scenario = build_scenario(prefix="bi3")
         policy = phase4_policy()
 
@@ -275,7 +249,7 @@ class BoostIntentEditingTests(TestCase):
         # The retired package's EUR 5 floor is gone with the package; a EUR 1
         # boost is a real offer and is accepted.
         assert (
-            set_boost_intent(
+            pay_boost(
                 delivery_request_id=scenario.delivery_request.pk,
                 actor_id=scenario.sender.pk,
                 amount_eur_cents=100,
@@ -298,7 +272,7 @@ class BoostIntentEditingTests(TestCase):
         request = scenario.delivery_request
         policy = phase4_policy()
 
-        set_boost_intent(
+        pay_boost(
             delivery_request_id=request.pk,
             actor_id=scenario.sender.pk,
             amount_eur_cents=100,
@@ -310,7 +284,7 @@ class BoostIntentEditingTests(TestCase):
         assert request.ranking_boost_expires_at == request.deadline_at
         assert request.is_ranking_boost_active() is True
 
-        set_boost_intent(
+        pay_boost(
             delivery_request_id=request.pk,
             actor_id=scenario.sender.pk,
             amount_eur_cents=100_000_000,
@@ -318,18 +292,14 @@ class BoostIntentEditingTests(TestCase):
         request.refresh_from_db()
         assert request.ranking_boost_weight == policy.boost.ranking_weight_max
 
-        set_boost_intent(
-            delivery_request_id=request.pk,
-            actor_id=scenario.sender.pk,
-            amount_eur_cents=0,
-        )
+        cancel_delivery_request(request_id=request.pk, actor_id=scenario.sender.pk)
         request.refresh_from_db()
         assert request.ranking_boost_weight == 0
         assert request.ranking_boost_expires_at is None
 
     def test_a_boost_still_never_creates_compatibility(self):
         scenario = build_scenario(prefix="bi6")
-        set_boost_intent(
+        pay_boost(
             delivery_request_id=scenario.delivery_request.pk,
             actor_id=scenario.sender.pk,
             amount_eur_cents=100_000_000,
@@ -359,7 +329,7 @@ class BoostFreezeTests(TestCase):
     def test_acceptance_freezes_the_amount_the_rate_and_the_sender_total(self):
         enable_mock_rail()
         scenario = build_scenario(prefix="bf1")
-        set_boost_intent(
+        pay_boost(
             delivery_request_id=scenario.delivery_request.pk,
             actor_id=scenario.sender.pk,
             amount_eur_cents=800,
@@ -387,7 +357,7 @@ class BoostFreezeTests(TestCase):
     def test_a_later_admin_rate_change_cannot_move_an_existing_deal(self):
         enable_mock_rail()
         scenario = build_scenario(prefix="bf2")
-        set_boost_intent(
+        pay_boost(
             delivery_request_id=scenario.delivery_request.pk,
             actor_id=scenario.sender.pk,
             amount_eur_cents=800,
@@ -404,7 +374,7 @@ class BoostFreezeTests(TestCase):
     def test_the_boost_is_immutable_once_the_request_is_matched(self):
         enable_mock_rail()
         scenario = build_scenario(prefix="bf3")
-        set_boost_intent(
+        pay_boost(
             delivery_request_id=scenario.delivery_request.pk,
             actor_id=scenario.sender.pk,
             amount_eur_cents=800,
@@ -424,7 +394,7 @@ class BoostFreezeTests(TestCase):
         enable_mock_rail()
         scenario = build_scenario(prefix="bf4")
         set_boost_commission(1_000)
-        set_boost_intent(
+        pay_boost(
             delivery_request_id=scenario.delivery_request.pk,
             actor_id=scenario.sender.pk,
             amount_eur_cents=800,
@@ -442,13 +412,13 @@ class BoostLifetimeTests(TestCase):
     def test_funding_consumes_the_boost_so_it_can_never_revive(self):
         enable_mock_rail()
         scenario = build_scenario(prefix="bl1")
-        set_boost_intent(
+        pay_boost(
             delivery_request_id=scenario.delivery_request.pk,
             actor_id=scenario.sender.pk,
             amount_eur_cents=800,
         )
         deal = scenario.accept()
-        pay_order_with_mock(self.client, scenario.balance_order())
+        assert scenario.balance_order().outstanding_eur_cents == 0
 
         scenario.delivery_request.refresh_from_db()
         assert scenario.delivery_request.boost_eur_cents == 0
@@ -466,12 +436,14 @@ class BoostLifetimeTests(TestCase):
         enable_mock_rail()
         scenario = build_scenario(prefix="bl2")
         request = scenario.delivery_request
-        set_boost_intent(
+        pay_boost(
             delivery_request_id=request.pk,
             actor_id=scenario.sender.pk,
             amount_eur_cents=800,
         )
-        deal = scenario.accept()
+        deal = scenario.accept_with_balance_due()
+        request.refresh_from_db()
+        assert not request.is_ranking_boost_active()
 
         release_pending_deal_reservation(
             deal_id=deal.pk, reason="payment_grace_expired"
@@ -479,8 +451,7 @@ class BoostLifetimeTests(TestCase):
 
         request.refresh_from_db()
         assert request.status == ParcelRequest.Status.OPEN
-        # Nobody paid it, so it belongs to the request, not to the traveler who
-        # walked away.
+        # The funded Boost remains on the reopened request.
         assert request.boost_eur_cents == 800
         assert request.ranking_boost_weight > 0
         assert request.ranking_boost_expires_at == request.deadline_at
@@ -491,7 +462,7 @@ class BoostLifetimeTests(TestCase):
 
         # And it is editable again.
         assert (
-            set_boost_intent(
+            pay_boost(
                 delivery_request_id=request.pk,
                 actor_id=scenario.sender.pk,
                 amount_eur_cents=1_500,
@@ -502,12 +473,12 @@ class BoostLifetimeTests(TestCase):
     def test_an_unfunded_deal_cancellation_also_returns_the_boost(self):
         enable_mock_rail()
         scenario = build_scenario(prefix="bl3")
-        set_boost_intent(
+        pay_boost(
             delivery_request_id=scenario.delivery_request.pk,
             actor_id=scenario.sender.pk,
             amount_eur_cents=800,
         )
-        deal = scenario.accept()
+        deal = scenario.accept_with_balance_due()
         cancel_pending_deal(deal_id=deal.pk, actor_id=scenario.sender.pk)
 
         scenario.delivery_request.refresh_from_db()
@@ -516,7 +487,7 @@ class BoostLifetimeTests(TestCase):
 
     def test_cancelling_the_request_ends_its_boost_with_it(self):
         scenario = build_scenario(prefix="bl4")
-        set_boost_intent(
+        pay_boost(
             delivery_request_id=scenario.delivery_request.pk,
             actor_id=scenario.sender.pk,
             amount_eur_cents=800,
@@ -538,7 +509,7 @@ class BoostLifetimeTests(TestCase):
 
         scenario = build_scenario(prefix="bl5")
         request = scenario.delivery_request
-        set_boost_intent(
+        pay_boost(
             delivery_request_id=request.pk,
             actor_id=scenario.sender.pk,
             amount_eur_cents=800,
@@ -568,13 +539,13 @@ class BoostAccountingTests(TestCase):
     ):
         enable_mock_rail()
         scenario = build_scenario(prefix="bac1")
-        set_boost_intent(
+        pay_boost(
             delivery_request_id=scenario.delivery_request.pk,
             actor_id=scenario.sender.pk,
             amount_eur_cents=800,
         )
         deal = scenario.accept()
-        pay_order_with_mock(self.client, scenario.balance_order())
+        assert scenario.balance_order().outstanding_eur_cents == 0
 
         # The Traveler is owed the reward plus the whole Boost.
         assert Payout.objects.get(deal=deal).amount_eur_cents == 2_800
@@ -602,21 +573,21 @@ class BoostAccountingTests(TestCase):
         # No money left unassigned: the pooled deal liability is fully released.
         assert ledger.deal_balance(deal.pk, LedgerAccount.DEAL_FUNDS) == 0
         assert assert_deal_reconciles(deal.pk)["net"] == 0
-        # There is no separate Boost obligation in J2.
-        assert not PaymentOrder.objects.filter(
+        # The paid order backs this deal.
+        assert PaymentOrder.objects.filter(
             deal_id=deal.pk, purpose=PaymentOrder.Purpose.BOOST
         ).exists()
 
     def test_a_funded_cancellation_refunds_the_boost_with_the_reward(self):
         enable_mock_rail()
         scenario = build_scenario(prefix="bac2")
-        set_boost_intent(
+        pay_boost(
             delivery_request_id=scenario.delivery_request.pk,
             actor_id=scenario.sender.pk,
             amount_eur_cents=800,
         )
         deal = scenario.accept()
-        pay_order_with_mock(self.client, scenario.balance_order())
+        assert scenario.balance_order().outstanding_eur_cents == 0
         money = read_deal_money(deal)
         assert money.collected_eur_cents == 3_500
 
@@ -665,7 +636,7 @@ class BoostConcurrencyTests(TestCase):
 
         enable_mock_rail()
         scenario = build_scenario(prefix="bcc1")
-        set_boost_intent(
+        pay_boost(
             delivery_request_id=scenario.delivery_request.pk,
             actor_id=scenario.sender.pk,
             amount_eur_cents=800,
@@ -684,14 +655,9 @@ class BoostConcurrencyTests(TestCase):
     def test_a_replayed_funding_webhook_recognises_the_boost_once(self):
         enable_mock_rail()
         scenario = build_scenario(prefix="bcc2")
-        set_boost_intent(
-            delivery_request_id=scenario.delivery_request.pk,
-            actor_id=scenario.sender.pk,
-            amount_eur_cents=800,
-        )
-        deal = scenario.accept()
-        order = scenario.balance_order()
+        order = boost_order(scenario.delivery_request.pk, scenario.sender.pk, 800)
         attempt = pay_order_with_mock(self.client, order)
+        deal = scenario.accept()
 
         from apps.finance.tests.factories import deliver_mock_webhook, succeed_attempt
 
@@ -737,13 +703,20 @@ class BoostApiTests(TestCase):
 
         res = sender.put(url, {"boost_eur_cents": 800}, format="json")
         assert res.status_code == 200, res.data
-        assert res.data["boost_eur_cents"] == 800
-        assert res.data["economics"]["boost_sender_cost_eur_cents"] == 1_000
+        assert res.data["boost_eur_cents"] == 0
+        assert res.data["economics"]["boost_sender_cost_eur_cents"] == 0
+        pending = res.data["pending_payment"]
+        assert pending["amount_eur_cents"] == 1_000
+        assert pending["traveler_total_eur_cents"] == 2_800
+        assert sender.get(url).data["pending_payment"] == pending
+        pay_boost(scenario.delivery_request.pk, scenario.sender.pk, 800)
         assert res.data["can_edit"] is True
 
         read = sender.get(url)
         assert read.status_code == 200, read.data
         assert read.data["boost_eur_cents"] == 800
+        assert read.data["pending_payment"] is None
+        assert read.data["economics"]["boost_sender_cost_eur_cents"] == 1000
         assert [row["reason"] for row in read.data["history"]] == ["sender_set"]
 
         # A negative amount is refused by the contract, not by the service.
@@ -757,10 +730,12 @@ class BoostApiTests(TestCase):
             {"boost_eur_cents": 800},
             format="json",
         )
+        pay_boost(scenario.delivery_request.pk, scenario.sender.pk, 800)
         res = sender.get(
             reverse("parcels-pricing", args=[scenario.delivery_request.pk])
         )
         assert res.status_code == 200, res.data
+        assert res.data["payment"]["paid_eur_cents"] == 3500
         boost = res.data["boost"]
         assert boost["boost_eur_cents"] == 800
         assert boost["base_reward_eur_cents"] == 2_000

@@ -89,8 +89,8 @@ def choose_method(methods, provider):
     return next((m for m in methods if m.enabled and m.currency == currency), None)
 
 
-def applied_sources(order, *, deposit=None):
-    ids = [order.pk, deposit.pk] if deposit else source_order_ids(order)
+def applied_sources(order):
+    ids = source_order_ids(order)
     return tuple(
         PaymentAttempt.objects.filter(
             order_id__in=ids, status=PaymentAttempt.Status.SUCCEEDED, is_unapplied=False
@@ -158,8 +158,7 @@ def preflight(*, order, provider, mode, methods, sources, incoming=None):
     """One decision for a new checkout, a prospective capture, or posting-payment credit.
 
     Every source must settle in the traveler's payout currency: a posting
-    payment in another currency is refused at acceptance (FP), and a later
-    checkout on the deal (a Boost) is only offered in that same currency.
+    payment and every paid Boost must share currency, mode and dinar FX.
     """
     from .mode_safety import enforced, require_object_mode
     from .services import FundingRefused
@@ -180,7 +179,7 @@ def preflight(*, order, provider, mode, methods, sources, incoming=None):
             )
 
     credit = order.credited_eur_cents
-    credit_sources = [attempt for attempt in sources if attempt.order_id == order.credit_source_id]
+    credit_sources = [attempt for attempt in sources if attempt.order_id != order.pk]
     balance_sources = [attempt for attempt in sources if attempt.order_id == order.pk]
 
     fx_source = (
@@ -218,6 +217,7 @@ def source_order_ids(order):
     ids = [order.pk]
     if order.credit_source_id and order.credited_eur_cents:
         ids.append(order.credit_source_id)
+        ids.extend(order.terms_snapshot.get("boost_order_ids", ()))
     return [pk for pk in ids if pk is not None]
 
 

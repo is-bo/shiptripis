@@ -136,7 +136,8 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | Review A6 | Apply the member no-show window to staff | Claude | | merged | `codex/enforce-staff-no-show-window` | #197 | `1c4b074d` | `docs/PHASE_FINAL_STAFF_NO_SHOW_WINDOW.md` |
 | Review A8 | Merge the mobile design system with Bold Text intact | Claude | | merged | `ui/wassla-design-system` | #190 | `df1dcd88` | `docs/PHASE_FINAL_TYPOGRAPHY_WEIGHTS.md` |
 | Review A9 | Release payout holds from the Stripe payout page and keep stuck payouts visible | Claude | | merged | `codex/review-followups` | #199 | `ebe8a137` | `docs/PHASE_REVIEW_A9_HOLDS_AND_NO_SHOW_NOTE.md` |
-| Member reset | Exclude staff from public password reset | Astra | | in_review | `codex/member-reset` | #226 | | `docs/PHASE_MEMBER_PASSWORD_RESET.md` |
+| Member reset | Exclude staff from public password reset | Astra | | merged | `codex/member-reset` | #226 | `c92f5ccf` | `docs/PHASE_MEMBER_PASSWORD_RESET.md` |
+| Paid Boost | Confirm payment before ranking and reward increases | Astra + DeepSeek Flash | max | merged | `codex/boost-server` | #228 | `77b143ab` | `docs/PHASE_PAID_BOOST.md` |
 | Boost app | Review and pay for a Boost or its increase before it applies (Flutter, companion to #228) | Astra + DeepSeek | | in_review | `codex/boost-app` | #227 | | `docs/PHASE_BOOST_APP.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
@@ -220,6 +221,16 @@ cards; L6B is parked, so nothing is owed. L5A's note that route changes must cal
 
 One block per package, written by that package's agent in its pull request. Keep each block short and
 factual. Use exactly these headings.
+
+### Paid Boost server (2026-12-18)
+
+- Contract as built — [Paid Boost](PHASE_PAID_BOOST.md) covers verified incremental payments,
+  owner checkout, protected earnings, free extensions and refunds of every unmatched payment.
+- Left for a later package — companion app checkout and refund display in #227.
+- Switches added and their defaults — none.
+- Deviations from the plan — Ismail moved payment ahead of ranking on 2026-12-18.
+- Tests — payment replay and races, provider amounts, matching, credit, payout and refunds.
+- Known limits — provider minimums can prevent tiny increases. Dinar refunds require staff.
 
 ### Member password reset (2026-12-18)
 

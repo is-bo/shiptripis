@@ -27,8 +27,7 @@ in this order::
     -> append-only ledger rows
     -> ScheduledJob
 
-A Deal's money can sit in two obligations -- its balance order and the
-posting-deposit order whose cash was credited into that balance. Any transition that reaches more than one acquires the complete set in
+A Deal can be funded by its posting payment, paid Boost increases and balance. Any transition that reaches more than one acquires the complete set in
 ascending id order before processing them in its domain-specific refund order.
 
 H1 profile writers lock User, then the method set (`lock_payout_method_set`),
@@ -307,9 +306,9 @@ def lock_payment_order_aggregate(order_id: int) -> LockedPaymentAggregate:
 
 
 def models_q_deal_or_deposit(deal_id: int, request_id: int):
-    """Match a Deal's balance order and the posting deposit credited into it.
+    """Match the balance, bound Boost payments and credited posting order.
 
-    A query helper, not a lock helper — it says which two obligations hold one
+    A query helper, not a lock helper — it says which obligations hold one
     Deal's money, which is what an evidence bundle or a finance report needs to
     ask for. It deliberately does not acquire anything: the lock helper that
     used to live beside it documented an ascending-id order that no caller took

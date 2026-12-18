@@ -51,7 +51,7 @@ class UnfundedPayoutTests(TestCase):
     def test_profiles_off_records_and_refunds_a_capture_without_a_payout(self):
         with simulated_stripe_rail():
             scenario = build_scenario(prefix="l19", reward_eur_cents=3_200)
-            scenario.accept_with_balance_due(boost_eur_cents=500)
+            scenario.accept_with_balance_due()
         attempt = pending_test_capture(scenario.balance_order(), provider="stripe")
         assert reconcile_test_capture(attempt) == "unapplied_payment_refunded"
         attempt.refresh_from_db()

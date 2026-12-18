@@ -19,7 +19,7 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.boosts.services import set_boost_intent
+from apps.finance.tests.factories import refund_posting_share
 from apps.deals.tests.phase4_factories import enable_mock_rail
 from apps.finance.models import (
     GuestPaymentLink,
@@ -58,15 +58,11 @@ def client_for(user) -> APIClient:
     return client
 
 
-def boosted_balance(prefix):
-    """A deal whose Boost is still to pay: the only balance left after FP."""
+def partly_refunded_balance(prefix):
+    """An outstanding balance after a partial posting refund."""
 
     scenario = build_scenario(prefix=prefix)
-    set_boost_intent(
-        delivery_request_id=scenario.delivery_request.pk,
-        actor_id=scenario.sender.pk,
-        amount_eur_cents=BOOST_EUR_CENTS,
-    )
+    refund_posting_share(scenario.delivery_request)
     deal = scenario.accept()
     balance = scenario.balance_order()
     assert balance.outstanding_eur_cents > 0
@@ -108,7 +104,7 @@ class GuestPayerTests(TestCase):
 
     def test_a_guest_can_pay_a_deal_balance_and_gains_no_deal_authority(self):
         enable_mock_rail()
-        scenario, deal, balance = boosted_balance("j2g2")
+        scenario, deal, balance = partly_refunded_balance("j2g2")
         issued = self._link(balance, scenario.sender)
 
         payload = APIClient().get(
@@ -158,7 +154,7 @@ class GuestPayerTests(TestCase):
 
     def test_an_expired_revoked_or_paid_link_all_fail_the_same_way(self):
         enable_mock_rail()
-        scenario, _, balance = boosted_balance("j2g3")
+        scenario, _, balance = partly_refunded_balance("j2g3")
 
         expired = self._link(balance, scenario.sender)
         GuestPaymentLink.objects.filter(pk=expired.link.pk).update(
@@ -201,7 +197,7 @@ class GuestPayerTests(TestCase):
 
     def test_reissuing_retires_the_previous_link_and_says_so(self):
         enable_mock_rail()
-        scenario, _, balance = boosted_balance("j2g5")
+        scenario, _, balance = partly_refunded_balance("j2g5")
 
         first = self._link(balance, scenario.sender)
         second = self._link(balance, scenario.sender)
@@ -222,7 +218,7 @@ class GuestPayerTests(TestCase):
 
     def test_a_link_cannot_be_replaced_out_from_under_a_payer_mid_checkout(self):
         enable_mock_rail()
-        scenario, _, balance = boosted_balance("j2g6")
+        scenario, _, balance = partly_refunded_balance("j2g6")
         issued = self._link(balance, scenario.sender)
         open_mock_checkout(
             balance,
@@ -243,8 +239,8 @@ class GuestPayerTests(TestCase):
 
     def test_two_payers_on_one_obligation_cannot_fund_it_twice(self):
         enable_mock_rail()
-        scenario, deal, balance = boosted_balance("j2g7")
-        # Cash still due: the Boost; the posting payment is already credited.
+        scenario, deal, balance = partly_refunded_balance("j2g7")
+        # The unrefunded part of the posting payment is already credited.
         due = balance.outstanding_eur_cents
         issued = self._link(balance, scenario.sender)
 
@@ -363,11 +359,7 @@ class PaymentSettlementContractTests(TestCase):
             guest_email="dad@example.com",
         )
         scenario.delivery_request.refresh_from_db()
-        set_boost_intent(
-            delivery_request_id=scenario.delivery_request.pk,
-            actor_id=scenario.sender.pk,
-            amount_eur_cents=BOOST_EUR_CENTS,
-        )
+        refund_posting_share(scenario.delivery_request)
         deal = scenario.accept()
         balance = scenario.balance_order()
         due = balance.amount_eur_cents
@@ -379,10 +371,10 @@ class PaymentSettlementContractTests(TestCase):
         assert res.status_code == 200, res.data
         settlement = res.data["settlement"]
         assert settlement["is_settled"] is False
-        # The posting payment covers the fixed price; only the Boost is left.
+        # Only the refunded portion of the posting payment is due.
         assert settlement["amount_eur_cents"] == due
-        assert settlement["deposit_credited_eur_cents"] == deposit.amount_eur_cents
-        assert settlement["remaining_eur_cents"] == due - deposit.amount_eur_cents
+        assert settlement["deposit_credited_eur_cents"] == deposit.amount_eur_cents - 625
+        assert settlement["remaining_eur_cents"] == 625
         assert settlement["deal_id"] == deal.pk
         assert settlement["next_step"] == "pay_deal_balance"
 

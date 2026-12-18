@@ -205,8 +205,20 @@ def _expire_and_refund(graph, request_row: ParcelRequest) -> str:
 
     from apps.boosts.services import close_request_boost
 
-    # Expired unmatched: the unpaid Boost expires with the request.
+    # Retire ranking and refund every funded increase.
+    graph.request.status = request_row.status
     close_request_boost(delivery_request=graph.request)
+
+    from .services import cancel_order
+
+    boost_refunds = []
+    for boost in locked_orders:
+        if boost.purpose == PaymentOrder.Purpose.BOOST and not boost.deal_id:
+            boost_refunds.extend(refund_order_in_full(
+                order_id=boost.pk, reason=PaymentRefund.Reason.DEPOSIT_EXPIRY,
+            ))
+            if boost.is_collectable:
+                cancel_order(order_id=boost.pk, reason="boost_expired")
 
     order = next(
         (
@@ -224,8 +236,6 @@ def _expire_and_refund(graph, request_row: ParcelRequest) -> str:
         return "deposit_already_credited"
     order_id = order.pk
     if int(order.paid_eur_cents) <= 0:
-        from .services import cancel_order
-
         cancel_order(order_id=order_id, reason="deposit_expired_unpaid")
         return "deposit_unpaid_cancelled"
 
@@ -234,7 +244,7 @@ def _expire_and_refund(graph, request_row: ParcelRequest) -> str:
         order_id=order_id,
         reason=PaymentRefund.Reason.DEPOSIT_EXPIRY,
     )
-    return f"refunds_raised={len(refunds)}"
+    return f"refunds_raised={len(refunds) + len(boost_refunds)}"
 
 
 def _publish_deadline_passed(request_row: ParcelRequest, *, deadline: datetime) -> None:

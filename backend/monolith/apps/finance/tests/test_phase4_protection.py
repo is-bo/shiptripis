@@ -254,7 +254,7 @@ class PayoutGatePreconditionTests(TestCase):
     def test_a_refund_in_flight_blocks_the_release(self):
         """Money on its way back out is not money that can be paid out."""
 
-        from apps.boosts.services import set_boost_intent
+        from apps.finance.tests.factories import refund_posting_share
         from apps.deals.tests.phase4_factories import (
             Phase4Scenario,
             confirm_delivery,
@@ -272,11 +272,7 @@ class PayoutGatePreconditionTests(TestCase):
         with simulated_stripe_rail():
             enable_mock_rail()
             base = build_scenario(prefix="gate3")
-            set_boost_intent(
-                delivery_request_id=base.delivery_request.pk,
-                actor_id=base.sender.pk,
-                amount_eur_cents=500,
-            )
+            refund_posting_share(base.delivery_request)
             base.accept()
             pay_order_with_mock(self.client, base.balance_order())
             scenario = Phase4Scenario(base=base)

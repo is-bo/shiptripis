@@ -29,7 +29,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.boosts.services import set_boost_intent
+from apps.finance.tests.factories import refund_posting_share
 from apps.core import channels
 from apps.deals.models import DealEvent
 from apps.deals.tests.phase4_factories import freeze_at
@@ -829,12 +829,8 @@ class DealTrackingTests(TrackingActions, ProgressWorld, TestCase):
             start_leg_id=legs[1].pk,
             end_leg_id=legs[1].pk,
         )
-        # A Boost leaves the deal unfunded after acceptance (FP).
-        set_boost_intent(
-            delivery_request_id=parcel.pk,
-            actor_id=self.sender.pk,
-            amount_eur_cents=500,
-        )
+        # A partial refund leaves the deal unfunded after acceptance (FP).
+        refund_posting_share(parcel)
         unfunded = accept_offer(pending_offer=offer, actor=self.traveler).deal
         assert unfunded.funded_at is None
         assert tracking_for_deal(deal=unfunded, viewer_id=self.sender.pk) is None

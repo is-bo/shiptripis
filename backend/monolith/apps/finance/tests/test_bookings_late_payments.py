@@ -23,7 +23,7 @@ from django.db import connection, connections
 from django.test import Client, TestCase, TransactionTestCase
 from django.utils import timezone
 
-from apps.boosts.services import set_boost_intent
+from apps.finance.tests.factories import refund_posting_share
 from apps.core.business_settings import get_active_business_settings
 from apps.core.models import BusinessSettingsVersion
 from apps.core.tests.business_settings_seed import seed_business_settings
@@ -83,11 +83,7 @@ def _second_deal(scenario, **request_fields):
     second_request = request_like(scenario.delivery_request, **request_fields)
     pay_posting_in_full(second_request)
     second_request.refresh_from_db()
-    set_boost_intent(
-        delivery_request_id=second_request.pk,
-        actor_id=scenario.sender.pk,
-        amount_eur_cents=500,
-    )
+    refund_posting_share(second_request)
     offer = create_sender_offer(
         sender=scenario.sender,
         delivery_request=second_request,

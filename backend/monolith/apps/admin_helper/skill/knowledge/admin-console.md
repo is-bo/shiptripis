@@ -223,7 +223,7 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 - Validation runs all policy checks before saving; secrets and credentials cannot be put in settings.
 - Forms and ranges:
   - Pricing ("Commission and the fixed price"): commission 0 to 100 percent; minimum Traveler reward at least 0.01 EUR; weight rate per kg EUR; volumetric divisor; fixed price multiplier 100 to 500 percent.
-  - Boost commission: 0 to 100 percent, future boosts only (the traveler receives the whole boost; the commission is added on top).
+  - Boost commission: 0 to 100 percent, new Boosts only, with the first payment fixing the rate for increases (the traveler receives the whole boost; the commission is added on top).
   - Chargily accepts 100 to 500 DZD per euro with up to six decimal places for new attempts. A change of more than 10% requires a second check of both rates in the console.
   - Provider availability: accept new Stripe payments, allow Chargily, accept new Chargily checkouts. Does not change credentials.
   - Data retention defaults to 90 days each for delivery photos, chat, payment evidence and contact details after the last related delivery, dispute, refund or payout closes. Card cases also require at least 180 days from the last card payment. Open cases, chargebacks and preservation orders prevent deletion. See settings-and-helper for the limits and confirmation.

@@ -1,18 +1,4 @@
-"""HTTP API for sender Boost.
-
-    GET  /api/boosts/policy            the bounds and the rate, before choosing
-    GET  /api/parcels/<id>/boost       this request's Boost, economics, history
-    PUT  /api/parcels/<id>/boost       set, raise, lower or remove it
-
-A J2 Boost is not a purchase, so nothing in this module creates a payment
-order, opens a checkout or waits for a provider. The amount is a property of
-the request until the commitment boundary copies it onto the Deal, and it is
-collected inside the Deal balance like every other cent the sender owes.
-
-Boost is owner-or-staff only. What a sender is willing to pay, and how often
-they have changed their mind about it, is not something other users may read
-off a public request.
-"""
+"""Owner-only Boost state and incremental checkout orders."""
 
 from __future__ import annotations
 

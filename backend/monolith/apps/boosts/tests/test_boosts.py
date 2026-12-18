@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from django.test import TestCase
 
-from apps.boosts.services import set_boost_intent
+from apps.finance.tests.factories import pay_boost
 from apps.finance.tests.factories import build_scenario
 from apps.matching.compatibility import CompatibilityResult
 from apps.matching.policy import Phase2Policy
@@ -23,7 +23,7 @@ class BoostCompatibilityInvariantTests(TestCase):
 
         scenario = build_scenario(prefix="bci1")
         policy = Phase2Policy.from_settings(scenario.policy.settings_version)
-        set_boost_intent(
+        pay_boost(
             delivery_request_id=scenario.delivery_request.pk,
             actor_id=scenario.sender.pk,
             amount_eur_cents=5_000,

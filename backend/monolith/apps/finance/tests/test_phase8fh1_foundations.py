@@ -173,7 +173,7 @@ def test_profile_version_and_safe_projection(configured):
     ],
 )
 def test_routing_snapshot(configured, currencies, provider, expected):
-    from apps.boosts.services import set_boost_intent
+    from apps.finance.tests.factories import boost_order
 
     scenario = build_scenario(
         prefix="h1route", open_request=False, reward_eur_cents=6_000
@@ -194,13 +194,12 @@ def test_routing_snapshot(configured, currencies, provider, expected):
             country="FR" if currency == "EUR" else "",
         )
     pay_posting_in_full(scenario.delivery_request, provider=posting_provider)
-    set_boost_intent(
+    boost = boost_order(
         delivery_request_id=scenario.delivery_request.pk,
         actor_id=scenario.sender.pk,
         amount_eur_cents=500,
     )
-    scenario.accept()
-    source = pending_test_capture(scenario.balance_order(), provider=provider)
+    source = pending_test_capture(boost, provider=provider)
     outcome = reconcile_test_capture(source)
     source.refresh_from_db()
     if expected is None:
@@ -210,6 +209,7 @@ def test_routing_snapshot(configured, currencies, provider, expected):
         assert not Payout.objects.filter(deal=scenario.deal).exists()
         return
     assert outcome == "applied"
+    scenario.accept()
     payout = Payout.objects.get(deal=scenario.deal)
     assert payout.payout_currency == expected
     assert payout.funding_attempt_id == source.pk
@@ -428,7 +428,7 @@ def funded_snapshot(configured, db):
 
 @pytest.mark.django_db
 def test_missing_fx_provenance_returns_capture_without_funding(configured):
-    from apps.boosts.services import set_boost_intent
+    from apps.finance.tests.factories import boost_order
 
     scenario = build_scenario(
         prefix="h1-missing-fx", open_request=False, reward_eur_cents=6_000
@@ -436,13 +436,12 @@ def test_missing_fx_provenance_returns_capture_without_funding(configured):
     # The traveler chooses a payout currency before any acceptance (O-01).
     set_preference(actor=scenario.traveler, currency="DZD", enabled=True, expected_revision=0)
     pay_posting_in_full(scenario.delivery_request, provider="chargily")
-    set_boost_intent(
+    boost = boost_order(
         delivery_request_id=scenario.delivery_request.pk,
         actor_id=scenario.sender.pk,
         amount_eur_cents=500,
     )
-    scenario.accept()
-    source = pending_test_capture(scenario.balance_order(), provider="chargily")
+    source = pending_test_capture(boost, provider="chargily")
     source.fx_source = ""
     source.save(update_fields=["fx_source"])
     assert reconcile_test_capture(source) == "unapplied_payment_refunded"

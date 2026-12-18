@@ -127,10 +127,7 @@ def release_pending_deal_reservation(
         .order_by("pk")
     )
     cancel_deal_balance_orders(deal_id=deal.pk, reason=reason)
-    # The Boost is deliberately not closed here. The request is going back to
-    # the open pool, and an unpaid Boost belongs to the request, not to the
-    # traveler who never funded it -- so it revives with the request. A Boost
-    # that *was* funded is already zero here: `fund_deal` cleared it.
+    # An unfunded reservation returns the paid increase to the open request.
     if (
         request_row.status == ParcelRequest.Status.OPEN
         and int(getattr(request_row, "boost_eur_cents", 0) or 0) > 0
@@ -405,7 +402,7 @@ def fund_deal(*, deal_id: int, order_id: int) -> DealFundingResult:
         ]
     )
 
-    # The Boost has now been paid for. Clearing it from the request is what
+    # The paid Boost is now committed. Clearing it from the request is what
     # makes "a Boost already consumed can never revive" structural rather than
     # a rule someone has to remember: an unfunded reservation release leaves the
     # column alone and the amount returns to the open pool with the request,
