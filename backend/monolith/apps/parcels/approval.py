@@ -95,7 +95,8 @@ def pin_approval(request, *, checkout: bool = False) -> bool:
         if required - set(_attached_proofs(request)):
             raise OrderNotCollectable(
                 "This parcel now needs a product proof. Cancel this request and "
-                "post it again with the proof."
+                "post it again with the proof.",
+                reason="proof_required",
             )
     if request.requires_approval or not live_requires_approval:
         return False

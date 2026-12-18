@@ -8,6 +8,7 @@ from io import BytesIO
 
 from django.conf import settings
 from django.utils import timezone
+from django.views.decorators.debug import sensitive_variables
 from pypdf import PdfReader
 from pypdf.generic import IndirectObject, NameObject
 from rest_framework import serializers, status
@@ -107,6 +108,7 @@ def _assert_passive_pdf_objects(root) -> None:
             stack.extend(obj)
 
 
+@sensitive_variables()
 def _validate_pdf(body: bytes) -> None:
     if _PDF_HEADER.match(body) is None:
         raise ValueError("Invalid PDF header.")
@@ -209,6 +211,7 @@ class ParcelProofStageView(APIView):
     throttle_classes = (ScopedRateThrottle,)
     throttle_scope = "media_upload"
 
+    @sensitive_variables()
     def post(self, request: Request) -> Response:
         upload = request.FILES.get("file")
         if upload is None:

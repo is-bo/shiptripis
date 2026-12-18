@@ -15,6 +15,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.debug import sensitive_variables
 from django.views.decorators.http import require_POST
 
 from apps.parcels import tracking
@@ -266,6 +267,7 @@ def _proof_review_allowed(actor, delivery_request, proof, *, lock: bool = False)
 
 
 @require_POST
+@sensitive_variables()
 def request_proof(request, pk: int, line_index: int):
     """`manage_requests` only, POST only: one private proof of a paid request.
 
@@ -282,7 +284,11 @@ def request_proof(request, pk: int, line_index: int):
     from apps.core.financial_locks import lock_request_graph
     from apps.core.storage import store_for_bucket
     from apps.parcels.models import ParcelProof
+    from apps.parcels.products import MAX_PRODUCTS
+    from apps.parcels.proofs import MAX_UPLOAD_BYTES
 
+    if line_index >= MAX_PRODUCTS:
+        raise Http404
     User = get_user_model()
     actor = User.objects.filter(pk=request.user.pk).first()
     delivery_request = DeliveryRequest.objects.filter(pk=pk).first()
@@ -304,6 +310,8 @@ def request_proof(request, pk: int, line_index: int):
         body = store_for_bucket(proof.bucket, default="proof").get(proof.object_key)
     except Exception:
         raise Http404 from None
+    if not body or len(body) > MAX_UPLOAD_BYTES:
+        raise Http404
     with transaction.atomic():
         locked_request = lock_request_graph(
             delivery_request.pk, include_negotiation=False

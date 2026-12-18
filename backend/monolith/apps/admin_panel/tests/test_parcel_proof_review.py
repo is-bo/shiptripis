@@ -37,6 +37,7 @@ from apps.finance.tests.factories import (
     pay_posting_in_full,
     posting_order_for,
 )
+from apps.finance.views import _finance_error_response
 from apps.parcels.approval import decide_approval
 from apps.parcels.models import (
     DeliveryRequest,
@@ -248,6 +249,31 @@ def test_proof_view_rechecks_role_and_own_case_after_reading_storage():
 
 
 @override_settings(STORAGES=TEST_STORAGES)
+def test_proof_view_refuses_bad_stored_bytes_and_out_of_range_line():
+    scenario, _order = pending_request("ppr-bad-bytes")
+    pk = scenario.delivery_request.pk
+    _set_products(pk)
+    _require_proof()
+    _attach_proof(scenario.delivery_request)
+    ops = make_staff("ppr-bad-bytes-ops@example.test", AdminRole.OPS)
+    client = signed_in(ops)
+    url = reverse("admin_console:request-proof", args=(pk, 0))
+
+    for body in (b"", b"x" * (10 * 1024 * 1024 + 1)):
+        store = _Store(body=body)
+        with patch("apps.core.storage.store_for_bucket", return_value=store):
+            assert client.post(url).status_code == 404
+        assert store.calls == 1
+
+    out_of_range = reverse("admin_console:request-proof", args=(pk, 20))
+    store = _Store()
+    with patch("apps.core.storage.store_for_bucket", return_value=store):
+        assert client.post(out_of_range).status_code == 404
+    assert store.calls == 0
+    assert not AdminAuditLog.objects.filter(action="request.proof_viewed").exists()
+
+
+@override_settings(STORAGES=TEST_STORAGES)
 def test_approval_refused_until_same_staff_member_opens_every_proof():
     scenario, _order = pending_request("ppr-approve")
     pk = scenario.delivery_request.pk
@@ -390,6 +416,16 @@ def test_checkout_refuses_newly_required_missing_proof_with_repost_message():
             order_id=order.pk, provider="stripe", actor_id=scenario.sender.pk
         )
     assert caught.value.code == "order_not_collectable"
+    refusal = _finance_error_response(caught.value)
+    assert refusal.status_code == 409
+    assert refusal.data["code"] == "order_not_collectable"
+    assert refusal.data["reason"] == "proof_required"
+    ordinary = _finance_error_response(
+        OrderNotCollectable("Closed.", order_status="cancelled")
+    )
+    assert ordinary.data["code"] == "order_not_collectable"
+    assert ordinary.data["order_status"] == "cancelled"
+    assert "reason" not in ordinary.data
     message = str(caught.value).lower()
     assert "cancel this request" in message
     assert "post it again" in message

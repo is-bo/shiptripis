@@ -198,12 +198,16 @@ class NotAuthorized(FinanceError):
 class OrderNotCollectable(FinanceError):
     code = "order_not_collectable"
 
-    def __init__(self, message: str, *, order_status: str = ""):
+    def __init__(self, message: str, *, order_status: str = "", reason: str = ""):
         super().__init__(message)
         self.order_status = order_status
+        self.reason = reason
 
     def details(self) -> dict:
-        return {"order_status": self.order_status} if self.order_status else {}
+        details = {"order_status": self.order_status} if self.order_status else {}
+        if self.reason:
+            details["reason"] = self.reason
+        return details
 
 
 class NothingOutstanding(FinanceError):
