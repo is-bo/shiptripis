@@ -136,7 +136,7 @@ def decide_approval(
         )
     before = {"status": request.status}
     if approve:
-        if not publish_paid_request(request):
+        if not publish_paid_request(request, order):
             raise RequestModerationError(
                 "approval_not_pending", "This request is not awaiting approval."
             )

@@ -100,24 +100,20 @@ class PaymentRefundSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-_MISSING = object()
-
-
 def _posting_request(order: PaymentOrder):
-    """The posting order's request, fetched only when the posting outcome needs it."""
+    """The posting order's request, through the order's own foreign key."""
 
     if (
         order.purpose != PaymentOrder.Purpose.POSTING_DEPOSIT
         or order.delivery_request_id is None
     ):
         return None
-    cached = getattr(order, "_approval_request", _MISSING)
-    if cached is _MISSING:
-        from apps.parcels.models import DeliveryRequest
+    from apps.parcels.models import DeliveryRequest
 
-        cached = DeliveryRequest.objects.filter(pk=order.delivery_request_id).first()
-        order._approval_request = cached
-    return cached
+    try:
+        return order.delivery_request
+    except DeliveryRequest.DoesNotExist:
+        return None
 
 
 def payment_settlement_payload(order: PaymentOrder) -> dict:
@@ -262,8 +258,11 @@ class PaymentOrderSerializer(serializers.ModelSerializer):
         if request_row is None:
             return False
         from apps.parcels.approval import selected_flag
+        from apps.parcels.models import ParcelRequest
 
-        return selected_flag(request_row)
+        if request_row.status == ParcelRequest.Status.AWAITING_DEPOSIT:
+            return selected_flag(request_row)
+        return request_row.requires_approval
 
 
 class PaymentOrderSummarySerializer(serializers.ModelSerializer):

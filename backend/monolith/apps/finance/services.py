@@ -647,27 +647,16 @@ def posting_payment_economics(delivery_request: DeliveryRequest) -> dict:
     return economics
 
 
-def _arm_deadline_job(request_row: ParcelRequest, *, deadline) -> None:
-    """Arm the request's expiry choice job once, whichever status follows."""
-
-    if deadline is None:
-        return
-    schedule_job(
-        kind=ScheduledJob.Kind.DEPOSIT_EXPIRY_REFUND,
-        key=f"deposit_expiry_refund:request:{request_row.pk}",
-        run_at=deadline,
-        payload={"delivery_request_id": request_row.pk},
-    )
-
-
-def publish_paid_request(request: ParcelRequest) -> bool:
+def publish_paid_request(request: ParcelRequest, order: PaymentOrder) -> bool:
     """Open a fully paid request, alert travelers and announce it once.
 
     Called by the ordinary capture path for an unflagged request and by an
-    approval decision for a flagged request. A request still pending approval,
-    already moved on, or rejected is never published.
+    approval decision for a flagged request, with the paid posting order that
+    opens it. A request still pending approval, already moved on, or rejected
+    is never published.
     """
 
+    base = getattr(request, "parcelrequest_ptr", request)
     if request.status == ParcelRequest.Status.AWAITING_DEPOSIT:
         if request.requires_approval:
             return False
@@ -676,18 +665,10 @@ def publish_paid_request(request: ParcelRequest) -> bool:
             return False
     else:
         return False
-    base = getattr(request, "parcelrequest_ptr", request)
-    order = (
-        PaymentOrder.objects.filter(
-            delivery_request_id=base.pk,
-            purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
-        )
-        .exclude(status=PaymentOrder.Status.CANCELLED)
-        .order_by("-pk")
-        .first()
-    )
     if (
-        order is None
+        order.purpose != PaymentOrder.Purpose.POSTING_DEPOSIT
+        or order.delivery_request_id != base.pk
+        or order.owner_id != base.sender_id
         or order.status != PaymentOrder.Status.PAID
         or order.outstanding_eur_cents != 0
     ):
@@ -712,7 +693,9 @@ def publish_paid_request(request: ParcelRequest) -> bool:
     return True
 
 
-def _publish_request_after_deposit(order: PaymentOrder, *, at: datetime) -> None:
+def _publish_request_after_deposit(
+    request_row: DeliveryRequest, order: PaymentOrder
+) -> None:
     """After a paid posting payment: arm expiry, then publish or await approval.
 
     Publication is the *effect* of a paid posting payment, never a client
@@ -723,29 +706,25 @@ def _publish_request_after_deposit(order: PaymentOrder, *, at: datetime) -> None
     request waits in pending_approval instead of opening.
     """
 
-    request_row = (
-        DeliveryRequest.objects.select_for_update(
-            no_key=True, of=("self", "parcelrequest_ptr")
-        )
-        .select_related("parcelrequest_ptr")
-        .filter(pk=order.delivery_request_id)
-        .first()
-    )
-    if request_row is None:
-        return
     if request_row.status != ParcelRequest.Status.AWAITING_DEPOSIT:
         return
     from apps.parcels.approval import pin_approval
 
     pin_approval(request_row)
     base = request_row.parcelrequest_ptr
-    _arm_deadline_job(base, deadline=request_row.deadline_at)
+    if request_row.deadline_at is not None:
+        schedule_job(
+            kind=ScheduledJob.Kind.DEPOSIT_EXPIRY_REFUND,
+            key=f"deposit_expiry_refund:request:{base.pk}",
+            run_at=request_row.deadline_at,
+            payload={"delivery_request_id": base.pk},
+        )
     if request_row.requires_approval:
         base.status = ParcelRequest.Status.PENDING_APPROVAL
         base.save(update_fields=["status", "updated_at"])
         request_row.status = ParcelRequest.Status.PENDING_APPROVAL
         return
-    publish_paid_request(base)
+    publish_paid_request(request_row, order)
 
 
 # --- deal balance ------------------------------------------------------------
@@ -2969,7 +2948,7 @@ def reconcile_attempt(
 
     if order.purpose == PaymentOrder.Purpose.POSTING_DEPOSIT:
         if order.status == PaymentOrder.Status.PAID:
-            _publish_request_after_deposit(order, at=now)
+            _publish_request_after_deposit(locked.request_graph.request, order)
     elif order.purpose == PaymentOrder.Purpose.BOOST:
         from apps.boosts.services import activate_boost
 
@@ -2985,17 +2964,8 @@ def reconcile_attempt(
         "amount_eur_cents": int(attempt.amount_eur_cents),
         "currency": "EUR",
     }
-    if (
-        order.purpose == PaymentOrder.Purpose.POSTING_DEPOSIT
-        and order.delivery_request_id is not None
-    ):
-        request_status = (
-            ParcelRequest.objects.filter(pk=order.delivery_request_id)
-            .values_list("status", flat=True)
-            .first()
-        )
-        if request_status is not None:
-            captured["request_status"] = request_status
+    if order.purpose == PaymentOrder.Purpose.POSTING_DEPOSIT:
+        captured["request_status"] = locked.request_graph.request.status
     _publish(channels.PAYMENT_CAPTURED, captured, targets=[order.owner_id])
     _enqueue_guest_payment_receipt(attempt=attempt, order=order)
     return "applied"
