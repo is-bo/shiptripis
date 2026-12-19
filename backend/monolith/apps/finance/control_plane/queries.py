@@ -33,6 +33,7 @@ from apps.finance.models import (
     PaymentRefund,
     Payout,
     PayoutAttempt,
+    PayoutEvent,
     PayoutFundingAllocation,
     ProviderDispute,
     StripeDisbursementAllocation,
@@ -133,6 +134,46 @@ def sum_subquery(queryset, group, field="amount_eur_cents"):
         ),
         Value(0),
         output_field=BigIntegerField(),
+    )
+
+
+def exclude_manual_cancellations(rows):
+    """Drop payout legs proven reversed by an unsent manual cancellation.
+
+    Only the exact pair written by `payout_manual._reverse_paid_settlement`
+    qualifies: the original `manual_transfer_settled` event, a linked
+    correction in the same provider mode carrying the opposite traveler
+    payable leg on that same manual payout, and its cancellation event.
+    """
+    cancellation = PayoutEvent.objects.filter(
+        payout_id=OuterRef("payout_id"),
+        payout__method="manual",
+        payout__provider_mode=OuterRef("transaction__provider_mode"),
+        reason_code="manual_transfer_cancelled",
+        previous_state="paid",
+        new_state="failed",
+        ledger_transaction__reverses_id=OuterRef("transaction_id"),
+        ledger_transaction__kind="correction",
+        ledger_transaction__provider_mode=OuterRef("transaction__provider_mode"),
+        ledger_transaction__entries__payout_id=OuterRef("payout_id"),
+        ledger_transaction__entries__account="traveler_payable",
+        ledger_transaction__entries__amount_eur_cents=-OuterRef("amount_eur_cents"),
+    )
+    settlement = PayoutEvent.objects.filter(
+        payout_id=OuterRef("payout_id"),
+        payout__method="manual",
+        payout__provider_mode=OuterRef("transaction__provider_mode"),
+        reason_code="manual_transfer_settled",
+        previous_state="sent",
+        new_state="paid",
+        ledger_transaction_id=OuterRef("transaction_id"),
+    )
+    return rows.exclude(
+        Exists(cancellation),
+        Exists(settlement),
+        transaction__kind="payout",
+        account="traveler_payable",
+        amount_eur_cents__gt=0,
     )
 
 
@@ -552,10 +593,12 @@ class Queries:
             .filter(posting_key=OuterRef("transaction__key"))
             .values("disbursement__paid_at")[:1]
         )
-        paid_ledger = ledger.filter(
-            account="traveler_payable",
-            transaction__kind="payout",
-            amount_eur_cents__gt=0,
+        paid_ledger = exclude_manual_cancellations(
+            ledger.filter(
+                account="traveler_payable",
+                transaction__kind="payout",
+                amount_eur_cents__gt=0,
+            )
         ).annotate(
             settlement_at=Coalesce(Subquery(bank_paid), F("payout__paid_at")),
         )

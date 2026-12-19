@@ -49,6 +49,7 @@ skips any of them.
       <a href="#st-transfer-head">Execution</a>
       {% if manual.receipts %}<a href="#st-receipts-head">Receipts</a>{% endif %}
       <a href="#st-holds-head">Holds</a>
+      {% if manual.cancel.may %}<a href="#st-cancel-head">Cancel</a>{% endif %}
     </div>
   </nav>
 
@@ -348,7 +349,7 @@ skips any of them.
     <p class="st-muted"><strong>Wassla does not perform this transfer.</strong> A Finance operator sends {% if manual.amounts.is_eur %}the euros by international bank transfer{% else %}the dinars{% endif %} from a bank, outside this system, and records here what they did.</p>
 
     {% if manual.claim.claimed and not manual.claim.mine %}
-    <div class="st-readonly-note"><span><strong>{{ manual.claim.operator }} claimed instruction&nbsp;#{{ manual.claim.instruction }}{% if manual.claim.committed_at %} and has already committed to sending it{% endif %}.</strong> Only that operator can act on it. Do not send a second transfer.</span></div>
+    <div class="st-readonly-note"><span><strong>{{ manual.claim.operator }} claimed instruction&nbsp;#{{ manual.claim.instruction }}{% if manual.claim.committed_at %} and has already committed to sending it{% endif %}.</strong> Only the claiming operator can record the transfer. Do not send a second transfer.</span></div>
     {% endif %}
 
     <div class="st-split-actions">
@@ -372,7 +373,7 @@ skips any of them.
       {% endif %}
     </div>
     {% if manual.may.begin %}
-    <p class="st-muted">Starting the transfer commits the instruction. After that it cannot be released, cannot expire, and cannot be reversed by this system &mdash; a committed instruction can only be resolved through a recovery hold.</p>
+    <p class="st-muted">Starting the transfer commits the instruction. After that it cannot be released and cannot expire. If the transfer is never sent, Finance or Super can cancel it from the Cancel unsent payout section instead of recording a receipt.</p>
     {% elif manual.may.release %}
     <p class="st-muted">Nothing has been sent yet, so this preparation can still be handed back. Releasing it frees the reserved source funds and returns the payout to the queue.</p>
     {% endif %}
@@ -475,6 +476,38 @@ skips any of them.
     </form>
     {% endif %}
   </section>
+
+  {% comment %}=====================================================================
+  6b. Cancel an unsent payout. Offered only when the backend would accept it:
+  the latest attempt matches the payout, no hold or dispute stops it, and the
+  operator has the cancel capability and is not a party to the payout. The
+  attestation is a one-off statement about this payout, never a setting.
+  ======================================================================{% endcomment %}
+  {% if manual.cancel.may %}
+  <section class="st-card" aria-labelledby="st-cancel-head">
+    <p class="st-eyebrow">Correction</p>
+    <h2 id="st-cancel-head">Cancel an unsent payout</h2>
+    <p><strong>{% if manual.amounts.is_eur %}{{ manual.amounts.send_text }} EUR{% else %}{{ manual.amounts.send_text }}{% endif %}</strong> owed to {{ manual.traveler.name }} is recorded as {% if manual.payout.status == "paid" %}paid{% elif manual.payout.status == "sent" %}sent{% else %}processing{% endif %}. The attempt is cancelled and its reserved funding is released{% if manual.payout.status == "paid" %}, and the recorded settlement is reversed in the ledger{% endif %}. The payout returns to the queue.</p>
+    <div class="st-alert st-alert-attn" role="status">
+      <strong>Stop any instruction at the bank first. This action cannot recall a transfer.</strong>
+      <span>Confirm that no money left Wassla’s account before you cancel.</span>
+    </div>
+    <p class="st-muted">The traveler is still owed this money. Cancelling does not pay them. Paying later requires a new instruction.</p>
+    <form method="post" action="#st-cancel-head" class="st-form" data-once>{% csrf_token %}
+      <input type="hidden" name="state_version" value="{{ manual.state_version }}">
+      <input type="hidden" name="sequence" value="{{ manual.cancel.sequence }}">
+      <div class="st-field">
+        <label for="st-cancel-reason">Reason for cancelling (1 to 500 characters)</label>
+        <input id="st-cancel-reason" name="reason" required minlength="1" maxlength="500">
+      </div>
+      <div class="st-check">
+        <input type="checkbox" name="unsent" id="st-cancel-unsent" required>
+        <label for="st-cancel-unsent">I verified that no money left Wassla’s account</label>
+      </div>
+      <button class="button st-button-danger" name="action" value="cancel_unsent" type="submit">Cancel unsent payout</button>
+    </form>
+  </section>
+  {% endif %}
 
   {% comment %}=====================================================================
   7. History. The same audited events the backend wrote, read as a sequence of

@@ -3,7 +3,12 @@
 from django.db.models import Case, Count, F, OuterRef, Sum, Value, When, BigIntegerField
 
 from apps.finance.models import LedgerEntry
-from .queries import MetricQuery, mode_ledger, sum_subquery
+from .queries import (
+    MetricQuery,
+    exclude_manual_cancellations,
+    mode_ledger,
+    sum_subquery,
+)
 
 
 def reconcile(queries, metrics):
@@ -135,11 +140,13 @@ def reconcile(queries, metrics):
         "successful_refund_missing_timestamp": queries.refunds()
         .filter(status="succeeded", succeeded_at__isnull=True)
         .count(),
-        "discharge_without_payout_evidence": ledger.filter(
-            account="traveler_payable",
-            transaction__kind="payout",
-            amount_eur_cents__gt=0,
-            payout__paid_at__isnull=True,
+        "discharge_without_payout_evidence": exclude_manual_cancellations(
+            ledger.filter(
+                account="traveler_payable",
+                transaction__kind="payout",
+                amount_eur_cents__gt=0,
+                payout__paid_at__isnull=True,
+            )
         ).count(),
     }
     bad = (

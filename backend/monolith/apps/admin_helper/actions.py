@@ -1277,7 +1277,7 @@ NEVER_ON_PAGE: dict[str, str] = {
         "Staff use the console to view private evidence, decide a parcel value claim "
         "and close the report with the people involved."
     ),
-    "payout-detail": "Manual dinar payout steps, re-reading Stripe and opening or releasing a Finance hold.",
+    "payout-detail": "Manual dinar payout steps, re-reading Stripe, opening or releasing a Finance hold and cancelling an unsent manual payout.",
 }
 
 

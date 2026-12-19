@@ -140,6 +140,12 @@ Traveler-app wording: Awaiting delivery, Protection period, Awaiting release, Pa
 - Finance holds (kinds: dispute, provider_dispute, fraud, refund, compliance, treasury, manual) also stop a payout; clearing a hold returns it to where it was.
 <!-- src: payout_snapshots.py, payout_execution.py, console_manual_presenter.py BLOCK_REASONS/HOLD_REASONS -->
 
+## What happens if Finance cancels an unsent manual payout?
+- The traveler remains owed the full amount. The console cancels the attempt, releases the reserved funding and returns the payout to Eligible. Paying it later requires a new instruction.
+- If the attempt was incorrectly marked Paid, a linked ledger entry reverses the posting. The original posting, receipts and audited reason remain on record.
+- This action cannot recall a bank transfer. Never use it if money left the account or if the transfer could still execute. It does not apply to Stripe payouts.
+<!-- src: payout_manual.py cancel_unsent, ledger.py record_payout -->
+
 ## How does the EUR payout (Stripe Connect) work?
 - After retirement, the traveler confirms the replacement account on each eligible payout. Independent Finance staff review the masked accounts, holder country, readiness and confirmation time, then enter a reason. A routine daily check keeps the same consent. Approval refreshes stale readiness and verifies both destinations and the amount again. The helper cannot approve it. Approval keeps the original amount and release rules. A hold, stale confirmation or transfer already in progress prevents a move.
 - An old bank update cannot undo a paid payout. Finance needs a verified bank reversal to treat a paid payout as returned. A return leaves the original transfer in place.

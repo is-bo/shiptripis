@@ -22,6 +22,8 @@ from apps.finance.payout_manual_profiles import reveal_profile, review_profile
 from apps.finance.payout_evidence import upload_evidence, read_evidence
 from apps.finance.payout_evidence_retention import EvidenceExpired
 from .console_manual_presenter import manual_payout_for_view, manual_view
+from .console_two_step import require_fresh_two_step
+from .permissions import has_admin_permission
 from .utils import admin_redirect, admin_url
 
 
@@ -33,6 +35,7 @@ ACTION_FRAGMENTS = {
     "receipt": "st-receipts-head",
     "hold": "st-holds-head",
     "clear_hold": "st-holds-head",
+    "cancel_unsent": "st-timeline-head",
 }
 
 ACTION_SUCCESS = {
@@ -43,6 +46,11 @@ ACTION_SUCCESS = {
     "receipt": "Transfer evidence recorded. Review the append-only Receipts section.",
     "hold": "Financial hold placed. Review the Holds section before continuing.",
     "clear_hold": "Financial hold released. Review the Holds section before continuing.",
+    "cancel_unsent": (
+        "Unsent payout cancelled. The attempt was cancelled and the funding "
+        "released. The payout is back in the queue. The traveler is still owed "
+        "this money, and paying it later needs a new instruction."
+    ),
 }
 
 
@@ -96,6 +104,7 @@ ACTION_LABELS = {
     "receipt": "Recording the transfer receipt",
     "hold": "Opening a hold",
     "clear_hold": "Releasing the hold",
+    "cancel_unsent": "Cancelling the unsent payout",
 }
 
 #: The console never renders a raw exception. Where a refusal is one of these
@@ -157,6 +166,37 @@ REFUSALS = {
     "Manual DZD execution is disabled.": (
         "Manual DZD execution is switched off in this environment. No transfer "
         "can be prepared or recorded."
+    ),
+    "Explicit attestation that no money left the bank is required.": (
+        "Tick the attestation that you verified no money left Wassla’s account."
+    ),
+    "You cannot decide a case about your own account.": (
+        "This payout is on your own account. A different Finance operator must "
+        "cancel it."
+    ),
+    "A finance hold prevents cancellation.": (
+        "A Finance hold is stopping this payout. Release the hold before "
+        "cancelling."
+    ),
+    "A dispute or hold prevents cancellation.": (
+        "An active dispute is stopping this payout. It cannot be cancelled "
+        "until the dispute is resolved."
+    ),
+    "Payout state prevents cancellation.": (
+        "This payout's current state does not allow cancellation. Reload the "
+        "page to see its state."
+    ),
+    "Cancellation replay conflicts with the recorded reason.": (
+        "This payout was already cancelled with a different reason. Nothing was "
+        "changed."
+    ),
+    "Payout settlement ledger is missing or inconsistent.": (
+        "The recorded settlement ledger does not match this payout, so it cannot "
+        "be cancelled safely. Nothing was changed."
+    ),
+    "A versioned manual payout in this payment environment is required.": (
+        "This payout does not belong to the active payment environment. Nothing "
+        "was changed."
     ),
 }
 
@@ -292,6 +332,11 @@ def manual_detail(request, payout):
     action = ""
     if request.method == "POST":
         action = request.POST.get("action")
+        if action == "cancel_unsent":
+            if not has_admin_permission(request.user, "cancel_manual_payouts"):
+                raise PermissionDenied("Payout capability required.")
+            if (refused := require_fresh_two_step(request, request.path)) is not None:
+                return refused
         try:
             if action == "reveal" and profile:
                 revealed = reveal_profile(
@@ -366,6 +411,17 @@ def manual_detail(request, payout):
                 )
             elif action == "clear_hold":
                 release_hold(request, payout)
+            elif action == "cancel_unsent":
+                payout_manual.cancel_unsent(
+                    request=request,
+                    payout_id=payout.pk,
+                    expected_state_version=int(
+                        request.POST.get("state_version", "-1")
+                    ),
+                    sequence=int(request.POST.get("sequence", "-1")),
+                    reason=request.POST.get("reason", ""),
+                    unsent=request.POST.get("unsent") == "on",
+                )
             else:
                 raise ValidationError("Unknown manual payout action.")
             if action != "reveal":
