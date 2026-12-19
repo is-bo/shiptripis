@@ -1,0 +1,245 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}{% include "admin/console/_catalogue_style.html" %}{% endblock %}
+
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a> &rsaquo; <a href="{% url 'admin_console:settings' %}">Business settings</a> &rsaquo; <a href="{% url 'admin_console:catalogue' %}">Parcel catalogue</a> &rsaquo; {{ title }}</div>{% endblock %}
+
+{% block content %}
+<main class="st-console st-narrow st-catalogue">
+  <header class="st-page-head">
+    <div>
+      <p class="st-eyebrow">Parcel catalogue</p>
+      <h1>{{ title }}</h1>
+      <p>{{ description }}</p>
+    </div>
+  </header>
+
+  <section class="st-card">
+    {% if mode == "edit" %}
+      <dl class="st-cat-immutable">
+        <div>
+          <dt>Key</dt>
+          <dd><code>{{ row.key }}</code> <span class="st-cat-fixed">permanent</span></dd>
+        </div>
+        <div>
+          <dt>Parent</dt>
+          <dd>{% if parent %}<code>{{ parent.key }}</code>{% else %}Top-level category{% endif %} <span class="st-cat-fixed">fixed after creation</span></dd>
+        </div>
+      </dl>
+      {% if parent_summary %}
+        <details class="st-cat-panel">
+          <summary>Inherited from parent {{ parent_summary.key }}</summary>
+          <div class="st-cat-panel-body">
+            <div class="st-cat-chip-row">
+              <span class="st-chip st-{% if parent_summary.active %}ok{% else %}mute{% endif %}">{% if parent_summary.active %}Parent on{% else %}Parent off{% endif %}</span>
+              <span class="st-chip st-{{ parent_summary.effective.approval_tone }}">{% if parent_summary.effective.approval %}Parent needs approval{% else %}Parent needs no approval{% endif %}</span>
+              <span class="st-chip st-{{ parent_summary.effective.proof_tone }}">{% if parent_summary.effective.proof_required %}Parent requires a proof{% else %}Parent requires no proof{% endif %}</span>
+              <span class="st-chip st-{{ parent_summary.effective.weight_tone }}">Parent weight: {{ parent_summary.effective.weight_label }}</span>
+              {% for code in parent_summary.blocked %}<span class="st-chip st-bad">Parent blocks {{ code }}</span>{% endfor %}
+            </div>
+            <p>A child cannot be offered while its parent is off, and inherits the parent's destination blocks. Approval, proof and weight follow the parent unless changed here.</p>
+          </div>
+        </details>
+      {% endif %}
+    {% else %}
+      <details class="st-cat-panel">
+        <summary>Parent and key rules</summary>
+        <div class="st-cat-panel-body">
+          <p>One level only. A category is top-level or a child of a top-level category. The key and parent are fixed once saved. A child cannot be offered while its parent is off and inherits the parent's destination blocks. Children can follow or override approval, proof and weight.</p>
+        </div>
+      </details>
+    {% endif %}
+
+    {% if effective %}
+      <div class="st-readonly-note st-cat-summary">
+        <div>
+          <strong>Effective rules</strong>
+          <small class="st-cat-hint">Saved rules. Changes apply after you save.</small>
+          <div class="st-cat-status">
+            <span class="st-chip st-{{ effective.approval_tone }}">{{ effective.approval_label }}</span>
+            <span class="st-chip st-{{ effective.proof_tone }}">{{ effective.proof_label }}</span>
+            <span class="st-chip st-{{ effective.weight_tone }}">Weight: {{ effective.weight_label }}</span>
+          </div>
+          {% if effective.approval_note or effective.proof_note or effective.weight_note %}
+            <small class="st-cat-notes">
+              {% if effective.approval_note %}<span>{{ effective.approval_note }}</span>{% endif %}
+              {% if effective.proof_note and effective.proof_note != effective.approval_note %}<span>{{ effective.proof_note }}</span>{% endif %}
+              {% if effective.weight_note and effective.weight_note != effective.approval_note and effective.weight_note != effective.proof_note %}<span>{{ effective.weight_note }}</span>{% endif %}
+            </small>
+          {% endif %}
+          {% if effective.prompt %}
+            <details class="st-cat-more">
+              <summary>Proof instruction</summary>
+              <small>English: {{ effective.prompt.en }}</small>
+              <small>French: {{ effective.prompt.fr }}</small>
+              <small>Arabic: <span class="st-cat-ar" dir="rtl" lang="ar">{{ effective.prompt.ar }}</span></small>
+            </details>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+
+    <form method="post" class="st-form">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="{{ form_action }}">
+      <input type="hidden" name="form_nonce" value="{{ form_nonce }}">
+      {% if expected_state %}<input type="hidden" name="expected_state" value="{{ expected_state }}">{% endif %}
+      {{ form.non_field_errors }}
+
+      {% if mode == "new" %}
+        <fieldset class="st-cat-fieldset">
+          <legend>Place in the catalogue</legend>
+          <div class="st-cat-grid">
+            <div class="st-cat-field">
+              {{ form.key.label_tag }}
+              {{ form.key }}
+              {{ form.key.errors }}
+              <small class="helptext" id="{{ form.key.auto_id }}_helptext">{{ form.key.help_text }}</small>
+            </div>
+            <div class="st-cat-field">
+              {{ form.parent.label_tag }}
+              {{ form.parent }}
+              {{ form.parent.errors }}
+              <small class="helptext" id="{{ form.parent.auto_id }}_helptext">{{ form.parent.help_text }}</small>
+            </div>
+          </div>
+        </fieldset>
+      {% endif %}
+
+      <fieldset class="st-cat-fieldset">
+        <legend>Names and display</legend>
+        <div class="st-cat-grid">
+          <div class="st-cat-field">
+            {{ form.label_en.label_tag }}
+            {{ form.label_en }}
+            {{ form.label_en.errors }}
+          </div>
+          <div class="st-cat-field">
+            {{ form.label_fr.label_tag }}
+            {{ form.label_fr }}
+            {{ form.label_fr.errors }}
+          </div>
+          <div class="st-cat-field">
+            {{ form.label_ar.label_tag }}
+            {{ form.label_ar }}
+            {{ form.label_ar.errors }}
+          </div>
+          <div class="st-cat-field">
+            {{ form.icon.label_tag }}
+            {{ form.icon }}
+            {{ form.icon.errors }}
+            <small class="helptext">The app shows this icon beside the category.</small>
+          </div>
+          <div class="st-cat-field">
+            {{ form.sort_order.label_tag }}
+            {{ form.sort_order }}
+            {{ form.sort_order.errors }}
+            <small class="helptext" id="{{ form.sort_order.auto_id }}_helptext">{{ form.sort_order.help_text }}</small>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset class="st-cat-fieldset">
+        <legend>Availability</legend>
+        <div class="st-cat-switch-row">
+          <label class="st-cat-switch" for="{{ form.active.id_for_label }}">
+            <span>{{ form.active.label }}</span>
+            {{ form.active }}
+          </label>
+          {{ form.active.errors }}
+          <small class="helptext" id="{{ form.active.auto_id }}_helptext">{{ form.active.help_text }}</small>
+        </div>
+        <div class="st-cat-field">
+          <span class="st-cat-label" id="id_blocked_destination_countries_label">{{ form.blocked_destination_countries.label }}</span>
+          <div class="st-cat-countries" role="group" aria-labelledby="id_blocked_destination_countries_label" aria-describedby="{{ form.blocked_destination_countries.auto_id }}_helptext{% if form.blocked_destination_countries.errors %} {{ form.blocked_destination_countries.auto_id }}_error{% endif %}">
+            {{ form.blocked_destination_countries }}
+          </div>
+          {{ form.blocked_destination_countries.errors }}
+          <small class="helptext" id="{{ form.blocked_destination_countries.auto_id }}_helptext">{{ form.blocked_destination_countries.help_text }}</small>
+        </div>
+      </fieldset>
+
+      <fieldset class="st-cat-fieldset">
+        <legend>Approval before publishing</legend>
+        {% if form.is_root %}
+          <div class="st-cat-switch-row">
+            <label class="st-cat-switch" for="{{ form.requires_approval.id_for_label }}">
+              <span>Requires staff approval</span>
+              {{ form.requires_approval }}
+            </label>
+            {{ form.requires_approval.errors }}
+            <small class="helptext" id="{{ form.requires_approval.auto_id }}_helptext">{{ form.requires_approval.help_text }}</small>
+          </div>
+        {% else %}
+          <div class="st-cat-radios" role="radiogroup" aria-label="{{ form.requires_approval.label }}" aria-describedby="{{ form.requires_approval.auto_id }}_helptext{% if form.requires_approval.errors %} {{ form.requires_approval.auto_id }}_error{% endif %}">
+            {{ form.requires_approval }}
+          </div>
+          {{ form.requires_approval.errors }}
+          <small class="helptext" id="{{ form.requires_approval.auto_id }}_helptext">{{ form.requires_approval.help_text }}</small>
+        {% endif %}
+      </fieldset>
+
+      <fieldset class="st-cat-fieldset">
+        <legend>Proof before review</legend>
+        <div class="st-cat-grid">
+          <div class="st-cat-field st-cat-span">
+            {{ form.proof_mode.label_tag }}
+            {{ form.proof_mode }}
+            {{ form.proof_mode.errors }}
+            <small class="helptext" id="{{ form.proof_mode.auto_id }}_helptext">{{ form.proof_mode.help_text }}</small>
+          </div>
+          <div class="st-cat-grid st-cat-grid-3 st-cat-span">
+            <div class="st-cat-field">
+              {{ form.proof_prompt_en.label_tag }}
+              {{ form.proof_prompt_en }}
+              {{ form.proof_prompt_en.errors }}
+            </div>
+            <div class="st-cat-field">
+              {{ form.proof_prompt_fr.label_tag }}
+              {{ form.proof_prompt_fr }}
+              {{ form.proof_prompt_fr.errors }}
+            </div>
+            <div class="st-cat-field">
+              {{ form.proof_prompt_ar.label_tag }}
+              {{ form.proof_prompt_ar }}
+              {{ form.proof_prompt_ar.errors }}
+            </div>
+          </div>
+          <small class="helptext st-cat-span">Write all three instructions when proof is required, and leave them empty otherwise. The sender attaches the proof before payment for staff review. Never ask for files or private details here.</small>
+        </div>
+      </fieldset>
+
+      <fieldset class="st-cat-fieldset">
+        <legend>Weight</legend>
+        <div class="st-cat-grid">
+          <div class="st-cat-field">
+            {{ form.weight_mode.label_tag }}
+            {{ form.weight_mode }}
+            {{ form.weight_mode.errors }}
+            <small class="helptext" id="{{ form.weight_mode.auto_id }}_helptext">{{ form.weight_mode.help_text }}</small>
+          </div>
+          <div class="st-cat-field">
+            {{ form.default_weight_kg.label_tag }}
+            {{ form.default_weight_kg }}
+            {{ form.default_weight_kg.errors }}
+            <small class="helptext" id="{{ form.default_weight_kg.auto_id }}_helptext">{{ form.default_weight_kg.help_text }}</small>
+          </div>
+        </div>
+      </fieldset>
+
+      <div class="st-cat-field">
+        {{ form.reason.label_tag }}
+        {{ form.reason }}
+        {{ form.reason.errors }}
+        <small class="helptext" id="{{ form.reason.auto_id }}_helptext">{{ form.reason.help_text }}</small>
+      </div>
+
+      <div class="st-split-actions">
+        <a class="button st-button-quiet" href="{{ back_url }}">Cancel</a>
+        <span class="st-spacer"></span>
+        <button type="submit">{{ submit_label }}</button>
+      </div>
+    </form>
+  </section>
+</main>
+{% endblock %}

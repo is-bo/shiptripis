@@ -57,6 +57,7 @@ Menu sections: Overview, People, Verification, Marketplace, Disputes, Finance, S
 | Ledger | `finance/ledger/` | reconcile_finance | Finance, Super | Read ledger transactions |
 | Staff & access | `staff/` | manage_admins | Super | Invite, change role, enable/disable, reset two-step |
 | Business settings | `settings/` | view_settings | Super | Read and change settings |
+| Parcel catalogue | `settings/catalogue/` | view_settings | Super | Inspect categories. Adding or editing also requires manage_settings. |
 | Health | `system/` | view_provider_health, view_operational_incidents or view_scheduled_jobs | Ops, Finance, Super | Status of database, Redis, storage, providers, jobs, email |
 | Background jobs | `system/jobs/` | view_scheduled_jobs or view_operational_incidents | Ops, Finance, Super | Retry or resolve failed jobs |
 | Email queue | `system/email/` | view_provider_health | Ops, Finance, Super | See failed or pending email |
@@ -247,6 +248,14 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 - Read-only on the page: protection and handover guardrails (delivery-code buffer after pickup, payout protection window, payment grace, free-cancellation cutoff, late-cancellation compensation and cap, rating review window, dispute evidence limit), boost minimum and maximum, retired visibility packages, and every stored value with its key. These are not editable on this page.
 - The page shows a worked example of the commission using a 30.00 EUR traveler reward from the live engine.
 <!-- src: backend/monolith/apps/admin_panel/console_views.py (business_settings), console_forms.py, apps/admin_helper/policy.py, apps/core/business_settings.py -->
+
+## How do I change the categories senders can declare?
+- Open Business settings → Parcel catalogue. A Super Admin can add a category or edit its English, French and Arabic labels, icon, order and rules. Each change needs a recent authenticator check and a reason. The server records who changed what.
+- Keys and parents stay fixed. Turn a category off to retire it. Existing declarations keep their labels. A disabled or destination-blocked parent also blocks its children.
+- A child can inherit its parent's approval, proof and weight rules or set each separately. Required proof always implies review. For example, set Medicine to require proof and specify the prescription instruction in all three languages. These instructions are public. Leave private details out.
+- The sender supplies any required proof before payment. Paid parcels needing review stay private until approved. Rejection triggers a full refund. Use the paid review queue to decide cases.
+- A parent with children normally requires a child selection. An envelope parent such as Documents stays selectable on its own. Its weight defaults to the marketplace increment unless an explicit weight is set. A Books child can require actual weight.
+<!-- src: backend/monolith/apps/admin_panel/console_catalogue.py, backend/monolith/apps/parcels/catalogue.py -->
 
 ## How do sea crossings work in the console?
 - Geography catalogue page lists crossings (one direction of a ferry line between two catalogue cities, with kilometres) and the "Sea legs" switch state (set in Business settings, off by default).

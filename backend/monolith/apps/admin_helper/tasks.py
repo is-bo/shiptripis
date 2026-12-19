@@ -601,6 +601,20 @@ TASKS: tuple[Task, ...] = (
         route="admin_console:settings",
         covers=("settings",),
     ),
+    Task(
+        code="manage_catalogue",
+        title="Look at the parcel catalogue, or learn how to edit it",
+        asks=("Which parcel categories can senders pick?", "How do I change a parcel category?"),
+        steps=(
+            "Open Settings, then Business settings, and press Open parcel catalogue.",
+            "Reading the catalogue needs view_settings. Adding or editing a category stays in the console: "
+            "it needs both view_settings and manage_settings, a recent two-step code and a written reason.",
+            "The helper only explains the catalogue and never offers to add or edit a category.",
+        ),
+        permission=("view_settings",),
+        route="admin_console:catalogue",
+        covers=("catalogue", "catalogue-new", "catalogue-edit"),
+    ),
     # --- system -------------------------------------------------------------------
     Task(
         code="check_health",

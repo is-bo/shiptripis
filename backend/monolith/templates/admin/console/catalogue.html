@@ -1,0 +1,69 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}{% include "admin/console/_catalogue_style.html" %}{% endblock %}
+
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a> &rsaquo; <a href="{% url 'admin_console:settings' %}">Business settings</a> &rsaquo; Parcel catalogue</div>{% endblock %}
+
+{% block content %}
+<main class="st-console st-catalogue">
+  <header class="st-page-head">
+    <div>
+      <p class="st-eyebrow">Parcel catalogue</p>
+      <h1>Parcel categories</h1>
+      <p>Categories senders can declare, parents and children, including switched-off rows. Editing a category never rewrites an existing parcel declaration or a funded Deal.</p>
+    </div>
+    {% if may_manage %}
+      <div class="st-page-aside"><a class="button" href="{% url 'admin_console:catalogue-new' %}">Add a category</a></div>
+    {% endif %}
+  </header>
+
+  {% if not may_manage %}
+    <div class="st-readonly-note">Your role can read the parcel catalogue but cannot edit it. Editing needs both manage settings and view settings.</div>
+  {% endif %}
+
+  <details class="st-cat-panel" id="st-catalogue-rules">
+    <summary>How the rules fit together</summary>
+    <div class="st-cat-panel-body">
+      <ul class="st-cat-rules">
+        <li><strong>Children can override.</strong> A child can follow its parent or set its own approval, proof and weight rule. Each explicit choice replaces the parent's rule on its own.</li>
+        <li><strong>Proof before payment.</strong> A category that requires proof asks the sender for it before payment and always needs staff approval. When staff review is required, a paid parcel stays hidden until approved. If rejected, the sender gets a full refund.</li>
+        <li><strong>Parents gate children.</strong> A child cannot be offered while its parent is off and inherits the parent's destination blocks. A top-level category with children is a grouping and not offered itself, unless its weight rule is Envelope, such as Documents. Then it stays selectable alongside its children.</li>
+        <li><strong>Fixed and audited.</strong> Keys and parents never change after creation. Each change needs a fresh two-step code and a reason. Each change writes one audit row, and there is no delete.</li>
+      </ul>
+    </div>
+  </details>
+
+  <section class="st-card" id="st-catalogue-list">
+    <div class="st-card-head">
+      <div>
+        <p class="st-eyebrow">Ordered catalogue</p>
+        <h2>Parents and children</h2>
+      </div>
+      <span class="st-chip st-info">{{ total_count }} categories</span>
+    </div>
+    <div class="st-table-scroll">
+      <table class="st-data-table st-cat-table">
+        <thead>
+          <tr>
+            <th scope="col">Category</th>
+            <th scope="col" class="is-numeric">Order</th>
+            <th scope="col">Availability</th>
+            <th scope="col">Destination blocks</th>
+            {% if may_manage %}<th scope="col"><span class="st-visually-hidden">Edit</span></th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for group in groups %}
+            {% include "admin/console/_catalogue_row.html" with row=group.root %}
+            {% for child in group.children %}
+              {% include "admin/console/_catalogue_row.html" with row=child %}
+            {% endfor %}
+          {% empty %}
+            <tr><td colspan="{% if may_manage %}5{% else %}4{% endif %}">No parcel categories exist yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+{% endblock %}
