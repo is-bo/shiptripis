@@ -24,6 +24,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/app_settings.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/navigation.dart';
@@ -110,6 +111,22 @@ class _CanonicalPlacePickerScreenState
     _country = (widget.current ?? widget.airportsFor)?.countryCode
         .toUpperCase();
     _suggestedCity = widget.airportsFor;
+    // Server-localized place names follow the shown language: a switch while
+    // results are active re-asks in place, keeping the country and the query.
+    ref.listenManual(placeLanguageProvider, (previous, next) {
+      if (previous == next) return;
+      _debounce?.cancel();
+      _cancelToken?.cancel();
+      ++_requestGeneration;
+      final country = _country;
+      if (country == null) return;
+      final query = _search.text.trim();
+      if (query.isNotEmpty) {
+        _searchPlaces(country, query);
+      } else if (_suggestedCity != null) {
+        _searchPlaces(country, _suggestedCity!.name, forCity: _suggestedCity);
+      }
+    });
     _loadCountries();
     // An airport pick that follows a chosen city opens on that city's
     // airports, without putting anything in the search box.
