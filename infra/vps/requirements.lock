@@ -97,6 +97,8 @@ pyjwt==2.15.1
     # via
     #   -r backend/monolith/requirements.txt
     #   djangorestframework-simplejwt
+pypdf==6.16.2
+    # via -r backend/monolith/requirements.txt
 pytest==9.0.3
     # via
     #   -r backend/monolith/requirements.txt
