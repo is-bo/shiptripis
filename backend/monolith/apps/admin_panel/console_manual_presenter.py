@@ -223,6 +223,16 @@ EVENT_LABELS: dict[str, tuple[str, str]] = {
         "The receipt was attested complete and the EUR obligation was "
         "discharged in the ledger.",
     ),
+    "manual_transfer_cancelled": (
+        "Transfer cancelled",
+        "Finance attested the transfer never left Wassla's bank account and "
+        "cancelled this attempt.",
+    ),
+    "manual_payout_requeued": (
+        "Payout returned to the queue",
+        "The traveler is still owed this money. A later payment needs a new "
+        "instruction.",
+    ),
     "hold_opened": ("Hold opened", "Progression is stopped until it is released."),
     "hold_cleared": ("Hold released", "The hold no longer stops this payout."),
     "instruction_amended": (
@@ -869,6 +879,30 @@ def releasable_hold_ids(user, payout) -> set[int]:
     return set(active_holds(payout).filter(releasable).values_list("pk", flat=True))
 
 
+def _cancel_eligible(payout, attempt, *, user, holds, blockers) -> bool:
+    """Mirror `payout_manual.cancel_unsent` for the Cancel unsent payout form.
+
+    Presentation only: the service re-checks every condition under row locks.
+    """
+
+    from config.settings.payments import payment_mode
+
+    from apps.finance import payout_manual
+
+    return bool(
+        has_admin_permission(user, "cancel_manual_payouts")
+        and user.pk not in (payout.traveler_id, payout.deal.sender_id)
+        and payout.method == "manual"
+        and payout.snapshot_version
+        and payout.active_instruction_version_id
+        and payout.payout_currency in ("DZD", "EUR")
+        and payout.provider_mode == payment_mode(settings)
+        and not holds
+        and not any(blocker["code"] == "dispute_active" for blocker in blockers)
+        and payout_manual.cancel_attempt_matches(payout, attempt)
+    )
+
+
 def manual_view(payout, *, user, revealed=None) -> dict:
     """Everything the manual DZD payout screen renders, and nothing else."""
 
@@ -903,6 +937,9 @@ def manual_view(payout, *, user, revealed=None) -> dict:
         "view_payouts", "retry_payouts", "view_payout_sensitive", "view_payout_evidence"
     )
     unblocked = not blockers
+    cancel_unsent = _cancel_eligible(
+        payout, attempt, user=user, holds=holds, blockers=blockers
+    )
 
     return {
         "payout": payout,
@@ -965,6 +1002,10 @@ def manual_view(payout, *, user, revealed=None) -> dict:
         ),
         "state_version": payout.state_version,
         "revealed": revealed,
+        "cancel": {
+            "may": cancel_unsent,
+            "sequence": attempt.sequence if cancel_unsent else None,
+        },
         # Each control is offered only where the backend would accept it. The
         # server re-checks every one of these; this only keeps the operator from
         # discovering a refusal by clicking.

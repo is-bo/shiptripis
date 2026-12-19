@@ -4,11 +4,15 @@ import hashlib
 import json
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from apps.admin_panel.models import AdminAuditLog
+from apps.admin_panel.permissions import has_all_admin_permissions, refuse_own_subject
 from apps.admin_panel.services import record_admin_action
+from apps.admin_panel.two_step import fresh_until
 from .payout_evidence_retention import require_available_evidence
 from .models import PayoutAttempt, PayoutEvidence, PayoutEvent, PayoutFundingAllocation
 from .payout_domain import (
@@ -27,6 +31,16 @@ from .payout_reconciliation import notify_payout_state
 from .payout_snapshots import SETTLEMENT_CURRENCY, payout_source_matches
 from .money import convert_eur_cents
 from .payout_setup_reconciliation import SETTLEMENT_BASES
+
+_CANCEL_EVENT = "manual_transfer_cancelled"
+_REQUEUE_EVENT = "manual_payout_requeued"
+_CANCEL_ACTION = f"payout.{_CANCEL_EVENT}"
+_CANCEL_FROM = ("processing", "sent", "paid")
+_CANCEL_ATTEMPT = {
+    "processing": "dispatch_committed",
+    "sent": "sent",
+    "paid": "succeeded",
+}
 
 
 def authorize(actor):
@@ -442,4 +456,435 @@ def confirm(
             ledger_id=posting.transaction_id,
         )
     notify_payout_state(payout, "paid" if settled else "sent")
+    return payout
+
+
+def _require_fresh(request):
+    window = fresh_until(request)
+    if window is None or window <= timezone.now():
+        raise PermissionDenied("A fresh two-step verification is required.")
+
+
+def cancel_attempt_matches(payout, attempt):
+    """True when `attempt` is the committed manual attempt for `payout` now."""
+
+    return bool(
+        attempt is not None
+        and attempt.rail == "manual"
+        and payout.status in _CANCEL_FROM
+        and attempt.status == _CANCEL_ATTEMPT[payout.status]
+        and attempt.committed_at is not None
+        and attempt.operator_id is not None
+        and attempt.currency == payout.payout_currency
+        and attempt.provider_mode == payout.provider_mode
+        and attempt.amount_eur_cents == payout.amount_eur_cents
+        and attempt.instruction_version_id == payout.active_instruction_version_id
+        and attempt.request_fingerprint == _identity(payout)
+    )
+
+
+def _unreversed_payout_settlements(payout):
+    from .models import LedgerTransaction
+
+    settlements = list(
+        LedgerTransaction.objects.filter(
+            kind=LedgerTransaction.Kind.PAYOUT, entries__payout_id=payout.pk
+        )
+        .distinct()
+        .order_by("pk")
+    )
+    if not settlements:
+        return []
+    reversed_ids = set(
+        LedgerTransaction.objects.filter(
+            reverses_id__in=[row.pk for row in settlements]
+        ).values_list("reverses_id", flat=True)
+    )
+    return [row for row in settlements if row.pk not in reversed_ids]
+
+
+def _assert_no_live_settlement(payout):
+    from .models import LedgerEntry
+
+    if _unreversed_payout_settlements(payout):
+        raise ValidationError("Payout settlement ledger is missing or inconsistent.")
+    totals = {}
+    for entry in LedgerEntry.objects.filter(payout_id=payout.pk):
+        totals[entry.account] = totals.get(entry.account, 0) + entry.amount_eur_cents
+    if any(totals.values()):
+        raise ValidationError("Payout settlement ledger is missing or inconsistent.")
+
+
+def _cancel_replay_or_conflict(
+    payout, attempt, expected_state_version, sequence, reason, actor_id
+):
+    """Return the payout for an exact retry, or None when this is not a retry."""
+
+    if (
+        payout.state_version != expected_state_version + 2
+        or payout.status != "eligible"
+    ):
+        return None
+    audit = None
+    for row in AdminAuditLog.objects.filter(
+        action=_CANCEL_ACTION,
+        target_type="finance.payout",
+        target_id=str(payout.pk),
+    ).order_by("-created_at", "-id"):
+        after = row.after or {}
+        if (
+            after.get("expected_state_version") == expected_state_version
+            and after.get("attempt_sequence") == sequence
+            and after.get("unsent") is True
+        ):
+            audit = row
+            break
+    if audit is None:
+        raise ValidationError("Instruction revision conflict.")
+    if audit.reason != reason:
+        raise ValidationError(
+            "Cancellation replay conflicts with the recorded reason."
+        )
+    if audit.actor_id != actor_id:
+        raise ValidationError("Instruction revision conflict.")
+    if (
+        attempt.status != "cancelled"
+        or payout.attempts.filter(sequence__gt=sequence).exists()
+        or payout.attempts.exclude(pk=attempt.pk).exclude(status="cancelled").exists()
+    ):
+        raise ValidationError("Instruction revision conflict.")
+    events = {
+        event.sequence: event
+        for event in PayoutEvent.objects.filter(
+            payout=payout,
+            sequence__in=(expected_state_version + 1, expected_state_version + 2),
+        )
+    }
+    first = events.get(expected_state_version + 1)
+    second = events.get(expected_state_version + 2)
+    if (
+        first is None
+        or second is None
+        or first.previous_state not in _CANCEL_FROM
+        or first.new_state != "failed"
+        or first.reason_code != _CANCEL_EVENT
+        or second.previous_state != "failed"
+        or second.new_state != "eligible"
+        or second.reason_code != _REQUEUE_EVENT
+        or first.actor_id != audit.actor_id
+        or second.actor_id != audit.actor_id
+    ):
+        raise ValidationError("Instruction revision conflict.")
+    return payout
+
+
+def _reverse_paid_settlement(payout, attempt):
+    """Post the exact two-leg reversal once, or refuse an inconsistent ledger."""
+
+    from . import ledger
+    from .models import (
+        LedgerAccount,
+        LedgerEntry,
+        LedgerTransaction,
+        ManualPayoutReceipt,
+    )
+
+    completed = list(
+        ManualPayoutReceipt.objects.filter(
+            attempt=attempt, completed_attested=True
+        ).select_related("evidence")
+    )
+    receipt_evidence_ids = {receipt.evidence_id for receipt in completed}
+    settled = [
+        event
+        for event in PayoutEvent.objects.filter(
+            payout=payout,
+            reason_code="manual_transfer_settled",
+            previous_state="sent",
+            new_state="paid",
+            ledger_transaction__isnull=False,
+        )
+        .select_related("ledger_transaction", "evidence")
+        .order_by("-sequence")
+        if event.evidence_id in receipt_evidence_ids
+    ]
+    if len(completed) != 1 or len(settled) != 1:
+        raise ValidationError("Payout settlement ledger is missing or inconsistent.")
+    event = settled[0]
+    original = event.ledger_transaction
+    if (
+        original is None
+        or original.kind != LedgerTransaction.Kind.PAYOUT
+        or original.reverses_id is not None
+        or original.provider_mode != payout.provider_mode
+        or event.actor_id != attempt.operator_id
+        or completed[0].evidence_id != event.evidence_id
+        or payout.reference
+        != f"manual:{attempt.pk}:{event.evidence.public_reference}"
+    ):
+        raise ValidationError("Payout settlement ledger is missing or inconsistent.")
+    entries = list(original.entries.order_by("pk"))
+    if len(entries) != 2 or any(
+        entry.currency != "EUR"
+        or entry.payout_id != payout.pk
+        or entry.deal_id != payout.deal_id
+        or entry.order_id is not None
+        or entry.attempt_id is not None
+        or entry.refund_id is not None
+        for entry in entries
+    ):
+        raise ValidationError("Payout settlement ledger is missing or inconsistent.")
+    if {
+        entry.account: (entry.amount_eur_cents, entry.user_id) for entry in entries
+    } != {
+        LedgerAccount.TRAVELER_PAYABLE: (attempt.amount_eur_cents, payout.traveler_id),
+        LedgerAccount.PROVIDER_CLEARING: (-attempt.amount_eur_cents, None),
+    }:
+        raise ValidationError("Payout settlement ledger is missing or inconsistent.")
+    totals = {}
+    for entry in LedgerEntry.objects.filter(payout_id=payout.pk):
+        totals[entry.account] = totals.get(entry.account, 0) + entry.amount_eur_cents
+    if totals != {
+        LedgerAccount.TRAVELER_PAYABLE: attempt.amount_eur_cents,
+        LedgerAccount.PROVIDER_CLEARING: -attempt.amount_eur_cents,
+    }:
+        raise ValidationError("Payout settlement ledger is missing or inconsistent.")
+    if _unreversed_payout_settlements(payout) != [original]:
+        raise ValidationError("Payout settlement ledger is missing or inconsistent.")
+    reversal_key = f"payout_reversal:{payout.pk}:{attempt.pk}"
+    if (
+        LedgerTransaction.objects.filter(reverses_id=original.pk).exists()
+        or LedgerTransaction.objects.filter(key=reversal_key).exists()
+    ):
+        raise ValidationError("Payout settlement ledger is missing or inconsistent.")
+    posted = ledger.record_correction(
+        key=reversal_key,
+        note=f"Manual payout #{payout.pk} cancelled unsent",
+        reverses_id=original.pk,
+        legs=[
+            ledger.Leg(
+                account=entry.account,
+                amount_eur_cents=-entry.amount_eur_cents,
+                user_id=entry.user_id,
+                order_id=entry.order_id,
+                attempt_id=entry.attempt_id,
+                refund_id=entry.refund_id,
+                payout_id=entry.payout_id,
+                deal_id=entry.deal_id,
+                note=entry.note,
+            )
+            for entry in entries
+        ],
+    )
+    if not posted.created:
+        raise ValidationError("Payout settlement ledger is missing or inconsistent.")
+    return posted.transaction_id
+
+
+@transaction.atomic
+def cancel_unsent(
+    *,
+    request,
+    payout_id,
+    expected_state_version,
+    sequence,
+    reason,
+    unsent=None,
+):
+    """Cancel a committed manual attempt staff attest never left the bank.
+
+    Attestation only: no payment provider is called. The attempt is cancelled
+    and its funding released; a paid attempt is reversed in the ledger.
+    """
+
+    _require_fresh(request)
+    request_actor = getattr(request, "user", None)
+    if request_actor is None or not getattr(request_actor, "is_authenticated", False):
+        raise PermissionDenied("Staff sign-in required.")
+    actor_id = request_actor.pk
+    actor_epoch = getattr(request_actor, "session_epoch", None)
+    if unsent is not True:
+        raise ValidationError(
+            "Explicit attestation that no money left the bank is required."
+        )
+    if not isinstance(reason, str):
+        raise ValidationError(
+            "Enter a reason of 1 to 500 characters for cancelling this payout."
+        )
+    reason = reason.strip()
+    if not 1 <= len(reason) <= 500:
+        raise ValidationError(
+            "Enter a reason of 1 to 500 characters for cancelling this payout."
+        )
+    if type(expected_state_version) is not int or expected_state_version < 0:
+        raise ValidationError("Instruction revision conflict.")
+    if type(sequence) is not int or sequence < 1:
+        raise ValidationError("Instruction revision conflict.")
+    if type(payout_id) is not int or payout_id < 1:
+        raise ValidationError("Unknown manual payout.")
+
+    from config.settings.payments import payment_mode
+    from .mode_safety import require_object_mode
+    from .models import PayoutFundingRelease
+    from apps.disputes.models import Dispute
+
+    users = get_user_model().objects
+    try:
+        actor = users.select_for_update(no_key=True).get(pk=actor_id)
+    except get_user_model().DoesNotExist:
+        raise PermissionDenied("Staff sign-in required.") from None
+    if actor.session_epoch != actor_epoch or not has_all_admin_permissions(
+        actor, "cancel_manual_payouts"
+    ):
+        raise PermissionDenied("Payout capability required.")
+
+    payout, balance, sources = _lock_payout_aggregate(payout_id)
+    _require_fresh(request)
+
+    if payout.provider_mode != payment_mode(settings):
+        raise ValidationError(
+            "A versioned manual payout in this payment environment is required."
+        )
+    require_object_mode(payout.provider_mode)
+    if payout.method != "manual":
+        raise ValidationError("Only manual payouts can be cancelled.")
+    if (
+        not payout.snapshot_version
+        or not payout.active_instruction_version_id
+        or payout.payout_currency not in ("DZD", "EUR")
+    ):
+        raise ValidationError(
+            "A versioned manual payout in this payment environment is required."
+        )
+    refuse_own_subject(actor.pk, payout.traveler_id, payout.deal.sender_id)
+
+    try:
+        attempt = payout.attempts.select_for_update(no_key=True).get(
+            sequence=sequence, rail="manual"
+        )
+    except PayoutAttempt.DoesNotExist:
+        raise ValidationError("Instruction revision conflict.") from None
+
+    replay = _cancel_replay_or_conflict(
+        payout, attempt, expected_state_version, sequence, reason, actor.pk
+    )
+    if replay is not None:
+        return replay
+
+    if payout.status == "frozen" or payout.deal.disputes.filter(
+        status__in=Dispute.ACTIVE_STATUSES
+    ).exists():
+        raise ValidationError("A dispute or hold prevents cancellation.")
+    if active_holds(payout).exists():
+        raise ValidationError("A finance hold prevents cancellation.")
+    if payout.status not in _CANCEL_FROM:
+        raise ValidationError("Payout state prevents cancellation.")
+    if payout.state_version != expected_state_version:
+        raise ValidationError("Instruction revision conflict.")
+    if (
+        payout.traveler_id != payout.deal.traveler_id
+        or payout.attempts.filter(sequence__gt=sequence).exists()
+        or payout.attempts.exclude(pk=attempt.pk).exclude(status="cancelled").exists()
+        or payout.funding_allocations.filter(release__isnull=True)
+        .exclude(attempt=attempt)
+        .exists()
+        or not cancel_attempt_matches(payout, attempt)
+    ):
+        raise ValidationError("Manual attempt does not match the current payout.")
+    _check_allocations(payout, attempt, balance, sources)
+
+    reversal_id = None
+    if payout.status == "paid":
+        reversal_id = _reverse_paid_settlement(payout, attempt)
+    else:
+        _assert_no_live_settlement(payout)
+
+    releases = 0
+    for allocation in payout.funding_allocations.select_for_update(
+        no_key=True, of=("self",)
+    ).filter(attempt=attempt, release__isnull=True).order_by("pk"):
+        PayoutFundingRelease.objects.create(
+            allocation=allocation,
+            reason_code=_CANCEL_EVENT[:64],
+            actor=actor,
+        )
+        releases += 1
+
+    previous = payout.status
+    before = {
+        "status": previous,
+        "state_version": payout.state_version,
+        "attempt_sequence": attempt.sequence,
+        "attempt_status": attempt.status,
+        "scheduled_for": (
+            payout.scheduled_for.isoformat() if payout.scheduled_for else None
+        ),
+        "sent_at": payout.sent_at.isoformat() if payout.sent_at else None,
+        "paid_at": payout.paid_at.isoformat() if payout.paid_at else None,
+        "reference": payout.reference,
+    }
+    payout.status = "failed"
+    payout.save(update_fields=["status", "updated_at"])
+    append_event_locked(
+        payout,
+        previous=previous,
+        reason=_CANCEL_EVENT,
+        actor=actor,
+        ledger_transaction_id=reversal_id,
+    )
+    attempt.status = "cancelled"
+    attempt.save(update_fields=["status"])
+
+    payout.status = "eligible"
+    payout.scheduled_for = None
+    payout.sent_at = None
+    payout.paid_at = None
+    payout.settled_at = None
+    payout.settlement_basis = ""
+    payout.reference = ""
+    payout.provider_payout_id = ""
+    payout.admin_actor = None
+    payout.next_action_at = None
+    payout.failure_code = ""
+    payout.save(
+        update_fields=[
+            "status",
+            "scheduled_for",
+            "sent_at",
+            "paid_at",
+            "settled_at",
+            "settlement_basis",
+            "reference",
+            "provider_payout_id",
+            "admin_actor",
+            "next_action_at",
+            "failure_code",
+            "updated_at",
+        ]
+    )
+    append_event_locked(
+        payout, previous="failed", reason=_REQUEUE_EVENT, actor=actor
+    )
+
+    notified = previous in ("sent", "paid")
+    record_admin_action(
+        actor=actor,
+        action=_CANCEL_ACTION,
+        target=payout,
+        before=before,
+        after={
+            "status": payout.status,
+            "state_version": payout.state_version,
+            "attempt_sequence": sequence,
+            "attempt_status": "cancelled",
+            "expected_state_version": expected_state_version,
+            "released_allocations": releases,
+            "reversal_transaction_id": reversal_id,
+            "traveler_notified": notified,
+            "unsent": True,
+        },
+        reason=reason,
+    )
+    if notified:
+        notify_payout_state(payout, "eligible")
     return payout

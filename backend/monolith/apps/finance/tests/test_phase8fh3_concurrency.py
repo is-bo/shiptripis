@@ -84,6 +84,9 @@ def _seed_admin_roles() -> None:
         import_module(
             "apps.admin_panel.migrations.0005_seed_payout_capabilities"
         ).seed(registry, editor)
+        import_module(
+            "apps.admin_panel.migrations.0014_cancel_manual_payouts"
+        ).seed(registry, editor)
 
 
 def _seed_settings() -> BusinessSettingsVersion:
