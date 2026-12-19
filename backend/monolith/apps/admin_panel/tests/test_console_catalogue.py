@@ -17,11 +17,12 @@ from uuid import uuid4
 
 from django.contrib.auth.models import Group, Permission
 from django.db import IntegrityError
-from django.test import Client, TestCase, override_settings
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import User
+from apps.admin_helper import actions, tasks
 from apps.admin_helper.tests.world import make_staff
 from apps.admin_panel.console_catalogue import category_state, state_token
 from apps.admin_panel.models import AdminAuditLog
@@ -1367,3 +1368,22 @@ class CatalogueConsoleTests(TestCase):
             for field in checked_form:
                 self.assertNotIn(";", field.help_text)
                 self.assertNotIn(":", field.help_text)
+
+
+class CatalogueHelperRegistriesTests(SimpleTestCase):
+    """The catalogue routes stay console-only and guided in the admin helper."""
+
+    def test_catalogue_writes_are_never_helper_actions_and_have_guidance(self):
+        for route in ("catalogue-new", "catalogue-edit"):
+            self.assertIn(route, actions.NEVER)
+            self.assertNotIn(route, actions.CONSOLE_POSTS)
+            self.assertIn("two-step", actions.NEVER[route])
+            self.assertIn("audit", actions.NEVER[route])
+        task = next(task for task in tasks.TASKS if task.route == "admin_console:catalogue")
+        self.assertEqual(task.permission, ("view_settings",))
+        self.assertEqual(set(task.covers), {"catalogue", "catalogue-new", "catalogue-edit"})
+        steps = " ".join(task.steps)
+        for word in ("view_settings", "manage_settings", "two-step", "reason"):
+            self.assertIn(word, steps)
+        self.assertEqual(actions.for_task(task.code), ())
+        self.assertEqual([code for code in actions.registry() if "catalogue" in code], [])
