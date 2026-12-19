@@ -380,6 +380,18 @@ def _moment(value) -> str:
     return format_utc_datetime(value, translation.get_language())
 
 
+def _staff_console_message(message: OutboundMessage) -> bool:
+    """Staff console recovery mail is English only and has its own copy."""
+
+    if message.kind == OutboundMessage.Kind.PASSWORD_RESET:
+        return str(message.key).startswith("staff_password_reset:")
+    return (
+        message.kind == OutboundMessage.Kind.SECURITY_EVENT
+        and isinstance(message.context, dict)
+        and message.context.get("event") == "staff_password_reset_completed"
+    )
+
+
 def _amount_fact(context: dict) -> tuple[str, str]:
     raw = context.get("amount_eur_cents")
     if raw in (None, ""):
@@ -525,6 +537,22 @@ def _build_document(message: OutboundMessage) -> EmailDocument:
             ),
         )
     if kind == OutboundMessage.Kind.PASSWORD_RESET:
+        if _staff_console_message(message):
+            return EmailDocument(
+                subject="Reset your Wassla console password",
+                preheader="Use this private code to reset your console password.",
+                eyebrow="Console security",
+                heading="Reset your console password",
+                paragraphs=(
+                    "Enter this code on the Wassla console password reset screen.",
+                ),
+                highlight=("Your console password reset code", resolve_secret(message)),
+                callout=(
+                    "Use this code before it expires. Your authenticator is still "
+                    "required when you sign in. If you did not request this, ignore "
+                    "this email."
+                ),
+            )
         return EmailDocument(
             subject=_("Reset your Wassla password"),
             preheader=_("Use this private code to reset your password."),
@@ -832,6 +860,20 @@ def _build_document(message: OutboundMessage) -> EmailDocument:
             ),
         )
     if kind == OutboundMessage.Kind.SECURITY_EVENT:
+        if _staff_console_message(message):
+            return EmailDocument(
+                subject="Your console password was changed",
+                preheader="Your Wassla console password was changed.",
+                eyebrow="Console security",
+                heading="Your console password was changed",
+                paragraphs=(
+                    "The password for your Wassla console account was changed.",
+                    "Your authenticator app and recovery codes are unchanged.",
+                ),
+                callout=(
+                    "If you did not make this change, contact Wassla support immediately."
+                ),
+            )
         password_reset = context.get("event") == "password_reset_completed"
         return EmailDocument(
             subject=_("Wassla security notice"),
@@ -1089,16 +1131,22 @@ def build_document(message: OutboundMessage) -> EmailDocument:
     if message.secret_ref.startswith("outbound_secret:"):
         vault = OutboundSecret.objects.filter(pk=message.secret_ref.split(":", 1)[1]).first()
         if vault:
-            document = replace(
-                document, facts=(*document.facts, (_("Expires at"), _moment(vault.expires_at)))
-            )
+            if _staff_console_message(message):
+                expires = ("Expires at", format_utc_datetime(vault.expires_at, "en"))
+            else:
+                expires = (_("Expires at"), _moment(vault.expires_at))
+            document = replace(document, facts=(*document.facts, expires))
     return document
 
 
 def render(message: OutboundMessage) -> tuple[str, str]:
     """Build `(subject, plain-text body)`. The only place a code becomes text."""
 
-    language = normalize_communication_language(message.language)
+    language = (
+        "en"
+        if _staff_console_message(message)
+        else normalize_communication_language(message.language)
+    )
     with translation.override(language):
         document = build_document(message)
         return document.subject, to_text(document, language=language)
@@ -1111,7 +1159,11 @@ def render_parts(message: OutboundMessage) -> tuple[str, str, str]:
     part cannot drift apart and say different things about the same delivery.
     """
 
-    language = normalize_communication_language(message.language)
+    language = (
+        "en"
+        if _staff_console_message(message)
+        else normalize_communication_language(message.language)
+    )
     with translation.override(language):
         document = build_document(message)
         support = str(getattr(settings, "EMAIL_SUPPORT_ADDR", "") or "")

@@ -88,6 +88,10 @@ def secret_problem(message):
                 or (row.purpose == "reset" and row.user.is_staff)
             ):
                 return "recipient_changed"
+        elif prefix == "staff_password_reset":
+            from apps.admin_panel.staff_recovery import staff_reset_problem
+
+            return staff_reset_problem(message, identity)
         elif prefix == "admin_invitation":
             from apps.admin_panel.models import AdminInvitation
 

@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.urls import include, path
 
 from apps.core.health import healthz, readyz
+from apps.admin_panel import staff_recovery_views
 from apps.admin_panel.invitation_web import invitation_accept_page
 from apps.finance.guest_web import guest_payment_page
 from apps.finance.payment_return_web import payment_return_page
@@ -24,6 +25,23 @@ handler403 = "apps.admin_panel.console_views.permission_denied"
 
 urlpatterns = [
     path("admin/invitations/accept", invitation_accept_page, name="admin-invitation-accept-page"),
+    # Admin console phase 2: pre-login staff password recovery. Exact paths,
+    # with no email or code in the URL, ahead of the console and Django's admin.
+    path(
+        "admin/password-recovery/",
+        staff_recovery_views.password_recovery_request,
+        name="admin-password-recovery",
+    ),
+    path(
+        "admin/password-recovery/sent/",
+        staff_recovery_views.password_recovery_sent,
+        name="admin-password-recovery-sent",
+    ),
+    path(
+        "admin/password-recovery/confirm/",
+        staff_recovery_views.password_recovery_confirm,
+        name="admin-password-recovery-confirm",
+    ),
     # Human-facing operations routes intentionally precede Django's technical
     # model routes. The latter remain available under /admin/ for the explicit
     # owner-only Technical records area.
