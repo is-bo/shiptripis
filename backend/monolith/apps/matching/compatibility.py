@@ -12,7 +12,7 @@ from django.utils import timezone
 from apps.deals.models import Deal, DealLegAllocation
 from apps.locations.models import AirportLocalityMapping, Location, Place
 from apps.parcels.models import DeliveryRequest, ParcelRequest
-from apps.parcels.projection import parcel_category_keys
+from apps.parcels.projection import parcel_category
 from apps.routing.geometry import GeoPoint, haversine_meters
 from apps.routing.providers import RouteProvider, RouteProviderError, get_route_provider
 from apps.trips.models import Journey, JourneyLeg, JourneyStopDetail
@@ -428,6 +428,38 @@ def _has_active_deal(delivery_request: DeliveryRequest) -> bool:
     return delivery_request.deals.filter(status__in=ACTIVE_DEAL_STATUSES).exists()
 
 
+def _category_accepted(delivery_request: DeliveryRequest, journey: Journey) -> bool:
+    """Whether the traveler's category rules accept every declared product.
+
+    Each product is judged by its child exception when the journey sets one
+    for that child key, and by its root otherwise. Rows without product
+    snapshots fall back to the summary category. Reads loaded fields only.
+    """
+
+    refused = set(journey.refused_categories or ())
+    exceptions = journey.category_exceptions or {}
+    products = delivery_request.products
+    lines = [
+        product
+        for product in (products if isinstance(products, list) else ())
+        if isinstance(product, dict)
+        and isinstance(product.get("category"), str)
+        and product["category"]
+    ]
+    if not lines:
+        category = parcel_category(delivery_request)
+        return not category or category not in refused
+    for product in lines:
+        child = product.get("subcategory")
+        if isinstance(child, str) and child in exceptions:
+            accepted = bool(exceptions[child])
+        else:
+            accepted = product["category"] not in refused
+        if not accepted:
+            return False
+    return True
+
+
 def _canonical_candidate_anchors(place: Place, legs: list[JourneyLeg]) -> list[float]:
     """The stops (route node indices) at the place's matching locality.
 
@@ -652,14 +684,11 @@ def evaluate_compatibility(
         delivery_request.customs_responsibilities_understood,
     )
     check("item_safety_eligible", all(safety_fields))
-    # Spec 5.6. Every declared product category is judged: the summary
-    # category cannot stand in for a mixed parcel. A request with no category
-    # at all (none can be posted since V1) is never refused by category;
-    # fragility is an explicit sender declaration.
-    refused_categories = set(journey.refused_categories or ())
-    category_accepted = not refused_categories.intersection(
-        parcel_category_keys(delivery_request)
-    )
+    # Spec 5.6. Every declared product is judged by its child exception,
+    # else its root: the summary category cannot stand in for a mixed parcel.
+    # A request with no category at all (none can be posted since V1) is
+    # never refused by category; fragility is an explicit declaration.
+    category_accepted = _category_accepted(delivery_request, journey)
     fragile_accepted = journey.accepts_fragile or not delivery_request.fragile
     # T2: the trip's biggest accepted parcel. Imported here because
     # `apps.parcels.services` imports this module's deal statuses.

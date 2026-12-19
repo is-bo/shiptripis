@@ -567,6 +567,123 @@ class RouteOptionsApiTests(RouteApiMixin, APITestCase):
         assert response.status_code == 400, response.data
         assert "refused_categories" in response.data
 
+    def edit(self, journey, **extra):
+        payload = self.three_stop_route(**extra)
+        for leg, existing in zip(payload["legs"], journey.legs.order_by("position"), strict=True):
+            leg["id"] = existing.pk
+        return self.client.patch(
+            reverse("journeys-detail", args=(journey.pk,)), payload, format="json"
+        )
+
+    def test_category_exceptions_accept_and_decline_children_on_create_detail_and_edit(self):
+        # An accepted child overrides its refused root, and a declined child
+        # overrides its accepted root, with keys stored in sorted order.
+        journey = self.created(
+            self.three_stop_route(
+                refused_categories=["beauty_care"],
+                category_exceptions={"perfumes": True, "cosmetics": False},
+            )
+        )
+        assert journey.category_exceptions == {"cosmetics": False, "perfumes": True}
+        data = self.detail(journey).data
+        assert data["refused_categories"] == ["beauty_care"]
+        assert data["category_exceptions"] == {"cosmetics": False, "perfumes": True}
+
+        response = self.edit(
+            journey,
+            refused_categories=[],
+            category_exceptions={"perfumes": False},
+        )
+        assert response.status_code == 200, response.data
+        journey.refresh_from_db()
+        assert journey.refused_categories == []
+        assert journey.category_exceptions == {"perfumes": False}
+        data = self.detail(journey).data
+        assert data["refused_categories"] == []
+        assert data["category_exceptions"] == {"perfumes": False}
+
+    def test_category_exceptions_require_active_child_keys_and_strict_booleans(self):
+        cases = (
+            {"unknown_child": True},
+            {"beauty_care": True},
+            {"perfumes": 1},
+            {"perfumes": "true"},
+            {"perfumes": None},
+        )
+        for exceptions in cases:
+            with self.subTest(exceptions=exceptions):
+                response = self.create(
+                    self.three_stop_route(category_exceptions=exceptions)
+                )
+                assert response.status_code == 400, response.data
+                assert "category_exceptions" in response.data
+        ParcelCategory.objects.filter(key="perfumes").update(active=False)
+        response = self.create(self.three_stop_route(category_exceptions={"perfumes": True}))
+        assert response.status_code == 400, response.data
+        assert "category_exceptions" in response.data
+        assert Journey.objects.count() == 0
+
+    def test_one_accepted_child_satisfies_a_route_refusing_every_root(self):
+        every = sorted(root.key for root, _ in category_tree())
+        journey = self.created(
+            self.three_stop_route(
+                refused_categories=every,
+                category_exceptions={"perfumes": True},
+            )
+        )
+        assert journey.refused_categories == every
+        assert journey.category_exceptions == {"perfumes": True}
+        data = self.detail(journey).data
+        assert data["refused_categories"] == every
+        assert data["category_exceptions"] == {"perfumes": True}
+
+    def test_a_grouping_root_with_every_child_declined_accepts_nothing(self):
+        every = sorted(root.key for root, _ in category_tree())
+        response = self.create(
+            self.three_stop_route(
+                refused_categories=[key for key in every if key != "beauty_care"],
+                category_exceptions={
+                    "perfumes": False,
+                    "cosmetics": False,
+                    "personal_care": False,
+                },
+            )
+        )
+        assert response.status_code == 400, response.data
+        assert "A journey must accept at least one kind of item." in str(response.data)
+        assert Journey.objects.count() == 0
+
+    def test_a_direct_envelope_root_stays_selectable_when_its_child_is_declined(self):
+        documents = ParcelCategory.objects.get(key="documents")
+        ParcelCategory.objects.create(
+            key="books",
+            parent=documents,
+            label_en="Books",
+            label_fr="Livres",
+            label_ar="كتب",
+            weight_mode=ParcelCategory.WeightMode.ACTUAL,
+            sort_order=10,
+        )
+        refused = sorted(
+            root.key for root, _ in category_tree() if root.key != "documents"
+        )
+        journey = self.created(
+            self.three_stop_route(
+                refused_categories=refused,
+                category_exceptions={"books": False},
+            )
+        )
+        assert self.detail(journey).data["category_exceptions"] == {"books": False}
+        # Refusing the envelope root too leaves nothing accepted.
+        response = self.create(
+            self.three_stop_route(
+                refused_categories=sorted([*refused, "documents"]),
+                category_exceptions={"books": False},
+            )
+        )
+        assert response.status_code == 400, response.data
+        assert "A journey must accept at least one kind of item." in str(response.data)
+
     def test_volume_and_parcel_limits_are_optional_and_bounded(self):
         payload = self.three_stop_route()
         payload["legs"][0].update(capacity_volume_l=40, capacity_parcels=3)
