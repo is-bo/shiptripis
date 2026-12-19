@@ -3666,13 +3666,28 @@ class LEn extends L {
 
   @override
   String get payoutEurManualDocumentHelper =>
-      'Upload a clear photo of a bank statement or account confirmation showing the account holder and IBAN or account number.';
+      'Upload a clear photo or PDF of a bank statement or account confirmation showing the account holder and IBAN or account number. PDF files up to 8 MB.';
 
   @override
   String get payoutEurManualDocumentAdd => 'Upload document';
 
   @override
   String get payoutEurManualDocumentReplace => 'Replace document';
+
+  @override
+  String get payoutEurManualPickPdf => 'Choose a PDF';
+
+  @override
+  String get payoutEurManualPdfSelected => 'PDF selected';
+
+  @override
+  String get payoutEurManualPdfInvalid => 'Choose a valid PDF document.';
+
+  @override
+  String get payoutEurManualPdfTooLarge => 'Choose a PDF no larger than 8 MB.';
+
+  @override
+  String get payoutEurManualPdfFailed => 'Couldn\'t open the file. Try again.';
 
   @override
   String get payoutEurManualFeeNotice =>

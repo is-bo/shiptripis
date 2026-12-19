@@ -3712,13 +3712,29 @@ class LFr extends L {
 
   @override
   String get payoutEurManualDocumentHelper =>
-      'Ajoutez une photo nette d’un relevé bancaire ou d’une attestation de compte indiquant le titulaire et l’IBAN ou le numéro de compte.';
+      'Ajoutez une photo nette ou un PDF d’un relevé bancaire ou d’une attestation de compte indiquant le titulaire et l’IBAN ou le numéro de compte. PDF de 8 Mo maximum.';
 
   @override
   String get payoutEurManualDocumentAdd => 'Ajouter un justificatif';
 
   @override
   String get payoutEurManualDocumentReplace => 'Remplacer le justificatif';
+
+  @override
+  String get payoutEurManualPickPdf => 'Choisir un PDF';
+
+  @override
+  String get payoutEurManualPdfSelected => 'PDF sélectionné';
+
+  @override
+  String get payoutEurManualPdfInvalid => 'Choisissez un document PDF valide.';
+
+  @override
+  String get payoutEurManualPdfTooLarge => 'Choisissez un PDF de 8 Mo maximum.';
+
+  @override
+  String get payoutEurManualPdfFailed =>
+      'Impossible d’ouvrir le fichier. Réessayez.';
 
   @override
   String get payoutEurManualFeeNotice =>

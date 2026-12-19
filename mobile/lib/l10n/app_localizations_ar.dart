@@ -3672,13 +3672,29 @@ class LAr extends L {
 
   @override
   String get payoutEurManualDocumentHelper =>
-      'أرسل صورة واضحة لكشف حساب أو تأكيد حساب يظهر اسم صاحب الحساب وIBAN أو رقم الحساب.';
+      'أرسل صورة واضحة أو ملف PDF لكشف حساب أو تأكيد حساب يظهر اسم صاحب الحساب وIBAN أو رقم الحساب. حجم ملف PDF حتى 8 ميغابايت.';
 
   @override
   String get payoutEurManualDocumentAdd => 'إضافة وثيقة';
 
   @override
   String get payoutEurManualDocumentReplace => 'استبدال الوثيقة';
+
+  @override
+  String get payoutEurManualPickPdf => 'اختر ملف PDF';
+
+  @override
+  String get payoutEurManualPdfSelected => 'تم اختيار ملف PDF';
+
+  @override
+  String get payoutEurManualPdfInvalid => 'اختر مستند PDF صالحًا.';
+
+  @override
+  String get payoutEurManualPdfTooLarge =>
+      'اختر ملف PDF بحجم لا يتجاوز 8 ميغابايت.';
+
+  @override
+  String get payoutEurManualPdfFailed => 'تعذر فتح الملف. حاول مرة أخرى.';
 
   @override
   String get payoutEurManualFeeNotice =>
