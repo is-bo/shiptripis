@@ -8820,7 +8820,7 @@ abstract class L {
   /// No description provided for @routeCarryHelp.
   ///
   /// In en, this message translates to:
-  /// **'Switch off anything you won\'t take. Senders only find you for parcels you accept.'**
+  /// **'Switch off anything you won\'t take. Expand a group to pick items. Senders only find you for parcels you accept.'**
   String get routeCarryHelp;
 
   /// No description provided for @routeCarryFragile.
@@ -8834,6 +8834,12 @@ abstract class L {
   /// In en, this message translates to:
   /// **'At least one kind of item has to stay on.'**
   String get routeCarryLastOne;
+
+  /// How many item kinds in a group stay accepted when some are switched off.
+  ///
+  /// In en, this message translates to:
+  /// **'{accepted} of {total} accepted'**
+  String routeCarryAcceptedCount(int accepted, int total);
 
   /// No description provided for @routeMaxParcelLabel.
   ///
@@ -9157,6 +9163,12 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Won\'t take: {items}'**
   String journeyCarryRefuses(String items);
+
+  /// Item kinds still accepted inside a refused group, shown when the category catalogue is unavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Accepted exceptions: {items}'**
+  String journeyCarryAcceptedExceptions(String items);
 
   /// No description provided for @journeyCarryNoFragile.
   ///

@@ -4213,6 +4213,7 @@ CREATE TABLE public.trips_journey (
     price_per_kg_eur_cents integer,
     excluded_routes jsonb NOT NULL,
     max_parcel_size character varying(8) NOT NULL,
+    category_exceptions jsonb NOT NULL,
     CONSTRAINT journey_canonical_endpoints CHECK (((destination_place_id IS NOT NULL) AND (start_place_id IS NOT NULL))),
     CONSTRAINT journey_distinct_endpoints CHECK ((((start_location_id IS NULL) OR (destination_location_id IS NULL) OR (NOT ((start_location_id = destination_location_id) AND (start_location_id IS NOT NULL) AND (destination_location_id IS NOT NULL)))) AND ((start_place_id IS NULL) OR (destination_place_id IS NULL) OR (NOT ((start_place_id = destination_place_id) AND (start_place_id IS NOT NULL) AND (destination_place_id IS NOT NULL)))))),
     CONSTRAINT journey_max_parcel_size_valid CHECK (((max_parcel_size)::text = ANY ((ARRAY[''::character varying, 'small'::character varying, 'medium'::character varying])::text[]))),

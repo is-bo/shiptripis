@@ -56,6 +56,7 @@ Map<String, dynamic> journeyFixture({
   String? editBlockedCode,
   String status = 'draft',
   List<Map<String, dynamic>> proofs = const [],
+  Map<String, bool> categoryExceptions = const {},
 }) => {
   'id': 7,
   'traveler_id': 42,
@@ -125,6 +126,7 @@ Map<String, dynamic> journeyFixture({
       'proofs': proofs,
     },
   ],
+  'category_exceptions': categoryExceptions,
 };
 
 Map<String, dynamic> _approvedProof() => {
@@ -375,13 +377,16 @@ void main() {
     testWidgets('saving sends a PATCH carrying the whole chain with its ids', (
       tester,
     ) async {
+      final saved = journeyFixture(
+        categoryExceptions: const {'perfumes': false},
+      );
       final backend = FakeBackend()
-        ..on('GET', '/api/journeys/7', FakeResponse(200, journeyFixture()))
+        ..on('GET', '/api/journeys/7', FakeResponse(200, saved))
         ..handle(
           'PATCH',
           '/api/journeys/7',
           (_) => FakeResponse(200, {
-            ...journeyFixture(),
+            ...saved,
             'route_change': {
               'legs_created': 0,
               'legs_updated': 2,
@@ -418,6 +423,9 @@ void main() {
       expect(legs[1]['origin_place_id'], _algId);
       expect(legs[1]['destination_place_id'], _cdgId);
       expect(legs[1]['flight_number'], 'AH1006');
+      // A saved child exception survives an edit that did not touch it.
+      expect(sent.body['category_exceptions'], {'perfumes': false});
+      expect(sent.body['refused_categories'], isEmpty);
     });
 
     testWidgets('a blocked journey explains itself instead of showing a form', (

@@ -1828,7 +1828,13 @@ class _CarrySummary extends ConsumerWidget {
       roots: roots,
       locale: locale,
       legacyLabel: (category) => itemCategoryLabel(l, category),
+      exceptions: journey.categoryExceptions,
     );
+    final acceptedExceptions = [
+      if (roots == null || roots.isEmpty)
+        for (final entry in journey.categoryExceptions.entries)
+          if (entry.value) entry.key,
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1844,6 +1850,13 @@ class _CarrySummary extends ConsumerWidget {
                     : l.journeyCarryRefuses(refused.join(', ')),
                 style: text.bodyMedium,
               ),
+              if (acceptedExceptions.isNotEmpty)
+                Text(
+                  l.journeyCarryAcceptedExceptions(
+                    acceptedExceptions.join(', '),
+                  ),
+                  style: text.bodyMedium,
+                ),
               if (refused.isNotEmpty &&
                   categories.hasError &&
                   !categories.hasValue) ...[

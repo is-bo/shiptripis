@@ -5065,13 +5065,18 @@ class LAr extends L {
 
   @override
   String get routeCarryHelp =>
-      'أوقف ما لن تحمله. لا يجدك المُرسِلون إلا للطرود التي تقبلها.';
+      'أوقف ما لن تحمله. وسّع المجموعة لاختيار عناصرها. لا يجدك المُرسِلون إلا للطرود التي تقبلها.';
 
   @override
   String get routeCarryFragile => 'الأشياء القابلة للكسر';
 
   @override
   String get routeCarryLastOne => 'يجب أن يبقى نوع واحد على الأقل مفعّلًا.';
+
+  @override
+  String routeCarryAcceptedCount(int accepted, int total) {
+    return 'تم قبول $accepted من $total';
+  }
 
   @override
   String get routeMaxParcelLabel => 'أكبر طرد أقبله';
@@ -5275,6 +5280,11 @@ class LAr extends L {
   @override
   String journeyCarryRefuses(String items) {
     return 'لا يحمل: $items';
+  }
+
+  @override
+  String journeyCarryAcceptedExceptions(String items) {
+    return 'استثناءات مقبولة: $items';
   }
 
   @override

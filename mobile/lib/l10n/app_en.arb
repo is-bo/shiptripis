@@ -2618,9 +2618,21 @@
   "routeWindowOrder": "The window has to end after it starts.",
   "routeWindowOutside": "The window has to fall between arriving at this stop and leaving it.",
   "routeCarryTitle": "What you carry",
-  "routeCarryHelp": "Switch off anything you won't take. Senders only find you for parcels you accept.",
+  "routeCarryHelp": "Switch off anything you won't take. Expand a group to pick items. Senders only find you for parcels you accept.",
   "routeCarryFragile": "Fragile items",
   "routeCarryLastOne": "At least one kind of item has to stay on.",
+  "routeCarryAcceptedCount": "{accepted} of {total} accepted",
+  "@routeCarryAcceptedCount": {
+    "description": "How many item kinds in a group stay accepted when some are switched off.",
+    "placeholders": {
+      "accepted": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "routeMaxParcelLabel": "Biggest parcel I accept",
   "routeMaxParcelAny": "Any size",
   "routeMaxParcelAnyHelp": "No size limit",
@@ -2758,6 +2770,15 @@
   "journeyCarryRefuses": "Won't take: {items}",
   "@journeyCarryRefuses": {
     "description": "The item kinds the traveler declines.",
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "journeyCarryAcceptedExceptions": "Accepted exceptions: {items}",
+  "@journeyCarryAcceptedExceptions": {
+    "description": "Item kinds still accepted inside a refused group, shown when the category catalogue is unavailable.",
     "placeholders": {
       "items": {
         "type": "String"

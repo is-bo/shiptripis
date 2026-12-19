@@ -315,6 +315,7 @@ class Journey {
     this.stops = const [],
     this.routes = const [],
     this.refusedCategories = const [],
+    this.categoryExceptions = const {},
     this.acceptsFragile = true,
     this.maxParcelSize = ParcelSizeLimit.any,
     this.pause,
@@ -352,6 +353,11 @@ class Journey {
       for (final value in json['refused_categories'] as List? ?? const [])
         if (value is String) value,
     ],
+    categoryExceptions: {
+      for (final entry
+          in (readObject(json['category_exceptions']) ?? const {}).entries)
+        if (entry.value is bool) entry.key: entry.value as bool,
+    },
     acceptsFragile: json['accepts_fragile'] != false,
     maxParcelSize: ParcelSizeLimit.fromWire(json['max_parcel_size']),
     pause: readObject(json['pause']) == null
@@ -395,6 +401,7 @@ class Journey {
   /// fragile items, and the biggest parcel they accept. Defaults match a
   /// journey that never set any of them.
   final List<String> refusedCategories;
+  final Map<String, bool> categoryExceptions;
   final bool acceptsFragile;
   final ParcelSizeLimit maxParcelSize;
 

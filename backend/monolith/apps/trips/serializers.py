@@ -11,7 +11,8 @@ from apps.locations.models import Location, Place, SeaCrossing
 from apps.locations.serializers import PublicLocationSerializer
 from apps.matching.find_travelers import name_seen_by
 from apps.matching.public_contract import distance_band
-from apps.parcels.catalogue import category_tree
+from apps.parcels.catalogue import category_tree, effective_weight
+from apps.parcels.models import ParcelCategory
 from apps.routing.geometry import GeoPoint
 from apps.routing.providers import RouteProviderError, get_route_provider
 
@@ -271,6 +272,7 @@ class JourneyRouteWriteSerializer(serializers.Serializer):
         required=False,
         default=list,
     )
+    category_exceptions = serializers.DictField(required=False, default=dict)
     accepts_fragile = serializers.BooleanField(required=False, default=True)
     # T2. The routes the trip refuses and its biggest accepted parcel, part of
     # the whole route like the options above. 21 stops make 210 ordered pairs.
@@ -284,22 +286,73 @@ class JourneyRouteWriteSerializer(serializers.Serializer):
         default=None,
     )
 
-    def validate_refused_categories(self, value: list[str]) -> list[str]:
-        unique = sorted(set(value))
-        if not unique:
-            return unique
-        # One read of the active catalogue roots; child keys are not roots.
-        active_roots = {root.key for root, _ in category_tree()}
-        unknown = sorted(set(unique) - active_roots)
+    def _validate_categories(self, attrs: dict) -> None:
+        # One read of the active catalogue decides both lists: refused entries
+        # are root keys, exceptions are active child keys mapped to accept or
+        # decline.
+        tree = category_tree()
+        active_roots = {root.key for root, _ in tree}
+        refused = sorted(set(attrs.get("refused_categories") or []))
+        unknown = sorted(set(refused) - active_roots)
         if unknown:
             raise serializers.ValidationError(
-                f"Unknown category: {', '.join(unknown)}."
+                {"refused_categories": f"Unknown category: {', '.join(unknown)}."}
             )
-        if active_roots.issubset(unique):
+        active_children = {child.key for _, children in tree for child in children}
+        exceptions = attrs.get("category_exceptions") or {}
+        invalid = sorted(
+            key for key, value in exceptions.items() if not isinstance(value, bool)
+        )
+        if invalid:
             raise serializers.ValidationError(
-                "A journey must accept at least one kind of item."
+                {
+                    "category_exceptions": (
+                        "Category exceptions must be true or false: "
+                        f"{', '.join(invalid)}."
+                    )
+                }
             )
-        return unique
+        unknown_children = sorted(set(exceptions) - active_children)
+        if unknown_children:
+            raise serializers.ValidationError(
+                {
+                    "category_exceptions": (
+                        f"Unknown child category: {', '.join(unknown_children)}."
+                    )
+                }
+            )
+        normalized = {key: exceptions[key] for key in sorted(exceptions)}
+        refused_set = set(refused)
+        allowed = False
+        for root, children in tree:
+            root_mode, _ = effective_weight(root)
+            if root.key not in refused_set and (
+                not children
+                or root_mode == ParcelCategory.WeightMode.ENVELOPE
+            ):
+                allowed = True
+                break
+            if any(
+                normalized.get(child.key, root.key not in refused_set)
+                for child in children
+            ):
+                allowed = True
+                break
+        if not allowed:
+            message = "A journey must accept at least one kind of item."
+            fields = [
+                field
+                for field, supplied in (
+                    ("refused_categories", bool(refused)),
+                    ("category_exceptions", bool(normalized)),
+                )
+                if supplied
+            ]
+            raise serializers.ValidationError(
+                {field: message for field in fields or ["refused_categories"]}
+            )
+        attrs["refused_categories"] = refused
+        attrs["category_exceptions"] = normalized
 
     @staticmethod
     def _matching_place_id(place: Place) -> int | None:
@@ -320,6 +373,7 @@ class JourneyRouteWriteSerializer(serializers.Serializer):
             )
 
     def validate(self, attrs: dict) -> dict:
+        self._validate_categories(attrs)
         server_route_fields = {
             "distance_meters",
             "route_duration_seconds",
@@ -670,6 +724,7 @@ class JourneyUpdateSerializer(JourneyRouteWriteSerializer):
             legs=legs,
             stops=validated_data["stops"],
             refused_categories=validated_data["refused_categories"],
+            category_exceptions=validated_data["category_exceptions"],
             accepts_fragile=validated_data["accepts_fragile"],
             excluded_routes=validated_data["excluded_routes"],
             max_parcel_size=validated_data["max_parcel_size"],
@@ -886,6 +941,7 @@ class JourneySerializer(serializers.ModelSerializer):
             "routes",
             "max_parcel_size",
             "refused_categories",
+            "category_exceptions",
             "accepts_fragile",
             "pause",
             "editable",
