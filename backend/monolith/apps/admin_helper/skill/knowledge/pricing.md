@@ -40,8 +40,8 @@ Server-side, per parcel and route. At posting no journey exists yet, so the dist
 - Worked example: 3 kg parcel, 30x20x15 cm (volumetric 1.5 kg, so 3.0 kg chargeable), 200 km: base 6.00 + 3 x 2.50 = 13.50 EUR. Minimum = 13.50 EUR.
 - Worked example: 1 kg parcel, 50 km: 4.00 + 2.50 = 6.50, below the 7.00 floor, so minimum = 7.00 EUR.
 - Worked example: 5 kg parcel measuring 60x40x40 cm: volumetric 16 kg, so chargeable 16.0 kg.
-- Documents: the sender enters no weight or size; the server uses the 0.5 kg weight step, so documents cost what any item up to 0.5 kg costs. Example, 200 km: 6.00 + 0.5 x 2.50 = 7.25 EUR.
-- Limits on a parcel: weight 0.01 to 100 kg; each side 0.01 to 500 cm; dimensions are all-or-none (length, width, height together or none), and a box or electronics must state them.
+- Select Documents once for the whole envelope. The server adds its configured weight or one marketplace weight step (initially 0.5 kg). For a mixed parcel it adds this once to the other products’ total weights. A child using actual weight needs its own line total.
+- The parcel may weigh up to 100 kg in total. Each size measurement ranges from 0.01 to 500 cm. Enter all three measurements together for electronics. An envelope alone takes no dimensions.
 <!-- src: backend/monolith/apps/matching/pricing.py, core/migrations/0004_seed_phase2_business_settings.py, parcels/models.py -->
 
 ## How is the traveler's fixed reward calculated?
@@ -53,7 +53,7 @@ Server-side, per parcel and route. At posting no journey exists yet, so the dist
 <!-- src: backend/monolith/apps/matching/pricing.py, matching/posting_pricing.py -->
 
 ## What price does the sender see when posting a request, and what is enforced?
-- Before posting, the app asks the server for a quote (`POST /api/parcels/pricing-quote` with the route, category, weight, size, `ready_window_end` and `deadline_at`). The answer is the fixed price: the traveler reward, Wassla fee and sender total (`economics`), the commission rate, the weights and the pricing version. The app does no arithmetic itself.
+- Before posting, the app sends the route, selected products, size when needed, ready window and deadline to `POST /api/parcels/pricing-quote`. The server returns the traveler reward, Wassla fee, sender total, commission rate, weights, pricing version and whether approval is required.
 - The sender sees the price, fee and total before posting and cannot change them. There is no chosen reward, minimum band or recommendation to edit, and no reward or boost is accepted with the create call.
 - Creating a request always starts it unpublished (`awaiting_deposit`, shown "Payment needed") with one posting payment order for the whole total. It opens after payment and any required category approval.
 - The price is frozen on the posting payment order (`terms_snapshot["posting_price"]`) when the order is created and is never recomputed: a later settings change, a deadline change or a Boost never changes it.

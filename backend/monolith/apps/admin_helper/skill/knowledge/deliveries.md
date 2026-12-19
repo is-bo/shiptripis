@@ -21,16 +21,16 @@ Words used here: the sender posts a parcel request. The traveler carries it on a
 Every request needs all of these (the server refuses otherwise):
 - Pickup place and delivery place: an active locality or airport from the catalogue. They must differ. A place that cannot be matched is refused: "This place is temporarily unavailable for matching."
 - Ready window start and end (start before end), and a deadline (at or after the window end, and in the future). Errors: "Ready window end must be after its start.", "Deadline must be at or after the ready window end.", "Deadline must be in the future."
-- Weight: 0.01 to 100 kg, except for documents (see below).
+- The parcel can weigh up to 100 kg, including the weight assigned to an envelope.
 - Declared value: 0 to 100,000,000 EUR cents.
 - Fixed price: the server computes the traveler's reward for the parcel's route, weight, size and dates and adds Wassla's fee. The sender sends no reward and cannot choose the price; a reward field in the create call is refused as an unknown field.
-- Title (max 160 characters), category (documents, box (`small_box`), electronics, clothing, other). The title is the app's "What's inside?" line.
-- Documents (category `documents`) need no weight, no size and no description. The server refuses a weight (`documents_have_no_weight`) or any size (`documents_have_no_dimensions`) sent with documents, and stores the 0.5 kg pricing step itself as the weight. That stored 0.5 kg prices the request and counts against the traveler's space; the apps show "Documents" instead of a weight.
-- A box (`small_box`) or electronics must state its size: without length, width and height the create call is refused with `dimensions_required` ("A box or electronics needs its size: length, width and height."). Clothing and other may leave the size empty. The description is optional for every category (owner decision, 2026-12-02).
+- Give the parcel a title (up to 160 characters). Choose 1 to 20 product lines from the catalogue available for the destination. For each ordinary product enter the quantity, total weight (at least 0.01 kg) and total declared value. Do not multiply a line total by its quantity again.
+- Select Documents once for the whole envelope. There is no count or weight to enter. The server adds the envelope weight once, including in a mixed parcel. A child category can ask for actual weight instead. An envelope alone takes no dimensions.
+- If a product requires proof, upload one private JPEG, PNG or PDF up to 10 MiB for that product before posting. This is separate from the parcel photo. Only an authorized reviewer may open the proof after payment while approval is pending. Never ask the sender to share it in the chat or by email.
 - One photo of the item (required). It is uploaded first, then used by the create call. JPEG, PNG or WebP only, max 10 MiB. The server never keeps the uploaded file: it stores a new JPEG made from the pixels, upright, at most 2560 px on the longer side, with no hidden data (no location, camera or date). An animated image is refused.
 - Five declarations, all must be ticked: description accurate, item legal, no prohibited goods, declared value accurate, customs responsibilities understood. Refusal: "This safety declaration must be confirmed."
 Size and other options:
-- Length, width, height: 0.01 to 500 cm each, all three or none. Required for a box and electronics, optional for clothing and other. Partial set refusal: "Enter length, width and height together, or leave all three empty."
+- Length, width and height each range from 0.01 to 500 cm. Enter all three together for electronics. For other items follow the size prompt.
 - Description (max 2000, optional), handling notes (max 2000), fragile flag.
 - Preferred pickup/drop-off point (a saved location of the sender, inside the chosen place).
 - Boost: added only after publishing, never in the create call (see pricing.md).
@@ -40,7 +40,7 @@ Not allowed: extra unknown fields ("This field is not accepted by the V1 deliver
 <!-- src: backend/monolith/apps/parcels/serializers.py, parcels/views.py, matching/posting_pricing.py -->
 
 ## Which items are prohibited?
-- The server has no list of prohibited items and does not check contents. The control is the sender's five declarations ("no prohibited goods", "item is legal", "customs responsibilities understood" and the others above). Item categories are only the five above.
+- The catalogue excludes categories blocked for the delivery country. A product may require staff review. The sender must still confirm the five safety declarations and check that every item is allowed on the route.
 - In the app, the posting form has a "See what can't be sent" link. It opens a sheet that only repeats "It contains no prohibited goods"; it shows no list.
 - The public website has a draft "Prohibited items & acceptable use" page (marked "Review required before launch"). Never send: weapons, explosives, ammunition or items meant to harm people; illegal drugs, controlled substances or counterfeit goods; live animals, human remains, biological or hazardous materials; stolen goods, cash equivalents, or items meant to evade customs or sanctions; anything banned by the law of the departure, transit or arrival country, or by the airline, carrier or airport.
 <!-- src: backend/monolith/apps/parcels/serializers.py, mobile/lib/features/requests/request_create_screen.dart, l10n/app_en.arb, web/prohibited-items.html -->
@@ -68,7 +68,7 @@ The status shown is worked out from the latest deal: no deal = the request's own
 ## How does the posting payment work?
 Every request is paid in full before it is published. There is no deposit and no deposit setting: no percentage, floor, ceiling, chosen amount or payment timing mode on the console.
 - Creating a request always starts it at `awaiting_deposit` (shown "Payment needed") with one posting payment order for the whole fixed total (traveler reward + Wassla fee). The purpose and status keep the names `posting_deposit` and `awaiting_deposit`, shown in the console as "Posting payment" and "Payment needed".
-- The server waits for confirmed payment. If any selected product requires approval, the whole parcel waits privately for staff. Otherwise it opens immediately. A subcategory inherits its category’s rule unless explicitly set to on or off. The sender cannot choose another amount.
+- The server waits for confirmed payment. If any selected product needs approval or proof, the whole parcel waits privately for staff. Otherwise it opens immediately. A subcategory can override a parent rule. A required proof always triggers approval. The sender cannot choose another amount.
 - A paid Boost and its commission are credited with the posting payment at acceptance. The sender pays only for increases before acceptance.
 - A traveler can carry the parcel only if they can be paid in the currency the sender paid in (`payment_currency_not_accepted` otherwise).
 - If the sender cancels before acceptance, or nobody accepts by the deadline and the sender cancels (or chooses nothing for 7 days), the posting payment is refunded in full, Wassla's fee included. A card refund is automatic; a Chargily refund waits in the staff refund queue. See money.md and pricing.md.
