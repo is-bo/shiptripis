@@ -42,7 +42,6 @@ from .models import (
     Payout,
     ProviderDispute,
     PayoutProviderOperation,
-    ScheduledJob,
     StripeDisbursement,
     StripePayoutAccount,
 )
@@ -615,14 +614,3 @@ def handle_connect_balance_available(account_id: str) -> str:
     for payout_id in payout_ids:
         _wake("payout_execute", f"payout_execute:{payout_id}", {"payout_id": payout_id})
     return f"connected_balance_available:{len(payout_ids)}"
-
-
-def scheduled_job_kinds() -> tuple:
-    """The four H3 job kinds, named once so the sweeper and tests agree."""
-
-    return (
-        ScheduledJob.Kind.PAYOUT_EXECUTE,
-        ScheduledJob.Kind.PAYOUT_RECONCILE,
-        ScheduledJob.Kind.PAYOUT_ACCOUNT_REFRESH,
-        ScheduledJob.Kind.PAYOUT_SWEEP,
-    )

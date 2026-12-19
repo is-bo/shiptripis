@@ -54,15 +54,6 @@ class ConsoleForm(forms.Form):
         super().__init__(*args, **kwargs)
 
 
-class SearchForm(ConsoleForm):
-    q = forms.CharField(
-        required=False,
-        max_length=200,
-        label="Search",
-        widget=forms.TextInput(attrs={"placeholder": "Name, email or reference"}),
-    )
-
-
 class JobRetryForm(ConsoleForm):
     reason = forms.CharField(
         max_length=500,
