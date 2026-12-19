@@ -1,0 +1,39 @@
+<tr id="st-category-{{ row.pk }}" class="{% if row.is_child %}st-cat-child{% endif %}">
+  <td>
+    <div class="st-cat-name">
+      {% if row.is_child %}<span class="st-cat-branch" aria-hidden="true">&rdsh;</span>{% endif %}
+      <strong>{{ row.labels.en }}</strong>
+      <code>{{ row.key }}</code>
+    </div>
+    <small>{{ row.labels.fr }}</small>
+    <small class="st-cat-ar" dir="rtl" lang="ar">{{ row.labels.ar }}</small>
+    {% if row.icon %}<small>Icon: <code>{{ row.icon }}</code></small>{% endif %}
+  </td>
+  <td class="is-numeric">{{ row.sort_order }}</td>
+  <td>
+    <span class="st-chip st-{{ row.active_tone }}">{% if row.active %}On{% else %}Off{% endif %}</span>
+    {% if row.requires_approval %}<span class="st-chip st-wait">Requires approval</span>{% endif %}
+    {% if row.is_group %}<span class="st-chip st-info">Grouping</span>{% endif %}
+    <small><span class="st-chip st-{{ row.availability_tone }}">{{ row.availability }}</span></small>
+    {% for note in row.inherited_notes %}
+      <small class="st-cat-inherited">{{ note }}</small>
+    {% endfor %}
+  </td>
+  <td>
+    {% for block in row.block_chips %}
+      <span class="st-chip st-bad">{{ block }}</span>
+    {% empty %}
+      <small>None</small>
+    {% endfor %}
+    {% if row.inherited_blocks %}
+      <small>Inherited from parent:
+        {% for code in row.inherited_blocks %}<span class="st-chip st-bad">{{ code }}</span>{% endfor %}
+      </small>
+    {% endif %}
+  </td>
+  {% if row.edit_url %}
+    <td><a href="{{ row.edit_url }}">Edit<span class="st-visually-hidden"> {{ row.key }}</span></a></td>
+  {% elif may_manage %}
+    <td></td>
+  {% endif %}
+</tr>

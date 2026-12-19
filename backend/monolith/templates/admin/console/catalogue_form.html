@@ -1,0 +1,135 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}{% include "admin/console/_catalogue_style.html" %}{% endblock %}
+
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a> &rsaquo; <a href="{% url 'admin_console:settings' %}">Business settings</a> &rsaquo; <a href="{% url 'admin_console:catalogue' %}">Parcel catalogue</a> &rsaquo; {{ title }}</div>{% endblock %}
+
+{% block content %}
+<main class="st-console st-narrow st-catalogue">
+  <header class="st-page-head">
+    <div>
+      <p class="st-eyebrow">Parcel catalogue</p>
+      <h1>{{ title }}</h1>
+      <p>{{ description }}</p>
+    </div>
+  </header>
+
+  <section class="st-card">
+    {% if mode == "edit" %}
+      <dl class="st-cat-immutable">
+        <div>
+          <dt>Key</dt>
+          <dd><code>{{ row.key }}</code> — permanent. It cannot change after creation, and historical parcel declarations keep this key.</dd>
+        </div>
+        <div>
+          <dt>Parent</dt>
+          <dd>{% if parent %}<code>{{ parent.key }}</code>{% else %}Top-level category{% endif %} — fixed after creation. Categories are one level deep.</dd>
+        </div>
+      </dl>
+      {% if parent_summary %}
+        <div class="st-readonly-note">
+          <strong>Inherited from parent {{ parent_summary.key }}:</strong>
+          <span class="st-chip st-{% if parent_summary.active %}ok{% else %}mute{% endif %}">{% if parent_summary.active %}Parent on{% else %}Parent off{% endif %}</span>
+          {% if parent_summary.requires_approval %}<span class="st-chip st-wait">Parent requires approval</span>{% endif %}
+          {% for code in parent_summary.blocked %}<span class="st-chip st-bad">Parent blocks {{ code }}</span>{% endfor %}
+          <br>This child cannot bypass its parent's restrictions. Changing the parent affects every child.
+        </div>
+      {% endif %}
+    {% else %}
+      <div class="st-readonly-note">
+        <strong>Parent rules:</strong> a child can be added only under a top-level category (one level only), and its parent cannot change later. A child inherits its parent's off state, destination blocks and approval requirement. Keys are permanent and lowercase letters, digits or underscores only.
+      </div>
+    {% endif %}
+
+    <form method="post" class="st-form">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="{{ form_action }}">
+      <input type="hidden" name="form_nonce" value="{{ form_nonce }}">
+      {% if expected_state %}<input type="hidden" name="expected_state" value="{{ expected_state }}">{% endif %}
+      {{ form.non_field_errors }}
+
+      {% if mode == "new" %}
+        <p>
+          {{ form.key.label_tag }}
+          {{ form.key }}
+          {{ form.key.errors }}
+          <small>{{ form.key.help_text }}</small>
+        </p>
+        <p>
+          {{ form.parent.label_tag }}
+          {{ form.parent }}
+          {{ form.parent.errors }}
+          <small>{{ form.parent.help_text }}</small>
+        </p>
+      {% endif %}
+
+      <p>
+        {{ form.label_en.label_tag }}
+        {{ form.label_en }}
+        {{ form.label_en.errors }}
+      </p>
+      <p>
+        {{ form.label_fr.label_tag }}
+        {{ form.label_fr }}
+        {{ form.label_fr.errors }}
+      </p>
+      <p>
+        {{ form.label_ar.label_tag }}
+        {{ form.label_ar }}
+        {{ form.label_ar.errors }}
+        <small>Shown right-to-left, Modern Standard Arabic.</small>
+      </p>
+      <p>
+        {{ form.icon.label_tag }}
+        {{ form.icon }}
+        {{ form.icon.errors }}
+        <small>Pick one of the seeded icon tokens that the app renders.</small>
+      </p>
+      <p>
+        {{ form.sort_order.label_tag }}
+        {{ form.sort_order }}
+        {{ form.sort_order.errors }}
+        <small>{{ form.sort_order.help_text }}</small>
+      </p>
+
+      <fieldset class="st-cat-fieldset">
+        <legend>{{ form.blocked_destination_countries.label }}</legend>
+        <div class="st-cat-countries">{{ form.blocked_destination_countries }}</div>
+        {{ form.blocked_destination_countries.errors }}
+        <small>{{ form.blocked_destination_countries.help_text }}</small>
+      </fieldset>
+
+      <div class="st-cat-switch-row">
+        <label class="st-cat-switch" for="{{ form.active.id_for_label }}">
+          <span>{{ form.active.label }}</span>
+          {{ form.active }}
+        </label>
+        {{ form.active.errors }}
+        <small>{{ form.active.help_text }}</small>
+      </div>
+
+      <div class="st-cat-switch-row">
+        <label class="st-cat-switch" for="{{ form.requires_approval.id_for_label }}">
+          <span>{{ form.requires_approval.label }}</span>
+          {{ form.requires_approval }}
+        </label>
+        {{ form.requires_approval.errors }}
+        <small>{{ form.requires_approval.help_text }}</small>
+      </div>
+
+      <p>
+        {{ form.reason.label_tag }}
+        {{ form.reason }}
+        {{ form.reason.errors }}
+        <small>{{ form.reason.help_text }}</small>
+      </p>
+
+      <div class="st-split-actions">
+        <a class="button st-button-quiet" href="{{ back_url }}">Cancel</a>
+        <span class="st-spacer"></span>
+        <button type="submit">{{ submit_label }}</button>
+      </div>
+    </form>
+  </section>
+</main>
+{% endblock %}

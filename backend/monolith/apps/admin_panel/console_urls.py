@@ -13,6 +13,12 @@ from apps.admin_helper import console as helper_console
 from . import console_two_step as two_step
 from . import console_views as views
 from .console_account import account_ban, preservation_order
+from .console_catalogue import (
+    catalogue,
+    catalogue_edit,
+    catalogue_new,
+    catalogue_write_required,
+)
 from .console_discovery import profile_visibility
 from .console_exports import finance_exports
 from .console_identity_checks import identity_check_detail, identity_checks
@@ -352,6 +358,24 @@ urlpatterns = [
         name="staff-invitation-action",
     ),
     path("settings/", views.business_settings, name="settings"),
+    # Parcel category catalogue editor. Reading needs `view_settings`; every
+    # write needs `manage_settings` AND `view_settings`, re-checked on the
+    # locked staff row inside the write transaction.
+    path(
+        "settings/catalogue/",
+        capability_required("view_settings")(catalogue),
+        name="catalogue",
+    ),
+    path(
+        "settings/catalogue/new/",
+        catalogue_write_required(catalogue_new),
+        name="catalogue-new",
+    ),
+    path(
+        "settings/catalogue/<int:pk>/edit/",
+        catalogue_write_required(catalogue_edit),
+        name="catalogue-edit",
+    ),
     path("system/", views.system_status, name="system"),
     path("system/jobs/", views.background_jobs, name="jobs"),
     path("system/jobs/bulk/", views.background_job_bulk, name="job-bulk"),

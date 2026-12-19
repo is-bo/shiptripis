@@ -1,0 +1,75 @@
+{# Scoped styles for the parcel catalogue editor only. #}
+<style>
+  .st-catalogue .st-cat-rtl,
+  .st-catalogue .st-cat-ar { direction: rtl; unicode-bidi: isolate; }
+  .st-catalogue .st-cat-branch { color: var(--st-ink-3); margin-inline-end: .35rem; }
+  .st-catalogue .st-cat-child td:first-child { padding-inline-start: 1.6rem; }
+  .st-catalogue .st-cat-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem; }
+  .st-catalogue .st-cat-inherited { color: var(--st-wait, var(--st-ink-2)); }
+  .st-catalogue .st-cat-rules { margin: 0; padding-inline-start: 1.2rem; color: var(--st-ink-2); line-height: var(--st-lh-body, 1.55); }
+  .st-catalogue .st-cat-rules li { margin-bottom: .45rem; }
+  .st-catalogue .st-cat-fieldset { border: 1px solid var(--st-line); border-radius: var(--st-r-2, 6px); margin: 0 0 var(--st-4, 16px); padding: var(--st-3, 12px); }
+  .st-catalogue .st-cat-fieldset legend { padding: 0 .35rem; font-weight: 600; color: var(--st-ink); }
+  .st-catalogue .st-cat-countries > div,
+  .st-catalogue .st-cat-countries ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: .35rem .9rem; margin: 0; padding: 0; list-style: none; }
+  .st-catalogue .st-cat-countries li,
+  .st-catalogue .st-cat-countries > div > div { margin: 0; }
+  .st-catalogue .st-cat-countries label { display: inline-flex; align-items: center; gap: .4rem; font-weight: 500; margin: 0; }
+  .st-catalogue .st-cat-switch-row { margin: 0 0 var(--st-4, 16px); }
+  .st-catalogue .st-cat-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: .65rem;
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--st-ink);
+    margin: 0;
+  }
+  .st-catalogue .st-cat-switch-input {
+    -webkit-appearance: none;
+    appearance: none;
+    position: relative;
+    width: 2.75rem;
+    height: 1.5rem;
+    flex: 0 0 2.75rem;
+    margin: 0;
+    border: 1px solid var(--st-line-2, var(--st-line));
+    border-radius: 999px;
+    background: var(--st-surface-3, var(--st-line));
+    cursor: pointer;
+    vertical-align: middle;
+  }
+  .st-catalogue .st-cat-switch-input::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: calc(1.5rem - 6px);
+    height: calc(1.5rem - 6px);
+    border-radius: 50%;
+    background: var(--st-surface, #fff);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .35);
+  }
+  .st-catalogue .st-cat-switch-input:checked {
+    background: var(--st-accent);
+    border-color: var(--st-accent);
+  }
+  .st-catalogue .st-cat-switch-input:checked::after { left: auto; right: 2px; }
+  .st-catalogue .st-cat-switch-input:focus {
+    outline: 2px solid var(--st-focus, var(--st-accent));
+    outline-offset: 3px;
+  }
+  .st-catalogue .st-cat-switch-input:focus-visible {
+    outline: 3px solid var(--st-focus, var(--st-accent));
+    outline-offset: 3px;
+  }
+  .st-catalogue .st-cat-immutable { margin: 0 0 var(--st-4, 16px); }
+  .st-catalogue .st-cat-immutable dt { font-weight: 600; }
+  .st-catalogue .st-cat-immutable dd { margin: 0 0 .5rem; }
+  @media (max-width: 720px) {
+    .st-catalogue .st-cat-child td:first-child { padding-inline-start: .85rem; }
+    .st-catalogue .st-cat-countries > div,
+    .st-catalogue .st-cat-countries ul { grid-template-columns: 1fr; }
+    .st-catalogue .st-page-head { flex-wrap: wrap; }
+  }
+</style>

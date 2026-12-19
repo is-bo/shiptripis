@@ -1,0 +1,69 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}{% include "admin/console/_catalogue_style.html" %}{% endblock %}
+
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a> &rsaquo; <a href="{% url 'admin_console:settings' %}">Business settings</a> &rsaquo; Parcel catalogue</div>{% endblock %}
+
+{% block content %}
+<main class="st-console st-catalogue">
+  <header class="st-page-head">
+    <div>
+      <p class="st-eyebrow">Parcel catalogue</p>
+      <h1>Parcel categories</h1>
+      <p>Every category a sender can declare, parents and children, including switched-off rows. What a destination may select is decided by the same catalogue rules posting uses. Editing never rewrites an existing parcel declaration or a funded Deal.</p>
+    </div>
+    {% if may_manage %}
+      <div class="st-page-aside"><a class="button" href="{% url 'admin_console:catalogue-new' %}">Add a category</a></div>
+    {% endif %}
+  </header>
+
+  {% if not may_manage %}
+    <div class="st-readonly-note">Your role can read the parcel catalogue but cannot edit it. Editing needs both manage settings and view settings.</div>
+  {% endif %}
+
+  <section class="st-card" id="st-catalogue-rules">
+    <p class="st-eyebrow">Constraints</p>
+    <h2>How the rules fit together</h2>
+    <ul class="st-cat-rules">
+      <li><strong>One level only.</strong> A category is top-level or a child of a top-level category. A top-level category with children is a grouping and is never offered to senders itself.</li>
+      <li><strong>Stable keys and parents.</strong> The key and the parent cannot change after creation. A key is permanent, and historical declarations keep the category they were posted with.</li>
+      <li><strong>Parents restrict children.</strong> A child cannot bypass its parent: while the parent is off the child cannot be offered, every destination blocked on the parent is blocked for the child, and a parent that requires approval makes its children require approval too.</li>
+      <li><strong>Destination blocks.</strong> Blocks come from the country catalogue. Inactive countries and codes already on a row stay listed so a block is never dropped silently.</li>
+      <li><strong>Audited changes.</strong> Each add or edit needs a fresh two-step code and a reason, and writes one audit row with the before and after state. Invalid, stale or unchanged saves change nothing. There is no delete.</li>
+    </ul>
+  </section>
+
+  <section class="st-card" id="st-catalogue-list">
+    <div class="st-card-head">
+      <div>
+        <p class="st-eyebrow">Ordered catalogue</p>
+        <h2>Parents and children</h2>
+      </div>
+      <span class="st-chip st-info">{{ total_count }} categories</span>
+    </div>
+    <div class="st-table-scroll">
+      <table class="st-data-table">
+        <thead>
+          <tr>
+            <th scope="col">Category</th>
+            <th scope="col" class="is-numeric">Order</th>
+            <th scope="col">Availability</th>
+            <th scope="col">Destination blocks</th>
+            {% if may_manage %}<th scope="col"><span class="st-visually-hidden">Edit</span></th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for group in groups %}
+            {% include "admin/console/_catalogue_row.html" with row=group.root %}
+            {% for child in group.children %}
+              {% include "admin/console/_catalogue_row.html" with row=child %}
+            {% endfor %}
+          {% empty %}
+            <tr><td colspan="{% if may_manage %}5{% else %}4{% endif %}">No parcel categories exist yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+{% endblock %}
