@@ -301,11 +301,16 @@ void main() {
     expect(find.text(l.parcelChooseSubcategory), findsNothing);
     expect(find.text(l.parcelOptionalType), findsOneWidget);
     expect(_chip('Books'), findsOneWidget);
+    expect(find.text(l.parcelProductDescription), findsOneWidget);
     expect(find.text(l.parcelQuantity), findsOneWidget);
     expect(find.text(l.parcelLineWeight), findsOneWidget);
     expect(find.text(l.parcelLineValue), findsOneWidget);
     expect(find.text(l.parcelApprovalNotice), findsOneWidget);
     expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
+    expect(host.last.single.quantity, '1');
+    final quantityField = tester.widget<TextField>(_input(l.parcelQuantity));
+    expect(quantityField.controller?.text, '1');
+    expect(quantityField.enabled, isNot(false));
 
     await _enter(tester, l.parcelQuantity, '2');
     await _enter(tester, l.parcelLineWeight, '1.50');
@@ -337,81 +342,90 @@ void main() {
     expect(child.isEnvelope, isFalse);
   });
 
-  testWidgets('envelopes hide count, weight and value beside regular lines', (
-    tester,
-  ) async {
-    final categories = _fixtureCatalogue();
-    final host = await _pumpEditor(
-      tester,
-      categories: categories,
-      lines: const [
-        ProductDraft(category: 'documents'),
-        ProductDraft(
-          category: 'clothing',
-          subcategory: 'clothes',
-          quantity: '2',
-          weight: '1.50',
-          value: '25.00',
-        ),
-      ],
-    );
-    final l = _l(tester);
-    final context = tester.element(find.byType(ProductEditor));
-    final envelopeWeight = l.parcelEnvelopeWeight(formatWeight(context, 0.5));
+  testWidgets(
+    'envelopes hide count, weight, value and description beside regular lines',
+    (tester) async {
+      final categories = _fixtureCatalogue();
+      final host = await _pumpEditor(
+        tester,
+        categories: categories,
+        lines: const [
+          ProductDraft(
+            category: 'documents',
+            description: 'Hidden in envelope',
+          ),
+          ProductDraft(
+            category: 'clothing',
+            subcategory: 'clothes',
+            description: 'Blue shirt',
+            quantity: '2',
+            weight: '1.50',
+            value: '25.00',
+          ),
+        ],
+      );
+      final l = _l(tester);
+      final context = tester.element(find.byType(ProductEditor));
+      final envelopeWeight = l.parcelEnvelopeWeight(formatWeight(context, 0.5));
 
-    expect(find.text(envelopeWeight), findsOneWidget);
-    // Only the regular line has count, weight and value controls.
-    expect(find.text(l.parcelQuantity), findsOneWidget);
-    expect(find.text(l.parcelLineWeight), findsOneWidget);
-    expect(find.text(l.parcelLineValue), findsOneWidget);
-    expect(find.text(l.parcelLineTotalsHelp), findsOneWidget);
-    expect(find.byType(TextField), findsNWidgets(3));
-    expect(find.text(l.parcelEnvelopeOnce), findsNothing);
+      expect(find.text(envelopeWeight), findsOneWidget);
+      // Only the regular line has description, count, weight and value.
+      expect(find.text(l.parcelProductDescription), findsOneWidget);
+      expect(find.text(l.parcelQuantity), findsOneWidget);
+      expect(find.text(l.parcelLineWeight), findsOneWidget);
+      expect(find.text(l.parcelLineValue), findsOneWidget);
+      expect(find.text(l.parcelLineTotalsHelp), findsOneWidget);
+      expect(find.byType(TextField), findsNWidgets(4));
+      expect(find.text(l.parcelEnvelopeOnce), findsNothing);
 
-    await _enter(tester, l.parcelQuantity, '3');
-    expect(host.last[1].quantity, '3');
-    final mixed = parsedProducts(host.last, categories);
-    expect(mixed, isNotNull);
-    expect(mixed, hasLength(2));
-    final envelope = mixed![0];
-    expect(envelope.isEnvelope, isTrue);
-    expect(envelope.quantity, 1);
-    expect(envelope.totalWeightKg, 0.5);
-    expect(envelope.totalValueEurCents, 0);
-    expect(envelope.subcategory, isNull);
-    expect(envelope.toJson(), {
-      'category': 'documents',
-      'total_value_eur_cents': 0,
-    });
-    final regular = mixed[1];
-    expect(regular.isEnvelope, isFalse);
-    expect(regular.quantity, 3);
-    expect(regular.totalWeightKg, 1.5);
-    expect(regular.totalValueEurCents, 2500);
-    expect(regular.toJson(), {
-      'category': 'clothing',
-      'subcategory': 'clothes',
-      'quantity': 3,
-      'total_weight_kg': '1.50',
-      'total_value_eur_cents': 2500,
-    });
+      await _enter(tester, l.parcelQuantity, '3');
+      expect(host.last[1].quantity, '3');
+      final mixed = parsedProducts(host.last, categories);
+      expect(mixed, isNotNull);
+      expect(mixed, hasLength(2));
+      final envelope = mixed![0];
+      expect(envelope.isEnvelope, isTrue);
+      expect(envelope.quantity, 1);
+      expect(envelope.totalWeightKg, 0.5);
+      expect(envelope.totalValueEurCents, 0);
+      expect(envelope.subcategory, isNull);
+      expect(envelope.description, isNull);
+      expect(envelope.toJson(), {
+        'category': 'documents',
+        'total_value_eur_cents': 0,
+      });
+      final regular = mixed[1];
+      expect(regular.isEnvelope, isFalse);
+      expect(regular.quantity, 3);
+      expect(regular.totalWeightKg, 1.5);
+      expect(regular.totalValueEurCents, 2500);
+      expect(regular.description, 'Blue shirt');
+      expect(regular.toJson(), {
+        'category': 'clothing',
+        'subcategory': 'clothes',
+        'description': 'Blue shirt',
+        'quantity': 3,
+        'total_weight_kg': '1.50',
+        'total_value_eur_cents': 2500,
+      });
 
-    // A second envelope is refused, and the refusal is shown once errors are
-    // revealed; removing it restores a valid declaration.
-    await _tap(tester, _button(l.parcelAddProduct));
-    await _tap(tester, _chip('Documents'));
-    expect(host.last, hasLength(3));
-    expect(parsedProducts(host.last, categories), isNull);
-    host.setShowErrors(true);
-    await tester.pumpAndSettle();
-    expect(find.text(l.parcelEnvelopeOnce), findsOneWidget);
-    expect(find.text(envelopeWeight), findsNWidgets(2));
+      // A second envelope is refused, and the refusal is shown once errors are
+      // revealed; removing it restores a valid declaration.
+      await _tap(tester, _button(l.parcelAddProduct));
+      await _tap(tester, _chip('Documents'));
+      expect(host.last, hasLength(3));
+      expect(parsedProducts(host.last, categories), isNull);
+      host.setShowErrors(true);
+      await tester.pumpAndSettle();
+      expect(find.text(l.parcelEnvelopeOnce), findsOneWidget);
+      expect(find.text(envelopeWeight), findsNWidgets(2));
 
-    await _tap(tester, find.byIcon(Icons.delete_outline_rounded).last);
-    expect(host.last, hasLength(2));
-    expect(find.text(l.parcelEnvelopeOnce), findsNothing);
-    expect(parsedProducts(host.last, categories), isNotNull);
-  });
+      await _tap(tester, find.byIcon(Icons.delete_outline_rounded).last);
+      expect(host.last, hasLength(2));
+      expect(find.text(l.parcelEnvelopeOnce), findsNothing);
+      expect(parsedProducts(host.last, categories), isNotNull);
+    },
+  );
 
   testWidgets('weight and value ceilings add up every declared line', (
     tester,
@@ -425,6 +439,7 @@ void main() {
         ProductDraft(
           category: 'clothing',
           subcategory: 'clothes',
+          description: 'Blue shirt',
           quantity: '1',
           weight: '60',
           value: '600000',
@@ -432,6 +447,7 @@ void main() {
         ProductDraft(
           category: 'clothing',
           subcategory: 'clothes',
+          description: 'Red dress',
           quantity: '1',
           weight: '60',
           value: '600000',
@@ -448,9 +464,19 @@ void main() {
     await _enter(tester, l.parcelLineValue, '100');
     expect(host.last.first.weight, '30');
     expect(host.last.first.value, '100');
+    expect(host.last.first.description, 'Blue shirt');
+    expect(host.last.last.description, 'Red dress');
     expect(find.text(l.parcelTotalWeightExceeded), findsNothing);
     expect(find.text(l.parcelTotalValueExceeded), findsNothing);
-    expect(parsedProducts(host.last, categories), isNotNull);
+    final declared = parsedProducts(host.last, categories)!;
+    expect(
+      [for (final line in declared) line.description],
+      ['Blue shirt', 'Red dress'],
+    );
+    expect(declared.first.totalWeightKg, 30);
+    expect(declared.first.totalValueEurCents, 10000);
+    expect(declared.last.totalWeightKg, 60);
+    expect(declared.last.totalValueEurCents, 60000000);
   });
 
   testWidgets('edit, remove, a stale child and a vanished category', (
@@ -464,6 +490,7 @@ void main() {
         ProductDraft(
           category: 'clothing',
           subcategory: 'retired_child',
+          description: 'Blue shirt',
           quantity: '1',
           weight: '1',
           value: '10',
@@ -489,6 +516,7 @@ void main() {
     await _tap(tester, _chip('Shoes'));
     expect(host.last.first.category, 'clothing');
     expect(host.last.first.subcategory, 'shoes');
+    expect(host.last.first.description, 'Blue shirt');
     expect(find.text(l.parcelCategoryUnavailable), findsNothing);
     expect(parsedProducts(host.last, categories), isNotNull);
 
@@ -509,6 +537,18 @@ void main() {
     expect(host.last, hasLength(1));
     expect(host.last.single.category, 'clothing');
     expect(host.last.single.subcategory, 'shoes');
+    expect(host.last.single.description, 'Blue shirt');
+    expect(
+      tester
+          .widget<TextField>(_input(l.parcelProductDescription))
+          .controller
+          ?.text,
+      'Blue shirt',
+    );
+    expect(
+      parsedProducts(host.last, categories)!.single.description,
+      'Blue shirt',
+    );
     expect(find.byTooltip(l.parcelRemoveProduct), findsNothing);
 
     // A category that vanished from the catalogue is reported unavailable.
@@ -580,10 +620,15 @@ void main() {
     expect(host.last.single.subcategory, 'clothes');
     expect(find.text('Clothes'), findsOneWidget);
     expect(find.text('Clothing'), findsOneWidget);
+    expect(find.text(l.parcelProductDescription), findsOneWidget);
     expect(find.text(l.parcelQuantity), findsOneWidget);
     expect(find.text(l.parcelLineWeight), findsOneWidget);
     expect(find.text(l.parcelLineValue), findsOneWidget);
     expect(find.text(l.parcelLineTotalsHelp), findsOneWidget);
+    expect(host.last.single.quantity, '1');
+    final quantityField = tester.widget<TextField>(_input(l.parcelQuantity));
+    expect(quantityField.controller?.text, '1');
+    expect(quantityField.enabled, isNot(false));
 
     await _enter(tester, l.parcelQuantity, '2');
     await _enter(tester, l.parcelLineWeight, '1.50');
@@ -612,6 +657,88 @@ void main() {
     expect(find.text(l.parcelMedicineWarning), findsOneWidget);
     expect(find.text(l.parcelPerfumesWarning), findsNothing);
   });
+
+  testWidgets(
+    'counted lines start at one and edit descriptions independently',
+    (tester) async {
+      final categories = _fixtureCatalogue();
+      final host = await _pumpEditor(
+        tester,
+        categories: categories,
+        showErrors: true,
+        lines: const [
+          ProductDraft(
+            category: 'medicine',
+            quantity: '1',
+            weight: '60',
+            value: '600000',
+          ),
+          ProductDraft(
+            category: 'other',
+            quantity: '1',
+            weight: '50',
+            value: '600000',
+          ),
+        ],
+      );
+      final l = _l(tester);
+
+      // Every counted line starts at an editable one with a description field.
+      expect(host.last[0].quantity, '1');
+      expect(host.last[1].quantity, '1');
+      final firstQuantity = tester.widget<TextField>(_input(l.parcelQuantity));
+      expect(firstQuantity.controller?.text, '1');
+      expect(firstQuantity.enabled, isNot(false));
+      final secondQuantity = tester.widget<TextField>(
+        _input(l.parcelQuantity, first: false),
+      );
+      expect(secondQuantity.controller?.text, '1');
+      expect(secondQuantity.enabled, isNot(false));
+      expect(find.text(l.parcelProductDescription), findsNWidgets(2));
+
+      // Totals are over the ceilings; descriptions do not change them.
+      expect(find.text(l.parcelTotalWeightExceeded), findsOneWidget);
+      expect(find.text(l.parcelTotalValueExceeded), findsOneWidget);
+      expect(parsedProducts(host.last, categories), isNull);
+
+      await _enter(tester, l.parcelProductDescription, '  Blue shirt  ');
+      await _enter(tester, l.parcelProductDescription, 'Gift', first: false);
+      expect(host.last[0].description, '  Blue shirt  ');
+      expect(host.last[1].description, 'Gift');
+      expect(host.last[0].weight, '60');
+      expect(host.last[1].weight, '50');
+      expect(find.text(l.parcelTotalWeightExceeded), findsOneWidget);
+      expect(find.text(l.parcelTotalValueExceeded), findsOneWidget);
+      expect(parsedProducts(host.last, categories), isNull);
+
+      // Fixing the totals accepts both trimmed descriptions.
+      await _enter(tester, l.parcelLineWeight, '30');
+      await _enter(tester, l.parcelLineValue, '100');
+      final declared = parsedProducts(host.last, categories)!;
+      expect(
+        [for (final line in declared) line.description],
+        ['Blue shirt', 'Gift'],
+      );
+      expect(declared[0].totalWeightKg, 30);
+      expect(declared[0].totalValueEurCents, 10000);
+      expect(declared[1].totalWeightKg, 50);
+      expect(declared[1].totalValueEurCents, 60000000);
+
+      // A blank description is optional and drops out of the payload.
+      await _enter(tester, l.parcelProductDescription, '   ', first: false);
+      final optional = parsedProducts(host.last, categories)!;
+      expect(optional[1].description, isNull);
+      expect(optional[1].toJson().containsKey('description'), isFalse);
+
+      // 2000 Unicode code points pass; 2001 fail with the mirrored error.
+      await _enter(tester, l.parcelProductDescription, '😀' * 2000);
+      expect(find.text(l.validationTooLong(2000)), findsNothing);
+      expect(parsedProducts(host.last, categories), isNotNull);
+      await _enter(tester, l.parcelProductDescription, '😀' * 2001);
+      expect(find.text(l.validationTooLong(2000)), findsOneWidget);
+      expect(parsedProducts(host.last, categories), isNull);
+    },
+  );
 
   testWidgets('envelope proof is required, uploaded and sent only on create', (
     tester,
@@ -646,6 +773,7 @@ void main() {
     expect(find.text(l.parcelProofReady), findsNothing);
     expect(_button(l.parcelProofChooseFile), findsOneWidget);
     expect(_button(l.parcelProofTakePhoto), findsOneWidget);
+    expect(find.text(l.parcelProductDescription), findsNothing);
     expect(find.byType(TextField), findsNothing);
     expect(
       find.text(l.parcelEnvelopeWeight(formatWeight(context, 0.5))),

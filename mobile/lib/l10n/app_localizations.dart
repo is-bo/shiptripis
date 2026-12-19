@@ -14234,6 +14234,18 @@ abstract class L {
   /// **'Weight and value cover all units in this line.'**
   String get parcelLineTotalsHelp;
 
+  /// No description provided for @parcelProductDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Product description (optional)'**
+  String get parcelProductDescription;
+
+  /// No description provided for @parcelProductDescriptionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Blue cotton shirt'**
+  String get parcelProductDescriptionHint;
+
   /// No description provided for @parcelChooseCategory.
   ///
   /// In en, this message translates to:

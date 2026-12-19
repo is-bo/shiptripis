@@ -4474,6 +4474,8 @@
   "parcelLineWeight": "Total weight",
   "parcelLineValue": "Total value",
   "parcelLineTotalsHelp": "Weight and value cover all units in this line.",
+  "parcelProductDescription": "Product description (optional)",
+  "parcelProductDescriptionHint": "e.g. Blue cotton shirt",
   "parcelChooseCategory": "Choose a category",
   "parcelChooseSubcategory": "Choose a type",
   "parcelAddProduct": "Add a product",

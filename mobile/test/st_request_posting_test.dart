@@ -95,6 +95,7 @@ const _documentsLine = {'category': 'documents', 'total_value_eur_cents': 0};
 const _documentsProducts = [ProductDraft(category: 'documents')];
 
 List<ProductDraft> _electronicsProducts({
+  String description = '',
   String quantity = '1',
   String weight = '2.50',
   String value = '60.00',
@@ -102,6 +103,7 @@ List<ProductDraft> _electronicsProducts({
   ProductDraft(
     category: 'electronics',
     subcategory: 'phones',
+    description: description,
     quantity: quantity,
     weight: weight,
     value: value,
@@ -109,6 +111,7 @@ List<ProductDraft> _electronicsProducts({
 ];
 
 List<ProductDraft> _clothingProducts({
+  String description = '',
   String quantity = '1',
   String weight = '2.50',
   String value = '50.00',
@@ -116,6 +119,7 @@ List<ProductDraft> _clothingProducts({
   ProductDraft(
     category: 'clothing',
     subcategory: 'clothes',
+    description: description,
     quantity: quantity,
     weight: weight,
     value: value,
@@ -548,9 +552,10 @@ void main() {
       await _toParcelStep(tester, container);
       final l = L.of(tester.element(find.byType(RequestCreateScreen)));
 
-      // There is no description field for any category: the title is the
-      // "what's inside" line. Categories come from the server catalogue.
-      expect(find.text('Description'), findsNothing);
+      // No product is chosen yet, so no per-product description is asked
+      // for: the title is the "what's inside" line. Categories come from the
+      // server catalogue.
+      expect(find.text(l.parcelProductDescription), findsNothing);
       expect(find.text(l.requestTitle), findsOneWidget);
       for (final label in [
         'Documents',
@@ -567,6 +572,7 @@ void main() {
       // Electronics asks for a child product and the physical questions; a
       // size is required.
       await _chooseProduct(tester, ['Electronics', 'Phones']);
+      expect(find.text(l.parcelProductDescription), findsOneWidget);
       expect(find.text(l.parcelQuantity), findsOneWidget);
       expect(find.text(l.parcelLineWeight), findsOneWidget);
       expect(find.text(l.parcelLineValue), findsOneWidget);
@@ -586,6 +592,7 @@ void main() {
       await _changeProduct(tester, l, ['Documents']);
       expect(find.text(l.parcelEnvelopeWeight('0.50 kg')), findsOneWidget);
       expect(find.text(l.requestTitle), findsNothing);
+      expect(find.text(l.parcelProductDescription), findsNothing);
       expect(find.text(l.parcelQuantity), findsNothing);
       expect(find.text(l.parcelLineWeight), findsNothing);
       expect(find.text(l.parcelLineValue), findsNothing);
@@ -604,6 +611,7 @@ void main() {
 
       // Clothing asks for its child and keeps the size optional.
       await _changeProduct(tester, l, ['Clothing', 'Clothes']);
+      expect(find.text(l.parcelProductDescription), findsOneWidget);
       expect(find.text(l.parcelQuantity), findsOneWidget);
       expect(find.text(l.parcelLineWeight), findsOneWidget);
       expect(find.text(l.parcelLineValue), findsOneWidget);
@@ -655,6 +663,10 @@ void main() {
 
         await _chooseProduct(tester, ['Electronics', 'Phones']);
         await tester.enterText(_input(l.requestTitle), 'Coffee grinder');
+        await tester.enterText(
+          _input(l.parcelProductDescription),
+          '  Blue cotton shirt  ',
+        );
         await tester.enterText(_input(l.parcelQuantity), '2');
         await tester.enterText(_input(l.parcelLineWeight), '2.5');
         await _scrollTo(tester, _valueInput());
@@ -665,11 +677,16 @@ void main() {
 
         await _changeProduct(tester, l, ['Documents']);
         expect(find.text(l.requestTitle), findsNothing);
+        expect(find.text(l.parcelProductDescription), findsNothing);
         expect(find.text(l.parcelLineWeight), findsNothing);
         expect(find.text(l.parcelLineValue), findsNothing);
         expect(find.text(l.requestDimensions), findsNothing);
 
         await _changeProduct(tester, l, ['Electronics', 'Phones']);
+        expect(
+          _inputText(tester, l.parcelProductDescription),
+          '  Blue cotton shirt  ',
+        );
         expect(_inputText(tester, l.parcelLineWeight), '2.5');
         expect(
           tester.widget<TextField>(_valueInput()).controller!.text,
@@ -755,8 +772,58 @@ void main() {
       // Documents are named by their category, not by the title the seed
       // left in the hidden field.
       expect(body['title'], l.requestCategoryDocuments);
-      // The form no longer asks for a description, so none is sent.
+      // No parcel-level description is sent, and an envelope line carries
+      // none either.
       expect(body.containsKey('description'), isFalse);
+    });
+
+    testWidgets('a counted product description shows on review and is posted '
+        'trimmed', (tester) async {
+      final backend = _postingBackend(category: 'clothing');
+      final container = await _signedIn(tester, backend);
+      await _pumpForm(
+        tester,
+        container: container,
+        device: _tall,
+        seed: _seed(products: _clothingProducts()),
+        settle: false,
+      );
+      final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+
+      // Back to the parcel step and type the optional description.
+      await tester.tap(find.text(l.actionBack));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.actionBack));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        _input(l.parcelProductDescription),
+        '  Blue cotton shirt  ',
+      );
+      await tester.pump();
+      await tester.tap(find.text(l.actionNext));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.actionNext));
+      await tester.pumpAndSettle();
+
+      // The review shows it trimmed, on the product line.
+      expect(find.text(l.requestReviewTitle), findsOneWidget);
+      expect(find.text('Blue cotton shirt'), findsOneWidget);
+
+      const products = [
+        {
+          'category': 'clothing',
+          'subcategory': 'clothes',
+          'description': 'Blue cotton shirt',
+          'quantity': 1,
+          'total_weight_kg': '2.50',
+          'total_value_eur_cents': 5000,
+        },
+      ];
+      await _settleQuotes(tester);
+      expect(backend.to('POST', _quotePath).last.body['products'], products);
+
+      await _post(tester, l, backend);
+      expect(backend.lastTo('POST', _createPath)!.body['products'], products);
     });
 
     testWidgets('the form offers no meeting point and a posted parcel sends '
@@ -1118,7 +1185,10 @@ void main() {
         container: container,
         device: _tall,
         seed: _seed(
-          products: _electronicsProducts(value: '50.00'),
+          products: _electronicsProducts(
+            description: 'Blue cotton shirt',
+            value: '50.00',
+          ),
           lengthCm: '30',
           widthCm: '20',
           heightCm: '15',
@@ -1128,8 +1198,8 @@ void main() {
       final l = L.of(tester.element(find.byType(RequestCreateScreen)));
 
       // Back to the parcel step, and one tap on Documents turns the parcel
-      // into an envelope: the size section goes away and the controllers keep
-      // their values for a switch back.
+      // into an envelope: the size and description sections go away and the
+      // controllers keep their values for a switch back.
       await tester.tap(find.text(l.actionBack));
       await tester.pumpAndSettle();
       await tester.tap(find.text(l.actionBack));
@@ -1137,12 +1207,14 @@ void main() {
       await _changeProduct(tester, l, ['Documents']);
       expect(find.text(l.requestDimensions), findsNothing);
       expect(find.text(l.parcelLineWeight), findsNothing);
+      expect(find.text(l.parcelProductDescription), findsNothing);
       expect(find.text(l.parcelEnvelopeWeight('0.50 kg')), findsOneWidget);
 
       await tester.tap(find.text(l.actionNext));
       await tester.pumpAndSettle();
       await tester.tap(find.text(l.actionNext));
       await tester.pumpAndSettle();
+      expect(find.text('Blue cotton shirt'), findsNothing);
       await _settleQuotes(tester);
       final quotesAfterSwitch = backend.to('POST', _quotePath).last;
       expect(quotesAfterSwitch.body['products'], [_documentsLine]);

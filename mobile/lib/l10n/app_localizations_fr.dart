@@ -8461,6 +8461,12 @@ class LFr extends L {
       'Le poids et la valeur couvrent toutes les unités de cette ligne.';
 
   @override
+  String get parcelProductDescription => 'Description du produit (facultatif)';
+
+  @override
+  String get parcelProductDescriptionHint => 'ex. Chemise en coton bleue';
+
+  @override
   String get parcelChooseCategory => 'Choisissez une catégorie';
 
   @override

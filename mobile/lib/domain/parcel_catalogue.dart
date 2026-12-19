@@ -139,6 +139,7 @@ class ParcelProduct {
   const ParcelProduct({
     required this.category,
     this.subcategory,
+    this.description,
     required this.quantity,
     this.totalWeightKg,
     required this.totalValueEurCents,
@@ -155,6 +156,7 @@ class ParcelProduct {
     return ParcelProduct(
       category: readText(json['category']),
       subcategory: subcategory,
+      description: _textOrNull(json['description']),
       quantity: readInt(json['quantity']) ?? 0,
       totalWeightKg: totalWeightKg,
       totalValueEurCents: readInt(json['total_value_eur_cents']) ?? 0,
@@ -172,6 +174,10 @@ class ParcelProduct {
 
   /// Child key, required when [category] has children; null otherwise.
   final String? subcategory;
+
+  /// Optional plain-text description of a counted line, trimmed; null when
+  /// empty or on an envelope line.
+  final String? description;
 
   final int quantity;
 
@@ -201,18 +207,23 @@ class ParcelProduct {
   ///
   /// [includeProof] is true only for the create body: the quote leaves the
   /// proof out because it has not been asked for yet.
-  Map<String, dynamic> toJson({bool includeProof = false}) => {
-    'category': category,
-    if (subcategory != null) 'subcategory': subcategory,
-    if (!isEnvelope) ...{
-      'quantity': quantity,
-      if (totalWeightKg != null)
-        'total_weight_kg': totalWeightKg!.toStringAsFixed(2),
-      'total_value_eur_cents': totalValueEurCents,
-    } else
-      'total_value_eur_cents': 0,
-    if (includeProof && proofId != null) 'proof_id': proofId,
-  };
+  Map<String, dynamic> toJson({bool includeProof = false}) {
+    final description = this.description?.trim();
+    return {
+      'category': category,
+      if (subcategory != null) 'subcategory': subcategory,
+      if (!isEnvelope) ...{
+        if (description != null && description.isNotEmpty)
+          'description': description,
+        'quantity': quantity,
+        if (totalWeightKg != null)
+          'total_weight_kg': totalWeightKg!.toStringAsFixed(2),
+        'total_value_eur_cents': totalValueEurCents,
+      } else
+        'total_value_eur_cents': 0,
+      if (includeProof && proofId != null) 'proof_id': proofId,
+    };
+  }
 
   /// The stored category label in [locale], falling back to the raw key.
   String localizedCategoryLabel(Locale locale) {
@@ -235,6 +246,7 @@ class ParcelProduct {
       other is ParcelProduct &&
           other.category == category &&
           other.subcategory == subcategory &&
+          other.description == description &&
           other.quantity == quantity &&
           other.totalWeightKg == totalWeightKg &&
           other.totalValueEurCents == totalValueEurCents &&
@@ -245,6 +257,7 @@ class ParcelProduct {
   int get hashCode => Object.hash(
     category,
     subcategory,
+    description,
     quantity,
     totalWeightKg,
     totalValueEurCents,

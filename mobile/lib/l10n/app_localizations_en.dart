@@ -8344,6 +8344,12 @@ class LEn extends L {
       'Weight and value cover all units in this line.';
 
   @override
+  String get parcelProductDescription => 'Product description (optional)';
+
+  @override
+  String get parcelProductDescriptionHint => 'e.g. Blue cotton shirt';
+
+  @override
   String get parcelChooseCategory => 'Choose a category';
 
   @override

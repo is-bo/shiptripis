@@ -342,6 +342,7 @@ void main() {
         ProductDraft(
           category: 'clothing',
           subcategory: 'clothes',
+          description: '  Blue shirt  ',
           quantity: '2',
           weight: '1.50',
           value: '25.00',
@@ -351,10 +352,64 @@ void main() {
       final line = products!.single;
       expect(line.category, 'clothing');
       expect(line.subcategory, 'clothes');
+      expect(line.description, 'Blue shirt');
       expect(line.quantity, 2);
       expect(line.totalWeightKg, 1.5);
       expect(line.totalValueEurCents, 2500);
       expect(line.isEnvelope, isFalse);
+    });
+
+    test('description is optional, trimmed and capped at 2000 code points', () {
+      final roots = _catalogue();
+      final blank = parsedProducts(const [
+        ProductDraft(
+          category: 'documents',
+          description: '   ',
+          quantity: '1',
+          weight: '1',
+          value: '1',
+        ),
+      ], roots)!.single;
+      expect(blank.description, isNull);
+      expect(blank.toJson().containsKey('description'), isFalse);
+
+      final trimmed = parsedProducts(const [
+        ProductDraft(
+          category: 'documents',
+          description: '  Blue shirt  ',
+          quantity: '1',
+          weight: '1',
+          value: '1',
+        ),
+      ], roots)!.single;
+      expect(trimmed.description, 'Blue shirt');
+      expect(trimmed.toJson()['description'], 'Blue shirt');
+
+      // Emoji are one code point each but two UTF-16 units: the limit counts
+      // Unicode code points after trimming.
+      final atLimit = parsedProducts([
+        ProductDraft(
+          category: 'documents',
+          description: '  ${'😀' * 2000}  ',
+          quantity: '1',
+          weight: '1',
+          value: '1',
+        ),
+      ], roots)!.single;
+      expect(atLimit.description!.runes.length, 2000);
+      expect(atLimit.toJson()['description'], '😀' * 2000);
+      expect(
+        parsedProducts([
+          ProductDraft(
+            category: 'documents',
+            description: '😀' * 2001,
+            quantity: '1',
+            weight: '1',
+            value: '1',
+          ),
+        ], roots),
+        isNull,
+      );
     });
 
     test('catalogueNodeFor refuses unknown, grouping and non-selectable '
@@ -497,6 +552,7 @@ void main() {
       final products = parsedProducts(const [
         ProductDraft(
           category: 'envelope_docs',
+          description: 'Must not leak',
           quantity: '9',
           weight: '9',
           value: '9',
@@ -506,6 +562,7 @@ void main() {
       expect(products, isNotNull);
       final line = products!.single;
       expect(line.isEnvelope, isTrue);
+      expect(line.description, isNull);
       expect(line.quantity, 1);
       expect(line.totalWeightKg, 0.5);
       expect(line.totalValueEurCents, 0);
@@ -531,6 +588,7 @@ void main() {
         ProductDraft(
           category: 'envelope_root',
           subcategory: 'normal_child',
+          description: '  Toy  ',
           quantity: '3',
           weight: '2.00',
           value: '10.00',
@@ -539,9 +597,28 @@ void main() {
       expect(products, isNotNull);
       final line = products!.single;
       expect(line.isEnvelope, isFalse);
+      expect(line.description, 'Toy');
       expect(line.quantity, 3);
       expect(line.totalWeightKg, 2.0);
       expect(line.totalValueEurCents, 1000);
+    });
+
+    test('a product draft round-trips its description through JSON', () {
+      const draft = ProductDraft(
+        category: 'clothing',
+        subcategory: 'clothes',
+        description: '  Blue shirt  ',
+        quantity: '2',
+        weight: '1.50',
+        value: '25.00',
+        proofId: 9,
+      );
+      expect(ProductDraft.fromJson(draft.toJson()), draft);
+      expect(draft.toJson()['description'], '  Blue shirt  ');
+      expect(
+        ProductDraft.fromJson(const {'category': 'documents'}).description,
+        '',
+      );
     });
 
     test('a proof prompt requires a staged proof at create, not at quote', () {
@@ -588,6 +665,7 @@ void main() {
       const product = ParcelProduct(
         category: 'clothing',
         subcategory: 'clothes',
+        description: '  Blue shirt  ',
         quantity: 2,
         totalWeightKg: 1.5,
         totalValueEurCents: 2500,
@@ -596,6 +674,7 @@ void main() {
       expect(product.toJson(), {
         'category': 'clothing',
         'subcategory': 'clothes',
+        'description': 'Blue shirt',
         'quantity': 2,
         'total_weight_kg': '1.50',
         'total_value_eur_cents': 2500,
@@ -603,6 +682,7 @@ void main() {
       expect(product.toJson(includeProof: true), {
         'category': 'clothing',
         'subcategory': 'clothes',
+        'description': 'Blue shirt',
         'quantity': 2,
         'total_weight_kg': '1.50',
         'total_value_eur_cents': 2500,
@@ -610,9 +690,26 @@ void main() {
       });
     });
 
+    test('a blank description is omitted from the payload', () {
+      const product = ParcelProduct(
+        category: 'documents',
+        description: '   ',
+        quantity: 1,
+        totalWeightKg: 1.0,
+        totalValueEurCents: 100,
+      );
+      expect(product.toJson(), {
+        'category': 'documents',
+        'quantity': 1,
+        'total_weight_kg': '1.00',
+        'total_value_eur_cents': 100,
+      });
+    });
+
     test('an envelope omits quantity and weight whatever was typed', () {
       const product = ParcelProduct(
         category: 'documents',
+        description: 'Must not leak',
         quantity: 4,
         totalWeightKg: 3.0,
         totalValueEurCents: 9999,
@@ -641,9 +738,11 @@ void main() {
       expect(envelope.isEnvelope, isTrue);
       expect(envelope.totalWeightKg, isNull);
       expect(envelope.quantity, 1);
+      expect(envelope.description, isNull);
 
       final actual = ParcelProduct.fromJson({
         'category': 'documents',
+        'description': '  Blue shirt  ',
         'quantity': 2,
         'total_weight_kg': '1.50',
         'total_value_eur_cents': 500,
@@ -651,6 +750,7 @@ void main() {
       expect(actual.isEnvelope, isFalse);
       expect(actual.totalWeightKg, 1.5);
       expect(actual.quantity, 2);
+      expect(actual.description, 'Blue shirt');
     });
 
     test(
@@ -669,6 +769,7 @@ void main() {
             'fr': 'Vêtements',
             'ar': 'ملابس',
           },
+          'description': '  Blue shirt  ',
           'quantity': 2,
           'total_weight_kg': '1.50',
           'total_value_eur_cents': 12345,
@@ -680,6 +781,7 @@ void main() {
         expect(snapshot.totalWeightKg, 1.5);
         expect(snapshot.totalValueEurCents, 12345);
         expect(snapshot.proofId, 4);
+        expect(snapshot.description, 'Blue shirt');
         expect(
           snapshot.localizedCategoryLabel(const Locale('fr')),
           'Habillement',
@@ -692,6 +794,7 @@ void main() {
         expect(snapshot.toJson(), {
           'category': 'clothing',
           'subcategory': 'clothes',
+          'description': 'Blue shirt',
           'quantity': 2,
           'total_weight_kg': '1.50',
           'total_value_eur_cents': 12345,
@@ -700,6 +803,7 @@ void main() {
         const posted = ParcelProduct(
           category: 'clothing',
           subcategory: 'clothes',
+          description: 'Blue shirt',
           quantity: 2,
           totalWeightKg: 1.5,
           totalValueEurCents: 12345,
@@ -707,6 +811,18 @@ void main() {
         );
         expect(snapshot, posted);
         expect(snapshot.hashCode, posted.hashCode);
+        expect(
+          snapshot ==
+              const ParcelProduct(
+                category: 'clothing',
+                subcategory: 'clothes',
+                quantity: 2,
+                totalWeightKg: 1.5,
+                totalValueEurCents: 12345,
+                proofId: 4,
+              ),
+          isFalse,
+        );
 
         final noLabels = ParcelProduct.fromJson({
           'category': 'custom_key',
@@ -718,6 +834,7 @@ void main() {
           'custom_key',
         );
         expect(noLabels.localizedSubcategoryLabel(const Locale('en')), isNull);
+        expect(noLabels.description, isNull);
       },
     );
   });
@@ -934,6 +1051,7 @@ void main() {
             'quantity': 2,
             'total_weight_kg': '1.50',
             'total_value_eur_cents': 12345,
+            'description': '  Blue shirt  ',
           },
         ],
         'declared_value_eur_cents': 12345,
@@ -943,6 +1061,7 @@ void main() {
       expect(owner.status, RequestStatus.open);
       expect(owner.products.single.category, 'clothing');
       expect(owner.products.single.subcategory, 'clothes');
+      expect(owner.products.single.description, 'Blue shirt');
       expect(owner.products.single.quantity, 2);
       expect(owner.products.single.totalWeightKg, 1.5);
       expect(owner.products.single.totalValueEurCents, 12345);

@@ -555,6 +555,7 @@ class _ProductLine extends StatelessWidget {
     final locale = Localizations.localeOf(context);
     final text = Theme.of(context).textTheme;
     final name = productSnapshotLabel(locale, product);
+    final description = product.description?.trim() ?? '';
     final value = product.totalValueEurCents > 0
         ? Money.eurCents(product.totalValueEurCents)
         : null;
@@ -569,6 +570,15 @@ class _ProductLine extends StatelessWidget {
               name,
               style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
             ),
+          if (!product.isEnvelope && description.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.xs),
+            Text(
+              description,
+              style: text.bodyMedium?.copyWith(
+                color: context.colors.textSecondary,
+              ),
+            ),
+          ],
           if (!product.isEnvelope) ...[
             DetailRow(
               label: l.parcelQuantity,

@@ -8336,6 +8336,12 @@ class LAr extends L {
       'الوزن والقيمة يشملان جميع الوحدات في هذا السطر.';
 
   @override
+  String get parcelProductDescription => 'وصف المنتج (اختياري)';
+
+  @override
+  String get parcelProductDescriptionHint => 'مثال: قميص قطني أزرق';
+
+  @override
   String get parcelChooseCategory => 'اختر فئة';
 
   @override

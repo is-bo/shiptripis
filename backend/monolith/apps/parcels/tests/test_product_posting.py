@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import json
 from datetime import timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.core.serializers.json import DjangoJSONEncoder
 from django.db import connection, transaction
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
@@ -20,9 +23,11 @@ from apps.admin_helper.tests.world import make_staff
 from apps.admin_panel.permissions import AdminRole
 from apps.core import channels
 from apps.core.business_settings import get_active_business_settings
+from apps.discovery.listings import request_card
 from apps.finance.models import PaymentOrder, PaymentRefund
 from apps.finance.tests.factories import pay_posting_in_full
 from apps.matching.policy import Phase2Policy
+from apps.matching.serializers import _MatchParcelMini
 from apps.parcels.approval import decide_approval
 from apps.parcels.catalogue import category_tree
 from apps.parcels.models import (
@@ -31,6 +36,7 @@ from apps.parcels.models import (
     ParcelMedia,
     ParcelRequest,
 )
+from apps.parcels.projection import parcel_summary
 from apps.parcels.products import declare_products, validate_product_facts
 from apps.parcels.services import (
     effective_weight_kg as real_effective_weight_kg,
@@ -58,6 +64,7 @@ class ProductPostingTests(_PostingFixtures, TestCase):
         quantity: int | None = 1,
         weight: str | Decimal | None = "1.00",
         value: int = 1_000,
+        description: str | None = None,
     ) -> dict:
         line = {"category": category, "total_value_eur_cents": value}
         if subcategory is not None:
@@ -66,6 +73,8 @@ class ProductPostingTests(_PostingFixtures, TestCase):
             line["quantity"] = quantity
         if weight is not None:
             line["total_weight_kg"] = weight
+        if description is not None:
+            line["description"] = description
         return line
 
     def test_mixed_lines_sum_once_and_quote_matches_posted_price(self, _publish):
@@ -858,6 +867,224 @@ class ProductPostingTests(_PostingFixtures, TestCase):
         assert "tracking_number" not in other_read.data
         assert "declared_value_eur_cents" not in other_read.data
         assert "requires_approval" not in other_read.data
+
+    def test_counted_line_descriptions_leave_quote_and_totals_unchanged(self, _publish):
+        step = Phase2Policy.from_settings(
+            get_active_business_settings()
+        ).weight_increment_kg
+        plain = [
+            self._line("documents", quantity=None, weight=None, value=1_500),
+            self._line(
+                "electronics",
+                subcategory="phones",
+                quantity=3,
+                weight="2.50",
+                value=12_000,
+            ),
+            self._line(
+                "clothing",
+                subcategory="clothes",
+                quantity=2,
+                weight="1.00",
+                value=3_000,
+            ),
+        ]
+        described = [
+            plain[0],
+            plain[1] | {"description": "  Three boxed phones  "},
+            plain[2] | {"description": "Folded shirts"},
+        ]
+        without = self._draft_quote(products=plain, **DIMENSIONS)
+        with_description = self._draft_quote(products=described, **DIMENSIONS)
+        assert without.status_code == 200, without.data
+        assert with_description.status_code == 200, with_description.data
+        assert with_description.data == without.data
+
+        posted = self._create(products=described)
+        assert posted.status_code == 201, posted.data
+        parcel = DeliveryRequest.objects.get(pk=posted.data["id"])
+        assert parcel.actual_weight_kg == Decimal("3.50") + step
+        assert parcel.declared_value_eur_cents == 16_500
+        assert posted.data["pricing"] == _pricing_without_approval(
+            with_description.data
+        )
+        assert parcel.products[0].get("description") is None
+        assert parcel.products[1]["description"] == "Three boxed phones"
+        assert parcel.products[2]["description"] == "Folded shirts"
+
+    def test_blank_description_is_accepted_and_omitted_from_the_snapshot(
+        self, _publish
+    ):
+        for description in ("", "   "):
+            with self.subTest(description=description):
+                line = self._line("other", description=description)
+                quote = self._draft_quote(products=[line])
+                assert quote.status_code == 200, quote.data
+                posted = self._create(products=[line])
+                assert posted.status_code == 201, posted.data
+                parcel = DeliveryRequest.objects.get(pk=posted.data["id"])
+                assert "description" not in parcel.products[0]
+                assert "description" not in posted.data["products"][0]
+
+    def test_description_is_bounded_to_2000_trimmed_characters(self, _publish):
+        at_limit = "  " + "x" * 2000 + "  "
+        accepted = self._draft_quote(
+            products=[self._line("other", description=at_limit)]
+        )
+        assert accepted.status_code == 200, accepted.data
+        posted = self._create(products=[self._line("other", description=at_limit)])
+        assert posted.status_code == 201, posted.data
+        parcel = DeliveryRequest.objects.get(pk=posted.data["id"])
+        assert parcel.products[0]["description"] == "x" * 2000
+
+        too_long = [self._line("other", description="x" * 2001)]
+        for response in (
+            self._draft_quote(products=too_long),
+            self._create(products=too_long),
+        ):
+            assert response.status_code == 400, response.data
+            assert response.data["products"][0]["description"][0].code == "max_length"
+        assert DeliveryRequest.objects.count() == 1
+
+    def test_an_envelope_refuses_a_description_as_a_per_line_error(self, _publish):
+        envelope = self._line(
+            "documents", quantity=None, weight=None, description="A sealed letter"
+        )
+        mixed = [self._line("other", description="Boxed item"), envelope]
+        for lines in ([envelope], mixed):
+            index = len(lines) - 1
+            for response in (
+                self._draft_quote(products=lines),
+                self._create(
+                    products=lines,
+                    length_cm=None,
+                    width_cm=None,
+                    height_cm=None,
+                ),
+            ):
+                assert response.status_code == 400, response.data
+                assert (
+                    response.data["products"][index]["description"][0].code
+                    == "documents_have_no_description"
+                )
+                if index == 1:
+                    assert response.data["products"][0] == {}
+        assert DeliveryRequest.objects.count() == 0
+
+        blank_envelope = self._line(
+            "documents", quantity=None, weight=None, description="   "
+        )
+        assert self._draft_quote(products=[blank_envelope]).status_code == 200
+        posted = self._create(
+            products=[blank_envelope],
+            length_cm=None,
+            width_cm=None,
+            height_cm=None,
+        )
+        assert posted.status_code == 201, posted.data
+        parcel = DeliveryRequest.objects.get(pk=posted.data["id"])
+        assert "description" not in parcel.products[0]
+
+    def test_description_stays_in_the_owner_snapshot_and_out_of_projections(
+        self, _publish
+    ):
+        secret = "Blue phone in a padded envelope, IMEI 12345"
+        other = User.objects.create_user(
+            username="description-reader@example.com",
+            email="description-reader@example.com",
+            full_name="Description Reader",
+            is_email_verified=True,
+        )
+        created = self._create(
+            products=[
+                self._line(
+                    "electronics",
+                    subcategory="phones",
+                    quantity=2,
+                    weight="2.50",
+                    value=12_500,
+                    description=secret,
+                )
+            ],
+            target_traveler_id=other.pk,
+        )
+        assert created.status_code == 201, created.data
+        assert created.data["products"][0]["description"] == secret
+        parcel = DeliveryRequest.objects.get(pk=created.data["id"])
+        assert parcel.products[0]["description"] == secret
+
+        url = reverse("parcels-detail", args=[parcel.pk])
+        owner_read = self.client.get(url)
+        assert owner_read.status_code == 200
+        assert owner_read.data["products"] == created.data["products"]
+
+        other_client = APIClient()
+        other_client.force_authenticate(user=other)
+        other_read = other_client.get(url)
+        assert other_read.status_code == 200
+        assert "products" not in other_read.data
+        assert secret not in json.dumps(other_read.data, cls=DjangoJSONEncoder)
+
+        card = request_card(parcel)
+        assert secret not in json.dumps(card, cls=DjangoJSONEncoder)
+        assert "description" not in json.dumps(card, cls=DjangoJSONEncoder)
+        assert secret not in json.dumps(parcel_summary(parcel), cls=DjangoJSONEncoder)
+
+        mini = _MatchParcelMini().to_representation(
+            SimpleNamespace(
+                id=parcel.pk,
+                kind=parcel.kind,
+                target_traveler_id=parcel.target_traveler_id,
+                deliveryrequest=parcel,
+            )
+        )
+        assert mini["products"] == [
+            {
+                "category": "electronics",
+                "subcategory": "phones",
+                "quantity": 2,
+                "total_weight_kg": "2.50",
+            }
+        ]
+        assert secret not in json.dumps(mini, cls=DjangoJSONEncoder)
+
+    def test_description_replays_and_a_changed_description_conflicts(self, _publish):
+        line = self._line(
+            "electronics",
+            subcategory="phones",
+            quantity=1,
+            weight="2.50",
+            value=12_500,
+            description="Blue phone, boxed",
+        )
+        body = self._payload(idempotency_key="post-description", products=[line])
+        first = self.client.post(CREATE_URL, body, format="json")
+        assert first.status_code == 201, first.data
+        replay = self.client.post(CREATE_URL, body, format="json")
+        assert replay.status_code == 200, replay.data
+        assert replay.data["id"] == first.data["id"]
+        assert replay.data["products"] == first.data["products"]
+        assert replay.data["products"][0]["description"] == "Blue phone, boxed"
+        assert replay.data["pricing"] == first.data["pricing"]
+
+        changed = body | {"products": [line | {"description": "Blue phone, unboxed"}]}
+        conflict = self.client.post(CREATE_URL, changed, format="json")
+        assert conflict.status_code == 409
+        assert conflict.data["code"] == "idempotency_key_reused"
+        assert conflict.data["parcel_id"] == first.data["id"]
+        assert DeliveryRequest.objects.count() == PaymentOrder.objects.count() == 1
+        parcel = DeliveryRequest.objects.get(pk=first.data["id"])
+        assert parcel.products[0]["description"] == "Blue phone, boxed"
+
+        plain = self._payload(idempotency_key="post-no-description")
+        posted = self.client.post(CREATE_URL, plain, format="json")
+        assert posted.status_code == 201, posted.data
+        blank = plain | {"products": [plain["products"][0] | {"description": "   "}]}
+        replayed = self.client.post(CREATE_URL, blank, format="json")
+        assert replayed.status_code == 200, replayed.data
+        assert replayed.data["id"] == posted.data["id"]
+        assert "description" not in replayed.data["products"][0]
+        assert DeliveryRequest.objects.count() == PaymentOrder.objects.count() == 2
 
     def test_multi_line_posting_keeps_exactly_one_item_photo(self, _publish):
         photo = self._photo()
