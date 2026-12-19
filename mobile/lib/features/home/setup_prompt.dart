@@ -256,6 +256,10 @@ class BrowseSetupPrompt extends ConsumerWidget {
     final account = ref.watch(accountProvider);
     if (session == null || account == null) return const SizedBox.shrink();
 
+    // Category alerts are unsupported, so a category filter never offers a
+    // route-wide alert.
+    if (filter.category != null) return const SizedBox.shrink();
+
     if (hasCityPair(filter)) {
       final allowed = watches == AlertWatch.trips
           ? account.role.canSend

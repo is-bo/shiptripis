@@ -17,10 +17,12 @@ import 'package:shiptrip/domain/canonical_place.dart';
 import 'package:shiptrip/domain/public_discovery.dart';
 import 'package:shiptrip/features/discovery/alerts_screen.dart';
 import 'package:shiptrip/features/discovery/browse_screens.dart';
+import 'package:shiptrip/features/discovery/discovery_widgets.dart';
 
 import 'support/discovery_harness.dart';
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/parcel_catalogue_fixture.dart';
 
 final _now = DateTime.utc(2026, 12, 19, 10);
 
@@ -240,6 +242,11 @@ void main() {
     final backend = discoveryBackend()
       ..on(
         'GET',
+        '/api/parcels/categories',
+        FakeResponse(200, testParcelCategories),
+      )
+      ..on(
+        'GET',
         '/api/discovery/requests',
         discoveryPage([requestCardFixture(31, title: 'Passport photos')]),
       )
@@ -288,6 +295,45 @@ void main() {
       'destination_place_id': 2,
     });
     expect(find.text('New route alert'), findsNothing);
+  });
+
+  testWidgets('a category-filtered parcels search shows no route alert '
+      'suggestion and reads no alerts', (tester) async {
+    final backend = discoveryBackend()
+      ..on(
+        'GET',
+        '/api/parcels/categories',
+        FakeResponse(200, testParcelCategories),
+      )
+      ..on(
+        'GET',
+        '/api/discovery/requests',
+        discoveryPage([requestCardFixture(31, title: 'Passport photos')]),
+      );
+    await pumpDiscovery(
+      tester,
+      const BrowseRequestsScreen(),
+      backend,
+      now: () => _now,
+      extraRoutes: [stubPlacePicker(_places())],
+    );
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(RequestCategoryChips),
+        matching: find.text('Documents'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _pickRoute(tester);
+
+    final search = backend.lastTo('GET', '/api/discovery/requests')!;
+    expect(search.query['origin_place_id'], 1);
+    expect(search.query['destination_place_id'], 2);
+    expect(search.query['category'], 'documents');
+    expect(find.text('Watch this route?'), findsNothing);
+    expect(find.text('Set up an alert'), findsNothing);
+    expect(backend.to('GET', '/api/discovery/alerts'), isEmpty);
   });
 
   for (final (screenName, requestScreen, alertWatches, shown)
