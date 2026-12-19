@@ -38,6 +38,7 @@ import '../domain/schedule_change.dart';
 import '../domain/find_travelers.dart';
 import '../domain/rating.dart';
 import '../domain/sea_crossings.dart';
+import 'app_settings.dart';
 
 /// A token that cancels this provider's read once nothing wants its answer:
 /// the provider is disposed (its screen left, its filter changed) or rebuilt
@@ -100,6 +101,7 @@ class _StaleSessionRead implements Exception {
 
 final _myRequestsQuery = FutureProvider.autoDispose
     .family<List<DeliveryRequest>, int?>((ref, accountId) async {
+      ref.watch(placeLanguageProvider);
       final repo = ref.watch(requestRepositoryProvider);
       return _liveRead(
         ref,
@@ -116,6 +118,7 @@ final myRequestsProvider =
 
 final _requestDetailQuery = FutureProvider.autoDispose
     .family<DeliveryRequest, _AccountArgument<int>>((ref, key) async {
+      ref.watch(placeLanguageProvider);
       final repo = ref.watch(requestRepositoryProvider);
       return _liveRead(
         ref,
@@ -215,6 +218,7 @@ final postingPaymentProvider = Provider.autoDispose
 
 final _myJourneysQuery = FutureProvider.autoDispose.family<List<Journey>, int?>(
   (ref, accountId) async {
+    ref.watch(placeLanguageProvider);
     final repo = ref.watch(journeyRepositoryProvider);
     return _liveRead(
       ref,
@@ -231,6 +235,7 @@ final myJourneysProvider = Provider.autoDispose<AsyncValue<List<Journey>>>(
 
 final _journeyDetailQuery = FutureProvider.autoDispose
     .family<Journey, _AccountArgument<int>>((ref, key) async {
+      ref.watch(placeLanguageProvider);
       final repo = ref.watch(journeyRepositoryProvider);
       return _liveRead(
         ref,
@@ -268,6 +273,7 @@ final journeyDetailProvider = Provider.autoDispose
 /// `LiveResource.journey`.
 final _journeyProgressQuery = FutureProvider.autoDispose
     .family<JourneyProgress, _AccountArgument<int>>((ref, key) async {
+      ref.watch(placeLanguageProvider);
       final repo = ref.watch(journeyRepositoryProvider);
       return _liveRead(
         ref,
@@ -286,6 +292,7 @@ final journeyProgressProvider = Provider.autoDispose
 
 final _pendingProgressQuery = FutureProvider.autoDispose
     .family<List<PendingProgressQuestion>, int?>((ref, accountId) async {
+      ref.watch(placeLanguageProvider);
       final repo = ref.watch(journeyRepositoryProvider);
       return _liveRead(
         ref,
@@ -323,6 +330,7 @@ final _currentDealsQuery = FutureProvider.autoDispose.family<List<Deal>, int?>((
   ref,
   accountId,
 ) async {
+  ref.watch(placeLanguageProvider);
   final repo = ref.watch(dealRepositoryProvider);
   return _liveRead(
     ref,
@@ -416,6 +424,7 @@ class DealHistoryController extends AsyncNotifier<DealHistory> {
   @override
   Future<DealHistory> build() async {
     final generation = ++_generation;
+    ref.watch(placeLanguageProvider);
     ref.onDispose(() {
       _generation++;
       _loadMore?.cancel();
@@ -531,6 +540,7 @@ final completedDealsCountProvider = Provider.autoDispose<AsyncValue<int>>(
 
 final _dealDetailQuery = FutureProvider.autoDispose
     .family<Deal, _AccountArgument<int>>((ref, key) async {
+      ref.watch(placeLanguageProvider);
       final repo = ref.watch(dealRepositoryProvider);
       final deal = await _liveRead(
         ref,
@@ -609,6 +619,7 @@ final dealProblemsProvider = Provider.autoDispose
 /// must never fail the delivery screen, so the screen reads `.value` only.
 final _dealScheduleChangeQuery = FutureProvider.autoDispose
     .family<SenderScheduleChange?, _AccountArgument<int>>((ref, key) async {
+      ref.watch(placeLanguageProvider);
       final repo = ref.watch(dealRepositoryProvider);
       return _liveRead(
         ref,
@@ -631,6 +642,7 @@ final dealScheduleChangeProvider = Provider.autoDispose
 /// The traveler's own changes on a journey, newest first.
 final _journeyScheduleChangesQuery = FutureProvider.autoDispose
     .family<List<ScheduleChange>, _AccountArgument<int>>((ref, key) async {
+      ref.watch(placeLanguageProvider);
       final repo = ref.watch(journeyRepositoryProvider);
       return _liveRead(
         ref,
@@ -654,6 +666,7 @@ final _matchesQuery = FutureProvider.autoDispose.family<List<Match>, int?>((
   ref,
   accountId,
 ) async {
+  ref.watch(placeLanguageProvider);
   final repo = ref.watch(matchingRepositoryProvider);
   return _liveRead(
     ref,
@@ -668,6 +681,7 @@ final matchesProvider = Provider.autoDispose<AsyncValue<List<Match>>>(
 
 final _matchDetailQuery = FutureProvider.autoDispose
     .family<Match, _AccountArgument<int>>((ref, key) async {
+      ref.watch(placeLanguageProvider);
       final repo = ref.watch(matchingRepositoryProvider);
       return _liveRead(
         ref,
@@ -687,6 +701,7 @@ final matchDetailProvider = Provider.autoDispose.family<AsyncValue<Match>, int>(
 
 final _chatThreadsQuery = FutureProvider.autoDispose
     .family<List<ChatThread>, int?>((ref, accountId) async {
+      ref.watch(placeLanguageProvider);
       final repo = ref.watch(chatRepositoryProvider);
       return _liveRead(
         ref,

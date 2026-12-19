@@ -146,6 +146,12 @@ final effectiveLocaleProvider = Provider<Locale>((ref) {
   return const Locale('en');
 });
 
+/// The language of [effectiveLocaleProvider], for the reads whose place names
+/// the server localizes: a change of language re-reads them, a region does not.
+final placeLanguageProvider = Provider<String>(
+  (ref) => ref.watch(effectiveLocaleProvider).languageCode,
+);
+
 extension _FirstOrNull<T> on Iterable<T> {
   T? get firstOrNull {
     final it = iterator;
