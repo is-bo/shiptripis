@@ -38,6 +38,7 @@ import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/journey.dart';
 import '../../l10n/app_localizations.dart';
+import '../home/setup_prompt.dart';
 import 'journey_form.dart';
 import 'journey_labels.dart';
 import 'journey_route_draft.dart';
@@ -446,6 +447,7 @@ class _PublishedTripView extends StatelessWidget {
             variant: AppButtonVariant.secondary,
             onPressed: () => context.openJourney(journey.id),
           ),
+          PublishedRoutePrompt.journey(journey: journey),
         ],
       ),
     );

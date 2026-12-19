@@ -2282,7 +2282,7 @@
   "alertsEmptyBody": "Get a notification when a trip or a parcel appears on a route you care about.",
   "alertAdd": "Add alert",
   "alertAddTitle": "New route alert",
-  "alertAddSubtitle": "We'll notify you when something new appears on this route.",
+  "alertAddSubtitle": "Get an alert for new listings between these cities, on any date.",
   "alertCreate": "Create alert",
   "alertPickCity": "Choose a city",
   "alertWatchLabel": "Watch for",
@@ -2305,6 +2305,7 @@
     }
   },
   "alertRemoved": "Alert removed",
+  "alertSaved": "Route alert saved",
   "alertSwitchLabel": "Alert me about this route",
   "alertTurnedOn": "Alert turned on",
   "alertTurnedOff": "Alert turned off",

@@ -113,6 +113,25 @@ class PlaceRef {
     timeZone: place.timeZone,
   );
 
+  /// The city a saved or picked endpoint can be watched at, or null when it
+  /// cannot be watched: an unsupported or unavailable place, a non-positive
+  /// id, or an airport the catalogue never resolved to a named locality.
+  static PlaceRef? forAlert(CanonicalPlace? place) {
+    if (place == null ||
+        !place.availableForMatching ||
+        place.id <= 0 ||
+        (place.type != CanonicalPlaceType.locality && !place.isAirport)) {
+      return null;
+    }
+    if (place.isAirport) {
+      final locality = place.matchingLocalityId;
+      if (locality == null || locality <= 0) return null;
+      if ((place.matchingLocalityName ?? '').trim().isEmpty) return null;
+    }
+    final city = PlaceRef.fromCanonical(place);
+    return city.placeId > 0 && city.label.trim().isNotEmpty ? city : null;
+  }
+
   final int placeId;
   final String label;
   final String countryCode;

@@ -19,6 +19,8 @@ import '../../core/time/clock.dart';
 import '../../design/components/primitives.dart';
 import '../../design/tokens.dart';
 import '../../domain/account.dart';
+import '../../domain/delivery_request.dart';
+import '../../domain/journey.dart';
 import '../../domain/public_discovery.dart';
 import '../../l10n/app_localizations.dart';
 import '../discovery/alerts_screen.dart';
@@ -202,8 +204,14 @@ bool hasCityPair(BrowseFilter filter) {
   final destination = filter.destination;
   return origin != null &&
       destination != null &&
+      origin.placeId > 0 &&
+      destination.placeId > 0 &&
       origin.placeId != destination.placeId;
 }
+
+/// The server's cap on active route alerts for one member; person alerts count
+/// toward it.
+const _maxRouteAlerts = 10;
 
 /// Home's usual-routes suggestion: a signed-in member whose public profile is
 /// visible, has no usual routes and has nothing waiting on them.
@@ -266,7 +274,10 @@ class BrowseSetupPrompt extends ConsumerWidget {
           : account.role.canTravel;
       if (!allowed) return const SizedBox.shrink();
       final alerts = _loaded(ref.watch(routeAlertsProvider).ofCurrentAccount);
-      if (alerts == null) return const SizedBox.shrink();
+      // A full list cannot add another alert; a suggestion would only fail.
+      if (alerts == null || alerts.length >= _maxRouteAlerts) {
+        return const SizedBox.shrink();
+      }
       final origin = filter.origin!;
       final destination = filter.destination!;
       final covered = alerts.any(
@@ -305,5 +316,92 @@ class BrowseSetupPrompt extends ConsumerWidget {
       key: _promptKey(session, SetupSuggestion.travelerId, null, null),
       suggestion: SetupSuggestion.travelerId,
     );
+  }
+}
+
+/// True when the public listings page is open for this account and has
+/// answered: results or an empty list, never switched off or unreadable.
+bool _publicPageReady<T>(AsyncValue<DiscoveryPage<T>> value) {
+  final page = _loaded(value);
+  return page != null &&
+      (page.state == DiscoveryTierState.results ||
+          page.state == DiscoveryTierState.empty);
+}
+
+/// The route-alert suggestion offered right after a journey goes live or a
+/// paid parcel is published: watch this route for the other side. Only the
+/// owner sees it, only on a live route that still carries the whole trip, and
+/// only once the matching public page is open for the account.
+class PublishedRoutePrompt extends ConsumerWidget {
+  const PublishedRoutePrompt.journey({super.key, required Journey journey})
+    : _journey = journey,
+      _request = null;
+
+  const PublishedRoutePrompt.parcel({
+    super.key,
+    required DeliveryRequest request,
+  }) : _journey = null,
+       _request = request;
+
+  final Journey? _journey;
+  final DeliveryRequest? _request;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(isGuestProvider)) return const SizedBox.shrink();
+    final account = ref.watch(accountProvider);
+    if (account == null) return const SizedBox.shrink();
+
+    final journey = _journey;
+    final request = _request;
+    final PlaceRef? origin;
+    final PlaceRef? destination;
+    final AlertWatch watches;
+    if (journey != null) {
+      final carriesFullRoute =
+          journey.routes.isEmpty ||
+          journey.routes.any(
+            (route) =>
+                route.enabled &&
+                route.pickup == 0 &&
+                route.dropoff == journey.legs.length,
+          );
+      if (journey.travelerId != account.id ||
+          !account.role.canTravel ||
+          journey.status != JourneyStatus.active ||
+          !carriesFullRoute) {
+        return const SizedBox.shrink();
+      }
+      origin = PlaceRef.forAlert(journey.startPlace);
+      destination = PlaceRef.forAlert(journey.destinationPlace);
+      watches = AlertWatch.requests;
+    } else if (request != null) {
+      if (request.senderId != account.id ||
+          !account.role.canSend ||
+          request.status != RequestStatus.open ||
+          request.isTargeted ||
+          request.deadlinePassed) {
+        return const SizedBox.shrink();
+      }
+      origin = PlaceRef.forAlert(request.pickupPlace);
+      destination = PlaceRef.forAlert(request.deliveryPlace);
+      watches = AlertWatch.trips;
+    } else {
+      return const SizedBox.shrink();
+    }
+
+    if (origin == null || destination == null) return const SizedBox.shrink();
+    final filter = BrowseFilter(origin: origin, destination: destination);
+    if (!hasCityPair(filter)) return const SizedBox.shrink();
+
+    final ready = watches == AlertWatch.trips
+        ? _publicPageReady(
+            ref.watch(previewTripsProvider(null)).ofCurrentAccount,
+          )
+        : _publicPageReady(
+            ref.watch(previewRequestsProvider(null)).ofCurrentAccount,
+          );
+    if (!ready) return const SizedBox.shrink();
+    return BrowseSetupPrompt(filter: filter, watches: watches);
   }
 }

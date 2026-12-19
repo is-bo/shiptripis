@@ -4467,7 +4467,7 @@ class LFr extends L {
 
   @override
   String get alertAddSubtitle =>
-      'Nous vous préviendrons dès qu\'un nouvel élément apparaît sur cet itinéraire.';
+      'Recevez une alerte pour les nouvelles annonces entre ces villes, à toute date.';
 
   @override
   String get alertCreate => 'Créer l\'alerte';
@@ -4496,6 +4496,9 @@ class LFr extends L {
 
   @override
   String get alertRemoved => 'Alerte supprimée';
+
+  @override
+  String get alertSaved => 'Alerte d\'itinéraire enregistrée';
 
   @override
   String get alertSwitchLabel => 'M\'alerter sur cet itinéraire';

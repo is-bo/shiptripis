@@ -274,7 +274,8 @@ class _BrowseViewState<T> extends ConsumerState<_BrowseView<T>> {
       current: current?.toLocality(),
     );
     if (chosen == null || !mounted) return;
-    final city = PlaceRef.fromCanonical(chosen);
+    final city = PlaceRef.forAlert(chosen);
+    if (city == null) return;
     setState(() {
       // A city is narrower than a country: choosing one replaces the country
       // that the Home corridor chip set on the same side.
@@ -324,6 +325,7 @@ class _BrowseViewState<T> extends ConsumerState<_BrowseView<T>> {
     }
 
     final feed = widget.feed(ref, _filter);
+    final feedReady = !feed.isLoading && !feed.hasError;
 
     return AppScaffold(
       topBar: AppTopBar(title: widget.title, showBack: true),
@@ -389,7 +391,7 @@ class _BrowseViewState<T> extends ConsumerState<_BrowseView<T>> {
                 _openFocus(data);
                 return RefreshIndicator(
                   onRefresh: () async => widget.reload(ref, _filter),
-                  child: _list(context, data, l),
+                  child: _list(context, data, l, feedReady),
                 );
               },
             ),
@@ -399,7 +401,12 @@ class _BrowseViewState<T> extends ConsumerState<_BrowseView<T>> {
     );
   }
 
-  Widget _list(BuildContext context, DiscoveryFeed<T> feed, L l) {
+  Widget _list(
+    BuildContext context,
+    DiscoveryFeed<T> feed,
+    L l,
+    bool feedReady,
+  ) {
     if (feed.disabled) {
       return AppEmptyState(
         title: l.discoveryListingsOffTitle,
@@ -408,7 +415,7 @@ class _BrowseViewState<T> extends ConsumerState<_BrowseView<T>> {
       );
     }
     // A notification-opened list stays clean: the prompt is for browsing.
-    final prompt = widget.focusId == null && widget.alertId == null
+    final prompt = feedReady && widget.focusId == null && widget.alertId == null
         ? BrowseSetupPrompt(filter: _filter, watches: widget.alertWatches)
         : null;
     if (feed.items.isEmpty) {

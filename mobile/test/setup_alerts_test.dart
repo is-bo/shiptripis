@@ -13,11 +13,15 @@ import 'package:go_router/go_router.dart';
 import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/design/components/forms.dart';
+import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/domain/canonical_place.dart';
+import 'package:shiptrip/domain/delivery_request.dart';
+import 'package:shiptrip/domain/journey.dart';
 import 'package:shiptrip/domain/public_discovery.dart';
 import 'package:shiptrip/features/discovery/alerts_screen.dart';
 import 'package:shiptrip/features/discovery/browse_screens.dart';
 import 'package:shiptrip/features/discovery/discovery_widgets.dart';
+import 'package:shiptrip/features/home/setup_prompt.dart';
 
 import 'support/discovery_harness.dart';
 import 'support/fake_api.dart';
@@ -164,6 +168,75 @@ class _GatedPickerState extends State<_GatedPicker> {
   Widget build(BuildContext context) => const Scaffold();
 }
 
+/// A catalogue city as the domain models decode it.
+Map<String, dynamic> _locality(int id, String name, [String country = 'FR']) =>
+    {
+      'id': id,
+      'country_code': country,
+      'place_type': 'locality',
+      'name': name,
+      'matching_locality_id': id,
+      'matching_locality_name': name,
+      'available_for_matching': true,
+    };
+
+/// An airport standing for the city the catalogue resolves it to.
+Map<String, dynamic> _airport({int? cityId = 1, String? cityName = 'Paris'}) =>
+    {
+      'id': 11,
+      'country_code': 'FR',
+      'place_type': 'airport',
+      'name': 'Paris CDG',
+      'matching_locality_id': cityId,
+      'matching_locality_name': cityName,
+      'available_for_matching': true,
+    };
+
+Journey _journey({
+  int travelerId = 42,
+  String status = 'active',
+  Map<String, dynamic>? start,
+  Map<String, dynamic>? destination,
+  List<Map<String, dynamic>> routes = const [],
+}) => Journey.fromJson({
+  'id': 7,
+  'traveler_id': travelerId,
+  'status': status,
+  'start_place': start ?? _locality(1, 'Paris'),
+  'destination_place': destination ?? _locality(2, 'Algiers', 'DZ'),
+  'legs': [<String, dynamic>{}],
+  'routes': routes,
+});
+
+DeliveryRequest _request({
+  int senderId = 42,
+  String status = 'open',
+  int? targetTravelerId,
+  Map<String, dynamic>? pickup,
+  Map<String, dynamic>? delivery,
+}) => DeliveryRequest.fromJson({
+  'id': 8,
+  'sender_id': senderId,
+  'status': status,
+  'target_traveler_id': targetTravelerId,
+  'pickup_place': pickup ?? _locality(1, 'Paris'),
+  'delivery_place': delivery ?? _locality(2, 'Algiers', 'DZ'),
+  'deadline_passed': false,
+});
+
+Future<FakeBackend> _pumpPublishedPrompt(
+  WidgetTester tester,
+  Widget prompt, {
+  FakeBackend? backend,
+}) async {
+  final server = backend ?? discoveryBackend();
+  await pumpDiscovery(tester, Scaffold(body: prompt), server, now: () => _now);
+  // The public preview resolves first and schedules the async alerts read.
+  await tester.pump();
+  await tester.pumpAndSettle();
+  return server;
+}
+
 void main() {
   testWidgets('trips search with no results shows the prompt; its form is '
       'prefilled, editable, and posts only on create', (tester) async {
@@ -235,6 +308,7 @@ void main() {
       'destination_place_id': 2,
     });
     expect(find.text('New route alert'), findsNothing);
+    expect(find.text('Route alert saved'), findsOneWidget);
   });
 
   testWidgets('requests search with results shows the prompt and its form '
@@ -295,6 +369,7 @@ void main() {
       'destination_place_id': 2,
     });
     expect(find.text('New route alert'), findsNothing);
+    expect(find.text('Route alert saved'), findsOneWidget);
   });
 
   testWidgets('a category-filtered parcels search shows no route alert '
@@ -625,5 +700,436 @@ void main() {
       reason: 'the sheet was not popped for the new session',
     );
     expect(backend.to('POST', '/api/discovery/alerts'), hasLength(1));
+  });
+
+  testWidgets('a published journey prompts a requests alert, maps an airport '
+      'to its city, and posts once on create', (tester) async {
+    final backend = discoveryBackend()
+      ..on(
+        'POST',
+        '/api/discovery/alerts',
+        FakeResponse(201, alertFixture(9, watches: 'requests')),
+      );
+    await _pumpPublishedPrompt(
+      tester,
+      PublishedRoutePrompt.journey(journey: _journey(start: _airport())),
+      backend: backend,
+    );
+
+    expect(find.text('Watch this route?'), findsOneWidget);
+    expect(
+      find.text(
+        'Get an alert for new parcels between these cities, on any date.',
+      ),
+      findsOneWidget,
+    );
+    expect(_hasWrite(backend), isFalse);
+
+    await tester.tap(find.text('Set up an alert'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('New route alert'), findsOneWidget);
+    expect(_watch(tester), AlertWatch.requests);
+    expect(_fields(tester), [
+      'Paris',
+      'Algiers',
+    ], reason: 'the airport stands for the city the catalogue resolves it to');
+    expect(
+      _hasWrite(backend),
+      isFalse,
+      reason: 'opening the form sends nothing',
+    );
+
+    await tester.tap(find.text('Create alert'));
+    await tester.pumpAndSettle();
+
+    expect(backend.to('POST', '/api/discovery/alerts'), hasLength(1));
+    expect(backend.lastTo('POST', '/api/discovery/alerts')!.body, {
+      'watches': 'requests',
+      'origin_place_id': 1,
+      'destination_place_id': 2,
+    });
+    expect(find.text('Route alert saved'), findsOneWidget);
+  });
+
+  testWidgets('a published parcel prompts a trips alert and posts once on '
+      'create', (tester) async {
+    final backend = discoveryBackend()
+      ..on(
+        'POST',
+        '/api/discovery/alerts',
+        FakeResponse(201, alertFixture(9, watches: 'trips')),
+      );
+    await _pumpPublishedPrompt(
+      tester,
+      PublishedRoutePrompt.parcel(request: _request()),
+      backend: backend,
+    );
+
+    expect(find.text('Watch this route?'), findsOneWidget);
+    expect(
+      find.text(
+        'Get an alert when someone posts a new trip between these cities, '
+        'on any date.',
+      ),
+      findsOneWidget,
+    );
+    expect(_hasWrite(backend), isFalse);
+
+    await tester.tap(find.text('Set up an alert'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('New route alert'), findsOneWidget);
+    expect(_watch(tester), AlertWatch.trips);
+    expect(_fields(tester), ['Paris', 'Algiers']);
+    expect(
+      _hasWrite(backend),
+      isFalse,
+      reason: 'opening the form sends nothing',
+    );
+
+    await tester.tap(find.text('Create alert'));
+    await tester.pumpAndSettle();
+
+    expect(backend.to('POST', '/api/discovery/alerts'), hasLength(1));
+    expect(backend.lastTo('POST', '/api/discovery/alerts')!.body, {
+      'watches': 'trips',
+      'origin_place_id': 1,
+      'destination_place_id': 2,
+    });
+    expect(find.text('Route alert saved'), findsOneWidget);
+  });
+
+  for (final (name, build) in <(String, Widget Function())>[
+    ('journey', () => PublishedRoutePrompt.journey(journey: _journey())),
+    ('parcel', () => PublishedRoutePrompt.parcel(request: _request())),
+  ]) {
+    testWidgets('dismissing the published $name prompt hides it and sends '
+        'nothing', (tester) async {
+      final backend = discoveryBackend();
+      await _pumpPublishedPrompt(tester, build(), backend: backend);
+
+      expect(find.text('Watch this route?'), findsOneWidget);
+      await tester.tap(find.byTooltip('Not now'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Watch this route?'), findsNothing);
+      expect(find.text('Set up an alert'), findsNothing);
+      expect(_hasWrite(backend), isFalse);
+    });
+  }
+
+  void tenAlertsIncludingPerson(
+    FakeBackend backend, {
+    required String routeWatches,
+    required String personWatches,
+  }) => backend.on(
+    'GET',
+    '/api/discovery/alerts',
+    FakeResponse(200, {
+      'results': [
+        for (var i = 1; i <= 9; i++) alertFixture(i, watches: routeWatches),
+        alertFixture(
+          10,
+          watches: personWatches,
+          subject: {'id': 'p-9', 'display_name': 'Samira'},
+        ),
+      ],
+    }),
+  );
+
+  for (final (name, build, stage)
+      in <(String, Widget Function(), void Function(FakeBackend)?)>[
+        (
+          'a journey owned by someone else',
+          () => PublishedRoutePrompt.journey(journey: _journey(travelerId: 7)),
+          null,
+        ),
+        (
+          'a journey that is not active',
+          () => PublishedRoutePrompt.journey(
+            journey: _journey(status: 'pending_verification'),
+          ),
+          null,
+        ),
+        (
+          'a journey whose full route is excluded',
+          () => PublishedRoutePrompt.journey(
+            journey: _journey(
+              routes: [
+                {'pickup': 0, 'dropoff': 1, 'enabled': false},
+              ],
+            ),
+          ),
+          null,
+        ),
+        (
+          'a journey starting at an airport with no matching city',
+          () => PublishedRoutePrompt.journey(
+            journey: _journey(start: _airport(cityId: null)),
+          ),
+          null,
+        ),
+        (
+          'a journey while parcel listings are disabled',
+          () => PublishedRoutePrompt.journey(journey: _journey()),
+          (b) => b.on(
+            'GET',
+            '/api/discovery/requests',
+            const FakeResponse(200, {'state': 'disabled', 'results': []}),
+          ),
+        ),
+        (
+          'a journey when parcel listings fail',
+          () => PublishedRoutePrompt.journey(journey: _journey()),
+          (b) => b.on(
+            'GET',
+            '/api/discovery/requests',
+            const FakeResponse(500, {'detail': 'boom'}),
+          ),
+        ),
+        (
+          'a journey when ten alerts exist including a person',
+          () => PublishedRoutePrompt.journey(journey: _journey()),
+          (b) => tenAlertsIncludingPerson(
+            b,
+            routeWatches: 'trips',
+            personWatches: 'requests',
+          ),
+        ),
+        (
+          'a targeted parcel',
+          () => PublishedRoutePrompt.parcel(
+            request: _request(targetTravelerId: 9),
+          ),
+          null,
+        ),
+        (
+          'a parcel owned by someone else',
+          () => PublishedRoutePrompt.parcel(request: _request(senderId: 7)),
+          null,
+        ),
+        (
+          'a parcel that is not open',
+          () => PublishedRoutePrompt.parcel(
+            request: _request(status: 'pending_approval'),
+          ),
+          null,
+        ),
+        (
+          'a parcel starting at an airport with no matching city',
+          () => PublishedRoutePrompt.parcel(
+            request: _request(pickup: _airport(cityId: null)),
+          ),
+          null,
+        ),
+        (
+          'a parcel while trip listings are disabled',
+          () => PublishedRoutePrompt.parcel(request: _request()),
+          (b) => b.on(
+            'GET',
+            '/api/discovery/trips',
+            const FakeResponse(200, {'state': 'disabled', 'results': []}),
+          ),
+        ),
+        (
+          'a parcel when trip listings fail',
+          () => PublishedRoutePrompt.parcel(request: _request()),
+          (b) => b.on(
+            'GET',
+            '/api/discovery/trips',
+            const FakeResponse(500, {'detail': 'boom'}),
+          ),
+        ),
+        (
+          'a parcel when ten alerts exist including a person',
+          () => PublishedRoutePrompt.parcel(request: _request()),
+          (b) => tenAlertsIncludingPerson(
+            b,
+            routeWatches: 'requests',
+            personWatches: 'trips',
+          ),
+        ),
+      ]) {
+    testWidgets('no published route prompt for $name', (tester) async {
+      final backend = discoveryBackend();
+      stage?.call(backend);
+      await _pumpPublishedPrompt(tester, build(), backend: backend);
+
+      expect(find.text('Watch this route?'), findsNothing);
+      expect(find.text('Set up an alert'), findsNothing);
+      expect(_hasWrite(backend), isFalse);
+    });
+  }
+
+  testWidgets('a search while the tier is switched off offers no alert prompt '
+      'and sends nothing', (tester) async {
+    final backend = discoveryBackend()
+      ..on(
+        'GET',
+        '/api/discovery/trips',
+        const FakeResponse(200, {'state': 'disabled', 'results': <Object>[]}),
+      );
+    await pumpDiscovery(
+      tester,
+      const BrowseTripsScreen(),
+      backend,
+      now: () => _now,
+      extraRoutes: [stubPlacePicker(_places())],
+    );
+
+    await _pickRoute(tester);
+
+    final search = backend.lastTo('GET', '/api/discovery/trips')!;
+    expect(search.query['origin_place_id'], 1);
+    expect(search.query['destination_place_id'], 2);
+    expect(find.text('Not available right now'), findsOneWidget);
+    expect(find.text('Watch this route?'), findsNothing);
+    expect(find.text('Set up an alert'), findsNothing);
+    expect(backend.to('GET', '/api/discovery/alerts'), isEmpty);
+    expect(_hasWrite(backend), isFalse);
+  });
+
+  testWidgets('a failed search shows the failure, offers no alert prompt and '
+      'sends nothing', (tester) async {
+    final backend = discoveryBackend()
+      ..on(
+        'GET',
+        '/api/discovery/trips',
+        const FakeResponse(500, {'detail': 'boom'}),
+      );
+    await pumpDiscovery(
+      tester,
+      const BrowseTripsScreen(),
+      backend,
+      now: () => _now,
+      extraRoutes: [stubPlacePicker(_places())],
+    );
+
+    await _pickRoute(tester);
+
+    expect(find.text('Something went wrong on our side'), findsOneWidget);
+    expect(find.text('Watch this route?'), findsNothing);
+    expect(find.text('Set up an alert'), findsNothing);
+    expect(backend.to('GET', '/api/discovery/alerts'), isEmpty);
+    expect(_hasWrite(backend), isFalse);
+  });
+
+  testWidgets('a search with ten alerts shows no alert prompt and sends '
+      'nothing', (tester) async {
+    final backend = discoveryBackend()
+      ..on(
+        'GET',
+        '/api/discovery/alerts',
+        FakeResponse(200, {
+          'results': [
+            for (var i = 1; i <= 9; i++) alertFixture(i, watches: 'requests'),
+            alertFixture(
+              10,
+              watches: 'trips',
+              subject: {'id': 'p-9', 'display_name': 'Samira'},
+            ),
+          ],
+        }),
+      );
+    await pumpDiscovery(
+      tester,
+      const BrowseTripsScreen(),
+      backend,
+      now: () => _now,
+      extraRoutes: [stubPlacePicker(_places())],
+    );
+
+    await _pickRoute(tester);
+
+    expect(backend.to('GET', '/api/discovery/alerts'), hasLength(1));
+    expect(find.text('No results'), findsOneWidget);
+    expect(find.text('Watch this route?'), findsNothing);
+    expect(find.text('Set up an alert'), findsNothing);
+    expect(_hasWrite(backend), isFalse);
+  });
+
+  testWidgets('the alert form refuses the same city twice, shows the message '
+      'and sends nothing', (tester) async {
+    final backend = discoveryBackend();
+    await pumpDiscovery(
+      tester,
+      const BrowseTripsScreen(),
+      backend,
+      now: () => _now,
+      extraRoutes: [
+        stubPlacePicker(_places([cityPlace(1, 'Paris', 'FR')])),
+      ],
+    );
+
+    await _pickRoute(tester);
+    await tester.tap(find.text('Set up an alert'));
+    await tester.pumpAndSettle();
+    expect(_fields(tester), ['Paris', 'Algiers']);
+
+    await tester.tap(find.byType(AppSelectField).last);
+    await tester.pumpAndSettle();
+
+    expect(_fields(tester), ['Paris', 'Paris']);
+    expect(find.text('Choose two different cities.'), findsOneWidget);
+    final create = tester.widget<AppButton>(
+      find.widgetWithText(AppButton, 'Create alert'),
+    );
+    expect(create.onPressed, isNull);
+
+    await tester.tap(find.text('Create alert'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('New route alert'), findsOneWidget);
+    expect(_hasWrite(backend), isFalse);
+  });
+
+  testWidgets('a failed alert create keeps the form and says nothing was '
+      'saved; retrying succeeds and then shows "Route alert saved"', (
+    tester,
+  ) async {
+    var attempts = 0;
+    final backend = discoveryBackend()
+      ..handle('POST', '/api/discovery/alerts', (_) {
+        attempts++;
+        return attempts == 1
+            ? const FakeResponse(500, {'detail': 'boom'})
+            : FakeResponse(201, alertFixture(9));
+      });
+    await pumpDiscovery(
+      tester,
+      const BrowseTripsScreen(),
+      backend,
+      now: () => _now,
+      extraRoutes: [stubPlacePicker(_places())],
+    );
+
+    await _pickRoute(tester);
+    await tester.tap(find.text('Set up an alert'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Create alert'));
+    await tester.pumpAndSettle();
+
+    expect(backend.to('POST', '/api/discovery/alerts'), hasLength(1));
+    expect(find.text('New route alert'), findsOneWidget);
+    expect(
+      find.text("This isn't your fault. Try again in a moment."),
+      findsOneWidget,
+    );
+    expect(find.text('Route alert saved'), findsNothing);
+
+    await tester.tap(find.text('Create alert'));
+    await tester.pumpAndSettle();
+
+    final posts = backend.to('POST', '/api/discovery/alerts');
+    expect(posts, hasLength(2));
+    expect(posts.last.body, {
+      'watches': 'trips',
+      'origin_place_id': 1,
+      'destination_place_id': 2,
+    });
+    expect(find.text('New route alert'), findsNothing);
+    expect(find.text('Route alert saved'), findsOneWidget);
   });
 }

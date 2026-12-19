@@ -31,6 +31,7 @@ import '../common/next_step.dart' show Perspective;
 import '../common/parcel_context.dart';
 import '../common/payment_result.dart';
 import '../common/status_copy.dart';
+import '../home/setup_prompt.dart';
 import 'checkout_section.dart';
 import 'request_detail_screen.dart' show requestPricingProvider;
 import 'request_labels.dart';
@@ -501,6 +502,7 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
           variant: AppButtonVariant.secondary,
           onPressed: () => context.openRequest(widget.requestId),
         ),
+        if (request != null) PublishedRoutePrompt.parcel(request: request),
       ],
     );
   }
