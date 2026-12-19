@@ -335,8 +335,15 @@ class JourneyConsoleTests(ConsoleWorld, TestCase):
         self.sea_leg.save(update_fields=["capacity_volume_l", "capacity_parcels"])
         self.stop(self.journey, 1, accepts_dropoff=False, handover_note="Ask for Karim at the kiosk")
         self.journey.refused_categories = ["electronics"]
+        self.journey.category_exceptions = {
+            "perfumes": True,
+            "cosmetics": False,
+            "retired_child": True,
+        }
         self.journey.accepts_fragile = False
-        self.journey.save(update_fields=["refused_categories", "accepts_fragile"])
+        self.journey.save(
+            update_fields=["refused_categories", "category_exceptions", "accepts_fragile"]
+        )
 
         body = self.body(self.get(self.ops, self.detail))
 
@@ -345,6 +352,10 @@ class JourneyConsoleTests(ConsoleWorld, TestCase):
         self.assertIn("80 L", body)
         self.assertIn("3</b> parcels", body)
         self.assertIn("Electronics", body)
+        self.assertIn("Category exceptions", body)
+        self.assertIn("Perfumes: accepted", body)
+        self.assertIn("Cosmetics: declined", body)
+        self.assertIn("retired_child: accepted", body)
         self.assertIn("Not accepted", body)
         self.assertIn("Sea", body)
 

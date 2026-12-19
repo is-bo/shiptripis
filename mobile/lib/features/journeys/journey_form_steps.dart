@@ -197,9 +197,11 @@ class _RoutesSection extends StatelessWidget {
 /// Everything is on by default, so the section only asks for a decision when
 /// someone wants to refuse something. The parent categories come from the
 /// server's active catalogue: staff can add or retire one without a new build.
-/// The last remaining category cannot be switched off: a journey that takes
+/// A group with children opens to its selectable items — the group tile
+/// switches them all together, and a partial group reads how many stay on.
+/// The last accepted item cannot be switched off: a journey that takes
 /// nothing is not a journey.
-class _CarrySection extends StatelessWidget {
+class _CarrySection extends StatefulWidget {
   const _CarrySection({
     required this.draft,
     required this.enabled,
@@ -213,68 +215,174 @@ class _CarrySection extends StatelessWidget {
   final VoidCallback onRetry;
 
   @override
-  Widget build(BuildContext context) {
+  State<_CarrySection> createState() => _CarrySectionState();
+}
+
+class _CarrySectionState extends State<_CarrySection> {
+  /// Open groups, by root key, so a state change never folds what is being
+  /// edited.
+  final Set<String> _expanded = {};
+
+  void _toggleGroup(String key) {
+    setState(() {
+      if (!_expanded.add(key)) _expanded.remove(key);
+    });
+  }
+
+  /// One root: a plain tile without children, or the group tile with its
+  /// disclosure and, when open, one indented tile per selectable node.
+  Widget _groupTile(
+    BuildContext context,
+    ParcelCategory root,
+    List<ParcelCategory> roots,
+    int totalAccepted,
+  ) {
     final l = L.of(context);
     final locale = Localizations.localeOf(context);
-    final roots = categories.value;
-    final available = [
-      for (final root in roots ?? const <ParcelCategory>[]) root.key,
+    final draft = widget.draft;
+    final selectable = <ParcelCategory>[
+      if (root.selectable) root,
+      for (final child in root.children)
+        if (child.selectable) child,
     ];
-    final refused = draft.refusedCategories;
-    final last =
-        available.isNotEmpty &&
-        available.where((key) => !refused.contains(key)).length <= 1;
+    final accepted = selectable
+        .where((node) => draft.carriesNode(root, node))
+        .length;
+    final checked = accepted > 0;
+    final acceptedOutside = totalAccepted - accepted;
+    final title = root.localizedLabel(locale);
+    final tile = AppCheckTile(
+      value: checked,
+      title: title,
+      subtitle: accepted > 0 && accepted < selectable.length
+          ? l.routeCarryAcceptedCount(accepted, selectable.length)
+          : null,
+      // The group switches off only while an accepted item stays outside it;
+      // it remains expandable either way.
+      onChanged: !widget.enabled || (checked && acceptedOutside == 0)
+          ? null
+          : (value) => draft.setCarryGroup(root, value, roots),
+    );
+    if (root.children.isEmpty) return tile;
+    final expanded = _expanded.contains(root.key);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(child: tile),
+            Semantics(
+              expanded: expanded,
+              child: SizedBox(
+                width: AppSpace.minTapTarget,
+                height: AppSpace.minTapTarget,
+                child: AppIconButton(
+                  icon: expanded
+                      ? Icons.expand_less_rounded
+                      : Icons.expand_more_rounded,
+                  label:
+                      '${expanded ? l.a11yCollapseSection : l.a11yExpandSection}'
+                      ' · $title',
+                  onPressed: () => _toggleGroup(root.key),
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (expanded)
+          for (final node in selectable)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: AppSpace.xxl),
+              child: AppCheckTile(
+                value: draft.carriesNode(root, node),
+                title: node.localizedLabel(locale),
+                // The last accepted item of the whole trip stays on.
+                onChanged:
+                    !widget.enabled ||
+                        (draft.carriesNode(root, node) && totalAccepted <= 1)
+                    ? null
+                    : (value) => draft.setCarryNode(root, node, value, roots),
+              ),
+            ),
+      ],
+    );
+  }
+
+  /// Without the catalogue the helper names the raw refusals only; accepted
+  /// exceptions inside a refused group are shown on their own line.
+  List<Widget> _unavailableRefusals(
+    BuildContext context,
+    List<ParcelCategory> roots,
+  ) {
+    final l = L.of(context);
+    final locale = Localizations.localeOf(context);
+    final draft = widget.draft;
+    final refused = refusedCategoryLabels(
+      refusedKeys: draft.refusedCategories,
+      roots: roots,
+      locale: locale,
+      legacyLabel: (category) => itemCategoryLabel(l, category),
+      exceptions: draft.categoryExceptions,
+    );
+    final accepted = [
+      for (final entry in draft.categoryExceptions.entries)
+        if (entry.value) entry.key,
+    ];
+    final style = Theme.of(context).textTheme.bodyMedium;
+    return [
+      if (refused.isNotEmpty) ...[
+        const SizedBox(height: AppSpace.sm),
+        Text(l.journeyCarryRefuses(refused.join(', ')), style: style),
+      ],
+      if (accepted.isNotEmpty) ...[
+        const SizedBox(height: AppSpace.xs),
+        Text(
+          l.journeyCarryAcceptedExceptions(accepted.join(', ')),
+          style: style,
+        ),
+      ],
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final draft = widget.draft;
+    final categories = widget.categories;
+    final roots = categories.value ?? const <ParcelCategory>[];
+    final hasCatalogue = roots.isNotEmpty;
+    final totalAccepted = draft.acceptedCount(roots);
+    final last = hasCatalogue && totalAccepted <= 1;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SectionHeader(title: l.routeCarryTitle, subtitle: l.routeCarryHelp),
-        if (roots != null && roots.isNotEmpty) ...[
+        if (hasCatalogue) ...[
           if (categories.hasError) ...[
-            InlineFailure(error: categories.error, onRetry: onRetry),
+            InlineFailure(error: categories.error, onRetry: widget.onRetry),
             const SizedBox(height: AppSpace.md),
           ],
           for (final root in roots)
-            AppCheckTile(
-              value: !refused.contains(root.key),
-              title: root.localizedLabel(locale),
-              // The one category left on cannot be turned off.
-              onChanged: !enabled || (last && !refused.contains(root.key))
-                  ? null
-                  : (value) => draft.setCarries(
-                      root.key,
-                      carries: value,
-                      available: available,
-                    ),
-            ),
+            _groupTile(context, root, roots, totalAccepted),
         ] else ...[
-          _CategoriesUnavailable(categories: categories, onRetry: onRetry),
+          _CategoriesUnavailable(
+            categories: categories,
+            onRetry: widget.onRetry,
+          ),
           // A saved refusal is never hidden, even while the catalogue is
           // missing: it stays in the draft and will still be sent.
-          if (refused.isNotEmpty) ...[
-            const SizedBox(height: AppSpace.sm),
-            Text(
-              l.journeyCarryRefuses(
-                refusedCategoryLabels(
-                  refusedKeys: refused,
-                  roots: roots,
-                  locale: locale,
-                  legacyLabel: (category) => itemCategoryLabel(l, category),
-                ).join(', '),
-              ),
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-          ],
+          ..._unavailableRefusals(context, roots),
         ],
         AppCheckTile(
           value: draft.acceptsFragile,
           title: l.routeCarryFragile,
-          onChanged: enabled ? draft.setAcceptsFragile : null,
+          onChanged: widget.enabled ? draft.setAcceptsFragile : null,
         ),
         const SizedBox(height: AppSpace.md),
         AppSegmentedChoice<ParcelSizeLimit>(
           label: l.routeMaxParcelLabel,
           selected: draft.maxParcelSize,
-          enabled: enabled,
+          enabled: widget.enabled,
           onSelect: draft.setMaxParcelSize,
           options: [
             AppChoice(value: ParcelSizeLimit.small, label: l.requestSizeSmall),
@@ -965,7 +1073,13 @@ class JourneyReviewStep extends ConsumerWidget {
           roots: roots,
           locale: locale,
           legacyLabel: (category) => itemCategoryLabel(l, category),
+          exceptions: draft.categoryExceptions,
         );
+        final acceptedExceptions = [
+          if (roots == null || roots.isEmpty)
+            for (final entry in draft.categoryExceptions.entries)
+              if (entry.value) entry.key,
+        ];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1012,6 +1126,11 @@ class JourneyReviewStep extends ConsumerWidget {
                   : l.journeyCarryRefuses(refused.join(', ')),
               style: text.bodyMedium,
             ),
+            if (acceptedExceptions.isNotEmpty)
+              Text(
+                l.journeyCarryAcceptedExceptions(acceptedExceptions.join(', ')),
+                style: text.bodyMedium,
+              ),
             if (refused.isNotEmpty &&
                 categories.hasError &&
                 !categories.hasValue) ...[

@@ -87,28 +87,72 @@ ItemCategory? _legacyCategory(String key) => switch (key) {
   _ => null,
 };
 
-/// Localized names of the refused root keys, in the active catalogue's order
-/// followed by any saved key the catalogue no longer lists. A root's own
-/// server label wins; without the catalogue, the five legacy keys fall back to
-/// the app's wording and anything newer to its key, so nothing is hidden.
+/// Localized names of the categories the traveller really refuses, in the
+/// active catalogue's order followed by any saved key the catalogue no longer
+/// lists. A group whose selectable nodes are all refused reads by its group
+/// label; a partial refusal names only the refused selectable nodes, the
+/// directly selectable root included. Without the catalogue, the saved root
+/// keys and declined child keys are shown by legacy label or key, so nothing
+/// is hidden.
 List<String> refusedCategoryLabels({
   required Iterable<String> refusedKeys,
   required List<ParcelCategory>? roots,
   required Locale locale,
   required String Function(ItemCategory) legacyLabel,
+  Map<String, bool> exceptions = const {},
 }) {
+  final refused = refusedKeys.toSet();
   final tree = roots ?? const <ParcelCategory>[];
+  if (tree.isEmpty) {
+    return [
+      for (final key in refusedKeys)
+        _refusedCategoryLabel(key, const {}, locale, legacyLabel),
+      for (final entry in exceptions.entries)
+        if (!entry.value && !refused.contains(entry.key))
+          _refusedCategoryLabel(entry.key, const {}, locale, legacyLabel),
+    ];
+  }
   final byKey = {for (final root in tree) root.key: root};
-  final ordered = <String>[
+  final childKeys = {
     for (final root in tree)
-      if (refusedKeys.contains(root.key)) root.key,
-    for (final key in refusedKeys)
-      if (!byKey.containsKey(key)) key,
-  ];
-  return [
-    for (final key in ordered)
-      _refusedCategoryLabel(key, byKey, locale, legacyLabel),
-  ];
+      for (final child in root.children) child.key,
+  };
+  final labels = <String>[];
+  for (final root in tree) {
+    final rootCarried = !refused.contains(root.key);
+    final selectable = <ParcelCategory>[
+      if (root.selectable) root,
+      for (final child in root.children)
+        if (child.selectable) child,
+    ];
+    final declined = [
+      for (final node in selectable)
+        if (!(node.key == root.key
+            ? rootCarried
+            : exceptions[node.key] ?? rootCarried))
+          node,
+    ];
+    if (declined.isEmpty) continue;
+    if (declined.length == selectable.length) {
+      labels.add(root.localizedLabel(locale));
+    } else {
+      labels.addAll([for (final node in declined) node.localizedLabel(locale)]);
+    }
+  }
+  for (final key in refusedKeys) {
+    if (byKey.containsKey(key)) continue;
+    labels.add(_refusedCategoryLabel(key, byKey, locale, legacyLabel));
+  }
+  for (final entry in exceptions.entries) {
+    if (entry.value ||
+        childKeys.contains(entry.key) ||
+        byKey.containsKey(entry.key) ||
+        refused.contains(entry.key)) {
+      continue;
+    }
+    labels.add(_refusedCategoryLabel(entry.key, const {}, locale, legacyLabel));
+  }
+  return labels;
 }
 
 String _refusedCategoryLabel(
@@ -465,6 +509,7 @@ class JourneyRouteDraft extends ChangeNotifier {
     // The saved keys, exactly as stored: staff-added categories survive, and
     // nothing is pruned until the active catalogue actually loads.
     draft.refusedCategories.addAll(journey.refusedCategories);
+    draft.categoryExceptions.addAll(journey.categoryExceptions);
     draft.acceptsFragile = journey.acceptsFragile;
     draft.maxParcelSize = journey.maxParcelSize;
     return draft;
@@ -497,6 +542,11 @@ class JourneyRouteDraft extends ChangeNotifier {
   /// the default — takes everything. Declining every active category is not a
   /// journey, so the editor never lets the last one be switched off.
   final Set<String> refusedCategories = {};
+
+  /// Child-key overrides of the root default: true accepts a child the root
+  /// refuses, false declines one it accepts. Keyed by the globally unique
+  /// active child key; empty — the default — follows each root.
+  final Map<String, bool> categoryExceptions = {};
   bool acceptsFragile = true;
 
   /// The biggest parcel this traveller accepts. [ParcelSizeLimit.any] is the
@@ -1501,16 +1551,114 @@ class JourneyRouteDraft extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether [node] — [root] itself or one of its children — is carried. A
+  /// child's exception overrides the root default.
+  bool carriesNode(ParcelCategory root, ParcelCategory node) {
+    if (node.key == root.key) return !refusedCategories.contains(root.key);
+    return categoryExceptions[node.key] ??
+        !refusedCategories.contains(root.key);
+  }
+
+  /// How many selectable nodes are carried across [roots]: the root itself
+  /// when it is selectable, plus its selectable children.
+  int acceptedCount(Iterable<ParcelCategory> roots) {
+    var count = 0;
+    for (final root in roots) {
+      if (root.selectable && carriesNode(root, root)) count++;
+      for (final child in root.children) {
+        if (child.selectable && carriesNode(root, child)) count++;
+      }
+    }
+    return count;
+  }
+
+  /// Carries or declines the whole group and clears its child exceptions.
+  /// Declining the last accepted selectable is refused.
+  void setCarryGroup(
+    ParcelCategory root,
+    bool carries,
+    List<ParcelCategory> roots,
+  ) {
+    if (!carries &&
+        acceptedCount(roots.where((other) => other.key != root.key)) == 0) {
+      return;
+    }
+    if (carries) {
+      refusedCategories.remove(root.key);
+    } else {
+      refusedCategories.add(root.key);
+    }
+    for (final child in root.children) {
+      categoryExceptions.remove(child.key);
+    }
+    notifyListeners();
+  }
+
+  /// Switches one node on or off. Toggling [root] itself preserves every
+  /// child's current choice through child exceptions; any other node is one
+  /// child, recorded as an exception while it differs from the root default.
+  /// Declining the last accepted selectable is refused.
+  void setCarryNode(
+    ParcelCategory root,
+    ParcelCategory node,
+    bool carries,
+    List<ParcelCategory> roots,
+  ) {
+    if (node.key == root.key) {
+      final rootCarried = !refusedCategories.contains(root.key);
+      if (rootCarried == carries) return;
+      if (!carries && root.selectable && acceptedCount(roots) <= 1) return;
+      final childrenKept = {
+        for (final child in root.children) child.key: carriesNode(root, child),
+      };
+      if (carries) {
+        refusedCategories.remove(root.key);
+      } else {
+        refusedCategories.add(root.key);
+      }
+      for (final entry in childrenKept.entries) {
+        if (entry.value == carries) {
+          categoryExceptions.remove(entry.key);
+        } else {
+          categoryExceptions[entry.key] = entry.value;
+        }
+      }
+      notifyListeners();
+      return;
+    }
+    final current = carriesNode(root, node);
+    if (current == carries) return;
+    if (!carries && node.selectable && acceptedCount(roots) <= 1) return;
+    if (carries == !refusedCategories.contains(root.key)) {
+      categoryExceptions.remove(node.key);
+    } else {
+      categoryExceptions[node.key] = carries;
+    }
+    notifyListeners();
+  }
+
   /// Drops refused keys the active catalogue no longer offers, so a retired
   /// category cannot trip the server's root check on save. Only a successful,
   /// non-empty catalogue is passed here: a failed read never clears a saved
-  /// refusal.
-  void syncActiveCategories(Iterable<String> activeRootKeys) {
+  /// refusal. When the listener also passes the active child keys, retired
+  /// child exceptions are dropped too.
+  void syncActiveCategories(
+    Iterable<String> activeRootKeys, {
+    Iterable<String>? activeChildKeys,
+  }) {
     final active = activeRootKeys.toSet();
     if (active.isEmpty) return;
+    final children = activeChildKeys?.toSet();
     final before = refusedCategories.length;
+    final beforeExceptions = categoryExceptions.length;
     refusedCategories.removeWhere((key) => !active.contains(key));
-    if (refusedCategories.length != before) notifyListeners();
+    if (children != null) {
+      categoryExceptions.removeWhere((key, _) => !children.contains(key));
+    }
+    if (refusedCategories.length != before ||
+        categoryExceptions.length != beforeExceptions) {
+      notifyListeners();
+    }
   }
 
   void setAcceptsFragile(bool value) {

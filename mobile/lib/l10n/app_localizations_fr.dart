@@ -5140,7 +5140,7 @@ class LFr extends L {
 
   @override
   String get routeCarryHelp =>
-      'Désactivez ce que vous refusez. Les expéditeurs ne vous trouvent que pour les colis que vous acceptez.';
+      'Désactivez ce que vous refusez. Développez un groupe pour choisir ses articles. Les expéditeurs ne vous trouvent que pour les colis que vous acceptez.';
 
   @override
   String get routeCarryFragile => 'Objets fragiles';
@@ -5148,6 +5148,11 @@ class LFr extends L {
   @override
   String get routeCarryLastOne =>
       'Au moins un type d\'objet doit rester activé.';
+
+  @override
+  String routeCarryAcceptedCount(int accepted, int total) {
+    return '$accepted sur $total acceptés';
+  }
 
   @override
   String get routeMaxParcelLabel => 'Colis le plus grand que j\'accepte';
@@ -5349,6 +5354,11 @@ class LFr extends L {
   @override
   String journeyCarryRefuses(String items) {
     return 'Refuse : $items';
+  }
+
+  @override
+  String journeyCarryAcceptedExceptions(String items) {
+    return 'Exceptions acceptées : $items';
   }
 
   @override

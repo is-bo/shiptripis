@@ -5076,13 +5076,18 @@ class LEn extends L {
 
   @override
   String get routeCarryHelp =>
-      'Switch off anything you won\'t take. Senders only find you for parcels you accept.';
+      'Switch off anything you won\'t take. Expand a group to pick items. Senders only find you for parcels you accept.';
 
   @override
   String get routeCarryFragile => 'Fragile items';
 
   @override
   String get routeCarryLastOne => 'At least one kind of item has to stay on.';
+
+  @override
+  String routeCarryAcceptedCount(int accepted, int total) {
+    return '$accepted of $total accepted';
+  }
 
   @override
   String get routeMaxParcelLabel => 'Biggest parcel I accept';
@@ -5282,6 +5287,11 @@ class LEn extends L {
   @override
   String journeyCarryRefuses(String items) {
     return 'Won\'t take: $items';
+  }
+
+  @override
+  String journeyCarryAcceptedExceptions(String items) {
+    return 'Accepted exceptions: $items';
   }
 
   @override

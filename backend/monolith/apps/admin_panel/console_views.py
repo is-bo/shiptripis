@@ -109,7 +109,7 @@ from apps.locations.models import (
 from apps.notifications.delivery_policy import email_transport_configured
 from apps.notifications.models import OutboundMessage
 from apps.parcels import tracking
-from apps.parcels.models import DeliveryRequest, ParcelRequest
+from apps.parcels.models import DeliveryRequest, ParcelCategory, ParcelRequest
 from apps.routing.providers import route_provider_status
 from apps.trips.models import Journey, JourneyLeg, JourneyLegProof
 from apps.trips.proofs import STATE_MISSING as PROOF_STATE_MISSING
@@ -1724,6 +1724,10 @@ def _console_stops(journey, legs) -> list[dict]:
 
 def _traveler_accepts(journey, legs) -> dict:
     categories = list(journey.refused_categories or [])
+    exceptions = dict(journey.category_exceptions or {})
+    labels = dict(
+        ParcelCategory.objects.filter(key__in=exceptions).values_list("key", "label_en")
+    )
     nodes = [legs[0].origin_place, *(leg.destination_place for leg in legs)] if legs else []
 
     def route_label(entry) -> str:
@@ -1743,6 +1747,10 @@ def _traveler_accepts(journey, legs) -> dict:
             if category in ParcelRequest.ItemType.values
             else category
             for category in categories
+        ),
+        "exceptions": ", ".join(
+            f"{labels.get(key) or key}: {'accepted' if accepted else 'declined'}"
+            for key, accepted in sorted(exceptions.items())
         ),
         "fragile": journey.accepts_fragile,
         "biggest_size": (

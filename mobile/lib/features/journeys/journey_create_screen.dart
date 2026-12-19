@@ -91,6 +91,7 @@ class _JourneyCreateScreenState extends ConsumerState<JourneyCreateScreen> {
             stops: _draft.toStopDrafts(),
             excludedRoutes: _draft.excludedRoutesWire,
             refusedCategories: _draft.refusedCategoryWire,
+            categoryExceptions: _draft.categoryExceptions,
             acceptsFragile: _draft.acceptsFragile,
             maxParcelSize: _draft.maxParcelSize,
             notes: _notes.text.trim(),

@@ -114,6 +114,7 @@ class _JourneyEditScreenState extends ConsumerState<JourneyEditScreen> {
             stops: draft.toStopDrafts(),
             excludedRoutes: draft.excludedRoutesWire,
             refusedCategories: draft.refusedCategoryWire,
+            categoryExceptions: draft.categoryExceptions,
             acceptsFragile: draft.acceptsFragile,
             maxParcelSize: draft.maxParcelSize,
             notes: _notes.text.trim(),

@@ -65,7 +65,9 @@ class JourneyAnchors {
 /// The step that owns a server refusal, so a save says where the problem is
 /// instead of leaving the traveller on the last question.
 JourneyFormStep journeyFailureStep(String code) => switch (code) {
-  'journey_routes_invalid' => JourneyFormStep.carry,
+  'journey_routes_invalid' ||
+  'refused_categories' ||
+  'category_exceptions' => JourneyFormStep.carry,
   'journey_stop_invalid' => JourneyFormStep.pickup,
   'journey_stops_invalid' => JourneyFormStep.route,
   'journey_legs_disconnected' => JourneyFormStep.route,
@@ -153,6 +155,7 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
     'stops',
     'excluded_routes',
     'refused_categories',
+    'category_exceptions',
     'accepts_fragile',
     'max_parcel_size',
     'notes',
@@ -170,12 +173,18 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
       (_, next) => widget.draft.setSeaCrossings(next.value),
       fireImmediately: true,
     );
-    // The active catalogue decides which saved refusals still exist; a
-    // loading, failed or empty read never prunes them.
+    // The active catalogue decides which saved refusals and child exceptions
+    // still exist; a loading, failed or empty read never prunes them.
     ref.listenManual(parcelCategoriesProvider(null), (_, next) {
       final roots = next.value;
       if (roots == null || roots.isEmpty) return;
-      widget.draft.syncActiveCategories(roots.map((root) => root.key));
+      widget.draft.syncActiveCategories(
+        roots.map((root) => root.key),
+        activeChildKeys: [
+          for (final root in roots)
+            for (final child in root.children) child.key,
+        ],
+      );
     }, fireImmediately: true);
   }
 
@@ -270,7 +279,20 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
     try {
       final refusal = await widget.onSave();
       if (!mounted || refusal == null) return;
-      final owner = journeyFailureStep(refusal.code.raw);
+      final categoryRefused =
+          refusal.fieldErrors.containsKey('refused_categories') ||
+          refusal.fieldErrors.containsKey('category_exceptions') ||
+          refusal.code.raw == 'refused_categories' ||
+          refusal.code.raw == 'category_exceptions';
+      if (categoryRefused) {
+        // The cached catalogue may be stale; fetching it again prunes retired
+        // keys and exposes a draft left with nothing accepted.
+        ref.invalidate(parcelCategoriesProvider(null));
+      }
+      var owner = journeyFailureStep(refusal.code.raw);
+      if (owner == JourneyFormStep.review && categoryRefused) {
+        owner = JourneyFormStep.carry;
+      }
       setState(() {
         _revealed.add(owner);
         _bouncedBySubmit = owner != _step;
@@ -287,12 +309,22 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
   // -------------------------------------------------------------------------
 
   bool _stepIsValid(JourneyFormStep step) {
+    if (step == JourneyFormStep.carry && _noCategoryAccepted()) return false;
     return widget.draft.stepIsValid(
       step,
       routeCopyOf(context),
       now: widget.now?.call(),
       validateFutureDepartures: widget.validateFutureDepartures,
     );
+  }
+
+  /// True when the active catalogue is known and non-empty yet the draft
+  /// accepts none of it — reachable after a catalogue refresh or an edit. A
+  /// loading, failed or offline read leaves the question to the server.
+  bool _noCategoryAccepted() {
+    final roots = ref.read(parcelCategoriesProvider(null)).value;
+    if (roots == null || roots.isEmpty) return false;
+    return widget.draft.acceptedCount(roots) == 0;
   }
 
   /// The highest step whose earlier steps are all valid: the edit screen's
@@ -383,7 +415,7 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
           add('stop-$i-window', draft.stopIssuesFor(i, copy).window);
         }
       case JourneyFormStep.carry:
-        break;
+        if (_noCategoryAccepted()) add('carry', l.routeCarryLastOne);
       case JourneyFormStep.review:
         break;
     }
@@ -447,6 +479,8 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
   @override
   Widget build(BuildContext context) {
     final l = _l;
+    // Recompute step validity when the catalogue arrives or refreshes.
+    ref.watch(parcelCategoriesProvider(null));
     final titles = [for (final step in JourneyFormStep.values) _title(l, step)];
     final unclaimed = widget.fieldErrors.unclaimed(_claimedFields);
     final stepValid = _stepIsValid(_step);

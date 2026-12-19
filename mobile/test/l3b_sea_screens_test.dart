@@ -585,6 +585,56 @@ void main() {
       // Let the rebuilt step finish laying out.
       await tester.pumpAndSettle();
     });
+
+    for (final locale in const ['en', 'ar']) {
+      testWidgets(
+        'declining Perfumes inside Beauty & care saves a partial exception in $locale',
+        (tester) async {
+          final (backend, draft) = await _pumpCreate(
+            tester,
+            crossings: FakeResponse(200, _crossings()),
+            locale: Locale(locale),
+          );
+          final l = _l(tester);
+          final beauty = locale == 'ar' ? 'الجمال والعناية' : 'Beauty & care';
+          final perfumes = locale == 'ar' ? 'عطور' : 'Perfumes';
+          draft.setSegmentMode(1, LegMode.sea);
+          await tester.pumpAndSettle();
+
+          await journeyWalkTo(tester, l, 3);
+          final expand = find.byTooltip('${l.a11yExpandSection} · $beauty');
+          await _scrollTo(tester, expand);
+          await tester.tap(expand);
+          await tester.pumpAndSettle();
+
+          await _scrollTo(tester, find.text(perfumes));
+          await tester.tap(find.text(perfumes));
+          await tester.pumpAndSettle();
+
+          expect(draft.categoryExceptions, {'perfumes': false});
+          expect(draft.refusedCategories, isEmpty);
+          final partial = find.text(l.routeCarryAcceptedCount(2, 3));
+          await _scrollTo(tester, partial);
+          expect(partial, findsOneWidget);
+
+          await journeyWalkTo(tester, l, 6);
+          final summary = find.text(l.journeyCarryRefuses(perfumes));
+          await _scrollTo(tester, summary);
+          expect(summary, findsOneWidget);
+          expect(find.text(l.journeyCarryRefuses(beauty)), findsNothing);
+
+          backend.handle(
+            'POST',
+            '/api/journeys',
+            (_) => FakeResponse(201, _journey()),
+          );
+          await journeySubmit(tester, l.journeySaveDraft);
+          final sent = backend.lastTo('POST', '/api/journeys')!.body;
+          expect(sent['category_exceptions'], {'perfumes': false});
+          expect(sent['refused_categories'], isEmpty);
+        },
+      );
+    }
   });
 
   // -------------------------------------------------------------------------
