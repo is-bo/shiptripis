@@ -15,13 +15,14 @@ library;
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:file_selector/file_selector.dart' show XFile;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/api/api_client.dart';
 import '../core/api/api_exception.dart';
 import '../core/api/error_codes.dart';
 import '../core/env/app_config.dart';
-import '../core/media/photo_prepare.dart' show extensionFor;
+import '../core/media/photo_prepare.dart' show extensionFor, sniffImageType;
 import '../core/money/money.dart';
 import '../core/session/session.dart';
 import '../domain/boost.dart';
@@ -41,6 +42,7 @@ import '../domain/kyc.dart';
 import '../domain/notification.dart';
 import '../domain/offer.dart';
 import '../domain/payment.dart';
+import '../domain/parcel_catalogue.dart';
 import '../domain/payout.dart';
 import '../domain/pricing.dart';
 import '../domain/problems.dart';
@@ -536,10 +538,8 @@ class DeliveryRequestDraft {
     required this.readyWindowStart,
     required this.readyWindowEnd,
     required this.deadlineAt,
-    this.actualWeightKg,
-    required this.declaredValueEurCents,
+    required this.products,
     required this.title,
-    required this.category,
     required this.acknowledgements,
     required this.itemPhotoMediaId,
     this.lengthCm,
@@ -556,23 +556,18 @@ class DeliveryRequestDraft {
   final DateTime readyWindowEnd;
   final DateTime deadlineAt;
 
-  /// Null for a category the server weighs itself (documents): omitted from
-  /// the body rather than sent as zero, which the server refuses
-  /// (`documents_have_no_weight`).
-  final double? actualWeightKg;
+  /// The product lines, 1 to 20. The server sums their weights and values
+  /// once and freezes each line's labels; parcel totals are never sent.
+  final List<ParcelProduct> products;
 
   /// All three together or none — the server refuses a partial set, because a
-  /// volume needs three sides. The screen sends them only for the categories
-  /// that ask for a size, and the server requires them for a box and for
-  /// electronics.
+  /// volume needs three sides. Required for an electronics line and refused
+  /// for a documents-only parcel.
   final double? lengthCm;
   final double? widthCm;
   final double? heightCm;
 
-  final int declaredValueEurCents;
-
   final String title;
-  final ItemCategory category;
   final String handlingNotes;
   final bool fragile;
   final int? targetTravelerId;
@@ -590,14 +585,15 @@ class DeliveryRequestDraft {
     'ready_window_start': readyWindowStart.toUtc().toIso8601String(),
     'ready_window_end': readyWindowEnd.toUtc().toIso8601String(),
     'deadline_at': deadlineAt.toUtc().toIso8601String(),
-    if (actualWeightKg != null)
-      'actual_weight_kg': actualWeightKg!.toStringAsFixed(2),
+    // The create body carries each envelope line's staged proof id; the
+    // quote below calls the default toJson() and never sends it.
+    'products': products
+        .map((p) => p.toJson(includeProof: true))
+        .toList(growable: false),
     if (lengthCm != null) 'length_cm': lengthCm!.toStringAsFixed(2),
     if (widthCm != null) 'width_cm': widthCm!.toStringAsFixed(2),
     if (heightCm != null) 'height_cm': heightCm!.toStringAsFixed(2),
-    'declared_value_eur_cents': declaredValueEurCents,
     'title': title,
-    'category': itemCategoryWire(category),
     'handling_notes': handlingNotes,
     'fragile': fragile,
     'item_photo_media_id': itemPhotoMediaId,
@@ -649,12 +645,29 @@ class RequestRepository {
         await _api.getObject('/api/parcels/$id', cancelToken: cancelToken),
       );
 
+  /// The public parcel category tree, optionally filtered to the destination
+  /// country of an active delivery place.
+  ///
+  /// Public: a guest's client reads it with no bearer, like a member's.
+  Future<List<ParcelCategory>> categories({
+    int? deliveryPlaceId,
+    CancelToken? cancelToken,
+  }) async {
+    final body = await _api.getObject(
+      '/api/parcels/categories',
+      query: {'delivery_place_id': ?deliveryPlaceId},
+      cancelToken: cancelToken,
+    );
+    return readObjectList(
+      body['categories'],
+    ).map(ParcelCategory.fromJson).toList(growable: false);
+  }
+
   /// Prices a draft parcel's fixed posting price.
   Future<PostingPrice> quotePricingDraft({
     required int pickupPlaceId,
     required int deliveryPlaceId,
-    double? actualWeightKg,
-    String? category,
+    required List<ParcelProduct> products,
     double? lengthCm,
     double? widthCm,
     double? heightCm,
@@ -667,9 +680,7 @@ class RequestRepository {
       body: {
         'pickup_place_id': pickupPlaceId,
         'delivery_place_id': deliveryPlaceId,
-        if (actualWeightKg != null)
-          'actual_weight_kg': actualWeightKg.toStringAsFixed(2),
-        'category': ?category,
+        'products': products.map((p) => p.toJson()).toList(growable: false),
         if (lengthCm != null) 'length_cm': lengthCm.toStringAsFixed(2),
         if (widthCm != null) 'width_cm': widthCm.toStringAsFixed(2),
         if (heightCm != null) 'height_cm': heightCm.toStringAsFixed(2),
@@ -758,6 +769,75 @@ class RequestRepository {
     ),
   );
 
+  /// The largest product proof the server accepts (10 MiB).
+  static const _maxProductProofBytes = 10 * 1024 * 1024;
+
+  /// Stages the proof file for one envelope product *before* the request
+  /// exists, and returns only its id for [ParcelProduct.proofId].
+  ///
+  /// The server accepts JPEG, PNG and PDF up to 10 MiB. The type is sniffed
+  /// from the bytes and the upload is declared by that, never by the file
+  /// name; nothing about the file or its storage is logged or returned.
+  Future<int> stageProductProof({
+    required XFile file,
+    CancelToken? cancelToken,
+  }) async {
+    if (await file.length() > _maxProductProofBytes) {
+      throw ApiException(
+        kind: ApiFailureKind.validation,
+        code: ApiErrorCode.proofFileTooLarge,
+      );
+    }
+    final bytes = await file.readAsBytes();
+    final mediaType = _productProofMediaType(bytes);
+    if (mediaType == null) {
+      throw ApiException(
+        kind: ApiFailureKind.validation,
+        code: ApiErrorCode.proofMediaTypeUnsupported,
+      );
+    }
+    final body = await _api.upload(
+      '/api/parcels/proofs',
+      form: FormData.fromMap({
+        'file': MultipartFile.fromBytes(
+          bytes,
+          filename: _productProofName(mediaType),
+          contentType: DioMediaType.parse(mediaType),
+        ),
+      }),
+      cancelToken: cancelToken,
+    );
+    final id = readInt(body['id']) ?? readInt(body['proof_id']);
+    if (id == null || id <= 0) {
+      throw ApiException(
+        kind: ApiFailureKind.malformed,
+        code: ApiErrorCode.unknown,
+        serverDetail: 'POST /api/parcels/proofs returned no valid id.',
+      );
+    }
+    return id;
+  }
+
+  static String? _productProofMediaType(List<int> bytes) {
+    final image = sniffImageType(bytes);
+    if (image == 'image/jpeg' || image == 'image/png') return image;
+    const pdf = [0x25, 0x50, 0x44, 0x46, 0x2D]; // %PDF-
+    if (bytes.length >= pdf.length) {
+      var matches = true;
+      for (var i = 0; i < pdf.length && matches; i++) {
+        matches = bytes[i] == pdf[i];
+      }
+      if (matches) return 'application/pdf';
+    }
+    return null;
+  }
+
+  static String _productProofName(String mediaType) => switch (mediaType) {
+    'image/png' => 'proof.png',
+    'application/pdf' => 'proof.pdf',
+    _ => 'proof.jpg',
+  };
+
   /// A short-lived signed URL for one parcel photo.
   ///
   /// The bucket is private and its object keys never leave the server, so
@@ -783,6 +863,7 @@ class RequestRepository {
 
   static String _statusWire(RequestStatus status) => switch (status) {
     RequestStatus.awaitingDeposit => 'awaiting_deposit',
+    RequestStatus.pendingApproval => 'pending_approval',
     RequestStatus.inTransit => 'in_transit',
     _ => status.name,
   };
@@ -2233,6 +2314,17 @@ final journeyRepositoryProvider = Provider<JourneyRepository>(
 final requestRepositoryProvider = Provider<RequestRepository>(
   (ref) => RequestRepository(ref.watch(apiClientProvider)),
 );
+
+/// The parcel category tree for a delivery place, or the unfiltered catalogue
+/// for null. Public, so a guest reads it the same as a signed-in member.
+final parcelCategoriesProvider = FutureProvider.autoDispose
+    .family<List<ParcelCategory>, int?>((ref, deliveryPlaceId) {
+      final cancel = CancelToken();
+      ref.onDispose(cancel.cancel);
+      return ref
+          .watch(requestRepositoryProvider)
+          .categories(deliveryPlaceId: deliveryPlaceId, cancelToken: cancel);
+    });
 
 final matchingRepositoryProvider = Provider<MatchingRepository>(
   (ref) => MatchingRepository(ref.watch(apiClientProvider)),

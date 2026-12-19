@@ -68,7 +68,12 @@ void main() {
       final card = RequestCard.fromJson(
         requestCardFixture(5, photo: photoFixture()),
       );
-      await pumpApp(tester, RequestListingCard(card: card, onTap: () {}));
+      await pumpApp(
+        tester,
+        RequestListingCard(card: card, onTap: () {}),
+        container: containerFor(discoveryBackend()),
+      );
+      await tester.pumpAndSettle();
       await settlePhotos(tester);
 
       expect(_pictures, findsOneWidget);
@@ -79,7 +84,12 @@ void main() {
       tester,
     ) async {
       final card = RequestCard.fromJson(requestCardFixture(5));
-      await pumpApp(tester, RequestListingCard(card: card, onTap: () {}));
+      await pumpApp(
+        tester,
+        RequestListingCard(card: card, onTap: () {}),
+        container: containerFor(discoveryBackend()),
+      );
+      await tester.pumpAndSettle();
 
       expect(_images, findsNothing);
       expect(find.text('From Yacine'), findsOneWidget);

@@ -20,16 +20,20 @@ import 'package:shiptrip/design/components/forms.dart';
 import 'package:shiptrip/design/components/money.dart';
 import 'package:shiptrip/domain/canonical_place.dart';
 import 'package:shiptrip/domain/delivery_request.dart';
+import 'package:shiptrip/domain/parcel_catalogue.dart';
 import 'package:shiptrip/features/requests/boost_screen.dart';
+import 'package:shiptrip/features/requests/product_editor.dart';
 import 'package:shiptrip/features/requests/request_create_screen.dart';
 import 'package:shiptrip/features/requests/request_detail_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/parcel_catalogue_fixture.dart';
 
 const _quotePath = '/api/parcels/pricing-quote';
 const _createPath = '/api/parcels/delivery/v1';
+const _categoriesPath = '/api/parcels/categories';
 
 // ---------------------------------------------------------------------------
 // Fixtures — server answers, written out literally.
@@ -51,9 +55,17 @@ Map<String, dynamic> _quote({String actual = '2.00'}) => {
   'chargeable_weight_kg': actual,
 };
 
-FakeBackend _backend() =>
-    FakeBackend()
-      ..handle('POST', _quotePath, (_) async => FakeResponse(200, _quote()));
+FakeBackend _backend({Map<String, dynamic>? quote}) => FakeBackend()
+  ..handle(
+    'GET',
+    _categoriesPath,
+    (_) async => FakeResponse(200, testParcelCategories),
+  )
+  ..handle(
+    'POST',
+    _quotePath,
+    (_) async => FakeResponse(200, quote ?? _quote()),
+  );
 
 CanonicalPlace _place(int id, String name, String country) =>
     CanonicalPlace.fromJson({
@@ -72,7 +84,15 @@ RequestCreatePricingSeed _seed() {
   return RequestCreatePricingSeed(
     pickup: _place(101, 'Paris', 'FR'),
     delivery: _place(202, 'Algiers', 'DZ'),
-    weightKg: '2.50',
+    products: const [
+      ProductDraft(
+        category: 'clothing',
+        subcategory: 'clothes',
+        quantity: '1',
+        weight: '2.50',
+        value: '60.00',
+      ),
+    ],
     readyStart: start,
     readyEnd: start.add(const Duration(hours: 2)),
     deadline: start.add(const Duration(days: 2)),
@@ -338,13 +358,11 @@ RequestCreatePricingSeed _postableSeed() {
   return RequestCreatePricingSeed(
     pickup: base.pickup,
     delivery: base.delivery,
-    weightKg: base.weightKg,
+    products: const [ProductDraft(category: 'documents')],
     readyStart: base.readyStart,
     readyEnd: base.readyEnd,
     deadline: base.deadline,
     title: 'Wedding photos album',
-    category: ItemCategory.documents,
-    declaredValue: '60.00',
     itemPhotoMediaId: 9001,
   );
 }
@@ -451,10 +469,16 @@ void main() {
         readyWindowStart: DateTime.utc(2026, 10, 1, 9),
         readyWindowEnd: DateTime.utc(2026, 10, 1, 11),
         deadlineAt: DateTime.utc(2026, 10, 3, 9),
-        actualWeightKg: 2.5,
-        declaredValueEurCents: 6000,
+        products: const [
+          ParcelProduct(
+            category: 'clothing',
+            subcategory: 'clothes',
+            quantity: 1,
+            totalWeightKg: 2.5,
+            totalValueEurCents: 6000,
+          ),
+        ],
         title: 'Album',
-        category: ItemCategory.documents,
         handlingNotes: '',
         fragile: false,
         itemPhotoMediaId: 9001,
@@ -466,10 +490,22 @@ void main() {
           customsResponsibilitiesUnderstood: true,
         ),
       ).toJson();
+      expect(body['products'], [
+        {
+          'category': 'clothing',
+          'subcategory': 'clothes',
+          'quantity': 1,
+          'total_weight_kg': '2.50',
+          'total_value_eur_cents': 6000,
+        },
+      ]);
       for (final removed in [
         'boost_eur_cents',
         'sender_proposed_reward_eur_cents',
         'posting_deposit_eur_cents',
+        'actual_weight_kg',
+        'declared_value_eur_cents',
+        'category',
       ]) {
         expect(body.containsKey(removed), isFalse, reason: removed);
       }
@@ -576,17 +612,14 @@ void main() {
     testWidgets('a quote priced by size says so under the price', (
       tester,
     ) async {
-      final backend = FakeBackend()
-        ..handle(
-          'POST',
-          _quotePath,
-          (_) async => FakeResponse(200, {
-            ..._quote(),
-            'actual_weight_kg': '2.00',
-            'volumetric_weight_kg': '5.000',
-            'chargeable_weight_kg': '5.000',
-          }),
-        );
+      final backend = _backend(
+        quote: {
+          ..._quote(),
+          'actual_weight_kg': '2.00',
+          'volumetric_weight_kg': '5.000',
+          'chargeable_weight_kg': '5.000',
+        },
+      );
       final l = await _pumpCreate(tester, backend);
 
       await _scrollTo(tester, find.text(l.sizePricingWhy));
@@ -616,7 +649,15 @@ void main() {
             .quotePricingDraft(
               pickupPlaceId: 101,
               deliveryPlaceId: 202,
-              actualWeightKg: 2.5,
+              products: const [
+                ParcelProduct(
+                  category: 'clothing',
+                  subcategory: 'clothes',
+                  quantity: 1,
+                  totalWeightKg: 2.5,
+                  totalValueEurCents: 6000,
+                ),
+              ],
               readyWindowEnd: readyEnd,
               deadlineAt: deadline,
             );
@@ -626,6 +667,25 @@ void main() {
         final sent = backend.to('POST', _quotePath).single;
         expect(sent.body['ready_window_end'], '2027-01-02T09:00:00.000Z');
         expect(sent.body['deadline_at'], '2027-01-02T18:00:00.000Z');
+        // The quote carries the product lines, not the retired singleton
+        // parcel fields.
+        expect(sent.body['products'], [
+          {
+            'category': 'clothing',
+            'subcategory': 'clothes',
+            'quantity': 1,
+            'total_weight_kg': '2.50',
+            'total_value_eur_cents': 6000,
+          },
+        ]);
+        for (final retired in [
+          'category',
+          'weight_kg',
+          'actual_weight_kg',
+          'declared_value_eur_cents',
+        ]) {
+          expect(sent.body.containsKey(retired), isFalse, reason: retired);
+        }
       },
     );
   });

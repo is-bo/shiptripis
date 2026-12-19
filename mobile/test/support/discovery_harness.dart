@@ -23,6 +23,12 @@ FakeBackend discoveryBackend() => FakeBackend()
   ..on('GET', '/api/matches', FakeResponse(200, <Object>[]))
   ..on('GET', '/api/journeys', FakeResponse(200, <Object>[]))
   ..on('GET', '/api/parcels', FakeResponse(200, <Object>[]))
+  // No category chips until a test stages the catalogue.
+  ..on(
+    'GET',
+    '/api/parcels/categories',
+    const FakeResponse(200, {'categories': <Object>[]}),
+  )
   ..on(
     'GET',
     '/api/notifications/unread-count',

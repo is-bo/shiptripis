@@ -17,14 +17,18 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/format/locale_formats.dart';
 import '../../core/time/place_clock.dart';
+import '../../data/repositories.dart' show parcelCategoriesProvider;
+import '../../design/components/feedback.dart';
 import '../../design/components/forms.dart';
 import '../../design/components/place.dart';
 import '../../design/components/primitives.dart';
 import '../../design/tokens.dart';
 import '../../domain/journey.dart' show ParcelSizeLimit;
+import '../../domain/parcel_catalogue.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/formatters.dart' show formatCapacity;
 import '../requests/request_labels.dart' show itemCategoryLabel;
@@ -37,7 +41,7 @@ import 'journey_route_steps.dart'
 // Step 3: what you carry
 // ---------------------------------------------------------------------------
 
-class JourneyCarryStep extends StatelessWidget {
+class JourneyCarryStep extends ConsumerWidget {
   const JourneyCarryStep({
     required this.draft,
     required this.enabled,
@@ -48,22 +52,30 @@ class JourneyCarryStep extends StatelessWidget {
   final bool enabled;
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: draft,
-    builder: (context, _) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // With two stops there is one pickup → drop-off route and nothing to
-        // decide.
-        if (draft.stops.length >= 3) ...[
-          _RoutesSection(draft: draft, enabled: enabled),
-          const SizedBox(height: AppSpace.lg),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final categories = ref.watch(parcelCategoriesProvider(null));
+    return ListenableBuilder(
+      listenable: draft,
+      builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // With two stops there is one pickup → drop-off route and nothing to
+          // decide.
+          if (draft.stops.length >= 3) ...[
+            _RoutesSection(draft: draft, enabled: enabled),
+            const SizedBox(height: AppSpace.lg),
+          ],
+          if (draft.stops.length >= 2)
+            _CarrySection(
+              draft: draft,
+              enabled: enabled,
+              categories: categories,
+              onRetry: () => ref.invalidate(parcelCategoriesProvider(null)),
+            ),
         ],
-        if (draft.stops.length >= 2)
-          _CarrySection(draft: draft, enabled: enabled),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 /// Which pickup → drop-off routes this trip offers.
@@ -183,44 +195,87 @@ class _RoutesSection extends StatelessWidget {
 /// What the traveller will and will not take.
 ///
 /// Everything is on by default, so the section only asks for a decision when
-/// someone wants to refuse something. The last remaining category cannot be
-/// switched off: a journey that takes nothing is not a journey.
+/// someone wants to refuse something. The parent categories come from the
+/// server's active catalogue: staff can add or retire one without a new build.
+/// The last remaining category cannot be switched off: a journey that takes
+/// nothing is not a journey.
 class _CarrySection extends StatelessWidget {
-  const _CarrySection({required this.draft, required this.enabled});
+  const _CarrySection({
+    required this.draft,
+    required this.enabled,
+    required this.categories,
+    required this.onRetry,
+  });
 
   final JourneyRouteDraft draft;
   final bool enabled;
+  final AsyncValue<List<ParcelCategory>> categories;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
+    final locale = Localizations.localeOf(context);
+    final roots = categories.value;
+    final available = [
+      for (final root in roots ?? const <ParcelCategory>[]) root.key,
+    ];
+    final refused = draft.refusedCategories;
     final last =
-        draft.refusedCategories.length >= carryableCategories.length - 1;
+        available.isNotEmpty &&
+        available.where((key) => !refused.contains(key)).length <= 1;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SectionHeader(title: l.routeCarryTitle, subtitle: l.routeCarryHelp),
-        for (final category in carryableCategories)
-          AppCheckTile(
-            value: !draft.refusedCategories.contains(category),
-            title: itemCategoryLabel(l, category),
-            // The one category left on cannot be turned off.
-            onChanged:
-                !enabled ||
-                    (last && !draft.refusedCategories.contains(category))
-                ? (_) {}
-                : (value) => draft.setCarries(category, carries: value),
-          ),
+        if (roots != null && roots.isNotEmpty) ...[
+          if (categories.hasError) ...[
+            InlineFailure(error: categories.error, onRetry: onRetry),
+            const SizedBox(height: AppSpace.md),
+          ],
+          for (final root in roots)
+            AppCheckTile(
+              value: !refused.contains(root.key),
+              title: root.localizedLabel(locale),
+              // The one category left on cannot be turned off.
+              onChanged: !enabled || (last && !refused.contains(root.key))
+                  ? null
+                  : (value) => draft.setCarries(
+                      root.key,
+                      carries: value,
+                      available: available,
+                    ),
+            ),
+        ] else ...[
+          _CategoriesUnavailable(categories: categories, onRetry: onRetry),
+          // A saved refusal is never hidden, even while the catalogue is
+          // missing: it stays in the draft and will still be sent.
+          if (refused.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.sm),
+            Text(
+              l.journeyCarryRefuses(
+                refusedCategoryLabels(
+                  refusedKeys: refused,
+                  roots: roots,
+                  locale: locale,
+                  legacyLabel: (category) => itemCategoryLabel(l, category),
+                ).join(', '),
+              ),
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ],
+        ],
         AppCheckTile(
           value: draft.acceptsFragile,
           title: l.routeCarryFragile,
-          onChanged: enabled ? draft.setAcceptsFragile : (_) {},
+          onChanged: enabled ? draft.setAcceptsFragile : null,
         ),
         const SizedBox(height: AppSpace.md),
         AppSegmentedChoice<ParcelSizeLimit>(
           label: l.routeMaxParcelLabel,
           selected: draft.maxParcelSize,
-          onSelect: enabled ? draft.setMaxParcelSize : (_) {},
+          enabled: enabled,
+          onSelect: draft.setMaxParcelSize,
           options: [
             AppChoice(value: ParcelSizeLimit.small, label: l.requestSizeSmall),
             AppChoice(
@@ -247,6 +302,46 @@ class _CarrySection extends StatelessWidget {
           ),
       ],
     );
+  }
+}
+
+/// The loading, failed and empty states of the parent-category read. None of
+/// them blocks the rest of "what I carry" or clears a saved refusal.
+class _CategoriesUnavailable extends StatelessWidget {
+  const _CategoriesUnavailable({
+    required this.categories,
+    required this.onRetry,
+  });
+
+  final AsyncValue<List<ParcelCategory>> categories;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    if (categories.hasError) {
+      final copy = describeFailure(context, categories.error);
+      return InfoNotice(
+        title: copy.title,
+        message: copy.body,
+        tone: copy.tone,
+        icon: copy.icon,
+        actionLabel: l.actionRetry,
+        onAction: onRetry,
+      );
+    }
+    if (categories.hasValue) {
+      // A successful but empty catalogue has nothing to switch on or off.
+      return AppEmptyState(
+        title: l.stateUnexpectedTitle,
+        body: l.stateUnexpectedBody,
+        icon: Icons.error_outline_rounded,
+        actionLabel: l.actionRetry,
+        onAction: onRetry,
+        compact: true,
+      );
+    }
+    return const SkeletonCardList(count: 2);
   }
 }
 
@@ -829,7 +924,7 @@ String _windowSentence(
 // Step 6: review
 // ---------------------------------------------------------------------------
 
-class JourneyReviewStep extends StatelessWidget {
+class JourneyReviewStep extends ConsumerWidget {
   const JourneyReviewStep({
     required this.draft,
     required this.notes,
@@ -848,11 +943,13 @@ class JourneyReviewStep extends StatelessWidget {
   final JourneyAnchors anchors;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
     final text = Theme.of(context).textTheme;
     final c = context.colors;
     final locale = Localizations.localeOf(context);
+    final categories = ref.watch(parcelCategoriesProvider(null));
+    final roots = categories.value;
 
     String end(int i, {required bool arrival}) {
       final stop = arrival ? draft.stops[i + 1] : draft.stops[i];
@@ -863,11 +960,12 @@ class JourneyReviewStep extends StatelessWidget {
     return ListenableBuilder(
       listenable: draft,
       builder: (context, _) {
-        final refused = [
-          for (final category in carryableCategories)
-            if (draft.refusedCategories.contains(category))
-              itemCategoryLabel(l, category),
-        ];
+        final refused = refusedCategoryLabels(
+          refusedKeys: draft.refusedCategories,
+          roots: roots,
+          locale: locale,
+          legacyLabel: (category) => itemCategoryLabel(l, category),
+        );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -914,6 +1012,15 @@ class JourneyReviewStep extends StatelessWidget {
                   : l.journeyCarryRefuses(refused.join(', ')),
               style: text.bodyMedium,
             ),
+            if (refused.isNotEmpty &&
+                categories.hasError &&
+                !categories.hasValue) ...[
+              const SizedBox(height: AppSpace.sm),
+              InlineFailure(
+                error: categories.error,
+                onRetry: () => ref.invalidate(parcelCategoriesProvider(null)),
+              ),
+            ],
             if (!draft.acceptsFragile)
               Text(l.journeyCarryNoFragile, style: text.bodyMedium),
             if (draft.maxParcelSize != ParcelSizeLimit.any)

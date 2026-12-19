@@ -57,6 +57,7 @@ enum PickPurpose {
   identityDocument,
   ticketProof,
   itemPhoto,
+  productProof,
   payoutCheque,
   disputeEvidence,
   problemPhoto,

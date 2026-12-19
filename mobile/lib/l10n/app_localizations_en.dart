@@ -2727,6 +2727,13 @@ class LEn extends L {
       'This payment was closed or refunded, so no new checkout can be opened.';
 
   @override
+  String get paymentProofRequiredTitle => 'Proof is now required';
+
+  @override
+  String get paymentProofRequiredBody =>
+      'The proof needed for this parcel changed after you posted it. Cancel this unpaid parcel and post it again with the required proof.';
+
+  @override
   String get requestReadyUntil => 'Available for pickup until';
 
   @override
@@ -2792,7 +2799,7 @@ class LEn extends L {
   String get requestDraftKept => 'We kept what you entered last time.';
 
   @override
-  String get requestPostAction => 'Post this request';
+  String get requestPostAction => 'Continue';
 
   @override
   String get requestDetailTitle => 'Your request';
@@ -8282,4 +8289,140 @@ class LEn extends L {
   @override
   String get disputeExistingBody =>
       'You already have a dispute on this delivery.';
+
+  @override
+  String get parcelProducts => 'Products';
+
+  @override
+  String get parcelQuantity => 'Quantity';
+
+  @override
+  String get parcelLineWeight => 'Total weight';
+
+  @override
+  String get parcelLineValue => 'Total value';
+
+  @override
+  String get parcelLineTotalsHelp =>
+      'Weight and value cover all units in this line.';
+
+  @override
+  String get parcelChooseCategory => 'Choose a category';
+
+  @override
+  String get parcelChooseSubcategory => 'Choose a type';
+
+  @override
+  String get parcelAddProduct => 'Add a product';
+
+  @override
+  String get parcelRemoveProduct => 'Remove product';
+
+  @override
+  String get parcelChangeProduct => 'Change product';
+
+  @override
+  String get parcelCategoryUnavailable =>
+      'This category is no longer available. Choose another.';
+
+  @override
+  String get parcelMedicineWarning =>
+      'Medicine: check the original packaging, prescription and destination restrictions.';
+
+  @override
+  String get parcelPerfumesWarning =>
+      'Perfumes are flammable liquids. Check the carrier\'s restrictions.';
+
+  @override
+  String get parcelApprovalNotice =>
+      'Wassla reviews this parcel after payment and before it is published. If it is rejected, you get a full refund.';
+
+  @override
+  String get parcelApprovalPostPaymentBody =>
+      'Wassla checks this parcel before publishing it. If it is declined, you get a full refund.';
+
+  @override
+  String get parcelAwaitingApproval => 'Awaiting approval';
+
+  @override
+  String get parcelRejected => 'Rejected';
+
+  @override
+  String get parcelRejectedTitle => 'This parcel was declined';
+
+  @override
+  String get parcelRejectedBody =>
+      'Wassla couldn\'t approve it, so it wasn\'t published and travelers can\'t see it.';
+
+  @override
+  String get parcelRefundPending => 'Refund pending';
+
+  @override
+  String get parcelRefunded => 'Refunded';
+
+  @override
+  String get parcelQuantityRange =>
+      'Enter a whole number from 1 to 2,147,483,647';
+
+  @override
+  String get parcelLineValueRange => 'Enter an amount up to €1,000,000';
+
+  @override
+  String get parcelTotalWeightExceeded =>
+      'The total weight of all products cannot exceed 100 kg.';
+
+  @override
+  String get parcelTotalValueExceeded =>
+      'The total value of all products cannot exceed €1,000,000.';
+
+  @override
+  String get parcelEnvelopeOnce =>
+      'Only one envelope can be declared per parcel.';
+
+  @override
+  String parcelEnvelopeWeight(String weight) {
+    return 'Envelope weight: $weight';
+  }
+
+  @override
+  String get parcelProofRequired =>
+      'Upload the required proof for this product.';
+
+  @override
+  String get parcelOptionalType => 'Optional: choose a type';
+
+  @override
+  String get parcelProofPrivacy => 'Visible to Wassla reviewers only';
+
+  @override
+  String get parcelProofFormatRule => 'JPEG, PNG or PDF, up to 10 MB.';
+
+  @override
+  String get parcelProofChooseFile => 'Choose file';
+
+  @override
+  String get parcelProofReplace => 'Replace';
+
+  @override
+  String get parcelProofTakePhoto => 'Take a photo';
+
+  @override
+  String get parcelProofUploading => 'Uploading your proof…';
+
+  @override
+  String get parcelProofReady => 'Proof added';
+
+  @override
+  String get parcelProofUploadFailed => 'The proof didn’t upload. Try again.';
+
+  @override
+  String get parcelProofTooLarge =>
+      'That file is over 10 MB. Choose a smaller one.';
+
+  @override
+  String get parcelProofTypeNotAllowed =>
+      'Only JPEG, PNG and PDF files are accepted.';
+
+  @override
+  String get parcelProofPickFailed => 'We couldn’t open that. Try again.';
 }

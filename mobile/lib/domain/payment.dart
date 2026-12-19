@@ -528,6 +528,7 @@ class PaymentOrder {
     this.resumeProvider,
     this.paymentOptionsReason,
     this.isReducedProjection = false,
+    this.requiresApproval = false,
   });
 
   factory PaymentOrder.fromJson(
@@ -582,6 +583,7 @@ class PaymentOrder {
             fallback: PaymentProviderId.unknown,
           ),
     isReducedProjection: isReducedProjection,
+    requiresApproval: readBool(json['requires_approval']),
   );
 
   final String publicReference;
@@ -634,6 +636,10 @@ class PaymentOrder {
   /// True for the traveller's cut-down view of a Deal's balance order: status
   /// and outstanding only, no attempts and no payer detail.
   final bool isReducedProjection;
+
+  /// True when the parcel behind this order needs staff approval before it can
+  /// be posted.
+  final bool requiresApproval;
 
   PaymentAttempt? get latestAttempt => attempts.isEmpty ? null : attempts.first;
 

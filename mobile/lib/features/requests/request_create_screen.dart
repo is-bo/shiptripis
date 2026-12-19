@@ -57,6 +57,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart' show CancelToken;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -70,6 +71,7 @@ import '../../core/media/pick_guard.dart';
 import '../../core/media/pick_blocked_message.dart';
 import '../../core/api/error_codes.dart';
 import '../../core/format/locale_formats.dart';
+import '../../core/money/money.dart';
 import '../../core/session/session.dart';
 import '../../core/session/token_store.dart' show randomUuid;
 import '../../core/time/clock.dart';
@@ -89,12 +91,14 @@ import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/delivery_request.dart';
 import '../../domain/canonical_place.dart';
+import '../../domain/parcel_catalogue.dart';
 import '../../domain/pricing.dart';
 import '../../domain/public_discovery.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/formatters.dart';
 import '../common/size_pricing_note.dart';
 import '../auth/email_gate.dart';
+import 'product_editor.dart';
 import 'request_draft_store.dart';
 import 'request_labels.dart';
 import 'request_quick_times.dart';
@@ -112,12 +116,6 @@ String requestPricingFailureMessage(BuildContext context, ApiException error) {
   }
   return describeFailure(context, error).body;
 }
-
-/// The smallest and largest parcel the V1 contract accepts, in kilograms.
-/// Enforced here only so an obvious typo never becomes a round trip; the
-/// server remains the authority.
-const _minWeightKg = 0.01;
-const _maxWeightKg = 100.0;
 
 const _maxTitleLength = 160;
 
@@ -186,13 +184,11 @@ class RequestCreatePricingSeed {
   const RequestCreatePricingSeed({
     required this.pickup,
     required this.delivery,
-    required this.weightKg,
     required this.readyStart,
     required this.readyEnd,
     required this.deadline,
+    this.products = const [ProductDraft()],
     this.title,
-    this.category,
-    this.declaredValue,
     this.itemPhotoMediaId,
     this.lengthCm,
     this.widthCm,
@@ -201,18 +197,16 @@ class RequestCreatePricingSeed {
 
   final CanonicalPlace pickup;
   final CanonicalPlace delivery;
-  final String weightKg;
   final DateTime readyStart;
   final DateTime readyEnd;
   final DateTime deadline;
 
-  /// The parcel step's answers. Optional, and unset by default: a test that
-  /// only cares about the price leaves them out. Filling them in makes the
-  /// form *postable* — every earlier step complete — which is the only way to
-  /// see what the body of a real create call would carry (J7A).
+  /// The declared product lines, with their raw strings. Optional, and a
+  /// single blank line by default.
+  final List<ProductDraft> products;
+
+  /// The single contents title, when the form is not documents-only.
   final String? title;
-  final ItemCategory? category;
-  final String? declaredValue;
 
   /// A staged photo id, as a successful upload would have produced.
   final int? itemPhotoMediaId;
@@ -257,19 +251,58 @@ class RequestCreateScreen extends ConsumerStatefulWidget {
       RequestCreateScreenState();
 }
 
-/// The complete set sent to the draft pricing endpoint. Record equality keeps
-/// the displayed quote tied to the values used for that particular request.
-typedef RequestQuoteInputs = ({
-  int pickupPlaceId,
-  int deliveryPlaceId,
-  String? category,
-  double? weightKg,
-  double? lengthCm,
-  double? widthCm,
-  double? heightCm,
-  DateTime readyWindowEnd,
-  DateTime deadlineAt,
-});
+/// The complete set sent to the draft pricing endpoint.
+///
+/// [products] is the canonical parsed list quoted and posted: equality compares
+/// every line's data deeply, not the list identity, so a rebuilt but identical
+/// declaration keeps the displayed quote tied to the values it was priced for.
+@immutable
+class RequestQuoteInputs {
+  const RequestQuoteInputs({
+    required this.pickupPlaceId,
+    required this.deliveryPlaceId,
+    required this.products,
+    required this.lengthCm,
+    required this.widthCm,
+    required this.heightCm,
+    required this.readyWindowEnd,
+    required this.deadlineAt,
+  });
+
+  final int pickupPlaceId;
+  final int deliveryPlaceId;
+  final List<ParcelProduct> products;
+  final double? lengthCm;
+  final double? widthCm;
+  final double? heightCm;
+  final DateTime readyWindowEnd;
+  final DateTime deadlineAt;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RequestQuoteInputs &&
+          other.pickupPlaceId == pickupPlaceId &&
+          other.deliveryPlaceId == deliveryPlaceId &&
+          listEquals(other.products, products) &&
+          other.lengthCm == lengthCm &&
+          other.widthCm == widthCm &&
+          other.heightCm == heightCm &&
+          other.readyWindowEnd == readyWindowEnd &&
+          other.deadlineAt == deadlineAt;
+
+  @override
+  int get hashCode => Object.hash(
+    pickupPlaceId,
+    deliveryPlaceId,
+    Object.hashAll(products),
+    lengthCm,
+    widthCm,
+    heightCm,
+    readyWindowEnd,
+    deadlineAt,
+  );
+}
 
 bool requestQuoteIsCurrent(
   RequestQuoteInputs? quoted,
@@ -302,14 +335,12 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     'ready_window_start',
     'ready_window_end',
     'deadline_at',
-    'actual_weight_kg',
+    'products',
     'dimensions',
     'length_cm',
     'width_cm',
     'height_cm',
-    'declared_value_eur_cents',
     'title',
-    'category',
     'handling_notes',
     'fragile',
     'item_photo_media_id',
@@ -329,15 +360,13 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   static const _fieldsByStep = <int, List<String>>{
     0: ['pickup_place_id', 'delivery_place_id', 'target_traveler_id'],
     1: [
-      'category',
+      'products',
       'item_photo_media_id',
       'title',
-      'actual_weight_kg',
       'dimensions',
       'length_cm',
       'width_cm',
       'height_cm',
-      'declared_value_eur_cents',
       'fragile',
       'handling_notes',
     ],
@@ -353,12 +382,14 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
 
   static const _lastStep = 3;
 
+  /// The category key that makes dimensions compulsory. It is a catalogue
+  /// key, never an offered list.
+  static const _electronicsKey = 'electronics';
+
   final _title = TextEditingController();
-  final _weight = TextEditingController();
   final _length = TextEditingController();
   final _width = TextEditingController();
   final _height = TextEditingController();
-  final _declaredValue = TextEditingController();
   final _handlingNotes = TextEditingController();
 
   /// One anchor per field that can carry an error, so an invalid field can be
@@ -372,17 +403,14 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
 
   CanonicalPlace? _pickup;
   CanonicalPlace? _delivery;
-  ItemCategory? _category;
   bool _fragile = false;
+
+  /// The declared product lines. Always at least one line.
+  List<ProductDraft> _products = const [ProductDraft()];
 
   /// Which size the sender chose, if any. Presets keep their numbers in the
   /// ordinary dimension controllers; [exact] is the three fields.
   _SizePreset? _sizePreset;
-
-  /// Clothing and "something else" may or may not be in a box; the tick is
-  /// what asks for a size at all. Not a draft field: a kept draft restores it
-  /// from the presence of a size, which is the same fact.
-  bool _packedInBox = false;
 
   DateTime? _readyStart;
   DateTime? _readyEnd;
@@ -433,6 +461,11 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
 
   FieldErrorMap _errors = const FieldErrorMap.empty();
 
+  /// The server refused a product or proof input against its current
+  /// catalogue; the notice offers a reload and the catalogue refetches.
+  bool _serverProductsStale = false;
+  bool _serverProofRequired = false;
+
   /// Read once in [initState] and written in [dispose], where `ref` is gone.
   late final RequestDraftStore _draftStore;
   late final int? _accountId;
@@ -457,6 +490,7 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   /// put the wrong total on screen (J6.3).
   int _quoteSeq = 0;
   CancelToken? _quoteCancel;
+  bool _quoteQueued = false;
 
   RequestQuoteInputs? _quotedInputs;
 
@@ -485,13 +519,11 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       // leaves nothing to restore.
       _pickup = seed.pickup;
       _delivery = seed.delivery;
-      _weight.text = seed.weightKg;
+      _products = _normalizeProducts(seed.products);
       _readyStart = seed.readyStart;
       _readyEnd = seed.readyEnd;
       _deadline = seed.deadline;
       if (seed.title != null) _title.text = seed.title!;
-      if (seed.declaredValue != null) _declaredValue.text = seed.declaredValue!;
-      _category = seed.category;
       if (seed.lengthCm != null) _length.text = seed.lengthCm!;
       if (seed.widthCm != null) _width.text = seed.widthCm!;
       if (seed.heightCm != null) _height.text = seed.heightCm!;
@@ -566,11 +598,9 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     }
     _quoteCancel?.cancel();
     _title.dispose();
-    _weight.dispose();
     _length.dispose();
     _width.dispose();
     _height.dispose();
-    _declaredValue.dispose();
     _handlingNotes.dispose();
     _scroll.dispose();
     for (final node in _focusNodes.values) {
@@ -584,13 +614,11 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     _generation = _draftStore.begin(draft.generation);
     _pickup = draft.pickup;
     _delivery = draft.delivery;
-    _category = draft.category;
+    _products = _normalizeProducts(draft.products);
     _title.text = draft.title;
-    _weight.text = draft.weight;
     _length.text = draft.length;
     _width.text = draft.width;
     _height.text = draft.height;
-    _declaredValue.text = draft.declaredValue;
     _handlingNotes.text = draft.handlingNotes;
     _fragile = draft.fragile;
     _restoreSizeChoice();
@@ -626,17 +654,20 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     }
   }
 
+  List<ProductDraft> _normalizeProducts(List<ProductDraft> incoming) =>
+      incoming.isEmpty
+      ? const [ProductDraft()]
+      : List<ProductDraft>.unmodifiable(incoming);
+
   RequestFormDraft _snapshotDraft() => RequestFormDraft(
     generation: _generation,
     pickup: _pickup,
     delivery: _delivery,
-    category: _category,
+    products: _products,
     title: _title.text,
-    weight: _weight.text,
     length: _length.text,
     width: _width.text,
     height: _height.text,
-    declaredValue: _declaredValue.text,
     handlingNotes: _handlingNotes.text,
     fragile: _fragile,
     readyStart: _readyStart,
@@ -682,17 +713,14 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       _restoredDraft = false;
       _pickup = null;
       _delivery = null;
-      _category = null;
+      _products = const [ProductDraft()];
       _title.clear();
-      _weight.clear();
       _length.clear();
       _width.clear();
       _height.clear();
-      _declaredValue.clear();
       _handlingNotes.clear();
       _fragile = false;
       _sizePreset = null;
-      _packedInBox = false;
       _readyStart = null;
       _readyEnd = null;
       _deadline = null;
@@ -711,6 +739,8 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       _photoLocalError = null;
       _photoFailure = null;
       _errors = const FieldErrorMap.empty();
+      _serverProductsStale = false;
+      _serverProofRequired = false;
       _revealed.clear();
       _bouncedBySubmit = false;
       _pricingQuote = null;
@@ -748,16 +778,49 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       _width.text.trim().isEmpty &&
       _height.text.trim().isEmpty;
 
-  /// Clothing and "something else" are only in a box when the sender says so.
-  bool get _categoryCarriesBoxSize =>
-      _category == ItemCategory.clothing || _category == ItemCategory.other;
+  /// An envelope-only parcel: every line resolves to an envelope node of the
+  /// current destination catalogue. A mixed parcel keeps the physical rules.
+  bool get _productsAreEnvelopeOnly {
+    final categories = _loadedCategories();
+    if (categories == null || categories.isEmpty || _products.isEmpty) {
+      return false;
+    }
+    return _products.every(
+      (line) => catalogueNodeFor(line, categories)?.isEnvelope == true,
+    );
+  }
 
-  /// The parcels whose size the server asks for: a box or electronics always,
-  /// clothing and "something else" only once the box tick says they have one.
-  bool get _sizeIsAsked =>
-      _category == ItemCategory.smallBox ||
-      _category == ItemCategory.electronics ||
-      (_categoryCarriesBoxSize && _packedInBox);
+  /// Any electronics line makes the single parcel dimension set compulsory.
+  bool get _hasElectronicsLine =>
+      _products.any((line) => line.category == _electronicsKey);
+
+  bool get _productsUntouched =>
+      _products.length == 1 && _products.first == const ProductDraft();
+
+  /// Categories already loaded for the current destination. Null before a
+  /// destination is chosen (no lookup is made) or while it is still loading.
+  List<ParcelCategory>? _loadedCategories() {
+    final delivery = _delivery;
+    if (delivery == null) return null;
+    final async = ref.read(parcelCategoriesProvider(delivery.id));
+    return async.hasValue ? async.requireValue : null;
+  }
+
+  List<ParcelProduct>? _parsedProducts({bool requireProof = true}) {
+    final categories = _loadedCategories();
+    if (categories == null || categories.isEmpty) return null;
+    return parsedProducts(_products, categories, requireProof: requireProof);
+  }
+
+  String? _productsProblem(L l) {
+    final categories = _loadedCategories();
+    if (categories == null || categories.isEmpty) {
+      return l.parcelCategoryUnavailable;
+    }
+    return parsedProducts(_products, categories) == null
+        ? l.formFixBeforeContinuing
+        : null;
+  }
 
   /// The size choice the three typed values express.
   _SizePreset? _presetOfSize() {
@@ -779,12 +842,9 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         : _SizePreset.exact;
   }
 
-  /// A kept draft carries numbers, not a choice; this is where they become
-  /// one. A clothing parcel holding a size was therefore boxed when it was
-  /// left, which is what the tick means.
+  /// A kept draft carries numbers, not a choice; this is where they become one.
   void _restoreSizeChoice() {
     _sizePreset = _presetOfSize();
-    _packedInBox = _categoryCarriesBoxSize && _sizePreset != null;
   }
 
   bool get _allAcknowledged =>
@@ -803,23 +863,8 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     return null;
   }
 
-  String? _weightProblem(L l) {
-    final raw = _weight.text.trim();
-    if (raw.isEmpty) return l.validationRequired;
-    final kg = parseDecimalInput(raw);
-    if (kg == null) return l.validationNumberInvalid;
-    if (kg <= 0) return l.validationMustBePositive;
-    if (kg < _minWeightKg || kg > _maxWeightKg) {
-      return l.validationWeightRange(
-        _minWeightKg.toStringAsFixed(2),
-        _maxWeightKg.toStringAsFixed(0),
-      );
-    }
-    return null;
-  }
-
   /// A single dimension's *shape*. Emptiness is fine — the group rule below
-  /// decides whether an empty box is a problem.
+  /// decides whether an empty set is a problem.
   String? _dimensionShape(L l, TextEditingController controller) {
     final raw = controller.text.trim();
     if (raw.isEmpty) return null;
@@ -828,40 +873,12 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     return value > 0 ? null : l.validationMustBePositive;
   }
 
-  String? _amountProblem(L l, TextEditingController controller) {
-    if (controller.text.trim().isEmpty) return l.validationRequired;
-    final cents = AppAmountField.centsOf(controller);
-    if (cents == null) {
-      return AppAmountField.hasExcessPrecision(controller)
-          ? l.validationMoneyPrecision
-          : l.validationNumberInvalid;
-    }
-    return cents <= 0 ? l.validationMustBePositive : null;
-  }
-
-  /// Declared value. Documents may be declared at zero — an empty field is
-  /// read as zero — because the server accepts that for them; every other
-  /// category still has to state a positive amount.
-  String? _declaredValueProblem(L l) {
-    if (_category != ItemCategory.documents) {
-      return _amountProblem(l, _declaredValue);
-    }
-    if (_declaredValue.text.trim().isEmpty) return null;
-    final cents = AppAmountField.centsOf(_declaredValue);
-    if (cents == null) {
-      return AppAmountField.hasExcessPrecision(_declaredValue)
-          ? l.validationMoneyPrecision
-          : l.validationNumberInvalid;
-    }
-    return cents < 0 ? l.validationMustBePositive : null;
-  }
-
   /// True when the form holds nothing worth coming back to.
   bool get _formIsUntouched =>
       _step == 0 &&
       _pickup == null &&
       _delivery == null &&
-      _category == null &&
+      _productsUntouched &&
       _photoFile == null &&
       _photoMediaId == null &&
       _readyStart == null &&
@@ -869,7 +886,6 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       _deadline == null &&
       !_fragile &&
       _sizePreset == null &&
-      !_packedInBox &&
       !_ackDescription &&
       !_ackLegal &&
       !_ackProhibited &&
@@ -877,19 +893,17 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       !_ackCustoms &&
       [
         _title,
-        _weight,
         _length,
         _width,
         _height,
-        _declaredValue,
         _handlingNotes,
       ].every((controller) => controller.text.isEmpty);
 
   /// Everything wrong with [step] right now, keyed by server field name.
   ///
-  /// Pure: it reads controllers and state and nothing else. That is what
-  /// makes "the button works the instant the field is fixed" true rather than
-  /// hopeful — there is no cached verdict anywhere to go stale.
+  /// Reads controllers, state and the watched destination catalogue; nothing
+  /// is cached, so "the button works the instant the field is fixed" stays
+  /// true.
   Map<String, String> _localProblems(L l, int step) {
     final problems = <String, String>{};
     switch (step) {
@@ -908,38 +922,32 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
             _ => _photoLocalError ?? l.requestItemPhotoRequired,
           };
         }
-        if (_category == null) problems['category'] = l.validationSelectOne;
-        // Documents carry no "what's inside", weight, size or fragility: the
+        final productsProblem = _productsProblem(l);
+        if (productsProblem != null) problems['products'] = productsProblem;
+        // Direct documents carry no "what's inside", size or fragility: the
         // category says what they are and the server prices them by it, and
         // whatever the sender typed earlier stays in the controllers for a
         // switch back.
-        if (_category != ItemCategory.documents) {
+        if (!_productsAreEnvelopeOnly) {
           final title = _requiredText(l, _title, _maxTitleLength);
           if (title != null) problems['title'] = title;
-          final weight = _weightProblem(l);
-          if (weight != null) problems['actual_weight_kg'] = weight;
 
-          // A size the server requires has to be chosen, and a half-typed
-          // exact set says which way out to take. Where no size is asked for,
-          // leftover numbers are not a problem at all.
-          if (_sizeIsAsked) {
-            for (final (field, controller) in <(String, TextEditingController)>[
-              ('length_cm', _length),
-              ('width_cm', _width),
-              ('height_cm', _height),
-            ]) {
-              final shape = _dimensionShape(l, controller);
-              if (shape != null) problems[field] = shape;
-            }
-            if (_dimensionsEmpty) {
+          for (final (field, controller) in <(String, TextEditingController)>[
+            ('length_cm', _length),
+            ('width_cm', _width),
+            ('height_cm', _height),
+          ]) {
+            final shape = _dimensionShape(l, controller);
+            if (shape != null) problems[field] = shape;
+          }
+          if (_dimensionsEmpty) {
+            if (_hasElectronicsLine) {
               problems['dimensions'] = l.requestSizeRequired;
-            } else if (_dimensionsPartial) {
-              problems['dimensions'] = l.requestDimensionsPartialFix;
             }
+          } else if (_dimensionsPartial) {
+            problems['dimensions'] = l.requestDimensionsPartialFix;
           }
         }
-        final declared = _declaredValueProblem(l);
-        if (declared != null) problems['declared_value_eur_cents'] = declared;
       case 2:
         if (_readyStart == null) {
           problems['ready_window_start'] = l.validationRequired;
@@ -1056,13 +1064,19 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       cancelLabel: l.requestKeepRoute,
     );
     if (!mounted || !apply || !_canReceiveRoute || _busy) return;
+    final previousDeliveryId = _delivery?.id;
+    final nextDeliveryId = incoming.delivery?.id;
     _quoteCancel?.cancel();
     _quoteSeq++;
     setState(() {
       _pickup = incoming.pickup;
       _delivery = incoming.delivery;
       _tripStops = incoming.tripStops;
-      _errors = _errors.without(const ['pickup_place_id', 'delivery_place_id']);
+      _errors = _errors.without(const [
+        'pickup_place_id',
+        'delivery_place_id',
+        'products',
+      ]);
       _step = 0;
       _bouncedBySubmit = false;
       _pricingQuote = null;
@@ -1070,6 +1084,9 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       _pricingError = null;
       _pricingLoading = false;
     });
+    if (nextDeliveryId != null && nextDeliveryId != previousDeliveryId) {
+      ref.invalidate(parcelCategoriesProvider(nextDeliveryId));
+    }
     _jumpToTop();
   }
 
@@ -1091,50 +1108,125 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
 
   /// Sets one end of the route, from the picker or from a quick chip.
   void _applyPlace({required bool isPickup, required CanonicalPlace chosen}) {
+    final deliveryChanged = !isPickup && _delivery?.id != chosen.id;
+    if (deliveryChanged) {
+      _quoteCancel?.cancel();
+      _quoteSeq++;
+    }
     setState(() {
       if (isPickup) {
         _pickup = chosen;
         _errors = _errors.without(const ['pickup_place_id']);
       } else {
         _delivery = chosen;
-        _errors = _errors.without(const ['delivery_place_id']);
+        _errors = _errors.without(const ['delivery_place_id', 'products']);
+        if (deliveryChanged) {
+          _pricingQuote = null;
+          _quotedInputs = null;
+          _pricingError = null;
+          _pricingLoading = false;
+        }
       }
     });
+    if (deliveryChanged) {
+      ref.invalidate(parcelCategoriesProvider(chosen.id));
+    }
   }
 
-  /// Picks the parcel category from the chips.
-  ///
-  /// Documents need no "what's inside", weight, size or fragility, and a
-  /// clothing parcel not in a box is asked for none either — choosing such a category drops any
-  /// refusal those hidden fields were carrying, because a verdict on a field
-  /// that is no longer asked speaks about nothing. The entered text stays in
-  /// the controllers for a switch back.
-  void _selectCategory(ItemCategory category) {
+  /// A new declaration supersedes the old refusal of it; a change that adds or
+  /// removes the electronics requirement also supersedes old size refusals.
+  void _onProductsChanged(List<ProductDraft> lines) {
+    final wasElectronics = _hasElectronicsLine;
     setState(() {
-      _category = category;
-      if (category == ItemCategory.documents) {
+      _products = _normalizeProducts(lines);
+      _serverProductsStale = false;
+      _serverProofRequired = false;
+      _errors = _errors.without(const ['products']);
+      if (_hasElectronicsLine != wasElectronics) {
         _errors = _errors.without(const [
-          'category',
-          'title',
-          'actual_weight_kg',
           'dimensions',
           'length_cm',
           'width_cm',
           'height_cm',
-          'fragile',
         ]);
-      } else {
-        _errors = _errors.without(const ['category']);
-        if (!_sizeIsAsked) {
-          _errors = _errors.without(const [
-            'dimensions',
-            'length_cm',
-            'width_cm',
-            'height_cm',
-          ]);
-        }
       }
     });
+  }
+
+  void _retryCategories() {
+    final delivery = _delivery;
+    if (delivery == null) return;
+    setState(() => _errors = _errors.without(const ['products']));
+    ref.invalidate(parcelCategoriesProvider(delivery.id));
+  }
+
+  bool _isProofRefusal(ApiException error) {
+    final code = error.code.raw.toLowerCase();
+    if (code.contains('proof') && code != 'proof_not_required') return true;
+    return _hasKeyLike(error.extras, 'proof');
+  }
+
+  bool _isStaleProductsRefusal(ApiException error) {
+    final code = error.code.raw.toLowerCase();
+    if (code.contains('product') ||
+        code.contains('catalog') ||
+        code.contains('categor') ||
+        code == 'requires_approval') {
+      return true;
+    }
+    // Nested per-line DRF errors (a list of maps) are preserved in extras;
+    // a flat "products" message is an ordinary ceiling refusal.
+    return error.extras.containsKey('products');
+  }
+
+  static bool _hasKeyLike(Object? value, String needle) {
+    if (value is Map) {
+      for (final entry in value.entries) {
+        if ('${entry.key}'.toLowerCase().contains(needle)) return true;
+        if (_hasKeyLike(entry.value, needle)) return true;
+      }
+    } else if (value is List) {
+      for (final item in value) {
+        if (_hasKeyLike(item, needle)) return true;
+      }
+    }
+    return false;
+  }
+
+  List<ProductDraft> _withoutProofs(List<ProductDraft> lines) => [
+    for (final line in lines)
+      ProductDraft(
+        category: line.category,
+        subcategory: line.subcategory,
+        quantity: line.quantity,
+        weight: line.weight,
+        value: line.value,
+      ),
+  ];
+
+  /// Applies inside setState: records the refusal and, for a proof refusal,
+  /// drops the staged proof ids so the sender must upload a fresh proof.
+  void _applyServerProductRefusal({required bool proofRequired}) {
+    _serverProductsStale = true;
+    if (proofRequired) {
+      _serverProofRequired = true;
+      _products = _withoutProofs(_products);
+    }
+  }
+
+  void _refetchCatalogue() {
+    final delivery = _delivery;
+    if (delivery != null) ref.invalidate(parcelCategoriesProvider(delivery.id));
+  }
+
+  void _reloadProducts() {
+    setState(() {
+      _serverProductsStale = false;
+      _serverProofRequired = false;
+      _errors = _errors.without(const ['products']);
+      _pricingError = null;
+    });
+    _refetchCatalogue();
   }
 
   /// Picks a size from the segmented control.
@@ -1157,22 +1249,6 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         'width_cm',
         'height_cm',
       ]);
-    });
-  }
-
-  void _togglePackedInBox(bool value) {
-    setState(() {
-      _packedInBox = value;
-      // Unticking hides the size section and stops sending it, so a refusal on
-      // it is about a question that is no longer being asked.
-      if (!value) {
-        _errors = _errors.without(const [
-          'dimensions',
-          'length_cm',
-          'width_cm',
-          'height_cm',
-        ]);
-      }
     });
   }
 
@@ -1439,7 +1515,7 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   }
 
   void _next() {
-    if (_busy) return;
+    if (_busy || _posted) return;
     final l = L.of(context);
     setState(() {
       _revealed.add(_step);
@@ -1472,11 +1548,34 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       _announceAndFocusFirstProblem(l, first);
       return;
     }
-    if (!_quoteIsCurrent) {
+    final inputs = _currentQuoteInputs();
+    if (inputs == null || !requestQuoteIsCurrent(_quotedInputs, inputs)) {
       if (!_pricingLoading) unawaited(_fetchPricingQuote());
       return;
     }
-    _submit();
+    _submit(inputs);
+  }
+
+  /// Fetches the quote once the destination catalogue is available on the
+  /// review step: a seeded or restored open, and a catalogue retry resuming.
+  void _queueQuoteIfNeeded() {
+    if (_quoteQueued ||
+        _step != _lastStep ||
+        _busy ||
+        _posted ||
+        _pricingLoading ||
+        _pricingError != null) {
+      return;
+    }
+    if (_quoteIsCurrent || _currentQuoteInputs() == null) return;
+    _quoteQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _quoteQueued = false;
+      if (!mounted || _step != _lastStep || _busy || _posted) return;
+      if (_pricingLoading || _pricingError != null || _quoteIsCurrent) return;
+      if (_currentQuoteInputs() == null) return;
+      unawaited(_fetchPricingQuote());
+    });
   }
 
   Future<void> _fetchPricingQuote() async {
@@ -1498,8 +1597,7 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
           .quotePricingDraft(
             pickupPlaceId: inputs.pickupPlaceId,
             deliveryPlaceId: inputs.deliveryPlaceId,
-            actualWeightKg: inputs.weightKg,
-            category: inputs.category,
+            products: inputs.products,
             lengthCm: inputs.lengthCm,
             widthCm: inputs.widthCm,
             heightCm: inputs.heightCm,
@@ -1525,10 +1623,18 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       });
     } on ApiException catch (e) {
       if (!mounted || seq != _quoteSeq) return;
+      final proofRefusal = _isProofRefusal(e);
+      final staleRefusal = proofRefusal || _isStaleProductsRefusal(e);
       setState(() {
         _pricingLoading = false;
-        _pricingError = requestPricingFailureMessage(context, e);
+        if (staleRefusal) {
+          _applyServerProductRefusal(proofRequired: proofRefusal);
+        }
+        _pricingError = staleRefusal
+            ? L.of(context).staleTryAgain
+            : requestPricingFailureMessage(context, e);
       });
+      if (staleRefusal) _refetchCatalogue();
     } catch (_) {
       if (!mounted || seq != _quoteSeq) return;
       setState(() {
@@ -1541,34 +1647,45 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   RequestQuoteInputs? _currentQuoteInputs() {
     final pickup = _pickup;
     final delivery = _delivery;
-    final category = _category;
-    final documents = category == ItemCategory.documents;
-    // Documents are weighed by the server's pricing step, and a size is sent
-    // only for the parcels that are asked for one — a clothing parcel not in
-    // a box keeps whatever numbers an earlier choice left in the fields, and
-    // sends none of them.
-    final weight = documents ? null : parseDecimalInput(_weight.text);
-    final sized = _sizeIsAsked;
-    final length = sized ? parseDecimalInput(_length.text) : null;
-    final width = sized ? parseDecimalInput(_width.text) : null;
-    final height = sized ? parseDecimalInput(_height.text) : null;
     final readyEnd = _readyEnd;
     final deadline = _deadline;
     if (pickup == null ||
         delivery == null ||
-        (!documents && (weight == null || weight <= 0)) ||
         readyEnd == null ||
-        deadline == null ||
-        (sized && _length.text.trim().isNotEmpty && length == null) ||
-        (sized && _width.text.trim().isNotEmpty && width == null) ||
-        (sized && _height.text.trim().isNotEmpty && height == null)) {
+        deadline == null) {
       return null;
     }
-    return (
+    final products = _parsedProducts(requireProof: false);
+    if (products == null) return null;
+
+    // Documents-only parcels have no dimensions; a partial set is not a
+    // volume, and any electronics line needs the three sides.
+    double? length;
+    double? width;
+    double? height;
+    if (!_productsAreEnvelopeOnly) {
+      if (_dimensionsPartial) return null;
+      if (_dimensionsEmpty) {
+        if (_hasElectronicsLine) return null;
+      } else {
+        length = parseDecimalInput(_length.text);
+        width = parseDecimalInput(_width.text);
+        height = parseDecimalInput(_height.text);
+        if (length == null ||
+            width == null ||
+            height == null ||
+            length <= 0 ||
+            width <= 0 ||
+            height <= 0) {
+          return null;
+        }
+      }
+    }
+
+    return RequestQuoteInputs(
       pickupPlaceId: pickup.id,
       deliveryPlaceId: delivery.id,
-      category: category == null ? null : itemCategoryWire(category),
-      weightKg: weight,
+      products: products,
       lengthCm: length,
       widthCm: width,
       heightCm: height,
@@ -1638,8 +1755,11 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     });
   }
 
-  Future<void> _submit() async {
-    if (_busy) return;
+  Future<void> _submit(RequestQuoteInputs inputs) async {
+    if (_busy || _posted) return;
+    // Create keeps the proof requirement; the quote never sends a proof id.
+    final products = _parsedProducts();
+    if (products == null) return;
     setState(() {
       _busy = true;
       _errors = const FieldErrorMap.empty();
@@ -1647,27 +1767,25 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     });
 
     try {
-      final documents = _category == ItemCategory.documents;
+      final documents = _productsAreEnvelopeOnly;
       final draft = DeliveryRequestDraft(
-        pickupPlaceId: _pickup!.id,
-        deliveryPlaceId: _delivery!.id,
+        pickupPlaceId: inputs.pickupPlaceId,
+        deliveryPlaceId: inputs.deliveryPlaceId,
         readyWindowStart: _readyStart!,
         readyWindowEnd: _readyEnd!,
         deadlineAt: _deadline!,
-        actualWeightKg: documents ? null : parseDecimalInput(_weight.text),
-        lengthCm: _sizeIsAsked ? parseDecimalInput(_length.text) : null,
-        widthCm: _sizeIsAsked ? parseDecimalInput(_width.text) : null,
-        heightCm: _sizeIsAsked ? parseDecimalInput(_height.text) : null,
-        declaredValueEurCents: AppAmountField.centsOf(_declaredValue) ?? 0,
+        // Exactly the canonical products the quote was priced for.
+        products: products,
+        lengthCm: inputs.lengthCm,
+        widthCm: inputs.widthCm,
+        heightCm: inputs.heightCm,
         // Documents are named by their category, never by a title the field
         // kept from another category.
         title: documents
             ? itemCategoryLabel(L.of(context), ItemCategory.documents)
             : _title.text.trim(),
-        // Documents forbid a weight the server weighs itself; nothing hidden
-        // travels, and fragile is stated false because the tile is not shown
-        // for them.
-        category: _category!,
+        // Nothing hidden travels for direct documents: fragile is stated false
+        // because the tile is not shown for them.
         handlingNotes: _handlingNotes.text.trim(),
         fragile: documents ? false : _fragile,
         itemPhotoMediaId: _photoMediaId!,
@@ -1695,14 +1813,20 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       // A request with a posting payment owed is `awaiting_deposit`: it
       // exists, but no traveller can see it. Sending the sender anywhere other
       // than the payment would leave them believing they had posted something.
+      // Only an explicitly open request is "posted"; a replay may return no
+      // order for a request pending approval or already refused.
       final id = '${created.request.id}';
-      if (created.postingDeposit != null) {
+      final status = created.request.status;
+      if (created.postingDeposit != null ||
+          status == RequestStatus.awaitingDeposit) {
         context.pushReplacementNamed(
           Routes.requestPayment,
           pathParameters: {'id': id},
         );
       } else {
-        AppSnack.success(context, L.of(context).requestCreated);
+        if (status == RequestStatus.open) {
+          AppSnack.success(context, L.of(context).requestCreated);
+        }
         context.pushReplacementNamed(
           Routes.requestDetail,
           pathParameters: {'id': id},
@@ -1751,7 +1875,16 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       return;
     }
     final l = L.of(context);
-    final errors = FieldErrorMap.from(error);
+    var errors = FieldErrorMap.from(error);
+    final proofRefusal = _isProofRefusal(error);
+    final staleRefusal = proofRefusal || _isStaleProductsRefusal(error);
+    if (staleRefusal && errors.isEmpty) {
+      errors = FieldErrorMap({
+        'products': [
+          proofRefusal ? l.parcelProofRequired : l.parcelCategoryUnavailable,
+        ],
+      });
+    }
     final owner = _stepOwning(errors);
 
     // A staged photo the server no longer recognises has to be re-taken; the
@@ -1763,6 +1896,9 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
 
     setState(() {
       _errors = errors;
+      if (staleRefusal) {
+        _applyServerProductRefusal(proofRequired: proofRefusal);
+      }
       if (photoGone) {
         _photoMediaId = null;
         _photoState = _photoFile == null
@@ -1775,6 +1911,7 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         _step = owner;
       }
     });
+    if (staleRefusal) _refetchCatalogue();
 
     if (errors.isEmpty) {
       AppSnack.failure(context, error);
@@ -1816,8 +1953,15 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
               ),
       );
     }
+    final delivery = _delivery;
+    // No destination, no catalogue lookup. Keyed by the delivery place so a
+    // new destination reloads the catalogue for its country.
+    final categoriesAsync = delivery == null
+        ? null
+        : ref.watch(parcelCategoriesProvider(delivery.id));
     final unclaimed = _errors.unclaimed(_claimedFields);
     final stepValid = _stepIsValid(l, _step);
+    _queueQuoteIfNeeded();
 
     // There is deliberately no `Form` here. Its `validate()` was the vehicle
     // for the stale-error deadlock: `AppTextField` feeds its server
@@ -1887,7 +2031,7 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
 
               ...switch (_step) {
                 0 => _routeStep(l),
-                1 => _parcelStep(l),
+                1 => _parcelStep(l, categoriesAsync),
                 2 => _timingStep(l),
                 _ => _reviewStep(l),
               },
@@ -2086,48 +2230,121 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
 
   // ---- Step 2: parcel ------------------------------------------------------
   //
-  // Order is deliberate: the category first, because it decides which
-  // questions follow at all; then the photo, the thing the sender is holding
-  // and a traveller will look at; then what it is called and what it is; then
-  // the physical facts; then value and handling. Required fields carry the
-  // asterisk and the screen-reader word; optional ones say "Optional" in the
-  // label rather than leaving the user to find out by pressing Next.
+  // Order is deliberate: the product lines first, because the destination's
+  // catalogue answers which categories exist and each line carries its own
+  // quantity, weight and value; then the photo, the single contents title,
+  // the one parcel dimension set (compulsory for any electronics line,
+  // optional otherwise, absent for documents-only), fragility and the note.
+  // Required fields carry the asterisk and the screen-reader word; optional
+  // ones say "Optional" in the label where they are text.
   //
-  // Documents are named by their category and weighed by the server's
-  // pricing step, so "what's inside", weight, size and fragility are not
-  // asked for them — and whatever was typed before a switch
-  // stays in the controllers for a switch back.
+  // A documents-only parcel — every line directly Documents — is named by
+  // its category, and "what's inside", size and fragility are not asked; the
+  // text stays in the controllers for a switch back.
 
-  List<Widget> _parcelStep(L l) {
-    final documents = _category == ItemCategory.documents;
-
-    return [
-      SectionHeader(title: l.requestCategory),
-      Wrap(
-        key: _anchor('category'),
-        spacing: AppSpace.sm,
-        runSpacing: AppSpace.xs,
+  List<Widget> _productsSection(
+    L l,
+    AsyncValue<List<ParcelCategory>>? categoriesAsync,
+  ) {
+    final serverError = _errors['products'];
+    final Widget content;
+    if (categoriesAsync == null) {
+      content = InfoNotice(
+        message: l.parcelCategoryUnavailable,
+        tone: StatusTone.bad,
+        icon: Icons.error_outline_rounded,
+      );
+    } else if (!categoriesAsync.hasValue && categoriesAsync.hasError) {
+      final copy = describeFailure(context, categoriesAsync.error);
+      content = InfoNotice(
+        title: copy.title,
+        message: copy.body,
+        tone: copy.tone,
+        icon: copy.icon,
+        actionLabel: l.actionRetry,
+        onAction: _retryCategories,
+      );
+    } else if (!categoriesAsync.hasValue) {
+      content = Semantics(
+        label: l.a11yLoadingContent,
+        liveRegion: true,
+        child: const Padding(
+          padding: EdgeInsets.symmetric(vertical: AppSpace.lg),
+          child: Center(child: CircularProgressIndicator.adaptive()),
+        ),
+      );
+    } else if (categoriesAsync.requireValue.isEmpty) {
+      content = AppEmptyState(
+        title: l.stateUnexpectedTitle,
+        body: l.stateUnexpectedBody,
+        icon: Icons.error_outline_rounded,
+        actionLabel: l.actionRetry,
+        onAction: _retryCategories,
+        compact: true,
+      );
+    } else {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final category in _offeredCategories)
-            ChoiceChip(
-              label: Text(itemCategoryLabel(l, category)),
-              selected: _category == category,
-              onSelected: (value) {
-                if (value) _selectCategory(category);
-              },
+          if (categoriesAsync.hasError) ...[
+            InlineFailure(
+              error: categoriesAsync.error,
+              onRetry: _retryCategories,
             ),
+            const SizedBox(height: AppSpace.md),
+          ],
+          if (_serverProductsStale) ...[
+            InfoNotice(
+              title: l.staleTitle,
+              message: _serverProofRequired
+                  ? l.parcelProofRequired
+                  : l.staleTryAgain,
+              tone: StatusTone.bad,
+              icon: Icons.refresh_rounded,
+              actionLabel: l.actionRefresh,
+              onAction: _reloadProducts,
+            ),
+            const SizedBox(height: AppSpace.md),
+          ] else if (serverError != null) ...[
+            InfoNotice(
+              message: serverError,
+              tone: StatusTone.bad,
+              icon: Icons.error_outline_rounded,
+            ),
+            const SizedBox(height: AppSpace.md),
+          ],
+          ProductEditor(
+            lines: _products,
+            categories: categoriesAsync.requireValue,
+            onChanged: _onProductsChanged,
+            showErrors: _revealed.contains(1),
+            enabled: !_busy,
+          ),
+        ],
+      );
+    }
+    return [
+      Column(
+        key: _anchor('products'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SectionHeader(title: l.parcelProducts),
+          content,
         ],
       ),
-      if (_errorFor(l, 'category') != null) ...[
-        const SizedBox(height: AppSpace.sm),
-        InfoNotice(
-          message: _errorFor(l, 'category')!,
-          tone: StatusTone.bad,
-          icon: Icons.error_outline_rounded,
-        ),
-      ],
       const SizedBox(height: AppSpace.lg),
+    ];
+  }
 
+  List<Widget> _parcelStep(
+    L l,
+    AsyncValue<List<ParcelCategory>>? categoriesAsync,
+  ) {
+    final documents = _productsAreEnvelopeOnly;
+    final dimensionsRequired = _hasElectronicsLine;
+
+    return [
+      ..._productsSection(l, categoriesAsync),
       _ItemPhotoSection(
         anchorKey: _anchor('item_photo_media_id'),
         help: documents ? l.requestItemPhotoHelpDocuments : null,
@@ -2167,114 +2384,76 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
           textInputAction: TextInputAction.next,
           onChanged: _onEdit(const ['title']),
         ),
-        AppTextField(
-          key: _anchor('actual_weight_kg'),
-          focusNode: _focus('actual_weight_kg'),
-          label: l.requestWeight,
-          controller: _weight,
-          isRequired: true,
-          helper: l.requestWeightHelp,
-          errorText: _errorFor(l, 'actual_weight_kg'),
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          textInputAction: TextInputAction.next,
-          unit: l.requestWeightUnit,
-          onChanged: _onEdit(const ['actual_weight_kg']),
+        AppSegmentedChoice<_SizePreset>(
+          key: _anchor('dimensions'),
+          label: l.requestDimensions,
+          isRequired: dimensionsRequired,
+          options: [
+            AppChoice(value: _SizePreset.small, label: l.requestSizeSmall),
+            AppChoice(value: _SizePreset.medium, label: l.requestSizeMedium),
+            AppChoice(value: _SizePreset.exact, label: l.requestSizeExact),
+          ],
+          selected: _sizePreset,
+          onSelect: _selectSize,
+          helper: switch (_sizePreset) {
+            _SizePreset.small => l.requestSizeSmallHelp,
+            _SizePreset.medium => l.requestSizeMediumHelp,
+            _SizePreset.exact => l.requestSizeExactHelp,
+            null => null,
+          },
+          // The group's own refusal — "Choose a size", or the server's
+          // dimensions error — sits with the choice it is about.
+          errorText: _errorFor(l, 'dimensions'),
         ),
-
-        // Clothing and "something else" are in a box only when the sender
-        // says so, and only then is a size asked for.
-        if (_categoryCarriesBoxSize)
-          AppCheckTile(
-            value: _packedInBox,
-            onChanged: _togglePackedInBox,
-            title: l.requestPackedInBox,
-          ),
-        if (_sizeIsAsked) ...[
-          AppSegmentedChoice<_SizePreset>(
-            key: _anchor('dimensions'),
-            label: l.requestDimensions,
-            isRequired: true,
-            options: [
-              AppChoice(value: _SizePreset.small, label: l.requestSizeSmall),
-              AppChoice(value: _SizePreset.medium, label: l.requestSizeMedium),
-              AppChoice(value: _SizePreset.exact, label: l.requestSizeExact),
+        if (_sizePreset == _SizePreset.exact)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _DimensionField(
+                  anchorKey: _anchor('length_cm'),
+                  focusNode: _focus('length_cm'),
+                  label: l.requestLength,
+                  controller: _length,
+                  unit: l.requestDimensionUnit,
+                  errorText: _errorFor(l, 'length_cm'),
+                  onChanged: _onEdit(const ['length_cm', 'dimensions']),
+                ),
+              ),
+              const SizedBox(width: AppSpace.md),
+              Expanded(
+                child: _DimensionField(
+                  anchorKey: _anchor('width_cm'),
+                  focusNode: _focus('width_cm'),
+                  label: l.requestWidth,
+                  controller: _width,
+                  unit: l.requestDimensionUnit,
+                  errorText: _errorFor(l, 'width_cm'),
+                  onChanged: _onEdit(const ['width_cm', 'dimensions']),
+                ),
+              ),
+              const SizedBox(width: AppSpace.md),
+              Expanded(
+                child: _DimensionField(
+                  anchorKey: _anchor('height_cm'),
+                  focusNode: _focus('height_cm'),
+                  label: l.requestHeight,
+                  controller: _height,
+                  unit: l.requestDimensionUnit,
+                  errorText: _errorFor(l, 'height_cm'),
+                  onChanged: _onEdit(const ['height_cm', 'dimensions']),
+                ),
+              ),
             ],
-            selected: _sizePreset,
-            onSelect: _selectSize,
-            helper: switch (_sizePreset) {
-              _SizePreset.small => l.requestSizeSmallHelp,
-              _SizePreset.medium => l.requestSizeMediumHelp,
-              _SizePreset.exact => l.requestSizeExactHelp,
-              null => null,
-            },
-            // The group's own refusal — "Choose a size", or the server's
-            // dimensions error — sits with the choice it is about.
-            errorText: _errorFor(l, 'dimensions'),
           ),
-          if (_sizePreset == _SizePreset.exact)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: _DimensionField(
-                    anchorKey: _anchor('length_cm'),
-                    focusNode: _focus('length_cm'),
-                    label: l.requestLength,
-                    controller: _length,
-                    unit: l.requestDimensionUnit,
-                    errorText: _errorFor(l, 'length_cm'),
-                    onChanged: _onEdit(const ['length_cm', 'dimensions']),
-                  ),
-                ),
-                const SizedBox(width: AppSpace.md),
-                Expanded(
-                  child: _DimensionField(
-                    anchorKey: _anchor('width_cm'),
-                    focusNode: _focus('width_cm'),
-                    label: l.requestWidth,
-                    controller: _width,
-                    unit: l.requestDimensionUnit,
-                    errorText: _errorFor(l, 'width_cm'),
-                    onChanged: _onEdit(const ['width_cm', 'dimensions']),
-                  ),
-                ),
-                const SizedBox(width: AppSpace.md),
-                Expanded(
-                  child: _DimensionField(
-                    anchorKey: _anchor('height_cm'),
-                    focusNode: _focus('height_cm'),
-                    label: l.requestHeight,
-                    controller: _height,
-                    unit: l.requestDimensionUnit,
-                    errorText: _errorFor(l, 'height_cm'),
-                    onChanged: _onEdit(const ['height_cm', 'dimensions']),
-                  ),
-                ),
-              ],
-            ),
-          const SizedBox(height: AppSpace.sm),
-          Text(
-            l.requestSizeExplainer,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: context.colors.textTertiary),
-          ),
-          const SizedBox(height: AppSpace.lg),
-        ],
-      ],
-
-      AppAmountField(
-        key: _anchor('declared_value_eur_cents'),
-        focusNode: _focus('declared_value_eur_cents'),
-        label: l.requestDeclaredValue,
-        controller: _declaredValue,
-        isRequired: !documents,
-        helper: l.requestDeclaredValueHelp,
-        errorText: _errorFor(l, 'declared_value_eur_cents'),
-        onChanged: _onEdit(const ['declared_value_eur_cents']),
-      ),
-      if (!documents) ...[
         const SizedBox(height: AppSpace.sm),
+        Text(
+          l.requestSizeExplainer,
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: context.colors.textTertiary),
+        ),
+        const SizedBox(height: AppSpace.lg),
         AppCheckTile(
           value: _fragile,
           onChanged: (value) => setState(() {
@@ -2449,10 +2628,133 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
 
   // ---- Step 4: review ------------------------------------------------------
 
+  /// The catalogue node pair behind one declared line, or null when the
+  /// destination catalogue does not offer it.
+  ({ParcelCategory root, ParcelCategory? child})? _catalogueEntry(
+    List<ParcelCategory>? categories,
+    ProductDraft line,
+  ) {
+    if (categories == null) return null;
+    for (final root in categories) {
+      if (root.key != line.category) continue;
+      ParcelCategory? child;
+      for (final candidate in root.children) {
+        if (candidate.key == line.subcategory) {
+          child = candidate;
+          break;
+        }
+      }
+      return (root: root, child: child);
+    }
+    return null;
+  }
+
+  /// Every declared line for the review summary. A direct-documents parcel
+  /// keeps its single named category row and no count, weight or per-line
+  /// detail.
+  List<Widget> _reviewProductRows(L l) {
+    final locale = Localizations.localeOf(context);
+    final categories = _loadedCategories();
+    if (_productsAreEnvelopeOnly) {
+      final line = _products.first;
+      final entry = _catalogueEntry(categories, line);
+      // One-tap Documents keeps the app's title; any other envelope takes the
+      // catalogue's stored label, including its optional child.
+      final label = line.category == 'documents' && line.subcategory == null
+          ? itemCategoryLabel(l, ItemCategory.documents)
+          : [
+              entry?.root.localizedLabel(locale) ?? line.category ?? '',
+              if (line.subcategory != null)
+                entry?.child?.localizedLabel(locale) ?? line.subcategory!,
+            ].where((part) => part.isNotEmpty).join(' · ');
+      return [DetailRow(label: l.requestCategory, value: Text(label))];
+    }
+    final parsed = _parsedProducts();
+    final rows = <Widget>[];
+    for (var i = 0; i < _products.length; i++) {
+      final line = _products[i];
+      final entry = _catalogueEntry(categories, line);
+      final node = categories == null
+          ? null
+          : catalogueNodeFor(line, categories);
+      final envelope = node?.isEnvelope == true;
+      final envelopeWeight = node?.defaultWeightKg;
+      final rootLabel = entry?.root.localizedLabel(locale) ?? line.category;
+      final childLabel =
+          entry?.child?.localizedLabel(locale) ?? line.subcategory;
+      final product = parsed != null && parsed.length == _products.length
+          ? parsed[i]
+          : null;
+      final quantity = product?.quantity.toString() ?? line.quantity.trim();
+      final weight = product?.totalWeightKg ?? parseDecimalInput(line.weight);
+      final valueCents = product?.totalValueEurCents;
+      rows.add(
+        DetailRow(
+          label: envelope
+              ? l.requestCategory
+              : rootLabel == null || rootLabel.isEmpty
+              ? l.parcelCategoryUnavailable
+              : rootLabel,
+          value: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisSize: MainAxisSize.min,
+            children: envelope
+                ? [
+                    if (rootLabel != null && rootLabel.isNotEmpty)
+                      Text(rootLabel, textAlign: TextAlign.end),
+                    if (childLabel != null && childLabel.isNotEmpty)
+                      Text(childLabel, textAlign: TextAlign.end),
+                    // Only a weight the catalogue configures, never invented.
+                    if (envelopeWeight != null)
+                      Text(
+                        l.parcelEnvelopeWeight(
+                          formatWeight(context, envelopeWeight),
+                        ),
+                        textAlign: TextAlign.end,
+                      ),
+                  ]
+                : [
+                    if (childLabel != null && childLabel.isNotEmpty)
+                      Text(childLabel),
+                    if (quantity.isNotEmpty)
+                      Text(
+                        '${l.parcelQuantity} $quantity',
+                        textAlign: TextAlign.end,
+                      ),
+                    if (weight != null)
+                      Text(
+                        '${l.parcelLineWeight} ${formatWeight(context, weight)}',
+                        textAlign: TextAlign.end,
+                      ),
+                    if (valueCents != null)
+                      Text(
+                        '${l.parcelLineValue} '
+                        '${Money.eurCents(valueCents).format(locale)}',
+                        textAlign: TextAlign.end,
+                      ),
+                  ],
+          ),
+        ),
+      );
+    }
+    return rows;
+  }
+
   List<Widget> _reviewStep(L l) {
     final locale = Localizations.localeOf(context);
     final pickup = _pickup;
     final delivery = _delivery;
+    final documents = _productsAreEnvelopeOnly;
+    final length = parseDecimalInput(_length.text);
+    final width = parseDecimalInput(_width.text);
+    final height = parseDecimalInput(_height.text);
+    final dimensionsReady =
+        !documents &&
+        !_dimensionsEmpty &&
+        !_dimensionsPartial &&
+        length != null &&
+        width != null &&
+        height != null;
 
     return [
       SectionHeader(title: l.requestReviewTitle),
@@ -2463,35 +2765,15 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
             if (pickup != null && delivery != null)
               RouteSummary(from: placeLabel(pickup), to: placeLabel(delivery)),
             const SizedBox(height: AppSpace.md),
-            if (_category != ItemCategory.documents)
+            if (!documents)
               DetailRow(label: l.requestTitle, value: Text(_title.text.trim())),
-            if (_category != null)
-              DetailRow(
-                label: l.requestCategory,
-                value: Text(itemCategoryLabel(l, _category!)),
-              ),
-            // Documents have no weight or dimensions to review; the category
-            // row above already says what they are.
-            if (_category != ItemCategory.documents)
-              DetailRow(
-                label: l.requestWeight,
-                value: Text(
-                  formatWeight(context, parseDecimalInput(_weight.text)),
-                ),
-              ),
-            if (_sizeIsAsked &&
-                !_dimensionsPartial &&
-                _length.text.trim().isNotEmpty)
+            ..._reviewProductRows(l),
+            // Direct documents have no dimensions to review; the category row
+            // above already says what they are.
+            if (dimensionsReady)
               DetailRow(
                 label: l.requestDimensions,
-                value: Text(
-                  formatDimensions(
-                    context,
-                    parseDecimalInput(_length.text),
-                    parseDecimalInput(_width.text),
-                    parseDecimalInput(_height.text),
-                  ),
-                ),
+                value: Text(formatDimensions(context, length, width, height)),
               ),
             DetailRow(
               label: l.requestItemPhoto,
@@ -2600,6 +2882,16 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         title: l.pricingFixedPriceTitle,
         subtitle: l.pricingFixedPriceHelp,
       ),
+      if (_pricingQuote != null &&
+          _quoteIsCurrent &&
+          _pricingQuote!.requiresApproval) ...[
+        InfoNotice(
+          message: l.parcelApprovalNotice,
+          tone: StatusTone.progress,
+          icon: Icons.fact_check_outlined,
+        ),
+        const SizedBox(height: AppSpace.md),
+      ],
       if (_pricingLoading && _pricingQuote == null)
         const Center(
           child: Padding(
@@ -2623,9 +2915,13 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
           InfoNotice(
             message: _pricingError!,
             tone: StatusTone.bad,
-            icon: Icons.error_outline_rounded,
-            actionLabel: l.actionRetry,
-            onAction: _fetchPricingQuote,
+            icon: _serverProductsStale
+                ? Icons.refresh_rounded
+                : Icons.error_outline_rounded,
+            actionLabel: _serverProductsStale ? l.actionRefresh : l.actionRetry,
+            onAction: _serverProductsStale
+                ? _reloadProducts
+                : _fetchPricingQuote,
           ),
         ],
       ],
@@ -2739,26 +3035,19 @@ class _ItemPhotoSection extends StatelessWidget {
             ],
           ),
         ] else ...[
-          Row(
-            children: [
-              Expanded(
-                child: AppButton(
-                  label: l.requestItemPhotoFromGallery,
-                  variant: AppButtonVariant.secondary,
-                  icon: Icons.photo_library_outlined,
-                  onPressed: busy ? null : onGallery,
-                ),
-              ),
-              const SizedBox(width: AppSpace.md),
-              Expanded(
-                child: AppButton(
-                  label: l.requestItemPhotoTakePhoto,
-                  variant: AppButtonVariant.secondary,
-                  icon: Icons.photo_camera_outlined,
-                  onPressed: busy ? null : onCamera,
-                ),
-              ),
-            ],
+          AppActionPair(
+            first: AppButton(
+              label: l.requestItemPhotoFromGallery,
+              variant: AppButtonVariant.secondary,
+              icon: Icons.photo_library_outlined,
+              onPressed: busy ? null : onGallery,
+            ),
+            second: AppButton(
+              label: l.requestItemPhotoTakePhoto,
+              variant: AppButtonVariant.secondary,
+              icon: Icons.photo_camera_outlined,
+              onPressed: busy ? null : onCamera,
+            ),
           ),
         ],
         const SizedBox(height: AppSpace.sm),
@@ -2966,16 +3255,6 @@ class _PhotoPreview extends StatelessWidget {
     );
   }
 }
-
-/// The categories a sender may choose. `unknown` is a parse fallback for rows
-/// this build does not recognise, never an option.
-const _offeredCategories = <ItemCategory>[
-  ItemCategory.documents,
-  ItemCategory.smallBox,
-  ItemCategory.electronics,
-  ItemCategory.clothing,
-  ItemCategory.other,
-];
 
 class _DimensionField extends StatelessWidget {
   const _DimensionField({

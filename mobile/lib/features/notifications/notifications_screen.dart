@@ -730,7 +730,9 @@ class _Row extends StatelessWidget {
         Icons.inventory_2_rounded,
       ),
       NotificationChannel.parcelCancelled => (
-        l.notificationParcelCancelled,
+        n.reason == 'approval_rejected'
+            ? l.parcelRejected
+            : l.notificationParcelCancelled,
         Icons.inventory_2_rounded,
       ),
       NotificationChannel.parcelDeadlinePassed => (

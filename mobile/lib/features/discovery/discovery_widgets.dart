@@ -18,6 +18,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/discovery_state.dart' show AccountScopedValue, DiscoveryFeed;
 import '../../core/format/locale_formats.dart';
+import '../../data/repositories.dart' show parcelCategoriesProvider;
 import '../../design/components/feedback.dart';
 import '../../design/components/money.dart';
 import '../../design/components/place.dart';
@@ -27,6 +28,7 @@ import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/discovery.dart' show DiscoveryCandidate;
+import '../../domain/parcel_catalogue.dart';
 import '../../domain/public_discovery.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/traveler_candidate_card.dart';
@@ -56,6 +58,42 @@ String spaceLeftValue(L l, int? kg) => switch (kg) {
   null => '',
   < 1 => l.tripSpaceKgUnderOne,
   _ => l.tripSpaceKg('$kg'),
+};
+
+/// Localized root category names of a public request, in the order the server
+/// sent them. A catalogue root's own label wins; the legacy keys keep their
+/// built-in wording until the catalogue arrives. A key neither names is
+/// skipped rather than shown raw or called "Something else".
+String requestCategoryLabel({
+  required L l,
+  required Locale locale,
+  required Iterable<String> keys,
+  required List<ParcelCategory>? roots,
+}) {
+  final byKey = {
+    for (final root in roots ?? const <ParcelCategory>[]) root.key: root,
+  };
+  final labels = <String>[];
+  for (final key in keys) {
+    final fromCatalogue =
+        byKey[key]?.labels.localizedLabel(locale).trim() ?? '';
+    final label = fromCatalogue.isNotEmpty
+        ? fromCatalogue
+        : _legacyRequestCategoryLabel(l, key);
+    if (label != null && label.isNotEmpty && !labels.contains(label)) {
+      labels.add(label);
+    }
+  }
+  return labels.join(' · ');
+}
+
+String? _legacyRequestCategoryLabel(L l, String key) => switch (key) {
+  'documents' => l.requestCategoryDocuments,
+  'small_box' => l.requestCategorySmallBox,
+  'electronics' => l.requestCategoryElectronics,
+  'clothing' => l.requestCategoryClothing,
+  'other' => l.requestCategoryOther,
+  _ => null,
 };
 
 /// "Samira, Paris to Algiers" — what a screen reader says for a card.
@@ -277,7 +315,7 @@ class TripListingCard extends StatelessWidget {
 }
 
 /// An open request, as a traveler browses it.
-class RequestListingCard extends StatelessWidget {
+class RequestListingCard extends ConsumerWidget {
   const RequestListingCard({
     required this.card,
     required this.onTap,
@@ -288,11 +326,18 @@ class RequestListingCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
     final c = context.colors;
     final text = Theme.of(context).textTheme;
     final locale = Localizations.localeOf(context);
+    final categoryRoots = ref.watch(parcelCategoriesProvider(null)).value;
+    final categoryLabel = requestCategoryLabel(
+      l: l,
+      locale: locale,
+      keys: card.categoryKeys,
+      roots: categoryRoots,
+    );
 
     final stops = placeStops([card.pickup, card.delivery]);
     final deadline = card.deadlineAt;
@@ -322,6 +367,7 @@ class RequestListingCard extends StatelessWidget {
       semanticLabel: _spoken([
         card.title,
         routeSemanticLabel(stops: stops, locale: locale),
+        if (categoryLabel.isNotEmpty) categoryLabel,
         weight,
         if (pickup != null) '${l.requestReadyWindow}: $pickup',
         if (deadline != null)
@@ -368,6 +414,11 @@ class RequestListingCard extends StatelessWidget {
                   spacing: AppSpace.md,
                   runSpacing: AppSpace.xs,
                   children: [
+                    if (categoryLabel.isNotEmpty && categoryLabel != weight)
+                      Text(
+                        categoryLabel,
+                        style: text.bodySmall?.copyWith(color: c.textSecondary),
+                      ),
                     if (weight.isNotEmpty)
                       Text(
                         weight,
@@ -910,6 +961,56 @@ class _CorridorChip extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Root category filter chips for Browse requests, read from the same public
+/// catalogue as the sender form. Hidden while the catalogue has no choices.
+class RequestCategoryChips extends ConsumerWidget {
+  const RequestCategoryChips({
+    required this.selected,
+    required this.onSelected,
+    super.key,
+  });
+
+  /// The chosen root key, or null for all categories.
+  final String? selected;
+  final ValueChanged<String?> onSelected;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = L.of(context);
+    final locale = Localizations.localeOf(context);
+    final roots =
+        ref.watch(parcelCategoriesProvider(null)).value ??
+        const <ParcelCategory>[];
+    if (roots.isEmpty && selected == null) return const SizedBox.shrink();
+    final choices = [
+      for (final root in roots)
+        (key: root.key, label: root.labels.localizedLabel(locale).trim()),
+    ].where((choice) => choice.label.isNotEmpty).toList(growable: false);
+
+    return _EdgeToEdgeRow(
+      child: Row(
+        children: [
+          _CorridorChip(
+            selected: selected == null,
+            semanticLabel: l.tripStopAll,
+            onTap: () => onSelected(null),
+            builder: (context, _, _) => Text(l.tripStopAll),
+          ),
+          for (final choice in choices) ...[
+            const SizedBox(width: AppSpace.sm),
+            _CorridorChip(
+              selected: selected == choice.key,
+              semanticLabel: choice.label,
+              onTap: () => onSelected(choice.key),
+              builder: (context, _, _) => Text(choice.label),
+            ),
+          ],
+        ],
       ),
     );
   }

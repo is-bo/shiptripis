@@ -280,7 +280,10 @@ class ApiException implements Exception {
             // A list of human sentences is a DRF field error. Anything else —
             // an int, a list of ids, a nested object — is domain metadata the
             // screen may need, so it is preserved verbatim.
-            if (msgs.isNotEmpty && value is List && _looksLikeMessages(msgs)) {
+            if (msgs.isNotEmpty &&
+                value is List &&
+                value.every((item) => item is String) &&
+                _looksLikeMessages(msgs)) {
               fields[key] = msgs;
             } else {
               extras[key] = value;

@@ -8,15 +8,21 @@
 /// a flight or a road leg.
 library;
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/data/repositories.dart' show TransportModeDraft;
+import 'package:shiptrip/design/components/forms.dart' show AppCheckTile;
 import 'package:shiptrip/domain/canonical_place.dart';
-import 'package:shiptrip/domain/delivery_request.dart' show ItemCategory;
 import 'package:shiptrip/domain/journey.dart';
+import 'package:shiptrip/domain/parcel_catalogue.dart';
 import 'package:shiptrip/domain/sea_crossings.dart';
 import 'package:shiptrip/domain/transport_mode.dart';
 import 'package:shiptrip/domain/transport_rules.dart';
+import 'package:shiptrip/features/journeys/journey_form_steps.dart';
 import 'package:shiptrip/features/journeys/journey_route_draft.dart';
+
+import 'support/fake_api.dart';
+import 'support/harness.dart';
 
 int _nextId = 100;
 
@@ -497,13 +503,21 @@ void main() {
       addTearDown(draft.dispose);
 
       expect(draft.stops[1].note.text, 'Gate B');
-      expect(draft.refusedCategories, {ItemCategory.electronics});
+      expect(draft.refusedCategories, {'electronics'});
       expect(draft.acceptsFragile, isFalse);
       expect(draft.refusedCategoryWire, ['electronics']);
     });
   });
 
   group('what I carry', () {
+    const available = [
+      'documents',
+      'small_box',
+      'electronics',
+      'clothing',
+      'other',
+    ];
+
     test('everything is on until something is switched off', () {
       final draft = JourneyRouteDraft();
       addTearDown(draft.dispose);
@@ -515,27 +529,177 @@ void main() {
       final draft = JourneyRouteDraft();
       addTearDown(draft.dispose);
       draft
-        ..setCarries(ItemCategory.smallBox, carries: false)
-        ..setCarries(ItemCategory.electronics, carries: false);
-      expect(draft.refusedCategoryWire, ['small_box', 'electronics']);
-      draft.setCarries(ItemCategory.smallBox, carries: true);
+        ..setCarries('small_box', carries: false, available: available)
+        ..setCarries('electronics', carries: false, available: available);
+      expect(draft.refusedCategoryWire, ['electronics', 'small_box']);
+      draft.setCarries('small_box', carries: true, available: available);
       expect(draft.refusedCategoryWire, ['electronics']);
     });
 
-    test('the last category cannot be switched off', () {
+    test('the last available category cannot be switched off', () {
       final draft = JourneyRouteDraft();
       addTearDown(draft.dispose);
-      for (final category in carryableCategories) {
-        draft.setCarries(category, carries: false);
+      for (final category in available.skip(1)) {
+        draft.setCarries(category, carries: false, available: available);
       }
-      expect(
-        draft.refusedCategories,
-        hasLength(carryableCategories.length - 1),
+      expect(draft.refusedCategories, hasLength(available.length - 1));
+      draft.setCarries('documents', carries: false, available: available);
+      expect(draft.refusedCategories, isNot(contains('documents')));
+    });
+
+    test('a custom server parent key is refused, kept on edit and sent', () {
+      final journey = Journey.fromJson({
+        'id': 1,
+        'traveler_id': 1,
+        'status': 'draft',
+        'start_place': _json(lille),
+        'destination_place': _json(marseille),
+        'refused_categories': ['fragile_goods'],
+        'legs': [
+          {
+            'id': 11,
+            'position': 0,
+            'mode': 'DRIVE',
+            'origin_place': _json(lille),
+            'destination_place': _json(marseille),
+            'depart_at': '2026-10-01T08:00:00Z',
+            'arrive_at': '2026-10-01T14:00:00Z',
+            'capacity_kg': '10.00',
+          },
+        ],
+      });
+      final draft = JourneyRouteDraft.fromJourney(journey);
+      addTearDown(draft.dispose);
+      expect(draft.refusedCategories, {'fragile_goods'});
+      expect(draft.refusedCategoryWire, ['fragile_goods']);
+      // The active tree still holds it, so it survives the sync.
+      draft.syncActiveCategories(['documents', 'fragile_goods']);
+      expect(draft.refusedCategoryWire, ['fragile_goods']);
+      // A saved stale key stays in the set and never releases the guard on
+      // the last active category still on.
+      draft.refusedCategories.add('retired');
+      draft.setCarries(
+        'documents',
+        carries: false,
+        available: ['documents', 'fragile_goods'],
       );
-      expect(
-        draft.refusedCategories,
-        isNot(contains(carryableCategories.last)),
+      expect(draft.refusedCategories, {'fragile_goods', 'retired'});
+      draft.setCarries(
+        'retired',
+        carries: true,
+        available: ['documents', 'fragile_goods'],
       );
+      expect(draft.refusedCategoryWire, ['fragile_goods']);
+    });
+
+    test('a failed or empty catalogue never prunes saved refusals', () {
+      final draft = JourneyRouteDraft();
+      addTearDown(draft.dispose);
+      draft.refusedCategories.addAll(['documents', 'fragile_goods']);
+      draft.syncActiveCategories(const []);
+      expect(draft.refusedCategories, {'documents', 'fragile_goods'});
+      // A successful catalogue drops only the keys it no longer lists.
+      draft.syncActiveCategories(['documents', 'electronics']);
+      expect(draft.refusedCategories, {'documents'});
+    });
+
+    test('a custom parent shows its localized label in each language', () {
+      final root = ParcelCategory.fromJson({
+        'key': 'fragile_goods',
+        'labels': {
+          'en': 'Fragile goods',
+          'fr': 'Objets fragiles',
+          'ar': 'مواد قابلة للكسر',
+        },
+      });
+      for (final (language, label) in const [
+        ('en', 'Fragile goods'),
+        ('fr', 'Objets fragiles'),
+        ('ar', 'مواد قابلة للكسر'),
+      ]) {
+        expect(
+          refusedCategoryLabels(
+            refusedKeys: const ['fragile_goods', 'small_box'],
+            roots: [root],
+            locale: Locale(language),
+            legacyLabel: (category) => category.name,
+          ),
+          [label, 'smallBox'],
+        );
+      }
+      // Without the catalogue the saved key is still shown, never dropped.
+      expect(
+        refusedCategoryLabels(
+          refusedKeys: const ['fragile_goods'],
+          roots: null,
+          locale: const Locale('fr'),
+          legacyLabel: (category) => category.name,
+        ),
+        ['fragile_goods'],
+      );
+    });
+  });
+
+  group('the carry section', () {
+    testWidgets('a custom server parent can be refused and is sent by key', (
+      tester,
+    ) async {
+      final backend = FakeBackend()
+        ..on(
+          'GET',
+          '/api/parcels/categories',
+          const FakeResponse(200, {
+            'categories': [
+              {
+                'key': 'documents',
+                'labels': {
+                  'en': 'Documents',
+                  'fr': 'Documents',
+                  'ar': 'مستندات',
+                },
+                'children': <Object>[],
+              },
+              {
+                'key': 'fragile_goods',
+                'labels': {
+                  'en': 'Fragile goods',
+                  'fr': 'Objets fragiles',
+                  'ar': 'مواد قابلة للكسر',
+                },
+                'children': <Object>[],
+              },
+            ],
+          }),
+        );
+      final draft = JourneyRouteDraft()
+        ..setOrigin(lille)
+        ..setDestination(marseille);
+      addTearDown(draft.dispose);
+      final container = containerFor(backend);
+      addTearDown(container.dispose);
+      await pumpApp(
+        tester,
+        Scaffold(
+          body: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: JourneyCarryStep(draft: draft, enabled: true),
+            ),
+          ),
+        ),
+        container: container,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Fragile goods'), findsOneWidget);
+      await tester.tap(find.widgetWithText(AppCheckTile, 'Fragile goods'));
+      await tester.pumpAndSettle();
+      expect(draft.refusedCategoryWire, ['fragile_goods']);
+
+      await tester.tap(find.widgetWithText(AppCheckTile, 'Fragile goods'));
+      await tester.pumpAndSettle();
+      expect(draft.refusedCategoryWire, isEmpty);
+      expect(tester.takeException(), isNull);
     });
   });
 }

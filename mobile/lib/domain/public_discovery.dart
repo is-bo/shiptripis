@@ -19,7 +19,7 @@ library;
 
 import '../core/money/money.dart';
 import 'canonical_place.dart';
-import 'delivery_request.dart' show ItemCategory;
+import 'delivery_request.dart' show ItemCategory, itemCategoryWire;
 import 'discovery.dart';
 import 'find_travelers.dart';
 import 'json.dart';
@@ -312,6 +312,7 @@ class RequestCard {
     required this.category,
     required this.fragile,
     required this.totalOfferedReward,
+    this.categoryKeys = const [],
     this.senderPhoto,
     this.pickup,
     this.delivery,
@@ -322,28 +323,32 @@ class RequestCard {
     this.boost,
   });
 
-  factory RequestCard.fromJson(Map<String, dynamic> json) => RequestCard(
-    requestId: readInt(json['request_id']) ?? 0,
-    sender: readText(readObject(json['sender'])?['display_name']),
-    senderPhoto: PersonPhoto.maybe(readObject(json['sender'])?['photo']),
-    pickup: PlaceRef.maybe(json['pickup']),
-    delivery: PlaceRef.maybe(json['delivery']),
-    title: readText(json['title']),
-    category: readEnum(
+  factory RequestCard.fromJson(Map<String, dynamic> json) {
+    final category = readEnum(
       json['category'],
       ItemCategory.values,
       fallback: ItemCategory.unknown,
-    ),
-    fragile: readBool(json['fragile']),
-    weightKg: readDouble(json['weight_kg']),
-    readyWindowStart: readDate(json['ready_window_start']),
-    readyWindowEnd: readDate(json['ready_window_end']),
-    deadlineAt: readDate(json['deadline_at']),
-    boost: Money.eurCentsOrNull(json['boost_eur_cents']),
-    totalOfferedReward: Money.eurCentsOrNull(
-      json['total_offered_reward_eur_cents'],
-    ),
-  );
+    );
+    return RequestCard(
+      requestId: readInt(json['request_id']) ?? 0,
+      sender: readText(readObject(json['sender'])?['display_name']),
+      senderPhoto: PersonPhoto.maybe(readObject(json['sender'])?['photo']),
+      pickup: PlaceRef.maybe(json['pickup']),
+      delivery: PlaceRef.maybe(json['delivery']),
+      title: readText(json['title']),
+      category: category,
+      categoryKeys: _requestCategoryKeys(json['category_keys'], category),
+      fragile: readBool(json['fragile']),
+      weightKg: readDouble(json['weight_kg']),
+      readyWindowStart: readDate(json['ready_window_start']),
+      readyWindowEnd: readDate(json['ready_window_end']),
+      deadlineAt: readDate(json['deadline_at']),
+      boost: Money.eurCentsOrNull(json['boost_eur_cents']),
+      totalOfferedReward: Money.eurCentsOrNull(
+        json['total_offered_reward_eur_cents'],
+      ),
+    );
+  }
 
   final int requestId;
   final String sender;
@@ -352,6 +357,10 @@ class RequestCard {
   final PlaceRef? delivery;
   final String title;
   final ItemCategory category;
+
+  /// Root category keys of the request's declared products, ordered and
+  /// unique. Public cards never carry child keys or sender-entered details.
+  final List<String> categoryKeys;
   final bool fragile;
   final double? weightKg;
   final DateTime? readyWindowStart;
@@ -364,6 +373,21 @@ class RequestCard {
   /// What the sender offers a traveler in total. The server states it; this
   /// class never adds reward and boost itself.
   final Money? totalOfferedReward;
+}
+
+List<String> _requestCategoryKeys(Object? raw, ItemCategory category) {
+  if (raw is List) {
+    final keys = <String>[];
+    for (final value in raw) {
+      final key = readString(value)?.trim() ?? '';
+      if (key.isNotEmpty && !keys.contains(key)) keys.add(key);
+    }
+    return List.unmodifiable(keys);
+  }
+  // A card written before category_keys carries only its summary category.
+  return category == ItemCategory.unknown
+      ? const <String>[]
+      : List.unmodifiable([itemCategoryWire(category)]);
 }
 
 // ---------------------------------------------------------------------------
@@ -724,6 +748,7 @@ class BrowseFilter {
     this.origin,
     this.destination,
     this.departingAfter,
+    this.category,
   });
 
   /// Corridor chips set the country pair; the pickers set a city.
@@ -735,27 +760,34 @@ class BrowseFilter {
   /// A calendar day, kept as a date so equal days are equal keys.
   final DateTime? departingAfter;
 
+  /// A root category key. Request lists only; trip lists ignore it.
+  final String? category;
+
   bool get isEmpty =>
       originCountry == null &&
       destinationCountry == null &&
       origin == null &&
       destination == null &&
-      departingAfter == null;
+      departingAfter == null &&
+      category == null;
 
   BrowseFilter copyWith({
     PlaceRef? origin,
     PlaceRef? destination,
     DateTime? departingAfter,
+    String? category,
     bool clearOrigin = false,
     bool clearDestination = false,
     bool clearDate = false,
     bool clearCountries = false,
+    bool clearCategory = false,
   }) => BrowseFilter(
     originCountry: clearCountries ? null : originCountry,
     destinationCountry: clearCountries ? null : destinationCountry,
     origin: clearOrigin ? null : (origin ?? this.origin),
     destination: clearDestination ? null : (destination ?? this.destination),
     departingAfter: clearDate ? null : (departingAfter ?? this.departingAfter),
+    category: clearCategory ? null : (category ?? this.category),
   );
 
   @override
@@ -765,7 +797,8 @@ class BrowseFilter {
       other.destinationCountry == destinationCountry &&
       other.origin?.placeId == origin?.placeId &&
       other.destination?.placeId == destination?.placeId &&
-      other.departingAfter == departingAfter;
+      other.departingAfter == departingAfter &&
+      other.category == category;
 
   @override
   int get hashCode => Object.hash(
@@ -774,6 +807,7 @@ class BrowseFilter {
     origin?.placeId,
     destination?.placeId,
     departingAfter,
+    category,
   );
 }
 

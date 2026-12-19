@@ -61,7 +61,7 @@ import '../requests/request_labels.dart'
     show itemCategoryLabel, requestWeightLabel;
 import 'journey_create_screen.dart' show journeyRouteFailure;
 import 'journey_labels.dart';
-import 'journey_route_draft.dart' show carryableCategories;
+import 'journey_route_draft.dart' show refusedCategoryLabels;
 import 'progress_widgets.dart';
 import 'schedule_change_widgets.dart';
 
@@ -1811,22 +1811,24 @@ class _HandoverSummary extends StatelessWidget {
 }
 
 /// What this traveller will not take, when that is anything.
-class _CarrySummary extends StatelessWidget {
+class _CarrySummary extends ConsumerWidget {
   const _CarrySummary({required this.journey});
 
   final Journey journey;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
     final text = Theme.of(context).textTheme;
-    final refused = [
-      for (final category in carryableCategories)
-        if (journey.refusedCategories.contains(
-          category == ItemCategory.smallBox ? 'small_box' : category.name,
-        ))
-          itemCategoryLabel(l, category),
-    ];
+    final locale = Localizations.localeOf(context);
+    final categories = ref.watch(parcelCategoriesProvider(null));
+    final roots = categories.value;
+    final refused = refusedCategoryLabels(
+      refusedKeys: journey.refusedCategories,
+      roots: roots,
+      locale: locale,
+      legacyLabel: (category) => itemCategoryLabel(l, category),
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1842,6 +1844,15 @@ class _CarrySummary extends StatelessWidget {
                     : l.journeyCarryRefuses(refused.join(', ')),
                 style: text.bodyMedium,
               ),
+              if (refused.isNotEmpty &&
+                  categories.hasError &&
+                  !categories.hasValue) ...[
+                const SizedBox(height: AppSpace.sm),
+                InlineFailure(
+                  error: categories.error,
+                  onRetry: () => ref.invalidate(parcelCategoriesProvider(null)),
+                ),
+              ],
               if (!journey.acceptsFragile)
                 Text(l.journeyCarryNoFragile, style: text.bodyMedium),
               if (journey.maxParcelSize != ParcelSizeLimit.any)

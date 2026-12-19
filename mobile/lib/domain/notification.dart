@@ -272,6 +272,10 @@ class AppNotification {
   /// The discovery payloads name a request as `request_id`; the older parcel
   /// channels call the same thing `parcel_id`.
   int? get requestId => readInt(payload['request_id']);
+
+  /// Why the event happened, when the server sent one (`approval_rejected` on
+  /// a cancelled parcel).
+  String? get reason => readString(payload['reason']);
   String? get payoutReference => readString(payload['payout_reference']);
   String? get event => readString(payload['event']);
 

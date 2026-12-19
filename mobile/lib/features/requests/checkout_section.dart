@@ -160,6 +160,10 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
   /// user is mid-payment and needs the reason to stay on screen.
   _CheckoutNotice? _notice;
 
+  /// The server refused checkout because this parcel now needs proof. Sticky
+  /// across order re-reads; cleared only when a different order is shown.
+  bool _proofRequired = false;
+
   /// The last hand-off to the provider could not open. Kept apart from
   /// [_notice] because the retry is shaped by it: a valid page that the
   /// device could not open can be copied and opened elsewhere.
@@ -179,6 +183,7 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
     _stopPolling();
     _phase = CheckoutPhase.choosing;
     _notice = null;
+    _proofRequired = false;
     _openFailed = false;
     _failedOpenUrl = null;
     _selected = null;
@@ -430,6 +435,15 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
   void _handleCheckoutFailure(ApiException error) {
     final l = L.of(context);
 
+    if (error.code == ApiErrorCode.orderNotCollectable &&
+        error.stringExtra('reason') == 'proof_required') {
+      setState(() {
+        _proofRequired = true;
+        _notice = null;
+      });
+      return;
+    }
+
     final notice = switch (error.code) {
       ApiErrorCode.providerDisabled => _CheckoutNotice(
         title: l.paymentProviderDisabled,
@@ -652,26 +666,54 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
         primary: retry,
         secondary: widget.exitAction,
       ),
-      CheckoutPhase.choosing => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _buildChooser(context, order, refreshing: refreshing),
-          if (widget.editAction case final edit?
-              when canPayAgain &&
-                  order.checkoutState == CheckoutState.ready &&
-                  !order.isSettling)
-            AppButton(
-              label: edit.label,
-              onPressed: refreshing || _busyProvider != null
-                  ? null
-                  : edit.onPressed,
-              variant: AppButtonVariant.tertiary,
-            ),
-          if (canPayAgain)
-            _GuestLinkAction(order: order, refreshing: refreshing),
-        ],
-      ),
+      CheckoutPhase.choosing =>
+        _proofRequired
+            ? _proofRequiredView(context)
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildChooser(context, order, refreshing: refreshing),
+                  if (widget.editAction case final edit?
+                      when canPayAgain &&
+                          order.checkoutState == CheckoutState.ready &&
+                          !order.isSettling)
+                    AppButton(
+                      label: edit.label,
+                      onPressed: refreshing || _busyProvider != null
+                          ? null
+                          : edit.onPressed,
+                      variant: AppButtonVariant.tertiary,
+                    ),
+                  if (canPayAgain)
+                    _GuestLinkAction(order: order, refreshing: refreshing),
+                ],
+              ),
     };
+  }
+
+  Widget _proofRequiredView(BuildContext context) {
+    final l = L.of(context);
+    final exit = widget.exitAction;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InfoNotice(
+          title: l.paymentProofRequiredTitle,
+          message: l.paymentProofRequiredBody,
+          tone: StatusTone.waiting,
+          icon: Icons.description_outlined,
+        ),
+        if (exit != null) ...[
+          const SizedBox(height: AppSpace.lg),
+          AppButton(
+            label: exit.label,
+            icon: exit.icon,
+            variant: AppButtonVariant.secondary,
+            onPressed: exit.onPressed,
+          ),
+        ],
+      ],
+    );
   }
 
   Widget _buildChooser(

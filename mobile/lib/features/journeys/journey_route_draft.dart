@@ -59,6 +59,7 @@ import '../../design/components/forms.dart' show parseDecimalInput;
 import '../../domain/canonical_place.dart';
 import '../../domain/delivery_request.dart' show ItemCategory;
 import '../../domain/journey.dart';
+import '../../domain/parcel_catalogue.dart';
 import '../../domain/sea_crossings.dart';
 import '../../domain/transport_mode.dart';
 import '../../domain/transport_rules.dart';
@@ -77,20 +78,50 @@ const int maxJourneyLegParcels = 10000;
 /// The longest handover note the server stores.
 const int maxStopNoteLength = 280;
 
-/// The item categories a traveller can decline, in the order they are shown.
-/// `unknown` is a parse fallback, never something to choose.
-const List<ItemCategory> carryableCategories = [
-  ItemCategory.documents,
-  ItemCategory.smallBox,
-  ItemCategory.electronics,
-  ItemCategory.clothing,
-  ItemCategory.other,
-];
-
-String _categoryWire(ItemCategory category) => switch (category) {
-  ItemCategory.smallBox => 'small_box',
-  _ => category.name,
+ItemCategory? _legacyCategory(String key) => switch (key) {
+  'documents' => ItemCategory.documents,
+  'small_box' => ItemCategory.smallBox,
+  'electronics' => ItemCategory.electronics,
+  'clothing' => ItemCategory.clothing,
+  'other' => ItemCategory.other,
+  _ => null,
 };
+
+/// Localized names of the refused root keys, in the active catalogue's order
+/// followed by any saved key the catalogue no longer lists. A root's own
+/// server label wins; without the catalogue, the five legacy keys fall back to
+/// the app's wording and anything newer to its key, so nothing is hidden.
+List<String> refusedCategoryLabels({
+  required Iterable<String> refusedKeys,
+  required List<ParcelCategory>? roots,
+  required Locale locale,
+  required String Function(ItemCategory) legacyLabel,
+}) {
+  final tree = roots ?? const <ParcelCategory>[];
+  final byKey = {for (final root in tree) root.key: root};
+  final ordered = <String>[
+    for (final root in tree)
+      if (refusedKeys.contains(root.key)) root.key,
+    for (final key in refusedKeys)
+      if (!byKey.containsKey(key)) key,
+  ];
+  return [
+    for (final key in ordered)
+      _refusedCategoryLabel(key, byKey, locale, legacyLabel),
+  ];
+}
+
+String _refusedCategoryLabel(
+  String key,
+  Map<String, ParcelCategory> byKey,
+  Locale locale,
+  String Function(ItemCategory) legacyLabel,
+) {
+  final root = byKey[key];
+  if (root != null) return root.localizedLabel(locale);
+  final legacy = _legacyCategory(key);
+  return legacy == null ? key : legacyLabel(legacy);
+}
 
 /// The offered journey times per mode, as the traveller thinks of them.
 const Map<LegMode, List<Duration>> journeyDurationChips = {
@@ -431,11 +462,9 @@ class JourneyRouteDraft extends ChangeNotifier {
       ));
     }
 
-    draft.refusedCategories.addAll([
-      for (final category in carryableCategories)
-        if (journey.refusedCategories.contains(_categoryWire(category)))
-          category,
-    ]);
+    // The saved keys, exactly as stored: staff-added categories survive, and
+    // nothing is pruned until the active catalogue actually loads.
+    draft.refusedCategories.addAll(journey.refusedCategories);
     draft.acceptsFragile = journey.acceptsFragile;
     draft.maxParcelSize = journey.maxParcelSize;
     return draft;
@@ -464,10 +493,10 @@ class JourneyRouteDraft extends ChangeNotifier {
   /// a disposed model.
   bool get isDisposed => _disposed;
 
-  /// What this traveller will not take. Empty — the default — takes
-  /// everything. Declining every category is not a journey, so the editor
-  /// never lets the last one be switched off.
-  final Set<ItemCategory> refusedCategories = {};
+  /// What this traveller will not take, as server root category keys. Empty —
+  /// the default — takes everything. Declining every active category is not a
+  /// journey, so the editor never lets the last one be switched off.
+  final Set<String> refusedCategories = {};
   bool acceptsFragile = true;
 
   /// The biggest parcel this traveller accepts. [ParcelSizeLimit.any] is the
@@ -1447,15 +1476,41 @@ class JourneyRouteDraft extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setCarries(ItemCategory category, {required bool carries}) {
+  /// Switches one server root category on or off. [available] holds the
+  /// active root keys the server offered: the last one still on stays on, and
+  /// a saved key outside that list neither locks it nor is counted.
+  void setCarries(
+    String category, {
+    required bool carries,
+    required Iterable<String> available,
+  }) {
     if (carries) {
       refusedCategories.remove(category);
     } else {
+      final active = available.toList(growable: false);
       // Declining everything is not a journey: the last one stays on.
-      if (refusedCategories.length >= carryableCategories.length - 1) return;
+      if (active.isNotEmpty &&
+          active.contains(category) &&
+          active.every(
+            (key) => key == category || refusedCategories.contains(key),
+          )) {
+        return;
+      }
       refusedCategories.add(category);
     }
     notifyListeners();
+  }
+
+  /// Drops refused keys the active catalogue no longer offers, so a retired
+  /// category cannot trip the server's root check on save. Only a successful,
+  /// non-empty catalogue is passed here: a failed read never clears a saved
+  /// refusal.
+  void syncActiveCategories(Iterable<String> activeRootKeys) {
+    final active = activeRootKeys.toSet();
+    if (active.isEmpty) return;
+    final before = refusedCategories.length;
+    refusedCategories.removeWhere((key) => !active.contains(key));
+    if (refusedCategories.length != before) notifyListeners();
   }
 
   void setAcceptsFragile(bool value) {
@@ -1512,11 +1567,9 @@ class JourneyRouteDraft extends ChangeNotifier {
     return drafts;
   }
 
-  /// Wire values of the categories this traveller will not take.
-  List<String> get refusedCategoryWire => [
-    for (final category in carryableCategories)
-      if (refusedCategories.contains(category)) _categoryWire(category),
-  ];
+  /// Wire values of the categories this traveller will not take, sorted so the
+  /// payload does not depend on the order the switches were tapped.
+  List<String> get refusedCategoryWire => [...refusedCategories]..sort();
 
   /// The place stop [stopIndex] sends for segment [segmentIndex]. A ferry
   /// joins cities, so it never takes the airport a stop was reached by on its

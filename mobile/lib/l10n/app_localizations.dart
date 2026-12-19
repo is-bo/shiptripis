@@ -4785,6 +4785,18 @@ abstract class L {
   /// **'This payment was closed or refunded, so no new checkout can be opened.'**
   String get paymentOrderClosedBody;
 
+  /// No description provided for @paymentProofRequiredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Proof is now required'**
+  String get paymentProofRequiredTitle;
+
+  /// No description provided for @paymentProofRequiredBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The proof needed for this parcel changed after you posted it. Cancel this unpaid parcel and post it again with the required proof.'**
+  String get paymentProofRequiredBody;
+
   /// No description provided for @requestReadyUntil.
   ///
   /// In en, this message translates to:
@@ -4914,7 +4926,7 @@ abstract class L {
   /// No description provided for @requestPostAction.
   ///
   /// In en, this message translates to:
-  /// **'Post this request'**
+  /// **'Continue'**
   String get requestPostAction;
 
   /// No description provided for @requestDetailTitle.
@@ -14125,6 +14137,246 @@ abstract class L {
   /// In en, this message translates to:
   /// **'You already have a dispute on this delivery.'**
   String get disputeExistingBody;
+
+  /// No description provided for @parcelProducts.
+  ///
+  /// In en, this message translates to:
+  /// **'Products'**
+  String get parcelProducts;
+
+  /// No description provided for @parcelQuantity.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantity'**
+  String get parcelQuantity;
+
+  /// No description provided for @parcelLineWeight.
+  ///
+  /// In en, this message translates to:
+  /// **'Total weight'**
+  String get parcelLineWeight;
+
+  /// No description provided for @parcelLineValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Total value'**
+  String get parcelLineValue;
+
+  /// No description provided for @parcelLineTotalsHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Weight and value cover all units in this line.'**
+  String get parcelLineTotalsHelp;
+
+  /// No description provided for @parcelChooseCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a category'**
+  String get parcelChooseCategory;
+
+  /// No description provided for @parcelChooseSubcategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a type'**
+  String get parcelChooseSubcategory;
+
+  /// No description provided for @parcelAddProduct.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a product'**
+  String get parcelAddProduct;
+
+  /// No description provided for @parcelRemoveProduct.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove product'**
+  String get parcelRemoveProduct;
+
+  /// No description provided for @parcelChangeProduct.
+  ///
+  /// In en, this message translates to:
+  /// **'Change product'**
+  String get parcelChangeProduct;
+
+  /// No description provided for @parcelCategoryUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This category is no longer available. Choose another.'**
+  String get parcelCategoryUnavailable;
+
+  /// No description provided for @parcelMedicineWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Medicine: check the original packaging, prescription and destination restrictions.'**
+  String get parcelMedicineWarning;
+
+  /// No description provided for @parcelPerfumesWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Perfumes are flammable liquids. Check the carrier\'s restrictions.'**
+  String get parcelPerfumesWarning;
+
+  /// No description provided for @parcelApprovalNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Wassla reviews this parcel after payment and before it is published. If it is rejected, you get a full refund.'**
+  String get parcelApprovalNotice;
+
+  /// No description provided for @parcelApprovalPostPaymentBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Wassla checks this parcel before publishing it. If it is declined, you get a full refund.'**
+  String get parcelApprovalPostPaymentBody;
+
+  /// No description provided for @parcelAwaitingApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting approval'**
+  String get parcelAwaitingApproval;
+
+  /// No description provided for @parcelRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get parcelRejected;
+
+  /// No description provided for @parcelRejectedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This parcel was declined'**
+  String get parcelRejectedTitle;
+
+  /// No description provided for @parcelRejectedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Wassla couldn\'t approve it, so it wasn\'t published and travelers can\'t see it.'**
+  String get parcelRejectedBody;
+
+  /// No description provided for @parcelRefundPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Refund pending'**
+  String get parcelRefundPending;
+
+  /// No description provided for @parcelRefunded.
+  ///
+  /// In en, this message translates to:
+  /// **'Refunded'**
+  String get parcelRefunded;
+
+  /// No description provided for @parcelQuantityRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a whole number from 1 to 2,147,483,647'**
+  String get parcelQuantityRange;
+
+  /// No description provided for @parcelLineValueRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an amount up to €1,000,000'**
+  String get parcelLineValueRange;
+
+  /// No description provided for @parcelTotalWeightExceeded.
+  ///
+  /// In en, this message translates to:
+  /// **'The total weight of all products cannot exceed 100 kg.'**
+  String get parcelTotalWeightExceeded;
+
+  /// No description provided for @parcelTotalValueExceeded.
+  ///
+  /// In en, this message translates to:
+  /// **'The total value of all products cannot exceed €1,000,000.'**
+  String get parcelTotalValueExceeded;
+
+  /// No description provided for @parcelEnvelopeOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'Only one envelope can be declared per parcel.'**
+  String get parcelEnvelopeOnce;
+
+  /// No description provided for @parcelEnvelopeWeight.
+  ///
+  /// In en, this message translates to:
+  /// **'Envelope weight: {weight}'**
+  String parcelEnvelopeWeight(String weight);
+
+  /// No description provided for @parcelProofRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload the required proof for this product.'**
+  String get parcelProofRequired;
+
+  /// No description provided for @parcelOptionalType.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional: choose a type'**
+  String get parcelOptionalType;
+
+  /// No description provided for @parcelProofPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Visible to Wassla reviewers only'**
+  String get parcelProofPrivacy;
+
+  /// No description provided for @parcelProofFormatRule.
+  ///
+  /// In en, this message translates to:
+  /// **'JPEG, PNG or PDF, up to 10 MB.'**
+  String get parcelProofFormatRule;
+
+  /// No description provided for @parcelProofChooseFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose file'**
+  String get parcelProofChooseFile;
+
+  /// No description provided for @parcelProofReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get parcelProofReplace;
+
+  /// No description provided for @parcelProofTakePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo'**
+  String get parcelProofTakePhoto;
+
+  /// No description provided for @parcelProofUploading.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploading your proof…'**
+  String get parcelProofUploading;
+
+  /// No description provided for @parcelProofReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Proof added'**
+  String get parcelProofReady;
+
+  /// No description provided for @parcelProofUploadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The proof didn’t upload. Try again.'**
+  String get parcelProofUploadFailed;
+
+  /// No description provided for @parcelProofTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'That file is over 10 MB. Choose a smaller one.'**
+  String get parcelProofTooLarge;
+
+  /// No description provided for @parcelProofTypeNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Only JPEG, PNG and PDF files are accepted.'**
+  String get parcelProofTypeNotAllowed;
+
+  /// No description provided for @parcelProofPickFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn’t open that. Try again.'**
+  String get parcelProofPickFailed;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

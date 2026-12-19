@@ -1,0 +1,208 @@
+/// `GET /api/parcels/categories` as the server answers it: the seven roots
+/// seeded by migration 0020 and their children, with the stored English,
+/// French and Arabic labels.
+///
+/// Grouping roots (`selectable: false`) require one of their children;
+/// `documents` is selectable directly and is an envelope priced at its
+/// configured `default_weight_kg` (0.50). There is no Box category. No node
+/// asks for approval or a proof, so a test about something else can pick any
+/// category without staging a proof.
+library;
+
+Map<String, dynamic> _node({
+  required String key,
+  required String en,
+  required String fr,
+  required String ar,
+  required String icon,
+  required int sortOrder,
+  bool selectable = true,
+  String? warningCode,
+  String? weightMode,
+  String? defaultWeightKg,
+  List<Map<String, dynamic>> children = const [],
+}) => {
+  'key': key,
+  'labels': {'en': en, 'fr': fr, 'ar': ar},
+  'icon': icon,
+  'sort_order': sortOrder,
+  'warning_code': warningCode,
+  'requires_approval': false,
+  'selectable': selectable,
+  'weight_mode': ?weightMode,
+  'default_weight_kg': ?defaultWeightKg,
+  'children': children,
+};
+
+final Map<String, dynamic> testParcelCategories = {
+  'categories': <Map<String, dynamic>>[
+    _node(
+      key: 'documents',
+      en: 'Documents',
+      fr: 'Documents',
+      ar: 'مستندات',
+      icon: 'description',
+      sortOrder: 10,
+      weightMode: 'envelope',
+      defaultWeightKg: '0.50',
+    ),
+    _node(
+      key: 'clothing',
+      en: 'Clothing',
+      fr: 'Habillement',
+      ar: 'الملابس',
+      icon: 'checkroom',
+      sortOrder: 20,
+      selectable: false,
+      children: [
+        _node(
+          key: 'clothes',
+          en: 'Clothes',
+          fr: 'Vêtements',
+          ar: 'ملابس',
+          icon: 'apparel',
+          sortOrder: 10,
+        ),
+        _node(
+          key: 'shoes',
+          en: 'Shoes',
+          fr: 'Chaussures',
+          ar: 'أحذية',
+          icon: 'hiking',
+          sortOrder: 20,
+        ),
+        _node(
+          key: 'accessories',
+          en: 'Accessories',
+          fr: 'Accessoires',
+          ar: 'إكسسوارات',
+          icon: 'watch',
+          sortOrder: 30,
+        ),
+      ],
+    ),
+    _node(
+      key: 'electronics',
+      en: 'Electronics',
+      fr: 'Électronique',
+      ar: 'إلكترونيات',
+      icon: 'devices',
+      sortOrder: 30,
+      selectable: false,
+      children: [
+        _node(
+          key: 'phones',
+          en: 'Phones',
+          fr: 'Téléphones',
+          ar: 'هواتف',
+          icon: 'smartphone',
+          sortOrder: 10,
+        ),
+        _node(
+          key: 'computers',
+          en: 'Computers',
+          fr: 'Ordinateurs',
+          ar: 'حواسيب',
+          icon: 'laptop',
+          sortOrder: 20,
+        ),
+        _node(
+          key: 'other_electronics',
+          en: 'Other electronics',
+          fr: 'Autres appareils électroniques',
+          ar: 'إلكترونيات أخرى',
+          icon: 'headphones',
+          sortOrder: 30,
+        ),
+      ],
+    ),
+    _node(
+      key: 'beauty_care',
+      en: 'Beauty & care',
+      fr: 'Beauté et soins',
+      ar: 'الجمال والعناية',
+      icon: 'spa',
+      sortOrder: 40,
+      selectable: false,
+      children: [
+        _node(
+          key: 'perfumes',
+          en: 'Perfumes',
+          fr: 'Parfums',
+          ar: 'عطور',
+          icon: 'local_florist',
+          sortOrder: 10,
+          warningCode: 'perfumes',
+        ),
+        _node(
+          key: 'cosmetics',
+          en: 'Cosmetics',
+          fr: 'Cosmétiques',
+          ar: 'مستحضرات تجميل',
+          icon: 'brush',
+          sortOrder: 20,
+        ),
+        _node(
+          key: 'personal_care',
+          en: 'Personal care',
+          fr: 'Soins personnels',
+          ar: 'العناية الشخصية',
+          icon: 'soap',
+          sortOrder: 30,
+        ),
+      ],
+    ),
+    _node(
+      key: 'food',
+      en: 'Food',
+      fr: 'Alimentation',
+      ar: 'أغذية',
+      icon: 'restaurant',
+      sortOrder: 50,
+      selectable: false,
+      children: [
+        _node(
+          key: 'sweets',
+          en: 'Sweets',
+          fr: 'Confiseries',
+          ar: 'حلويات',
+          icon: 'cake',
+          sortOrder: 10,
+        ),
+        _node(
+          key: 'dry_food',
+          en: 'Dry food',
+          fr: 'Produits secs',
+          ar: 'أطعمة جافة',
+          icon: 'rice_bowl',
+          sortOrder: 20,
+        ),
+        _node(
+          key: 'other_packaged_food',
+          en: 'Other packaged food',
+          fr: 'Autres produits alimentaires emballés',
+          ar: 'أطعمة مغلفة أخرى',
+          icon: 'local_mall',
+          sortOrder: 30,
+        ),
+      ],
+    ),
+    _node(
+      key: 'medicine',
+      en: 'Medicine',
+      fr: 'Médicaments',
+      ar: 'أدوية',
+      icon: 'medication',
+      sortOrder: 60,
+      warningCode: 'medicine',
+    ),
+    _node(
+      key: 'other',
+      en: 'Other',
+      fr: 'Autre',
+      ar: 'أخرى',
+      icon: 'category',
+      sortOrder: 70,
+    ),
+  ],
+};

@@ -75,6 +75,17 @@ void _buildCatalogue() {
   cdg = _airport('Charles de Gaulle', 'CDG', paris);
 }
 
+/// The active server parent keys offered to a traveller.
+const _activeRoots = [
+  'documents',
+  'clothing',
+  'electronics',
+  'beauty_care',
+  'food',
+  'medicine',
+  'other',
+];
+
 const RouteCopy _copy = (
   departRequired: 'depart-required',
   departNotAfterPrevious: 'depart-order',
@@ -726,7 +737,11 @@ void main() {
       final draft = JourneyRouteDraft();
       addTearDown(draft.dispose);
       expect(draft.stepIsValid(JourneyFormStep.carry, _copy), isTrue);
-      draft.setCarries(carryableCategories.first, carries: false);
+      draft.setCarries(
+        _activeRoots.first,
+        carries: false,
+        available: _activeRoots,
+      );
       expect(draft.stepIsValid(JourneyFormStep.carry, _copy), isTrue);
     });
 

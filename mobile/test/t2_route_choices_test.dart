@@ -28,6 +28,7 @@ import 'support/discovery_harness.dart' show stubPlacePicker;
 import 'support/fake_api.dart';
 import 'support/harness.dart';
 import 'support/journey_form_walk.dart';
+import 'support/parcel_catalogue_fixture.dart';
 
 const _tallPhone = DeviceProfile(
   name: 'tall phone (360x1600)',
@@ -365,6 +366,11 @@ void main() {
           'GET',
           '/api/geography/sea-crossings',
           const FakeResponse(200, {'enabled': true, 'crossings': <Object>[]}),
+        )
+        ..on(
+          'GET',
+          '/api/parcels/categories',
+          FakeResponse(200, testParcelCategories),
         );
       await pumpApp(
         tester,
@@ -537,6 +543,11 @@ void main() {
           'GET',
           '/api/geography/sea-crossings',
           const FakeResponse(200, {'enabled': true, 'crossings': <Object>[]}),
+        )
+        ..on(
+          'GET',
+          '/api/parcels/categories',
+          FakeResponse(200, testParcelCategories),
         )
         ..handle(
           'POST',
@@ -892,6 +903,11 @@ void main() {
     }) async {
       final backend = FakeBackend()
         ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+        ..on(
+          'GET',
+          '/api/parcels/categories',
+          FakeResponse(200, testParcelCategories),
+        )
         ..on(
           'GET',
           '/api/journeys/7',
