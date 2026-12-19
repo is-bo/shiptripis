@@ -136,9 +136,23 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | Review A6 | Apply the member no-show window to staff | Claude | | merged | `codex/enforce-staff-no-show-window` | #197 | `1c4b074d` | `docs/PHASE_FINAL_STAFF_NO_SHOW_WINDOW.md` |
 | Review A8 | Merge the mobile design system with Bold Text intact | Claude | | merged | `ui/wassla-design-system` | #190 | `df1dcd88` | `docs/PHASE_FINAL_TYPOGRAPHY_WEIGHTS.md` |
 | Review A9 | Release payout holds from the Stripe payout page and keep stuck payouts visible | Claude | | merged | `codex/review-followups` | #199 | `ebe8a137` | `docs/PHASE_REVIEW_A9_HOLDS_AND_NO_SHOW_NOTE.md` |
-| Member reset | Exclude staff from public password reset | Astra | | merged | `codex/member-reset` | #226 | `c92f5ccf` | `docs/PHASE_MEMBER_PASSWORD_RESET.md` |
-| Paid Boost | Confirm payment before ranking and reward increases | Astra + DeepSeek Flash | max | merged | `codex/boost-server` | #228 | `77b143ab` | `docs/PHASE_PAID_BOOST.md` |
-| Boost app | Review and pay for a Boost or its increase before it applies (Flutter, companion to #228) | Astra + DeepSeek | | in_review | `codex/boost-app` | #227 | | `docs/PHASE_BOOST_APP.md` |
+
+**Before the console redesign (18–19 December 2026).** These changes merged into
+`codex/wassla-next`. See the [release handoff](handoff/PRE_REDESIGN_2026-12-19.md) for
+pending approvals, migrations and app compatibility.
+
+| Package | What | Model | Effort | Status | Branch | Pull request | Merge commit | Phase doc |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Member reset | Exclude staff from public password reset | Astra | | merged | `codex/member-reset` | #226 | `c92f5ccf` | [Member reset](PHASE_MEMBER_PASSWORD_RESET.md) |
+| Boost app | Review and pay for a Boost or its increase before it applies | Astra + DeepSeek | | merged | `codex/boost-app` | #227 | `2e1ab903` | [Boost checkout](PHASE_BOOST_APP.md) |
+| Paid Boost | Confirm payment before ranking and reward increases | Astra + DeepSeek Flash | max | merged | `codex/boost-server` | #228 | `77b143ab` | [Paid Boost](PHASE_PAID_BOOST.md) |
+| Immediate staff alerts | Email staff when new cases reach their queues | Astra + DeepSeek Flash | max | merged | `codex/immediate-staff-alerts` | #229 | `34a215b2` | [Work emails](PHASE_IMMEDIATE_STAFF_ALERTS.md) |
+| Parcel catalogue | Use the server catalogue for multi-product declarations and matching | Astra + DeepSeek Flash | max | merged | `codex/parcel-catalogue` | #230 | `35fe6a43` | [Catalogue](PHASE_PARCEL_CATALOGUE.md) |
+| Parcel approval | Hold flagged paid parcels for staff review and refund rejections | Astra + DeepSeek | | merged | `codex/parcel-approval` | #231 | `7d1acc14` | [Paid review](PHASE_PAID_PARCEL_APPROVAL.md) |
+| Parcel picker | Declare products, upload proof and show approval states in the app | | | merged | `codex/parcel-picker` | #232 | `1a7474e4` | [Picker](PHASE_PARCEL_PICKER.md) |
+| Parcel proof and weights | Collect required proof before payment and count one envelope per parcel | Astra + DeepSeek Flash | | merged | `codex/parcel-proof-weights` | #233 | `9b0ecdb1` | [Proof and weight](PHASE_PARCEL_PROOF_WEIGHTS.md) |
+| Setup prompts | Suggest usual routes, route alerts and traveler ID when relevant | | | merged | `codex/setup-prompts` | #234 | `ec22f541` | [Setup prompts](PHASE_SETUP_PROMPTS.md) |
+| Catalogue console | Manage categories, destinations, proof, approval and weight rules | Astra + DeepSeek Flash | max | merged | `codex/catalogue-console` | #235 | `2a9417c1` | [Staff editor](PHASE_PARCEL_CATALOGUE_CONSOLE.md) |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
@@ -226,7 +240,7 @@ factual. Use exactly these headings.
 
 - Contract as built — [Paid Boost](PHASE_PAID_BOOST.md) covers verified incremental payments,
   owner checkout, protected earnings, free extensions and refunds of every unmatched payment.
-- Left for a later package — companion app checkout and refund display in #227.
+- Left for a later package — companion checkout and refund display are now merged in #227.
 - Switches added and their defaults — none.
 - Deviations from the plan — Ismail moved payment ahead of ranking on 2026-12-18.
 - Tests — payment replay and races, provider amounts, matching, credit, payout and refunds.
@@ -247,7 +261,7 @@ factual. Use exactly these headings.
 - Contract as built — the sender reviews the server's quote (increase plus fee) and pays before a
   Boost or increase applies, using the existing checkout. Confirmed with backend PR #228.
   [Phase record](PHASE_BOOST_APP.md) and [handoff](handoff/BOOST_APP_2026-12-18.md).
-- Left for a later package — none here. Backend PR #228 must merge before release.
+- Left for a later package — none here. Backend PR #228 has merged.
 - Switches added and their defaults — none.
 - Deviations from the plan — Ismail's decisions are payment before applying, increases only at
   delta plus fee, no separate lowering or removal, a free extension, a full unmatched refund

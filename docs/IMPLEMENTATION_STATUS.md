@@ -1,5 +1,15 @@
 # Waçla V1 Implementation Status
 
+## Parcel catalogue, paid Boosts and staff alerts (2026-12-19)
+
+PRs #226–#235 merged into `codex/wassla-next`. Senders can declare several products, upload
+private proof when required and pay for a Boost before it affects ranking. Flagged parcels stay
+hidden after payment until staff approve them. Rejection starts a full refund, including fees.
+
+Staff can edit catalogue rules and get email when new work arrives. Public password reset
+excludes staff. The app also offers optional suggestions for usual routes, alerts and traveler
+ID. Deployment and an app build are pending. See the [release handoff](handoff/PRE_REDESIGN_2026-12-19.md).
+
 ## Pay for a Boost or its increase in the app (2026-12-18)
 
 The sender reviews the server's quote (the increase plus its fee) and pays before a Boost applies.
