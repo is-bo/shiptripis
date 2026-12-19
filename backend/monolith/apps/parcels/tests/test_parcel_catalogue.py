@@ -27,6 +27,8 @@ from apps.parcels.catalogue import (
     category_labels,
     category_tree,
     effective_approval,
+    effective_prompt,
+    effective_weight,
 )
 from apps.parcels.models import DeliveryRequest, ParcelCategory, ParcelRequest
 
@@ -88,6 +90,10 @@ PUBLIC_NODE_KEYS = {
     "sort_order",
     "warning_code",
     "requires_approval",
+    "selectable",
+    "weight_mode",
+    "default_weight_kg",
+    "proof_prompt",
     "children",
 }
 
@@ -136,13 +142,30 @@ class ParcelCategorySeedTests(TestCase):
             self.assertEqual(
                 (row.active, row.blocked_destination_countries), (True, [])
             )
+            self.assertEqual(
+                (row.weight_mode, row.proof_mode),
+                ("envelope" if row.key == "documents" else "inherit", "inherit"),
+            )
+            if row.key != "documents":
+                self.assertIsNone(row.default_weight_kg)
+            self.assertEqual(
+                (row.proof_prompt_en, row.proof_prompt_fr, row.proof_prompt_ar),
+                ("", "", ""),
+            )
             if row.parent_id is None:
                 self.assertIs(row.requires_approval, False)
                 self.assertIs(effective_approval(row), False)
+                expected_mode = "envelope" if row.key == "documents" else "actual"
+                self.assertEqual(effective_weight(row)[0], expected_mode)
+                self.assertIsNone(effective_prompt(row))
             else:
                 root = next(r for r in rows if r.pk == row.parent_id)
                 self.assertIsNone(row.requires_approval)
                 self.assertIs(effective_approval(root, row), False)
+                self.assertEqual(
+                    effective_weight(root, row)[0], effective_weight(root)[0]
+                )
+                self.assertIsNone(effective_prompt(root, row))
         self.assertEqual(len({row.icon for row in rows}), len(rows))
         self.assertFalse(
             ParcelCategory.objects.filter(key="small_box").exists()
@@ -211,6 +234,119 @@ class ParcelCategoryValidationTests(TestCase):
                     ),
                     "blocked_destination_countries",
                 )
+
+    def test_weight_and_proof_inheritance_rules(self):
+        saved = _custom_category("rules_default")
+        self.assertEqual(
+            (
+                saved.weight_mode,
+                saved.default_weight_kg,
+                saved.proof_mode,
+                saved.proof_prompt_en,
+                saved.proof_prompt_fr,
+                saved.proof_prompt_ar,
+            ),
+            ("inherit", None, "inherit", "", "", ""),
+        )
+        envelope = _custom_category(
+            "envelope_ok",
+            weight_mode="envelope",
+            default_weight_kg=Decimal("0.01"),
+        )
+        envelope.default_weight_kg = Decimal("100.00")
+        envelope.save()
+        self.assertEqual(envelope.default_weight_kg, Decimal("100.00"))
+        for mode in ("inherit", "actual"):
+            with self.subTest(mode=mode):
+                self._assert_invalid(
+                    self._category(
+                        key=f"weight_{mode}",
+                        weight_mode=mode,
+                        default_weight_kg=Decimal("1.00"),
+                    ),
+                    "default_weight_kg",
+                )
+        for bad in (Decimal("0.00"), Decimal("100.01"), Decimal("-1.00")):
+            with self.subTest(weight=bad):
+                self._assert_invalid(
+                    self._category(
+                        key="weight_bad",
+                        weight_mode="envelope",
+                        default_weight_kg=bad,
+                    ),
+                    "default_weight_kg",
+                )
+        with self.assertRaises(ValidationError) as caught:
+            self._category(key="bad_mode", weight_mode="grams").save()
+        self.assertIn("weight_mode", caught.exception.message_dict)
+        root = _custom_category("proof_root")
+        self._assert_invalid(
+            self._category(
+                key="child_weight",
+                parent=root,
+                default_weight_kg=Decimal("2.00"),
+            ),
+            "default_weight_kg",
+        )
+        child_envelope = _custom_category(
+            "child_envelope",
+            parent=root,
+            weight_mode="envelope",
+            default_weight_kg=Decimal("1.50"),
+        )
+        self.assertEqual(child_envelope.default_weight_kg, Decimal("1.50"))
+        for field in ("proof_prompt_en", "proof_prompt_fr", "proof_prompt_ar"):
+            for value in ("", "   "):
+                with (
+                    self.subTest(field=field, value=value),
+                    self.assertRaises(ValidationError) as caught,
+                ):
+                    self._category(
+                        key="required_bad",
+                        proof_mode="required",
+                        **{field: value},
+                    ).save()
+                self.assertIn(field, caught.exception.message_dict)
+        required = _custom_category(
+            "required_ok",
+            proof_mode="required",
+            proof_prompt_en="  Sign here  ",
+            proof_prompt_fr="Signez ici",
+            proof_prompt_ar="وقّع هنا",
+        )
+        self.assertEqual(
+            (
+                required.proof_prompt_en,
+                required.proof_prompt_fr,
+                required.proof_prompt_ar,
+            ),
+            ("Sign here", "Signez ici", "وقّع هنا"),
+        )
+        for mode in ("inherit", "off"):
+            for field in ("proof_prompt_en", "proof_prompt_fr", "proof_prompt_ar"):
+                with self.subTest(mode=mode, field=field):
+                    self._assert_invalid(
+                        self._category(
+                            key=f"prompt_{mode}",
+                            proof_mode=mode,
+                            **{field: "Prompt"},
+                        ),
+                        field,
+                    )
+        blank = _custom_category("prompt_blank", proof_prompt_en="   ")
+        self.assertEqual(blank.proof_prompt_en, "")
+        with self.assertRaises(ValidationError) as caught:
+            self._category(
+                key="prompt_long",
+                proof_mode="required",
+                proof_prompt_en="a" * 241,
+                proof_prompt_fr="f",
+                proof_prompt_ar="ع",
+            ).save()
+        self.assertIn("proof_prompt_en", caught.exception.message_dict)
+        with self.assertRaises(ValidationError) as caught:
+            self._category(key="bad_proof_mode", proof_mode="sometimes").save()
+        self.assertIn("proof_mode", caught.exception.message_dict)
 
     def test_parent_rules_and_key_parent_stability(self):
         root, other = _custom_category("root_cat"), _custom_category("other_root")
@@ -511,6 +647,10 @@ class ParcelCategoryEndpointTests(TestCase):
             '"active"',
             '"parent"',
             '"id"',
+            "proof_mode",
+            "proof_prompt_en",
+            '"inherit"',
+            '"off"',
         ):
             self.assertNotIn(forbidden, body)
         nodes = _nodes(response.json())
@@ -543,6 +683,130 @@ class ParcelCategoryEndpointTests(TestCase):
         self.assertIs(stored["plain_root"], False)
         self.assertIsNone(stored["inherited_off"])
         self.assertIs(stored["overridden_on"], True)
+
+    def test_public_nodes_expose_resolved_weight_and_proof_rules(self):
+        envelope = _custom_category(
+            "envelope_root",
+            sort_order=30,
+            weight_mode="envelope",
+            default_weight_kg=Decimal("0.50"),
+            proof_mode="required",
+            proof_prompt_en="Show the item",
+            proof_prompt_fr="Montrez l'article",
+            proof_prompt_ar="اعرض القطعة",
+            requires_approval=False,
+        )
+        _custom_category("envelope_inherited", parent=envelope)
+        _custom_category(
+            "envelope_actual",
+            parent=envelope,
+            weight_mode="actual",
+            proof_mode="off",
+        )
+        _custom_category(
+            "envelope_child",
+            parent=envelope,
+            weight_mode="envelope",
+            default_weight_kg=Decimal("2.5"),
+        )
+        plain = _custom_category("plain_weight_root", sort_order=31)
+        _custom_category("plain_child_envelope", parent=plain, weight_mode="envelope")
+        prompt = {
+            "en": "Show the item",
+            "fr": "Montrez l'article",
+            "ar": "اعرض القطعة",
+        }
+        with CaptureQueriesContext(connection) as captured:
+            response = self._get()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(captured.captured_queries), 1)
+        nodes = _nodes(response.json())
+        documents = nodes["documents"]
+        self.assertEqual(documents["weight_mode"], "envelope")
+        self.assertIs(documents["selectable"], True)
+        self.assertIsNone(documents["proof_prompt"])
+        if documents["default_weight_kg"] is not None:
+            self.assertEqual(
+                documents["default_weight_kg"],
+                f"{Decimal(documents['default_weight_kg']):.2f}",
+            )
+        self.assertEqual(nodes["clothing"]["weight_mode"], "actual")
+        self.assertIs(nodes["clothing"]["selectable"], False)
+        self.assertIs(nodes["clothes"]["selectable"], True)
+        self.assertIsNone(nodes["clothes"]["default_weight_kg"])
+        self.assertIsNone(nodes["clothing"]["proof_prompt"])
+        self.assertEqual(
+            (
+                nodes["envelope_root"]["selectable"],
+                nodes["envelope_root"]["weight_mode"],
+                nodes["envelope_root"]["default_weight_kg"],
+                nodes["envelope_root"]["proof_prompt"],
+                nodes["envelope_root"]["requires_approval"],
+            ),
+            (True, "envelope", "0.50", prompt, True),
+        )
+        inherited = nodes["envelope_inherited"]
+        self.assertEqual(
+            (
+                inherited["selectable"],
+                inherited["weight_mode"],
+                inherited["default_weight_kg"],
+                inherited["proof_prompt"],
+                inherited["requires_approval"],
+            ),
+            (True, "envelope", "0.50", prompt, True),
+        )
+        self.assertEqual(
+            (
+                nodes["envelope_actual"]["selectable"],
+                nodes["envelope_actual"]["weight_mode"],
+                nodes["envelope_actual"]["default_weight_kg"],
+                nodes["envelope_actual"]["proof_prompt"],
+                nodes["envelope_actual"]["requires_approval"],
+            ),
+            (True, "actual", None, None, False),
+        )
+        self.assertEqual(
+            (
+                nodes["envelope_child"]["weight_mode"],
+                nodes["envelope_child"]["default_weight_kg"],
+                nodes["envelope_child"]["proof_prompt"],
+                nodes["envelope_child"]["requires_approval"],
+            ),
+            ("envelope", "2.50", prompt, True),
+        )
+        self.assertEqual(
+            (
+                nodes["plain_weight_root"]["selectable"],
+                nodes["plain_weight_root"]["weight_mode"],
+                nodes["plain_weight_root"]["default_weight_kg"],
+                nodes["plain_weight_root"]["proof_prompt"],
+            ),
+            (False, "actual", None, None),
+        )
+        self.assertEqual(
+            (
+                nodes["plain_child_envelope"]["selectable"],
+                nodes["plain_child_envelope"]["weight_mode"],
+                nodes["plain_child_envelope"]["default_weight_kg"],
+                nodes["plain_child_envelope"]["proof_prompt"],
+            ),
+            (True, "envelope", None, None),
+        )
+        ParcelCategory.objects.filter(
+            key__in=["envelope_inherited", "envelope_actual", "envelope_child"]
+        ).update(active=False)
+        ParcelCategory.objects.filter(key="plain_child_envelope").update(active=False)
+        nodes = _nodes(self._get().json())
+        self.assertEqual(
+            (
+                nodes["envelope_root"]["selectable"],
+                nodes["envelope_root"]["weight_mode"],
+                nodes["envelope_root"]["children"],
+            ),
+            (True, "envelope", []),
+        )
+        self.assertNotIn("plain_weight_root", nodes)
 
     def test_guest_and_member_public_read_throttles(self):
         view = ParcelCategoryListView
@@ -661,3 +925,68 @@ class ParcelCategoryHelperTests(TestCase):
         grouping, rows = keys(country_code="FR")
         self.assertEqual(grouping["custom_branch"], ["branch_leaf"])
         self.assertIn("city_only", grouping)
+
+    def test_effective_weight_prompt_and_approval_inheritance(self):
+        plain = _custom_category("eff_plain")
+        self.assertEqual(effective_weight(plain), ("actual", None))
+        self.assertIsNone(effective_prompt(plain))
+        self.assertIs(effective_approval(plain), False)
+        envelope = _custom_category(
+            "eff_envelope",
+            weight_mode="envelope",
+            default_weight_kg=Decimal("0.50"),
+            proof_mode="required",
+            proof_prompt_en="Show the item",
+            proof_prompt_fr="Montrez l'article",
+            proof_prompt_ar="اعرض القطعة",
+            requires_approval=False,
+        )
+        prompt = {
+            "en": "Show the item",
+            "fr": "Montrez l'article",
+            "ar": "اعرض القطعة",
+        }
+        self.assertEqual(effective_weight(envelope), ("envelope", Decimal("0.50")))
+        self.assertEqual(effective_prompt(envelope), prompt)
+        self.assertTrue(effective_approval(envelope))
+        inherited = _custom_category("eff_inherit", parent=envelope)
+        self.assertEqual(
+            effective_weight(envelope, inherited), ("envelope", Decimal("0.50"))
+        )
+        self.assertEqual(effective_prompt(envelope, inherited), prompt)
+        self.assertTrue(effective_approval(envelope, inherited))
+        actual_child = _custom_category(
+            "eff_actual", parent=envelope, weight_mode="actual", proof_mode="off"
+        )
+        self.assertEqual(
+            effective_weight(envelope, actual_child), ("actual", None)
+        )
+        self.assertIsNone(effective_prompt(envelope, actual_child))
+        self.assertIs(effective_approval(envelope, actual_child), False)
+        approval_child = _custom_category(
+            "eff_approval_off",
+            parent=envelope,
+            proof_mode="off",
+            requires_approval=True,
+        )
+        self.assertIs(effective_approval(envelope, approval_child), True)
+        envelope_child = _custom_category(
+            "eff_child_envelope",
+            parent=plain,
+            weight_mode="envelope",
+            default_weight_kg=Decimal("2.5"),
+            proof_mode="required",
+            proof_prompt_en="Child proof",
+            proof_prompt_fr="Preuve enfant",
+            proof_prompt_ar="إثبات",
+        )
+        self.assertEqual(
+            effective_weight(plain, envelope_child), ("envelope", Decimal("2.5"))
+        )
+        self.assertEqual(
+            effective_prompt(plain, envelope_child),
+            {"en": "Child proof", "fr": "Preuve enfant", "ar": "إثبات"},
+        )
+        self.assertTrue(effective_approval(plain, envelope_child))
+        bare_envelope = _custom_category("eff_bare_envelope", weight_mode="envelope")
+        self.assertEqual(effective_weight(bare_envelope), ("envelope", None))

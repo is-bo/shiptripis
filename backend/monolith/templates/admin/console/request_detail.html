@@ -50,9 +50,16 @@
       <div><dt>Declared weight</dt><dd>{% if product.total_weight_kg %}{{ product.total_weight_kg }} kg{% else %}—{% endif %}</dd></div>
       <div><dt>Declared value</dt><dd>{% if product.total_value_eur_cents is not None %}{{ product.total_value_eur_cents|eur }}{% else %}—{% endif %}</dd></div>
     </dl>
+    {% if product.proof %}
+    {% if product.proof.prompt %}<p class="st-muted">Requested proof<br>{{ product.proof.prompt }}</p>{% endif %}
+    <form method="post" action="{{ product.proof.action }}" target="_blank" rel="noopener" class="st-form st-split-actions">{% csrf_token %}
+      <button type="submit">Open proof</button>
+    </form>
+    {% endif %}
     {% empty %}
     <p class="st-muted">No product declaration is stored on this request.</p>
     {% endfor %}
+    <p class="st-muted">Open every product proof before approving. If a required proof is missing, reject the request to start a full refund.</p>
     {% if approval.expired %}
     <p><strong>Deadline passed.</strong> Approval is blocked until the sender extends the deadline. Rejecting still starts a full refund.</p>
     {% endif %}

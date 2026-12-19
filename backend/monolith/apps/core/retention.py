@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 from datetime import timedelta
 
+from django.conf import settings
 from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Q
@@ -23,7 +24,7 @@ from apps.core.case_retention import (
 )
 from apps.core.models import RetentionHold
 from apps.core.retention_policy import InvalidRetentionPolicy, retention_days
-from apps.parcels.models import ParcelMedia, ParcelRequest
+from apps.parcels.models import ParcelMedia, ParcelProof, ParcelRequest
 from apps.core.storage import storage_for, store_for_bucket
 from apps.deals.models import Deal
 from apps.disputes.models import Dispute, DisputeEvidence
@@ -84,6 +85,7 @@ def _purge_batch(now, limit):
                 created_at__lte=case_cutoff,
             ),
         ])
+    sources.append(_due_parcel_proofs(now, held, case_cutoff))
 
     # Scan at most one bounded page per kind, plus a lookahead for the warning.
     # Advance only past examined rows, including skips. Tiny batches rotate too.
@@ -119,10 +121,82 @@ def _purge_batch(now, limit):
     return purged, incomplete
 
 
+def _staged_proof_cutoff(now):
+    hours = int(getattr(settings, "PARCEL_STAGED_MEDIA_TTL_HOURS", 48) or 48)
+    return now - timedelta(hours=hours)
+
+
+def _due_parcel_proofs(now, held, case_cutoff):
+    staged_cutoff = _staged_proof_cutoff(now)
+    staged = Q(parcel__isnull=True) & (
+        Q(owner__deleted_at__isnull=False) | Q(created_at__lt=staged_cutoff)
+    )
+    if case_cutoff is None:
+        return (
+            ParcelProof.objects.filter(staged)
+            .exclude(owner_id__in=held)
+            .order_by("pk")
+        )
+    attached = Q(
+        parcel__isnull=False,
+        parcel__status__in=CLOSED_PARCELS,
+        parcel__updated_at__lte=case_cutoff,
+        created_at__lte=case_cutoff,
+    )
+    return (
+        ParcelProof.objects.filter(staged | attached)
+        .exclude(Q(parcel__isnull=True) & Q(owner_id__in=held))
+        .order_by("pk")
+    )
+
+
+def _purge_parcel_proof(pk, cutoff, now):
+    """Lock the parent before an attached proof; recheck stage under the lock."""
+    parent_id = (
+        ParcelProof.objects.filter(pk=pk, parcel__isnull=False)
+        .values_list("parcel_id", flat=True)
+        .first()
+    )
+    if parent_id is not None:
+        if cutoff is None:
+            return None
+        request = (
+            ParcelRequest.objects.select_for_update(no_key=True, of=("self",))
+            .filter(pk=parent_id)
+            .first()
+        )
+        if not request or not request_due(request, cutoff, now=now):
+            return None
+        row = ParcelProof.objects.select_for_update(of=("self",)).filter(pk=pk).first()
+        if not row or row.parcel_id != request.pk:
+            return None
+    else:
+        row = (
+            ParcelProof.objects.select_for_update(of=("self",))
+            .filter(pk=pk, parcel__isnull=True)
+            .filter(
+                Q(owner__deleted_at__isnull=False)
+                | Q(created_at__lt=_staged_proof_cutoff(now))
+            )
+            .exclude(owner_id__in=_held_users())
+            .first()
+        )
+        if not row:
+            return None
+    if not _delete_files(
+        row, store_for_bucket(row.bucket, default="proof"), [row.object_key]
+    ):
+        return False
+    row.delete()
+    return True
+
+
 @transaction.atomic
 def _purge_candidate(queryset, pk, cutoff, now):
     """Return None for a protected or missing row, otherwise the deletion result."""
     model = queryset.model
+    if model is ParcelProof:
+        return _purge_parcel_proof(pk, cutoff, now)
     if model in (DisputeEvidence, ShipmentProblem):
         link = Q(disputes__evidence__pk=pk) if model is DisputeEvidence else Q(problems__pk=pk)
         deal = Deal.objects.select_for_update(no_key=True, of=("self",)).filter(link).first()

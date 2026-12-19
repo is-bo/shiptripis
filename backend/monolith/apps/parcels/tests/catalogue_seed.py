@@ -19,3 +19,6 @@ def seed_parcel_categories() -> None:
     import_module(
         "apps.parcels.migrations.0022_inherit_category_approval"
     ).inherit_seeded_children(registry, None)
+    import_module(
+        "apps.parcels.migrations.0023_category_weight_and_proof"
+    ).mark_documents_envelope(registry, None)

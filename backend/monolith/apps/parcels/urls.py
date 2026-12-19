@@ -2,6 +2,7 @@ from django.urls import path
 
 from .catalogue import ParcelCategoryListView
 from .pricing_api import PricingQuoteDraftView, RequestPricingView
+from .proofs import ParcelProofStageView
 from .views import (
     DeliveryV1CreateView,
     ParcelCancelView,
@@ -31,6 +32,11 @@ urlpatterns = [
         "parcels/media",
         ParcelItemPhotoStageView.as_view(),
         name="parcels-item-photo-stage",
+    ),
+    path(
+        "parcels/proofs",
+        ParcelProofStageView.as_view(),
+        name="parcels-proof-stage",
     ),
     path("parcels", ParcelListView.as_view(), name="parcels-list"),
     path(

@@ -2,13 +2,14 @@
 destination may select, for the public list and for posting's locked read.
 
 A root without children is selectable itself; a root with children is only a
-grouping and is never offered directly when every child is disabled or
-blocked for the destination.
+grouping unless its weight mode is envelope, which keeps it directly
+selectable and listed even when every child is ineligible.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable
+from decimal import Decimal
 
 from django.db.models import Q
 from rest_framework import status
@@ -33,14 +34,61 @@ def category_labels(row: ParcelCategory) -> dict[str, str]:
     return {"en": row.label_en, "fr": row.label_fr, "ar": row.label_ar}
 
 
+def effective_weight(
+    root: ParcelCategory, child: ParcelCategory | None = None
+) -> tuple[str, Decimal | None]:
+    """The resolved weight mode and default weight for a root or selected child.
+
+    A child left at inherit takes its root's rule; a root left at inherit is
+    weighed as an actual weight. The default only applies to envelope.
+    """
+    chosen = (
+        child
+        if child is not None
+        and child.weight_mode != ParcelCategory.WeightMode.INHERIT
+        else root
+    )
+    mode = chosen.weight_mode
+    if mode == ParcelCategory.WeightMode.INHERIT:
+        mode = ParcelCategory.WeightMode.ACTUAL
+    if mode != ParcelCategory.WeightMode.ENVELOPE:
+        return mode, None
+    return mode, chosen.default_weight_kg
+
+
+def effective_prompt(
+    root: ParcelCategory, child: ParcelCategory | None = None
+) -> dict[str, str] | None:
+    """The proof prompt in force, or None when no proof is required.
+
+    A child left at inherit takes its root's rule; a child explicitly off
+    declines an inherited proof. A root left at inherit resolves to off.
+    """
+    chosen = (
+        child
+        if child is not None
+        and child.proof_mode != ParcelCategory.ProofMode.INHERIT
+        else root
+    )
+    if chosen.proof_mode != ParcelCategory.ProofMode.REQUIRED:
+        return None
+    return {
+        "en": chosen.proof_prompt_en,
+        "fr": chosen.proof_prompt_fr,
+        "ar": chosen.proof_prompt_ar,
+    }
+
+
 def effective_approval(
     root: ParcelCategory, child: ParcelCategory | None = None
 ) -> bool:
     """Whether a root, or its selected child, needs staff approval.
 
-    A child left unset (None) inherits its root; an explicit True or False
-    overrides the root.
+    Required proof always needs approval; otherwise a child left unset (None)
+    inherits its root and an explicit True or False overrides the root.
     """
+    if effective_prompt(root, child) is not None:
+        return True
     if child is not None and child.requires_approval is not None:
         return bool(child.requires_approval)
     return bool(root.requires_approval)
@@ -67,10 +115,11 @@ def category_tree(
 
     One bulk read. A root disappears with its branch when it is inactive or
     blocked for the destination; a root with children left with none eligible
-    is dropped rather than offered alone. `root_keys` narrows the read to the
-    chosen roots and all their children, inactive ones included so a grouping
-    root is still known to have children. `lock` takes `SELECT ... FOR UPDATE`
-    on those rows only, so the caller must hold a transaction.
+    is dropped rather than offered alone, unless its weight mode is envelope.
+    `root_keys` narrows the read to the chosen roots and all their children,
+    inactive ones included so a grouping root is still known to have children.
+    `lock` takes `SELECT ... FOR UPDATE` on those rows only, so the caller
+    must hold a transaction.
     """
     country = _country(country_code)
     query = ParcelCategory.objects.all()
@@ -92,7 +141,12 @@ def category_tree(
             continue
         all_children = children_by_parent.get(root.pk, [])
         children = [row for row in all_children if _eligible(row, country)]
-        if all_children and not children:
+        root_mode, _ = effective_weight(root)
+        if (
+            all_children
+            and not children
+            and root_mode != ParcelCategory.WeightMode.ENVELOPE
+        ):
             continue
         tree.append((root, children))
     return tree
@@ -101,15 +155,25 @@ def category_tree(
 def _public_node(
     row: ParcelCategory, children: list[dict], root: ParcelCategory
 ) -> dict:
+    is_root = row is root
+    mode, default_weight = effective_weight(root, None if is_root else row)
     return {
         "key": row.key,
         "labels": category_labels(row),
         "icon": row.icon or None,
         "sort_order": row.sort_order,
         "warning_code": WARNING_CODES.get(row.key),
-        "requires_approval": effective_approval(
-            root, None if row is root else row
+        "requires_approval": effective_approval(root, None if is_root else row),
+        "selectable": (
+            not is_root
+            or mode == ParcelCategory.WeightMode.ENVELOPE
+            or not children
         ),
+        "weight_mode": mode,
+        "default_weight_kg": (
+            f"{default_weight:.2f}" if default_weight is not None else None
+        ),
+        "proof_prompt": effective_prompt(root, None if is_root else row),
         "children": children,
     }
 

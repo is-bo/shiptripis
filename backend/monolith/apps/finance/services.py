@@ -198,12 +198,16 @@ class NotAuthorized(FinanceError):
 class OrderNotCollectable(FinanceError):
     code = "order_not_collectable"
 
-    def __init__(self, message: str, *, order_status: str = ""):
+    def __init__(self, message: str, *, order_status: str = "", reason: str = ""):
         super().__init__(message)
         self.order_status = order_status
+        self.reason = reason
 
     def details(self) -> dict:
-        return {"order_status": self.order_status} if self.order_status else {}
+        details = {"order_status": self.order_status} if self.order_status else {}
+        if self.reason:
+            details["reason"] = self.reason
+        return details
 
 
 class NothingOutstanding(FinanceError):
@@ -1544,7 +1548,7 @@ def _checkout_step(
         ):
             from apps.parcels.approval import pin_approval  # noqa: WPS433 (late import)
 
-            pin_approval(locked.request_graph.request)
+            pin_approval(locked.request_graph.request, checkout=True)
         if order.purpose == PaymentOrder.Purpose.DEAL_BALANCE and order.is_collectable:
             from apps.deals.services import funding_refusal  # noqa: WPS433 (late import)
 

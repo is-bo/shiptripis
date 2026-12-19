@@ -68,6 +68,43 @@ class ParcelCategory(models.Model):
     #: None on a child inherits its root; roots normalise None to False in `clean`.
     requires_approval = models.BooleanField(null=True, blank=True, default=None)
 
+    class WeightMode(models.TextChoices):
+        #: A child inherits its root; a root resolves inherit to actual.
+        INHERIT = "inherit", "Inherit"
+        ACTUAL = "actual", "Actual weight"
+        ENVELOPE = "envelope", "Envelope"
+
+    class ProofMode(models.TextChoices):
+        #: A child inherits its root; a root resolves inherit to off.
+        INHERIT = "inherit", "Inherit"
+        OFF = "off", "Off"
+        REQUIRED = "required", "Required"
+
+    weight_mode = models.CharField(
+        max_length=16,
+        choices=WeightMode.choices,
+        default=WeightMode.INHERIT,
+    )
+    #: Only allowed on a row whose own weight_mode is envelope.
+    default_weight_kg = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[
+            MinValueValidator(Decimal("0.01")),
+            MaxValueValidator(Decimal("100.00")),
+        ],
+    )
+    proof_mode = models.CharField(
+        max_length=16,
+        choices=ProofMode.choices,
+        default=ProofMode.INHERIT,
+    )
+    proof_prompt_en = models.CharField(max_length=240, blank=True, default="")
+    proof_prompt_fr = models.CharField(max_length=240, blank=True, default="")
+    proof_prompt_ar = models.CharField(max_length=240, blank=True, default="")
+
     class Meta:
         db_table = "parcels_category"
         ordering = ["sort_order", "key"]
@@ -145,6 +182,28 @@ class ParcelCategory(models.Model):
                     errors.setdefault(
                         "parent", "A category with children cannot have a parent."
                     )
+        prompts = {}
+        for lang in ("en", "fr", "ar"):
+            field = f"proof_prompt_{lang}"
+            prompts[field] = str(getattr(self, field, "") or "").strip()
+            setattr(self, field, prompts[field])
+        if self.proof_mode == self.ProofMode.REQUIRED:
+            for field, value in prompts.items():
+                if not value:
+                    errors[field] = "A proof prompt is required in all three languages."
+        else:
+            for field, value in prompts.items():
+                if value:
+                    errors[field] = (
+                        "A proof prompt is only allowed when proof is required."
+                    )
+        if (
+            self.default_weight_kg is not None
+            and self.weight_mode != self.WeightMode.ENVELOPE
+        ):
+            errors["default_weight_kg"] = (
+                "A default weight is only allowed with the envelope weight mode."
+            )
         if errors:
             raise ValidationError(errors)
 
@@ -646,6 +705,25 @@ class DeliveryRequest(ParcelRequest):
                     return label.strip()
         return self.category or ""
 
+    @property
+    def is_envelope(self) -> bool:
+        """Whether the frozen product lines are one documents envelope.
+
+        Read from the immutable snapshots, never the live catalogue or the
+        summary category: an actual-weight child under an envelope root keeps
+        that root's key. Rows with no snapshots (fixtures) fall back to the
+        summary category.
+        """
+        products = self.products
+        if isinstance(products, list) and products:
+            if len(products) != 1 or not isinstance(products[0], dict):
+                return False
+            return (
+                "total_weight_kg" in products[0]
+                and products[0]["total_weight_kg"] is None
+            )
+        return self.category == ParcelRequest.ItemType.DOCUMENTS
+
     def is_ranking_boost_active(self, *, at=None) -> bool:
         at = at or timezone.now()
         return bool(
@@ -755,3 +833,69 @@ class ParcelMedia(models.Model):
         """Uploaded, but not yet consumed by a request."""
 
         return self.parcel_id is None
+
+
+class ParcelProof(models.Model):
+    """Private product proof, staged before the request exists and attached later.
+
+    Separate from `ParcelMedia`: a proof is evidence for one product line on a
+    request, carries the prompt snapshot it answers, and lives in the proof
+    store. A staged row has no parcel and no line; an attached row has both.
+    """
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="parcel_proofs",
+    )
+    parcel = models.ForeignKey(
+        ParcelRequest,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="product_proofs",
+    )
+    line_index = models.PositiveIntegerField(null=True, blank=True)
+    prompt = models.JSONField(default=dict, blank=True)
+    bucket = models.CharField(max_length=64)
+    object_key = models.CharField(max_length=255, unique=True)
+    mime_type = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        db_table = "parcels_proof"
+        ordering = ["created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(line_index__isnull=True)
+                | models.Q(line_index__gte=0),
+                name="parcels_proof_line_index_nonnegative",
+            ),
+            models.UniqueConstraint(
+                fields=["parcel", "line_index"],
+                condition=models.Q(parcel__isnull=False, line_index__isnull=False),
+                name="parcels_proof_unique_parcel_line",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    (models.Q(parcel__isnull=True) & models.Q(line_index__isnull=True))
+                    | (
+                        models.Q(parcel__isnull=False)
+                        & models.Q(line_index__isnull=False)
+                    )
+                ),
+                name="parcels_proof_stage_coherence",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"proof#{self.pk or 'staged'}"
+
+    def clean(self):
+        super().clean()
+        if not isinstance(self.prompt, dict):
+            raise ValidationError({"prompt": "Prompt must be a JSON object."})
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)

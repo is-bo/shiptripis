@@ -135,7 +135,7 @@ The Overview also shows provider status (for those with view_provider_health), t
 <!-- src: backend/monolith/apps/admin_panel/worklist.py -->
 
 ## How do I review a paid parcel?
-Open **Paid parcels awaiting approval** on Overview. Ops or Super Admin staff with `manage_requests` can review another member's request. Check the declared products, quantity, weight, value and deadline on the request page. Enter an internal reason before approving or rejecting the whole parcel. Only staff can make this decision. The helper cannot submit it. Work emails contain queue counts and waiting times only.
+Open **Paid parcels awaiting approval** on Overview. Ops or Super Admin staff with `manage_requests` can review another member's request. Check the declared products, quantity, weight, value and deadline on the request page. Use **Open proof** for each attached file before approval. Every access is checked and audited. Only the reviewer who opened every file can approve. If required proof is missing, reject the request for a full refund. Keep private details out of chat, email and audit reasons. Enter an internal reason before approving or rejecting the whole parcel. Only staff can make this decision. The helper cannot submit it. Work emails contain queue counts and waiting times only.
 
 Approval publishes the request once. A missed deadline blocks approval until the sender extends it. Rejection starts a full refund to the original payment source, including the fee. Check refund progress in Finance. Dinar refunds require manual settlement. Neither the internal reason nor the reviewer's name goes to the sender.
 <!-- src: backend/monolith/apps/parcels/approval.py, apps/admin_panel/console_requests.py, apps/admin_panel/worklist.py -->

@@ -7,32 +7,33 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.utils import timezone
 
-from .catalogue import effective_approval
+from .catalogue import effective_approval, effective_prompt
 from .moderation import PERMISSION, RequestModerationError
-from .models import ParcelCategory, ParcelRequest
+from .models import ParcelCategory, ParcelProof, ParcelRequest
 
 
-def selected_flag(request, *, lock: bool = False) -> bool:
-    """Whether the request needs approval now: stored flag or selected categories.
+def live_requirements(request, *, lock: bool = False) -> tuple[set[int], bool]:
+    """One bulk catalogue read: proof-required line indexes and approval need.
 
-    Empty product fixtures keep the stored flag; a selected key missing from
-    the catalogue fails safe to approval.
+    The stored flag is honoured; a selected key missing from the catalogue
+    still fails safe to approval. Empty product fixtures keep the stored flag.
     """
 
-    if request.requires_approval:
-        return True
+    required: set[int] = set()
+    needs_approval = bool(request.requires_approval)
     products = getattr(request, "products", None) or ()
     if not products:
-        return False
-    selected: list[tuple[str, str | None]] = []
+        return required, needs_approval
+    selected: list[tuple[int, str, str | None]] = []
     keys: set[str] = set()
-    for item in products:
+    for index, item in enumerate(products):
         if not isinstance(item, dict) or not item.get("category"):
-            return True
+            needs_approval = True
+            continue
         category = str(item["category"])
         subcategory = item.get("subcategory")
         subcategory = str(subcategory) if subcategory else None
-        selected.append((category, subcategory))
+        selected.append((index, category, subcategory))
         keys.add(category)
         if subcategory is not None:
             keys.add(subcategory)
@@ -42,28 +43,62 @@ def selected_flag(request, *, lock: bool = False) -> bool:
     if lock:
         query = query.select_for_update()
     rows = {row.key: row for row in query}
-    for category, subcategory in selected:
+    for index, category, subcategory in selected:
         root = rows.get(category)
         if root is None:
-            return True
-        if subcategory is None:
-            if effective_approval(root):
-                return True
+            needs_approval = True
             continue
-        child = rows.get(subcategory)
-        if child is None or child.parent_id != root.pk:
-            return True
+        child = None
+        if subcategory is not None:
+            child = rows.get(subcategory)
+            if child is None or child.parent_id != root.pk:
+                needs_approval = True
+                continue
+        if effective_prompt(root, child) is not None:
+            required.add(index)
         if effective_approval(root, child):
-            return True
-    return False
+            needs_approval = True
+    return required, needs_approval
 
 
-def pin_approval(request) -> bool:
-    """Upgrade the stored flag to True under the aggregate lock; never downgrade."""
+def selected_flag(request, *, lock: bool = False) -> bool:
+    """Whether the request needs approval now: stored flag or selected categories."""
 
-    if request.requires_approval:
+    return live_requirements(request, lock=lock)[1]
+
+
+def _attached_proofs(request) -> dict[int, ParcelProof]:
+    return {
+        proof.line_index: proof
+        for proof in ParcelProof.objects.filter(
+            parcel_id=request.pk,
+            owner_id=request.sender_id,
+            line_index__isnull=False,
+        ).order_by("pk")
+    }
+
+
+def pin_approval(request, *, checkout: bool = False) -> bool:
+    """Upgrade the stored flag to True under the aggregate lock; never downgrade.
+
+    At checkout a line whose live category now requires a proof must already
+    have one attached: a missing proof is refused before payment with a
+    cancel-and-repost message, since a proof can only be attached when posting.
+    """
+
+    if request.requires_approval and not checkout:
         return False
-    if not selected_flag(request, lock=True):
+    required, live_requires_approval = live_requirements(request, lock=True)
+    if checkout and required:
+        from apps.finance.services import OrderNotCollectable
+
+        if required - set(_attached_proofs(request)):
+            raise OrderNotCollectable(
+                "This parcel now needs a product proof. Cancel this request and "
+                "post it again with the proof.",
+                reason="proof_required",
+            )
+    if request.requires_approval or not live_requires_approval:
         return False
     base = getattr(request, "parcelrequest_ptr", request)
     request.requires_approval = True
@@ -136,6 +171,30 @@ def decide_approval(
         )
     before = {"status": request.status}
     if approve:
+        from apps.admin_panel.models import AdminAuditLog
+
+        required, _live_requires_approval = live_requirements(request, lock=True)
+        attached = _attached_proofs(request)
+        if required - set(attached):
+            raise RequestModerationError(
+                "approval_proof_missing",
+                "A required product proof is missing. Reject the request to "
+                "start a full refund.",
+            )
+        if attached:
+            viewed = set(
+                AdminAuditLog.objects.filter(
+                    actor=actor,
+                    action="request.proof_viewed",
+                    target_type="parcels.parcelproof",
+                    target_id__in=[str(proof.pk) for proof in attached.values()],
+                ).values_list("target_id", flat=True)
+            )
+            if any(str(proof.pk) not in viewed for proof in attached.values()):
+                raise RequestModerationError(
+                    "approval_proof_not_reviewed",
+                    "Open every product proof before approving this request.",
+                )
         if not publish_paid_request(request, order):
             raise RequestModerationError(
                 "approval_not_pending", "This request is not awaiting approval."

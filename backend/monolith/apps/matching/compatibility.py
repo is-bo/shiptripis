@@ -980,9 +980,7 @@ def evaluate_compatibility(
             if request_volume is None:
                 # An envelope fits any declared volume; only a physical parcel
                 # without measurements leaves the volume unverified.
-                volume_unverified = (
-                    delivery_request.category != ParcelRequest.ItemType.DOCUMENTS
-                )
+                volume_unverified = not delivery_request.is_envelope
             else:
                 volume_ok = volume_ok and remaining_volume >= request_volume
         if leg.capacity_parcels is not None:

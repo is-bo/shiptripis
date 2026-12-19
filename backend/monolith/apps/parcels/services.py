@@ -61,7 +61,7 @@ def parcel_size_class(delivery_request: DeliveryRequest) -> str | None:
     dimensions for has an unknown size (None) and is never refused for it.
     """
 
-    if delivery_request.category == ParcelRequest.ItemType.DOCUMENTS:
+    if delivery_request.is_envelope:
         return "small"
     sides = (
         delivery_request.length_cm,
