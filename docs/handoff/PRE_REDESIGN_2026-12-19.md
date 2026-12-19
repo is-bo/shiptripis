@@ -8,7 +8,7 @@ at `2a9417c1`. No deployment, restart, app build or live setting change was made
 ## Release dependencies
 
 1. **Server first.** Include the Django server, finance worker and Go stream worker. Apply
-   `admin_panel` 0013, `parcels` 0019–0024 and `finance` 0048 in migration dependency order.
+   `admin_panel` 0013, `parcels` 0019–0024, `trips` 0018 and `finance` 0048 in migration dependency order.
    Verify the schema and worker versions. The [finance worker](../PHASE_IMMEDIATE_STAFF_ALERTS.md)
    now checks for new cases each pass. The previous urgent-and-daily choice becomes immediate
    plus daily for superusers and the Super Admin group. Off and Urgent only stay unchanged.
@@ -35,3 +35,10 @@ decisions when it begins.
 - Allow cancellation only for unsent manual payouts. Require a fresh two-factor check and a
   reason. Record the reversal in the audit log and return the amount to **owed**. Exclude
   Stripe payouts, dispute-frozen payouts and the operator’s own cases.
+
+## Addendum · 19 December 2026
+
+[Product descriptions](PRODUCT_DESCRIPTIONS.md) (#237) and
+[trip product preferences](TRIP_PRODUCT_PREFERENCES.md) (#238) also merged into
+`codex/wassla-next`, now at `8bf85674`. The migration list above adds `trips` 0018. No deployment,
+live change or app build was made for these changes, and the release needs above still apply.

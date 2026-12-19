@@ -153,6 +153,8 @@ pending approvals, migrations and app compatibility.
 | Parcel proof and weights | Collect required proof before payment and count one envelope per parcel | Astra + DeepSeek Flash | | merged | `codex/parcel-proof-weights` | #233 | `9b0ecdb1` | [Proof and weight](PHASE_PARCEL_PROOF_WEIGHTS.md) |
 | Setup prompts | Suggest usual routes, route alerts and traveler ID when relevant | | | merged | `codex/setup-prompts` | #234 | `ec22f541` | [Setup prompts](PHASE_SETUP_PROMPTS.md) |
 | Catalogue console | Manage categories, destinations, proof, approval and weight rules | Astra + DeepSeek Flash | max | merged | `codex/catalogue-console` | #235 | `2a9417c1` | [Staff editor](PHASE_PARCEL_CATALOGUE_CONSOLE.md) |
+| Product descriptions | Add optional private descriptions without changing quantity or line totals | Astra + DeepSeek Flash | max | merged | `codex/product-descriptions` | #237 | `bbb0f157` | [Descriptions](handoff/PRODUCT_DESCRIPTIONS.md) |
+| Trip product preferences | Set category defaults and per-type exceptions on trips, checked at matching and final acceptance | Astra + DeepSeek Flash | max | merged | `codex/trip-product-preferences` | #238 | `8bf85674` | [Trip preferences](handoff/TRIP_PRODUCT_PREFERENCES.md) |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
