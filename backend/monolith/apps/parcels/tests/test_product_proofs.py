@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import timedelta
 from io import BytesIO
 from unittest.mock import patch
@@ -16,6 +17,7 @@ from django.utils import timezone
 from PIL import Image
 from pypdf import PdfWriter
 from pypdf.generic import DictionaryObject, NameObject, TextStringObject
+from rest_framework.test import APIClient
 
 from apps.accounts.models import User
 from apps.finance.models import PaymentOrder
@@ -534,3 +536,44 @@ class ProductProofTests(_PostingFixtures, TestCase):
         text = str(response.data)
         assert object_key not in text
         assert "shiptrip-parcel-test" not in text
+
+
+@pytest.mark.django_db
+def test_stage_pdf_parser_logs_never_leak_private_marker(caplog):
+    marker = "PRIVATE-PDF-BODY-7f3a9c"
+    sender = User.objects.create_user(
+        username="proof-quiet@example.com",
+        email="proof-quiet@example.com",
+        full_name="Quiet Sender",
+        is_email_verified=True,
+    )
+    client = APIClient()
+    client.force_authenticate(user=sender)
+    store = _ProofStore()
+
+    def fail_with_logs(*args, **kwargs):
+        logger = logging.getLogger("pypdf._reader")
+        logger.warning("raw bytes discarded: %s", marker)
+        logger.error("cannot read: %s", marker)
+        raise ValueError(marker)
+
+    with (
+        patch("apps.parcels.proofs.PdfReader", side_effect=fail_with_logs),
+        patch("apps.parcels.proofs.storage_for", return_value=store),
+        caplog.at_level(logging.WARNING),
+    ):
+        response = client.post(
+            STAGE_URL,
+            {
+                "file": SimpleUploadedFile(
+                    "proof.pdf", _pdf(), content_type="application/pdf"
+                )
+            },
+            format="multipart",
+        )
+    assert response.status_code == 400, response.data
+    assert response.data["code"] == "proof_invalid"
+    assert marker not in str(response.data)
+    assert marker not in caplog.text
+    assert store.puts == [] and store.deleted == []
+    assert ParcelProof.objects.count() == 0

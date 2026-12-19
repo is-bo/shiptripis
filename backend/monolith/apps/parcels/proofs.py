@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 from datetime import timedelta
 from io import BytesIO
@@ -28,6 +29,9 @@ from apps.core.storage import (
 )
 
 from .models import ParcelProof
+
+# pypdf warnings and errors can embed raw PDF bytes; keep them out of logs.
+logging.getLogger("pypdf").setLevel(logging.CRITICAL + 1)
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 MAX_IMAGE_PIXELS = 20_000_000
