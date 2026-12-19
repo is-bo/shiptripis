@@ -1,0 +1,12 @@
+{% extends "admin/login.html" %}
+{% comment %}
+Admin console phase 2. Django's own sign-in page plus the way into staff
+password recovery. Extending the same name resolves Django's template after
+this one, the way admin/index.html does.
+{% endcomment %}
+{% block content %}
+{{ block.super }}
+<div class="password-reset-link">
+  <a href="{% url 'admin-password-recovery' %}">Forgot password?</a>
+</div>
+{% endblock %}

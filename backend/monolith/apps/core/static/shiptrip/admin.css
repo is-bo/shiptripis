@@ -3141,6 +3141,7 @@ body.login .form-row label {
   font-weight: 650;
 }
 body.login .form-row input[type="text"],
+body.login .form-row input[type="email"],
 body.login .form-row input[type="password"] {
   box-sizing: border-box;
   width: 100%;
@@ -3154,6 +3155,7 @@ body.login .form-row input[type="password"] {
   font-size: var(--st-fs-body);
 }
 body.login .form-row input:focus { border-color: var(--st-focus); }
+body.login .password-reset-link { margin-top: 12px; }
 body.login .submit-row { margin: var(--st-5) 0 0; padding: 0; }
 body.login .submit-row input[type="submit"] {
   width: 100%;
