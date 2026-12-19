@@ -4452,6 +4452,43 @@ class LEn extends L {
   String get alertSelf => 'You can\'t follow yourself.';
 
   @override
+  String get setupUsualRoutesTitle => 'Where do you usually travel?';
+
+  @override
+  String get setupUsualRoutesBody =>
+      'Add the routes you take often to your public profile.';
+
+  @override
+  String get setupAddRoutes => 'Edit profile';
+
+  @override
+  String get setupTripsTitle => 'Watch this route?';
+
+  @override
+  String get setupTripsBody =>
+      'Get an alert when someone posts a new trip between these cities, on any date.';
+
+  @override
+  String get setupRequestsTitle => 'Watch this route?';
+
+  @override
+  String get setupRequestsBody =>
+      'Get an alert for new parcels between these cities, on any date.';
+
+  @override
+  String get setupReviewAlert => 'Set up an alert';
+
+  @override
+  String get setupTravelerTitle => 'Planning to carry parcels?';
+
+  @override
+  String get setupTravelerBody =>
+      'Verify your identity before publishing a trip.';
+
+  @override
+  String get setupVerifyIdentity => 'Verify my identity';
+
+  @override
   String get browseTripsTitle => 'Trips leaving soon';
 
   @override

@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/discovery_state.dart';
 import '../../app/router.dart';
+import '../../core/session/session.dart';
 import '../../data/discovery_repository.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/forms.dart';
@@ -43,7 +44,7 @@ class AlertsScreen extends ConsumerWidget {
           AppIconButton(
             icon: Icons.add_rounded,
             label: l.alertAdd,
-            onPressed: () => _add(context, ref),
+            onPressed: () => showRouteAlertForm(context, ref),
           ),
         ],
       ),
@@ -65,7 +66,7 @@ class AlertsScreen extends ConsumerWidget {
                       body: l.alertsEmptyBody,
                       icon: Icons.notifications_none_rounded,
                       actionLabel: l.alertAdd,
-                      onAction: () => _add(context, ref),
+                      onAction: () => showRouteAlertForm(context, ref),
                     ),
                   ],
                 )
@@ -90,14 +91,35 @@ class AlertsScreen extends ConsumerWidget {
       ),
     );
   }
+}
 
-  Future<void> _add(BuildContext context, WidgetRef ref) async {
-    final created = await showAppSheet<bool>(
-      context,
-      fullHeight: false,
-      builder: (_) => const _AddAlertSheet(),
-    );
-    if (created == true) ref.invalidate(routeAlertsProvider);
+/// Opens the route alert form, optionally prefilled with a watch and the two
+/// cities; every field stays editable and nothing is sent until the member
+/// submits it. The list is re-read only when the form was saved for the same
+/// signed-in account on a still-mounted context.
+Future<void> showRouteAlertForm(
+  BuildContext context,
+  WidgetRef ref, {
+  AlertWatch watches = AlertWatch.trips,
+  PlaceRef? origin,
+  PlaceRef? destination,
+}) async {
+  final account = ref.read(accountSessionProvider);
+  if (account == null) return;
+  final created = await showAppSheet<bool>(
+    context,
+    fullHeight: false,
+    builder: (_) => _AddAlertSheet(
+      session: account,
+      watches: watches,
+      origin: origin,
+      destination: destination,
+    ),
+  );
+  if (created == true &&
+      context.mounted &&
+      ref.read(accountSessionProvider) == account) {
+    ref.invalidate(routeAlertsProvider);
   }
 }
 
@@ -220,26 +242,39 @@ class _AlertCardState extends ConsumerState<_AlertCard> {
 
 /// Create a route alert: what to watch, and between which two cities.
 class _AddAlertSheet extends ConsumerStatefulWidget {
-  const _AddAlertSheet();
+  const _AddAlertSheet({
+    required this.session,
+    required this.watches,
+    this.origin,
+    this.destination,
+  });
+
+  final AccountSession session;
+  final AlertWatch watches;
+  final PlaceRef? origin;
+  final PlaceRef? destination;
 
   @override
   ConsumerState<_AddAlertSheet> createState() => _AddAlertSheetState();
 }
 
 class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
-  AlertWatch _watches = AlertWatch.trips;
-  PlaceRef? _origin;
-  PlaceRef? _destination;
+  late AlertWatch _watches = widget.watches;
+  late PlaceRef? _origin = widget.origin;
+  late PlaceRef? _destination = widget.destination;
   bool _busy = false;
   String? _error;
 
+  bool get _ownsSession => ref.read(accountSessionProvider) == widget.session;
+
   Future<void> _pick({required bool origin}) async {
+    if (!_ownsSession) return;
     final l = L.of(context);
     final place = await context.pickCanonicalPlace(
       title: origin ? l.browseFilterFrom : l.browseFilterTo,
       current: (origin ? _origin : _destination)?.toLocality(),
     );
-    if (place == null || !mounted) return;
+    if (place == null || !mounted || !_ownsSession) return;
     setState(() {
       final city = PlaceRef.fromCanonical(place);
       if (origin) {
@@ -254,7 +289,7 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
   Future<void> _create() async {
     final origin = _origin;
     final destination = _destination;
-    if (origin == null || destination == null) return;
+    if (origin == null || destination == null || !_ownsSession) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -267,9 +302,13 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
             originPlaceId: origin.placeId,
             destinationPlaceId: destination.placeId,
           );
-      if (mounted) Navigator.of(context).pop(true);
+      if (mounted && _ownsSession) Navigator.of(context).pop(true);
     } on Object catch (error) {
       if (!mounted) return;
+      if (!_ownsSession) {
+        setState(() => _busy = false);
+        return;
+      }
       setState(() {
         _busy = false;
         _error = discoveryFailureMessage(context, error);
@@ -279,6 +318,9 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(accountSessionProvider) != widget.session) {
+      return const SizedBox.shrink();
+    }
     final l = L.of(context);
     final ready = _origin != null && _destination != null;
 

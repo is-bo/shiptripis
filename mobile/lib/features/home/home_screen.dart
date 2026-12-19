@@ -54,6 +54,7 @@ import '../requests/request_labels.dart';
 import '../shell/app_shell.dart';
 import '../shell/profile_button.dart';
 import 'discovery_sections.dart';
+import 'setup_prompt.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -101,6 +102,7 @@ class HomeScreen extends ConsumerWidget {
                 _EmptyAccountHint(),
                 _AttentionSection(),
                 _InProgressSection(),
+                PageGutter(child: HomeSetupPrompt()),
                 _ExploreSection(),
                 PageGutter(child: ProfileOptInCard()),
               ],

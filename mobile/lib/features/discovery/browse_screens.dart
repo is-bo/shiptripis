@@ -27,6 +27,7 @@ import '../../design/tokens.dart';
 import '../../domain/canonical_place.dart';
 import '../../domain/public_discovery.dart';
 import '../../l10n/app_localizations.dart';
+import '../home/setup_prompt.dart';
 import 'discovery_actions.dart';
 import 'discovery_widgets.dart';
 
@@ -406,25 +407,47 @@ class _BrowseViewState<T> extends ConsumerState<_BrowseView<T>> {
         icon: Icons.pause_circle_outline_rounded,
       );
     }
+    // A notification-opened list stays clean: the prompt is for browsing.
+    final prompt = widget.focusId == null && widget.alertId == null
+        ? BrowseSetupPrompt(filter: _filter, watches: widget.alertWatches)
+        : null;
     if (feed.items.isEmpty) {
-      return _filter.isEmpty
-          ? AppEmptyState(
-              title: widget.emptyTitle,
-              body: widget.emptyBody,
-              icon: widget.emptyIcon,
-              actionLabel: widget.emptyAction,
-              onAction: widget.onEmptyAction,
-            )
-          : AppEmptyState(
-              title: l.browseNoMatchTitle,
-              body: l.browseNoMatchBody,
-              icon: Icons.search_off_rounded,
-              actionLabel: l.browseClearFilters,
-              onAction: () => setState(() => _filter = const BrowseFilter()),
-            );
+      final noMatch = AppEmptyState(
+        title: l.browseNoMatchTitle,
+        body: l.browseNoMatchBody,
+        icon: Icons.search_off_rounded,
+        actionLabel: l.browseClearFilters,
+        onAction: () => setState(() => _filter = const BrowseFilter()),
+      );
+      if (_filter.isEmpty) {
+        return AppEmptyState(
+          title: widget.emptyTitle,
+          body: widget.emptyBody,
+          icon: widget.emptyIcon,
+          actionLabel: widget.emptyAction,
+          onAction: widget.onEmptyAction,
+        );
+      }
+      if (prompt == null || !hasCityPair(_filter)) return noMatch;
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: AppScrollPadding.page(context).copyWith(left: 0, right: 0),
+        children: [
+          PageGutter(child: prompt),
+          AppEmptyState(
+            compact: true,
+            title: l.browseNoMatchTitle,
+            body: l.browseNoMatchBody,
+            icon: Icons.search_off_rounded,
+            actionLabel: l.browseClearFilters,
+            onAction: () => setState(() => _filter = const BrowseFilter()),
+          ),
+        ],
+      );
     }
     return PagedFeedList<T>(
       feed: feed,
+      header: prompt,
       itemBuilder: (context, item) =>
           widget.itemBuilder(context, item, _filter),
       onLoadMore: () => widget.loadMore(ref, _filter),
