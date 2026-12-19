@@ -7,7 +7,9 @@
 library;
 
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:file_selector/file_selector.dart' show XTypeGroup, openFile;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -26,12 +28,29 @@ import '../../design/components/images.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/place.dart';
 import '../../design/components/primitives.dart';
+import '../../design/components/sheets.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_localizations.dart';
 import '../auth/email_gate.dart';
 import '../common/status_copy.dart';
+
+/// Opens the system file chooser for a manual EUR bank document PDF.
+///
+/// A test replaces this provider so no real chooser opens.
+final eurBankPdfPickerProvider = Provider<Future<XFile?> Function()>(
+  (ref) =>
+      () => openFile(
+        acceptedTypeGroups: const [
+          XTypeGroup(
+            extensions: ['pdf'],
+            uniformTypeIdentifiers: ['com.adobe.pdf'],
+            mimeTypes: ['application/pdf'],
+          ),
+        ],
+      ),
+);
 
 class EurManualSetupScreen extends ConsumerWidget {
   const EurManualSetupScreen({super.key});
@@ -97,6 +116,10 @@ class EurManualSetupScreen extends ConsumerWidget {
   }
 }
 
+enum _PdfProblem { invalid, tooLarge, failed }
+
+enum _DocumentChoice { camera, gallery, pdf }
+
 class _EurManualForm extends ConsumerStatefulWidget {
   const _EurManualForm({
     required super.key,
@@ -118,6 +141,12 @@ class _EurManualForm extends ConsumerStatefulWidget {
 }
 
 class _EurManualFormState extends ConsumerState<_EurManualForm> {
+  /// The smallest bank document PDF the server accepts (16 bytes).
+  static const _minPdfBytes = 16;
+
+  /// The largest bank document PDF the server accepts (8 MiB).
+  static const _maxPdfBytes = 8 * 1024 * 1024;
+
   final _formKey = GlobalKey<FormState>();
   final _firstNameController = TextEditingController();
   final _lastNameController = TextEditingController();
@@ -126,7 +155,9 @@ class _EurManualFormState extends ConsumerState<_EurManualForm> {
   final _bankNameController = TextEditingController();
 
   XFile? _documentFile;
+  Uint8List? _documentPdf;
   String? _documentError;
+  bool _pickingDocument = false;
   FieldErrorMap _fieldErrors = const FieldErrorMap.empty();
   bool _isSubmitting = false;
   bool _refreshRequired = false;
@@ -153,6 +184,8 @@ class _EurManualFormState extends ConsumerState<_EurManualForm> {
   }
 
   Future<void> _pickImage(ImageSource source) async {
+    if (_pickingDocument || _isSubmitting || !mounted || !_ownsSession) return;
+    setState(() => _pickingDocument = true);
     try {
       final picked = await ref
           .read(pickGuardProvider)
@@ -163,14 +196,18 @@ class _EurManualFormState extends ConsumerState<_EurManualForm> {
             maxHeight: 2400,
             imageQuality: 85,
           );
-      if (picked != null && mounted && _ownsSession) {
-        setState(() {
+      if (!mounted || !_ownsSession) return;
+      setState(() {
+        _pickingDocument = false;
+        if (picked != null) {
           _documentFile = picked;
+          _documentPdf = null;
           _documentError = null;
-        });
-      }
+        }
+      });
     } on PickBlockedException catch (error) {
       if (!mounted || !_ownsSession) return;
+      setState(() => _pickingDocument = false);
       AppSnack.failure(
         context,
         null,
@@ -178,51 +215,140 @@ class _EurManualFormState extends ConsumerState<_EurManualForm> {
       );
     } on Object catch (e) {
       if (!mounted || !_ownsSession) return;
+      setState(() => _pickingDocument = false);
       AppSnack.failure(context, e);
     }
   }
 
-  void _showImageSourceDialog() {
-    if (_isSubmitting || !mounted || !_ownsSession) return;
+  Future<void> _pickPdf() async {
+    if (_pickingDocument || _isSubmitting || !mounted || !_ownsSession) return;
     FocusScope.of(context).unfocus();
-    final l = L.of(context);
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpace.lg,
-            vertical: AppSpace.md,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(Icons.camera_alt_rounded),
-                title: Text(l.requestItemPhotoTakePhoto),
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  _pickImage(ImageSource.camera);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.photo_library_rounded),
-                title: Text(l.requestItemPhotoFromGallery),
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  _pickImage(ImageSource.gallery);
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
+    setState(() {
+      _pickingDocument = true;
+      _documentError = null;
+    });
+    try {
+      final picked = await ref.read(eurBankPdfPickerProvider)();
+      if (!mounted || !_ownsSession) return;
+      if (picked == null) {
+        setState(() => _pickingDocument = false);
+        return;
+      }
+      final result = await _readPdf(picked);
+      if (!mounted || !_ownsSession) return;
+      final l = L.of(context);
+      setState(() {
+        _pickingDocument = false;
+        if (result.bytes != null) {
+          _documentPdf = result.bytes;
+          _documentFile = null;
+          _documentError = null;
+        } else {
+          _documentError = switch (result.problem) {
+            _PdfProblem.invalid => l.payoutEurManualPdfInvalid,
+            _PdfProblem.tooLarge => l.payoutEurManualPdfTooLarge,
+            _ => l.payoutEurManualPdfFailed,
+          };
+        }
+      });
+    } on Object {
+      if (!mounted || !_ownsSession) return;
+      setState(() {
+        _pickingDocument = false;
+        _documentError = L.of(context).payoutEurManualPdfFailed;
+      });
+    }
+  }
+
+  /// Checks the PDF choice and keeps at most [_maxPdfBytes] in memory.
+  ///
+  /// Only the `.pdf` name, a size from 16 bytes up to 8 MiB, a bounded read
+  /// and the `%PDF-` prefix are checked here; the server validates the
+  /// contents.
+  Future<({Uint8List? bytes, _PdfProblem? problem})> _readPdf(
+    XFile picked,
+  ) async {
+    if (!picked.name.toLowerCase().endsWith('.pdf')) {
+      return (bytes: null, problem: _PdfProblem.invalid);
+    }
+    try {
+      final size = await picked.length();
+      if (size < _minPdfBytes) {
+        return (bytes: null, problem: _PdfProblem.invalid);
+      }
+      if (size > _maxPdfBytes) {
+        return (bytes: null, problem: _PdfProblem.tooLarge);
+      }
+      final builder = BytesBuilder(copy: false);
+      await for (final chunk in picked.openRead()) {
+        if (!mounted || !_ownsSession) {
+          return (bytes: null, problem: _PdfProblem.failed);
+        }
+        if (builder.length + chunk.length > _maxPdfBytes) {
+          return (bytes: null, problem: _PdfProblem.tooLarge);
+        }
+        builder.add(chunk);
+      }
+      final bytes = builder.takeBytes();
+      final isPdf =
+          bytes.length >= _minPdfBytes &&
+          bytes[0] == 0x25 && // %
+          bytes[1] == 0x50 && // P
+          bytes[2] == 0x44 && // D
+          bytes[3] == 0x46 && // F
+          bytes[4] == 0x2D; // -
+      return isPdf
+          ? (bytes: bytes, problem: null)
+          : (bytes: null, problem: _PdfProblem.invalid);
+    } on Object {
+      return (bytes: null, problem: _PdfProblem.failed);
+    }
+  }
+
+  Future<void> _showDocumentSourceDialog() async {
+    if (_isSubmitting || _pickingDocument || !mounted || !_ownsSession) return;
+    FocusScope.of(context).unfocus();
+    final choice = await showAppSheet<_DocumentChoice>(
+      context,
+      builder: (sheetContext) {
+        final l = L.of(sheetContext);
+        return AppChoiceSheet<_DocumentChoice>(
+          title: l.payoutEurManualDocumentLabel,
+          selected: null,
+          options: [
+            AppSheetOption(
+              value: _DocumentChoice.camera,
+              label: l.requestItemPhotoTakePhoto,
+              icon: Icons.camera_alt_rounded,
+            ),
+            AppSheetOption(
+              value: _DocumentChoice.gallery,
+              label: l.requestItemPhotoFromGallery,
+              icon: Icons.photo_library_rounded,
+            ),
+            AppSheetOption(
+              value: _DocumentChoice.pdf,
+              label: l.payoutEurManualPickPdf,
+              icon: Icons.picture_as_pdf_outlined,
+            ),
+          ],
+        );
+      },
     );
+    if (choice == null || !mounted || !_ownsSession) return;
+    switch (choice) {
+      case _DocumentChoice.camera:
+        await _pickImage(ImageSource.camera);
+      case _DocumentChoice.gallery:
+        await _pickImage(ImageSource.gallery);
+      case _DocumentChoice.pdf:
+        await _pickPdf();
+    }
   }
 
   Future<void> _submit() async {
     if (_isSubmitting ||
+        _pickingDocument ||
         _refreshRequired ||
         widget.readingAvailability ||
         !mounted ||
@@ -235,7 +361,9 @@ class _EurManualFormState extends ConsumerState<_EurManualForm> {
       _fieldErrors = const FieldErrorMap.empty();
     });
     final valid = _formKey.currentState?.validate() ?? false;
-    if (_documentFile == null) {
+    final image = _documentFile;
+    final pdf = _documentPdf;
+    if (image == null && pdf == null) {
       setState(() => _documentError = l.validationRequired);
       return;
     }
@@ -243,15 +371,20 @@ class _EurManualFormState extends ConsumerState<_EurManualForm> {
 
     FocusScope.of(context).unfocus();
     final revision = _revision;
-    final file = _documentFile!;
     setState(() => _isSubmitting = true);
 
     try {
       final repo = ref.read(paymentRepositoryProvider);
-      final proofRef = await repo.uploadPayoutProof(
-        filePath: file.path,
-        fileName: file.name.isNotEmpty ? file.name : 'bank_document.jpg',
-      );
+      final String proofRef;
+      if (pdf != null) {
+        proofRef = await repo.uploadEurBankPdf(pdf);
+      } else {
+        final file = image!;
+        proofRef = await repo.uploadPayoutProof(
+          filePath: file.path,
+          fileName: file.name.isNotEmpty ? file.name : 'bank_document.jpg',
+        );
+      }
       if (!mounted || !_ownsSession) return;
       if (proofRef.isEmpty) throw StateError('Missing bank document reference');
       await repo.submitEurManualProfile(
@@ -440,7 +573,7 @@ class _EurManualFormState extends ConsumerState<_EurManualForm> {
               label: l.payoutEurManualIbanLabel,
               controller: _accountController,
               enabled: !_isSubmitting,
-              hint: l.payoutEurManualIbanHint,
+              helper: l.payoutEurManualIbanHint,
               isRequired: true,
               errorText: _fieldErrors['iban'],
               textCapitalization: TextCapitalization.characters,
@@ -499,7 +632,39 @@ class _EurManualFormState extends ConsumerState<_EurManualForm> {
                     style: text.bodySmall?.copyWith(color: c.textSecondary),
                   ),
                   const SizedBox(height: AppSpace.md),
-                  if (_documentFile != null) ...[
+                  if (_documentPdf != null)
+                    Semantics(
+                      label: l.payoutEurManualPdfSelected,
+                      container: true,
+                      child: ExcludeSemantics(
+                        child: Container(
+                          padding: const EdgeInsets.all(AppSpace.md),
+                          decoration: BoxDecoration(
+                            color: c.surfaceSunken,
+                            borderRadius: BorderRadius.circular(AppRadius.md),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.picture_as_pdf_outlined,
+                                size: AppIconSize.large,
+                                color: c.brandInk,
+                              ),
+                              const SizedBox(width: AppSpace.sm),
+                              Expanded(
+                                child: Text(
+                                  l.payoutEurManualPdfSelected,
+                                  style: text.bodyMedium?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    )
+                  else if (_documentFile != null)
                     ClipRRect(
                       borderRadius: BorderRadius.circular(AppRadius.md),
                       child: LayoutBuilder(
@@ -524,13 +689,14 @@ class _EurManualFormState extends ConsumerState<_EurManualForm> {
                         ),
                       ),
                     ),
+                  if (_documentPdf != null || _documentFile != null) ...[
                     const SizedBox(height: AppSpace.sm),
                     Align(
                       alignment: AlignmentDirectional.centerEnd,
                       child: TextButton.icon(
-                        onPressed: _isSubmitting
+                        onPressed: _isSubmitting || _pickingDocument
                             ? null
-                            : _showImageSourceDialog,
+                            : _showDocumentSourceDialog,
                         icon: const Icon(
                           Icons.edit_rounded,
                           size: AppIconSize.small,
@@ -540,7 +706,9 @@ class _EurManualFormState extends ConsumerState<_EurManualForm> {
                     ),
                   ] else ...[
                     OutlinedButton.icon(
-                      onPressed: _isSubmitting ? null : _showImageSourceDialog,
+                      onPressed: _isSubmitting || _pickingDocument
+                          ? null
+                          : _showDocumentSourceDialog,
                       icon: const Icon(Icons.add_a_photo_outlined),
                       label: Text(l.payoutEurManualDocumentAdd),
                       style: OutlinedButton.styleFrom(
@@ -566,6 +734,7 @@ class _EurManualFormState extends ConsumerState<_EurManualForm> {
               isLoading: _isSubmitting,
               onPressed:
                   _isSubmitting ||
+                      _pickingDocument ||
                       _refreshRequired ||
                       widget.readingAvailability
                   ? null

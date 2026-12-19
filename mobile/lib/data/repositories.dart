@@ -1584,6 +1584,24 @@ class PaymentRepository {
     return readText(body['reference']);
   }
 
+  /// Upload a PDF bank document for the manual EUR payout profile.
+  ///
+  /// The caller holds the validated bytes until submit; the content type is
+  /// stated explicitly and the server sniffs the contents itself.
+  Future<String> uploadEurBankPdf(Uint8List bytes) async {
+    final body = await _api.upload(
+      '/api/payouts/proofs',
+      form: FormData.fromMap({
+        'image': MultipartFile.fromBytes(
+          bytes,
+          filename: 'bank_document.pdf',
+          contentType: DioMediaType('application', 'pdf'),
+        ),
+      }),
+    );
+    return readText(body['reference']);
+  }
+
   /// Submit DZD profile configuration or replacement.
   /// Exactly six product inputs: firstName, lastName, ccpNumber, ccpKey, rip, proofReference.
   /// NO NIP.

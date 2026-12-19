@@ -6384,7 +6384,7 @@ abstract class L {
   /// No description provided for @payoutEurManualDocumentHelper.
   ///
   /// In en, this message translates to:
-  /// **'Upload a clear photo of a bank statement or account confirmation showing the account holder and IBAN or account number.'**
+  /// **'Upload a clear photo or PDF of a bank statement or account confirmation showing the account holder and IBAN or account number. PDF files up to 8 MB.'**
   String get payoutEurManualDocumentHelper;
 
   /// No description provided for @payoutEurManualDocumentAdd.
@@ -6398,6 +6398,36 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Replace document'**
   String get payoutEurManualDocumentReplace;
+
+  /// No description provided for @payoutEurManualPickPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a PDF'**
+  String get payoutEurManualPickPdf;
+
+  /// No description provided for @payoutEurManualPdfSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF selected'**
+  String get payoutEurManualPdfSelected;
+
+  /// No description provided for @payoutEurManualPdfInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a valid PDF document.'**
+  String get payoutEurManualPdfInvalid;
+
+  /// No description provided for @payoutEurManualPdfTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a PDF no larger than 8 MB.'**
+  String get payoutEurManualPdfTooLarge;
+
+  /// No description provided for @payoutEurManualPdfFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open the file. Try again.'**
+  String get payoutEurManualPdfFailed;
 
   /// No description provided for @payoutEurManualFeeNotice.
   ///
