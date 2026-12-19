@@ -4452,6 +4452,42 @@ class LAr extends L {
   String get alertSelf => 'لا يمكنك متابعة نفسك.';
 
   @override
+  String get setupUsualRoutesTitle => 'أين تسافر عادةً؟';
+
+  @override
+  String get setupUsualRoutesBody =>
+      'أضف إلى ملفك العام المسارات التي تسلكها كثيرًا.';
+
+  @override
+  String get setupAddRoutes => 'تعديل الملف الشخصي';
+
+  @override
+  String get setupTripsTitle => 'هل تريد متابعة هذا المسار؟';
+
+  @override
+  String get setupTripsBody =>
+      'احصل على تنبيه عند نشر رحلة جديدة بين هاتين المدينتين، في أي تاريخ.';
+
+  @override
+  String get setupRequestsTitle => 'هل تريد متابعة هذا المسار؟';
+
+  @override
+  String get setupRequestsBody =>
+      'احصل على تنبيه بالطرود الجديدة بين هاتين المدينتين، في أي تاريخ.';
+
+  @override
+  String get setupReviewAlert => 'إنشاء تنبيه';
+
+  @override
+  String get setupTravelerTitle => 'هل تخطط لنقل طرود؟';
+
+  @override
+  String get setupTravelerBody => 'تحقق من هويتك قبل نشر رحلة.';
+
+  @override
+  String get setupVerifyIdentity => 'تحقق من هويتي';
+
+  @override
   String get browseTripsTitle => 'رحلات تنطلق قريبًا';
 
   @override

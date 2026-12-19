@@ -7755,6 +7755,72 @@ abstract class L {
   /// **'You can\'t follow yourself.'**
   String get alertSelf;
 
+  /// No description provided for @setupUsualRoutesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Where do you usually travel?'**
+  String get setupUsualRoutesTitle;
+
+  /// No description provided for @setupUsualRoutesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Add the routes you take often to your public profile.'**
+  String get setupUsualRoutesBody;
+
+  /// No description provided for @setupAddRoutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit profile'**
+  String get setupAddRoutes;
+
+  /// No description provided for @setupTripsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch this route?'**
+  String get setupTripsTitle;
+
+  /// No description provided for @setupTripsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Get an alert when someone posts a new trip between these cities, on any date.'**
+  String get setupTripsBody;
+
+  /// No description provided for @setupRequestsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch this route?'**
+  String get setupRequestsTitle;
+
+  /// No description provided for @setupRequestsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Get an alert for new parcels between these cities, on any date.'**
+  String get setupRequestsBody;
+
+  /// No description provided for @setupReviewAlert.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up an alert'**
+  String get setupReviewAlert;
+
+  /// No description provided for @setupTravelerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Planning to carry parcels?'**
+  String get setupTravelerTitle;
+
+  /// No description provided for @setupTravelerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify your identity before publishing a trip.'**
+  String get setupTravelerBody;
+
+  /// No description provided for @setupVerifyIdentity.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify my identity'**
+  String get setupVerifyIdentity;
+
   /// No description provided for @browseTripsTitle.
   ///
   /// In en, this message translates to:

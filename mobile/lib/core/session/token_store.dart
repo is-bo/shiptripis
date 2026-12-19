@@ -162,6 +162,27 @@ class TokenStore {
             : _storage.write(key: 'request_draft.$accountId', value: value),
       );
 
+  /// Whether [accountId] may be shown a setup suggestion now: true when none
+  /// was shown for this account yet, or the last one was at least fourteen
+  /// days before [now]. Records only that moment; never a city, profile or
+  /// identity detail. Any keystore failure answers no.
+  Future<bool> claimSetupPrompt(int accountId, DateTime now) =>
+      _serializePhoneWrite(() async {
+        try {
+          final key = 'setup_prompt.$accountId';
+          final raw = await _storage.read(key: key);
+          final last = raw == null ? null : DateTime.tryParse(raw);
+          if (raw != null && last == null) return false;
+          if (last != null && now.difference(last) < const Duration(days: 14)) {
+            return false;
+          }
+          await _storage.write(key: key, value: now.toUtc().toIso8601String());
+          return true;
+        } catch (_) {
+          return false;
+        }
+      });
+
   Future<String?> readPendingPushToken() =>
       _storage.read(key: _kPendingPushToken);
 

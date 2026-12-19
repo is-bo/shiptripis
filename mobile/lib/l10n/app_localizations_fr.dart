@@ -4501,6 +4501,43 @@ class LFr extends L {
   String get alertSelf => 'Vous ne pouvez pas vous suivre vous-même.';
 
   @override
+  String get setupUsualRoutesTitle => 'Où voyagez-vous d\'habitude ?';
+
+  @override
+  String get setupUsualRoutesBody =>
+      'Ajoutez à votre profil public les trajets que vous faites souvent.';
+
+  @override
+  String get setupAddRoutes => 'Modifier mon profil';
+
+  @override
+  String get setupTripsTitle => 'Suivre ce trajet ?';
+
+  @override
+  String get setupTripsBody =>
+      'Recevez une alerte quand quelqu\'un publie un nouveau trajet entre ces villes, à toute date.';
+
+  @override
+  String get setupRequestsTitle => 'Suivre cet itinéraire ?';
+
+  @override
+  String get setupRequestsBody =>
+      'Recevez une alerte quand de nouveaux colis sont publiés entre ces villes, à toute date.';
+
+  @override
+  String get setupReviewAlert => 'Créer une alerte';
+
+  @override
+  String get setupTravelerTitle => 'Vous prévoyez de transporter des colis ?';
+
+  @override
+  String get setupTravelerBody =>
+      'Vérifiez votre identité avant de publier un trajet.';
+
+  @override
+  String get setupVerifyIdentity => 'Vérifier mon identité';
+
+  @override
   String get browseTripsTitle => 'Trajets au départ bientôt';
 
   @override
