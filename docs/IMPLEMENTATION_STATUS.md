@@ -1,5 +1,16 @@
 # Waçla V1 Implementation Status
 
+## Product descriptions and trip product preferences (2026-12-19)
+
+PRs #237 and #238 merged into `codex/wassla-next`. Senders can add an optional description per
+counted parcel line, visible only to the sender and authorized staff reviewing a pending parcel. Quantity is
+editable with a default of one, totals cover the whole line and the one-tap envelope flow is
+unchanged. Travelers set category defaults and per-type exceptions on trip forms, and every
+product is checked at matching and final acceptance. No deployment, live change or app build was
+made. Existing release needs still apply. See the
+[product descriptions handoff](handoff/PRODUCT_DESCRIPTIONS.md) and the
+[trip preferences handoff](handoff/TRIP_PRODUCT_PREFERENCES.md).
+
 ## Parcel catalogue, paid Boosts and staff alerts (2026-12-19)
 
 PRs #226–#235 merged into `codex/wassla-next`. Senders can declare several products, upload
