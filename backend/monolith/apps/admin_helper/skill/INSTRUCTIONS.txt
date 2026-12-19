@@ -585,9 +585,11 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 - The page shows a worked example of the commission using a 30.00 EUR traveler reward from the live engine.
 
 ## How do I change the categories senders can declare?
-- Open Business settings → Parcel catalogue. The Super Admin can add a category or edit labels in English, French and Arabic, the icon, order, availability, blocked destinations and the approval switch. A recent authenticator check and a reason are required. Each saved change is audited.
-- The key and parent stay fixed. Turn a category off to retire it. Historical declarations retain their original labels. Adding a first child turns the parent into a group, so senders must pick an available child.
-- Children inherit a parent's availability restrictions, blocked destinations and approval requirement. With Requires approval on, a paid parcel stays hidden until staff approve it. A rejection triggers a full refund. Editing a category never decides a pending case.
+- Open Business settings → Parcel catalogue. A Super Admin can add a category or edit its English, French and Arabic labels, icon, order and rules. Each change needs a recent authenticator check and a reason. The server records who changed what.
+- Keys and parents stay fixed. Turn a category off to retire it. Existing declarations keep their labels. A disabled or destination-blocked parent also blocks its children.
+- A child can inherit its parent's approval, proof and weight rules or set each separately. Required proof always implies review. For example, set Medicine to require proof and specify the prescription instruction in all three languages. These instructions are public. Leave private details out.
+- The sender supplies any required proof before payment. Paid parcels needing review stay private until approved. Rejection triggers a full refund. Use the paid review queue to decide cases.
+- A parent with children normally requires a child selection. An envelope parent such as Documents stays selectable on its own. Its weight defaults to the marketplace increment unless an explicit weight is set. A Books child can require actual weight.
 
 ## How do sea crossings work in the console?
 - Geography catalogue page lists crossings (one direction of a ferry line between two catalogue cities, with kilometres) and the "Sea legs" switch state (set in Business settings, off by default).

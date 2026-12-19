@@ -1,20 +1,25 @@
-# Parcel catalogue in the staff console · 18 December 2026
+# Parcel catalogue in the staff console · 19 December 2026
 
 Open **Business settings → Parcel catalogue** to inspect the categories senders can declare.
 The list includes inactive categories. A Super Admin can add a category or edit its labels
-in English, French and Arabic, its icon, display order, availability, destination restrictions
-and approval requirement.
+in English, French and Arabic, its icon, display order, availability, destination restrictions,
+approval, proof and weight rules. A new category starts off. Turn on **Active** to offer it.
 
 ## How a change affects senders
 
-- A top-level category with children is a group. Senders choose one of its available children.
-  Adding the first child turns the category into a group. If no child can be offered, senders
-  cannot select the group by itself.
+- Senders choose an available child when a category has children. An envelope category like
+  Documents stays directly selectable even with a Books child set to actual weight.
 - Turning a category off hides it and its children from new selections. A child inherits every
   destination blocked on its parent and can add further restrictions.
-- **Requires approval** can apply to a parent or child, for example Medicine. Where review is
-  required, the sender pays first and the parcel stays hidden until staff approve it. Rejection
-  triggers a full refund. A child cannot override its parent's requirement.
+- A child can inherit approval, explicitly require it or turn it off. Proof has a separate
+  choice. Requiring proof always requires staff review, even if approval alone is off.
+  Turning off proof leaves the independent approval rule in effect.
+- For Medicine, a manager can require a prescription and enter public instructions in all
+  three languages. The sender uploads the private document before payment. Once paid,
+  the parcel stays hidden until approval. Rejection triggers a full refund.
+- Weight can inherit from the parent, use actual weight or count a single envelope. An explicit
+  envelope weight can range from 0.01 to 100.00 kg. An empty weight uses one marketplace
+  increment. The root defaults are actual weight, no proof and no approval.
 - Keys and parents stay fixed after creation. There is no delete action. Existing parcel
   declarations retain their original keys, labels and product details.
 
@@ -31,5 +36,22 @@ approves a parcel or issues a refund. Those actions belong to the separate revie
 
 ## Integration
 
-This editor depends on the server catalogue and paid approval enforcement. The change keeps
-every seeded approval setting off and makes no live configuration change.
+The editor uses the existing [catalogue proof and weight rules](PHASE_PARCEL_PROOF_WEIGHTS.md)
+and [paid approval workflow](PHASE_PAID_PARCEL_APPROVAL.md). It adds no migration, changes no
+seeded category and makes no live configuration change.
+
+## Verification
+
+Focused PostgreSQL checks covered the editor, console sign-in gate, helper instructions,
+public category list, posting and proof. Two concurrent saves against the same category
+produced one update and one audit entry. Removing staff access after the request began
+blocked a waiting save. A simulated audit failure rolled the change back.
+
+The screenshots below use a temporary catalogue with synthetic Books and Medicine rules.
+The staff console stays in English in both browser locales.
+
+| Screen | Desktop | 360 px, English locale | 360 px, Arabic locale |
+| --- | --- | --- | --- |
+| Categories | [Desktop](screenshots/parcel-catalogue-console/catalogue-wide.png) | [English](screenshots/parcel-catalogue-console/catalogue-360-en.png) | [Arabic](screenshots/parcel-catalogue-console/catalogue-360-ar.png) |
+| Add a category | [Desktop](screenshots/parcel-catalogue-console/add-wide.png) | [English](screenshots/parcel-catalogue-console/add-360-en.png) | [Arabic](screenshots/parcel-catalogue-console/add-360-ar.png) |
+| Edit Medicine | [Desktop](screenshots/parcel-catalogue-console/edit-wide.png) | [English](screenshots/parcel-catalogue-console/edit-360-en.png) | [Arabic](screenshots/parcel-catalogue-console/edit-360-ar.png) |

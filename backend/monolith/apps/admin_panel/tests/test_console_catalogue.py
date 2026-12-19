@@ -3,39 +3,62 @@
 The catalogue rules themselves are tested in `apps.parcels.tests`; these tests
 prove the editor enforces its own boundaries: AND permissions refreshed on the
 locked staff row, fresh two-step codes, CSRF/POST, stale edits, replay,
-immutable key and parent, one level, country blocks, inheritance and audit.
+immutable key and parent, one level, country blocks, effective approval, proof
+and weight rules, inheritance, explicit overrides and audit.
 """
 
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 from decimal import Decimal
+from unittest import mock
 from uuid import uuid4
 
 from django.contrib.auth.models import Group, Permission
-from django.test import TestCase
+from django.db import IntegrityError
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.admin_helper.tests.world import make_staff
+from apps.admin_panel.console_catalogue import category_state, state_token
 from apps.admin_panel.models import AdminAuditLog
 from apps.admin_panel.two_step import FRESH_MINUTES
 from apps.finance.tests.factories import make_locality
 from apps.locations.models import Country
-from apps.parcels.catalogue import category_tree
+from apps.parcels.catalogue import (
+    category_tree,
+    effective_approval,
+    effective_prompt,
+    effective_weight,
+)
 from apps.parcels.models import DeliveryRequest, ParcelCategory, ParcelRequest
 
 from .two_step_helpers import staff_login, verify_session
 
 CATALOGUE = reverse("admin_console:catalogue")
 NEW = reverse("admin_console:catalogue-new")
+STATIC_STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
 
 
 def edit_url(row: ParcelCategory) -> str:
     return reverse("admin_console:catalogue-edit", args=(row.pk,))
 
 
+def approval_wire(value) -> str:
+    if value is True:
+        return "on"
+    if value is False:
+        return "off"
+    return "inherit"
+
+
+@override_settings(STORAGES=STATIC_STORAGES)
 class CatalogueConsoleTests(TestCase):
     def setUp(self):
         self.owner = make_staff("catalogue-owner@example.test", None)
@@ -102,12 +125,19 @@ class CatalogueConsoleTests(TestCase):
             "blocked_destination_countries": list(
                 row.blocked_destination_countries or []
             ),
+            "requires_approval": approval_wire(row.requires_approval),
+            "proof_mode": row.proof_mode,
+            "proof_prompt_en": row.proof_prompt_en,
+            "proof_prompt_fr": row.proof_prompt_fr,
+            "proof_prompt_ar": row.proof_prompt_ar,
+            "weight_mode": row.weight_mode,
+            "default_weight_kg": (
+                "" if row.default_weight_kg is None else f"{row.default_weight_kg:.2f}"
+            ),
             "reason": "Approved catalogue change",
         }
         if row.active:
             data["active"] = "on"
-        if row.requires_approval:
-            data["requires_approval"] = "on"
         for key, value in overrides.items():
             if value is None:
                 data.pop(key, None)
@@ -125,9 +155,16 @@ class CatalogueConsoleTests(TestCase):
             "label_ar": "أغراض هشة",
             "icon": "category",
             "sort_order": "15",
+            "requires_approval": "off",
+            "proof_mode": "inherit",
+            "weight_mode": "inherit",
             "reason": "Owner asked for a new category",
         }
-        data.update(overrides)
+        for key, value in overrides.items():
+            if value is None:
+                data.pop(key, None)
+            else:
+                data[key] = value
         return data
 
     # --- access and permissions -------------------------------------------
@@ -241,6 +278,10 @@ class CatalogueConsoleTests(TestCase):
             (row.icon, row.sort_order, row.active, row.requires_approval),
             ("category", 15, True, True),
         )
+        self.assertEqual(
+            (row.proof_mode, row.weight_mode, row.default_weight_kg),
+            ("inherit", "inherit", None),
+        )
         self.assertEqual(row.blocked_destination_countries, ["FR"])
         audit = AdminAuditLog.objects.get(action="parcel_category.created")
         self.assertEqual(audit.actor, self.owner)
@@ -252,8 +293,11 @@ class CatalogueConsoleTests(TestCase):
         self.assertEqual(audit.after["label_ar"], "أغراض هشة")
         self.assertTrue(audit.after["active"])
         self.assertTrue(audit.after["requires_approval"])
+        self.assertEqual(audit.after["proof_mode"], "inherit")
+        self.assertEqual(audit.after["weight_mode"], "inherit")
+        self.assertIsNone(audit.after["default_weight_kg"])
 
-        # New categories start active on the form; both flags may be off.
+        # New categories start inactive; omitting the switch saves it off.
         nonce = self.open_new()
         response = self.client.post(
             NEW, self.create_payload(nonce, key="plain_item", active=None)
@@ -263,7 +307,23 @@ class CatalogueConsoleTests(TestCase):
         self.assertEqual((plain.active, plain.requires_approval), (False, False))
         page = self.client.get(CATALOGUE).content.decode()
         self.assertIn("fragile_goods", page)
-        self.assertIn("Requires approval", page)
+        self.assertIn("Needs staff approval", page)
+
+    def test_new_form_starts_inactive_until_the_operator_enables_it(self):
+        staff_login(self.client, self.owner)
+        page = self.client.get(NEW)
+        self.assertEqual(page.status_code, 200)
+        form = page.context["form"]
+        self.assertFalse(form.initial.get("active", False))
+        self.assertNotIn("checked", str(form["active"]))
+        response = self.client.post(
+            NEW, self.create_payload(page.context["form_nonce"])
+        )
+        self.assertEqual(response.status_code, 302)
+        row = ParcelCategory.objects.get(key="fragile_goods")
+        self.assertFalse(row.active)
+        audit = AdminAuditLog.objects.get(action="parcel_category.created")
+        self.assertFalse(audit.after["active"])
 
     def test_edit_reorder_labels_and_both_flags_writes_one_audit(self):
         row = ParcelCategory.objects.get(key="documents")
@@ -344,6 +404,26 @@ class CatalogueConsoleTests(TestCase):
         self.assertEqual(row.label_en, "Documents")
         self.assertEqual(AdminAuditLog.objects.count(), 0)
 
+    def test_edit_integrity_error_without_key_field_returns_form_error(self):
+        row = ParcelCategory.objects.get(key="documents")
+        staff_login(self.client, self.owner)
+        nonce, expected = self.open_edit(row)
+        with mock.patch.object(
+            ParcelCategory, "save", side_effect=IntegrityError("conflict")
+        ):
+            response = self.client.post(
+                edit_url(row),
+                self.edit_payload(row, nonce, expected, label_en="Conflicting"),
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["form"].non_field_errors())
+        self.assertIn(
+            "conflicts with an existing category", response.content.decode()
+        )
+        row.refresh_from_db()
+        self.assertEqual(row.label_en, "Documents")
+        self.assertEqual(AdminAuditLog.objects.count(), 0)
+
     # --- stale, replay, duplicate ----------------------------------------
 
     def test_stale_edit_and_replayed_post_are_refused(self):
@@ -367,6 +447,32 @@ class CatalogueConsoleTests(TestCase):
         self.assertEqual(self.client.post(edit_url(row), payload).status_code, 302)
         row.refresh_from_db()
         self.assertEqual(row.label_en, "Replayed rate")
+        self.assertEqual(AdminAuditLog.objects.count(), 1)
+
+    def test_child_edit_is_stale_when_parent_rules_changed_since_opening(self):
+        root = ParcelCategory.objects.get(key="clothing")
+        child = ParcelCategory.objects.get(key="clothes")
+        staff_login(self.client, self.owner)
+        nonce, expected = self.open_edit(child)
+        ParcelCategory.objects.filter(pk=root.pk).update(requires_approval=True)
+        response = self.client.post(
+            edit_url(child),
+            self.edit_payload(child, nonce, expected, label_en="Stale child"),
+        )
+        self.assertEqual(response.status_code, 302)
+        child.refresh_from_db()
+        self.assertEqual(child.label_en, "Clothes")
+        self.assertEqual(AdminAuditLog.objects.count(), 0)
+
+        # Reopening after the parent change starts from the new rules.
+        nonce, expected = self.open_edit(child)
+        response = self.client.post(
+            edit_url(child),
+            self.edit_payload(child, nonce, expected, label_en="Fresh child"),
+        )
+        self.assertEqual(response.status_code, 302)
+        child.refresh_from_db()
+        self.assertEqual(child.label_en, "Fresh child")
         self.assertEqual(AdminAuditLog.objects.count(), 1)
 
     def test_duplicate_key_replay_and_bad_key_are_refused(self):
@@ -475,6 +581,26 @@ class CatalogueConsoleTests(TestCase):
         self.assertEqual(row.blocked_destination_countries, ["FR", "IN", "ZZ"])
         self.assertEqual(row.label_en, "Apparel & wear")
 
+    def test_country_block_options_render_individual_switches(self):
+        row = ParcelCategory.objects.get(key="clothing")
+        staff_login(self.client, self.owner)
+        page = self.client.get(edit_url(row))
+        self.assertEqual(page.status_code, 200)
+        form = page.context["form"]
+        widget = form.fields["blocked_destination_countries"].widget
+        self.assertEqual(widget.attrs, {})
+        html = str(form["blocked_destination_countries"])
+        self.assertTrue(html.startswith('<div id="id_blocked_destination_countries">'))
+        inputs = re.findall(
+            r'<input[^>]*name="blocked_destination_countries"[^>]*>', html
+        )
+        self.assertEqual(len(inputs), 3)
+        for tag in inputs:
+            self.assertIn('type="checkbox"', tag)
+            self.assertIn('role="switch"', tag)
+            self.assertIn('class="st-cat-switch-input"', tag)
+        self.assertNotIn("required", html)
+
     def test_child_shows_inherited_restrictions_and_cannot_bypass_parent(self):
         root = ParcelCategory.objects.get(key="clothing")
         child = ParcelCategory.objects.get(key="clothes")
@@ -482,10 +608,13 @@ class CatalogueConsoleTests(TestCase):
         root.requires_approval = True
         root.save()
         staff_login(self.client, self.viewer)
-        body = self.client.get(CATALOGUE).content.decode()
+        page = self.client.get(CATALOGUE)
+        body = page.content.decode()
         self.assertIn("Parent blocks destinations: DZ.", body)
-        self.assertIn("requires approval, so this child does too", body)
+        self.assertIn("Follows parent “clothing”.", body)
+        self.assertIn("Needs staff approval", body)
         self.assertIn("Inherited from parent:", body)
+        self.assertTrue(effective_approval(root, child))
         # The authority posting reads agrees: DZ has no clothing branch.
         self.assertNotIn("clothing", {r.key for r, _ in category_tree(country_code="DZ")})
         self.assertIn("clothing", {r.key for r, _ in category_tree(country_code="FR")})
@@ -493,7 +622,8 @@ class CatalogueConsoleTests(TestCase):
         staff_login(self.client, self.owner)
         edit_page = self.client.get(edit_url(child)).content.decode()
         self.assertIn("Parent blocks DZ", edit_page)
-        self.assertIn("Parent requires approval", edit_page)
+        self.assertIn("Parent needs approval", edit_page)
+        self.assertIn("Follows parent “clothing”.", edit_page)
 
         # Switching the parent off hides the active child too.
         nonce, expected = self.open_edit(root)
@@ -580,3 +710,660 @@ class CatalogueConsoleTests(TestCase):
         request.refresh_from_db()
         self.assertEqual(request.category, "phones")
         self.assertEqual(request.products, snapshot)
+
+    # --- effective rules: envelope, actual weight and direct selectability
+
+    def test_effective_rules_show_documents_envelope_and_books_child(self):
+        documents = ParcelCategory.objects.get(key="documents")
+        self.assertEqual(effective_weight(documents), ("envelope", None))
+        staff_login(self.client, self.owner)
+        nonce = self.open_new()
+        response = self.client.post(
+            NEW,
+            self.create_payload(
+                nonce,
+                key="books",
+                label_en="Books",
+                label_fr="Livres",
+                label_ar="كتب",
+                parent=str(documents.pk),
+                active="on",
+                requires_approval="inherit",
+                proof_mode="inherit",
+                weight_mode="actual",
+            ),
+        )
+        self.assertEqual(response.status_code, 302)
+        books = ParcelCategory.objects.get(key="books")
+        self.assertEqual(
+            (
+                books.parent_id,
+                books.requires_approval,
+                books.proof_mode,
+                books.weight_mode,
+            ),
+            (documents.pk, None, "inherit", "actual"),
+        )
+        self.assertEqual(effective_weight(documents, books), ("actual", None))
+        self.assertIsNone(effective_prompt(documents, books))
+        self.assertFalse(effective_approval(documents, books))
+        # Documents stays directly selectable because its weight rule is envelope.
+        tree = {
+            root.key: [child.key for child in children]
+            for root, children in category_tree()
+        }
+        self.assertEqual(tree["documents"], ["books"])
+        staff_login(self.client, self.viewer)
+        page = self.client.get(CATALOGUE)
+        self.assertEqual(page.status_code, 200)
+        groups = {group["root"]["key"]: group for group in page.context["groups"]}
+        docs_row = groups["documents"]["root"]
+        books_row = groups["documents"]["children"][0]
+        self.assertEqual(docs_row["availability"], "Selectable today")
+        self.assertFalse(docs_row["is_group"])
+        self.assertEqual(docs_row["effective"]["weight_mode"], "envelope")
+        self.assertEqual(
+            docs_row["effective"]["weight_label"],
+            "Envelope — marketplace default weight",
+        )
+        self.assertEqual(books_row["availability"], "Selectable today")
+        self.assertEqual(books_row["effective"]["weight_mode"], "actual")
+        self.assertEqual(books_row["effective"]["weight_label"], "Actual weight")
+        self.assertEqual(
+            books_row["effective"]["weight_note"],
+            "Set here, replacing the parent's rule.",
+        )
+        body = page.content.decode()
+        self.assertIn("Weight: Envelope — marketplace default weight", body)
+        self.assertIn("Weight: Actual weight", body)
+        self.assertIn("No approval needed", body)
+        self.assertIn("No proof required", body)
+
+    # --- explicit approval choice, null vs false --------------------------
+
+    def test_approval_explicit_choices_none_vs_false_and_required_on_post(self):
+        root = ParcelCategory.objects.get(key="clothing")
+        child = ParcelCategory.objects.get(key="clothes")
+        self.assertIsNone(child.requires_approval)
+        staff_login(self.client, self.owner)
+        page = self.client.get(edit_url(child))
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(page.context["form"].initial["requires_approval"], "inherit")
+        self.assertIn("Follow the parent", page.content.decode())
+        root_form = self.client.get(edit_url(root)).context["form"]
+        self.assertEqual(root_form.initial["requires_approval"], "off")
+        new_page = self.client.get(NEW)
+        self.assertEqual(new_page.status_code, 200)
+        self.assertNotIn("requires_approval", new_page.context["form"].initial)
+
+        # A child explicitly off stores false, distinct from inherit's null.
+        nonce, expected = self.open_edit(child)
+        response = self.client.post(
+            edit_url(child),
+            self.edit_payload(child, nonce, expected, requires_approval="off"),
+        )
+        self.assertEqual(response.status_code, 302)
+        child.refresh_from_db()
+        self.assertIs(child.requires_approval, False)
+        audit = AdminAuditLog.objects.get(action="parcel_category.updated")
+        self.assertIsNone(audit.before["requires_approval"])
+        self.assertIs(audit.after["requires_approval"], False)
+
+        # The same explicit off again is a no-op, with no second audit row.
+        nonce, expected = self.open_edit(child)
+        response = self.client.post(
+            edit_url(child),
+            self.edit_payload(child, nonce, expected, requires_approval="off"),
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(AdminAuditLog.objects.count(), 1)
+
+        # Back to inherit stores null again and is audited as a change.
+        nonce, expected = self.open_edit(child)
+        response = self.client.post(
+            edit_url(child),
+            self.edit_payload(child, nonce, expected, requires_approval="inherit"),
+        )
+        self.assertEqual(response.status_code, 302)
+        child.refresh_from_db()
+        self.assertIsNone(child.requires_approval)
+        audit = AdminAuditLog.objects.first()
+        self.assertIs(audit.before["requires_approval"], False)
+        self.assertIsNone(audit.after["requires_approval"])
+        self.assertEqual(AdminAuditLog.objects.count(), 2)
+
+        # Missing choices never silently downgrade: refused, nothing saved.
+        for field in ("requires_approval", "proof_mode", "weight_mode"):
+            nonce, expected = self.open_edit(child)
+            payload = self.edit_payload(child, nonce, expected, **{field: None})
+            response = self.client.post(edit_url(child), payload)
+            self.assertEqual(response.status_code, 200, field)
+            self.assertIn(field, response.context["form"].errors)
+            self.assertEqual(AdminAuditLog.objects.count(), 2)
+
+        # A top-level category cannot follow a parent.
+        nonce, expected = self.open_edit(root)
+        response = self.client.post(
+            edit_url(root),
+            self.edit_payload(root, nonce, expected, requires_approval="inherit"),
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("requires_approval", response.context["form"].errors)
+        root.refresh_from_db()
+        self.assertIs(root.requires_approval, False)
+        self.assertEqual(AdminAuditLog.objects.count(), 2)
+        nonce = self.open_new()
+        response = self.client.post(
+            NEW, self.create_payload(nonce, requires_approval="inherit")
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(ParcelCategory.objects.filter(key="fragile_goods").exists())
+        self.assertIn(
+            "top-level category has no parent to follow", response.content.decode()
+        )
+
+    def test_root_edit_approval_switch_hidden_off_fallback_and_refusals(self):
+        root = ParcelCategory.objects.get(key="clothing")
+        child = ParcelCategory.objects.get(key="clothes")
+        staff_login(self.client, self.owner)
+        page = self.client.get(edit_url(root))
+        self.assertEqual(page.status_code, 200)
+        form = page.context["form"]
+        self.assertTrue(form.is_root)
+        self.assertEqual(form.initial["requires_approval"], "off")
+        self.assertEqual(
+            dict(form.fields["proof_mode"].choices)["inherit"],
+            "Default (off)",
+        )
+        self.assertEqual(
+            dict(form.fields["weight_mode"].choices)["inherit"],
+            "Default (actual weight)",
+        )
+        html = str(form["requires_approval"])
+        self.assertIn(
+            '<input type="hidden" name="requires_approval" value="off">', html
+        )
+        self.assertIn('type="checkbox"', html)
+        self.assertIn('role="switch"', html)
+        self.assertIn('class="st-cat-switch-input"', html)
+        self.assertIn('value="on"', html)
+        self.assertNotIn("checked", html)
+        self.assertNotIn("required", html)
+        body = page.content.decode()
+        tags = re.findall(r'<input[^>]*name="requires_approval"[^>]*>', body)
+        self.assertTrue(
+            any('type="hidden"' in tag and 'value="off"' in tag for tag in tags)
+        )
+        checkboxes = [tag for tag in tags if 'type="checkbox"' in tag]
+        self.assertEqual(len(checkboxes), 1)
+        for attr in ('role="switch"', 'class="st-cat-switch-input"', 'value="on"'):
+            self.assertIn(attr, checkboxes[0])
+
+        ParcelCategory.objects.filter(pk=root.pk).update(requires_approval=True)
+        root.refresh_from_db()
+        checked = str(
+            self.client.get(edit_url(root)).context["form"]["requires_approval"]
+        )
+        self.assertIn("checked", checked)
+
+        # A child keeps the explicit three-state radios.
+        child_form = self.client.get(edit_url(child)).context["form"]
+        self.assertFalse(child_form.is_root)
+        child_html = str(child_form["requires_approval"])
+        self.assertIn('type="radio"', child_html)
+        self.assertNotIn('type="checkbox"', child_html)
+        self.assertIn("Follow the parent", child_html)
+
+        # Missing or invalid values are refused, never read as off.
+        root.requires_approval = False
+        root.save()
+        for value in (None, "inherit", "maybe"):
+            nonce, expected = self.open_edit(root)
+            response = self.client.post(
+                edit_url(root),
+                self.edit_payload(root, nonce, expected, requires_approval=value),
+            )
+            self.assertEqual(response.status_code, 200, value)
+            self.assertIn("requires_approval", response.context["form"].errors)
+            self.assertEqual(AdminAuditLog.objects.count(), 0)
+        root.refresh_from_db()
+        self.assertIs(root.requires_approval, False)
+
+        # A checked switch submits off then on; the last value turns it on.
+        nonce, expected = self.open_edit(root)
+        response = self.client.post(
+            edit_url(root),
+            self.edit_payload(
+                root, nonce, expected, requires_approval=["off", "on"]
+            ),
+        )
+        self.assertEqual(response.status_code, 302)
+        root.refresh_from_db()
+        self.assertIs(root.requires_approval, True)
+
+    # --- proof rules ------------------------------------------------------
+
+    def test_proof_mode_prompts_rtl_and_forced_approval(self):
+        medicine = ParcelCategory.objects.get(key="medicine")
+        staff_login(self.client, self.owner)
+        nonce, expected = self.open_edit(medicine)
+        response = self.client.post(
+            edit_url(medicine),
+            self.edit_payload(
+                medicine,
+                nonce,
+                expected,
+                requires_approval="off",
+                proof_mode="required",
+                proof_prompt_en="  Show the box and expiry date  ",
+                proof_prompt_fr="Montrez la boîte et la date",
+                proof_prompt_ar="أظهر العلبة وتاريخ الانتهاء",
+            ),
+        )
+        self.assertEqual(response.status_code, 302)
+        medicine.refresh_from_db()
+        self.assertEqual(medicine.proof_mode, "required")
+        self.assertEqual(medicine.proof_prompt_en, "Show the box and expiry date")
+        self.assertEqual(medicine.proof_prompt_fr, "Montrez la boîte et la date")
+        self.assertEqual(medicine.proof_prompt_ar, "أظهر العلبة وتاريخ الانتهاء")
+        self.assertIs(medicine.requires_approval, False)
+        prompt = {
+            "en": "Show the box and expiry date",
+            "fr": "Montrez la boîte et la date",
+            "ar": "أظهر العلبة وتاريخ الانتهاء",
+        }
+        self.assertEqual(effective_prompt(medicine), prompt)
+        self.assertTrue(effective_approval(medicine))
+        audit = AdminAuditLog.objects.get(action="parcel_category.updated")
+        self.assertEqual(audit.after["proof_mode"], "required")
+        self.assertEqual(audit.after["proof_prompt_ar"], "أظهر العلبة وتاريخ الانتهاء")
+        self.assertIs(audit.after["requires_approval"], False)
+
+        staff_login(self.client, self.viewer)
+        page = self.client.get(CATALOGUE)
+        self.assertEqual(page.status_code, 200)
+        body = page.content.decode()
+        self.assertIn("Needs staff approval", body)
+        self.assertIn("Proof required", body)
+        self.assertIn("A required proof always needs approval.", body)
+        self.assertIn("أظهر العلبة وتاريخ الانتهاء", body)
+        self.assertIn('dir="rtl"', body)
+
+        staff_login(self.client, self.owner)
+        edit_page = self.client.get(edit_url(medicine))
+        edit_body = edit_page.content.decode()
+        self.assertEqual(edit_page.status_code, 200)
+        self.assertIn("Effective rules", edit_body)
+        self.assertIn("A required proof always needs approval.", edit_body)
+        self.assertIn("Montrez la boîte et la date", edit_body)
+        self.assertIn('lang="ar"', edit_body)
+        self.assertIn("أظهر العلبة وتاريخ الانتهاء", edit_body)
+
+    def test_proof_validation_and_child_overrides(self):
+        medicine = ParcelCategory.objects.get(key="medicine")
+        staff_login(self.client, self.owner)
+        invalid_cases = (
+            {
+                "proof_mode": "required",
+                "proof_prompt_en": "",
+                "proof_prompt_fr": "f",
+                "proof_prompt_ar": "ع",
+            },
+            {
+                "proof_mode": "required",
+                "proof_prompt_en": "   ",
+                "proof_prompt_fr": "f",
+                "proof_prompt_ar": "ع",
+            },
+            {
+                "proof_mode": "required",
+                "proof_prompt_en": "e",
+                "proof_prompt_fr": "",
+                "proof_prompt_ar": "ع",
+            },
+            {
+                "proof_mode": "required",
+                "proof_prompt_en": "e",
+                "proof_prompt_fr": "f",
+                "proof_prompt_ar": "   ",
+            },
+            {
+                "proof_mode": "required",
+                "proof_prompt_en": "a" * 241,
+                "proof_prompt_fr": "f",
+                "proof_prompt_ar": "ع",
+            },
+            {
+                "proof_mode": "inherit",
+                "proof_prompt_en": "Prompt",
+                "proof_prompt_fr": "",
+                "proof_prompt_ar": "",
+            },
+            {
+                "proof_mode": "off",
+                "proof_prompt_en": "",
+                "proof_prompt_fr": "Prompt",
+                "proof_prompt_ar": "",
+            },
+        )
+        for overrides in invalid_cases:
+            with self.subTest(overrides=overrides):
+                nonce, expected = self.open_edit(medicine)
+                response = self.client.post(
+                    edit_url(medicine),
+                    self.edit_payload(medicine, nonce, expected, **overrides),
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(AdminAuditLog.objects.count(), 0)
+        medicine.refresh_from_db()
+        self.assertEqual(medicine.proof_mode, "inherit")
+        self.assertEqual(medicine.proof_prompt_en, "")
+
+        # A root requires proof; a child inherits it and cannot approve less.
+        nonce, expected = self.open_edit(medicine)
+        self.assertEqual(
+            self.client.post(
+                edit_url(medicine),
+                self.edit_payload(
+                    medicine,
+                    nonce,
+                    expected,
+                    requires_approval="off",
+                    proof_mode="required",
+                    proof_prompt_en="Show the box",
+                    proof_prompt_fr="Montrez la boîte",
+                    proof_prompt_ar="أظهر العلبة",
+                ),
+            ).status_code,
+            302,
+        )
+        medicine.refresh_from_db()
+        nonce = self.open_new()
+        self.assertEqual(
+            self.client.post(
+                NEW,
+                self.create_payload(
+                    nonce,
+                    key="prescription",
+                    label_en="Prescription",
+                    label_fr="Ordonnance",
+                    label_ar="وصفة طبية",
+                    parent=str(medicine.pk),
+                    active="on",
+                    requires_approval="off",
+                    proof_mode="inherit",
+                    weight_mode="inherit",
+                ),
+            ).status_code,
+            302,
+        )
+        child = ParcelCategory.objects.get(key="prescription")
+        self.assertIs(child.requires_approval, False)
+        self.assertEqual(
+            effective_prompt(medicine, child),
+            {"en": "Show the box", "fr": "Montrez la boîte", "ar": "أظهر العلبة"},
+        )
+        self.assertTrue(effective_approval(medicine, child))
+        self.assertIn("Needs staff approval", self.client.get(CATALOGUE).content.decode())
+
+        # Turning the child's proof off cancels it and its forced approval.
+        nonce, expected = self.open_edit(child)
+        self.assertEqual(
+            self.client.post(
+                edit_url(child),
+                self.edit_payload(child, nonce, expected, proof_mode="off"),
+            ).status_code,
+            302,
+        )
+        child.refresh_from_db()
+        self.assertEqual(child.proof_mode, "off")
+        self.assertIsNone(effective_prompt(medicine, child))
+        self.assertFalse(effective_approval(medicine, child))
+
+        # Switching the root's proof off alone is refused while prompts remain.
+        medicine.refresh_from_db()
+        nonce, expected = self.open_edit(medicine)
+        response = self.client.post(
+            edit_url(medicine),
+            self.edit_payload(medicine, nonce, expected, proof_mode="off"),
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("proof_prompt_en", response.context["form"].errors)
+        medicine.refresh_from_db()
+        self.assertEqual(medicine.proof_mode, "required")
+
+        # Clearing the prompts as well switches the root's proof off.
+        nonce, expected = self.open_edit(medicine)
+        self.assertEqual(
+            self.client.post(
+                edit_url(medicine),
+                self.edit_payload(
+                    medicine,
+                    nonce,
+                    expected,
+                    proof_mode="off",
+                    proof_prompt_en="",
+                    proof_prompt_fr="",
+                    proof_prompt_ar="",
+                ),
+            ).status_code,
+            302,
+        )
+        medicine.refresh_from_db()
+        self.assertEqual(
+            (
+                medicine.proof_mode,
+                medicine.proof_prompt_en,
+                medicine.proof_prompt_fr,
+                medicine.proof_prompt_ar,
+            ),
+            ("off", "", "", ""),
+        )
+
+    # --- weight rules -----------------------------------------------------
+
+    def test_weight_validation_decimal_state_and_stale(self):
+        documents = ParcelCategory.objects.get(key="documents")
+        self.assertEqual(documents.weight_mode, "envelope")
+        self.assertIsNone(documents.default_weight_kg)
+        staff_login(self.client, self.owner)
+        page = self.client.get(edit_url(documents))
+        form = page.context["form"]
+        self.assertEqual(form.initial["weight_mode"], "envelope")
+        self.assertIsNone(form.initial["default_weight_kg"])
+        self.assertIn(
+            "Weight: Envelope — marketplace default weight", page.content.decode()
+        )
+
+        nonce, expected = self.open_edit(documents)
+        response = self.client.post(
+            edit_url(documents),
+            self.edit_payload(documents, nonce, expected, default_weight_kg="0.50"),
+        )
+        self.assertEqual(response.status_code, 302)
+        documents.refresh_from_db()
+        self.assertEqual(documents.default_weight_kg, Decimal("0.50"))
+        self.assertEqual(effective_weight(documents), ("envelope", Decimal("0.50")))
+        audit = AdminAuditLog.objects.get(action="parcel_category.updated")
+        self.assertIsNone(audit.before["default_weight_kg"])
+        self.assertEqual(audit.after["default_weight_kg"], "0.50")
+
+        page = self.client.get(edit_url(documents))
+        self.assertEqual(
+            page.context["form"].initial["default_weight_kg"], Decimal("0.50")
+        )
+        body = page.content.decode()
+        self.assertIn('value="0.50"', body)
+        self.assertIn("Weight: Envelope — 0.50 kg default", body)
+        self.assertIn("Effective rules", body)
+
+        # Identical Decimal again is a no-op.
+        nonce, expected = self.open_edit(documents)
+        response = self.client.post(
+            edit_url(documents), self.edit_payload(documents, nonce, expected)
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(AdminAuditLog.objects.count(), 1)
+
+        # A change elsewhere after opening the form makes the old token stale.
+        nonce, expected = self.open_edit(documents)
+        ParcelCategory.objects.filter(pk=documents.pk).update(
+            default_weight_kg=Decimal("1.00")
+        )
+        response = self.client.post(
+            edit_url(documents),
+            self.edit_payload(documents, nonce, expected, label_en="Stale weight"),
+        )
+        self.assertEqual(response.status_code, 302)
+        documents.refresh_from_db()
+        self.assertEqual(
+            (documents.default_weight_kg, documents.label_en),
+            (Decimal("1.00"), "Documents"),
+        )
+        self.assertEqual(AdminAuditLog.objects.count(), 1)
+
+        # Bounds accepted; zero, negatives, over 100 and extra precision refused.
+        for value in ("0", "0.00", "100.01", "-1", "1.234", "abc"):
+            nonce, expected = self.open_edit(documents)
+            response = self.client.post(
+                edit_url(documents),
+                self.edit_payload(documents, nonce, expected, default_weight_kg=value),
+            )
+            self.assertEqual(response.status_code, 200, value)
+            self.assertEqual(AdminAuditLog.objects.count(), 1)
+        for value in ("0.01", "100.00"):
+            nonce, expected = self.open_edit(documents)
+            response = self.client.post(
+                edit_url(documents),
+                self.edit_payload(documents, nonce, expected, default_weight_kg=value),
+            )
+            self.assertEqual(response.status_code, 302, value)
+        documents.refresh_from_db()
+        self.assertEqual(documents.default_weight_kg, Decimal("100.00"))
+
+        # Empty clears the default back to the marketplace step.
+        nonce, expected = self.open_edit(documents)
+        response = self.client.post(
+            edit_url(documents),
+            self.edit_payload(documents, nonce, expected, default_weight_kg=""),
+        )
+        self.assertEqual(response.status_code, 302)
+        documents.refresh_from_db()
+        self.assertIsNone(documents.default_weight_kg)
+
+        # A default weight is refused with inherit or actual.
+        for mode in ("inherit", "actual"):
+            nonce, expected = self.open_edit(documents)
+            response = self.client.post(
+                edit_url(documents),
+                self.edit_payload(
+                    documents,
+                    nonce,
+                    expected,
+                    weight_mode=mode,
+                    default_weight_kg="0.50",
+                ),
+            )
+            self.assertEqual(response.status_code, 200, mode)
+            self.assertIn("default_weight_kg", response.context["form"].errors)
+
+        # Switching to actual is allowed when the default is emptied.
+        nonce, expected = self.open_edit(documents)
+        response = self.client.post(
+            edit_url(documents),
+            self.edit_payload(
+                documents, nonce, expected, weight_mode="actual", default_weight_kg=""
+            ),
+        )
+        self.assertEqual(response.status_code, 302)
+        documents.refresh_from_db()
+        self.assertEqual(
+            (documents.weight_mode, documents.default_weight_kg), ("actual", None)
+        )
+        self.assertEqual(effective_weight(documents), ("actual", None))
+
+    # --- state fingerprint ------------------------------------------------
+
+    def test_state_token_distinguishes_null_and_false_and_stale(self):
+        child = ParcelCategory.objects.get(key="clothes")
+        self.assertIsNone(child.requires_approval)
+        null_state = category_state(child)
+        self.assertIsNone(null_state["requires_approval"])
+        self.assertIsNone(null_state["default_weight_kg"])
+        staff_login(self.client, self.owner)
+        nonce, expected = self.open_edit(child)
+        ParcelCategory.objects.filter(pk=child.pk).update(requires_approval=False)
+        child.refresh_from_db()
+        false_state = category_state(child)
+        self.assertIs(false_state["requires_approval"], False)
+        self.assertNotEqual(state_token(null_state), state_token(false_state))
+        response = self.client.post(
+            edit_url(child),
+            self.edit_payload(child, nonce, expected, label_en="Stale approval"),
+        )
+        self.assertEqual(response.status_code, 302)
+        child.refresh_from_db()
+        self.assertEqual((child.label_en, child.requires_approval), ("Clothes", False))
+        self.assertEqual(AdminAuditLog.objects.count(), 0)
+
+        documents = ParcelCategory.objects.get(key="documents")
+        documents.default_weight_kg = Decimal("0.5")
+        self.assertEqual(category_state(documents)["default_weight_kg"], "0.50")
+
+    # --- CSRF and form structure -----------------------------------------
+
+    def test_csrf_is_enforced_on_catalogue_writes(self):
+        client = Client(enforce_csrf_checks=True)
+        staff_login(client, self.owner)
+        page = client.get(NEW)
+        self.assertEqual(page.status_code, 200)
+        payload = self.create_payload(page.context["form_nonce"])
+        refused = client.post(NEW, payload)
+        self.assertEqual(refused.status_code, 403)
+        self.assertFalse(ParcelCategory.objects.filter(key="fragile_goods").exists())
+        self.assertEqual(AdminAuditLog.objects.count(), 0)
+        payload["csrfmiddlewaretoken"] = page.context["csrf_token"]
+        saved = client.post(NEW, payload)
+        self.assertEqual(saved.status_code, 302)
+        self.assertTrue(ParcelCategory.objects.filter(key="fragile_goods").exists())
+        self.assertEqual(AdminAuditLog.objects.count(), 1)
+
+    def test_form_groups_fields_active_switch_role_and_initial_values(self):
+        documents = ParcelCategory.objects.get(key="documents")
+        staff_login(self.client, self.owner)
+        response = self.client.get(edit_url(documents))
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        for legend in (
+            "Names and display",
+            "Availability",
+            "Approval before publishing",
+            "Proof before review",
+            "Weight",
+        ):
+            self.assertIn(f"<legend>{legend}</legend>", body)
+        self.assertIn('role="switch"', body)
+        self.assertIn('for="id_active"', body)
+        self.assertIn("Active — offered to senders", body)
+        self.assertIn('name="proof_prompt_ar"', body)
+        self.assertIn('dir="rtl"', body)
+        self.assertIn('maxlength="240"', body)
+        form = response.context["form"]
+        self.assertEqual(form.initial["requires_approval"], "off")
+        self.assertEqual(form.initial["proof_mode"], "inherit")
+        self.assertEqual(form.initial["weight_mode"], "envelope")
+        self.assertEqual(form.initial["proof_prompt_en"], "")
+        self.assertIsNone(form.initial["default_weight_kg"])
+        self.assertEqual(form.fields["active"].widget.attrs["role"], "switch")
+        self.assertEqual(form.fields["proof_prompt_ar"].widget.attrs["dir"], "rtl")
+        self.assertEqual(form.fields["proof_prompt_ar"].widget.attrs["lang"], "ar")
+        descriptions = [response.context["description"]]
+        new_page = self.client.get(NEW)
+        descriptions.append(new_page.context["description"])
+        for text in descriptions:
+            self.assertNotIn(";", text)
+            self.assertNotIn(":", text)
+        for checked_form in (form, new_page.context["form"]):
+            for field in checked_form:
+                self.assertNotIn(";", field.help_text)
+                self.assertNotIn(":", field.help_text)
