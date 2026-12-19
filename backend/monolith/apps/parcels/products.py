@@ -41,6 +41,12 @@ class ProductLineSerializer(serializers.Serializer):
 
     category = serializers.CharField(max_length=32)
     subcategory = serializers.CharField(max_length=32, required=False)
+    description = serializers.CharField(
+        max_length=2000,
+        trim_whitespace=True,
+        required=False,
+        allow_blank=True,
+    )
     quantity = serializers.IntegerField(
         min_value=1, max_value=MAX_LINE_QUANTITY, required=False
     )
@@ -70,7 +76,10 @@ class ProductLineSerializer(serializers.Serializer):
                         for field in unexpected
                     }
                 )
-        return super().to_internal_value(data)
+        attrs = super().to_internal_value(data)
+        if not attrs.get("description"):
+            attrs.pop("description", None)
+        return attrs
 
 
 class ProductsField(serializers.ListField):
@@ -136,16 +145,15 @@ def validate_product_facts(
     """The pricing and size rules shared by the draft quote and posting.
 
     `rules` is each line's catalogue weight rule resolved from the same
-    catalogue rows as the declaration. An envelope has no line weight, at most
-    one may be declared and its quantity is one. An envelope-only parcel has no
-    dimensions; any actual lines need quantity and weight, and dimensions are
-    mandatory when any line is electronics. The marketplace step is not
-    resolved here: the aggregate weight cap is enforced by `ProductFacts.weight_kg`.
+    catalogue rows as the declaration. An envelope has no line weight or
+    description, at most one may be declared and its quantity is one. An
+    envelope-only parcel has no dimensions; any actual lines need quantity and
+    weight, and dimensions are mandatory when any line is electronics. The
+    marketplace step is not resolved here: the aggregate weight cap is enforced
+    by `ProductFacts.weight_kg`.
     """
 
-    envelope = [
-        mode == ParcelCategory.WeightMode.ENVELOPE for mode, _ in rules
-    ]
+    envelope = [mode == ParcelCategory.WeightMode.ENVELOPE for mode, _ in rules]
     actual_indexes = [index for index, flag in enumerate(envelope) if not flag]
     envelope_only = not actual_indexes and bool(products)
     has_electronics = any(line["category"] == ELECTRONICS for line in products)
@@ -167,6 +175,13 @@ def validate_product_facts(
                 line_errors[index]["quantity"] = [
                     serializers.ErrorDetail(
                         "An envelope has a quantity of one.", code="max_value"
+                    )
+                ]
+            if line.get("description"):
+                line_errors[index]["description"] = [
+                    serializers.ErrorDetail(
+                        "An envelope has no description.",
+                        code="documents_have_no_description",
                     )
                 ]
             if envelope_seen:
@@ -332,23 +347,24 @@ def declare_products(
         requires_approval = requires_approval or effective_approval(root, child)
         proof_prompts.append(effective_prompt(root, child))
         is_envelope = mode == ParcelCategory.WeightMode.ENVELOPE
-        snapshots.append(
-            {
-                "category": root.key,
-                "category_labels": category_labels(root),
-                "subcategory": child.key if child is not None else None,
-                "subcategory_labels": (
-                    category_labels(child) if child is not None else None
-                ),
-                "quantity": line.get("quantity", 1) if is_envelope else line["quantity"],
-                "total_weight_kg": (
-                    str(line["total_weight_kg"].quantize(Decimal("0.01")))
-                    if not is_envelope and line.get("total_weight_kg") is not None
-                    else None
-                ),
-                "total_value_eur_cents": line["total_value_eur_cents"],
-            }
-        )
+        snapshot = {
+            "category": root.key,
+            "category_labels": category_labels(root),
+            "subcategory": child.key if child is not None else None,
+            "subcategory_labels": (
+                category_labels(child) if child is not None else None
+            ),
+            "quantity": line.get("quantity", 1) if is_envelope else line["quantity"],
+            "total_weight_kg": (
+                str(line["total_weight_kg"].quantize(Decimal("0.01")))
+                if not is_envelope and line.get("total_weight_kg") is not None
+                else None
+            ),
+            "total_value_eur_cents": line["total_value_eur_cents"],
+        }
+        if line.get("description"):
+            snapshot["description"] = line["description"]
+        snapshots.append(snapshot)
     return ProductDeclaration(
         snapshots=snapshots,
         facts=facts,

@@ -156,6 +156,43 @@ def test_request_detail_shows_review_card_and_blocks_expired_approval():
 
 
 @override_settings(STORAGES=TEST_STORAGES)
+def test_request_detail_shows_escaped_product_description_only():
+    scenario, _order = pending_request("pr-desc")
+    ops = make_staff("pr-desc-ops@example.test", AdminRole.OPS)
+    client = signed_in(ops)
+    pk = scenario.delivery_request.pk
+    detail = reverse("admin_console:request-detail", args=(pk,))
+    prefix = '<script>alert("x")</script> & <b>bold</b> '
+    long_tail = "Z" * (2000 - len(prefix))
+    description = prefix + long_tail
+    assert len(description) == 2000
+    DeliveryRequest.objects.filter(pk=pk).update(
+        products=[{**PRODUCT, "description": description}]
+    )
+
+    html = client.get(detail).content.decode()
+    assert "<dt>Description</dt><dd>" in html
+    assert (
+        "&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;"
+        " &amp; &lt;b&gt;bold&lt;/b&gt;"
+    ) in html
+    assert long_tail in html
+    assert "<script>alert" not in html
+    assert "<b>bold</b>" not in html
+
+    listing = client.get(
+        reverse("admin_console:requests"), {"status": "pending_approval"}
+    ).content.decode()
+    assert "&lt;script&gt;" not in listing
+    assert long_tail not in listing
+
+    DeliveryRequest.objects.filter(pk=pk).update(
+        products=[{**PRODUCT, "description": "   "}]
+    )
+    assert "<dt>Description</dt>" not in client.get(detail).content.decode()
+
+
+@override_settings(STORAGES=TEST_STORAGES)
 def test_own_parcel_is_excluded_even_for_a_superuser():
     scenario, _order = pending_request("pr-own")
     sender = scenario.sender

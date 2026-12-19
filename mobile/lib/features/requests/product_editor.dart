@@ -18,8 +18,9 @@
 ///   through [onChanged].
 ///
 /// Bounds mirrored from the server: quantity 1 to 2,147,483,647, weight 0.01
-/// to 100 kg per line, value up to EUR 1,000,000, summed weight at most
-/// 100 kg and summed value at most EUR 1,000,000.
+/// to 100 kg per line, value up to EUR 1,000,000, description up to 2,000
+/// Unicode code points after trim, summed weight at most 100 kg and summed
+/// value at most EUR 1,000,000.
 library;
 
 import 'package:flutter/foundation.dart' show listEquals;
@@ -45,6 +46,7 @@ const double _maxWeightKg = 100.0;
 const int _maxWeightHundredths = 10000;
 const int _maxValueCents = 100000000;
 const int _maxValueEuros = _maxValueCents ~/ 100;
+const int _maxDescriptionCodePoints = 2000;
 
 final RegExp _digitsPattern = RegExp(r'^\d+$');
 final RegExp _centsPattern = RegExp(r'^(\d+)(?:[.,](\d{1,2}))?$');
@@ -62,6 +64,7 @@ class ProductDraft {
   const ProductDraft({
     this.category,
     this.subcategory,
+    this.description = '',
     this.quantity = '1',
     this.weight = '',
     this.value = '',
@@ -71,6 +74,7 @@ class ProductDraft {
   factory ProductDraft.fromJson(Map<String, dynamic> json) => ProductDraft(
     category: _keyOrNull(json['category']),
     subcategory: _keyOrNull(json['subcategory']),
+    description: readString(json['description']) ?? '',
     quantity: readString(json['quantity']) ?? '1',
     weight: readString(json['weight']) ?? '',
     value: readString(json['value']) ?? '',
@@ -82,6 +86,9 @@ class ProductDraft {
 
   /// Child key of [category], or null for the root itself.
   final String? subcategory;
+
+  /// Optional plain-text product description, kept as typed.
+  final String description;
 
   /// Whole number of units, kept as typed (ignored for an envelope line).
   final String quantity;
@@ -98,6 +105,7 @@ class ProductDraft {
   Map<String, dynamic> toJson() => {
     'category': category,
     'subcategory': subcategory,
+    'description': description,
     'quantity': quantity,
     'weight': weight,
     'value': value,
@@ -110,14 +118,22 @@ class ProductDraft {
       other is ProductDraft &&
           other.category == category &&
           other.subcategory == subcategory &&
+          other.description == description &&
           other.quantity == quantity &&
           other.weight == weight &&
           other.value == value &&
           other.proofId == proofId;
 
   @override
-  int get hashCode =>
-      Object.hash(category, subcategory, quantity, weight, value, proofId);
+  int get hashCode => Object.hash(
+    category,
+    subcategory,
+    description,
+    quantity,
+    weight,
+    value,
+    proofId,
+  );
 }
 
 String? _keyOrNull(Object? raw) {
@@ -194,7 +210,9 @@ ParcelCategory? _selectableChild(ParcelCategory root, String? key) {
 /// `defaultWeightKg` and value 0; [ParcelProduct.toJson] omits quantity and
 /// weight on the wire and sends value 0. Other lines keep their typed
 /// quantity, weight and value, including a non-envelope child of an envelope
-/// root. A category awaiting staff approval is still a valid declaration.
+/// root; their description is trimmed and carried only when non-empty, at most
+/// 2,000 Unicode code points. A category awaiting staff approval is still a
+/// valid declaration.
 List<ParcelProduct>? parsedProducts(
   List<ProductDraft> lines,
   List<ParcelCategory> categories, {
@@ -247,6 +265,8 @@ List<ParcelProduct>? parsedProducts(
     if (weight == null) return null;
     final value = _valueCents(line.value);
     if (value == null) return null;
+    final description = line.description.trim();
+    if (description.runes.length > _maxDescriptionCodePoints) return null;
     totalWeightHundredths += weight;
     totalValueCents += value;
 
@@ -254,6 +274,7 @@ List<ParcelProduct>? parsedProducts(
       ParcelProduct(
         category: root.key,
         subcategory: child?.key,
+        description: description.isEmpty ? null : description,
         quantity: quantity,
         totalWeightKg: weight / 100,
         totalValueEurCents: value,
@@ -324,6 +345,11 @@ String? _valueProblem(L l, String raw) {
   if (!_centsPattern.hasMatch(text)) return l.validationNumberInvalid;
   return _valueCents(text) == null ? l.parcelLineValueRange : null;
 }
+
+String? _descriptionProblem(L l, String raw) =>
+    raw.trim().runes.length > _maxDescriptionCodePoints
+    ? l.validationTooLong(_maxDescriptionCodePoints)
+    : null;
 
 typedef _Selection = ({
   ParcelCategory root,
@@ -446,6 +472,7 @@ class _ProductEditorState extends State<ProductEditor> {
       _setText(line.quantity, draft.quantity);
       _setText(line.weight, draft.weight);
       _setText(line.value, draft.value);
+      _setText(line.description, draft.description);
       if (line.proofId == null) {
         line.proofPrompt = null;
         continue;
@@ -964,6 +991,20 @@ class _ProductEditorState extends State<ProductEditor> {
   }
 
   List<Widget> _productFields(L l, _ProductLine line) {
+    final description = AppTextField(
+      label: l.parcelProductDescription,
+      hint: l.parcelProductDescriptionHint,
+      controller: line.description,
+      enabled: widget.enabled,
+      minLines: 1,
+      maxLines: 3,
+      errorText: widget.showErrors
+          ? _descriptionProblem(l, line.description.text)
+          : null,
+      keyboardType: TextInputType.text,
+      textInputAction: TextInputAction.next,
+      onChanged: _onTextChanged,
+    );
     final quantity = AppTextField(
       label: l.parcelQuantity,
       controller: line.quantity,
@@ -997,6 +1038,7 @@ class _ProductEditorState extends State<ProductEditor> {
     );
 
     return [
+      description,
       LayoutBuilder(
         builder: (context, constraints) {
           final stack =
@@ -1092,7 +1134,8 @@ class _ProductLine {
       proofId = draft.proofId,
       quantity = TextEditingController(text: draft.quantity),
       weight = TextEditingController(text: draft.weight),
-      value = TextEditingController(text: draft.value);
+      value = TextEditingController(text: draft.value),
+      description = TextEditingController(text: draft.description);
 
   final int id;
   String? category;
@@ -1103,10 +1146,12 @@ class _ProductLine {
   final TextEditingController quantity;
   final TextEditingController weight;
   final TextEditingController value;
+  final TextEditingController description;
 
   ProductDraft get draft => ProductDraft(
     category: category,
     subcategory: subcategory,
+    description: description.text,
     quantity: quantity.text,
     weight: weight.text,
     value: value.text,
@@ -1117,5 +1162,6 @@ class _ProductLine {
     quantity.dispose();
     weight.dispose();
     value.dispose();
+    description.dispose();
   }
 }

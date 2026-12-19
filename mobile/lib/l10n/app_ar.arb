@@ -2376,6 +2376,8 @@
   "parcelLineWeight": "الوزن الإجمالي",
   "parcelLineValue": "القيمة الإجمالية",
   "parcelLineTotalsHelp": "الوزن والقيمة يشملان جميع الوحدات في هذا السطر.",
+  "parcelProductDescription": "وصف المنتج (اختياري)",
+  "parcelProductDescriptionHint": "مثال: قميص قطني أزرق",
   "parcelChooseCategory": "اختر فئة",
   "parcelChooseSubcategory": "اختر النوع",
   "parcelAddProduct": "إضافة منتج",

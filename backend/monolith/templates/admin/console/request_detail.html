@@ -45,6 +45,7 @@
     {% for product in approval.products %}
     <dl class="st-facts">
       <div><dt>Category</dt><dd>{{ product.category }}</dd></div>
+      {% if product.description %}<div><dt>Description</dt><dd>{{ product.description }}</dd></div>{% endif %}
       {% if product.subcategory %}<div><dt>Subcategory</dt><dd>{{ product.subcategory }}</dd></div>{% endif %}
       <div><dt>Quantity</dt><dd>{{ product.quantity|default:"—" }}</dd></div>
       <div><dt>Declared weight</dt><dd>{% if product.total_weight_kg %}{{ product.total_weight_kg }} kg{% else %}—{% endif %}</dd></div>

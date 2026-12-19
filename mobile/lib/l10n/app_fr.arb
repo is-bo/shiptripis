@@ -2376,6 +2376,8 @@
   "parcelLineWeight": "Poids total",
   "parcelLineValue": "Valeur totale",
   "parcelLineTotalsHelp": "Le poids et la valeur couvrent toutes les unités de cette ligne.",
+  "parcelProductDescription": "Description du produit (facultatif)",
+  "parcelProductDescriptionHint": "ex. Chemise en coton bleue",
   "parcelChooseCategory": "Choisissez une catégorie",
   "parcelChooseSubcategory": "Choisissez un type",
   "parcelAddProduct": "Ajouter un produit",

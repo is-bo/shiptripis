@@ -315,6 +315,57 @@ void main() {
     expect(find.text(l.boostPostPublicationOnly), findsNothing);
   });
 
+  testWidgets('pending approval detail shows a counted product description, '
+      'never an envelope one', (tester) async {
+    final server = _detailBackend('pending_approval', orderStatus: 'paid')
+      ..on(
+        'GET',
+        '/api/parcels/42',
+        FakeResponse(200, {
+          ..._request('pending_approval'),
+          'products': [
+            {
+              'category': 'medicine',
+              'category_labels': {
+                'en': 'Medicine',
+                'fr': 'Médicaments',
+                'ar': 'أدوية',
+              },
+              'description': '  Insulin pens  ',
+              'quantity': 2,
+              'total_weight_kg': '0.50',
+              'total_value_eur_cents': 3500,
+            },
+            {
+              'category': 'documents',
+              'description': 'Never shown on an envelope',
+              'total_value_eur_cents': 0,
+            },
+          ],
+        }),
+      );
+    await _pump(tester, const RequestDetailScreen(requestId: 42), server);
+    final l = L.of(tester.element(find.byType(RequestDetailScreen)));
+
+    final details = find.text(l.dealParcelDetails);
+    await tester.scrollUntilVisible(
+      details,
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(details);
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Insulin pens'),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Insulin pens'), findsOneWidget);
+    expect(find.text('Never shown on an envelope'), findsNothing);
+  });
+
   for (final (orderStatus, badge) in [
     ('refund_pending', l.parcelRefundPending),
     ('refunded', l.parcelRefunded),

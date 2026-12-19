@@ -121,13 +121,17 @@ def _approval(request, delivery_request) -> dict | None:
         sub_labels = item.get("subcategory_labels") or {}
         proof = proofs.get(index)
         prompt = (
-            proof.prompt
-            if proof is not None and isinstance(proof.prompt, dict)
-            else {}
+            proof.prompt if proof is not None and isinstance(proof.prompt, dict) else {}
         )
+        description = item.get("description")
         products.append(
             {
                 "category": labels.get("en") or item.get("category") or "—",
+                "description": (
+                    description
+                    if isinstance(description, str) and description.strip()
+                    else ""
+                ),
                 "subcategory": (
                     (sub_labels.get("en") or item.get("subcategory"))
                     if item.get("subcategory")

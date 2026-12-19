@@ -1198,6 +1198,7 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       ProductDraft(
         category: line.category,
         subcategory: line.subcategory,
+        description: line.description,
         quantity: line.quantity,
         weight: line.weight,
         value: line.value,
@@ -2716,6 +2717,13 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
                 : [
                     if (childLabel != null && childLabel.isNotEmpty)
                       Text(childLabel),
+                    if (line.description.trim().isNotEmpty)
+                      Text(
+                        line.description.trim(),
+                        textAlign: TextAlign.end,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     if (quantity.isNotEmpty)
                       Text(
                         '${l.parcelQuantity} $quantity',
