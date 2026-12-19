@@ -232,6 +232,7 @@ void main() {
       RequestStatus.completed,
       RequestStatus.cancelled,
       RequestStatus.expired,
+      RequestStatus.rejected,
     };
     for (final status in RequestStatus.values) {
       expect(

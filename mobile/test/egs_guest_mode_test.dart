@@ -58,6 +58,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 import 'support/discovery_harness.dart' show cityPlace;
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/parcel_catalogue_fixture.dart';
 
 final L _en = lookupL(const Locale('en'));
 final L _ar = lookupL(const Locale('ar'));
@@ -119,6 +120,11 @@ class _Server {
         discoveryPage([requestCardFixture(31, title: 'Passport photos')]),
       )
       ..on('GET', '/api/discovery/people', discoveryPage([_personCard()]))
+      ..on(
+        'GET',
+        '/api/parcels/categories',
+        FakeResponse(200, testParcelCategories),
+      )
       ..on(
         'GET',
         '/api/discovery/people/$_personId',
@@ -393,6 +399,7 @@ void _expectOnlyPublicReads(_Server server) {
     RegExp(r'^/api/discovery/(people|trips)/[^/]+/reviews$'),
     RegExp(r'^/api/support$'),
     RegExp(r'^/api/geography/(countries|places)$'),
+    RegExp(r'^/api/parcels/categories$'),
   ];
   final private = [
     for (final r in server.backend.requests)
@@ -826,6 +833,7 @@ void main() {
     _expectOnlyPublicReads(server);
     expect(server.backend.to('GET', '/api/discovery/trips'), isNotEmpty);
     expect(server.backend.to('GET', '/api/discovery/requests'), isNotEmpty);
+    expect(server.backend.to('GET', '/api/parcels/categories'), isNotEmpty);
 
     await _shutdown(tester);
   });
