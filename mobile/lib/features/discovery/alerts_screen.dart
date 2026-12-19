@@ -120,6 +120,7 @@ Future<void> showRouteAlertForm(
       context.mounted &&
       ref.read(accountSessionProvider) == account) {
     ref.invalidate(routeAlertsProvider);
+    AppSnack.success(context, L.of(context).alertSaved);
   }
 }
 
@@ -268,15 +269,16 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
   bool get _ownsSession => ref.read(accountSessionProvider) == widget.session;
 
   Future<void> _pick({required bool origin}) async {
-    if (!_ownsSession) return;
+    if (_busy || !_ownsSession) return;
     final l = L.of(context);
     final place = await context.pickCanonicalPlace(
       title: origin ? l.browseFilterFrom : l.browseFilterTo,
       current: (origin ? _origin : _destination)?.toLocality(),
     );
-    if (place == null || !mounted || !_ownsSession) return;
+    if (place == null || !mounted || !_ownsSession || _busy) return;
+    final city = PlaceRef.forAlert(place);
+    if (city == null) return;
     setState(() {
-      final city = PlaceRef.fromCanonical(place);
       if (origin) {
         _origin = city;
       } else {
@@ -289,7 +291,15 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
   Future<void> _create() async {
     final origin = _origin;
     final destination = _destination;
-    if (origin == null || destination == null || !_ownsSession) return;
+    if (_busy ||
+        origin == null ||
+        destination == null ||
+        origin.placeId <= 0 ||
+        destination.placeId <= 0 ||
+        origin.placeId == destination.placeId ||
+        !_ownsSession) {
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -322,7 +332,20 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
       return const SizedBox.shrink();
     }
     final l = L.of(context);
-    final ready = _origin != null && _destination != null;
+    final origin = _origin;
+    final destination = _destination;
+    final sameCity =
+        origin != null &&
+        destination != null &&
+        origin.placeId > 0 &&
+        origin.placeId == destination.placeId;
+    final ready =
+        origin != null &&
+        destination != null &&
+        origin.placeId > 0 &&
+        destination.placeId > 0 &&
+        !sameCity;
+    final notice = _error ?? (sameCity ? l.alertSameCity : null);
 
     return AppSheet(
       title: l.alertAddTitle,
@@ -338,7 +361,11 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
           AppSegmentedChoice<AlertWatch>(
             label: l.alertWatchLabel,
             selected: _watches,
-            onSelect: (value) => setState(() => _watches = value),
+            enabled: !_busy,
+            onSelect: (value) {
+              if (_busy) return;
+              setState(() => _watches = value);
+            },
             options: [
               AppChoice(
                 value: AlertWatch.trips,
@@ -358,6 +385,7 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
             placeholder: l.alertPickCity,
             value: _origin?.label,
             icon: Icons.trip_origin_rounded,
+            enabled: !_busy,
             onTap: () => _pick(origin: true),
           ),
           const SizedBox(height: AppSpace.md),
@@ -366,11 +394,12 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
             placeholder: l.alertPickCity,
             value: _destination?.label,
             icon: Icons.place_outlined,
+            enabled: !_busy,
             onTap: () => _pick(origin: false),
           ),
-          if (_error != null) ...[
+          if (notice != null) ...[
             const SizedBox(height: AppSpace.md),
-            InfoNotice(message: _error!, icon: Icons.info_outline_rounded),
+            InfoNotice(message: notice, icon: Icons.info_outline_rounded),
           ],
         ],
       ),

@@ -628,19 +628,27 @@ void main() {
     testWidgets('the full obligation paid at posting is published, not due', (
       tester,
     ) async {
-      final backend = depositBackend(
-        () => _depositState(_depositOrder(amount: 3500)),
-      );
+      final backend =
+          depositBackend(() => _depositState(_depositOrder(amount: 3500)))
+            ..emptyDiscovery()
+            ..on(
+              'GET',
+              '/api/parcels/77',
+              FakeResponse(200, {..._request(), 'deadline_passed': false}),
+            );
       await pumpApp(
         tester,
         const PostingPaymentScreen(requestId: 77),
         container: containerFor(backend),
       );
       await _settle(tester);
+      await tester.pumpAndSettle();
       expect(find.text(_en.publishedTitle), findsOneWidget);
       expect(find.text(_en.publishedBody), findsOneWidget);
       expect(find.textContaining('€0.00'), findsNothing);
       expect(find.byType(CheckoutSection), findsNothing);
+      expect(find.text(_en.setupTripsBody), findsOneWidget);
+      expect(backend.to('POST', '/api/discovery/alerts'), isEmpty);
     });
 
     testWidgets('a request without a recorded route shows no route line', (

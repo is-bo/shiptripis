@@ -4418,7 +4418,8 @@ class LAr extends L {
   String get alertAddTitle => 'تنبيه مسار جديد';
 
   @override
-  String get alertAddSubtitle => 'سنُشعرك عند ظهور جديد على هذا المسار.';
+  String get alertAddSubtitle =>
+      'احصل على تنبيه بالإعلانات الجديدة بين هاتين المدينتين، في أي تاريخ.';
 
   @override
   String get alertCreate => 'إنشاء التنبيه';
@@ -4447,6 +4448,9 @@ class LAr extends L {
 
   @override
   String get alertRemoved => 'تم حذف التنبيه';
+
+  @override
+  String get alertSaved => 'تم حفظ تنبيه المسار';
 
   @override
   String get alertSwitchLabel => 'نبّهني بخصوص هذا المسار';

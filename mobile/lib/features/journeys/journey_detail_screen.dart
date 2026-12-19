@@ -56,6 +56,7 @@ import '../common/next_step.dart';
 import '../common/status_copy.dart';
 import '../common/traveler_candidate_card.dart' show modeAccentColor;
 import '../discovery/discovery_actions.dart' show CarryRequestButton;
+import '../home/setup_prompt.dart';
 import '../offers/offer_deadline.dart';
 import '../requests/request_labels.dart'
     show itemCategoryLabel, requestWeightLabel;
@@ -101,6 +102,9 @@ class JourneyDetailScreen extends ConsumerStatefulWidget {
 class _JourneyDetailScreenState extends ConsumerState<JourneyDetailScreen> {
   bool _busy = false;
   bool _askHandled = false;
+
+  /// This visit published the journey, rather than opening one already live.
+  bool _justPublished = false;
 
   /// A reminder opens its question as a sheet, once, and only while the server
   /// still offers that step: an answered or out-of-date reminder lands on the
@@ -166,6 +170,7 @@ class _JourneyDetailScreenState extends ConsumerState<JourneyDetailScreen> {
       if (!mounted) return;
       ref.invalidate(journeyDetailProvider(widget.journeyId));
       refreshVolatileState(ref);
+      setState(() => _justPublished = true);
       AppSnack.success(context, l.journeyPublished);
     } on ApiException catch (error) {
       if (!mounted) return;
@@ -345,6 +350,7 @@ class _JourneyDetailScreenState extends ConsumerState<JourneyDetailScreen> {
                           viewerId: account.id,
                           kycVerified: account.isKycVerified,
                           busy: _busy,
+                          justPublished: _justPublished,
                           onPause: _pause,
                           onResume: _resume,
                           onCancel: _cancel,
@@ -406,6 +412,7 @@ class _OwnerTrip extends ConsumerStatefulWidget {
     required this.viewerId,
     required this.kycVerified,
     required this.busy,
+    required this.justPublished,
     required this.onPause,
     required this.onResume,
     required this.onCancel,
@@ -415,6 +422,7 @@ class _OwnerTrip extends ConsumerStatefulWidget {
   final int viewerId;
   final bool kycVerified;
   final bool busy;
+  final bool justPublished;
   final VoidCallback onPause;
   final VoidCallback onResume;
   final VoidCallback onCancel;
@@ -552,6 +560,13 @@ class _OwnerTripState extends ConsumerState<_OwnerTrip> {
         ),
       ),
     );
+    if (widget.justPublished) {
+      slivers.add(
+        SliverToBoxAdapter(
+          child: PublishedRoutePrompt.journey(journey: journey),
+        ),
+      );
+    }
     if (live) {
       slivers.add(
         SliverToBoxAdapter(

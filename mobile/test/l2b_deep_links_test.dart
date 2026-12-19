@@ -214,6 +214,39 @@ void main() {
       expect(find.textContaining('at browse-trips'), findsOneWidget);
       expect(find.textContaining('alert: 4'), findsOneWidget);
       expect(find.textContaining('focus: 11'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('at browse-trips'), findsNothing);
+      expect(
+        find.text('A new listing matches your route alert'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a request route alert opens Browse requests in focus and '
+        'system Back returns to the inbox', (tester) async {
+      final backend = _inbox([
+        _row(1, 'discovery.route_alert', {'alert_id': 4, 'request_id': 31}),
+      ]);
+      await pumpDiscovery(tester, const NotificationsScreen(), backend);
+
+      await tester.tap(find.text('A new listing matches your route alert'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('at browse-requests'), findsOneWidget);
+      expect(find.textContaining('alert: 4'), findsOneWidget);
+      expect(find.textContaining('focus: 31'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('at browse-requests'), findsNothing);
+      expect(
+        find.text('A new listing matches your route alert'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('an interested traveler opens Find Travelers on that trip', (

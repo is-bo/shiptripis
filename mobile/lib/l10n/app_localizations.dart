@@ -7698,7 +7698,7 @@ abstract class L {
   /// No description provided for @alertAddSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'We\'ll notify you when something new appears on this route.'**
+  /// **'Get an alert for new listings between these cities, on any date.'**
   String get alertAddSubtitle;
 
   /// No description provided for @alertCreate.
@@ -7748,6 +7748,12 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Alert removed'**
   String get alertRemoved;
+
+  /// No description provided for @alertSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Route alert saved'**
+  String get alertSaved;
 
   /// No description provided for @alertSwitchLabel.
   ///

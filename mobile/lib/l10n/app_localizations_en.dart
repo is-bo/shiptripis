@@ -4417,7 +4417,7 @@ class LEn extends L {
 
   @override
   String get alertAddSubtitle =>
-      'We\'ll notify you when something new appears on this route.';
+      'Get an alert for new listings between these cities, on any date.';
 
   @override
   String get alertCreate => 'Create alert';
@@ -4446,6 +4446,9 @@ class LEn extends L {
 
   @override
   String get alertRemoved => 'Alert removed';
+
+  @override
+  String get alertSaved => 'Route alert saved';
 
   @override
   String get alertSwitchLabel => 'Alert me about this route';

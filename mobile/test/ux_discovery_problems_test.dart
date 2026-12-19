@@ -847,16 +847,18 @@ void main() {
       final boundary = GlobalKey();
       final backend =
           _publishBackend(
-            verified: true,
-            created: _journeyJson(proofState: 'approved'),
-          )..on(
-            'POST',
-            '/api/journeys/7/publish',
-            FakeResponse(
-              200,
-              _journeyJson(status: 'active', proofState: 'approved'),
-            ),
-          );
+              verified: true,
+              created: _journeyJson(proofState: 'approved'),
+            )
+            ..emptyDiscovery()
+            ..on(
+              'POST',
+              '/api/journeys/7/publish',
+              FakeResponse(
+                200,
+                _journeyJson(status: 'active', proofState: 'approved'),
+              ),
+            );
       await _saveJourney(
         tester,
         backend,
@@ -876,6 +878,8 @@ void main() {
       expect(tester.widget<AppButton>(publish).onPressed, isNotNull);
       await tester.tap(publish);
       await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pumpAndSettle();
 
       expect(backend.to('POST', '/api/journeys/7/publish'), hasLength(1));
       expect(find.text(l.tripPublishedTitle), findsWidgets);
@@ -885,6 +889,9 @@ void main() {
         find.widgetWithText(AppButton, l.tripPublishedManage),
         findsOneWidget,
       );
+      expect(find.text(l.setupRequestsTitle), findsOneWidget);
+      expect(find.text(l.setupRequestsBody), findsOneWidget);
+      expect(backend.to('POST', '/api/discovery/alerts'), isEmpty);
       expect(tester.takeException(), isNull);
       await saveUxScreenshot(tester, boundary, 'trip-published-en');
 
