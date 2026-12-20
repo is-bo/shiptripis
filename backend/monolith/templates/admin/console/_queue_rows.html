@@ -1,0 +1,12 @@
+<ul class="st-overview-rows">
+  {% for item in items %}
+  <li>
+    <a class="st-overview-row{% if item.tone == 'bad' %} is-urgent{% endif %}" href="{{ item.url }}">
+      <span class="st-overview-count">{{ item.count }}</span>
+      <span class="st-overview-description"><strong>{{ item.title }}</strong><small>{{ item.hint }}</small></span>
+      {% if item.oldest %}<span class="st-overview-age">Oldest {{ item.oldest }}</span>{% endif %}
+      <span class="st-overview-arrow" aria-hidden="true">›</span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>

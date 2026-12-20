@@ -235,4 +235,5 @@ def _send(user, rows, *, key: str, summary: bool = False, immediate: bool = Fals
         to_email=user.email,
         recipient_user_id=user.pk,
         context=context,
+        language="en",
     )

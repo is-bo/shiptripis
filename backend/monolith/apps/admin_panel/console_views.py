@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 from copy import deepcopy
+from contextlib import nullcontext
 from datetime import timedelta
 from functools import wraps
 
@@ -19,7 +20,7 @@ from django.contrib import admin, messages
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
-from django.db import connection, transaction
+from django.db import DatabaseError, connection, transaction
 from django.db.models import (
     Count,
     IntegerField,
@@ -212,6 +213,12 @@ KYC_QUEUE_QUERY = {
     "status": frozenset(value for value, _ in KycSubmission.Status.choices),
     "page": positive_page,
 }
+REQUEST_QUEUE_QUERY = {
+    "q": bounded_query_text,
+    "status": frozenset(value for value, _ in DeliveryRequest.Status.choices),
+    "page": positive_page,
+    "user_id": lambda value: value.isascii() and value.isdigit() and len(value) <= 19 and int(value) > 0,
+}
 PROOF_MODES = (
     (JourneyLeg.Mode.FLIGHT.value, "Flight"),
     (JourneyLeg.Mode.SEA.value, "Sea"),
@@ -389,6 +396,10 @@ def _table(
         )
         if opener is not None:
             row["cells"] = tuple(cell for cell in row["cells"] if cell is not opener)
+        row["cells"] = tuple(
+            {**cell, "label": columns[index] if index < len(columns) else ""}
+            for index, cell in enumerate(row["cells"])
+        )
         row["open"] = opener
         row["openable"] = bool(primaries)
         has_row_links = has_row_links or row["openable"]
@@ -681,20 +692,32 @@ def overview_context(request) -> dict:
         settings_version = get_active_business_settings()
     except NoActiveBusinessSettings:
         settings_version = None
-    provider_rows = (
-        _provider_rows(settings_version) if worklist.sees_providers(request.user) else []
-    )
+    unavailable = {}
+    provider_rows = []
+    if worklist.sees_providers(request.user):
+        if settings_version is None:
+            unavailable["providers"] = "Unavailable"
+        else:
+            try:
+                with transaction.atomic() if connection.in_atomic_block else nullcontext():
+                    provider_rows = _provider_rows(settings_version)
+            except DatabaseError:
+                unavailable["providers"] = "Failed to load"
     attention = _work_rows(
-        worklist.work_items(request.user, provider_rows=provider_rows)
+        worklist.work_items(request.user, provider_rows=provider_rows, unavailable=unavailable)
+    )
+    verification_codes = {"id_checks": "id", "tickets": "tickets"}
+    request._verification_waiting = (
+        {} if any(code in unavailable for code in verification_codes) else {
+            verification_codes[item["code"]]: item["count"]
+            for item in attention if item["code"] in verification_codes
+        }
     )
     # "Nothing to do" and "not checked" must never look the same, so a cleared
     # queue stays on the page - filed below the work rather than mixed into it.
     raised_items = [item for item in attention if item["count"]]
     clear_items = [item for item in attention if not item["count"]]
     raised = len(raised_items)
-    recent = []
-    if has_admin_permission(request.user, "view_audit_log"):
-        recent = list(AdminAuditLog.objects.select_related("actor")[:6])
     alert_setting = StaffAlertSetting.objects.filter(user=request.user).first()
     return {
         "title": "What needs attention",
@@ -705,13 +728,13 @@ def overview_context(request) -> dict:
         "attention": attention,
         "raised_items": raised_items,
         "clear_items": clear_items,
+        "urgent_items": [item for item in raised_items if item["tone"] == "bad"],
+        "routine_items": [item for item in raised_items if item["tone"] != "bad"],
+        "unavailable_items": [
+            {"code": queue.code, "title": queue.title, "state": unavailable[queue.code]}
+            for queue in worklist.QUEUES if queue.code in unavailable
+        ],
         "raised": raised,
-        "providers": (
-            provider_rows
-            if has_admin_permission(request.user, "view_provider_health")
-            else []
-        ),
-        "recent_audit": recent,
         "helper": helper_console.card(request, settings_version=settings_version),
     }
 
@@ -1512,7 +1535,10 @@ def delivery_requests(request):
                 ref_cell(
                     tracking.for_request(item),
                     parcel_summary(item),
-                    href=reverse("admin_console:request-detail", args=(item.pk,)),
+                    href=admin_url(
+                        request, "admin_console:request-detail",
+                        route_kwargs={"pk": item.pk}, preserve_query=REQUEST_QUEUE_QUERY,
+                    ),
                     opens_row=True,
                 ),
                 text_cell(
@@ -1538,9 +1564,9 @@ def delivery_requests(request):
             "Paid requests whose declared categories need staff approval. "
             "Requests you posted yourself are left out; another staff member decides them."
             if approval_queue
-            else "Sender requests in product language, against the canonical route they were posted for."
+            else "Parcel requests and their routes."
         ),
-        eyebrow="Marketplace",
+        eyebrow="Trust & safety" if approval_queue else "Marketplace",
         columns=("Tracking number", "Sender", "Route", "State", "Created"),
         rows=rows,
         page_obj=page_obj,
@@ -1555,7 +1581,7 @@ def delivery_requests(request):
             else "There are no requests in this state or search."
         ),
         filter_choices=tuple(DeliveryRequest.Status.choices),
-        search_placeholder="Search tracking number, request or Sender",
+        search_placeholder="Search parcels",
     )
 
 

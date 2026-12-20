@@ -28,6 +28,16 @@ from .console_forms import ConsoleForm
 from .console_presenters import parcel_summary, request_route, request_route_nodes
 from .console_views import capability_required
 from .permissions import has_admin_permission
+from .utils import admin_url
+
+
+def _request_url(request, route, pk=None, **kwargs):
+    from .console_views import REQUEST_QUEUE_QUERY
+
+    return admin_url(
+        request, route, route_kwargs={"pk": pk, **kwargs} if pk is not None else None,
+        preserve_query=REQUEST_QUEUE_QUERY,
+    )
 
 
 class RequestVisibilityForm(ConsoleForm):
@@ -92,6 +102,9 @@ def _visibility(request, delivery_request) -> dict:
         "by": delivery_request.hidden_by.email if delivery_request.hidden_by else "—",
         "reason": delivery_request.hidden_reason,
         "action": action,
+        "action_url": _request_url(
+            request, "admin_console:request-visibility", delivery_request.pk, action=action["name"]
+        ) if action else None,
     }
 
 
@@ -162,9 +175,7 @@ def _approval(request, delivery_request) -> dict | None:
         "expired": expired,
         "deadline_at": delivery_request.deadline_at,
         "form": RequestApprovalForm(),
-        "action": reverse(
-            "admin_console:request-approval", args=(delivery_request.pk,)
-        ),
+        "action": _request_url(request, "admin_console:request-approval", delivery_request.pk),
     }
 
 
@@ -185,6 +196,7 @@ def request_detail(request, pk: int):
             "route_nodes": request_route_nodes(delivery_request),
             "visibility": _visibility(request, delivery_request),
             "approval": _approval(request, delivery_request),
+            "queue_url": _request_url(request, "admin_console:requests"),
         },
     )
 
@@ -196,7 +208,7 @@ def request_approval(request, pk: int):
     from .console_views import _operation_error
 
     delivery_request = get_object_or_404(_request_queryset(), pk=pk)
-    back = reverse("admin_console:request-detail", args=(delivery_request.pk,))
+    back = _request_url(request, "admin_console:request-detail", delivery_request.pk)
     decision = request.POST.get("decision", "")
     form = RequestApprovalForm(request.POST)
     if decision not in ("approve", "reject"):
@@ -369,7 +381,7 @@ def request_visibility(request, pk: int, action: str):
     delivery_request = get_object_or_404(_request_queryset(), pk=pk)
     hiding = action == "hide"
     form = RequestVisibilityForm(request.POST or None)
-    back = reverse("admin_console:request-detail", args=(delivery_request.pk,))
+    back = _request_url(request, "admin_console:request-detail", delivery_request.pk)
     if request.method == "POST" and form.is_valid():
         try:
             set_request_hidden(

@@ -78,6 +78,8 @@ class EmailDocument:
     facts: tuple[tuple[str, str], ...] = field(default_factory=tuple)
     #: Quiet closing line above the signature.
     footnote: str = ""
+    #: Optional links keyed by the corresponding fact label.
+    fact_links: tuple[tuple[str, str], ...] = field(default_factory=tuple)
 
 
 def _footer_lines(support_email: str = "") -> tuple[str, ...]:
@@ -146,9 +148,12 @@ def to_text(
         blocks.append(
             f"{label}: {_plain_machine_value(url, rtl=rtl)}" if url else label
         )
+    links = dict(doc.fact_links)
     for label, value in doc.facts:
         if value:
-            blocks.append(f"{label}: {_plain_machine_value(value, rtl=rtl)}")
+            url = links.get(label)
+            suffix = f" — {_plain_machine_value(url, rtl=rtl)}" if url else ""
+            blocks.append(f"{label}: {_plain_machine_value(value, rtl=rtl)}{suffix}")
     if doc.footnote:
         blocks.append(doc.footnote)
     blocks.append("--")
@@ -233,14 +238,22 @@ def _action_block(label: str, url: str) -> str:
     """
 
 
-def _facts_block(facts: tuple[tuple[str, str], ...], *, rtl: bool) -> str:
+def _facts_block(facts: tuple[tuple[str, str], ...], *, rtl: bool, links=()) -> str:
     alignment = "right" if rtl else "left"
     label_padding = "6px 0 6px 16px" if rtl else "6px 16px 6px 0"
+    links = dict(links)
+    def fact_label(label):
+        url = links.get(label)
+        return (
+            f'<a href="{escape(url, quote=True)}" style="color:{TERRACOTTA_PRINT};">{escape(label)}</a>'
+            if url else escape(label)
+        )
+
     rows = "".join(
         f"""
         <tr>
           <td align="{alignment}" width="40%" style="width:40%;padding:{label_padding};color:{INK_MUTE};
-                     font-size:13px;line-height:20px;overflow-wrap:anywhere;word-wrap:break-word;">{escape(label)}</td>
+                     font-size:13px;line-height:20px;overflow-wrap:anywhere;word-wrap:break-word;">{fact_label(label)}</td>
           <td align="{alignment}" dir="auto" style="padding:6px 0;color:{INK_SOFT};font-size:13px;line-height:20px;overflow-wrap:anywhere;word-wrap:break-word;">
             {escape(value)}
           </td>
@@ -300,7 +313,7 @@ def to_html(
         body_parts.append(_action_block(*doc.action))
     elif doc.action:
         body_parts.append(_p(doc.action[0]))
-    body_parts.append(_facts_block(doc.facts, rtl=rtl))
+    body_parts.append(_facts_block(doc.facts, rtl=rtl, links=doc.fact_links))
     if doc.footnote:
         body_parts.append(_p(doc.footnote, color=INK_MUTE, size="14px"))
 
@@ -332,7 +345,10 @@ def to_html(
 
     # Keep the existing configured origin and email delivery contract. The
     # supplied opaque banner stays legible if the client inverts the paper.
-    origin = urlsplit(site_url)
+    try:
+        origin = urlsplit(site_url)
+    except ValueError:
+        origin = urlsplit("")
     masthead = '<span dir="ltr">Wassla</span>'
     if origin.scheme in {"http", "https"} and origin.netloc:
         logo_url = f"{origin.scheme}://{origin.netloc}/assets/branding/wassla-email.png"
