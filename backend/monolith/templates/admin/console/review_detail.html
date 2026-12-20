@@ -1,7 +1,7 @@
 {% extends "admin/base_site.html" %}
 {% load shiptrip_admin %}
 
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a> &rsaquo; <a href="{{ queue_url }}">Reported reviews</a> &rsaquo; Review {{ rating.pk }}</div>{% endblock %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Overview</a> &rsaquo; <a href="{{ queue_url }}">Reported reviews</a> &rsaquo; Review {{ rating.pk }}</div>{% endblock %}
 
 {% block content %}
 <main class="st-console">
@@ -89,6 +89,8 @@
     </section>
     {% endfor %}
   </div>
+  {% elif own_case %}
+  <p class="st-muted">Another staff member must decide a case involving your account.</p>
   {% elif not may_moderate %}
   <p class="st-muted">You can read this review but not decide on it.</p>
   {% endif %}
@@ -104,5 +106,8 @@
     </ol>
   </section>
   {% endif %}
+  <p><a class="button" href="{{ queue_url }}">Back to queue</a>
+    {% if next_url %}<a class="button" href="{{ next_url }}">Next waiting review</a>{% endif %}
+  </p>
 </main>
 {% endblock %}

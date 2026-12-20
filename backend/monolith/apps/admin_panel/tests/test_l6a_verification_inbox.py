@@ -472,6 +472,59 @@ class ReviewScreenTests(InboxWorld, TestCase):
         self.kyc_url = reverse("admin_console:kyc-detail", args=(self.kyc.pk,))
         self.proof_url = reverse("admin_console:proof-detail", args=(self.proof.pk,))
 
+    def test_next_waiting_links_keep_filters_and_exclude_current_and_own(self):
+        from html import unescape
+        from urllib.parse import parse_qs, urlsplit
+
+        other = self.submission(self.applicants[1])
+        own = self.submission(self.trust)
+        query = "?q=l6a&status=pending&page=2&next=https://example.org"
+        response = self.post(self.trust, self.kyc_url + query, {
+            "decision": "approved", "confirm": "on",
+        })
+        assert response.status_code == 302
+        assert "next=" not in response.url
+        with patch("apps.admin_panel.console_views.readable_many",
+                   side_effect=lambda store, keys: {key: True for key in keys}):
+            page = self.get(self.trust, response.url)
+        next_url = page.context["next_url"]
+        assert urlsplit(next_url).path == reverse("admin_console:kyc-detail", args=(other.pk,))
+        assert parse_qs(urlsplit(next_url).query) == {"q": ["l6a"], "status": ["pending"], "page": ["2"]}
+        assert str(own.pk) != str(other.pk)
+        assert unescape(next_url) in unescape(page.content.decode())
+        assert "Next waiting item" in page.content.decode()
+
+    def test_ticket_next_keeps_mode_and_own_review_is_denied(self):
+        from urllib.parse import parse_qs, urlsplit
+        from apps.admin_panel.permissions import AdminRole, assign_admin_roles
+
+        other = self.ticket(self.flight_leg, JourneyLegProof.Status.PENDING)
+        with patch("apps.admin_panel.console_views.store_for_bucket") as store:
+            store.return_value.readable.return_value = True
+            response = self.post(self.trust, self.proof_url + "?status=pending&mode=FLIGHT", {
+                "decision": "approved", "confirm": "on",
+                "expected_leg_revision": self.sea_leg.updated_at.isoformat(),
+            })
+            assert response.status_code == 302
+            # The flight filter excludes the sea proof currently being reviewed.
+            page = self.get(self.trust, response.url)
+        assert urlsplit(page.context["next_url"]).path == reverse("admin_console:proof-detail", args=(other.pk,))
+        assert parse_qs(urlsplit(page.context["next_url"]).query)["mode"] == ["FLIGHT"]
+
+        traveler = self.traveler
+        traveler.is_staff = True
+        traveler.save(update_fields=["is_staff"])
+        assign_admin_roles(traveler, [AdminRole.TRUST])
+        with patch("apps.admin_panel.console_views.store_for_bucket") as store:
+            own_page = self.get(traveler, self.proof_url)
+            assert own_page.status_code == 200
+            store.assert_not_called()
+        assert "You cannot open or review your own evidence" in own_page.content.decode()
+        assert self.post(traveler, self.proof_url, {"decision": "approved", "confirm": "on",
+            "expected_leg_revision": self.sea_leg.updated_at.isoformat()}).status_code == 403
+        evidence = reverse("admin_console:proof-evidence", args=(self.proof.pk,))
+        assert self.get(traveler, evidence).status_code == 403
+
     def test_ticket_decision_is_bound_to_the_leg_that_was_reviewed(self):
         leg = self.proof.leg
         revision = leg.updated_at.isoformat()

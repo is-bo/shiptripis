@@ -14,7 +14,7 @@ from __future__ import annotations
 from django import forms
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
-from django.db.models import Case, IntegerField, Value, When
+from django.db.models import Case, IntegerField, Prefetch, Value, When
 from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
@@ -24,6 +24,7 @@ from apps.deals.models import Deal
 from apps.parcels import tracking
 from apps.problems.models import ShipmentProblem
 from apps.problems.services import (
+    VIEW_PROBLEMS_PERMISSION,
     MANAGE_PROBLEMS_PERMISSION,
     ProblemError,
     acknowledge_problem,
@@ -40,7 +41,7 @@ from .console_presenters import age_label, ref_cell, status_cell, text_cell
 from .models import AdminAuditLog
 from .permissions import has_admin_permission
 from .services import record_deal_no_show
-from .utils import admin_url, bounded_query_text, positive_page
+from .utils import admin_redirect, admin_url, bounded_query_text, positive_page
 
 PROBLEM_QUEUE_QUERY = {
     "q": bounded_query_text,
@@ -100,6 +101,12 @@ class NoShowForm(ConsoleForm):
     )
 
 
+class ConfirmNoShowForm(NoShowForm):
+    confirm = forms.BooleanField(
+        label="I understand this records a no-show and changes the delivery and its settlement."
+    )
+
+
 def acknowledgeable(problem: ShipmentProblem) -> bool:
     """The report waits for staff, so "Acknowledge" is offered."""
 
@@ -118,6 +125,10 @@ def _queryset(request):
     queryset = ShipmentProblem.objects.select_related(
         "deal__delivery_request", "deal__sender", "deal__traveler", "reported_by"
     ).order_by(_URGENCY, "created_at", "pk")
+    from apps.trips.schedule_changes import applied_consents
+    queryset = queryset.prefetch_related(Prefetch(
+        "deal__schedule_change_consents", queryset=applied_consents(), to_attr="applied_consents"
+    ))
     if request.GET.get("attention") == "1":
         queryset = queryset.filter(status=ShipmentProblem.Status.ESCALATED)
     else:
@@ -142,6 +153,20 @@ def problems(request):
             if problem.reporter_role == ShipmentProblem.Role.SENDER
             else (deal.traveler, deal.sender)
         )
+        may_manage = has_admin_permission(request.user, MANAGE_PROBLEMS_PERMISSION) and (
+            request.user.pk not in (deal.sender_id, deal.traveler_id)
+        )
+        next_step = "Report closed"
+        if problem.status != ShipmentProblem.Status.CLOSED:
+            next_step = (
+                "Acknowledge or close" if acknowledgeable(problem) else "Review or close"
+            ) if may_manage else "Staff review"
+            if _no_show_link(problem, user=request.user) and request.user.pk not in (
+                deal.sender_id, deal.traveler_id
+            ):
+                next_step = "Review no-show decision"
+        state = status_cell(problem.status, problem.get_status_display())
+        state["secondary"] = next_step
         rows.append(
             {
                 "cells": (
@@ -156,7 +181,8 @@ def problems(request):
                         ),
                         opens_row=True,
                     ),
-                    text_cell(problem.get_kind_display(), problem.get_stage_display()),
+                    text_cell(problem.get_kind_display(),
+                              f"{problem.get_stage_display()} · Delivery {deal.get_status_display()}"),
                     text_cell(
                         reporter.full_name or reporter.email,
                         f"the {problem.get_reporter_role_display().lower()}, about "
@@ -165,7 +191,7 @@ def problems(request):
                         secondary_href=_person_link(request, other, "problems"),
                     ),
                     text_cell(f"{age_label(problem.created_at)} ago"),
-                    status_cell(problem.status, problem.get_status_display()),
+                    state,
                 )
             }
         )
@@ -189,7 +215,7 @@ def problems(request):
     )
 
 
-def _no_show_link(problem: ShipmentProblem, *, user) -> dict | None:
+def _no_show_link(problem: ShipmentProblem, *, user, request=None) -> dict | None:
     """The "Record a no-show" link of a live no-show report: deal and party, nothing else."""
 
     party = record_no_show_link_party(problem)
@@ -200,8 +226,15 @@ def _no_show_link(problem: ShipmentProblem, *, user) -> dict | None:
         or not no_show_recordable(problem.deal)
     ):
         return None
+    base = reverse("admin_console:deal-no-show", args=(problem.deal_id,))
+    if request:
+        base = admin_url(request, "admin_console:deal-no-show",
+                         route_kwargs={"pk": problem.deal_id}, preserve_query=PROBLEM_QUEUE_QUERY)
+    url = f"{base}{'&' if '?' in base else '?'}party={party}"
+    if "?" in base:
+        url += f"&problem_id={problem.pk}"
     return {
-        "url": f"{reverse('admin_console:deal-no-show', args=(problem.deal_id,))}?party={party}",
+        "url": url,
         "label": "Record a no-show",
         "party": party,
     }
@@ -248,7 +281,8 @@ def problem_detail(request, pk: int):
                 url = photo_url(problem_id=problem.pk, actor=request.user)
             except ProblemError as exc:
                 _operation_error(request, "Opening the report photo", exc)
-                return redirect("admin_console:problem-detail", pk=problem.pk)
+                return admin_redirect(request, "admin_console:problem-detail",
+                                      route_kwargs={"pk": problem.pk}, preserve_query=PROBLEM_QUEUE_QUERY)
             response = HttpResponseRedirect(url)
             response["Cache-Control"] = "no-store"
             response["Referrer-Policy"] = "no-referrer"
@@ -267,7 +301,8 @@ def problem_detail(request, pk: int):
                     if action == "acknowledge"
                     else "The problem is closed. The delivery is unchanged.",
                 )
-                return redirect("admin_console:problem-detail", pk=problem.pk)
+                return admin_redirect(request, "admin_console:problem-detail",
+                                      route_kwargs={"pk": problem.pk}, preserve_query=PROBLEM_QUEUE_QUERY)
     audits = []
     if has_admin_permission(request.user, "view_audit_log"):
         audits = AdminAuditLog.objects.filter(
@@ -285,11 +320,14 @@ def problem_detail(request, pk: int):
             "deal": problem.deal,
             "tracking_number": tracking.for_deal(problem.deal),
             "can_view_photo": may_view_photo and problem.has_photo,
+            "may_link_deal": has_admin_permission(request.user, "view_deals"),
+            "may_link_trip": has_admin_permission(request.user, "view_journeys"),
+            "may_link_parcel": has_admin_permission(request.user, "view_requests"),
             "can_acknowledge": may_manage and acknowledgeable(problem),
             "can_close": may_manage and live,
             "acknowledge_form": acknowledge_form,
             "close_form": close_form,
-            "no_show_link": None if own_case else _no_show_link(problem, user=request.user),
+            "no_show_link": None if own_case else _no_show_link(problem, user=request.user, request=request),
             "audits": audits,
             "queue_url": admin_url(
                 request, "admin_console:problems", preserve_query=PROBLEM_QUEUE_QUERY
@@ -309,12 +347,22 @@ def deal_no_show(request, pk: int):
     from .console_views import _operation_error, _render
 
     deal = get_object_or_404(Deal.objects.select_related("delivery_request"), pk=pk)
+    own_case = request.user.pk in (deal.sender_id, deal.traveler_id)
+    if own_case and request.method == "POST":
+        raise PermissionDenied("You cannot decide a case about your own account.")
+    source_id = request.GET.get("problem_id", "")
+    source = None
+    if (source_id.isascii() and source_id.isdigit() and len(source_id) <= 19
+            and has_admin_permission(request.user, VIEW_PROBLEMS_PERMISSION)):
+        source = ShipmentProblem.objects.filter(pk=source_id, deal=deal).first()
     party = request.GET.get("party", "")
     initial = {"party": party} if party in Deal.NoShowParty.values else {}
-    form = NoShowForm(request.POST or None, initial=initial)
-    back = reverse("admin_console:deal-detail", args=(deal.pk,))
-    recordable = no_show_recordable(deal)
-    if request.method == "POST" and form.is_valid():
+    form = ConfirmNoShowForm(request.POST if request.method == "POST" else None, initial=initial)
+    back = (admin_url(request, "admin_console:problem-detail", route_kwargs={"pk": source.pk},
+                      preserve_query=PROBLEM_QUEUE_QUERY) if source else
+            reverse("admin_console:deal-detail", args=(deal.pk,)))
+    recordable = not own_case and no_show_recordable(deal)
+    if request.method == "POST" and recordable and form.is_valid():
         try:
             result = record_deal_no_show(
                 actor=request.user,
@@ -325,20 +373,12 @@ def deal_no_show(request, pk: int):
         except (CancellationError, PermissionDenied) as exc:
             _operation_error(request, "Recording the no-show", exc)
         else:
-            if not result.get("sender_refunded"):
-                messages.success(request, "The no-show is recorded.")
-            elif form.cleaned_data["party"] == Deal.NoShowParty.TRAVELER:
+            if result.get("sender_refunded"):
                 messages.success(
-                    request,
-                    "The no-show is recorded and the sender was refunded in full.",
+                    request, "The no-show is recorded. Check payment and payout status for settlement progress."
                 )
             else:
-                messages.success(
-                    request,
-                    "The no-show is recorded and settled like a late cancellation: "
-                    "the traveler is compensated, Wassla keeps its fee and the "
-                    "rest goes back to the sender.",
-                )
+                messages.success(request, "The no-show is recorded.")
             return redirect(back)
     return _render(
         request,
@@ -354,7 +394,8 @@ def deal_no_show(request, pk: int):
                 "goes back) and also cancels it. Open no-show reports on this "
                 "delivery are closed with this decision."
                 if recordable
-                else "This delivery cannot take a no-show decision: its pickup time "
+                else "You cannot decide a case about your own account." if own_case else
+                "This delivery cannot take a no-show decision: its pickup time "
                 "has not passed or is unknown, it is not a funded delivery waiting "
                 "for pickup, or a no-show is already recorded."
             ),

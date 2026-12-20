@@ -4646,3 +4646,122 @@ a.st-person-fact-label:hover { color: var(--st-accent); }
     overflow-wrap: anywhere;
   }
 }
+
+
+.st-dispute-detail .st-anchor-nav,
+.st-dispute-detail .st-anchor-nav > div,
+.st-dispute-detail .st-split-actions,
+.st-dispute-detail .st-evidence-row,
+.st-dispute-detail .st-reading-list > li { flex-wrap: wrap; }
+.st-dispute-detail .st-grid-main > *,
+.st-dispute-detail .st-grid-main > div > *,
+.st-dispute-detail .st-facts dd { min-width: 0; overflow-wrap: anywhere; }
+.st-dispute-detail .st-anchor-nav { white-space: normal; }
+.st-dispute-detail .st-anchor-nav a { display: inline-flex; align-items: center; min-height: 44px; box-sizing: border-box; }
+@media (max-width: 720px) {
+  .st-dispute-detail .st-anchor-nav { position: static; }
+  .st-dispute-detail .st-grid-main { grid-template-columns: minmax(0, 1fr); }
+  .st-dispute-detail .st-split-actions > * { max-width: 100%; }
+  .st-dispute-detail .button { min-height: 44px; box-sizing: border-box; }
+}
+
+
+.st-problem-detail .st-split-actions { flex-wrap: wrap; }
+.st-problem-detail .st-facts dd,
+.st-problem-detail .st-case-reason { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+  .st-problem-detail .st-grid-2 { grid-template-columns: minmax(0, 1fr); }
+  .st-problem-detail .st-split-actions .button { min-height: 44px; box-sizing: border-box; }
+}
+
+
+.st-verification-detail > .st-split-actions { margin-bottom: var(--st-4); flex-wrap: wrap; }
+.st-verification-detail .st-grid-main > *,
+.st-verification-detail .st-facts dd { min-width: 0; overflow-wrap: anywhere; }
+.st-verification-detail .st-evidence-previews img { max-width: 100%; }
+@media (max-width: 720px) {
+  .st-verification-detail .st-grid-main { grid-template-columns: minmax(0, 1fr); }
+  .st-verification-detail .st-sticky { position: static; }
+  .st-verification-detail .st-split-actions .button { min-height: 44px; box-sizing: border-box; }
+}
+
+
+@media (min-width: 721px) {
+  .st-verification-detail .st-grid-main {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+    grid-template-areas: "facts evidence" "decision evidence";
+    align-items: start;
+  }
+  .st-verification-facts { grid-area: facts; }
+  .st-verification-evidence { grid-area: evidence; }
+  .st-verification-decision { grid-area: decision; }
+}
+.st-verification-detail .st-card-head { flex-wrap: wrap; }
+.st-verification-detail .st-card-head > * { min-width: 0; }
+
+
+.st-identity-check-detail .st-facts dd,
+.st-identity-check-detail .st-idcheck-docs { min-width: 0; overflow-wrap: anywhere; }
+.st-identity-check-detail .st-split-actions { flex-wrap: wrap; margin-bottom: var(--st-3); }
+.st-identity-check-detail .st-idcheck { display: contents; }
+.st-identity-check-detail .st-identity-check-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: "heading docs" "form docs";
+  gap: var(--st-3) var(--st-5);
+  align-items: start;
+}
+.st-identity-check-detail .st-identity-check-heading { grid-area: heading; }
+.st-identity-check-detail .st-idcheck-docs { grid-area: docs; }
+.st-identity-check-detail .st-idcheck-form { grid-area: form; min-width: 0; }
+.st-identity-check-detail .st-idcheck-thumbs img { max-width: 100%; }
+@media (max-width: 720px) {
+  .st-identity-check-detail .st-identity-check-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "heading" "docs" "form";
+  }
+  .st-identity-check-detail .st-idcheck-names { grid-template-columns: minmax(0, 1fr); }
+  .st-identity-check-detail .button,
+  .st-identity-check-detail button,
+  .st-identity-check-detail summary { min-height: 44px; box-sizing: border-box; }
+}
+
+
+@media (min-width: 721px) {
+  .st-data-table td details:has(> summary .st-money) { min-width: 145px; }
+}
+@media (max-width: 720px) {
+  .st-narrow .st-form label:has(input[type="radio"]),
+  .st-narrow .st-form li:has(input[type="radio"]) label,
+  .st-narrow .st-form button,
+  .st-identity-check-detail a,
+  .st-problem-detail .st-split-actions a,
+  .st-review .st-review-go a {
+    min-height: 44px;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+  }
+  .st-narrow .st-form li:has(input[type="radio"]) label,
+  .st-identity-check-detail a { display: inline-flex; align-items: center; }
+}
+
+@media (max-width: 720px) {
+  .st-console .st-form button,
+  .st-console a.button {
+    min-height: 44px;
+    max-width: 100%;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .st-responsive-table td details > summary {
+    display: list-item;
+    padding-block: 8px;
+    min-height: 44px;
+    box-sizing: border-box;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}

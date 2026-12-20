@@ -191,7 +191,12 @@ def decide(*, kind: str, target_id: int, actor, action: str, reason: str) -> int
                 "There are no open reports on this listing.",
                 status=409,
             )
-        refuse_own_subject(actor.pk, *(subject for _, subject in open_reports))
+        own_report = ListingReport.objects.filter(
+            kind=kind, target_id=target_id, reporter_id=actor.pk
+        ).exists()
+        refuse_own_subject(
+            actor.pk, *(subject for _, subject in open_reports), actor.pk if own_report else None
+        )
         open_ids = [pk for pk, _ in open_reports]
         at = timezone.now()
         closed_as = (

@@ -22,7 +22,6 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Exists, OuterRef
 from django.http import Http404
-from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.debug import (
@@ -41,6 +40,9 @@ from .console_payout_reviews import (
 )
 from .people_links import display_name, may_open_people, person_href
 from .permissions import has_admin_permission
+from .utils import admin_redirect, admin_url, positive_page
+
+IDENTITY_QUEUE_QUERY = {"scope": frozenset({"mine", "all"}), "page": positive_page}
 
 
 def _already_confirmed():
@@ -89,7 +91,9 @@ def identity_checks(request):
     linkable = may_open_people(request.user)
     rows = [
         {
-            "url": reverse("admin_console:identity-check-detail", args=(row.public_reference,)),
+            "url": admin_url(request, "admin_console:identity-check-detail",
+                             route_kwargs={"reference": row.public_reference},
+                             preserve_query=IDENTITY_QUEUE_QUERY),
             "traveler": display_name(row.traveler),
             "email": row.traveler.email,
             "traveler_href": (
@@ -103,6 +107,23 @@ def identity_checks(request):
         }
         for row in page.object_list
     ]
+    next_url = ""
+    done = request.GET.get("done", "")
+    from uuid import UUID
+    try:
+        done = UUID(done)
+    except (ValueError, TypeError, AttributeError):
+        done = None
+    if done and PayoutIdentityReviewAssignment.objects.filter(
+        public_reference=done, reviewer=request.user, closed_at__isnull=False
+    ).exists():
+        next_reference = waiting_rows(request.user).exclude(traveler=request.user).exclude(
+            public_reference=done
+        ).order_by("created_at", "pk").values_list("public_reference", flat=True).first()
+        if next_reference:
+            next_url = admin_url(request, "admin_console:identity-check-detail",
+                                 route_kwargs={"reference": next_reference},
+                                 preserve_query=IDENTITY_QUEUE_QUERY)
     return _render(
         request,
         "admin/console/identity_checks.html",
@@ -112,6 +133,7 @@ def identity_checks(request):
             "page_obj": page,
             "scope": scope,
             "mine_count": waiting_rows(request.user).count(),
+            "next_url": next_url,
         },
     )
 
@@ -132,7 +154,14 @@ def identity_check_detail(request, reference):
     if assignment is None:
         raise Http404
     is_mine = assignment.reviewer_id == request.user.pk
+    own_case = assignment.traveler_id == request.user.pk
+    submission = assignment.kyc_submission
+    usable = submission.status == "approved" and not (
+        submission.expires_at and submission.expires_at <= timezone.now()
+    )
     if request.method == "POST":
+        if own_case or assignment.confirmed or not usable:
+            raise PermissionDenied("This identity check is no longer available for you to confirm.")
         if not is_mine:
             raise PermissionDenied("Only the assigned reviewer can confirm this identity.")
         try:
@@ -141,27 +170,26 @@ def identity_check_detail(request, reference):
                 assignment_reference=assignment.public_reference,
                 **identity_form_values(request.POST),
             )
-        except (ValidationError, PermissionDenied) as exc:
-            raw = " ".join(getattr(exc, "messages", None) or [str(exc)]).strip()
-            messages.error(
-                request, f"The identity check was not recorded. {REFUSALS.get(raw, raw)}"
-            )
+        except (ValidationError, PermissionDenied, PayoutIdentityReviewAssignment.DoesNotExist) as exc:
+            raw = " ".join(getattr(exc, "messages", None) or []).strip()
+            detail = REFUSALS.get(raw, "Check the assignment and approved ID, then try again.")
+            messages.error(request, f"The identity check was not recorded. {detail}")
         else:
             messages.success(
                 request,
                 f"Identity confirmed for {display_name(assignment.traveler)}. Finance "
                 "can now approve or reject their payout method.",
             )
-            return redirect("admin_console:identity-checks")
+            response = admin_redirect(request, "admin_console:identity-checks",
+                                      preserve_query=IDENTITY_QUEUE_QUERY)
+            response["Location"] += ("&" if "?" in response["Location"] else "?") + f"done={assignment.public_reference}"
+            return response
 
     kyc = kyc_state(assignment.traveler_id)
-    submission = assignment.kyc_submission
-    usable = (
-        submission.status == "approved"
-        and not (submission.expires_at and submission.expires_at <= timezone.now())
-    )
     documents, unavailable = ([], False)
-    if has_admin_permission(request.user, "view_kyc"):
+    if (is_mine and not own_case and not assignment.confirmed and usable
+            and has_admin_permission(request.user, "view_kyc")
+            and has_admin_permission(request.user, "view_evidence")):
         documents, unavailable = kyc_evidence_slots(
             submission, user=request.user, request=request
         )
@@ -198,6 +226,7 @@ def identity_check_detail(request, reference):
                 "assigned_at": assignment.created_at,
                 "confirmed": assignment.confirmed,
                 "is_mine": is_mine,
+                "own_case": own_case,
                 "submission": submission,
                 "submission_usable": usable,
                 "kyc_state": kyc["state"],
@@ -211,5 +240,7 @@ def identity_check_detail(request, reference):
             "documents_unavailable": unavailable,
             "documents_deleted": documents_deleted,
             "review_url": review_url,
+            "queue_url": admin_url(request, "admin_console:identity-checks",
+                                   preserve_query=IDENTITY_QUEUE_QUERY),
         },
     )

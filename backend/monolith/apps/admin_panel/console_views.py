@@ -59,7 +59,7 @@ from apps.core.retention_policy import (
 )
 from apps.core.storage import readable_many, store_for_bucket, storage_for
 from apps.deals.models import Deal
-from apps.disputes.models import Dispute, DisputeEvidence
+from apps.disputes.models import Dispute, DisputeEvidence, DisputeEvent
 from apps.disputes.services import (
     DisputeError,
     evidence_download_url,
@@ -71,6 +71,7 @@ from apps.finance.models import (
     LedgerEntry,
     LedgerTransaction,
     PaymentAttempt,
+    PaymentOrder,
     PaymentProvider,
     PaymentProviderEvent,
     PaymentRefund,
@@ -1070,11 +1071,29 @@ def _handle_review(request, form, *, kind: str, object_id: int):
     return True
 
 
+def _verification_next(request, record, *, kind):
+    if kind == "kyc":
+        queryset = _kyc_queryset(request).filter(status=inbox.WAITING_STATUS).exclude(
+            user_id=request.user.pk
+        )
+        route, rules = "admin_console:kyc-detail", KYC_QUEUE_QUERY
+    else:
+        queryset = _proof_queryset(request).filter(status=inbox.WAITING_STATUS).exclude(
+            leg__journey__traveler_id=request.user.pk
+        )
+        route, rules = "admin_console:proof-detail", PROOF_QUEUE_QUERY
+    next_pk = queryset.exclude(pk=record.pk).order_by("-created_at", "-pk").values_list("pk", flat=True).first()
+    return admin_url(request, route, route_kwargs={"pk": next_pk}, preserve_query=rules) if next_pk else ""
+
+
 @capability_required("view_kyc")
 def kyc_detail(request, pk: int):
     submission = get_object_or_404(KycSubmission.objects.select_related("user"), pk=pk)
+    own_case = request.user.pk == submission.user_id
     form = ReviewDecisionForm(request.POST or None)
     if request.method == "POST":
+        if own_case:
+            raise PermissionDenied("You cannot review your own identity submission.")
         if not has_admin_permission(request.user, "review_kyc"):
             raise PermissionDenied("KYC review permission is required.")
         if _handle_review(request, form, kind="kyc", object_id=submission.pk):
@@ -1097,10 +1116,10 @@ def kyc_detail(request, pk: int):
     # credential has no grant on the bucket, so rendering one blind is how a
     # storage failure turns into a broken image with no explanation. One HEAD
     # per slot, and only for a reviewer who may see evidence at all.
-    may_view_evidence = has_admin_permission(request.user, "view_evidence")
-    evidence, evidence_unavailable = kyc_evidence_slots(
+    may_view_evidence = not own_case and has_admin_permission(request.user, "view_evidence")
+    evidence, evidence_unavailable = (kyc_evidence_slots(
         submission, user=request.user, request=request
-    )
+    ) if not own_case else ([], False))
     previous = list(
         submission.user.kyc_submissions.exclude(pk=submission.pk).order_by(
             "-created_at"
@@ -1123,7 +1142,10 @@ def kyc_detail(request, pk: int):
             "evidence_unavailable": evidence_unavailable,
             "evidence_reference": getattr(request, "request_id", ""),
             "form": form,
-            "may_review": has_admin_permission(request.user, "review_kyc"),
+            "may_review": not own_case and has_admin_permission(request.user, "review_kyc"),
+            "own_case": own_case,
+            "next_url": _verification_next(request, submission, kind="kyc")
+            if not own_case and submission.status != "pending" and has_admin_permission(request.user, "review_kyc") else "",
             "may_view_evidence": may_view_evidence,
             "queue_url": admin_url(
                 request,
@@ -1230,6 +1252,8 @@ def kyc_evidence(request, pk: int, slot: str):
     if not has_admin_permission(request.user, "view_evidence"):
         raise PermissionDenied("Private evidence access is required.")
     submission = get_object_or_404(KycSubmission, pk=pk)
+    if submission.user_id == request.user.pk:
+        raise PermissionDenied("You cannot open your own private evidence.")
     keys = {
         "front": submission.front_image_key,
         "back": submission.back_image_key,
@@ -1373,10 +1397,13 @@ def flight_proof_queue(request):
 @capability_required("view_flight_proofs")
 def flight_proof_detail(request, pk: int):
     proof = get_object_or_404(_proof_queryset(), pk=pk)
+    own_case = request.user.pk == proof.leg.journey.traveler_id
     form = TicketReviewForm(
         request.POST or None, initial={"expected_leg_revision": proof.leg.updated_at.isoformat()}
     )
     if request.method == "POST":
+        if own_case:
+            raise PermissionDenied("You cannot review your own ticket.")
         if not has_admin_permission(request.user, "review_flight_proofs"):
             raise PermissionDenied("Ticket review permission is required.")
         if _handle_review(request, form, kind="proof", object_id=proof.pk):
@@ -1391,7 +1418,7 @@ def flight_proof_detail(request, pk: int):
                 fragment="st-decision-head",
                 preserve_query=PROOF_QUEUE_QUERY,
             )
-    may_view_evidence = has_admin_permission(request.user, "view_evidence")
+    may_view_evidence = not own_case and has_admin_permission(request.user, "view_evidence")
     proof_deleted = proof.media_deleted_at is not None
     proof_available = (
         store_for_bucket(proof.bucket, default="proof").readable(proof.object_key)
@@ -1453,7 +1480,11 @@ def flight_proof_detail(request, pk: int):
             "evidence_unavailable": not proof_deleted and not proof_available,
             "evidence_reference": getattr(request, "request_id", ""),
             "form": form,
-            "may_review": has_admin_permission(request.user, "review_flight_proofs"),
+            "may_review": not own_case and has_admin_permission(request.user, "review_flight_proofs"),
+            "own_case": own_case,
+            "may_link_trip": has_admin_permission(request.user, "view_journeys"),
+            "next_url": _verification_next(request, proof, kind="proof")
+            if not own_case and proof.status != "pending" and has_admin_permission(request.user, "review_flight_proofs") else "",
             "may_view_evidence": may_view_evidence,
             "state": _decision_state(
                 proof, inbox.resubmission_requested(JourneyLegProof, (proof.pk,))
@@ -1471,7 +1502,9 @@ def flight_proof_detail(request, pk: int):
 def flight_proof_evidence(request, pk: int):
     if not has_admin_permission(request.user, "view_evidence"):
         raise PermissionDenied("Private evidence access is required.")
-    proof = get_object_or_404(JourneyLegProof, pk=pk)
+    proof = get_object_or_404(JourneyLegProof.objects.select_related("leg__journey"), pk=pk)
+    if proof.leg.journey.traveler_id == request.user.pk:
+        raise PermissionDenied("You cannot open your own private evidence.")
     return _private_object_redirect(
         request,
         # The row records the bucket it was written to, so a proof stored
@@ -2134,7 +2167,7 @@ def _dispute_queryset(request=None):
             "opened_by",
             "resolved_by",
         )
-        .prefetch_related("evidence")
+        .prefetch_related(Prefetch("evidence", queryset=DisputeEvidence.objects.select_related("submitted_by")))
         .order_by("-opened_at")
     )
     if request is None:
@@ -2158,10 +2191,10 @@ def _dispute_queryset(request=None):
 
 
 def _money_at_stake(dispute) -> int:
-    if dispute.collected_total_eur_cents:
+    if dispute.collected_total_eur_cents is not None:
         return dispute.collected_total_eur_cents
     terms = getattr(dispute.deal, "terms", None)
-    return int(terms.sender_total_minor) if terms else 0
+    return int(terms.sender_total_with_boost_minor) if terms else 0
 
 
 @capability_required("view_disputes")
@@ -2194,14 +2227,16 @@ def disputes(request):
                     ),
                     text_cell(
                         dispute.get_category_display(),
-                        f"opened by the {dispute.get_opened_by_role_display()}",
+                        f"{dispute.get_opened_by_role_display()} · {evidence_count} "
+                        f"evidence item{'s' if evidence_count != 1 else ''}",
                     ),
                     text_cell(f"{age_label(dispute.opened_at)} open"),
-                    status_cell(dispute.status, dispute.get_status_display()),
+                    {**status_cell(dispute.status, dispute.get_status_display()),
+                     "secondary": ("Payout frozen" if dispute.is_active and
+                                   getattr(dispute.deal, "payout", None) and
+                                   dispute.deal.payout.status == Payout.Status.FROZEN
+                                   else "Review needed" if dispute.is_active else "Decision recorded")},
                     money_cell(_money_at_stake(dispute), emphasis=True),
-                    text_cell(
-                        f"{evidence_count} item{'s' if evidence_count != 1 else ''}"
-                    ),
                 )
             }
         )
@@ -2216,8 +2251,7 @@ def disputes(request):
             "Claim",
             "Age",
             "State",
-            "Money at stake",
-            "Evidence",
+            "Collected / agreed",
         ),
         rows=rows,
         page_obj=page_obj,
@@ -2239,30 +2273,53 @@ def _dispute_context(
             Q(target_type="disputes.dispute", target_id=str(dispute.pk))
             | Q(target_type="deals.deal", target_id=str(dispute.deal_id))
         ).select_related("actor")[:30]
+    deal = dispute.deal
+    own_case = request.user.pk in (deal.sender_id, deal.traveler_id)
+    def may(cap):
+        return has_admin_permission(request.user, cap)
+    from apps.core.case_retention import delivery_media_expired
+    money = _dispute_money(dispute)
+    payout = getattr(deal, "payout", None)
+    orders = ()
+    if may("view_payment_orders") or may("view_payment_attempts"):
+        source_ids = (*money.boost_order_ids, money.deposit_order_id) if money else ()
+        orders = PaymentOrder.objects.filter(
+            Q(deal=deal) | Q(pk__in=[pk for pk in source_ids if pk],
+                             delivery_request_id=deal.delivery_request_id, owner_id=deal.sender_id)
+        ).prefetch_related("attempts")
+    refunds = ()
+    if may("issue_refunds") or may("settle_manual_refunds"):
+        refunds = PaymentRefund.objects.filter(
+            idempotency_key__startswith=f"settlement:dispute_resolution:{dispute.pk}:attempt:"
+        ).order_by("pk")
     return {
-        # The browser tab and the page name the claim, not the UUID. The
-        # reference is still on the page for anyone who has to quote it.
-        "title": f"{dispute.get_category_display()} · {tracking.for_deal(dispute.deal)}",
+        "title": f"{dispute.get_category_display()} · {tracking.for_deal(deal)}",
         "dispute": dispute,
-        "preservation": preservation_panel(request.user, deal=dispute.deal),
-        "tracking_number": tracking.for_deal(dispute.deal),
-        "status_form": status_form
-        or DisputeStatusForm(
+        "preservation": preservation_panel(request.user, deal=deal),
+        "tracking_number": tracking.for_deal(deal),
+        "status_form": status_form or DisputeStatusForm(
             initial={"status": dispute.status}, auto_id="id_status_%s"
         ),
         "resolution_form": resolution_form or DisputeResolutionForm(),
         "resolution_preview": preview,
-        "may_manage": has_admin_permission(request.user, "manage_disputes"),
-        "may_resolve": has_admin_permission(request.user, "resolve_disputes"),
-        "may_view_evidence": has_admin_permission(request.user, "view_evidence"),
+        "may_manage": may("manage_disputes") and not own_case,
+        "may_resolve": may("resolve_disputes") and not own_case,
+        "own_case": own_case,
+        "may_view_evidence": may("view_evidence") and not own_case,
+        "media_expired": delivery_media_expired(deal=deal, staff_review=True),
         "audits": audits,
-        "terms": getattr(dispute.deal, "terms", None),
-        "money": _dispute_money(dispute),
+        "terms": getattr(deal, "terms", None),
+        "money": money,
+        "payout": payout if may("view_payouts") else None,
+        "refunds": refunds,
+        "orders": orders,
+        "may_view_refunds": may("issue_refunds") or may("settle_manual_refunds"),
+        "may_link_deal": may("view_deals"),
+        "may_link_trip": may("view_journeys"),
+        "may_link_parcel": may("view_requests"),
         "notes": notes_panel(request, AdminNote.TargetType.DISPUTE, dispute.pk),
         "queue_url": admin_url(
-            request,
-            "admin_console:disputes",
-            preserve_query=DISPUTE_QUEUE_QUERY,
+            request, "admin_console:disputes", preserve_query=DISPUTE_QUEUE_QUERY
         ),
     }
 
@@ -2279,10 +2336,7 @@ def _dispute_money(dispute):
 def dispute_detail(request, pk: int):
     dispute = get_object_or_404(
         _dispute_queryset().prefetch_related(
-            "events",
-            "deal__events__actor",
-            "deal__payment_orders__attempts",
-            "deal__payment_orders__refunds",
+            Prefetch("events", queryset=DisputeEvent.objects.select_related("actor")),
         ),
         pk=pk,
     )
@@ -2293,6 +2347,8 @@ def dispute_detail(request, pk: int):
     preview = None
     if request.method == "POST":
         action = request.POST.get("action")
+        if request.user.pk in (dispute.deal.sender_id, dispute.deal.traveler_id):
+            raise PermissionDenied("You cannot decide a case about your own account.")
         if action == "status":
             if not has_admin_permission(request.user, "manage_disputes"):
                 raise PermissionDenied("Dispute management permission is required.")

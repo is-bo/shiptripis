@@ -157,6 +157,118 @@ def test_request_detail_shows_review_card_and_blocks_expired_approval():
     ).exists()
 
 
+@pytest.mark.parametrize("decision", ["approve", "reject"])
+@override_settings(STORAGES=TEST_STORAGES)
+def test_review_shows_payment_and_next_eligible_filtered_parcel(decision):
+    first, _ = pending_request("pr-next-first")
+    second, _ = pending_request("pr-next-second")
+    third, _ = pending_request("pr-next-third")
+    outside, _ = pending_request("pr-next-outside")
+    for scenario in (first, second, third):
+        DeliveryRequest.objects.filter(pk=scenario.delivery_request.pk).update(
+            title="Winter review"
+        )
+    DeliveryRequest.objects.filter(pk=outside.delivery_request.pk).update(
+        title="Other parcel"
+    )
+    ops = make_staff("pr-next-ops@example.test", AdminRole.OPS)
+    client = signed_in(ops)
+    pk = first.delivery_request.pk
+    query = "?q=Winter+review&status=pending_approval&page=1"
+    detail = reverse("admin_console:request-detail", args=(pk,))
+    decision_url = reverse("admin_console:request-approval", args=(pk,))
+    page = client.get(detail + query)
+    assert page.context["next_review_url"] is None
+    assert page.context["review_payment"]["state"] == "Paid"
+    assert "Waiting" in page.content.decode()
+    assert "Whole parcel declaration" in page.content.decode()
+    assert "Not published" in page.content.decode()
+    response = client.post(
+        decision_url + query, {"decision": decision, "reason": "Reviewed."}
+    )
+    assert response["Location"] == detail + query
+    handled = client.get(response["Location"])
+    next_url = (
+        reverse("admin_console:request-detail", args=(second.delivery_request.pk,))
+        + query
+    )
+    assert handled.context["next_review_url"] == next_url
+    assert escape(next_url, quote=True) in handled.content.decode()
+    assert handled.context["queue_url"] == reverse("admin_console:requests") + query
+    assert handled.context["review_payment"]["refunds"] == (
+        ["Pending"] if decision == "reject" else []
+    )
+    assert handled.context["approval"] is None
+    assert client.get(detail + "?status=open").context["next_review_url"] is None
+
+
+@override_settings(STORAGES=TEST_STORAGES)
+def test_review_payment_and_proof_are_withheld_from_non_reviewers():
+    scenario, _ = pending_request("pr-review-private")
+    support = make_staff("pr-review-support@example.test", AdminRole.SUPPORT)
+    client = signed_in(support)
+    page = client.get(
+        reverse("admin_console:request-detail", args=(scenario.delivery_request.pk,))
+    )
+    assert page.context["approval"] is None
+    assert page.context["review_payment"] is None
+    assert page.context["next_review_url"] is None
+    assert "Whole parcel declaration" not in page.content.decode()
+
+
+@override_settings(STORAGES=TEST_STORAGES)
+def test_review_requires_a_paid_posting_and_approval_flag():
+    scenario, order = pending_request("pr-review-payment-guard")
+    ops = make_staff("pr-review-payment-ops@example.test", AdminRole.OPS)
+    client = signed_in(ops)
+    detail = reverse("admin_console:request-detail", args=(scenario.delivery_request.pk,))
+    PaymentOrder.objects.filter(pk=order.pk).update(paid_at=None)
+    page = client.get(detail)
+    assert page.context["approval"] is None
+    assert page.context["review_payment"]["paid"] is False
+    ParcelRequest.objects.filter(pk=scenario.delivery_request.pk).update(requires_approval=False)
+    page = client.get(detail)
+    assert page.context["approval"] is None
+    assert page.context["review_payment"] is None
+
+
+@override_settings(STORAGES=TEST_STORAGES)
+def test_settings_only_staff_cannot_open_parcel_review():
+    from django.contrib.auth.models import Group, Permission
+
+    from apps.admin_panel.permissions import admin_permission
+
+    scenario, _ = pending_request("pr-settings-only")
+    staff = User.objects.create_user(
+        username="pr-settings-only@example.test",
+        email="pr-settings-only@example.test",
+        is_staff=True,
+    )
+    group = Group.objects.create(name="Parcel review test settings only")
+    app_label, codename = admin_permission("view_settings").split(".", 1)
+    group.permissions.add(
+        Permission.objects.get(content_type__app_label=app_label, codename=codename)
+    )
+    staff.groups.add(group)
+    client = signed_in(staff)
+    pk = scenario.delivery_request.pk
+    assert (
+        client.get(reverse("admin_console:request-detail", args=(pk,))).status_code
+        == 403
+    )
+    assert (
+        client.post(reverse("admin_console:request-proof", args=(pk, 0))).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            reverse("admin_console:request-approval", args=(pk,)),
+            {"decision": "approve", "reason": "No access."},
+        ).status_code
+        == 403
+    )
+
+
 @override_settings(STORAGES=TEST_STORAGES)
 def test_paid_parcel_preserves_valid_queue_filters_through_review():
     scenario, _order = pending_request("pr-continuity")

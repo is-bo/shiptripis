@@ -14,11 +14,11 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
-from django.db.models import Count, Max, Min, Q
+from django.db.models import Count, Exists, Max, Min, OuterRef, Q
 from django.http import Http404
-from django.shortcuts import redirect
 from django.urls import reverse
 
+from apps.accounts.models import ProfilePhoto
 from apps.discovery.errors import DiscoveryError
 from apps.discovery.models import ListingReport, PublicProfile
 from apps.discovery.reports import (
@@ -36,7 +36,7 @@ from .console_forms import ConsoleForm
 from .console_presenters import age_label, text_cell
 from .models import AdminAuditLog
 from .permissions import has_admin_permission
-from .utils import admin_url, bounded_query_text, positive_page
+from .utils import admin_redirect, admin_url, bounded_query_text, positive_page
 
 User = get_user_model()
 
@@ -46,6 +46,11 @@ QUEUE_QUERY = {
     "q": bounded_query_text,
     "status": frozenset({STATE_OPEN, STATE_DECIDED}),
     "page": positive_page,
+}
+KIND_LABELS = {
+    ListingReport.Kind.PROFILE: "Public profile",
+    ListingReport.Kind.TRIP: "Trip",
+    ListingReport.Kind.REQUEST: "Parcel",
 }
 
 DECISIONS = {
@@ -150,14 +155,14 @@ def _target_labels(keys) -> dict[tuple[str, int], str]:
             )
         elif kind == ListingReport.Kind.TRIP:
             labels[(kind, target_id)] = (
-                f"Journey {target_id}"
+                f"Trip {target_id}"
                 if target_id in journeys
-                else f"Journey {target_id} (removed)"
+                else f"Trip {target_id} (removed)"
             )
         else:
             number = requests.get(target_id)
             labels[(kind, target_id)] = (
-                f"Request {number}" if number else f"Request {target_id} (removed)"
+                f"Parcel {number}" if number else f"Parcel {target_id} (removed)"
             )
     return labels
 
@@ -191,7 +196,7 @@ def listing_reports(request):
                 "cells": (
                     text_cell(
                         labels[key],
-                        ListingReport.Kind(row["kind"]).label,
+                        KIND_LABELS[row["kind"]],
                         href=admin_url(
                             request,
                             "admin_console:listing-report-detail",
@@ -238,7 +243,7 @@ def listing_reports(request):
     )
 
 
-def _target_detail(kind: str, target_id: int, subject) -> dict:
+def _target_detail(request, kind: str, target_id: int, subject, *, own_case: bool) -> dict:
     """The target's own console page, if it still exists."""
 
     if kind == ListingReport.Kind.PROFILE:
@@ -247,26 +252,35 @@ def _target_detail(kind: str, target_id: int, subject) -> dict:
             "label": "Public profile",
             "url": (
                 reverse("admin_console:user-detail", args=(subject.pk,)) + "?tab=discovery"
+                if profile and has_admin_permission(request.user, "view_users") else ""
             ),
             "exists": profile is not None,
+            "photo_url": (
+                reverse("admin_console:user-photo-remove", args=(subject.pk,))
+                if profile and not own_case and subject.pk != request.user.pk
+                and has_admin_permission(request.user, "moderate_profile_photos")
+                and ProfilePhoto.objects.filter(user=subject, state=ProfilePhoto.State.ACTIVE).exists()
+                else ""
+            ),
         }
     if kind == ListingReport.Kind.TRIP:
         exists = Journey.objects.filter(pk=target_id).exists()
         return {
-            "label": f"Journey {target_id}",
-            "url": reverse("admin_console:journey-detail", args=(target_id,)) if exists else "",
+            "label": f"Trip {target_id}",
+            "url": reverse("admin_console:journey-detail", args=(target_id,))
+            if exists and has_admin_permission(request.user, "view_journeys") else "",
             "exists": exists,
         }
     delivery_request = DeliveryRequest.objects.filter(pk=target_id).first()
     return {
         "label": (
-            f"Request {tracking.for_request(delivery_request)}"
+            f"Parcel {tracking.for_request(delivery_request)}"
             if delivery_request
-            else f"Request {target_id}"
+            else f"Parcel {target_id}"
         ),
         "url": (
             reverse("admin_console:request-detail", args=(target_id,))
-            if delivery_request
+            if delivery_request and has_admin_permission(request.user, "view_requests")
             else ""
         ),
         "exists": delivery_request is not None,
@@ -290,6 +304,9 @@ def listing_report_detail(request, kind: str, target_id: int):
         1 for report in reports if report.status == ListingReport.Status.OPEN
     )
     may_moderate = has_admin_permission(request.user, MODERATE_PERMISSION)
+    own_case = any(
+        request.user.pk in (report.subject_id, report.reporter_id) for report in reports
+    )
 
     action = request.POST.get("action", "") if request.method == "POST" else ""
     forms_by_action = {
@@ -300,6 +317,8 @@ def listing_report_detail(request, kind: str, target_id: int):
         if action not in ACTIONS:
             raise Http404
         if not may_moderate:
+            raise PermissionDenied
+        if own_case:
             raise PermissionDenied
         form = forms_by_action[action]
         if form.is_valid():
@@ -314,9 +333,11 @@ def listing_report_detail(request, kind: str, target_id: int):
             except DiscoveryError as exc:
                 _operation_error(request, "Deciding on the reported listing", exc)
             else:
+                request.session["listing_report_completed"] = [kind, target_id]
                 messages.success(request, DECISIONS[action][2])
-                return redirect(
-                    "admin_console:listing-report-detail", kind=kind, target_id=target_id
+                return admin_redirect(
+                    request, "admin_console:listing-report-detail",
+                    route_kwargs={"kind": kind, "target_id": target_id}, preserve_query=QUEUE_QUERY,
                 )
 
     decisions = [
@@ -328,8 +349,34 @@ def listing_report_detail(request, kind: str, target_id: int):
             "danger": key == ACTION_ACTIONED,
         }
         for key in ACTIONS
-        if may_moderate and open_reports
+        if may_moderate and not own_case and open_reports
     ]
+    next_url = None
+    if (
+        may_moderate and not own_case
+        and request.session.get("listing_report_completed") == [kind, target_id]
+        and request.GET.get("status", "") in ("", STATE_OPEN)
+    ):
+        own_reports = ListingReport.objects.filter(
+            kind=OuterRef("kind"), target_id=OuterRef("target_id")
+        ).filter(Q(subject=request.user) | Q(reporter=request.user))
+        row = (
+            _queue(request).filter(open_report_count__gt=0)
+            .exclude(kind=kind, target_id=target_id)
+            .filter(~Exists(own_reports)).first()
+        )
+        if row:
+            next_url = admin_url(
+                request, "admin_console:listing-report-detail",
+                route_kwargs={"kind": row["kind"], "target_id": row["target_id"]},
+                preserve_query=QUEUE_QUERY,
+            )
+    from . import worklist
+
+    deletion_url = (
+        worklist.queue_definition("deletion_requests").url
+        if has_admin_permission(request.user, "view_users") else None
+    )
     audits = []
     if has_admin_permission(request.user, "view_audit_log"):
         audits = AdminAuditLog.objects.filter(
@@ -339,15 +386,18 @@ def listing_report_detail(request, kind: str, target_id: int):
         request,
         "admin/console/listing_report_detail.html",
         {
-            "title": f"Reported listing · {ListingReport.Kind(kind).label} {target_id}",
+            "title": f"Reported listing · {KIND_LABELS[kind]} {target_id}",
             "kind": kind,
-            "kind_label": ListingReport.Kind(kind).label,
-            "target": _target_detail(kind, target_id, subject),
+            "kind_label": KIND_LABELS[kind],
+            "target": _target_detail(request, kind, target_id, subject, own_case=own_case),
             "subject": subject,
             "reports": reports,
             "open_reports": open_reports,
             "may_moderate": may_moderate,
             "decisions": decisions,
+            "own_case": own_case,
+            "next_url": next_url,
+            "deletion_url": deletion_url,
             "audits": audits,
             "queue_url": admin_url(
                 request, "admin_console:listing-reports", preserve_query=QUEUE_QUERY

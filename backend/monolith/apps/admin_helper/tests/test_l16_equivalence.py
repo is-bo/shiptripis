@@ -191,7 +191,7 @@ class SameAsTheConsoleTests(TestCase):
         self.assert_same(
             self.by_console(
                 reverse("admin_console:deal-no-show", args=(deal.pk,)),
-                {"party": "traveler", "note": REASON},
+                {"party": "traveler", "note": REASON, "confirm": "on"},
             ),
             self.by_helper("deal.record_no_show", "deal", deal.pk, {"party": "traveler"}),
         )

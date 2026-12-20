@@ -226,14 +226,19 @@ def _visibility(request, delivery_request) -> dict:
     }
 
 
-def _approval(request, delivery_request) -> dict | None:
-    from apps.parcels.models import ParcelProof
+def _approval(request, delivery_request, payment) -> dict | None:
+    from apps.admin_panel.models import AdminAuditLog
+    from apps.parcels.approval import live_requirements
+    from apps.parcels.catalogue import effective_approval
+    from apps.parcels.models import ParcelCategory, ParcelProof
 
     if (
         delivery_request.status != DeliveryRequest.Status.PENDING_APPROVAL
         or not delivery_request.requires_approval
         or delivery_request.sender_id == request.user.pk
         or not has_admin_permission(request.user, "manage_requests")
+        or not payment
+        or not payment["paid"]
     ):
         return None
     proofs = {
@@ -244,6 +249,23 @@ def _approval(request, delivery_request) -> dict | None:
             line_index__isnull=False,
         )
     }
+    required, _ = live_requirements(delivery_request)
+    keys = {
+        key
+        for item in delivery_request.products or []
+        if isinstance(item, dict)
+        for key in (item.get("category"), item.get("subcategory"))
+        if isinstance(key, str)
+    }
+    categories = {row.key: row for row in ParcelCategory.objects.filter(key__in=keys)}
+    viewed = set(
+        AdminAuditLog.objects.filter(
+            actor=request.user,
+            action="request.proof_viewed",
+            target_type="parcels.parcelproof",
+            target_id__in=[str(p.pk) for p in proofs.values()],
+        ).values_list("target_id", flat=True)
+    )
     products = []
     for index, item in enumerate(delivery_request.products or []):
         if not isinstance(item, dict):
@@ -255,6 +277,9 @@ def _approval(request, delivery_request) -> dict | None:
             proof.prompt if proof is not None and isinstance(proof.prompt, dict) else {}
         )
         description = item.get("description")
+        root_key, child_key = item.get("category"), item.get("subcategory")
+        root = categories.get(root_key) if isinstance(root_key, str) else None
+        child = categories.get(child_key) if isinstance(child_key, str) else None
         products.append(
             {
                 "category": labels.get("en") or item.get("category") or "—",
@@ -269,6 +294,13 @@ def _approval(request, delivery_request) -> dict | None:
                     else ""
                 ),
                 "quantity": item.get("quantity") or 1,
+                "proof_required": index in required,
+                "approval_required": bool(
+                    root
+                    and (child is None or child.parent_id == root.pk)
+                    and effective_approval(root, child)
+                ),
+                "proof_viewed": proof is not None and str(proof.pk) in viewed,
                 "total_weight_kg": item.get("total_weight_kg"),
                 "total_value_eur_cents": item.get("total_value_eur_cents"),
                 "proof": (
@@ -292,9 +324,78 @@ def _approval(request, delivery_request) -> dict | None:
         "products": products,
         "expired": expired,
         "deadline_at": delivery_request.deadline_at,
+        "missing_proof": bool(required - set(proofs)),
         "form": RequestApprovalForm(),
-        "action": _request_url(request, "admin_console:request-approval", delivery_request.pk),
+        "action": _request_url(
+            request, "admin_console:request-approval", delivery_request.pk
+        ),
     }
+
+
+def _review_payment(request, parcel):
+    """Expose review status only to staff responsible for parcel decisions."""
+    if (
+        not parcel.requires_approval
+        or not has_admin_permission(request.user, "manage_requests")
+        or parcel.sender_id == request.user.pk
+    ):
+        return None
+    from apps.finance.models import PaymentOrder
+
+    order = (
+        PaymentOrder.objects.filter(
+            delivery_request=parcel,
+            purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
+        )
+        .exclude(status=PaymentOrder.Status.CANCELLED)
+        .prefetch_related("refunds")
+        .order_by("-pk")
+        .first()
+    )
+    if order is None:
+        return None
+    return {
+        "state": order.get_status_display(),
+        "paid": (
+            order.status == PaymentOrder.Status.PAID
+            and order.owner_id == parcel.sender_id
+            and order.outstanding_eur_cents == 0
+            and order.paid_at is not None
+        ),
+        "paid_at": order.paid_at,
+        "refunds": [refund.get_status_display() for refund in order.refunds.all()],
+    }
+
+
+def _next_review(request, parcel):
+    """Find another eligible item in the same filtered approval queue after a decision."""
+    from . import tracking_search, worklist
+    from .console_views import REQUEST_QUEUE_QUERY, _search
+
+    if (
+        request.session.get("parcel_review_completed") != parcel.pk
+        or not has_admin_permission(request.user, "manage_requests")
+        or parcel.sender_id == request.user.pk
+        or request.GET.get("status", "")
+        not in ("", DeliveryRequest.Status.PENDING_APPROVAL)
+    ):
+        return None
+    rows = worklist.rows("parcel_approvals", request.user).exclude(pk=parcel.pk)
+    rows = _search(
+        rows,
+        request,
+        ("title", "sender__email", "sender__full_name"),
+        tracking_paths=tracking_search.REQUEST,
+    )
+    user_id = request.GET.get("user_id", "")
+    if REQUEST_QUEUE_QUERY["user_id"](user_id):
+        rows = rows.filter(sender_id=user_id)
+    next_id = rows.values_list("pk", flat=True).first()
+    return (
+        _request_url(request, "admin_console:request-detail", next_id)
+        if next_id
+        else None
+    )
 
 
 @capability_required("view_requests")
@@ -304,6 +405,7 @@ def request_detail(request, pk: int):
 
     delivery_request = get_object_or_404(_request_queryset(), pk=pk)
     deadline_passed = _deadline_passed(delivery_request)
+    review_payment = _review_payment(request, delivery_request)
     return _render(
         request,
         "admin/console/request_detail.html",
@@ -315,12 +417,16 @@ def request_detail(request, pk: int):
             "route": request_route(delivery_request),
             "route_nodes": request_route_nodes(delivery_request),
             "visibility": _visibility(request, delivery_request),
-            "approval": _approval(request, delivery_request),
+            "approval": _approval(request, delivery_request, review_payment),
+            "review_payment": review_payment,
+            "next_review_url": _next_review(request, delivery_request),
             "products": _products(delivery_request),
             "relationships": _relationships(request, delivery_request),
             "finance": _parcel_finance(request, delivery_request),
             "deadline_passed": deadline_passed,
-            "auto_refund_at": _auto_refund_at(delivery_request) if deadline_passed else None,
+            "auto_refund_at": _auto_refund_at(delivery_request)
+            if deadline_passed
+            else None,
             "queue_url": _request_url(request, "admin_console:requests"),
         },
     )
@@ -342,9 +448,7 @@ def request_approval(request, pk: int):
     if not form.is_valid():
         messages.error(
             request,
-            " ".join(
-                str(error) for errors in form.errors.values() for error in errors
-            ),
+            " ".join(str(error) for errors in form.errors.values() for error in errors),
         )
         return redirect(back)
     approving = decision == "approve"
@@ -358,6 +462,7 @@ def request_approval(request, pk: int):
     except RequestModerationError as exc:
         _operation_error(request, "Deciding the parcel approval", exc)
     else:
+        request.session["parcel_review_completed"] = delivery_request.pk
         messages.success(
             request,
             "The request is approved and published to matching."

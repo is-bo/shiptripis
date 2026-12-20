@@ -279,7 +279,7 @@ class ExportsReconcileTests(AcceptanceWorld, TransactionTestCase):
             staff_login(self.client, self.trust)
             recorded = self.client.post(
                 reverse("admin_console:deal-no-show", args=(refunded.pk,)),
-                {"party": "traveler", "note": "Checked"},
+                {"party": "traveler", "note": "Checked", "confirm": "on"},
             )
         assert recorded.status_code == 302
         delivered = self.carry(journey, parcels[0][0], first, first)

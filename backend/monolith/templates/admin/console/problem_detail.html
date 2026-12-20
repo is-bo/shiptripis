@@ -4,7 +4,7 @@
 {% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a> &rsaquo; <a href="{{ queue_url }}">Problems</a> &rsaquo; {{ problem.get_kind_display }}</div>{% endblock %}
 
 {% block content %}
-<main class="st-console">
+<main class="st-console st-problem-detail">
   <header class="st-page-head">
     <div>
       <p class="st-eyebrow">Problem report &middot; parcel <span class="st-tracking-number">{{ tracking_number }}</span></p>
@@ -52,7 +52,11 @@
         <p class="st-muted">Opening this photo is recorded in the audit log.</p>
       </form>
       {% endif %}
-      <div class="st-split-actions"><a class="button st-button-quiet" href="{% url 'admin_console:deal-detail' deal.pk %}">Open delivery</a></div>
+      <div class="st-split-actions">
+        {% if may_link_deal %}<a class="button st-button-quiet" href="{% url 'admin_console:deal-detail' deal.pk %}">Open delivery</a>{% endif %}
+        {% if may_link_trip %}<a class="button st-button-quiet" href="{% url 'admin_console:journey-detail' deal.journey_id %}">Open trip</a>{% endif %}
+        {% if may_link_parcel %}<a class="button st-button-quiet" href="{% url 'admin_console:request-detail' deal.delivery_request_id %}">Open parcel</a>{% endif %}
+      </div>
     </section>
 
     <section class="st-card">
@@ -75,8 +79,8 @@
     {% if can_acknowledge %}
     <section class="st-card">
       <p class="st-eyebrow">Audited action</p>
-      <h2>Acknowledge</h2>
-      <p class="st-muted">Let both people know staff are reviewing this report.</p>
+      <h2>Acknowledge report</h2>
+      <p class="st-muted">Let both people know staff are reviewing this report. The delivery remains unchanged.</p>
       <form method="post" class="st-form">{% csrf_token %}
         <input type="hidden" name="action" value="acknowledge">
         {{ acknowledge_form.as_p }}
@@ -87,8 +91,8 @@
     {% if can_close %}
     <section class="st-card">
       <p class="st-eyebrow">Audited action</p>
-      <h2>Close</h2>
-      <p class="st-muted">Close the report once the review is complete.</p>
+      <h2>Close report</h2>
+      <p class="st-muted">Record the review outcome. A no-show, refund or payout decision uses its own action.</p>
       <form method="post" class="st-form">{% csrf_token %}
         <input type="hidden" name="action" value="close">
         {{ close_form.as_p }}
