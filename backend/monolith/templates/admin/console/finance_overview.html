@@ -52,8 +52,19 @@
       {% endfor %}
     </ul>
     {% elif attention_available %}
-    <p class="st-calm"><span aria-hidden="true">&#10003;</span> Nothing needs Finance right now. No payouts need action and no refunds failed in the {{ scope.mode_label }} environment.</p>
+    <p class="st-calm">No payout actions or failed refunds were found in this scope. Check the other review queues below.</p>
     {% endif %}
+  </section>
+
+  <section class="st-zone" aria-labelledby="review-title">
+    <div class="st-zone-head"><h2 id="review-title">Review queues</h2></div>
+    <ul class="st-lane-list">
+      {% for link in review_links %}
+      <li><a href="{{ link.url }}">{{ link.label }}</a></li>
+      {% endfor %}
+      <li><a href="{{ exceptions_url }}">Refunds, holds and disputes</a></li>
+      <li><a href="{{ payouts_url }}">All payout cohorts</a></li>
+    </ul>
   </section>
 
   {# ---- Zone 3. Work queues. ---- #}

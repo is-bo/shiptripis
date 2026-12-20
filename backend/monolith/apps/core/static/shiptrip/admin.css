@@ -4765,3 +4765,78 @@ a.st-person-fact-label:hover { color: var(--st-accent); }
     overflow-wrap: anywhere;
   }
 }
+
+.st-manual { overflow-wrap: anywhere; }
+.st-manual .st-anchor-nav,
+.st-manual .st-anchor-nav > div {
+  flex-wrap: wrap;
+  min-width: 0;
+  white-space: normal;
+}
+.st-manual .st-anchor-nav { overflow: visible; }
+.st-manual .st-page-head > *,
+.st-manual .st-send > *,
+.st-manual .st-facts dd { min-width: 0; }
+
+.st-finops .st-scope,
+.st-finops .st-scope-form { min-width: 0; }
+.st-finops .st-scope-actions { flex-wrap: wrap; }
+.st-finaudit .st-table-scroll:focus-visible {
+  outline: 2px solid var(--st-focus);
+  outline-offset: -2px;
+}
+
+.st-console-nav .st-nav-subgroup > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  box-sizing: border-box;
+  margin-left: 16px;
+  padding: 8px 8px 8px 20px;
+  border-radius: 6px;
+  color: #F8F6F1;
+  font-size: 13px;
+  cursor: pointer;
+  list-style: none;
+}
+.st-nav-subgroup > summary::-webkit-details-marker { display: none; }
+.st-nav-subgroup > summary::after { content: "⌄"; margin-left: auto; }
+.st-nav-subgroup[open] > summary::after { transform: rotate(180deg); }
+.st-console-nav .st-nav-subgroup > .st-nav-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  box-sizing: border-box;
+  margin-left: 28px;
+  padding: 6px 8px 6px 20px;
+  border-radius: 6px;
+  color: #F8F6F1;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+@media (max-width: 760px) {
+  .st-manual .st-anchor-nav {
+    position: static;
+    box-shadow: none;
+  }
+  .st-manual .st-anchor-nav a,
+  .st-finops .st-scope-period a,
+  .st-finops .st-scope-actions .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+  .st-finops .st-scope-field input,
+  .st-finops .st-scope-field select {
+    min-width: 0;
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .st-finops .st-scope-field label,
+  .st-finops .st-scope-period a { font-size: 14px; }
+  .st-finops .st-scope-actions { flex: 1 1 100%; }
+}

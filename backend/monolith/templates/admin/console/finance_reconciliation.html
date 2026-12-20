@@ -16,7 +16,7 @@
   than pretending to be cards.
 {% endcomment %}
 
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a> &rsaquo; <a href="{% url 'admin_console:finance-dashboard' %}">Finance</a> &rsaquo; Reconciliation</div>{% endblock %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Overview</a> &rsaquo; <a href="{% url 'admin_console:finance-dashboard' %}">Finance</a> &rsaquo; Reconciliation</div>{% endblock %}
 
 {% block content %}
 <main class="st-console st-finops st-finaudit">
@@ -34,8 +34,9 @@
   <section class="st-zone" aria-labelledby="comparisons-title">
     <div class="st-zone-head"><h2 id="comparisons-title">The six comparisons</h2></div>
     <p class="st-zone-says">Each comparison checks a reported figure against an independent record. A difference of zero with no mismatched rows means the two agree exactly.</p>
+    <p class="st-fin-note">If a comparison disagrees, check the selected environment and period, then review its difference, mismatched rows, data issues and stated limits below.</p>
     <section class="st-table-card">
-      <div class="st-table-scroll">
+      <div class="st-table-scroll" role="region" aria-labelledby="comparisons-title" tabindex="0">
         <table class="st-data-table">
           <thead>
             <tr>
@@ -102,7 +103,7 @@
     <div class="st-zone-head"><h2 id="buckets-title">Outstanding liability, by state</h2></div>
     <p class="st-zone-says">One outstanding obligation appears in exactly one bucket, and the buckets add up to the outstanding total. Connected-account funds and bank transit describe where that same money sits and are never added to it.</p>
     <section class="st-table-card">
-      <div class="st-table-scroll">
+      <div class="st-table-scroll" role="region" aria-labelledby="buckets-title" tabindex="0">
         <table class="st-data-table">
           <thead><tr><th scope="col">State</th><th scope="col" class="is-numeric">Payouts</th><th scope="col" class="is-numeric">Amount</th></tr></thead>
           <tbody>
@@ -124,7 +125,7 @@
   <section class="st-zone" aria-labelledby="split-title">
     <div class="st-zone-head"><h2 id="split-title">The same liability, by rail and funding source</h2></div>
     <section class="st-table-card">
-      <div class="st-table-scroll">
+      <div class="st-table-scroll" role="region" aria-labelledby="split-title" tabindex="0">
         <table class="st-data-table">
           <thead>
             <tr>
@@ -172,8 +173,8 @@
 
   {% if definitions %}
   <details class="st-card st-disclosure">
-    <summary><strong>Metric dictionary</strong> &mdash; what each figure counts, and what it deliberately leaves out</summary>
-    <div class="st-table-scroll st-fin-gap-sm">
+    <summary id="dictionary-title"><strong>Metric dictionary</strong> &mdash; what each figure counts, and what it deliberately leaves out</summary>
+    <div class="st-table-scroll st-fin-gap-sm" role="region" aria-labelledby="dictionary-title" tabindex="0">
       <table class="st-data-table">
         <thead><tr><th scope="col">Metric</th><th scope="col">Definition</th><th scope="col">Excludes</th><th scope="col">Counted on</th></tr></thead>
         <tbody>

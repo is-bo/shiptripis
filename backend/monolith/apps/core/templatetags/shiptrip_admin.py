@@ -162,28 +162,28 @@ NAVIGATION = (
                 ("finance-dashboard",),
             ),
             (
+                "Payments",
+                "admin_console:payments",
+                ("view_payment_attempts", "view_payment_orders"),
+                ("payments", "payment-detail"),
+            ),
+            (
                 "Payouts",
                 "admin_console:finance-payouts",
                 ("view_finance_summary",),
                 ("finance-payouts", "payouts", "payout-detail", "payout-accounts"),
             ),
             (
-                "Manual DZD",
-                "admin_console:finance-dzd",
-                ("view_finance_summary",),
-                ("finance-dzd",),
+                "Refunds",
+                "admin_console:refunds",
+                ("issue_refunds", "settle_manual_refunds"),
+                ("refunds", "refund-detail", "refund-new"),
             ),
             (
-                "Payout method reviews",
+                "Payout methods",
                 "admin_console:payout-reviews",
                 ("review_payout_profiles",),
                 ("payout-reviews", "payout-review-detail", "payout-review-evidence"),
-            ),
-            (
-                "Refunds & disputes",
-                "admin_console:finance-exceptions",
-                ("view_finance_summary",),
-                ("finance-exceptions", "refunds", "refund-detail", "refund-new"),
             ),
             (
                 "Reconciliation",
@@ -192,36 +192,30 @@ NAVIGATION = (
                 ("finance-reconciliation", "finance-rows"),
             ),
             (
-                "Exports",
-                "admin_console:finance-exports",
-                ("export_finance",),
-                ("finance-exports",),
-            ),
-            (
-                "Payments",
-                "admin_console:payments",
-                ("view_payment_attempts", "view_payment_orders"),
-                ("payments", "payment-detail"),
-            ),
-            (
-                "Refunds",
-                "admin_console:refunds",
-                ("issue_refunds", "settle_manual_refunds"),
-                ("refunds", "refund-detail"),
-            ),
-            (
-                "Payouts",
-                "admin_console:payouts",
-                ("view_payouts",),
-                ("payouts", "payout-detail"),
-            ),
-            (
                 "Payout accounts",
                 "admin_console:payout-accounts",
                 ("view_finance_summary",),
                 ("payout-accounts",),
             ),
             ("Ledger", "admin_console:ledger", ("reconcile_finance",), ("ledger",)),
+            (
+                "Manual DZD payouts",
+                "admin_console:finance-dzd",
+                ("view_finance_summary",),
+                ("finance-dzd",),
+            ),
+            (
+                "Refund exceptions",
+                "admin_console:finance-exceptions",
+                ("view_finance_summary",),
+                ("finance-exceptions",),
+            ),
+            (
+                "Exports",
+                "admin_console:finance-exports",
+                ("export_finance",),
+                ("finance-exports",),
+            ),
         ),
     ),
     (
@@ -304,18 +298,6 @@ FLAG_GATED_ROUTES = {
     "admin_console:finance-reconciliation": "FINANCE_DASHBOARD_ENABLED",
 }
 
-#: The inverse, and the reason it exists. H5.2's five destinations front the raw
-#: payout, refund and ledger queues, so listing both while the flag is on would
-#: name the same work twice. But those queues are not part of the Finance
-#: control plane and must not disappear with it: when the flag is off they are
-#: the console's only route to a payout, and they come back.
-FLAG_SUPERSEDED_ROUTES = {
-    "admin_console:payouts": "FINANCE_DASHBOARD_ENABLED",
-    "admin_console:refunds": "FINANCE_DASHBOARD_ENABLED",
-    "admin_console:payout-accounts": "FINANCE_DASHBOARD_ENABLED",
-    "admin_console:ledger": "FINANCE_DASHBOARD_ENABLED",
-}
-
 
 SECTION_ICONS = {
     "Overview": "M3 11.5 12 4l9 7.5M5.5 10.2V19.5h13V10.2",
@@ -342,8 +324,7 @@ def _is_enabled(route: str) -> bool:
     flag = FLAG_GATED_ROUTES.get(route)
     if flag is not None and not getattr(settings, flag, False):
         return False
-    superseded = FLAG_SUPERSEDED_ROUTES.get(route)
-    return superseded is None or not getattr(settings, superseded, False)
+    return True
 
 
 def _waiting_count(request, route: str) -> int:
@@ -367,6 +348,28 @@ def _navigation_sections(request):
     for label, entries in NAVIGATION:
         items = []
         for item_label, route, capabilities, routes in entries:
+            # Keep the underlying queues reachable for custom roles and when
+            # the Finance workspace is disabled.
+            if label == "Finance":
+                if item_label == "Payouts" and not (
+                    _may_reach(user, capabilities) and _is_enabled(route)
+                ):
+                    route = "admin_console:payouts"
+                    capabilities = ("view_payouts",)
+                    routes = ("payouts", "payout-detail")
+                elif item_label == "Refunds" and not _may_reach(user, capabilities):
+                    route = "admin_console:finance-exceptions"
+                    capabilities = ("view_finance_summary",)
+                    routes = ("finance-exceptions",)
+                elif item_label == "Payout accounts" and (
+                    _may_reach(user, ("view_finance_summary",))
+                    and _is_enabled("admin_console:finance-payouts")
+                ):
+                    continue
+                elif item_label == "Refund exceptions" and not _may_reach(
+                    user, ("issue_refunds", "settle_manual_refunds")
+                ):
+                    continue
             approval = item_label == "Paid parcels awaiting approval"
             allowed = (
                 all(has_admin_permission(user, cap) for cap in capabilities)
@@ -440,6 +443,7 @@ def operations_navigation(context):
     groups = []
     for section in _navigation_sections(request):
         links = []
+        secondary = []
         active = False
         for item in section["items"]:
             selected = current in item["routes"] and not (
@@ -448,7 +452,20 @@ def operations_navigation(context):
             if item["approval"]:
                 selected = approval
             active |= selected
-            links.append(
+            target = (
+                secondary
+                if section["label"] == "Finance"
+                and item["label"]
+                in (
+                    "Ledger",
+                    "Exports",
+                    "Payout accounts",
+                    "Refund exceptions",
+                    "Manual DZD payouts",
+                )
+                else links
+            )
+            target.append(
                 format_html(
                     '<a class="st-nav-link{}" href="{}"{}>{}<span>{}</span>{}</a>',
                     " is-current" if selected else "",
@@ -457,6 +474,30 @@ def operations_navigation(context):
                     _section_icon("Overview") if section["label"] == "Overview" else "",
                     item["label"],
                     _waiting_badge(item["waiting"]),
+                )
+            )
+        if secondary:
+            links.append(
+                format_html(
+                    '<details class="st-nav-subgroup"{}><summary>More Finance views</summary>{}</details>',
+                    mark_safe(
+                        " open"
+                        if active
+                        and any(
+                            current in item["routes"]
+                            for item in section["items"]
+                            if item["label"]
+                            in (
+                                "Ledger",
+                                "Exports",
+                                "Payout accounts",
+                                "Refund exceptions",
+                                "Manual DZD payouts",
+                            )
+                        )
+                        else ""
+                    ),
+                    mark_safe("".join(map(str, secondary))),
                 )
             )
         if section["label"] == "Overview":

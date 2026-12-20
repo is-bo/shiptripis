@@ -35,18 +35,25 @@ class PayoutAccountReasonForm(ConsoleForm):
 def payout_account_retire(request, pk: int):
     """`retry_payouts` only; the guard is on the URL, the domain re-checks it."""
 
-    from .console_views import _render
+    from .console_views import _render, _require_finance_mode
 
-    account = get_object_or_404(StripePayoutAccount.objects.select_related("traveler"), pk=pk)
+    account = get_object_or_404(
+        StripePayoutAccount.objects.select_related("traveler"), pk=pk
+    )
+    _require_finance_mode(request, account.provider_mode)
     back = _tab_url(account.traveler, "payouts")
     form = PayoutAccountReasonForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         try:
             retire_account(
-                actor=request.user, account_id=account.pk, reason=form.cleaned_data["reason"]
+                actor=request.user,
+                account_id=account.pk,
+                reason=form.cleaned_data["reason"],
             )
         except (ValidationError, PermissionDenied) as exc:
-            messages.error(request, " ".join(getattr(exc, "messages", None) or [str(exc)]))
+            messages.error(
+                request, " ".join(getattr(exc, "messages", None) or [str(exc)])
+            )
         else:
             messages.success(
                 request,
@@ -89,7 +96,10 @@ def destination_review(actor, payout):
 
 @require_POST
 def approve_destination(request, pk: int, confirmation_reference):
+    from .console_views import _require_finance_mode
+
     payout = get_object_or_404(Payout.objects.select_related("deal"), pk=pk)
+    _require_finance_mode(request, payout.provider_mode)
     if not _may_approve(request.user, payout):
         raise PermissionDenied("Independent payout review is required.")
     form = PayoutAccountReasonForm(request.POST)
@@ -102,9 +112,13 @@ def approve_destination(request, pk: int, confirmation_reference):
                 reason=form.cleaned_data["reason"],
             )
         except ValidationError:
-            messages.error(request, "The payout or account changed. Review the current details.")
+            messages.error(
+                request, "The payout or account changed. Review the current details."
+            )
         else:
-            messages.success(request, "Destination approved. The usual payout checks still apply.")
+            messages.success(
+                request, "Destination approved. The usual payout checks still apply."
+            )
     else:
         messages.error(request, "Enter a reason of up to 500 characters.")
     return redirect("admin_console:payout-detail", pk=payout.pk)

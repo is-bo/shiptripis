@@ -108,6 +108,9 @@ def test_dzd_console_shows_the_controls_and_cancels_with_a_visible_outcome(
     page = client.get(url)
     assert page.status_code == 200
     body = page.content.decode()
+    assert f"<h1>{format_minor_amount(payout.payout_amount_minor, 0, 'DZD')}</h1>" in body
+    assert "Ledger obligation (EUR)" in body
+    assert "View delivery" in body
     assert "Cancel unsent payout" in body
     assert f"<strong>{format_minor_amount(payout.payout_amount_minor, 0, 'DZD')}</strong>" in body
     assert "DZD DZD" not in body
@@ -122,9 +125,27 @@ def test_dzd_console_shows_the_controls_and_cancels_with_a_visible_outcome(
     assert 'name="sequence" value="1"' in body
 
     version = payout.state_version
-    response = client.post(url, _payload(payout), follow=True)
+    query = urlencode(
+        {
+            "q": "parcel 123",
+            "status": "processing",
+            "page": "2",
+            "attention": "1",
+            "unresolved": "1",
+            "mode": "test",
+            "next": "https://example.test/",
+        }
+    )
+    response = client.post(f"{url}?{query}", _payload(payout), follow=True)
     assert response.redirect_chain[0][1] == 302
     assert response.redirect_chain[0][0].endswith("#st-timeline-head")
+    assert "q=parcel+123" in response.redirect_chain[0][0]
+    assert "status=processing" in response.redirect_chain[0][0]
+    assert "page=2" in response.redirect_chain[0][0]
+    assert "attention=1" in response.redirect_chain[0][0]
+    assert "unresolved=1" in response.redirect_chain[0][0]
+    assert "mode=test" in response.redirect_chain[0][0]
+    assert "example.test" not in response.redirect_chain[0][0]
     assert response.status_code == 200
 
     payout.refresh_from_db()
@@ -148,6 +169,8 @@ def test_dzd_console_shows_the_controls_and_cancels_with_a_visible_outcome(
     assert "Transfer cancelled" in shown
     assert "Payout returned to the queue" in shown
     assert "Ready for payout" in shown
+    assert "The traveler is still owed this money" in shown
+    assert "Back to Payouts" in shown
     assert "Cancel unsent payout" not in shown
 
 
@@ -167,6 +190,10 @@ def test_eur_paid_console_cancels_and_reverses_the_settlement(
     page = client.get(url)
     assert page.status_code == 200
     body = page.content.decode()
+    assert "Settlement recorded" in body
+    assert "Payout amount" in body
+    assert "Send exactly this amount" not in body
+    assert "data-copy-label=\"destination amount\"" not in body
     assert "Cancel unsent payout" in body
     assert f"<strong>{format_eur(payout.payout_amount_minor)} EUR</strong>" in body
     assert ATTESTATION in body
@@ -337,6 +364,8 @@ def test_hold_hides_the_control_and_refuses_the_cancel(
     page = client.get(url)
     assert page.status_code == 200
     assert "Cancel unsent payout" not in page.content.decode()
+    assert "No transfer action available to you" in page.content.decode()
+    assert "Send exactly this amount" not in page.content.decode()
 
     refused = client.post(url, _payload(payout))
     assert refused.status_code == 200

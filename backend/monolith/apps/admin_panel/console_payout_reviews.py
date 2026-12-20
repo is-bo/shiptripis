@@ -35,7 +35,6 @@ from django.db import transaction
 from django.db.models import Case, Count, OuterRef, Prefetch, Subquery, Value, When
 from django.db.models.fields import CharField
 from django.http import Http404, HttpResponse
-from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.debug import (
@@ -78,6 +77,7 @@ from .permissions import (
     refuse_own_subject,
     users_with_admin_permission,
 )
+from .utils import admin_redirect, admin_url, positive_page
 
 
 #: One bucket per row. `waiting` is the only one that is Finance's move; the
@@ -89,6 +89,8 @@ BUCKETS = (
     ("approved", "Approved", "ok"),
 )
 BUCKET_LABELS = {key: label for key, label, _ in BUCKETS}
+_QUEUE_QUERY = {"bucket": frozenset(BUCKET_LABELS), "page": positive_page}
+_DETAIL_QUERY = {**_QUEUE_QUERY, "from": {"person"}}
 
 
 def _require_console_profiles(request, *capabilities):
@@ -591,6 +593,7 @@ def review_view(profile, *, user, revealed=None, request=None):
 
     method = profile.method
     traveler = method.traveler
+    own = user.pk == traveler.pk
     reviews = list(profile.reviews.all())
     latest = reviews[-1] if reviews else None
     bucket = _bucket(reviews)
@@ -605,7 +608,7 @@ def review_view(profile, *, user, revealed=None, request=None):
         .order_by("-pk")
     )
     comparison = ""
-    if attestation:
+    if attestation and not own:
         comparison = profile_name_consistency(actor=user, profile=profile)[
             "classification"
         ]
@@ -616,7 +619,11 @@ def review_view(profile, *, user, revealed=None, request=None):
     may_assign = has_admin_permission(user, "review_payout_profiles")
     may_confirm = may_confirm_identity(user)
 
-    if not may_review:
+    if own:
+        stage = "own"
+    elif method.current_version.dzd_profile_revision_id != profile.pk:
+        stage = "historical"
+    elif not may_review:
         stage = "read_only"
     elif not evidence["present"]:
         stage = "no_evidence"
@@ -743,12 +750,12 @@ def review_view(profile, *, user, revealed=None, request=None):
         "revealed": revealed,
         "may": {
             "review": may_review,
-            "reveal": has_all_admin_permissions(
+            "reveal": not own and has_all_admin_permissions(
                 user, "view_payout_sensitive", "view_payouts"
             ),
-            "evidence": has_admin_permission(user, "view_payout_evidence"),
-            "assign": may_assign,
-            "confirm": may_confirm,
+            "evidence": not own and has_admin_permission(user, "view_payout_evidence"),
+            "assign": not own and may_assign,
+            "confirm": not own and may_confirm,
         },
         "needs_name_acceptance": bool(comparison and comparison != "consistent"),
     }
@@ -794,6 +801,14 @@ def payout_reviews(request):
     if requested not in counts:
         requested = "waiting"
     page = queue_page(requested, page_number=request.GET.get("page"))
+    rows = queue_rows(page.object_list, user=request.user)
+    for row in rows:
+        row["review_url"] = admin_url(
+            request,
+            "admin_console:payout-review-detail",
+            route_kwargs={"reference": row["reference"]},
+            preserve_query=_QUEUE_QUERY,
+        )
     return _render(
         request,
         "admin/console/payout_reviews.html",
@@ -816,7 +831,7 @@ def payout_reviews(request):
                 for key, label, tone in BUCKETS
                 if key != "waiting"
             ],
-            "rows": queue_rows(page.object_list, user=request.user),
+            "rows": rows,
             "page_obj": page,
             "selected": requested,
             "selected_label": BUCKET_LABELS[requested],
@@ -826,10 +841,12 @@ def payout_reviews(request):
 
 
 def _detail_redirect(request, reference):
-    url = reverse("admin_console:payout-review-detail", args=(reference,))
-    if request.GET.get("from") == "person":
-        url += "?from=person"
-    return redirect(url)
+    return admin_redirect(
+        request,
+        "admin_console:payout-review-detail",
+        route_kwargs={"reference": reference},
+        preserve_query=_DETAIL_QUERY,
+    )
 
 
 @sensitive_variables()
@@ -872,10 +889,17 @@ def payout_review_detail(request, reference):
         request.user, "review_payout_profiles", "view_payout_sensitive"
     )
     profile = _profile_or_404(reference)
+    if request.method == "POST":
+        refuse_own_subject(request.user.pk, profile.method.traveler_id)
     revealed = None
     if request.method == "POST":
         action = request.POST.get("action", "")
         try:
+            if (
+                action != "reveal"
+                and profile.method.current_version.dzd_profile_revision_id != profile.pk
+            ):
+                raise ValidationError("This submission has been replaced. Open the current review.")
             if action == "reveal":
                 revealed = reveal_profile(
                     actor=request.user, reference=profile.public_reference,
@@ -980,6 +1004,13 @@ def payout_review_detail(request, reference):
     profile = _profile_or_404(reference)
     review = review_view(profile, user=request.user, revealed=revealed, request=request)
     from_person = request.GET.get("from") == "person"
+    detail_url = admin_url(
+        request,
+        "admin_console:payout-review-detail",
+        route_kwargs={"reference": reference},
+        preserve_query=_DETAIL_QUERY,
+    )
+    queue_url = admin_url(request, "admin_console:payout-reviews", preserve_query=_QUEUE_QUERY)
     response = _render(
         request,
         "admin/console/payout_review_detail.html",
@@ -991,6 +1022,9 @@ def payout_review_detail(request, reference):
             if review["stage"] in ("assign", "waiting")
             else [],
             "from_person": from_person,
+            "detail_url": detail_url,
+            "confirm_prefix": "?" + (detail_url.partition("?")[2] + "&" if "?" in detail_url else ""),
+            "queue_url": queue_url,
             "confirm": request.GET.get("confirm", ""),
             "waiting_count": (
                 awaiting_review_count() if review["bucket"] != "waiting" else None
@@ -1028,6 +1062,7 @@ def payout_review_evidence(request, reference):
         "view_payout_evidence",
     )
     profile = _profile_or_404(reference)
+    refuse_own_subject(request.user.pk, profile.method.traveler_id)
     if not profile.evidence_id or profile.evidence.upload_state != "complete":
         raise Http404
     try:

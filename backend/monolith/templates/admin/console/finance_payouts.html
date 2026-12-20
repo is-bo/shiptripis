@@ -50,8 +50,13 @@
   </section>
 
   <footer class="st-finops-foot">
-    <p>Read at {{ as_of }}. This page observes and navigates &mdash; opening a payout takes you to the audited screen that owns it.
-      Related: <a href="{{ dzd_url }}">the manual dinar queue</a>, <a href="{{ accounts_url }}">Stripe payout accounts</a>, <a href="{{ legacy_url }}">the raw payout table</a>.</p>
+    <p>Read at {{ as_of }}. Opening a payout takes you to its audited screen.</p>
+    <nav aria-label="Other payout views">
+      <a href="{{ manual_eur_url }}">Manual EUR payouts</a> ·
+      <a href="{{ dzd_url }}">Manual DZD payouts</a>
+      {% if accounts_url %} · <a href="{{ accounts_url }}">Stripe payout accounts</a>{% endif %}
+      {% if register_url %} · <a href="{{ register_url }}">All payouts register</a>{% endif %}
+    </nav>
   </footer>
   {% endif %}
 </main>

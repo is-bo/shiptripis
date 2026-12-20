@@ -23,8 +23,9 @@ from apps.finance.payout_evidence import upload_evidence, read_evidence
 from apps.finance.payout_evidence_retention import EvidenceExpired
 from .console_manual_presenter import manual_payout_for_view, manual_view
 from .console_two_step import require_fresh_two_step
+from .people_links import may_open_people, person_href
 from .permissions import has_admin_permission
-from .utils import admin_redirect, admin_url
+from .utils import admin_redirect, admin_url, bounded_query_text, positive_page
 
 
 ACTION_FRAGMENTS = {
@@ -56,30 +57,38 @@ ACTION_SUCCESS = {
 
 def _cohort_rules():
     from .finance_operations import DZD_COHORTS
+    from .finance_dashboard_labels import MODES
 
-    return {"cohort": frozenset(key for key, *_ in DZD_COHORTS)}
+    return {"cohort": frozenset(key for key, *_ in DZD_COHORTS), "mode": frozenset(MODES)}
+
+
+def _return_rules():
+    from apps.finance.models import Payout
+
+    return {
+        **_cohort_rules(),
+        "q": bounded_query_text,
+        "status": frozenset(Payout.Status.values),
+        "page": positive_page,
+        "attention": {"1"},
+        "unresolved": {"1"},
+    }
 
 
 def _queue_return(request):
-    """Where "back" goes, when the operator arrived from the H5.2 dinar queue.
-
-    H5.2 asks that finishing one payout leaves an operator able to carry on
-    rather than re-navigating from the top. The cohort travels as a query
-    parameter and is validated against the queue's own four keys before it is
-    turned into a URL — an arbitrary `?next=` echoed back as a link would be an
-    open redirect on the one screen in this product that must not have one.
-
-    There is deliberately no "next waiting payout" control. Chaining straight
-    into the following transfer is exactly how a person sends the right amount
-    to the wrong Traveler, and H4.1's guarantee is that each payout is selected,
-    reviewed and attested on its own.
-    """
+    """Return to the validated DZD cohort or filtered payout register."""
 
     from .finance_operations import DZD_COHORTS
 
     cohort = request.GET.get("cohort", "")
     if cohort not in {key for key, *_ in DZD_COHORTS}:
-        return None
+        return {
+            "url": admin_url(
+                request, "admin_console:payouts", preserve_query=_return_rules()
+            ),
+            "label": "Payouts",
+            "is_register": True,
+        }
     label = next(row[1] for row in DZD_COHORTS if row[0] == cohort)
     return {
         "url": admin_url(
@@ -314,7 +323,7 @@ def manual_evidence(request, payout, reference):
 @sensitive_post_parameters("__ALL__")
 @sensitive_variables()
 def manual_detail(request, payout):
-    from .console_views import _render
+    from .console_views import _finance_can_act, _render, _require_finance_mode
     from apps.core.storage import StorageNotConfigured
     from botocore.exceptions import BotoCoreError, ClientError
 
@@ -322,6 +331,8 @@ def manual_detail(request, payout):
         request.user, "view_payouts", "view_payout_sensitive", "view_payout_evidence"
     )
     payout_id = payout.pk
+    if request.method == "POST":
+        _require_finance_mode(request, payout.provider_mode)
     payout = manual_payout_for_view(payout_id)
     profile = (
         payout.active_instruction_version.dzd_profile_revision
@@ -340,7 +351,8 @@ def manual_detail(request, payout):
         try:
             if action == "reveal" and profile:
                 revealed = reveal_profile(
-                    actor=request.user, reference=profile.public_reference,
+                    actor=request.user,
+                    reference=profile.public_reference,
                     reason=request.POST.get("reason", ""),
                 )
             elif action == "proof" and profile and profile.evidence_id:
@@ -415,9 +427,7 @@ def manual_detail(request, payout):
                 payout_manual.cancel_unsent(
                     request=request,
                     payout_id=payout.pk,
-                    expected_state_version=int(
-                        request.POST.get("state_version", "-1")
-                    ),
+                    expected_state_version=int(request.POST.get("state_version", "-1")),
                     sequence=int(request.POST.get("sequence", "-1")),
                     reason=request.POST.get("reason", ""),
                     unsent=request.POST.get("unsent") == "on",
@@ -431,7 +441,7 @@ def manual_detail(request, payout):
                     "admin_console:payout-detail",
                     route_kwargs={"pk": payout.pk},
                     fragment=ACTION_FRAGMENTS[action],
-                    preserve_query=_cohort_rules(),
+                    preserve_query=_return_rules(),
                 )
         except (StorageNotConfigured, BotoCoreError, ClientError):
             messages.error(
@@ -452,13 +462,34 @@ def manual_detail(request, payout):
         # stale attempts, events, holds, reviews, or payout state.
         payout = manual_payout_for_view(payout_id)
     view = manual_view(payout, user=request.user, revealed=revealed)
+    read_only = not _finance_can_act(request, payout.provider_mode)
+    if read_only:
+        view["may"] = {key: False for key in view["may"]}
+        view["cancel"]["may"] = False
+        for hold in view["holds"]:
+            hold["releasable"] = False
     response = _render(
         request,
         "admin/console/manual_payout.html",
         {
             "title": f"Manual {payout.payout_currency or 'DZD'} payout {payout.pk}",
             "manual": view,
+            "traveler_url": (
+                person_href(payout.traveler_id, source="payouts")
+                if may_open_people(request.user)
+                else None
+            ),
+            "delivery_url": (
+                admin_url(
+                    request,
+                    "admin_console:deal-detail",
+                    route_kwargs={"pk": payout.deal_id},
+                )
+                if has_admin_permission(request.user, "view_deals")
+                else None
+            ),
             "payment_environment": payout.provider_mode,
+            "read_only": read_only,
             "revealed": revealed,
             "queue": _queue_return(request),
         },

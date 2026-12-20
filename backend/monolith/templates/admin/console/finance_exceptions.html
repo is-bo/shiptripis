@@ -22,13 +22,13 @@
   <section class="st-zone" aria-labelledby="blocks-title">
     <div class="st-zone-head">
       <h2 id="blocks-title">Why a payout is blocked</h2>
-      <a class="st-zone-link" href="{{ disputes_url }}">All disputes</a>
+      {% if disputes_url %}<a class="st-zone-link" href="{{ disputes_url }}">All disputes</a>{% endif %}
     </div>
     {% if blocks_open %}
     <ul class="st-exceptions">
       {% for row in blocks %}
       <li class="st-exception is-{{ row.tone }}">
-        <a href="{{ row.url }}">
+        {% if row.url %}<a href="{{ row.url }}">{% else %}<div>{% endif %}
           <span class="st-exception-count">{{ row.value.count }}</span>
           <span class="st-exception-body">
             <strong>{{ row.label }}</strong>
@@ -38,7 +38,7 @@
             <span class="st-money{% if not row.value.available %} st-unknown{% endif %}">{{ row.value.text }}</span>
             <span class="st-exception-owner">{{ row.owner }} acts next</span>
           </span>
-        </a>
+        {% if row.url %}</a>{% else %}</div>{% endif %}
       </li>
       {% endfor %}
     </ul>
@@ -55,7 +55,7 @@
   <section class="st-zone" aria-labelledby="refunds-title">
     <div class="st-zone-head">
       <h2 id="refunds-title">Refunds</h2>
-      <a class="st-zone-link" href="{{ refunds_url }}">Open the refund queue</a>
+      {% if refunds_url %}<a class="st-zone-link" href="{{ refunds_url }}">Open the refund queue</a>{% endif %}
     </div>
     {% if refunds %}
     <ul class="st-exceptions">
@@ -78,7 +78,7 @@
     {% else %}
     <p class="st-calm"><span aria-hidden="true">&#10003;</span> No refund activity in this scope.</p>
     {% endif %}
-    <p class="st-zone-note">A refund is raised and settled on the refund queue, and a payment that arrived without being applied is resolved from <a href="{{ payments_url }}">Payments</a>. Nothing on this page moves money.</p>
+    <p class="st-zone-note">A refund is raised and settled on the refund queue, and a payment that arrived without being applied is resolved from {% if payments_url %}<a href="{{ payments_url }}">Payments</a>{% else %}Payments{% endif %}. Nothing on this page moves money.</p>
   </section>
 
   <footer class="st-finops-foot">

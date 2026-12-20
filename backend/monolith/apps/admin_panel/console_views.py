@@ -18,7 +18,11 @@ import redis
 from django.conf import settings
 from django.contrib import admin, messages
 from django.contrib.auth import get_user_model
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import (
+    PermissionDenied,
+    SuspiciousOperation,
+    ValidationError,
+)
 from django.core.paginator import Paginator
 from django.db import DatabaseError, connection, transaction
 from django.db.models import (
@@ -2458,6 +2462,67 @@ def dispute_evidence(request, pk: int, evidence_id: int):
     return response
 
 
+def _finance_mode(request):
+    from .finance_dashboard import default_mode
+    from .finance_dashboard_labels import MODES
+
+    if len(request.GET.getlist("mode")) > 1:
+        raise SuspiciousOperation("Repeated financial environment.")
+    mode = request.GET.get("mode") or default_mode()
+    if mode not in MODES:
+        raise SuspiciousOperation("Invalid financial environment.")
+    return mode
+
+
+def _finance_scope(queryset, request):
+    mode = _finance_mode(request)
+    return queryset.filter(provider_mode=mode)
+
+
+def _finance_filters(request):
+    from .finance_dashboard_labels import MODES
+
+    return (
+        {
+            "name": "mode",
+            "label": "Environment",
+            "all_label": "Select a valid environment",
+            "choices": tuple(MODES.items()),
+            "current": _finance_mode(request) or "",
+        },
+    )
+
+
+def _finance_can_act(request, mode):
+    from .finance_dashboard import default_mode
+
+    return mode == default_mode() and _finance_mode(request) == mode
+
+
+def _require_finance_mode(request, mode):
+    if not _finance_can_act(request, mode):
+        raise PermissionDenied(
+            "This financial environment is read-only in the console."
+        )
+
+
+FINANCE_QUEUE_QUERY = {
+    "q": bounded_query_text,
+    "status": frozenset(
+        (
+            *PaymentAttempt.Status.values,
+            *PaymentRefund.Status.values,
+            *Payout.Status.values,
+        )
+    ),
+    "mode": frozenset(("test", "live", "legacy_unknown")),
+    "attention": frozenset({"1"}),
+    "manual": frozenset({"1"}),
+    "unresolved": frozenset({"1"}),
+    "page": positive_page,
+}
+
+
 @capability_required("view_payment_attempts", "view_payment_orders")
 def payments(request):
     queryset = PaymentAttempt.objects.select_related(
@@ -2466,6 +2531,7 @@ def payments(request):
         "order__deal__delivery_request",
         "payer",
     ).order_by("-created_at")
+    queryset = _finance_scope(queryset, request)
     if request.GET.get("attention") == "1":
         queryset = payment_attention_queryset(queryset)
     else:
@@ -2489,7 +2555,12 @@ def payments(request):
             if attempt.payer_id
             else (attempt.guest_email or "Guest payer")
         )
-        actions = reverse("admin_console:payment-detail", args=(attempt.pk,))
+        actions = admin_url(
+            request,
+            "admin_console:payment-detail",
+            route_kwargs={"pk": attempt.pk},
+            preserve_query=FINANCE_QUEUE_QUERY,
+        )
         settlement = format_minor_amount(
             attempt.provider_amount_minor,
             attempt.provider_amount_exponent,
@@ -2556,8 +2627,28 @@ def payments(request):
         else "No payments found",
         empty_text="No payment attempt matches this view.",
         filter_choices=tuple(PaymentAttempt.Status.choices),
+        extra_filters=_finance_filters(request),
         search_placeholder="Search tracking number, payer or reference",
     )
+
+
+def _finance_related(request, *, order=None, deal=None, person=None):
+    """Link only to console pages this operator can open."""
+    links = []
+    if order is not None:
+        deal = order.deal if order.deal_id else None
+        parcel = order.delivery_request if order.delivery_request_id else (
+            deal.delivery_request if deal else None
+        )
+    else:
+        parcel = deal.delivery_request if deal else None
+    if deal and has_admin_permission(request.user, "view_deals"):
+        links.append(("Delivery", reverse("admin_console:deal-detail", args=(deal.pk,))))
+    if parcel and has_admin_permission(request.user, "view_requests"):
+        links.append(("Parcel", reverse("admin_console:request-detail", args=(parcel.pk,))))
+    if person and (url := _person_link(request, person)):
+        links.append(("Person profile", url))
+    return links
 
 
 @capability_required("view_payment_attempts", "view_payment_orders")
@@ -2574,6 +2665,7 @@ def payment_detail(request, pk: int):
     is_actionable = payment_attention_queryset(
         PaymentAttempt.objects.filter(pk=attempt.pk)
     ).exists()
+    held = PaymentAttempt.objects.filter(HELD_PAYMENT, pk=attempt.pk).exists()
     if attempt.operational_resolution:
         payment_state = attempt.get_operational_resolution_display()
         payment_state_code = attempt.operational_resolution
@@ -2584,30 +2676,48 @@ def payment_detail(request, pk: int):
         payment_state = attempt.get_status_display()
         payment_state_code = attempt.status
     actions = []
-    if has_admin_permission(request.user, "reconcile_finance"):
+    if _finance_can_act(request, attempt.provider_mode) and has_admin_permission(
+        request.user, "reconcile_finance"
+    ):
         if attempt.status != PaymentAttempt.Status.SUCCEEDED or attempt.is_unapplied:
             actions.append(
                 {
                     "label": "Retry reconciliation",
-                    "url": reverse(
-                        "admin_console:payment-reconcile", args=(attempt.pk,)
+                    "url": admin_url(
+                        request,
+                        "admin_console:payment-reconcile",
+                        route_kwargs={"pk": attempt.pk},
+                        preserve_query=FINANCE_QUEUE_QUERY,
                     ),
                 }
             )
         if is_actionable:
-            held = PaymentAttempt.objects.filter(HELD_PAYMENT, pk=attempt.pk).exists()
             actions.append(
                 {
                     "label": "Close held payment" if held else "Resolve attention item",
-                    "url": reverse("admin_console:payment-resolve", args=(attempt.pk,)),
+                    "url": admin_url(
+                        request,
+                        "admin_console:payment-resolve",
+                        route_kwargs={"pk": attempt.pk},
+                        preserve_query=FINANCE_QUEUE_QUERY,
+                    ),
                     "variant": "quiet",
                 }
             )
-    if has_admin_permission(request.user, "issue_refunds") and refund_offered(attempt):
+    if (
+        _finance_can_act(request, attempt.provider_mode)
+        and has_admin_permission(request.user, "issue_refunds")
+        and refund_offered(attempt)
+    ):
         actions.append(
             {
                 "label": "Request refund",
-                "url": reverse("admin_console:refund-new", args=(attempt.pk,)),
+                "url": admin_url(
+                    request,
+                    "admin_console:refund-new",
+                    route_kwargs={"attempt_id": attempt.pk},
+                    preserve_query=FINANCE_QUEUE_QUERY,
+                ),
                 "variant": "quiet",
             }
         )
@@ -2624,30 +2734,41 @@ def payment_detail(request, pk: int):
             ),
             "state": payment_state,
             "state_tone": tone_for(payment_state_code),
+            "related_links": _finance_related(
+                request, order=attempt.order, person=attempt.payer
+            ),
+            "next_step": (
+                "Check the provider for a debit before closing this held payment."
+                if held and is_actionable else
+                "Check the linked refunds and provider state before resolving the unapplied capture."
+                if attempt.is_unapplied and is_actionable else
+                "This payment has no outstanding finance decision."
+                if not is_actionable else "Review the provider state."
+            ),
+            "refund_links": [
+                (
+                    f"Refund {refund.pk} · {refund.get_status_display()} · "
+                    f"{format_minor_amount(refund.provider_amount_minor, attempt.provider_amount_exponent, attempt.payment_currency)}",
+                    admin_url(request, "admin_console:refund-detail",
+                              route_kwargs={"pk": refund.pk}, preserve_query=FINANCE_QUEUE_QUERY),
+                )
+                for refund in attempt.refunds.filter(provider_mode=attempt.provider_mode).order_by("-created_at")
+            ] if any(has_admin_permission(request.user, cap) for cap in
+                     ("issue_refunds", "settle_manual_refunds")) else [],
             "facts": (
                 ("Provider", attempt.get_provider_display()),
-                ("Order reference", str(attempt.order.public_reference)),
+                ("Provider amount", format_minor_amount(
+                    attempt.provider_amount_minor, attempt.provider_amount_exponent, attempt.payment_currency
+                )),
                 ("Canonical amount", format_eur(attempt.amount_eur_cents)),
-                (
-                    "Provider amount",
-                    format_minor_amount(
-                        attempt.provider_amount_minor,
-                        attempt.provider_amount_exponent,
-                        attempt.payment_currency,
-                    ),
-                ),
-                ("Failure category", attempt.failure_code or "None"),
-                (
-                    "Provider reference",
-                    attempt.provider_payment_id
-                    or attempt.provider_session_id
-                    or "Not assigned",
-                ),
+                ("Payer", (attempt.payer.full_name or attempt.payer.email)
+                 if attempt.payer_id else f"Guest payer · {attempt.guest_email or 'Email unavailable'}"),
+                ("Order", f"{attempt.order.get_purpose_display()} · {attempt.order.get_status_display()}"),
+                ("Capture state", attempt.get_status_display()),
+                ("Order reference", str(attempt.order.public_reference)),
+                ("Attention reason", attempt.failure_code or ("Held payment" if held else "Unapplied capture"))
+                if is_actionable else ("Attention state", "Historical / clear"),
                 ("Unapplied capture", "Yes" if attempt.is_unapplied else "No"),
-                (
-                    "Attention state",
-                    "Needs finance review" if is_actionable else "Historical / clear",
-                ),
                 (
                     "Resolution reason",
                     attempt.operational_resolution_reason or "Not resolved",
@@ -2663,8 +2784,17 @@ def payment_detail(request, pk: int):
                     attempt.operational_resolved_at or "Not resolved",
                 ),
             ),
+            "technical_facts": (
+                ("Failure category", attempt.failure_code or "None"),
+                ("Provider reference", attempt.provider_payment_id
+                 or attempt.provider_session_id or "Not assigned"),
+            ),
             "actions": actions,
-            "back_url": reverse("admin_console:payments"),
+            "back_url": admin_url(
+                request, "admin_console:payments", preserve_query=FINANCE_QUEUE_QUERY
+            ),
+            "environment": attempt.provider_mode,
+            "read_only": not _finance_can_act(request, attempt.provider_mode),
         },
     )
 
@@ -2672,6 +2802,7 @@ def payment_detail(request, pk: int):
 @capability_required("reconcile_finance")
 def payment_reconcile(request, pk: int):
     attempt = get_object_or_404(PaymentAttempt.objects.select_related("order"), pk=pk)
+    _require_finance_mode(request, attempt.provider_mode)
     form = PaymentReconcileForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         try:
@@ -2688,7 +2819,12 @@ def payment_reconcile(request, pk: int):
                 request,
                 "Reconciliation was queued through the existing idempotent handler.",
             )
-            return redirect("admin_console:payment-detail", pk=attempt.pk)
+            return admin_redirect(
+                request,
+                "admin_console:payment-detail",
+                route_kwargs={"pk": attempt.pk},
+                preserve_query=FINANCE_QUEUE_QUERY,
+            )
         except Exception as exc:
             _operation_error(request, "Payment reconciliation", exc)
     return _render(
@@ -2702,7 +2838,12 @@ def payment_reconcile(request, pk: int):
             ),
             "form": form,
             "submit_label": "Queue reconciliation",
-            "back_url": reverse("admin_console:payment-detail", args=(attempt.pk,)),
+            "back_url": admin_url(
+                request,
+                "admin_console:payment-detail",
+                route_kwargs={"pk": attempt.pk},
+                preserve_query=FINANCE_QUEUE_QUERY,
+            ),
         },
     )
 
@@ -2710,6 +2851,7 @@ def payment_reconcile(request, pk: int):
 @capability_required("reconcile_finance")
 def payment_resolve(request, pk: int):
     attempt = get_object_or_404(PaymentAttempt, pk=pk)
+    _require_finance_mode(request, attempt.provider_mode)
     held = PaymentAttempt.objects.filter(HELD_PAYMENT, pk=attempt.pk).exists()
     if held:
         form = PaymentDispositionForm(
@@ -2718,7 +2860,9 @@ def payment_resolve(request, pk: int):
             returned_only=attempt.failure_code == PAID_AFTER_DISPOSITION,
         )
         unit = "EUR cents" if attempt.payment_currency == "EUR" else "DZD"
-        form.fields["returned_amount_minor"].label = f"Amount returned in {unit} (if returned)"
+        form.fields[
+            "returned_amount_minor"
+        ].label = f"Amount returned in {unit} (if returned)"
     else:
         form = PaymentAttentionResolutionForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
@@ -2745,11 +2889,15 @@ def payment_resolve(request, pk: int):
                     failure_code=form.cleaned_data.get("failure_code", ""),
                     provider_reference=form.cleaned_data.get("provider_reference", ""),
                     return_reference=form.cleaned_data.get("return_reference", ""),
-                    returned_amount_minor=form.cleaned_data.get("returned_amount_minor"),
+                    returned_amount_minor=form.cleaned_data.get(
+                        "returned_amount_minor"
+                    ),
                 )
                 record_admin_action(
                     actor=request.user,
-                    action="payment.hold_closed" if held else "payment.attention_resolved",
+                    action="payment.hold_closed"
+                    if held
+                    else "payment.attention_resolved",
                     target=resolved,
                     before=before,
                     after={
@@ -2766,7 +2914,12 @@ def payment_resolve(request, pk: int):
                 if held
                 else "The attention item was archived; financial history was retained.",
             )
-            return redirect("admin_console:payment-detail", pk=attempt.pk)
+            return admin_redirect(
+                request,
+                "admin_console:payment-detail",
+                route_kwargs={"pk": attempt.pk},
+                preserve_query=FINANCE_QUEUE_QUERY,
+            )
         except Exception as exc:
             _operation_error(request, "Payment attention resolution", exc)
     return _render(
@@ -2785,7 +2938,12 @@ def payment_resolve(request, pk: int):
             "form": form,
             "submit_label": "Record outcome" if held else "Archive attention item",
             "danger": True,
-            "back_url": reverse("admin_console:payment-detail", args=(attempt.pk,)),
+            "back_url": admin_url(
+                request,
+                "admin_console:payment-detail",
+                route_kwargs={"pk": attempt.pk},
+                preserve_query=FINANCE_QUEUE_QUERY,
+            ),
         },
     )
 
@@ -2803,6 +2961,7 @@ def refund_request(request, attempt_id: int):
         PaymentAttempt.objects.select_related("order__owner", "order__deal"),
         pk=attempt_id,
     )
+    _require_finance_mode(request, attempt.provider_mode)
     form = RefundRequestForm(
         request.POST or None,
         initial={"amount_eur": decimal_eur(attempt.amount_eur_cents)},
@@ -2817,7 +2976,12 @@ def refund_request(request, attempt_id: int):
                 idempotency_key=form.cleaned_data["request_id"],
             )
             messages.success(request, "The refund request is recorded and audited.")
-            return redirect("admin_console:refund-detail", pk=refund.pk)
+            return admin_redirect(
+                request,
+                "admin_console:refund-detail",
+                route_kwargs={"pk": refund.pk},
+                preserve_query=FINANCE_QUEUE_QUERY,
+            )
         except Exception as exc:
             _operation_error(request, "Refund request", exc)
     return _render(
@@ -2832,7 +2996,9 @@ def refund_request(request, attempt_id: int):
             "form": form,
             "submit_label": "Request refund",
             "danger": True,
-            "back_url": reverse("admin_console:payments"),
+            "back_url": admin_url(
+                request, "admin_console:payments", preserve_query=FINANCE_QUEUE_QUERY
+            ),
         },
     )
 
@@ -2845,6 +3011,7 @@ def refunds(request):
         "order__deal__delivery_request",
         "attempt",
     ).order_by("-created_at")
+    queryset = _finance_scope(queryset, request)
     queryset = _filter_choice(queryset, request)
     queryset = _search(queryset, request, (), tracking_paths=tracking_search.REFUND)
     if request.GET.get("manual") == "1":
@@ -2866,7 +3033,12 @@ def refunds(request):
                     ref_cell(
                         refund.order.tracking_number,
                         str(refund.order.public_reference),
-                        href=reverse("admin_console:refund-detail", args=(refund.pk,)),
+                        href=admin_url(
+                            request,
+                            "admin_console:refund-detail",
+                            route_kwargs={"pk": refund.pk},
+                            preserve_query=FINANCE_QUEUE_QUERY,
+                        ),
                         opens_row=True,
                     ),
                     text_cell(refund.get_reason_display()),
@@ -2904,6 +3076,7 @@ def refunds(request):
         else "No refunds found",
         empty_text="No money is waiting to go back to a Sender.",
         filter_choices=tuple(PaymentRefund.Status.choices),
+        extra_filters=_finance_filters(request),
         search_placeholder="Search tracking number",
     )
 
@@ -2925,6 +3098,7 @@ def refund_detail(request, pk: int):
     unit = "EUR cents" if refund.attempt.payment_currency == "EUR" else "DZD"
     form.fields["settled_amount_minor"].label = f"Amount sent in {unit}"
     if request.method == "POST":
+        _require_finance_mode(request, refund.provider_mode)
         if not has_admin_permission(request.user, "settle_manual_refunds"):
             raise PermissionDenied("Manual refund settlement permission is required.")
         if form.is_valid():
@@ -2941,11 +3115,19 @@ def refund_detail(request, pk: int):
                         actor=request.user,
                         action="refund.manually_settled",
                         target=updated,
-                        after={"status": updated.status, "settled_amount_minor": updated.provider_amount_minor},
+                        after={
+                            "status": updated.status,
+                            "settled_amount_minor": updated.provider_amount_minor,
+                        },
                         reference=updated.settlement_reference,
                     )
                 messages.success(request, "The manual refund evidence was recorded.")
-                return redirect("admin_console:refund-detail", pk=refund.pk)
+                return admin_redirect(
+                    request,
+                    "admin_console:refund-detail",
+                    route_kwargs={"pk": refund.pk},
+                    preserve_query=FINANCE_QUEUE_QUERY,
+                )
             except Exception as exc:
                 _operation_error(request, "Manual refund settlement", exc)
     return _render(
@@ -2955,15 +3137,31 @@ def refund_detail(request, pk: int):
             "title": f"Refund {refund.pk}",
             "kind": "refund",
             "record": refund,
+            "related_links": _finance_related(request, order=refund.order, person=refund.attempt.payer),
+            "payment_url": admin_url(
+                request, "admin_console:payment-detail",
+                route_kwargs={"pk": refund.attempt_id}, preserve_query=FINANCE_QUEUE_QUERY,
+            ) if refund.attempt.provider_mode == refund.provider_mode and any(has_admin_permission(request.user, cap) for cap in
+                     ("view_payment_attempts", "view_payment_orders")) else "",
+            "payer_label": (refund.attempt.payer.full_name or refund.attempt.payer.email)
+            if refund.attempt.payer_id else f"Guest payer · {refund.attempt.guest_email or 'Email unavailable'}",
+            "may_view_settlement": has_admin_permission(request.user, "settle_manual_refunds"),
             "refund_amount": format_minor_amount(
-                refund.provider_amount_minor, refund.attempt.provider_amount_exponent,
+                refund.provider_amount_minor,
+                refund.attempt.provider_amount_exponent,
                 refund.attempt.payment_currency,
             ),
             "tracking_number": refund.order.tracking_number,
             "form": form,
+            "back_url": admin_url(
+                request, "admin_console:refunds", preserve_query=FINANCE_QUEUE_QUERY
+            ),
+            "read_only": not _finance_can_act(request, refund.provider_mode),
             "may_act": has_admin_permission(request.user, "settle_manual_refunds")
+            and _finance_can_act(request, refund.provider_mode)
             and refund.requires_manual_action
-            and refund.status in (PaymentRefund.Status.PENDING, PaymentRefund.Status.PROCESSING),
+            and refund.status
+            in (PaymentRefund.Status.PENDING, PaymentRefund.Status.PROCESSING),
         },
     )
 
@@ -3038,6 +3236,7 @@ def payouts(request):
         )
         .order_by("-created_at")
     )
+    queryset = _finance_scope(queryset, request)
     if request.GET.get("attention") == "1":
         queryset = queryset.filter(
             Q(status=Payout.Status.FAILED)
@@ -3045,7 +3244,7 @@ def payouts(request):
         )
     elif request.GET.get("unresolved") == "1":
         queryset = queryset.filter(
-            pk__in=worklist.rows("unresolved_payouts", request.user).values("pk")
+            pk__in=worklist.unresolved_payouts().values("pk")
         )
     else:
         queryset = _filter_choice(queryset, request)
@@ -3060,7 +3259,8 @@ def payouts(request):
         # EUR payout, and the operator's next move there is a different one.
         rail = (
             f"Manual {payout.payout_currency} transfer"
-            if payout.method == Payout.Method.MANUAL and payout.payout_currency in ("DZD", "EUR")
+            if payout.method == Payout.Method.MANUAL
+            and payout.payout_currency in ("DZD", "EUR")
             else payout.get_method_display()
         )
         settlement = (
@@ -3077,7 +3277,12 @@ def payouts(request):
                     ref_cell(
                         tracking.for_deal(payout.deal),
                         str(payout.public_reference)[:8],
-                        href=reverse("admin_console:payout-detail", args=(payout.pk,)),
+                        href=admin_url(
+                            request,
+                            "admin_console:payout-detail",
+                            route_kwargs={"pk": payout.pk},
+                            preserve_query=FINANCE_QUEUE_QUERY,
+                        ),
                         opens_row=True,
                     ),
                     text_cell(
@@ -3116,6 +3321,7 @@ def payouts(request):
         else "No payouts found",
         empty_text="No Traveler settlement is waiting.",
         filter_choices=tuple(Payout.Status.choices),
+        extra_filters=_finance_filters(request),
         search_placeholder="Search tracking number",
     )
 
@@ -3250,6 +3456,9 @@ def payout_detail(request, pk: int):
     payout = get_object_or_404(
         Payout.objects.select_related("traveler", "deal__delivery_request"), pk=pk
     )
+    can_act = _finance_can_act(request, payout.provider_mode)
+    if request.method == "POST":
+        _require_finance_mode(request, payout.provider_mode)
     if payout.snapshot_version and payout.method == "manual":
         from .console_manual_payout import manual_detail
 
@@ -3305,10 +3514,24 @@ def payout_detail(request, pk: int):
             "title": f"Payout {payout.pk}",
             "kind": "payout",
             "record": payout,
+            "related_links": _finance_related(request, deal=payout.deal, person=payout.traveler),
+            "payout_provider_amount": format_minor_amount(
+                payout.payout_amount_minor, payout.payout_amount_exponent, payout.payout_currency
+            ) if payout.payout_amount_minor is not None and payout.payout_amount_exponent is not None else "",
             "tracking_number": tracking.for_deal(payout.deal),
             "form": form,
             "stripe": stripe_panel,
-            "destination": destination_review(request.user, payout) if stripe_panel else None,
+            "destination": destination_review(request.user, payout)
+            if stripe_panel and can_act
+            else None,
+            "environment": payout.provider_mode,
+            "read_only": not can_act,
+            "back_url": admin_url(
+                request, "admin_console:payouts", preserve_query=FINANCE_QUEUE_QUERY
+            ),
+            "history": payout.events.order_by("-sequence")[:30]
+            if not stripe_panel
+            else (),
             # The legacy manual-evidence form. On the Stripe rail there is no
             # "Mark paid": the provider says paid or nobody does. On the DZD
             # rail there is none either — reaching `paid` there requires a
@@ -3316,19 +3539,24 @@ def payout_detail(request, pk: int):
             # settlement attestation — so a DZD payout must never fall back to
             # this one-click form, even if it somehow arrives here without a
             # snapshot version.
-            "may_act": has_admin_permission(request.user, "settle_payouts")
+            "may_act": can_act
+            and has_admin_permission(request.user, "settle_payouts")
             and payout.status == Payout.Status.ELIGIBLE
             and payout.method == Payout.Method.MANUAL
             and payout.payout_currency not in ("DZD", "EUR"),
-            "may_refresh": bool(stripe_panel)
+            "may_refresh": can_act
+            and bool(stripe_panel)
             and has_admin_permission(request.user, "reconcile_finance"),
-            "may_retry_bank": has_admin_permission(request.user, "retry_payouts")
+            "may_retry_bank": can_act
+            and has_admin_permission(request.user, "retry_payouts")
             and request.user.pk not in (payout.traveler_id, payout.deal.sender_id)
             and bank_retry_offered(payout, stripe_panel),
-            "may_flag": bool(stripe_panel)
+            "may_flag": can_act
+            and bool(stripe_panel)
             and has_admin_permission(request.user, "manage_payout_holds"),
             # Read only where holds are listed: it costs a query.
-            "releasable_holds": stripe_panel
+            "releasable_holds": can_act
+            and stripe_panel
             and stripe_panel["holds"]
             and releasable_hold_ids(request.user, payout),
         },
@@ -3422,6 +3650,7 @@ def payout_accounts(request):
         .annotate(open_holds=Count("holds", filter=Q(holds__cleared_at__isnull=True)))
         .order_by("-created_at")
     )
+    queryset = _finance_scope(queryset, request)
     if request.GET.get("attention") == "1":
         queryset = queryset.exclude(status="ready")
     else:
@@ -3485,6 +3714,7 @@ def payout_accounts(request):
         page_obj=page_obj,
         empty_title="No Stripe payout accounts",
         empty_text="No Traveler has started Stripe payout setup yet.",
+        extra_filters=_finance_filters(request),
         filter_choices=(
             ("setup_required", "Setup required"),
             ("pending_review", "Pending review"),
@@ -3503,19 +3733,28 @@ def ledger(request):
             queryset=LedgerEntry.objects.select_related("user", "deal").order_by("id"),
         )
     ).order_by("-created_at")
+    queryset = _finance_scope(queryset, request)
     page_obj = _page(request, queryset)
     rows = []
     for item in page_obj.object_list:
         entries = list(item.entries.all())
+        balanced = (
+            bool(entries) and sum(entry.amount_eur_cents for entry in entries) == 0
+        )
         amount = (
-            sum(abs(entry.amount_eur_cents) for entry in entries) // 2 if entries else 0
+            sum(abs(entry.amount_eur_cents) for entry in entries) // 2
+            if balanced
+            else None
         )
         rows.append(
             {
                 "cells": (
                     text_cell(item.get_kind_display(), item.key, kind="strong"),
                     money_cell(amount, emphasis=True),
-                    text_cell(f"{len(entries)} balanced entries"),
+                    text_cell(
+                        f"{len(entries)} entries",
+                        "Balances" if balanced else "Balance not established",
+                    ),
                     text_cell(
                         f"Reverses {item.reverses_id}"
                         if item.reverses_id
@@ -3535,6 +3774,7 @@ def ledger(request):
         page_obj=page_obj,
         empty_title="No ledger transactions",
         empty_text="No financial facts have been posted yet.",
+        extra_filters=_finance_filters(request),
     )
 
 

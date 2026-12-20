@@ -23,16 +23,18 @@ skips any of them.
   <script src="{% static 'shiptrip/payout.js' %}" defer></script>
 {% endblock %}
 
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a> &rsaquo; {% if queue %}<a href="{{ queue.url }}">Manual DZD &middot; {{ queue.label }}</a>{% else %}<a href="{% url 'admin_console:payouts' %}">Payouts</a>{% endif %} &rsaquo; {{ title }}</div>{% endblock %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Overview</a> &rsaquo; {% if queue %}<a href="{{ queue.url }}">{% if not queue.is_register %}Manual DZD &middot; {% endif %}{{ queue.label }}</a>{% else %}<a href="{% url 'admin_console:payouts' %}">Payouts</a>{% endif %} &rsaquo; {{ title }}</div>{% endblock %}
 
 {% block content %}
 <main class="st-console st-narrow st-manual">
   <header class="st-page-head">
     <div>
-      <p class="st-eyebrow">Manual {{ manual.amounts.currency }} transfer &middot; money going to a Traveler</p>
-      <h1>{% if manual.amounts.is_eur %}{{ manual.amounts.eur_text }}{% else %}{{ manual.amounts.eur_cents|eur }}{% endif %}</h1>
+      <p class="st-eyebrow">Manual {{ manual.amounts.currency }} payout</p>
+      <h1>{{ manual.amounts.send_text }}</h1>
       <p><strong>{{ payment_environment|upper }}</strong> financial record. Confirm this environment before any action.</p>
-      <p>Reward for parcel {{ manual.tracking_number }}, owed to {% if may_open_people %}<a href="{% url 'admin_console:user-detail' manual.traveler.id %}?from=payouts">{{ manual.traveler.name }}</a>{% else %}{{ manual.traveler.name }}{% endif %} &middot; {{ manual.traveler.email }}</p>
+      {% if read_only %}<p>This financial environment is read-only in the console.</p>{% endif %}
+      <p>Traveler: {% if traveler_url %}<a href="{{ traveler_url }}">{{ manual.traveler.name }}</a>{% else %}{{ manual.traveler.name }}{% endif %} &middot; {{ manual.traveler.email }}</p>
+      <p>Parcel {{ manual.tracking_number }}{% if delivery_url %} &middot; <a href="{{ delivery_url }}">View delivery</a>{% endif %}</p>
     </div>
     <div class="st-page-aside">
       <span class="st-chip st-{{ manual.state.tone }}">{{ manual.state.label }}</span>
@@ -55,14 +57,37 @@ skips any of them.
 
   <p class="st-state-meaning">{{ manual.state.meaning }}</p>
 
-  {% for step in manual.steps %}{% if step.state == "current" %}
   <div class="st-next-step">
-    <p class="st-eyebrow">Your next step</p>
-    <h2>{{ step.title }}</h2>
-    <p>{{ step.detail }}</p>
-    <a href="#st-transfer-head">Go to it</a>
+    <p class="st-eyebrow">Current step</p>
+    {% if manual.payout.status == "paid" %}
+    <h2>Settlement recorded</h2>
+    <p>The ledger obligation has been discharged. See the history for the recorded events.</p>
+    <a href="#st-timeline-head">View history</a>
+    {% elif manual.may.review %}
+    <h2>Review the destination</h2>
+    <p>Check the Traveler's evidence before approving the profile.</p>
+    <a href="#st-proof-head">Go to evidence</a>
+    {% elif manual.may.prepare %}
+    <h2>Claim and prepare the transfer</h2>
+    <p>Preparing reserves the source funds. Nothing is sent.</p>
+    <a href="#st-transfer-head">Go to execution</a>
+    {% elif manual.may.begin %}
+    <h2>Start the transfer</h2>
+    <p>Starting commits the instruction. The bank transfer is performed outside Wassla.</p>
+    <a href="#st-transfer-head">Go to execution</a>
+    {% elif manual.may.receipt and manual.payout.status == "processing" %}
+    <h2>Record the bank transfer</h2>
+    <p>After sending from your bank, attach the receipt and attest the exact amount sent.</p>
+    <a href="#st-transfer-head">Go to execution</a>
+    {% elif manual.may.settle %}
+    <h2>Record settlement when confirmed</h2>
+    <p>Settlement requires evidence that the transfer completed.</p>
+    <a href="#st-transfer-head">Go to execution</a>
+    {% else %}
+    <h2>No transfer action available to you</h2>
+    <p>Check the payout state, blockers and history before taking action.</p>
+    {% endif %}
   </div>
-  {% endif %}{% endfor %}
 
   {% if not manual.execution_enabled %}
   <div class="st-alert st-alert-info" role="status">
@@ -74,7 +99,7 @@ skips any of them.
   {% comment %}Blockers first and unmissable. Every action below is already
   absent or disabled when one of these is present; this says why, so nobody
   spends five minutes looking for a button that is correctly not there.{% endcomment %}
-  {% if manual.blockers %}
+  {% if manual.blockers and manual.payout.status != "paid" %}
   <section class="st-card st-blockers" aria-labelledby="st-blockers-head">
     <p class="st-eyebrow">Stopped</p>
     <h2 id="st-blockers-head">What is holding this payout</h2>
@@ -87,7 +112,7 @@ skips any of them.
       </li>
       {% endfor %}
     </ul>
-    <p class="st-muted">Until every one of these clears, the transfer controls stay unavailable. The server refuses them independently.</p>
+    <p class="st-muted">Resolve the blockers before progressing the transfer.</p>
   </section>
   {% endif %}
 
@@ -100,16 +125,16 @@ skips any of them.
   ======================================================================{% endcomment %}
   <section class="st-card" aria-labelledby="st-amount-head">
     <p class="st-eyebrow">Amount</p>
-    <h2 id="st-amount-head">Send exactly this amount</h2>
+    <h2 id="st-amount-head">Payout amount</h2>
     <div class="st-send">
       <div class="st-send-lead">
-        <span>Send</span>
+        <span>Destination amount</span>
         <strong id="st-dzd-amount" data-copy-exact="{% if manual.amounts.is_eur %}{{ manual.amounts.send_copy }}{% else %}{{ manual.amounts.dzd_minor }}{% endif %}">{{ manual.amounts.send_text }}</strong>
-        <button type="button" class="st-copy" data-copy="st-dzd-amount" data-copy-label="amount to send" aria-label="Copy amount to send">Copy amount</button>
+        {% if manual.may.begin or manual.may.receipt %}<button type="button" class="st-copy" data-copy="st-dzd-amount" data-copy-label="destination amount" aria-label="Copy destination amount">Copy amount</button>{% endif %}
       </div>
       <dl class="st-send-basis">
         <div>
-          <dt>Traveler earnings <span>canonical</span></dt>
+          <dt>Ledger obligation (EUR)</dt>
           <dd>{{ manual.amounts.eur_cents|eur }}</dd>
         </div>
         {% if manual.amounts.is_eur %}
@@ -134,9 +159,14 @@ skips any of them.
       </dl>
     </div>
     {% if manual.amounts.is_eur %}
-    <p class="st-muted">{{ manual.amounts.instruction }} Copying gives you <code>{{ manual.amounts.send_copy }}</code>, the exact euro amount to transfer with no currency conversion. It cannot be edited, here or anywhere else in the console.</p>
+    <p class="st-muted">The destination amount is in EUR with no conversion.</p>
+    {% if not manual.blockers %}
+      {% if manual.may.prepare or manual.may.begin or manual.may.receipt and manual.payout.status == "processing" %}
+      <p class="st-muted">{{ manual.amounts.instruction }}</p>
+      {% endif %}
+    {% endif %}
     {% else %}
-    <p class="st-muted">Copying the amount gives you <code>{{ manual.amounts.dzd_minor }}</code> &mdash; the same figure without the thousands separator, so it pastes into a bank field unchanged. The euro amount is what Wassla owes and what the ledger settles. The dinar amount is the exact figure to transfer, fixed by the rate captured when this Deal was funded. Neither can be edited, here or anywhere else in the console.</p>
+    <p class="st-muted">The ledger obligation is in EUR. The DZD destination amount uses the exchange rate frozen at funding.</p>
     {% endif %}
   </section>
 
@@ -180,7 +210,7 @@ skips any of them.
     an account this payout was never authorised against.{% endcomment %}
     <div class="st-alert st-alert-info" role="status">
       <strong>The Traveler has since changed their payout details.</strong>
-      <span>Version&nbsp;#{{ manual.destination.newer_version.sequence }} was submitted{% if manual.destination.newer_version.submitted_at %} on {{ manual.destination.newer_version.submitted_at|date:"d M Y" }}{% endif %} and applies to future payouts only. Send this one to version&nbsp;#{{ manual.destination.version_sequence }} above.</span>
+      <span>Version&nbsp;#{{ manual.destination.newer_version.sequence }} was submitted{% if manual.destination.newer_version.submitted_at %} on {{ manual.destination.newer_version.submitted_at|date:"d M Y" }}{% endif %} and applies to future payouts only. This payout remains bound to version&nbsp;#{{ manual.destination.version_sequence }}.</span>
     </div>
     {% endif %}
 
@@ -294,6 +324,7 @@ skips any of them.
          target="_blank" rel="noreferrer"
          href="{% url 'admin_console:payout-evidence' manual.payout.pk manual.proof.reference %}">View proof</a>
       {% endif %}
+      <span class="st-muted">{% if manual.proof.mime == "application/pdf" %}PDF document{% else %}Image{% endif %}</span>
       <span class="st-spacer"></span>
       <span class="st-muted">Uploaded {{ manual.proof.uploaded_at|date:"d M Y, H:i"|default:"—" }}</span>
     </div>
@@ -325,7 +356,7 @@ skips any of them.
   <section class="st-card" aria-labelledby="st-transfer-head">
     <p class="st-eyebrow">Manual {{ manual.amounts.currency }} transfer</p>
     <div class="st-card-head">
-      <div><h2 id="st-transfer-head">What you have to do</h2></div>
+      <div><h2 id="st-transfer-head">Transfer execution</h2></div>
       {% if manual.claim.claimed %}
         <span class="st-chip st-{% if manual.claim.mine %}ok{% else %}attn{% endif %}">{% if manual.claim.mine %}You are processing this{% else %}Being processed by {{ manual.claim.operator }}{% endif %}</span>
       {% elif manual.state.code == "eligible" %}
@@ -333,20 +364,7 @@ skips any of them.
       {% endif %}
     </div>
 
-    <ol class="st-steps">
-      {% for step in manual.steps %}
-      <li class="is-{{ step.state }}">
-        <span class="st-step-mark" aria-hidden="true">{{ forloop.counter }}</span>
-        <div>
-          <strong>{{ step.title }}</strong>
-          <span>{{ step.detail }}</span>
-        </div>
-        <span class="st-step-state">{% if step.state == "done" %}Done{% elif step.state == "current" %}Now{% elif step.state == "next" %}Next{% else %}Later{% endif %}</span>
-      </li>
-      {% endfor %}
-    </ol>
-
-    <p class="st-muted"><strong>Wassla does not perform this transfer.</strong> A Finance operator sends {% if manual.amounts.is_eur %}the euros by international bank transfer{% else %}the dinars{% endif %} from a bank, outside this system, and records here what they did.</p>
+    <p class="st-muted"><strong>Wassla does not perform this transfer.</strong> A Finance operator performs the bank transfer outside this system and records the evidence here.</p>
 
     {% if manual.claim.claimed and not manual.claim.mine %}
     <div class="st-readonly-note"><span><strong>{{ manual.claim.operator }} claimed instruction&nbsp;#{{ manual.claim.instruction }}{% if manual.claim.committed_at %} and has already committed to sending it{% endif %}.</strong> Only the claiming operator can record the transfer. Do not send a second transfer.</span></div>
@@ -533,7 +551,7 @@ skips any of them.
   receipt" link is used, so no document is fetched by simply loading the page.
   `showModal` gives the focus trap and the Escape key for free.{% endcomment %}
   {% if queue %}
-  <p class="st-queue-return"><a href="{{ queue.url }}">&larr; Back to Manual DZD &middot; {{ queue.label }}</a>
+  <p class="st-queue-return"><a href="{{ queue.url }}">&larr; Back to {% if not queue.is_register %}Manual DZD &middot; {% endif %}{{ queue.label }}</a>
     <span>Each payout is claimed, reviewed and attested on its own. There is no bulk send and no "next payout" shortcut.</span></p>
   {% endif %}
 
