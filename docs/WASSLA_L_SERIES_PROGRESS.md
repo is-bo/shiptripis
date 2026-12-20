@@ -137,8 +137,8 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | Review A8 | Merge the mobile design system with Bold Text intact | Claude | | merged | `ui/wassla-design-system` | #190 | `df1dcd88` | `docs/PHASE_FINAL_TYPOGRAPHY_WEIGHTS.md` |
 | Review A9 | Release payout holds from the Stripe payout page and keep stuck payouts visible | Claude | | merged | `codex/review-followups` | #199 | `ebe8a137` | `docs/PHASE_REVIEW_A9_HOLDS_AND_NO_SHOW_NOTE.md` |
 
-**Before the console redesign (18–19 December 2026).** These changes merged into
-`codex/wassla-next`. See the [release handoff](handoff/PRE_REDESIGN_2026-12-19.md) for
+**Before the console redesign (18–20 December 2026).** These changes merged into
+`codex/wassla-next`. See the [release handoff](handoff/FINAL_PRE_REDESIGN_2026-12-20.md) for
 pending approvals, migrations and app compatibility.
 
 | Package | What | Model | Effort | Status | Branch | Pull request | Merge commit | Phase doc |
@@ -155,6 +155,12 @@ pending approvals, migrations and app compatibility.
 | Catalogue console | Manage categories, destinations, proof, approval and weight rules | Astra + DeepSeek Flash | max | merged | `codex/catalogue-console` | #235 | `2a9417c1` | [Staff editor](PHASE_PARCEL_CATALOGUE_CONSOLE.md) |
 | Product descriptions | Add optional private descriptions without changing quantity or line totals | Astra + DeepSeek Flash | max | merged | `codex/product-descriptions` | #237 | `bbb0f157` | [Descriptions](handoff/PRODUCT_DESCRIPTIONS.md) |
 | Trip product preferences | Set category defaults and per-type exceptions on trips, checked at matching and final acceptance | Astra + DeepSeek Flash | max | merged | `codex/trip-product-preferences` | #238 | `8bf85674` | [Trip preferences](handoff/TRIP_PRODUCT_PREFERENCES.md) |
+| Localized places | Refresh place names on active screens when the app language changes | Astra + DeepSeek Flash | max | merged | `codex/localized-place-labels` | #240 | `e806da76` | [Place refresh](handoff/LOCALIZED_PLACE_REFRESH.md) |
+| Staff recovery | Recover staff passwords through the private console while retaining two-step sign-in | Astra + DeepSeek Flash | max | merged | `codex/staff-recovery` | #241 | `b549c06e` | [Staff recovery](handoff/STAFF_RECOVERY.md) |
+| EUR bank PDF | Accept PDF bank evidence for manual euro payouts | Astra + DeepSeek Flash | max | merged | `codex/eur-bank-pdf` | #242 | `b38961b1` | [Bank PDF](handoff/EUR_BANK_PDF.md) |
+| Route alert offers | Offer opt-in route alerts after publishing trips and paid parcels | Astra + DeepSeek Flash | max | merged | `codex/post-alerts` | #243 | `db8b5744` | [Route alerts](handoff/ROUTE_ALERT_OFFERS.md) |
+| Unsent manual payouts | Correct unsent manual payouts and restore the amount owed to the traveler | Astra + DeepSeek Flash | max | merged | `codex/manual-unsent` | #244 | `094b94e0` | [Unsent payouts](handoff/UNSENT_MANUAL_PAYOUTS.md) |
+| Unused server code | Remove five unused backend definitions and stabilize listing privacy fixtures | Astra + DeepSeek Flash | max | merged | `codex/safe-unused-server` | #245 | `65140087` | [Server cleanup](handoff/UNUSED_SERVER_CODE.md) |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
