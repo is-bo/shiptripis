@@ -6,6 +6,7 @@ import json
 from dataclasses import replace
 from datetime import datetime, timedelta
 from datetime import timezone as dt_timezone
+from html import escape
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -690,6 +691,78 @@ def test_immediate_email_uses_nonurgent_wording_and_the_private_console_link():
     assert "These queues have work waiting." in text
     assert "urgent work" not in text.lower()
     assert "https://wassla.example/admin/" in html
+
+
+@pytest.mark.parametrize(
+    ("title", "route", "query"),
+    [
+        ("Paid parcels awaiting approval", "admin_console:requests", "?status=pending_approval"),
+        ("ID checks to review", "admin_console:kyc-queue", "?status=pending"),
+        ("Tickets to review", "admin_console:proof-queue", "?status=pending"),
+        ("Provider configuration warnings", "admin_console:system", "#providers"),
+    ],
+)
+@override_settings(FRONTEND_BASE_URL="https://wassla.example")
+def test_single_staff_alert_opens_the_exact_queue(title, route, query):
+    message = OutboundMessage(
+        kind=OutboundMessage.Kind.STAFF_ALERT,
+        language="ar",
+        context={"immediate": True, "items": [{"title": title, "count": 1}]},
+    )
+    subject, text, html = outbox.render_parts(message)
+    url = f"https://wassla.example{reverse(route)}{query}"
+    assert subject == "Wassla: work needs you now"
+    assert url in text
+    assert f'href="{escape(url, quote=True)}"' in html
+    assert "under Administration" in text
+
+
+@override_settings(FRONTEND_BASE_URL="https://wassla.example")
+def test_multi_queue_staff_alert_links_each_queue_and_overview():
+    message = OutboundMessage(
+        kind=OutboundMessage.Kind.STAFF_ALERT,
+        context={
+            "summary": True,
+            "items": [
+                {"title": "Paid parcels awaiting approval", "count": 2},
+                {"title": "ID checks to review", "count": 1},
+                {"title": "Tickets to review", "count": 3},
+            ],
+        },
+    )
+    _, text, html = outbox.render_parts(message)
+    for route, query in (
+        ("admin_console:requests", "?status=pending_approval"),
+        ("admin_console:kyc-queue", "?status=pending"),
+        ("admin_console:proof-queue", "?status=pending"),
+        ("admin_console:overview", ""),
+    ):
+        url = f"https://wassla.example{reverse(route)}{query}"
+        assert url in text
+        assert f'href="{escape(url, quote=True)}"' in html
+
+
+@pytest.mark.parametrize("base", ["", "http://wassla.example", "https://[invalid"])
+def test_staff_alert_withholds_links_without_https_base(base):
+    message = OutboundMessage(
+        kind=OutboundMessage.Kind.STAFF_ALERT,
+        context={"items": [{"title": "ID checks to review", "count": 1},
+                           {"title": "Tickets to review", "count": 2}]},
+    )
+    with override_settings(FRONTEND_BASE_URL=base):
+        _, text, html = outbox.render_parts(message)
+    assert "ID checks to review" in text
+    assert "/admin/" not in text
+    assert "/admin/" not in html
+
+
+def test_staff_alert_render_rejects_unknown_queue():
+    message = OutboundMessage(
+        kind=OutboundMessage.Kind.STAFF_ALERT,
+        context={"items": [{"title": "<script>unknown</script>", "count": 1}]},
+    )
+    with pytest.raises(outbox.SecretUnavailable):
+        outbox.render_parts(message)
 
 
 # --- direct delivery and fresh checks in the outbox --------------------------------

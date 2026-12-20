@@ -1,7 +1,7 @@
 {% extends "admin/base_site.html" %}
 
 {% block breadcrumbs %}
-<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a> &rsaquo; {{ title }}</div>
+<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Overview</a> &rsaquo; {{ title }}</div>
 {% endblock %}
 
 {% block content %}
@@ -52,21 +52,21 @@
   {% if bulk_action_url %}<form method="post" action="{{ bulk_action_url }}" class="st-table-card" aria-label="{{ title }} results">{% csrf_token %}{% else %}<section class="st-table-card" aria-label="{{ title }} results">{% endif %}
     {% if rows %}
       <div class="st-table-scroll">
-        <table class="st-data-table">
-          <thead>
-            <tr>
+        <table class="st-data-table st-responsive-table" role="table">
+          <thead role="rowgroup">
+            <tr role="row">
               {% if bulk_action_url %}<th scope="col">Select</th>{% endif %}
               {% for column in columns %}<th scope="col"{% if column.numeric %} class="is-numeric"{% endif %}>{{ column.label|default:column }}</th>{% endfor %}
               {% if has_row_links %}<th scope="col" class="st-row-go"><span class="st-visually-hidden">Open</span></th>{% endif %}
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
           {% for row in rows %}
             {% comment %}`data-row-link` marks the surface; the anchor inside keeps the navigation. See `shiptrip/console.js`.{% endcomment %}
-            <tr{% if row.openable %} data-row-link{% endif %}>
-              {% if bulk_action_url %}<td>{% if row.select_id %}<input type="checkbox" name="job_ids" value="{{ row.select_id }}" aria-label="Select job {{ row.select_id }}">{% else %}&mdash;{% endif %}</td>{% endif %}
+            <tr role="row"{% if row.openable %} data-row-link{% endif %}>
+              {% if bulk_action_url %}<td role="cell" data-label="Select">{% if row.select_id %}<input type="checkbox" name="job_ids" value="{{ row.select_id }}" aria-label="Select job {{ row.select_id }}">{% else %}&mdash;{% endif %}</td>{% endif %}
               {% for cell in row.cells %}
-                <td{% if cell.kind == "money" or cell.kind == "money-lead" or cell.kind == "money-pair" %} class="is-numeric"{% endif %}>{% include "admin/console/_cell.html" %}</td>
+                <td role="cell" data-label="{{ cell.label }}"{% if cell.kind == "money" or cell.kind == "money-lead" or cell.kind == "money-pair" %} class="is-numeric"{% endif %}>{% include "admin/console/_cell.html" %}</td>
               {% endfor %}
               {% comment %}Where the row's link lives in a column, this cell is only the mark and is hidden from a reader; where the link IS the mark, the cell holds it and must not be.{% endcomment %}
               {% if has_row_links %}{% if row.open %}<td class="st-row-go"><a href="{{ row.open.href }}" aria-label="{{ row.open.aria_label }}" data-row-primary></a></td>{% else %}<td class="st-row-go" aria-hidden="true"></td>{% endif %}{% endif %}

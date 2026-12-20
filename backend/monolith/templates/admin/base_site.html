@@ -28,9 +28,44 @@
 {% endif %}
 {% endblock %}
 
-{% block nav-global %}
+{% block header %}
+{% if is_console and user.is_authenticated %}
   {% load shiptrip_admin %}
-  {% operations_navigation %}
+  {% console_header as shell %}
+  <header id="header" class="st-console-header">
+    <aside class="st-sidebar">
+      <div class="st-sidebar-brand">
+        <img src="{% static 'shiptrip/branding/wassla-primary-ivory.svg' %}" width="1360" height="346" alt="Wassla">
+        <span>Operations</span>
+      </div>
+      <details class="st-menu" open>
+        <summary>Menu</summary>
+        {% operations_navigation %}
+      </details>
+    </aside>
+    <div class="st-toolbar">
+      {% if shell.search_url %}
+        <form class="st-shell-search" method="get" action="{{ shell.search_url }}" role="search">
+          <label class="st-visually-hidden" for="shell-search">{{ shell.search_label }}</label>
+          <input id="shell-search" name="q" type="search" maxlength="200" placeholder="{{ shell.search_label }}">
+          <button type="submit">Search</button>
+        </form>
+      {% endif %}
+      <span class="st-mode">{{ shell.mode }}</span>
+      <details class="st-account">
+        <summary><span>{{ shell.name }}</span><small>{{ shell.roles|default:"Staff" }}</small></summary>
+        <div class="st-account-menu">
+          {% if site_url %}<a href="{{ site_url }}">View site</a>{% endif %}
+          {% if user.has_usable_password %}<a href="{% url 'admin:password_change' %}">Change password</a>{% endif %}
+          <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button type="submit">Sign out</button></form>
+        </div>
+      </details>
+      {% include "admin/color_theme_toggle.html" %}
+    </div>
+  </header>
+{% else %}
+  {{ block.super }}
+{% endif %}
 {% endblock %}
 
 {% block nav-sidebar %}{% endblock %}

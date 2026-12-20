@@ -1,23 +1,4 @@
-"""The shell and the queue panel of the ShipTrip operations console.
-
-Two things live here, both of them about orientation rather than data.
-
-**Navigation.** The console has twenty destinations. Listing all twenty at
-equal weight answers "where can I go" and never answers "where am I", which is
-the question an operator actually has open. So the shell renders two rows: the
-ten sections, and then only the current section's destinations. A section stays
-lit while the operator is anywhere inside it, including on a detail page opened
-from one of its queues.
-
-**The queue panel** on Django's own dashboard. That page is an alphabetical
-directory of registered models; a directory never answers "is anything wrong
-right now", and answering it by opening nine changelists in turn is how a stuck
-refund survives a shift. Every row is a **count of rows in a state a person has
-to act on**, linked to the changelist already filtered to exactly that state.
-Nothing is summed, converted or derived: the panel counts, and the changelist
-behind the link is the authority for what it counted. Rows at zero stay visible
-and quiet, so an empty queue reads as *checked* rather than as *missing*.
-"""
+"""Navigation and display tags for the operations console."""
 
 from __future__ import annotations
 
@@ -69,22 +50,6 @@ def admin_querystring(context, **replacements):
 # Navigation
 # ---------------------------------------------------------------------------
 
-#: One small stroke icon per section. The icon is a second, non-textual cue for
-#: an operator who navigates by shape rather than by re-reading ten labels; the
-#: label is always present, so the icon never carries meaning on its own.
-SECTION_ICONS = {
-    "Overview": "M3 11.5 12 4l9 7.5M5.5 10.2V19.5h13V10.2",
-    "People": "M12 11.5a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2ZM4.8 20a7.2 7.2 0 0 1 14.4 0",
-    "Verification": "M12 3.5 5.2 6v5.8c0 4 2.9 7.1 6.8 8.7 3.9-1.6 6.8-4.7 6.8-8.7V6L12 3.5Zm-2.6 8.4 2.1 2.1 4-4.2",
-    "Marketplace": "M3.6 7.9 12 4l8.4 3.9v8.2L12 20l-8.4-3.9V7.9Zm0 0L12 11.8m0 0 8.4-3.9M12 11.8V20",
-    "Disputes": "M12 4.2v15.6M6.6 7.4h10.8M8.4 7.4 5.7 13.1h5.4L8.4 7.4Zm7.2 0-2.7 5.7h5.4l-2.7-5.7Z",
-    "Finance": "M16 7.6a5.2 5.2 0 1 0 0 8.8M5.4 10.6h7.2M5.4 13.4h7.2",
-    "Staff": "M13.8 10.2a3.4 3.4 0 1 1 3.3-4.2h3.4l-1.6 2.9h-2v2.4",
-    "Settings": "M4.6 7.6h14.8M4.6 12h14.8M4.6 16.4h14.8M9 5.6v4M15.4 10v4M11.2 14.4v4",
-    "System": "M3.6 12h4L10 6.4l4 11.2 2.4-5.6h4",
-    "Reference": "M4.8 5.4h5.6a1.8 1.8 0 0 1 1.6 1.8v11.4a1.8 1.8 0 0 0-1.6-1.4H4.8V5.4Zm14.4 0h-5.6a1.8 1.8 0 0 0-1.6 1.8v11.4a1.8 1.8 0 0 1 1.6-1.4h5.6V5.4Z",
-}
-
 #: ``(section, ((label, route, capabilities, highlight_routes), ...))``.
 #: ``highlight_routes`` lists every url name that should keep the destination
 #: lit, so opening one ID submission never makes the console look like it
@@ -92,27 +57,51 @@ SECTION_ICONS = {
 NAVIGATION = (
     (
         "Overview",
+        (("Overview", "admin_console:overview", ("view_dashboard",), ("overview",)),),
+    ),
+    (
+        "Operations",
         (
-            ("Overview", "admin_console:overview", ("view_dashboard",), ("overview",)),
-            # L15, spec 20. Each admin's own keys for their AI assistant.
             (
-                "AI helper",
-                "admin_console:ai-helper",
-                ("view_dashboard",),
-                ("ai-helper", "ai-helper-create", "ai-helper-stop"),
+                "Deliveries",
+                "admin_console:deals",
+                ("view_deals",),
+                ("deals", "deal-detail", "deal-no-show"),
+            ),
+            (
+                "Trips",
+                "admin_console:journeys",
+                ("view_journeys",),
+                ("journeys", "journey-detail"),
+            ),
+            (
+                "Parcels",
+                "admin_console:requests",
+                ("view_requests",),
+                ("requests", "request-detail", "request-visibility"),
             ),
         ),
     ),
     (
-        "People",
-        (("Users", "admin_console:users", ("view_users",), ("users", "user-detail")),),
+        "Support",
+        (
+            (
+                "Disputes",
+                "admin_console:disputes",
+                ("view_disputes",),
+                ("disputes", "dispute-detail", "dispute-evidence"),
+            ),
+            (
+                "Problems",
+                "admin_console:problems",
+                ("view_disputes",),
+                ("problems", "problem-detail"),
+            ),
+        ),
     ),
     (
-        "Verification",
+        "Trust & safety",
         (
-            # Spec 13: one inbox with two tabs (ID and Tickets). Its entry
-            # stays lit on either tab's queue and on every record opened
-            # from one, and carries the number waiting across both.
             (
                 "Verification",
                 "admin_console:verification",
@@ -127,88 +116,45 @@ NAVIGATION = (
                     "proof-evidence",
                 ),
             ),
-            # J6.4. The Trust side of DZD payout approval: confirming a
-            # Traveler's legal name from their approved ID.
             (
                 "Payout identity checks",
                 "admin_console:identity-checks",
                 ("attest_payout_identity",),
                 ("identity-checks", "identity-check-detail"),
             ),
-            # L13A, spec 18. Reviews members reported, decided by Trust.
             (
                 "Reported reviews",
                 "admin_console:reviews",
                 ("moderate_ratings",),
                 ("reviews", "review-detail"),
             ),
-            # Store readiness, App Store 1.2. Chat messages members reported.
             (
                 "Reported chat messages",
                 "admin_console:chat-reports",
                 ("moderate_chat",),
                 ("chat-reports", "chat-report-detail"),
             ),
-            # A2. Public profiles, trips and requests members reported.
             (
                 "Reported listings",
                 "admin_console:listing-reports",
                 ("review_safety",),
                 ("listing-reports", "listing-report-detail"),
             ),
-        ),
-    ),
-    (
-        "Marketplace",
-        (
             (
-                "Delivery requests",
+                "Paid parcels awaiting approval",
                 "admin_console:requests",
-                ("view_requests",),
-                ("requests", "request-detail", "request-visibility"),
-            ),
-            (
-                "Journeys",
-                "admin_console:journeys",
-                ("view_journeys",),
-                ("journeys", "journey-detail"),
-            ),
-            (
-                "Deals",
-                "admin_console:deals",
-                ("view_deals",),
-                ("deals", "deal-detail", "deal-no-show"),
+                ("view_requests", "manage_requests"),
+                (),
             ),
         ),
     ),
     (
-        "Disputes",
-        (
-            (
-                "Disputes",
-                "admin_console:disputes",
-                ("view_disputes",),
-                ("disputes", "dispute-detail", "dispute-evidence"),
-            ),
-            # L9A. What parties reported on their deliveries; the no-show
-            # reports lead to a decision on the Deal.
-            (
-                "Problems",
-                "admin_console:problems",
-                ("view_disputes",),
-                ("problems", "problem-detail"),
-            ),
-        ),
+        "People",
+        (("Users", "admin_console:users", ("view_users",), ("users", "user-detail")),),
     ),
     (
         "Finance",
         (
-            # H5.2. Five Finance destinations, in the order an operator's day
-            # runs: what needs me, the payouts, the dinar queue by hand, the
-            # exceptions, and — last, because its reader arrives deliberately —
-            # the audit surface. Payments and the raw ledger stay because they
-            # are separate operational surfaces; the payout table and the refund
-            # queue are reached from the destinations that now front them.
             (
                 "Overview",
                 "admin_console:finance-dashboard",
@@ -227,12 +173,6 @@ NAVIGATION = (
                 ("view_finance_summary",),
                 ("finance-dzd",),
             ),
-            # J1.2. A payout destination waiting on a person is Finance work
-            # that exists before any payout does, so it is a destination of its
-            # own rather than a control buried on a payout screen. It is not
-            # flag-gated: it reads payout-method rows directly and does not
-            # touch the H5 control plane, so it stays reachable even when the
-            # Finance dashboard flag is off.
             (
                 "Payout method reviews",
                 "admin_console:payout-reviews",
@@ -251,7 +191,6 @@ NAVIGATION = (
                 ("view_finance_summary",),
                 ("finance-reconciliation", "finance-rows"),
             ),
-            # L14, spec 19.2. Not flag-gated: it reads stored rows directly.
             (
                 "Exports",
                 "admin_console:finance-exports",
@@ -264,8 +203,6 @@ NAVIGATION = (
                 ("view_payment_attempts", "view_payment_orders"),
                 ("payments", "payment-detail"),
             ),
-            # Superseded while the control plane is on; the console's only way
-            # to a payout when it is off. See `FLAG_SUPERSEDED_ROUTES`.
             (
                 "Refunds",
                 "admin_console:refunds",
@@ -288,7 +225,7 @@ NAVIGATION = (
         ),
     ),
     (
-        "Staff",
+        "Administration",
         (
             (
                 "Staff & access",
@@ -302,24 +239,14 @@ NAVIGATION = (
                     "staff-invitation-action",
                 ),
             ),
-        ),
-    ),
-    (
-        "Settings",
-        (
             (
                 "Business settings",
                 "admin_console:settings",
                 ("view_settings",),
                 ("settings",),
             ),
-        ),
-    ),
-    (
-        "System",
-        (
             (
-                "Health",
+                "System",
                 "admin_console:system",
                 (
                     "view_provider_health",
@@ -340,11 +267,6 @@ NAVIGATION = (
                 ("view_provider_health",),
                 ("email",),
             ),
-        ),
-    ),
-    (
-        "Reference",
-        (
             (
                 "Geography catalogue",
                 "admin_console:geography",
@@ -358,10 +280,16 @@ NAVIGATION = (
                 ("__superuser__",),
                 ("technical",),
             ),
+            ("Work emails", "admin_console:overview", ("view_dashboard",), ()),
+            (
+                "AI helper",
+                "admin_console:ai-helper",
+                ("view_dashboard",),
+                ("ai-helper", "ai-helper-create", "ai-helper-stop"),
+            ),
         ),
     ),
 )
-
 
 #: Destinations that exist only while a deployment flag is on. A half-enabled
 #: navigation item is worse than a missing one: it advertises a page that
@@ -386,6 +314,17 @@ FLAG_SUPERSEDED_ROUTES = {
     "admin_console:refunds": "FINANCE_DASHBOARD_ENABLED",
     "admin_console:payout-accounts": "FINANCE_DASHBOARD_ENABLED",
     "admin_console:ledger": "FINANCE_DASHBOARD_ENABLED",
+}
+
+
+SECTION_ICONS = {
+    "Overview": "M3 11.5 12 4l9 7.5M5.5 10.2V19.5h13V10.2",
+    "Operations": "M3.6 7.9 12 4l8.4 3.9v8.2L12 20l-8.4-3.9V7.9Zm0 0L12 11.8m0 0 8.4-3.9M12 11.8V20",
+    "Support": "M4 5h16v11H9l-5 4V5Z",
+    "Trust & safety": "M12 3.5 5.2 6v5.8c0 4 2.9 7.1 6.8 8.7 3.9-1.6 6.8-4.7 6.8-8.7V6L12 3.5Zm-2.6 8.4 2.1 2.1 4-4.2",
+    "People": "M12 11.5a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2ZM4.8 20a7.2 7.2 0 0 1 14.4 0",
+    "Finance": "M16 7.6a5.2 5.2 0 1 0 0 8.8M5.4 10.6h7.2M5.4 13.4h7.2",
+    "Administration": "M4.6 7.6h14.8M4.6 12h14.8M4.6 16.4h14.8M9 5.6v4M15.4 10v4M11.2 14.4v4",
 }
 
 
@@ -422,25 +361,36 @@ def _waiting_count(request, route: str) -> int:
 
 
 def _navigation_sections(request):
-    """The destinations this staff role may reach, grouped into sections."""
-
+    """The destinations this staff role may reach, grouped into console sections."""
     user = request.user
     sections = []
     for label, entries in NAVIGATION:
         items = []
         for item_label, route, capabilities, routes in entries:
-            if not _may_reach(user, capabilities) or not _is_enabled(route):
+            approval = item_label == "Paid parcels awaiting approval"
+            allowed = (
+                all(has_admin_permission(user, cap) for cap in capabilities)
+                if approval
+                else _may_reach(user, capabilities)
+            )
+            if not allowed or not _is_enabled(route):
                 continue
             try:
                 url = reverse(route)
-            except NoReverseMatch:  # pragma: no cover - defensive
+            except NoReverseMatch:  # pragma: no cover
                 continue
+            if approval:
+                from apps.admin_panel.worklist import queue_definition
+
+                url = queue_definition("parcel_approvals").url
+            elif item_label == "Work emails":
+                url += "#st-work-emails"
             items.append(
                 {
                     "label": item_label,
                     "url": url,
-                    "route": route.split(":")[-1],
                     "routes": routes,
+                    "approval": approval,
                     "waiting": _waiting_count(request, route),
                 }
             )
@@ -480,82 +430,88 @@ def _section_icon(name: str):
 
 @register.simple_tag(takes_context=True)
 def operations_navigation(context):
-    """Render the two-level console navigation for the current staff role."""
-
+    """Render accessible, expandable destinations for the current staff role."""
     request = context.get("request")
     user = getattr(request, "user", None)
     if request is None or not getattr(user, "is_authenticated", False):
         return ""
-    sections = _navigation_sections(request)
-    if not sections:
-        return ""
-    match = getattr(request, "resolver_match", None)
-    current = getattr(match, "url_name", "") or ""
-
-    active = None
-    for section in sections:
-        if any(current in item["routes"] for item in section["items"]):
-            active = section
-            break
-
-    tabs = [
-        format_html(
-            '<a class="st-nav-tab{}" href="{}"{}>{}<span>{}</span>{}</a>',
-            " is-current" if section is active else "",
-            section["items"][0]["url"],
-            mark_safe(' aria-current="true"' if section is active else ""),
-            _section_icon(section["label"]),
-            section["label"],
-            _waiting_badge(section["waiting"]),
-        )
-        for section in sections
-    ]
-    primary = format_html(
-        '<div class="st-nav-primary">{}</div>',
-        mark_safe("".join(str(tab) for tab in tabs)),
-    )
-
-    secondary = ""
-    if active and len(active["items"]) > 1:
-        links = [
-            format_html(
-                '<a class="st-nav-link{}" href="{}"{}>{}{}</a>',
-                " is-current" if current in item["routes"] else "",
-                item["url"],
-                mark_safe(' aria-current="page"' if current in item["routes"] else ""),
-                item["label"],
-                _waiting_badge(item["waiting"]),
+    current = getattr(getattr(request, "resolver_match", None), "url_name", "") or ""
+    approval = current == "requests" and request.GET.get("status") == "pending_approval"
+    groups = []
+    for section in _navigation_sections(request):
+        links = []
+        active = False
+        for item in section["items"]:
+            selected = current in item["routes"] and not (
+                current == "requests" and approval
             )
-            for item in active["items"]
-        ]
-        secondary = format_html(
-            '<div class="st-nav-secondary"><span class="st-nav-section">{}</span>{}</div>',
-            active["label"],
-            mark_safe("".join(str(link) for link in links)),
-        )
-
+            if item["approval"]:
+                selected = approval
+            active |= selected
+            links.append(
+                format_html(
+                    '<a class="st-nav-link{}" href="{}"{}>{}<span>{}</span>{}</a>',
+                    " is-current" if selected else "",
+                    item["url"],
+                    mark_safe(' aria-current="page"' if selected else ""),
+                    _section_icon("Overview") if section["label"] == "Overview" else "",
+                    item["label"],
+                    _waiting_badge(item["waiting"]),
+                )
+            )
+        if section["label"] == "Overview":
+            groups.extend(links)
+        else:
+            groups.append(
+                format_html(
+                    '<details class="st-nav-group"{}><summary>{}<span>{}</span></summary>{}</details>',
+                    mark_safe(" open" if active else ""),
+                    _section_icon(section["label"]),
+                    section["label"],
+                    mark_safe("".join(map(str, links))),
+                )
+            )
     return format_html(
-        '<nav class="st-primary-nav" aria-label="Operations navigation">{}{}</nav>',
-        primary,
-        mark_safe(str(secondary)),
+        '<nav class="st-console-nav" aria-label="Console navigation">{}</nav>',
+        mark_safe("".join(map(str, groups))),
     )
 
 
 @register.simple_tag(takes_context=True)
-def operations_destinations(context):
-    """Every destination this role may reach, grouped by section.
+def console_header(context):
+    from apps.admin_panel.finance_dashboard import default_mode
+    from apps.admin_panel.permissions import ROLE_GROUP_NAMES, user_admin_roles
 
-    The shell's second row only carries the current section, which keeps it
-    readable but would otherwise leave the other sections' destinations one
-    guess away. The overview renders this map so nothing is ever unreachable
-    from the page an operator lands on.
-    """
-
-    request = context.get("request")
-    user = getattr(request, "user", None)
-    if request is None or not getattr(user, "is_authenticated", False):
-        return ()
-    return _navigation_sections(request)
+    request = context["request"]
+    user = request.user
+    search = next(
+        (
+            route
+            for cap, route in (
+                ("view_users", "users"),
+                ("view_requests", "requests"),
+                ("view_deals", "deals"),
+                ("view_disputes", "disputes"),
+                ("view_payment_attempts", "payments"),
+                ("view_payment_orders", "payments"),
+            )
+            if has_admin_permission(user, cap)
+        ),
+        None,
+    )
+    return {
+        "search_url": reverse("admin_console:" + search) if search else "",
+        "search_label": {
+            "users": "Search users",
+            "requests": "Search parcels",
+            "deals": "Search deliveries",
+            "disputes": "Search disputes",
+            "payments": "Search payments",
+        }.get(search, ""),
+        "mode": default_mode().upper(),
+        "name": user.full_name or user.email,
+        "roles": ", ".join(ROLE_GROUP_NAMES[role] for role in user_admin_roles(user)),
+    }
 
 
 # ---------------------------------------------------------------------------

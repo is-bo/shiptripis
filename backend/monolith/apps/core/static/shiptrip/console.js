@@ -84,3 +84,13 @@
     window.open(link.href, "_blank", "noopener");
   });
 })();
+
+// Keep the desktop sidebar open and the mobile menu collapsed on entry.
+(function () {
+  var menu = document.querySelector(".st-menu");
+  if (!menu) return;
+  var desktop = window.matchMedia("(min-width: 1025px)");
+  function sync() { menu.open = desktop.matches; }
+  sync();
+  desktop.addEventListener("change", sync);
+})();

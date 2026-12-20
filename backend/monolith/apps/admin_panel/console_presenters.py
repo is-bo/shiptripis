@@ -331,4 +331,5 @@ def age_label(value) -> str:
         return f"{max(1, seconds // 60)} min"
     if seconds < 86_400:
         return f"{seconds // 3_600} hr"
-    return f"{seconds // 86_400} days"
+    days = seconds // 86_400
+    return f"{days} day" if days == 1 else f"{days} days"

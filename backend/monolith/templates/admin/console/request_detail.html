@@ -1,7 +1,7 @@
 {% extends "admin/base_site.html" %}
 {% load shiptrip_admin %}
 
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a> &rsaquo; <a href="{% url 'admin_console:requests' %}">Delivery requests</a> &rsaquo; <span class="st-tracking-number">{{ tracking_number }}</span></div>{% endblock %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Overview</a> &rsaquo; <a href="{{ queue_url }}">Parcels</a> &rsaquo; <span class="st-tracking-number">{{ tracking_number }}</span></div>{% endblock %}
 
 {% block content %}
 <main class="st-console">
@@ -29,7 +29,7 @@
       <p>A staff hide takes the request out of every discovery surface and refuses new offers, interest and matches until it is lifted. Its status and payments are not changed, and funded deals are not affected.</p>
     {% endif %}
     {% if visibility.action %}
-    <div class="st-split-actions"><a class="button{% if visibility.action.name == 'hide' %} st-button-danger{% endif %}" href="{% url 'admin_console:request-visibility' delivery_request.pk visibility.action.name %}">{{ visibility.action.label }}</a></div>
+    <div class="st-split-actions"><a class="button{% if visibility.action.name == 'hide' %} st-button-danger{% endif %}" href="{{ visibility.action_url }}">{{ visibility.action.label }}</a></div>
     {% elif delivery_request.sender_id == request.user.pk %}
     <p class="st-muted">This is your own request. Another staff member decides it.</p>
     {% endif %}
@@ -116,5 +116,6 @@
       </section>
     </aside>
   </div>
+  <p><a class="button" href="{{ queue_url }}">Back to queue</a></p>
 </main>
 {% endblock %}

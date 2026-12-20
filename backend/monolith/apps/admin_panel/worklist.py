@@ -25,9 +25,11 @@ admin's own confirmation (L16) are a count and a link only.
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from django.db import DatabaseError, connection, transaction
 from django.db.models import (
     CharField,
     Count,
@@ -108,10 +110,7 @@ class WorkItem:
 
     @property
     def url(self) -> str:
-        url = reverse(self.route)
-        if not self.query:
-            return url
-        return f"{url}{self.query}" if self.query.startswith("#") else f"{url}?{self.query}"
+        return _queue_url(self.route, self.query)
 
     @property
     def raised(self) -> bool:
@@ -134,6 +133,17 @@ class _Queue:
     #: Overrides measuring ``rows``: ``(admin) -> (count, oldest)``.
     measure: Callable[..., tuple[int, datetime | None]] | None = None
     queue_type: str | None = None
+
+    @property
+    def url(self) -> str:
+        return _queue_url(self.route, self.query)
+
+
+def _queue_url(route: str, query: str) -> str:
+    url = reverse(route)
+    if not query:
+        return url
+    return f"{url}{query}" if query.startswith("#") else f"{url}?{query}"
 
 
 def _since(queryset: QuerySet, expression) -> QuerySet:
@@ -685,8 +695,14 @@ def _measure(queue: _Queue, admin, provider_rows) -> tuple[int, datetime | None]
         return sum(1 for row in provider_rows if row["tone"] == "bad"), None
     if queue.measure is not None:
         return queue.measure(admin)
+    if queue.rows is None:
+        raise WorkSourceUnavailable(queue.code)
     totals = queue.rows(admin).aggregate(count=Count("pk"), oldest=Min("waiting_since"))
     return totals["count"], totals["oldest"]
+
+
+class WorkSourceUnavailable(LookupError):
+    """A queue has no available measurement source."""
 
 
 def _work_item(queue: _Queue, count: int, oldest: datetime | None, now: datetime) -> WorkItem:
@@ -719,7 +735,8 @@ def _providers(queue: _Queue, provider_rows):
 
 
 def work_items(
-    admin, *, provider_rows=None, now: datetime | None = None, for_alerts: bool = False
+    admin, *, provider_rows=None, now: datetime | None = None, for_alerts: bool = False,
+    unavailable: dict[str, str] | None = None,
 ) -> list[WorkItem]:
     """The admin's work list: raised items in order, then the clear ones.
 
@@ -734,13 +751,23 @@ def work_items(
     for position, queue in enumerate(QUEUES):
         if not visible(queue, admin):
             continue
-        if queue.code == "providers":
-            provider_rows = _providers(queue, provider_rows)
-        if for_alerts:
-            count, oldest = _alert_measure(queue, admin, provider_rows or ())
-            item = _work_item(queue, int(count or 0), oldest, now)
-        else:
-            item = _item(queue, admin, provider_rows or (), now)
+        if unavailable is not None and queue.code in unavailable:
+            continue
+        try:
+            # A failed query must not poison an enclosing transaction.
+            with transaction.atomic() if unavailable is not None and connection.in_atomic_block else nullcontext():
+                if queue.code == "providers":
+                    provider_rows = _providers(queue, provider_rows)
+                if for_alerts:
+                    count, oldest = _alert_measure(queue, admin, provider_rows or ())
+                    item = _work_item(queue, int(count or 0), oldest, now)
+                else:
+                    item = _item(queue, admin, provider_rows or (), now)
+        except (DatabaseError, WorkSourceUnavailable) as exc:
+            if unavailable is None:
+                raise
+            unavailable[queue.code] = "Failed to load" if isinstance(exc, DatabaseError) else "Unavailable"
+            continue
         items.append((position, item))
 
     def order(entry):

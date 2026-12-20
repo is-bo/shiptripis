@@ -10,6 +10,8 @@ from __future__ import annotations
 import json
 from datetime import datetime, timedelta
 from datetime import timezone as dt_timezone
+from html import escape
+from urllib.parse import urlencode
 
 import pytest
 from django.contrib.messages import get_messages
@@ -153,6 +155,55 @@ def test_request_detail_shows_review_card_and_blocks_expired_approval():
     assert not AdminAuditLog.objects.filter(
         action__startswith="request.approval_"
     ).exists()
+
+
+@override_settings(STORAGES=TEST_STORAGES)
+def test_paid_parcel_preserves_valid_queue_filters_through_review():
+    scenario, _order = pending_request("pr-continuity")
+    ops = make_staff("pr-continuity-ops@example.test", AdminRole.OPS)
+    client = signed_in(ops)
+    pk = scenario.delivery_request.pk
+    query = urlencode({
+        "q": scenario.delivery_request.tracking_number,
+        "status": "pending_approval",
+        "page": "1",
+        "user_id": scenario.delivery_request.sender_id,
+    })
+    listing = reverse("admin_console:requests")
+    detail = reverse("admin_console:request-detail", args=(pk,))
+    decision = reverse("admin_console:request-approval", args=(pk,))
+    page = client.get(f"{listing}?{query}")
+    assert page.status_code == 200
+    assert escape(f"{detail}?{query}", quote=True) in page.content.decode()
+    page = client.get(f"{detail}?{query}")
+    html = page.content.decode()
+    assert page.context["queue_url"] == f"{listing}?{query}"
+    assert escape(f"{decision}?{query}", quote=True) in html
+    response = client.post(f"{decision}?{query}", {"decision": "approve", "reason": ""})
+    assert response["Location"] == f"{detail}?{query}"
+    response = client.post(f"{decision}?{query}", {"decision": "approve", "reason": "Checked."})
+    assert response["Location"] == f"{detail}?{query}"
+    scenario.delivery_request.refresh_from_db()
+    assert scenario.delivery_request.status != ParcelRequest.Status.PENDING_APPROVAL
+
+
+@override_settings(STORAGES=TEST_STORAGES)
+def test_request_queue_context_rejects_untrusted_parameters():
+    scenario, _order = pending_request("pr-bad-context")
+    ops = make_staff("pr-bad-context-ops@example.test", AdminRole.OPS)
+    client = signed_in(ops)
+    pk = scenario.delivery_request.pk
+    detail = reverse("admin_console:request-detail", args=(pk,))
+    listing = reverse("admin_console:requests")
+    decision = reverse("admin_console:request-approval", args=(pk,))
+    bad = urlencode({"q": "x" * 201, "status": "https://evil.example", "page": "-1",
+                     "user_id": "abc", "next": "https://evil.example"})
+    page = client.get(f"{detail}?{bad}")
+    assert page.context["queue_url"] == listing
+    assert page.context["approval"]["action"] == decision
+    response = client.post(f"{decision}?{bad}", {"decision": "invalid"})
+    assert response["Location"] == detail
+    assert client.get(detail).context["queue_url"] == listing
 
 
 @override_settings(STORAGES=TEST_STORAGES)

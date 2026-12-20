@@ -383,6 +383,8 @@ def _moment(value) -> str:
 def _staff_console_message(message: OutboundMessage) -> bool:
     """Staff console recovery mail is English only and has its own copy."""
 
+    if message.kind == OutboundMessage.Kind.STAFF_ALERT:
+        return True
     if message.kind == OutboundMessage.Kind.PASSWORD_RESET:
         return str(message.key).startswith("staff_password_reset:")
     return (
@@ -451,27 +453,39 @@ def _staff_alert(context: dict) -> EmailDocument:
     """A staff member's work list: queue names, counts and waiting times only."""
 
     from django.urls import reverse
+    from apps.admin_panel import worklist
 
     summary = bool(context.get("summary"))
     immediate = bool(context.get("immediate"))
     rows = []
+    queues = []
     items = context.get("items")
     for item in items if isinstance(items, list) else ():
-        if not isinstance(item, dict):
-            continue
+        title = item.get("title") if isinstance(item, dict) else None
+        queue = worklist.queue_by_title(title) if isinstance(title, str) else None
+        if queue is None:
+            raise SecretUnavailable("Unknown staff alert queue.")
+        queues.append(queue)
         since = _moment(item.get("waiting_since"))
         values = {"count": item.get("count", ""), "moment": since}
         rows.append((
-            str(item.get("title", "")),
+            title,
             _("%(count)s waiting, the oldest since %(moment)s") % values
             if since
             else _("%(count)s waiting") % values,
         ))
     base = str(getattr(settings, "FRONTEND_BASE_URL", "") or "").rstrip("/")
-    origin = urlsplit(base)
+    try:
+        origin = urlsplit(base)
+        available = origin.scheme == "https" and bool(origin.hostname)
+    except ValueError:
+        available = False
+    links = tuple((queue.title, f"{base}{queue.url}") for queue in queues) if available else ()
     console = (
-        (_("Open the console"), f"{base}{reverse('admin_console:overview')}")
-        if origin.scheme == "https" and origin.hostname
+        (_("Open the queue"), links[0][1])
+        if len(links) == 1
+        else (_("Open the console"), f"{base}{reverse('admin_console:overview')}")
+        if links
         else None
     )
     return EmailDocument(
@@ -490,7 +504,8 @@ def _staff_alert(context: dict) -> EmailDocument:
         ),
         action=console,
         facts=tuple(rows),
-        footnote=_("You can change these emails on the console's front page."),
+        fact_links=links if len(links) > 1 else (),
+        footnote=_("You can change these emails under Administration in the console."),
     )
 
 
