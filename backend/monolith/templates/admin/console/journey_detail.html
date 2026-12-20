@@ -1,142 +1,79 @@
 {% extends "admin/base_site.html" %}
 {% load shiptrip_admin %}
-
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a> &rsaquo; <a href="{% url 'admin_console:journeys' %}">Journeys</a> &rsaquo; Journey {{ journey.pk }}</div>{% endblock %}
-
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Overview</a> &rsaquo; <a href="{{ back_url }}">Trips</a> &rsaquo; Trip {{ journey.pk }}</div>{% endblock %}
 {% block content %}
-<main class="st-console">
+<main class="st-console st-trip-detail">
   <header class="st-page-head">
-    <div>
-      <p class="st-eyebrow">Marketplace journey</p>
-      <h1>Journey {{ journey.pk }}</h1>
-      <p>{{ journey.legs.all|length }} ordered leg{{ journey.legs.all|length|pluralize }} carried by {{ journey.traveler.full_name|default:journey.traveler.email }}.</p>
+    <div><p class="st-eyebrow">Trip</p><h1>Trip {{ journey.pk }}</h1>
+      <p>{% person_link journey.traveler "journeys" %} · {{ journey.legs.all|length }} leg{{ journey.legs.all|length|pluralize }} · {% if reported_arrived %}{{ reported_arrived }} reported arrived{% else %}No arrival reported{% endif %}</p>
+      {% include "admin/console/_route.html" with nodes=route_nodes variant="line" %}
     </div>
     <div class="st-page-aside">
       <span class="st-chip st-{{ proof_summary.1 }}">Tickets: {{ proof_summary.0 }}</span>
-      {% if pause.state != 'running' %}<span class="st-chip st-attn">Paused by {% if pause.state == 'staff' %}staff{% else %}the traveler{% endif %}</span>{% endif %}
+      {% if pause.state != 'running' %}<span class="st-chip st-attn">Paused</span>{% endif %}
       <span class="st-chip st-{{ journey.status|status_tone }}">{{ journey.get_status_display }}</span>
     </div>
   </header>
-
-  {% if pause.state != 'running' or pause.action %}
-  <section class="st-card{% if pause.state != 'running' %} st-decision-card{% endif %}" id="st-journey-pause">
-    <p class="st-eyebrow">Availability</p>
-    {% if pause.state == 'staff' %}
-      <h2>Paused by staff</h2>
-      <p>Out of discovery since {{ pause.since|date:"d M Y, H:i" }}, and it takes no new offers. The traveler is told to contact support and does not see the reason below. Funded deals are not affected.</p>
-      <p><strong>Reason (internal):</strong> {{ pause.reason }}</p>
-    {% elif pause.state == 'owner' %}
-      <h2>Paused by the traveler</h2>
-      <p>Out of discovery since {{ pause.since|date:"d M Y, H:i" }}. Only the traveler can resume it; taking over the pause makes it a staff pause that only staff can lift.</p>
-    {% else %}
-      <h2>Open to offers</h2>
-      <p>A pause takes the journey out of every discovery surface and refuses new offers until it is lifted. Funded deals are not affected.</p>
+  <nav class="st-person-tabs" aria-label="Trip sections">
+    {% for item in tabs %}<a class="st-person-tab{% if tab == item.key %} is-current{% endif %}" href="{{ item.url }}"{% if tab == item.key %} aria-current="page"{% endif %}>{{ item.label }}</a>{% endfor %}
+  </nav>
+  {% if tab == "deliveries" %}
+  <section class="st-card">
+    <h2>Deliveries ({{ delivery_count }})</h2>
+    <nav class="st-person-tabs" aria-label="Filter by leg">
+      {% for item in leg_links %}<a class="st-person-tab{% if item.selected %} is-current{% endif %}" href="{{ item.url }}"{% if item.selected %} aria-current="true"{% endif %}>{{ item.label }}</a>{% endfor %}
+    </nav>
+    {% for stage, rows in delivery_groups %}
+    <h3>{{ stage }}</h3>
+    {% for deal in rows %}
+    <div class="st-record-block st-trip-delivery">
+      <div><strong><a href="{% url 'admin_console:deal-detail' deal.pk %}">{{ deal.console_tracking }} · {{ deal.delivery_request.title }}</a></strong>
+        <p>Sender {% if deal.console_sender_url %}<a href="{{ deal.console_sender_url }}">{{ deal.sender.full_name|default:deal.sender.email }}</a>{% else %}{{ deal.sender.full_name|default:deal.sender.email }}{% endif %}</p>
+      </div>
+      <div>{% include "admin/console/_route.html" with nodes=deal.console_route_nodes variant="line" %}
+        {% if deal.console_live_problems or deal.console_live_disputes %}<div class="st-trip-issue">
+          {% for problem in deal.console_live_problems %}<p>Problem · {{ problem.get_kind_display }} · {{ problem.get_status_display }}</p>{% endfor %}
+          {% for dispute in deal.console_live_disputes %}<p>Dispute · {{ dispute.get_category_display }} · {{ dispute.get_status_display }}</p>{% endfor %}
+        </div>{% endif %}
+      </div>
+      <div class="st-trip-handover">
+        <p>{% if deal.pickup_confirmed_at %}Collected {{ deal.pickup_confirmed_at|date:"d M Y, H:i" }}{% elif stage == 'Closed' or stage == 'Delivered' or stage == 'Awaiting confirmation' %}Collection not confirmed{% else %}Awaiting collection{% endif %}</p>
+        <p>{% if deal.delivery_confirmed_at %}Delivered {{ deal.delivery_confirmed_at|date:"d M Y, H:i" }}{% elif stage == 'Closed' or stage == 'Delivered' or stage == 'Awaiting confirmation' %}Delivery not confirmed{% else %}Awaiting delivery{% endif %}</p>
+      </div>
+    </div>
+    {% endfor %}
+    {% empty %}<p>No deliveries on this selection.</p>{% endfor %}
+  </section>
+  <details><summary>Trip details and availability</summary>
+    {% include "admin/console/_journey_itinerary.html" %}
+  </details>
+  {% elif tab == "itinerary" %}
+    {% include "admin/console/_journey_itinerary.html" %}
+  {% elif tab == "requests" %}
+  <section class="st-card"><h2>Requests to carry</h2>
+    {% for match in matches %}<div class="st-record-block">
+      <strong>{% if may_view_parcels %}<a href="{% url 'admin_console:request-detail' match.parcel_id %}">{{ match.parcel.title }}</a>{% else %}{{ match.parcel.title }}{% endif %}</strong>
+      <span>{{ match.get_status_display }}</span>
+    </div>{% empty %}<p>No requests to carry are waiting.</p>{% endfor %}
+  </section>
+  {% elif tab == "verification" %}
+  <section class="st-card"><h2>Verification</h2>
+    {% if may_view_identity %}
+      <h3>Identity check</h3>
+      {% if identity_check %}<p><a href="{% url 'admin_console:kyc-detail' identity_check.pk %}">{{ identity_check.get_status_display }}</a></p>{% else %}<p>No identity check submitted.</p>{% endif %}
     {% endif %}
-    {% if pause.action %}<div class="st-split-actions"><a class="button{% if pause.action.name == 'pause' %} st-button-danger{% endif %}" href="{% url 'admin_console:journey-pause' journey.pk pause.action.name %}">{{ pause.action.label }}</a></div>{% endif %}
+    {% if may_view_tickets %}<h3>Tickets</h3>
+    {% for leg in journey.legs.all %}<div class="st-record-block">
+      <strong>Leg {{ leg.position|add:1 }}</strong>
+      {% for proof in leg.proofs.all %}<p><a href="{% url 'admin_console:proof-detail' proof.pk %}">Ticket · {{ proof.get_status_display }}</a></p>
+      {% empty %}<p>{% if leg.console_proof_state == 'not_required' %}Ticket not required{% else %}Ticket missing{% endif %}</p>{% endfor %}
+    </div>{% endfor %}
+    {% endif %}
+  </section>
+  {% elif tab == "audit" %}
+  <section class="st-card"><h2>Staff audit</h2>
+    <ol class="st-timeline">{% for audit in audits %}<li><strong>{{ audit.action|admin_action }}</strong><span>{{ audit.created_at|date:"d M Y, H:i" }} · {{ audit.actor.email|default:"System" }} · {{ audit.reason }}</span></li>{% empty %}<li>No staff actions recorded.</li>{% endfor %}</ol>
   </section>
   {% endif %}
-
-  <section class="st-card">
-    <p class="st-eyebrow">Ordered route</p>
-    <h2>Where this journey goes</h2>
-    {% include "admin/console/_route.html" with nodes=route_nodes %}
-  </section>
-
-  <div class="st-grid st-grid-main">
-    <div>
-    <section class="st-card">
-      <p class="st-eyebrow">Legs</p>
-      <h2>Each segment and its ticket</h2>
-      <ol class="st-leg-list">
-        {% for leg in journey.legs.all %}
-        <li>
-          <div class="st-leg-index">{{ forloop.counter }}</div>
-          <div class="st-leg-body">
-            {% include "admin/console/_route.html" with nodes=leg.console_route_nodes variant="line" %}
-            <div class="st-leg-meta">
-              <span><b>{{ leg.get_mode_display }}</b>{% if leg.flight_number %} &middot; {{ leg.flight_number }}{% endif %}</span>
-              <span>{{ leg.depart_at|date:"d M Y, H:i" }}{% if leg.arrive_at %} &rarr; {{ leg.arrive_at|date:"H:i" }}{% endif %}</span>
-              <span><b>{{ leg.capacity_kg|floatformat:"-2" }} kg</b> segment capacity</span>
-              {% if leg.capacity_volume_l %}<span><b>{{ leg.capacity_volume_l }} L</b> volume</span>{% endif %}
-              {% if leg.capacity_parcels %}<span><b>{{ leg.capacity_parcels }}</b> parcel{{ leg.capacity_parcels|pluralize }}</span>{% endif %}
-            </div>
-            <div>
-              {% for proof in leg.proofs.all %}
-                {% if perms.admin_panel.view_flight_proofs %}<a href="{% url 'admin_console:proof-detail' proof.pk %}"><span class="st-chip st-{{ proof.status|status_tone }}">Ticket {{ proof.get_status_display|lower }}</span></a>{% else %}<span class="st-chip st-{{ proof.status|status_tone }}">Ticket {{ proof.get_status_display|lower }}</span>{% endif %}
-              {% empty %}
-                {% if leg.console_proof_state == 'not_required' %}<span class="st-chip st-mute">Ticket not required</span>{% else %}<span class="st-chip st-bad">Ticket missing</span>{% endif %}
-              {% endfor %}
-            </div>
-          </div>
-        </li>
-        {% empty %}
-        <li><div class="st-leg-index">&ndash;</div><div class="st-leg-body"><p class="st-muted">No ordered legs exist for this journey.</p></div></li>
-        {% endfor %}
-      </ol>
-    </section>
-
-    <section class="st-card">
-      <p class="st-eyebrow">Handover</p>
-      <h2>Stops and what each accepts</h2>
-      <table class="st-keyvalues">
-        <thead><tr><th scope="col">Stop</th><th scope="col">Pickup</th><th scope="col">Drop-off</th><th scope="col">Window and note</th></tr></thead>
-        <tbody>
-          {% for stop in stops %}
-          <tr>
-            <th scope="row">{{ stop.position }}. {{ stop.label }}</th>
-            <td>{% if stop.pickup %}Yes{% else %}No{% endif %}</td>
-            <td>{% if stop.dropoff %}Yes{% else %}No{% endif %}</td>
-            <td>{% if stop.window %}{{ stop.window }}{% endif %}{% if stop.window and stop.note %}<br>{% endif %}{% if stop.note %}&ldquo;{{ stop.note }}&rdquo;{% endif %}{% if not stop.window and not stop.note %}&mdash;{% endif %}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-      <p class="st-keyvalues-note">Nothing is picked up at the last stop or dropped off at the first. The note and window are shown to the sender only after a deal that uses the stop is funded.</p>
-    </section>
-    <section class="st-card" id="st-journey-schedule-changes">
-      <p class="st-eyebrow">Route changes</p>
-      <h2>Times changed by the traveler</h2>
-      {% for change in schedule_changes %}
-      <div class="st-record-block">
-        <strong>{{ change.created_at|date:"d M Y, H:i" }}</strong>
-        <span class="st-chip st-{{ change.status|status_tone }}">{{ change.get_status_display }}</span>
-        <small>{{ change.affected|length }} parcel{{ change.affected|length|pluralize }} affected{% if change.reason %} &middot; &ldquo;{{ change.reason }}&rdquo;{% endif %}</small>
-        <table class="st-keyvalues">
-          <thead><tr><th scope="col">Leg</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
-          <tbody>{% for leg in change.console_legs %}<tr><th scope="row">{{ leg.position|add:1 }}</th><td>{{ leg.before_depart|date:"d M H:i" }} &rarr; {{ leg.before_arrive|date:"d M H:i" }}</td><td>{{ leg.after_depart|date:"d M H:i" }} &rarr; {{ leg.after_arrive|date:"d M H:i" }}</td></tr>{% endfor %}</tbody>
-        </table>
-      </div>
-      {% empty %}
-      <p class="st-muted">The times have not changed since publication. The original schedule of every change is kept here.</p>
-      {% endfor %}
-    </section>
-    </div>
-
-    <aside>
-      <section class="st-card">
-        <p class="st-eyebrow">Traveler</p>
-        <h2>Who is carrying</h2>
-        <div class="st-identity"{% if perms.admin_panel.view_users %} data-row-link{% endif %}>
-          <span class="st-avatar" aria-hidden="true">{{ journey.traveler.full_name|default:journey.traveler.email|slice:":1"|upper }}</span>
-          <div class="st-identity-body">
-            <strong>{% if may_open_people %}<a href="{% url 'admin_console:user-detail' journey.traveler_id %}" data-row-primary>{{ journey.traveler.full_name|default:"Name not provided" }}</a>{% else %}{{ journey.traveler.full_name|default:"Name not provided" }}{% endif %}</strong>
-            <span>{{ journey.traveler.email }}</span>
-          </div>
-        </div>
-        <p>{{ journey.notes|default:"The Traveler left no note on this journey." }}</p>
-      </section>
-      <section class="st-card">
-        <p class="st-eyebrow">What the traveler takes</p>
-        <h2>Items</h2>
-        <dl class="st-facts">
-          <div><dt>Refused categories</dt><dd>{{ traveler_accepts.refused|default:"None" }}</dd></div>
-          <div><dt>Category exceptions</dt><dd>{{ traveler_accepts.exceptions|default:"None" }}</dd></div>
-          <div><dt>Fragile items</dt><dd>{% if traveler_accepts.fragile %}Accepted{% else %}Not accepted{% endif %}</dd></div>
-          <div><dt>Biggest parcel</dt><dd>{{ traveler_accepts.biggest_size }}</dd></div>
-          <div><dt>Routes not carried</dt><dd>{{ traveler_accepts.refused_routes|default:"None" }}</dd></div>
-        </dl>
-      </section>
-    </aside>
-  </div>
 </main>
 {% endblock %}

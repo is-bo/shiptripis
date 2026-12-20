@@ -225,6 +225,13 @@ def _request_policy(request) -> Phase4Policy:
     return replace(policy, boost=replace(policy.boost, commission_rate_bps=paid_rate(request)))
 
 
+def boost_increase(terms):
+    """The saved increase, when both historical amounts are available."""
+    previous = terms.get("previous_eur_cents")
+    target = terms.get("boost_eur_cents")
+    return target - previous if isinstance(previous, int) and isinstance(target, int) else None
+
+
 def pending_boost(request):
     return PaymentOrder.objects.filter(
         delivery_request_id=request.pk, purpose=PaymentOrder.Purpose.BOOST,
@@ -594,7 +601,7 @@ def boost_state(*, delivery_request: DeliveryRequest, viewer_id: int) -> dict:
         payment = {
             "public_reference": str(pending.public_reference),
             "boost_eur_cents": terms["boost_eur_cents"],
-            "increase_eur_cents": terms["boost_eur_cents"] - terms["previous_eur_cents"],
+            "increase_eur_cents": boost_increase(terms),
             "platform_fee_eur_cents": terms["platform_fee_eur_cents"],
             "amount_eur_cents": pending.amount_eur_cents,
             "payment_currency": terms["payment_currency"],

@@ -4,12 +4,13 @@
 {% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Overview</a> &rsaquo; <a href="{{ queue_url }}">Parcels</a> &rsaquo; <span class="st-tracking-number">{{ tracking_number }}</span></div>{% endblock %}
 
 {% block content %}
-<main class="st-console">
+<main class="st-console st-parcel-detail">
   <header class="st-page-head">
     <div>
-      <p class="st-eyebrow">Marketplace request &middot; <span class="st-tracking-number">{{ tracking_number }}</span></p>
+      <p class="st-eyebrow">Parcel &middot; <span class="st-tracking-number">{{ tracking_number }}</span></p>
       <h1>{{ delivery_request.title|default:"Delivery request" }}</h1>
       <p>{{ summary }} &middot; posted {{ delivery_request.created_at|date:"d M Y, H:i" }} by {% person_link delivery_request.sender %}.</p>
+      {% if deadline_passed %}<p>Deadline passed. The sender can extend free of charge. After seven days, an unmatched parcel receives an automatic full refund on {{ auto_refund_at|date:"d M Y, H:i" }}.</p>{% endif %}
     </div>
     <div class="st-page-aside">
       {% if visibility.hidden %}<span class="st-chip st-bad">Hidden by staff</span>{% endif %}
@@ -19,14 +20,14 @@
 
   {% if visibility.hidden or visibility.action %}
   <section class="st-card{% if visibility.hidden %} st-decision-card{% endif %}" id="st-request-visibility">
-    <p class="st-eyebrow">Availability</p>
+    <p class="st-eyebrow">Staff visibility</p>
     {% if visibility.hidden %}
       <h2>Hidden by staff</h2>
-      <p>Out of discovery and out of matching since {{ visibility.at|date:"d M Y, H:i" }}. Its status and payments are unchanged, and funded deals are not affected. The sender is told only to contact support and does not see the reason below.</p>
+      <p>Out of discovery and out of matching since {{ visibility.at|date:"d M Y, H:i" }}. Its status and payments are unchanged, and funded deliveries are not affected. The sender is told only to contact support and does not see the reason below.</p>
       <p><strong>Reason (internal):</strong> {{ visibility.reason }}</p>
     {% else %}
-      <h2>Listed for travelers</h2>
-      <p>A staff hide takes the request out of every discovery surface and refuses new offers, interest and matches until it is lifted. Its status and payments are not changed, and funded deals are not affected.</p>
+      <h2>Not hidden by staff</h2>
+      <p>Hiding removes this parcel from discovery and stops new offers, interest and matches until staff show it again. Its status and payments stay unchanged. Funded deliveries are unaffected.</p>
     {% endif %}
     {% if visibility.action %}
     <div class="st-split-actions"><a class="button{% if visibility.action.name == 'hide' %} st-button-danger{% endif %}" href="{{ visibility.action_url }}">{{ visibility.action.label }}</a></div>
@@ -95,7 +96,6 @@
         <div><dt>Ready</dt><dd>{{ delivery_request.ready_window_start|date:"d M Y, H:i"|default:"—" }} &rarr; {{ delivery_request.ready_window_end|date:"d M Y, H:i"|default:"—" }}</dd></div>
         <div><dt>Deliver by</dt><dd>{{ delivery_request.deadline_at|date:"d M Y, H:i"|default:"—" }}</dd></div>
         <div><dt>Reward</dt><dd>{{ delivery_request.traveler_reward_eur_cents|eur }}</dd></div>
-        <div><dt>Boost</dt><dd>{{ delivery_request.boost_eur_cents|eur }}</dd></div>
         <div><dt>State</dt><dd>{{ delivery_request.get_status_display }}</dd></div>
         <div><dt>Created</dt><dd>{{ delivery_request.created_at|date:"d M Y, H:i" }}</dd></div>
       </dl>
@@ -116,6 +116,71 @@
       </section>
     </aside>
   </div>
+  {% if not approval %}
+  <section class="st-card">
+    <details><summary>Declared products</summary>
+    {% for product in products %}
+    <dl class="st-facts">
+      <div><dt>Category</dt><dd>{{ product.category }}</dd></div>
+      {% if product.subcategory %}<div><dt>Subcategory</dt><dd>{{ product.subcategory }}</dd></div>{% endif %}
+      <div><dt>Quantity</dt><dd>{{ product.quantity }}</dd></div>
+      <div><dt>Total weight</dt><dd>{% if product.weight is not None %}{{ product.weight }} kg{% else %}—{% endif %}</dd></div>
+      <div><dt>Total value</dt><dd>{% if product.value is not None %}{{ product.value|eur }}{% else %}—{% endif %}</dd></div>
+    </dl>
+    {% empty %}<p>No product declaration is stored.</p>{% endfor %}
+    </details>
+  </section>
+  {% endif %}
+  {% if relationships.deliveries or relationships.requests %}
+  <section class="st-card">
+    {% if relationships.deliveries %}<h2>Deliveries</h2>{% endif %}
+    {% for row in relationships.deliveries %}
+    <p>{% person_link row.traveler %} &middot; {{ row.state }}
+      {% if row.trip_url %}&middot; <a href="{{ row.trip_url }}">Trip {{ row.trip_id }}</a>{% endif %}
+      {% if row.deal_url %}&middot; <a href="{{ row.deal_url }}">Delivery {{ row.deal_id }}</a>{% endif %}
+    </p>
+    {% endfor %}
+    {% if relationships.requests %}<h2>Requests to carry</h2>{% endif %}
+    {% for row in relationships.requests %}
+    <p>{% person_link row.traveler %} &middot; {{ row.state }}
+      {% if row.trip_url %}&middot; <a href="{{ row.trip_url }}">Trip {{ row.trip_id }}</a>{% endif %}
+      {% if row.deal_url %}&middot; <a href="{{ row.deal_url }}">Delivery {{ row.deal_id }}</a>{% endif %}
+    </p>
+    {% endfor %}
+  </section>
+  {% endif %}
+  {% if finance and finance.may_order or finance.boost.active or finance.boost.pending %}
+  <section class="st-card">
+    <h2>Boost and payments</h2>
+    {% if finance.boost.active %}<p>Active Boost: {{ finance.boost.amount|eur }}</p>{% endif %}
+    {% if finance.boost.pending %}
+    <p>Pending increase: {% if finance.boost.pending.increment is not None %}{{ finance.boost.pending.increment|eur }}{% else %}—{% endif %} &middot;
+      Fee {% if finance.boost.pending.fee is not None %}{{ finance.boost.pending.fee|eur }}{% else %}—{% endif %} &middot;
+      Total {{ finance.boost.pending.amount|eur }}</p>
+    {% endif %}
+    {% if finance.may_order %}
+    {% for order in finance.orders %}
+    <dl class="st-facts st-parcel-payment">
+      <div><dt>{{ order.purpose }}</dt><dd>{{ order.amount|eur }} &middot; {{ order.state }}</dd></div>
+      {% if order.increment is not None %}<div><dt>Boost increase</dt><dd>{{ order.increment|eur }}</dd></div>{% endif %}
+      {% if order.fee is not None %}<div><dt>Platform fee</dt><dd>{{ order.fee|eur }}</dd></div>{% endif %}
+      {% for attempt in order.attempts %}<div><dt>Payment attempt</dt><dd><a href="{{ attempt.url }}">{{ attempt.state }}</a></dd></div>{% endfor %}
+      {% for refund in order.refunds %}<div><dt>Refund</dt><dd><a href="{{ refund.url }}">{{ refund.amount|eur }} &middot; {{ refund.state }}</a></dd></div>{% endfor %}
+    </dl>
+    {% empty %}<p>No posting or Boost payment recorded.</p>{% endfor %}
+    {% endif %}
+    {% if finance.settlement %}
+    <h3>Funded settlement</h3>
+    <dl class="st-facts">
+      <div><dt>Traveler reward</dt><dd>{{ finance.settlement.reward|eur }}</dd></div>
+      <div><dt>Platform fee</dt><dd>{{ finance.settlement.fee|eur }}</dd></div>
+      <div><dt>Sender total</dt><dd>{{ finance.settlement.total|eur }}</dd></div>
+      <div><dt>Boost at funding</dt><dd>{{ finance.settlement.boost|eur }}</dd></div>
+      <div><dt>Boost fee</dt><dd>{{ finance.settlement.boost_fee|eur }}</dd></div>
+    </dl>
+    {% endif %}
+  </section>
+  {% endif %}
   <p><a class="button" href="{{ queue_url }}">Back to queue</a></p>
 </main>
 {% endblock %}
