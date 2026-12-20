@@ -3111,75 +3111,142 @@ button[disabled], .st-form button[disabled] {
    Reached only through the owner-only technical records escape hatch, but it
    still has to be legible when it is. */
 
-/* -- Sign-in ------------------------------------------------------------
-   The first screen anyone sees, and the one place the console still looked
-   like a framework's default. Django's own markup is kept; only the card, the
-   fields and the one button are brought up to the rest of the console. */
+/* -- Staff sign-in and recovery ----------------------------------------- */
 
-body.login #container {
-  width: min(400px, calc(100% - var(--st-4) * 2));
-  margin: clamp(var(--st-6), 12vh, 120px) auto var(--st-8);
-  border: 1px solid var(--st-line);
-  border-radius: var(--st-r-3);
-  background: var(--st-surface);
-  box-shadow: var(--st-shadow-2);
-  overflow: hidden;
+body.login.st-auth {
+  display: flow-root;
+  box-sizing: border-box;
+  min-height: 100vh;
+  height: auto;
+  padding: 0 16px;
+  background: #F1ECE2;
+  color: #14232e;
 }
-body.login #header {
-  justify-content: center;
+body.login.st-auth #container {
+  box-sizing: border-box;
+  width: min(430px, 100%);
+  min-width: 0;
+  height: auto;
   min-height: 0;
-  padding: var(--st-4) var(--st-5);
+  margin: clamp(28px, 10vh, 100px) auto;
+  overflow: hidden;
+  border: 1px solid rgba(4, 45, 73, .14);
+  border-radius: 12px;
+  background: #FDFBF7;
+  box-shadow: 0 12px 30px -18px rgba(4, 45, 73, .38);
 }
-body.login #branding { display: flex; align-items: center; gap: var(--st-3); }
-body.login #content { padding: var(--st-6) var(--st-5) var(--st-5); }
-body.login .form-row { margin: 0 0 var(--st-4); padding: 0; border: 0; }
-body.login .form-row label {
+body.login.st-auth #header {
+  box-sizing: border-box;
+  min-height: 0;
+  justify-content: space-between;
+  padding: 18px 24px;
+  border-bottom: 3px solid #FBBC04;
+  background: #042D49;
+}
+body.login.st-auth #branding {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+body.login.st-auth #branding .theme-toggle {
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+body.login.st-auth #site-name { margin: 0; }
+body.login.st-auth .st-brand-logo { width: 112px; height: auto; }
+body.login.st-auth .st-brand-name { display: none; }
+body.login.st-auth #content { box-sizing: border-box; width: 100%; padding: 24px; }
+body.login.st-auth #content-main { float: none; width: 100%; }
+body.login.st-auth h1 {
+  margin: 4px 0 8px;
+  color: inherit;
+  font-family: var(--st-serif);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+body.login.st-auth .st-auth-card > p,
+body.login.st-auth .st-two-step-card > p { margin: 0 0 16px; }
+body.login.st-auth .st-eyebrow { margin: 0; }
+body.login.st-auth .form-row { margin: 0 0 14px; padding: 0; border: 0; }
+body.login.st-auth .form-row label {
   display: block;
-  margin-bottom: 6px;
-  color: var(--st-ink);
-  font-size: var(--st-fs-xs);
+  margin: 0 0 5px;
+  color: inherit;
+  font-size: .875rem;
   font-weight: 650;
+  line-height: 1.4;
 }
-body.login .form-row input[type="text"],
-body.login .form-row input[type="email"],
-body.login .form-row input[type="password"] {
+body.login.st-auth .form-row input:not([type="hidden"]) {
   box-sizing: border-box;
   width: 100%;
-  min-height: 40px;
-  padding: 9px 11px;
-  border: 1px solid var(--st-line-2);
-  border-radius: var(--st-r-2);
-  background: var(--st-canvas);
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #84909a;
+  border-radius: 6px;
+  background: var(--st-surface);
   color: var(--st-ink);
   font: inherit;
-  font-size: var(--st-fs-body);
 }
-body.login .form-row input:focus { border-color: var(--st-focus); }
-body.login .password-reset-link { margin-top: 12px; }
-body.login .submit-row { margin: var(--st-5) 0 0; padding: 0; }
-body.login .submit-row input[type="submit"] {
+body.login.st-auth .form-row input:focus { border-color: var(--st-focus); }
+body.login.st-auth .submit-row { margin: 16px 0 0; padding: 0; border: 0; background: none; }
+body.login.st-auth .submit-row input[type="submit"],
+body.login.st-auth .st-two-step-continue {
+  box-sizing: border-box;
   width: 100%;
+  min-height: 44px;
   margin: 0;
   padding: 11px 14px;
-  border: 1px solid transparent;
-  border-radius: var(--st-r-2);
-  background: var(--st-btn);
-  color: var(--st-btn-fg);
-  font-size: var(--st-fs-sm);
-  font-weight: 650;
+  border: 1px solid #84909a;
+  border-radius: 6px;
+  background: #042D49;
+  color: #fff !important;
+  font: 650 .9375rem/1.4 var(--st-sans);
+  text-transform: none;
   cursor: pointer;
 }
-body.login .submit-row input[type="submit"]:hover { background: var(--st-btn-hover); }
-body.login .errornote {
-  margin: 0 0 var(--st-4);
-  padding: var(--st-3) var(--st-4);
+body.login.st-auth .submit-row input[type="submit"]:hover,
+body.login.st-auth .st-two-step-continue:hover { background: #124562; }
+body.login.st-auth .errornote {
+  margin: 0 0 14px;
+  padding: 10px 12px;
   border: 1px solid var(--st-bad-line);
   border-left-width: 3px;
-  border-radius: var(--st-r-2);
+  border-radius: 6px;
   background: var(--st-bad-bg);
   color: var(--st-bad);
-  font-size: var(--st-fs-sm);
+  font-size: .875rem;
   font-weight: 650;
+}
+html[data-theme="dark"] body.login.st-auth { background: var(--st-canvas); color: var(--st-ink); }
+html[data-theme="dark"] body.login.st-auth #container { background: var(--st-surface); }
+@media (prefers-color-scheme: dark) {
+  html[data-theme="auto"] body.login.st-auth { background: var(--st-canvas); color: var(--st-ink); }
+  html[data-theme="auto"] body.login.st-auth #container { background: var(--st-surface); }
+}
+@media (max-width: 480px) {
+  body.login.st-auth #container { margin: 24px auto; }
+  body.login.st-auth #header { padding: 14px 18px; }
+  body.login.st-auth #content { padding: 18px; }
+  body.login.st-auth .form-row input:not([type="hidden"]):not(.st-code-input) { font-size: 16px; }
+  body.login.st-auth .form-row input.st-code-input { font-size: 20px; }
+  body.login.st-auth .st-two-step-foot { gap: 4px 12px; }
+  body.login.st-auth .st-two-step-foot a,
+  body.login.st-auth .st-two-step-foot .st-link-button {
+    display: inline-flex;
+    min-height: 44px;
+    max-width: 100%;
+    align-items: center;
+    white-space: normal;
+    text-align: start;
+  }
+  body.login.st-auth .st-two-step-foot form { max-width: 100%; }
 }
 
 /* -- Two-step sign-in (L14, spec 19.1) ------------------------------------
@@ -3187,20 +3254,6 @@ body.login .errornote {
    navigate to until it is passed. The enrolment card is wider than the sign-in
    one, because the QR code and the key have to be legible at arm's length. */
 
-/* Django's login.css, which lifts the 980px floor and the full-height column
-   of base.css, is not on these pages, so both are lifted here. */
-body.login.st-two-step #container {
-  width: min(460px, calc(100% - var(--st-4) * 2));
-  min-width: 0;
-  height: auto;
-  min-height: 0;
-}
-.st-two-step-card h1 {
-  margin: var(--st-1) 0 var(--st-3);
-  font-family: var(--st-serif);
-  font-size: var(--st-fs-h1);
-  line-height: var(--st-lh-tight);
-}
 .st-two-step-card > p,
 .st-two-step-card li { color: var(--st-ink-2); font-size: var(--st-fs-body); line-height: var(--st-lh-body); }
 .st-two-step-card .st-eyebrow { margin: 0; }
@@ -3267,16 +3320,9 @@ body.login .form-row input.st-code-input {
 .st-recovery-codes code { font-family: var(--st-mono); font-size: var(--st-fs-sm); color: var(--st-ink); }
 .st-two-step-continue {
   display: block;
-  padding: 11px 14px;
-  border-radius: var(--st-r-2);
-  background: var(--st-btn);
-  color: var(--st-btn-fg) !important;
-  font-size: var(--st-fs-sm);
-  font-weight: 650;
   text-align: center;
   text-decoration: none;
 }
-.st-two-step-continue:hover { background: var(--st-btn-hover); }
 .st-two-step-foot {
   display: flex;
   flex-wrap: wrap;
