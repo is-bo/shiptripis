@@ -1,15 +1,15 @@
 {% extends "admin/base_site.html" %}
 {% load shiptrip_admin %}
 
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a> &rsaquo; Business settings</div>{% endblock %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Overview</a> &rsaquo; Business settings</div>{% endblock %}
 
 {% block content %}
-<main class="st-console">
+<main class="st-console st-settings">
   <header class="st-page-head">
     <div>
       <p class="st-eyebrow">Commercial policy</p>
       <h1>Business settings</h1>
-      <p>Saving creates a new numbered version. Pricing changes apply to <strong>future</strong> offers only. Each agreed Deal keeps its original price. Retention changes also apply to existing data.</p>
+      <p>Saving creates a new numbered version. New parcels use the latest pricing. Existing paid parcels and agreed deliveries keep their saved prices. Retention changes also apply to existing data.</p>
     </div>
     <div class="st-page-aside">
       <span class="st-chip st-info">Version {{ active.version }} active</span>
@@ -20,6 +20,19 @@
   {% if not may_manage %}
     <div class="st-readonly-note">Your role can read these settings but cannot create or activate a new version.</div>
   {% endif %}
+
+  <nav class="st-settings-jumps" aria-label="Business settings sections">
+    <a href="#st-settings-pricing">Pricing</a>
+    <a href="#st-settings-fx">Exchange rate</a>
+    <a href="#st-settings-providers">Providers</a>
+    <a href="#st-settings-payout">Payouts</a>
+    <a href="#st-settings-retention">Retention</a>
+    <a href="#st-settings-marketplace">Marketplace</a>
+    <a href="#st-settings-catalogue">Parcel catalogue</a>
+    <a href="#st-settings-helper">AI helper</a>
+    <a href="#st-settings-boost">Boosts</a>
+    <a href="#st-settings-reference">Policy reference</a>
+  </nav>
 
   {# --- Commission: the number the owner changes most, explained in euro --- #}
   <section class="st-card">
@@ -39,20 +52,20 @@
     <p class="st-muted">Worked out by the same pricing engine the marketplace uses, so it cannot drift from what a Sender is actually charged.</p>
   </section>
 
-  <section class="st-card" id="st-settings-pricing">
+  <section class="st-card" id="st-settings-pricing" tabindex="-1">
     <p class="st-eyebrow">Change pricing</p>
     <h2>Commission and the fixed price</h2>
     <p>Saving publishes a new immutable settings version and records who changed it and why.</p>
     <form method="post" action="#st-settings-pricing" class="st-form">{% csrf_token %}
       <input type="hidden" name="action" value="pricing">
-      {{ pricing_form.as_p }}
+      {% include "admin/console/_settings_fields.html" with form=pricing_form %}
       {% if may_manage %}<div class="st-split-actions"><button type="submit">Save as a new pricing version</button></div>{% endif %}
     </form>
   </section>
 
-  <div class="st-grid st-grid-2">
+  <div class="st-settings-stack">
     {# --- Chargily FX: readable units, and a visible read-back ------------- #}
-    <section class="st-card st-decision-card" id="st-settings-fx">
+    <section class="st-card st-decision-card" id="st-settings-fx" tabindex="-1">
       <p class="st-eyebrow">High-impact setting</p>
       <div class="st-card-head">
         <div><h2>Chargily exchange rate</h2></div>
@@ -61,16 +74,16 @@
       <p>This rate sets the dinar amount for new Chargily payments. The agreed euro amount and existing payment attempts stay unchanged.</p>
       <form method="post" action="#st-settings-fx" class="st-form">{% csrf_token %}
         <input type="hidden" name="action" value="fx">
-        {{ fx_form.as_p }}
+        {% include "admin/console/_settings_fields.html" with form=fx_form %}
         {% if may_manage %}<div class="st-split-actions"><button class="button st-button-confirm" type="submit">Save a new exchange rate</button></div>{% endif %}
       </form>
     </section>
 
     {# --- Providers ------------------------------------------------------- #}
-    <section class="st-card" id="st-settings-providers">
+    <section class="st-card" id="st-settings-providers" tabindex="-1">
       <p class="st-eyebrow">Payments and communication</p>
       <h2>Provider availability</h2>
-      <p>These switches say whether Wassla <em>offers</em> a rail. Credentials and webhook secrets live in deployment configuration and are never editable or visible here.</p>
+      <p>These settings control which payment providers and methods Wassla offers. Credentials and webhook secrets live in deployment configuration and are never editable or visible here.</p>
       <ul class="st-reading-list">
         {% for provider in providers %}
         <li>
@@ -81,24 +94,24 @@
       </ul>
       <form method="post" action="#st-settings-providers" class="st-form">{% csrf_token %}
         <input type="hidden" name="action" value="providers">
-        {{ provider_form.as_p }}
+        {% include "admin/console/_settings_fields.html" with form=provider_form %}
         {% if may_manage %}<div class="st-split-actions"><button type="submit">Save provider availability</button></div>{% endif %}
       </form>
     </section>
   </div>
 
-  <section class="st-card" id="st-settings-payout">
+  <section class="st-card" id="st-settings-payout" tabindex="-1">
     <p class="st-eyebrow">Payouts</p>
     <h2>Manual euro payouts</h2>
     <p>Travelers whose bank is in a supported country outside Stripe Connect can receive their EUR earnings by manual bank transfer, paid by staff and recorded with a receipt. Switching this off stops new manual euro setups and new funding onto a manual euro method; staff can still pay out already-funded manual euro payouts.</p>
     <form method="post" action="#st-settings-payout" class="st-form">{% csrf_token %}
       <input type="hidden" name="action" value="payout">
-      {{ payout_form.as_p }}
+      {% include "admin/console/_settings_fields.html" with form=payout_form %}
       {% if may_manage %}<div class="st-split-actions"><button type="submit">Save payout settings</button></div>{% endif %}
     </form>
   </section>
 
-  <section class="st-card" id="st-settings-retention">
+  <section class="st-card" id="st-settings-retention" tabindex="-1">
     <p class="st-eyebrow">Privacy</p>
     <h2>Data retention</h2>
     <p>Count days from the last related delivery, dispute, refund or payout to close. Open cases and active holds prevent deletion.</p>
@@ -108,53 +121,73 @@
     {% endif %}
     <form method="post" action="#st-settings-retention" class="st-form">{% csrf_token %}
       <input type="hidden" name="action" value="retention">
-      {{ retention_form.as_p }}
+      {% include "admin/console/_settings_fields.html" with form=retention_form %}
       {% if may_manage %}<div class="st-split-actions"><button type="submit">Save retention periods</button></div>{% endif %}
     </form>
   </section>
 
   {# --- Marketplace features: L-series switches, one audited revision ----- #}
-  <section class="st-card" id="st-settings-marketplace">
+  <section class="st-card" id="st-settings-marketplace" tabindex="-1">
     <p class="st-eyebrow">Marketplace features</p>
-    <h2>Discovery, routes and proposals</h2>
-    <p>What members can browse beyond their own matches, who is told when a parcel fits their trip, which kinds of route they can offer, and how long a proposal waits for an answer. A switched-off feature disappears from the app for everyone at the next request; nothing a member already did is undone.</p>
+    <h2>Home discovery, routes and response deadlines</h2>
+    <p>Control what members browse, who receives trip-fit alerts, which routes can carry requests, and how long a request to carry waits for an answer. Changes apply from the next request. Existing agreements stay unchanged.</p>
     <form method="post" action="#st-settings-marketplace" class="st-form">{% csrf_token %}
       <input type="hidden" name="action" value="marketplace">
-      {{ marketplace_form.as_p }}
+      {{ marketplace_form.non_field_errors }}
+      <fieldset><legend>Home discovery</legend>
+        {% include "admin/console/_settings_fields.html" with field=marketplace_form.listings_enabled %}
+        {% include "admin/console/_settings_fields.html" with field=marketplace_form.profiles_enabled %}
+        {% include "admin/console/_settings_fields.html" with field=marketplace_form.interest_daily_cap %}
+      </fieldset>
+      <fieldset><legend>Trip-fit alerts</legend>
+        {% include "admin/console/_settings_fields.html" with field=marketplace_form.trip_fit_alerts_enabled %}
+        {% include "admin/console/_settings_fields.html" with field=marketplace_form.trip_fit_max_travelers %}
+        {% include "admin/console/_settings_fields.html" with field=marketplace_form.trip_fit_daily_cap %}
+      </fieldset>
+      <fieldset><legend>Routes and response deadlines</legend>
+        {% include "admin/console/_settings_fields.html" with field=marketplace_form.sea_legs_enabled %}
+        {% include "admin/console/_settings_fields.html" with field=marketplace_form.response_deadline_enabled %}
+        {% include "admin/console/_settings_fields.html" with field=marketplace_form.response_hours %}
+        {% include "admin/console/_settings_fields.html" with field=marketplace_form.reminder_before_hours %}
+      </fieldset>
+      <fieldset><legend>Save marketplace settings</legend>
+        {% include "admin/console/_settings_fields.html" with field=marketplace_form.reason %}
+        {% include "admin/console/_settings_fields.html" with field=marketplace_form.confirm %}
+      </fieldset>
       {% if may_manage %}<div class="st-split-actions"><button type="submit">Save marketplace features</button></div>{% endif %}
     </form>
   </section>
 
-  <section class="st-card" id="st-settings-catalogue">
+  <section class="st-card" id="st-settings-catalogue" tabindex="-1">
     <p class="st-eyebrow">Parcel catalogue</p>
     <h2>Parcel categories</h2>
-    <p>The parcel categories senders can declare, with labels, order, availability and rules. Editing a category never rewrites an existing parcel declaration or a funded Deal.</p>
+    <p>The parcel categories senders can declare, with labels, order, availability and rules. Editing a category never rewrites an existing parcel declaration or a funded delivery.</p>
     <div class="st-split-actions"><a class="button" href="{% url 'admin_console:catalogue' %}">Open parcel catalogue</a></div>
   </section>
 
-  <section class="st-card" id="st-settings-helper">
+  <section class="st-card" id="st-settings-helper" tabindex="-1">
     <p class="st-eyebrow">AI helper</p>
     <h2>Admins' own AI assistants</h2>
     <p>Each admin can connect an AI assistant of their own with a key from the AI helper card on the Overview. It reads that admin's work with their rights at the moment of each call, and never sees documents, contact details or payout details. Turning it off stops every key at once.</p>
     <form method="post" action="#st-settings-helper" class="st-form">{% csrf_token %}
       <input type="hidden" name="action" value="admin_helper">
-      {{ helper_form.as_p }}
+      {% include "admin/console/_settings_fields.html" with form=helper_form %}
       {% if may_manage %}<div class="st-split-actions"><button type="submit">Save AI helper settings</button></div>{% endif %}
     </form>
   </section>
 
-  <div class="st-grid st-grid-2">
-    <section class="st-card" id="st-settings-boost">
+  <div class="st-settings-stack">
+    <section class="st-card">
       <p class="st-eyebrow">Protection &amp; handover</p>
       <h2>Lifecycle guardrails</h2>
       <table class="st-keyvalues">
         <thead><tr><th scope="col">Policy</th><th scope="col">Value</th></tr></thead>
         <tbody>{% for row in protection_rows %}<tr><th scope="row">{{ row.label }}</th><td>{{ row.value }}</td></tr>{% endfor %}</tbody>
       </table>
-      <p class="st-keyvalues-note">Copied into each funded Deal when it is agreed. Changing a guardrail never rewrites an active Deal.</p>
+      <p class="st-keyvalues-note">Copied into each funded delivery when it is agreed. Changing a guardrail never rewrites an active delivery.</p>
     </section>
 
-    <section class="st-card">
+    <section class="st-card" id="st-settings-boost" tabindex="-1">
       <p class="st-eyebrow">Boosts</p>
       <h2>Boost commission</h2>
       <p class="st-keyvalues-note">A boost is extra reward the Sender adds to their own request. The Traveler receives all of it; Wassla&rsquo;s commission is charged on top, at the rate below, which is set independently of the delivery commission.</p>
@@ -166,14 +199,14 @@
       </div>
       <form method="post" action="#st-settings-boost" class="st-form">{% csrf_token %}
         <input type="hidden" name="action" value="boost_economics">
-        {{ boost_form.as_p }}
+        {% include "admin/console/_settings_fields.html" with form=boost_form %}
         {% if may_manage %}<div class="st-split-actions"><button type="submit">Save a new boost commission</button></div>{% endif %}
       </form>
       <h3>Retired visibility packages</h3>
       <table class="st-keyvalues">
         <thead><tr><th scope="col">Package</th><th scope="col">Duration</th><th scope="col">Ranking weight</th></tr></thead>
         <tbody>
-          {% for package in boost_packages %}<tr><th scope="row">{{ package.label }}<br><code>{{ package.code }}</code></th><td>{{ package.duration }}</td><td>{{ package.weight }}</td></tr>
+          {% for package in boost_packages %}<tr><th scope="row">{{ package.label }}<br><code>{{ package.code }}</code></th><td data-label="Duration">{{ package.duration }}</td><td data-label="Ranking weight">{{ package.weight }}</td></tr>
           {% empty %}<tr><td colspan="3">No packages are configured.</td></tr>{% endfor %}
         </tbody>
       </table>
@@ -181,7 +214,7 @@
     </section>
   </div>
 
-  <section class="st-card">
+  <section class="st-card" id="st-settings-reference" tabindex="-1">
     <p class="st-eyebrow">Reference</p>
     <h2>Every guardrail in operator units</h2>
     <p>The full active policy, with the stored key behind each value for when a value has to be traced through the code.</p>
@@ -189,7 +222,7 @@
       <table class="st-keyvalues">
         <thead><tr><th scope="col">Setting</th><th scope="col">Value</th><th scope="col" class="st-source">Stored source</th></tr></thead>
         <tbody>
-          {% for row in rows %}<tr><th scope="row">{{ row.label }}</th><td>{% if row.tone %}<span class="st-chip st-{{ row.tone }}">{{ row.value }}</span>{% else %}{{ row.value }}{% endif %}</td><td class="st-source"><code>{{ row.source }}</code></td></tr>{% endfor %}
+          {% for row in rows %}<tr><th scope="row">{{ row.label }}</th><td data-label="Value">{% if row.tone %}<span class="st-chip st-{{ row.tone }}">{{ row.value }}</span>{% else %}{{ row.value }}{% endif %}</td><td class="st-source" data-label="Stored source"><code>{{ row.source }}</code></td></tr>{% endfor %}
         </tbody>
       </table>
     </div>

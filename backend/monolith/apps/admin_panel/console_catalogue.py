@@ -408,7 +408,7 @@ class CategoryBaseForm(ConsoleForm):
         help_text=(
             "Off hides this category and its children from new parcels. A child "
             "cannot be offered while its parent is off. Existing parcels and paid "
-            "deals are not changed."
+            "deliveries are not changed."
         ),
     )
     requires_approval = forms.ChoiceField(

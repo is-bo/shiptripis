@@ -5,6 +5,7 @@
       <strong>{{ row.labels.en }}</strong>
       <code>{{ row.key }}</code>
     </div>
+    <small class="st-cat-kind">{% if row.is_child %}Child category{% else %}Top-level category{% endif %}</small>
     <details class="st-cat-more">
       <summary>Other labels{% if row.icon %} and icon{% endif %}</summary>
       <small>{{ row.labels.fr }}</small>
@@ -16,7 +17,7 @@
   <td data-label="Availability">
     <div class="st-cat-status">
       <span class="st-chip st-{{ row.availability_tone }}">{{ row.availability }}</span>
-      {% if not row.active %}<span class="st-chip st-mute">Off</span>{% endif %}
+      <span class="st-chip st-{% if row.active %}ok{% else %}mute{% endif %}">Active setting: {% if row.active %}On{% else %}Off{% endif %}</span>
     </div>
     <div class="st-cat-effective">
       <span class="st-cat-rule{% if row.effective.approval %} is-wait{% endif %}">{{ row.effective.approval_label }}</span>

@@ -520,35 +520,17 @@ def operations_navigation(context):
 
 @register.simple_tag(takes_context=True)
 def console_header(context):
+    from apps.admin_panel.console_search import may_search
     from apps.admin_panel.finance_dashboard import default_mode
     from apps.admin_panel.permissions import ROLE_GROUP_NAMES, user_admin_roles
 
     request = context["request"]
     user = request.user
-    search = next(
-        (
-            route
-            for cap, route in (
-                ("view_users", "users"),
-                ("view_requests", "requests"),
-                ("view_deals", "deals"),
-                ("view_disputes", "disputes"),
-                ("view_payment_attempts", "payments"),
-                ("view_payment_orders", "payments"),
-            )
-            if has_admin_permission(user, cap)
-        ),
-        None,
-    )
     return {
-        "search_url": reverse("admin_console:" + search) if search else "",
-        "search_label": {
-            "users": "Search users",
-            "requests": "Search parcels",
-            "deals": "Search deliveries",
-            "disputes": "Search disputes",
-            "payments": "Search payments",
-        }.get(search, ""),
+        "search_url": reverse("admin_console:search") if may_search(user) else "",
+        "search_label": "Search console",
+        "search_query": request.GET.get("q", "")[:200]
+        if request.resolver_match and request.resolver_match.url_name == "search" else "",
         "mode": default_mode().upper(),
         "name": user.full_name or user.email,
         "roles": ", ".join(ROLE_GROUP_NAMES[role] for role in user_admin_roles(user)),

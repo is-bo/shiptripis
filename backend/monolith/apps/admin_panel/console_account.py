@@ -55,12 +55,18 @@ def header_action(request, person) -> dict | None:
 
 def account_ban(request, pk: int):
     from .console_views import _render
+    from .console_people import _tab_url, directory_params
+    from apps.accounts.deletion import blockers_for
 
     person = get_object_or_404(User, pk=pk)
     banning = not person.is_banned
     refusal = ban_refusal(request.user, person, banned=banning)
     form = AccountBanForm(request.POST or None, initial={"intent": "ban" if banning else "restore"})
     back = reverse("admin_console:user-detail", args=(person.pk,))
+    params = directory_params(request)
+    if params:
+        person._directory_params = params
+        back = _tab_url(person, "overview", source="users")
     if request.method == "POST" and refusal is None and form.is_valid():
         wanted = form.cleaned_data["intent"] == "ban"
         try:
@@ -85,10 +91,15 @@ def account_ban(request, pk: int):
     if refusal is not None:
         description = str(refusal)
     elif banning:
+        blockers = [code.replace("_", " ") for code in blockers_for(person)]
         description = (
             f"{who} is signed out at once and cannot sign in, including in the middle "
             "of a delivery. Their deliveries, payments and payouts are not changed."
         )
+        if blockers:
+            description += " Outstanding obligations: " + ", ".join(blockers) + "."
+        else:
+            description += " No outstanding deletion blockers were found."
     else:
         description = f"{who} becomes active again and can sign in."
     return _render(

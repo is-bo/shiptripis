@@ -657,8 +657,8 @@ class ConsoleFormTests(TestCase):
     def test_the_page_shows_both_groups_with_the_defaults(self):
         body = self.client.get(reverse("admin_console:settings")).content.decode()
         for label in (
-            "Give proposals a response deadline",
-            "Hours to answer a proposal",
+            "Set a response deadline for requests to carry",
+            "Hours to answer a request to carry",
             "Tell travelers when a new parcel fits their trip",
         ):
             self.assertIn(label, body)

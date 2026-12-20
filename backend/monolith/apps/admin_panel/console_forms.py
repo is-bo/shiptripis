@@ -54,6 +54,11 @@ class ConsoleForm(forms.Form):
         super().__init__(*args, **kwargs)
 
 
+class SettingsSwitch(forms.CheckboxInput):
+    def __init__(self):
+        super().__init__(attrs={"role": "switch"})
+
+
 class JobRetryForm(ConsoleForm):
     reason = forms.CharField(
         max_length=500,
@@ -449,11 +454,12 @@ class FxSettingsForm(ConsoleForm):
 
 class ProviderSettingsForm(ConsoleForm):
     stripe_enabled = forms.BooleanField(
-        required=False, label="Accept new Stripe payments"
+        required=False, label="Accept new Stripe payments", widget=SettingsSwitch
     )
-    chargily_enabled = forms.BooleanField(required=False, label="Allow Chargily")
+    chargily_enabled = forms.BooleanField(required=False, label="Allow Chargily", widget=SettingsSwitch)
     chargily_new_checkouts = forms.BooleanField(
-        required=False, label="Accept new Chargily checkouts"
+        required=False, label="Accept new Chargily checkouts", widget=SettingsSwitch,
+        help_text="New checkouts also require Chargily to be enabled."
     )
     reason = forms.CharField(
         max_length=500,
@@ -471,6 +477,7 @@ class ProviderSettingsForm(ConsoleForm):
 class PayoutSettingsForm(ConsoleForm):
     manual_eur_enabled = forms.BooleanField(
         required=False,
+        widget=SettingsSwitch,
         label="Allow manual euro payouts",
         help_text=(
             "Travelers banking in a country Stripe Connect does not pay to can "
@@ -533,6 +540,7 @@ class MarketplaceFeaturesForm(ConsoleForm):
 
     listings_enabled = forms.BooleanField(
         required=False,
+        widget=SettingsSwitch,
         label="Show trips and parcel requests on Home",
         help_text=(
             "Published trips and open requests listed for other members. Matches "
@@ -541,6 +549,7 @@ class MarketplaceFeaturesForm(ConsoleForm):
     )
     profiles_enabled = forms.BooleanField(
         required=False,
+        widget=SettingsSwitch,
         label="Show public profiles on Home",
         help_text=(
             "Members who chose to be visible. Turning this off hides every public "
@@ -555,11 +564,12 @@ class MarketplaceFeaturesForm(ConsoleForm):
     )
     trip_fit_alerts_enabled = forms.BooleanField(
         required=False,
+        widget=SettingsSwitch,
         label="Tell travelers when a new parcel fits their trip",
         help_text=(
             "When a request opens, travelers whose published trip really fits it "
-            "(the same check as Find Travelers) are told once. It is not an offer: "
-            "the sender still proposes first."
+            "(the same check as Find Travelers) are told once. The sender still "
+            "sends the first request to carry."
         ),
     )
     trip_fit_max_travelers = forms.IntegerField(
@@ -576,31 +586,33 @@ class MarketplaceFeaturesForm(ConsoleForm):
     )
     sea_legs_enabled = forms.BooleanField(
         required=False,
+        widget=SettingsSwitch,
         label="Allow sea legs",
         help_text=(
             "On: travelers can build, publish and be matched on sea legs over the "
             "crossings that are on (Geography catalogue). Off: no sea leg can be "
-            "created, published or matched, and offers on a journey that has one "
-            "stop. Funded deals are never touched. Legal and customs requirements "
+            "created, published or matched. Travelers cannot receive new requests to carry "
+            "on trips with a sea leg. Funded deliveries are never touched. Legal and customs requirements "
             "for carrying parcels by sea are the owner's to confirm before this "
             "goes on."
         ),
     )
     response_deadline_enabled = forms.BooleanField(
         required=False,
-        label="Give proposals a response deadline",
+        widget=SettingsSwitch,
+        label="Set a response deadline for requests to carry",
         help_text=(
-            "On: a proposal or counter-proposal must be answered within the delay "
-            "below, and never after the pickup time of that trip. Unanswered, it "
-            "expires for both people; nothing was reserved or charged. Off: new "
-            "proposals have no deadline; those that already have one keep it."
+            "On: each request to carry must be answered within "
+            "the delay below, and never after the trip's pickup time. Unanswered "
+            "requests expire for both people. Off: new requests have no deadline; "
+            "those that already have one keep it."
         ),
     )
     response_hours = forms.IntegerField(
         min_value=1,
         max_value=7 * 24,
-        label="Hours to answer a proposal",
-        help_text="Applies to proposals sent from now on.",
+        label="Hours to answer a request to carry",
+        help_text="Applies to requests to carry sent from now on.",
     )
     reminder_before_hours = forms.IntegerField(
         min_value=0,

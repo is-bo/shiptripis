@@ -10,7 +10,7 @@
     <div>
       <p class="st-eyebrow">Parcel catalogue</p>
       <h1>Parcel categories</h1>
-      <p>Categories senders can declare, parents and children, including switched-off rows. Editing a category never rewrites an existing parcel declaration or a funded Deal.</p>
+      <p>Categories senders can declare, including parent and child categories that are off. Editing a category never rewrites an existing parcel declaration or a funded delivery.</p>
     </div>
     {% if may_manage %}
       <div class="st-page-aside"><a class="button" href="{% url 'admin_console:catalogue-new' %}">Add a category</a></div>
@@ -33,7 +33,7 @@
     </div>
   </details>
 
-  <section class="st-card" id="st-catalogue-list">
+  <section class="st-card" id="st-catalogue-list" tabindex="-1">
     <div class="st-card-head">
       <div>
         <p class="st-eyebrow">Ordered catalogue</p>

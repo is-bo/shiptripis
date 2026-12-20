@@ -47,7 +47,7 @@
       {% if shell.search_url %}
         <form class="st-shell-search" method="get" action="{{ shell.search_url }}" role="search">
           <label class="st-visually-hidden" for="shell-search">{{ shell.search_label }}</label>
-          <input id="shell-search" name="q" type="search" maxlength="200" placeholder="{{ shell.search_label }}">
+          <input id="shell-search" name="q" type="search" maxlength="200" placeholder="{{ shell.search_label }}" value="{{ shell.search_query }}">
           <button type="submit">Search</button>
         </form>
       {% endif %}

@@ -21,6 +21,7 @@ from .console_journey_pause import journey_pause_action
 from .console_payout_account import approve_destination, payout_account_retire
 from .console_notes import NOTE_ROUTE_CAPABILITIES, note_add
 from .console_people import person_profile
+from .console_search import search
 from .console_photos import photo_remove
 from .console_problems import deal_no_show, problem_detail, problems
 from .console_chat_reports import chat_report_detail, chat_reports
@@ -52,6 +53,7 @@ from .finance_operations import (
 app_name = "admin_console"
 
 urlpatterns = [
+    path("search/", search, name="search"),
     # L14, spec 19.1. The second step after the password. The middleware keeps
     # this prefix open, and only this prefix, so the pages can be reached.
     path("two-step/", two_step.start, name="two-step"),

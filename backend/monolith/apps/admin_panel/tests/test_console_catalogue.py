@@ -236,6 +236,18 @@ class CatalogueConsoleTests(TestCase):
 
     # --- list and availability -------------------------------------------
 
+    def test_editor_navigation_and_switches_preserve_default_off(self):
+        staff_login(self.client, self.owner)
+        page = self.client.get(NEW)
+        self.assertEqual(page.status_code, 200)
+        self.assertFalse(page.context["form"]["active"].value())
+        for section in ("place", "names", "availability", "approval", "proof", "weight", "save"):
+            self.assertContains(page, f'href="#st-cat-{section}"')
+            self.assertContains(page, f'id="st-cat-{section}"')
+        self.assertContains(page, 'class="st-cat-switch-state"', count=1)
+        self.assertContains(page, 'role="switch"')
+        self.assertContains(page, "Parent blocks still apply")
+
     def test_list_shows_ordered_parents_children_disabled_and_arabic(self):
         ParcelCategory.objects.filter(key="clothing").update(active=False)
         ParcelCategory.objects.filter(key="shoes").update(
