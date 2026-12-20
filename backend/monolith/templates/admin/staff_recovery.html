@@ -5,7 +5,7 @@ two-step sign-in pages (admin/two_step/base.html): no navigation and no
 sign-out, because nobody is signed in yet.
 {% endcomment %}
 
-{% block bodyclass %}{{ block.super }} login st-two-step{% endblock %}
+{% block bodyclass %}{{ block.super }} login st-auth st-two-step{% endblock %}
 {% block usertools %}{% endblock %}
 {% block nav-global %}{% endblock %}
 {% block nav-sidebar %}{% endblock %}
