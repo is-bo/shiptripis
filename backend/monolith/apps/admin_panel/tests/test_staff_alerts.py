@@ -654,6 +654,7 @@ def test_immediate_mail_and_context_carry_no_case_or_person_data():
     assert staff_alerts.run_due(MORNING) == 1
     [message] = alerts()
     assert message.to_email == owner.email
+    assert message.language == "en"
     assert set(message.context) == {"immediate", "summary", "items"}
     for item in message.context["items"]:
         assert set(item) == {"title", "count", "waiting_since"}

@@ -381,10 +381,11 @@ def _moment(value) -> str:
 
 
 def _staff_console_message(message: OutboundMessage) -> bool:
-    """Staff console recovery mail is English only and has its own copy."""
+    """Staff console mail with staff-specific content is English only."""
 
     if message.kind == OutboundMessage.Kind.STAFF_ALERT:
-        return True
+        # Generic localized previews have no queue items. Staff work is English.
+        return isinstance(message.context, dict) and bool(message.context.get("items"))
     if message.kind == OutboundMessage.Kind.PASSWORD_RESET:
         return str(message.key).startswith("staff_password_reset:")
     return (
@@ -482,7 +483,7 @@ def _staff_alert(context: dict) -> EmailDocument:
         available = False
     links = tuple((queue.title, f"{base}{queue.url}") for queue in queues) if available else ()
     console = (
-        (_("Open the queue"), links[0][1])
+        ("Open the queue", links[0][1])
         if len(links) == 1
         else (_("Open the console"), f"{base}{reverse('admin_console:overview')}")
         if links
@@ -505,7 +506,10 @@ def _staff_alert(context: dict) -> EmailDocument:
         action=console,
         facts=tuple(rows),
         fact_links=links if len(links) > 1 else (),
-        footnote=_("You can change these emails under Administration in the console."),
+        footnote=(
+            "You can change these emails under Administration in the console."
+            if queues else _("You can change these emails on the console's front page.")
+        ),
     )
 
 
