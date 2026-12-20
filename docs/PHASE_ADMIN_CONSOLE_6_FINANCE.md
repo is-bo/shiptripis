@@ -85,3 +85,9 @@ Open individual captures at their original width. The two **view** entries show 
 | Before · settled | [1440 px](screenshots/admin-finance/before-settled-1440.png) | [390 px](screenshots/admin-finance/before-settled-390.png) |
 | Before · method | [1440 px](screenshots/admin-finance/before-method-1440.png) | [390 px](screenshots/admin-finance/before-method-390.png) |
 | Before · reconciliation | [1440 px](screenshots/admin-finance/before-reconciliation-1440.png) | [390 px](screenshots/admin-finance/before-reconciliation-390.png) |
+
+### Follow-up checks
+
+The first CI run exposed three refund fixture failures and a Finance overview test with no operator. The shared helper examples now use the related payment's environment just as the refund service does. Existing queue cardinality, privacy, email, audit and query assertions remain in place. The overview test supplies its signed-in reviewer and separately denies a Support user. An unknown environment remains available as read-only history. A mismatch between a refund and its payment blocks manual settlement.
+
+The [1025 px reconciliation view](screenshots/admin-finance/view-owed-reconcile-1025.png) shows the wider state column at the sidebar breakpoint. The six comparisons and totals remain unchanged.

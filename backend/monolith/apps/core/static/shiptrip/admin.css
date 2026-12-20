@@ -4785,6 +4785,8 @@ a.st-person-fact-label:hover { color: var(--st-accent); }
   outline: 2px solid var(--st-focus);
   outline-offset: -2px;
 }
+.st-finaudit .st-liability-split :is(th, td):nth-child(1) { min-width: 180px; }
+.st-finaudit .st-liability-split :is(th, td):nth-child(2) { min-width: 140px; }
 
 .st-console-nav .st-nav-subgroup > summary {
   display: flex;

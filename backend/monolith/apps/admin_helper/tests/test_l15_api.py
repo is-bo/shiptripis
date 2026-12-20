@@ -421,6 +421,7 @@ class QueryCountTests(TestCase):
             PaymentRefund.objects.create(
                 order=attempt.order,
                 attempt=attempt,
+                provider_mode=attempt.provider_mode,
                 amount_eur_cents=1,
                 provider_amount_minor=1,
                 provider=attempt.provider,

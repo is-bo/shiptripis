@@ -3094,10 +3094,13 @@ def refund_detail(request, pk: int):
         ),
         pk=pk,
     )
+    mode_matches = refund.provider_mode == refund.attempt.provider_mode
     form = ManualRefundForm(request.POST or None)
     unit = "EUR cents" if refund.attempt.payment_currency == "EUR" else "DZD"
     form.fields["settled_amount_minor"].label = f"Amount sent in {unit}"
     if request.method == "POST":
+        if not mode_matches:
+            raise PermissionDenied("Refund and payment environments do not match.")
         _require_finance_mode(request, refund.provider_mode)
         if not has_admin_permission(request.user, "settle_manual_refunds"):
             raise PermissionDenied("Manual refund settlement permission is required.")
@@ -3156,8 +3159,9 @@ def refund_detail(request, pk: int):
             "back_url": admin_url(
                 request, "admin_console:refunds", preserve_query=FINANCE_QUEUE_QUERY
             ),
-            "read_only": not _finance_can_act(request, refund.provider_mode),
+            "read_only": not mode_matches or not _finance_can_act(request, refund.provider_mode),
             "may_act": has_admin_permission(request.user, "settle_manual_refunds")
+            and mode_matches
             and _finance_can_act(request, refund.provider_mode)
             and refund.requires_manual_action
             and refund.status

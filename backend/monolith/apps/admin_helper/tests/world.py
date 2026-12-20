@@ -279,6 +279,7 @@ def build_world(prefix: str = "l15") -> World:
     refund = PaymentRefund.objects.create(
         order=payment.order,
         attempt=payment,
+        provider_mode=payment.provider_mode,
         amount_eur_cents=500,
         provider_amount_minor=500,
         provider=PaymentProvider.MOCK,

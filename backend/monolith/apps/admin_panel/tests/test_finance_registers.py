@@ -216,6 +216,8 @@ def test_investigation_links_follow_permissions(finance_world):
         response = client.get(refund_url)
     assert response.status_code == 200
     assert payment_url.encode() not in response.content
+
+
     assert not any(label in ("Delivery", "Parcel") for label, _ in response.context["related_links"])
 
     foreign = PaymentRefund.objects.create(
@@ -234,3 +236,56 @@ def test_investigation_links_follow_permissions(finance_world):
     response = client.get(foreign_url)
     assert response.status_code == 200
     assert payment_url.encode() not in response.content
+
+
+def test_legacy_and_mismatched_refunds_cannot_be_settled(finance_world):
+    client, _, attempt, admin = finance_world
+    legacy = PaymentAttempt.objects.create(
+        order=attempt.order,
+        provider=attempt.provider,
+        provider_mode="legacy_unknown",
+        amount_eur_cents=attempt.amount_eur_cents,
+        payment_currency=attempt.payment_currency,
+        provider_amount_minor=attempt.provider_amount_minor,
+        idempotency_key="register-legacy-attempt",
+        status=PaymentAttempt.Status.SUCCEEDED,
+        is_unapplied=True,
+    )
+    refund = PaymentRefund.objects.create(
+        order=attempt.order,
+        attempt=legacy,
+        provider=attempt.provider,
+        provider_mode="legacy_unknown",
+        amount_eur_cents=attempt.amount_eur_cents,
+        provider_amount_minor=attempt.provider_amount_minor,
+        idempotency_key="register-legacy-refund",
+        reason=PaymentRefund.Reason.ADMIN,
+        requires_manual_action=True,
+    )
+    url = reverse("admin_console:refund-detail", args=[refund.pk])
+    register = reverse("admin_console:refunds")
+    assert refund.pk not in worklist.rows("refunds", admin).values_list("pk", flat=True)
+    assert refund.pk not in client.get(register).context["page_obj"].object_list.values_list("pk", flat=True)
+    assert refund.pk in client.get(register, {"mode": "legacy_unknown"}).context[
+        "page_obj"
+    ].object_list.values_list("pk", flat=True)
+    assert client.post(url + "?mode=legacy_unknown", {}).status_code == 403
+
+    mismatch = PaymentRefund.objects.create(
+        order=attempt.order,
+        attempt=legacy,
+        provider=attempt.provider,
+        provider_mode="test",
+        amount_eur_cents=attempt.amount_eur_cents,
+        provider_amount_minor=attempt.provider_amount_minor,
+        idempotency_key="register-mismatch-refund",
+        reason=PaymentRefund.Reason.ADMIN,
+        requires_manual_action=True,
+    )
+    url = reverse("admin_console:refund-detail", args=[mismatch.pk])
+    response = client.get(url)
+    assert response.status_code == 200
+    assert response.context["read_only"] and not response.context["may_act"]
+    assert not response.context["payment_url"]
+    assert b"read-only in the console" in response.content
+    assert client.post(url, {}).status_code == 403
