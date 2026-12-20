@@ -4528,3 +4528,121 @@ a.st-person-fact-label:hover { color: var(--st-accent); }
   .st-responsive-table .st-row-go > a { text-decoration: underline; }
   .st-overview-row { grid-template-columns: minmax(4ch, max-content) minmax(0, 1fr) 16px; }
 }
+
+.st-delivery-route { margin: 0 0 var(--st-4); }
+.st-delivery-detail > .st-grid { margin-bottom: var(--st-4); }
+.st-delivery-detail > .st-grid > .st-card { margin-bottom: 0; }
+.st-delivery-detail > .st-notes { margin-top: var(--st-4); }
+.st-delivery-detail .st-card details,
+.st-parcel-detail .st-card details { margin-top: var(--st-3); }
+.st-delivery-detail summary, .st-parcel-detail summary { cursor: pointer; }
+.st-parcel-payment {
+  margin: var(--st-3) 0 0;
+  padding: var(--st-3) 0;
+  border-top: 1px solid var(--st-line);
+}
+
+@media (max-width: 720px) {
+  .st-person-tabs { flex-wrap: wrap; overflow: visible; }
+  .st-person-tab {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+  .st-delivery-detail .st-facts,
+  .st-parcel-detail .st-facts {
+    grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
+    gap: var(--st-3) var(--st-4);
+  }
+  .st-delivery-detail .st-facts dd,
+  .st-parcel-detail .st-facts dd,
+  .st-delivery-detail .st-record-block,
+  .st-parcel-detail .st-record-block { overflow-wrap: anywhere; }
+  .st-delivery-detail .st-card summary,
+  .st-parcel-detail .st-card summary {
+    min-height: 44px;
+    display: list-item;
+    padding: 10px 0;
+    box-sizing: border-box;
+  }
+  .st-delivery-detail .button,
+  .st-parcel-detail .button,
+  .st-delivery-detail .st-form button,
+  .st-parcel-detail .st-form button {
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+}
+/* Trip sections can shrink to the viewport even when a route or table is long. */
+.st-trip-detail .st-grid-main > *,
+.st-trip-detail .st-leg-body { min-width: 0; }
+.st-trip-detail .st-stops-table { width: 100%; min-width: 0; }
+.st-trip-detail .st-route-node,
+.st-trip-detail .st-route-node b,
+.st-trip-detail .st-route-line b,
+.st-trip-detail .st-leg-body a { overflow-wrap: anywhere; }
+
+.st-trip-delivery {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, .8fr);
+  align-items: start;
+  gap: var(--st-3) var(--st-4);
+  overflow-wrap: anywhere;
+}
+.st-trip-delivery > div { min-width: 0; }
+.st-trip-issue {
+  margin-top: var(--st-2);
+  padding: var(--st-2) var(--st-3);
+  border-left: 3px solid var(--st-attn);
+  background: var(--st-surface-2);
+}
+.st-trip-issue h3 { margin: 0; color: var(--st-attn); }
+.st-trip-handover p:first-child { margin-top: 0; }
+
+@media (min-width: 721px) {
+  .st-responsive-table.st-data-table th,
+  .st-responsive-table.st-data-table td { padding-inline: 10px; }
+  .st-responsive-table.st-data-table td:first-child:not(:has(.st-ref, .st-route-line)) {
+    min-width: 110px;
+  }
+}
+
+@media (max-width: 980px) {
+  .st-trip-detail .st-grid-main { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 720px) {
+  .st-trip-delivery { grid-template-columns: minmax(0, 1fr); }
+  .st-trip-detail .st-identity-body,
+  .st-trip-detail .st-facts dd { overflow-wrap: anywhere; }
+  .st-trip-detail .st-facts > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--st-2);
+  }
+  .st-trip-detail .st-responsive-table tbody td {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--st-2);
+    align-items: baseline;
+  }
+  .st-trip-detail .st-route-line { min-width: 0; }
+  .st-trip-detail .st-route-node { max-width: 100%; box-sizing: border-box; }
+  .st-trip-detail .st-person-tab,
+  .st-trip-detail summary,
+  .st-trip-detail .st-split-actions .button {
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+  .st-trip-detail summary { cursor: pointer; }
+  .st-trip-detail .st-responsive-table tbody th[scope="row"] {
+    display: block;
+    width: auto;
+    padding: 4px 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

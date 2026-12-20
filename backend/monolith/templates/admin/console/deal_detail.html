@@ -1,104 +1,39 @@
 {% extends "admin/base_site.html" %}
 {% load shiptrip_admin %}
-
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a> &rsaquo; <a href="{% url 'admin_console:deals' %}">Deals</a> &rsaquo; {{ tracking_number }}</div>{% endblock %}
-
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Overview</a> &rsaquo; <a href="{{ back_url }}">Deliveries</a> &rsaquo; {{ tracking_number }}</div>{% endblock %}
 {% block content %}
-<main class="st-console">
+<main class="st-console st-delivery-detail">
   <header class="st-page-head">
     <div>
-      <p class="st-eyebrow">Marketplace Deal</p>
+      <p class="st-eyebrow">Delivery</p>
       <h1 class="st-tracking-number">{{ tracking_number }}</h1>
-      <p>{{ deal.sender.full_name|default:deal.sender.email }} sending with {{ deal.traveler.full_name|default:deal.traveler.email }}.</p>
+      <p>{% if parcel_url %}<a href="{{ parcel_url }}">{{ deal.delivery_request.title }}</a>{% else %}{{ deal.delivery_request.title }}{% endif %} · {{ deal.get_status_display }}</p>
     </div>
-    <div class="st-page-aside">
-      <span class="st-chip st-{{ protection.1 }}">{{ protection.0 }}</span>
-      <span class="st-chip st-{{ deal.status|status_tone }}">{{ deal.get_status_display }}</span>
-    </div>
+    <div class="st-page-aside"><span class="st-chip {% if stage == 'Issue' %}st-bad{% else %}st-info{% endif %}">{{ stage }}</span></div>
   </header>
+  <div class="st-delivery-route">{% include "admin/console/_route.html" with nodes=route_nodes variant="line" %}</div>
+  <nav class="st-person-tabs" aria-label="Delivery sections">
+    {% for item in tabs %}<a class="st-person-tab{% if tab == item.key %} is-current{% endif %}" href="{{ item.url }}"{% if tab == item.key %} aria-current="page"{% endif %}>{{ item.label }}</a>{% endfor %}
+  </nav>
+  {% if tab == "overview" %}
   {% include "admin/console/_preservation.html" %}
-
-  {# Money first: it is what every question about a Deal eventually becomes. #}
-  <section class="st-card">
-    <p class="st-eyebrow">Agreed money, canonical EUR</p>
-    <h2>What each side owes</h2>
-    {% if terms %}
-      <div class="st-money-strip">
-        <div><span>Traveler reward</span><strong>{{ terms.traveler_reward_minor|eur }}</strong></div>
-        <div><span>Wassla fee</span><strong>{{ terms.platform_fee_minor|eur }}</strong></div>
-        <div class="is-total"><span>Sender total</span><strong>{{ terms.sender_total_minor|eur }}</strong></div>
-      </div>
-      <p class="st-muted">Snapshot taken when the Deal was agreed &mdash; pricing version {{ terms.pricing_version }}, settings version {{ terms.business_settings_version_id }}. Changing business settings never rewrites an agreed Deal.</p>
-    {% else %}
-      <p class="st-muted">No V1 terms snapshot exists for this Deal.</p>
-    {% endif %}
+  {% if deal.has_open_dispute %}
+  <section class="st-card st-decision-card">
+    <h2>Active dispute</h2>
+    <p>Payout is frozen while the dispute is open.
+      {% if may_view_cases %}{% for item in tabs %}{% if item.key == "cases" %}<a href="{{ item.url }}">Open Cases</a>{% endif %}{% endfor %}{% endif %}
+    </p>
   </section>
-
+  {% endif %}
   <section class="st-card">
-    <p class="st-eyebrow">Route</p>
-    <h2>What was agreed to move</h2>
-    {% include "admin/console/_route.html" with nodes=route_nodes %}
+    <h2>People and route</h2>
+    <dl class="st-facts">
+      <div><dt>Sender</dt><dd>{% person_link deal.sender "deals" %}<small class="st-row-ref">{{ deal.sender.email }}</small></dd></div>
+      <div><dt>Traveler</dt><dd>{% person_link deal.traveler "deals" %}<small class="st-row-ref">{{ deal.traveler.email }}</small></dd></div>
+      <div><dt>Parcel</dt><dd>{% if parcel_url %}<a href="{{ parcel_url }}">{{ deal.delivery_request.title }}</a>{% else %}{{ deal.delivery_request.title }}{% endif %}<small>Parcel {{ deal.delivery_request_id }}</small></dd></div>
+      <div><dt>Trip</dt><dd>{% if perms.admin_panel.view_journeys %}<a href="{% url 'admin_console:journey-detail' deal.journey_id %}">Trip {{ deal.journey_id }}</a>{% else %}Trip {{ deal.journey_id }}{% endif %}</dd></div>
+    </dl>
   </section>
-
-  <div class="st-grid st-grid-2">
-    <section class="st-card">
-      <p class="st-eyebrow">People and records</p>
-      <h2>Who and what</h2>
-      <dl class="st-facts">
-        <div><dt>Sender</dt><dd>{% person_link deal.sender "deals" %}<small>{{ deal.sender.email }}</small></dd></div>
-        <div><dt>Traveler</dt><dd>{% person_link deal.traveler "deals" %}<small>{{ deal.traveler.email }}</small></dd></div>
-        <div><dt>Delivery request</dt><dd>Request {{ deal.delivery_request_id }}</dd></div>
-        <div><dt>Journey</dt><dd>{% if perms.admin_panel.view_journeys %}<a href="{% url 'admin_console:journey-detail' deal.journey_id %}">Journey {{ deal.journey_id }}</a>{% else %}Journey {{ deal.journey_id }}{% endif %}</dd></div>
-      </dl>
-    </section>
-
-    <section class="st-card">
-      <div class="st-card-head">
-        <div><p class="st-eyebrow">Protection</p><h2>Handover and payout hold</h2></div>
-        <span class="st-chip st-{{ protection.1 }}">{{ protection.0 }}</span>
-      </div>
-      <dl class="st-facts">
-        <div><dt>Funded</dt><dd>{{ deal.funded_at|date:"d M Y, H:i"|default:"Not funded" }}</dd></div>
-        <div><dt>Pickup confirmed</dt><dd>{{ deal.pickup_confirmed_at|date:"d M Y, H:i"|default:"Not yet" }}</dd></div>
-        <div><dt>Delivery confirmed</dt><dd>{{ deal.delivery_confirmed_at|date:"d M Y, H:i"|default:"Not yet" }}</dd></div>
-        <div><dt>Protection ends</dt><dd>{{ deal.protection_ends_at|date:"d M Y, H:i"|default:"Not scheduled" }}</dd></div>
-      </dl>
-    </section>
-  </div>
-
-  <div class="st-grid st-grid-2">
-    <section class="st-card">
-      <p class="st-eyebrow">Payment</p>
-      <h2>Orders and attempts</h2>
-      {% for order in deal.payment_orders.all %}
-      <div class="st-record-block">
-        <strong>{{ order.get_purpose_display }} &middot; {{ order.amount_eur_cents|eur }}</strong>
-        <span class="st-chip st-{{ order.status|status_tone }}">{{ order.get_status_display }}</span>
-        <small>{{ order.public_reference }}</small>
-        {% for attempt in order.attempts.all %}
-        <p>{{ attempt.get_provider_display }} &middot; {{ attempt.amount_eur_cents|eur }} &middot; <span class="st-chip st-{{ attempt.status|status_tone }}">{{ attempt.get_status_display }}</span></p>
-        {% endfor %}
-      </div>
-      {% empty %}
-      <p class="st-muted">No V1 payment order exists for this Deal.</p>
-      {% endfor %}
-    </section>
-
-    <section class="st-card">
-      <p class="st-eyebrow">Cases</p>
-      <h2>Disputes</h2>
-      {% for dispute in deal.disputes.all %}
-      <div class="st-record-block">
-        <strong><a href="{% url 'admin_console:dispute-detail' dispute.pk %}">{{ dispute.get_category_display }}</a></strong>
-        <span class="st-chip st-{{ dispute.status|status_tone }}">{{ dispute.get_status_display }}</span>
-        <small>{{ dispute.public_reference }}</small>
-      </div>
-      {% empty %}
-      <p class="st-muted">No dispute has been opened against this Deal.</p>
-      {% endfor %}
-    </section>
-  </div>
-
   <div class="st-grid st-grid-2">
     <section class="st-card">
       <div class="st-card-head">
@@ -107,12 +42,12 @@
       </div>
       {% for problem in problems %}
       <div class="st-record-block">
-        <strong><a href="{% url 'admin_console:problem-detail' problem.pk %}">{{ problem.get_kind_display }}</a></strong>
+        <strong>{% if may_view_cases %}<a href="{% url 'admin_console:problem-detail' problem.pk %}">{{ problem.get_kind_display }}</a>{% else %}{{ problem.get_kind_display }}{% endif %}</strong>
         <span class="st-chip st-{{ problem.status|status_tone }}">{{ problem.get_status_display }}</span>
         <small>By the {{ problem.get_reporter_role_display|lower }} &middot; {{ problem.created_at|date:"d M Y, H:i" }}</small>
       </div>
       {% empty %}
-      <p class="st-muted">Neither party has reported a problem on this delivery.</p>
+      <p class="st-muted">{% if may_view_cases %}Neither party has reported a problem on this delivery.{% else %}Problem details are restricted.{% endif %}</p>
       {% endfor %}
     </section>
 
@@ -130,22 +65,80 @@
       {% endfor %}
     </section>
   </div>
-
-  {% include "admin/console/_notes.html" %}
-
   <section class="st-card">
-    <p class="st-eyebrow">Lifecycle</p>
-    <h2>What happened, in order</h2>
-    <ol class="st-timeline">
-      {% for event in deal.events.all %}
-      <li><strong>{{ event.get_kind_display }}</strong><span>{{ event.created_at|date:"d M Y, H:i" }} &middot; {{ event.actor.email|default:"System" }}</span></li>
-      {% empty %}
-      <li class="is-empty">No lifecycle events have been recorded.</li>
-      {% endfor %}
-      {% for audit in audits %}
-      <li><strong>{{ audit.action|admin_action }}</strong><span>{{ audit.created_at|date:"d M Y, H:i" }} &middot; {{ audit.actor.email|default:"System" }}</span></li>
-      {% endfor %}
-    </ol>
+    <h2>Handover and payout hold</h2>
+    <dl class="st-facts">
+      <div><dt>Agreed pickup</dt><dd>{{ deal.agreed_pickup_at|date:"d M Y, H:i"|default:"Not scheduled" }}</dd></div>
+      <div><dt>Rating window ends</dt><dd>{{ deal.rating_window_ends_at|date:"d M Y, H:i"|default:"Not scheduled" }}</dd></div>
+      <div><dt>Funded</dt><dd>{{ deal.funded_at|date:"d M Y, H:i"|default:"Not funded" }}</dd></div>
+      <div><dt>Pickup confirmed</dt><dd>{{ deal.pickup_confirmed_at|date:"d M Y, H:i"|default:"Not yet" }}</dd></div>
+      <div><dt>Delivery confirmed</dt><dd>{{ deal.delivery_confirmed_at|date:"d M Y, H:i"|default:"Not yet" }}</dd></div>
+      <div><dt>Protection ends</dt><dd>{{ deal.protection_ends_at|date:"d M Y, H:i"|default:"Not scheduled" }}</dd></div>
+    </dl>
+    <details><summary>Code permissions</summary>
+      <dl class="st-facts">{% for label, allowed in handover %}<div><dt>{{ label }}</dt><dd>{{ allowed|yesno:"Yes,No" }}</dd></div>{% endfor %}</dl>
+    </details>
   </section>
+  {% include "admin/console/_notes.html" %}
+  {% elif tab == "tracking" %}
+  <section class="st-card">
+    <h2>Allocated legs</h2>
+    {% for allocation in allocations %}
+    <div class="st-record-block">
+      <strong>Leg {{ allocation.journey_leg.position|add:"1" }} · {{ allocation.get_status_display }}</strong>
+      <p>Scheduled {{ allocation.journey_leg.depart_at|date:"d M Y, H:i" }} – {{ allocation.journey_leg.arrive_at|date:"d M Y, H:i"|default:"Not scheduled" }}</p>
+      {% if allocation.journey_leg.expected_depart_at or allocation.journey_leg.expected_arrive_at %}<p>Latest estimate {{ allocation.journey_leg.expected_depart_at|date:"d M Y, H:i"|default:"—" }} – {{ allocation.journey_leg.expected_arrive_at|date:"d M Y, H:i"|default:"—" }}</p>{% endif %}
+      {% for report in allocation.journey_leg.progress_reports.all %}{% if not report.retracted_at %}
+      <small>Report by {{ report.get_source_display }} · {{ report.get_kind_display }} · {{ report.reported_at|date:"d M Y, H:i" }}</small>
+      {% endif %}{% endfor %}
+    </div>
+    {% empty %}<p>No allocated legs.</p>{% endfor %}
+    {% for report in arrival_reports %}<p>Arrival report · {{ report.get_status_display }} · {{ report.reported_at|date:"d M Y, H:i" }}</p>{% endfor %}
+  </section>
+  <section class="st-card">
+    <h2>Confirmed events</h2>
+    <ol class="st-timeline">{% for event in events %}<li><strong>{{ event.get_kind_display }}</strong><span>{{ event.created_at|date:"d M Y, H:i" }} · {{ event.actor.email|default:"System" }}</span></li>{% empty %}<li>No events recorded.</li>{% endfor %}</ol>
+  </section>
+  <section class="st-card">
+    <h2>Route changes</h2>
+    {% for row in schedule_changes %}<div class="st-record-block">
+      <strong>Arrival {{ row.arrival_before|date:"d M Y, H:i" }} &rarr; {{ row.arrival_after|date:"d M Y, H:i" }}</strong>
+      <span>{{ row.change.get_status_display }}</span>
+      <small>{% if row.material %}Sender answer required: {{ row.consent.get_state_display|default:"not asked yet" }}{% elif row.informed %}Sender informed{% else %}Applied without asking{% endif %}</small>
+    </div>{% empty %}<p>No route changes recorded.</p>{% endfor %}
+  </section>
+  {% elif tab == "payments" %}
+  <section class="st-card">
+    <h2>Payments</h2>
+    {% if terms %}<div class="st-money-strip">
+      <div><span>Traveler reward</span><strong>{{ terms.traveler_total_minor|eur }}</strong></div>
+      <div><span>Wassla fee</span><strong>{{ terms.platform_total_minor|eur }}</strong></div>
+      <div><span>Sender total</span><strong>{{ terms.sender_total_with_boost_minor|eur }}</strong></div>
+    </div>
+    <p>Boost {{ terms.boost_amount_minor|eur }} · Boost fee {{ terms.boost_platform_fee_minor|eur }}</p>
+    <p>Pricing version {{ terms.pricing_version }} · Settings version {{ terms.business_settings_version_id }}</p>
+    {% endif %}
+    {% for order in orders %}<div class="st-record-block">
+      <strong>{{ order.label }} · {{ order.amount|eur }}</strong>
+      <span>{{ order.status }}</span><small class="st-row-ref">{{ order.reference }}</small>
+      {% if order.is_balance %}<p>Credited from earlier payments: {{ order.credited|eur }}. This credit is not another charge.</p>{% endif %}
+      {% if order.captured %}<p>Captured: {{ order.captured|eur }}</p>{% endif %}
+      {% for attempt in order.attempts %}<p><a href="{{ attempt.url }}">{{ attempt.label }} · {{ attempt.amount|eur }}</a></p>{% endfor %}
+    </div>{% empty %}<p>No payment orders.</p>{% endfor %}
+    {% for refund in refunds %}<p><a href="{{ refund.url }}">Refund · {{ refund.label }}</a></p>{% endfor %}
+    {% if payout %}<p><a href="{{ payout.url }}">Payout · {{ payout.label }}</a></p>{% endif %}
+  </section>
+  {% elif tab == "cases" %}
+  <section class="st-card">
+    <h2>Problems</h2>
+    {% for problem in problems %}<p><a href="{% url 'admin_console:problem-detail' problem.pk %}">{{ problem.get_kind_display }}</a> · {{ problem.get_status_display }}</p>{% empty %}<p>No problems reported.</p>{% endfor %}
+    <h2>Disputes</h2>
+    {% for dispute in disputes %}<p><a href="{% url 'admin_console:dispute-detail' dispute.pk %}">{{ dispute.get_category_display }}</a> · {{ dispute.get_status_display }} · <span class="st-row-ref">{{ dispute.public_reference }}</span></p>{% empty %}<p>No disputes opened.</p>{% endfor %}
+  </section>
+  {% elif tab == "audit" %}
+  <section class="st-card"><h2>Staff audit</h2>
+    <ol class="st-timeline">{% for audit in audits %}<li><strong>{{ audit.action|admin_action }}</strong><span>{{ audit.created_at|date:"d M Y, H:i" }} · {{ audit.actor.email|default:"System" }} · {{ audit.reason }}</span></li>{% empty %}<li>No staff actions recorded.</li>{% endfor %}</ol>
+  </section>
+  {% endif %}
 </main>
 {% endblock %}

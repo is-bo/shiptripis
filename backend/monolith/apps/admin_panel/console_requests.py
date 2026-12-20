@@ -31,6 +31,124 @@ from .permissions import has_admin_permission
 from .utils import admin_url
 
 
+def _products(parcel):
+    """Line totals and labels are the values saved at posting."""
+    products = []
+    for item in parcel.products or []:
+        if not isinstance(item, dict):
+            continue
+        labels = item.get("category_labels")
+        sub_labels = item.get("subcategory_labels")
+        products.append({
+            "category": (labels.get("en") if isinstance(labels, dict) else None)
+            or item.get("category") or "—",
+            "subcategory": (sub_labels.get("en") if isinstance(sub_labels, dict) else None)
+            or item.get("subcategory") or "",
+            "quantity": item.get("quantity") or 1,
+            "weight": item.get("total_weight_kg"),
+            "value": item.get("total_value_eur_cents"),
+        })
+    return products
+
+
+def _relationships(request, parcel):
+    user = request.user
+    may_match = has_admin_permission(user, "view_matches")
+    may_trip = has_admin_permission(user, "view_journeys")
+    may_deal = has_admin_permission(user, "view_deals")
+    from apps.deals.models import Deal
+    from apps.matching.models import Match
+
+    def row(record, deal=None):
+        return {
+            "state": record.get_status_display(),
+            "traveler": record.traveler,
+            "trip_url": reverse("admin_console:journey-detail", args=(record.journey_id,))
+            if may_trip else None,
+            "trip_id": record.journey_id,
+            "deal_url": reverse("admin_console:deal-detail", args=(deal.pk,))
+            if may_deal and deal else None,
+            "deal_id": deal.pk if may_deal and deal else None,
+        }
+
+    deliveries = []
+    if may_deal:
+        deliveries = [
+            row(deal, deal) for deal in Deal.objects.filter(delivery_request=parcel)
+            .select_related("traveler").order_by("-created_at")
+        ]
+    requests = []
+    if may_match:
+        matches = Match.objects.filter(parcel_id=parcel.pk, deal__isnull=True).select_related("traveler")
+        requests = [row(match) for match in matches.order_by("-created_at")]
+    return {"deliveries": deliveries, "requests": requests}
+
+
+def _parcel_finance(request, parcel):
+    may_order = has_admin_permission(request.user, "view_payment_orders")
+    if not may_order and not has_admin_permission(request.user, "view_boosts"):
+        return None
+    from apps.boosts.services import boost_increase, pending_boost
+    from apps.finance.models import PaymentOrder
+
+    orders = list(PaymentOrder.objects.filter(
+        delivery_request=parcel,
+        purpose__in=(PaymentOrder.Purpose.POSTING_DEPOSIT, PaymentOrder.Purpose.BOOST),
+    ).prefetch_related(
+        "refunds", "attempts"
+    ).order_by("created_at", "pk")) if may_order else []
+    pending = pending_boost(parcel) if may_order and parcel.status == "open" else None
+    boost = {
+        "active": parcel.is_ranking_boost_active(),
+        "amount": parcel.boost_eur_cents if parcel.is_ranking_boost_active() else None,
+        "pending": {
+            "increment": boost_increase(pending.terms_snapshot),
+            "fee": pending.terms_snapshot.get("platform_fee_eur_cents"),
+            "amount": pending.amount_eur_cents,
+        } if pending else None,
+    }
+    may_attempt = has_admin_permission(request.user, "view_payment_attempts")
+    may_refund = any(has_admin_permission(request.user, code) for code in (
+        "issue_refunds", "settle_manual_refunds",
+    ))
+    rows = []
+    for order in orders:
+        terms = order.terms_snapshot if isinstance(order.terms_snapshot, dict) else {}
+        is_boost = order.purpose == PaymentOrder.Purpose.BOOST
+        rows.append({
+            "purpose": order.get_purpose_display(),
+            "state": order.get_status_display(),
+            "amount": order.amount_eur_cents,
+            "increment": boost_increase(terms) if is_boost else None,
+            "fee": terms.get("platform_fee_eur_cents") if is_boost else None,
+            "attempts": [{
+                "state": attempt.get_status_display(),
+                "url": reverse("admin_console:payment-detail", args=(attempt.pk,)),
+            } for attempt in order.attempts.all()]
+            if may_attempt else [],
+            "refunds": [{
+                "amount": refund.amount_eur_cents, "state": refund.get_status_display(),
+                "url": reverse("admin_console:refund-detail", args=(refund.pk,)),
+            }
+                        for refund in order.refunds.all()] if may_refund else [],
+        })
+    settlement = None
+    if may_order and has_admin_permission(request.user, "view_deals"):
+        from apps.deals.models import Deal
+
+        deal = Deal.objects.filter(delivery_request=parcel, funded_at__isnull=False).first()
+        if deal and hasattr(deal, "terms"):
+            terms = deal.terms
+            settlement = {
+                "reward": terms.traveler_total_minor,
+                "fee": terms.platform_total_minor,
+                "total": terms.sender_total_with_boost_minor,
+                "boost": terms.boost_amount_minor,
+                "boost_fee": terms.boost_platform_fee_minor,
+            }
+    return {"boost": boost, "orders": rows, "settlement": settlement, "may_order": may_order}
+
+
 def _request_url(request, route, pk=None, **kwargs):
     from .console_views import REQUEST_QUEUE_QUERY
 
@@ -150,7 +268,7 @@ def _approval(request, delivery_request) -> dict | None:
                     if item.get("subcategory")
                     else ""
                 ),
-                "quantity": item.get("quantity"),
+                "quantity": item.get("quantity") or 1,
                 "total_weight_kg": item.get("total_weight_kg"),
                 "total_value_eur_cents": item.get("total_value_eur_cents"),
                 "proof": (
@@ -182,8 +300,10 @@ def _approval(request, delivery_request) -> dict | None:
 @capability_required("view_requests")
 def request_detail(request, pk: int):
     from .console_views import _render
+    from apps.parcels.pricing_api import _auto_refund_at, _deadline_passed
 
     delivery_request = get_object_or_404(_request_queryset(), pk=pk)
+    deadline_passed = _deadline_passed(delivery_request)
     return _render(
         request,
         "admin/console/request_detail.html",
@@ -196,6 +316,11 @@ def request_detail(request, pk: int):
             "route_nodes": request_route_nodes(delivery_request),
             "visibility": _visibility(request, delivery_request),
             "approval": _approval(request, delivery_request),
+            "products": _products(delivery_request),
+            "relationships": _relationships(request, delivery_request),
+            "finance": _parcel_finance(request, delivery_request),
+            "deadline_passed": deadline_passed,
+            "auto_refund_at": _auto_refund_at(delivery_request) if deadline_passed else None,
             "queue_url": _request_url(request, "admin_console:requests"),
         },
     )

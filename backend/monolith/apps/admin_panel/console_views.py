@@ -58,7 +58,7 @@ from apps.core.retention_policy import (
     parse_retention_days,
 )
 from apps.core.storage import readable_many, store_for_bucket, storage_for
-from apps.deals.models import Deal, DealEvent
+from apps.deals.models import Deal
 from apps.disputes.models import Dispute, DisputeEvidence
 from apps.disputes.services import (
     DisputeError,
@@ -112,7 +112,7 @@ from apps.notifications.models import OutboundMessage
 from apps.parcels import tracking
 from apps.parcels.models import DeliveryRequest, ParcelCategory, ParcelRequest
 from apps.routing.providers import route_provider_status
-from apps.trips.models import Journey, JourneyLeg, JourneyLegProof
+from apps.trips.models import Journey, JourneyLeg, JourneyLegProof, JourneyLegProgress
 from apps.trips.proofs import STATE_MISSING as PROOF_STATE_MISSING
 from apps.trips.proofs import STATE_PENDING as PROOF_STATE_PENDING
 from apps.trips.proofs import STATE_REJECTED as PROOF_STATE_REJECTED
@@ -153,7 +153,6 @@ from .console_presenters import (
     decimal_eur,
     decimal_micros,
     format_minor_amount,
-    journey_route,
     journey_route_nodes,
     money_cell,
     money_pair_cell,
@@ -163,7 +162,6 @@ from .console_presenters import (
     place_label,
     place_node,
     ref_cell,
-    request_route,
     request_route_nodes,
     route_cell,
     status_cell,
@@ -1526,7 +1524,7 @@ def delivery_requests(request):
         ("title", "sender__email", "sender__full_name"),
         tracking_paths=tracking_search.REQUEST,
     )
-    if request.GET.get("user_id", "").isdigit():
+    if REQUEST_QUEUE_QUERY["user_id"](request.GET.get("user_id", "")):
         queryset = queryset.filter(sender_id=request.GET["user_id"])
     page_obj = _page(request, queryset)
     rows = [
@@ -1558,7 +1556,7 @@ def delivery_requests(request):
         title=(
             "Paid parcels awaiting approval"
             if approval_queue
-            else "Delivery requests"
+            else "Parcels"
         ),
         description=(
             "Paid requests whose declared categories need staff approval. "
@@ -1585,7 +1583,15 @@ def delivery_requests(request):
     )
 
 
-def _journey_queryset(request):
+JOURNEY_QUEUE_QUERY = {
+    "q": bounded_query_text,
+    "status": frozenset(Journey.Status.values),
+    "user_id": REQUEST_QUEUE_QUERY["user_id"],
+    "page": positive_page,
+}
+
+
+def _journey_queryset(request, *, filtered=True):
     legs = (
         JourneyLeg.objects.select_related(
             "origin_place__parent",
@@ -1595,7 +1601,10 @@ def _journey_queryset(request):
             "origin",
             "destination",
         )
-        .prefetch_related("proofs")
+        .prefetch_related("proofs", Prefetch(
+            "progress_reports", queryset=JourneyLegProgress.objects.filter(retracted_at__isnull=True),
+            to_attr="console_live_reports",
+        ))
         .order_by("position")
     )
     queryset = (
@@ -1611,9 +1620,11 @@ def _journey_queryset(request):
         .prefetch_related(Prefetch("legs", queryset=legs), "stop_details")
         .order_by("-created_at")
     )
+    if not filtered:
+        return queryset
     queryset = _filter_choice(queryset, request)
     queryset = _search(queryset, request, ("traveler__email", "traveler__full_name"))
-    if request.GET.get("user_id", "").isdigit():
+    if REQUEST_QUEUE_QUERY["user_id"](request.GET.get("user_id", "")):
         queryset = queryset.filter(traveler_id=request.GET["user_id"])
     return queryset
 
@@ -1657,41 +1668,34 @@ def _journey_state_cell(journey) -> dict:
 
 @capability_required("view_journeys")
 def journeys(request):
-    page_obj = _page(request, _journey_queryset(request))
+    from .console_trips import journey_metrics
+
+    may_view_deliveries = has_admin_permission(request.user, "view_deals")
+    queryset = _journey_queryset(request)
+    page_obj = _page(request, journey_metrics(queryset) if may_view_deliveries else queryset)
     rows = []
     for journey in page_obj.object_list:
         legs = list(journey.legs.all())
         proof_text, proof_tone = _proof_summary(journey)
-        modes = (
-            " + ".join(dict.fromkeys(leg.get_mode_display() for leg in legs))
-            or "No legs"
-        )
-        capacity = min((leg.capacity_kg for leg in legs), default=None)
         rows.append(
             {
                 "cells": (
                     text_cell(
-                        f"Journey {journey.pk}",
-                        modes,
-                        href=reverse(
-                            "admin_console:journey-detail", args=(journey.pk,)
-                        ),
+                        f"Trip {journey.pk}",
+                        journey.traveler.full_name or journey.traveler.email,
+                        href=admin_url(request, "admin_console:journey-detail",
+                                       route_kwargs={"pk": journey.pk}, preserve_query=JOURNEY_QUEUE_QUERY),
+                        secondary_href=_person_link(request, journey.traveler),
                         opens_row=True,
                         kind="strong",
                     ),
-                    text_cell(
-                        journey.traveler.full_name or journey.traveler.email,
-                        journey.traveler.email,
-                        href=_person_link(request, journey.traveler),
-                    ),
                     route_cell(journey_route_nodes(journey)),
-                    text_cell(
-                        f"{capacity:g} kg" if capacity is not None else "Not set",
-                        "smallest segment" if capacity is not None else "",
-                    ),
+                    *((text_cell(f"{journey.delivery_count} " + ("delivery" if journey.delivery_count == 1 else "deliveries"),
+                                  f"{journey.issue_count} " + ("with issue" if journey.issue_count == 1 else "with issues")),)
+                      if may_view_deliveries else ()),
                     text_cell(
                         legs[0].depart_at.strftime("%d %b %Y") if legs else "—",
-                        legs[0].depart_at.strftime("%H:%M") if legs else "",
+                        f"{sum(any(r.kind == 'arrived' for r in leg.console_live_reports) for leg in legs)} of {len(legs)} arrivals" if any(any(r.kind == "arrived" for r in leg.console_live_reports) for leg in legs) else "No arrival reported",
                     ),
                     {"primary": proof_text, "kind": "status", "tone": proof_tone},
                     _journey_state_cell(journey),
@@ -1700,21 +1704,20 @@ def journeys(request):
         )
     return _table(
         request,
-        title="Journeys",
+        title="Trips",
         description="Ordered flight, road and sea legs, segment capacity and ticket readiness in one queue.",
-        eyebrow="Marketplace",
+        eyebrow="Operations",
         columns=(
-            "Journey",
-            "Traveler",
-            "Ordered route",
-            "Capacity",
-            "Departs",
+            "Trip / Traveler",
+            "Route",
+            *(("Deliveries",) if may_view_deliveries else ()),
+            "Departure",
             "Tickets",
             "State",
         ),
         rows=rows,
         page_obj=page_obj,
-        empty_title="No journeys found",
+        empty_title="No trips found",
         empty_text="There are no journeys in this state or search.",
         filter_choices=tuple(Journey.Status.choices),
         search_placeholder="Search Traveler",
@@ -1751,10 +1754,18 @@ def _console_stops(journey, legs) -> list[dict]:
 def _traveler_accepts(journey, legs) -> dict:
     categories = list(journey.refused_categories or [])
     exceptions = dict(journey.category_exceptions or {})
-    labels = dict(
-        ParcelCategory.objects.filter(key__in=exceptions).values_list("key", "label_en")
-    )
+    catalogue = list(ParcelCategory.objects.select_related("parent").all())
+    labels = {category.key: category.label_en for category in catalogue}
     nodes = [legs[0].origin_place, *(leg.destination_place for leg in legs)] if legs else []
+
+    category_groups = []
+    partial_roots = set()
+    for root in (category for category in catalogue if not category.parent_id):
+        children = [category for category in catalogue if category.parent_id == root.pk]
+        accepted = [bool(exceptions.get(child.key, root.key not in categories)) for child in children]
+        if accepted and any(accepted) and not all(accepted):
+            category_groups.append(f"{root.label_en}: partially accepted")
+            partial_roots.add(root.key)
 
     def route_label(entry) -> str:
         # A stored pair can predate validation; show the bad data, never crash.
@@ -1768,11 +1779,13 @@ def _traveler_accepts(journey, legs) -> dict:
         return str(entry)
 
     return {
+        "groups": ", ".join(category_groups),
         "refused": ", ".join(
-            ParcelRequest.ItemType(category).label
-            if category in ParcelRequest.ItemType.values
-            else category
-            for category in categories
+            labels.get(category) or (
+                ParcelRequest.ItemType(category).label
+                if category in ParcelRequest.ItemType.values else category
+            )
+            for category in categories if category not in partial_roots
         ),
         "exceptions": ", ".join(
             f"{labels.get(key) or key}: {'accepted' if accepted else 'declined'}"
@@ -1792,27 +1805,93 @@ def _traveler_accepts(journey, legs) -> dict:
 
 @capability_required("view_journeys")
 def journey_detail(request, pk: int):
-    journey = get_object_or_404(_journey_queryset(request), pk=pk)
+    from apps.matching.compatibility import leg_reservations
+    from apps.matching.models import Match
+    from .console_trips import journey_deliveries
+
+    journey = get_object_or_404(_journey_queryset(request, filtered=False), pk=pk)
     legs = list(journey.legs.all())
     for leg in legs:
         leg.console_route_nodes = _leg_route_nodes(leg)
         leg.console_proof_state = leg_proof_state(leg)
+    gates = {
+        "deliveries": has_admin_permission(request.user, "view_deals"),
+        "requests": has_admin_permission(request.user, "view_matches"),
+        "itinerary": True,
+        "verification": any(has_admin_permission(request.user, cap)
+                            for cap in ("view_flight_proofs", "view_kyc")),
+        "audit": has_admin_permission(request.user, "view_audit_log"),
+    }
+    tab = request.GET.get("tab", "deliveries" if gates["deliveries"] else "itinerary")
+    if tab not in gates:
+        raise Http404
+    if not gates[tab]:
+        raise PermissionDenied
+    leg = None
+    if "leg" in request.GET:
+        leg = next((item for item in legs if str(item.pk) == request.GET["leg"]), None)
+        if leg is None:
+            raise Http404
+    query = JOURNEY_QUEUE_QUERY
+    base = admin_url(request, "admin_console:journey-detail", route_kwargs={"pk": pk},
+                     preserve_query=query)
+    tabs = [{"key": key, "label": label,
+             "url": base + ("&" if "?" in base else "?") + "tab=" + key + (f"&leg={leg.pk}" if leg else "")}
+            for key, label in (("deliveries", "Deliveries"), ("requests", "Requests to carry"),
+                               ("itinerary", "Itinerary"), ("verification", "Verification"),
+                               ("audit", "Audit")) if gates[key]]
+    reservations = leg_reservations(legs, at=timezone.now())
+    for item in legs:
+        item.console_reserved = reservations[item.pk]
+        item.console_available_weight = item.capacity_kg - item.console_reserved.weight_kg
+        item.console_available_volume = (item.capacity_volume_l - item.console_reserved.volume_l
+                                         if item.capacity_volume_l is not None else None)
+        item.console_available_parcels = (item.capacity_parcels - item.console_reserved.parcels
+                                          if item.capacity_parcels is not None else None)
+    leg_links = [{"label": "All legs", "url": base + ("&" if "?" in base else "?") + "tab=deliveries",
+                  "selected": leg is None}]
+    for item in legs:
+        nodes = item.console_route_nodes
+        label = " → ".join(node["name"] for node in nodes)
+        leg_links.append({"label": label, "url": base + ("&" if "?" in base else "?")
+                          + f"tab=deliveries&leg={item.pk}", "selected": leg == item})
     may_manage = has_admin_permission(request.user, "manage_journeys")
-    return _render(
-        request,
-        "admin/console/journey_detail.html",
-        {
-            "title": f"Journey {journey.pk}",
-            "journey": journey,
-            "route": journey_route(journey),
-            "route_nodes": journey_route_nodes(journey),
-            "proof_summary": _proof_summary(journey),
-            "stops": _console_stops(journey, legs),
-            "pause": pause_state(journey, may_manage=may_manage),
-            "traveler_accepts": _traveler_accepts(journey, legs),
-            "schedule_changes": _journey_schedule_changes(journey),
-        },
-    )
+    context = {
+        "title": f"Trip {journey.pk}", "journey": journey, "tab": tab, "tabs": tabs,
+        "back_url": admin_url(request, "admin_console:journeys", preserve_query=query),
+        "route_nodes": journey_route_nodes(journey), "proof_summary": _proof_summary(journey),
+        "stops": _console_stops(journey, legs), "pause": pause_state(journey, may_manage=may_manage),
+        "reported_arrived": sum(any(r.kind == "arrived" for r in leg.console_live_reports) for leg in legs),
+        "traveler_accepts": _traveler_accepts(journey, legs),
+        "schedule_changes": _journey_schedule_changes(journey), "leg_links": leg_links,
+    }
+    if tab == "deliveries":
+        groups = journey_deliveries(journey, leg,
+            may_view_cases=has_admin_permission(request.user, "view_disputes"))
+        for _, rows in groups:
+            for deal in rows:
+                deal.console_route_nodes = request_route_nodes(deal.delivery_request)
+                deal.console_sender_url = _person_link(request, deal.sender, "deals")
+                deal.console_tracking = tracking.for_deal(deal)
+        context["delivery_groups"] = groups
+        context["delivery_count"] = sum(len(rows) for _, rows in groups)
+    elif tab == "requests":
+        matches = Match.objects.filter(journey=journey, status=Match.Status.PENDING,
+                                       parcel__deliveryrequest__isnull=False).select_related(
+            "parcel__deliveryrequest")
+        context["matches"] = matches
+        context["may_view_parcels"] = has_admin_permission(request.user, "view_requests")
+    elif tab == "verification":
+        may_kyc = has_admin_permission(request.user, "view_kyc")
+        context["may_view_tickets"] = has_admin_permission(request.user, "view_flight_proofs")
+        context["identity_check"] = (KycSubmission.objects.only("id", "status").filter(user_id=journey.traveler_id)
+                                     .order_by("-created_at", "-pk").first() if may_kyc else None)
+        context["may_view_identity"] = may_kyc
+    elif tab == "audit":
+        context["audits"] = AdminAuditLog.objects.filter(
+            target_type="trips.journey", target_id=str(pk)
+        ).select_related("actor")[:20]
+    return _render(request, "admin/console/journey_detail.html", context)
 
 
 def _journey_schedule_changes(journey) -> list:
@@ -1842,158 +1921,178 @@ def _journey_schedule_changes(journey) -> list:
 
 
 def _deal_queryset(request):
-    queryset = (
-        Deal.objects.select_related(
-            "sender",
-            "traveler",
-            "terms",
-            "payout",
-            "delivery_request__pickup_place__parent",
-            "delivery_request__pickup_place__country",
-            "delivery_request__delivery_place__parent",
-            "delivery_request__delivery_place__country",
-            "delivery_request__pickup_location",
-            "delivery_request__delivery_location",
-        )
-        .prefetch_related("payment_orders", "disputes")
-        .order_by("-created_at")
-    )
+    from .console_operations import with_delivery_state
+
+    queryset = with_delivery_state(Deal.objects.select_related(
+        "sender", "traveler",
+        "delivery_request__pickup_place__parent",
+        "delivery_request__pickup_place__country",
+        "delivery_request__delivery_place__parent",
+        "delivery_request__delivery_place__country",
+        "delivery_request__pickup_location", "delivery_request__delivery_location",
+    ).order_by("-created_at"))
     queryset = _filter_choice(queryset, request)
-    queryset = _search(
-        queryset,
-        request,
-        ("sender__email", "traveler__email"),
-        tracking_paths=tracking_search.DEAL,
-    )
-    if request.GET.get("user_id", "").isdigit():
+    queryset = _search(queryset, request, ("sender__email", "traveler__email"),
+                       tracking_paths=tracking_search.DEAL)
+    if REQUEST_QUEUE_QUERY["user_id"](request.GET.get("user_id", "")):
         queryset = queryset.filter(
             Q(sender_id=request.GET["user_id"]) | Q(traveler_id=request.GET["user_id"])
         )
     return queryset
 
 
-def _deal_payment_state(deal) -> str:
-    orders = list(deal.payment_orders.all())
-    if not orders:
-        return "No V1 order"
-    return ", ".join(dict.fromkeys(order.get_status_display() for order in orders))
-
-
-def _deal_protection_state(deal) -> tuple[str, str]:
-    active = [
-        item for item in deal.disputes.all() if item.status in Dispute.ACTIVE_STATUSES
-    ]
-    if active:
-        return "Dispute open · payout frozen", "bad"
-    if deal.protection_ends_at and deal.protection_ends_at > timezone.now():
-        return (
-            f"Protected until {timezone.localtime(deal.protection_ends_at):%d %b %H:%M}",
-            "wait",
-        )
-    payout = getattr(deal, "payout", None)
-    if payout:
-        return payout.get_status_display(), tone_for(payout.status)
-    return "No payout record", "mute"
+DEAL_QUEUE_QUERY = {
+    "q": bounded_query_text,
+    "status": frozenset(Deal.Status.values),
+    "user_id": REQUEST_QUEUE_QUERY["user_id"],
+    "page": positive_page,
+}
 
 
 @capability_required("view_deals")
 def deals(request):
-    page_obj = _page(request, _deal_queryset(request))
+    from .console_operations import delivery_stage
+
+    queryset = _deal_queryset(request)
+    summary = has_admin_permission(request.user, "view_finance_summary")
+    payout_access = has_admin_permission(request.user, "view_payouts")
+    if summary:
+        queryset = queryset.select_related("terms")
+    if payout_access:
+        queryset = queryset.select_related("payout")
+    page_obj = _page(request, queryset)
     rows = []
-    for deal in page_obj.object_list:
-        terms = getattr(deal, "terms", None)
-        protection, protection_tone = _deal_protection_state(deal)
-        rows.append(
-            {
-                "cells": (
-                    ref_cell(
-                        tracking.for_deal(deal),
-                        deal.created_at.strftime("%d %b %Y"),
-                        href=reverse("admin_console:deal-detail", args=(deal.pk,)),
-                        opens_row=True,
-                    ),
-                    text_cell(
-                        deal.sender.full_name or deal.sender.email,
-                        f"to {deal.traveler.full_name or deal.traveler.email}",
-                        href=_person_link(request, deal.sender, "deals"),
-                        secondary_href=_person_link(request, deal.traveler, "deals"),
-                    ),
-                    route_cell(request_route_nodes(deal.delivery_request)),
-                    money_cell(terms.traveler_reward_minor if terms else None),
-                    money_cell(terms.platform_fee_minor if terms else None),
-                    money_cell(
-                        terms.sender_total_minor if terms else None, emphasis=True
-                    ),
-                    text_cell(_deal_payment_state(deal)),
-                    status_cell(deal.status, deal.get_status_display()),
-                    {"primary": protection, "kind": "status", "tone": protection_tone},
-                )
-            }
-        )
-    return _table(
-        request,
-        title="Deals",
-        description="Agreed route, parties, money, payment, lifecycle and protection state.",
-        eyebrow="Marketplace",
-        columns=(
-            "Tracking number",
-            "Sender to Traveler",
-            "Route",
-            "Traveler reward",
-            "Wassla fee",
-            "Sender total",
-            "Payment",
-            "Lifecycle",
-            "Protection",
-        ),
-        rows=rows,
-        page_obj=page_obj,
-        empty_title="No Deals found",
-        empty_text="There are no Deals in this state or search.",
-        filter_choices=tuple(Deal.Status.choices),
-        search_placeholder="Search tracking number, Sender or Traveler",
-    )
+    finance = any(has_admin_permission(request.user, cap) for cap in
+                  ("view_payment_attempts", "view_payment_orders", "view_finance_summary"))
+    deals_on_page = list(page_obj.object_list)
+    if finance:
+        from apps.finance.models import PaymentOrder
+        from django.db.models import prefetch_related_objects
+
+        prefetch_related_objects(deals_on_page, Prefetch(
+            "payment_orders", queryset=PaymentOrder.objects.only("id", "deal_id", "status"),
+            to_attr="console_payment_states",
+        ))
+    for deal in deals_on_page:
+        url = admin_url(request, "admin_console:deal-detail", route_kwargs={"pk": deal.pk},
+                        preserve_query=DEAL_QUEUE_QUERY)
+        payment = "Restricted"
+        if finance:
+            payment = ", ".join(dict.fromkeys(order.get_status_display() for order in deal.console_payment_states)) or "No order"
+            if deal.has_open_dispute:
+                payment += " · Payout frozen"
+            elif deal.protection_ends_at and deal.protection_ends_at > timezone.now():
+                payment += " · Protected"
+        terms = getattr(deal, "terms", None) if summary else None
+        payout = getattr(deal, "payout", None) if payout_access else None
+        payout_state = payout.get_status_display() if payout else "No payout"
+        breakdown = []
+        if terms:
+            breakdown.extend([
+                ("Traveler reward", money_cell(terms.traveler_total_minor)["primary"]),
+                ("Wassla fee", money_cell(terms.platform_total_minor)["primary"]),
+            ])
+        if payout_access:
+            breakdown.append(("Payout", payout_state))
+        payment_cell = {
+            "kind": "delivery-payment",
+            "primary": payment,
+            "total": money_cell(terms.sender_total_with_boost_minor)["primary"] if terms else "",
+            "breakdown": breakdown,
+        } if summary or payout_access else text_cell(payment)
+        stage = delivery_stage(deal)
+        stage_cell = status_cell(deal.status, stage)
+        if stage == "Issue":
+            stage_cell["tone"] = "bad"
+        elif stage == "Awaiting confirmation":
+            stage_cell["tone"] = "wait"
+        rows.append({"cells": (
+            ref_cell(tracking.for_deal(deal), parcel_summary(deal.delivery_request),
+                     href=url, opens_row=True),
+            text_cell(deal.sender.full_name or deal.sender.email,
+                      f"to {deal.traveler.full_name or deal.traveler.email}",
+                      href=_person_link(request, deal.sender, "deals"),
+                      secondary_href=_person_link(request, deal.traveler, "deals")),
+            route_cell(request_route_nodes(deal.delivery_request)),
+            stage_cell,
+            payment_cell,
+            datetime_cell(deal.updated_at, relative=True),
+        )})
+    return _table(request, title="Deliveries", description="Delivery stage, route and latest update.",
+                  eyebrow="Operations", columns=("Tracking number", "Sender to Traveler", "Route",
+                  "Stage", "Payment", "Updated"), rows=rows, page_obj=page_obj,
+                  empty_title="No deliveries found", empty_text="There are no deliveries in this state or search.",
+                  filter_choices=tuple(Deal.Status.choices),
+                  search_placeholder="Search tracking number, Sender or Traveler")
 
 
 @capability_required("view_deals")
 def deal_detail(request, pk: int):
+    from .console_operations import delivery_stage, handover_actions, with_delivery_state
     from .console_problems import no_show_recordable
 
-    queryset = _deal_queryset(request).prefetch_related(
-        Prefetch(
-            "events",
-            queryset=DealEvent.objects.select_related("actor").order_by("created_at"),
-        ),
-        "payment_orders__attempts",
-        "payment_orders__refunds",
-    )
-    deal = get_object_or_404(queryset, pk=pk)
-    audits = []
-    if has_admin_permission(request.user, "view_audit_log"):
-        audits = AdminAuditLog.objects.filter(
+    tab = request.GET.get("tab", "overview")
+    gates = {
+        "overview": True, "tracking": True,
+        "payments": any(has_admin_permission(request.user, cap) for cap in
+                        ("view_payment_attempts", "view_payment_orders", "view_finance_summary",
+                         "view_payouts", "issue_refunds", "settle_manual_refunds")),
+        "cases": has_admin_permission(request.user, "view_disputes"),
+        "audit": has_admin_permission(request.user, "view_audit_log"),
+    }
+    if tab not in gates:
+        raise Http404
+    if not gates[tab]:
+        raise PermissionDenied
+    deal = get_object_or_404(with_delivery_state(Deal.objects.select_related(
+        "sender", "traveler", "delivery_request__pickup_place__parent",
+        "delivery_request__pickup_place__country", "delivery_request__delivery_place__parent",
+        "delivery_request__delivery_place__country", "delivery_request__pickup_location",
+        "delivery_request__delivery_location",
+    )), pk=pk)
+    base = admin_url(request, "admin_console:deal-detail", route_kwargs={"pk": pk},
+                     preserve_query=DEAL_QUEUE_QUERY)
+    tabs = [{"label": label, "key": key, "url": base + ("&" if "?" in base else "?") + "tab=" + key}
+            for key, label in (("overview", "Overview"), ("tracking", "Tracking"),
+                               ("payments", "Payments"), ("cases", "Cases"), ("audit", "Audit"))
+            if gates[key]]
+    context = {
+        "title": tracking.for_deal(deal), "deal": deal, "tracking_number": tracking.for_deal(deal),
+        "tab": tab, "tabs": tabs, "stage": delivery_stage(deal),
+        "route_nodes": request_route_nodes(deal.delivery_request),
+        "parcel_url": reverse("admin_console:request-detail", args=(deal.delivery_request_id,))
+        if has_admin_permission(request.user, "view_requests") else "",
+        "back_url": admin_url(request, "admin_console:deals", preserve_query=DEAL_QUEUE_QUERY),
+        "preservation": preservation_panel(request.user, deal=deal) if tab == "overview" else None,
+    }
+    if tab == "overview":
+        context.update(
+            handover=handover_actions(deal),
+            problems=deal.problems.order_by("-created_at", "-pk") if gates["cases"] else (),
+            schedule_changes=_deal_schedule_changes(deal),
+            notes=notes_panel(request, AdminNote.TargetType.DEAL, deal.pk),
+            may_record_no_show=has_admin_permission(request.user, "record_no_show")
+            and no_show_recordable(deal),
+            may_view_cases=gates["cases"],
+        )
+    elif tab == "tracking":
+        context.update(events=deal.events.select_related("actor").order_by("created_at", "pk"),
+                       schedule_changes=_deal_schedule_changes(deal),
+                       allocations=deal.leg_allocations.select_related("journey_leg")
+                       .prefetch_related("journey_leg__progress_reports")
+                       .order_by("journey_leg__position"),
+                       arrival_reports=deal.arrival_reports.all())
+    elif tab == "payments":
+        from .console_operations import delivery_finance
+        context.update(delivery_finance(request, deal))
+    elif tab == "cases":
+        context.update(problems=deal.problems.order_by("-created_at", "-pk"),
+                       disputes=deal.disputes.all())
+    elif tab == "audit":
+        context["audits"] = AdminAuditLog.objects.filter(
             target_type="deals.deal", target_id=str(deal.pk)
         ).select_related("actor")[:20]
-    return _render(
-        request,
-        "admin/console/deal_detail.html",
-        {
-            "title": tracking.for_deal(deal),
-            "preservation": preservation_panel(request.user, deal=deal),
-            "deal": deal,
-            "tracking_number": tracking.for_deal(deal),
-            "terms": getattr(deal, "terms", None),
-            "route": request_route(deal.delivery_request),
-            "route_nodes": request_route_nodes(deal.delivery_request),
-            "protection": _deal_protection_state(deal),
-            "audits": audits,
-            # Spec 13 visibility: the problems and route changes of this deal.
-            "problems": deal.problems.select_related("reported_by").order_by("-created_at", "-pk"),
-            "schedule_changes": _deal_schedule_changes(deal),
-            "notes": notes_panel(request, AdminNote.TargetType.DEAL, deal.pk),
-            "may_record_no_show": has_admin_permission(request.user, "record_no_show")
-            and no_show_recordable(deal),
-        },
-    )
+    return _render(request, "admin/console/deal_detail.html", context)
 
 
 def _deal_schedule_changes(deal) -> list[dict]:

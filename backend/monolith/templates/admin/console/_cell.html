@@ -2,6 +2,13 @@
   <span class="st-chip st-{{ cell.tone }}">{{ cell.primary }}</span>{% if cell.secondary %}<small>{{ cell.secondary }}</small>{% endif %}
 {% elif cell.kind == "route" %}
   {% include "admin/console/_route.html" with nodes=cell.nodes variant="line" %}
+{% elif cell.kind == "delivery-payment" %}
+  {% if cell.total or cell.breakdown %}
+  <details>
+    <summary>{{ cell.primary }}{% if cell.total %} · Sender total <span class="st-money">{{ cell.total }}</span>{% endif %}</summary>
+    <dl class="st-facts">{% for label, value in cell.breakdown %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>
+  </details>
+  {% else %}{{ cell.primary }}{% endif %}
 {% elif cell.kind == "money-pair" %}
   <span class="st-money-pair"><strong>{{ cell.primary }}</strong>{% if cell.secondary %}<small>{{ cell.secondary }}</small>{% endif %}</span>
 {% else %}
