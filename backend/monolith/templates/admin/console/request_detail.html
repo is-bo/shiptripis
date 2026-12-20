@@ -41,27 +41,39 @@
   <section class="st-card st-decision-card" id="st-request-approval">
     <p class="st-eyebrow">Approval review</p>
     <h2>Paid parcel awaiting approval</h2>
-    <p>{% if tracking_number %}Tracking number <span class="st-tracking-number">{{ tracking_number }}</span>. {% endif %}The posting payment is fully paid. Approving publishes the request for matching. Rejecting starts a full refund of the posting payment to the original payment source.</p>
-    <h3>Declared products</h3>
+    <p>{% if tracking_number %}Tracking number <span class="st-tracking-number">{{ tracking_number }}</span>. {% endif %}The parcel was flagged for category approval at posting. Approving publishes the whole parcel for matching. Rejecting starts a full refund of the posting payment to the original payment source.</p>
+    {% if review_payment.paid_at %}<p>Waiting {{ review_payment.paid_at|timesince }} since posting payment.</p>{% endif %}
+    <h3>Whole parcel declaration</h3>
     {% for product in approval.products %}
-    <dl class="st-facts">
-      <div><dt>Category</dt><dd>{{ product.category }}</dd></div>
-      {% if product.description %}<div><dt>Description</dt><dd>{{ product.description }}</dd></div>{% endif %}
-      {% if product.subcategory %}<div><dt>Subcategory</dt><dd>{{ product.subcategory }}</dd></div>{% endif %}
-      <div><dt>Quantity</dt><dd>{{ product.quantity|default:"—" }}</dd></div>
-      <div><dt>Declared weight</dt><dd>{% if product.total_weight_kg %}{{ product.total_weight_kg }} kg{% else %}—{% endif %}</dd></div>
-      <div><dt>Declared value</dt><dd>{% if product.total_value_eur_cents is not None %}{{ product.total_value_eur_cents|eur }}{% else %}—{% endif %}</dd></div>
-    </dl>
-    {% if product.proof %}
-    {% if product.proof.prompt %}<p class="st-muted">Requested proof<br>{{ product.proof.prompt }}</p>{% endif %}
-    <form method="post" action="{{ product.proof.action }}" target="_blank" rel="noopener" class="st-form st-split-actions">{% csrf_token %}
-      <button type="submit">Open proof</button>
-    </form>
-    {% endif %}
+    <div class="st-record-block st-grid st-grid-main">
+      <div>
+        <h4>{{ product.category }}{% if product.subcategory %} · {{ product.subcategory }}{% endif %}</h4>
+        {% if product.description %}<dl><div><dt>Description</dt><dd>{{ product.description }}</dd></div></dl>{% endif %}
+        <dl class="st-facts">
+          <div><dt>Quantity</dt><dd>{{ product.quantity|default:"—" }}</dd></div>
+          <div><dt>Total weight</dt><dd>{% if product.total_weight_kg %}{{ product.total_weight_kg }} kg{% else %}—{% endif %}</dd></div>
+          <div><dt>Total value</dt><dd>{% if product.total_value_eur_cents is not None %}{{ product.total_value_eur_cents|eur }}{% else %}—{% endif %}</dd></div>
+        </dl>
+      </div>
+      {% if product.approval_required or product.proof_required or product.proof %}
+      <div>
+        {% if product.approval_required %}<p>Category currently requires approval.</p>{% endif %}
+        {% if product.proof_required %}<p>Product proof required.</p>{% endif %}
+        {% if product.proof %}
+        {% if product.proof.prompt %}<p class="st-muted">Requested proof<br>{{ product.proof.prompt }}</p>{% endif %}
+        {% if product.proof_viewed %}<p class="st-muted">Viewed by you</p>{% else %}<p class="st-muted">Awaiting your review</p>{% endif %}
+        <form method="post" action="{{ product.proof.action }}" target="_blank" rel="noopener" class="st-form st-split-actions">{% csrf_token %}
+          <button type="submit">Open proof</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
     {% empty %}
     <p class="st-muted">No product declaration is stored on this request.</p>
     {% endfor %}
     <p class="st-muted">Open every product proof before approving. If a required proof is missing, reject the request to start a full refund.</p>
+    {% if approval.missing_proof %}<p><strong>A required proof is missing.</strong></p>{% endif %}
     {% if approval.expired %}
     <p><strong>Deadline passed.</strong> Approval is blocked until the sender extends the deadline. Rejecting still starts a full refund.</p>
     {% endif %}
@@ -74,6 +86,22 @@
         <button type="submit" name="decision" value="approve"{% if approval.expired %} disabled{% endif %}>Approve request</button>
       </div>
     </form>
+  </section>
+  {% endif %}
+
+  {% if review_payment %}
+  <section class="st-card">
+    <h2>Publication and payment</h2>
+    <dl class="st-facts">
+      <div><dt>Parcel state</dt><dd>{{ delivery_request.get_status_display }}</dd></div>
+      {% if delivery_request.status == 'pending_approval' or delivery_request.status == 'rejected' %}
+      <div><dt>Publication</dt><dd>Not published</dd></div>
+      {% elif delivery_request.status == 'open' or delivery_request.status == 'matched' or delivery_request.status == 'in_transit' or delivery_request.status == 'delivered' or delivery_request.status == 'completed' %}
+      <div><dt>Publication</dt><dd>Published{% if visibility.hidden %} · Hidden by staff{% endif %}</dd></div>
+      {% endif %}
+      <div><dt>Posting payment</dt><dd>{{ review_payment.state }}</dd></div>
+      <div><dt>Refund</dt><dd>{% for state in review_payment.refunds %}{{ state }}{% if not forloop.last %} · {% endif %}{% empty %}No refund recorded{% endfor %}</dd></div>
+    </dl>
   </section>
   {% endif %}
 
@@ -181,6 +209,8 @@
     {% endif %}
   </section>
   {% endif %}
-  <p><a class="button" href="{{ queue_url }}">Back to queue</a></p>
+  <p><a class="button" href="{{ queue_url }}">Back to queue</a>
+    {% if next_review_url %}<a class="button" href="{{ next_review_url }}">Next waiting parcel</a>{% endif %}
+  </p>
 </main>
 {% endblock %}

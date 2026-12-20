@@ -11,7 +11,7 @@
 {% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a> &rsaquo; <a href="{% url 'admin_console:verification' %}">Verification</a> &rsaquo; <a href="{{ queue_url }}">{% if kind == 'kyc' %}ID{% else %}Tickets{% endif %}</a> &rsaquo; {{ title }}</div>{% endblock %}
 
 {% block content %}
-<main class="st-console">
+<main class="st-console st-verification-detail">
   <header class="st-page-head">
     <div>
       <p class="st-eyebrow">{{ subject }}</p>
@@ -23,15 +23,75 @@
     </div>
   </header>
 
+  <nav class="st-split-actions" aria-label="Verification navigation">
+    <a class="button st-button-quiet" href="{{ queue_url }}">Back to queue</a>
+    {% if next_url %}<a class="button" href="{{ next_url }}">Next waiting item</a>{% endif %}
+  </nav>
+
   {% if record.status == 'pending' %}
   <div class="st-alert st-alert-info">
     <strong>Waiting {{ waiting_for }}</strong>
-    <span>{% if kind == 'kyc' %}This Traveler cannot publish a journey until the submission is decided.{% else %}This {{ leg_noun }} leg cannot be matched until the ticket is approved.{% endif %}</span>
+    <span>{% if kind == 'kyc' %}This Traveler cannot publish a trip until the submission is decided.{% else %}This {{ leg_noun }} leg cannot be matched until the ticket is approved.{% endif %}</span>
   </div>
   {% endif %}
 
   <div class="st-grid st-grid-main">
-    <div>
+    <div class="st-verification-facts">
+      <section class="st-card">
+        <p class="st-eyebrow">Context</p>
+        <h2>{% if kind == 'kyc' %}Who this is{% else %}Which {{ leg_noun }} this is{% endif %}</h2>
+
+        <div class="st-identity" data-row-link>
+          <span class="st-avatar" aria-hidden="true">{{ applicant.full_name|default:applicant.email|slice:":1"|upper }}</span>
+          <div class="st-identity-body">
+            <strong>{% if may_open_people %}<a href="{% url 'admin_console:user-detail' applicant.pk %}?from=kyc" data-row-primary>{{ applicant.full_name|default:"Name not provided" }}</a>{% else %}{{ applicant.full_name|default:"Name not provided" }}{% endif %}</strong>
+            <span>{{ applicant.email }}</span>
+          </div>
+        </div>
+
+        {% if kind == 'proof' and route_nodes %}
+          <p class="st-eyebrow">Leg route</p>
+          {% include "admin/console/_route.html" with nodes=route_nodes %}
+          <hr class="st-rule">
+        {% endif %}
+
+        <dl class="st-facts">
+          {% if kind == 'kyc' %}
+            <div><dt>Document type</dt><dd>{{ record.get_document_type_display }}</dd></div>
+            <div><dt>Submitted</dt><dd>{{ record.created_at|date:"d M Y, H:i" }}<small>{{ waiting_for }} ago</small></dd></div>
+            <div><dt>Document expires</dt><dd>{{ record.expires_at|date:"d M Y"|default:"Not recorded" }}</dd></div>
+          {% else %}
+            <div><dt>Trip</dt><dd>{% if may_link_trip %}<a href="{% url 'admin_console:journey-detail' leg.journey_id %}">Trip {{ leg.journey_id }}</a>{% else %}Trip {{ leg.journey_id }}{% endif %}<small>Leg {{ leg.position|add:1 }}</small></dd></div>
+            <div><dt>Mode</dt><dd>{{ leg.get_mode_display }}</dd></div>
+            {% if leg.mode == 'FLIGHT' %}<div><dt>Flight</dt><dd>{{ leg.flight_number|default:"Not provided" }}</dd></div>{% endif %}
+            <div><dt>Document</dt><dd>{{ document_kind }}</dd></div>
+            <div><dt>Departure</dt><dd>{{ leg.depart_at|date:"d M Y, H:i" }}</dd></div>
+            <div><dt>Submitted</dt><dd>{{ record.created_at|date:"d M Y, H:i" }}<small>{{ waiting_for }} ago</small></dd></div>
+            <div><dt>File</dt><dd>{{ record.content_type|default:"Type not recorded" }}<small>{{ record.bytes|default:0|filesizeformat }}</small></dd></div>
+          {% endif %}
+          {% if record.reviewed_at %}<div><dt>Decided</dt><dd>{{ record.reviewed_at|date:"d M Y, H:i" }}</dd></div>{% endif %}
+          {% if record.rejection_reason %}<div class="st-fact-wide"><dt>Reason sent to them</dt><dd>{{ record.rejection_reason }}</dd></div>{% endif %}
+        </dl>
+      </section>
+
+      {% if previous %}
+      <section class="st-card" aria-labelledby="st-history-head">
+        <p class="st-eyebrow">History</p>
+        <h2 id="st-history-head">Earlier submissions from this person</h2>
+        <ol class="st-timeline">
+          {% for item in previous %}
+          <li>
+            <strong><a href="{% url 'admin_console:kyc-detail' item.record.pk %}">{{ item.record.get_document_type_display }}</a></strong>
+            <span><span class="st-chip st-{{ item.state.key|status_tone }}">{{ item.state.label }}</span> &middot; {{ item.record.created_at|date:"d M Y" }}</span>
+          </li>
+          {% endfor %}
+        </ol>
+      </section>
+      {% endif %}
+
+    </div>
+
+    <aside class="st-verification-evidence">
       <section class="st-card" aria-labelledby="st-evidence-head">
         <p class="st-eyebrow">Private evidence</p>
         <div class="st-card-head">
@@ -39,7 +99,8 @@
           {% if may_view_evidence %}<span class="st-chip st-info">Every open is audited</span>{% endif %}
         </div>
 
-        {% if may_view_evidence and evidence_unavailable %}
+        {% if own_case %}<p class="st-privacy-note">You cannot open or review your own evidence.</p>
+        {% elif may_view_evidence and evidence_unavailable %}
           {% comment %}Stored evidence exists and the document store will not
           serve it. Saying so beats rendering an authorized URL the browser is
           about to be denied, which is indistinguishable from a missing file.
@@ -77,7 +138,8 @@
         {% comment %}A file that cannot be shown inline — a PDF, or a role
         without evidence access — still needs a way in, or a reason there is
         none.{% endcomment %}
-        {% if evidence %}
+        {% if own_case %}
+        {% elif evidence %}
           {% if not may_view_evidence %}
             <p class="st-privacy-note">Your role can see that {{ evidence|length }} file{{ evidence|length|pluralize }} exist{{ evidence|length|pluralize:"s," }} but cannot open private evidence.</p>
           {% else %}
@@ -102,66 +164,14 @@
         <small class="st-privacy-note">Previews and full-size files use short-lived authorized links and every access is recorded in the audit log. A file marked temporarily unavailable is still stored; the document store could not be reached when this page was built, and Try again asks for it directly.</small>
       </section>
 
-      <section class="st-card">
-        <p class="st-eyebrow">Context</p>
-        <h2>{% if kind == 'kyc' %}Who this is{% else %}Which {{ leg_noun }} this is{% endif %}</h2>
-
-        <div class="st-identity" data-row-link>
-          <span class="st-avatar" aria-hidden="true">{{ applicant.full_name|default:applicant.email|slice:":1"|upper }}</span>
-          <div class="st-identity-body">
-            <strong>{% if may_open_people %}<a href="{% url 'admin_console:user-detail' applicant.pk %}?from=kyc" data-row-primary>{{ applicant.full_name|default:"Name not provided" }}</a>{% else %}{{ applicant.full_name|default:"Name not provided" }}{% endif %}</strong>
-            <span>{{ applicant.email }}</span>
-          </div>
-        </div>
-
-        {% if kind == 'proof' and route_nodes %}
-          <p class="st-eyebrow">Leg route</p>
-          {% include "admin/console/_route.html" with nodes=route_nodes %}
-          <hr class="st-rule">
-        {% endif %}
-
-        <dl class="st-facts">
-          {% if kind == 'kyc' %}
-            <div><dt>Document type</dt><dd>{{ record.get_document_type_display }}</dd></div>
-            <div><dt>Submitted</dt><dd>{{ record.created_at|date:"d M Y, H:i" }}<small>{{ waiting_for }} ago</small></dd></div>
-            <div><dt>Document expires</dt><dd>{{ record.expires_at|date:"d M Y"|default:"Not recorded" }}</dd></div>
-          {% else %}
-            <div><dt>Journey</dt><dd>{% if perms.admin_panel.view_journeys %}<a href="{% url 'admin_console:journey-detail' leg.journey_id %}">Journey {{ leg.journey_id }}</a>{% else %}Journey {{ leg.journey_id }}{% endif %}<small>Leg {{ leg.position|add:1 }}</small></dd></div>
-            <div><dt>Mode</dt><dd>{{ leg.get_mode_display }}</dd></div>
-            {% if leg.mode == 'FLIGHT' %}<div><dt>Flight</dt><dd>{{ leg.flight_number|default:"Not provided" }}</dd></div>{% endif %}
-            <div><dt>Document</dt><dd>{{ document_kind }}</dd></div>
-            <div><dt>Departure</dt><dd>{{ leg.depart_at|date:"d M Y, H:i" }}</dd></div>
-            <div><dt>Submitted</dt><dd>{{ record.created_at|date:"d M Y, H:i" }}<small>{{ waiting_for }} ago</small></dd></div>
-            <div><dt>File</dt><dd>{{ record.content_type|default:"Type not recorded" }}<small>{{ record.bytes|default:0|filesizeformat }}</small></dd></div>
-          {% endif %}
-          {% if record.reviewed_at %}<div><dt>Decided</dt><dd>{{ record.reviewed_at|date:"d M Y, H:i" }}</dd></div>{% endif %}
-          {% if record.rejection_reason %}<div class="st-fact-wide"><dt>Reason sent to them</dt><dd>{{ record.rejection_reason }}</dd></div>{% endif %}
-        </dl>
-      </section>
-
-      {% if previous %}
-      <section class="st-card" aria-labelledby="st-history-head">
-        <p class="st-eyebrow">History</p>
-        <h2 id="st-history-head">Earlier submissions from this person</h2>
-        <ol class="st-timeline">
-          {% for item in previous %}
-          <li>
-            <strong><a href="{% url 'admin_console:kyc-detail' item.record.pk %}">{{ item.record.get_document_type_display }}</a></strong>
-            <span><span class="st-chip st-{{ item.state.key|status_tone }}">{{ item.state.label }}</span> &middot; {{ item.record.created_at|date:"d M Y" }}</span>
-          </li>
-          {% endfor %}
-        </ol>
-      </section>
-      {% endif %}
-    </div>
-
-    <aside>
+    </aside>
+    <div class="st-verification-decision">
       <section class="st-card st-sticky{% if may_review and record.status == 'pending' %} st-decision-card{% endif %}" aria-labelledby="st-decision-head">
         <p class="st-eyebrow">Decision</p>
         <h2 id="st-decision-head">{% if kind == 'kyc' %}Decide on this ID{% else %}Decide on this ticket{% endif %}</h2>
         {% if may_review and record.status == 'pending' %}
         <dl class="st-decision-guide">
-          <div><dt>Approve</dt><dd>{% if kind == 'kyc' %}This Traveler can publish journeys.{% else %}This {{ leg_noun }} leg can be matched.{% endif %}</dd></div>
+          <div><dt>Approve</dt><dd>{% if kind == 'kyc' %}This Traveler can publish trips.{% else %}This {{ leg_noun }} leg can be matched.{% endif %}</dd></div>
           <div><dt>Ask for a new upload</dt><dd>The {% if kind == 'kyc' %}document{% else %}ticket{% endif %} is unreadable, incomplete or not the right one. They are told we need a new upload.</dd></div>
           <div><dt>Reject</dt><dd>It cannot be accepted. They are told it needs attention.</dd></div>
         </dl>
@@ -182,13 +192,15 @@
             <button class="st-button-danger" type="submit" name="decision" value="rejected">Reject</button>
           </div>
         </form>
+        {% elif own_case %}
+        <p class="st-privacy-note">You cannot decide your own submission.</p>
         {% elif record.status != 'pending' %}
         <p>Already decided: <strong>{{ state.label|lower }}</strong>{% if record.reviewed_at %} on {{ record.reviewed_at|date:"d M Y, H:i" }}{% endif %}. The record and its evidence stay available for audit.</p>
         {% else %}
         <p>Your role can inspect this submission but cannot decide it. Ask a Trust / Verification operator or the owner.</p>
         {% endif %}
       </section>
-    </aside>
+    </div>
   </div>
 </main>
 {% endblock %}

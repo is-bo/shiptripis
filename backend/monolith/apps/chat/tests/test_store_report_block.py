@@ -20,6 +20,7 @@ from django.urls import reverse
 from apps.accounts.models import UserBlock
 from apps.admin_panel import worklist
 from apps.admin_panel.models import AdminAuditLog
+from apps.admin_panel.permissions import AdminRole, assign_admin_roles
 from apps.admin_panel.tests.two_step_helpers import staff_login
 from apps.chat.models import ChatMessage, ChatMessageReport
 from apps.core.tests.l10_world import DRIVE, AcceptanceWorld, api
@@ -341,6 +342,45 @@ class ReportAndBlockTests(AcceptanceWorld, TestCase):
         self.assertEqual(
             AdminAuditLog.objects.filter(action="chat.reports_dismissed").count(), 1
         )
+
+    def test_decision_preserves_filtered_queue_and_links_next_open_message(self):
+        first = self.send(self.traveler, "Queue test first").data["id"]
+        second = self.send(self.traveler, "Queue test second").data["id"]
+        outside = self.send(self.traveler, "Outside search").data["id"]
+        for message_id in (first, second, outside):
+            self.report(self.sender, message_id)
+        client = self.console(self.trust)
+        detail = reverse("admin_console:chat-report-detail", args=(first,))
+        query = "?q=Queue+test&status=open&page=1"
+        page = client.get(detail + query)
+        self.assertIsNone(page.context["next_url"])
+        response = client.post(detail + query, {"action": "dismiss", "dismiss-reason": "Checked."})
+        self.assertEqual(response["Location"], detail + query)
+        handled = client.get(response["Location"])
+        next_url = reverse("admin_console:chat-report-detail", args=(second,)) + query
+        self.assertEqual(handled.context["next_url"], next_url)
+        self.assertEqual(handled.context["queue_url"], reverse("admin_console:chat-reports") + query)
+        self.assertContains(handled, "Next waiting message")
+        self.assertIsNone(client.get(detail + "?status=decided").context["next_url"])
+
+    def test_staff_cannot_decide_a_chat_case_involving_their_account(self):
+        from django.core.exceptions import PermissionDenied
+
+        from apps.chat.moderation import decide
+
+        message_id = self.send(self.traveler, "Reported message").data["id"]
+        self.report(self.sender, message_id)
+        self.sender.is_staff = True
+        self.sender.save(update_fields=["is_staff"])
+        assign_admin_roles(self.sender, [AdminRole.TRUST])
+        client = self.console(self.sender)
+        page = client.get(reverse("admin_console:chat-report-detail", args=(message_id,)))
+        self.assertTrue(page.context["own_case"])
+        self.assertEqual(page.context["decisions"], [])
+        self.assertEqual(self.decide(client, message_id, "remove").status_code, 403)
+        with self.assertRaises(PermissionDenied):
+            decide(message_id=message_id, actor=self.sender, action="remove", reason="Checked.")
+        self.assertIsNone(ChatMessage.objects.get(pk=message_id).removed_at)
 
     def test_only_staff_who_moderate_chat_see_the_queue(self):
         message_id = self.send(self.traveler).data["id"]

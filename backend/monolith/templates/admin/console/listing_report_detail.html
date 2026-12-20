@@ -1,7 +1,7 @@
 {% extends "admin/base_site.html" %}
 {% load shiptrip_admin %}
 
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a> &rsaquo; <a href="{{ queue_url }}">Reported listings</a> &rsaquo; {{ kind_label }} {{ target.label }}</div>{% endblock %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Overview</a> &rsaquo; <a href="{{ queue_url }}">Reported listings</a> &rsaquo; {{ kind_label }} {{ target.label }}</div>{% endblock %}
 
 {% block content %}
 <main class="st-console">
@@ -31,8 +31,9 @@
     <dl class="st-facts">
       <div><dt>Kind</dt><dd>{{ kind_label }}</dd></div>
       <div><dt>Listed by</dt><dd>{% person_link subject "listing-reports" %}<small>{{ subject.email }}</small></dd></div>
-      <div><dt>Open the listing</dt><dd>{% if target.url %}<a href="{{ target.url }}">{{ target.label }}</a>{% else %}{{ target.label }} &mdash; no longer available{% endif %}</dd></div>
+      <div><dt>Open the listing</dt><dd>{% if target.url %}<a href="{{ target.url }}">{{ target.label }}</a>{% else %}{{ target.label }}{% if not target.exists %} &mdash; no longer available{% endif %}{% endif %}</dd></div>
     </dl>
+    {% if target.photo_url %}<div class="st-split-actions"><a class="button st-button-quiet" href="{{ target.photo_url }}">Remove photo</a></div>{% endif %}
   </section>
 
   <section class="st-card">
@@ -65,6 +66,8 @@
     </section>
     {% endfor %}
   </div>
+  {% elif own_case %}
+  <p class="st-muted">Another staff member must decide a case involving your account.</p>
   {% elif not may_moderate %}
   <p class="st-muted">You can read these reports but not decide on them.</p>
   {% else %}
@@ -82,5 +85,9 @@
     </ol>
   </section>
   {% endif %}
+  <p><a class="button" href="{{ queue_url }}">Back to queue</a>
+    {% if next_url %}<a class="button" href="{{ next_url }}">Next waiting listing</a>{% endif %}
+    {% if deletion_url %}<a class="button st-button-quiet" href="{{ deletion_url }}">Account deletion requests</a>{% endif %}
+  </p>
 </main>
 {% endblock %}

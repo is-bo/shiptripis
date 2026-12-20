@@ -131,6 +131,7 @@ def decide(*, rating_id: int, actor, action: str, reason: str) -> Decision:
     """
 
     from apps.admin_panel.services import record_admin_action
+    from apps.admin_panel.permissions import refuse_own_subject
 
     if action not in ACTIONS:
         raise ModerationError("moderation_action_invalid", "Unknown decision.", status=400)
@@ -146,6 +147,10 @@ def decide(*, rating_id: int, actor, action: str, reason: str) -> Decision:
         )
         if rating is None:
             raise ModerationError("rating_not_found", "No such review.", status=404)
+        own_report = RatingReport.objects.filter(rating=rating, reporter_id=actor.pk).exists()
+        refuse_own_subject(
+            actor.pk, rating.rater_id, rating.ratee_id, actor.pk if own_report else None
+        )
         current = RatingModeration.objects.filter(rating=rating).first()
         before_state = current.state if current else None
         # The open reports this decision closes, read once under the lock. A

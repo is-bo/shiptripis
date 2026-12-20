@@ -426,6 +426,40 @@ class StaffTests(ProblemWorld, TestCase):
         refused = self.client.post(url, {"action": "close", "close-reason": "No"})
         assert refused.status_code == 403
 
+    def test_filtered_problem_and_no_show_return_preserve_only_safe_context(self):
+        from html import unescape
+        from urllib.parse import parse_qs, urlsplit
+
+        staff_login(self.client, self.ops)
+        detail = reverse("admin_console:problem-detail", args=(self.problem.pk,))
+        query = {"q": "parcel", "page": "2", "next": "https://example.org"}
+        response = self.client.get(detail, query)
+        link = response.context["no_show_link"]["url"]
+        params = parse_qs(urlsplit(link).query)
+        assert params == {"q": ["parcel"], "page": ["2"], "party": ["traveler"],
+                          "problem_id": [str(self.problem.pk)]}
+        assert unescape(link) in unescape(response.content.decode())
+
+        ack = self.client.post(detail + "?q=parcel&page=2&next=https://example.org",
+                               {"action": "acknowledge", "acknowledge-reason": "Reviewing"})
+        assert ack.url == detail + "?q=parcel&page=2"
+        before = deal_row(self.deal)
+        missing = self.client.post(link, {"party": "traveler", "note": "Checked"})
+        assert missing.status_code == 200
+        assert deal_row(self.deal) == before
+        done = self.client.post(link, {"party": "traveler", "note": "Checked", "confirm": "on"})
+        assert done.status_code == 302
+        assert done.url == detail + "?q=parcel&page=2"
+        self.problem.refresh_from_db()
+        assert self.problem.status == Status.CLOSED
+
+    def test_no_show_source_must_belong_to_the_selected_delivery(self):
+        staff_login(self.client, self.ops)
+        page = reverse("admin_console:deal-no-show", args=(self.deal_b.pk,))
+        response = self.client.get(page, {"problem_id": str(self.problem.pk), "q": "parcel"})
+        assert reverse("admin_console:deal-detail", args=(self.deal_b.pk,)) in response.content.decode()
+        assert reverse("admin_console:problem-detail", args=(self.problem.pk,)) not in response.content.decode()
+
     def test_recording_the_no_show_closes_the_report_with_its_audit_row(self):
         self.report(self.traveler_client, Kind.SENDER_UNAVAILABLE)
         staff_login(self.client, self.ops)
@@ -434,7 +468,7 @@ class StaffTests(ProblemWorld, TestCase):
         assert 'value="traveler" required id="id_party_1" checked' in form
 
         response = self.client.post(
-            page, {"party": "traveler", "note": "Confirmed by phone"}
+            page, {"party": "traveler", "note": "Confirmed by phone", "confirm": "on"}
         )
         assert response.status_code == 302
         self.deal.refresh_from_db()

@@ -9,6 +9,7 @@ matching. None of this cancels a deal, refunds money or moves a payment.
 from __future__ import annotations
 
 from datetime import timedelta
+from urllib.parse import urlencode
 from uuid import uuid4
 
 import pytest
@@ -19,7 +20,7 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.accounts.models import User, UserBlock
+from apps.accounts.models import ProfilePhoto, User, UserBlock
 from apps.admin_panel import worklist
 from apps.admin_panel.models import AdminAuditLog
 from apps.admin_panel.permissions import assign_admin_roles
@@ -451,11 +452,11 @@ class ListingReportConsoleTests(ListingWorld, TestCase):
         queue = client.get(reverse("admin_console:listing-reports"))
         self.assertEqual(queue.status_code, 200)
         self.assertContains(queue, "Reported listings")
-        self.assertContains(queue, f"Journey {self.journey.pk}")
-        self.assertContains(queue, f"Request {tracking.for_request(self.request)}")
+        self.assertContains(queue, f"Trip {self.journey.pk}")
+        self.assertContains(queue, f"Parcel {tracking.for_request(self.request)}")
 
         detail = client.get(self.detail_url())
-        self.assertContains(detail, f"Journey {self.journey.pk}")
+        self.assertContains(detail, f"Trip {self.journey.pk}")
         self.assertContains(detail, self.traveler.full_name)
         self.assertContains(detail, self.sender.email)  # the reporter, staff only
         self.assertContains(detail, "Dismiss the reports")
@@ -548,6 +549,76 @@ class ListingReportConsoleTests(ListingWorld, TestCase):
             ListingReport.objects.get(kind="trip", target_id=self.journey.pk).status,
             ListingReport.Status.DISMISSED,
         )
+
+    def test_decision_preserves_filters_and_links_the_next_open_target(self):
+        self.assertEqual(
+            self.report(self.other, "trip", target_id=self.journey.pk).status_code, 201
+        )
+        client = self.console(self.owner)
+        url = self.detail_url()
+        query = "?" + urlencode({"q": self.sender.email, "status": "open", "page": "1"})
+        self.assertIsNone(client.get(url + query).context["next_url"])
+        response = client.post(url + query, {"action": "dismiss", "dismiss-reason": "Checked."})
+        self.assertEqual(response["Location"], url + query)
+        handled = client.get(response["Location"])
+        self.assertEqual(handled.context["queue_url"], reverse("admin_console:listing-reports") + query)
+        self.assertEqual(
+            handled.context["next_url"],
+            self.detail_url(kind="request", target_id=self.request.pk) + query,
+        )
+        self.assertContains(handled, "Next waiting listing")
+        ListingReport.objects.create(
+            kind=ListingReport.Kind.REQUEST, target_id=self.request.pk, subject=self.sender,
+            reporter=self.owner, reason=ListingReport.Reason.OTHER,
+        )
+        self.assertIsNone(client.get(response["Location"]).context["next_url"])
+        self.assertIsNone(client.get(url + "?status=decided").context["next_url"])
+
+    def test_reporter_cannot_decide_their_own_report(self):
+        from apps.discovery.reports import decide
+
+        ListingReport.objects.create(
+            kind=ListingReport.Kind.TRIP, target_id=self.journey.pk, subject=self.traveler,
+            reporter=self.owner, reason=ListingReport.Reason.SCAM,
+        )
+        client = self.console(self.owner)
+        page = client.get(self.detail_url())
+        self.assertTrue(page.context["own_case"])
+        self.assertEqual(page.context["decisions"], [])
+        self.assertEqual(self.decide(client, "dismiss").status_code, 403)
+        with self.assertRaises(PermissionDenied):
+            decide(kind="trip", target_id=self.journey.pk, actor=self.owner,
+                   action="dismiss", reason="Checked.")
+        self.assertFalse(AdminAuditLog.objects.filter(action="discovery.listing_reports_dismissed").exists())
+
+    def test_profile_actions_and_deletion_link_follow_permissions_and_photo_state(self):
+        self.report(self.sender, "profile", public_id=self.traveler_profile.public_id)
+        url = self.detail_url(kind="profile", target_id=self.traveler_profile.pk)
+        trust = make_staff("a2-report-photo-trust@example.test", "trust_verification")
+        client = self.console(trust)
+        page = client.get(url)
+        self.assertEqual(page.context["target"]["photo_url"], "")
+        self.assertEqual(page.context["deletion_url"], worklist.queue_definition("deletion_requests").url)
+        ProfilePhoto.objects.create(
+            user=self.traveler, state=ProfilePhoto.State.ACTIVE, bucket="test",
+            object_key="synthetic/photo.jpg", version=uuid4().hex, uploaded_at=timezone.now(),
+        )
+        page = client.get(url)
+        self.assertEqual(page.context["target"]["photo_url"], reverse(
+            "admin_console:user-photo-remove", args=(self.traveler.pk,)
+        ))
+        trust.groups.clear()
+        from django.contrib.auth.models import Group, Permission
+        from apps.admin_panel.permissions import admin_permission
+
+        group = Group.objects.create(name="Listing review only")
+        app_label, codename = admin_permission("review_safety").split(".", 1)
+        group.permissions.add(Permission.objects.get(content_type__app_label=app_label, codename=codename))
+        trust.groups.add(group)
+        page = client.get(url)
+        self.assertEqual(page.context["target"]["url"], "")
+        self.assertEqual(page.context["target"]["photo_url"], "")
+        self.assertIsNone(page.context["deletion_url"])
 
     def test_staff_cannot_decide_reports_about_their_own_listing(self):
         self.traveler.is_staff = True

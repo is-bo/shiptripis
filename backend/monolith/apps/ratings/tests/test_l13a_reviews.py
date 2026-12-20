@@ -742,6 +742,40 @@ class ConsoleTests(ReviewsWorld, TestCase):
         )
         self.assertContains(after, "Rating removed")
 
+    def test_decision_preserves_filtered_queue_and_links_next_open_review(self):
+        second = self.rate(comment="Rude words second")
+        self.report(second)
+        url = reverse("admin_console:review-detail", args=(self.rating.pk,))
+        query = "?q=Rude+words&status=open&page=1"
+        self.assertIsNone(self.client.get(url + query).context["next_url"])
+        response = self.client.post(url + query, {"action": ACTION_DISMISS, "dismiss-reason": "Checked."})
+        self.assertEqual(response["Location"], url + query)
+        handled = self.client.get(response["Location"])
+        self.assertEqual(
+            handled.context["next_url"],
+            reverse("admin_console:review-detail", args=(second.pk,)) + query,
+        )
+        self.assertEqual(handled.context["queue_url"], reverse("admin_console:reviews") + query)
+        self.assertContains(handled, "Next waiting review")
+        self.assertIsNone(self.client.get(url + "?status=decided").context["next_url"])
+
+    def test_staff_cannot_decide_a_review_involving_their_account(self):
+        from django.core.exceptions import PermissionDenied
+
+        self.sender.is_staff = True
+        self.sender.save(update_fields=["is_staff"])
+        assign_admin_roles(self.sender, [AdminRole.TRUST])
+        staff_login(self.client, self.sender)
+        url = reverse("admin_console:review-detail", args=(self.rating.pk,))
+        page = self.client.get(url)
+        self.assertTrue(page.context["own_case"])
+        self.assertEqual(page.context["decisions"], [])
+        response = self.client.post(url, {"action": ACTION_REMOVE, "remove-reason": "Checked."})
+        self.assertEqual(response.status_code, 403)
+        with self.assertRaises(PermissionDenied):
+            decide(rating_id=self.rating.pk, actor=self.sender, action=ACTION_REMOVE, reason="Checked.")
+        self.assertFalse(RatingModeration.objects.filter(rating=self.rating).exists())
+
     def test_the_overview_counts_reviews_waiting(self):
         response = self.client.get(reverse("admin_console:overview"))
         item = next(i for i in response.context["attention"] if i["title"] == "Reported reviews")
