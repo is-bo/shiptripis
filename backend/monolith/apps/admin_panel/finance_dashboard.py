@@ -66,10 +66,6 @@ SCOPE_FIELDS = (
     "search",
 )
 
-#: Metrics H5 exposes as a contributing-row query. `net_funded` is absent on
-#: purpose: H5 composes it from two components and drills through those.
-_NON_DRILLABLE = frozenset({"net_funded"})
-
 _DRILLDOWN_COLUMN_ORDER = (
     "payout_reference",
     "tracking_number",
@@ -209,17 +205,6 @@ def _query(params, **overrides):
     }
     values.update(overrides)
     return urlencode({key: item for key, item in values.items() if item})
-
-
-def _link_factory(params):
-    rows = reverse("admin_console:finance-rows")
-
-    def link(metric, **overrides):
-        if metric in _NON_DRILLABLE:
-            return ""
-        return f"{rows}?{_query(params, metric=metric, page='', **overrides)}"
-
-    return link
 
 
 def _filter_state(params, scope):

@@ -58,12 +58,6 @@ from .payout_setup_reconciliation import SETTLEMENT_BASES
 logger = logging.getLogger(__name__)
 
 
-class PayoutReleaseRefused(RuntimeError):
-    """Release was refused. The message names which condition failed."""
-
-    code = "payout_release_refused"
-
-
 def _financial_state_is_clean(deal_id: int) -> tuple[bool, str]:
     """Is the Deal's money in a state that can support a payout?
 
