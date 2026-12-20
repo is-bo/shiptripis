@@ -1,5 +1,15 @@
 # Waçla V1 Implementation Status
 
+## Staff recovery, payout corrections and mobile updates (2026-12-20)
+
+PRs #240–#245 merged into `codex/wassla-next`. Staff can recover passwords through the private
+console and still need their authenticator to sign in. Finance and Super Admin can correct an
+unsent manual payout while preserving the amount owed. The app refreshes place names on language
+changes, accepts a PDF for manual euro bank details and offers route alerts after publication
+or an empty search. Cleanup removed five unused backend definitions. No deployment, live change
+or app build was made. See the
+[final pre-redesign handoff](handoff/FINAL_PRE_REDESIGN_2026-12-20.md).
+
 ## Product descriptions and trip product preferences (2026-12-19)
 
 PRs #237 and #238 merged into `codex/wassla-next`. Senders can add an optional description per
