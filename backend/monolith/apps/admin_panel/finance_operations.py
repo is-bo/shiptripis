@@ -88,15 +88,15 @@ def _link(params, **overrides):
 
 
 def _payout_detail_url(pk: int, params, *, manual: bool) -> str:
-    """Link a queue row to its payout, retaining only a valid DZD cohort."""
+    """Link a queue row to its payout with its environment and valid DZD cohort."""
 
     url = reverse("admin_console:payout-detail", args=[pk])
     cohort = params.get("cohort", "") if manual else ""
-    if cohort not in {key for key, *_ in DZD_COHORTS}:
-        return url
-    from urllib.parse import urlencode
-
-    return f"{url}?{urlencode({'cohort': cohort})}"
+    query = _link(
+        {"mode": params.get("mode", "")},
+        cohort=cohort if cohort in {key for key, *_ in DZD_COHORTS} else "",
+    )
+    return f"{url}?{query}" if query else url
 
 
 #: Query keys that belong to the page rather than to H5.
@@ -893,15 +893,18 @@ def build_overview(snapshot, params, scope, *, user):
     # says nothing about an environment for the same reason.
     from .console_payout_reviews import awaiting_review_count
 
-    if awaiting := awaiting_review_count():
+    if has_admin_permission(user, "review_payout_profiles") and (
+        awaiting := awaiting_review_count()
+    ):
         attention.insert(
             0,
             {
                 "key": "payout_reviews",
                 "label": "Payout methods awaiting approval",
                 "says": (
-                    "Travelers submitted DZD payout details that need review. "
-                    "They cannot be paid in dinars until it is approved."
+                    "Travelers submitted manual payout details that need review. "
+                    "The submitted methods require approval before use. "
+                    "This queue covers all environments."
                 ),
                 "owner": "Finance",
                 "tone": "bad",
@@ -934,7 +937,7 @@ def build_overview(snapshot, params, scope, *, user):
             "waiting": next((row for row in dzd if row["key"] == "waiting"), None),
             "total": sum(row["count"] for row in dzd),
             "stuck": dzd_stuck,
-            "url": _url("finance-dzd"),
+            "url": f"{_url('finance-dzd')}?{_link(params, cohort='', page='')}",
         },
         "stripe": {
             "moving": next((row for row in stripe if row["key"] == "moving"), None),
@@ -955,10 +958,36 @@ def build_overview(snapshot, params, scope, *, user):
             for key, label, says in HEADLINE
             if key in metrics
         ],
-        "activity": _activity(mode=params.get("mode", "test")),
-        "payouts_url": payouts_url,
-        "exceptions_url": exceptions_url,
-        "reconciliation_url": _url("finance-reconciliation"),
+        "activity": _activity(mode=params.get("mode", "test"))
+        if has_admin_permission(user, "view_audit_log")
+        else [],
+        "review_links": [
+            {"label": label, "url": reverse(route) + query}
+            for label, route, caps, query in (
+                (
+                    "Unresolved payments",
+                    "admin_console:payments",
+                    ("view_payment_attempts", "view_payment_orders"),
+                    f"?attention=1&{_link({'mode': params['mode']})}",
+                ),
+                (
+                    "Manual refunds",
+                    "admin_console:refunds",
+                    ("issue_refunds", "settle_manual_refunds"),
+                    f"?manual=1&{_link({'mode': params['mode']})}",
+                ),
+                (
+                    "Payout method reviews · all environments",
+                    "admin_console:payout-reviews",
+                    ("review_payout_profiles",),
+                    "",
+                ),
+            )
+            if any(has_admin_permission(user, cap) for cap in caps)
+        ],
+        "payouts_url": f"{payouts_url}?{_link(params, cohort='', page='')}",
+        "exceptions_url": f"{exceptions_url}?{_link(params, cohort='', page='')}",
+        "reconciliation_url": f"{_url('finance-reconciliation')}?{_link(params, cohort='', page='')}",
     }
 
 
@@ -983,9 +1012,14 @@ def build_payouts(snapshot, params, scope, *, user, requested, queries=None):
         "current": current,
         "groups": groups,
         "here": here,
-        "dzd_url": _url("finance-dzd"),
-        "accounts_url": reverse("admin_console:payout-accounts"),
-        "legacy_url": reverse("admin_console:payouts"),
+        "dzd_url": f"{_url('finance-dzd')}?{_link({'mode': params['mode']}, rail='manual_dzd')}",
+        "manual_eur_url": f"{here}?{_link({'mode': params['mode']}, rail='manual_eur')}",
+        "accounts_url": f"{reverse('admin_console:payout-accounts')}?{_link({'mode': params['mode']})}"
+        if has_admin_permission(user, "view_finance_summary")
+        else "",
+        "register_url": f"{reverse('admin_console:payouts')}?{_link({'mode': params['mode']})}"
+        if has_admin_permission(user, "view_payouts")
+        else "",
     }
 
 
@@ -1104,12 +1138,14 @@ def build_exceptions(snapshot, params, scope, *, user):
                 "A dispute inside Wassla freezes the payout. Support or Ops owns the outcome.",
                 "Support / Ops",
                 "attn",
-                reverse("admin_console:disputes"),
+                f"{reverse('admin_console:disputes')}?{_link({'mode': params['mode']})}"
+                if has_admin_permission(user, "view_disputes")
+                else "",
             ),
             (
                 "provider_disputed_payouts",
                 "Provider dispute",
-                "Raised at the card network against the money that funded the Deal.",
+                "Raised at the card network against the money that funded the Delivery.",
                 "Finance / Risk",
                 "attn",
                 f"{_url('finance-payouts')}?{_link(params, held='disputed', page='')}",
@@ -1123,9 +1159,15 @@ def build_exceptions(snapshot, params, scope, *, user):
         "blocks": blocks,
         "blocks_open": any(row["value"]["count"] for row in blocks),
         "recover": recover,
-        "refunds_url": reverse("admin_console:refunds"),
-        "disputes_url": reverse("admin_console:disputes"),
-        "payments_url": reverse("admin_console:payments"),
+        "refunds_url": f"{reverse('admin_console:refunds')}?{_link({'mode': params['mode']})}"
+        if any(has_admin_permission(user, cap) for cap in ("issue_refunds", "settle_manual_refunds"))
+        else "",
+        "disputes_url": f"{reverse('admin_console:disputes')}?{_link({'mode': params['mode']})}"
+        if has_admin_permission(user, "view_disputes")
+        else "",
+        "payments_url": f"{reverse('admin_console:payments')}?{_link({'mode': params['mode']})}"
+        if any(has_admin_permission(user, cap) for cap in ("view_payment_orders", "view_payment_attempts"))
+        else "",
     }
 
 

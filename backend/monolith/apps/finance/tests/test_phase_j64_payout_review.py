@@ -77,7 +77,7 @@ def method_of(profile):
     return TravelerPayoutMethod.objects.get(pk=profile.method_id)
 
 
-def finance_attention():
+def finance_attention(user):
     """The Finance Overview's Needs attention rows over an empty H5 snapshot.
 
     The page itself needs a standalone REPEATABLE READ snapshot, which a
@@ -95,7 +95,7 @@ def finance_attention():
         "metrics": {},
     }
     with patch("apps.admin_panel.finance_operations._activity", return_value=[]):
-        return build_overview(snapshot, {"mode": "test"}, None, user=None)["attention"]
+        return build_overview(snapshot, {"mode": "test"}, None, user=user)["attention"]
 
 
 # ---------------------------------------------------------------------------
@@ -120,7 +120,7 @@ def test_the_pending_method_is_on_both_overviews_and_clears_when_approved(
     assert "Travelers submitted DZD payout details that need review." in body
 
     finance_row = next(
-        row for row in finance_attention()
+        row for row in finance_attention(scenario.admin)
         if row.get("label") == "Payout methods awaiting approval"
     )
     assert finance_row["count"] == item["count"]
@@ -136,7 +136,7 @@ def test_the_pending_method_is_on_both_overviews_and_clears_when_approved(
         row["title"] for row in after.context["raised_items"]
     }
     assert "Payout methods awaiting approval" not in [
-        row.get("label") for row in finance_attention()
+        row.get("label") for row in finance_attention(scenario.admin)
     ]
 
 
@@ -153,6 +153,9 @@ def test_roles_without_review_access_do_not_see_the_payout_item(
         .context["attention"]
     }
     assert "Payout methods awaiting approval" not in titles
+    assert "Payout methods awaiting approval" not in [
+        row.get("label") for row in finance_attention(scenario.outsider)
+    ]
 
 
 # ---------------------------------------------------------------------------

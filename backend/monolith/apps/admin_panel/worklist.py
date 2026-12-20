@@ -150,6 +150,12 @@ def _since(queryset: QuerySet, expression) -> QuerySet:
     return queryset.annotate(waiting_since=expression)
 
 
+def _finance_environment(queryset):
+    from .finance_dashboard import default_mode
+
+    return queryset.filter(provider_mode=default_mode())
+
+
 # --- the rows of each queue --------------------------------------------------------
 
 
@@ -240,12 +246,15 @@ def _payout_identity(admin):
 
 
 def _payments(admin=None):
-    return _since(payment_attention_queryset(PaymentAttempt.objects.all()), F("updated_at"))
+    return _since(
+        payment_attention_queryset(_finance_environment(PaymentAttempt.objects.all())),
+        F("updated_at"),
+    )
 
 
 def _refunds(admin=None):
     return _since(
-        PaymentRefund.objects.filter(
+        _finance_environment(PaymentRefund.objects.all()).filter(
             requires_manual_action=True,
             status__in=(PaymentRefund.Status.PENDING, PaymentRefund.Status.PROCESSING),
         ),
@@ -255,7 +264,7 @@ def _refunds(admin=None):
 
 def _payouts(admin=None):
     return _since(
-        Payout.objects.filter(
+        _finance_environment(Payout.objects.all()).filter(
             Q(status=Payout.Status.FAILED)
             | Q(status=Payout.Status.ELIGIBLE, method=Payout.Method.MANUAL)
         ),
@@ -263,7 +272,7 @@ def _payouts(admin=None):
     )
 
 
-def _unresolved_payouts(admin=None):
+def unresolved_payouts():
     # A `committed` operation past its lease turns `unknown` only once its payout
     # may be dispatched again, so under a hold or block it stays `committed`.
     unresolved = PayoutProviderOperation.objects.filter(
@@ -274,6 +283,10 @@ def _unresolved_payouts(admin=None):
         Payout.objects.filter(Exists(unresolved)),
         Subquery(unresolved.order_by("last_request_at").values("last_request_at")[:1]),
     )
+
+
+def _unresolved_payouts(admin=None):
+    return _finance_environment(unresolved_payouts())
 
 
 def _email(admin=None):
