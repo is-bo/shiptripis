@@ -266,8 +266,13 @@ class RequestsListingTests(DiscoveryWorld, TestCase):
                 "total_value_eur_cents": 5_000,
             },
         ]
+        # Whole-second times keep fractions from matching forbidden product values.
         DeliveryRequest.objects.filter(pk=self.request.pk).update(
-            category="clothing", products=products
+            category="clothing",
+            products=products,
+            ready_window_start=self.request.ready_window_start.replace(microsecond=0),
+            ready_window_end=self.request.ready_window_end.replace(microsecond=0),
+            deadline_at=self.request.deadline_at.replace(microsecond=0),
         )
 
         card = self.requests()["results"][0]
