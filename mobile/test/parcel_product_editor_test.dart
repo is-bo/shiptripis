@@ -41,6 +41,20 @@ const _proofPrompt = <String, String>{
   'ar': 'أرفق المستند',
 };
 
+const _zeroRefusal = <String, String>{
+  'en': 'Enter a number greater than zero',
+  'fr': 'Saisissez un nombre supérieur à zéro',
+  'ar': 'أدخل رقمًا أكبر من صفر',
+};
+
+const _quantityRefusal = <String, String>{
+  'en': 'Enter a whole number from 1 to 999',
+  'fr': 'Saisissez un nombre entier de 1 à 999',
+  'ar': 'أدخل عددًا صحيحًا من 1 إلى 999',
+};
+
+const _zeroes = ['0', '0.0', '0.00', '0,00', '00'];
+
 /// The smallest bytes the proof sniffer accepts as a JPEG.
 const _jpeg = <int>[0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x00];
 
@@ -922,6 +936,173 @@ void main() {
     await tester.pump();
     expect(host.last.single.proofId, isNull);
     expect(find.text(l.parcelProofReady), findsNothing);
+  });
+
+  for (final language in _zeroRefusal.keys) {
+    testWidgets('a zero value is refused under the value field ($language)', (
+      tester,
+    ) async {
+      final categories = _fixtureCatalogue();
+      final host = await _pumpEditor(
+        tester,
+        categories: categories,
+        showErrors: true,
+        locale: Locale(language),
+        lines: const [
+          ProductDraft(category: 'other', quantity: '1', weight: '1'),
+        ],
+      );
+      final l = _l(tester);
+      Finder under(String message) => find.descendant(
+        of: find.byType(AppAmountField),
+        matching: find.text(message),
+      );
+
+      for (final zero in _zeroes) {
+        await _enter(tester, l.parcelLineValue, zero);
+        expect(under(_zeroRefusal[language]!), findsOneWidget, reason: zero);
+        expect(parsedProducts(host.last, categories), isNull, reason: zero);
+      }
+      for (final cent in ['0.01', '0,01']) {
+        await _enter(tester, l.parcelLineValue, cent);
+        expect(find.text(_zeroRefusal[language]!), findsNothing, reason: cent);
+        expect(
+          parsedProducts(host.last, categories)!.single.totalValueEurCents,
+          1,
+          reason: cent,
+        );
+      }
+      await _enter(tester, l.parcelLineValue, '');
+      expect(under(l.validationRequired), findsOneWidget);
+      await _enter(tester, l.parcelLineValue, '1000001');
+      expect(under(l.parcelLineValueRange), findsOneWidget);
+      expect(find.text(_zeroRefusal[language]!), findsNothing);
+    });
+
+    testWidgets('quantity runs from 1 to 999 ($language)', (tester) async {
+      final categories = _fixtureCatalogue();
+      final host = await _pumpEditor(
+        tester,
+        categories: categories,
+        showErrors: true,
+        locale: Locale(language),
+        lines: const [
+          ProductDraft(category: 'other', weight: '1', value: '10'),
+        ],
+      );
+      final l = _l(tester);
+      Finder under(String message) => find.descendant(
+        of: find.widgetWithText(AppTextField, l.parcelQuantity),
+        matching: find.text(message),
+      );
+
+      for (final quantity in ['1', '999']) {
+        await _enter(tester, l.parcelQuantity, quantity);
+        expect(find.text(_quantityRefusal[language]!), findsNothing);
+        expect(
+          parsedProducts(host.last, categories)!.single.quantity,
+          int.parse(quantity),
+        );
+      }
+      for (final quantity in ['0', '1000']) {
+        await _enter(tester, l.parcelQuantity, quantity);
+        expect(
+          under(_quantityRefusal[language]!),
+          findsOneWidget,
+          reason: quantity,
+        );
+        expect(parsedProducts(host.last, categories), isNull, reason: quantity);
+      }
+    });
+  }
+
+  test('a zero value refuses every counted line outside documents', () {
+    final categories = _pickerCatalogue();
+    const valid = ProductDraft(
+      category: 'other',
+      quantity: '1',
+      weight: '1',
+      value: '10',
+    );
+    for (final zero in _zeroes) {
+      for (final line in [
+        ProductDraft(
+          category: 'other',
+          quantity: '1',
+          weight: '1',
+          value: zero,
+        ),
+        ProductDraft(
+          category: 'clothing',
+          subcategory: 'clothes',
+          quantity: '1',
+          weight: '1',
+          value: zero,
+        ),
+        // A staged proof, so the value alone is what refuses it.
+        ProductDraft(
+          category: 'medicine',
+          quantity: '1',
+          weight: '1',
+          value: zero,
+          proofId: 5,
+        ),
+      ]) {
+        for (final requireProof in [true, false]) {
+          expect(
+            parsedProducts([line], categories, requireProof: requireProof),
+            isNull,
+            reason: '${line.category} $zero $requireProof',
+          );
+          expect(
+            parsedProducts(
+              [valid, line],
+              categories,
+              requireProof: requireProof,
+            ),
+            isNull,
+            reason: 'mixed ${line.category} $zero $requireProof',
+          );
+        }
+      }
+      for (final child in [null, 'books']) {
+        final documents = parsedProducts([
+          ProductDraft(
+            category: 'documents',
+            subcategory: child,
+            quantity: '1',
+            weight: '1',
+            value: zero,
+          ),
+        ], categories);
+        expect(documents!.single.isEnvelope, isFalse);
+        expect(documents.single.totalValueEurCents, 0, reason: zero);
+      }
+    }
+
+    final envelope = parsedProducts(const [
+      ProductDraft(category: 'documents'),
+    ], _fixtureCatalogue());
+    expect(envelope!.single.isEnvelope, isTrue);
+    expect(envelope.single.totalValueEurCents, 0);
+  });
+
+  testWidgets('a zero value under documents shows no refusal', (tester) async {
+    await _pumpEditor(
+      tester,
+      categories: _pickerCatalogue(),
+      showErrors: true,
+      lines: const [
+        ProductDraft(
+          category: 'documents',
+          quantity: '1',
+          weight: '1',
+          value: '0',
+        ),
+      ],
+    );
+
+    expect(find.text(_l(tester).validationMustBePositive), findsNothing);
   });
 
   testWidgets('Arabic RTL at 360 px lays out without exceptions', (

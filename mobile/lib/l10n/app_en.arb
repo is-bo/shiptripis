@@ -4519,7 +4519,7 @@
   "parcelRejectedBody": "Wassla couldn't approve it, so it wasn't published and travelers can't see it.",
   "parcelRefundPending": "Refund pending",
   "parcelRefunded": "Refunded",
-  "parcelQuantityRange": "Enter a whole number from 1 to 2,147,483,647",
+  "parcelQuantityRange": "Enter a whole number from 1 to 999",
   "parcelLineValueRange": "Enter an amount up to €1,000,000",
   "parcelTotalWeightExceeded": "The total weight of all products cannot exceed 100 kg.",
   "parcelTotalValueExceeded": "The total value of all products cannot exceed €1,000,000.",

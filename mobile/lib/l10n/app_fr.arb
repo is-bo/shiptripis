@@ -2402,7 +2402,7 @@
   "parcelRejectedBody": "Wassla n’a pas pu l’approuver : il n’a donc pas été publié et les voyageurs ne peuvent pas le voir.",
   "parcelRefundPending": "Remboursement en attente",
   "parcelRefunded": "Remboursé",
-  "parcelQuantityRange": "Saisissez un nombre entier de 1 à 2 147 483 647",
+  "parcelQuantityRange": "Saisissez un nombre entier de 1 à 999",
   "parcelLineValueRange": "Saisissez un montant jusqu’à 1 000 000 €",
   "parcelTotalWeightExceeded": "Le poids total de tous les produits ne peut pas dépasser 100 kg.",
   "parcelTotalValueExceeded": "La valeur totale de tous les produits ne peut pas dépasser 1 000 000 €.",

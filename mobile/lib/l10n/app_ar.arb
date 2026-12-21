@@ -2402,7 +2402,7 @@
   "parcelRejectedBody": "لم تتمكن Wassla من الموافقة عليه، لذا لم يُنشر ولا يمكن للمسافرين رؤيته.",
   "parcelRefundPending": "الاسترداد في الطريق",
   "parcelRefunded": "تم الاسترداد",
-  "parcelQuantityRange": "أدخل عددًا صحيحًا من 1 إلى 2,147,483,647",
+  "parcelQuantityRange": "أدخل عددًا صحيحًا من 1 إلى 999",
   "parcelLineValueRange": "أدخل مبلغًا حتى 1,000,000 €",
   "parcelTotalWeightExceeded": "لا يجوز أن يتجاوز الوزن الإجمالي لجميع المنتجات 100 كغ.",
   "parcelTotalValueExceeded": "لا يجوز أن تتجاوز القيمة الإجمالية لجميع المنتجات 1,000,000 €.",

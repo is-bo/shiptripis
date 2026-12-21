@@ -8426,7 +8426,7 @@ class LAr extends L {
   String get parcelRefunded => 'تم الاسترداد';
 
   @override
-  String get parcelQuantityRange => 'أدخل عددًا صحيحًا من 1 إلى 2,147,483,647';
+  String get parcelQuantityRange => 'أدخل عددًا صحيحًا من 1 إلى 999';
 
   @override
   String get parcelLineValueRange => 'أدخل مبلغًا حتى 1,000,000 €';

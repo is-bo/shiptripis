@@ -8550,8 +8550,7 @@ class LFr extends L {
   String get parcelRefunded => 'Remboursé';
 
   @override
-  String get parcelQuantityRange =>
-      'Saisissez un nombre entier de 1 à 2 147 483 647';
+  String get parcelQuantityRange => 'Saisissez un nombre entier de 1 à 999';
 
   @override
   String get parcelLineValueRange => 'Saisissez un montant jusqu’à 1 000 000 €';

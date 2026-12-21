@@ -8432,8 +8432,7 @@ class LEn extends L {
   String get parcelRefunded => 'Refunded';
 
   @override
-  String get parcelQuantityRange =>
-      'Enter a whole number from 1 to 2,147,483,647';
+  String get parcelQuantityRange => 'Enter a whole number from 1 to 999';
 
   @override
   String get parcelLineValueRange => 'Enter an amount up to €1,000,000';

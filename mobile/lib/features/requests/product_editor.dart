@@ -17,10 +17,10 @@
 /// * [ProductEditor] renders and edits the list and reports every change
 ///   through [onChanged].
 ///
-/// Bounds mirrored from the server: quantity 1 to 2,147,483,647, weight 0.01
-/// to 100 kg per line, value up to EUR 1,000,000, description up to 2,000
-/// Unicode code points after trim, summed weight at most 100 kg and summed
-/// value at most EUR 1,000,000.
+/// Bounds mirrored from the server: quantity 1 to 999, weight 0.01 to 100 kg
+/// per line, value up to EUR 1,000,000 and above zero on every counted line
+/// outside `documents`, description up to 2,000 Unicode code points after
+/// trim, summed weight at most 100 kg and summed value at most EUR 1,000,000.
 library;
 
 import 'package:flutter/foundation.dart' show listEquals;
@@ -40,7 +40,7 @@ import 'product_proof.dart';
 const int _minLines = 1;
 const int _maxLines = 20;
 const int _minQuantity = 1;
-const int _maxQuantity = 2147483647;
+const int _maxQuantity = 999;
 const double _minWeightKg = 0.01;
 const double _maxWeightKg = 100.0;
 const int _maxWeightHundredths = 10000;
@@ -264,7 +264,7 @@ List<ParcelProduct>? parsedProducts(
     final weight = _weightHundredths(line.weight);
     if (weight == null) return null;
     final value = _valueCents(line.value);
-    if (value == null) return null;
+    if (value == null || _zeroRefused(value, root.key)) return null;
     final description = line.description.trim();
     if (description.runes.length > _maxDescriptionCodePoints) return null;
     totalWeightHundredths += weight;
@@ -316,6 +316,10 @@ int? _valueCents(String raw) {
   return total;
 }
 
+/// The server refuses a declared value of zero on every counted line outside
+/// the `documents` root.
+bool _zeroRefused(int cents, String? root) => cents == 0 && root != 'documents';
+
 String? _quantityProblem(L l, String raw) {
   final text = raw.trim();
   if (text.isEmpty) return l.validationRequired;
@@ -338,12 +342,14 @@ String? _weightProblem(L l, String raw) {
   return null;
 }
 
-String? _valueProblem(L l, String raw) {
+String? _valueProblem(L l, String raw, String? root) {
   final text = raw.trim();
   if (text.isEmpty) return l.validationRequired;
   if (_excessPrecision.hasMatch(text)) return l.validationMoneyPrecision;
   if (!_centsPattern.hasMatch(text)) return l.validationNumberInvalid;
-  return _valueCents(text) == null ? l.parcelLineValueRange : null;
+  final cents = _valueCents(text);
+  if (cents == null) return l.parcelLineValueRange;
+  return _zeroRefused(cents, root) ? l.validationMustBePositive : null;
 }
 
 String? _descriptionProblem(L l, String raw) =>
@@ -1069,7 +1075,9 @@ class _ProductEditorState extends State<ProductEditor> {
         controller: line.value,
         isRequired: true,
         enabled: widget.enabled,
-        errorText: widget.showErrors ? _valueProblem(l, line.value.text) : null,
+        errorText: widget.showErrors
+            ? _valueProblem(l, line.value.text, line.category)
+            : null,
         onChanged: _onTextChanged,
       ),
     ];

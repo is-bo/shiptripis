@@ -14393,7 +14393,7 @@ abstract class L {
   /// No description provided for @parcelQuantityRange.
   ///
   /// In en, this message translates to:
-  /// **'Enter a whole number from 1 to 2,147,483,647'**
+  /// **'Enter a whole number from 1 to 999'**
   String get parcelQuantityRange;
 
   /// No description provided for @parcelLineValueRange.
