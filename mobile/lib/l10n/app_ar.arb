@@ -1516,7 +1516,6 @@
   "journeyCarryTitle": "ما تحمله",
   "journeyCarryAll": "يقبل كل أنواع الأشياء",
   "journeyCarryRefuses": "لا يحمل: {items}",
-  "journeyCarryAcceptedExceptions": "استثناءات مقبولة: {items}",
   "journeyCarryNoFragile": "لا أشياء قابلة للكسر",
   "journeyCarriesRoutes": "يحمل الطرود: {routes}",
   "journeyBiggestParcel": "أكبر طرد: {size}",

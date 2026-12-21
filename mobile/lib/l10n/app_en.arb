@@ -2782,15 +2782,6 @@
       }
     }
   },
-  "journeyCarryAcceptedExceptions": "Accepted exceptions: {items}",
-  "@journeyCarryAcceptedExceptions": {
-    "description": "Item kinds still accepted inside a refused group, shown when the category catalogue is unavailable.",
-    "placeholders": {
-      "items": {
-        "type": "String"
-      }
-    }
-  },
   "journeyCarryNoFragile": "No fragile items",
   "journeyCarriesRoutes": "Carries parcels: {routes}",
   "@journeyCarriesRoutes": {

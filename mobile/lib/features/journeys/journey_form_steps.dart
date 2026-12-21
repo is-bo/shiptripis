@@ -308,42 +308,6 @@ class _CarrySectionState extends State<_CarrySection> {
     );
   }
 
-  /// Without the catalogue the helper names the raw refusals only; accepted
-  /// exceptions inside a refused group are shown on their own line.
-  List<Widget> _unavailableRefusals(
-    BuildContext context,
-    List<ParcelCategory> roots,
-  ) {
-    final l = L.of(context);
-    final locale = Localizations.localeOf(context);
-    final draft = widget.draft;
-    final refused = refusedCategoryLabels(
-      refusedKeys: draft.refusedCategories,
-      roots: roots,
-      locale: locale,
-      legacyLabel: (category) => itemCategoryLabel(l, category),
-      exceptions: draft.categoryExceptions,
-    );
-    final accepted = [
-      for (final entry in draft.categoryExceptions.entries)
-        if (entry.value) entry.key,
-    ];
-    final style = Theme.of(context).textTheme.bodyMedium;
-    return [
-      if (refused.isNotEmpty) ...[
-        const SizedBox(height: AppSpace.sm),
-        Text(l.journeyCarryRefuses(refused.join(', ')), style: style),
-      ],
-      if (accepted.isNotEmpty) ...[
-        const SizedBox(height: AppSpace.xs),
-        Text(
-          l.journeyCarryAcceptedExceptions(accepted.join(', ')),
-          style: style,
-        ),
-      ],
-    ];
-  }
-
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
@@ -364,15 +328,11 @@ class _CarrySectionState extends State<_CarrySection> {
           ],
           for (final root in roots)
             _groupTile(context, root, roots, totalAccepted),
-        ] else ...[
+        ] else
           _CategoriesUnavailable(
             categories: categories,
             onRetry: widget.onRetry,
           ),
-          // A saved refusal is never hidden, even while the catalogue is
-          // missing: it stays in the draft and will still be sent.
-          ..._unavailableRefusals(context, roots),
-        ],
         AppCheckTile(
           value: draft.acceptsFragile,
           title: l.routeCarryFragile,
@@ -450,6 +410,55 @@ class _CategoriesUnavailable extends StatelessWidget {
       );
     }
     return const SkeletonCardList(count: 2);
+  }
+}
+
+/// What the traveller refuses, in one sentence that names categories only from
+/// the loaded catalogue, never by key.
+class CarryRefusalLine extends ConsumerWidget {
+  const CarryRefusalLine({
+    required this.refusedKeys,
+    required this.exceptions,
+    super.key,
+  });
+
+  final Iterable<String> refusedKeys;
+  final Map<String, bool> exceptions;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = L.of(context);
+    final style = Theme.of(context).textTheme.bodyMedium;
+    final everything = Text(l.journeyCarryAll, style: style);
+    // Needs no names, so it never waits for the catalogue.
+    if (refusedKeys.isEmpty && !exceptions.containsValue(false)) {
+      return everything;
+    }
+    final categories = ref.watch(parcelCategoriesProvider(null));
+    final roots = categories.value ?? const <ParcelCategory>[];
+    if (roots.isEmpty) {
+      if (categories.hasError || categories.hasValue) {
+        return _CategoriesUnavailable(
+          categories: categories,
+          onRetry: () => ref.invalidate(parcelCategoriesProvider(null)),
+        );
+      }
+      return Semantics(
+        label: l.a11yLoadingContent,
+        liveRegion: true,
+        child: const SkeletonBox(width: 200, height: 14),
+      );
+    }
+    final refused = refusedCategoryLabels(
+      refusedKeys: refusedKeys,
+      roots: roots,
+      locale: Localizations.localeOf(context),
+      legacyLabel: (category) => itemCategoryLabel(l, category),
+      exceptions: exceptions,
+    );
+    return refused.isEmpty
+        ? everything
+        : Text(l.journeyCarryRefuses(refused.join(', ')), style: style);
   }
 }
 
@@ -1032,7 +1041,7 @@ String _windowSentence(
 // Step 6: review
 // ---------------------------------------------------------------------------
 
-class JourneyReviewStep extends ConsumerWidget {
+class JourneyReviewStep extends StatelessWidget {
   const JourneyReviewStep({
     required this.draft,
     required this.notes,
@@ -1051,13 +1060,11 @@ class JourneyReviewStep extends ConsumerWidget {
   final JourneyAnchors anchors;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l = L.of(context);
     final text = Theme.of(context).textTheme;
     final c = context.colors;
     final locale = Localizations.localeOf(context);
-    final categories = ref.watch(parcelCategoriesProvider(null));
-    final roots = categories.value;
 
     String end(int i, {required bool arrival}) {
       final stop = arrival ? draft.stops[i + 1] : draft.stops[i];
@@ -1068,18 +1075,6 @@ class JourneyReviewStep extends ConsumerWidget {
     return ListenableBuilder(
       listenable: draft,
       builder: (context, _) {
-        final refused = refusedCategoryLabels(
-          refusedKeys: draft.refusedCategories,
-          roots: roots,
-          locale: locale,
-          legacyLabel: (category) => itemCategoryLabel(l, category),
-          exceptions: draft.categoryExceptions,
-        );
-        final acceptedExceptions = [
-          if (roots == null || roots.isEmpty)
-            for (final entry in draft.categoryExceptions.entries)
-              if (entry.value) entry.key,
-        ];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1120,26 +1115,10 @@ class JourneyReviewStep extends ConsumerWidget {
             // What is carried.
             Text(l.routeCarryTitle, style: text.titleSmall),
             const SizedBox(height: AppSpace.xs),
-            Text(
-              refused.isEmpty
-                  ? l.journeyCarryAll
-                  : l.journeyCarryRefuses(refused.join(', ')),
-              style: text.bodyMedium,
+            CarryRefusalLine(
+              refusedKeys: draft.refusedCategories,
+              exceptions: draft.categoryExceptions,
             ),
-            if (acceptedExceptions.isNotEmpty)
-              Text(
-                l.journeyCarryAcceptedExceptions(acceptedExceptions.join(', ')),
-                style: text.bodyMedium,
-              ),
-            if (refused.isNotEmpty &&
-                categories.hasError &&
-                !categories.hasValue) ...[
-              const SizedBox(height: AppSpace.sm),
-              InlineFailure(
-                error: categories.error,
-                onRetry: () => ref.invalidate(parcelCategoriesProvider(null)),
-              ),
-            ],
             if (!draft.acceptsFragile)
               Text(l.journeyCarryNoFragile, style: text.bodyMedium),
             if (draft.maxParcelSize != ParcelSizeLimit.any)

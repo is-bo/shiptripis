@@ -88,37 +88,21 @@ ItemCategory? _legacyCategory(String key) => switch (key) {
 };
 
 /// Localized names of the categories the traveller really refuses, in the
-/// active catalogue's order followed by any saved key the catalogue no longer
-/// lists. A group whose selectable nodes are all refused reads by its group
-/// label; a partial refusal names only the refused selectable nodes, the
-/// directly selectable root included. Without the catalogue, the saved root
-/// keys and declined child keys are shown by legacy label or key, so nothing
-/// is hidden.
+/// loaded catalogue's order. A group whose selectable nodes are all refused
+/// reads by its group label; a partial refusal names only the refused
+/// selectable nodes, the directly selectable root included. A saved key the
+/// catalogue no longer lists follows if it has a legacy name and is otherwise
+/// left out: a raw key is never returned.
 List<String> refusedCategoryLabels({
   required Iterable<String> refusedKeys,
-  required List<ParcelCategory>? roots,
+  required List<ParcelCategory> roots,
   required Locale locale,
   required String Function(ItemCategory) legacyLabel,
   Map<String, bool> exceptions = const {},
 }) {
   final refused = refusedKeys.toSet();
-  final tree = roots ?? const <ParcelCategory>[];
-  if (tree.isEmpty) {
-    return [
-      for (final key in refusedKeys)
-        _refusedCategoryLabel(key, const {}, locale, legacyLabel),
-      for (final entry in exceptions.entries)
-        if (!entry.value && !refused.contains(entry.key))
-          _refusedCategoryLabel(entry.key, const {}, locale, legacyLabel),
-    ];
-  }
-  final byKey = {for (final root in tree) root.key: root};
-  final childKeys = {
-    for (final root in tree)
-      for (final child in root.children) child.key,
-  };
   final labels = <String>[];
-  for (final root in tree) {
+  for (final root in roots) {
     final rootCarried = !refused.contains(root.key);
     final selectable = <ParcelCategory>[
       if (root.selectable) root,
@@ -139,32 +123,21 @@ List<String> refusedCategoryLabels({
       labels.addAll([for (final node in declined) node.localizedLabel(locale)]);
     }
   }
-  for (final key in refusedKeys) {
-    if (byKey.containsKey(key)) continue;
-    labels.add(_refusedCategoryLabel(key, byKey, locale, legacyLabel));
-  }
-  for (final entry in exceptions.entries) {
-    if (entry.value ||
-        childKeys.contains(entry.key) ||
-        byKey.containsKey(entry.key) ||
-        refused.contains(entry.key)) {
-      continue;
-    }
-    labels.add(_refusedCategoryLabel(entry.key, const {}, locale, legacyLabel));
+  final rootKeys = {for (final root in roots) root.key};
+  final childKeys = {
+    for (final root in roots)
+      for (final child in root.children) child.key,
+  };
+  final unlisted = {
+    ...refused,
+    for (final entry in exceptions.entries)
+      if (!entry.value && !childKeys.contains(entry.key)) entry.key,
+  }.difference(rootKeys);
+  for (final key in unlisted) {
+    final legacy = _legacyCategory(key);
+    if (legacy != null) labels.add(legacyLabel(legacy));
   }
   return labels;
-}
-
-String _refusedCategoryLabel(
-  String key,
-  Map<String, ParcelCategory> byKey,
-  Locale locale,
-  String Function(ItemCategory) legacyLabel,
-) {
-  final root = byKey[key];
-  if (root != null) return root.localizedLabel(locale);
-  final legacy = _legacyCategory(key);
-  return legacy == null ? key : legacyLabel(legacy);
 }
 
 /// The offered journey times per mode, as the traveller thinks of them.

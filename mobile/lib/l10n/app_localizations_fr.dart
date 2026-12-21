@@ -5376,11 +5376,6 @@ class LFr extends L {
   }
 
   @override
-  String journeyCarryAcceptedExceptions(String items) {
-    return 'Exceptions acceptées : $items';
-  }
-
-  @override
   String get journeyCarryNoFragile => 'Pas d\'objets fragiles';
 
   @override

@@ -1516,7 +1516,6 @@
   "journeyCarryTitle": "Ce que vous transportez",
   "journeyCarryAll": "Accepte tous les types d'objets",
   "journeyCarryRefuses": "Refuse : {items}",
-  "journeyCarryAcceptedExceptions": "Exceptions acceptées : {items}",
   "journeyCarryNoFragile": "Pas d'objets fragiles",
   "journeyCarriesRoutes": "Transporte des colis : {routes}",
   "journeyBiggestParcel": "Colis le plus grand : {size}",

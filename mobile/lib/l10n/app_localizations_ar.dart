@@ -5303,11 +5303,6 @@ class LAr extends L {
   }
 
   @override
-  String journeyCarryAcceptedExceptions(String items) {
-    return 'استثناءات مقبولة: $items';
-  }
-
-  @override
   String get journeyCarryNoFragile => 'لا أشياء قابلة للكسر';
 
   @override

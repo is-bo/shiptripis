@@ -7,6 +7,8 @@
 /// leg, and a staff pause never explains itself to the traveller.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -177,8 +179,9 @@ Map<String, dynamic> _journey({
 
 Future<ProviderContainer> _signedIn(
   WidgetTester tester,
-  FakeBackend backend,
-) async {
+  FakeBackend backend, {
+  FakeHandler? categories,
+}) async {
   backend
     ..on('GET', '/api/me', FakeResponse(200, meFixture()))
     ..on(
@@ -186,6 +189,9 @@ Future<ProviderContainer> _signedIn(
       '/api/parcels/categories',
       FakeResponse(200, testParcelCategories),
     );
+  if (categories != null) {
+    backend.handle('GET', '/api/parcels/categories', categories);
+  }
   final container = containerFor(backend);
   addTearDown(container.dispose);
   await launchPumped(tester, container);
@@ -201,12 +207,14 @@ Future<(FakeBackend, JourneyRouteDraft)> _pumpCreate(
   Locale locale = const Locale('en'),
   DeviceProfile device = _phone360,
   double? keyboardInset,
+  FakeHandler? categories,
+  JourneyRouteDraft? initial,
 }) async {
   final backend = FakeBackend()
     ..on('GET', '/api/geography/sea-crossings', crossings);
-  final container = await _signedIn(tester, backend);
+  final container = await _signedIn(tester, backend, categories: categories);
   // The screen owns the draft it is handed and disposes it with itself.
-  final draft = _draft();
+  final draft = initial ?? _draft();
   await pumpApp(
     tester,
     JourneyCreateScreen(debugDraft: draft, debugNow: () => DateTime(2026, 9)),
@@ -225,6 +233,156 @@ Future<(FakeBackend, JourneyRouteDraft)> _pumpCreate(
   );
   await tester.pumpAndSettle();
   return (backend, draft);
+}
+
+// Tall, so that nothing on a lazily built page has to be scrolled to.
+const _tall360 = DeviceProfile(
+  name: 'phone (360x2400)',
+  size: Size(360, 2400),
+  viewPadding: EdgeInsets.only(top: 24, bottom: 24),
+);
+
+Map<String, dynamic> _category(
+  String key,
+  String en,
+  String fr,
+  String ar, {
+  bool selectable = true,
+  List<Map<String, dynamic>> children = const [],
+}) => {
+  'key': key,
+  'labels': {'en': en, 'fr': fr, 'ar': ar},
+  'selectable': selectable,
+  'children': children,
+};
+
+/// A staff-added root and a child that only the catalogue can name.
+final Map<String, dynamic> _customCatalogue = {
+  'categories': [
+    _category('documents', 'Documents', 'Documents', 'مستندات'),
+    _category('dry_food', 'Dry food', 'Aliments secs', 'أغذية جافة'),
+    _category(
+      'beauty',
+      'Beauty & care',
+      'Beauté et soins',
+      'الجمال والعناية',
+      selectable: false,
+      children: [
+        _category('perfumes', 'Perfumes', 'Parfums', 'عطور'),
+        _category('makeup', 'Makeup', 'Maquillage', 'مكياج'),
+      ],
+    ),
+  ],
+};
+
+// `tinned_goods` is a saved key the catalogue no longer lists.
+const _refused = ['dry_food', 'tinned_goods'];
+const _exceptions = {'perfumes': false};
+const _names = {
+  'en': 'Dry food, Perfumes',
+  'fr': 'Aliments secs, Parfums',
+  'ar': 'أغذية جافة, عطور',
+};
+
+FakeResponse _loaded(RecordedRequest _) => FakeResponse(200, _customCatalogue);
+FakeResponse _failed(RecordedRequest _) => const FakeResponse(500);
+FakeResponse _empty(RecordedRequest _) =>
+    const FakeResponse(200, {'categories': <Object>[]});
+
+Finder _loadingPlaceholder(L l) => find.byWidgetPredicate(
+  (widget) =>
+      widget is Semantics && widget.properties.label == l.a11yLoadingContent,
+);
+
+void _expectNoKeys() {
+  for (final key in [..._refused, ..._exceptions.keys]) {
+    expect(find.textContaining(key), findsNothing, reason: key);
+  }
+}
+
+/// A skeleton that shimmers would never let `pumpAndSettle` finish.
+void _stillSkeletons(WidgetTester tester) {
+  tester.platformDispatcher.accessibilityFeaturesTestValue =
+      const FakeAccessibilityFeatures(disableAnimations: true);
+  addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+}
+
+/// The trip's Details tab, with its "what I carry" summary.
+Future<FakeBackend> _openSummary(
+  WidgetTester tester, {
+  required FakeHandler categories,
+  List<String> refused = _refused,
+  Map<String, bool> exceptions = _exceptions,
+  Locale locale = const Locale('en'),
+}) async {
+  _stillSkeletons(tester);
+  final backend = FakeBackend()
+    ..on(
+      'GET',
+      '/api/journeys/7',
+      FakeResponse(200, {
+        ..._journey(),
+        'refused_categories': refused,
+        'category_exceptions': exceptions,
+      }),
+    )
+    ..on(
+      'GET',
+      '/api/journeys/7/progress',
+      FakeResponse(200, {'journey_id': 7, 'status': 'active', 'legs': []}),
+    )
+    ..on(
+      'GET',
+      '/api/journeys/7/schedule-changes',
+      FakeResponse(200, {'results': <Object>[]}),
+    )
+    ..on('GET', '/api/deals', FakeResponse(200, <Object>[]))
+    ..on('GET', '/api/matches', FakeResponse(200, <Object>[]))
+    ..on(
+      'GET',
+      '/api/matches/compatible-requests',
+      FakeResponse(200, {'candidates': []}),
+    );
+  final container = await _signedIn(tester, backend, categories: categories);
+  await pumpRouted(
+    tester,
+    const JourneyDetailScreen(journeyId: 7),
+    container: container,
+    locale: locale,
+    device: _tall360,
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(_l(tester).tripTabDetails));
+  await tester.pumpAndSettle();
+  return backend;
+}
+
+/// The create form walked to step [step], 6 being the review.
+Future<FakeBackend> _openForm(
+  WidgetTester tester, {
+  required FakeHandler categories,
+  List<String> refused = _refused,
+  Map<String, bool> exceptions = _exceptions,
+  Locale locale = const Locale('en'),
+  int step = 6,
+}) async {
+  _stillSkeletons(tester);
+  final initial = _draft()
+    ..refusedCategories.addAll(refused)
+    ..categoryExceptions.addAll(exceptions);
+  final (backend, draft) = await _pumpCreate(
+    tester,
+    crossings: FakeResponse(200, _crossings()),
+    categories: categories,
+    initial: initial,
+    locale: locale,
+    device: _tall360,
+  );
+  // The form lets nobody past the water leg until it is a ferry.
+  draft.setSegmentMode(1, LegMode.sea);
+  await tester.pumpAndSettle();
+  await journeyWalkTo(tester, _l(tester), step);
+  return backend;
 }
 
 Future<void> _scrollTo(WidgetTester tester, Finder finder) async {
@@ -635,6 +793,158 @@ void main() {
         },
       );
     }
+  });
+
+  // -------------------------------------------------------------------------
+  group('a category is never shown by its key', () {
+    for (final (screen, open) in [
+      ('the trip summary', _openSummary),
+      ('the review step', _openForm),
+    ]) {
+      group(screen, () {
+        testWidgets('loading shows a placeholder, then the names', (
+          tester,
+        ) async {
+          final gate = Completer<FakeResponse>();
+          await open(tester, categories: (_) => gate.future);
+          final l = _l(tester);
+          expect(_loadingPlaceholder(l), findsOneWidget);
+          expect(find.text(l.journeyCarryAll), findsNothing);
+          _expectNoKeys();
+
+          gate.complete(FakeResponse(200, _customCatalogue));
+          await tester.pumpAndSettle();
+          expect(_loadingPlaceholder(l), findsNothing);
+          expect(
+            find.text(l.journeyCarryRefuses(_names['en']!)),
+            findsOneWidget,
+          );
+          _expectNoKeys();
+        });
+
+        testWidgets('a failure offers a retry that brings the names', (
+          tester,
+        ) async {
+          final backend = await open(tester, categories: _failed);
+          final l = _l(tester);
+          expect(find.text(l.actionRetry), findsOneWidget);
+          expect(find.text(l.journeyCarryAll), findsNothing);
+          expect(find.textContaining('Perfumes'), findsNothing);
+          _expectNoKeys();
+
+          backend.handle('GET', '/api/parcels/categories', _loaded);
+          await tester.tap(find.text(l.actionRetry));
+          await tester.pumpAndSettle();
+          expect(
+            find.text(l.journeyCarryRefuses(_names['en']!)),
+            findsOneWidget,
+          );
+          expect(find.text(l.actionRetry), findsNothing);
+          _expectNoKeys();
+        });
+
+        testWidgets('an empty catalogue offers a retry too', (tester) async {
+          await open(tester, categories: _empty);
+          final l = _l(tester);
+          expect(find.text(l.actionRetry), findsOneWidget);
+          expect(find.text(l.journeyCarryAll), findsNothing);
+          _expectNoKeys();
+        });
+
+        for (final MapEntry(key: language, value: names) in _names.entries) {
+          testWidgets('loaded, the names read in $language', (tester) async {
+            await open(tester, categories: _loaded, locale: Locale(language));
+            expect(
+              find.text(_l(tester).journeyCarryRefuses(names)),
+              findsOneWidget,
+            );
+            _expectNoKeys();
+            expect(tester.takeException(), isNull);
+          });
+        }
+
+        testWidgets('nothing refused is said without waiting', (tester) async {
+          final gate = Completer<FakeResponse>();
+          await open(
+            tester,
+            categories: (_) => gate.future,
+            refused: const [],
+            exceptions: const {},
+          );
+          final l = _l(tester);
+          expect(find.text(l.journeyCarryAll), findsOneWidget);
+          expect(_loadingPlaceholder(l), findsNothing);
+          gate.complete(FakeResponse(200, _customCatalogue));
+          await tester.pumpAndSettle();
+        });
+      });
+    }
+
+    group('the carry step', () {
+      testWidgets('loading shows a placeholder and no key', (tester) async {
+        final gate = Completer<FakeResponse>();
+        await _openForm(tester, categories: (_) => gate.future, step: 3);
+        final l = _l(tester);
+        expect(_loadingPlaceholder(l), findsOneWidget);
+        _expectNoKeys();
+        gate.complete(FakeResponse(200, _customCatalogue));
+        await tester.pumpAndSettle();
+        expect(find.text('Dry food'), findsOneWidget);
+        _expectNoKeys();
+      });
+
+      for (final (name, answer) in [('failed', _failed), ('empty', _empty)]) {
+        testWidgets('a $name catalogue offers a retry that brings the names', (
+          tester,
+        ) async {
+          final backend = await _openForm(tester, categories: answer, step: 3);
+          final l = _l(tester);
+          expect(find.text(l.actionRetry), findsOneWidget);
+          expect(find.text(l.journeyCarryAll), findsNothing);
+          expect(find.textContaining('Perfumes'), findsNothing);
+          _expectNoKeys();
+
+          backend.handle('GET', '/api/parcels/categories', _loaded);
+          await tester.tap(find.text(l.actionRetry));
+          await tester.pumpAndSettle();
+          expect(find.text('Dry food'), findsOneWidget);
+          _expectNoKeys();
+        });
+      }
+
+      for (final (language, name) in const [
+        ('en', 'Dry food'),
+        ('fr', 'Aliments secs'),
+        ('ar', 'أغذية جافة'),
+      ]) {
+        testWidgets('loaded, the choices read in $language', (tester) async {
+          await _openForm(
+            tester,
+            categories: _loaded,
+            locale: Locale(language),
+            step: 3,
+          );
+          expect(find.text(name), findsOneWidget);
+          _expectNoKeys();
+          expect(tester.takeException(), isNull);
+        });
+      }
+    });
+
+    testWidgets('refusals the catalogue never named are still sent', (
+      tester,
+    ) async {
+      final backend = await _openForm(tester, categories: _failed);
+      backend.handle(
+        'POST',
+        '/api/journeys',
+        (_) => FakeResponse(201, _journey()),
+      );
+      await journeySubmit(tester, _l(tester).journeySaveDraft);
+      final sent = backend.lastTo('POST', '/api/journeys')!.body;
+      expect(sent['refused_categories'], _refused);
+      expect(sent['category_exceptions'], _exceptions);
+    });
   });
 
   // -------------------------------------------------------------------------

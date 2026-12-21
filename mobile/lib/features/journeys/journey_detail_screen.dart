@@ -62,7 +62,7 @@ import '../requests/request_labels.dart'
     show itemCategoryLabel, requestWeightLabel;
 import 'journey_create_screen.dart' show journeyRouteFailure;
 import 'journey_labels.dart';
-import 'journey_route_draft.dart' show refusedCategoryLabels;
+import 'journey_form_steps.dart' show CarryRefusalLine;
 import 'progress_widgets.dart';
 import 'schedule_change_widgets.dart';
 
@@ -1826,30 +1826,15 @@ class _HandoverSummary extends StatelessWidget {
 }
 
 /// What this traveller will not take, when that is anything.
-class _CarrySummary extends ConsumerWidget {
+class _CarrySummary extends StatelessWidget {
   const _CarrySummary({required this.journey});
 
   final Journey journey;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l = L.of(context);
     final text = Theme.of(context).textTheme;
-    final locale = Localizations.localeOf(context);
-    final categories = ref.watch(parcelCategoriesProvider(null));
-    final roots = categories.value;
-    final refused = refusedCategoryLabels(
-      refusedKeys: journey.refusedCategories,
-      roots: roots,
-      locale: locale,
-      legacyLabel: (category) => itemCategoryLabel(l, category),
-      exceptions: journey.categoryExceptions,
-    );
-    final acceptedExceptions = [
-      if (roots == null || roots.isEmpty)
-        for (final entry in journey.categoryExceptions.entries)
-          if (entry.value) entry.key,
-    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1859,28 +1844,10 @@ class _CarrySummary extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                refused.isEmpty
-                    ? l.journeyCarryAll
-                    : l.journeyCarryRefuses(refused.join(', ')),
-                style: text.bodyMedium,
+              CarryRefusalLine(
+                refusedKeys: journey.refusedCategories,
+                exceptions: journey.categoryExceptions,
               ),
-              if (acceptedExceptions.isNotEmpty)
-                Text(
-                  l.journeyCarryAcceptedExceptions(
-                    acceptedExceptions.join(', '),
-                  ),
-                  style: text.bodyMedium,
-                ),
-              if (refused.isNotEmpty &&
-                  categories.hasError &&
-                  !categories.hasValue) ...[
-                const SizedBox(height: AppSpace.sm),
-                InlineFailure(
-                  error: categories.error,
-                  onRetry: () => ref.invalidate(parcelCategoriesProvider(null)),
-                ),
-              ],
               if (!journey.acceptsFragile)
                 Text(l.journeyCarryNoFragile, style: text.bodyMedium),
               if (journey.maxParcelSize != ParcelSizeLimit.any)

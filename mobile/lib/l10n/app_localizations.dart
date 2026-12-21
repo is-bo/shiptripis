@@ -9200,12 +9200,6 @@ abstract class L {
   /// **'Won\'t take: {items}'**
   String journeyCarryRefuses(String items);
 
-  /// Item kinds still accepted inside a refused group, shown when the category catalogue is unavailable.
-  ///
-  /// In en, this message translates to:
-  /// **'Accepted exceptions: {items}'**
-  String journeyCarryAcceptedExceptions(String items);
-
   /// No description provided for @journeyCarryNoFragile.
   ///
   /// In en, this message translates to:

@@ -5308,11 +5308,6 @@ class LEn extends L {
   }
 
   @override
-  String journeyCarryAcceptedExceptions(String items) {
-    return 'Accepted exceptions: $items';
-  }
-
-  @override
   String get journeyCarryNoFragile => 'No fragile items';
 
   @override
