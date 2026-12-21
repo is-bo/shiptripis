@@ -204,7 +204,7 @@ class ProductPostingTests(_PostingFixtures, TestCase):
             response = self._draft_quote(products=lines)
             assert response.status_code == expected, response.data
 
-        for quantity, expected in ((2_147_483_647, 200), (2_147_483_648, 400)):
+        for quantity, expected in ((0, 400), (1, 200), (999, 200), (1_000, 400)):
             response = self._draft_quote(
                 products=[self._line("other", quantity=quantity)]
             )
@@ -232,6 +232,80 @@ class ProductPostingTests(_PostingFixtures, TestCase):
         ):
             assert response.status_code == 400, response.data
             assert response.data["products"][0].code == "max_value"
+
+    def test_a_counted_line_outside_documents_needs_a_value_above_zero(
+        self, _publish
+    ):
+        cases = (
+            ("single line", [self._line("other", value=0)], 0),
+            (
+                "one line among valid ones",
+                [
+                    self._line("other"),
+                    self._line("medicine", value=0),
+                    self._line("other"),
+                ],
+                1,
+            ),
+            (
+                "child category",
+                [self._line("clothing", subcategory="clothes", value=0)],
+                0,
+            ),
+        )
+        for label, lines, refused in cases:
+            for response in (
+                self._draft_quote(products=lines),
+                self._create(products=lines),
+            ):
+                with self.subTest(label=label):
+                    assert response.status_code == 400, response.data
+                    errors = response.data["products"]
+                    assert [i for i, line in enumerate(errors) if line] == [refused]
+                    error = errors[refused]["total_value_eur_cents"][0]
+                    assert error == "Enter a number greater than zero."
+                    assert error.code == "min_value"
+        assert DeliveryRequest.objects.count() == PaymentOrder.objects.count() == 0
+
+        cent = [self._line("other", value=1)]
+        quote = self._draft_quote(products=cent)
+        assert quote.status_code == 200, quote.data
+        posted = self._create(products=cent)
+        assert posted.status_code == 201, posted.data
+        assert posted.data["declared_value_eur_cents"] == 1
+
+    def test_envelope_and_documents_lines_accept_a_zero_value(self, _publish):
+        ParcelCategory.objects.create(
+            key="books",
+            parent=ParcelCategory.objects.get(key="documents"),
+            label_en="Books",
+            label_fr="Livres",
+            label_ar="كتب",
+            weight_mode=ParcelCategory.WeightMode.ACTUAL,
+            sort_order=10,
+        )
+        envelope = self._line("documents", quantity=None, weight=None, value=0)
+        no_size = dict.fromkeys(DIMENSIONS)
+        cases = (
+            ("envelope", [envelope], no_size),
+            (
+                "envelope beside a counted line",
+                [envelope, self._line("other", value=1)],
+                {},
+            ),
+            (
+                "actual line under documents",
+                [self._line("documents", subcategory="books", value=0)],
+                {},
+            ),
+        )
+        for label, lines, overrides in cases:
+            with self.subTest(label=label):
+                quote = self._draft_quote(products=lines)
+                assert quote.status_code == 200, quote.data
+                posted = self._create(products=lines, **overrides)
+                assert posted.status_code == 201, posted.data
+                assert posted.data["products"][0]["total_value_eur_cents"] == 0
 
     def test_children_are_required_and_must_belong_to_the_chosen_root(self, _publish):
         missing = self._draft_quote(products=[self._line("clothing")])

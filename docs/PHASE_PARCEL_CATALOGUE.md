@@ -15,8 +15,9 @@ roots drop, and a childless root is selectable. `warning_code` is `medicine`, `p
 
 `POST /api/parcels/pricing-quote` and `POST /api/parcels/delivery/v1` both take `products`: 1 to 20
 lines with exactly `category` (root key, max 32), optional `subcategory` (max 32), `quantity`
-(1..2147483647), optional/null `total_weight_kg` (0.01..100.00, 2 dp) and `total_value_eur_cents`
-(0..100000000). Unknown line fields are refused. Line totals cover every unit, never parcel totals.
+(1..999), optional/null `total_weight_kg` (0.01..100.00, 2 dp) and `total_value_eur_cents`
+(0..100000000; 0 is accepted only on an envelope line or under `documents`, any other line answers
+`min_value`). Unknown line fields are refused. Line totals cover every unit, never parcel totals.
 
 - A root with children needs an eligible child (grouping roots are not selectable directly). Bad
   keys answer `invalid_category` or `invalid_subcategory`. `requires_approval` rows are refused.

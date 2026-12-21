@@ -30,7 +30,7 @@ from .models import ParcelCategory
 DOCUMENTS = "documents"
 ELECTRONICS = "electronics"
 MAX_PRODUCTS = 20
-MAX_LINE_QUANTITY = 2_147_483_647
+MAX_LINE_QUANTITY = 999
 MAX_TOTAL_WEIGHT_KG = Decimal("100.00")
 MAX_TOTAL_VALUE_EUR_CENTS = 100_000_000
 MAX_BIGINT_ID = 9_223_372_036_854_775_807
@@ -148,7 +148,8 @@ def validate_product_facts(
     catalogue rows as the declaration. An envelope has no line weight or
     description, at most one may be declared and its quantity is one. An
     envelope-only parcel has no dimensions; any actual lines need quantity and
-    weight, and dimensions are mandatory when any line is electronics. The
+    weight, and dimensions are mandatory when any line is electronics. An
+    actual line outside documents also needs a declared value above zero. The
     marketplace step is not resolved here: the aggregate weight cap is enforced
     by `ProductFacts.weight_kg`.
     """
@@ -200,6 +201,12 @@ def validate_product_facts(
         if line.get("total_weight_kg") is None:
             line_errors[index]["total_weight_kg"] = [
                 serializers.ErrorDetail("This field is required.", code="required")
+            ]
+        if line["category"] != DOCUMENTS and line["total_value_eur_cents"] < 1:
+            line_errors[index]["total_value_eur_cents"] = [
+                serializers.ErrorDetail(
+                    "Enter a number greater than zero.", code="min_value"
+                )
             ]
 
     if envelope_only:
