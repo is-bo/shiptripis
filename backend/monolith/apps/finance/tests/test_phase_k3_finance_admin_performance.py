@@ -295,7 +295,7 @@ def test_people_counts_do_not_form_a_cartesian_join(configured_h4):  # noqa: F81
     assert large == small
     assert large <= 8
     body = response.content.decode()
-    assert "13 requests · 12 journeys · 1 Deals" in body
+    assert "13 parcels · 12 trips · 1 delivery" in body
     user_sql = next(
         row["sql"] for row in queries if 'FROM "accounts_user"' in row["sql"]
     )

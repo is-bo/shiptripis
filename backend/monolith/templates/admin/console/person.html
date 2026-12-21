@@ -13,6 +13,7 @@
 
 {% block content %}
 <main class="st-console st-person">
+  {% if directory_url %}<p><a href="{{ directory_url }}">Back to users</a></p>{% endif %}
   <header class="st-person-head">
     {% if header.photo.state == "active" and header.photo.url %}
     <img class="st-person-avatar st-person-photo" src="{{ header.photo.url }}" alt="Profile photo of {{ header.name }}" width="64" height="64" referrerpolicy="no-referrer">
@@ -45,7 +46,7 @@
   {% if person.is_banned or not person.is_active %}
   <div class="st-alert st-alert-bad" role="status">
     <strong>{% if person.deleted_at %}The member deleted this account.{% elif person.is_banned %}This account is banned.{% else %}This account cannot sign in.{% endif %}</strong>
-    <span>Existing Deals and money owed are unaffected by the restriction and remain visible below.</span>
+    <span>Existing deliveries and money owed are unaffected by the restriction and remain visible below.</span>
   </div>
   {% endif %}
 
@@ -56,6 +57,15 @@
   <div class="st-person-body">
 
   {% if tab == "overview" %}
+    {% if body.deletion %}
+    <section class="st-card" aria-labelledby="deletion-heading">
+      <h2 id="deletion-heading">Account deletion request</h2>
+      <p><strong>{{ body.deletion.reference }}</strong> <span class="st-chip st-{{ body.deletion.tone }}">{{ body.deletion.state }}</span></p>
+      <p>Requested {{ body.deletion.requested_at|date:"d M Y, H:i" }}{% if body.deletion.completed_at %} · completed {{ body.deletion.completed_at|date:"d M Y, H:i" }}{% endif %}</p>
+      {% if body.deletion.blockers %}<p>Waiting on: {{ body.deletion.blockers|join:", " }}.</p>{% elif body.deletion.open %}<p>Nothing stands in the way now.</p>{% endif %}
+      <p>Deletion ends sign-in and removes identifying account details. Delivery, financial, verification and dispute records are retained.</p>
+    </section>
+    {% endif %}
     {% if body.attention %}
     <section class="st-person-attention" aria-labelledby="st-person-attention">
       <h2 id="st-person-attention">Needs attention</h2>
@@ -90,14 +100,6 @@
         <p class="st-eyebrow">Account</p>
         <dl class="st-facts">
           <div><dt>Status</dt><dd><span class="st-chip st-{{ header.account.tone }}">{{ header.account.label }}</span></dd></div>
-          {% if body.deletion %}
-          <div><dt>Deletion request</dt><dd>
-            <strong>{{ body.deletion.reference }}</strong>
-            <span class="st-chip st-{{ body.deletion.tone }}">{{ body.deletion.state }}</span>
-            <small>Requested {{ body.deletion.requested_at|date:"d M Y, H:i" }}{% if body.deletion.completed_at %} &middot; completed {{ body.deletion.completed_at|date:"d M Y, H:i" }}{% endif %}</small>
-            {% if body.deletion.blockers %}<small>Waiting on: {{ body.deletion.blockers|join:", " }}.</small>{% elif body.deletion.open %}<small>Nothing stands in the way now.</small>{% endif %}
-          </dd></div>
-          {% endif %}
           <div><dt>Marketplace role</dt><dd>{{ header.role }}</dd></div>
           <div><dt>Uses Wassla as</dt><dd>{% if body.uses %}{{ body.uses|join:" and " }}{% else %}No marketplace activity yet{% endif %}</dd></div>
           <div><dt>Joined</dt><dd>{{ header.joined|date:"d M Y, H:i" }}</dd></div>
@@ -171,7 +173,7 @@
       {% if body.summary.disputes %}<li><span class="st-person-fact-label">Disputes</span><strong{% if body.summary.disputes.open %} class="st-tone-bad"{% endif %}>{{ body.summary.disputes.open }} <small>open</small></strong><span class="st-person-fact-detail">{{ body.summary.disputes.total }} in total</span></li>{% endif %}
       {% if body.summary.deals %}
       <li><span class="st-person-fact-label">No-shows recorded</span><strong{% if body.summary.deals.no_shows %} class="st-tone-attn"{% endif %}>{{ body.summary.deals.no_shows }}</strong><span class="st-person-fact-detail">by an admin, against this person</span></li>
-      <li><span class="st-person-fact-label">Cancelled by this person</span><strong>{{ body.summary.deals.cancelled_by_person }}</strong><span class="st-person-fact-detail">of {{ body.summary.deals.total }} Deal{{ body.summary.deals.total|pluralize }}</span></li>
+      <li><span class="st-person-fact-label">Cancelled by this person</span><strong>{{ body.summary.deals.cancelled_by_person }}</strong><span class="st-person-fact-detail">of {{ body.summary.deals.total }} deliver{{ body.summary.deals.total|pluralize:"y,ies" }}</span></li>
       {% endif %}
     </ul>
     {% endif %}
@@ -209,6 +211,9 @@
     {% include "admin/console/_person_list.html" with list=body.list %}
 
   {% elif tab == "deliveries" %}
+    <nav class="st-person-views" aria-label="Delivery role">
+      {% for role in body.roles %}<a href="{{ role.url }}" class="st-person-view{% if role.current %} is-current{% endif %}"{% if role.current %} aria-current="page"{% endif %}>{{ role.label }}</a>{% endfor %}
+    </nav>
     <nav class="st-person-views" aria-label="Delivery state">
       {% for segment in body.segments %}<a href="{{ segment.url }}" class="st-person-view{% if segment.current %} is-current{% endif %}"{% if segment.current %} aria-current="page"{% endif %}>{{ segment.label }} <b>{{ segment.count }}</b></a>{% endfor %}
     </nav>
@@ -223,7 +228,7 @@
         <p class="st-eyebrow">Payout methods</p>
         <dl class="st-facts">
           <div><dt>Preferred payout</dt><dd>{{ body.readiness.preference }}</dd></div>
-          <div><dt>EUR · Stripe Connect</dt><dd><span class="st-chip st-{{ body.readiness.eur.tone }}">{{ body.readiness.eur.label }}</span>{% if body.stripe %}<small>{{ body.stripe.status }} &middot; payouts {{ body.stripe.payouts_enabled|yesno:"enabled,off" }} &middot; {{ body.stripe.bank|yesno:"EUR bank on file,no EUR bank" }}{% if body.stripe.checked_at %} &middot; checked {{ body.stripe.checked_at|date:"d M Y" }}{% endif %}</small>{% endif %}</dd></div>
+          <div><dt>EUR · Stripe Connect</dt><dd><span class="st-chip st-{{ body.readiness.eur.tone }}">{{ body.readiness.eur.label }}</span>{% if body.stripe %}<small>{{ body.stripe.mode|upper }} · {{ body.stripe.status }} · payouts {{ body.stripe.payouts_enabled|yesno:"enabled,off" }} · {{ body.stripe.bank|yesno:"EUR bank on file,no EUR bank" }}{% if body.stripe.checked_at %} · checked {{ body.stripe.checked_at|date:"d M Y" }}{% endif %}</small>{% endif %}</dd></div>
           <div><dt>DZD · Algerian CCP</dt><dd><span class="st-chip st-{{ body.readiness.dzd.tone }}">{{ body.readiness.dzd.label }}</span></dd></div>
         </dl>
         {% if body.stripe.retire_url %}

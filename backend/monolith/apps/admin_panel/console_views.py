@@ -568,7 +568,7 @@ def _provider_rows(settings_version=None) -> list[dict]:
                     "bad",
                     "Enabled in business settings and refused for new checkouts: "
                     "the deployment's credentials and API environment do not "
-                    "agree, so which environment this rail would transact in "
+                    "agree, so which environment this payment method would transact in "
                     "cannot be established.",
                 )
             elif item.enabled and not item.configured:
@@ -581,7 +581,7 @@ def _provider_rows(settings_version=None) -> list[dict]:
                 label, tone, detail = (
                     "Configured but disabled",
                     "wait",
-                    "Credentials are present; business settings do not offer this rail.",
+                    "Credentials are present; business settings do not offer this payment method.",
                 )
             elif item.enabled and not item.accepts_new_checkouts:
                 label, tone, detail = (
@@ -593,7 +593,7 @@ def _provider_rows(settings_version=None) -> list[dict]:
                 label, tone, detail = (
                     "Disabled",
                     "mute",
-                    "The rail is not available for new payments.",
+                    "This payment method is not available for new payments.",
                 )
             # Which rail the credentials point at, from their documented shape
             # rather than their value. An operator on a private pre-launch
@@ -770,6 +770,11 @@ def staff_alerts(request):
 
 @capability_required("view_users")
 def users(request):
+    from urllib.parse import urlencode
+
+    from apps.accounts.models import AccountDeletionRequest
+    from apps.deals.activity import ACTIVE, activity_q
+
     def related_count(model, field):
         rows = (
             model.objects.filter(**{field: OuterRef("pk")})
@@ -787,12 +792,24 @@ def users(request):
     latest_kyc = KycSubmission.objects.filter(user_id=OuterRef("pk")).order_by(
         "-created_at", "-pk"
     )
+    open_deletion = AccountDeletionRequest.objects.filter(
+        user_id=OuterRef("pk"), status=AccountDeletionRequest.Status.OPEN
+    )
+
+    def active_deliveries(field):
+        rows = Deal.objects.filter(**{field: OuterRef("pk")}).filter(activity_q(ACTIVE))
+        return Coalesce(Subquery(rows.order_by().values(field).annotate(total=Count("pk"))
+                                 .values("total")[:1], output_field=IntegerField()), Value(0))
+
     queryset = _search(
         User.objects.annotate(
             request_count=related_count(ParcelRequest, "sender_id"),
             journey_count=related_count(Journey, "traveler_id"),
             sent_deal_count=related_count(Deal, "sender_id"),
             carried_deal_count=related_count(Deal, "traveler_id"),
+            active_sent=active_deliveries("sender_id"),
+            active_carried=active_deliveries("traveler_id"),
+            deletion_open=Subquery(open_deletion.values("reference")[:1]),
             latest_kyc_status=Subquery(latest_kyc.values("status")[:1]),
         ).order_by("-date_joined"),
         request,
@@ -808,6 +825,13 @@ def users(request):
     page_obj = _page(request, queryset)
     rows = []
     kyc_labels = dict(KycSubmission.Status.choices)
+    directory = {"from": "users"}
+    if bounded_query_text(request.GET.get("q", "")):
+        directory["uq"] = request.GET["q"]
+    if account in ("active", "restricted", "deletion"):
+        directory["us"] = account
+    if positive_page(request.GET.get("page", "")):
+        directory["up"] = request.GET["page"]
     for user in page_obj.object_list:
         latest_status = user.latest_kyc_status
         account_value = (
@@ -815,23 +839,24 @@ def users(request):
         )
         deal_count = user.sent_deal_count + user.carried_deal_count
         counted = [
-            f"{count} {noun}"
-            for count, noun in (
-                (user.request_count, "requests"),
-                (user.journey_count, "journeys"),
-                (deal_count, "Deals"),
+            f"{count} {singular if count == 1 else plural}"
+            for count, singular, plural in (
+                (user.request_count, "parcel", "parcels"),
+                (user.journey_count, "trip", "trips"),
+                (deal_count, "delivery", "deliveries"),
             )
             if count
         ]
         activity = " · ".join(counted) if counted else "No marketplace activity"
+        profile_url = reverse("admin_console:user-detail", args=(user.pk,)) + "?" + urlencode(directory)
 
         rows.append(
             {
                 "cells": (
                     text_cell(
                         user.full_name or "Name not provided",
-                        user.email,
-                        href=reverse("admin_console:user-detail", args=(user.pk,)),
+                        f"{user.email} · Account #{user.pk}",
+                        href=profile_url,
                         opens_row=True,
                         kind="strong",
                     ),
@@ -841,7 +866,9 @@ def users(request):
                         latest_status or "none",
                         kyc_labels.get(latest_status, "Not submitted"),
                     ),
-                    text_cell(activity),
+                    text_cell(activity, f"{user.active_sent + user.active_carried} active "
+                              + ("delivery" if user.active_sent + user.active_carried == 1 else "deliveries")),
+                    text_cell(user.deletion_open or "No open request"),
                     datetime_cell(user.date_joined, relative=True),
                 )
             }
@@ -857,6 +884,7 @@ def users(request):
             "Account",
             "Identity",
             "Activity",
+            "Deletion request",
             "Joined",
         ),
         rows=rows,
@@ -4555,9 +4583,48 @@ def _redis_status():
     "view_provider_health", "view_operational_incidents", "view_scheduled_jobs"
 )
 def system_status(request):
-    jobs = ScheduledJob.objects.all()
-    pending = jobs.filter(status=ScheduledJob.Status.PENDING)
-    oldest = pending.order_by("run_at").values_list("run_at", flat=True).first()
+    from .finance_dashboard import default_mode
+
+    def may(*permissions):
+        return any(has_admin_permission(request.user, permission) for permission in permissions)
+
+    jobs_summary = None
+    if may("view_scheduled_jobs", "view_operational_incidents"):
+        jobs = ScheduledJob.objects.all()
+        pending = jobs.filter(status=ScheduledJob.Status.PENDING)
+        oldest = pending.order_by("run_at").values_list("run_at", flat=True).first()
+        jobs_summary = {
+            "pending": pending.count(),
+            "running": jobs.filter(status=ScheduledJob.Status.RUNNING).count(),
+            "retrying": pending.filter(attempts__gt=0).exclude(last_result__startswith="deferred:").count(),
+            "deferred": pending.filter(last_result__startswith="deferred:").count(),
+            "failed": jobs.filter(status=ScheduledJob.Status.FAILED, resolution="").count(),
+            "resolved": jobs.filter(status=ScheduledJob.Status.FAILED).exclude(resolution="").count(),
+            "oldest_age": age_label(oldest) if oldest else "None",
+        }
+    email_summary = None
+    if may("view_provider_health"):
+        email_summary = {
+            "pending": OutboundMessage.objects.filter(status=OutboundMessage.Status.PENDING).count(),
+            "failed": OutboundMessage.objects.filter(status=OutboundMessage.Status.FAILED).count(),
+            "dispatched": OutboundMessage.objects.filter(status=OutboundMessage.Status.DISPATCHED).count(),
+        }
+    mode = default_mode()
+    finance = {}
+    if may("view_finance_summary"):
+        if may("view_provider_events"):
+            events = PaymentProviderEvent.objects.filter(provider_mode=mode)
+            finance["provider_retryable"] = events.filter(processing_result=PaymentProviderEvent.ProcessingResult.RETRYABLE).count()
+            finance["provider_failed"] = events.filter(processing_result=PaymentProviderEvent.ProcessingResult.FAILED).count()
+        if may("issue_refunds", "settle_manual_refunds"):
+            finance["manual_refunds"] = PaymentRefund.objects.filter(
+                provider_mode=mode, requires_manual_action=True,
+                status__in=(PaymentRefund.Status.PENDING, PaymentRefund.Status.PROCESSING),
+            ).count()
+        if may("view_payouts"):
+            finance["eligible_payouts"] = Payout.objects.filter(
+                provider_mode=mode, status=Payout.Status.ELIGIBLE,
+            ).count()
     # K1 gives KYC the same REDIS_URL as every other combined-container child,
     # and the launcher refuses a loopback Redis, so a configured URL is the
     # shared topology.
@@ -4616,52 +4683,13 @@ def system_status(request):
             "limiter_signal": limiter_signal,
             "routing_signal": routing_signal,
             "storage": _storage_rows(),
-            "providers": _provider_rows(),
+            "providers": _provider_rows() if may("view_provider_health") else [],
+            "may_geography": may("view_operational_incidents", "view_journeys"),
+            "finance_mode": mode,
             "routing": routing,
-            "jobs": {
-                "pending": pending.count(),
-                "running": jobs.filter(status=ScheduledJob.Status.RUNNING).count(),
-                "retrying": pending.filter(attempts__gt=0)
-                .exclude(last_result__startswith="deferred:")
-                .count(),
-                "deferred": pending.filter(last_result__startswith="deferred:").count(),
-                "failed": jobs.filter(
-                    status=ScheduledJob.Status.FAILED, resolution=""
-                ).count(),
-                "resolved": jobs.filter(status=ScheduledJob.Status.FAILED)
-                .exclude(resolution="")
-                .count(),
-                "oldest_age": age_label(oldest) if oldest else "None",
-            },
-            "email": {
-                "pending": OutboundMessage.objects.filter(
-                    status=OutboundMessage.Status.PENDING
-                ).count(),
-                "failed": OutboundMessage.objects.filter(
-                    status=OutboundMessage.Status.FAILED
-                ).count(),
-                "dispatched": OutboundMessage.objects.filter(
-                    status=OutboundMessage.Status.DISPATCHED
-                ).count(),
-            },
-            "finance": {
-                "provider_retryable": PaymentProviderEvent.objects.filter(
-                    processing_result=PaymentProviderEvent.ProcessingResult.RETRYABLE
-                ).count(),
-                "provider_failed": PaymentProviderEvent.objects.filter(
-                    processing_result=PaymentProviderEvent.ProcessingResult.FAILED
-                ).count(),
-                "manual_refunds": PaymentRefund.objects.filter(
-                    requires_manual_action=True,
-                    status__in=(
-                        PaymentRefund.Status.PENDING,
-                        PaymentRefund.Status.PROCESSING,
-                    ),
-                ).count(),
-                "eligible_payouts": Payout.objects.filter(
-                    status=Payout.Status.ELIGIBLE
-                ).count(),
-            },
+            "jobs": jobs_summary,
+            "email": email_summary,
+            "finance": finance,
         },
     )
 

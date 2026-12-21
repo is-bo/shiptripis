@@ -14,6 +14,16 @@
     </div>
   </header>
 
+  <nav class="st-cat-jumps" aria-label="Category editor sections">
+    {% if mode == "new" %}<a href="#st-cat-place">Placement</a>{% endif %}
+    <a href="#st-cat-names">Names</a>
+    <a href="#st-cat-availability">Availability</a>
+    <a href="#st-cat-approval">Approval</a>
+    <a href="#st-cat-proof">Proof</a>
+    <a href="#st-cat-weight">Weight</a>
+    <a href="#st-cat-save">Reason and save</a>
+  </nav>
+
   <section class="st-card">
     {% if mode == "edit" %}
       <dl class="st-cat-immutable">
@@ -27,7 +37,7 @@
         </div>
       </dl>
       {% if parent_summary %}
-        <details class="st-cat-panel">
+        <details class="st-cat-panel" open>
           <summary>Inherited from parent {{ parent_summary.key }}</summary>
           <div class="st-cat-panel-body">
             <div class="st-cat-chip-row">
@@ -87,7 +97,7 @@
       {{ form.non_field_errors }}
 
       {% if mode == "new" %}
-        <fieldset class="st-cat-fieldset">
+        <fieldset class="st-cat-fieldset" id="st-cat-place" tabindex="-1">
           <legend>Place in the catalogue</legend>
           <div class="st-cat-grid">
             <div class="st-cat-field">
@@ -106,7 +116,7 @@
         </fieldset>
       {% endif %}
 
-      <fieldset class="st-cat-fieldset">
+      <fieldset class="st-cat-fieldset" id="st-cat-names" tabindex="-1">
         <legend>Names and display</legend>
         <div class="st-cat-grid">
           <div class="st-cat-field">
@@ -139,12 +149,13 @@
         </div>
       </fieldset>
 
-      <fieldset class="st-cat-fieldset">
+      <fieldset class="st-cat-fieldset" id="st-cat-availability" tabindex="-1">
         <legend>Availability</legend>
         <div class="st-cat-switch-row">
           <label class="st-cat-switch" for="{{ form.active.id_for_label }}">
             <span>{{ form.active.label }}</span>
             {{ form.active }}
+            <span class="st-cat-switch-state" aria-hidden="true"><span class="is-on">On</span><span class="is-off">Off</span></span>
           </label>
           {{ form.active.errors }}
           <small class="helptext" id="{{ form.active.auto_id }}_helptext">{{ form.active.help_text }}</small>
@@ -156,16 +167,18 @@
           </div>
           {{ form.blocked_destination_countries.errors }}
           <small class="helptext" id="{{ form.blocked_destination_countries.auto_id }}_helptext">{{ form.blocked_destination_countries.help_text }}</small>
+          <small class="helptext">Allowed here means this category has no block for that destination. Parent blocks still apply.</small>
         </div>
       </fieldset>
 
-      <fieldset class="st-cat-fieldset">
+      <fieldset class="st-cat-fieldset" id="st-cat-approval" tabindex="-1">
         <legend>Approval before publishing</legend>
         {% if form.is_root %}
           <div class="st-cat-switch-row">
             <label class="st-cat-switch" for="{{ form.requires_approval.id_for_label }}">
               <span>Requires staff approval</span>
               {{ form.requires_approval }}
+              <span class="st-cat-switch-state" aria-hidden="true"><span class="is-on">On</span><span class="is-off">Off</span></span>
             </label>
             {{ form.requires_approval.errors }}
             <small class="helptext" id="{{ form.requires_approval.auto_id }}_helptext">{{ form.requires_approval.help_text }}</small>
@@ -179,7 +192,7 @@
         {% endif %}
       </fieldset>
 
-      <fieldset class="st-cat-fieldset">
+      <fieldset class="st-cat-fieldset" id="st-cat-proof" tabindex="-1">
         <legend>Proof before review</legend>
         <div class="st-cat-grid">
           <div class="st-cat-field st-cat-span">
@@ -209,7 +222,7 @@
         </div>
       </fieldset>
 
-      <fieldset class="st-cat-fieldset">
+      <fieldset class="st-cat-fieldset" id="st-cat-weight" tabindex="-1">
         <legend>Weight</legend>
         <div class="st-cat-grid">
           <div class="st-cat-field">
@@ -227,7 +240,7 @@
         </div>
       </fieldset>
 
-      <div class="st-cat-field">
+      <div class="st-cat-field" id="st-cat-save" tabindex="-1">
         {{ form.reason.label_tag }}
         {{ form.reason }}
         {{ form.reason.errors }}

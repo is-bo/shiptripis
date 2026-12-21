@@ -51,23 +51,23 @@ RETURN_CONTEXTS: dict[str, tuple[tuple[str, str], ...]] = {
         ("Payout method reviews", "admin_console:payout-reviews"),
     ),
     "identity-checks": (
-        ("Verification", "admin_console:verification"),
+        ("Trust & safety", "admin_console:verification"),
         ("Payout identity checks", "admin_console:identity-checks"),
     ),
-    "deals": (("Marketplace", "admin_console:deals"), ("Deals", "admin_console:deals")),
+    "deals": (("Deliveries", "admin_console:deals"),),
     "disputes": (("Disputes", "admin_console:disputes"),),
     "problems": (("Disputes", "admin_console:disputes"), ("Problems", "admin_console:problems")),
-    "kyc": (("Verification", "admin_console:verification"), ("ID", "admin_console:kyc-queue")),
+    "kyc": (("Trust & safety", "admin_console:verification"), ("ID", "admin_console:kyc-queue")),
     "reviews": (
-        ("Verification", "admin_console:verification"),
+        ("Trust & safety", "admin_console:verification"),
         ("Reported reviews", "admin_console:reviews"),
     ),
     "chat-reports": (
-        ("Verification", "admin_console:verification"),
+        ("Trust & safety", "admin_console:verification"),
         ("Reported chat messages", "admin_console:chat-reports"),
     ),
     "listing-reports": (
-        ("Verification", "admin_console:verification"),
+        ("Trust & safety", "admin_console:verification"),
         ("Reported listings", "admin_console:listing-reports"),
     ),
     "payouts": (("Finance", "admin_console:finance-dashboard"), ("Payouts", "admin_console:payouts")),
@@ -86,11 +86,24 @@ def person_href(user_id, *, source: str = "", tab: str = "") -> str:
     return f"{url}?{urlencode(query)}" if query else url
 
 
-def return_crumbs(source: str) -> list[dict]:
-    """Breadcrumbs for a known return context; People for anything else."""
+def return_crumbs(source: str, user) -> list[dict]:
+    """Use the console navigation permissions for each return destination."""
+    from apps.core.templatetags.shiptrip_admin import NAVIGATION, _is_enabled
 
     trail = RETURN_CONTEXTS.get(source) or RETURN_CONTEXTS["users"]
-    return [{"label": label, "url": reverse(route)} for label, route in trail]
+    reachable = {
+        route for _, entries in NAVIGATION for _, route, caps, _ in entries
+        if any(has_admin_permission(user, cap) for cap in caps)
+        and _is_enabled(route)
+    }
+    if has_admin_permission(user, "view_kyc"):
+        reachable.add("admin_console:kyc-queue")
+    if has_admin_permission(user, "view_payouts"):
+        reachable.add("admin_console:payouts")
+    return [
+        {"label": label, "url": reverse(route)} for label, route in trail
+        if route in reachable
+    ]
 
 
 def display_name(user) -> str:

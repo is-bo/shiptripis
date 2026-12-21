@@ -707,6 +707,7 @@ TASKS: tuple[Task, ...] = (
 
 #: Console routes with no how-to, each with the reason.
 NO_TASK: dict[str, str] = {
+    "search": "Read-only console navigation.",
     "two-step": "Signing in; the admin is already signed in to use the helper.",
     "two-step-enrol": "Signing in; the admin is already signed in to use the helper.",
     "two-step-recovery-codes": "Signing in; recovery codes are never discussed with the helper.",

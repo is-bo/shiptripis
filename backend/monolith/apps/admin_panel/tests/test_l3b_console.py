@@ -172,7 +172,7 @@ class SeaCrossingConsoleTests(ConsoleWorld, TestCase):
     def test_turning_a_line_off_asks_for_a_reason_and_is_audited(self):
         url = reverse("admin_console:sea-crossing-toggle", args=(self.marseille_algiers.pk, "deactivate"))
 
-        self.assertIn("Funded deals are never touched", self.body(self.get(self.root, url)))
+        self.assertIn("Funded deliveries are never touched", self.body(self.get(self.root, url)))
         self.assertEqual(self.post(self.root, url, {"reason": ""}).status_code, 200)
         self.marseille_algiers.refresh_from_db()
         self.assertTrue(self.marseille_algiers.is_active)

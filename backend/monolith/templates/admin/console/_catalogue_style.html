@@ -299,4 +299,42 @@
     .st-catalogue .st-page-head { display: block; }
     .st-catalogue .st-page-aside { margin-top: var(--st-3, 12px); }
   }
+  .st-catalogue .st-cat-jumps { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 var(--st-4); }
+  .st-catalogue .st-cat-jumps a {
+    display: inline-flex; align-items: center; min-height: 44px; padding: .35rem .75rem;
+    border: 1px solid var(--st-line); border-radius: var(--st-r-2);
+    color: var(--st-ink); background: var(--st-surface);
+  }
+  .st-catalogue [tabindex="-1"]:focus-visible,
+  .st-catalogue a:focus-visible,
+  .st-catalogue .st-cat-countries label:focus-within {
+    outline: 2px solid var(--st-focus, var(--st-accent)); outline-offset: 2px;
+  }
+  .st-catalogue .st-cat-switch {
+    display: grid; grid-template-columns: 44px minmax(0, 1fr) auto;
+    align-items: center; min-height: 44px;
+  }
+  .st-catalogue .st-cat-switch-input { order: -1; }
+  .st-catalogue .st-cat-switch-state { color: var(--st-ink-2); font-weight: 700; }
+  .st-catalogue .st-cat-switch-state .is-on,
+  .st-catalogue .st-cat-switch-input:checked ~ .st-cat-switch-state .is-off { display: none; }
+  .st-catalogue .st-cat-switch-input:checked ~ .st-cat-switch-state .is-on { display: inline; }
+  .st-catalogue .st-cat-countries label { min-height: 44px; }
+  .st-catalogue .st-cat-countries label::after {
+    content: "Allowed"; margin-inline-start: auto; color: var(--st-ink-2); font-weight: 650;
+  }
+  .st-catalogue .st-cat-countries label:has(input:checked)::after { content: "Blocked"; color: var(--st-bad); }
+  .st-catalogue .st-cat-kind { display: block; color: var(--st-ink-3); margin: .2rem 0; }
+  .st-catalogue .st-cat-more > summary { min-height: 44px; display: list-item; padding-block: .65rem; }
+  @media (max-width: 760px) {
+    .st-catalogue .st-form input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+    .st-catalogue .st-form select,
+    .st-catalogue .st-form textarea { min-height: 44px; font-size: 16px; }
+    .st-catalogue .st-cat-radios label,
+    .st-catalogue .st-cat-panel > summary,
+    .st-catalogue .st-cat-action a { min-height: 44px; }
+    .st-catalogue .st-cat-panel > summary { padding-block: .65rem; }
+    .st-catalogue .st-cat-table tr { margin-bottom: .5rem; }
+    .st-catalogue .st-cat-table td[data-label] { text-align: left; }
+  }
 </style>
