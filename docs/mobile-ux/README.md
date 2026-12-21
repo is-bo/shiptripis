@@ -2,11 +2,15 @@
 
 [Implementation plan](PLAN.md) · [French review PDF](Wassla-revue-mobile-FR.pdf) · [59-route audit](AUDIT.md) · [Interactive gallery](index.html)
 
-The French PDF pairs screens in light and dark themes. It labels proposed layouts **Maquette** and existing screens **Application actuelle**. All examples use fictional data.
+## Style A
+
+![Style A in French across Home, Journey, My parcels and Profile](style-a.png)
+
+The [implementation plan](PLAN.md#style-a-across-all-59-routes) starts with the shared white surfaces, navy headers, outlined tickets, colored actions and dark theme. The [French PDF](Wassla-revue-mobile-FR.pdf) shows all 59 routes, with 108 views in each theme. **Maquette** identifies a proposed layout. **Présentation actualisée** identifies a retained layout with the new styling. All examples use fictional data.
 
 For the interactive gallery, open `docs/mobile-ux/index.html` in a browser from a local checkout. It includes language and theme controls, full-size views and comparisons with the current app.
 
-![Schedule changes, disputes and notification settings in French](review-changes.png)
+[Schedule changes, disputes and notification settings](review-changes.png) · [Boost](boost.png) · [Journey and Messages](journey-messages.png)
 
 ## Browse on GitHub
 

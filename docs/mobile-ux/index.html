@@ -6,26 +6,30 @@
 <style>
 @font-face{font-family:DM;src:url(../../mobile/assets/fonts/DMSans-Variable.ttf)}
 @font-face{font-family:Fraunces;src:url(../../mobile/assets/fonts/Fraunces-Variable.ttf)}
-*{box-sizing:border-box}body{margin:0;background:#f8f6f1;color:#0e1f2c;font:16px/1.45 DM,system-ui,sans-serif}main{max-width:1570px;margin:auto;padding:0 clamp(16px,3vw,60px) 56px}header,.tools,.controls,.meta,.bar,nav,footer{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header,.tools,.bar,footer{justify-content:space-between}header{padding:20px 0;border-bottom:1px solid #d8d7d1}.logo{font:700 25px Fraunces,Georgia,serif;color:#042d49;letter-spacing:-1px}.logo b{color:#a95b10}a{color:#042d49;text-underline-offset:4px;font-size:14px;font-weight:650}header a+a{margin-left:18px}.tools{padding:26px 0 18px}h1,h2,p,figure{margin:0}h1{font:650 clamp(26px,2.5vw,42px)/1.18 Fraunces,Georgia,serif;letter-spacing:-.03em}p,.meta,footer,small{color:#525e69;font-size:14px}p{margin-top:6px}button,select{font:600 14px DM,system-ui;color:inherit;border:1px solid #c6c6bd;background:#fffdf8;border-radius:10px;padding:10px 12px;cursor:pointer}button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #2a62a6;outline-offset:3px}nav{border-bottom:1px solid #d8d7d1;gap:0 22px;flex-wrap:nowrap;overflow:auto}nav button{background:none;border:none;border-bottom:3px solid transparent;border-radius:0;padding:12px 0;white-space:nowrap;color:#525e69}nav button[aria-pressed=true]{border-color:#042d49;color:#042d49}nav button:hover{color:#042d49}section{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:32px 2vw;margin:22px 0 32px}figure{min-width:0}h2{font-size:16px;line-height:1.35}figure small{font-size:12px}button.phone{display:block;width:100%;background:#eee9df;padding:0;border:0;border-radius:20px;overflow:hidden;margin:10px 0 13px;box-shadow:0 0 0 1px #0e1f2c24,0 5px 16px #0e1f2c0c;cursor:zoom-in}button.phone:hover{box-shadow:0 0 0 2px #042d49}img{width:100%;height:auto;display:block}figure img{aspect-ratio:360/760}footer{padding:20px 0;border-top:1px solid #d8d7d1}button.next{background:#042d49;color:#fff;border:0}dialog{width:min(900px,96vw);max-width:96vw;max-height:97dvh;border:none;border-radius:20px;padding:18px 22px;color:#0e1f2c;background:#f8f6f1}dialog::backdrop{background:#021e33ce}.compare{display:flex;justify-content:center;gap:20px;margin:10px 0;align-items:start}.compare a{display:block;max-width:min(360px,35vh);text-decoration:none;flex:1;text-align:center}.compare img{margin-top:6px;border-radius:15px;box-shadow:0 0 0 1px #0e1f2c22}.compare a:hover{text-decoration:underline}dialog p{text-align:center}dialog .bar{gap:6px}dialog h2{flex:1}dialog button{padding:8px 13px}
+*{box-sizing:border-box}body{margin:0;background:#ffffff;color:#0e1f2c;font:16px/1.45 DM,system-ui,sans-serif}main{max-width:1570px;margin:auto;padding:0 clamp(16px,3vw,60px) 56px}header,.tools,.controls,.meta,.bar,nav,footer{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header,.tools,.bar,footer{justify-content:space-between}header{padding:20px 0;border-bottom:1px solid #cbd5de}.logo{font:700 25px Fraunces,Georgia,serif;color:#042d49;letter-spacing:-1px}.logo b{color:#fbbc04}a{color:#042d49;text-underline-offset:4px;font-size:14px;font-weight:650}header a+a{margin-left:18px}.tools{padding:26px 0 18px}h1,h2,p,figure{margin:0}h1{font:650 clamp(26px,2.5vw,42px)/1.18 Fraunces,Georgia,serif;letter-spacing:-.03em}p,.meta,footer,small{color:#525e69;font-size:14px}p{margin-top:6px}button,select{font:600 14px DM,system-ui;color:inherit;border:1px solid #cbd5de;background:#ffffff;border-radius:10px;padding:10px 12px;cursor:pointer}button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #2a62a6;outline-offset:3px}nav{border-bottom:1px solid #cbd5de;gap:0 22px;flex-wrap:nowrap;overflow:auto}nav button{background:none;border:none;border-bottom:3px solid transparent;border-radius:0;padding:12px 0;white-space:nowrap;color:#525e69}nav button[aria-pressed=true]{border-color:#042d49;color:#042d49}nav button:hover{color:#042d49}section{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:32px 2vw;margin:22px 0 32px}figure{min-width:0}h2{font-size:16px;line-height:1.35}figure small{font-size:12px}button.phone{display:block;width:100%;background:#f0f2f5;padding:0;border:0;border-radius:20px;overflow:hidden;margin:10px 0 13px;box-shadow:0 0 0 1px #0e1f2c24,0 5px 16px #042d4910;cursor:zoom-in}button.phone:hover{box-shadow:0 0 0 2px #042d49}img{width:100%;height:auto;display:block}figure img{aspect-ratio:360/760}footer{padding:20px 0;border-top:1px solid #cbd5de}button.next{background:#042d49;color:#fff;border:0}dialog{width:min(900px,96vw);max-width:96vw;max-height:97dvh;border:none;border-radius:20px;padding:18px 22px;color:#0e1f2c;background:#ffffff}dialog::backdrop{background:#021e33ce}.compare{display:flex;justify-content:center;gap:20px;margin:10px 0;align-items:start}.compare a{display:block;max-width:min(360px,35vh);text-decoration:none;flex:1;text-align:center}.compare img{margin-top:6px;border-radius:15px;box-shadow:0 0 0 1px #0e1f2c22}.compare a:hover{text-decoration:underline}dialog p{text-align:center}dialog .bar{gap:6px}dialog h2{flex:1}dialog button{padding:8px 13px}
 @media(max-width:1030px){section{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}.tools{padding:18px 0}figure{max-width:380px;width:100%;justify-self:center}}
-@media(max-width:590px){section{grid-template-columns:1fr}header{padding:12px 0}header a+a{margin-left:10px}.compare{flex-direction:column;align-items:center}.compare a{max-width:100%;width:100%}dialog{padding:12px}dialog .bar{position:sticky;top:-12px;padding:8px 0;background:#f8f6f1}.tools{gap:16px}select{max-width:45vw}nav{gap:16px}nav button{font-size:15px}.controls{gap:6px}header a{font-size:13px}}
-nav{flex-wrap:wrap;gap:0 19px}
+@media(max-width:590px){section{grid-template-columns:1fr}header{padding:12px 0}header a+a{margin-left:10px}.compare{flex-direction:column;align-items:center}.compare a{max-width:100%;width:100%}dialog{padding:12px}dialog .bar{position:sticky;top:-12px;padding:8px 0;background:#ffffff}.tools{gap:16px}select{max-width:45vw}nav{gap:16px}nav button{font-size:15px}.controls{gap:6px}header a{font-size:13px}}
+nav{flex-wrap:wrap;gap:0 19px}nav button{background:white;color:#2a3b49}
+header a{color:#2a62a6;text-underline-offset:3px}
+button.phone{box-shadow:0 0 0 1px #cbd5de,0 5px 14px #042d4914}
+button:focus-visible,select:focus-visible,a:focus-visible{outline-color:#2a62a6}
+@media(max-width:590px){header{gap:8px}header div:last-child{display:flex;flex-wrap:wrap;gap:8px 14px}header div:last-child a+a{margin:0}nav{scrollbar-width:thin}}
 section.parcel{grid-template-columns:repeat(3,minmax(0,1fr));max-width:1190px;margin-inline:auto}
-section .additional{grid-column:1/-1;border-top:1px solid #d8d7d1;padding-top:24px;font:600 22px Fraunces,Georgia,serif}
+section .additional{grid-column:1/-1;border-top:1px solid #cbd5de;padding-top:24px;font:600 22px Fraunces,Georgia,serif}
 @media(max-width:1030px){nav{flex-wrap:nowrap}section.parcel{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:590px){section.parcel{grid-template-columns:1fr}}
 </style>
 <main>
-<header><div class="logo">Wassla<b>.</b></div><div><a href="AUDIT.md">Screen audit</a><a href="PLAN.md">Implementation plan</a></div></header>
+<header><div class="logo">Wassla<b>.</b></div><div><a href="Wassla-revue-mobile-FR.pdf">French PDF</a><a href="AUDIT.md">Screen audit</a><a href="PLAN.md">Implementation plan</a></div></header>
 <div class="tools">
-<div><h1>Mobile design review</h1><p>66 Flutter previews · Select a screen to enlarge it. Use the arrows to move between views.</p></div>
+<div><h1>Mobile design review</h1><p>66 Flutter previews · Open a screen to compare it with the current app where available.</p></div>
 <div class="controls">
 <select aria-label="Screen language" id="language"><option value="en">English</option><option value="fr">Français</option><option value="ar">العربية</option></select>
 <select aria-label="Screen theme" id="theme"><option value="auto">As designed</option><option value="light">Light</option><option value="dark">Dark</option></select>
 </div></div>
 <nav aria-label="Screen groups"></nav>
 <section aria-label="Flutter previews"></section>
-<footer><span>Static previews with sample data · codex/wassla-next · 94e2fad9</span><button class="next"></button></footer>
+<footer><span>Static previews with sample data · codex/wassla-next · Style A</span><button class="next"></button></footer>
 </main>
 <dialog aria-labelledby="screen-title">
 <div class="bar"><h2 id="screen-title"></h2><button id="prev" aria-label="Previous design">←</button><button id="next" aria-label="Next design">→</button><button id="close">Close</button></div>
@@ -34,6 +38,39 @@ section .additional{grid-column:1/-1;border-top:1px solid #d8d7d1;padding-top:24
 </dialog>
 <script>
 const groups=[
+ [
+  "Style A",
+  [
+   [
+    "home",
+    "Home",
+    "Yellow for sending and navy for traveling. Blue outlines identify additional actions.",
+    "home-member",
+    "light"
+   ],
+   [
+    "active",
+    "Journey",
+    "Local times and the delay action stay together. Both pickups have the same priority.",
+    "trip-dashboard",
+    "light"
+   ],
+   [
+    "parcels",
+    "My parcels",
+    "Each ticket has a continuous edge, a category icon, progress and the next available action.",
+    "parcels",
+    "light"
+   ],
+   [
+    "profile",
+    "Profile",
+    "The identity card is separate from personal settings and money actions.",
+    "profile",
+    "light"
+   ]
+  ]
+ ],
  [
   "Send a parcel",
   [
@@ -506,10 +543,10 @@ function path([id,name,caption,old,preferred]){
 function show(){
  get('nav').innerHTML=groups.map(([name],i)=>'<button aria-pressed="'+(i===group)+'">'+name+'</button>').join('');
  get('nav').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{openGroup(i);get('nav').children[i].focus()});
- get('section').classList.toggle('parcel',group===0);
+ get('section').classList.toggle('parcel',group===1);
  get('section').innerHTML=groups[group][1].map((entry,i)=>{
  const [id,title,note,old]=entry;
- const extra=group===0&&i===3?'When to ask for size':group===0&&i===6?'Route shortcuts, category selection and more':group===1&&i===4?'Connecting trips and optional meetup times':'';
+ const extra=group===1&&i===3?'When to ask for size':group===1&&i===6?'Route shortcuts, category selection and more':group===2&&i===4?'Connecting trips and optional meetup times':'';
  return (extra?'<h2 class="additional">'+extra+'</h2>':'')+'<figure><div class="bar"><h2>'+title+'</h2><small>'+(old?'Compare ↗':'Enlarge ↗')+'</small></div><button class="phone" aria-label="Open '+title+'"><img src="'+path(entry)+'" alt="'+title+' proposal"></button><p>'+note+'</p></figure>';
  }).join('');
  get('section').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>zoom(i));
@@ -534,7 +571,7 @@ get('.next').onclick=()=>openGroup((group+1)%groups.length);
 lang.onchange=theme.onchange=show;
 document.addEventListener('keydown',e=>{if(dialog.open&&['ArrowLeft','ArrowRight'].includes(e.key))zoom(focusIndex+(e.key==='ArrowLeft'?-1:1))});
 dialog.onclick=e=>{if(e.target===dialog&&e.clientX<dialog.getBoundingClientRect().left)dialog.close()};
-openGroup(({journey:1,boost:2,times:3,problem:4,push:5})[location.hash.slice(1)]||0);
-window.addEventListener('hashchange',()=>{if(dialog.open)dialog.close();openGroup(({journey:1,boost:2,times:3,problem:4,push:5})[location.hash.slice(1)]||0)});
+openGroup(({parcel:1,journey:2,boost:3,times:4,problem:5,push:6})[location.hash.slice(1)]||0);
+window.addEventListener('hashchange',()=>{if(dialog.open)dialog.close();openGroup(({parcel:1,journey:2,boost:3,times:4,problem:5,push:6})[location.hash.slice(1)]||0)});
 </script>
 </html>

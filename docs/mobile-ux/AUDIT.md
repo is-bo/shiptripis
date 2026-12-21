@@ -2,7 +2,7 @@
 
 [Open the design gallery](index.html) · [Implementation plan](PLAN.md) · [Four priority screens](overview.png) · [Previous revisions](revisions.png) · [Journey and Messages](journey-messages.png)
 
-**Recommendation** — Start with My parcels, Journey, Find parcels and Profile. They show the three patterns that will carry most of the redesign. List items should let people compare like facts. A delivery should make its next step obvious. Account pages should show outstanding work before settings.
+**Style A applies to all 59 routes.** Start with the [shared theme and components](PLAN.md#style-a-across-all-59-routes), then My parcels, Journey, Find parcels and Profile. They show the three patterns that will carry most of the redesign. List items should let people compare like facts. A delivery should make its next step obvious. Account pages should show outstanding work before settings.
 
 ![Proposed My parcels, Journey, Find parcels and Profile](overview.png)
 
@@ -14,7 +14,7 @@
 
 Reviewed all 59 GoRoute declarations in [the mobile router](../../mobile/lib/app/router.dart) at `codex/wassla-next` commit `94e2fad9`, plus the shell, shared components, forms and task sheets. The table counts distinct route registrations including shared screen classes. Fallback pages and sheets sit outside that count. This covers the consumer Flutter app, including guest flows. The web site and staff console are separate products.
 
-I inspected source, state branches, localization and tests. I also generated 18 current examples for comparison using the branch's Flutter widgets and synthetic fixtures. The [gallery](index.html) shows 66 design states, including four earlier form examples. Each is a first viewport in English, French and Arabic, light and dark, at 360 × 760 logical pixels. The images are Flutter widget renders with actual fonts, theme, navigation and token values. They illustrate layout and copy. They do not drive a real account. Current captures can use different data, bare screens without the tab shell, or a different theme. These are design observations, not user-study results or timings.
+I inspected source, state branches, localization and tests. I also generated 18 current examples for comparison using the branch's Flutter widgets and synthetic fixtures. The [gallery](index.html) shows 66 design states, including four earlier form examples. Each is a first viewport in English, French and Arabic, light and dark, at 360 × 760 logical pixels. The images are Flutter widget renders using the app fonts, navigation and proposed Style A theme tokens. They illustrate layout and copy. They do not drive a real account. Current captures can use different data, bare screens without the tab shell, or a different theme. These are design observations, not user-study results or timings.
 
 | Evidence on this branch | Design decision | What should be immediately obvious |
 |---|---|---|
@@ -28,7 +28,9 @@ I inspected source, state branches, localization and tests. I also generated 18 
 
 ## Screen decisions
 
-**Reshape** means change the information order or layout. **Refine** means a focused change within the existing structure. **Keep** means preserve the layout and include it in regression testing. The proposed delivery order is in [the plan](PLAN.md). These are recommendations, not a commitment to rebuild every route.
+The [French review PDF](Wassla-revue-mobile-FR.pdf) shows every route in Style A. The original comparison captures remain unchanged.
+
+**Reshape** means change the information order or layout. **Refine** means a focused change within the existing structure. **Keep** means preserve the layout, apply the shared Style A theme and include it in regression testing. The proposed delivery order is in [the plan](PLAN.md). These are recommendations, not a commitment to rebuild every route.
 
 ### Entry and account access
 
