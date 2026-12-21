@@ -10,10 +10,10 @@ These are full-page browser captures with synthetic records. The previous views 
 
 | Page | Desktop | Mobile |
 | --- | --- | --- |
-| overview | [1440 px](screenshots/admin-shell/overview-1440.png) | [390 px](screenshots/admin-shell/overview-390.png) |
-| parcels | [1440 px](screenshots/admin-shell/parcels-1440.png) | [390 px](screenshots/admin-shell/parcels-390.png) |
-| before overview | [1440 px](screenshots/admin-shell/before-overview-1440.png) | [390 px](screenshots/admin-shell/before-overview-390.png) |
-| before parcels | [1440 px](screenshots/admin-shell/before-parcels-1440.png) | [390 px](screenshots/admin-shell/before-parcels-390.png) |
+| overview | [1440 px](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/screenshots/admin-shell/overview-1440.png) | [390 px](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/screenshots/admin-shell/overview-390.png) |
+| parcels | [1440 px](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/screenshots/admin-shell/parcels-1440.png) | [390 px](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/screenshots/admin-shell/parcels-390.png) |
+| before overview | [1440 px](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/screenshots/admin-shell/before-overview-1440.png) | [390 px](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/screenshots/admin-shell/before-overview-390.png) |
+| before parcels | [1440 px](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/screenshots/admin-shell/before-parcels-1440.png) | [390 px](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/screenshots/admin-shell/before-parcels-390.png) |
 
 ## Checks and remaining work
 

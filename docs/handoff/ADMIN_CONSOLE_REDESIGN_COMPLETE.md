@@ -40,8 +40,8 @@ Earlier examples show the design at that phase. Use the final gallery for curren
 
 ## Mobile and accessibility evidence
 
-See the [390 px settings](../screenshots/admin-quality/view-settings-390.png),
-[390 px audit](../screenshots/admin-quality/view-audit-390.png) and
+See the [390 px settings](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/screenshots/admin-quality/view-settings-390.png),
+[390 px audit](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/screenshots/admin-quality/view-audit-390.png) and
 [verification comparisons](../PHASE_ADMIN_CONSOLE_8_QUALITY.md#verification-near-the-sidebar-change).
 The browser pass covered seven widths from 360 to 1440 px, including 1024 and 1025 px.
 Keyboard checks included navigation, search, wide tables and 14 settings switches in both positions.
@@ -55,14 +55,15 @@ No server inspection, activation, release, app build, real mail or real payment 
 
 1. Check migration history and geography data. The earlier changes since #225 include
    `admin_panel` 0013–0014, `parcels` 0019–0024, `trips` 0018 and `finance` 0048.
-   Release Django, the finance worker and the Go stream worker before clients. Verify private
-   proxy restrictions, static assets, worker health and transactional mail.
+   Release Django, the finance worker, the Go stream worker and the new app together. Verify
+   private proxy restrictions, static assets, worker health and transactional mail.
 2. Verify provider mode, Stripe and Connect webhooks, the payout keyring, restricted storage
    access and key rotation, mailbox monitoring, backups and restore, database roles, signing,
    timers and monitoring. Complete store, consent, privacy and legal checks.
 3. Verify phone navigation, push, file selection and sign-in on actual devices, including iOS
    sign-in configuration. For a separately approved Android build, check Play Console and use
    the next unused version code, at least 7.
-4. Simulate Boost checkout, approval, rejection and full refund with compatible clients.
-   Keep proof and approval activation off until those clients are ready and Ismail explicitly
-   approves activation. Keep Chargily DZD off at launch.
+4. Simulate Boost checkout, approval, rejection and full refund with the new app. Once the app
+   and server are live, staff turn on Medicine approval as the
+   [release order](FINAL_PRE_REDESIGN_2026-12-20.md#release-order) describes. Keep Chargily DZD
+   off at launch.

@@ -7,9 +7,9 @@ The [public member reset](../PHASE_MEMBER_PASSWORD_RESET.md) continues to exclud
 
 | Screen | 390 px | 1440 px |
 | --- | --- | --- |
-| Request a code | [Phone](../screenshots/staff-recovery/request-390.png) | [Desktop](../screenshots/staff-recovery/request-1440.png) |
-| Check email | [Phone](../screenshots/staff-recovery/sent-390.png) | [Desktop](../screenshots/staff-recovery/sent-1440.png) |
-| Choose a password | [Phone](../screenshots/staff-recovery/confirm-390.png) | [Desktop](../screenshots/staff-recovery/confirm-1440.png) |
+| Request a code | [Phone](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/screenshots/staff-recovery/request-390.png) | [Desktop](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/screenshots/staff-recovery/request-1440.png) |
+| Check email | [Phone](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/screenshots/staff-recovery/sent-390.png) | [Desktop](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/screenshots/staff-recovery/sent-1440.png) |
+| Choose a password | [Phone](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/screenshots/staff-recovery/confirm-390.png) | [Desktop](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/screenshots/staff-recovery/confirm-1440.png) |
 
 For valid email input the request always leads to the same notice. Only one unambiguous,
 active, unbanned staff account can receive a code. The newest eight-digit code works once

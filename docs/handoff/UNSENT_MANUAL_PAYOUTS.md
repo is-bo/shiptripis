@@ -5,8 +5,8 @@ applies to a transfer recorded as Processing, Sent or Paid only when the bank ne
 sent the money. First stop any instruction that could still execute. Verify the bank
 record before attesting that no money left Wassla. The console cannot recall a transfer.
 
-See the correction form with synthetic data at [390 px](../screenshots/manual-unsent/correction-390.png)
-and [1440 px](../screenshots/manual-unsent/correction-1440.png).
+See the correction form with synthetic data at [390 px](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/screenshots/manual-unsent/correction-390.png)
+and [1440 px](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/screenshots/manual-unsent/correction-1440.png).
 
 - A prepared claim still uses **Release the claim**. A committed instruction needs
   Finance or Super Admin, a fresh two-step verification, explicit confirmation and a

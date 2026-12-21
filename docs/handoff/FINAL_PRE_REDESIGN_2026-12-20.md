@@ -35,17 +35,27 @@ a real device check.
 
 ## Release order
 
-1. Release Django, the finance worker and the Go stream worker before the app. Check migration
-   history and apply pending migrations in dependency order. Since #225 the repository adds
-   `admin_panel` 0013–0014, `parcels` 0019–0024, `trips` 0018 and `finance` 0048. Verify the
-   private proxy, transactional mail and worker readiness.
-2. Verify the next unused Android version code in Play Console. [The app](../../mobile/pubspec.yaml)
-   is `1.0.5+6`, so use 7 or higher. Check the iOS Google prefix, Apple capability and matching
-   token audiences before enabling [social sign-in](../WASSLA_SETUP_FOR_ISMAIL.md).
+**The new app and the new server go out together.** The new server does not accept parcel
+pricing or posting from app 1.0.5 (build 6). That build has no real users and is not supported.
+
+1. Prepare Django, the finance worker and the Go stream worker. Check migration history and
+   apply pending migrations in dependency order. Since #225 the repository adds `admin_panel`
+   0013–0014, `parcels` 0019–0024, `trips` 0018 and `finance` 0048. Verify the private proxy,
+   transactional mail and worker readiness.
+2. Prepare the new app. Verify the next unused Android version code in Play Console.
+   [The app](../../mobile/pubspec.yaml) is `1.0.5+6`, so use 7 or higher. Check the iOS Google
+   prefix, Apple capability and matching token audiences before enabling
+   [social sign-in](../WASSLA_SETUP_FOR_ISMAIL.md).
    [R3A](../PHASE_R3A_SMALL_APP_FIXES.md) removed the need for map tiles.
-3. Simulate Boost checkout, paid parcel approval and rejection with a full refund. Keep proof
-   and approval requirements off until compatible clients support uploads and Ismail approves
-   activation. Keep Chargily DZD off at launch.
+3. Release the server and the new app together.
+4. Once both are live, staff turn on approval for the Medicine category in the staff console.
+   Open **Business settings**, then **Parcel catalogue**, and choose **Edit** on **Medicine**.
+   Under **Approval before publishing**, switch **Requires staff approval** on, write the
+   **Reason** and save with a two-step code. This is an existing setting that staff change at
+   launch. Nothing is hard-coded. Any other category rule, proof included, stays off until
+   Ismail approves it.
+5. Simulate Boost checkout, paid parcel approval and rejection with a full refund. Keep
+   Chargily DZD off at launch.
 
 ## Later verification only
 
