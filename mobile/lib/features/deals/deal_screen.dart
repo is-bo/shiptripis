@@ -52,6 +52,7 @@ import '../common/formatters.dart';
 import '../common/next_step.dart';
 import '../common/parcel_context.dart';
 import '../common/status_copy.dart';
+import '../requests/product_lines.dart';
 import '../requests/request_labels.dart';
 import 'tracking_card.dart';
 
@@ -1063,8 +1064,10 @@ class _ParcelDetailsSection extends StatelessWidget {
     final parcel = deal.parcel;
     final category = parcel?.category ?? ItemCategory.unknown;
     final weight = parcel?.weightKg;
+    final products = parcel?.products ?? const [];
     return AppInsetGroup(
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           DetailRow(
             label: l.requestCategory,
@@ -1075,6 +1078,10 @@ class _ParcelDetailsSection extends StatelessWidget {
               label: l.requestWeight,
               value: Text(formatWeight(context, weight)),
             ),
+          if (products.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.md),
+            ProductLines(products: products),
+          ],
         ],
       ),
     );

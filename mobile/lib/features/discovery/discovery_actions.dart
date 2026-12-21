@@ -42,6 +42,7 @@ import '../common/partial_match.dart';
 import '../common/traveler_candidate_card.dart' show travelerInitial;
 import '../common/trip_details.dart';
 import '../journeys/journey_labels.dart';
+import '../requests/product_lines.dart';
 import '../requests/request_labels.dart';
 import 'discovery_widgets.dart';
 
@@ -833,8 +834,41 @@ class _RequestPreviewSheetState extends ConsumerState<_RequestPreviewSheet> {
                 onRetry: () => ref.invalidate(myJourneysProvider),
               ),
             ),
+          // Last, so a long description never pushes the carry answer away.
+          if (!guest) _PreviewProducts(requestId: card.requestId),
         ],
       ),
+    );
+  }
+}
+
+/// The parcel's product lines, read from its details. Built for a signed-in
+/// viewer only: a guest's sheet never asks for them.
+class _PreviewProducts extends ConsumerWidget {
+  const _PreviewProducts({required this.requestId});
+
+  final int requestId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    const gap = EdgeInsets.only(top: AppSpace.md);
+    return AsyncView<DeliveryRequest>(
+      value: ref.watch(requestDetailProvider(requestId)),
+      loading: () =>
+          const Padding(padding: gap, child: SkeletonLines(count: 2)),
+      error: (error) => Padding(
+        padding: gap,
+        child: InlineFailure(
+          error: error,
+          onRetry: () => ref.invalidate(requestDetailProvider(requestId)),
+        ),
+      ),
+      data: (request) => request.products.isEmpty
+          ? const SizedBox.shrink()
+          : Padding(
+              padding: gap,
+              child: ProductLines(products: request.products),
+            ),
     );
   }
 }

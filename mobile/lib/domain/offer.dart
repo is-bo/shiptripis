@@ -19,6 +19,7 @@ import 'discovery.dart';
 import 'json.dart';
 import 'location.dart';
 import 'money_perspective.dart';
+import 'parcel_catalogue.dart';
 import 'person_photo.dart';
 
 enum OfferStatus {
@@ -268,37 +269,6 @@ enum MatchStatus {
       this == completed || this == cancelled || this == expired;
 }
 
-/// One product line on a match's parcel summary.
-///
-/// A proposal exposes only these four allowlisted fields to the two parties.
-/// Declared value and stored labels are never sent here; the screen resolves
-/// names from the current catalogue.
-class MatchParcelProduct {
-  const MatchParcelProduct({
-    required this.category,
-    this.subcategory,
-    required this.quantity,
-    this.totalWeightKg,
-  });
-
-  factory MatchParcelProduct.fromJson(Map<String, dynamic> json) {
-    final subcategory = readString(json['subcategory'])?.trim();
-    return MatchParcelProduct(
-      category: readText(json['category']).trim(),
-      subcategory: subcategory == null || subcategory.isEmpty
-          ? null
-          : subcategory,
-      quantity: readInt(json['quantity']) ?? 0,
-      totalWeightKg: readDouble(json['total_weight_kg']),
-    );
-  }
-
-  final String category;
-  final String? subcategory;
-  final int quantity;
-  final double? totalWeightKg;
-}
-
 /// The parcel summary embedded in a Match. Deliberately thin — the full
 /// request is a separate fetch.
 class MatchParcel {
@@ -344,7 +314,7 @@ class MatchParcel {
       destination: AppLocation.maybe(json['destination']),
       products: readObjectList(
         json['products'],
-      ).map(MatchParcelProduct.fromJson).toList(growable: false),
+      ).map(ParcelProduct.fromJson).toList(growable: false),
     );
   }
 
@@ -366,9 +336,9 @@ class MatchParcel {
   final AppLocation? origin;
   final AppLocation? destination;
 
-  /// The declared product lines, projected by the server to four allowlisted
-  /// fields per line. Empty on a payload that carries none.
-  final List<MatchParcelProduct> products;
+  /// The declared product lines, without their value. Empty on a payload that
+  /// carries none.
+  final List<ParcelProduct> products;
 }
 
 class Match {

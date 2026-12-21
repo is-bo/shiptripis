@@ -21,7 +21,6 @@ import '../../core/api/api_exception.dart';
 import '../../core/api/error_codes.dart';
 import '../../core/format/locale_formats.dart';
 import '../../core/live/live_updates.dart';
-import '../../core/money/money.dart';
 import '../../core/session/session.dart';
 import '../../core/time/place_clock.dart';
 import '../../data/repositories.dart';
@@ -38,7 +37,6 @@ import '../../design/tokens.dart';
 import '../../domain/delivery_request.dart';
 import '../../domain/location.dart';
 import '../../domain/offer.dart';
-import '../../domain/parcel_catalogue.dart';
 import '../../domain/payment.dart';
 import '../../domain/pricing.dart';
 import '../../l10n/app_localizations.dart';
@@ -47,6 +45,7 @@ import '../common/next_step.dart';
 import '../common/parcel_context.dart';
 import '../common/status_copy.dart';
 import '../offers/offer_deadline.dart';
+import 'product_lines.dart';
 import 'request_dates_sheet.dart';
 import 'request_labels.dart';
 
@@ -541,66 +540,6 @@ class _PostingPaymentButton extends ConsumerWidget {
   }
 }
 
-/// One declared product line from the sender's payload: stored labels,
-/// quantity, total weight and total value. Envelope lines carry no quantity or
-/// weight.
-class _ProductLine extends StatelessWidget {
-  const _ProductLine({required this.product});
-
-  final ParcelProduct product;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final locale = Localizations.localeOf(context);
-    final text = Theme.of(context).textTheme;
-    final name = productSnapshotLabel(locale, product);
-    final description = product.description?.trim() ?? '';
-    final value = product.totalValueEurCents > 0
-        ? Money.eurCents(product.totalValueEurCents)
-        : null;
-
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpace.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (name.isNotEmpty)
-            Text(
-              name,
-              style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-            ),
-          if (!product.isEnvelope && description.isNotEmpty) ...[
-            const SizedBox(height: AppSpace.xs),
-            Text(
-              description,
-              style: text.bodyMedium?.copyWith(
-                color: context.colors.textSecondary,
-              ),
-            ),
-          ],
-          if (!product.isEnvelope) ...[
-            DetailRow(
-              label: l.parcelQuantity,
-              value: Text('${product.quantity}'),
-            ),
-            if (product.totalWeightKg != null)
-              DetailRow(
-                label: l.parcelLineWeight,
-                value: Text(formatWeight(context, product.totalWeightKg)),
-              ),
-            if (value != null)
-              DetailRow(
-                label: l.parcelLineValue,
-                value: MoneyText(value, semanticPrefix: l.parcelLineValue),
-              ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 class _ParcelDetails extends StatelessWidget {
   const _ParcelDetails({
     required this.request,
@@ -652,19 +591,7 @@ class _ParcelDetails extends StatelessWidget {
           const SizedBox(height: AppSpace.md),
         ],
         if (request.products.isNotEmpty) ...[
-          AppInsetGroup(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l.parcelProducts,
-                  style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                for (final product in request.products)
-                  _ProductLine(product: product),
-              ],
-            ),
-          ),
+          AppInsetGroup(child: ProductLines(products: request.products)),
           const SizedBox(height: AppSpace.md),
         ],
         AppInsetGroup(

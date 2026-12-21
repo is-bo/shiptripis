@@ -242,8 +242,8 @@ class DeliveryRequest {
   /// The raw summary category key the server sent, paired with [category].
   final String categoryKey;
 
-  /// The declared product lines. Present on the sender's payload only; empty
-  /// when the server omits them for another viewer.
+  /// The declared product lines, sent to a signed-in viewer. Only the sender's
+  /// copy carries their value.
   final List<ParcelProduct> products;
 
   final bool requiresApproval;

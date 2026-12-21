@@ -20,6 +20,7 @@ import 'dispute.dart';
 import 'handover.dart';
 import 'json.dart';
 import 'money_perspective.dart';
+import 'parcel_catalogue.dart';
 import 'payment.dart';
 import 'payout.dart';
 import 'person_photo.dart';
@@ -659,12 +660,14 @@ class DealCounterparty {
   final String? publicProfileId;
 }
 
-/// The parcel a Deal list card names: title, category and weight.
+/// The parcel a Deal names: title, category and weight, plus its product lines
+/// on the Deal detail.
 class DealParcelMini {
   const DealParcelMini({
     required this.title,
     required this.category,
     this.weightKg,
+    this.products = const [],
   });
 
   static DealParcelMini? maybe(Object? raw) {
@@ -678,12 +681,16 @@ class DealParcelMini {
         fallback: ItemCategory.unknown,
       ),
       weightKg: readDouble(json['weight_kg']),
+      products: readObjectList(
+        json['products'],
+      ).map(ParcelProduct.fromJson).toList(growable: false),
     );
   }
 
   final String title;
   final ItemCategory category;
   final double? weightKg;
+  final List<ParcelProduct> products;
 }
 
 class Deal {

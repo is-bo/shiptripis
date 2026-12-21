@@ -1325,6 +1325,49 @@ void main() {
       await _shutdown(tester);
     });
 
+    testWidgets('a parcel\'s description appears once the guest signs in', (
+      tester,
+    ) async {
+      final server = _Server(journeys: [3]);
+      server.backend.on(
+        'GET',
+        '/api/parcels/31',
+        const FakeResponse(200, {
+          'id': 31,
+          'sender_id': 7,
+          'status': 'open',
+          'products': [
+            {
+              'category': 'documents',
+              'category_labels': {'en': 'Documents'},
+              'description': 'Signed school records',
+              'quantity': 1,
+              'total_weight_kg': '0.50',
+            },
+          ],
+        }),
+      );
+      await _boot(tester, server);
+
+      await tester.ensureVisible(find.text('Passport photos').first);
+      await _settle(tester, 3);
+      await tester.tap(find.text('Passport photos').first);
+      await _settle(tester);
+      expect(find.text('Signed school records'), findsNothing);
+      expect(find.text(_en.parcelProducts), findsNothing);
+      expect(find.byType(SkeletonLines), findsNothing);
+      expect(server.backend.to('GET', '/api/parcels/31'), isEmpty);
+      _expectOnlyPublicReads(server);
+
+      await tester.tap(_button(_en.requestCarryAction));
+      await _settle(tester);
+      await _signInFromGate(tester);
+
+      expect(find.text('Signed school records'), findsOneWidget);
+
+      await _shutdown(tester);
+    });
+
     testWidgets('"I can carry this" says why when the trips read fails', (
       tester,
     ) async {
