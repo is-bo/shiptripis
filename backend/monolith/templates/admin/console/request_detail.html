@@ -27,7 +27,7 @@
       <p><strong>Reason (internal):</strong> {{ visibility.reason }}</p>
     {% else %}
       <h2>Not hidden by staff</h2>
-      <p>Hiding removes this parcel from discovery and stops new offers, interest and matches until staff show it again. Its status and payments stay unchanged. Funded deliveries are unaffected.</p>
+      <p>Hiding removes this parcel from discovery and stops new requests to carry, interest and matches until staff show it again. Its status and payments stay unchanged. Funded deliveries are unaffected.</p>
     {% endif %}
     {% if visibility.action %}
     <div class="st-split-actions"><a class="button{% if visibility.action.name == 'hide' %} st-button-danger{% endif %}" href="{{ visibility.action_url }}">{{ visibility.action.label }}</a></div>

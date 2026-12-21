@@ -1,6 +1,7 @@
 """Console search respects the current staff capabilities and payment environment."""
 
 import pytest
+from django.contrib.auth.models import Group, Permission
 from django.test import Client, override_settings
 from django.urls import reverse
 
@@ -9,6 +10,7 @@ from apps.admin_panel.permissions import AdminRole, ROLE_PERMISSIONS, assign_adm
 from apps.admin_panel.tests.two_step_helpers import staff_login
 from apps.core.tests.business_settings_seed import seed_business_settings
 from apps.finance.models import PaymentAttempt
+from apps.finance.tests.test_phase8fh4_manual import configured_h4  # noqa: F401
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("simulated_stripe")]
 
@@ -101,4 +103,51 @@ def test_empty_private_and_foreign_mode_searches(world):
     response = client.get(url, {"q": f"Trip {world.journey.pk}"})
     assert response.context["groups"][0]["results"][0]["url"] == reverse(
         "admin_console:journey-detail", args=[world.journey.pk]
+    )
+
+
+@pytest.mark.usefixtures("configured_h4")
+@override_settings(STORAGES={
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+})
+def test_versioned_manual_payout_search_requires_detail_access():
+    from apps.finance.tests.test_phase8fh4_manual import build_manual
+
+    with override_settings(PAYOUT_PROFILES_ENABLED=True):
+        _, payout, _ = build_manual(prefix="search-manual")
+    limited = make_staff("search-limited@example.test", None)
+    group = Group.objects.create(name="limited-payout-search")
+    group.permissions.add(Permission.objects.get(
+        content_type__app_label="admin_panel", codename="view_payouts"
+    ))
+    limited.groups.add(group)
+    finance = make_staff("search-full-finance@example.test", AdminRole.FINANCE)
+    url = reverse("admin_console:search")
+    detail = reverse("admin_console:payout-detail", args=[payout.pk])
+    query = {"q": f"Payout {payout.pk}"}
+    client = Client()
+    staff_login(client, limited)
+    with override_settings(PAYOUT_PROFILES_ENABLED=True):
+        response = client.get(url, query)
+        assert not response.context["groups"]
+        assert client.get(detail).status_code == 403
+        staff_login(client, finance)
+        assert client.get(url, query).context["groups"][0]["results"][0]["url"] == detail
+    with override_settings(PAYOUT_PROFILES_ENABLED=False):
+        assert not client.get(url, query).context["groups"]
+
+
+def test_limited_payout_search_keeps_legacy_results(world):
+    limited = make_staff("search-legacy@example.test", None)
+    group = Group.objects.create(name="legacy-payout-search")
+    group.permissions.add(Permission.objects.get(
+        content_type__app_label="admin_panel", codename="view_payouts"
+    ))
+    limited.groups.add(group)
+    client = Client()
+    staff_login(client, limited)
+    response = client.get(reverse("admin_console:search"), {"q": f"Payout {world.payout.pk}"})
+    assert response.context["groups"][0]["results"][0]["url"] == reverse(
+        "admin_console:payout-detail", args=[world.payout.pk]
     )

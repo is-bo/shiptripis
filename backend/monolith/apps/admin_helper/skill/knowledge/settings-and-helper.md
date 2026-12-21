@@ -23,7 +23,7 @@ Important for the assistant: the helper has NO endpoint that reads business sett
 - The staff API refuses any setting name containing secret, password, token, private_key or webhook ("Provider credentials and secrets are environment-only."). The console forms only write fixed names.
 - Activation also refuses pricing distance bands finer than the public distance privacy ladder (100, 300, 750, 1500, 3000, 5000 km maxima, then open). Finer bands would leak location.
 - Audit: one audit entry "settings.version_created" with who, reason, before and after values.
-- Pricing changes apply to requests posted from then on. Prices already frozen on a posting payment, and funded deals' handover, protection, cancellation and review terms, keep their values. Retention changes also apply to existing data at the next cleanup.
+- Pricing changes apply to requests posted from then on. Prices already frozen on a posting payment, and funded deliveries' handover, protection, cancellation and review terms, keep their values. Retention changes also apply to existing data at the next cleanup.
 - A staff API also exists: list the last 50 versions (`view_settings`) and create a version (`manage_settings`). Create takes a full policy object, a commission in basis points, a pricing version label, "activate" and a reason (max 500). Sent without "activate", the version is saved as a draft, and no route activates a draft later.
 - A missing or unreadable active version makes money and lifecycle actions refuse (fail closed, a 503-style "settings unavailable" answer).
 <!-- src: core/models.py, core/business_settings.py, admin_panel/console_views.py (_save_settings_revision), admin_panel/ops_serializers.py, admin_panel/views.py -->
@@ -35,8 +35,10 @@ Important for the assistant: the helper has NO endpoint that reads business sett
 | Chargily exchange rate | 100 to 500 DZD for 1 EUR. Use this form to confirm any change over 10%. |
 | Provider availability | Stripe on/off, Chargily on/off, Chargily new checkouts on/off |
 | Data retention | Days to keep delivery photos, chat, payment evidence and contact details |
-| Discovery, routes and proposals | The marketplace switches (below) |
+| Home discovery, routes and response deadlines | The marketplace switches (below) |
 | Admins' own AI assistants | The AI helper switch and its four numbers |
+| Manual euro payouts | Allow new manual EUR payout setups and funding |
+| Parcel categories | Open the parcel catalogue to manage category rules |
 | Boost commission | Wassla commission on boosts |
 The page also shows read-only "guardrails" (delivery-code buffer, payout protection window, payment grace, cancellation cutoff and compensation, rating window, dispute evidence limit, checkout and guest-link lifetimes). These are NOT editable on the console. They change only through a full new version via the staff API.
 Not on any console form either: matching limits, ranking weights, distance bands, urgency adjustments, reminders, route-change threshold, handover, disputes, ratings tags.
@@ -114,7 +116,7 @@ Rank only orders results after compatibility. A boost never bypasses compatibili
 | ratings.max_comment_length | Comment characters | 1,000 | 1 to 4,000 |
 | ratings.allowed_tags | Review tags | communication, punctual, careful_handling, clear_instructions, friendly, late, poor_communication, damaged | list |
 - The traveler never gets the delivery code. A dispute freezes payout. The protection window is read from payments.payout.protection_window_seconds (one source for 48 h).
-- A change here only touches deals funded after it.
+- Lifecycle guardrails shown here are read only. Changes apply to subsequently funded deliveries.
 <!-- src: core/phase4_policy.py, core/migrations/0006 -->
 
 ## Boost settings (section "boost")
@@ -124,7 +126,7 @@ Rank only orders results after compatibility. A boost never bypasses compatibili
 - The stored visibility packages and traveler share settings are inactive. Paid Boosts use the extra reward and commission rules above.
 <!-- src: core/phase4_policy.py, migrations 0009, 0010, console_forms.py -->
 
-## Marketplace switches ("Discovery, routes and proposals" form)
+## Home discovery, routes and response deadlines
 Section `marketplace`. Absent means the defaults below. Unknown names are refused. Everything ships ON except sea legs.
 | Switch or number | Meaning | Default | Limits |
 |---|---|---|---|
@@ -135,15 +137,15 @@ Section `marketplace`. Absent means the defaults below. Unknown names are refuse
 | trip_fit_max_travelers | Travelers told about one request, best ranked first | 30 | 1 to 100 |
 | trip_fit_daily_cap | "A parcel fits your trip" alerts per traveler per 24 h | 5 | 1 to 50 |
 | sea_legs_enabled | Allow sea legs | OFF | on/off |
-| offers.response_deadline_enabled | Proposals need an answer by a deadline | on | on/off |
+| offers.response_deadline_enabled | Requests to carry need an answer by a deadline | on | on/off |
 | offers.response_hours | Hours to answer | 6 | 1 to 168 |
 | offers.reminder_before_hours | Reminder to the answerer this long before the deadline; 0 means none | 1 | 0 to 167; must be below response_hours |
 Not on any console form (full version only):
 - reminders: enabled on; depart_after_minutes 30 (5 to 1,440); arrive_after_minutes 60 (5 to 1,440); repeat_after_minutes 180 (15 to 1,440); max_repeats 2 (0 to 5). They ask the traveler "did you depart/arrive?" only for legs that carry a funded parcel.
 - route_change.material_shift_minutes 360 (30 to 10,080): a changed arrival or pickup moved more than this needs the sender's consent.
 Effects:
-- Sea legs OFF: no sea leg can be created, published or matched; offers on a journey with one stop are refused. Funded deals are never touched. Owner must confirm legal and customs rules before ON. An unreadable setting counts as OFF.
-- Proposal deadline: deadline = time sent plus response_hours, or the pickup time if sooner. Unanswered, the proposal expires for both; nothing was reserved or charged. After the deadline it cannot be accepted, declined or withdrawn ("offer_expired"). Off: new proposals have no deadline; those that have one keep it.
+- Sea legs OFF: no sea leg can be created, published or matched; Trips with any sea leg cannot receive new requests to carry. Funded deliveries are never touched. Owner must confirm legal and customs rules before ON. An unreadable setting counts as OFF.
+- Request to carry deadline: time sent plus response_hours, or pickup time if sooner. An unanswered request expires for both parties. The sender has already paid the full posting payment. Check the Parcel status and available refund or extension options. After the deadline it cannot be accepted, declined or withdrawn ("offer_expired"). Off: new requests to carry have no deadline; existing deadlines remain.
 - Daily cap reached: "You have reached today's limit. Try again tomorrow."
 <!-- src: core/marketplace_policy.py, console_forms.py MarketplaceFeaturesForm, matching/offer_deadlines.py, discovery/interest.py, trips/progress.py -->
 
@@ -163,7 +165,7 @@ Section `admin_helper`, form "Admins' own AI assistants". Absent means defaults.
 
 ## What is the AI helper?
 - An admin pastes a key into their own AI assistant. The assistant then calls Wassla's helper API as that admin, with exactly that admin's rights at the moment of each call (rights are re-read every call, so a downgrade or ban applies at once).
-- A key opens only the helper API (seven routes: guide, briefing, queues, records, search, tasks, actions). It opens nothing else and a console session opens no helper route.
+- A key opens only the helper API (seven routes: guide, briefing, queues, records, search, tasks, actions). Console global search has no additional helper task or action. It opens nothing else and a console session opens no helper route.
 - Two key kinds:
   - Read key: starts with `wslr_`, lasts 8 hours by default. Reads only.
   - Change key: starts with `wslw_`, lasts 30 minutes by default. May do the 21 actions.
@@ -190,7 +192,7 @@ Each answer is limited to what the admin's role could open on the console.
 - queues/<code>: up to 25 rows at once, oldest first, with a cursor. Queue codes: id_checks, tickets, disputes, problems, reviews, payout_methods, payout_identity, payments, refunds, payouts, email, jobs, helper_changes, providers. Only some give rows (disputes, problems, reviews, payments, refunds, payouts, jobs). ID checks, tickets, payout methods and payout identity are a count and a link only because they need documents.
 - records/<type>/<id>: one record with timeline (last 30 entries), next step and console link. Types: person, request, journey, deal, dispute, payment, refund, payout, job, problem, review_report.
 - search?q=: one thing only: a tracking number, a payment or payout reference (UUID), or a person's id (digits). Returns typed links, never a name search. Records the admin may not open are left out.
-- tasks: the how-to steps for each console task (about 40) with example questions and matching helper actions.
+- tasks: the how-to steps for each existing helper task with example questions and matching helper actions.
 - actions (change key): list of the admin's prepared changes, filter by status.
 Examples of what a record shows: request (tracking number, status, from/to city names, weight, deadline, reward, boost); deal terms (traveler reward, Wassla fee, sender total in cents); money as EUR cents.
 <!-- src: admin_helper/views.py, resources.py, admin_panel/worklist.py, tasks.py -->
@@ -216,7 +218,7 @@ Prepared (19):
 6. `deal.record_no_show`: party sender or traveler (`record_no_show`). Traveler no-show: sender refunded in full and the delivery cancelled. Sender no-show: settles like a late cancellation (traveler compensated, Wassla fee kept, rest back) and the delivery is cancelled. Only for a funded delivery waiting for pickup.
 7. `user.ban` and 8. `user.unban`: (`manage_users`). Ban signs the person out; deliveries, payments, payouts untouched. Refused for your own account, for staff accounts, and when already in that state.
 9. `profile.hide` and 10. `profile.show`: public profile in discovery (`manage_users`). Show returns to the member's own choice.
-11. `journey.pause` and 12. `journey.resume`: (`manage_journeys`). Paused: out of discovery, no new offers; paid deliveries unaffected. Resume only if staff paused it.
+11. `journey.pause` and 12. `journey.resume`: (`manage_journeys`). Paused: out of discovery, no new Requests to carry; paid deliveries unaffected. Resume only if staff paused it.
 13. `sea_crossing.activate` and 14. `sea_crossing.deactivate`: (`manage_settings`).
 15. `job.retry` and 16. `job.resolve`: failed background jobs (`reconcile_finance` or `manage_lifecycle`; Finance decides money jobs, Finance or Ops the rest). Resolve takes resolution resolved, dismissed or superseded. Only a failure nobody has decided yet.
 17. `payout.retry`: retry a failed Stripe bank payout (`retry_payouts`). Only failed, nothing in flight, no Finance hold.

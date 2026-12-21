@@ -6,7 +6,7 @@ Related files: pricing.md, money.md (payments, refunds, payouts), deliveries.md 
 ## What is Wassla?
 
 - Wassla (older code and docs say "ShipTrip") is a peer-to-peer parcel delivery marketplace.
-- A sender posts a parcel (a "delivery request"). A traveler who is already making a trip (a flight, or a drive) offers to carry it. Wassla handles matching, the fixed price, payment, a handover code, a protection period and the traveler's payout.
+- A sender posts a Parcel. A traveler is already making a Trip (a flight or a drive). The sender sends a Request to carry and the traveler accepts or declines. An accepted arrangement is a Delivery. Wassla handles matching, the fixed price, payment, a handover code, a protection period and the traveler's payout.
 - The aim is fast, even same-day, delivery. "Same day" is a goal, not a rule: nothing in the app promises or enforces it. The sender sets a deadline and the app checks the traveler's arrival against it.
 - V1 is delivery only. The market is EU to Algeria (and within each side). Platform entity is in France.
 <!-- src: docs/SHIPTRIP_V1_SPEC.md header (hint only), backend/monolith/apps/trips/transport_rules.py -->
@@ -15,8 +15,8 @@ Related files: pricing.md, money.md (payments, refunds, payouts), deliveries.md 
 
 | Actor | Who | Notes |
 |---|---|---|
-| Sender | A user who posts a parcel and pays | Needs an account. Email verification exists, but the code does not require a verified email before posting or paying. |
-| Traveler | A user who posts a journey and carries parcels | Gets paid out. Can be asked for KYC (ID check) and flight proof. |
+| Sender | A user who posts a parcel and pays | Needs an account and a confirmed email before posting a request. |
+| Traveler | A user who posts a journey and carries parcels | Gets paid out. Must pass the Identity check before publishing a Trip and provide an approved ticket for each flight or ferry leg. |
 | Recipient | The person who receives the parcel | Needs NO account. Reached by email. Gives the delivery code to the traveler. |
 | Guest payer | Someone other than the sender who pays through a shared link | No account. The link works for 3 days (259,200 s, a Settings value). The page speaks the reader's language. |
 | Staff | Admins using the admin console | Five roles, below. |
@@ -181,7 +181,7 @@ Stripe disbursement (the bank leg of a Stripe payout): `planned`, `committed`, `
 - Go services: three small helpers (notifications, chat, KYC), plus an email worker. They listen to events Django publishes through Redis; if they are down, Django still works.
 - Flutter app: iOS and Android, three languages. Main tabs: Home, Deliveries, Chat, Profile. Notifications live in the header bell. Travelers see My Trips and Carrying inside Deliveries.
 - Landing site: static pages (home, terms, privacy, prohibited items, support) in en, fr, ar.
-- Admin console: Django pages (overview, AI helper, users, verification (KYC, flight proofs), trust > reviews, requests, journeys, deals, disputes, problem reports, payments, refunds, payouts, ledger, finance dashboard, payouts hub, manual DZD, exceptions, exports, staff, settings, system (jobs, email, geography), audit log, two-step login).
+- Admin console: Django pages organized into Overview, Operations, Support, Trust & safety, People, Finance and Administration. Staff see destinations and search results allowed by their role. See admin-console.md for tabs, return links and access boundaries.
 <!-- src: ARCHITECTURE.md, apps/trips/transport_rules.py, apps/matching/pricing.py, backend/services/HANDOVER.md, backend/monolith/config/urls.py, apps/admin_panel/console_urls.py, mobile/lib/features, CLAUDE.md -->
 
 ## Not covered here

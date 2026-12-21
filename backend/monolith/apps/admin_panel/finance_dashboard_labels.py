@@ -106,7 +106,7 @@ LIABILITY_LABELS = {
 }
 
 LIABILITY_HELP = {
-    "pre_delivery": "The Deal is funded and delivery has not been confirmed.",
+    "pre_delivery": "Funded and awaiting delivery confirmation.",
     "protection": "Delivered, with the stored protection deadline still running.",
     "awaiting_release": (
         "Nonzero payable with no authoritative release yet. Time passing on its "
@@ -231,7 +231,7 @@ COMPARISON_LABELS = {
 
 COMPARISON_HELP = {
     "traveler_state_to_ledger": (
-        "Each unpaid award compared with its own Deal's ledger balance, so two "
+        "Each unpaid award compared with its own delivery's ledger balance, so two "
         "opposite gaps cannot cancel each other out."
     ),
     "traveler_dashboard_to_ledger": (
@@ -315,9 +315,9 @@ INTEGRITY_STATES = {
 #: printed next to an amount.
 COUNT_NOUNS = {
     "gross_funded": ("funding entry", "funding entries"),
-    "deposits_collected": ("deposit entry", "deposit entries"),
+    "deposits_collected": ("posting payment entry", "posting payment entries"),
     "deposits_credited": ("credit entry", "credit entries"),
-    "deposits_held": ("deposit entry", "deposit entries"),
+    "deposits_held": ("posting payment entry", "posting payment entries"),
     "deposits_refunded": ("refund", "refunds"),
     "recognized_revenue": ("ledger entry", "ledger entries"),
     "pending_earnings": ("ledger entry", "ledger entries"),
@@ -386,11 +386,12 @@ LEDGER_ACCOUNTS = {
     "connect_funds": "Connected-account funds",
     "payout_in_transit": "Bank payout in transit",
     "sender_deposit": "Sender posting payments held",
-    "deal_funds": "Deal funds",
+    "deal_funds": "Delivery funds",
 }
 
 TRANSACTION_KINDS = {
     "customer_payment": "Customer payment",
+    "deal_funding": "Delivery funding",
     "refund": "Refund",
     "payout": "Payout",
     "deposit_credit": "Posting payment credit",
@@ -401,7 +402,7 @@ TRANSACTION_KINDS = {
 PURPOSES = {
     "posting_deposit": "Posting payment",
     "boost": "Boost",
-    "deal_balance": "Deal balance",
+    "deal_balance": "Delivery payment",
 }
 
 
@@ -410,3 +411,19 @@ def humanise(value) -> str:
 
     text = str(value if value is not None else "").replace("_", " ").strip()
     return text[:1].upper() + text[1:] if text else "—"
+
+
+
+def definition_text(text: str) -> str:
+    """Wording for displayed definitions, preserving technical references."""
+    for old, new in (
+        ("Deposits Collected", "Posting payments collected"),
+        ("Deposits ", "Posting payments "),
+        ("Deposit credit ledger posting time", "Posting payment credit ledger posting time"),
+        ("recognised with the Deal", "recognised with the delivery"),
+        ("posting-deposit orders", "posting payment orders"),
+        ("deposit credit and Boost", "posting payment credit and Boost"),
+        ("no invented deposit forfeiture state", "no invented posting payment forfeiture state"),
+    ):
+        text = text.replace(old, new)
+    return text
