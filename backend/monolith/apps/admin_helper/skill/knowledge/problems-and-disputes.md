@@ -135,6 +135,7 @@ Related files: money.md (payout protection, how payouts are released, refunds), 
 - `view_disputes`: see (ops, support, finance, trust, super admin).
 - `manage_disputes`: change review state (ops, trust, super admin).
 - `resolve_disputes`: decide and move money (finance, super admin). Ops and trust cannot resolve.
+- Product proof: while the dispute is active, staff with `manage_disputes` or `resolve_disputes` can use **Open proof** on the dispute page (ops, trust, finance, super admin; not support). Never on their own case. Every opening is audited as `dispute.proof_viewed`. Opening a proof does not change when the file is deleted.
 - Changing the review state has an optional note (up to 4,000 characters). Staff notes stay internal and are removed from what parties see.
 - Staff API: `GET /api/admin/disputes`, `POST .../status`, `POST .../resolve`.
 <!-- src: backend/monolith/apps/admin_panel/console_views.py, backend/monolith/apps/admin_panel/permissions.py, backend/monolith/apps/disputes/views.py -->

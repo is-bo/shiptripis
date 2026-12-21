@@ -1,5 +1,14 @@
 # Waçla V1 Implementation Status
 
+## Review fixes (2026-12-21)
+
+Fixes from the independent review of `codex/wassla-next`. Products need a declared value above zero
+(envelopes and documents excepted) and a quantity from 1 to 999. Trip screens never show category
+codes. Staff keep what they typed when a new two-step code is needed. Signed-in travelers read each
+product's description, which replaces the sender-and-staff-only rule of 2026-12-19. Staff handling
+an active dispute can open the parcel's product proof. The branch's 834 images are removed. No
+migration, deployment or live change. See the [phase record](PHASE_REVIEW_FIXES.md).
+
 ## Staff console redesign (2026-12-21)
 
 PRs #247–#254 merged into `codex/wassla-next`. Staff now have a role-based Overview, direct
