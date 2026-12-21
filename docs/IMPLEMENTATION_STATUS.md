@@ -1,5 +1,14 @@
 # Waçla V1 Implementation Status
 
+## Staff console redesign (2026-12-21)
+
+PRs #247–#254 merged into `codex/wassla-next`. Staff now have a role-based Overview, direct
+queue links, responsive case pages, authorized search and grouped settings. Private recovery,
+two-step verification and manual payout safeguards remain in place. All 98 existing routes and
+the new search resolved. The redesign adds no migration. Deployment and device verification
+are still pending. See the [final handoff and release dependencies](handoff/ADMIN_CONSOLE_REDESIGN_COMPLETE.md)
+and the [33 scenarios and screenshots](PHASE_ADMIN_CONSOLE_8_QUALITY.md).
+
 ## Staff recovery, payout corrections and mobile updates (2026-12-20)
 
 PRs #240–#245 merged into `codex/wassla-next`. Staff can recover passwords through the private

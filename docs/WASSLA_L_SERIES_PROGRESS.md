@@ -162,6 +162,19 @@ pending approvals, migrations and app compatibility.
 | Unsent manual payouts | Correct unsent manual payouts and restore the amount owed to the traveler | Astra + DeepSeek Flash | max | merged | `codex/manual-unsent` | #244 | `094b94e0` | [Unsent payouts](handoff/UNSENT_MANUAL_PAYOUTS.md) |
 | Unused server code | Remove five unused backend definitions and stabilize listing privacy fixtures | Astra + DeepSeek Flash | max | merged | `codex/safe-unused-server` | #245 | `65140087` | [Server cleanup](handoff/UNUSED_SERVER_CODE.md) |
 
+**Staff console redesign on `codex/wassla-next`**
+
+| Package | What | Model | Effort | Status | Branch | Pull request | Merge commit | Phase doc |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Console 1 | 98 existing routes and 19 queues | Astra | high | merged | `codex/admin-console-audit` | [#247](https://github.com/is-bo/shiptripis/pull/247) | `a3584acf` | [Audit](PHASE_ADMIN_CONSOLE_1_AUDIT.md) |
+| Console 2 | Sign-in, authenticator and password recovery | Astra + Luna | high | merged | `codex/admin-console-access` | [#248](https://github.com/is-bo/shiptripis/pull/248) | `71244d22` | [Access](PHASE_ADMIN_CONSOLE_2_ACCESS.md) |
+| Console 3 | Overview, work email links and responsive navigation | Astra + Luna | high | merged | `codex/admin-console-shell` | [#249](https://github.com/is-bo/shiptripis/pull/249) | `b96268c1` | [Shell](PHASE_ADMIN_CONSOLE_3_SHELL.md) |
+| Console 4 | Trips, deliveries, parcels and disruption by leg | Astra + Luna | high | merged | `codex/admin-console-operations` | [#250](https://github.com/is-bo/shiptripis/pull/250) | `baeef40c` | [Operations](PHASE_ADMIN_CONSOLE_4_OPERATIONS.md) |
+| Console 5 | Problems, disputes, verification and moderation | Astra + Luna | high | merged | `codex/admin-console-support` | [#251](https://github.com/is-bo/shiptripis/pull/251) | `6721589d` | [Support](PHASE_ADMIN_CONSOLE_5_SUPPORT.md) |
+| Console 6 | Registers, manual payouts, refunds and reconciliation | Astra + Luna | high | merged | `codex/admin-console-finance` | [#252](https://github.com/is-bo/shiptripis/pull/252) | `753506e8` | [Finance](PHASE_ADMIN_CONSOLE_6_FINANCE.md) |
+| Console 7 | Profiles, administration, settings and search | Astra + Luna | high | merged | `codex/admin-console-people` | [#253](https://github.com/is-bo/shiptripis/pull/253) | `352bcbb5` | [People](PHASE_ADMIN_CONSOLE_7_PEOPLE.md) |
+| Console 8 | Responsive fixes, access review and helper guidance | Astra + Luna | high | merged | `codex/admin-console-quality` | [#254](https://github.com/is-bo/shiptripis/pull/254) | `f1a641e3` | [Quality](PHASE_ADMIN_CONSOLE_8_QUALITY.md) |
+
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
 are never picked up. Their full text is in `docs/parked/WASSLA_PROFESSIONAL_AND_COURIER_PLAN.md`.
@@ -243,6 +256,19 @@ cards; L6B is parked, so nothing is owed. L5A's note that route changes must cal
 
 One block per package, written by that package's agent in its pull request. Keep each block short and
 factual. Use exactly these headings.
+
+### Staff console redesign (2026-12-21)
+
+- Contract as built — [eight merged phases](handoff/ADMIN_CONSOLE_REDESIGN_COMPLETE.md) covering
+  private access, role-based queues, case work, finance, administration and read-only search.
+- Left for a later package — separately approved release work and device checks.
+- Switches added and their defaults — none. Proof and approval activation remain off pending
+  compatible clients and explicit approval. Chargily DZD stays off at launch.
+- Deviations from the plan — no change to the product scope. The owner selected `codex/wassla-next` for all phases.
+- Tests — [33 scenarios, six demonstrations and responsive evidence](PHASE_ADMIN_CONSOLE_8_QUALITY.md).
+  All implementation heads passed CI including Schema drift.
+- Known limits — synthetic browser and PostgreSQL evidence only. Real devices, screen readers
+  and the live environment remain unverified.
 
 ### Paid Boost server (2026-12-18)
 
