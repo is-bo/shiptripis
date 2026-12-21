@@ -438,15 +438,18 @@ class CarryRefusalLine extends ConsumerWidget {
     final roots = categories.value ?? const <ParcelCategory>[];
     if (roots.isEmpty) {
       if (categories.hasError || categories.hasValue) {
-        return _CategoriesUnavailable(
-          categories: categories,
-          onRetry: () => ref.invalidate(parcelCategoriesProvider(null)),
+        return Padding(
+          padding: const EdgeInsets.only(bottom: AppSpace.sm),
+          child: _CategoriesUnavailable(
+            categories: categories,
+            onRetry: () => ref.invalidate(parcelCategoriesProvider(null)),
+          ),
         );
       }
+      // Words, not a SkeletonBox: that is invisible on the summary card.
       return Semantics(
-        label: l.a11yLoadingContent,
         liveRegion: true,
-        child: const SkeletonBox(width: 200, height: 14),
+        child: Text(l.a11yLoadingContent, style: style),
       );
     }
     final refused = refusedCategoryLabels(

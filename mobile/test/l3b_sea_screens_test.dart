@@ -802,25 +802,28 @@ void main() {
       ('the review step', _openForm),
     ]) {
       group(screen, () {
-        testWidgets('loading shows a placeholder, then the names', (
-          tester,
-        ) async {
-          final gate = Completer<FakeResponse>();
-          await open(tester, categories: (_) => gate.future);
-          final l = _l(tester);
-          expect(_loadingPlaceholder(l), findsOneWidget);
-          expect(find.text(l.journeyCarryAll), findsNothing);
-          _expectNoKeys();
+        for (final MapEntry(key: language, value: names) in _names.entries) {
+          testWidgets('says it is loading, then the names, in $language', (
+            tester,
+          ) async {
+            final gate = Completer<FakeResponse>();
+            await open(
+              tester,
+              categories: (_) => gate.future,
+              locale: Locale(language),
+            );
+            final l = _l(tester);
+            expect(find.text(l.a11yLoadingContent), findsOneWidget);
+            expect(find.text(l.journeyCarryAll), findsNothing);
+            _expectNoKeys();
 
-          gate.complete(FakeResponse(200, _customCatalogue));
-          await tester.pumpAndSettle();
-          expect(_loadingPlaceholder(l), findsNothing);
-          expect(
-            find.text(l.journeyCarryRefuses(_names['en']!)),
-            findsOneWidget,
-          );
-          _expectNoKeys();
-        });
+            gate.complete(FakeResponse(200, _customCatalogue));
+            await tester.pumpAndSettle();
+            expect(find.text(l.a11yLoadingContent), findsNothing);
+            expect(find.text(l.journeyCarryRefuses(names)), findsOneWidget);
+            _expectNoKeys();
+          });
+        }
 
         testWidgets('a failure offers a retry that brings the names', (
           tester,
@@ -873,7 +876,7 @@ void main() {
           );
           final l = _l(tester);
           expect(find.text(l.journeyCarryAll), findsOneWidget);
-          expect(_loadingPlaceholder(l), findsNothing);
+          expect(find.text(l.a11yLoadingContent), findsNothing);
           gate.complete(FakeResponse(200, _customCatalogue));
           await tester.pumpAndSettle();
         });
