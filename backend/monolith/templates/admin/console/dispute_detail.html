@@ -62,7 +62,7 @@
       <section class="st-card" id="st-dispute-evidence">
         <div class="st-card-head">
           <div><p class="st-eyebrow">Evidence</p><h2>{{ dispute.evidence.all|length }} submitted item{{ dispute.evidence.all|length|pluralize }}</h2></div>
-          {% if may_view_evidence %}<span class="st-chip st-info">Every open is audited</span>{% endif %}
+          {% if may_view_evidence or proof_lines %}<span class="st-chip st-info">Every open is audited</span>{% endif %}
         </div>
         {% if may_view_evidence %}
           {% for evidence in dispute.evidence.all %}
@@ -82,7 +82,18 @@
           <p class="st-muted">Neither side has submitted evidence yet.</p>
           {% endfor %}
         {% else %}
-          <p class="st-privacy-note">Your role cannot view private evidence or statements.</p>
+          <p class="st-privacy-note">Your role cannot view the participants' evidence or statements.</p>
+        {% endif %}
+        {% if proof_lines %}
+          <h3>Product proof</h3>
+          {% for line in proof_lines %}
+          <article class="st-evidence-row">
+            <div><strong>{{ line.category }}{% if line.subcategory %} · {{ line.subcategory }}{% endif %}</strong></div>
+            <form method="post" action="{% url 'admin_console:dispute-proof' dispute.pk line.index %}" target="_blank" rel="noopener">{% csrf_token %}
+              <button type="submit" class="button st-button-quiet">Open proof</button>
+            </form>
+          </article>
+          {% endfor %}
         {% endif %}
       </section>
 

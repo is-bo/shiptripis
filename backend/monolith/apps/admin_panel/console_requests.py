@@ -9,6 +9,8 @@ collects the reason.
 
 from __future__ import annotations
 
+from functools import partial
+
 from django import forms
 from django.contrib import messages
 from django.http import Http404
@@ -18,6 +20,7 @@ from django.utils import timezone
 from django.views.decorators.debug import sensitive_variables
 from django.views.decorators.http import require_POST
 
+from apps.disputes.models import Dispute
 from apps.parcels import tracking
 from apps.parcels.approval import decide_approval
 from apps.parcels.models import DeliveryRequest
@@ -34,12 +37,13 @@ from .utils import admin_url
 def _products(parcel):
     """Line totals and labels are the values saved at posting."""
     products = []
-    for item in parcel.products or []:
+    for index, item in enumerate(parcel.products or []):
         if not isinstance(item, dict):
             continue
         labels = item.get("category_labels")
         sub_labels = item.get("subcategory_labels")
         products.append({
+            "index": index,
             "category": (labels.get("en") if isinstance(labels, dict) else None)
             or item.get("category") or "—",
             "subcategory": (sub_labels.get("en") if isinstance(sub_labels, dict) else None)
@@ -512,14 +516,12 @@ def _proof_review_allowed(actor, delivery_request, proof, *, lock: bool = False)
     )
 
 
-@require_POST
-@sensitive_variables()
-def request_proof(request, pk: int, line_index: int):
-    """`manage_requests` only, POST only: one private proof of a paid request.
+def _serve_proof(request, request_id, line_index: int, *, allowed, audit: dict):
+    """One private product proof, under the calling view's rule and audit details.
 
-    The bytes are read with no row lock held, then the reviewer, the request's
-    paid pending state and the proof are checked again under the request and
-    reviewer locks before anything is returned.
+    The bytes are read with no row lock held, then the viewer and the proof are
+    loaded again under the request and viewer locks, and `allowed` is asked
+    again, before anything is returned.
     """
 
     from django.contrib.auth import get_user_model
@@ -537,7 +539,7 @@ def request_proof(request, pk: int, line_index: int):
         raise Http404
     User = get_user_model()
     actor = User.objects.filter(pk=request.user.pk).first()
-    delivery_request = DeliveryRequest.objects.filter(pk=pk).first()
+    delivery_request = DeliveryRequest.objects.filter(pk=request_id).first()
     proof = (
         ParcelProof.objects.filter(
             parcel_id=delivery_request.pk, line_index=line_index
@@ -549,7 +551,7 @@ def request_proof(request, pk: int, line_index: int):
         actor is None
         or delivery_request is None
         or proof is None
-        or not _proof_review_allowed(actor, delivery_request, proof)
+        or not allowed(actor, delivery_request, proof)
     ):
         raise Http404
     try:
@@ -579,12 +581,10 @@ def request_proof(request, pk: int, line_index: int):
             or locked_proof.bucket != proof.bucket
             or locked_proof.object_key != proof.object_key
             or locked_proof.mime_type != proof.mime_type
-            or not _proof_review_allowed(actor, locked_request, locked_proof, lock=True)
+            or not allowed(actor, locked_request, locked_proof, lock=True)
         ):
             raise Http404
-        record_admin_action(
-            actor=actor, action="request.proof_viewed", target=locked_proof
-        )
+        record_admin_action(actor=actor, target=locked_proof, **audit)
         mime = locked_proof.mime_type
     if mime == "application/pdf":
         disposition = 'attachment; filename="proof.pdf"'
@@ -599,6 +599,98 @@ def request_proof(request, pk: int, line_index: int):
     response["Content-Disposition"] = disposition
     response["Referrer-Policy"] = "no-referrer"
     return response
+
+
+@require_POST
+@sensitive_variables()
+def request_proof(request, pk: int, line_index: int):
+    """`manage_requests` only, POST only: one private proof of a paid request."""
+
+    return _serve_proof(
+        request,
+        pk,
+        line_index,
+        allowed=_proof_review_allowed,
+        audit={"action": "request.proof_viewed"},
+    )
+
+
+def _may_open_dispute_proofs(actor, dispute, parcel) -> bool:
+    """Staff who can handle a dispute, never their own case, only while it is open."""
+
+    deal = dispute.deal
+    return (
+        deal.delivery_request_id == parcel.pk
+        and has_admin_permission(actor, "view_disputes")
+        and (
+            has_admin_permission(actor, "manage_disputes")
+            or has_admin_permission(actor, "resolve_disputes")
+        )
+        and actor.pk not in (deal.sender_id, deal.traveler_id, parcel.sender_id)
+        and dispute.status in Dispute.ACTIVE_STATUSES
+    )
+
+
+def _dispute_proof_allowed(
+    actor, delivery_request, proof, *, dispute_id: int, lock: bool = False
+) -> bool:
+    """The fresh rule for showing one product proof of a disputed parcel."""
+
+    disputes = Dispute.objects.filter(pk=dispute_id)
+    if lock:
+        # Taken after the request row, as `lock_deal_lifecycle` does, so no deadlock.
+        disputes = disputes.select_for_update(no_key=True)
+    dispute = disputes.first()
+    return (
+        dispute is not None
+        and _may_open_dispute_proofs(actor, dispute, delivery_request)
+        and proof.parcel_id == delivery_request.pk
+        and proof.line_index is not None
+        and proof.owner_id == delivery_request.sender_id
+        and proof.mime_type in _PROOF_MIME_TYPES
+    )
+
+
+def dispute_proof_lines(actor, dispute) -> list[dict]:
+    """The disputed parcel's product lines whose proof this viewer may open."""
+
+    from apps.parcels.models import ParcelProof
+
+    parcel = dispute.deal.delivery_request
+    if not _may_open_dispute_proofs(actor, dispute, parcel):
+        return []
+    indexes = set(
+        ParcelProof.objects.filter(
+            parcel_id=parcel.pk,
+            owner_id=parcel.sender_id,
+            line_index__isnull=False,
+            mime_type__in=_PROOF_MIME_TYPES,
+        ).values_list("line_index", flat=True)
+    )
+    return [line for line in _products(parcel) if line["index"] in indexes]
+
+
+@require_POST
+@sensitive_variables()
+def dispute_proof(request, pk: int, line_index: int):
+    """`view_disputes` at the URL, POST only: one private proof in an open dispute."""
+
+    request_id = (
+        Dispute.objects.filter(pk=pk)
+        .values_list("deal__delivery_request_id", flat=True)
+        .first()
+    )
+    return _serve_proof(
+        request,
+        request_id,
+        line_index,
+        allowed=partial(_dispute_proof_allowed, dispute_id=pk),
+        audit={
+            "action": "dispute.proof_viewed",
+            "reason": "Review dispute evidence",
+            "metadata": {"dispute_id": pk, "line_index": line_index},
+        },
+    )
 
 
 def request_visibility(request, pk: int, action: str):

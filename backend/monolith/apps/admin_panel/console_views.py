@@ -2312,6 +2312,8 @@ def _dispute_context(
     def may(cap):
         return has_admin_permission(request.user, cap)
     from apps.core.case_retention import delivery_media_expired
+
+    from .console_requests import dispute_proof_lines
     money = _dispute_money(dispute)
     payout = getattr(deal, "payout", None)
     orders = ()
@@ -2340,6 +2342,7 @@ def _dispute_context(
         "may_resolve": may("resolve_disputes") and not own_case,
         "own_case": own_case,
         "may_view_evidence": may("view_evidence") and not own_case,
+        "proof_lines": dispute_proof_lines(request.user, dispute),
         "media_expired": delivery_media_expired(deal=deal, staff_review=True),
         "audits": audits,
         "terms": getattr(deal, "terms", None),

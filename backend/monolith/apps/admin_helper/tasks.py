@@ -339,7 +339,7 @@ TASKS: tuple[Task, ...] = (
         ),
         permission=("view_disputes",),
         route="admin_console:disputes",
-        covers=("disputes", "dispute-detail", "dispute-evidence"),
+        covers=("disputes", "dispute-detail", "dispute-evidence", "dispute-proof"),
     ),
     Task(
         code="handle_problem",

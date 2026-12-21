@@ -1267,6 +1267,7 @@ NEVER: dict[str, str] = {
     "request-visibility": "Hiding a parcel request: staff decide it on the request page.",
     "request-approval": "Approving or rejecting a paid parcel: staff decide it on the request page.",
     "request-proof": "Private product proofs: staff look at them on the request page.",
+    "dispute-proof": "Private product proofs: staff look at them on the dispute page.",
     "catalogue-new": "Adding a parcel category: console-only, needs view_settings and manage_settings, a fresh two-step code and an audit row.",
     "catalogue-edit": "Editing a parcel category: console-only, needs view_settings and manage_settings, a fresh two-step code and an audit row.",
 }
