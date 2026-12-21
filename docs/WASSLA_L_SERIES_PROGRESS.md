@@ -174,7 +174,7 @@ pending approvals, migrations and app compatibility.
 | Console 6 | Registers, manual payouts, refunds and reconciliation | Astra + Luna | high | merged | `codex/admin-console-finance` | [#252](https://github.com/is-bo/shiptripis/pull/252) | `753506e8` | [Finance](PHASE_ADMIN_CONSOLE_6_FINANCE.md) |
 | Console 7 | Profiles, administration, settings and search | Astra + Luna | high | merged | `codex/admin-console-people` | [#253](https://github.com/is-bo/shiptripis/pull/253) | `352bcbb5` | [People](PHASE_ADMIN_CONSOLE_7_PEOPLE.md) |
 | Console 8 | Responsive fixes, access review and helper guidance | Astra + Luna | high | merged | `codex/admin-console-quality` | [#254](https://github.com/is-bo/shiptripis/pull/254) | `f1a641e3` | [Quality](PHASE_ADMIN_CONSOLE_8_QUALITY.md) |
-| Review fixes | Eight fixes from the independent branch review | Claude | high, extra-high for permissions and parcel rules | in review | `claude/vibrant-ride-3pj072` | | | [Review fixes](PHASE_REVIEW_FIXES.md) |
+| Review fixes | Eight fixes from the independent branch review | Claude | high, extra-high for permissions and parcel rules | in review | `claude/vibrant-ride-3pj072` | [#257](https://github.com/is-bo/shiptripis/pull/257) | | [Review fixes](PHASE_REVIEW_FIXES.md) |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
