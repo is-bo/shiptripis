@@ -50,8 +50,8 @@ pricing or posting from app 1.0.5 (build 6). That build has no real users and is
 3. Release the server and the new app together.
 4. Once both are live, staff turn on approval for the Medicine category in the staff console.
    Open **Business settings**, then **Parcel catalogue**, and choose **Edit** on **Medicine**.
-   Under **Approval before publishing**, switch **Requires staff approval** on, write the
-   **Reason** and save with a two-step code. This is an existing setting that staff change at
+   The form asks for a two-step code first. Under **Approval before publishing**, switch
+   **Requires staff approval** on, write the **Reason** and save. This is an existing setting that staff change at
    launch. Nothing is hard-coded. Any other category rule, proof included, stays off until
    Ismail approves it.
 5. Simulate Boost checkout, paid parcel approval and rejection with a full refund. Keep
