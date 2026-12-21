@@ -232,12 +232,12 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
-    # Each shard holds about a quarter of the suite; the limit only stops a hang.
+    # Each shard holds about a fifth of the suite; the limit only stops a hang.
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
     defaults:
       run:
         working-directory: backend/monolith
