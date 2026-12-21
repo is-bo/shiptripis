@@ -8,7 +8,7 @@
     <div>
       <p class="st-eyebrow">Canonical locations</p>
       <h1>Geography catalogue</h1>
-      <p>The place names Wassla actually matches on, used across delivery requests and ordered journey legs. Exact delivery addresses stay private and are never listed here.</p>
+      <p>The place names Wassla actually matches on, used across delivery requests and ordered trip legs. Exact delivery addresses stay private and are never listed here.</p>
     </div>
   </header>
   <div class="st-stat-grid">
@@ -28,13 +28,13 @@
       </dl>
       <p>Counts above are what this database holds now. The digest is the reviewed manifest it was built from, so a superseded or partial import is visible rather than inferred from row counts.</p>
     {% else %}
-      <p><strong>No catalogue import is recorded.</strong> Canonical place selection is unavailable, so senders and travellers cannot create a request or a journey. The release applies its bundled catalogue on first boot; if this persists, check the deployment log for <span class="st-ref">geography catalogue import FAILED</span>.</p>
+      <p><strong>No catalogue import is recorded.</strong> Canonical place selection is unavailable, so senders and travellers cannot create a parcel request or a trip. The release applies its bundled catalogue on first boot; if this persists, check the deployment log for <span class="st-ref">geography catalogue import FAILED</span>.</p>
     {% endif %}
   </section>
   <section class="st-card" id="st-sea-crossings">
     <p class="st-eyebrow">Ferry lines</p>
     <h2>Sea crossings</h2>
-    <p>The ferry lines travelers can build a sea leg on. A crossing is one direction between two catalogue cities; the return direction is its own row. Turning one off stops new sea legs and new offers on every journey that uses it, from the next request, and never touches a funded deal.</p>
+    <p>The ferry lines travelers can build a sea leg on. A crossing is one direction between two catalogue cities; the return direction is its own row. Turning one off stops new sea legs and requests to carry on trips that use it, from the next request. Funded deliveries are unaffected.</p>
     {% if sea_switch is None %}
       <p><span class="st-chip st-bad">Sea legs: unknown</span> The business settings cannot be read, so sea legs are treated as off.</p>
     {% elif sea_switch %}

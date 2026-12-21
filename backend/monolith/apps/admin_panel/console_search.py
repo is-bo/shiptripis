@@ -2,6 +2,7 @@
 
 from uuid import UUID
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.urls import reverse
@@ -104,7 +105,13 @@ def search(request):
             fields=("payer__email",), paths=tracking_search.ATTEMPT,
             references=("order__public_reference",), numeric=True,
             identifiers=("provider_payment_id", "provider_session_id", "provider_charge_id"))
-        add("Payouts", "view_payouts", Payout.objects.filter(provider_mode=default_mode()).only("pk", "public_reference"),
+        payouts = Payout.objects.filter(provider_mode=default_mode()).only("pk", "public_reference")
+        if not settings.PAYOUT_PROFILES_ENABLED or not all(
+            has_admin_permission(request.user, cap)
+            for cap in ("view_payout_sensitive", "view_payout_evidence")
+        ):
+            payouts = payouts.exclude(method=Payout.Method.MANUAL, snapshot_version__gt=0)
+        add("Payouts", "view_payouts", payouts,
             "payout-detail", lambda row: f"Payout {row.pk} · {row.public_reference}",
             paths=tracking_search.PAYOUT, references=("public_reference",), numeric=True)
     return _render(request, "admin/console/search.html", {

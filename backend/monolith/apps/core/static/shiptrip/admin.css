@@ -394,25 +394,6 @@ body #site-name { margin: 0 !important; font-weight: 400; }
   text-decoration: none;
 }
 
-.st-brand-seal {
-  display: grid;
-  place-items: center;
-  width: 25px;
-  height: 25px;
-  border-radius: 50%;
-  /* Terracotta dark enough for white text at 5.03:1. The mark is
-     `aria-hidden` decoration and so exempt from AA, but the letter is still
-     read by eye, and the previous #d0602c sat at 3.9:1 — legible only to
-     someone who already knew what it said. */
-  background: #b94e22;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28);
-  color: #fff;
-  font-family: var(--st-serif);
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1;
-}
-
 .st-brand-name {
   color: var(--st-shell-fg);
   font-family: var(--st-serif);
@@ -708,7 +689,7 @@ div.breadcrumbs a:hover { color: var(--st-accent); text-decoration: underline; }
 
 .st-grid { display: grid; gap: var(--st-4); align-items: start; }
 .st-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.st-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
 .st-grid-main { grid-template-columns: minmax(0, 1.7fr) minmax(300px, .75fr); }
 .st-grid > .st-card { margin-bottom: 0; }
 .st-span-2 { grid-column: 1 / -1; }
@@ -1036,8 +1017,6 @@ div.breadcrumbs a:hover { color: var(--st-accent); text-decoration: underline; }
   overflow-wrap: anywhere;
 }
 .st-keyvalues-note { margin: 0; color: var(--st-ink-3); font-size: var(--st-fs-xs); }
-.st-confirm-list { margin: 0; padding: var(--st-3) var(--st-4) var(--st-4) 34px; }
-.st-confirm-list li { padding: 3px 0; }
 
 /* ==========================================================================
    7. Chips and tones
@@ -1390,14 +1369,14 @@ td .st-money, th .st-money { width: 100%; }
 
 .dashboard #content { width: auto; max-width: 1180px; }
 
-.st-attention, .st-queues {
+.st-attention {
   margin: 0 0 var(--st-5);
   border: 1px solid var(--st-line);
   border-radius: var(--st-r-3);
   background: var(--st-surface);
   overflow: hidden;
 }
-.st-attention-head, .st-queues-head {
+.st-attention-head {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
@@ -1407,7 +1386,7 @@ td .st-money, th .st-money { width: 100%; }
   border-bottom: 1px solid var(--st-line);
   background: var(--st-surface-2);
 }
-.st-attention-head h2, .st-queues-head h2 {
+.st-attention-head h2 {
   margin: 0;
   padding: 0;
   background: none;
@@ -1420,7 +1399,7 @@ td .st-money, th .st-money { width: 100%; }
 }
 .st-attention-summary { margin: 0; color: var(--st-ink-3); font-size: var(--st-fs-xs); }
 
-.st-attention-list, .st-queue-list {
+.st-attention-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   margin: 0;
@@ -1458,20 +1437,7 @@ td .st-money, th .st-money { width: 100%; }
 }
 .st-attention-label { color: var(--st-ink); font-size: var(--st-fs-sm); font-weight: 650; }
 .st-attention-hint { color: var(--st-ink-3); font-size: var(--st-fs-xs); }
-/* Spec 20.5: how urgent the item is and how long its oldest row has waited,
-   both decided by the server (`apps/admin_panel/worklist.py`). */
-.st-attention-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--st-2);
-  margin-top: 2px;
-  color: var(--st-ink-3);
-  font-size: var(--st-fs-micro);
-}
-.st-attention-meta:empty { display: none; }
-.st-attention-severity { font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
-.st-attention-bad .st-attention-severity { color: var(--st-bad); }
-.st-attention-attn .st-attention-severity { color: var(--st-attn); }
+
 .st-attention-bad { box-shadow: inset 3px 0 0 var(--st-bad); }
 .st-attention-bad .st-attention-count { color: var(--st-bad); }
 .st-attention-attn { box-shadow: inset 3px 0 0 var(--st-attn); }
@@ -1484,25 +1450,6 @@ td .st-money, th .st-money { width: 100%; }
   color: var(--st-ink-3);
   font-size: var(--st-fs-micro);
 }
-
-/* The map on the overview. A section tab shows where you can go; this shows
-   what is inside each section without making the shell carry twenty links. */
-.st-directory { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--st-4) var(--st-5); }
-.st-directory h3 {
-  margin: 0 0 var(--st-2);
-  padding-bottom: var(--st-1);
-  border-bottom: 1px solid var(--st-line);
-  color: var(--st-ink-3);
-  font-size: var(--st-fs-micro);
-  font-weight: 700;
-  letter-spacing: .07em;
-  text-transform: uppercase;
-}
-.st-directory ul { margin: 0; padding: 0; list-style: none; }
-.st-directory li { margin: 0; list-style: none; }
-.st-directory li::marker { content: ""; }
-.st-directory a { display: block; padding: 3px 0; color: var(--st-ink); font-size: var(--st-fs-sm); text-decoration: none; }
-.st-directory a:hover { color: var(--st-accent); text-decoration: underline; }
 
 /* Cleared queues: present, checked, and quiet. */
 .st-clear-list { display: flex; flex-wrap: wrap; gap: var(--st-2); margin: 0; padding: var(--st-4); list-style: none; }
@@ -1893,72 +1840,6 @@ td .st-money, th .st-money { width: 100%; }
    flush against the language tag on the wrong side. */
 .st-label-set b[dir="rtl"] { display: block; text-align: right; }
 
-/* --- The operator's steps ------------------------------------------------ */
-
-.st-steps { margin: var(--st-3) 0 var(--st-4); padding: 0; list-style: none; counter-reset: none; }
-.st-steps > li {
-  display: grid;
-  grid-template-columns: 26px minmax(0, 1fr) auto;
-  align-items: start;
-  gap: var(--st-3);
-  padding: var(--st-3) 0;
-  border-bottom: 1px solid var(--st-line);
-}
-.st-steps > li:last-child { border-bottom: 0; }
-.st-steps > li::marker { content: ""; }
-.st-steps > li > div { min-width: 0; }
-.st-steps strong { display: block; color: var(--st-ink); font-size: var(--st-fs-sm); font-weight: 650; }
-/* Scoped to the step's own body so the number and the state badge, which are
-   siblings of that body rather than children, keep their own type. */
-.st-steps > li > div > span { color: var(--st-ink-3); font-size: var(--st-fs-xs); line-height: 1.45; }
-.st-step-mark {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border: 1px solid var(--st-line-2);
-  border-radius: 50%;
-  color: var(--st-ink-3);
-  font-size: var(--st-fs-micro);
-  font-weight: 700;
-}
-.st-step-state {
-  align-self: center;
-  padding: 2px 8px;
-  border-radius: var(--st-r-pill);
-  color: var(--st-ink-3);
-  font-size: var(--st-fs-micro);
-  font-weight: 700;
-  letter-spacing: .04em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.st-steps > li.is-done .st-step-mark {
-  border-color: var(--st-ok-line);
-  background: var(--st-ok-bg);
-  color: var(--st-ok);
-}
-.st-steps > li.is-done .st-step-state { color: var(--st-ok); }
-.st-steps > li.is-done strong { color: var(--st-ink-2); font-weight: 600; }
-.st-steps > li.is-current {
-  margin: 0 calc(var(--st-3) * -1);
-  padding-inline: var(--st-3);
-  border-radius: var(--st-r-2);
-  background: var(--st-accent-soft);
-}
-.st-steps > li.is-current .st-step-mark {
-  border-color: var(--st-accent);
-  background: var(--st-accent);
-  color: var(--st-ink-invert);
-}
-.st-steps > li.is-current .st-step-state { color: var(--st-accent); }
-.st-steps > li.is-current strong { color: var(--st-ink); }
-/* The step after the current one. Named, but not competing with it for the
-   eye: an operator needs to know what is coming, not to be told two things
-   are due at once. */
-.st-steps > li.is-next .st-step-mark { border-color: var(--st-ink-3); color: var(--st-ink-2); }
-.st-steps > li.is-next .st-step-state { color: var(--st-ink-2); }
-
 /* --- Receipt, holds ------------------------------------------------------ */
 
 .st-receipt-form { margin-top: var(--st-5); }
@@ -2028,8 +1909,7 @@ button.is-busy, .button.is-busy { cursor: progress; opacity: .55; }
   .st-send-basis { padding: var(--st-3) var(--st-4); gap: var(--st-3); }
   .st-blocker-list > li { grid-template-columns: minmax(0, 1fr); }
   .st-blocker-list code { grid-row: auto; grid-column: 1; }
-  .st-steps > li { grid-template-columns: 22px minmax(0, 1fr); }
-  .st-step-state { grid-column: 2; justify-self: start; padding-inline: 0; }
+
   .st-evidence-dialog { width: calc(100vw - var(--st-4) * 2); padding: var(--st-3); }
 }
 
@@ -2199,7 +2079,6 @@ button.is-busy, .button.is-busy { cursor: progress; opacity: .55; }
 
 .st-fin-gap { margin-top: var(--st-4); }
 .st-fin-gap-sm { margin-top: var(--st-3); }
-.st-table-note { padding: var(--st-3) var(--st-4); }
 
 .st-fin-foot { margin-top: var(--st-6); color: var(--st-ink-3); font-size: var(--st-fs-xs); line-height: var(--st-lh-body); }
 .st-fin-foot ul { margin: var(--st-2) 0 0; padding-left: 18px; }
@@ -2839,7 +2718,7 @@ a.st-cohort.is-current { border-color: var(--st-btn); background: var(--st-btn);
 }
 .st-check label a { text-decoration: underline; }
 
-.st-split-actions, .st-inline-actions {
+.st-split-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -2848,8 +2727,7 @@ a.st-cohort.is-current { border-color: var(--st-btn); background: var(--st-btn);
 }
 .st-split-actions .st-spacer { flex: 1 1 auto; }
 
-.st-console :where(button:not(.st-copy)), .st-filters button, .st-form button, .st-inline-actions button, .button,
-a.button, input[type="submit"].st-button {
+.st-console :where(button:not(.st-copy)), .st-filters button, .st-form button, .button, a.button, input[type="submit"].st-button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -2865,9 +2743,7 @@ a.button, input[type="submit"].st-button {
   text-decoration: none;
   cursor: pointer;
 }
-.st-console :where(button:not(.st-copy):hover), .st-filters button:hover, .st-form button:hover,
-.st-inline-actions button:hover, .button:hover,
-a.button:hover { background: var(--st-btn-hover); color: var(--st-btn-fg); }
+.st-console :where(button:not(.st-copy):hover), .st-filters button:hover, .st-form button:hover, .button:hover, a.button:hover { background: var(--st-btn-hover); color: var(--st-btn-fg); }
 
 /* Four levels, and no screen is allowed more than one of the first.
      primary      .button / .st-form button  — the thing to press
@@ -2946,9 +2822,6 @@ button[disabled], .st-form button[disabled] {
 .st-decision-guide dt { color: var(--st-ink); font-size: var(--st-fs-sm); font-weight: 650; }
 .st-decision-guide dd { margin: 0; color: var(--st-ink-2); font-size: var(--st-fs-sm); }
 .st-decision-note { margin: 0 0 var(--st-4); }
-
-.st-inline-actions form { display: flex; align-items: center; gap: var(--st-1); }
-.st-inline-actions select { max-width: 150px; }
 
 /* --- AI helper (spec 20, plan L15) -----------------------------------------
    The card on the overview and the AI helper page. The one-time block is the
@@ -3646,7 +3519,7 @@ select:focus-visible, textarea:focus-visible, summary:focus-visible {
 }
 
 @media (max-width: 980px) {
-  .st-grid-main, .st-grid-2, .st-grid-3 { grid-template-columns: 1fr; }
+  .st-grid-main, .st-grid-2 { grid-template-columns: 1fr; }
   .st-sticky { position: static; }
   .st-worked { grid-template-columns: 1fr; text-align: left; }
   .st-worked .st-worked-op { display: none; }
@@ -4647,7 +4520,6 @@ a.st-person-fact-label:hover { color: var(--st-accent); }
   }
 }
 
-
 .st-dispute-detail .st-anchor-nav,
 .st-dispute-detail .st-anchor-nav > div,
 .st-dispute-detail .st-split-actions,
@@ -4665,7 +4537,6 @@ a.st-person-fact-label:hover { color: var(--st-accent); }
   .st-dispute-detail .button { min-height: 44px; box-sizing: border-box; }
 }
 
-
 .st-problem-detail .st-split-actions { flex-wrap: wrap; }
 .st-problem-detail .st-facts dd,
 .st-problem-detail .st-case-reason { min-width: 0; overflow-wrap: anywhere; }
@@ -4673,7 +4544,6 @@ a.st-person-fact-label:hover { color: var(--st-accent); }
   .st-problem-detail .st-grid-2 { grid-template-columns: minmax(0, 1fr); }
   .st-problem-detail .st-split-actions .button { min-height: 44px; box-sizing: border-box; }
 }
-
 
 .st-verification-detail > .st-split-actions { margin-bottom: var(--st-4); flex-wrap: wrap; }
 .st-verification-detail .st-grid-main > *,
@@ -4684,7 +4554,6 @@ a.st-person-fact-label:hover { color: var(--st-accent); }
   .st-verification-detail .st-sticky { position: static; }
   .st-verification-detail .st-split-actions .button { min-height: 44px; box-sizing: border-box; }
 }
-
 
 @media (min-width: 721px) {
   .st-verification-detail .st-grid-main {
@@ -4698,7 +4567,6 @@ a.st-person-fact-label:hover { color: var(--st-accent); }
 }
 .st-verification-detail .st-card-head { flex-wrap: wrap; }
 .st-verification-detail .st-card-head > * { min-width: 0; }
-
 
 .st-identity-check-detail .st-facts dd,
 .st-identity-check-detail .st-idcheck-docs { min-width: 0; overflow-wrap: anywhere; }
@@ -4725,7 +4593,6 @@ a.st-person-fact-label:hover { color: var(--st-accent); }
   .st-identity-check-detail button,
   .st-identity-check-detail summary { min-height: 44px; box-sizing: border-box; }
 }
-
 
 @media (min-width: 721px) {
   .st-data-table td details:has(> summary .st-money) { min-width: 145px; }
@@ -5038,5 +4905,90 @@ a.st-person-fact-label:hover { color: var(--st-accent); }
     min-height: 44px;
     font-size: 16px;
     max-width: 100%;
+  }
+}
+
+/* Keep the ticket departure readable when the queue has many columns. */
+@media (min-width: 681px) {
+  .st-responsive-table td[data-label="Ticket"]:has(> small) { min-width: 165px; }
+}
+.st-responsive-table td[data-label="Ticket"] > small { white-space: nowrap; overflow-wrap: normal; }
+.st-table-scroll:focus-visible { outline: 2px solid var(--st-focus); outline-offset: -2px; }
+@media (min-width: 681px) {
+  .st-responsive-table td[data-label="Age"] > span { white-space: nowrap; }
+}
+@media (max-width: 680px) {
+  .st-responsive-table.st-data-table tbody td:first-child > .st-cell-strong {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+@media (min-width: 681px) and (max-width: 950px), (min-width: 1025px) and (max-width: 1200px) {
+  .st-console:has(.st-inbox-tabs) .st-responsive-table.st-data-table tbody td:first-child > .st-cell-strong {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (min-width: 681px) and (max-width: 950px), (min-width: 1025px) and (max-width: 1200px) {
+  .st-console:has(.st-inbox-tabs) .st-responsive-table,
+  .st-console:has(.st-inbox-tabs) .st-responsive-table tbody { display: block; width: 100%; min-width: 0; }
+  .st-console:has(.st-inbox-tabs) .st-responsive-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .st-console:has(.st-inbox-tabs) .st-responsive-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 16px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--st-line);
+  }
+  .st-console:has(.st-inbox-tabs) .st-responsive-table tbody td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    font-size: 13px;
+    white-space: normal;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .st-console:has(.st-inbox-tabs) .st-responsive-table td[data-label]::before {
+    display: block;
+    content: attr(data-label);
+    color: var(--st-ink-3);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .st-console:has(.st-inbox-tabs) .st-responsive-table td[data-label="Ticket"] > small {
+    white-space: normal;
+  }
+  .st-console:has(.st-inbox-tabs) .st-row-go { width: auto; background: transparent; }
+  .st-console:has(.st-inbox-tabs) .st-row-go[aria-hidden="true"] { display: none; }
+  .st-console:has(.st-inbox-tabs) .st-row-go::after { content: none; }
+  .st-console:has(.st-inbox-tabs) .st-row-go > a {
+    position: static;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .st-console:has(.st-inbox-tabs) .st-row-go > a::after { content: "Open"; }
+  .st-console:has(.st-inbox-tabs) [data-row-primary] {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+}
+@media (max-width: 680px) {
+  .st-inbox-tabs { flex-wrap: nowrap; }
+  .st-inbox-tabs .st-review-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    box-sizing: border-box;
   }
 }

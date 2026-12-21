@@ -340,7 +340,7 @@ ATTENTION = (
         "key": "provider_disputes",
         "metric": "provider_disputed_payouts",
         "label": "Payouts touched by a provider dispute",
-        "says": "Raised at the card network against the money that funded the Deal.",
+        "says": "Raised at the card network against the money that funded the delivery.",
         "owner": "Finance / Risk",
         "tone": "attn",
         "exceptions": True,
@@ -1295,7 +1295,9 @@ def build_reconciliation(snapshot, params, scope):
         "revenue_categories_reason": categories.get("reason", ""),
         "definitions": sorted(
             (
-                {"key": key, "label": row["name"], **row}
+                {"key": key, "label": words.definition_text(row["name"]), **row,
+                 **{field: words.definition_text(row[field])
+                    for field in ("definition", "exclusion", "time_basis")}}
                 for key, row in snapshot["definitions"].items()
             ),
             key=lambda row: row["label"],
@@ -1305,7 +1307,9 @@ def build_reconciliation(snapshot, params, scope):
             "version": snapshot["definition_version"],
             "timezone": snapshot["reporting_timezone"],
             "balance_basis": snapshot["balance_basis"],
-            "provider_semantics": snapshot["provider_filter_semantics"],
+            "provider_semantics": snapshot["provider_filter_semantics"].replace(
+                "any-source Deal cohort", "delivery cohort with any source"
+            ),
             "limitations": snapshot["limitations"],
         },
     }

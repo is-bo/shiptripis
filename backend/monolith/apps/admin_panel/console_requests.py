@@ -625,9 +625,9 @@ def request_visibility(request, pk: int, action: str):
         else:
             messages.success(
                 request,
-                "The request is hidden. It is out of discovery and takes no new offers."
+                "The parcel request is hidden and out of discovery."
                 if hiding
-                else "The request can be found and offered on again.",
+                else "The parcel request can be found in discovery again.",
             )
             return redirect(back)
     return _render(
@@ -636,11 +636,10 @@ def request_visibility(request, pk: int, action: str):
         {
             "title": f"{'Hide' if hiding else 'Show'} request {tracking.for_request(delivery_request)}",
             "description": (
-                "The request disappears from discovery at once and no new offer, "
-                "interest or match uses it. Its status, deposit and payments are not "
-                "changed. Funded deals are not affected."
+                "The parcel request disappears from discovery at once and cannot receive new "
+                "requests to carry, interest or matches. Its status and payments are unchanged. Funded deliveries are unaffected."
                 if hiding
-                else "The request can be found and offered on again from the next request."
+                else "The parcel request can be found in discovery again from the next search."
             ),
             "form": form,
             "submit_label": "Hide request" if hiding else "Show request again",

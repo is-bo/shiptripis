@@ -49,11 +49,11 @@ def pause_state(journey: Journey, *, may_manage: bool) -> dict:
     action = None
     if may_manage:
         if state == "staff":
-            action = {"name": "resume", "label": "Resume journey"}
+            action = {"name": "resume", "label": "Resume trip"}
         elif journey.status in STAFF_PAUSABLE_JOURNEY_STATUSES:
             action = {
                 "name": "pause",
-                "label": "Take over the pause" if state == "owner" else "Pause journey",
+                "label": "Take over the pause" if state == "owner" else "Pause trip",
             }
     return {
         "state": state,
@@ -85,29 +85,29 @@ def journey_pause_action(request, pk: int, action: str):
                 reason=form.cleaned_data["reason"],
             )
         except JourneyDomainError as exc:
-            _operation_error(request, "Changing the journey pause", exc)
+            _operation_error(request, "Changing the trip pause", exc)
         else:
             messages.success(
                 request,
-                "The journey is paused. It is out of discovery and takes no new offers."
+                "The trip is paused and is out of discovery."
                 if pausing
-                else "The journey is no longer paused.",
+                else "The trip is no longer paused.",
             )
             return redirect(back)
     return _render(
         request,
         "admin/console/action_form.html",
         {
-            "title": f"{'Pause' if pausing else 'Resume'} journey {journey.pk}",
+            "title": f"{'Pause' if pausing else 'Resume'} trip {journey.pk}",
             "description": (
-                "The journey leaves every discovery surface and takes no new offers. "
-                "Offers already pending cannot be accepted until it is resumed. "
-                "Funded deals are not affected."
+                "The trip leaves discovery and cannot receive new requests to carry. "
+                "Pending requests to carry cannot be accepted until it is resumed. "
+                "Funded deliveries are not affected."
                 if pausing
-                else "The journey can be found and offered on again from the next request."
+                else "The trip can appear in discovery and receive requests to carry again."
             ),
             "form": form,
-            "submit_label": "Pause journey" if pausing else "Resume journey",
+            "submit_label": "Pause trip" if pausing else "Resume trip",
             "danger": pausing,
             "back_url": back,
         },

@@ -196,7 +196,7 @@
         {% if orders %}
         <ul class="st-reading-list">
           {% for order in orders %}
-          <li><div><strong>{{ order.get_purpose_display }} · {{ order.amount_eur_cents|eur }}</strong>
+          <li><div><strong>{% if order.purpose == 'deal_balance' %}Delivery payment{% else %}{{ order.get_purpose_display }}{% endif %} · {{ order.amount_eur_cents|eur }}</strong>
             {% for attempt in order.attempts.all %}<small>
               <a href="{% url 'admin_console:payment-detail' attempt.pk %}">{{ attempt.get_provider_display }} · {{ attempt.amount_eur_cents|eur }} · {{ attempt.get_status_display }}</a>
             </small>{% endfor %}

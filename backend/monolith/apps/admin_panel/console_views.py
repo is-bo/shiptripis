@@ -118,6 +118,7 @@ from apps.parcels import tracking
 from apps.parcels.models import DeliveryRequest, ParcelCategory, ParcelRequest
 from apps.routing.providers import route_provider_status
 from apps.trips.models import Journey, JourneyLeg, JourneyLegProof, JourneyLegProgress
+from .finance_dashboard_labels import PURPOSES, TRANSACTION_KINDS
 from apps.trips.proofs import STATE_MISSING as PROOF_STATE_MISSING
 from apps.trips.proofs import STATE_PENDING as PROOF_STATE_PENDING
 from apps.trips.proofs import STATE_REJECTED as PROOF_STATE_REJECTED
@@ -243,20 +244,20 @@ DISPUTE_QUEUE_QUERY = {
 
 ROLE_DESCRIPTIONS = {
     AdminRole.OPS: (
-        "Runs marketplace operations: delivery requests, journeys, Deals, "
+        "Runs marketplace operations: parcel requests, trips, deliveries, "
         "lifecycle incidents, ratings and boosts."
     ),
     AdminRole.SUPPORT: (
-        "Views users, Deals and disputes for support. Cannot review private "
+        "Views users, deliveries and disputes for support. Cannot review private "
         "verification evidence or change finance settings."
     ),
     AdminRole.FINANCE: (
-        "Handles payments, refunds, payouts, ledger reconciliation and finance "
-        "worker queues. Cannot read private evidence."
+        "Handles payments, refunds, payouts, reconciliation and finance jobs. "
+        "Can review authorized payout evidence."
     ),
     AdminRole.TRUST: (
         "Reviews KYC, ticket proofs and dispute evidence, with relevant user "
-        "and Deal context."
+        "and delivery context."
     ),
     AdminRole.SUPER_ADMIN: (
         "Owner access to every console area, staff roles and business settings."
@@ -1422,7 +1423,7 @@ def flight_proof_queue(request):
                 "current": request.GET.get("mode", ""),
             },
         ),
-        search_placeholder="Search Traveler or flight number",
+        search_placeholder="Traveler or flight number",
     )
 
 
@@ -1783,7 +1784,7 @@ def journeys(request):
         rows=rows,
         page_obj=page_obj,
         empty_title="No trips found",
-        empty_text="There are no journeys in this state or search.",
+        empty_text="There are no trips in this state or search.",
         filter_choices=tuple(Journey.Status.choices),
         search_placeholder="Search Traveler",
     )
@@ -2087,7 +2088,8 @@ def deals(request):
                   eyebrow="Operations", columns=("Tracking number", "Sender to Traveler", "Route",
                   "Stage", "Payment", "Updated"), rows=rows, page_obj=page_obj,
                   empty_title="No deliveries found", empty_text="There are no deliveries in this state or search.",
-                  filter_choices=tuple(Deal.Status.choices),
+                  filter_choices=tuple((key, "Request to carry accepted" if key == Deal.Status.OFFER_ACCEPTED else label)
+                                       for key, label in Deal.Status.choices),
                   search_placeholder="Search tracking number, Sender or Traveler")
 
 
@@ -2599,7 +2601,7 @@ def payments(request):
                 "cells": (
                     ref_cell(
                         attempt.order.tracking_number,
-                        f"{attempt.order.get_purpose_display()} · "
+                        f"{PURPOSES.get(attempt.order.purpose, attempt.order.get_purpose_display())} · "
                         f"{attempt.order.public_reference}",
                     ),
                     text_cell(
@@ -2791,7 +2793,7 @@ def payment_detail(request, pk: int):
                 ("Canonical amount", format_eur(attempt.amount_eur_cents)),
                 ("Payer", (attempt.payer.full_name or attempt.payer.email)
                  if attempt.payer_id else f"Guest payer · {attempt.guest_email or 'Email unavailable'}"),
-                ("Order", f"{attempt.order.get_purpose_display()} · {attempt.order.get_status_display()}"),
+                ("Order", f"{PURPOSES.get(attempt.order.purpose, attempt.order.get_purpose_display())} · {attempt.order.get_status_display()}"),
                 ("Capture state", attempt.get_status_display()),
                 ("Order reference", str(attempt.order.public_reference)),
                 ("Attention reason", attempt.failure_code or ("Held payment" if held else "Unapplied capture"))
@@ -3781,7 +3783,7 @@ def ledger(request):
         rows.append(
             {
                 "cells": (
-                    text_cell(item.get_kind_display(), item.key, kind="strong"),
+                    text_cell(TRANSACTION_KINDS.get(item.kind, item.get_kind_display()), item.key, kind="strong"),
                     money_cell(amount, emphasis=True),
                     text_cell(
                         f"{len(entries)} entries",
@@ -4719,7 +4721,7 @@ def background_jobs(request):
     page_obj = _page(request, queryset)
     rows = []
     for job in page_obj.object_list:
-        related_label, related_url = _job_related_object(job)
+        related_label, related_url = _job_related_object(job, request.user)
         state, state_code = _job_operational_state(job)
         category = _job_error_category(job)
         rows.append(
@@ -4730,7 +4732,7 @@ def background_jobs(request):
                     else None
                 ),
                 "cells": (
-                    text_cell(job.get_kind_display(), kind="strong"),
+                    text_cell(_job_kind_label(job), kind="strong"),
                     text_cell(related_label, href=related_url),
                     status_cell(state_code, state),
                     text_cell(f"{job.attempts} / {job.max_attempts}"),
@@ -4798,25 +4800,44 @@ def background_jobs(request):
     )
 
 
-def _job_related_object(job: ScheduledJob) -> tuple[str, str]:
+def _job_kind_label(job: ScheduledJob) -> str:
+    if job.kind == ScheduledJob.Kind.OFFER_RESPONSE_REMINDER:
+        return "Request to carry response reminder"
+    if job.kind == ScheduledJob.Kind.OFFER_EXPIRY:
+        return "Request to carry expiry"
+    if job.kind == ScheduledJob.Kind.JOURNEY_CANCEL_MATCHES:
+        return "Close cancelled trip matches"
+    return job.get_kind_display()
+
+
+def _job_related_object(job: ScheduledJob, user) -> tuple[str, str]:
     payload = dict(job.payload or {})
 
     def integer(name: str) -> int | None:
         value = payload.get(name)
         return value if isinstance(value, int) and value > 0 else None
 
+    fallback = (f"Job {job.pk}", "")
     if job.kind in {
         ScheduledJob.Kind.ATTEMPT_EXPIRY,
         ScheduledJob.Kind.PROVIDER_RECONCILE,
     } and (pk := integer("attempt_id")):
+        if not any(has_admin_permission(user, cap) for cap in ("view_payment_attempts", "view_payment_orders")):
+            return fallback
         return f"Payment attempt {pk}", reverse(
             "admin_console:payment-detail", args=(pk,)
         )
     if job.kind == ScheduledJob.Kind.REFUND_RECONCILE and (pk := integer("refund_id")):
+        if not any(has_admin_permission(user, cap) for cap in ("issue_refunds", "settle_manual_refunds")):
+            return fallback
         return f"Refund {pk}", reverse("admin_console:refund-detail", args=(pk,))
     if job.kind == ScheduledJob.Kind.PAYOUT_RELEASE_CHECK and (
         pk := integer("payout_id")
     ):
+        if not all(has_admin_permission(user, cap) for cap in (
+            "view_payouts", "view_payout_sensitive", "view_payout_evidence"
+        )):
+            return fallback
         return f"Payout {pk}", reverse("admin_console:payout-detail", args=(pk,))
     if job.kind in {
         ScheduledJob.Kind.PAYMENT_GRACE_RELEASE,
@@ -4824,17 +4845,25 @@ def _job_related_object(job: ScheduledJob) -> tuple[str, str]:
         ScheduledJob.Kind.PROTECTION_EXPIRY,
         ScheduledJob.Kind.RATING_REVEAL,
     } and (pk := integer("deal_id")):
-        return f"Deal {pk}", reverse("admin_console:deal-detail", args=(pk,))
+        if not has_admin_permission(user, "view_deals"):
+            return fallback
+        return f"Delivery {pk}", reverse("admin_console:deal-detail", args=(pk,))
     if job.kind == ScheduledJob.Kind.OUTBOUND_MESSAGE and (pk := integer("message_id")):
+        if not has_admin_permission(user, "view_provider_health"):
+            return fallback
         return f"Message {pk}", f'{reverse("admin_console:email")}?q={pk}'
     if job.kind == ScheduledJob.Kind.PROVIDER_EVENT_PROCESS and (
         pk := integer("event_id")
     ):
+        if not has_admin_permission(user, "view_provider_events"):
+            return fallback
         return f"Provider event {pk}", ""
     if job.kind == ScheduledJob.Kind.DEPOSIT_EXPIRY_REFUND and (
         pk := integer("delivery_request_id")
     ):
-        return f"Delivery request {pk}", reverse("admin_console:requests")
+        if not has_admin_permission(user, "view_requests"):
+            return fallback
+        return f"Parcel {pk}", reverse("admin_console:requests")
     return f"Job {job.pk}", ""
 
 
@@ -4865,7 +4894,7 @@ def _job_error_category(job: ScheduledJob) -> str:
 @capability_required("view_scheduled_jobs", "view_operational_incidents")
 def background_job_detail(request, pk: int):
     job = get_object_or_404(ScheduledJob.objects.select_related("resolved_by"), pk=pk)
-    related_label, related_url = _job_related_object(job)
+    related_label, related_url = _job_related_object(job, request.user)
     state, state_code = _job_operational_state(job)
     may_act = staff_actions.needs_decision(job) and can_manage_job(request.user, job)
     actions = []
@@ -4906,7 +4935,7 @@ def background_job_detail(request, pk: int):
             "state": state,
             "state_tone": tone_for(state_code),
             "facts": (
-                ("Work", job.get_kind_display()),
+                ("Work", _job_kind_label(job)),
                 ("Related object", related_label),
                 ("Attempts", f"{job.attempts} / {job.max_attempts}"),
                 ("Error category", _job_error_category(job)),
@@ -4954,7 +4983,7 @@ def background_job_retry(request, pk: int):
         {
             "title": "Retry background job",
             "description": (
-                f"Job {job.pk} · {job.get_kind_display()}. The worker will "
+                f"Job {job.pk} · {_job_kind_label(job)}. The worker will "
                 "re-check authoritative state before doing any work."
             ),
             "form": form,
