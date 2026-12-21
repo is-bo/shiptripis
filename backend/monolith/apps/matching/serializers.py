@@ -12,7 +12,12 @@ from rest_framework import serializers
 
 from apps.accounts.photos import public_photo
 from apps.parcels.models import ParcelRequest
-from apps.parcels.projection import parcel_category, parcel_title, parcel_weight_kg
+from apps.parcels.projection import (
+    parcel_category,
+    parcel_title,
+    parcel_weight_kg,
+    traveler_product_lines,
+)
 from apps.parcels import tracking
 
 from .find_travelers import (
@@ -257,22 +262,7 @@ class _MatchParcelMini(serializers.Serializer):
         return parcel_category(self._delivery(obj))
 
     def get_products(self, obj) -> list[dict]:
-        """Allowlisted product lines; declared values never reach a party."""
-
-        delivery = self._delivery(obj)
-        products = getattr(delivery, "products", None)
-        if not isinstance(products, list):
-            return []
-        return [
-            {
-                "category": product.get("category"),
-                "subcategory": product.get("subcategory"),
-                "quantity": product.get("quantity"),
-                "total_weight_kg": product.get("total_weight_kg"),
-            }
-            for product in products
-            if isinstance(product, dict)
-        ]
+        return traveler_product_lines(self._delivery(obj))
 
     def get_origin(self, obj) -> dict:
         from apps.locations.serializers import PublicLocationSerializer

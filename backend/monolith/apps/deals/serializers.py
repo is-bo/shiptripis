@@ -32,7 +32,7 @@ from apps.locations.models import attach_served_mappings
 from apps.matching.find_travelers import name_seen_by
 from apps.matching.public_contract import public_terms_snapshot
 from apps.parcels import tracking
-from apps.parcels.projection import parcel_summary
+from apps.parcels.projection import parcel_summary, traveler_product_lines
 
 from .models import Deal, DealLegAllocation, DealTermsSnapshot
 from .recipient import recipient_projection
@@ -342,7 +342,10 @@ class DealSerializer(serializers.ModelSerializer):
         )
 
     def get_parcel(self, deal: Deal) -> dict:
-        return deal_parcel(deal)
+        return {
+            **deal_parcel(deal),
+            "products": traveler_product_lines(deal.delivery_request),
+        }
 
     def get_open_issue(self, deal: Deal) -> bool:
         return deal_open_issue(deal)

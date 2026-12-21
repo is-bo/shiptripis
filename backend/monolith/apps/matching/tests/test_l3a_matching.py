@@ -700,6 +700,7 @@ class StopAndItemRuleTests(MatchingWorld, TestCase):
                     "fr": "Vêtements",
                     "ar": "ملابس",
                 },
+                "description": "Two winter coats",
                 "quantity": 2,
                 "total_weight_kg": "1.50",
                 "total_value_eur_cents": 12_345,
@@ -739,21 +740,24 @@ class StopAndItemRuleTests(MatchingWorld, TestCase):
         assert parcel["products"] == [
             {
                 "category": "clothing",
+                "category_labels": products[0]["category_labels"],
                 "subcategory": "clothes",
+                "subcategory_labels": products[0]["subcategory_labels"],
+                "description": "Two winter coats",
                 "quantity": 2,
                 "total_weight_kg": "1.50",
             },
             {
                 "category": "electronics",
+                "category_labels": products[1]["category_labels"],
                 "subcategory": "phones",
+                "subcategory_labels": products[1]["subcategory_labels"],
+                "description": "",
                 "quantity": 1,
                 "total_weight_kg": "2.00",
             },
         ]
-        body = json.dumps(parcel)
-        assert "total_value_eur_cents" not in body
-        assert "category_labels" not in body
-        assert "subcategory_labels" not in body
+        assert "total_value_eur_cents" not in json.dumps(parcel)
 
     def test_a_fragile_parcel_needs_a_traveler_who_takes_one(self):
         fragile = self.request_over(self.sender, self.journey, 0, 1, fragile=True)

@@ -40,6 +40,25 @@ def parcel_category_keys(delivery_request) -> list[str]:
     return keys
 
 
+def traveler_product_lines(delivery_request) -> list[dict]:
+    """The product lines anyone but the sender may see: no declared value, no proof."""
+
+    products = getattr(delivery_request, "products", None)
+    return [
+        {
+            "category": product.get("category"),
+            "category_labels": product.get("category_labels"),
+            "subcategory": product.get("subcategory"),
+            "subcategory_labels": product.get("subcategory_labels"),
+            "description": product.get("description") or "",
+            "quantity": product.get("quantity"),
+            "total_weight_kg": product.get("total_weight_kg"),
+        }
+        for product in (products if isinstance(products, list) else ())
+        if isinstance(product, dict)
+    ]
+
+
 def parcel_weight_kg(delivery_request) -> str | None:
     weight = (
         delivery_request.actual_weight_kg if delivery_request is not None else None

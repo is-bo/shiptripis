@@ -908,7 +908,7 @@ class ProductPostingTests(_PostingFixtures, TestCase):
         assert conflict.data["parcel_id"] == first.data["id"]
         assert DeliveryRequest.objects.count() == PaymentOrder.objects.count() == 1
 
-    def test_products_are_redacted_for_every_non_owner(self, _publish):
+    def test_a_non_owner_reads_the_lines_without_values_or_private_fields(self, _publish):
         other = User.objects.create_user(
             username="other-reader@example.com",
             email="other-reader@example.com",
@@ -937,7 +937,18 @@ class ProductPostingTests(_PostingFixtures, TestCase):
         other_client.force_authenticate(user=other)
         other_read = other_client.get(url)
         assert other_read.status_code == 200
-        assert "products" not in other_read.data
+        line = owner_read.data["products"][0]
+        assert other_read.data["products"] == [
+            {
+                "category": "electronics",
+                "category_labels": line["category_labels"],
+                "subcategory": "phones",
+                "subcategory_labels": line["subcategory_labels"],
+                "description": "",
+                "quantity": 1,
+                "total_weight_kg": "2.50",
+            }
+        ]
         assert "tracking_number" not in other_read.data
         assert "declared_value_eur_cents" not in other_read.data
         assert "requires_approval" not in other_read.data
@@ -1059,7 +1070,7 @@ class ProductPostingTests(_PostingFixtures, TestCase):
         parcel = DeliveryRequest.objects.get(pk=posted.data["id"])
         assert "description" not in parcel.products[0]
 
-    def test_description_stays_in_the_owner_snapshot_and_out_of_projections(
+    def test_description_reaches_who_can_open_the_parcel_and_no_card(
         self, _publish
     ):
         secret = "Blue phone in a padded envelope, IMEI 12345"
@@ -1096,8 +1107,17 @@ class ProductPostingTests(_PostingFixtures, TestCase):
         other_client.force_authenticate(user=other)
         other_read = other_client.get(url)
         assert other_read.status_code == 200
-        assert "products" not in other_read.data
-        assert secret not in json.dumps(other_read.data, cls=DjangoJSONEncoder)
+        snapshot = parcel.products[0]
+        line = {
+            "category": "electronics",
+            "category_labels": snapshot["category_labels"],
+            "subcategory": "phones",
+            "subcategory_labels": snapshot["subcategory_labels"],
+            "description": secret,
+            "quantity": 2,
+            "total_weight_kg": "2.50",
+        }
+        assert other_read.data["products"] == [line]
 
         card = request_card(parcel)
         assert secret not in json.dumps(card, cls=DjangoJSONEncoder)
@@ -1112,15 +1132,7 @@ class ProductPostingTests(_PostingFixtures, TestCase):
                 deliveryrequest=parcel,
             )
         )
-        assert mini["products"] == [
-            {
-                "category": "electronics",
-                "subcategory": "phones",
-                "quantity": 2,
-                "total_weight_kg": "2.50",
-            }
-        ]
-        assert secret not in json.dumps(mini, cls=DjangoJSONEncoder)
+        assert mini["products"] == [line]
 
     def test_description_replays_and_a_changed_description_conflicts(self, _publish):
         line = self._line(

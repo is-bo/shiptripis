@@ -16,6 +16,7 @@ from apps.locations.serializers import (
 from . import tracking
 from .models import DeliveryRequest, ParcelMedia, ParcelRequest
 from .products import ProductsField
+from .projection import traveler_product_lines
 
 
 class ParcelMediaSerializer(serializers.ModelSerializer):
@@ -433,9 +434,13 @@ class ParcelRequestSerializer(serializers.ModelSerializer):
         viewer_id = getattr(getattr(request, "user", None), "id", None)
         if viewer_id is None or viewer_id != instance.sender_id:
             data.pop("tracking_number", None)
-            data.pop("products", None)
             data.pop("declared_value_eur_cents", None)
             data.pop("requires_approval", None)
+            # The view has already refused anyone who may not open this parcel.
+            if viewer_id is None:
+                data.pop("products", None)
+            else:
+                data["products"] = traveler_product_lines(self._delivery(instance))
         return data
 
     def get_tracking_number(self, obj: ParcelRequest) -> str:

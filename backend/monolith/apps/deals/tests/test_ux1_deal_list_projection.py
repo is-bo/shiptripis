@@ -164,7 +164,7 @@ class DealListProjectionTests(TestCase):
             sender_detail["counterparty"]["photo"]["version"],
             self.traveler_photo.version,
         )
-        self.assertEqual(sender_detail["parcel"], parcel)
+        self.assertEqual(sender_detail["parcel"], {**parcel, "products": []})
         self.assertIs(sender_detail["open_issue"], False)
         self.assertEqual(sender_detail["pickup_city"], sender_row["pickup_city"])
         self.assertEqual(sender_detail["delivery_city"], sender_row["delivery_city"])
@@ -176,7 +176,7 @@ class DealListProjectionTests(TestCase):
             traveler_detail["counterparty"]["photo"]["version"],
             self.sender_photo.version,
         )
-        self.assertEqual(traveler_detail["parcel"], parcel)
+        self.assertEqual(traveler_detail["parcel"], {**parcel, "products": []})
         self.assertIs(traveler_detail["open_issue"], False)
 
     def test_public_profile_id_is_published_only_while_visible(self):
