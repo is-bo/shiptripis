@@ -511,12 +511,18 @@ skips any of them.
       <span>Confirm that no money left Wassla’s account before you cancel.</span>
     </div>
     <p class="st-muted">The traveler is still owed this money. Cancelling does not pay them. Paying later requires a new instruction.</p>
+    {% if cancel_code_url %}
+    <p>Cancelling needs a recent two-step code. <a href="{{ cancel_code_url }}">Enter a two-step code</a></p>
+    {% else %}
+    {% if cancel_kept %}
+    <p class="st-alert st-alert-info" role="status">What you typed was kept. Check it, tick the confirmation again (it is never kept), then cancel the payout.</p>
+    {% endif %}
     <form method="post" action="#st-cancel-head" class="st-form" data-once>{% csrf_token %}
       <input type="hidden" name="state_version" value="{{ manual.state_version }}">
       <input type="hidden" name="sequence" value="{{ manual.cancel.sequence }}">
       <div class="st-field">
         <label for="st-cancel-reason">Reason for cancelling (1 to 500 characters)</label>
-        <input id="st-cancel-reason" name="reason" required minlength="1" maxlength="500">
+        <input id="st-cancel-reason" name="reason" required minlength="1" maxlength="500"{% if cancel_kept %} value="{{ cancel_kept.reason }}"{% endif %}>
       </div>
       <div class="st-check">
         <input type="checkbox" name="unsent" id="st-cancel-unsent" required>
@@ -524,6 +530,7 @@ skips any of them.
       </div>
       <button class="button st-button-danger" name="action" value="cancel_unsent" type="submit">Cancel unsent payout</button>
     </form>
+    {% endif %}
   </section>
   {% endif %}
 

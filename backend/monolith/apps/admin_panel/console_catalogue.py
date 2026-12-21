@@ -41,7 +41,7 @@ from apps.parcels.catalogue import (
 from apps.parcels.models import ParcelCategory, category_key_validator
 
 from .console_forms import ConsoleForm
-from .console_two_step import require_fresh_two_step
+from .console_two_step import require_fresh_two_step, take_kept_form
 from .permissions import has_all_admin_permissions, staff_member_required
 from .services import record_admin_action
 
@@ -923,10 +923,19 @@ def _render_form(
     )
 
 
+def _take_kept(request):
+    kept = take_kept_form(request)
+    if kept is not None:
+        messages.info(request, "What you typed was kept. Check it, then save.")
+    return kept
+
+
 @catalogue_write_required
 def catalogue_new(request):
     if request.method == "GET":
-        form = CategoryCreateForm()
+        if (refused := require_fresh_two_step(request, request.path)) is not None:
+            return refused
+        form = CategoryCreateForm(_take_kept(request))
         return _render_form(
             request, form, mode="new", nonce=_issue_nonce(request), expected_state=""
         )
@@ -935,7 +944,10 @@ def catalogue_new(request):
     if not _consume_nonce(request, request.POST.get("form_nonce", "")):
         messages.error(request, FORM_EXPIRED)
         return redirect("admin_console:catalogue-new")
-    if (refused := require_fresh_two_step(request, request.path)) is not None:
+    keep = tuple(CategoryCreateForm.base_fields)
+    if (
+        refused := require_fresh_two_step(request, request.path, keep=keep)
+    ) is not None:
         return refused
     if request.POST.get("action") != "create":
         messages.error(request, "Unknown action. Nothing was saved.")
@@ -999,8 +1011,12 @@ def catalogue_new(request):
 def catalogue_edit(request, pk: int):
     if request.method == "GET":
         row = get_object_or_404(ParcelCategory, pk=pk)
+        if (refused := require_fresh_two_step(request, request.path)) is not None:
+            return refused
         parent = row.parent
+        kept = _take_kept(request)
         form = CategoryEditForm(
+            kept,
             initial=_form_initial(row),
             current_icon=row.icon,
             selected_countries=row.blocked_destination_countries or (),
@@ -1013,7 +1029,12 @@ def catalogue_edit(request, pk: int):
             row=row,
             parent=parent,
             nonce=_issue_nonce(request),
-            expected_state=_edit_token(row, parent),
+            # The token from before the code ran out still refuses a stale save.
+            expected_state=(
+                _edit_token(row, parent)
+                if kept is None
+                else kept.get("expected_state", "")
+            ),
         )
     if request.method != "POST":
         return HttpResponseNotAllowed(["GET", "POST"])
@@ -1021,7 +1042,10 @@ def catalogue_edit(request, pk: int):
     if not _consume_nonce(request, request.POST.get("form_nonce", "")):
         messages.error(request, FORM_EXPIRED)
         return redirect(back)
-    if (refused := require_fresh_two_step(request, request.path)) is not None:
+    keep = (*CategoryEditForm.base_fields, "expected_state")
+    if (
+        refused := require_fresh_two_step(request, request.path, keep=keep)
+    ) is not None:
         return refused
     if request.POST.get("action") != "update":
         messages.error(request, "Unknown action. Nothing was saved.")

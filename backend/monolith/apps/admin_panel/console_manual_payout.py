@@ -22,9 +22,10 @@ from apps.finance.payout_manual_profiles import reveal_profile, review_profile
 from apps.finance.payout_evidence import upload_evidence, read_evidence
 from apps.finance.payout_evidence_retention import EvidenceExpired
 from .console_manual_presenter import manual_payout_for_view, manual_view
-from .console_two_step import require_fresh_two_step
+from .console_two_step import fresh_code_url, require_fresh_two_step, take_kept_form
 from .people_links import may_open_people, person_href
 from .permissions import has_admin_permission
+from .two_step import fresh_two_step
 from .utils import admin_redirect, admin_url, bounded_query_text, positive_page
 
 
@@ -98,6 +99,16 @@ def _queue_return(request):
         ),
         "label": label,
     }
+
+
+def _cancel_section_url(request, payout):
+    return admin_url(
+        request,
+        "admin_console:payout-detail",
+        route_kwargs={"pk": payout.pk},
+        preserve_query=_return_rules(),
+        fragment="st-cancel-head",
+    )
 
 
 #: What each command is called when it is refused. The domain's own sentence is
@@ -346,7 +357,11 @@ def manual_detail(request, payout):
         if action == "cancel_unsent":
             if not has_admin_permission(request.user, "cancel_manual_payouts"):
                 raise PermissionDenied("Payout capability required.")
-            if (refused := require_fresh_two_step(request, request.path)) is not None:
+            back = _cancel_section_url(request, payout)
+            # Only the reason: the attestation has to be ticked again.
+            if (
+                refused := require_fresh_two_step(request, back, keep=("reason",))
+            ) is not None:
                 return refused
         try:
             if action == "reveal" and profile:
@@ -468,6 +483,13 @@ def manual_detail(request, payout):
         view["cancel"]["may"] = False
         for hold in view["holds"]:
             hold["releasable"] = False
+    cancel_code_url = cancel_kept = None
+    if view["cancel"]["may"]:
+        # Reading the page never asks for a code; only the cancel form needs one.
+        if fresh_two_step(request):
+            cancel_kept = take_kept_form(request)
+        else:
+            cancel_code_url = fresh_code_url(_cancel_section_url(request, payout))
     response = _render(
         request,
         "admin/console/manual_payout.html",
@@ -492,6 +514,8 @@ def manual_detail(request, payout):
             "read_only": read_only,
             "revealed": revealed,
             "queue": _queue_return(request),
+            "cancel_code_url": cancel_code_url,
+            "cancel_kept": cancel_kept,
         },
     )
     response["Cache-Control"] = "no-store, private"

@@ -13,6 +13,7 @@ import re
 from datetime import timedelta
 from decimal import Decimal
 from unittest import mock
+from urllib.parse import urlencode
 from uuid import uuid4
 
 from django.contrib.auth.models import Group, Permission
@@ -25,6 +26,7 @@ from apps.accounts.models import User
 from apps.admin_helper import actions, tasks
 from apps.admin_helper.tests.world import make_staff
 from apps.admin_panel.console_catalogue import category_state, state_token
+from apps.admin_panel.console_two_step import KEPT_FORM_KEY, KEPT_FORM_SECONDS
 from apps.admin_panel.models import AdminAuditLog
 from apps.admin_panel.two_step import FRESH_MINUTES
 from apps.finance.tests.factories import make_locality
@@ -49,6 +51,10 @@ STATIC_STORAGES = {
 
 def edit_url(row: ParcelCategory) -> str:
     return reverse("admin_console:catalogue-edit", args=(row.pk,))
+
+
+def verify_url(back: str) -> str:
+    return f"{reverse('admin_console:two-step-verify')}?{urlencode({'next': back})}"
 
 
 def approval_wire(value) -> str:
@@ -216,11 +222,26 @@ class CatalogueConsoleTests(TestCase):
 
     # --- fresh two-step ---------------------------------------------------
 
-    def test_write_needs_a_fresh_two_step_code(self):
-        self.client.force_login(self.owner)
+    def expire_code(self):
         stale_at = timezone.now() - timedelta(minutes=FRESH_MINUTES + 1)
         verify_session(self.client, self.owner, at=stale_at)
+
+    def typed_back(self, page, action):
+        """What pressing save on the form shown by ``page`` would send."""
+        form = page.context["form"]
+        data = {"action": action, "form_nonce": page.context["form_nonce"]}
+        if page.context["expected_state"]:
+            data["expected_state"] = page.context["expected_state"]
+        for name in form.fields:
+            value = form[name].value()
+            if value not in (None, False):
+                data[name] = "on" if value is True else value
+        return data
+
+    def test_write_needs_a_fresh_two_step_code(self):
+        staff_login(self.client, self.owner)
         nonce = self.open_new()
+        self.expire_code()
         response = self.client.post(NEW, self.create_payload(nonce))
         self.assertEqual(response.status_code, 302)
         self.assertIn("two-step/verify", response.url)
@@ -233,6 +254,189 @@ class CatalogueConsoleTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertTrue(ParcelCategory.objects.filter(key="fragile_goods").exists())
         self.assertEqual(AdminAuditLog.objects.count(), 1)
+
+    def test_opening_a_write_form_asks_for_a_code_first(self):
+        row = ParcelCategory.objects.get(key="documents")
+        staff_login(self.client, self.owner)
+        self.expire_code()
+        for url in (NEW, edit_url(row)):
+            response = self.client.get(url)
+            self.assertRedirects(
+                response, verify_url(url), fetch_redirect_response=False
+            )
+        self.assertIsNone(self.client.session.get("catalogue_form_nonces"))
+        self.assertIsNone(self.client.session.get(KEPT_FORM_KEY))
+        self.assertEqual(AdminAuditLog.objects.count(), 0)
+
+        staff_login(self.client, self.owner)
+        self.assertEqual(self.client.get(NEW).status_code, 200)
+        self.assertEqual(self.client.get(edit_url(row)).status_code, 200)
+
+        # Without the permission it is a refusal, never a code question.
+        for staff in (self.viewer, self.manager_only):
+            self.client.force_login(staff)
+            verify_session(
+                self.client, staff, at=timezone.now() - timedelta(hours=1)
+            )
+            self.assertEqual(self.client.get(NEW).status_code, 403)
+            self.assertEqual(self.client.get(edit_url(row)).status_code, 403)
+
+    def test_code_running_out_keeps_a_new_category_and_saves_it_once(self):
+        parent = ParcelCategory.objects.get(key="clothing")
+        staff_login(self.client, self.owner)
+        typed = self.create_payload(
+            self.open_new(),
+            parent=str(parent.pk),
+            icon="spa",
+            sort_order="7",
+            blocked_destination_countries=["DZ", "FR"],
+            active="on",
+            requires_approval="on",
+            proof_mode="required",
+            proof_prompt_en="Show the receipt.",
+            proof_prompt_fr="Montrez le reçu.",
+            proof_prompt_ar="أظهر الإيصال.",
+            weight_mode="envelope",
+            default_weight_kg="0.25",
+        )
+        self.expire_code()
+        refused = self.client.post(NEW, {**typed, "csrfmiddlewaretoken": "c" * 64})
+        self.assertRedirects(refused, verify_url(NEW), fetch_redirect_response=False)
+        self.assertFalse(ParcelCategory.objects.filter(key="fragile_goods").exists())
+        self.assertEqual(AdminAuditLog.objects.count(), 0)
+        # Only the form's own fields: no CSRF token, form token or action.
+        self.assertEqual(
+            set(self.client.session[KEPT_FORM_KEY]["fields"]),
+            set(typed) - {"action", "form_nonce"},
+        )
+
+        verify_session(self.client, self.owner)
+        page = self.client.get(NEW)
+        self.assertContains(page, "What you typed was kept. Check it, then save.")
+        self.assertContains(page, 'value="fragile_goods"')
+        self.assertContains(page, "Montrez le reçu.")
+        back = self.typed_back(page, "create")
+        self.assertNotEqual(back["form_nonce"], typed["form_nonce"])
+        self.assertEqual({**back, "form_nonce": typed["form_nonce"]}, typed)
+        # Showing the form again submits nothing.
+        self.assertFalse(ParcelCategory.objects.filter(key="fragile_goods").exists())
+
+        self.assertEqual(self.client.post(NEW, back).status_code, 302)
+        row = ParcelCategory.objects.get(key="fragile_goods")
+        self.assertEqual((row.parent, row.sort_order, row.active), (parent, 7, True))
+        self.assertEqual(row.blocked_destination_countries, ["DZ", "FR"])
+        self.assertEqual(row.default_weight_kg, Decimal("0.25"))
+        self.assertEqual(AdminAuditLog.objects.count(), 1)
+
+    def test_code_running_out_keeps_an_edit_with_its_switches(self):
+        row = ParcelCategory.objects.get(key="documents")
+        ParcelCategory.objects.filter(pk=row.pk).update(
+            active=True, requires_approval=False
+        )
+        row.refresh_from_db()
+        staff_login(self.client, self.owner)
+        nonce, expected = self.open_edit(row)
+        self.expire_code()
+        # A browser sends the hidden "off" before a ticked approval switch.
+        typed = self.edit_payload(
+            row,
+            nonce,
+            expected,
+            label_en="Papers",
+            active=None,
+            requires_approval=["off", "on"],
+            reason="Typed before the code ran out",
+        )
+        refused = self.client.post(edit_url(row), typed)
+        self.assertRedirects(
+            refused, verify_url(edit_url(row)), fetch_redirect_response=False
+        )
+        row.refresh_from_db()
+        self.assertEqual(row.label_en, "Documents")
+
+        verify_session(self.client, self.owner)
+        page = self.client.get(edit_url(row))
+        form = page.context["form"]
+        self.assertEqual(form["label_en"].value(), "Papers")
+        self.assertIs(form["active"].value(), False)
+        self.assertEqual(form["requires_approval"].value(), "on")
+        self.assertEqual(form["reason"].value(), "Typed before the code ran out")
+        self.assertEqual(page.context["expected_state"], expected)
+
+        saved = self.client.post(edit_url(row), self.typed_back(page, "update"))
+        self.assertEqual(saved.status_code, 302)
+        row.refresh_from_db()
+        self.assertEqual(
+            (row.label_en, row.active, row.requires_approval), ("Papers", False, True)
+        )
+        self.assertEqual(AdminAuditLog.objects.count(), 1)
+
+    def test_kept_edit_is_still_stale_when_someone_else_changed_the_category(self):
+        row = ParcelCategory.objects.get(key="documents")
+        staff_login(self.client, self.owner)
+        nonce, expected = self.open_edit(row)
+        self.expire_code()
+        self.client.post(
+            edit_url(row),
+            self.edit_payload(row, nonce, expected, label_en="Mine"),
+        )
+        ParcelCategory.objects.filter(pk=row.pk).update(label_en="Theirs")
+
+        verify_session(self.client, self.owner)
+        page = self.client.get(edit_url(row))
+        self.assertEqual(page.context["expected_state"], expected)
+        response = self.client.post(
+            edit_url(row), self.typed_back(page, "update"), follow=True
+        )
+        self.assertContains(response, "changed since the form was opened")
+        row.refresh_from_db()
+        self.assertEqual(row.label_en, "Theirs")
+        self.assertEqual(AdminAuditLog.objects.count(), 0)
+
+    def test_kept_values_come_back_once_to_the_same_page_session_and_hour(self):
+        row = ParcelCategory.objects.get(key="documents")
+        other_row = ParcelCategory.objects.get(key="clothing")
+
+        def keep():
+            staff_login(self.client, self.owner)
+            nonce, expected = self.open_edit(row)
+            self.expire_code()
+            self.client.post(
+                edit_url(row),
+                self.edit_payload(row, nonce, expected, label_en="Kept label"),
+            )
+            verify_session(self.client, self.owner)
+
+        def shown(url, client=None):
+            return (client or self.client).get(url).context["form"]
+
+        keep()
+        self.assertFalse(shown(NEW).is_bound)
+        self.assertFalse(shown(edit_url(other_row)).is_bound)
+        elsewhere = Client()
+        staff_login(elsewhere, self.owner)
+        self.assertFalse(shown(edit_url(row), elsewhere).is_bound)
+        self.assertEqual(shown(edit_url(row))["label_en"].value(), "Kept label")
+        self.assertFalse(shown(edit_url(row)).is_bound)
+
+        keep()
+        session = self.client.session
+        session[KEPT_FORM_KEY]["at"] -= KEPT_FORM_SECONDS + 1
+        session.save()
+        self.assertFalse(shown(edit_url(row)).is_bound)
+
+        keep()
+        colleague = make_staff("catalogue-colleague@example.test", None)
+        self._grant(colleague, "view_settings", "manage_settings")
+        staff_login(self.client, colleague)
+        self.assertFalse(shown(edit_url(row)).is_bound)
+
+        # The stored owner is checked too, not only Django's session reset.
+        keep()
+        session = self.client.session
+        session[KEPT_FORM_KEY]["user"] = colleague.pk
+        session.save()
+        self.assertFalse(shown(edit_url(row)).is_bound)
 
     # --- list and availability -------------------------------------------
 
