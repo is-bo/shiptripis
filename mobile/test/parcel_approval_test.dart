@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/core/format/locale_formats.dart';
 import 'package:shiptrip/core/money/money.dart';
+import 'package:shiptrip/design/components/navigation.dart';
 import 'package:shiptrip/domain/notification.dart';
 import 'package:shiptrip/features/requests/posting_payment_screen.dart';
 import 'package:shiptrip/features/requests/request_detail_screen.dart';
@@ -14,6 +15,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/request_detail.dart';
 
 const _phone = DeviceProfile(name: '360x800', size: Size(360, 800));
 const _reference = 'pp-42';
@@ -187,18 +189,6 @@ Future<void> _pump(
   await tester.pumpAndSettle();
 }
 
-Future<void> _expandPrice(WidgetTester tester, L l) async {
-  final header = find.text(l.requestPriceSection);
-  await tester.scrollUntilVisible(
-    header,
-    150,
-    scrollable: find.byType(Scrollable).first,
-  );
-  await tester.pumpAndSettle();
-  await tester.tap(header);
-  await tester.pumpAndSettle();
-}
-
 void main() {
   final l = lookupL(const Locale('en'));
 
@@ -219,7 +209,7 @@ void main() {
       );
     await _pump(tester, const PostingPaymentScreen(requestId: 42), server);
 
-    expect(find.text(l.postingPaymentTitle), findsWidgets);
+    expect(find.text(l.moneyYouPay), findsWidgets);
     expect(find.text(l.parcelApprovalNotice), findsWidgets);
     expect(find.text(l.parcelApprovalPostPaymentBody), findsNothing);
     expect(find.text(l.publishedTitle), findsNothing);
@@ -231,7 +221,11 @@ void main() {
     final server = _postingBackend('pending_approval', _order('paid'));
     await _pump(tester, const PostingPaymentScreen(requestId: 42), server);
 
-    expect(find.text(l.parcelAwaitingApproval), findsWidgets);
+    // The bar has no visible title here; it still names the page.
+    expect(
+      tester.widget<AppTopBar>(find.byType(AppTopBar)).title,
+      l.parcelAwaitingApproval,
+    );
     expect(find.text(l.guestPaidTitle), findsWidgets);
     expect(find.text(l.parcelApprovalPostPaymentBody), findsWidgets);
     expect(find.text(l.publishedViewParcelAction), findsWidgets);
@@ -239,6 +233,7 @@ void main() {
     expect(find.text(l.publishedBody), findsNothing);
     expect(find.text(l.requestOpenTitle), findsNothing);
     expect(find.text(l.requestFindTravelers), findsNothing);
+    expect(find.text(l.requestFindTraveler), findsNothing);
   });
 
   testWidgets('pending medicine without a title names its product, not Other', (
@@ -278,10 +273,13 @@ void main() {
     final server = _postingBackend('open', _order('paid'));
     await _pump(tester, const PostingPaymentScreen(requestId: 42), server);
 
-    expect(find.text(l.requestOpenTitle), findsWidgets);
+    expect(
+      tester.widget<AppTopBar>(find.byType(AppTopBar)).title,
+      l.requestOpenTitle,
+    );
     expect(find.text(l.publishedTitle), findsWidgets);
     expect(find.text(l.publishedBody), findsWidgets);
-    expect(find.text(l.requestFindTravelers), findsWidgets);
+    expect(find.text(l.requestFindTraveler), findsOneWidget);
     expect(find.text(l.parcelAwaitingApproval), findsNothing);
     expect(find.text(l.parcelApprovalPostPaymentBody), findsNothing);
   });
@@ -293,29 +291,33 @@ void main() {
     await _pump(tester, const RequestDetailScreen(requestId: 42), server);
 
     expect(find.text(l.parcelAwaitingApproval), findsWidgets);
-    expect(find.text(l.guestPaidTitle), findsWidgets);
+    expect(find.text(l.parcelApprovalTitle), findsWidgets);
     expect(find.text(l.parcelApprovalPostPaymentBody), findsWidgets);
+    expect(find.textContaining(l.requestHeld('€52.50')), findsOneWidget);
     expect(find.text(l.parcelApprovalNotice), findsNothing);
     expect(find.text(l.requestFindTravelers), findsNothing);
+    expect(find.text(l.requestFindTraveler), findsNothing);
 
     // A lazy list only builds what it shows: reach the end before claiming
     // the offers section is absent.
     await tester.drag(find.byType(ListView), const Offset(0, -4000));
     await tester.pumpAndSettle();
     expect(find.text(l.requestMatchesSection), findsNothing);
-    expect(find.text(l.requestNoMatchesYet), findsNothing);
     expect(server.to('GET', '/api/matches'), isEmpty);
 
-    // Back to the top, then expand the price section so a Boost card would
-    // be built if the screen offered one.
+    // Back to the top, then open the details with the price in them.
     await tester.drag(find.byType(ListView), const Offset(0, 4000));
     await tester.pumpAndSettle();
-    await _expandPrice(tester, l);
+    await openParcelDetails(tester);
+    await tester.scrollUntilVisible(
+      find.text(l.moneyTravelerReceives),
+      150,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text(l.moneyTravelerReceives), findsWidgets);
-    expect(find.text(l.boostSectionTitle), findsNothing);
+    expect(find.text(l.boostSeenFirst), findsNothing);
+    expect(find.text(l.boostSeenFirstNow), findsNothing);
     expect(find.text(l.boostAddAction), findsNothing);
-    expect(find.text(l.boostEditAction), findsNothing);
-    expect(find.text(l.boostPostPublicationOnly), findsNothing);
   });
 
   testWidgets('pending approval detail shows a counted product description, '
@@ -348,17 +350,8 @@ void main() {
         }),
       );
     await _pump(tester, const RequestDetailScreen(requestId: 42), server);
-    final l = L.of(tester.element(find.byType(RequestDetailScreen)));
 
-    final details = find.text(l.dealParcelDetails);
-    await tester.scrollUntilVisible(
-      details,
-      150,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(details);
-    await tester.pumpAndSettle();
+    await openParcelDetails(tester);
 
     await tester.scrollUntilVisible(
       find.text('Insulin pens'),
@@ -400,7 +393,12 @@ void main() {
       expect(find.textContaining(refundText), findsNothing);
       expect(find.textContaining('9876'), findsNothing);
 
-      await _expandPrice(tester, l);
+      await openParcelDetails(tester);
+      await tester.scrollUntilVisible(
+        find.text(l.moneyTravelerReceives),
+        150,
+        scrollable: find.byType(Scrollable).last,
+      );
       expect(find.text(l.moneyTravelerReceives), findsWidgets);
       expect(find.text(l.moneyRefundToYou), findsNothing);
       expect(find.textContaining(refundText), findsNothing);
@@ -408,44 +406,48 @@ void main() {
     });
   }
 
-  testWidgets('pending approval detail past its deadline shows the refund date', (
-    tester,
-  ) async {
-    final autoRefundAt = DateTime.utc(2026, 12, 29, 18);
-    final server = _detailBackend('pending_approval', orderStatus: 'paid')
-      ..on(
-        'GET',
-        '/api/parcels/42',
-        FakeResponse(200, {
-          ..._request('pending_approval'),
-          'deadline_at': '2026-12-22T18:00:00Z',
-          'deadline_passed': true,
-        }),
-      )
-      ..on(
-        'GET',
-        '/api/parcels/42/pricing',
-        FakeResponse(
-          200,
-          _pricing(
-            'pending_approval',
-            orderStatus: 'paid',
-            deadlinePassed: true,
-            autoRefundAt: autoRefundAt.toIso8601String(),
+  testWidgets(
+    'pending approval detail past its deadline shows the refund date',
+    (tester) async {
+      final autoRefundAt = DateTime.utc(2026, 12, 29, 18);
+      final server = _detailBackend('pending_approval', orderStatus: 'paid')
+        ..on(
+          'GET',
+          '/api/parcels/42',
+          FakeResponse(200, {
+            ..._request('pending_approval'),
+            'deadline_at': '2026-12-22T18:00:00Z',
+            'deadline_passed': true,
+          }),
+        )
+        ..on(
+          'GET',
+          '/api/parcels/42/pricing',
+          FakeResponse(
+            200,
+            _pricing(
+              'pending_approval',
+              orderStatus: 'paid',
+              deadlinePassed: true,
+              autoRefundAt: autoRefundAt.toIso8601String(),
+            ),
           ),
-        ),
-      );
-    await _pump(tester, const RequestDetailScreen(requestId: 42), server);
+        );
+      await _pump(tester, const RequestDetailScreen(requestId: 42), server);
 
-    final formatted = LocaleFormats.dateTime(
-      const Locale('en'),
-      autoRefundAt,
-      zone: 'Africa/Algiers',
-    );
-    expect(find.text(l.parcelApprovalPostPaymentBody), findsOneWidget);
-    expect(find.text(l.requestDeadlineAutoRefund(formatted)), findsOneWidget);
-    expect(find.text(l.requestExtendDeadlineAction), findsOneWidget);
-  });
+      final day = LocaleFormats.dayMonth(
+        const Locale('en'),
+        autoRefundAt,
+        zone: 'Africa/Algiers',
+      );
+      expect(
+        find.textContaining(l.parcelApprovalPostPaymentBody),
+        findsOneWidget,
+      );
+      expect(find.textContaining(day), findsOneWidget);
+      expect(find.text(l.requestExtendDeadlineAction), findsOneWidget);
+    },
+  );
 
   test('parcel.cancelled approval_rejected parses and opens the request', () {
     final notification = AppNotification.fromJson(const {

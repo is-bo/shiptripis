@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/data/repositories.dart';
 import 'package:shiptrip/design/components/route.dart';
+import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/domain/find_travelers.dart';
 import 'package:shiptrip/domain/payment.dart';
 import 'package:shiptrip/features/common/payment_result.dart';
@@ -109,6 +110,24 @@ void main() {
   // -------------------------------------------------------------------------
 
   group('the Boost screen names Boost money as Boost money', () {
+    /// The paid part and its history are folded under the choice.
+    Future<void> openPaid(WidgetTester tester) async {
+      await tester.pumpAndSettle();
+      final l = L.of(tester.element(find.byType(BoostScreen)));
+      final fold = find.text(l.boostHistoryTitle);
+      await tester.scrollUntilVisible(
+        fold,
+        220,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(fold);
+      await tester.pumpAndSettle();
+      await tester.tap(fold);
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -500));
+      await tester.pumpAndSettle();
+    }
+
     testWidgets('the breakdown is not a balance and not the whole reward', (
       tester,
     ) async {
@@ -117,7 +136,7 @@ void main() {
         const BoostScreen(requestId: 42),
         container: containerFor(j6BoostBackend()),
       );
-      await tester.pumpAndSettle();
+      await openPaid(tester);
       final l = L.of(tester.element(find.byType(BoostScreen)));
 
       expect(find.text(l.boostBreakdownTitle), findsOneWidget);
@@ -140,7 +159,7 @@ void main() {
         const BoostScreen(requestId: 42),
         container: containerFor(j6BoostBackend()),
       );
-      await tester.pumpAndSettle();
+      await openPaid(tester);
       final l = L.of(tester.element(find.byType(BoostScreen)));
       expect(find.text(l.boostAddsOnTop), findsOneWidget);
     });
@@ -162,10 +181,10 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await openPaid(tester);
 
-      expect(find.text('€4.00'), findsOneWidget);
-      expect(find.text('€14.00'), findsOneWidget);
+      expect(find.text('€4'), findsOneWidget);
+      expect(find.text('€14'), findsOneWidget);
       expect(find.text('€2.50'), findsNothing);
     });
 
@@ -194,7 +213,7 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await openPaid(tester);
       final l = L.of(tester.element(find.byType(BoostScreen)));
 
       await tester.scrollUntilVisible(
@@ -291,7 +310,15 @@ void main() {
       );
       // Was a bare "2" hanging over the list.
       expect(find.text('2'), findsNothing);
-      expect(find.text('2 travelers'), findsOneWidget);
+      expect(
+        find.text(lookupL(const Locale('en')).findTravelersCanTakeIt('Karim')),
+        findsOneWidget,
+      );
+      expect(
+        find.text(lookupL(const Locale('en')).findTravelersAlso),
+        findsOneWidget,
+      );
+      expect(find.text('Amina'), findsOneWidget);
     });
 
     testWidgets('an unknown route fit is not renamed "Compatible route"', (
@@ -309,9 +336,7 @@ void main() {
       expect(find.text('Karim'), findsOneWidget);
     });
 
-    testWidgets('a nameless Traveler is not called "View trip"', (
-      tester,
-    ) async {
+    testWidgets('a nameless Traveler is not given a name', (tester) async {
       await pumpDiscovery(
         tester,
         page: j5.pageFixture(
@@ -319,8 +344,12 @@ void main() {
         ),
       );
       final l = L.of(tester.element(find.byType(DiscoveryScreen)));
-      // Once for the action, never as somebody's name.
-      expect(find.text(l.findTravelersViewTrip), findsOneWidget);
+      // The page keeps its plain title and the button asks nobody by name.
+      expect(find.text(l.discoveryTravelersTitle), findsOneWidget);
+      expect(
+        find.widgetWithText(AppButton, l.offerProposeTitle),
+        findsOneWidget,
+      );
     });
 
     testWidgets('an unreadable ineligible reason does not claim "closed"', (
@@ -344,7 +373,7 @@ void main() {
       tester,
     ) async {
       await pumpDiscovery(tester);
-      await tester.tap(find.text('View trip').first);
+      await tester.tap(find.text('Karim').first);
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(DiscoveryScreen)));
 
@@ -433,7 +462,7 @@ void main() {
           ],
         ),
       );
-      await tester.tap(find.text('View trip').first);
+      await tester.tap(find.text('Karim').first);
       await tester.pumpAndSettle();
 
       // The sheet used to render no departure at all when the stops carried no
@@ -449,16 +478,16 @@ void main() {
       tester,
     ) async {
       await pumpDiscovery(tester);
-      await tester.tap(find.text('View trip').first);
+      await tester.tap(find.text('Karim').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Request to carry').first);
       await tester.pumpAndSettle();
 
       final l = L.of(tester.element(find.byType(DiscoveryScreen)));
       // The confirmation names the traveler and the fixed amount the server
-      // sent: base reward €30.00 plus Boost €5.00.
+      // sent: base reward €30 plus Boost €5.
       expect(find.text(l.discoveryAskToCarry('Karim')), findsOneWidget);
-      expect(find.text(l.discoveryTheyReceive('€35.00')), findsWidgets);
+      expect(find.text(l.discoveryTheyReceive('€35')), findsWidgets);
       // The trip sheet used to stay mounted underneath, so returning from the
       // request screen landed on a live "Request to carry" for a Traveler the
       // sender had already asked.
@@ -469,13 +498,13 @@ void main() {
       tester,
     ) async {
       await pumpDiscovery(tester);
-      await tester.tap(find.text('View trip').first);
+      await tester.tap(find.text('Karim').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Request to carry').first);
       await tester.pumpAndSettle();
 
       final l = L.of(tester.element(find.byType(DiscoveryScreen)));
-      expect(find.text(l.discoveryTheyReceive('€35.00')), findsWidgets);
+      expect(find.text(l.discoveryTheyReceive('€35')), findsWidgets);
       expect(find.text(l.moneyBaseReward), findsOneWidget);
       expect(find.text(l.moneyBoostBonus), findsOneWidget);
       expect(find.byType(TextField), findsNothing);
@@ -505,7 +534,7 @@ void main() {
 
       // J7C: the figure is headed by what it is for, in words.
       expect(find.text(l.guestPurposeDelivery.toUpperCase()), findsOneWidget);
-      expect(find.text('€35.00'), findsOneWidget);
+      expect(find.text('€35'), findsOneWidget);
       expect(find.text(l.paymentStatusPaid), findsNothing);
     });
 

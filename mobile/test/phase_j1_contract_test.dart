@@ -8,6 +8,7 @@ import 'package:shiptrip/features/profile/payout_methods_screen.dart';
 import 'phase8fh6b_payout_screens_test.dart' show payoutMethodsFixture;
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/payout_choice.dart';
 
 void main() {
   testWidgets(
@@ -82,7 +83,8 @@ void main() {
       container: containerFor(backend),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('EUR only'));
+    await showPayoutChoices(tester);
+    await tester.tap(payoutChoice('Euros'));
     // The pending action's spinner remains animated behind the country dialog.
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));

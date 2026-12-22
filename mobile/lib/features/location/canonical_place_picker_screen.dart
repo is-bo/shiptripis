@@ -24,6 +24,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/format/sentences.dart';
 import '../../app/app_settings.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
@@ -478,7 +479,9 @@ class _CanonicalPlacePickerScreenState
     // The city's own airports, before anything is typed.
     if (_suggesting) {
       final city = _suggestedCity!;
-      final header = SectionHeader(title: l.locationAirportsForCity(city.name));
+      final header = SectionHeader(
+        title: placeSentence(l.locationAirportsForCity(city.name)),
+      );
       if (_places.isEmpty) {
         return ListView(
           padding: padding,

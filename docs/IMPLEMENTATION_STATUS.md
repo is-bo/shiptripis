@@ -1,5 +1,13 @@
 # Waçla V1 Implementation Status
 
+## New look (2026-12-22)
+
+The app's screens follow the design Ismail approved on 2026-12-22: ivory and navy, one plain next
+step a page, one dotted Earth for a parcel on its way. Home leads to Find travelers and Find
+parcels. The French and Arabic wording was corrected throughout. App only: no server change,
+migration, deployment or build. What the server should add is listed in the
+[phase record](PHASE_NEW_LOOK.md).
+
 ## Review fixes (2026-12-21)
 
 Fixes from the independent review of `codex/wassla-next`. Products need a declared value above zero

@@ -404,37 +404,37 @@ StatusCopy eurMethodStateCopy(BuildContext context, EurPayoutState state) {
   final l = L.of(context);
   return switch (state) {
     EurPayoutState.notConfigured => StatusCopy(
-      label: l.payoutStatusNotEligible,
-      tone: StatusTone.neutral,
+      label: l.payoutMethodNotSetUp,
+      tone: StatusTone.action,
       icon: Icons.radio_button_unchecked_rounded,
     ),
     EurPayoutState.setupRequired => StatusCopy(
-      label: l.payoutReasonSetupRequired,
+      label: l.payoutMethodNotSetUp,
       tone: StatusTone.action,
       icon: Icons.info_outline_rounded,
     ),
     EurPayoutState.pendingVerification => StatusCopy(
-      label: l.payoutReasonUnderReview,
+      label: l.payoutMethodChecking,
       tone: StatusTone.waiting,
       icon: Icons.schedule_rounded,
     ),
     EurPayoutState.pendingReview => StatusCopy(
-      label: l.payoutReasonUnderReview,
+      label: l.payoutMethodChecking,
       tone: StatusTone.waiting,
       icon: Icons.schedule_rounded,
     ),
     EurPayoutState.ready => StatusCopy(
-      label: l.payoutProfileReady,
+      label: l.payoutMethodReady,
       tone: StatusTone.good,
       icon: Icons.check_circle_rounded,
     ),
     EurPayoutState.needsAttention => StatusCopy(
-      label: l.payoutProfileNeedsAttention,
+      label: l.payoutMethodAttention,
       tone: StatusTone.action,
       icon: Icons.warning_amber_rounded,
     ),
     EurPayoutState.inactive => StatusCopy(
-      label: l.payoutStatusCancelled,
+      label: l.payoutMethodOff,
       tone: StatusTone.neutral,
       icon: Icons.block_rounded,
     ),
@@ -451,32 +451,32 @@ StatusCopy dzdMethodStateCopy(BuildContext context, DzdPayoutState state) {
   final l = L.of(context);
   return switch (state) {
     DzdPayoutState.notConfigured => StatusCopy(
-      label: l.payoutStatusNotEligible,
-      tone: StatusTone.neutral,
+      label: l.payoutMethodNotSetUp,
+      tone: StatusTone.action,
       icon: Icons.radio_button_unchecked_rounded,
     ),
     DzdPayoutState.setupRequired => StatusCopy(
-      label: l.payoutReasonSetupRequired,
+      label: l.payoutMethodNotSetUp,
       tone: StatusTone.action,
       icon: Icons.info_outline_rounded,
     ),
     DzdPayoutState.pendingReview => StatusCopy(
-      label: l.payoutReasonUnderReview,
+      label: l.payoutMethodChecking,
       tone: StatusTone.waiting,
       icon: Icons.schedule_rounded,
     ),
     DzdPayoutState.ready => StatusCopy(
-      label: l.payoutProfileReady,
+      label: l.payoutMethodReady,
       tone: StatusTone.good,
       icon: Icons.check_circle_rounded,
     ),
     DzdPayoutState.needsAttention => StatusCopy(
-      label: l.payoutProfileNeedsAttention,
+      label: l.payoutMethodAttention,
       tone: StatusTone.action,
       icon: Icons.warning_amber_rounded,
     ),
     DzdPayoutState.inactive => StatusCopy(
-      label: l.payoutStatusCancelled,
+      label: l.payoutMethodOff,
       tone: StatusTone.neutral,
       icon: Icons.block_rounded,
     ),

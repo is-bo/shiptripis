@@ -19,9 +19,12 @@ import '../../design/components/primitives.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
+import '../../design/typography.dart';
 import '../../domain/boost.dart';
 import '../../domain/payment.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/details_fold.dart';
+import '../common/parcel_moment.dart';
 import '../common/payment_result.dart';
 import '../common/status_copy.dart';
 import 'checkout_section.dart';
@@ -75,6 +78,9 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
   String? _error;
   PaymentOrder? _receipt;
   PaymentOrder? _lateOrder;
+
+  /// "Other" was tapped: the amount is typed.
+  bool _other = false;
 
   @override
   void dispose() {
@@ -171,14 +177,29 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
     final error = state == null ? null : _validate(state, cents);
     final locked = _busy || value.isLoading || value.hasError;
 
+    // First in the list only once the server says the Boost is live.
+    final isFirst =
+        receipt != null &&
+        !value.isLoading &&
+        !value.hasError &&
+        state != null &&
+        state.rankingBoostActive &&
+        state.pendingPayment == null;
+
     return AppScaffold(
       topBar: AppTopBar(
         title: reviewing || receipt != null
             ? l.guestPurposeBoost
             : l.boostSectionTitle,
+        showTitle: false,
         showBack: true,
       ),
-      body: receipt != null
+      body: isFirst
+          ? _BoostPaid(
+              requestId: widget.requestId,
+              paid: lastPaymentOf(receipt),
+            )
+          : receipt != null
           ? ListView(
               padding: AppScrollPadding.page(context),
               children: [
@@ -188,14 +209,6 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
                     locale: Localizations.localeOf(context),
                     order: receipt,
                     justPaid: true,
-                    activeBoost:
-                        !value.isLoading &&
-                            !value.hasError &&
-                            state != null &&
-                            state.rankingBoostActive &&
-                            state.pendingPayment == null
-                        ? state.boostEur
-                        : null,
                   ),
                   primary: PaymentResultAction(
                     label: l.paymentSuccessViewRequestAction,
@@ -234,10 +247,14 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
               },
               child: _form(state, locked, error, cents),
             ),
-      footer: editable
+      footer: isFirst
+          ? AppButton(
+              label: l.boostSeeParcel,
+              onPressed: () => context.leavePaymentForRequest(widget.requestId),
+            )
+          : editable
           ? AppButton(
               label: l.boostReview,
-              icon: Icons.arrow_forward_rounded,
               isLoading: _busy,
               onPressed: locked || error != null || cents == null
                   ? null
@@ -250,7 +267,6 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
   Widget _form(BoostState state, bool locked, String? error, int? cents) {
     final l = L.of(context);
     final locale = Localizations.localeOf(context);
-    final text = Theme.of(context).textTheme;
     final economics = state.economics;
     final presets = {500: l.boostPreset5, 1000: l.boostPreset10}
       ..removeWhere(
@@ -260,6 +276,11 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
             (state.policy != null &&
                 amount > state.policy!.maximumBoost.minorUnits),
       );
+    final canEdit = state.canEdit && state.isOwner;
+    final other =
+        _other ||
+        presets.isEmpty ||
+        (_amount.text.isNotEmpty && !presets.containsKey(cents));
     final lateOrder = _lateOrder;
     final currentLateOrder = lateOrder == null
         ? null
@@ -272,130 +293,265 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: AppScrollPadding.pageWithFooter(context),
       children: [
+        ParcelMoment(
+          requestId: widget.requestId,
+          request: ref.watch(requestDetailProvider(widget.requestId)).value,
+          title: state.isBoosted ? l.boostRaiseTitle : l.boostAddTitle,
+          body: l.boostExplainer,
+        ),
         if (lateRefund != null) ...[
           _lateRefundNotice(context, lateRefund),
           const SizedBox(height: AppSpace.md),
         ],
-        if (state.isBoosted) ...[
-          if (state.rankingBoostActive) ...[
-            InfoNotice(
-              message: l.boostCurrentActive(state.boostEur.format(locale)),
-              tone: StatusTone.good,
-              icon: Icons.rocket_launch_rounded,
-            ),
-            const SizedBox(height: AppSpace.md),
-          ],
-          if (economics != null)
-            MoneyBreakdown(
-              title: l.boostBreakdownTitle,
-              lines: [
-                MoneyLine(
-                  label: l.boostTravelerBonusLabel,
-                  amount: economics.travelerBonus,
-                ),
-                MoneyLine(
-                  label: l.moneyBoostFee,
-                  amount: economics.platformFee,
-                ),
-                MoneyLine.total(
-                  label: l.boostYourCostLabel,
-                  amount: economics.senderCost,
-                ),
-              ],
-            ),
-          const SizedBox(height: AppSpace.md),
-          Text(l.boostAddsOnTop, style: text.bodyMedium),
+        if (state.rankingBoostActive && state.isBoosted) ...[
+          InfoNotice(
+            message: l.boostCurrentActive(state.boostEur.format(locale)),
+            tone: StatusTone.good,
+            icon: Icons.rocket_launch_rounded,
+          ),
           const SizedBox(height: AppSpace.md),
         ],
-        Text(l.boostExplainer, style: text.bodyLarge),
-        const SizedBox(height: AppSpace.sm),
-        Text(
-          l.boostCompatibilityNote,
-          style: text.bodySmall?.copyWith(color: context.colors.textSecondary),
-        ),
-        const SizedBox(height: AppSpace.lg),
-        if (!state.canEdit || !state.isOwner)
+        if (!canEdit)
           InfoNotice(
             message: l.boostNotEditable,
             tone: StatusTone.waiting,
             icon: Icons.lock_outline_rounded,
           )
         else ...[
-          if (presets.isNotEmpty) ...[
-            Wrap(
-              spacing: AppSpace.sm,
+          if (presets.isNotEmpty)
+            Row(
               children: [
-                for (final preset in presets.entries)
-                  ChoiceChip(
-                    label: Text(preset.value),
-                    selected: cents == preset.key,
-                    onSelected: locked
+                for (final preset in presets.entries) ...[
+                  Expanded(
+                    child: _AmountTile(
+                      label: preset.value,
+                      selected: !other && cents == preset.key,
+                      isAmount: true,
+                      onTap: locked
+                          ? null
+                          : () => setState(() {
+                              _amount.text = Money.eurCents(
+                                preset.key,
+                              ).editableString;
+                              _other = false;
+                              _error = null;
+                            }),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.md),
+                ],
+                Expanded(
+                  child: _AmountTile(
+                    label: l.boostPresetCustom,
+                    selected: other,
+                    onTap: locked
                         ? null
-                        : (_) => setState(() {
-                            _amount.text = Money.eurCents(
-                              preset.key,
-                            ).editableString;
-                            _error = null;
+                        : () => setState(() {
+                            if (!other) _amount.clear();
+                            _other = true;
                           }),
                   ),
+                ),
               ],
             ),
-            const SizedBox(height: AppSpace.sm),
+          if (other) ...[
+            const SizedBox(height: AppSpace.md),
+            AppAmountField(
+              label: l.boostCustomAmountLabel,
+              controller: _amount,
+              enabled: !locked,
+              errorText: error ?? _error,
+              onChanged: (_) => setState(() {
+                _other = true;
+                _error = null;
+              }),
+            ),
+          ] else if (error ?? _error case final problem?) ...[
+            const SizedBox(height: AppSpace.md),
+            InfoNotice(
+              message: problem,
+              tone: StatusTone.bad,
+              icon: Icons.error_outline_rounded,
+            ),
           ],
-          AppAmountField(
-            label: l.boostCustomAmountLabel,
-            controller: _amount,
-            enabled: !locked,
-            errorText: error ?? _error,
-            onChanged: (_) => setState(() => _error = null),
-          ),
           const SizedBox(height: AppSpace.lg),
-          InfoNotice(
-            message: l.boostPayFirst,
-            icon: Icons.lock_outline_rounded,
+          HintLine(
+            text: l.boostOnlyUp,
+            icon: Icons.undo_rounded,
+            color: context.colors.success,
           ),
           const SizedBox(height: AppSpace.sm),
-          Text(l.boostRefund, style: text.bodyMedium),
+          HintLine(text: l.boostCompatibilityNote),
         ],
-        if (state.history.isNotEmpty) ...[
+        if (state.isBoosted && economics != null ||
+            state.history.isNotEmpty) ...[
           const SizedBox(height: AppSpace.lg),
-          SectionHeader(title: l.boostHistoryTitle),
-          for (final ev in state.history) ...[
-            AppCard(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _historyReason(l, ev.reason),
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                        const SizedBox(height: AppSpace.xs),
-                        Text(
-                          LocaleFormats.fullDate(
-                            Localizations.localeOf(context),
-                            ev.createdAt,
-                          ),
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: context.colors.textTertiary),
-                        ),
-                      ],
+          DetailsFold(
+            title: l.boostHistoryTitle,
+            children: [
+              if (state.isBoosted && economics != null) ...[
+                MoneyBreakdown(
+                  title: l.boostBreakdownTitle,
+                  explainer: l.boostAddsOnTop,
+                  lines: [
+                    MoneyLine(
+                      label: l.boostTravelerBonusLabel,
+                      amount: economics.travelerBonus,
                     ),
-                  ),
-                  Text(
-                    ev.amount.format(locale),
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
+                    MoneyLine(
+                      label: l.moneyBoostFee,
+                      amount: economics.platformFee,
                     ),
+                    MoneyLine.total(
+                      label: l.boostYourCostLabel,
+                      amount: economics.senderCost,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpace.sm),
+              ],
+              for (final ev in state.history)
+                AppRow(
+                  title: _historyReason(l, ev.reason),
+                  subtitle: LocaleFormats.fullDate(locale, ev.createdAt),
+                  trailing: MoneyText(ev.amount),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// One size of bonus.
+class _AmountTile extends StatelessWidget {
+  const _AmountTile({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.isAmount = false,
+  });
+
+  final String label;
+  final bool selected;
+  final bool isAmount;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final ink = selected ? c.onBrand : c.textPrimary;
+    return Semantics(
+      button: true,
+      selected: selected,
+      enabled: onTap != null,
+      label: label,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: Material(
+        color: selected ? c.choice : c.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.card,
+          side: BorderSide(color: selected ? c.choice : c.hairlineStrong),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            height: 76,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+              child: Center(
+                child: FittedBox(
+                  child: Text(
+                    label,
+                    style: isAmount
+                        ? AppTypography.figure(context, color: ink)
+                        : Theme.of(
+                            context,
+                          ).textTheme.titleMedium?.copyWith(color: ink),
                   ),
-                ],
+                ),
               ),
             ),
-            const SizedBox(height: AppSpace.xs),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One quiet label with its answer at the end of the line.
+class _Fact extends StatelessWidget {
+  const _Fact({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: text.bodyLarge?.copyWith(
+                  color: context.colors.textSecondary,
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpace.md),
+            Flexible(
+              child: Text(
+                value,
+                textAlign: TextAlign.end,
+                style: text.titleMedium,
+              ),
+            ),
           ],
-        ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The bonus is live: what the traveler now gets and what it cost.
+class _BoostPaid extends ConsumerWidget {
+  const _BoostPaid({required this.requestId, required this.paid});
+
+  final int requestId;
+  final Money? paid;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = L.of(context);
+    final locale = Localizations.localeOf(context);
+    final pricing = ref.watch(requestPricingProvider(requestId)).value;
+    final total = pricing?.boost.totalOfferedReward;
+    return ListView(
+      padding: AppScrollPadding.pageWithFooter(context),
+      children: [
+        ParcelMoment(
+          requestId: requestId,
+          request: ref.watch(requestDetailProvider(requestId)).value,
+          title: l.boostPaidTitle,
+          body: l.boostPaidBody,
+          isDone: true,
+        ),
+        AppRowCard(
+          children: [
+            if (total != null)
+              _Fact(label: l.boostTravelerGets, value: total.format(locale)),
+            if (paid case final paid?)
+              _Fact(label: l.payResultPaidNow, value: paid.format(locale)),
+            _Fact(label: l.boostIfNoOne, value: l.boostYouGetItBack),
+          ],
+        ),
       ],
     );
   }
@@ -423,7 +579,6 @@ class _BoostCheckout extends ConsumerStatefulWidget {
 }
 
 class _BoostCheckoutState extends ConsumerState<_BoostCheckout> {
-  bool _showingResult = false;
   bool _closed = false;
 
   void _onClosed(PaymentOrder order) {
@@ -461,109 +616,167 @@ class _BoostCheckoutState extends ConsumerState<_BoostCheckout> {
       if (after.asData?.value case final order?) _onClosed(order);
     });
 
-    return SingleChildScrollView(
+    Widget notice(InfoNotice notice) => SingleChildScrollView(
       padding: AppScrollPadding.page(context),
-      child: AsyncView<PaymentOrder>(
-        value: order,
-        onRetry: () => ref.invalidate(provider),
-        loading: () => const SkeletonDetail(),
-        data: (order) {
-          if (!_matches(order) ||
-              order.providers.any(
-                (p) =>
-                    p.available &&
-                    (p.paymentCurrency != quote.currency ||
-                        p.settlementAmount == null),
-              )) {
-            return InfoNotice(
+      child: notice,
+    );
+
+    return AsyncView<PaymentOrder>(
+      value: order,
+      onRetry: () => ref.invalidate(provider),
+      loading: () => const SkeletonDetail(),
+      data: (order) {
+        if (!_matches(order) ||
+            order.providers.any(
+              (p) =>
+                  p.available &&
+                  (p.paymentCurrency != quote.currency ||
+                      p.settlementAmount == null),
+            )) {
+          return notice(
+            InfoNotice(
               message: l.boostRefresh,
               tone: StatusTone.waiting,
               actionLabel: l.actionRefresh,
               onAction: _reload,
+            ),
+          );
+        }
+        if (!order.status.isCollectable) {
+          final refund = _unappliedRefund(order);
+          if (refund != null) {
+            return notice(
+              _lateRefundNotice(context, refund, onRefresh: _reload),
             );
           }
-          if (!order.status.isCollectable) {
-            final refund = _unappliedRefund(order);
-            if (refund != null) {
-              return _lateRefundNotice(context, refund, onRefresh: _reload);
-            }
-            final copy = paymentOrderStatusCopy(context, order.status);
-            return InfoNotice(
+          final copy = paymentOrderStatusCopy(context, order.status);
+          return notice(
+            InfoNotice(
               title: copy.label,
               tone: copy.tone,
               icon: copy.icon,
               message: l.boostRefresh,
               actionLabel: l.actionRefresh,
               onAction: _reload,
-            );
-          }
-          return Column(
+            ),
+          );
+        }
+        // Null until the read lands, and then the card shows the new total
+        // alone rather than a guess at the old one.
+        final now = ref
+            .watch(requestPricingProvider(state.deliveryRequestId))
+            .value
+            ?.boost
+            .totalOfferedReward;
+        return CheckoutSection(
+          key: ValueKey(quote.reference),
+          orderReference: quote.reference,
+          onSettled: () => _onClosed(ref.read(provider).requireValue),
+          editAction: state.canEdit
+              ? PaymentResultAction(
+                  label: l.boostChangeQuote,
+                  onPressed: widget.onEdit,
+                )
+              : null,
+          exitAction: PaymentResultAction(
+            label: l.paymentSuccessViewRequestAction,
+            onPressed: () =>
+                context.leavePaymentForRequest(state.deliveryRequestId),
+          ),
+          summary: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (_showingResult)
-                const SizedBox.shrink()
-              else
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (state.rankingBoostActive) ...[
-                      Text(l.boostCurrentActive(state.boostEur.format(locale))),
-                      const SizedBox(height: AppSpace.sm),
-                    ],
-                    MoneyBreakdown(
-                      lines: [
-                        MoneyLine(
-                          label: state.isBoosted
-                              ? l.boostIncrease
-                              : l.moneyBoostBonus,
-                          amount: quote.increase,
-                        ),
-                        MoneyLine(label: l.moneyBoostFee, amount: quote.fee),
-                        MoneyLine.total(
-                          label: l.boostCharge,
-                          amount: quote.cost,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpace.md),
-                    MoneyBreakdown(
-                      lines: [
-                        MoneyLine(
-                          label: l.boostQuoteTitle,
-                          amount: quote.target,
-                        ),
-                        MoneyLine(
-                          label: l.moneyTravelerReceives,
-                          amount: quote.travelerTotal,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpace.sm),
-                    Text(l.boostPayFirst),
-                    const SizedBox(height: AppSpace.md),
-                  ],
-                ),
-              CheckoutSection(
-                key: ValueKey(quote.reference),
-                orderReference: quote.reference,
-                onSettled: () => _onClosed(ref.read(provider).requireValue),
-                editAction: state.canEdit
-                    ? PaymentResultAction(
-                        label: l.boostChangeQuote,
-                        onPressed: widget.onEdit,
-                      )
-                    : null,
-                onPhaseChanged: (phase) =>
-                    setState(() => _showingResult = phase.showsResult),
-                exitAction: PaymentResultAction(
-                  label: l.paymentSuccessViewRequestAction,
-                  onPressed: () =>
-                      context.leavePaymentForRequest(state.deliveryRequestId),
+              MoneyHero(
+                amount: quote.cost,
+                label: l.moneyYouPay,
+                caption: l.boostSplit(
+                  quote.increase.format(locale),
+                  quote.fee.format(locale),
                 ),
               ),
+              const SizedBox(height: AppSpace.md),
+              _TravelerWillGet(now: now, after: quote.travelerTotal),
+              if (state.isBoosted) ...[
+                const SizedBox(height: AppSpace.md),
+                HintLine(
+                  text: l.boostGoesUp(
+                    state.boostEur.format(locale),
+                    quote.target.format(locale),
+                  ),
+                  icon: Icons.rocket_launch_outlined,
+                ),
+              ],
             ],
-          );
-        },
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// "The traveler will get €20 → €30".
+class _TravelerWillGet extends StatelessWidget {
+  const _TravelerWillGet({required this.now, required this.after});
+
+  final Money? now;
+  final Money after;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final quiet = text.bodyMedium?.copyWith(color: c.textSecondary);
+    final locale = Localizations.localeOf(context);
+    return AppCard(
+      child: Column(
+        children: [
+          Text(
+            l.boostTravelerWillGet,
+            textAlign: TextAlign.center,
+            style: text.titleSmall?.copyWith(color: c.textSecondary),
+          ),
+          const SizedBox(height: AppSpace.xs),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (now case final now? when now != after) ...[
+                  Text(
+                    now.format(locale),
+                    style: AppTypography.money(
+                      context,
+                      color: c.textSecondary,
+                      size: AppTypography.section,
+                      weight: 400,
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpace.md,
+                    ),
+                    child: Icon(
+                      Icons.arrow_forward_rounded,
+                      size: AppIconSize.large,
+                      color: c.hairlineStrong,
+                    ),
+                  ),
+                ],
+                Text(
+                  after.format(locale),
+                  style: AppTypography.figure(context, color: c.success),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpace.xs),
+          Text(
+            l.boostAsSoonAsYouPay,
+            textAlign: TextAlign.center,
+            style: quiet,
+          ),
+        ],
       ),
     );
   }

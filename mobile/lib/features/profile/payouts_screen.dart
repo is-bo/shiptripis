@@ -1,7 +1,7 @@
 /// Earnings.
 ///
-/// The traveler's money, read from the server only. At the top sits an
-/// overview per currency (EUR and DZD are never added together) built from the
+/// The traveler's money, read from the server only. At the top sits what is on
+/// its way, per currency (EUR and DZD are never added together), built from the
 /// payout rows the server returned and, for money not earned yet, the frozen
 /// deal terms of the member's live carrying deals. Nothing is estimated: a
 /// bucket whose source is missing is left out, each payout counts once, and
@@ -23,14 +23,14 @@ import '../../design/components/feedback.dart';
 import '../../design/components/money.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
-import '../../design/components/status.dart';
-import '../../design/components/tracking.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/deal.dart';
+import '../../domain/delivery_request.dart' show ItemCategory;
 import '../../domain/money_perspective.dart';
 import '../../domain/payout.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/delivery_card.dart' show ParcelThumb;
 import '../common/status_copy.dart';
 
 /// The five figures an earnings overview distinguishes. Each payout and each
@@ -39,10 +39,18 @@ enum EarningsBucket { paidOut, inProtection, awaitingPayout, held, expected }
 
 @immutable
 class EarningsCurrencyTotals {
-  const EarningsCurrencyTotals({required this.currency, required this.buckets});
+  const EarningsCurrencyTotals({
+    required this.currency,
+    required this.buckets,
+    this.onTheWay,
+  });
 
   final String currency;
   final Map<EarningsBucket, Money> buckets;
+
+  /// Earned and on its way: under protection, or being sent. The same payout
+  /// rows as those two buckets, counted in one figure.
+  final Money? onTheWay;
 }
 
 @immutable
@@ -146,13 +154,48 @@ EarningsOverview computeEarningsOverview({
       if (minor == null || minor <= 0) continue;
       buckets[bucket] = Money.minor(minor, currency, exponents[currency]!);
     }
+    final coming =
+        (bucketSums[EarningsBucket.inProtection] ?? 0) +
+        (bucketSums[EarningsBucket.awaitingPayout] ?? 0);
     if (buckets.isNotEmpty) {
       currencies.add(
-        EarningsCurrencyTotals(currency: currency, buckets: buckets),
+        EarningsCurrencyTotals(
+          currency: currency,
+          buckets: buckets,
+          onTheWay: coming > 0
+              ? Money.minor(coming, currency, exponents[currency]!)
+              : null,
+        ),
       );
     }
   }
   return EarningsOverview(currencies);
+}
+
+/// Held money whose only missing piece is an account to send it to: the words
+/// of the blocking reason name the account.
+bool _needsAccount(PayoutListItem item) => switch (item.mobile) {
+  final mobile? =>
+    mobile.displayState == PayoutDisplayState.needsAttention &&
+        mobile.blockingReason == 'payout_setup_required',
+  null => false,
+};
+
+/// The dinar or euro money that waits for a payout account, from the whole
+/// history only: a page of it could understate the sum.
+Money? moneyWaitingForAccount(PayoutHistory? history, String currency) {
+  if (history == null || history.hasMore) return null;
+  return computeEarningsOverview(
+        payouts: [
+          for (final item in history.rows)
+            if (_needsAccount(item)) item,
+        ],
+        deals: const [],
+        accountId: null,
+      ).currencies
+      .where((totals) => totals.currency == currency)
+      .firstOrNull
+      ?.buckets[EarningsBucket.held];
 }
 
 class PayoutsScreen extends ConsumerWidget {
@@ -162,18 +205,34 @@ class PayoutsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
     final historyAsync = ref.watch(payoutHistoryProvider);
+    final accountId = ref.watch(accountProvider)?.id;
+    final deals = accountId == null
+        ? const <Deal>[]
+        : ref.watch(currentDealsProvider).value ?? const <Deal>[];
+    final past = accountId == null
+        ? const <Deal>[]
+        : ref.watch(historyDealsProvider).value ?? const <Deal>[];
+
+    // With more pages still on the server the rows read so far are not the
+    // whole history, so their sums are left out rather than understated; what
+    // is still being carried comes from the complete live read.
+    final overview = historyAsync.value == null
+        ? null
+        : computeEarningsOverview(
+            payouts: historyAsync.value!.hasMore
+                ? const <PayoutListItem>[]
+                : historyAsync.value!.rows,
+            deals: deals,
+            accountId: accountId,
+          );
 
     return AppScaffold(
       topBar: AppTopBar(
         title: l.earningsTitle,
         showBack: true,
-        actions: [
-          IconButton(
-            tooltip: l.payoutMethodsTitle,
-            icon: const Icon(Icons.account_balance_outlined),
-            onPressed: () => context.openPayoutMethods(),
-          ),
-        ],
+        // The page opens with the sum when there is one.
+        showTitle:
+            overview?.currencies.every((c) => c.onTheWay == null) ?? true,
       ),
       body: RefreshIndicator(
         onRefresh: () async {
@@ -187,297 +246,325 @@ class PayoutsScreen extends ConsumerWidget {
             padding: AppScrollPadding.page(context),
             children: const [SkeletonCardList()],
           ),
-          data: (history) {
-            final empty = history.rows.isEmpty && !history.hasMore;
-            final itemCount = empty
-                ? 3
-                : 1 + history.rows.length + (history.hasMore ? 1 : 0);
-            return ListView.builder(
-              padding: AppScrollPadding.page(context),
-              physics: const AlwaysScrollableScrollPhysics(),
-              itemCount: itemCount,
-              itemBuilder: (context, index) {
-                if (index == 0) {
-                  return _EarningsOverviewSection(history: history);
-                }
-                if (empty) {
-                  if (index == 1) {
-                    return AppEmptyState(
-                      title: l.payoutEmptyTitle,
-                      body: l.payoutEmptyBody,
-                      icon: Icons.payments_outlined,
-                    );
-                  }
-                  return Padding(
-                    padding: const EdgeInsets.only(top: AppSpace.lg),
-                    child: AppButton(
-                      label: l.payoutMethodsTitle,
-                      variant: AppButtonVariant.secondary,
-                      icon: Icons.account_balance_rounded,
-                      onPressed: () => context.openPayoutMethods(),
-                    ),
-                  );
-                }
-                final rowIndex = index - 1;
-                if (rowIndex < history.rows.length) {
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpace.md),
-                    child: _PayoutItemCard(item: history.rows[rowIndex]),
-                  );
-                }
-                final error = history.loadMoreError;
-                if (error != null) {
-                  final copy = describeFailure(context, error);
-                  return InfoNotice(
-                    title: copy.title,
-                    message: copy.body,
-                    tone: copy.tone,
-                    icon: copy.icon,
-                    actionLabel: l.actionRetry,
-                    onAction: () => loadMorePayoutHistory(ref),
-                  );
-                }
-                return AppButton(
-                  label: l.payoutHistoryLoadMore,
-                  variant: AppButtonVariant.secondary,
-                  isLoading: history.loadingMore,
-                  onPressed: () => loadMorePayoutHistory(ref),
-                );
-              },
-            );
-          },
+          data: (history) => _content(
+            context,
+            ref,
+            l,
+            history: history,
+            overview: overview!,
+            dealOf: {
+              for (final deal in [...past, ...deals]) deal.id: deal,
+            },
+          ),
         ),
       ),
     );
   }
-}
 
-String _bucketLabel(L l, EarningsBucket bucket) => switch (bucket) {
-  EarningsBucket.paidOut => l.earningsPaidOut,
-  EarningsBucket.inProtection => l.earningsInProtection,
-  EarningsBucket.awaitingPayout => l.earningsAwaitingPayout,
-  EarningsBucket.held => l.earningsHeld,
-  EarningsBucket.expected => l.earningsExpected,
-};
-
-/// The per-currency overview at the top of the history.
-///
-/// With more pages still on the server the payout rows read so far are not the
-/// whole history, so their buckets are left out rather than understated;
-/// Expected still comes from the complete live-deals read.
-class _EarningsOverviewSection extends ConsumerWidget {
-  const _EarningsOverviewSection({required this.history});
-
-  final PayoutHistory history;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = L.of(context);
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final accountId = ref.watch(accountProvider)?.id;
-    final deals = accountId == null
-        ? const <Deal>[]
-        : ref.watch(currentDealsProvider).value ?? const <Deal>[];
-    final overview = computeEarningsOverview(
-      payouts: history.hasMore ? const <PayoutListItem>[] : history.rows,
-      deals: deals,
-      accountId: accountId,
-    );
-    if (overview.isEmpty) return const SizedBox.shrink();
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SectionHeader(title: l.earningsOverviewTitle),
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (index, totals) in overview.currencies.indexed) ...[
-                  if (index > 0) ...[
-                    const SizedBox(height: AppSpace.md),
-                    Divider(height: 1, color: c.hairline),
-                    const SizedBox(height: AppSpace.md),
-                  ],
-                  Text(
-                    totals.currency,
-                    style: text.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.7,
-                      color: c.textSecondary,
+  Widget _content(
+    BuildContext context,
+    WidgetRef ref,
+    L l, {
+    required PayoutHistory history,
+    required EarningsOverview overview,
+    required Map<int, Deal> dealOf,
+  }) {
+    final lead = _overview(context, l, overview, history);
+    final tail = [
+      if (history.hasMore)
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpace.lg),
+          child: _more(context, ref, l, history),
+        ),
+      ..._totals(context, l, overview),
+      const SizedBox(height: AppSpace.sm),
+      AppButton(
+        label: l.earningsHowPaid,
+        variant: AppButtonVariant.tertiary,
+        onPressed: () => context.openPayoutMethods(),
+      ),
+    ];
+    return CustomScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      slivers: [
+        SliverPadding(
+          padding: AppScrollPadding.page(context),
+          sliver: SliverMainAxisGroup(
+            slivers: [
+              SliverList.list(children: lead),
+              if (history.rows.isEmpty && !history.hasMore)
+                SliverToBoxAdapter(
+                  child: AppEmptyState(
+                    title: l.payoutEmptyTitle,
+                    body: l.payoutEmptyBody,
+                    icon: Icons.payments_outlined,
+                    compact: lead.isNotEmpty,
+                  ),
+                )
+              else ...[
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      top: lead.isEmpty ? 0 : AppSpace.xxl,
+                      bottom: AppSpace.md,
+                    ),
+                    child: Text(
+                      l.earningsDeliveries,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: context.colors.textSecondary,
+                      ),
                     ),
                   ),
-                  const SizedBox(height: AppSpace.sm),
-                  for (final bucket in EarningsBucket.values)
-                    if (totals.buckets[bucket] case final amount?)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: AppSpace.xs,
-                        ),
-                        child: LayoutBuilder(
-                          builder: (context, constraints) {
-                            final maxAmount = constraints.hasBoundedWidth
-                                ? constraints.maxWidth * 0.5
-                                : double.infinity;
-                            return Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        _bucketLabel(l, bucket),
-                                        style: text.bodyMedium,
-                                      ),
-                                      if (bucket == EarningsBucket.expected)
-                                        Text(
-                                          l.earningsExpectedNote,
-                                          style: text.bodySmall?.copyWith(
-                                            color: c.textTertiary,
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: AppSpace.md),
-                                ConstrainedBox(
-                                  constraints: BoxConstraints(
-                                    maxWidth: maxAmount,
-                                  ),
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    alignment: AlignmentDirectional.centerEnd,
-                                    child: MoneyText(
-                                      amount,
-                                      semanticPrefix: _bucketLabel(l, bucket),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            );
-                          },
-                        ),
-                      ),
-                ],
+                ),
+                DecoratedSliver(
+                  decoration: BoxDecoration(
+                    color: context.colors.surface,
+                    borderRadius: AppRadius.card,
+                    boxShadow: context.elevation.card,
+                  ),
+                  sliver: SliverPadding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpace.lg,
+                    ),
+                    sliver: SliverList.separated(
+                      itemCount: history.rows.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final item = history.rows[index];
+                        return _PayoutRow(item, deal: dealOf[item.dealId]);
+                      },
+                    ),
+                  ),
+                ),
               ],
-            ),
+              SliverList.list(children: tail),
+            ],
           ),
-        ],
+        ),
+      ],
+    );
+  }
+
+  Widget _more(
+    BuildContext context,
+    WidgetRef ref,
+    L l,
+    PayoutHistory history,
+  ) {
+    final error = history.loadMoreError;
+    if (error != null) {
+      final copy = describeFailure(context, error);
+      return InfoNotice(
+        title: copy.title,
+        message: copy.body,
+        tone: copy.tone,
+        icon: copy.icon,
+        actionLabel: l.actionRetry,
+        onAction: () => loadMorePayoutHistory(ref),
+      );
+    }
+    return AppButton(
+      label: l.payoutHistoryLoadMore,
+      variant: AppButtonVariant.secondary,
+      isLoading: history.loadingMore,
+      onPressed: () => loadMorePayoutHistory(ref),
+    );
+  }
+
+  /// What is coming, per currency: the first on the navy card, any other under
+  /// it, then money that waits for something. EUR and DZD are never added
+  /// together.
+  List<Widget> _overview(
+    BuildContext context,
+    L l,
+    EarningsOverview overview,
+    PayoutHistory history,
+  ) {
+    final locale = Localizations.localeOf(context);
+    final coming = [
+      for (final totals in overview.currencies)
+        if (totals.onTheWay != null) totals,
+    ];
+    String caption(EarningsCurrencyTotals totals) => [
+      if (totals.buckets[EarningsBucket.awaitingPayout] case final money?)
+        l.earningsLineComing(money.format(locale)),
+      if (totals.buckets[EarningsBucket.inProtection] case final money?)
+        l.earningsLineProtected(money.format(locale)),
+    ].join('\n');
+
+    final rows = [
+      for (final totals in coming.skip(1))
+        AppRow(
+          icon: Icons.payments_outlined,
+          title: totals.onTheWay!.format(locale),
+          subtitle: caption(totals),
+          trailing: const SizedBox.shrink(),
+        ),
+      for (final totals in overview.currencies)
+        if (totals.buckets[EarningsBucket.held] case final money?)
+          _heldRow(context, l, totals.currency, money, history),
+    ];
+    return [
+      if (coming.firstOrNull case final totals?)
+        MoneyHero(
+          label: l.earningsOnTheWay,
+          amount: totals.onTheWay!,
+          caption: caption(totals),
+        ),
+      if (rows.isNotEmpty) ...[
+        if (coming.isNotEmpty) const SizedBox(height: AppSpace.md),
+        AppRowCard(children: rows),
+      ],
+    ];
+  }
+
+  Widget _heldRow(
+    BuildContext context,
+    L l,
+    String currency,
+    Money money,
+    PayoutHistory history,
+  ) {
+    final waiting = moneyWaitingForAccount(history, currency);
+    final reasons = {
+      for (final item in history.rows)
+        if (item.mobile case final mobile?
+            when mobile.displayState == PayoutDisplayState.needsAttention &&
+                (_settlesInDzd(mobile) ? 'DZD' : 'EUR') == currency)
+          payoutBlockingReasonLabel(context, mobile.blockingReason) ??
+              l.payoutStatusNeedsAttention,
+    };
+    return AppRow(
+      icon: Icons.payments_outlined,
+      title: money.format(Localizations.localeOf(context)),
+      subtitle: waiting == money && currency == 'DZD'
+          ? l.earningsNeedsCcp
+          : reasons.length == 1
+          ? reasons.single
+          : l.payoutStatusNeedsAttention,
+      subtitleColor: context.colors.attention,
+      onTap: () => context.openPayoutMethods(
+        focus: waiting == null
+            ? null
+            : currency == 'DZD'
+            ? PayoutRail.manualDzd
+            : PayoutRail.stripeEur,
       ),
     );
   }
+
+  /// What is already paid, and what the parcels carried now will bring.
+  List<Widget> _totals(BuildContext context, L l, EarningsOverview overview) {
+    final locale = Localizations.localeOf(context);
+    String? sum(EarningsBucket bucket) {
+      final sums = [
+        for (final totals in overview.currencies)
+          ?totals.buckets[bucket]?.format(locale),
+      ];
+      return sums.isEmpty ? null : sums.join('\n');
+    }
+
+    final expected = sum(EarningsBucket.expected);
+    final paid = sum(EarningsBucket.paidOut);
+    if (expected == null && paid == null) return const [];
+    Widget row(String title, String amount, {String? note}) {
+      final beside = hasRoomBeside(context);
+      final words = Text(
+        amount,
+        textAlign: beside ? TextAlign.end : TextAlign.start,
+        style: Theme.of(context).textTheme.titleSmall,
+      );
+      return AppRow(
+        title: title,
+        subtitle: note,
+        trailing: beside ? words : null,
+        detail: beside ? null : words,
+      );
+    }
+
+    return [
+      const SizedBox(height: AppSpace.lg),
+      AppRowCard(
+        children: [
+          if (expected != null)
+            row(l.earningsExpected, expected, note: l.earningsExpectedNote),
+          if (paid != null) row(l.earningsPaidSoFar, paid),
+        ],
+      ),
+    ];
+  }
 }
 
-class _PayoutItemCard extends StatelessWidget {
-  const _PayoutItemCard({required this.item});
+bool _settlesInDzd(PayoutMobile mobile) =>
+    mobile.settlementCurrency?.toUpperCase() == 'DZD' ||
+    (mobile.settlementCurrency == null && (mobile.dzdAmount ?? 0) > 0);
+
+/// One delivery's money: who, when, how much. The rate, the account and the
+/// reference are on its own page.
+class _PayoutRow extends StatelessWidget {
+  const _PayoutRow(this.item, {required this.deal});
 
   final PayoutListItem item;
+
+  /// The delivery it pays for, when the member's own lists still hold it.
+  final Deal? deal;
 
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
     final c = context.colors;
-    final text = Theme.of(context).textTheme;
     final locale = Localizations.localeOf(context);
-
     final mobile = item.mobile;
-    final displayState = mobile?.displayState ?? PayoutDisplayState.unknown;
-    final rail = mobile?.rail ?? PayoutRail.unknown;
-    final stateCopy = payoutDisplayStateCopy(context, displayState);
-    final dzdAmount = mobile?.dzdAmount;
-    final isDzd = dzdAmount != null && dzdAmount > 0;
-    final fxRate = mobile?.formattedFxRate;
-    final blockingCopy = payoutBlockingReasonLabel(
-      context,
-      mobile?.blockingReason,
-    );
+    final state = mobile?.displayState ?? PayoutDisplayState.unknown;
+    final copy = payoutDisplayStateCopy(context, state);
+    String day(DateTime at) => LocaleFormats.dayMonth(locale, at);
 
-    return AppCard(
+    final when = switch (state) {
+      PayoutDisplayState.protectionActive =>
+        switch (mobile?.earliestReleaseAt ?? mobile?.protectionEndsAt) {
+          final at? => l.earningsHeldUntil(day(at)),
+          null => copy.label,
+        },
+      PayoutDisplayState.paid => switch (mobile?.paidAt ?? item.paidAt) {
+        final at? => l.earningsPaidOn(day(at)),
+        null => copy.label,
+      },
+      PayoutDisplayState.sent => switch (mobile?.sentAt) {
+        final at? => l.earningsSentOn(day(at)),
+        null => copy.label,
+      },
+      _ => copy.label,
+    };
+    final blocked = state != PayoutDisplayState.needsAttention
+        ? null
+        : _needsAccount(item) && _settlesInDzd(mobile!)
+        ? l.earningsNeedsCcp
+        : payoutBlockingReasonLabel(context, mobile?.blockingReason);
+    final dzd = mobile?.dzdAmount ?? 0;
+    final amount = mobile != null && _settlesInDzd(mobile) && dzd > 0
+        ? Money.minor(dzd, 'DZD', 0)
+        : mobile?.canonicalEurAmount ?? item.amountEur;
+    final name = deal?.counterparty?.name.trim() ?? '';
+    final beside = hasRoomBeside(context);
+    final money = MoneyText(amount, semanticPrefix: l.moneyYourEarnings);
+
+    return AppRow(
+      leading: ParcelThumb(
+        requestId: deal?.deliveryRequestId,
+        category: deal?.parcel?.category ?? ItemCategory.unknown,
+        size: 48,
+      ),
+      title: name.isNotEmpty ? name : item.trackingNumber ?? l.payoutTitle,
+      subtitle: blocked ?? when,
+      subtitleColor: switch (state) {
+        PayoutDisplayState.needsAttention => c.attention,
+        PayoutDisplayState.sent || PayoutDisplayState.processing => c.success,
+        _ => null,
+      },
+      trailing: beside ? money : null,
+      detail: beside ? null : money,
       onTap: () =>
           context.openPayoutDetail(mobile?.reference ?? item.reference),
-      accent: displayState == PayoutDisplayState.needsAttention
-          ? StatusTone.bad
-          : (displayState == PayoutDisplayState.protectionActive
-                ? StatusTone.waiting
-                : null),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (item.trackingNumber != null) ...[
-            TrackingNumberView(number: item.trackingNumber, dense: true),
-            const SizedBox(height: AppSpace.sm),
-          ],
-          Wrap(
-            spacing: AppSpace.md,
-            runSpacing: AppSpace.xs,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              MoneyText(
-                mobile?.canonicalEurAmount ?? item.amountEur,
-                semanticPrefix: l.moneyYourEarnings,
-              ),
-              StatusPill(
-                label: stateCopy.label,
-                tone: stateCopy.tone,
-                icon: stateCopy.icon,
-                compact: true,
-              ),
-            ],
-          ),
-          if (isDzd) ...[
-            const SizedBox(height: AppSpace.xs),
-            Wrap(
-              spacing: AppSpace.sm,
-              runSpacing: AppSpace.xs,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                MoneyText(Money.minor(dzdAmount, 'DZD', 0)),
-                if (fxRate != null)
-                  Text(
-                    l.payoutRateLabel(dzdRateEquation(context, fxRate)),
-                    style: text.bodySmall?.copyWith(color: c.textSecondary),
-                  ),
-              ],
-            ),
-          ],
-          const SizedBox(height: AppSpace.sm),
-          Wrap(
-            spacing: AppSpace.xs,
-            runSpacing: AppSpace.xs,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Icon(
-                rail == PayoutRail.stripeEur
-                    ? Icons.credit_card_rounded
-                    : Icons.account_balance_rounded,
-                size: AppIconSize.small,
-                color: c.textTertiary,
-              ),
-              Text(
-                payoutRailLabel(context, rail),
-                style: text.bodySmall?.copyWith(color: c.textSecondary),
-              ),
-              if (item.createdAt != null)
-                Text(
-                  LocaleFormats.fullDate(locale, item.createdAt!),
-                  style: text.bodySmall?.copyWith(color: c.textSecondary),
-                ),
-            ],
-          ),
-          if (blockingCopy != null && blockingCopy.isNotEmpty) ...[
-            const SizedBox(height: AppSpace.sm),
-            Text(
-              blockingCopy,
-              style: text.bodySmall?.copyWith(color: c.danger),
-            ),
-          ],
-        ],
-      ),
     );
   }
 }

@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/design/components/feedback.dart';
 import 'package:shiptrip/design/components/primitives.dart';
-import 'package:shiptrip/features/deals/deal_screen.dart';
+import 'package:shiptrip/features/deals/deal_details_screen.dart';
 import 'package:shiptrip/features/discovery/browse_screens.dart';
 import 'package:shiptrip/features/offers/negotiation_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
@@ -114,6 +114,12 @@ Future<FakeBackend> _openProposal(
     locale: locale,
     device: _phone,
   );
+  // Nothing to decide on this match, so its contents are behind Details.
+  final details = find.text(lookupL(locale).requestDetails);
+  await tester.ensureVisible(details);
+  await tester.pumpAndSettle();
+  await tester.tap(details);
+  await tester.pumpAndSettle();
   return backend;
 }
 
@@ -147,7 +153,7 @@ Future<void> _openDelivery(
     ..on('GET', '/api/deals/7/schedule-change', const FakeResponse(404));
   await pumpDiscovery(
     tester,
-    const DealScreen(dealId: 7),
+    const DealDetailsScreen(dealId: 7),
     backend,
     locale: locale,
     device: _phone,
@@ -158,6 +164,8 @@ Future<void> _openDelivery(
     200,
     scrollable: find.byType(Scrollable).first,
   );
+  await tester.ensureVisible(section);
+  await tester.pumpAndSettle();
   await tester.tap(section);
   await tester.pumpAndSettle();
 }
@@ -270,60 +278,61 @@ void main() {
       });
     }
 
-    testWidgets('hides the fallback category when products use a new category', (
-      tester,
-    ) async {
-      final backend = discoveryBackend()
-        ..on(
-          'GET',
-          '/api/deals/7',
-          FakeResponse(200, {
-            'id': 7,
-            'sender_id': 42,
-            'traveler_id': 99,
-            'status': 'funded',
-            'parcel': {
-              'title': 'Snacks',
-              'category': 'food',
-              'weight_kg': '1.0',
-              'products': const [
-                {
-                  'category': 'food',
-                  'category_labels': {
-                    'en': 'Food',
-                    'fr': 'Nourriture',
-                    'ar': 'طعام',
+    testWidgets(
+      'hides the fallback category when products use a new category',
+      (tester) async {
+        final backend = discoveryBackend()
+          ..on(
+            'GET',
+            '/api/deals/7',
+            FakeResponse(200, {
+              'id': 7,
+              'sender_id': 42,
+              'traveler_id': 99,
+              'status': 'funded',
+              'parcel': {
+                'title': 'Snacks',
+                'category': 'food',
+                'weight_kg': '1.0',
+                'products': const [
+                  {
+                    'category': 'food',
+                    'category_labels': {
+                      'en': 'Food',
+                      'fr': 'Nourriture',
+                      'ar': 'طعام',
+                    },
+                    'description': '',
+                    'quantity': 1,
+                    'total_weight_kg': '1.00',
                   },
-                  'description': '',
-                  'quantity': 1,
-                  'total_weight_kg': '1.00',
-                },
-              ],
-            },
-          }),
-        )
-        ..on('GET', '/api/deals/7/problems', const FakeResponse(404))
-        ..on('GET', '/api/deals/7/schedule-change', const FakeResponse(404));
-      await pumpDiscovery(
-        tester,
-        const DealScreen(dealId: 7),
-        backend,
-        device: _phone,
-      );
-      final section = find.text(en.dealParcelDetails);
-      await tester.scrollUntilVisible(
-        section,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.ensureVisible(section);
-      await tester.pumpAndSettle();
-      await tester.tap(section);
-      await tester.pumpAndSettle();
-      expect(find.text('Food'), findsOneWidget);
-      expect(find.text(en.requestCategory), findsNothing);
-      expect(find.text(en.requestCategoryOther), findsNothing);
-    });
+                ],
+              },
+            }),
+          )
+          ..on('GET', '/api/deals/7/problems', const FakeResponse(404))
+          ..on('GET', '/api/deals/7/schedule-change', const FakeResponse(404));
+        await pumpDiscovery(
+          tester,
+          const DealDetailsScreen(dealId: 7),
+          backend,
+          device: _phone,
+        );
+        final section = find.text(en.dealParcelDetails);
+        await tester.scrollUntilVisible(
+          section,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.ensureVisible(section);
+        await tester.pumpAndSettle();
+        await tester.tap(section);
+        await tester.pumpAndSettle();
+        expect(find.text('Food'), findsOneWidget);
+        expect(find.text(en.requestCategory), findsNothing);
+        expect(find.text(en.requestCategoryOther), findsNothing);
+      },
+    );
   });
 
   group('the longest description at 360 px', () {

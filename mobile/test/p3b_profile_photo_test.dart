@@ -695,10 +695,11 @@ void main() {
       await rig.pump(tester, locale: const Locale('ar'), device: _small);
       final l = rig.l(tester);
 
-      // The camera badge sits at the avatar's end: on its left in Arabic.
+      // The verified tick has the avatar's end; the camera badge sits at its
+      // start: on its right in Arabic.
       final avatar = tester.getCenter(find.byType(ProfilePhotoAvatar));
       final badge = tester.getCenter(find.byIcon(Icons.photo_camera_rounded));
-      expect(badge.dx, lessThan(avatar.dx));
+      expect(badge.dx, greaterThan(avatar.dx));
 
       await openPhotoSheet(tester);
       expect(find.text('الصورة الشخصية'), findsOneWidget);

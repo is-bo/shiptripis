@@ -79,59 +79,56 @@ class MoneyText extends StatelessWidget {
   }
 }
 
-/// The single figure a screen is about — the amount on a payment screen, the
-/// reward on an offer screen. Serif, large, unmistakable.
+/// The single figure a screen is about — the amount on a payment screen, what
+/// is on its way to a traveler. Large and white on the navy card.
 class MoneyHero extends StatelessWidget {
   const MoneyHero({
     required this.amount,
     required this.label,
     this.caption,
-    this.tone,
     super.key,
   });
 
   final Money amount;
   final String label;
   final String? caption;
-  final StatusTone? tone;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
     final locale = Localizations.localeOf(context);
-    final accent = tone == null ? null : StatusStyle.of(context, tone!).accent;
+    final quiet = c.onBrand.withValues(alpha: 0.86);
 
     return Semantics(
-      label: '$label ${amount.format(locale)}',
+      label: ['$label ${amount.format(locale)}', ?caption].join('. '),
       excludeSemantics: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: text.bodyMedium?.copyWith(color: c.textSecondary)),
-          const SizedBox(height: AppSpace.xs),
-          FittedBox(
-            // A very large amount in a narrow column shrinks rather than
-            // wrapping or clipping.
-            fit: BoxFit.scaleDown,
-            alignment: AlignmentDirectional.centerStart,
-            child: Text(
-              amount.format(locale),
-              style: AppTypography.heroMoney(
-                context,
-                color: accent ?? c.textPrimary,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(AppSpace.gutter),
+        decoration: BoxDecoration(
+          color: c.moneyCard,
+          borderRadius: AppRadius.card,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: text.bodyLarge?.copyWith(color: quiet)),
+            FittedBox(
+              // A very large amount in a narrow column shrinks rather than
+              // wrapping or clipping.
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                amount.format(locale),
+                style: AppTypography.heroMoney(context, color: c.onBrand),
+                maxLines: 1,
               ),
-              maxLines: 1,
             ),
-          ),
-          if (caption != null) ...[
-            const SizedBox(height: AppSpace.sm),
-            Text(
-              caption!,
-              style: text.bodySmall?.copyWith(color: c.textTertiary),
-            ),
+            if (caption != null)
+              Text(caption!, style: text.bodyMedium?.copyWith(color: quiet)),
           ],
-        ],
+        ),
       ),
     );
   }

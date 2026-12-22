@@ -160,22 +160,24 @@ void main() {
           locale: Locale(language),
         ).textTheme;
         for (final (role, size, weight) in [
-          (t.headlineSmall!, 24, FontWeight.w700),
+          (t.displayLarge!, 38, FontWeight.w600),
+          (t.headlineLarge!, 30, FontWeight.w600),
+          (t.headlineSmall!, 24, FontWeight.w600),
           (t.titleLarge!, 20, FontWeight.w600),
           (t.titleMedium!, 16, FontWeight.w600),
           (t.bodyLarge!, 16, FontWeight.w400),
-          (t.bodyMedium!, 14, FontWeight.w400),
-          (t.bodySmall!, 12, FontWeight.w400),
+          (t.bodyMedium!, 14.5, FontWeight.w400),
+          (t.bodySmall!, 14, FontWeight.w400),
           (t.labelLarge!, 16, FontWeight.w600),
-          (t.labelMedium!, 12, FontWeight.w500),
+          (t.labelMedium!, 13, FontWeight.w600),
         ]) {
           final arabic = language == 'ar';
           expect(
             role.fontFamily,
-            arabic
+            size >= 20
+                ? (arabic ? 'ElMessiri' : 'Fraunces')
+                : arabic
                 ? 'NotoSansArabic'
-                : size >= 20
-                ? 'Fraunces'
                 : 'DMSans',
           );
           expect(

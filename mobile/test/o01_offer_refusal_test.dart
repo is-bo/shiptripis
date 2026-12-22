@@ -11,7 +11,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shiptrip/app/router.dart';
-import 'package:shiptrip/core/money/money.dart';
 import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/features/offers/negotiation_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
@@ -128,10 +127,7 @@ L _l(WidgetTester tester) =>
     L.of(tester.element(find.byType(NegotiationScreen)));
 
 String _acceptLabel(WidgetTester tester, L l) {
-  final locale = Localizations.localeOf(
-    tester.element(find.byType(NegotiationScreen)),
-  );
-  return l.offerAcceptEarn(Money.eurCents(2500).format(locale));
+  return l.offerYes;
 }
 
 /// Taps Accept on the action bar, then confirms it in the dialog.
@@ -152,13 +148,12 @@ void main() {
     await _pump(tester);
     final l = _l(tester);
 
-    expect(find.text(l.offerProposeTitle), findsOneWidget);
     expect(find.text(l.offerTravelerHeading('Amina')), findsOneWidget);
     expect(
       find.widgetWithText(AppButton, _acceptLabel(tester, l)),
       findsOneWidget,
     );
-    expect(find.widgetWithText(AppButton, l.offerDecline), findsOneWidget);
+    expect(find.widgetWithText(AppButton, l.offerNo), findsOneWidget);
     expect(find.widgetWithText(AppButton, l.offerWithdraw), findsNothing);
   });
 
@@ -322,7 +317,7 @@ void main() {
       );
       final l = _l(tester);
 
-      expect(find.text(l.offerProposeTitle), findsOneWidget);
+      expect(find.text(l.offerYouEarn), findsOneWidget);
       expect(
         find.widgetWithText(AppButton, _acceptLabel(tester, l)),
         findsOneWidget,

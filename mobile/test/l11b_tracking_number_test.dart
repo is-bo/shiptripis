@@ -16,7 +16,8 @@ import 'package:shiptrip/domain/dispute.dart';
 import 'package:shiptrip/domain/offer.dart';
 import 'package:shiptrip/domain/payment.dart';
 import 'package:shiptrip/domain/payout.dart';
-import 'package:shiptrip/features/deals/deal_screen.dart';
+import 'package:shiptrip/features/common/details_fold.dart';
+import 'package:shiptrip/features/deals/deal_details_screen.dart';
 import 'package:shiptrip/features/deals/payment_screen.dart';
 import 'package:shiptrip/features/disputes/dispute_detail_screen.dart';
 import 'package:shiptrip/features/offers/negotiation_screen.dart';
@@ -333,6 +334,8 @@ void main() {
           device: _phone,
         );
         await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('parcel-details')));
+        await tester.pumpAndSettle();
         expect(_numberText, withNumber ? findsOneWidget : findsNothing);
         expect(_shown, withNumber ? findsOneWidget : findsNothing);
         await _drain(tester);
@@ -348,7 +351,7 @@ void main() {
           );
         await pumpApp(
           tester,
-          const DealScreen(dealId: 7),
+          const DealDetailsScreen(dealId: 7),
           container: containerFor(backend),
           device: _phone,
         );
@@ -372,6 +375,8 @@ void main() {
           container: containerFor(backend),
           device: _phone,
         );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(DetailsFold));
         await tester.pumpAndSettle();
         expect(_numberText, withNumber ? findsOneWidget : findsNothing);
         await _drain(tester);

@@ -23,6 +23,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/request_detail.dart';
 
 const _reference = 'p2-fixture';
 const _checkoutPath = '/api/payments/orders/$_reference/checkout';
@@ -458,8 +459,8 @@ void main() {
       await tester.drag(find.byType(ListView), const Offset(0, -4000));
       await tester.pumpAndSettle();
       expect(find.text(l.requestMatchesSection), findsNothing);
-      expect(find.text(l.boostSectionTitle), findsNothing);
-      expect(find.text(l.requestCancelAction), findsOneWidget);
+      expect(find.text(l.boostSeenFirst), findsNothing);
+      expect(await openCancelEntry(tester), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
@@ -488,7 +489,23 @@ void main() {
     testWidgets('an open request still shows the travellers approached', (
       tester,
     ) async {
-      final backend = _detailBackend(status: 'open');
+      final backend = _detailBackend(status: 'open')
+        ..on(
+          'GET',
+          '/api/matches',
+          FakeResponse(200, [
+            {
+              'id': 9,
+              'parcel_id': 42,
+              'journey_id': 21,
+              'sender_id': 42,
+              'traveler_id': 99,
+              'sender_name': 'Amina',
+              'traveler_name': 'Karim',
+              'status': 'pending',
+            },
+          ]),
+        );
       await _openDetail(tester, backend);
       final l = lookupL(const Locale('en'));
 
@@ -499,6 +516,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text(l.requestMatchesSection), findsOneWidget);
+      expect(find.text('Karim'), findsOneWidget);
       expect(backend.to('GET', '/api/matches'), isNotEmpty);
       expect(find.text(l.requestNotPublishedTitle), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -603,12 +621,7 @@ void main() {
           ),
           findsOneWidget,
         );
-        await tester.drag(find.byType(ListView), const Offset(0, -4000));
-        await tester.pumpAndSettle();
-        expect(
-          find.widgetWithText(AppButton, l.requestCancelAction),
-          findsOneWidget,
-        );
+        expect(await openCancelEntry(tester), findsOneWidget);
         expect(tester.takeException(), isNull);
         if (_capture) {
           await _screenshot(tester, boundary, 'unpaid-$language');

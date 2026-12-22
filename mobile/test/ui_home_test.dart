@@ -1,18 +1,19 @@
-/// UI series: Home's selected states, its edge-to-edge rows and its compact
-/// sections.
+/// UI series: the selected states of the browse chips, the rows of the browse
+/// lists, and Home's compact sections.
 ///
 /// The colours are read off what is rendered — the chip's own fill and the
 /// label and arrow actually painted on it — not off the widget arguments, so a
-/// parent style that overrides a child still fails here. The carousel checks
-/// are geometric: where the first card starts, where the last one ends once
-/// scrolled, and that nothing overflows at the narrowest width or in Arabic.
+/// parent style that overrides a child still fails here. The list checks are
+/// geometric: every row runs from gutter to gutter, and nothing overflows at
+/// the narrowest width or in Arabic.
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shiptrip/core/session/session.dart';
+import 'package:shiptrip/design/components/primitives.dart';
+import 'package:shiptrip/design/earth.dart';
 import 'package:shiptrip/design/tokens.dart';
+import 'package:shiptrip/features/discovery/browse_screens.dart';
 import 'package:shiptrip/features/discovery/discovery_widgets.dart';
 import 'package:shiptrip/features/home/home_screen.dart';
 
@@ -23,6 +24,13 @@ import 'support/harness.dart';
 /// Tall enough that every Home section is built, so a test is about what a
 /// section shows and not about how far down it is.
 const _tall = DeviceProfile(name: 'tall (412x3000)', size: Size(412, 3000));
+
+/// The narrowest phone, with the text enlarged.
+const _narrow = DeviceProfile(
+  name: 'narrowest (320x3000 @1.6)',
+  size: Size(320, 3000),
+  textScale: 1.6,
+);
 
 Future<void> _pumpMemberHome(
   WidgetTester tester,
@@ -37,37 +45,23 @@ Future<void> _pumpMemberHome(
   device: device,
 );
 
-/// Home as an account-less visitor sees it: the same fake server, no member.
-Future<void> _pumpHome(
+/// Find travelers as an account-less visitor sees it.
+Future<void> _pumpBrowse(
   WidgetTester tester,
   FakeBackend backend, {
   Locale locale = const Locale('en'),
   DeviceProfile device = _tall,
-}) async {
-  final container = ProviderContainer(
-    retry: (_, _) => null,
-    overrides: [
-      tokenStoreProvider.overrideWithValue(FakeTokenStore()),
-      sessionCoreProvider.overrideWithValue(coreFor(backend, signedIn: false)),
-      fakeApiClient(backend),
-    ],
-  );
-  addTearDown(container.dispose);
-  await launchPumped(tester, container);
-  await pumpApp(
-    tester,
-    const HomeScreen(),
-    container: container,
-    locale: locale,
-    device: device,
-    routed: true,
-    extraRoutes: discoveryMarkers(),
-  );
-  await tester.pumpAndSettle();
-}
+}) => pumpDiscovery(
+  tester,
+  const BrowseTripsScreen(),
+  backend,
+  locale: locale,
+  device: device,
+  guest: true,
+);
 
 AppColorScheme _colors(WidgetTester tester) =>
-    AppTheme.of(tester.element(find.byType(HomeScreen))).colors;
+    AppTheme.of(tester.element(find.byType(BrowseTripsScreen))).colors;
 
 /// A corridor chip by its spoken label, optionally in one selection state.
 Finder _chip(String label, {bool? selected}) => find
@@ -151,7 +145,7 @@ void main() {
     testWidgets('a selected corridor chip is white on navy, arrow included', (
       tester,
     ) async {
-      await _pumpHome(tester, discoveryBackend());
+      await _pumpBrowse(tester, discoveryBackend());
       final c = _colors(tester);
 
       final all = _chip('All routes', selected: true);
@@ -216,7 +210,7 @@ void main() {
       tester,
     ) async {
       final backend = discoveryBackend();
-      await _pumpHome(tester, backend);
+      await _pumpBrowse(tester, backend);
 
       await tester.tap(_chip('From France to Algeria'));
       await tester.pumpAndSettle();
@@ -229,7 +223,7 @@ void main() {
     });
 
     for (final brightness in Brightness.values) {
-      testWidgets('a selected ChoiceChip is the brand fill in $brightness', (
+      testWidgets('a selected ChoiceChip is filled in $brightness', (
         tester,
       ) async {
         await _pumpChoiceChips(tester, brightness: brightness);
@@ -237,12 +231,12 @@ void main() {
             ? AppColorScheme.dark
             : AppColorScheme.light;
 
-        expect(_choiceChipFill(tester, 'Chosen'), c.brand);
+        expect(_choiceChipFill(tester, 'Chosen'), c.choice);
         expect(
           _labelColor(tester, find.widgetWithText(ChoiceChip, 'Chosen')),
           c.onBrand,
         );
-        expect(_choiceChipFill(tester, 'Plain'), c.surfaceSunken);
+        expect(_choiceChipFill(tester, 'Plain'), c.surface);
         expect(
           _labelColor(tester, find.widgetWithText(ChoiceChip, 'Plain')),
           c.textPrimary,
@@ -256,130 +250,91 @@ void main() {
     }
   });
 
-  group('horizontal listings', () {
-    testWidgets('run as a carousel, the first card at the gutter', (
-      tester,
-    ) async {
-      await _pumpHome(tester, _backendWithTrips());
-
-      final cards = find.byType(TripListingCard);
-      expect(cards, findsNWidgets(3));
-      expect(tester.getTopLeft(cards.first).dx, AppSpace.gutter);
-      expect(
-        tester.getTopLeft(cards.at(1)).dy,
-        tester.getTopLeft(cards.first).dy,
-        reason: 'one row, not a vertical list',
-      );
-      expect(
-        tester.getTopLeft(cards.at(1)).dx,
-        greaterThan(tester.getTopLeft(cards.first).dx),
-      );
-
-      await tester.drag(find.byType(HorizontalCards), const Offset(-2000, 0));
-      await tester.pumpAndSettle();
-
-      expect(
-        tester.getTopRight(cards.last).dx,
-        moreOrLessEquals(_tall.size.width - AppSpace.gutter, epsilon: 0.5),
-        reason: 'the last card scrolls fully into view with the gutter after',
-      );
-    });
-
-    for (final device in [
-      const DeviceProfile(name: '320', size: Size(320, 3000)),
-      _tall,
+  group('the rows of a list', () {
+    for (final (device, locale) in [
+      (_tall, const Locale('en')),
+      (_narrow, const Locale('fr')),
+      (_narrow, const Locale('ar')),
     ]) {
-      testWidgets('no overflow on ${device.name} px', (tester) async {
-        await _pumpHome(tester, _backendWithTrips(), device: device);
-
-        expect(find.byType(TripListingCard), findsNWidgets(3));
-        expect(tester.takeException(), isNull);
-        expect(
-          tester.getTopLeft(find.byType(TripListingCard).first).dx,
-          AppSpace.gutter,
+      testWidgets('run from gutter to gutter, ${device.name}, '
+          '${locale.languageCode}', (tester) async {
+        await _pumpBrowse(
+          tester,
+          _backendWithTrips(),
+          device: device,
+          locale: locale,
         );
+
+        final rows = find.byType(TripListingCard);
+        expect(rows, findsNWidgets(3));
+        expect(tester.takeException(), isNull);
+        for (var i = 0; i < 3; i++) {
+          final row = tester.getRect(rows.at(i));
+          expect(row.left, AppSpace.gutter);
+          expect(row.right, device.size.width - AppSpace.gutter);
+          if (i > 0) {
+            expect(row.top, greaterThan(tester.getRect(rows.at(i - 1)).bottom));
+          }
+        }
       });
     }
 
-    testWidgets('in Arabic the carousel starts at the right gutter', (
-      tester,
-    ) async {
-      final backend = discoveryBackend()
-        ..on(
-          'GET',
-          '/api/discovery/trips',
-          discoveryPage([
-            tripCardFixture(11, name: 'نادية'),
-            tripCardFixture(12, name: 'لينا'),
-            tripCardFixture(13, name: 'سمير'),
-          ]),
-        );
-      await _pumpHome(tester, backend, locale: const Locale('ar'));
-
-      final cards = find.byType(TripListingCard);
-      expect(cards, findsNWidgets(3));
-      expect(tester.takeException(), isNull);
-      expect(
-        tester.getTopRight(cards.first).dx,
-        _tall.size.width - AppSpace.gutter,
-        reason: 'the first card starts at the reading-side gutter',
+    testWidgets('read from the right in Arabic', (tester) async {
+      await _pumpBrowse(
+        tester,
+        _backendWithTrips(),
+        locale: const Locale('ar'),
       );
 
-      await tester.drag(find.byType(HorizontalCards), const Offset(2000, 0));
-      await tester.pumpAndSettle();
-
+      final row = find.byType(TripListingCard).first;
       expect(
-        tester.getTopLeft(cards.last).dx,
-        moreOrLessEquals(AppSpace.gutter, epsilon: 0.5),
+        tester
+            .getCenter(find.descendant(of: row, matching: find.text('Nadia')))
+            .dx,
+        lessThan(
+          tester
+              .getCenter(
+                find.descendant(of: row, matching: find.byType(AppAvatar)),
+              )
+              .dx,
+        ),
+        reason: 'the traveler comes first, on the reading side',
       );
     });
   });
 
   group('compact Home', () {
-    testWidgets('a member with nothing sees the two actions and Explore', (
-      tester,
-    ) async {
-      await _pumpMemberHome(tester, discoveryBackend());
+    testWidgets(
+      'a member with nothing sees the two actions and the way to look',
+      (tester) async {
+        await _pumpMemberHome(tester, discoveryBackend());
 
-      expect(find.text('Send a parcel'), findsOneWidget);
-      expect(find.text("I'm traveling"), findsOneWidget);
-      expect(find.text('How Wassla works'), findsOneWidget);
-      expect(find.text('Explore Wassla'), findsOneWidget);
-      expect(find.text('Needs your attention'), findsNothing);
-      expect(find.text('In progress'), findsNothing);
-    });
+        expect(find.text('Send a parcel'), findsOneWidget);
+        expect(find.text("I'm traveling"), findsOneWidget);
+        expect(find.text('How Wassla works'), findsOneWidget);
+        expect(find.text('Find travelers'), findsOneWidget);
+        expect(find.text('Find parcels'), findsOneWidget);
+        expect(find.text('Needs your attention'), findsNothing);
+        expect(find.text('In progress'), findsNothing);
+      },
+    );
 
-    testWidgets('nothing posted hides Matches entirely', (tester) async {
-      await _pumpMemberHome(tester, discoveryBackend());
-
-      expect(find.text('Matches for you'), findsNothing);
-      expect(find.text('No matches yet'), findsNothing);
-    });
-
-    testWidgets('items posted, nothing matching: a compact waiting row', (
+    testWidgets('items posted, nothing matching: the plain rows', (
       tester,
     ) async {
       final backend = discoveryBackend()
         ..handle('GET', '/api/discovery/matches', (r) {
-          if (r.query['role'] == 'traveler') {
-            return const FakeResponse(200, {
-              'state': 'no_active_items',
-              'groups': <Object>[],
-            });
-          }
-          return const FakeResponse(200, {
-            'state': 'none',
-            'groups': <Object>[],
+          return FakeResponse(200, {
+            'state': r.query['role'] == 'traveler' ? 'no_active_items' : 'none',
+            'groups': const <Object>[],
           });
         });
       await _pumpMemberHome(tester, backend);
 
-      expect(find.text('Matches for you'), findsOneWidget);
-      expect(
-        find.textContaining('No traveler fits your open parcels yet'),
-        findsOneWidget,
-      );
-      expect(find.text('No matches yet'), findsNothing);
+      expect(find.text('See who is leaving soon'), findsOneWidget);
+      expect(find.text('See what you could carry'), findsOneWidget);
+      expect(find.text('Some fit your parcel'), findsNothing);
+      expect(find.text('Some fit your trip'), findsNothing);
       expect(find.text('Send a parcel'), findsOneWidget);
     });
 
@@ -394,7 +349,9 @@ void main() {
       expect(find.text('Traveling'), findsNothing);
     });
 
-    testWidgets('an active delivery still shows in progress', (tester) async {
+    testWidgets('a parcel on its way is on top, before its hours are known', (
+      tester,
+    ) async {
       final backend = discoveryBackend()
         ..on(
           'GET',
@@ -408,28 +365,9 @@ void main() {
         );
       await _pumpMemberHome(tester, backend);
 
-      expect(find.text('In progress'), findsOneWidget);
-      expect(find.text('Collected and on its way'), findsOneWidget);
-    });
-
-    testWidgets('a guest sees both listings and both primary actions', (
-      tester,
-    ) async {
-      final backend = _backendWithTrips()
-        ..on(
-          'GET',
-          '/api/discovery/requests',
-          discoveryPage([requestCardFixture(31, title: 'Passport photos')]),
-        );
-      await _pumpHome(tester, backend);
-
-      expect(find.text('Trips leaving soon'), findsOneWidget);
-      expect(find.text('Nadia'), findsOneWidget);
-      expect(find.text('Passport photos'), findsOneWidget);
-      expect(find.text('Send a parcel'), findsOneWidget);
-      expect(find.text("I'm traveling"), findsOneWidget);
-      expect(find.text('How Wassla works'), findsOneWidget);
-      expect(tester.takeException(), isNull);
+      expect(find.text('Your parcel is on its way'), findsOneWidget);
+      expect(find.text('In progress'), findsNothing);
+      expect(find.byType(EarthEdge), findsNothing);
     });
   });
 }

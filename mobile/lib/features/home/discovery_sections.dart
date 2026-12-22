@@ -1,392 +1,17 @@
-/// Home's discovery sections.
-///
-/// Home's discovery sections, each reading its own provider, so one failing,
-/// one switched off or one still loading never changes another:
-///
-/// * **Matches for you** — the first rows of Find Travelers for each of the
-///   member's open requests and the compatible-requests list for each of
-///   their journeys, both sides when the member has both.
-/// * **Listings** — the public trips and parcels carousels a guest explores,
-///   narrowed with the launch corridor chips.
-/// * **The opt-in card** — one-time, dismissible, never blocks anything.
-///
-/// A tier that staff switched off is absent: no header, no chips, no error.
+/// The one-time offer of a public profile that Home may carry.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/discovery_state.dart';
-import '../../app/router.dart';
-import '../../core/format/locale_formats.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/primitives.dart';
-import '../../design/components/route.dart';
 import '../../design/tokens.dart';
-import '../../domain/discovery.dart' show DiscoveryCandidate;
 import '../../domain/public_discovery.dart';
 import '../../l10n/app_localizations.dart';
-import '../common/traveler_candidate_card.dart';
 import '../discovery/discovery_actions.dart';
 import '../discovery/discovery_widgets.dart';
-
-/// How many matched items a section shows. Each item is one open request or
-/// one journey, with at most three rows under it.
-const _maxMatchGroups = 3;
-
-// ---------------------------------------------------------------------------
-// Matches for you
-// ---------------------------------------------------------------------------
-
-class MatchesSection extends ConsumerWidget {
-  const MatchesSection({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = L.of(context);
-    final sender = ref.watch(senderMatchesProvider);
-    final traveler = ref.watch(travelerMatchesProvider);
-    final showSender =
-        sender.ofCurrentAccount.value?.state != MatchesState.noActiveItems;
-    final showTraveler =
-        traveler.ofCurrentAccount.value?.state != MatchesState.noActiveItems;
-    if (!showSender && !showTraveler) return const SizedBox.shrink();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SectionHeader(title: l.homeMatchesTitle),
-        if (showSender) const _SenderMatches(),
-        if (showSender && showTraveler) const SizedBox(height: AppSpace.lg),
-        if (showTraveler) const _TravelerMatches(),
-      ],
-    );
-  }
-}
-
-class _SenderMatches extends ConsumerWidget {
-  const _SenderMatches();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = L.of(context);
-    return _MatchesFrame<SenderMatchGroup>(
-      value: ref.watch(senderMatchesProvider),
-      onRetry: () => ref.invalidate(senderMatchesProvider),
-      waitingBody: l.homeMatchesSenderWaiting,
-      groupBuilder: (context, group) => _MatchGroup(
-        route: placeStops([group.pickup, group.delivery]),
-        deadline: group.deadlineAt,
-        deadlineZone: group.delivery?.timeZone,
-        onSeeAll: group.moreAvailable
-            ? () => context.openDiscovery(group.requestId)
-            : null,
-        children: [
-          for (final candidate in group.results)
-            TravelerCandidateCard(
-              candidate: candidate,
-              onTap: () => context.openDiscovery(
-                group.requestId,
-                focusJourneyId: candidate.journeyId,
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TravelerMatches extends ConsumerWidget {
-  const _TravelerMatches();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = L.of(context);
-    return _MatchesFrame<TravelerMatchGroup>(
-      value: ref.watch(travelerMatchesProvider),
-      onRetry: () => ref.invalidate(travelerMatchesProvider),
-      waitingBody: l.homeMatchesTravelerWaiting,
-      groupBuilder: (context, group) => _MatchGroup(
-        route: placeStops([group.origin, group.destination]),
-        deadline: null,
-        deadlineZone: null,
-        onSeeAll: group.moreAvailable
-            ? () => context.openJourney(group.journeyId)
-            : null,
-        children: [
-          for (final candidate in group.results)
-            _CarryableRequest(group: group, candidate: candidate),
-        ],
-      ),
-    );
-  }
-}
-
-/// The frame both sides share: loading, failure, empty and results.
-class _MatchesFrame<G extends MatchGroup> extends StatelessWidget {
-  const _MatchesFrame({
-    required this.value,
-    required this.onRetry,
-    required this.waitingBody,
-    required this.groupBuilder,
-  });
-
-  final AsyncValue<MatchesForYou<G>> value;
-  final VoidCallback onRetry;
-
-  /// Said when the member has items posted but nothing fits them yet.
-  final String waitingBody;
-  final Widget Function(BuildContext context, G group) groupBuilder;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-
-    // With nothing posted there is nothing to match, and the section already
-    // says so: a skeleton or empty row would only add noise.
-    if (value.ofCurrentAccount.value?.state == MatchesState.noActiveItems) {
-      return const SizedBox.shrink();
-    }
-
-    return DiscoverySection<MatchesForYou<G>>(
-      value: value,
-      onRetry: onRetry,
-      data: (data) {
-        final groups = data.withResults.take(_maxMatchGroups).toList();
-        if (groups.isEmpty) {
-          return AppInsetGroup(
-            child: Row(
-              children: [
-                Icon(
-                  Icons.handshake_outlined,
-                  size: AppIconSize.medium,
-                  color: c.textTertiary,
-                ),
-                const SizedBox(width: AppSpace.md),
-                Expanded(child: Text(waitingBody, style: text.bodyMedium)),
-              ],
-            ),
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [for (final group in groups) groupBuilder(context, group)],
-        );
-      },
-    );
-  }
-}
-
-/// One of my requests or journeys, with the rows that fit it.
-class _MatchGroup extends StatelessWidget {
-  const _MatchGroup({
-    required this.route,
-    required this.deadline,
-    required this.deadlineZone,
-    required this.onSeeAll,
-    required this.children,
-  });
-
-  final List<InlineRouteStop> route;
-  final DateTime? deadline;
-
-  /// The deadline's delivery city's clock, so it reads where it happens.
-  final String? deadlineZone;
-  final VoidCallback? onSeeAll;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final locale = Localizations.localeOf(context);
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    InlineRoute(
-                      stops: route,
-                      style: text.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    if (deadline != null)
-                      Text(
-                        l.requestCardDeadline(
-                          LocaleFormats.dayMonth(
-                            locale,
-                            deadline!,
-                            zone: deadlineZone,
-                          ),
-                        ),
-                        style: text.bodySmall?.copyWith(color: c.textTertiary),
-                      ),
-                  ],
-                ),
-              ),
-              if (onSeeAll != null)
-                TextButton(onPressed: onSeeAll, child: Text(l.actionSeeAll)),
-            ],
-          ),
-          const SizedBox(height: AppSpace.sm),
-          for (final child in children) ...[
-            child,
-            const SizedBox(height: AppSpace.md),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// A traveler's matched request with "I can carry this".
-class _CarryableRequest extends StatelessWidget {
-  const _CarryableRequest({required this.group, required this.candidate});
-
-  final TravelerMatchGroup group;
-  final DiscoveryCandidate candidate;
-
-  @override
-  Widget build(BuildContext context) {
-    final requestId = candidate.request?.id;
-    if (requestId == null) return const SizedBox.shrink();
-    return CompatibleRequestCard(
-      candidate: candidate,
-      action: CarryRequestButton(
-        key: ValueKey((requestId, group.journeyId)),
-        requestId: requestId,
-        journeyId: group.journeyId,
-        differences: candidate.compatibility?.rejectionCodes ?? const [],
-        routeDifference: candidate.routeDifference,
-      ),
-      onTap: () => context.openJourney(group.journeyId),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Listings
-// ---------------------------------------------------------------------------
-
-/// Trips leaving soon (sender) or parcels looking for a traveler (traveler).
-class ListingsSection extends ConsumerStatefulWidget {
-  const ListingsSection({required this.isSender, super.key});
-
-  final bool isSender;
-
-  @override
-  ConsumerState<ListingsSection> createState() => _ListingsSectionState();
-}
-
-class _ListingsSectionState extends ConsumerState<ListingsSection> {
-  Corridor? _corridor;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final isSender = widget.isSender;
-
-    return isSender
-        ? _frame<TripCard>(
-            context,
-            title: l.homeTripsTitle,
-            value: ref.watch(previewTripsProvider(_corridor)),
-            retry: () => ref.invalidate(previewTripsProvider(_corridor)),
-            browse: () => context.openBrowseTrips(corridor: _corridor),
-            card: (card) => TripListingCard(
-              card: card,
-              onTap: () => showTripPreview(context, card),
-            ),
-            emptyBody: l.homeTripsEmptyBody,
-            emptyIcon: Icons.flight_takeoff_rounded,
-          )
-        : _frame<RequestCard>(
-            context,
-            title: l.homeRequestsTitle,
-            value: ref.watch(previewRequestsProvider(_corridor)),
-            retry: () => ref.invalidate(previewRequestsProvider(_corridor)),
-            browse: () => context.openBrowseRequests(corridor: _corridor),
-            card: (card) => RequestListingCard(
-              card: card,
-              onTap: () => showRequestPreview(context, card),
-            ),
-            emptyBody: l.homeRequestsEmptyBody,
-            emptyIcon: Icons.inventory_2_outlined,
-          );
-  }
-
-  Widget _frame<T>(
-    BuildContext context, {
-    required String title,
-    required AsyncValue<DiscoveryPage<T>> value,
-    required VoidCallback retry,
-    required VoidCallback browse,
-    required Widget Function(T card) card,
-    required String emptyBody,
-    required IconData emptyIcon,
-  }) {
-    final l = L.of(context);
-    // A tier staff switched off is absent, not an error and not a header over
-    // nothing.
-    if (value.ofCurrentAccount.value?.isDisabled ?? false) {
-      return const SizedBox.shrink();
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        PageGutter(
-          child: SectionHeader(
-            title: title,
-            actionLabel: l.actionSeeAll,
-            onAction: browse,
-          ),
-        ),
-        CorridorChips(
-          selected: _corridor,
-          onSelected: (corridor) => setState(() => _corridor = corridor),
-        ),
-        const SizedBox(height: AppSpace.md),
-        DiscoverySection<DiscoveryPage<T>>(
-          value: value,
-          onRetry: retry,
-          inset: true,
-          data: (page) {
-            if (page.results.isEmpty) {
-              return PageGutter(
-                child: AppEmptyState(
-                  title: _corridor == null
-                      ? l.homeListingsEmptyTitle
-                      : l.homeListingsEmptyRouteTitle,
-                  body: emptyBody,
-                  icon: emptyIcon,
-                  compact: true,
-                  secondaryLabel: _corridor == null ? null : l.corridorAll,
-                  onSecondary: _corridor == null
-                      ? null
-                      : () => setState(() => _corridor = null),
-                ),
-              );
-            }
-            return HorizontalCards(
-              children: [for (final item in page.results) card(item)],
-            );
-          },
-        ),
-      ],
-    );
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Opt-in
@@ -443,14 +68,11 @@ class _ProfileOptInCardState extends ConsumerState<ProfileOptInCard> {
 
     return Padding(
       padding: const EdgeInsets.only(top: AppSpace.lg),
-      child: AppInsetGroup(
+      child: AppCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              l.optInTitle,
-              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-            ),
+            Text(l.optInTitle, style: text.titleSmall),
             const SizedBox(height: AppSpace.xs),
             Text(
               l.optInBody,
@@ -459,13 +81,15 @@ class _ProfileOptInCardState extends ConsumerState<ProfileOptInCard> {
             const SizedBox(height: AppSpace.md),
             Text(
               l.optInPreviewLabel,
-              style: text.labelMedium?.copyWith(color: c.textTertiary),
+              style: text.bodyMedium?.copyWith(color: c.textSecondary),
             ),
             const SizedBox(height: AppSpace.xs),
             ProfileTile(card: profile.card, width: null, onTap: null),
             const SizedBox(height: AppSpace.lg),
             AppButton(
               label: l.optInShow,
+              // Home keeps one primary action, and this offer is not it.
+              variant: AppButtonVariant.secondary,
               isLoading: _busy,
               onPressed: _busy ? null : () => _choose(show: true),
             ),

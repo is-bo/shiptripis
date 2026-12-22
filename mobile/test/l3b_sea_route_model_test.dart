@@ -887,7 +887,7 @@ void main() {
           body: SingleChildScrollView(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: JourneyCarryStep(draft: draft, enabled: true),
+              child: JourneyKindsStep(draft: draft, enabled: true),
             ),
           ),
         ),

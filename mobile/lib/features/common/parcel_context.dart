@@ -16,9 +16,11 @@ import 'package:flutter/material.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/route.dart';
 import '../../design/components/tracking.dart';
+import '../../design/icons.dart';
 import '../../design/tokens.dart';
 import '../../domain/delivery_request.dart' show ItemCategory;
 import '../../l10n/app_localizations.dart';
+import 'delivery_card.dart';
 import 'formatters.dart';
 import 'next_step.dart';
 
@@ -33,6 +35,8 @@ class ParcelContextHeader extends StatelessWidget {
     this.weightKg,
     this.counterpartyName,
     this.trackingNumber,
+    this.requestId,
+    this.photoMediaId,
     this.compact = false,
     super.key,
   });
@@ -49,6 +53,10 @@ class ParcelContextHeader extends StatelessWidget {
   /// The other person's name as the server published it (first name only).
   final String? counterpartyName;
   final String? trackingNumber;
+
+  /// The parcel's own photo; its kind is drawn without one.
+  final int? requestId;
+  final int? photoMediaId;
 
   /// For screens with little room: pickup, delivery, payment and offer.
   final bool compact;
@@ -73,7 +81,7 @@ class ParcelContextHeader extends StatelessWidget {
         ? l.parcelCardTraveler(other)
         : l.parcelContextSender(other);
 
-    final tileSize = compact ? 34.0 : 44.0;
+    final quiet = text.bodyMedium?.copyWith(color: c.textSecondary);
     return AppCard(
       padding: compact
           ? const EdgeInsets.all(AppSpace.md)
@@ -81,72 +89,51 @@ class ParcelContextHeader extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: tileSize,
-            height: tileSize,
-            decoration: BoxDecoration(
-              color: c.surfaceSunken,
-              borderRadius: AppRadius.rMd,
-            ),
-            alignment: Alignment.center,
-            child: Icon(
-              itemCategoryIcon(category),
-              size: compact ? AppIconSize.medium : AppIconSize.large,
-              color: c.textSecondary,
-            ),
+          ParcelThumb(
+            category: category,
+            requestId: requestId,
+            mediaId: photoMediaId,
+            showKind: false,
+            size: compact ? 48 : 56,
           ),
           const SizedBox(width: AppSpace.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                PerspectiveTag(sending: sending),
-                const SizedBox(height: AppSpace.xs),
+                if (!compact) ...[
+                  PerspectiveTag(sending: sending),
+                  const SizedBox(height: AppSpace.xs),
+                ],
                 Text(
                   title,
-                  style: (compact ? text.titleSmall : text.titleMedium)
-                      ?.copyWith(fontWeight: FontWeight.w700),
+                  style: text.titleMedium,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
-                if (hasRoute) ...[
-                  const SizedBox(height: AppSpace.xs),
-                  RouteSummary(
-                    from: fromLabel!.trim(),
-                    to: toLabel!.trim(),
-                    style: (compact ? text.bodySmall : text.bodyMedium)
-                        ?.copyWith(color: c.textSecondary),
-                  ),
-                ] else if (routeMissingLabel != null) ...[
-                  const SizedBox(height: AppSpace.xs),
-                  Text(
-                    routeMissingLabel!,
-                    style: text.bodySmall?.copyWith(color: c.textSecondary),
-                  ),
-                ],
-                if (weight.isNotEmpty || counterparty != null) ...[
-                  const SizedBox(height: AppSpace.xs),
+                if (hasRoute)
                   Wrap(
                     spacing: AppSpace.md,
-                    runSpacing: AppSpace.xs,
                     children: [
-                      if (weight.isNotEmpty)
-                        Text(
-                          weight,
-                          style: text.bodySmall?.copyWith(
-                            color: c.textSecondary,
-                          ),
+                      IntrinsicWidth(
+                        child: RouteSummary(
+                          from: fromLabel!.trim(),
+                          to: toLabel!.trim(),
+                          style: quiet,
                         ),
-                      if (counterparty != null)
-                        Text(
-                          counterparty,
-                          style: text.bodySmall?.copyWith(
-                            color: c.textSecondary,
-                          ),
-                        ),
+                      ),
+                      if (weight.isNotEmpty) Text(weight, style: quiet),
                     ],
+                  )
+                else if (routeMissingLabel != null || weight.isNotEmpty)
+                  Text(
+                    [
+                      ?routeMissingLabel,
+                      if (weight.isNotEmpty) weight,
+                    ].join(' · '),
+                    style: quiet,
                   ),
-                ],
+                if (counterparty != null) Text(counterparty, style: quiet),
                 if ((trackingNumber ?? '').trim().isNotEmpty) ...[
                   const SizedBox(height: AppSpace.xs),
                   TrackingNumberView(number: trackingNumber, dense: true),
@@ -179,6 +166,7 @@ class PerspectiveTag extends StatelessWidget {
     final ink = sending ? c.onSending : c.onCarrying;
     return Align(
       alignment: AlignmentDirectional.centerStart,
+      widthFactor: 1,
       child: Container(
         padding: const EdgeInsetsDirectional.fromSTEB(
           AppSpace.sm,
@@ -193,11 +181,15 @@ class PerspectiveTag extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              sending ? Icons.outbox_rounded : Icons.luggage_rounded,
-              size: AppIconSize.small,
-              color: ink,
-            ),
+            if (sending)
+              WasslaIcon(
+                WasslaGlyph.send,
+                size: AppIconSize.small,
+                color: ink,
+                corner: ink,
+              )
+            else
+              Icon(Icons.luggage_rounded, size: AppIconSize.small, color: ink),
             const SizedBox(width: AppSpace.xs),
             Flexible(
               child: Text(

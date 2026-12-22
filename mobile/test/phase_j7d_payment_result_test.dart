@@ -470,7 +470,7 @@ void main() {
       expect(content.lines[1].isCredit, isTrue);
       expect(content.lines[1].amount, Money.eurCents(1200));
       expect(content.lines[2].amount, Money.eurCents(3000));
-      // Paid in full is a stamp, never "Remaining €0.00".
+      // Paid in full is a stamp, never "Remaining €0".
       expect(content.paidInFull, isTrue);
       expect(
         content.lines.any((l) => l.label == _en.payResultRemaining),
@@ -516,7 +516,7 @@ void main() {
       expect(remaining.isEmphasised, isTrue);
       expect(content.paidInFull, isFalse);
       expect(content.outcome, isNull);
-      expect(content.ledgerNote, _en.payResultRemainingNote('€5.00'));
+      expect(content.ledgerNote, _en.payResultRemainingNote('€5'));
     });
 
     test('someone else paying is said plainly, with no label and no email', () {
@@ -597,7 +597,7 @@ void main() {
 
       expect(find.text(_en.publishedTitle), findsOneWidget);
       expect(find.text(_en.publishedBody), findsOneWidget);
-      expect(find.text(_en.requestFindTravelers), findsOneWidget);
+      expect(find.text(_en.requestFindTraveler), findsOneWidget);
       expect(find.text(_en.publishedViewParcelAction), findsOneWidget);
       expect(find.text('Jijel'), findsOneWidget);
       expect(find.text('Paris'), findsOneWidget);
@@ -621,7 +621,7 @@ void main() {
       await _settle(tester);
       expect(find.text(_en.publishedTitle), findsOneWidget);
       expect(find.text(_en.publishedBody), findsOneWidget);
-      expect(find.text(_en.requestFindTravelers), findsOneWidget);
+      expect(find.text(_en.requestFindTraveler), findsOneWidget);
       expect(find.text(_en.publishedViewParcelAction), findsOneWidget);
     });
 
@@ -645,7 +645,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(_en.publishedTitle), findsOneWidget);
       expect(find.text(_en.publishedBody), findsOneWidget);
-      expect(find.textContaining('€0.00'), findsNothing);
+      expect(find.textContaining('€0'), findsNothing);
       expect(find.byType(CheckoutSection), findsNothing);
       expect(find.text(_en.setupTripsBody), findsOneWidget);
       expect(backend.to('POST', '/api/discovery/alerts'), isEmpty);
@@ -703,16 +703,16 @@ void main() {
       await _emitPayment(tester, container);
 
       expect(find.text('Payment received'), findsOneWidget);
-      expect(find.text('€30.00'), findsWidgets);
-      expect(find.text('−€12.00'), findsOneWidget);
-      expect(find.text('€42.00'), findsOneWidget);
-      expect(find.text('PAID IN FULL'), findsOneWidget);
+      expect(find.text('€30'), findsWidgets);
+      expect(find.text('−€12'), findsOneWidget);
+      expect(find.text('€42'), findsOneWidget);
+      expect(find.text('Paid in full'), findsOneWidget);
       expect(find.text('Payment protected'), findsOneWidget);
       expect(find.text(_en.payResultDealNext), findsOneWidget);
       expect(find.text('View delivery'), findsOneWidget);
       expect(find.text('View request'), findsNothing);
       expect(find.text(_en.moneyRemainingToPay), findsNothing);
-      expect(find.textContaining('€0.00'), findsNothing);
+      expect(find.textContaining('€0'), findsNothing);
       expect(find.text('Jijel'), findsOneWidget);
     });
 
@@ -790,9 +790,7 @@ void main() {
         device: DeviceProfile.iphone,
       );
       await _settle(tester);
-      final pay = find.text(
-        _en.paymentPayWith('€35.00', _en.paymentProviderStripe),
-      );
+      final pay = find.text(_en.paymentPayAction('€35'));
       expect(pay, findsOneWidget);
       // An impatient double tap opens one checkout, not two.
       await _tap(tester, pay);
@@ -829,10 +827,7 @@ void main() {
       expect(find.byIcon(Icons.check_rounded), findsNothing);
       // The "what you owe" summary and the Pay button step aside.
       expect(find.text(_en.moneyRemainingToPay), findsNothing);
-      expect(
-        find.text(_en.paymentPayWith('€35.00', _en.paymentProviderStripe)),
-        findsNothing,
-      );
+      expect(find.text(_en.paymentPayAction('€35')), findsNothing);
       expect(find.text('Back to payment'), findsOneWidget);
       // Tear down the backup re-reads.
       await tester.pumpWidget(const SizedBox.shrink());
@@ -900,10 +895,7 @@ void main() {
 
       await _tap(tester, find.text('Try again'));
       await _settle(tester);
-      expect(
-        find.text(_en.paymentPayWith('€35.00', _en.paymentProviderStripe)),
-        findsOneWidget,
-      );
+      expect(find.text(_en.paymentPayAction('€35')), findsOneWidget);
       expect(find.text(_en.moneyRemainingToPay), findsWidgets);
     });
 
@@ -1031,9 +1023,9 @@ void main() {
       await _settle(tester);
       expect(find.text('Payment received'), findsOneWidget);
       expect(find.text('Remaining'), findsOneWidget);
-      expect(find.text('€5.00'), findsOneWidget);
-      expect(find.text('Pay remaining €5.00'), findsOneWidget);
-      expect(find.text('PAID IN FULL'), findsNothing);
+      expect(find.text('€5'), findsOneWidget);
+      expect(find.text('Pay remaining €5'), findsOneWidget);
+      expect(find.text('Paid in full'), findsNothing);
     });
   });
 
@@ -1103,7 +1095,7 @@ void main() {
         container: containerFor(settledDeposit()),
         initialLocation: '/requests/77/payment',
       );
-      await _tap(tester, find.text(_en.requestFindTravelers));
+      await _tap(tester, find.text(_en.requestFindTraveler));
       await tester.pumpAndSettle();
       expect(find.text('discovery 77'), findsOneWidget);
     });
@@ -1447,7 +1439,7 @@ void main() {
           isSemantics(isHeader: true, isLiveRegion: true),
         );
         expect(
-          find.bySemanticsLabel('Amount paid: €35.00. Delivery payment'),
+          find.bySemanticsLabel('Amount paid: €35. Delivery payment'),
           findsOneWidget,
         );
         // The seal is decoration; the heading already says it.

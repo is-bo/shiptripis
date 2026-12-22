@@ -131,6 +131,7 @@ class ListingSafetyMenu extends ConsumerWidget {
     required this.target,
     required this.name,
     this.onBlocked,
+    this.tone,
     super.key,
   });
 
@@ -142,9 +143,13 @@ class ListingSafetyMenu extends ConsumerWidget {
   /// Runs after a block, for a list the menu cannot see (Find Travelers).
   final VoidCallback? onBlocked;
 
+  /// The colour of the dots, white on a photo.
+  final Color? tone;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) => AppIconButton(
     icon: Icons.more_vert_rounded,
+    tone: tone,
     label: L.of(context).listingSafetyMenu,
     onPressed: () => _open(context, ref),
   );

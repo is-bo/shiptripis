@@ -113,9 +113,6 @@ ThemeData buildAppTheme({
       margin: AppSpace.cardMargin,
       shape: RoundedRectangleBorder(
         borderRadius: AppRadius.card,
-        // Paper has an edge. Without the hairline a parchment card on a
-        // parchment ground has nothing to separate it but a shadow, and the
-        // whole screen goes soft.
         side: BorderSide(color: c.hairline),
       ),
     ),
@@ -161,10 +158,7 @@ ThemeData buildAppTheme({
     // visible for keyboard users.
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      // Paper, not a sunken well. The original ShipTrip field sat *on* the
-      // parchment as a lighter card with a hairline; an inset grey trough is
-      // the single change that made the forms read as a generic Material app.
-      fillColor: c.surfaceRaised,
+      fillColor: c.surface,
       hintStyle: text.bodyMedium?.copyWith(color: c.textTertiary),
       labelStyle: text.bodyMedium?.copyWith(color: c.textSecondary),
       floatingLabelStyle: text.labelMedium?.copyWith(color: c.brandInk),
@@ -180,11 +174,10 @@ ThemeData buildAppTheme({
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: AppRadius.rMd,
-        borderSide: BorderSide(color: c.hairline),
+        borderSide: BorderSide(color: c.hairlineStrong),
       ),
-      // Focus is ink rather than emerald: on parchment, a dark rule reads as
-      // "this line is live" the way a filled-in form does, and it keeps
-      // emerald reserved for meaning rather than for state.
+      // Focus is ink: a dark rule reads as "this line is live" and keeps green
+      // for meaning rather than for state.
       focusedBorder: OutlineInputBorder(
         borderRadius: AppRadius.rMd,
         borderSide: BorderSide(color: c.textPrimary, width: 1.6),
@@ -203,10 +196,7 @@ ThemeData buildAppTheme({
       ),
     ),
 
-    // Ink, and a full pill. Both are original ShipTrip: the primary action is
-    // a dark lozenge on parchment, which is why the sun accent can mean
-    // "this one, above all" on the two screens that use it. An emerald
-    // rounded-rectangle primary is a different product.
+    // Navy, and a full pill. One per screen.
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: c.surfaceInverse,
@@ -214,9 +204,9 @@ ThemeData buildAppTheme({
         disabledBackgroundColor: c.neutralSoft,
         disabledForegroundColor: c.textTertiary,
         minimumSize: AppSpace.buttonSize,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.x3l),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxl),
         shape: const RoundedRectangleBorder(borderRadius: AppRadius.button),
-        textStyle: text.labelLarge,
+        textStyle: text.labelLarge?.copyWith(fontSize: AppTypography.button),
         elevation: 0,
       ),
     ),
@@ -228,7 +218,7 @@ ThemeData buildAppTheme({
         disabledForegroundColor: c.textTertiary,
         side: BorderSide(color: c.hairlineStrong, width: 1.4),
         minimumSize: AppSpace.buttonSize,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.x3l),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxl),
         shape: const RoundedRectangleBorder(borderRadius: AppRadius.button),
         textStyle: text.labelLarge,
       ),
@@ -262,17 +252,15 @@ ThemeData buildAppTheme({
     chipTheme: ChipThemeData(
       color: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.disabled)) return c.neutralSoft;
-        return states.contains(WidgetState.selected)
-            ? c.brand
-            : c.surfaceSunken;
+        return states.contains(WidgetState.selected) ? c.choice : c.surface;
       }),
       side: WidgetStateBorderSide.resolveWith(
         (states) => BorderSide(
           color:
               states.contains(WidgetState.selected) &&
                   !states.contains(WidgetState.disabled)
-              ? c.brandInk
-              : c.hairline,
+              ? c.choice
+              : c.hairlineStrong,
         ),
       ),
       labelStyle: text.labelMedium!.copyWith(
@@ -301,14 +289,26 @@ ThemeData buildAppTheme({
     ),
 
     switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? c.onBrand : c.surface,
-      ),
+      thumbColor: const WidgetStatePropertyAll(Colors.white),
       trackColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? c.brand : c.neutralSoft,
+        (s) => s.contains(WidgetState.selected) ? c.successFill : c.switchOff,
       ),
-      trackOutlineColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? c.brandInk : c.hairlineStrong,
+      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+    ),
+
+    checkboxTheme: CheckboxThemeData(
+      fillColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected) ? c.success : null,
+      ),
+      checkColor: WidgetStatePropertyAll(c.surface),
+      side: BorderSide(color: c.textTertiary, width: 1.6),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.rXs),
+    ),
+
+    radioTheme: RadioThemeData(
+      fillColor: WidgetStateProperty.resolveWith(
+        (s) =>
+            s.contains(WidgetState.selected) ? c.textPrimary : c.textTertiary,
       ),
     ),
 

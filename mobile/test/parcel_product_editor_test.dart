@@ -91,7 +91,7 @@ List<ParcelCategory> _parse(List<Map<String, dynamic>> raw) => [
   for (final node in raw) ParcelCategory.fromJson(node),
 ];
 
-/// The untouched server fixture: `documents` is an envelope at 0.50 kg.
+/// The untouched server fixture: `documents` is an envelope at 0.5 kg.
 List<ParcelCategory> _fixtureCatalogue() => _parse(_rawRoots());
 
 /// The fixture with the picker flags the editor has to handle: `documents` is
@@ -1262,88 +1262,90 @@ void main() {
     }
   });
 
-  testWidgets('unconfirmed email on proof upload opens verify-email and retries', (
-    tester,
-  ) async {
-    var attempts = 0;
-    final backend = FakeBackend()
-      ..handle('POST', '/api/parcels/proofs', (_) {
-        attempts++;
-        return attempts == 1
-            ? const FakeResponse(403, {
-                'code': 'email_verification_required',
-                'detail': 'confirm email',
-              })
-            : const FakeResponse(201, {'id': 91});
-      });
-    final host = await _pumpEditor(
-      tester,
-      categories: _proofCatalogue(),
-      lines: const [ProductDraft(category: 'documents')],
-      backend: backend,
-      routed: true,
-      extraRoutes: [
-        GoRoute(
-          path: '/verify-email',
-          name: Routes.verifyEmail,
-          builder: (context, _) => Scaffold(
-            body: TextButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('confirm email'),
+  testWidgets(
+    'unconfirmed email on proof upload opens verify-email and retries',
+    (tester) async {
+      var attempts = 0;
+      final backend = FakeBackend()
+        ..handle('POST', '/api/parcels/proofs', (_) {
+          attempts++;
+          return attempts == 1
+              ? const FakeResponse(403, {
+                  'code': 'email_verification_required',
+                  'detail': 'confirm email',
+                })
+              : const FakeResponse(201, {'id': 91});
+        });
+      final host = await _pumpEditor(
+        tester,
+        categories: _proofCatalogue(),
+        lines: const [ProductDraft(category: 'documents')],
+        backend: backend,
+        routed: true,
+        extraRoutes: [
+          GoRoute(
+            path: '/verify-email',
+            name: Routes.verifyEmail,
+            builder: (context, _) => Scaffold(
+              body: TextButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text('confirm email'),
+              ),
             ),
           ),
+        ],
+        pickFile: () async => XFile.fromData(
+          Uint8List.fromList(_jpeg),
+          name: 'proof.jpg',
+          mimeType: 'image/jpeg',
         ),
-      ],
-      pickFile: () async => XFile.fromData(
-        Uint8List.fromList(_jpeg),
-        name: 'proof.jpg',
-        mimeType: 'image/jpeg',
-      ),
-    );
-    final l = _l(tester);
-    await _tap(tester, _button(l.parcelProofChooseFile));
-    await _waitFor(tester, find.text('confirm email'));
-    expect(find.text(l.parcelProofUploadFailed), findsNothing);
+      );
+      final l = _l(tester);
+      await _tap(tester, _button(l.parcelProofChooseFile));
+      await _waitFor(tester, find.text('confirm email'));
+      expect(find.text(l.parcelProofUploadFailed), findsNothing);
 
-    await tester.tap(find.text('confirm email'));
-    await _waitFor(tester, find.text(l.parcelProofReady));
-    expect(attempts, 2);
-    expect(host.last.single.proofId, 91);
-  });
+      await tester.tap(find.text('confirm email'));
+      await _waitFor(tester, find.text(l.parcelProofReady));
+      expect(attempts, 2);
+      expect(host.last.single.proofId, 91);
+    },
+  );
 
-  testWidgets('replacing a proof clears the old id until the new upload lands', (
-    tester,
-  ) async {
-    final second = Completer<FakeResponse>();
-    final backend = FakeBackend()
-      ..handle('POST', '/api/parcels/proofs', (_) => second.future);
-    final host = await _pumpEditor(
-      tester,
-      categories: _proofCatalogue(),
-      showErrors: true,
-      lines: const [ProductDraft(category: 'documents', proofId: 5)],
-      backend: backend,
-      pickFile: () async => XFile.fromData(
-        Uint8List.fromList(_jpeg),
-        name: 'new.jpg',
-        mimeType: 'image/jpeg',
-      ),
-    );
-    final l = _l(tester);
-    final replace = _button(l.parcelProofReplace);
-    await tester.ensureVisible(replace);
-    await tester.pump();
-    await tester.tap(replace);
-    await _waitFor(tester, find.text(l.parcelProofUploading));
-    expect(host.last.single.proofId, isNull);
-    expect(parsedProducts(host.last, _proofCatalogue()), isNull);
-    expect(find.text(l.parcelProofRequired), findsNothing);
+  testWidgets(
+    'replacing a proof clears the old id until the new upload lands',
+    (tester) async {
+      final second = Completer<FakeResponse>();
+      final backend = FakeBackend()
+        ..handle('POST', '/api/parcels/proofs', (_) => second.future);
+      final host = await _pumpEditor(
+        tester,
+        categories: _proofCatalogue(),
+        showErrors: true,
+        lines: const [ProductDraft(category: 'documents', proofId: 5)],
+        backend: backend,
+        pickFile: () async => XFile.fromData(
+          Uint8List.fromList(_jpeg),
+          name: 'new.jpg',
+          mimeType: 'image/jpeg',
+        ),
+      );
+      final l = _l(tester);
+      final replace = _button(l.parcelProofReplace);
+      await tester.ensureVisible(replace);
+      await tester.pump();
+      await tester.tap(replace);
+      await _waitFor(tester, find.text(l.parcelProofUploading));
+      expect(host.last.single.proofId, isNull);
+      expect(parsedProducts(host.last, _proofCatalogue()), isNull);
+      expect(find.text(l.parcelProofRequired), findsNothing);
 
-    second.complete(const FakeResponse(201, {'id': 6}));
-    await _waitFor(tester, find.text(l.parcelProofReady));
-    expect(host.last.single.proofId, 6);
-    expect(parsedProducts(host.last, _proofCatalogue())!.single.proofId, 6);
-  });
+      second.complete(const FakeResponse(201, {'id': 6}));
+      await _waitFor(tester, find.text(l.parcelProofReady));
+      expect(host.last.single.proofId, 6);
+      expect(parsedProducts(host.last, _proofCatalogue())!.single.proofId, 6);
+    },
+  );
 
   testWidgets('proof replacement failure leaves no proof attached', (
     tester,

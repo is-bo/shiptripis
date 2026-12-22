@@ -102,20 +102,10 @@ class _DealPaymentScreenState extends ConsumerState<DealPaymentScreen> {
   /// settled when they arrived is "This payment is already complete".
   bool _sawOutstanding = false;
 
-  /// The checkout is showing a result, so the "what you owe" summary above it
-  /// steps aside.
-  bool _checkoutShowsResult = false;
-
   /// The recipient form has been opened once after this payment settled.
   bool _recipientOpened = false;
 
   int get dealId => widget.dealId;
-
-  void _onCheckoutPhase(CheckoutPhase phase) {
-    final showing = phase.showsResult;
-    if (!mounted || showing == _checkoutShowsResult) return;
-    setState(() => _checkoutShowsResult = showing);
-  }
 
   /// A payment that funds the deal makes the recipient the sender's next step.
   void _maybeOpenRecipient(Deal deal, PaymentOrder order) {
@@ -215,44 +205,48 @@ class _DealPaymentScreenState extends ConsumerState<DealPaymentScreen> {
               if (closed != null) return closed;
             }
             if (!isTraveler && order != null) _sawOutstanding = true;
-            final showsResult = !isTraveler && _checkoutShowsResult;
-            return SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
+            final summary = _Summary(
+              state: state,
+              order: order,
+              isTraveler: isTraveler,
+              parcel: header,
+            );
+            if (!isTraveler && reference != null) {
+              return CheckoutSection(
+                key: ValueKey(reference),
+                orderReference: reference,
+                summary: summary,
+                header: header,
+                onSettled: () {
+                  ref.invalidate(_dealPaymentProvider(key));
+                  refreshVolatileState(ref);
+                },
+                exitAction: PaymentResultAction(
+                  label: l.paymentSuccessViewDeliveryAction,
+                  onPressed: () {
+                    refreshVolatileState(ref);
+                    context.leavePaymentForDeal(order?.dealId ?? dealId);
+                  },
+                ),
+              );
+            }
+            return ListView(
               padding: AppScrollPadding.page(context),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  header,
-                  // The summary steps aside while a result shows, but its slot
-                  // stays: shifting the checkout to another index would rebuild
-                  // it and lose the payment it is waiting on.
-                  if (showsResult)
-                    const SizedBox.shrink()
-                  else
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpace.lg),
-                      child: _Summary(
-                        state: state,
-                        order: order,
-                        isTraveler: isTraveler,
-                      ),
-                    ),
-
-                  if (isTraveler)
-                    _TravelerView(state: state)
-                  else
-                    _SenderView(
-                      reference: reference,
-                      order: order,
-                      dealId: dealId,
-                      onPhaseChanged: _onCheckoutPhase,
-                      onSettled: () {
-                        ref.invalidate(_dealPaymentProvider(key));
-                        refreshVolatileState(ref);
-                      },
-                    ),
-                ],
-              ),
+              children: [
+                summary,
+                const SizedBox(height: AppSpace.md),
+                if (isTraveler)
+                  _TravelerView(state: state)
+                else
+                  // No balance order yet: the deal is not at a payable stage.
+                  // Saying so is better than an empty screen with a dead
+                  // button.
+                  InfoNotice(
+                    message: l.staleDealClosed,
+                    tone: StatusTone.waiting,
+                    icon: Icons.hourglass_top_rounded,
+                  ),
+              ],
             );
           },
         ),
@@ -278,7 +272,7 @@ class _DealPaymentScreenState extends ConsumerState<DealPaymentScreen> {
     if (to.trim().isEmpty) to = deal.deliveryCity ?? '';
     final parcel = deal.parcel;
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.lg),
+      padding: const EdgeInsets.only(bottom: AppSpace.md),
       child: ParcelContextHeader(
         compact: true,
         perspective: isTraveler ? Perspective.carrying : Perspective.sending,
@@ -360,9 +354,7 @@ class _DealPaymentScreenState extends ConsumerState<DealPaymentScreen> {
         InfoNotice(title: title, message: message, tone: tone, icon: icon),
         if (amount != null && amount.isPositive) ...[
           const SizedBox(height: AppSpace.lg),
-          AppCard(
-            child: MoneyHero(amount: amount, label: amountLabel ?? title),
-          ),
+          MoneyHero(amount: amount, label: amountLabel ?? title),
         ],
       ],
     );
@@ -384,8 +376,10 @@ class _Summary extends StatelessWidget {
     required this.state,
     required this.order,
     required this.isTraveler,
+    required this.parcel,
   });
 
+  final Widget parcel;
   final DealPaymentState state;
   final PaymentOrder? order;
   final bool isTraveler;
@@ -402,15 +396,14 @@ class _Summary extends StatelessWidget {
         : l.moneyRemainingToPay;
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (hero != null)
-          AppCard(
-            child: MoneyHero(amount: hero, label: heroLabel),
-          ),
-
+        if (hero != null) ...[
+          MoneyHero(amount: hero, label: heroLabel),
+          const SizedBox(height: AppSpace.md),
+        ],
+        parcel,
         if (!isTraveler) ...[
-          const SizedBox(height: AppSpace.lg),
           MoneyBreakdown(
             title: l.moneyBreakdownTitle,
             // The deposit is credit, not another fee. `MoneyLine.credit`
@@ -567,52 +560,6 @@ class _SettledResult extends ConsumerWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _SenderView extends ConsumerWidget {
-  const _SenderView({
-    required this.reference,
-    required this.order,
-    required this.dealId,
-    required this.onSettled,
-    required this.onPhaseChanged,
-  });
-
-  final String? reference;
-  final PaymentOrder? order;
-  final int dealId;
-  final VoidCallback onSettled;
-  final ValueChanged<CheckoutPhase> onPhaseChanged;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = L.of(context);
-    final reference = this.reference;
-
-    if (reference == null) {
-      // No balance order yet — the deal is not at a payable stage. Saying so
-      // is better than an empty screen with a dead button.
-      return InfoNotice(
-        message: l.staleDealClosed,
-        tone: StatusTone.waiting,
-        icon: Icons.hourglass_top_rounded,
-      );
-    }
-
-    return CheckoutSection(
-      key: ValueKey(reference),
-      orderReference: reference,
-      onSettled: onSettled,
-      onPhaseChanged: onPhaseChanged,
-      exitAction: PaymentResultAction(
-        label: l.paymentSuccessViewDeliveryAction,
-        onPressed: () {
-          refreshVolatileState(ref);
-          context.leavePaymentForDeal(order?.dealId ?? dealId);
-        },
-      ),
     );
   }
 }

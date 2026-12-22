@@ -319,7 +319,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(coordinator.requested, isFalse);
-    await tester.tap(find.text('Enable notifications'));
+    expect(find.text('Know when it moves'), findsOneWidget);
+    await tester.tap(find.text('Turn on'));
     await tester.pump();
     expect(coordinator.requested, isTrue);
     expect(find.text('Notifications are enabled.'), findsOneWidget);
@@ -355,7 +356,11 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(coordinator.requested, isFalse);
-    expect(find.text('Enable notifications'), findsOneWidget);
+    // "Not now" opens the settings, where the same request stays in reach.
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
+    expect(coordinator.requested, isFalse);
+    expect(find.text('Notification types'), findsOneWidget);
 
     await tester.tap(find.text('Enable notifications'));
     await tester.pumpAndSettle();

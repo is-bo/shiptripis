@@ -5,6 +5,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/core/format/locale_formats.dart';
+import 'package:shiptrip/core/format/sentences.dart';
 import 'package:shiptrip/core/live/live_updates.dart';
 import 'package:shiptrip/core/money/money.dart';
 import 'package:shiptrip/domain/notification.dart';
@@ -259,12 +260,20 @@ void main() {
         final l = lookupL(locale);
         final title = find.text(l.requestDeadlinePassedTitle);
         expect(title, findsOneWidget);
-        final autoRefund = l.requestDeadlineAutoRefund(
-          LocaleFormats.dateTime(locale, autoRefundAt.toLocal()),
+        final autoRefund = datedSentence(
+          l.requestDeadlineAutoRefund(
+            LocaleFormats.dayMonth(locale, autoRefundAt.toLocal()),
+          ),
         );
+        await tester.scrollUntilVisible(find.text(autoRefund), 120);
         expect(find.text(autoRefund), findsOneWidget);
         expect(find.text(l.requestExtendDeadlineAction), findsOneWidget);
-        expect(find.text(l.requestFullRefundAction), findsOneWidget);
+        expect(
+          find.text(
+            l.requestGetAmountBack(Money.eurCents(2063).format(locale)),
+          ),
+          findsOneWidget,
+        );
         expect(find.text(l.requestFindTravelers), findsNothing);
         expect(find.text(l.boostAddAction), findsNothing);
         expect(tester.getTopLeft(title).dy, lessThan(740));
@@ -314,7 +323,7 @@ void main() {
       await tester.pumpAndSettle();
       final l = lookupL(const Locale('en'));
 
-      await tester.tap(find.text(l.requestFullRefundAction));
+      await tester.tap(find.text(l.requestGetAmountBack('€20.63')));
       await tester.pumpAndSettle();
       expect(find.text(l.requestRefundConfirmTitle), findsOneWidget);
       expect(
@@ -356,10 +365,14 @@ void main() {
         );
         await tester.pumpAndSettle();
         final l = lookupL(const Locale('en'));
-        expect(find.text(l.boostAddsOnTop), findsOneWidget);
-        expect(find.text(l.boostRefund), findsOneWidget);
-        await tester.ensureVisible(find.text(l.requestFullRefundAction));
-        await tester.tap(find.text(l.requestFullRefundAction));
+        expect(find.text(l.boostKeptOrRefunded), findsOneWidget);
+        final refund = find.text(
+          l.requestGetAmountBack(
+            Money.minor(3120, 'DZD', 0).format(const Locale('en')),
+          ),
+        );
+        await tester.ensureVisible(refund);
+        await tester.tap(refund);
         await tester.pumpAndSettle();
         expect(
           find.text(

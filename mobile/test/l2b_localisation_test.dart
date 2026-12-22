@@ -42,7 +42,7 @@ final _discoveryKeys = RegExp(
 
 /// A name or a bare quantity that reads the same in French. Anything else equal
 /// to English is a string somebody forgot to translate.
-const _sameInFrench = {'countryFrance', 'tripSpaceKg'};
+const _sameInFrench = {'countryFrance'};
 
 void main() {
   final en = _arb('en');

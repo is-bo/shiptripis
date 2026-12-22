@@ -11,7 +11,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/core/money/money.dart';
 import 'package:shiptrip/core/session/session.dart';
+import 'package:shiptrip/design/components/money.dart';
 import 'package:shiptrip/design/components/primitives.dart';
+import 'package:shiptrip/design/components/route.dart';
 import 'package:shiptrip/domain/deal.dart';
 import 'package:shiptrip/domain/payout.dart';
 import 'package:shiptrip/features/deals/rate_screen.dart';
@@ -353,15 +355,11 @@ void main() {
       expect(find.text('Nora Benali'), findsOneWidget);
       expect(find.text(l.profileNoReviewsYet), findsOneWidget);
       expect(find.textContaining('0.0'), findsNothing);
-      expect(
-        find.text(l.profileCompletedDeliveries.toUpperCase()),
-        findsOneWidget,
-      );
-      expect(find.text('0'), findsOneWidget);
+      expect(find.text('No deliveries yet'), findsOneWidget);
       expect(find.text(l.kycStatusNotStarted), findsWidgets);
       expect(find.text(l.kycStartAction), findsOneWidget);
       expect(find.text(l.profileVerifyEmail), findsOneWidget);
-      expect(find.text(l.profileViewPublicProfile), findsOneWidget);
+      expect(find.text(l.profilePublicAndRoutes), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -386,15 +384,16 @@ void main() {
         expect(find.text(l.findTravelersIdentityVerified), findsOneWidget);
         expect(find.text('4.9'), findsOneWidget);
         expect(find.byIcon(Icons.star_rounded), findsOneWidget);
-        expect(find.text('8 reviews'), findsOneWidget);
+        expect(find.text('12 deliveries'), findsOneWidget);
         expect(
-          find.text(l.profileCompletedDeliveries.toUpperCase()),
+          find.descendant(
+            of: find.widgetWithText(AppRow, l.profileRatingsAndReviews),
+            matching: find.text('8'),
+          ),
           findsOneWidget,
         );
-        expect(find.text('12'), findsOneWidget);
-        expect(find.text(l.publicProfileTitle), findsNothing);
 
-        await tester.tap(find.text(l.profileViewPublicProfile));
+        await tester.tap(find.text(l.profilePublicAndRoutes));
         await tester.pumpAndSettle();
         expect(find.textContaining('at profile-public'), findsOneWidget);
       },
@@ -415,14 +414,6 @@ void main() {
       );
       final l = _l(const Locale('en'));
 
-      for (final text in [
-        l.profileTrustIdentity,
-        l.profileMoney,
-        l.profilePreferences,
-        l.profileHelpAccount,
-      ]) {
-        expect(find.text(text), findsOneWidget, reason: text);
-      }
       expect(find.text(l.profileRatingsAndReviews), findsOneWidget);
       expect(find.text(l.profileEarnings), findsOneWidget);
       expect(find.text(l.payoutMethodsTitle), findsOneWidget);
@@ -517,7 +508,6 @@ void main() {
         device: _tall,
       );
       expect(find.text('Identity verified'), findsOneWidget);
-      expect(find.text('Verified'), findsOneWidget);
       expect(find.text('Start identity check'), findsNothing);
       expect(find.text('Try again'), findsNothing);
     });
@@ -547,9 +537,7 @@ void main() {
       expect(find.text(l.actionContactSupport), findsOneWidget);
 
       for (final accountOnly in [
-        l.profileTrustIdentity,
         l.profileVerification,
-        l.profileMoney,
         l.profileEarnings,
         l.payoutMethodsTitle,
         l.profileRatingsAndReviews,
@@ -795,28 +783,35 @@ void main() {
         final eur70 = Money.eurCents(7000).format(en);
         final dzd13 = Money.minor(13000, 'DZD', 0).format(en);
 
-        expect(find.text(l.earningsTitle), findsOneWidget);
-        expect(find.text(l.earningsOverviewTitle), findsOneWidget);
-        expect(find.text('EUR'), findsOneWidget);
-        expect(find.text('DZD'), findsOneWidget);
-        expect(find.text(l.earningsPaidOut), findsOneWidget);
-        expect(find.text(l.earningsInProtection), findsOneWidget);
-        expect(find.text(l.earningsExpected), findsOneWidget);
-        expect(find.text(l.earningsExpectedNote), findsOneWidget);
-        expect(find.text(l.earningsHeld), findsNothing);
-        expect(find.text(l.earningsAwaitingPayout), findsNothing);
+        // The sum under protection leads, in the currency it settles in.
+        final hero = find.byType(MoneyHero);
+        expect(hero, findsOneWidget);
+        expect(
+          find.descendant(of: hero, matching: find.text(l.earningsOnTheWay)),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: hero, matching: find.text(dzd13)),
+          findsOneWidget,
+        );
+        expect(find.text(l.earningsLineProtected(dzd13)), findsOneWidget);
+        expect(find.text(l.earningsLineComing(dzd13)), findsNothing);
 
         // The last row is below the fold of the lazy list: bring it in, and
         // count built widgets whether on screen or not.
-        await tester.scrollUntilVisible(find.text('WSL-CCCC3333'), 200);
+        await tester.scrollUntilVisible(find.text(l.earningsHowPaid), 200);
         Finder built(String text) => find.text(text, skipOffstage: false);
 
-        // EUR paid out and Expected each appear in the overview and their row.
+        // EUR paid out and Expected each appear in the totals and their row.
+        // The carried deal is expected, never held.
+        expect(built(l.earningsPaidSoFar), findsOneWidget);
+        expect(built(l.earningsExpected), findsOneWidget);
+        expect(built(l.earningsExpectedNote), findsOneWidget);
         expect(built(eur100), findsNWidgets(2));
         expect(built(eur70), findsNWidgets(2));
-        // The DZD payout's canonical EUR column is not added to the EUR
-        // overview, so it appears only on its own row.
-        expect(built(eur50), findsOneWidget);
+        // The DZD payout's row shows the dinars it settles in; its canonical
+        // EUR column is on its own page, and added to nothing here.
+        expect(built(eur50), findsNothing);
         expect(built(dzd13), findsNWidgets(2));
 
         expect(built('WSL-AAAA1111'), findsOneWidget);
@@ -861,8 +856,8 @@ void main() {
       );
       final l = _l(const Locale('en'));
 
-      expect(find.text(l.earningsOverviewTitle), findsNothing);
-      expect(find.text(l.earningsPaidOut), findsNothing);
+      expect(find.byType(MoneyHero), findsNothing);
+      expect(find.text(l.earningsPaidSoFar), findsNothing);
       expect(find.text('WSL-AAAA1111'), findsOneWidget);
       expect(find.text(l.payoutHistoryLoadMore), findsOneWidget);
     });
@@ -906,15 +901,18 @@ void main() {
 
         expect(find.text('Samira'), findsWidgets);
         expect(find.text(l.findTravelersIdentityVerified), findsOneWidget);
-        expect(find.text('4.8 · 24 reviews'), findsOneWidget);
+        expect(find.text('4.8'), findsOneWidget);
         expect(find.text('7 deliveries'), findsOneWidget);
         expect(find.text(l.personUsualRoutes), findsOneWidget);
-        expect(find.text('Paris ↔ Algiers'), findsOneWidget);
-        expect(find.text(l.reviewsTitle), findsOneWidget);
+        expect(
+          find.byType(RouteSummary),
+          findsOneWidget,
+          reason: 'the usual route, a line and not a trip card',
+        );
         expect(find.text('Careful and on time'), findsOneWidget);
         expect(find.text('on time'), findsOneWidget);
-        expect(find.text(l.actionSeeAll), findsOneWidget);
-        expect(find.text(l.personTrips('Samira')), findsOneWidget);
+        expect(find.text(l.personSeeAllReviews(24)), findsOneWidget);
+        expect(find.text(l.personAsk('Samira')), findsOneWidget);
         expect(find.byTooltip(l.listingSafetyMenu), findsOneWidget);
 
         for (final private in [
@@ -928,7 +926,7 @@ void main() {
         }
         expect(find.text(l.profileDeleteAccount), findsNothing);
 
-        await tester.tap(find.text(l.actionSeeAll));
+        await tester.tap(find.text(l.personSeeAllReviews(24)));
         await tester.pumpAndSettle();
         expect(find.textContaining('at reviews-person'), findsOneWidget);
       },
@@ -963,7 +961,7 @@ void main() {
       expect(find.text(l.identityNotVerified), findsOneWidget);
       expect(find.text('New'), findsOneWidget);
       expect(find.text('No deliveries yet'), findsOneWidget);
-      expect(find.text(l.reviewsTitle), findsNothing);
+      expect(find.textContaining('review'), findsNothing);
     });
 
     testWidgets('the own-profile preview says what hiding changes', (
@@ -991,11 +989,13 @@ void main() {
       );
       final l = _l(const Locale('en'));
 
+      await tester.tap(find.text(l.publicPreviewAction));
+      await tester.pumpAndSettle();
       expect(find.text(l.publicHiddenEffect), findsOneWidget);
       expect(find.text('Amina'), findsWidgets);
-      expect(find.text('4.9 · 12 reviews'), findsOneWidget);
+      expect(find.text('4.9'), findsOneWidget);
       expect(find.text('5 deliveries'), findsOneWidget);
-      expect(find.text('Paris ↔ Algiers'), findsWidgets);
+      expect(find.byType(RouteSummary), findsNWidgets(2));
     });
   });
 
@@ -1378,8 +1378,7 @@ List<UxMatrixScreen> uxProfileMatrixScreens() => [
         device: device,
       );
     },
-    primary: (_, l, _) =>
-        find.widgetWithText(AppButton, l.profileViewPublicProfile),
+    primary: (_, l, _) => find.text(l.profileEarnings),
   ),
   UxMatrixScreen(
     name: 'Earnings',
@@ -1449,7 +1448,7 @@ List<UxMatrixScreen> uxProfileMatrixScreens() => [
         device: device,
       );
     },
-    primary: (_, l, _) => find.text(l.actionSeeAll),
+    primary: (_, l, _) => find.text(l.personAsk('Samira')),
   ),
   UxMatrixScreen(
     name: 'Public profile preview',

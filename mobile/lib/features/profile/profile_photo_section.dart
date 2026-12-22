@@ -1,15 +1,15 @@
 /// The member's profile photo on Profile (spec 21).
 ///
-/// The picture is managed from the passport card at the top of the screen: its
+/// The picture is managed from the top of the screen: its
 /// avatar is the control, and tapping it opens a sheet with only the actions
 /// that apply. The notices that belong to the photo — Wassla removed it, an
 /// upload failed, a picked photo waits for another try — sit in the list right
-/// under that card, beside the picture they talk about.
+/// under it, beside the picture they talk about.
 ///
 /// A member adds, changes and removes one optional photo. Everyone who sees
 /// their first name sees it at once, guests included: there is no review step,
 /// so there is no "waiting" state. Staff can remove a photo later, and then the
-/// member sees that below the card, with the reason, until they dismiss it or
+/// member sees that below the picture, with the reason, until they dismiss it or
 /// add a new one.
 ///
 /// The server stores a centred square, so the picture is drawn cropped to one:
@@ -40,13 +40,18 @@ import '../../domain/account.dart';
 import '../../domain/person_photo.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/formatters.dart';
+import '../common/person_face.dart';
 
-/// The member's photo in the passport card, and the way to manage it.
+/// The member's photo at the top of Profile, and the way to manage it.
 ///
-/// The whole avatar is one button, 64 dp by default: well above the 48 dp
-/// tap-target floor. The camera badge only says it can be pressed.
+/// The whole avatar is one button. The camera badge only says it can be
+/// pressed; it leaves the end of the circle to the verified tick.
 class ProfilePhotoAvatar extends ConsumerStatefulWidget {
-  const ProfilePhotoAvatar({required this.account, this.size = 64, super.key});
+  const ProfilePhotoAvatar({
+    required this.account,
+    this.size = PersonFace.avatarSize,
+    super.key,
+  });
 
   final Account account;
   final double size;
@@ -246,6 +251,7 @@ class _ProfilePhotoAvatarState extends ConsumerState<ProfilePhotoAvatar>
         name: name,
         photo: account.photo?.photo,
         size: size,
+        isVerified: account.isKycVerified,
       );
     }
 
@@ -279,7 +285,8 @@ class _ProfilePhotoAvatarState extends ConsumerState<ProfilePhotoAvatar>
               if (!photo.uploading && !photo.removing)
                 PositionedDirectional(
                   bottom: -2,
-                  end: -2,
+                  start: account.isKycVerified ? -2 : null,
+                  end: account.isKycVerified ? null : -2,
                   child: ExcludeSemantics(
                     child: Container(
                       padding: const EdgeInsets.all(AppSpace.xs),
@@ -304,7 +311,7 @@ class _ProfilePhotoAvatarState extends ConsumerState<ProfilePhotoAvatar>
   }
 }
 
-/// What the photo has to say about itself, directly under the passport card:
+/// What the photo has to say about itself, directly under the picture:
 /// Wassla's removal and its reason, a failure with its retry or dismissal, and
 /// the pending photo's discard. Nothing to say draws nothing.
 class ProfilePhotoNotices extends ConsumerStatefulWidget {

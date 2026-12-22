@@ -18,6 +18,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/payout_choice.dart';
 import 'phase8fh6b_payout_screens_test.dart' show payoutMethodsFixture;
 
 const _methodsPath = '/api/payouts/methods';
@@ -163,10 +164,12 @@ void main() {
         ],
       );
       await tester.pumpAndSettle();
-      expect(find.text('EUR payouts by bank transfer'), findsOneWidget);
+      expect(
+        find.text('Bank transfer, account in United Arab Emirates'),
+        findsOneWidget,
+      );
       expect(find.textContaining('being reviewed'), findsOneWidget);
       expect(find.text('•••• 4567'), findsOneWidget);
-      expect(find.text('United Arab Emirates'), findsOneWidget);
       final update = find.text('Update bank details');
       await tester.ensureVisible(update);
       await tester.tap(update);
@@ -233,7 +236,8 @@ void main() {
       ],
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('EUR only'));
+    await showPayoutChoices(tester);
+    await tester.tap(payoutChoice('Euros'));
     await tester.pumpAndSettle();
     expect(find.text('Payout account country'), findsOneWidget);
     expect(find.text('France'), findsOneWidget);

@@ -6,13 +6,14 @@
 /// value, the validation message and whether the box is required.
 library;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../design/tokens.dart';
 import '../../l10n/app_localizations.dart';
 import 'legal_links.dart';
 
-class TermsCheckTile extends StatelessWidget {
+class TermsCheckTile extends StatefulWidget {
   const TermsCheckTile({
     required this.value,
     required this.onChanged,
@@ -28,37 +29,41 @@ class TermsCheckTile extends StatelessWidget {
   final String? errorText;
 
   @override
+  State<TermsCheckTile> createState() => _TermsCheckTileState();
+}
+
+class _TermsCheckTileState extends State<TermsCheckTile> {
+  late final _terms = TapGestureRecognizer()
+    ..onTap = () => openLegalUrl(context, '/terms');
+  late final _privacy = TapGestureRecognizer()
+    ..onTap = () => openLegalUrl(context, '/privacy');
+
+  @override
+  void dispose() {
+    _terms.dispose();
+    _privacy.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l = L.of(context);
     final c = context.colors;
     final text = Theme.of(context).textTheme;
-    final linkStyle = text.bodyMedium?.copyWith(
-      color: c.brandInk,
+    final link = TextStyle(
+      color: c.info,
       decoration: TextDecoration.underline,
-      decorationColor: c.brandInk,
+      decorationColor: c.info,
     );
-    final statement = [
-      l.authTermsAcceptPrefix,
-      l.profileTerms,
-      l.authTermsAcceptAnd,
-      l.profilePrivacy,
-      l.authTermsAcceptEnd,
-    ].join();
-
-    Widget link(String label, String path) => Semantics(
-      button: true,
-      child: InkWell(
-        onTap: () => openLegalUrl(context, path),
-        borderRadius: AppRadius.rSm,
-        child: ConstrainedBox(
-          constraints: AppSpace.tapConstraints,
-          child: Align(
-            widthFactor: 1,
-            heightFactor: 1,
-            child: Text(label, style: linkStyle),
-          ),
-        ),
-      ),
+    final statement = TextSpan(
+      style: text.bodyMedium,
+      children: [
+        TextSpan(text: l.authTermsAcceptPrefix),
+        TextSpan(text: l.profileTerms, style: link, recognizer: _terms),
+        TextSpan(text: l.authTermsAcceptAnd),
+        TextSpan(text: l.profilePrivacy, style: link, recognizer: _privacy),
+        TextSpan(text: l.authTermsAcceptEnd),
+      ],
     );
 
     return Column(
@@ -67,33 +72,27 @@ class TermsCheckTile extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Semantics(
-              label: statement,
-              child: Checkbox(
-                value: value,
-                onChanged: (next) => onChanged(next ?? false),
+            // The box is 18 wide in a target of 48: pulled to the page's edge.
+            Transform.translate(
+              offset: Offset(context.isRtl ? AppSpace.md : -AppSpace.md, 0),
+              child: Semantics(
+                label: statement.toPlainText(),
+                child: Checkbox(
+                  value: widget.value,
+                  onChanged: (next) => widget.onChanged(next ?? false),
+                ),
               ),
             ),
-            const SizedBox(width: AppSpace.sm),
             Expanded(
               child: Padding(
                 // The box is 48 tall; this centres the first line with it.
                 padding: const EdgeInsets.only(top: AppSpace.md),
-                child: Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(l.authTermsAcceptPrefix, style: text.bodyMedium),
-                    link(l.profileTerms, '/terms'),
-                    Text(l.authTermsAcceptAnd, style: text.bodyMedium),
-                    link(l.profilePrivacy, '/privacy'),
-                    Text(l.authTermsAcceptEnd, style: text.bodyMedium),
-                  ],
-                ),
+                child: Text.rich(statement),
               ),
             ),
           ],
         ),
-        if (errorText != null)
+        if (widget.errorText case final error?)
           Padding(
             padding: const EdgeInsetsDirectional.only(
               start: AppSpace.minTapTarget,
@@ -102,7 +101,7 @@ class TermsCheckTile extends StatelessWidget {
             child: Semantics(
               liveRegion: true,
               child: Text(
-                errorText!,
+                error,
                 style: text.bodySmall?.copyWith(color: c.danger),
               ),
             ),

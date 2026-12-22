@@ -36,6 +36,9 @@ class _NotificationSettingsScreenState
   bool _saving = false;
   bool _requesting = false;
 
+  /// "Not now" on the ask: the settings themselves, with the ask still there.
+  bool _later = false;
+
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
@@ -44,6 +47,17 @@ class _NotificationSettingsScreenState
     // which is the phone's own. What an account receives, and the device
     // registration that delivers it, come with signing in.
     final isGuest = ref.watch(isGuestProvider);
+    final asks =
+        runtime.available &&
+        (runtime.permission == PushPermission.notDetermined ||
+            runtime.permission == PushPermission.deniedRequestable);
+    if (asks && !isGuest && !_later) {
+      return _PushAsk(
+        busy: _requesting,
+        onTurnOn: _requestPermission,
+        onLater: () => setState(() => _later = true),
+      );
+    }
 
     return AppScaffold(
       topBar: AppTopBar(title: l.profileNotificationSettings, showBack: true),
@@ -83,7 +97,7 @@ class _NotificationSettingsScreenState
           error: error,
           onRetry: () => ref.invalidate(pushPreferencesProvider),
         ),
-        data: (value) => Column(
+        data: (value) => AppRowCard(
           children: [
             _PreferenceRow(
               title: l.pushEssentialTitle,
@@ -287,6 +301,118 @@ class _NotificationSettingsScreenState
   }
 }
 
+/// Asked while this phone is silent: what would arrive, and the one button.
+class _PushAsk extends StatelessWidget {
+  const _PushAsk({
+    required this.busy,
+    required this.onTurnOn,
+    required this.onLater,
+  });
+
+  final bool busy;
+  final VoidCallback onTurnOn;
+  final VoidCallback onLater;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    return AppScaffold(
+      topBar: AppTopBar(
+        title: l.profileNotificationSettings,
+        showBack: true,
+        showTitle: false,
+      ),
+      footer: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppButton(
+            label: l.pushAskOn,
+            icon: Icons.notifications_none_rounded,
+            isLoading: busy,
+            onPressed: busy ? null : onTurnOn,
+          ),
+          const SizedBox(height: AppSpace.xs),
+          TextButton(onPressed: onLater, child: Text(l.actionNotNow)),
+        ],
+      ),
+      body: ListView(
+        padding: AppScrollPadding.pageWithFooter(context, top: AppSpace.lg),
+        children: [
+          // A sample of what arrives, not something that happened.
+          ExcludeSemantics(
+            child: AppCard(
+              child: Row(
+                children: [
+                  Container(
+                    width: AppSpace.minTapTarget,
+                    height: AppSpace.minTapTarget,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: AppColorScheme.light.brand,
+                      borderRadius: AppRadius.rMd,
+                    ),
+                    child: Image.asset(
+                      'assets/branding/wassla-symbol-ivory.png',
+                      width: AppIconSize.large + AppSpace.sm,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(l.pushAskSampleTitle, style: text.titleSmall),
+                        Text(
+                          l.pushAskSampleBody,
+                          style: text.bodyMedium?.copyWith(
+                            color: c.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpace.xxl),
+          Semantics(
+            header: true,
+            child: Text(l.pushAskTitle, style: text.headlineLarge),
+          ),
+          const SizedBox(height: AppSpace.xs),
+          Text(
+            l.pushAskBody,
+            style: text.bodyLarge?.copyWith(color: c.textSecondary),
+          ),
+          const SizedBox(height: AppSpace.xxl),
+          AppRowCard(
+            children: [
+              AppRow(
+                leading: const Icon(Icons.inventory_2_outlined),
+                title: l.pushAskParcel,
+                subtitle: l.pushAskParcelBody,
+              ),
+              AppRow(
+                leading: const Icon(Icons.chat_bubble_outline_rounded),
+                title: l.pushMessagesTitle,
+                subtitle: l.pushAskMessagesBody,
+              ),
+              AppRow(
+                leading: const Icon(Icons.shield_outlined),
+                title: l.pushAskMoney,
+                subtitle: l.pushAskMoneyBody,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _PreferenceRow extends StatelessWidget {
   const _PreferenceRow({
     required this.title,
@@ -303,7 +429,7 @@ class _PreferenceRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SwitchListTile.adaptive(
     contentPadding: EdgeInsets.zero,
-    title: Text(title),
+    title: Text(title, style: Theme.of(context).textTheme.titleSmall),
     subtitle: Padding(
       padding: const EdgeInsets.only(top: AppSpace.xs),
       child: Text(body),

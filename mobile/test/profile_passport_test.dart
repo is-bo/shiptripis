@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/app/app_state.dart';
 import 'package:shiptrip/core/session/session.dart';
+import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/domain/account.dart';
 import 'package:shiptrip/domain/communication_language.dart';
 import 'package:shiptrip/domain/find_travelers.dart';
@@ -96,21 +97,25 @@ void main() {
     await pumpApp(tester, const ProfileScreen(), container: container);
     await tester.pumpAndSettle();
 
-    expect(find.text('WASSLA · MEMBER'), findsOneWidget);
     expect(find.text('Amina Bouzid'), findsOneWidget);
     expect(find.text('Identity verified'), findsOneWidget);
     expect(find.text('4.5'), findsOneWidget);
     expect(find.byIcon(Icons.star_rounded), findsOneWidget);
-    expect(find.text('2 reviews'), findsOneWidget);
-    expect(find.text('COMPLETED DELIVERIES'), findsOneWidget);
-    expect(find.text('2'), findsOneWidget);
-    expect(find.text('View my public profile'), findsOneWidget);
-    expect(find.text('Trust and identity'), findsOneWidget);
-    expect(find.text('Money'), findsOneWidget);
-    expect(find.text('Preferences'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Help and account'), 240);
-    expect(find.text('Help and account'), findsOneWidget);
+    expect(find.text('2 deliveries'), findsOneWidget);
+    expect(find.text('My earnings'), findsOneWidget);
+    expect(find.text('What others see'), findsOneWidget);
+    // How many reviews the score rests on sits on the row that opens them.
+    expect(
+      find.descendant(
+        of: find.widgetWithText(AppRow, 'My reviews'),
+        matching: find.text('2'),
+      ),
+      findsOneWidget,
+    );
+    await tester.scrollUntilVisible(find.text('Email verified'), 240);
     expect(find.text('Email verified'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Delete account'), 240);
+    expect(find.text('Sign out'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

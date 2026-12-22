@@ -11,14 +11,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_state.dart';
 import '../../app/router.dart';
-import '../../core/format/locale_formats.dart';
 import '../../core/session/session.dart';
+import '../../core/time/clock.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/forms.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
-import '../../design/components/route.dart';
-import '../../design/components/status.dart';
+import '../../design/components/status.dart' show TransportMode;
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/deal.dart';
@@ -29,9 +28,8 @@ import '../../l10n/app_localizations.dart';
 import '../auth/account_gate.dart';
 import '../auth/guest_states.dart';
 import '../common/delivery_card.dart';
+import '../common/trip_card.dart';
 import '../common/next_step.dart';
-import '../common/status_copy.dart';
-import '../journeys/journey_labels.dart';
 import '../shell/app_shell.dart';
 import '../shell/profile_button.dart';
 
@@ -127,9 +125,19 @@ class _MyTripsScreenState extends ConsumerState<MyTripsScreen> {
 
     final allJourneys = journeys.requireValue;
     final allDeals = deals.requireValue;
-    final visible = allJourneys
-        .where((journey) => journey.status.isFinished == (_tab == _Tab.history))
-        .toList(growable: false);
+    final now = ref.read(clockProvider)();
+    final visible = [
+      for (final journey in allJourneys)
+        if (journey.status.isFinished == (_tab == _Tab.history)) journey,
+    ];
+    // The trip that needs the traveler today comes first; the list keeps the
+    // server's order otherwise.
+    if (_tab == _Tab.active) {
+      visible.sort(
+        (a, b) =>
+            (tripIsNow(a, now) ? 0 : 1).compareTo(tripIsNow(b, now) ? 0 : 1),
+      );
+    }
     final unlinked = _tab == _Tab.active
         ? allDeals
               .where(
@@ -153,14 +161,8 @@ class _MyTripsScreenState extends ConsumerState<MyTripsScreen> {
                   selected: _tab,
                   onSelect: (value) => setState(() => _tab = value),
                   options: [
-                    AppChoice(
-                      value: _Tab.active,
-                      label: l.deliveriesFilterActive,
-                    ),
-                    AppChoice(
-                      value: _Tab.history,
-                      label: l.deliveriesFilterHistory,
-                    ),
+                    AppChoice(value: _Tab.active, label: l.parcelsNow),
+                    AppChoice(value: _Tab.history, label: l.parcelsFinished),
                   ],
                 ),
               ),
@@ -174,6 +176,8 @@ class _MyTripsScreenState extends ConsumerState<MyTripsScreen> {
                           icon: Icons.flight_takeoff_outlined,
                           actionLabel: l.journeyPostNew,
                           onAction: () => context.openJourneyCreate(),
+                          secondaryLabel: l.tripFindParcels,
+                          onSecondary: () => context.openBrowseRequests(),
                         )
                       : AppEmptyState(
                           title: l.listHistoryEmptyTitle,
@@ -220,6 +224,7 @@ class _MyTripsScreenState extends ConsumerState<MyTripsScreen> {
                         toLabel: deal.deliveryCity,
                         weightKg: deal.parcel?.weightKg,
                         situation: dealSituationCopy(l, deal, step),
+                        progress: ParcelProgress.ofDeal(step),
                         actionLabel: action == null
                             ? null
                             : nextActionLabel(l, action),
@@ -232,6 +237,15 @@ class _MyTripsScreenState extends ConsumerState<MyTripsScreen> {
                   },
                 ),
               ],
+              // A person can look at what is waiting before choosing a trip.
+              if (_tab == _Tab.active && visible.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: AppButton(
+                    label: l.tripsSeeAllParcels,
+                    variant: AppButtonVariant.tertiary,
+                    onPressed: () => context.openBrowseRequests(),
+                  ),
+                ),
             ],
           ),
         ),
@@ -248,125 +262,43 @@ class _MyTripsScreenState extends ConsumerState<MyTripsScreen> {
     required List<Deal> deals,
     required List<Match> matches,
   }) {
-    final locale = Localizations.localeOf(context);
-    final departure = journey.firstDeparture;
-    final zone = journey.legs.isEmpty
-        ? null
-        : journey.legs.first.originPlace?.timeZone;
-
-    var booked = 0;
-    var toCollect = 0;
-    var inCare = 0;
-    for (final deal in deals) {
-      if (deal.travelerId != viewerId || deal.journeyId != journey.id) continue;
-      final step = dealNextStep(deal, viewerId);
-      if (step.stage == DeliveryStage.closed) continue;
-      booked++;
-      if (step.stage == DeliveryStage.toCollect) toCollect++;
-      if (step.stage == DeliveryStage.inPossession) inCare++;
-    }
-    final asks = matches
-        .where(
-          (match) =>
-              match.journeyId == journey.id && match.awaitsViewer(viewerId),
-        )
-        .length;
-
     return TripCard(
       key: ValueKey('trip-${journey.id}'),
-      stops: _stops(journey),
-      departureLabel: departure == null
-          ? null
-          : LocaleFormats.dayMonth(locale, departure, zone: zone),
-      modes: _modes(journey),
-      status: journeyStatusCopy(context, journey.status),
+      journey: journey,
+      parcels: [
+        for (final deal in deals)
+          if (deal.travelerId == viewerId && deal.journeyId == journey.id)
+            if (dealNextStep(deal, viewerId) case final step
+                when step.stage != DeliveryStage.closed)
+              (deal: deal, step: step),
+      ],
+      asksCount: matches
+          .where(
+            (match) =>
+                match.journeyId == journey.id && match.awaitsViewer(viewerId),
+          )
+          .length,
       missing: _missing(l, journey, kycVerified),
-      bookedCount: booked,
-      toCollectCount: toCollect,
-      inCareCount: inCare,
-      asksCount: asks,
-      actionLabel: l.tripManageAction,
-      onAction: () => context.openJourney(journey.id),
-      onTap: () => context.openJourney(journey.id),
     );
   }
 
-  /// Every stop of the journey, compact, in travel order.
-  static List<InlineRouteStop> _stops(Journey journey) {
-    if (journey.legs.isEmpty) {
-      return [
-        InlineRouteStop(label: journeyStartLabel(journey)),
-        InlineRouteStop(label: journeyDestinationLabel(journey)),
-      ];
-    }
-    final stops = <InlineRouteStop>[
-      InlineRouteStop(label: legOriginLabel(journey.legs.first)),
-    ];
-    for (final leg in journey.legs) {
-      final origin = legOriginLabel(leg);
-      final destination = legDestinationLabel(leg);
-      if (stops.last.label != origin) stops.add(InlineRouteStop(label: origin));
-      if (stops.last.label != destination) {
-        stops.add(InlineRouteStop(label: destination));
-      }
-    }
-    return stops;
-  }
-
-  static List<TransportMode> _modes(Journey journey) {
-    final present = journey.legs
-        .map((leg) => leg.mode)
-        .where((mode) => mode != TransportMode.unknown)
-        .toSet();
-    return [
-      for (final mode in const [
-        TransportMode.flight,
-        TransportMode.sea,
-        TransportMode.drive,
-      ])
-        if (present.contains(mode)) mode,
-    ];
-  }
-
   /// What a draft still needs before it can go live.
-  static List<({IconData icon, String label})> _missing(
-    L l,
-    Journey journey,
-    bool kycVerified,
-  ) {
+  static List<String> _missing(L l, Journey journey, bool kycVerified) {
     if (!journey.status.isEditable) return const [];
-    final missing = <({IconData icon, String label})>[];
-    if (!kycVerified) {
-      missing.add((
-        icon: Icons.verified_user_outlined,
-        label: l.tripNeedsIdentityCheck,
-      ));
-    }
     final needProof = journey.legsNeedingProof;
-    if (needProof.any((leg) => leg.mode == TransportMode.flight)) {
-      missing.add((
-        icon: Icons.upload_file_outlined,
-        label: l.tripNeedsFlightTicket,
-      ));
-    }
-    if (needProof.any((leg) => leg.mode == TransportMode.sea)) {
-      missing.add((
-        icon: Icons.upload_file_outlined,
-        label: l.tripNeedsFerryTicket,
-      ));
-    }
     final other = needProof
         .where(
           (leg) =>
               leg.mode != TransportMode.flight && leg.mode != TransportMode.sea,
         )
         .length;
-    if (other > 0) {
-      missing.add((
-        icon: Icons.upload_file_outlined,
-        label: l.journeyProofNeeded(other),
-      ));
-    }
-    return missing;
+    return [
+      if (!kycVerified) l.tripNeedsIdentityCheck,
+      if (needProof.any((leg) => leg.mode == TransportMode.flight))
+        l.tripNeedsFlightTicket,
+      if (needProof.any((leg) => leg.mode == TransportMode.sea))
+        l.tripNeedsFerryTicket,
+      if (other > 0) l.journeyProofNeeded(other),
+    ];
   }
 }

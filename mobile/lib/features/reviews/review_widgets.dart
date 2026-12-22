@@ -1,12 +1,50 @@
-/// The small pieces every review surface shares: stars, tag chips, and the
-/// tappable rating that opens the Reviews screen.
+/// The small pieces every review surface shares: the score over a list, stars,
+/// tag chips, and the tappable rating that opens the Reviews screen.
 library;
 
 import 'package:flutter/material.dart';
 
 import '../../design/tokens.dart';
+import '../../design/typography.dart';
 import '../../domain/find_travelers.dart';
+import '../common/formatters.dart';
 import '../../l10n/app_localizations.dart';
+
+/// The score over a list of reviews, and how many it is based on.
+class ReviewsScore extends StatelessWidget {
+  const ReviewsScore({required this.average, required this.count, super.key});
+
+  final double average;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final value = formatRating(context, average);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.lg),
+      child: Semantics(
+        container: true,
+        label: '${l.publicRatingA11y(value)}, ${l.reviewsCount(count)}',
+        excludeSemantics: true,
+        child: Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AppSpace.sm,
+          children: [
+            Icon(Icons.star_rounded, size: AppIconSize.large, color: c.star),
+            Text(value, style: AppTypography.figure(context)),
+            Text(
+              l.reviewsCount(count),
+              style: text.bodyLarge?.copyWith(color: c.textSecondary),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 /// Five stars for a score. Read as one label, never as five icons.
 class ReviewStars extends StatelessWidget {
@@ -29,7 +67,7 @@ class ReviewStars extends StatelessWidget {
               child: Icon(
                 i <= score ? Icons.star_rounded : Icons.star_outline_rounded,
                 size: AppIconSize.medium,
-                color: i <= score ? c.attention : c.hairlineStrong,
+                color: i <= score ? c.star : c.hairlineStrong,
               ),
             ),
         ],
@@ -88,7 +126,7 @@ class ReviewsLink extends StatelessWidget {
     final l = L.of(context);
     final c = context.colors;
     final text = Theme.of(context).textTheme;
-    final value = rating.average!.toStringAsFixed(1);
+    final value = formatRating(context, rating.average!);
 
     return Semantics(
       button: true,
@@ -102,11 +140,7 @@ class ReviewsLink extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.star_rounded,
-                size: AppIconSize.medium,
-                color: c.attention,
-              ),
+              Icon(Icons.star_rounded, size: AppIconSize.medium, color: c.star),
               const SizedBox(width: AppSpace.xs),
               Flexible(
                 child: Text(

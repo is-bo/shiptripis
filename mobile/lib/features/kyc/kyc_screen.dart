@@ -35,7 +35,6 @@ import '../../core/media/pick_blocked_message.dart';
 import '../../core/session/session.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
-import '../../design/components/forms.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/status.dart';
@@ -58,9 +57,10 @@ class _KycScreenState extends ConsumerState<KycScreen> {
   late final String _idempotencyKey = _newIdempotencyKey();
 
   KycDocumentType _documentType = KycDocumentType.idCard;
-  XFile? _front;
-  XFile? _back;
-  XFile? _selfie;
+  final Map<_Photo, XFile> _photos = {};
+
+  /// The photo the member pressed to take again; null follows the order.
+  _Photo? _chosen;
 
   bool _busy = false;
   double _progress = 0;
@@ -78,7 +78,7 @@ class _KycScreenState extends ConsumerState<KycScreen> {
     return buffer.toString();
   }
 
-  Future<void> _pick(void Function(XFile) assign, {bool selfie = false}) async {
+  Future<void> _pick(_Photo photo, ImageSource source) async {
     final l = L.of(context);
     final session = ref.read(accountSessionProvider);
     if (session == null) return;
@@ -90,8 +90,10 @@ class _KycScreenState extends ConsumerState<KycScreen> {
           .read(pickGuardProvider)
           .pickImage(
             PickPurpose.identityDocument,
-            source: selfie ? ImageSource.camera : ImageSource.gallery,
-            preferredCameraDevice: CameraDevice.front,
+            source: source,
+            preferredCameraDevice: photo == _Photo.face
+                ? CameraDevice.front
+                : CameraDevice.rear,
             maxWidth: KycLimits.maxImageSide,
             maxHeight: KycLimits.maxImageSide,
             imageQuality: 92,
@@ -130,7 +132,8 @@ class _KycScreenState extends ConsumerState<KycScreen> {
 
     setState(() {
       _fileError = null;
-      assign(file);
+      _photos[photo] = file;
+      _chosen = null;
     });
   }
 
@@ -141,13 +144,30 @@ class _KycScreenState extends ConsumerState<KycScreen> {
     return '';
   }
 
-  bool get _isComplete =>
-      _front != null &&
-      _selfie != null &&
-      (!_documentType.requiresBackImage || _back != null);
+  List<_Photo> get _needed => [
+    _Photo.front,
+    if (_documentType.requiresBackImage) _Photo.back,
+    _Photo.face,
+  ];
+
+  /// The photo to take now: the one pressed, else the first still missing.
+  _Photo? get _current =>
+      _chosen ?? _needed.where((p) => !_photos.containsKey(p)).firstOrNull;
+
+  /// Another document needs its own photos; the face stays the same.
+  void _useDocument(KycDocumentType type) => setState(() {
+    _documentType = type;
+    _photos
+      ..remove(_Photo.front)
+      ..remove(_Photo.back);
+    _chosen = null;
+  });
 
   Future<void> _submit() async {
-    if (!_isComplete) return;
+    final front = _photos[_Photo.front];
+    final back = _photos[_Photo.back];
+    final face = _photos[_Photo.face];
+    if (front == null || face == null) return;
     final l = L.of(context);
     setState(() {
       _busy = true;
@@ -160,10 +180,10 @@ class _KycScreenState extends ConsumerState<KycScreen> {
           .submit(
             documentType: _documentType,
             idempotencyKey: _idempotencyKey,
-            front: (path: _front!.path, name: _front!.name),
-            selfie: (path: _selfie!.path, name: _selfie!.name),
-            back: _documentType.requiresBackImage && _back != null
-                ? (path: _back!.path, name: _back!.name)
+            front: (path: front.path, name: front.name),
+            selfie: (path: face.path, name: face.name),
+            back: _documentType.requiresBackImage && back != null
+                ? (path: back.path, name: back.name)
                 : null,
             onProgress: (sent, total) {
               if (mounted && total > 0) {
@@ -196,217 +216,207 @@ class _KycScreenState extends ConsumerState<KycScreen> {
 
     // Verified or awaiting review: there is nothing for the user to do, so the
     // screen states the position rather than showing an inert form.
-    final isTerminal =
-        status == KycStatus.verified || status == KycStatus.pending;
+    if (status == KycStatus.verified || status == KycStatus.pending) {
+      final done = status == KycStatus.verified;
+      return AppScaffold(
+        topBar: AppTopBar(title: l.kycTitle, showBack: true, showTitle: false),
+        body: ListView(
+          padding: AppScrollPadding.page(context),
+          children: [
+            AppEmptyState(
+              title: done ? l.kycApprovedTitle : l.kycPendingTitle,
+              body: done ? l.kycApprovedBody : l.kycPendingBody,
+              icon: done ? Icons.verified_outlined : Icons.schedule_rounded,
+            ),
+          ],
+        ),
+      );
+    }
+
+    final text = Theme.of(context).textTheme;
+    final reason = account?.kycRejectionReason ?? '';
+    final current = _current;
+    final missing = _needed.where((p) => !_photos.containsKey(p)).length;
 
     return AppScaffold(
-      topBar: AppTopBar(title: l.kycTitle, showBack: true),
+      topBar: AppTopBar(
+        title: l.kycPhotosLeft(missing),
+        subtitle: l.kycWhyShort,
+        showBack: true,
+      ),
       body: ListView(
-        padding: isTerminal
-            ? AppScrollPadding.page(context)
-            : AppScrollPadding.pageWithFooter(context),
+        padding: AppScrollPadding.pageWithFooter(context),
         children: [
-          _StatusBlock(status: status, reason: account?.kycRejectionReason),
-          const SizedBox(height: AppSpace.lg),
-
-          if (!isTerminal) ...[
-            AppInsetGroup(
+          if (status == KycStatus.rejected) ...[
+            InfoNotice(
+              title: l.kycRejectedTitle,
+              message: [
+                l.kycRejectedBody,
+                if (reason.isNotEmpty) l.proofRejectedReason(reason),
+              ].join('\n'),
+              tone: StatusTone.bad,
+              icon: Icons.error_outline_rounded,
+            ),
+            const SizedBox(height: AppSpace.lg),
+          ],
+          if (_fileError != null) ...[
+            InfoNotice(
+              message: _fileError!,
+              tone: StatusTone.bad,
+              icon: Icons.error_outline_rounded,
+            ),
+            const SizedBox(height: AppSpace.lg),
+          ],
+          for (final photo in _needed) ...[
+            _PhotoCard(
+              key: ValueKey('kyc-${photo.name}'),
+              label: photo.label(l, _documentType),
+              icon: photo.icon,
+              taken: _photos.containsKey(photo),
+              current: photo == current,
+              onTap: _busy ? null : () => setState(() => _chosen = photo),
+            ),
+            const SizedBox(height: AppSpace.md),
+          ],
+          if (current == _Photo.face)
+            HintLine(text: l.kycSelfieHelp)
+          else
+            for (final (type, label) in [
+              (KycDocumentType.idCard, l.kycUseIdCard),
+              (KycDocumentType.passport, l.kycUsePassport),
+              (KycDocumentType.drivingLicense, l.kycUseLicence),
+            ])
+              if (type != _documentType)
+                AppButton(
+                  label: label,
+                  variant: AppButtonVariant.tertiary,
+                  onPressed: _busy ? null : () => _useDocument(type),
+                ),
+          if (_busy) ...[
+            const SizedBox(height: AppSpace.lg),
+            Semantics(
+              liveRegion: true,
+              label: l.kycUploading,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    l.kycWhyTitle,
-                    style: Theme.of(context).textTheme.titleSmall,
+                  LinearProgressIndicator(
+                    value: _progress == 0 ? null : _progress,
                   ),
                   const SizedBox(height: AppSpace.sm),
-                  Text(
-                    l.kycWhyBody,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: context.colors.textSecondary,
-                    ),
+                  ExcludeSemantics(
+                    child: Text(l.kycUploading, style: text.bodyMedium),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: AppSpace.lg),
-
-            AppSegmentedChoice<KycDocumentType>(
-              label: l.kycDocumentType,
-              selected: _documentType,
-              onSelect: (value) => setState(() {
-                _documentType = value;
-                if (!value.requiresBackImage) _back = null;
-              }),
-              options: [
-                AppChoice(value: KycDocumentType.idCard, label: l.kycDocIdCard),
-                AppChoice(
-                  value: KycDocumentType.passport,
-                  label: l.kycDocPassport,
-                ),
-                AppChoice(
-                  value: KycDocumentType.drivingLicense,
-                  label: l.kycDocDrivingLicense,
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpace.lg),
-
-            if (_fileError != null) ...[
-              InfoNotice(
-                message: _fileError!,
-                tone: StatusTone.bad,
-                icon: Icons.error_outline_rounded,
-              ),
-              const SizedBox(height: AppSpace.lg),
-            ],
-
-            _PhotoSlot(
-              label: l.kycFrontImage,
-              file: _front,
-              enabled: !_busy,
-              onPick: () => _pick((f) => _front = f),
-            ),
-            const SizedBox(height: AppSpace.md),
-
-            if (_documentType.requiresBackImage)
-              _PhotoSlot(
-                label: l.kycBackImage,
-                file: _back,
-                enabled: !_busy,
-                onPick: () => _pick((f) => _back = f),
-              )
-            else
-              InfoNotice(
-                message: l.kycBackNotNeeded,
-                icon: Icons.info_outline_rounded,
-              ),
-            const SizedBox(height: AppSpace.md),
-
-            _PhotoSlot(
-              label: l.kycSelfie,
-              helper: l.kycSelfieHelp,
-              file: _selfie,
-              enabled: !_busy,
-              onPick: () => _pick((f) => _selfie = f, selfie: true),
-            ),
-
-            if (_busy) ...[
-              const SizedBox(height: AppSpace.lg),
-              Semantics(
-                liveRegion: true,
-                label: l.kycUploading,
-                child: LinearProgressIndicator(
-                  value: _progress == 0 ? null : _progress,
-                ),
-              ),
-            ],
           ],
         ],
       ),
-      footer: isTerminal
-          ? null
-          : AppButton(
+      footer: current == null
+          ? AppButton(
               label: l.kycSubmitAction,
               isLoading: _busy,
-              onPressed: _isComplete ? _submit : null,
+              onPressed: _submit,
+            )
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppButton(
+                  label: current.takeLabel(l, _documentType),
+                  icon: Icons.photo_camera_outlined,
+                  onPressed: () => _pick(current, ImageSource.camera),
+                ),
+                // The face is always taken now, never picked from the library.
+                if (current != _Photo.face)
+                  AppButton(
+                    label: l.photoFromLibrary,
+                    variant: AppButtonVariant.tertiary,
+                    onPressed: () => _pick(current, ImageSource.gallery),
+                  ),
+              ],
             ),
     );
   }
 }
 
-class _StatusBlock extends StatelessWidget {
-  const _StatusBlock({required this.status, this.reason});
+/// The photos of a check, in the order they are asked for.
+enum _Photo {
+  front(Icons.badge_outlined),
+  back(Icons.credit_card_outlined),
+  face(Icons.account_circle_outlined);
 
-  final KycStatus status;
-  final String? reason;
+  const _Photo(this.icon);
 
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
+  final IconData icon;
 
-    final (label, body, tone, icon) = switch (status) {
-      KycStatus.verified => (
-        l.kycStatusApproved,
-        l.kycApprovedBody,
-        StatusTone.good,
-        Icons.verified_rounded,
-      ),
-      KycStatus.pending => (
-        l.kycStatusPending,
-        l.kycPendingBody,
-        StatusTone.waiting,
-        Icons.hourglass_top_rounded,
-      ),
-      KycStatus.rejected => (
-        l.kycStatusRejected,
-        reason == null || reason!.isEmpty
-            ? l.kycRejectedBody
-            : '${l.kycRejectedBody}\n\n${l.proofRejectedReason}: $reason',
-        StatusTone.bad,
-        Icons.error_outline_rounded,
-      ),
-      // `unverified` covers both "never started" and "expired". The copy says
-      // what to do rather than claiming to know which.
-      KycStatus.unverified || KycStatus.unknown => (
-        l.kycStatusNotStarted,
-        l.kycWhyBody,
-        StatusTone.neutral,
-        Icons.badge_outlined,
-      ),
-    };
+  String label(L l, KycDocumentType type) => switch ((this, type)) {
+    (face, _) => l.kycSlotFace,
+    (_, KycDocumentType.passport) => l.kycSlotPassport,
+    (front, KycDocumentType.idCard) => l.kycSlotIdFront,
+    (back, KycDocumentType.idCard) => l.kycSlotIdBack,
+    (front, KycDocumentType.drivingLicense) => l.kycSlotLicenceFront,
+    (back, KycDocumentType.drivingLicense) => l.kycSlotLicenceBack,
+  };
 
-    return AppCard(
-      accent: tone,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          StatusPill(label: label, tone: tone, icon: icon),
-          const SizedBox(height: AppSpace.md),
-          Text(
-            body,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: context.colors.textSecondary,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  String takeLabel(L l, KycDocumentType type) => switch ((this, type)) {
+    (face, _) => l.kycTakeFace,
+    (_, KycDocumentType.passport) => l.kycTakePassport,
+    (front, _) => l.kycTakeFront,
+    (back, _) => l.kycTakeBack,
+  };
 }
 
-class _PhotoSlot extends StatelessWidget {
-  const _PhotoSlot({
+/// One photo of the check: taken, the one to take now, or still to come.
+class _PhotoCard extends StatelessWidget {
+  const _PhotoCard({
     required this.label,
-    required this.file,
-    required this.onPick,
-    required this.enabled,
-    this.helper,
+    required this.icon,
+    required this.taken,
+    required this.current,
+    required this.onTap,
+    super.key,
   });
 
   final String label;
-  final XFile? file;
-  final VoidCallback onPick;
-  final bool enabled;
-  final String? helper;
+  final IconData icon;
+  final bool taken;
+  final bool current;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final chosen = file != null;
-
-    return AppSelectField(
-      label: label,
-      placeholder: l.kycAddPhoto,
-      value: chosen ? file!.name : null,
-      helper: helper,
-      enabled: enabled,
-      isRequired: true,
-      icon: chosen ? Icons.check_circle_rounded : Icons.add_a_photo_outlined,
-      trailingIcon: chosen
-          ? Icons.refresh_rounded
-          : Icons.chevron_right_rounded,
-      onTap: onPick,
-      secondary: chosen ? l.kycReplacePhoto : null,
+    final c = context.colors;
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        borderRadius: AppRadius.card,
+        border: current ? Border.all(color: c.brandInk, width: 2) : null,
+      ),
+      child: AppRowCard(
+        children: [
+          AppRow(
+            leading: Icon(
+              icon,
+              size: AppIconSize.large,
+              color: taken || current ? c.textPrimary : c.textSecondary,
+            ),
+            title: label,
+            subtitle: current
+                ? l.kycSlotNow
+                : taken
+                ? l.kycSlotDone
+                : l.kycSlotNext,
+            subtitleColor: taken && !current ? c.success : null,
+            trailing: taken
+                ? Icon(Icons.check_circle_rounded, color: c.success)
+                : const SizedBox.shrink(),
+            onTap: onTap,
+          ),
+        ],
+      ),
     );
   }
 }

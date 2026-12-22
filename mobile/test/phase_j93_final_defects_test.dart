@@ -11,11 +11,11 @@ import 'package:shiptrip/core/api/error_codes.dart';
 import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/design/components/codes.dart';
 import 'package:shiptrip/design/components/forms.dart';
-import 'package:shiptrip/design/components/status.dart';
 import 'package:shiptrip/domain/account.dart';
 import 'package:shiptrip/domain/canonical_place.dart';
 import 'package:shiptrip/features/auth/verify_email_screen.dart';
 import 'package:shiptrip/features/auth/forgot_password_screen.dart';
+import 'package:shiptrip/features/deals/deal_parts.dart';
 import 'package:shiptrip/features/deals/deal_screen.dart';
 import 'package:shiptrip/features/journeys/journey_route_draft.dart';
 import 'package:shiptrip/features/profile/dzd_setup_screen.dart';
@@ -88,7 +88,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Delivery unavailable'), findsNothing);
-        expect(find.byType(StatusPill), findsWidgets);
+        expect(find.byType(ParcelRow), findsOneWidget);
       });
     }
 

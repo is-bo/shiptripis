@@ -1,21 +1,12 @@
 /// The two route steps of the journey form.
 ///
-/// **Step 1 — where are you going?** The two ends, then one question: direct,
-/// or with stops on the way. Only a traveller who says "with stops" sees the
-/// stop list, and the list holds the stops *between* the ends — adding one,
-/// moving one, removing one. Choosing Direct with stops on the way asks first,
-/// then removes them.
+/// **Step 1, where are you going?** The two ends, and the stops between them
+/// when there are any: adding one, moving one, removing one.
 ///
-/// **Step 2 — transport and times.** The same rail the whole product uses for
-/// a route: each stop read-only, each leg editable between them. A leg that
-/// must fly asks for its airports here, and a single-airport city is chosen
-/// for it; the mode chips, the departure and arrival with their duration and
-/// transfer chips, the flight number and the ferry refusals are the ones the
-/// old single-page editor had.
-///
-/// Capacity is not on this step. The owner said it should work with where the
-/// traveller carries from and to, so it is asked once for the whole trip on
-/// its own step.
+/// **Step 2, when do you leave?** One card per leg: when it leaves, how long
+/// it takes, when it arrives. A leg that must fly asks for its airports here,
+/// and a single-airport city is chosen for it; the mode choice, the transfer
+/// chips and the ferry refusals show only where they apply.
 library;
 
 import 'dart:async';
@@ -23,6 +14,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/format/sentences.dart';
+import '../../app/app_state.dart';
 import '../../app/router.dart';
 import '../../core/format/locale_formats.dart';
 import '../../core/time/place_clock.dart';
@@ -32,12 +25,16 @@ import '../../design/components/forms.dart';
 import '../../design/components/place.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/sheets.dart';
+import '../../design/components/route.dart';
 import '../../design/components/status.dart';
+import '../../design/components/trip.dart';
 import '../../design/tokens.dart';
+import '../../design/typography.dart';
+import '../../domain/canonical_place.dart';
+import '../../domain/journey.dart';
 import '../../domain/transport_rules.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/formatters.dart' show formatDuration;
-import '../common/traveler_candidate_card.dart' show modeAccentColor;
 import 'journey_form.dart';
 import 'journey_route_draft.dart';
 
@@ -63,7 +60,26 @@ RouteCopy routeCopyOf(BuildContext context) {
 // Step 1: where are you going?
 // ---------------------------------------------------------------------------
 
-class JourneyRouteStep extends ConsumerStatefulWidget {
+/// Opens the place search for one end of the route. The step's own rows and
+/// the form's main button both end here.
+Future<void> pickJourneyEndpoint(
+  BuildContext context,
+  JourneyRouteDraft draft, {
+  required bool isOrigin,
+}) async {
+  final l = L.of(context);
+  final picked = await context.pickCanonicalPlace(
+    title: isOrigin ? l.journeyFrom : l.journeyTo,
+  );
+  if (picked == null || draft.isDisposed) return;
+  if (isOrigin) {
+    draft.setOrigin(picked);
+  } else {
+    draft.setDestination(picked);
+  }
+}
+
+class JourneyRouteStep extends ConsumerWidget {
   const JourneyRouteStep({
     required this.draft,
     required this.enabled,
@@ -77,205 +93,399 @@ class JourneyRouteStep extends ConsumerStatefulWidget {
   final bool showErrors;
   final JourneyAnchors anchors;
 
-  @override
-  ConsumerState<JourneyRouteStep> createState() => _JourneyRouteStepState();
-}
-
-class _JourneyRouteStepState extends ConsumerState<JourneyRouteStep> {
-  /// Whether the traveller asked for stops on the way while the route still
-  /// has only its two ends. Once a stop exists the draft answers it; before
-  /// that, this is what makes the add button appear.
-  late bool _withStops = widget.draft.stops.length > 2;
-
-  JourneyRouteDraft get _draft => widget.draft;
-
-  Future<void> _pickEndpoint({required bool isOrigin}) async {
-    final l = L.of(context);
+  Future<void> _changeStop(BuildContext context, int index) async {
     final picked = await context.pickCanonicalPlace(
-      title: isOrigin ? l.journeyFrom : l.journeyTo,
+      title: L.of(context).routeChangeStopTitle,
+      current: draft.stops[index].place,
     );
-    if (picked == null || !mounted) return;
-    if (isOrigin) {
-      _draft.setOrigin(picked);
-    } else {
-      _draft.setDestination(picked);
-    }
+    if (picked == null || draft.isDisposed) return;
+    draft.setStop(index, picked);
   }
 
-  Future<void> _changeStop(int index) async {
-    final l = L.of(context);
-    final picked = await context.pickCanonicalPlace(
-      title: l.routeChangeStopTitle,
-      current: _draft.stops[index].place,
-    );
-    if (picked == null || !mounted) return;
-    _draft.setStop(index, picked);
-  }
-
-  Future<void> _insertAfter(int index) async {
+  /// A new stop goes just before the destination; its arrows move it.
+  Future<void> _addStop(BuildContext context) async {
     final picked = await context.pickCanonicalPlace(
       title: L.of(context).routeAddStopTitle,
     );
-    if (picked == null || !mounted) return;
-    _draft.insertStopAfter(index, picked);
+    if (picked == null || draft.isDisposed) return;
+    draft.insertStopAfter(draft.stops.length - 2, picked);
   }
 
-  Future<void> _continueTrip() async {
+  Future<void> _continueTrip(BuildContext context) async {
     final picked = await context.pickCanonicalPlace(
       title: L.of(context).routeContinueTrip,
     );
-    if (picked == null || !mounted) return;
-    _draft.appendStop(picked);
-  }
-
-  /// Direct means two stops. With stops in between it asks first — removing
-  /// them discards times and airports the traveller already set.
-  Future<void> _chooseDirect() async {
-    final l = L.of(context);
-    final count = _draft.stops.length - 2;
-    if (count > 0) {
-      final confirmed = await confirmAction(
-        context,
-        title: l.journeyRouteDirectTitle,
-        body: l.journeyRouteRemoveStops(count),
-        confirmLabel: l.journeyRouteRemoveStopsAction,
-        isDestructive: true,
-      );
-      if (!confirmed || !mounted) return;
-      while (_draft.stops.length > 2) {
-        _draft.removeStop(1);
-      }
-    }
-    if (mounted) setState(() => _withStops = false);
+    if (picked == null || draft.isDisposed) return;
+    draft.appendStop(picked);
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
     return ListenableBuilder(
-      listenable: _draft,
+      listenable: draft,
       builder: (context, _) {
-        final stops = _draft.stops;
-        final withStops = _withStops || stops.length > 2;
+        final stops = draft.stops;
         final from = stops.isEmpty ? null : stops.first.place;
         final to = stops.length < 2 ? null : stops.last.place;
+        final between = stops.length > 2;
+
+        final origin = KeyedSubtree(
+          key: anchors.key('from'),
+          child: _EndRow(
+            place: from,
+            role: l.journeyFrom,
+            icon: Icons.flight_takeoff_rounded,
+            errorText: showErrors && from == null ? l.validationRequired : null,
+            onTap: enabled
+                ? () => pickJourneyEndpoint(context, draft, isOrigin: true)
+                : null,
+          ),
+        );
+        final destination = KeyedSubtree(
+          key: anchors.key('to'),
+          child: _EndRow(
+            place: to,
+            role: l.journeyTo,
+            icon: Icons.flight_land_rounded,
+            errorText: showErrors && to == null ? l.validationRequired : null,
+            onTap: enabled && from != null
+                ? () => pickJourneyEndpoint(context, draft, isOrigin: false)
+                : null,
+          ),
+        );
 
         return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SectionHeader(
-              title: l.journeyRouteWhere,
-              subtitle: l.routeStopsHelp,
-            ),
-            KeyedSubtree(
-              key: widget.anchors.key('from'),
-              child: AppSelectField(
-                label: l.journeyFrom,
-                placeholder: l.locationSearchTitle,
-                icon: Icons.trip_origin_rounded,
-                isRequired: true,
-                enabled: widget.enabled,
-                value: from == null ? null : placeLabel(from),
-                secondary: from == null ? null : placeContext(context, from),
-                errorText: widget.showErrors && from == null
-                    ? l.validationRequired
-                    : null,
-                onTap: () => _pickEndpoint(isOrigin: true),
+            if (!between)
+              AppCard(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [origin, const Divider(), destination],
+                      ),
+                    ),
+                    const SizedBox(width: AppSpace.sm),
+                    RoundIconButton(
+                      icon: Icons.swap_vert_rounded,
+                      label: l.journeySwapEnds,
+                      onPressed: enabled && to != null ? draft.swapEnds : null,
+                    ),
+                  ],
+                ),
+              )
+            else
+              AppRowCard(
+                children: [
+                  origin,
+                  for (var i = 1; i < stops.length - 1; i++)
+                    KeyedSubtree(
+                      key: anchors.key('stop-$i'),
+                      child: _WayStopRow(
+                        stop: stops[i],
+                        enabled: enabled,
+                        showErrors:
+                            showErrors &&
+                            draft
+                                .issuesFor(i - 1, routeCopyOf(context))
+                                .stopsAreTheSamePlace,
+                        canMoveEarlier: draft.isIntermediate(i - 1),
+                        canMoveLater: draft.isIntermediate(i + 1),
+                        onChange: () => _changeStop(context, i),
+                        onMoveEarlier: () => draft.moveStop(i, earlier: true),
+                        onMoveLater: () => draft.moveStop(i, earlier: false),
+                        onRemove: () => draft.removeStop(i),
+                      ),
+                    ),
+                  destination,
+                ],
               ),
-            ),
-            const SizedBox(height: AppSpace.md),
-            KeyedSubtree(
-              key: widget.anchors.key('to'),
-              child: AppSelectField(
-                label: l.journeyTo,
-                placeholder: l.locationSearchTitle,
-                icon: Icons.place_outlined,
-                isRequired: true,
-                enabled: widget.enabled && stops.isNotEmpty,
-                value: to == null ? null : placeLabel(to),
-                secondary: to == null ? null : placeContext(context, to),
-                errorText: widget.showErrors && to == null
-                    ? l.validationRequired
-                    : null,
-                onTap: () => _pickEndpoint(isOrigin: false),
-              ),
-            ),
-            const SizedBox(height: AppSpace.lg),
-            AppSegmentedChoice<bool>(
-              label: l.journeyRouteQuestion,
-              selected: withStops,
-              enabled: widget.enabled,
-              onSelect: (value) =>
-                  value ? setState(() => _withStops = true) : _chooseDirect(),
-              options: [
-                AppChoice(
-                  value: false,
-                  label: l.journeyRouteDirect,
-                  icon: Icons.arrow_forward_rounded,
-                ),
-                AppChoice(
-                  value: true,
-                  label: l.journeyRouteWithStops,
-                  icon: Icons.alt_route_rounded,
-                ),
-              ],
-            ),
-            if (withStops && stops.length >= 2) ...[
-              const SizedBox(height: AppSpace.lg),
-              if (_draft.canAddStop)
-                _AddStopButton(
-                  label: l.routeAddStopHere,
-                  onPressed: () => _insertAfter(0),
-                ),
-              for (var i = 1; i < stops.length - 1; i++) ...[
-                KeyedSubtree(
-                  key: widget.anchors.key('stop-$i'),
-                  child: _WayStopRow(
-                    stop: stops[i],
-                    enabled: widget.enabled,
-                    showErrors:
-                        widget.showErrors &&
-                        _draft
-                            .issuesFor(i - 1, routeCopyOf(context))
-                            .stopsAreTheSamePlace,
-                    canMoveEarlier: _draft.isIntermediate(i - 1),
-                    canMoveLater: _draft.isIntermediate(i + 1),
-                    onChange: () => _changeStop(i),
-                    onMoveEarlier: () => _draft.moveStop(i, earlier: true),
-                    onMoveLater: () => _draft.moveStop(i, earlier: false),
-                    onRemove: () => _draft.removeStop(i),
-                  ),
-                ),
-                if (_draft.canAddStop)
-                  _AddStopButton(
-                    label: l.routeAddStopHere,
-                    onPressed: () => _insertAfter(i),
-                  ),
-              ],
-              if (!_draft.canAddStop) ...[
-                const SizedBox(height: AppSpace.md),
-                InfoNotice(
+            const SizedBox(height: AppSpace.sm),
+            if (!draft.canAddStop)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpace.sm),
+                child: InfoNotice(
                   message: l.journeyMaxLegsReached,
                   tone: StatusTone.waiting,
                   icon: Icons.linear_scale_rounded,
                 ),
-              ] else
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: AppButton(
-                    label: l.routeContinueTrip,
-                    icon: Icons.add_rounded,
-                    variant: AppButtonVariant.tertiary,
-                    expand: false,
-                    onPressed: widget.enabled ? _continueTrip : null,
-                  ),
+              )
+            else if (to != null) ...[
+              AppButton(
+                label: l.routeAddStop,
+                icon: Icons.add_rounded,
+                variant: AppButtonVariant.tertiary,
+                onPressed: enabled ? () => _addStop(context) : null,
+              ),
+              if (between)
+                AppButton(
+                  label: l.routeContinueTrip,
+                  variant: AppButtonVariant.tertiary,
+                  onPressed: enabled ? () => _continueTrip(context) : null,
                 ),
             ],
+            if (to == null) _EarlierTrips(draft: draft, enabled: enabled),
           ],
         );
       },
     );
   }
+}
+
+/// The routes this person already traveled with Wassla, newest first: one
+/// press fills both ends.
+class _EarlierTrips extends ConsumerWidget {
+  const _EarlierTrips({required this.draft, required this.enabled});
+
+  final JourneyRouteDraft draft;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final journeys = [
+      for (final journey
+          in ref.watch(myJourneysProvider).value ?? const <Journey>[])
+        if (!journey.status.isEditable &&
+            journey.status != JourneyStatus.cancelled)
+          journey,
+    ]..sort((a, b) => b.id.compareTo(a.id));
+    final seen = <(int, int)>{};
+    final routes = [
+      for (final journey in journeys)
+        if ((journey.startPlace, journey.destinationPlace) case (
+          final from?,
+          final to?,
+        ))
+          if (seen.add((from.id, to.id))) (from: from, to: to),
+    ].take(2);
+    if (routes.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: AppSpace.lg),
+        QuietHeading(L.of(context).journeyEarlierRoutes),
+        for (final route in routes)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.md),
+            child: AppCard(
+              onTap: enabled
+                  ? () => draft
+                      ..setOrigin(route.from)
+                      ..setDestination(route.to)
+                  : null,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: RouteSummary(
+                      from: route.from.name,
+                      to: route.to.name,
+                      fromCountry: route.from.countryCode,
+                      toCountry: route.to.countryCode,
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: AppIconSize.large,
+                    color: context.colors.textTertiary,
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// One end of the route: the flag, the place, and which end it is.
+class _EndRow extends StatelessWidget {
+  const _EndRow({
+    required this.place,
+    required this.role,
+    required this.icon,
+    required this.errorText,
+    required this.onTap,
+  });
+
+  final CanonicalPlace? place;
+  final String role;
+  final IconData icon;
+  final String? errorText;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final place = this.place;
+    final name = place == null
+        ? L.of(context).journeyChooseCity
+        : placeLabel(place);
+    return _PlaceRow(
+      countryCode: place?.countryCode,
+      icon: icon,
+      title: name,
+      subtitle: role,
+      spoken: place == null ? name : placeSemanticLabel(context, place),
+      errorText: errorText,
+      onTap: onTap,
+    );
+  }
+}
+
+/// A row about a place whose first line is the answer: a city, or a time.
+class _PlaceRow extends StatelessWidget {
+  const _PlaceRow({
+    required this.countryCode,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.spoken,
+    this.errorText,
+    this.editable = false,
+  });
+
+  final String? countryCode;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  /// Replaces [title] for a screen reader.
+  final String? spoken;
+  final String? errorText;
+  final VoidCallback? onTap;
+
+  /// Shows the pencil.
+  final bool editable;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: [subtitle, spoken ?? title, ?errorText].join(', '),
+      onTap: onTap,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadius.rSm,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
+          child: Row(
+            children: [
+              LeadFlag(countryCode, icon: icon),
+              const SizedBox(width: AppSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: AppTypography.money(
+                        context,
+                        size: AppTypography.section,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      style: text.bodyMedium?.copyWith(color: c.textSecondary),
+                    ),
+                    if (errorText != null)
+                      Text(
+                        errorText!,
+                        style: text.bodySmall?.copyWith(color: c.danger),
+                      ),
+                  ],
+                ),
+              ),
+              if (editable)
+                Icon(
+                  Icons.edit_outlined,
+                  size: AppIconSize.medium,
+                  color: c.info,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The flag that leads a row about a place, or [icon] while there is none.
+class LeadFlag extends StatelessWidget {
+  const LeadFlag(this.countryCode, {required this.icon, super.key});
+
+  final String? countryCode;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 40,
+    child: Center(
+      child: CountryMark.has(countryCode)
+          ? CountryMark(countryCode, width: 28)
+          : Icon(
+              icon,
+              size: AppIconSize.large,
+              color: context.colors.textPrimary,
+            ),
+    ),
+  );
+}
+
+/// A round button with an edge: swap the ends, one less, one more.
+class RoundIconButton extends StatelessWidget {
+  const RoundIconButton({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    super.key,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: context.colors.surface,
+      shape: BoxShape.circle,
+      border: Border.all(color: context.colors.hairlineStrong),
+    ),
+    child: AppIconButton(
+      icon: icon,
+      label: label,
+      onPressed: onPressed,
+      tone: onPressed == null ? context.colors.textTertiary : null,
+    ),
+  );
+}
+
+/// The quiet line that names the group of cards under it.
+class QuietHeading extends StatelessWidget {
+  const QuietHeading(this.title, {super.key});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: AppSpace.md),
+    child: Semantics(
+      header: true,
+      child: Text(
+        title,
+        style: Theme.of(
+          context,
+        ).textTheme.titleSmall?.copyWith(color: context.colors.textSecondary),
+      ),
+    ),
+  );
 }
 
 /// One stop between the two ends: what it is, and the three things that can
@@ -306,100 +516,38 @@ class _WayStopRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.sm),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Semantics(
-              button: true,
-              label: [
-                l.routeStopLabel,
-                placeSemanticLabel(context, stop.place),
-                if (stop.airport != null)
-                  placeSemanticLabel(context, stop.airport!),
-              ].join(', '),
-              onTap: enabled ? onChange : null,
-              child: ExcludeSemantics(
-                child: InkWell(
-                  onTap: enabled ? onChange : null,
-                  borderRadius: AppRadius.rSm,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          l.routeStopLabel,
-                          style: text.labelSmall?.copyWith(
-                            color: c.textTertiary,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpace.xs),
-                        Text(_stopTitle(stop), style: text.titleSmall),
-                        const SizedBox(height: AppSpace.xs),
-                        Text(
-                          placeContext(context, stop.place),
-                          style: text.bodySmall?.copyWith(
-                            color: c.textSecondary,
-                          ),
-                        ),
-                        if (showErrors)
-                          Padding(
-                            padding: const EdgeInsets.only(top: AppSpace.xs),
-                            child: Text(
-                              l.routeStopSameAsPrevious,
-                              style: text.bodySmall?.copyWith(color: c.danger),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
+    return Row(
+      children: [
+        Expanded(
+          child: _EndRow(
+            place: stop.place,
+            role: l.routeStopLabel,
+            icon: Icons.place_outlined,
+            errorText: showErrors ? l.routeStopSameAsPrevious : null,
+            onTap: enabled ? onChange : null,
           ),
+        ),
+        // Only a trip with two stops or more has an order to change.
+        if (canMoveEarlier)
           AppIconButton(
             icon: Icons.arrow_upward_rounded,
             label: l.routeMoveStopEarlier,
-            onPressed: enabled && canMoveEarlier ? onMoveEarlier : null,
+            onPressed: enabled ? onMoveEarlier : null,
           ),
+        if (canMoveLater)
           AppIconButton(
             icon: Icons.arrow_downward_rounded,
             label: l.routeMoveStopLater,
-            onPressed: enabled && canMoveLater ? onMoveLater : null,
+            onPressed: enabled ? onMoveLater : null,
           ),
-          AppIconButton(
-            icon: Icons.close_rounded,
-            label: l.routeRemoveStop,
-            onPressed: enabled ? onRemove : null,
-          ),
-        ],
-      ),
+        AppIconButton(
+          icon: Icons.close_rounded,
+          label: l.routeRemoveStop,
+          onPressed: enabled ? onRemove : null,
+        ),
+      ],
     );
   }
-}
-
-class _AddStopButton extends StatelessWidget {
-  const _AddStopButton({required this.label, required this.onPressed});
-
-  final String label;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) => Align(
-    alignment: AlignmentDirectional.centerStart,
-    child: AppButton(
-      label: label,
-      icon: Icons.add_rounded,
-      variant: AppButtonVariant.tertiary,
-      expand: false,
-      onPressed: onPressed,
-    ),
-  );
 }
 
 // ---------------------------------------------------------------------------
@@ -450,24 +598,22 @@ class _JourneyLegsStepState extends ConsumerState<JourneyLegsStep> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (var i = 0; i < draft.stops.length; i++) ...[
-              _LegStopRow(
+            for (var i = 0; i < draft.segments.length; i++) ...[
+              if (i > 0) _TimeHereLine(draft, i),
+              _SegmentBlock(
                 draft: draft,
                 index: i,
                 enabled: widget.enabled,
+                showErrors: widget.showErrors,
+                validateFutureDepartures: widget.validateFutureDepartures,
+                now: widget.now,
                 anchors: widget.anchors,
               ),
-              if (i < draft.segments.length)
-                _SegmentBlock(
-                  draft: draft,
-                  index: i,
-                  enabled: widget.enabled,
-                  showErrors: widget.showErrors,
-                  validateFutureDepartures: widget.validateFutureDepartures,
-                  now: widget.now,
-                  anchors: widget.anchors,
-                ),
             ],
+            HintLine(
+              text: L.of(context).journeyLocalTimes,
+              icon: Icons.public_rounded,
+            ),
           ],
         );
       },
@@ -539,94 +685,6 @@ void _preselectSingleAirports(WidgetRef ref, JourneyRouteDraft draft) {
   }());
 }
 
-/// One stop on the rail, read-only: its name, how it is reached, and how long
-/// the traveller waits there.
-class _LegStopRow extends StatelessWidget {
-  const _LegStopRow({
-    required this.draft,
-    required this.index,
-    required this.enabled,
-    required this.anchors,
-  });
-
-  final JourneyRouteDraft draft;
-  final int index;
-  final bool enabled;
-  final JourneyAnchors anchors;
-
-  bool get _isFirst => index == 0;
-  bool get _isLast => index == draft.stops.length - 1;
-
-  Future<void> _chooseAirport(BuildContext context) async {
-    final stop = draft.stops[index];
-    final picked = await context.pickCanonicalPlace(
-      title: L.of(context).routeChooseAirportTitle,
-      airportOnly: true,
-      // Seeds the picker's country from the city, so choosing the airport for
-      // Algiers does not start from a blank country list.
-      current: stop.airport ?? stop.place,
-      // A city's own airports are listed before the traveller types.
-      airportsFor: stop.place.isAirport ? null : stop.place,
-    );
-    if (picked == null) return;
-    draft.setStopAirport(index, picked);
-  }
-
-  String _roleLabel(L l) {
-    if (_isFirst) return l.journeyFrom;
-    if (_isLast) return l.journeyTo;
-    return l.routeStopLabel;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final stop = draft.stops[index];
-
-    return _RailRow(
-      isFirst: _isFirst,
-      isLast: _isLast && draft.segments.length == index,
-      node: _StopNode(
-        colour: _isFirst || _isLast ? c.brandInk : c.textTertiary,
-        isEndpoint: _isFirst || _isLast,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: AppSpace.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _roleLabel(l),
-              style: text.labelSmall?.copyWith(color: c.textTertiary),
-            ),
-            const SizedBox(height: AppSpace.xs),
-            Text(_stopTitle(stop), style: text.titleSmall),
-            const SizedBox(height: AppSpace.xs),
-            Text(
-              placeContext(context, stop.place),
-              style: text.bodySmall?.copyWith(color: c.textSecondary),
-            ),
-            if (_showsAirport(draft, index)) ...[
-              const SizedBox(height: AppSpace.sm),
-              KeyedSubtree(
-                key: anchors.key('stop-$index-airport'),
-                child: _AirportPrompt(
-                  stop: stop,
-                  enabled: enabled,
-                  onChoose: () => _chooseAirport(context),
-                ),
-              ),
-            ],
-            if (draft.isIntermediate(index)) _TimeHereLine(draft, index),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// How long the traveller waits at an intermediate stop, once both legs
 /// around it have times.
 class _TimeHereLine extends StatelessWidget {
@@ -643,74 +701,79 @@ class _TimeHereLine extends StatelessWidget {
     final gap = leaves.difference(arrives);
     if (gap.isNegative) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(top: AppSpace.xs),
-      child: Text(
-        L.of(context).routeTimeHere(formatDuration(context, gap)),
-        style: Theme.of(
-          context,
-        ).textTheme.bodySmall?.copyWith(color: context.colors.textSecondary),
+      padding: const EdgeInsets.only(bottom: AppSpace.lg),
+      child: HintLine(
+        icon: Icons.schedule_rounded,
+        text:
+            '${placeLabel(draft.stops[index].place)}. '
+            '${L.of(context).routeTimeHere(formatDuration(context, gap))}',
       ),
     );
   }
 }
 
+/// Asks which airport stop [index] is reached by, or shows the answer with a
+/// way to change it. A stop that is itself an airport needs neither.
 class _AirportPrompt extends StatelessWidget {
   const _AirportPrompt({
-    required this.stop,
+    required this.draft,
+    required this.index,
     required this.enabled,
-    required this.onChoose,
   });
 
-  final RouteStopDraft stop;
+  final JourneyRouteDraft draft;
+  final int index;
   final bool enabled;
-  final VoidCallback onChoose;
+
+  Future<void> _choose(BuildContext context) async {
+    final stop = draft.stops[index];
+    final picked = await context.pickCanonicalPlace(
+      title: L.of(context).routeChooseAirportTitle,
+      airportOnly: true,
+      // Seeds the picker's country from the city, so choosing the airport for
+      // Algiers does not start from a blank country list.
+      current: stop.airport ?? stop.place,
+      // A city's own airports are listed before the traveller types.
+      airportsFor: stop.place.isAirport ? null : stop.place,
+    );
+    if (picked == null || draft.isDisposed) return;
+    draft.setStopAirport(index, picked);
+  }
 
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
+    final stop = draft.stops[index];
     final chosen = stop.airport;
-
-    if (chosen != null) {
-      return Row(
-        children: [
-          Expanded(
-            child: Text(
-              l.routeAirportChosen(placeLabel(chosen)),
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: context.colors.textSecondary,
-              ),
-            ),
-          ),
-          AppButton(
-            label: l.routeChangeAirport,
-            variant: AppButtonVariant.tertiary,
-            expand: false,
-            onPressed: enabled ? onChoose : null,
-          ),
-        ],
+    if (chosen == null) {
+      return InfoNotice(
+        title: l.routeAirportNeededTitle,
+        message: placeSentence(
+          l.routeAirportNeededBody(placeLabel(stop.place)),
+        ),
+        tone: StatusTone.action,
+        icon: Icons.flight_takeoff_rounded,
+        actionLabel: l.routeChooseAirport,
+        onAction: enabled ? () => _choose(context) : null,
       );
     }
-
-    return InfoNotice(
-      title: l.routeAirportNeededTitle,
-      message: l.routeAirportNeededBody(placeLabel(stop.place)),
-      tone: StatusTone.action,
-      icon: Icons.flight_takeoff_rounded,
-      actionLabel: l.routeChooseAirport,
-      onAction: enabled ? onChoose : null,
+    return AppRowCard(
+      children: [
+        AppRow(
+          title: placeLabel(chosen),
+          subtitle: placeLabel(stop.place),
+          leading: LeadFlag(chosen.countryCode, icon: Icons.flight_rounded),
+          onTap: enabled ? () => _choose(context) : null,
+          trailing: Text(
+            l.routeChangeAirport,
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(color: context.colors.info),
+          ),
+        ),
+      ],
     );
   }
-}
-
-String _stopTitle(RouteStopDraft stop) {
-  final airport = stop.airport;
-  if (airport == null) return placeLabel(stop.place);
-  final code = airport.iataCode;
-  // IATA codes stay left-to-right inside an Arabic line; the design system
-  // already isolates them in `placeLabel`.
-  return code == null || code.isEmpty
-      ? '${stop.place.name} · ${airport.name}'
-      : '${stop.place.name} · $code';
 }
 
 // ---------------------------------------------------------------------------
@@ -802,16 +865,37 @@ class _SegmentBlock extends ConsumerWidget {
     }
   }
 
+  /// Half an hour at a time, starting from a length that makes sense for the
+  /// mode. Never shorter than half an hour: the sheet takes exact minutes.
+  void _stepDuration(int direction) {
+    final current = _length;
+    const step = Duration(minutes: 30);
+    draft.setSegmentDuration(
+      index,
+      current == null
+          ? Duration(hours: draft.segments[index].mode.isSea ? 8 : 1)
+          : current + step * direction,
+    );
+  }
+
+  /// How long the leg takes: chosen, or read from the two times.
+  Duration? get _length {
+    final segment = draft.segments[index];
+    final (departAt, arriveAt) = (segment.departAt, segment.arriveAt);
+    if (segment.duration != null) return segment.duration;
+    if (departAt == null || arriveAt == null) return null;
+    final length = arriveAt.difference(departAt);
+    return length > Duration.zero ? length : null;
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
-    final c = context.colors;
     final locale = Localizations.localeOf(context);
     final segment = draft.segments[index];
-    final copy = routeCopyOf(context);
     final issues = draft.issuesFor(
       index,
-      copy,
+      routeCopyOf(context),
       now: validateFutureDepartures ? (now?.call() ?? DateTime.now()) : null,
       pastDepartureError: l.validationDateInPast,
     );
@@ -826,290 +910,300 @@ class _SegmentBlock extends ConsumerWidget {
         : null;
     final gated = showErrors ? issues : null;
     final modes = draft.modesFor(index);
-    final mustFly = draft.segmentMustFly(index);
     final isFlight = segment.mode.isFlight;
     final isSea = segment.mode.isSea;
     final seaProblem = draft.seaProblemFor(index);
-    final seaOff = draft.seaSwitchedOffFor(index);
-    final duration = segment.duration;
-    final arriveAt = segment.arriveAt;
-    final departAt = segment.departAt;
-    final String? modeLine;
-    if (duration != null) {
-      modeLine = l.routeCalculatedFrom(formatDuration(context, duration));
-    } else if (departAt != null &&
-        arriveAt != null &&
-        arriveAt.isAfter(departAt)) {
-      modeLine = l.routeEnteredByYou(
-        formatDuration(context, arriveAt.difference(departAt)),
-      );
-    } else {
-      modeLine = null;
-    }
-    bool differs(RouteStopDraft stop, DateTime? value) =>
-        PlaceClock.differsFromDevice(stop.timeZone, value ?? DateTime.now());
-    // A ferry joins cities, so its heading names the cities even when the same
-    // stops carry airports for a flight on the other side.
-    String end(int stop) => placeLabel(
-      isSea ? draft.stops[stop].place : draft.stops[stop].endpoint,
+    final length = _length;
+    final (from, to) = (_departureStop.place, _arrivalStop.place);
+
+    // The stop two flights share is asked once, by the one that lands there.
+    final airports = [
+      if (isFlight) ...[
+        if (index == 0 || !draft.segments[index - 1].mode.isFlight)
+          if (_showsAirport(draft, index)) index,
+        if (_showsAirport(draft, index + 1)) index + 1,
+      ],
+    ];
+    Widget airport(int stop) => Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.md),
+      child: KeyedSubtree(
+        key: anchors.key('stop-$stop-airport'),
+        child: _AirportPrompt(draft: draft, index: stop, enabled: enabled),
+      ),
     );
+    Widget gap(Widget child) => Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.lg),
+      child: child,
+    );
+    String time(DateTime? value, String? zone) => value == null
+        ? l.journeyChooseDateTime
+        : LocaleFormats.dateTime(locale, value, zone: zone);
 
-    return _RailRow(
-      isFirst: false,
-      isLast: false,
-      node: const SizedBox(height: 0),
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: AppSpace.md),
-        child: AppCard(
-          accent: seaProblem != null ? StatusTone.bad : null,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    segment.displayMode.icon,
-                    size: AppIconSize.medium,
-                    color: modeAccentColor(context, segment.displayMode),
-                  ),
-                  const SizedBox(width: AppSpace.sm),
-                  Expanded(
-                    child: Text(
-                      l.routeSegmentBetween(end(index), end(index + 1)),
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                  ),
-                ],
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (draft.segments.length > 1)
+            gap(
+              RouteSummary(
+                from: placeLabel(from),
+                to: placeLabel(to),
+                fromCountry: from.countryCode,
+                toCountry: to.countryCode,
               ),
-              const SizedBox(height: AppSpace.lg),
-
-              if (mustFly)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpace.lg),
-                  child: InfoNotice(
-                    message: l.routeFlightOnlyExplainer,
-                    icon: Icons.info_outline_rounded,
-                  ),
-                )
-              else
-                AppSegmentedChoice<LegMode>(
-                  label: l.journeyModeLabel,
-                  selected: segment.mode,
-                  onSelect: enabled
-                      ? (value) {
-                          draft.setSegmentMode(index, value);
-                          if (value.isFlight) {
-                            _preselectSingleAirports(ref, draft);
-                          }
-                        }
-                      : (_) {},
-                  options: [
-                    for (final mode in LegMode.values)
-                      if (modes.contains(mode))
-                        AppChoice(
-                          value: mode,
-                          label: legModeLabel(l, mode),
-                          icon: mode.transport.icon,
-                        ),
-                  ],
-                ),
-
-              // The one reason worth a line: Sea is missing only because the
-              // owner's switch is off.
-              if (seaOff) ...[
-                const SizedBox(height: AppSpace.sm),
-                Text(
-                  l.routeSeaSwitchedOff,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.copyWith(color: c.textSecondary),
-                ),
-                const SizedBox(height: AppSpace.lg),
+            ),
+          if (!draft.segmentMustFly(index)) ...[
+            AppSegmentedChoice<LegMode>(
+              label: l.journeyModeLabel,
+              selected: segment.mode,
+              onSelect: enabled
+                  ? (value) {
+                      draft.setSegmentMode(index, value);
+                      if (value.isFlight) {
+                        _preselectSingleAirports(ref, draft);
+                      }
+                    }
+                  : (_) {},
+              options: [
+                for (final mode in LegMode.values)
+                  if (modes.contains(mode))
+                    AppChoice(
+                      value: mode,
+                      label: legModeLabel(l, mode),
+                      icon: mode.transport.icon,
+                    ),
               ],
+            ),
+            const SizedBox(height: AppSpace.md),
+          ],
 
-              if (seaProblem != null) ...[
-                KeyedSubtree(
-                  key: anchors.key('leg-$index-sea'),
-                  child: InfoNotice(
-                    message: seaRefusalCopy(l, seaProblem),
-                    tone: StatusTone.bad,
-                    icon: Icons.directions_boat_filled_rounded,
-                  ),
-                ),
-                const SizedBox(height: AppSpace.lg),
-              ],
-
-              if (gated?.stopsAreTheSamePlace ?? false) ...[
-                InfoNotice(
-                  message: l.routeStopSameAsPrevious,
+          // The one reason worth a line: Sea is missing only because the
+          // owner's switch is off.
+          if (draft.seaSwitchedOffFor(index))
+            gap(
+              HintLine(
+                text: l.routeSeaSwitchedOff,
+                icon: Icons.directions_boat_outlined,
+              ),
+            ),
+          if (seaProblem != null)
+            gap(
+              KeyedSubtree(
+                key: anchors.key('leg-$index-sea'),
+                child: InfoNotice(
+                  message: seaRefusalCopy(l, seaProblem),
                   tone: StatusTone.bad,
-                  icon: Icons.error_outline_rounded,
+                  icon: Icons.directions_boat_filled_rounded,
                 ),
-                const SizedBox(height: AppSpace.lg),
-              ],
+              ),
+            ),
+          if (gated?.stopsAreTheSamePlace ?? false)
+            gap(
+              InfoNotice(
+                message: l.routeStopSameAsPrevious,
+                tone: StatusTone.bad,
+                icon: Icons.error_outline_rounded,
+              ),
+            ),
+          if (gated?.needsAirports ?? false)
+            gap(
+              InfoNotice(
+                message: l.routeFlightAirportsRequired,
+                tone: StatusTone.bad,
+                icon: Icons.flight_takeoff_rounded,
+              ),
+            ),
+          for (final stop in airports)
+            if (draft.stops[stop].airport == null) airport(stop),
 
-              if (gated?.needsAirports ?? false) ...[
-                InfoNotice(
-                  message: l.routeFlightAirportsRequired,
-                  tone: StatusTone.bad,
-                  icon: Icons.flight_takeoff_rounded,
-                ),
-                const SizedBox(height: AppSpace.lg),
-              ],
+          if (isFlight)
+            KeyedSubtree(
+              key: anchors.key('leg-$index-flight'),
+              child: AppTextField(
+                label: l.journeyFlightNumber,
+                controller: segment.flightNumber,
+                focusNode: anchors.focusNode('leg-$index-flight'),
+                hint: l.journeyFlightNumberHint,
+                isRequired: true,
+                enabled: enabled,
+                textCapitalization: TextCapitalization.characters,
+                errorText: gated?.flightNumber,
+                onChanged: (_) => draft.touch(),
+              ),
+            ),
 
-              if (isFlight)
-                KeyedSubtree(
-                  key: anchors.key('leg-$index-flight'),
-                  child: AppTextField(
-                    label: l.journeyFlightNumber,
-                    controller: segment.flightNumber,
-                    focusNode: anchors.focusNode('leg-$index-flight'),
-                    hint: l.journeyFlightNumberHint,
-                    isRequired: true,
-                    enabled: enabled,
-                    textCapitalization: TextCapitalization.characters,
-                    errorText: gated?.flightNumber,
-                    onChanged: (_) => draft.touch(),
-                  ),
-                )
-              else ...[
-                InfoNotice(
-                  message: isSea
-                      ? l.routeSeaTicketNote
-                      : l.proofDriveNotRequired,
-                  icon: isSea
-                      ? Icons.directions_boat_outlined
-                      : Icons.directions_car_outlined,
-                ),
-                const SizedBox(height: AppSpace.lg),
-              ],
+          if (index > 0 && _previousArrival != null)
+            gap(
+              _ChipRow(
+                label: l.routeLeavesAfterArriving,
+                enabled: enabled,
+                chips: [
+                  for (final gap in journeyTransferChips)
+                    _ChipChoice(
+                      label: gap == Duration.zero
+                          ? l.routeTransferOnArrival
+                          : formatDuration(context, gap),
+                      selected: _transfer == gap,
+                      onTap: () => draft.setSegmentTransfer(index, gap),
+                    ),
+                ],
+                otherSelected:
+                    _transfer != null &&
+                    !_transfer!.isNegative &&
+                    !journeyTransferChips.contains(_transfer),
+                onOther: () => _pickOtherDuration(context, transfer: true),
+              ),
+            ),
 
-              if (index > 0 && _previousArrival != null) ...[
-                _ChipRow(
-                  label: l.routeLeavesAfterArriving,
-                  enabled: enabled,
-                  chips: [
-                    for (final gap in journeyTransferChips)
-                      _ChipChoice(
-                        label: gap == Duration.zero
-                            ? l.routeTransferOnArrival
-                            : formatDuration(context, gap),
-                        selected: _transfer == gap,
-                        onTap: () => draft.setSegmentTransfer(index, gap),
-                      ),
-                  ],
-                  otherSelected:
-                      _transfer != null &&
-                      !_transfer!.isNegative &&
-                      !journeyTransferChips.contains(_transfer),
-                  onOther: () => _pickOtherDuration(context, transfer: true),
-                ),
-                const SizedBox(height: AppSpace.sm),
-              ],
-
+          AppRowCard(
+            children: [
               KeyedSubtree(
                 key: anchors.key('leg-$index-depart'),
-                child: AppSelectField(
-                  label: l.journeyDeparts,
-                  placeholder: l.journeyChooseDateTime,
-                  icon: Icons.schedule_rounded,
-                  isRequired: true,
-                  enabled: enabled,
-                  value: departAt == null
-                      ? null
-                      : LocaleFormats.preciseDateTime(
-                          locale,
-                          departAt,
-                          zone: _departureZone,
-                        ),
-                  helper: differs(_departureStop, departAt)
-                      ? l.journeyLocalTime(placeLabel(_departureStop.place))
-                      : null,
-                  errorText: departError,
-                  onTap: () => _pickTime(context, arrival: false),
-                ),
-              ),
-
-              // The red departure error says what is wrong; this is the fix.
-              if (draft.departsBeforePreviousArrival(index))
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: AppButton(
-                    label: l.routeRecalculateAction,
-                    variant: AppButtonVariant.tertiary,
-                    expand: false,
-                    onPressed: enabled
-                        ? () {
-                            final moved = draft.rescheduleFrom(index);
-                            AppSnack.info(
-                              context,
-                              l.routeRecalculateDone(moved),
-                            );
-                          }
-                        : null,
-                  ),
-                ),
-
-              if (departAt != null) ...[
-                _ChipRow(
-                  label: l.routeJourneyTime,
-                  enabled: enabled,
-                  chips: [
-                    for (final length in journeyDurationChips[segment.mode]!)
-                      _ChipChoice(
-                        label: formatDuration(context, length),
-                        selected: duration == length,
-                        onTap: () => draft.setSegmentDuration(index, length),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _PlaceRow(
+                      countryCode: from.countryCode,
+                      icon: segment.displayMode.icon,
+                      title: time(segment.departAt, _departureZone),
+                      subtitle: l.journeyLeaves(from.name),
+                      errorText: departError,
+                      editable: true,
+                      onTap: enabled
+                          ? () => _pickTime(context, arrival: false)
+                          : null,
+                    ),
+                    // The red departure error says what is wrong; this is
+                    // the fix.
+                    if (draft.departsBeforePreviousArrival(index))
+                      AppButton(
+                        label: l.routeRecalculateAction,
+                        variant: AppButtonVariant.tertiary,
+                        onPressed: enabled
+                            ? () {
+                                final moved = draft.rescheduleFrom(index);
+                                AppSnack.info(
+                                  context,
+                                  l.routeRecalculateDone(moved),
+                                );
+                              }
+                            : null,
                       ),
                   ],
-                  otherSelected:
-                      duration != null &&
-                      !journeyDurationChips[segment.mode]!.contains(duration),
-                  onOther: () => _pickOtherDuration(context, transfer: false),
-                ),
-                const SizedBox(height: AppSpace.sm),
-              ],
-
-              KeyedSubtree(
-                key: anchors.key('leg-$index-arrive'),
-                child: AppSelectField(
-                  label: l.journeyArrives,
-                  placeholder: l.journeyChooseDateTime,
-                  icon: Icons.flag_outlined,
-                  isRequired: true,
-                  enabled: enabled,
-                  helper: differs(_arrivalStop, arriveAt)
-                      ? l.journeyLocalTime(placeLabel(_arrivalStop.place))
-                      : l.journeyArriveHelp,
-                  value: arriveAt == null
-                      ? null
-                      : LocaleFormats.preciseDateTime(
-                          locale,
-                          arriveAt,
-                          zone: _arrivalZone,
-                        ),
-                  errorText: arriveError,
-                  onTap: () => _pickTime(context, arrival: true),
                 ),
               ),
-
-              if (modeLine != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpace.sm),
-                  child: Text(
-                    modeLine,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodySmall?.copyWith(color: c.textSecondary),
-                  ),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpace.lg),
+                child: Column(
+                  children: [
+                    Text(
+                      switch (segment.mode) {
+                        LegMode.flight => l.journeyHowLongFlight,
+                        LegMode.drive => l.journeyHowLongDrive,
+                        LegMode.sea => l.journeyHowLongSea,
+                      },
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: context.colors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpace.sm),
+                    Row(
+                      children: [
+                        RoundIconButton(
+                          icon: Icons.remove_rounded,
+                          label: l.journeyShorter,
+                          onPressed:
+                              enabled &&
+                                  length != null &&
+                                  length > const Duration(minutes: 30)
+                              ? () => _stepDuration(-1)
+                              : null,
+                        ),
+                        Expanded(
+                          child: Semantics(
+                            button: true,
+                            child: InkWell(
+                              onTap: enabled
+                                  ? () => _pickOtherDuration(
+                                      context,
+                                      transfer: false,
+                                    )
+                                  : null,
+                              borderRadius: AppRadius.rSm,
+                              child: Container(
+                                constraints: AppSpace.tapConstraints,
+                                alignment: Alignment.center,
+                                child: Text(
+                                  length == null
+                                      ? l.journeyChooseDuration
+                                      : _durationWords(context, length),
+                                  textAlign: TextAlign.center,
+                                  style: length == null
+                                      ? Theme.of(
+                                          context,
+                                        ).textTheme.titleSmall?.copyWith(
+                                          color: context.colors.info,
+                                        )
+                                      : AppTypography.money(
+                                          context,
+                                          size: AppTypography.page,
+                                        ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        RoundIconButton(
+                          icon: Icons.add_rounded,
+                          label: l.journeyLonger,
+                          onPressed: enabled ? () => _stepDuration(1) : null,
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
+              ),
+              KeyedSubtree(
+                key: anchors.key('leg-$index-arrive'),
+                child: _PlaceRow(
+                  countryCode: to.countryCode,
+                  icon: Icons.flag_outlined,
+                  title: time(segment.arriveAt, _arrivalZone),
+                  subtitle: isFlight
+                      ? l.journeyLands(to.name)
+                      : l.journeyArrivesIn(to.name),
+                  errorText: arriveError,
+                  editable: segment.arriveAt == null,
+                  onTap: enabled
+                      ? () => _pickTime(context, arrival: true)
+                      : null,
+                ),
+              ),
             ],
           ),
-        ),
+          const SizedBox(height: AppSpace.md),
+          for (final stop in airports)
+            if (draft.stops[stop].airport != null) airport(stop),
+          if (!isFlight)
+            HintLine(
+              text: isSea ? l.routeSeaTicketNote : l.proofDriveNotRequired,
+              icon: isSea
+                  ? Icons.directions_boat_outlined
+                  : Icons.directions_car_outlined,
+            ),
+        ],
       ),
     );
   }
 }
+
+/// "3 hours", else the short form for the odd half hour.
+String _durationWords(BuildContext context, Duration length) =>
+    length.inMinutes % 60 == 0
+    ? L.of(context).journeyHours(length.inHours)
+    : formatDuration(context, length);
 
 /// One row of tappable durations followed by "Other", under its own small
 /// label. The chips wrap, so a 360 px phone in Arabic never overflows.
@@ -1293,88 +1387,6 @@ String seaRefusalCopy(L l, SeaRefusal refusal) => switch (refusal) {
   SeaRefusal.noCrossing => l.routeSeaRefusedNoCrossing,
   SeaRefusal.notPortCity => l.routeSeaRefusedNotPort,
 };
-
-// ---------------------------------------------------------------------------
-// The rail
-// ---------------------------------------------------------------------------
-
-const double _railWidth = 26;
-
-/// One row against the vertical route rail, so stops and segments read as one
-/// continuous line rather than as a stack of cards.
-class _RailRow extends StatelessWidget {
-  const _RailRow({
-    required this.isFirst,
-    required this.isLast,
-    required this.node,
-    required this.child,
-  });
-
-  final bool isFirst;
-  final bool isLast;
-  final Widget node;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: _railWidth,
-            child: Column(
-              children: [
-                SizedBox(
-                  height: 10,
-                  child: isFirst
-                      ? null
-                      : Center(child: _Rail(colour: c.hairlineStrong)),
-                ),
-                node,
-                Expanded(
-                  child: isLast
-                      ? const SizedBox.shrink()
-                      : Center(child: _Rail(colour: c.hairlineStrong)),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppSpace.md),
-          Expanded(child: child),
-        ],
-      ),
-    );
-  }
-}
-
-class _Rail extends StatelessWidget {
-  const _Rail({required this.colour});
-
-  final Color colour;
-
-  @override
-  Widget build(BuildContext context) => Container(width: 2, color: colour);
-}
-
-class _StopNode extends StatelessWidget {
-  const _StopNode({required this.colour, required this.isEndpoint});
-
-  final Color colour;
-  final bool isEndpoint;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 12,
-    height: 12,
-    decoration: BoxDecoration(
-      color: isEndpoint ? colour : context.colors.surface,
-      shape: BoxShape.circle,
-      border: Border.all(color: colour, width: 2),
-    ),
-  );
-}
 
 // ---------------------------------------------------------------------------
 // Shared bits

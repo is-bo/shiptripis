@@ -58,8 +58,8 @@ const _sectionReads = <String, int>{
   '/api/matches': 1,
 };
 
-/// The page's own scroll view: the outermost vertical one. The card carousels
-/// scroll sideways and are not the page.
+/// The page's own scroll view: the outermost vertical one. A row
+/// that scrolls sideways is not the page.
 ScrollableState _page(WidgetTester tester) => tester
     .stateList<ScrollableState>(find.byType(Scrollable))
     .firstWhere((state) => state.position.axis == Axis.vertical);
@@ -91,7 +91,7 @@ void main() {
       device: DeviceProfile.android,
     );
 
-    final anchor = find.text('Matches for you');
+    final anchor = find.text('Some fit your parcel');
     expect(anchor, findsOneWidget);
     final anchorTop = tester.getTopLeft(anchor).dy;
 
