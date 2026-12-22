@@ -2331,12 +2331,6 @@ abstract class L {
   /// **'Noticeable detour'**
   String get discoveryDetourLarge;
 
-  /// No description provided for @discoveryRatingCount.
-  ///
-  /// In en, this message translates to:
-  /// **'{rating} ({count})'**
-  String discoveryRatingCount(String rating, int count);
-
   /// No description provided for @offerProposeTitle.
   ///
   /// In en, this message translates to:
@@ -3579,12 +3573,6 @@ abstract class L {
   /// **'Profile'**
   String get profileTitle;
 
-  /// No description provided for @profileAccount.
-  ///
-  /// In en, this message translates to:
-  /// **'Account'**
-  String get profileAccount;
-
   /// No description provided for @profilePhotoTitle.
   ///
   /// In en, this message translates to:
@@ -3759,23 +3747,11 @@ abstract class L {
   /// **'Discard this photo'**
   String get profilePhotoDiscard;
 
-  /// No description provided for @profileCompletedDeliveries.
-  ///
-  /// In en, this message translates to:
-  /// **'Completed deliveries'**
-  String get profileCompletedDeliveries;
-
   /// No description provided for @profileVerification.
   ///
   /// In en, this message translates to:
   /// **'Identity verification'**
   String get profileVerification;
-
-  /// No description provided for @profileRatings.
-  ///
-  /// In en, this message translates to:
-  /// **'Ratings'**
-  String get profileRatings;
 
   /// No description provided for @profileNotificationSettings.
   ///
@@ -3816,7 +3792,7 @@ abstract class L {
   /// No description provided for @profileEmailLanguageHelp.
   ///
   /// In en, this message translates to:
-  /// **'What we write to you in — payments, verification, deliveries, disputes and account security. Saved to your account.'**
+  /// **'What we write to you in: payments, verification, deliveries, disputes and account security. Saved to your account.'**
   String get profileEmailLanguageHelp;
 
   /// No description provided for @profileEmailLanguageSaved.
@@ -3824,12 +3800,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Email language updated'**
   String get profileEmailLanguageSaved;
-
-  /// No description provided for @profileSupport.
-  ///
-  /// In en, this message translates to:
-  /// **'Help and support'**
-  String get profileSupport;
 
   /// No description provided for @profileTerms.
   ///
@@ -3852,7 +3822,7 @@ abstract class L {
   /// No description provided for @profileAppearance.
   ///
   /// In en, this message translates to:
-  /// **'Appearance'**
+  /// **'Light or dark'**
   String get profileAppearance;
 
   /// No description provided for @profileAppearanceSystem.
@@ -7524,13 +7494,13 @@ abstract class L {
   /// No description provided for @alertsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Route alerts'**
+  /// **'Alerts'**
   String get alertsTitle;
 
   /// No description provided for @alertsIntro.
   ///
   /// In en, this message translates to:
-  /// **'We send at most one notification per alert every few hours.'**
+  /// **'At most one message per trip every few hours.'**
   String get alertsIntro;
 
   /// No description provided for @alertsEmptyTitle.
@@ -8319,12 +8289,6 @@ abstract class L {
   /// **'{name} hasn\'t added usual routes.'**
   String personNoUsualRoutes(String name);
 
-  /// No description provided for @personTrips.
-  ///
-  /// In en, this message translates to:
-  /// **'{name}\'s trips'**
-  String personTrips(String name);
-
   /// No description provided for @personRequests.
   ///
   /// In en, this message translates to:
@@ -8337,83 +8301,23 @@ abstract class L {
   /// **'{name} has no live trips or open parcels right now.'**
   String personNothingListed(String name);
 
-  /// No description provided for @publicProfileTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Public profile'**
-  String get publicProfileTitle;
-
-  /// No description provided for @publicProfileIntro.
-  ///
-  /// In en, this message translates to:
-  /// **'A public profile lets senders and travelers find you and follow your routes. It is off unless you turn it on, and you can turn it off at any time.'**
-  String get publicProfileIntro;
-
   /// No description provided for @publicShownTitle.
   ///
   /// In en, this message translates to:
   /// **'What others see'**
   String get publicShownTitle;
 
-  /// No description provided for @publicShownFirstName.
-  ///
-  /// In en, this message translates to:
-  /// **'Your first name'**
-  String get publicShownFirstName;
-
-  /// No description provided for @publicShownTrust.
-  ///
-  /// In en, this message translates to:
-  /// **'Whether your identity is verified, your rating and your completed deliveries'**
-  String get publicShownTrust;
-
-  /// No description provided for @publicShownMemberSince.
-  ///
-  /// In en, this message translates to:
-  /// **'The month and year you joined'**
-  String get publicShownMemberSince;
-
-  /// No description provided for @publicShownRoutes.
-  ///
-  /// In en, this message translates to:
-  /// **'The usual routes you choose'**
-  String get publicShownRoutes;
-
   /// No description provided for @publicNeverTitle.
   ///
   /// In en, this message translates to:
-  /// **'Never shown'**
+  /// **'Always private'**
   String get publicNeverTitle;
-
-  /// No description provided for @publicNeverContact.
-  ///
-  /// In en, this message translates to:
-  /// **'Your last name, email or phone number'**
-  String get publicNeverContact;
-
-  /// No description provided for @publicNeverPlaces.
-  ///
-  /// In en, this message translates to:
-  /// **'An exact address or position'**
-  String get publicNeverPlaces;
 
   /// No description provided for @publicShowSwitch.
   ///
   /// In en, this message translates to:
-  /// **'Show my public profile'**
+  /// **'Show my profile'**
   String get publicShowSwitch;
-
-  /// No description provided for @publicSwitchOn.
-  ///
-  /// In en, this message translates to:
-  /// **'Others can find you.'**
-  String get publicSwitchOn;
-
-  /// No description provided for @publicSwitchOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Others can\'t find you.'**
-  String get publicSwitchOff;
 
   /// No description provided for @publicProfileOn.
   ///
@@ -8430,37 +8334,31 @@ abstract class L {
   /// No description provided for @publicRoutesTitle.
   ///
   /// In en, this message translates to:
-  /// **'Usual routes'**
+  /// **'Trips you often make'**
   String get publicRoutesTitle;
-
-  /// No description provided for @publicRoutesHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Up to three routes you often travel or send on.'**
-  String get publicRoutesHint;
 
   /// No description provided for @publicRoutesLimit.
   ///
   /// In en, this message translates to:
-  /// **'You\'ve added the maximum of three routes.'**
+  /// **'Three trips is the most you can show.'**
   String get publicRoutesLimit;
 
   /// No description provided for @publicRouteAdd.
   ///
   /// In en, this message translates to:
-  /// **'Add a usual route'**
+  /// **'Add a trip'**
   String get publicRouteAdd;
 
   /// No description provided for @publicRouteFrom.
   ///
   /// In en, this message translates to:
-  /// **'Usual route: from'**
+  /// **'Trip you often make: from'**
   String get publicRouteFrom;
 
   /// No description provided for @publicRouteTo.
   ///
   /// In en, this message translates to:
-  /// **'Usual route: to'**
+  /// **'Trip you often make: to'**
   String get publicRouteTo;
 
   /// No description provided for @publicRouteRemove.
@@ -8474,12 +8372,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'That route is already on your profile.'**
   String get publicRouteDuplicate;
-
-  /// No description provided for @publicPreviewTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Your public card'**
-  String get publicPreviewTitle;
 
   /// No description provided for @publicPreviewVisible.
   ///
@@ -11090,12 +10982,6 @@ abstract class L {
   /// **'Verify email'**
   String get profileVerifyEmail;
 
-  /// No description provided for @profileRating.
-  ///
-  /// In en, this message translates to:
-  /// **'Rating'**
-  String get profileRating;
-
   /// No description provided for @accountGateEmail.
   ///
   /// In en, this message translates to:
@@ -11263,12 +11149,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Create an account to send a parcel or to carry one. It takes two minutes.'**
   String get guestProfileBody;
-
-  /// No description provided for @guestSettings.
-  ///
-  /// In en, this message translates to:
-  /// **'Settings'**
-  String get guestSettings;
 
   /// No description provided for @socialContinueWithApple.
   ///
@@ -13664,36 +13544,6 @@ abstract class L {
   /// **'Ticket updated'**
   String get notificationTicketUpdated;
 
-  /// No description provided for @profileTrustIdentity.
-  ///
-  /// In en, this message translates to:
-  /// **'Trust and identity'**
-  String get profileTrustIdentity;
-
-  /// No description provided for @profileMoney.
-  ///
-  /// In en, this message translates to:
-  /// **'Money'**
-  String get profileMoney;
-
-  /// No description provided for @profilePreferences.
-  ///
-  /// In en, this message translates to:
-  /// **'Preferences'**
-  String get profilePreferences;
-
-  /// No description provided for @profileHelpAccount.
-  ///
-  /// In en, this message translates to:
-  /// **'Help and account'**
-  String get profileHelpAccount;
-
-  /// No description provided for @profileViewPublicProfile.
-  ///
-  /// In en, this message translates to:
-  /// **'View my public profile'**
-  String get profileViewPublicProfile;
-
   /// No description provided for @profileNoReviewsYet.
   ///
   /// In en, this message translates to:
@@ -13703,19 +13553,19 @@ abstract class L {
   /// No description provided for @profileRatingsAndReviews.
   ///
   /// In en, this message translates to:
-  /// **'My ratings and reviews'**
+  /// **'My reviews'**
   String get profileRatingsAndReviews;
 
   /// No description provided for @profileEarnings.
   ///
   /// In en, this message translates to:
-  /// **'Earnings and payouts'**
+  /// **'My earnings'**
   String get profileEarnings;
 
   /// No description provided for @profilePublicAndRoutes.
   ///
   /// In en, this message translates to:
-  /// **'Public profile and usual routes'**
+  /// **'What others see'**
   String get profilePublicAndRoutes;
 
   /// No description provided for @identityNotVerified.
@@ -14683,6 +14533,60 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Today, {time}'**
   String notificationToday(String time);
+
+  /// No description provided for @personAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask {name}'**
+  String personAsk(Object name);
+
+  /// No description provided for @personSeeAllReviews.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{See the review} other{See all {count} reviews}}'**
+  String personSeeAllReviews(num count);
+
+  /// No description provided for @publicTitleOn.
+  ///
+  /// In en, this message translates to:
+  /// **'People can find you'**
+  String get publicTitleOn;
+
+  /// No description provided for @publicTitleOff.
+  ///
+  /// In en, this message translates to:
+  /// **'People can’t find you'**
+  String get publicTitleOff;
+
+  /// No description provided for @publicShownBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Others see your first name, photo, reviews and deliveries, whether your identity is verified, the month you joined and these trips.'**
+  String get publicShownBody;
+
+  /// No description provided for @publicNeverBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your last name, contact details and exact place.'**
+  String get publicNeverBody;
+
+  /// No description provided for @publicPreviewAction.
+  ///
+  /// In en, this message translates to:
+  /// **'See what others see'**
+  String get publicPreviewAction;
+
+  /// No description provided for @alertsWatchingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{We’re watching 1 trip} other{We’re watching {count} trips}}'**
+  String alertsWatchingTitle(num count);
+
+  /// No description provided for @alertWatchAnother.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch another trip'**
+  String get alertWatchAnother;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

@@ -436,34 +436,40 @@ class RouteSummary extends StatelessWidget {
     return Semantics(
       label: semanticLabel,
       excludeSemantics: true,
-      child: Row(
+      // Two long names, or large text, take a line each instead of being cut
+      // in half beside each other.
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          if (mode != null) ...[
-            Icon(mode!.icon, size: AppIconSize.small, color: c.textTertiary),
-            const SizedBox(width: AppSpace.sm),
-          ],
-          Flexible(
-            child: PlaceName(
-              label: from,
-              countryCode: fromCountry,
-              style: effective,
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (mode != null) ...[
+                Icon(
+                  mode!.icon,
+                  size: AppIconSize.small,
+                  color: c.textTertiary,
+                ),
+                const SizedBox(width: AppSpace.sm),
+              ],
+              Flexible(
+                child: PlaceName(
+                  label: from,
+                  countryCode: fromCountry,
+                  style: effective,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+                child: Icon(
+                  Icons.arrow_forward_rounded,
+                  size: AppIconSize.small,
+                  color: c.textTertiary,
+                ),
+              ),
+            ],
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
-            child: Icon(
-              Icons.arrow_forward_rounded,
-              size: AppIconSize.small,
-              color: c.textTertiary,
-            ),
-          ),
-          Flexible(
-            child: PlaceName(
-              label: to,
-              countryCode: toCountry,
-              style: effective,
-            ),
-          ),
+          PlaceName(label: to, countryCode: toCountry, style: effective),
         ],
       ),
     );

@@ -1295,11 +1295,6 @@ class LFr extends L {
   String get discoveryDetourLarge => 'Détour notable';
 
   @override
-  String discoveryRatingCount(String rating, int count) {
-    return '$rating ($count)';
-  }
-
-  @override
   String get offerProposeTitle => 'Demande de transport';
 
   @override
@@ -2032,9 +2027,6 @@ class LFr extends L {
   String get profileTitle => 'Profil';
 
   @override
-  String get profileAccount => 'Compte';
-
-  @override
   String get profilePhotoTitle => 'Photo de profil';
 
   @override
@@ -2140,13 +2132,7 @@ class LFr extends L {
   String get profilePhotoDiscard => 'Ignorer cette photo';
 
   @override
-  String get profileCompletedDeliveries => 'Livraisons terminées';
-
-  @override
   String get profileVerification => 'Vérification d’identité';
-
-  @override
-  String get profileRatings => 'Évaluations';
 
   @override
   String get profileNotificationSettings => 'Notifications';
@@ -2169,13 +2155,10 @@ class LFr extends L {
 
   @override
   String get profileEmailLanguageHelp =>
-      'La langue dans laquelle nous vous écrivons — paiements, vérification, livraisons, litiges et sécurité du compte. Enregistrée sur votre compte.';
+      'La langue dans laquelle nous vous écrivons : paiements, vérification, livraisons, litiges et sécurité du compte. Enregistrée sur votre compte.';
 
   @override
   String get profileEmailLanguageSaved => 'Langue des e-mails mise à jour';
-
-  @override
-  String get profileSupport => 'Aide et support';
 
   @override
   String get profileTerms => 'Conditions d’utilisation';
@@ -2188,7 +2171,7 @@ class LFr extends L {
       'Nous n’avons pas pu ouvrir cette page. Vérifiez qu’un navigateur est installé.';
 
   @override
-  String get profileAppearance => 'Apparence';
+  String get profileAppearance => 'Clair ou sombre';
 
   @override
   String get profileAppearanceSystem => 'Suivre l’appareil';
@@ -4367,11 +4350,11 @@ class LFr extends L {
       'Finalisez le paiement sur la page sécurisée de notre prestataire de paiement. Elle vous indiquera le résultat, et la personne qui vous l’a demandé le verra dans Wassla.';
 
   @override
-  String get alertsTitle => 'Alertes d\'itinéraire';
+  String get alertsTitle => 'Alertes';
 
   @override
   String get alertsIntro =>
-      'Nous envoyons au plus une notification par alerte toutes les quelques heures.';
+      'Un message par trajet toutes les quelques heures au plus.';
 
   @override
   String get alertsEmptyTitle => 'Aucune alerte pour l\'instant';
@@ -4835,11 +4818,6 @@ class LFr extends L {
   }
 
   @override
-  String personTrips(String name) {
-    return 'Trajets de $name';
-  }
-
-  @override
   String personRequests(String name) {
     return 'Colis de $name';
   }
@@ -4850,48 +4828,13 @@ class LFr extends L {
   }
 
   @override
-  String get publicProfileTitle => 'Profil public';
-
-  @override
-  String get publicProfileIntro =>
-      'Un profil public permet aux expéditeurs et aux voyageurs de vous trouver et de suivre vos itinéraires. Il est désactivé tant que vous ne l\'activez pas, et vous pouvez le désactiver à tout moment.';
-
-  @override
   String get publicShownTitle => 'Ce que les autres voient';
 
   @override
-  String get publicShownFirstName => 'Votre prénom';
+  String get publicNeverTitle => 'Toujours privé';
 
   @override
-  String get publicShownTrust =>
-      'Si votre identité est vérifiée, votre note et vos livraisons terminées';
-
-  @override
-  String get publicShownMemberSince =>
-      'Le mois et l\'année de votre inscription';
-
-  @override
-  String get publicShownRoutes =>
-      'Les itinéraires habituels que vous choisissez';
-
-  @override
-  String get publicNeverTitle => 'Jamais affiché';
-
-  @override
-  String get publicNeverContact =>
-      'Votre nom de famille, e-mail ou numéro de téléphone';
-
-  @override
-  String get publicNeverPlaces => 'Une adresse ou une position exacte';
-
-  @override
-  String get publicShowSwitch => 'Afficher mon profil public';
-
-  @override
-  String get publicSwitchOn => 'Les autres peuvent vous trouver.';
-
-  @override
-  String get publicSwitchOff => 'Les autres ne peuvent pas vous trouver.';
+  String get publicShowSwitch => 'Profil visible';
 
   @override
   String get publicProfileOn => 'Votre profil public est activé';
@@ -4901,24 +4844,19 @@ class LFr extends L {
       'Votre profil n\'est actuellement pas visible par les autres.';
 
   @override
-  String get publicRoutesTitle => 'Itinéraires habituels';
+  String get publicRoutesTitle => 'Vos trajets habituels';
 
   @override
-  String get publicRoutesHint =>
-      'Jusqu\'à trois itinéraires que vous empruntez ou utilisez souvent.';
+  String get publicRoutesLimit => 'Vous pouvez montrer trois trajets au plus.';
 
   @override
-  String get publicRoutesLimit =>
-      'Vous avez ajouté le maximum de trois itinéraires.';
+  String get publicRouteAdd => 'Ajouter un trajet';
 
   @override
-  String get publicRouteAdd => 'Ajouter un itinéraire habituel';
+  String get publicRouteFrom => 'Trajet habituel : départ';
 
   @override
-  String get publicRouteFrom => 'Itinéraire habituel : de';
-
-  @override
-  String get publicRouteTo => 'Itinéraire habituel : vers';
+  String get publicRouteTo => 'Trajet habituel : arrivée';
 
   @override
   String publicRouteRemove(String route) {
@@ -4928,9 +4866,6 @@ class LFr extends L {
   @override
   String get publicRouteDuplicate =>
       'Cet itinéraire figure déjà sur votre profil.';
-
-  @override
-  String get publicPreviewTitle => 'Votre carte publique';
 
   @override
   String get publicPreviewVisible =>
@@ -6551,9 +6486,6 @@ class LFr extends L {
   String get profileVerifyEmail => 'Vérifier l’e-mail';
 
   @override
-  String get profileRating => 'Note';
-
-  @override
   String get accountGateEmail => 'Continuer avec l’e-mail';
 
   @override
@@ -6655,9 +6587,6 @@ class LFr extends L {
   @override
   String get guestProfileBody =>
       'Créez un compte pour envoyer un colis ou en transporter un. Cela prend deux minutes.';
-
-  @override
-  String get guestSettings => 'Réglages';
 
   @override
   String get socialContinueWithApple => 'Continuer avec Apple';
@@ -8141,31 +8070,16 @@ class LFr extends L {
   String get notificationTicketUpdated => 'Billet mis à jour';
 
   @override
-  String get profileTrustIdentity => 'Confiance et identité';
-
-  @override
-  String get profileMoney => 'Argent';
-
-  @override
-  String get profilePreferences => 'Préférences';
-
-  @override
-  String get profileHelpAccount => 'Aide et compte';
-
-  @override
-  String get profileViewPublicProfile => 'Voir mon profil public';
-
-  @override
   String get profileNoReviewsYet => 'Aucun avis pour le moment';
 
   @override
-  String get profileRatingsAndReviews => 'Mes notes et avis';
+  String get profileRatingsAndReviews => 'Mes avis';
 
   @override
-  String get profileEarnings => 'Gains et versements';
+  String get profileEarnings => 'Mes gains';
 
   @override
-  String get profilePublicAndRoutes => 'Profil public et itinéraires habituels';
+  String get profilePublicAndRoutes => 'Mon profil public';
 
   @override
   String get identityNotVerified => 'Identité non vérifiée';
@@ -8769,4 +8683,51 @@ class LFr extends L {
   String notificationToday(String time) {
     return 'Aujourd’hui, $time';
   }
+
+  @override
+  String personAsk(Object name) {
+    return 'Demander à $name';
+  }
+
+  @override
+  String personSeeAllReviews(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Voir les $count avis',
+      one: 'Voir l’avis',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get publicTitleOn => 'On peut vous trouver';
+
+  @override
+  String get publicTitleOff => 'On ne peut pas vous trouver';
+
+  @override
+  String get publicShownBody =>
+      'Les autres voient votre prénom, votre photo, vos avis et livraisons, si votre identité est vérifiée, votre mois d’inscription et ces trajets.';
+
+  @override
+  String get publicNeverBody =>
+      'Votre nom de famille, vos coordonnées et votre adresse exacte.';
+
+  @override
+  String get publicPreviewAction => 'Voir ce que voient les autres';
+
+  @override
+  String alertsWatchingTitle(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'On surveille $count trajets',
+      one: 'On surveille 1 trajet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get alertWatchAnother => 'Surveiller un autre trajet';
 }

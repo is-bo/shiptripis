@@ -93,13 +93,19 @@ void main() {
       expect(find.text('Samira'), findsWidgets);
       expect(find.text('Identity verified'), findsOneWidget);
       expect(find.text('Usual routes'), findsOneWidget);
-      expect(find.text("Samira's trips"), findsOneWidget);
+      expect(find.text('Leaves Dec 2'), findsOneWidget);
+      expect(find.text('8 kg left'), findsOneWidget);
       expect(find.text("Samira's parcels"), findsNothing);
       expect(
         find.textContaining('Message'),
         findsNothing,
         reason: 'chat begins inside a match, never from a profile',
       );
+
+      // Asking them starts from their trip, where the parcel is chosen.
+      await tester.tap(find.text('Ask Samira'));
+      await tester.pumpAndSettle();
+      expect(find.text('Trip details'), findsOneWidget);
     });
 
     testWidgets('a sender follows a route with an alert on trips', (
@@ -343,11 +349,16 @@ void main() {
         device: _tall,
       );
 
-      expect(find.text('What others see'), findsOneWidget);
-      expect(find.text('Your first name'), findsOneWidget);
-      expect(find.text('Never shown'), findsOneWidget);
-      expect(find.text('Others can\'t find you.'), findsOneWidget);
+      expect(find.text('People can’t find you'), findsOneWidget);
+      expect(
+        find.textContaining('Others see your first name, photo, reviews'),
+        findsOneWidget,
+      );
+      expect(find.text('Always private'), findsOneWidget);
       expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+
+      await tester.tap(find.text('See what others see'));
+      await tester.pumpAndSettle();
       expect(
         find.text('This is what others would see if you turn it on.'),
         findsOneWidget,
@@ -380,7 +391,9 @@ void main() {
         'is_discoverable': true,
       });
       expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
-      expect(find.text('Others can find you.'), findsOneWidget);
+      expect(find.text('People can find you'), findsOneWidget);
+      await tester.tap(find.text('See what others see'));
+      await tester.pumpAndSettle();
       expect(find.text('This is what others see right now.'), findsOneWidget);
     });
 
@@ -452,7 +465,7 @@ void main() {
         ],
       );
 
-      await tester.tap(find.text('Add a usual route'));
+      await tester.tap(find.text('Add a trip'));
       await tester.pumpAndSettle();
 
       expect(backend.lastTo('PUT', '/api/discovery/profile/me')!.body, {
@@ -475,7 +488,7 @@ void main() {
         ],
       );
 
-      await tester.tap(find.text('Add a usual route'));
+      await tester.tap(find.text('Add a trip'));
       await tester.pumpAndSettle();
 
       expect(backend.to('PUT', '/api/discovery/profile/me'), isEmpty);
@@ -506,7 +519,7 @@ void main() {
         device: _tall,
       );
 
-      await tester.tap(find.byIcon(Icons.delete_outline_rounded).first);
+      await tester.tap(find.byIcon(Icons.close_rounded).first);
       await tester.pumpAndSettle();
 
       final sent = backend.lastTo('PUT', '/api/discovery/profile/me')!;
@@ -538,9 +551,9 @@ void main() {
         device: _tall,
       );
 
-      expect(find.text('Add a usual route'), findsNothing);
+      expect(find.text('Add a trip'), findsNothing);
       expect(
-        find.text("You've added the maximum of three routes."),
+        find.text('Three trips is the most you can show.'),
         findsOneWidget,
       );
     });
@@ -591,9 +604,7 @@ void main() {
       expect(find.text('New parcels'), findsOneWidget);
       expect(find.text('Following Samira'), findsOneWidget);
       expect(
-        find.text(
-          'We send at most one notification per alert every few hours.',
-        ),
+        find.text('At most one message per trip every few hours.'),
         findsOneWidget,
       );
     });
