@@ -1,18 +1,13 @@
-import logging
-
 from rest_framework import serializers
 
 from apps.accounts.photos import public_photo
-from apps.core.storage import store_for_bucket
-from apps.core.stored_photos import PHOTO_STORE
+from apps.core.stored_photos import is_expired, member_view
 from apps.discovery.profiles import is_visible, profiles_enabled_in
 from apps.locations.city_names import request_city
 from apps.matching.find_travelers import first_name
 from apps.parcels.projection import parcel_category, parcel_title
 
-from .models import CHAT_PHOTO_URL_TTL_SECONDS, ChatMessage, ChatMessageReport
-
-logger = logging.getLogger(__name__)
+from .models import ChatMessage, ChatMessageReport
 
 
 class ChatMessageSerializer(serializers.ModelSerializer):
@@ -50,19 +45,10 @@ class ChatMessageSerializer(serializers.ModelSerializer):
         return obj.removed_at is not None
 
     def get_photo(self, obj) -> dict | None:
-        if obj.removed_at is not None or not obj.photo_key:
-            return None
-        try:
-            url = store_for_bucket(obj.photo_bucket, default=PHOTO_STORE).presigned_get(
-                obj.photo_key, expires_in=CHAT_PHOTO_URL_TTL_SECONDS
-            )
-        except Exception:  # noqa: BLE001 - logged; never break thread reads
-            logger.exception("chat photo presign failed", extra={"message_id": obj.pk})
-            return None
-        return {"url": url, "width": obj.photo_width, "height": obj.photo_height}
+        return None if obj.removed_at is not None else member_view(obj)
 
     def get_photo_expired(self, obj) -> bool:
-        return bool(not obj.photo_key and obj.photo_width is not None)
+        return is_expired(obj)
 
 
 class ChatReportSerializer(serializers.Serializer):
@@ -132,7 +118,7 @@ class ChatThreadSerializer(serializers.Serializer):
     can_send = serializers.SerializerMethodField()
     last_message = serializers.SerializerMethodField()
     last_message_removed = serializers.SerializerMethodField()
-    has_photo = serializers.SerializerMethodField()
+    last_message_has_photo = serializers.SerializerMethodField()
     counterparty_deleted = serializers.SerializerMethodField()
     blocked_by_me = serializers.BooleanField(source="blocked_by_viewer", read_only=True)
     last_message_at = serializers.DateTimeField(source="last_at", read_only=True)
@@ -209,5 +195,5 @@ class ChatThreadSerializer(serializers.Serializer):
     def get_last_message_removed(self, obj) -> bool:
         return bool(obj.last_removed)
 
-    def get_has_photo(self, obj) -> bool:
+    def get_last_message_has_photo(self, obj) -> bool:
         return bool(not obj.last_removed and obj.last_photo_key)

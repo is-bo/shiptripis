@@ -11,8 +11,6 @@ person page's own action.
 
 from __future__ import annotations
 
-from botocore.exceptions import BotoCoreError, ClientError
-from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count, IntegerField, Max, OuterRef, Subquery, Value
@@ -31,8 +29,7 @@ from apps.chat.moderation import (
     available_decisions,
     decide,
 )
-from apps.core.storage import StorageNotConfigured, store_for_bucket
-from apps.core.stored_photos import PHOTO_STORE
+from apps.core.stored_photos import PhotoStorageUnavailable, staff_url
 from apps.parcels import tracking
 
 from . import tracking_search
@@ -371,15 +368,10 @@ def chat_report_photo(request, pk: int, message_id: int):
     )
     if target is None or not target.photo_key:
         raise Http404
-    ttl = min(
-        300, max(1, int(getattr(settings, "DISPUTE_EVIDENCE_URL_TTL_SECONDS", 300) or 300))
-    )
     try:
-        url = store_for_bucket(target.photo_bucket, default=PHOTO_STORE).presigned_get(
-            target.photo_key, expires_in=ttl, content_disposition="inline"
-        )
-    except (StorageNotConfigured, BotoCoreError, ClientError):
-        return HttpResponse("Photo storage is temporarily unavailable.", status=503)
+        url = staff_url(target)
+    except PhotoStorageUnavailable as exc:
+        return HttpResponse(str(exc), status=503)
     record_admin_action(
         actor=request.user,
         action="chat.photo_viewed",

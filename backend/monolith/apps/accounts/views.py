@@ -16,6 +16,7 @@ from rest_framework_simplejwt.settings import api_settings as jwt_settings
 from rest_framework_simplejwt.state import token_backend
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from apps.core import stored_photos
 from apps.core.throttles import (
     LoginAccountThrottle,
     ResetAccountThrottle,
@@ -538,7 +539,7 @@ class MePhotoView(APIView):
 
     The rule is `apps.accounts.photos`. PUT answers the member's own photo
     block (`GET /api/me` `photo`), takes the media-upload throttle and reads
-    the body in memory only (`photos.PhotoUploadHandler`); DELETE answers 204,
+    the body in memory only (`stored_photos.PhotoUploadHandler`); DELETE answers 204,
     also when there was nothing to remove, and is never throttled: a member can
     always take their photo down.
     """
@@ -555,14 +556,14 @@ class MePhotoView(APIView):
         return super().get_throttles()
 
     def put(self, request: Request) -> Response:
-        request.upload_handlers = [photos.PhotoUploadHandler(request)]
+        request.upload_handlers = [stored_photos.PhotoUploadHandler(request)]
         try:
             photo = photos.replace_photo(
                 request.user,
                 request.FILES.get("photo"),
                 version=request.query_params.get("version") or None,
             )
-        except photos.PhotoRefused as exc:
+        except stored_photos.PhotoRefused as exc:
             return Response(exc.payload, status=exc.status)
         return Response(photos.own_view(photo))
 
@@ -571,7 +572,7 @@ class MePhotoView(APIView):
             photos.remove_own_photo(
                 request.user, version=request.query_params.get("version") or None
             )
-        except photos.PhotoRefused as exc:
+        except stored_photos.PhotoRefused as exc:
             return Response(exc.payload, status=exc.status)
         return Response(status=status.HTTP_204_NO_CONTENT)
 

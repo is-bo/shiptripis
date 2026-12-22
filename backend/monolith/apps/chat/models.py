@@ -3,7 +3,6 @@ from django.db import models
 from django.db.models import Q
 
 CHAT_PHOTO_PREFIX = "chat-photos"
-CHAT_PHOTO_URL_TTL_SECONDS = 600
 
 
 class ChatMessage(models.Model):

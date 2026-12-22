@@ -32,6 +32,7 @@ from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 from apps.accounts import deletion, photos
 from apps.accounts.models import ProfilePhoto
 from apps.admin_panel.models import AdminAuditLog
+from apps.core import stored_photos
 from apps.core.storage import ObjectStore
 from apps.core.tests.test_p3a_image_reencode import app_markers, jpeg_with_gps
 from apps.finance.jobs import run_due_jobs
@@ -86,7 +87,7 @@ class StoreRecorder:
 
 
 def cleanup_job(key: str, purpose: str = "release") -> ScheduledJob:
-    return ScheduledJob.objects.get(key=f"{photos.OBJECT_JOB_PREFIX}:{purpose}:{key}")
+    return ScheduledJob.objects.get(key=f"{stored_photos.OBJECT_JOB_PREFIX}:{purpose}:{key}")
 
 
 def member(email: str, **fields):
@@ -174,8 +175,8 @@ class UploadTests(StoreMixin, TestCase):
             ("not an image at all", b"%PDF-1.7 hello", "image/jpeg", 415,
              photos.PHOTO_TYPE_UNSUPPORTED),
             ("a decompression bomb", bomb, "image/png", 415, photos.PHOTO_TYPE_UNSUPPORTED),
-            ("over 10 MiB", b"\xff\xd8\xff" + b"\0" * photos.MAX_UPLOAD_BYTES, "image/jpeg",
-             413, photos.PHOTO_TOO_LARGE),
+            ("over 10 MiB", b"\xff\xd8\xff" + b"\0" * stored_photos.MAX_UPLOAD_BYTES, "image/jpeg",
+             413, stored_photos.PHOTO_TOO_LARGE),
         )
         for label, body, content_type, http, code in cases:
             with self.subTest(label):
@@ -217,9 +218,9 @@ class UploadTests(StoreMixin, TestCase):
         # FILE_UPLOAD_MAX_MEMORY_SIZE, where Django's own handlers spill the
         # original, metadata and all, to a temporary file.
         near_limit = jpeg_with_gps()
-        near_limit += b"\0" * (photos.MAX_UPLOAD_BYTES - 100 - len(near_limit))
-        over_by_reading = b"\xff\xd8\xff" + b"\0" * photos.MAX_UPLOAD_BYTES
-        over_by_length = b"\xff\xd8\xff" + b"\0" * (photos.MAX_UPLOAD_BYTES + 200_000)
+        near_limit += b"\0" * (stored_photos.MAX_UPLOAD_BYTES - 100 - len(near_limit))
+        over_by_reading = b"\xff\xd8\xff" + b"\0" * stored_photos.MAX_UPLOAD_BYTES
+        over_by_length = b"\xff\xd8\xff" + b"\0" * (stored_photos.MAX_UPLOAD_BYTES + 200_000)
         with mock.patch(
             "django.core.files.uploadhandler.TemporaryUploadedFile",
             side_effect=AssertionError("spilled to disk"),
@@ -229,9 +230,9 @@ class UploadTests(StoreMixin, TestCase):
                 response = self.put(body)
                 assert response.status_code == 413, response.data
                 assert response.data == {
-                    "code": photos.PHOTO_TOO_LARGE,
+                    "code": stored_photos.PHOTO_TOO_LARGE,
                     "detail": "File exceeds 10 MiB.",
-                    "max_bytes": photos.MAX_UPLOAD_BYTES,
+                    "max_bytes": stored_photos.MAX_UPLOAD_BYTES,
                 }
 
     def test_a_banned_member_cannot_upload_but_can_remove(self):
@@ -338,7 +339,7 @@ class ReplaceAndRemoveTests(StoreMixin, TestCase):
     def test_a_refused_row_write_deletes_the_object_it_stored(self):
         self.user.is_active = False
         self.user.save(update_fields=["is_active"])
-        with self.assertRaises(photos.PhotoRefused) as refused:
+        with self.assertRaises(stored_photos.PhotoRefused) as refused:
             photos.replace_photo(self.user, upload(png(), "image/png"))
         assert refused.exception.code == photos.ACCOUNT_INACTIVE
         assert not ProfilePhoto.objects.exists()
@@ -390,7 +391,7 @@ class StaffRemovalRaceTests(StoreMixin, TestCase):
     def test_a_replacement_that_lands_first_is_never_removed(self):
         seen = self.replace()
         fresh = self.replace(seen.version)
-        with self.assertRaises(photos.PhotoRefused) as refused:
+        with self.assertRaises(stored_photos.PhotoRefused) as refused:
             self.remove(seen.version)
         assert refused.exception.code == photos.PHOTO_CHANGED
         current = ProfilePhoto.objects.get(user=self.user)
@@ -407,7 +408,7 @@ class StaffRemovalRaceTests(StoreMixin, TestCase):
         published = photos.public_photo(User.objects.get(pk=self.user.pk))
         assert published["version"] == fresh.version
         # The removal named the old version: it can never apply to the new one.
-        with self.assertRaises(photos.PhotoRefused) as refused:
+        with self.assertRaises(stored_photos.PhotoRefused) as refused:
             self.remove(seen.version)
         assert refused.exception.code == photos.PHOTO_CHANGED
 
@@ -418,7 +419,7 @@ class StaffRemovalRaceTests(StoreMixin, TestCase):
         # the Remove dialog for the photo before the staff removal.
         replacement = self.replace(notice.version)
         assert replacement.version not in (shown.version, notice.version)
-        with self.assertRaises(photos.PhotoRefused) as refused:
+        with self.assertRaises(stored_photos.PhotoRefused) as refused:
             photos.remove_own_photo(self.user, version=shown.version)
         assert refused.exception.code == photos.PHOTO_CHANGED
         assert refused.exception.status == 409
@@ -434,7 +435,7 @@ class StaffRemovalRaceTests(StoreMixin, TestCase):
         photo = self.replace()
         notice = self.remove(photo.version)
         # The member's Remove dialog was opened before the staff removal.
-        with self.assertRaises(photos.PhotoRefused) as refused:
+        with self.assertRaises(stored_photos.PhotoRefused) as refused:
             photos.remove_own_photo(self.user, version=photo.version)
         assert refused.exception.code == photos.PHOTO_CHANGED
         assert refused.exception.status == 409
@@ -447,7 +448,7 @@ class StaffRemovalRaceTests(StoreMixin, TestCase):
         notice = self.remove(shown.version)
         # The first device still holds the version from before the staff
         # removal: its Dismiss changes nothing and the notice stays.
-        with self.assertRaises(photos.PhotoRefused) as refused:
+        with self.assertRaises(stored_photos.PhotoRefused) as refused:
             photos.remove_own_photo(self.user, version=shown.version)
         assert refused.exception.code == photos.PHOTO_CHANGED
         assert refused.exception.status == 409
@@ -464,7 +465,7 @@ class StaffRemovalRaceTests(StoreMixin, TestCase):
         # A second device replaces the photo; its version is the notice's.
         replacement = self.replace(first_notice.version)
         second_notice = self.remove(replacement.version)
-        with self.assertRaises(photos.PhotoRefused) as refused:
+        with self.assertRaises(stored_photos.PhotoRefused) as refused:
             photos.remove_own_photo(self.user, version=first_notice.version)
         assert refused.exception.code == photos.PHOTO_CHANGED
         kept = ProfilePhoto.objects.get(user=self.user)
@@ -474,7 +475,7 @@ class StaffRemovalRaceTests(StoreMixin, TestCase):
     def test_a_replacement_naming_a_version_staff_removed_is_refused_and_its_object_released(self):
         photo = self.replace()
         notice = self.remove(photo.version)
-        with self.assertRaises(photos.PhotoRefused) as refused:
+        with self.assertRaises(stored_photos.PhotoRefused) as refused:
             self.replace(photo.version)
         assert refused.exception.code == photos.PHOTO_CHANGED
         assert refused.exception.status == 409
@@ -492,7 +493,7 @@ class StaffRemovalRaceTests(StoreMixin, TestCase):
     def test_a_replacement_against_a_replacement_from_a_second_device_is_refused(self):
         first = self.replace()
         second = self.replace(first.version)
-        with self.assertRaises(photos.PhotoRefused) as refused:
+        with self.assertRaises(stored_photos.PhotoRefused) as refused:
             self.replace(first.version)
         assert refused.exception.code == photos.PHOTO_CHANGED
         kept = ProfilePhoto.objects.get(user=self.user)
@@ -502,11 +503,11 @@ class StaffRemovalRaceTests(StoreMixin, TestCase):
 
     def test_removal_needs_a_reason_and_an_active_photo(self):
         photo = self.replace()
-        with self.assertRaises(photos.PhotoRefused) as refused:
+        with self.assertRaises(stored_photos.PhotoRefused) as refused:
             self.remove(photo.version, reason="   ")
         assert refused.exception.code == photos.REASON_REQUIRED
         photos.remove_own_photo(self.user, version=photo.version)
-        with self.assertRaises(photos.PhotoRefused) as refused:
+        with self.assertRaises(stored_photos.PhotoRefused) as refused:
             self.remove(photo.version)
         assert refused.exception.code == photos.PHOTO_NOT_ACTIVE
 
@@ -541,7 +542,7 @@ class ConcurrentRemovalTests(StoreMixin, TransactionTestCase):
                     user=user, actor=staff, version=seen.version, reason="Offensive."
                 )
                 outcome["removed"] = True
-            except photos.PhotoRefused as exc:
+            except stored_photos.PhotoRefused as exc:
                 outcome["refused"] = exc.code
             finally:
                 connection.close()
@@ -592,7 +593,7 @@ class LockedWhateverTheStateTests(StoreMixin, TransactionTestCase):
                         user=user, actor=staff, version=seen.version, reason="Second."
                     )
                     outcome["second"] = "removed"
-                except photos.PhotoRefused as exc:
+                except stored_photos.PhotoRefused as exc:
                     outcome["second"] = exc.code
                 finally:
                     connection.close()
@@ -640,20 +641,20 @@ class CleanupJobTests(StoreMixin, TestCase):
         photo = self.replace()
         [(status, key, delay)] = seen
         assert status == ScheduledJob.Status.PENDING and key == photo.object_key
-        assert delay > photos.UPLOAD_CHECK_DELAY - timedelta(minutes=1)
+        assert delay > stored_photos.UPLOAD_CHECK_DELAY - timedelta(minutes=1)
         # When it runs, the photo is named by its row, so it stays.
-        report = run_due_jobs(at=timezone.now() + photos.UPLOAD_CHECK_DELAY * 2)
+        report = run_due_jobs(at=timezone.now() + stored_photos.UPLOAD_CHECK_DELAY * 2)
         assert report.failed == 0
         assert cleanup_job(photo.object_key, "upload").last_result == "referenced"
         assert photo.object_key in self.store.objects
 
     def test_a_failed_put_leaves_the_job_to_delete_what_may_have_landed(self):
         self.store.fail_put = True
-        with self.assertRaises(photos.PhotoRefused):
+        with self.assertRaises(stored_photos.PhotoRefused):
             photos.replace_photo(self.user, upload(png(), "image/png"))
         job = ScheduledJob.objects.get(kind=ScheduledJob.Kind.PROFILE_PHOTO_OBJECT_DELETE)
-        assert job.key.startswith(f"{photos.OBJECT_JOB_PREFIX}:upload:")
-        run_due_jobs(at=timezone.now() + photos.UPLOAD_CHECK_DELAY * 2)
+        assert job.key.startswith(f"{stored_photos.OBJECT_JOB_PREFIX}:upload:")
+        run_due_jobs(at=timezone.now() + stored_photos.UPLOAD_CHECK_DELAY * 2)
         job.refresh_from_db()
         assert job.status == ScheduledJob.Status.SUCCEEDED and job.last_result == "deleted"
 
@@ -668,7 +669,7 @@ class CleanupJobTests(StoreMixin, TestCase):
         assert old.object_key in self.store.objects
         job = cleanup_job(old.object_key)
         assert job.status == ScheduledJob.Status.PENDING and job.run_at <= timezone.now()
-        assert job.max_attempts == photos.CLEANUP_MAX_ATTEMPTS
+        assert job.max_attempts == stored_photos.CLEANUP_MAX_ATTEMPTS
         run_due_jobs()
         job.refresh_from_db()
         assert job.status == ScheduledJob.Status.PENDING and job.attempts == 1
@@ -690,8 +691,8 @@ class CleanupJobTests(StoreMixin, TestCase):
     def test_a_key_a_row_names_is_never_deleted(self):
         photo = self.replace()
         payload = {"bucket": photo.bucket, "key": photo.object_key}
-        assert photos.handle_object_delete_job(payload) == "referenced"
-        photos.release_object(photo.bucket, photo.object_key)
+        assert stored_photos.handle_object_delete_job(payload) == "referenced"
+        stored_photos.release_object(photo.bucket, photo.object_key)
         run_due_jobs()
         assert cleanup_job(photo.object_key).last_result == "referenced"
         assert photo.object_key in self.store.objects and self.store.deleted == []
@@ -701,7 +702,7 @@ class CleanupJobTests(StoreMixin, TestCase):
 
         for payload in ({"bucket": "b", "key": "parcels/abc.jpg"}, {"bucket": "b"}):
             with self.subTest(payload), self.assertRaises(PermanentJobError):
-                photos.handle_object_delete_job(payload)
+                stored_photos.handle_object_delete_job(payload)
         assert self.store.deleted == []
 
     def test_deleting_rows_any_way_records_the_job(self):
@@ -758,7 +759,7 @@ class LostCommitAcknowledgementTests(StoreMixin, TransactionTestCase):
                 photos.replace_photo(user, upload(png(), "image/png"))
         photo = ProfilePhoto.objects.get(user=user)
         assert photo.object_key in self.store.objects and self.store.deleted == []
-        run_due_jobs(at=timezone.now() + photos.UPLOAD_CHECK_DELAY * 2)
+        run_due_jobs(at=timezone.now() + stored_photos.UPLOAD_CHECK_DELAY * 2)
         assert cleanup_job(photo.object_key, "upload").last_result == "referenced"
         assert photo.object_key in self.store.objects and self.store.deleted == []
 

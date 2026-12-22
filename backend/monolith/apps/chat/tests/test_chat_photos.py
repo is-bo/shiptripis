@@ -236,8 +236,8 @@ class ChatPhotoSendTests(ChatPhotoTestBase):
         self.assertEqual(len(self.store.objects), 1)
 
         with (
-            patch("apps.chat.views.jpeg_without_metadata") as clean,
-            patch("apps.chat.views.storage_for") as store_for,
+            patch("apps.core.stored_photos.jpeg_without_metadata") as clean,
+            patch("apps.core.stored_photos.storage_for") as store_for,
         ):
             replay = self.send_photo(body="box", photo=upload_file(raw), client_id=cid)
             other_photo = self.send_photo(
@@ -301,8 +301,8 @@ class ChatPhotoSendTests(ChatPhotoTestBase):
         unpaid_url = reverse("chat-messages", args=[unpaid_deal.match_id])
 
         with (
-            patch("apps.chat.views.jpeg_without_metadata") as clean,
-            patch("apps.chat.views.storage_for") as store_for,
+            patch("apps.core.stored_photos.jpeg_without_metadata") as clean,
+            patch("apps.core.stored_photos.storage_for") as store_for,
         ):
             self.assertEqual(
                 self.send_photo(photo=upload_file(photo_with_gps()), url=missing_url).status_code,
@@ -390,17 +390,17 @@ class ChatPhotoReadPushModerationTests(ChatPhotoTestBase):
             self.assertEqual(sum(1 for row in resp.data["results"] if row["photo"]), 5)
         self.assertEqual(len(five_ctx.captured_queries), len(one_ctx.captured_queries))
 
-    def test_threads_has_photo_tracks_last_visible_message(self):
+    def test_threads_last_message_has_photo_tracks_last_visible_message(self):
         def row():
             rows = _client(self.traveler).get(reverse("chat-threads")).data["results"]
             return next(item for item in rows if item["match_id"] == self.match.pk)
 
-        self.assertFalse(row()["has_photo"])
+        self.assertFalse(row()["last_message_has_photo"])
         _client(self.sender).post(self.url, {"body": "text only"}, format="json")
-        self.assertFalse(row()["has_photo"])
+        self.assertFalse(row()["last_message_has_photo"])
         photo_msg = self.send_photo(photo=upload_file(photo_with_gps()))
         self.assertEqual(photo_msg.status_code, 201)
-        self.assertTrue(row()["has_photo"])
+        self.assertTrue(row()["last_message_has_photo"])
 
     @override_settings(FCM_ENABLED=True)
     @patch("apps.core.redis_bus.get_client")
@@ -477,7 +477,7 @@ class ChatPhotoReadPushModerationTests(ChatPhotoTestBase):
             r for r in _client(self.traveler).get(reverse("chat-threads")).data["results"]
             if r["match_id"] == self.match.pk
         )
-        self.assertEqual((thread["has_photo"], thread["last_message_removed"]), (False, True))
+        self.assertEqual((thread["last_message_has_photo"], thread["last_message_removed"]), (False, True))
 
         # Staff can still restore the photo message and its stored object.
         decide(message_id=msg.pk, actor=trust, action="restore", reason="Mistake")

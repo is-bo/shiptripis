@@ -30,18 +30,10 @@ photo or unread notice can never take the removal notice down; and a removal
 that lands first leaves nothing visible, because the removed object is deleted
 and a later upload is a new photo.
 
-**Stored objects: one cleanup rule.** "Delete object K once no photo row
-names it", run by a durable `ScheduledJob` (``profile_photo_object_delete``),
-so no lost response, failed delete or dead worker can leave an image behind:
-
-- an upload records its job (an hour later) before the object is written, which
-  covers a failed write, a lost commit acknowledgement and a crash;
-- replacing and staff removal record the job for the old object in the same
-  transaction as the decision; deleting a row (the member's removal, account
-  deletion, a cascade or a bulk delete) records it from `post_delete`;
-- after commit, one immediate attempt is the fast path; the job retries until
-  storage confirms, an object already gone counts as deleted, and an object a
-  row names is never deleted.
+**Stored objects.** Cleaned up by `apps.core.stored_photos`: replacing and staff
+removal release the old object in the decision's transaction, and deleting a
+row (the member's removal, account deletion, a cascade or a bulk delete)
+releases it from `post_delete`.
 """
 
 from __future__ import annotations
@@ -66,21 +58,14 @@ from apps.core.storage import (
     store_for_bucket,
 )
 from apps.core.stored_photos import (
-    CLEANUP_MAX_ATTEMPTS,
     MAX_UPLOAD_BYTES,
-    MULTIPART_ALLOWANCE,
-    OBJECT_JOB_PREFIX,
     PHOTO_STORE,
-    PHOTO_TOO_LARGE,
     UPLOAD_CHECK_DELAY,
     PhotoRefused,
-    PhotoUploadHandler,
-    _delete_now,
-    _schedule_object_check,
-    _too_large,
-    delete_if_unreferenced,
-    handle_object_delete_job,
+    delete_now_if_unreferenced,
     release_object,
+    schedule_object_check,
+    too_large,
 )
 
 from .models import ProfilePhoto
@@ -105,21 +90,6 @@ PHOTO_NOT_ACTIVE = "profile_photo_not_active"
 PHOTO_CHANGED = "profile_photo_changed"
 REASON_REQUIRED = "reason_required"
 ACCOUNT_INACTIVE = "account_inactive"
-
-__all__ = [
-    "CLEANUP_MAX_ATTEMPTS",
-    "MAX_UPLOAD_BYTES",
-    "MULTIPART_ALLOWANCE",
-    "OBJECT_JOB_PREFIX",
-    "PHOTO_STORE",
-    "PHOTO_TOO_LARGE",
-    "UPLOAD_CHECK_DELAY",
-    "PhotoRefused",
-    "PhotoUploadHandler",
-    "delete_if_unreferenced",
-    "handle_object_delete_job",
-    "release_object",
-]
 
 
 def _new_version() -> str:
@@ -249,7 +219,7 @@ def prepare_upload(upload) -> bytes:
     if upload is None:
         raise PhotoRefused(PHOTO_MISSING, "Send the image under the 'photo' field.")
     if upload.size > MAX_UPLOAD_BYTES:
-        raise _too_large()
+        raise too_large()
     ext = ext_for_content_type(upload.content_type or "")
     if ext is None:
         raise PhotoRefused(
@@ -293,7 +263,7 @@ def replace_photo(user, upload, *, version: str | None = None) -> ProfilePhoto:
         logger.exception("profile photo storage is not configured")
         raise _storage_unavailable() from None
     key = make_key(KEY_PREFIX, "jpg")
-    _schedule_object_check(
+    schedule_object_check(
         bucket, key, purpose="upload", run_at=timezone.now() + UPLOAD_CHECK_DELAY
     )
     try:
@@ -333,7 +303,7 @@ def replace_photo(user, upload, *, version: str | None = None) -> ProfilePhoto:
         # Refused before anything committed, so no row names the object: try
         # now. Any other failure may follow a commit whose acknowledgement was
         # lost, so it is left to the job, which keeps an object a row names.
-        _delete_now(bucket, key)
+        delete_now_if_unreferenced(bucket, key)
         raise
     return photo
 

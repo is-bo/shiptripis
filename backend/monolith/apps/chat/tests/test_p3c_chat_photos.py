@@ -138,7 +138,7 @@ class ChatPhotoTests(TestCase):
         }
         self.assertEqual(
             set(self.row(self.sender)),
-            ROW_KEYS | {"counterparty_photo", "has_photo"} | projection_keys,
+            ROW_KEYS | {"counterparty_photo", "last_message_has_photo"} | projection_keys,
         )
 
     # -- null cases ----------------------------------------------------------
