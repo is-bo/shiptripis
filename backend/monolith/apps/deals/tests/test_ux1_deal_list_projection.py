@@ -144,7 +144,8 @@ class DealListProjectionTests(TestCase):
             "category": "clothing",
             "weight_kg": "3.00",
         }
-        self.assertEqual(sender_row["parcel"], parcel)
+        list_parcel = {**parcel, "item_photo_media_id": None}
+        self.assertEqual(sender_row["parcel"], list_parcel)
         self.assertIs(sender_row["open_issue"], False)
 
         traveler_row = row_for(self.traveler, self.deal.pk)
@@ -154,7 +155,7 @@ class DealListProjectionTests(TestCase):
             traveler_row["counterparty"]["photo"]["version"],
             self.sender_photo.version,
         )
-        self.assertEqual(traveler_row["parcel"], parcel)
+        self.assertEqual(traveler_row["parcel"], list_parcel)
         self.assertIs(traveler_row["open_issue"], False)
 
         sender_detail = detail_for(self.sender, self.deal.pk)
@@ -298,7 +299,16 @@ class DealListProjectionTests(TestCase):
 
         rows = [sender_row, traveler_row]
         for row in rows:
-            self.assertFalse(FORBIDDEN_KEYS & set(_walk_keys(row)))
+            # `legs` comes straight from `funded_route(deal, viewer)["legs"]`,
+            # which carries city-precision catalogue Place coords (never user Location coords).
+            row_without_legs = {k: v for k, v in row.items() if k != "legs"}
+            self.assertFalse(FORBIDDEN_KEYS & set(_walk_keys(row_without_legs)))
+            for leg in row["legs"]:
+                for end in (leg["origin"], leg["destination"]):
+                    if end is not None and end["kind"] != "place":
+                        self.assertFalse(
+                            {"latitude", "longitude"} & set(end.keys())
+                        )
 
         # The detail carries the recipient block on purpose; the sweep here is
         # the detail's new list-shaped keys, which must add nothing private.
@@ -341,3 +351,135 @@ class DealListProjectionTests(TestCase):
         ]
         for value in forbidden_values:
             self.assertNotIn(value.lower(), text)
+
+    def test_list_row_countries_legs_photo_and_counterparty_trust(self):
+        from datetime import datetime, timedelta
+
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from apps.deals.models import Deal
+        from apps.kyc.models import KycSubmission
+        from apps.parcels.models import ParcelMedia
+        from apps.ratings.models import Rating, RatingModeration
+        from apps.trips.models import JourneyLeg
+
+        media = ParcelMedia.objects.create(
+            parcel=self.request,
+            uploaded_by=self.sender,
+            purpose=ParcelMedia.Purpose.ITEM_PHOTO,
+            bucket="b",
+            object_key=f"parcels/{self.request.pk}/item.jpg",
+            content_type="image/jpeg",
+            bytes=10,
+        )
+        leg = JourneyLeg.objects.get(journey_id=self.deal.journey_id)
+        planned_depart = leg.depart_at
+        new_depart = leg.depart_at + timedelta(hours=2)
+        est_depart = leg.depart_at + timedelta(hours=3)
+        JourneyLeg.objects.filter(pk=leg.pk).update(
+            depart_at=new_depart, expected_depart_at=est_depart
+        )
+
+        # Unrevealed rating stays hidden; revealing both sides exposes it.
+        other = fund_scenario(APIClient(), prefix="ux1rat")
+        Deal.objects.filter(pk=other.deal.pk).update(
+            status=Deal.Status.COMPLETED,
+            rating_window_ends_at=timezone.now() + timedelta(days=7),
+        )
+        Deal.objects.filter(pk=other.deal.pk).update(traveler=self.traveler)
+        r1 = Rating.objects.create(
+            deal=other.deal,
+            rater=other.sender,
+            ratee=self.traveler,
+            rater_role=Rating.RaterRole.SENDER,
+            score=5,
+            review_window_ends_at=timezone.now() + timedelta(days=7),
+        )
+        row = row_for(self.sender, self.deal.pk)
+        detail = detail_for(self.sender, self.deal.pk)
+        self.assertEqual(row["pickup_country_code"], self.request.pickup_place.country_id)
+        self.assertEqual(
+            row["delivery_country_code"], self.request.delivery_place.country_id
+        )
+        self.assertEqual(row["parcel"]["item_photo_media_id"], media.pk)
+        self.assertEqual(row["counterparty"]["completed_deliveries"], 1)
+        self.assertEqual(row["counterparty"]["rating"]["state"], "new")
+        self.assertIsNone(row["counterparty"]["rating"]["average"])
+        self.assertTrue(row["counterparty"]["identity_verified"])
+        [summary_leg] = row["legs"]
+        [detail_leg] = detail["route"]["legs"]
+        self.assertEqual(set(summary_leg.keys()), set(detail_leg.keys()))
+        self.assertTrue(summary_leg["carries_parcel"])
+        self.assertEqual(datetime.fromisoformat(summary_leg["depart_at"]), est_depart)
+        self.assertEqual(datetime.fromisoformat(detail_leg["depart_at"]), planned_depart)
+
+        # Without an expected estimate, depart_at falls back to the leg's current time.
+        JourneyLeg.objects.filter(pk=leg.pk).update(expected_depart_at=None)
+        summary_leg = row_for(self.sender, self.deal.pk)["legs"][0]
+        self.assertEqual(datetime.fromisoformat(summary_leg["depart_at"]), new_depart)
+        JourneyLeg.objects.filter(pk=leg.pk).update(expected_depart_at=est_depart)
+
+        # Both sides rated reveals the score; staff removal hides it again.
+        Rating.objects.create(
+            deal=other.deal,
+            rater=self.traveler,
+            ratee=other.sender,
+            rater_role=Rating.RaterRole.TRAVELER,
+            score=4,
+            review_window_ends_at=timezone.now() + timedelta(days=7),
+        )
+        row = row_for(self.sender, self.deal.pk)
+        self.assertEqual(row["counterparty"]["rating"], {"state": "rated", "average": 5.0, "count": 1})
+        self.assertTrue(row["counterparty"]["identity_verified"])
+
+        RatingModeration.objects.create(
+            rating=r1,
+            state=RatingModeration.State.REMOVED,
+            decided_by=self.scenario.admin,
+            decided_at=timezone.now(),
+            reason="Removed",
+        )
+        row = row_for(self.sender, self.deal.pk)
+        self.assertEqual(row["counterparty"]["rating"]["state"], "new")
+
+        # Expired KYC flips verified off.
+        KycSubmission.objects.filter(user=self.traveler).update(
+            expires_at=timezone.now() - timedelta(days=1)
+        )
+        self.assertFalse(row_for(self.sender, self.deal.pk)["counterparty"]["identity_verified"])
+
+        # Hidden parcel omits photo id; unfunded deal hides legs just like detail route.
+        self.request.hidden_at = timezone.now()
+        self.request.save(update_fields=["hidden_at"])
+        hidden_row = row_for(self.sender, self.deal.pk)
+        self.assertIsNone(hidden_row["parcel"]["item_photo_media_id"])
+        saved_funded_at = self.deal.funded_at
+        Deal.objects.filter(pk=self.deal.pk).update(funded_at=None)
+        self.assertIsNone(detail_for(self.sender, self.deal.pk)["route"])
+        self.assertIsNone(row_for(self.sender, self.deal.pk)["legs"])
+        Deal.objects.filter(pk=self.deal.pk).update(funded_at=saved_funded_at)
+
+        # Deleted account hides trust completely.
+        self.traveler.is_active = False
+        self.traveler.deleted_at = timezone.now()
+        self.traveler.save(update_fields=["is_active", "deleted_at"])
+        deleted = row_for(self.sender, self.deal.pk)
+        self.assertIsNone(deleted["counterparty"]["rating"])
+        self.assertEqual(deleted["counterparty"]["completed_deliveries"], 0)
+        self.assertFalse(deleted["counterparty"]["identity_verified"])
+
+        # Constant query count for 1 vs 5 rows.
+        def measure():
+            client = client_for(self.sender)
+            client.get(reverse("deals-list"))
+            with CaptureQueriesContext(connection) as captured:
+                res = client.get(reverse("deals-list"))
+            self.assertEqual(res.status_code, 200)
+            return len(captured.captured_queries)
+
+        one = measure()
+        for idx in range(4):
+            extra = fund_scenario(APIClient(), prefix=f"ux1q{idx}")
+            Deal.objects.filter(pk=extra.deal.pk).update(sender=self.sender)
+        self.assertEqual(measure(), one)

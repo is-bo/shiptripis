@@ -45,7 +45,7 @@ from apps.matching.compatibility import ACTIVE_DEAL_STATUSES
 from apps.matching.discovery import _matching_journey_queryset, _place_matching_prefetches
 from apps.matching.find_travelers import first_name, project_route
 from apps.parcels.models import DeliveryRequest, ParcelRequest
-from apps.parcels.projection import parcel_category_keys
+from apps.parcels.projection import item_photo_media_id, parcel_category_keys
 from apps.trips.lifecycle import discoverable
 from apps.trips.models import Journey, JourneyLeg
 from apps.trips.proofs import proof_gap_exists
@@ -311,7 +311,10 @@ def listable_requests(*, at: datetime, viewer_id: int | None = None) -> QuerySet
             "pickup_place__parent",
             "delivery_place__parent",
         )
-        .prefetch_related(*_place_matching_prefetches("pickup_place", "delivery_place"))
+        .prefetch_related(
+            *_place_matching_prefetches("pickup_place", "delivery_place"),
+            "media",
+        )
         .filter(
             targets,
             kind=ParcelRequest.Kind.DELIVERY,
@@ -327,12 +330,18 @@ def listable_requests(*, at: datetime, viewer_id: int | None = None) -> QuerySet
     )
 
 
-def request_card(delivery_request: DeliveryRequest) -> dict:
-    """Spec 4.2 request card. Never the recipient, the address or a dimension."""
+def request_card(
+    delivery_request: DeliveryRequest, *, include_photo_id: bool = False
+) -> dict:
+    """Spec 4.2 request card. Never the recipient, the address or a dimension.
+
+    `item_photo_media_id` is included only for signed-in members; guests never
+    receive the key.
+    """
 
     reward = int(delivery_request.traveler_reward_eur_cents or 0)
     boost = int(delivery_request.boost_eur_cents or 0)
-    return {
+    card = {
         "request_id": delivery_request.pk,
         "sender": {
             "display_name": first_name(delivery_request.sender.full_name),
@@ -354,6 +363,9 @@ def request_card(delivery_request: DeliveryRequest) -> dict:
         "boost_eur_cents": boost,
         "total_offered_reward_eur_cents": reward + boost,
     }
+    if include_photo_id:
+        card["item_photo_media_id"] = item_photo_media_id(delivery_request)
+    return card
 
 
 def window(queryset: QuerySet, *, limit: int, offset: int) -> tuple[list, int | None]:

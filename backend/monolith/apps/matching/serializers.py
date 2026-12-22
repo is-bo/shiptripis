@@ -13,6 +13,7 @@ from rest_framework import serializers
 from apps.accounts.photos import public_photo
 from apps.parcels.models import ParcelRequest
 from apps.parcels.projection import (
+    item_photo_media_id,
     parcel_category,
     parcel_title,
     parcel_weight_kg,
@@ -223,6 +224,10 @@ class _MatchParcelMini(serializers.Serializer):
     length_cm = serializers.SerializerMethodField()
     width_cm = serializers.SerializerMethodField()
     height_cm = serializers.SerializerMethodField()
+    ready_window_start = serializers.SerializerMethodField()
+    ready_window_end = serializers.SerializerMethodField()
+    deadline_at = serializers.SerializerMethodField()
+    item_photo_media_id = serializers.SerializerMethodField()
     target_traveler_id = serializers.IntegerField(allow_null=True)
     origin = serializers.SerializerMethodField()
     destination = serializers.SerializerMethodField()
@@ -255,6 +260,22 @@ class _MatchParcelMini(serializers.Serializer):
 
     def get_height_cm(self, obj) -> str | None:
         return self._side(obj, "height_cm")
+
+    def _iso(self, obj, field) -> str | None:
+        value = self._value(obj, field)
+        return value.isoformat() if value is not None else None
+
+    def get_ready_window_start(self, obj) -> str | None:
+        return self._iso(obj, "ready_window_start")
+
+    def get_ready_window_end(self, obj) -> str | None:
+        return self._iso(obj, "ready_window_end")
+
+    def get_deadline_at(self, obj) -> str | None:
+        return self._iso(obj, "deadline_at")
+
+    def get_item_photo_media_id(self, obj) -> int | None:
+        return item_photo_media_id(self._delivery(obj))
 
     def get_category(self, obj) -> str:
         """The ItemType value; the app shows it instead of a documents weight."""

@@ -104,7 +104,9 @@ MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 logger = logging.getLogger("apps.trips")
 
 
-def _journey_queryset(*, include_proofs: bool = True):
+def _journey_queryset(
+    *, include_proofs: bool = True, include_live_progress: bool = False
+):
     active_mapping = AirportLocalityMapping.objects.filter(
         active=True,
         is_primary=True,
@@ -128,6 +130,8 @@ def _journey_queryset(*, include_proofs: bool = True):
     ]
     if include_proofs:
         leg_prefetches.insert(0, Prefetch("proofs", queryset=proof_queryset))
+    if include_live_progress:
+        leg_prefetches.append("progress_reports")
     approved_proof = JourneyLegProof.objects.filter(
         leg_id=OuterRef("pk"), status=JourneyLegProof.Status.APPROVED
     )
@@ -179,7 +183,9 @@ class JourneyListCreateView(APIView):
     def get(self, request: Request) -> Response:
         from .lifecycle import with_lifecycle
         queryset = with_lifecycle(
-            _journey_queryset(include_proofs=False).filter(traveler=request.user)
+            _journey_queryset(
+                include_proofs=False, include_live_progress=True
+            ).filter(traveler=request.user)
         )
         status_filter = request.query_params.get("status")
         if status_filter:

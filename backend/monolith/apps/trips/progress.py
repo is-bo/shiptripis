@@ -211,6 +211,24 @@ def superseded_events(
     return superseded
 
 
+def last_confirmed_progress(
+    legs: list[JourneyLeg],
+    live: dict[tuple[int, str], JourneyLegProgress],
+) -> dict | None:
+    """The latest live (unretracted) progress step along the route, or None."""
+
+    for leg, kind in reversed(event_sequence(legs)):
+        report = live.get((leg.pk, kind))
+        if report is not None:
+            return {
+                "leg_id": leg.pk,
+                "position": leg.position,
+                "kind": kind,
+                "confirmed_at": report.reported_at.isoformat(),
+            }
+    return None
+
+
 def kind_blocker(
     leg: JourneyLeg,
     kind: str,
