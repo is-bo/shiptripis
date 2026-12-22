@@ -38,24 +38,46 @@ a real device check.
 **The new app and the new server go out together.** The new server does not accept parcel
 pricing or posting from app 1.0.5 (build 6). That build has no real users and is not supported.
 
-1. Prepare Django, the finance worker and the Go stream worker. Check migration history and
-   apply pending migrations in dependency order. Since #225 the repository adds `admin_panel`
-   0013–0014, `parcels` 0019–0024, `trips` 0018 and `finance` 0048. Verify the private proxy,
-   transactional mail and worker readiness.
-2. Prepare the new app. Verify the next unused Android version code in Play Console.
-   [The app](../../mobile/pubspec.yaml) is `1.0.5+6`, so use 7 or higher. Check the iOS Google
-   prefix, Apple capability and matching token audiences before enabling
-   [social sign-in](../WASSLA_SETUP_FOR_ISMAIL.md).
+The live server runs release `20269959` (#221, checked on 22 December 2026), so this release
+also brings #222 to #225: the upgrade starts from #221, not from `main`. Start only after
+Ismail's explicit approval.
+
+1. Every check is green. Squash merge `codex/wassla-next` into `main` and note the full commit
+   id. Before the branch is deleted, tag `20e2eb4d` so the picture and PDF links in
+   `docs/mobile-ux` keep working.
+2. Plan 10 to 15 minutes of downtime. The place import grows from 91,890 to 106,743 places and
+   took 7 minutes in the audit.
+3. In Stripe Connect, allow Belgium, the Netherlands, Italy and Switzerland, and check Portugal,
+   the United Kingdom, the United States and Canada.
+4. On the server, check out the commit and run `vps prepare-config`. Set `RELEASE_ID`, `APP_IMAGE`
+   and `BACKUP_IMAGE`, add `BE`, `NL`, `IT` and `CH` to `STRIPE_CONNECT_ALLOWED_COUNTRIES`, then run
+   `vps validate`.
+5. Check `EMAIL_ENABLED`, `FRONTEND_BASE_URL`, `ADMIN_CIDRS`, the private proof bucket,
+   `PAYOUT_PROFILES_ENABLED` with its keys, and `FINANCE_DASHBOARD_ENABLED`. The last one is off by
+   default, and most of the new finance pages answer 404 without it.
+6. Rehearse the migrations on a restored copy, then the old image against the new schema, and
+   write the rollback down. The three required columns added to existing tables
+   (`parcels` 0019 and 0021, `trips` 0018) have a database default, so the previous release can
+   still create parcels and trips. `vps restore` only restores into a test database.
+7. Run `vps build` once `infra/vps/requirements.lock` is final. Prepare the app with a new version
+   name and the next unused Android version code, 7 or higher ([now](../../mobile/pubspec.yaml)
+   `1.0.5+6`). Check the iOS Google prefix, Apple capability and matching token audiences before
+   enabling [social sign-in](../WASSLA_SETUP_FOR_ISMAIL.md).
    [R3A](../PHASE_R3A_SMALL_APP_FIXES.md) removed the need for map tiles.
-3. Release the server and the new app together.
-4. Once both are live, staff turn on approval for the Medicine category in the staff console.
-   Open **Business settings**, then **Parcel catalogue**, and choose **Edit** on **Medicine**.
-   The form asks for a two-step code first. Under **Approval before publishing**, switch
-   **Requires staff approval** on, write the **Reason** and save. This is an existing setting that staff change at
-   launch. Nothing is hard-coded. Any other category rule, proof included, stays off until
-   Ismail approves it.
-5. Simulate Boost checkout, paid parcel approval and rejection with a full refund. Keep
-   Chargily DZD off at launch.
+8. Run `vps deploy`. It applies `admin_panel` 0013 and 0014, `finance` 0047 and 0048, `parcels`
+   0019 to 0024 and `trips` 0018.
+9. Check `/healthz`, `/readyz`, the worker, 19 countries and 106,743 places. Release the app at the
+   same time.
+10. Staff turn on approval for the Medicine category in the staff console. Open **Business
+    settings**, then **Parcel catalogue**, and choose **Edit** on **Medicine**. The form asks for a
+    two-step code first. Under **Approval before publishing**, switch **Requires staff approval**
+    on, write the **Reason** and save. This is an existing setting that staff change at launch.
+    Nothing is hard-coded. Any other category rule, proof included, stays off until Ismail
+    approves it. Chargily stays off, manual euro payouts stay on.
+11. Try staff recovery, a staff email, a push, a paid Boost, a parcel approval, a rejection with
+    its full refund, and a Swiss test onboarding.
+
+Real payments need a separate code change: `infra/vps/runtime.py` accepts test mode only.
 
 ## Later verification only
 
