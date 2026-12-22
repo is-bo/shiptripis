@@ -466,3 +466,23 @@ class JourneyConsoleTests(ConsoleWorld, TestCase):
         self.post(self.ops, self.pause, {"reason": "Check ticket"})
 
         self.assertFalse(listable_journeys(at=self.now, sea_legs_enabled=True).filter(pk=self.journey.pk).exists())
+
+    def test_staff_cannot_pause_or_resume_their_own_trip_from_the_console(self):
+        from apps.admin_panel.permissions import AdminRole, assign_admin_roles
+
+        self.traveler.is_staff = True
+        self.traveler.save(update_fields=["is_staff"])
+        assign_admin_roles(self.traveler, (AdminRole.OPS,))
+
+        for action, url in (("pause", self.pause), ("resume", self.resume)):
+            with self.subTest(action=action):
+                if action == "resume":
+                    self.post(self.ops, self.pause, {"reason": "Other staff pause"})
+                body = self.body(self.get(self.traveler, self.detail))
+                self.assertNotIn("Pause trip", body)
+                self.assertNotIn("Take over the pause", body)
+                self.assertNotIn("Resume trip", body)
+                self.assertEqual(self.get(self.traveler, url).status_code, 403)
+                self.assertEqual(self.post(self.traveler, url, {"reason": "Own"}).status_code, 403)
+                self.journey.refresh_from_db()
+                self.assertEqual(self.journey.paused_by_staff, action == "resume")

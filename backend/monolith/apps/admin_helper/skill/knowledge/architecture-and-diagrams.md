@@ -384,7 +384,7 @@ flowchart TD
     G -->|confirm| H["Server re-checks rights and record, runs action, audits via ai_helper"]
     G -->|reject or 24 h pass| I["Nothing changes"]
 ```
-- Console pages by area: Overview, AI helper, Users, Verification, Reviews, Requests, Journeys, Deals, Disputes, Problem reports, Payments, Refunds, Payouts, Ledger, Finance dashboard, Manual DZD, Exports, Staff, Settings, System (jobs, email, geography), Audit log. Roles: `ops`, `support`, `finance`, `trust_verification`, `super_admin`.
+- Console pages by area: Overview, Operations (Deliveries, Trips, Parcels), Support (Disputes, Problems), Trust & safety (Verification, Payout identity checks, Reported reviews, Reported chat messages, Reported listings, Paid parcels awaiting approval), People (Users), Finance (Overview, Payments, Payouts, Refunds, Payout methods, Reconciliation, Payout accounts, Ledger, Manual DZD payouts, Refund exceptions, Exports), Administration (Staff & access, Business settings, System, Background jobs, Email queue, Geography catalogue, Audit log, Technical records, Work emails, AI helper). Roles: `ops`, `support`, `finance`, `trust_verification`, `super_admin`.
 <!-- src: apps/admin_panel/permissions.py, console_urls.py, apps/admin_helper/*, settings-and-helper.md -->
 ## Where does data live, and what is private?
 | Data | Where | Who can see it |

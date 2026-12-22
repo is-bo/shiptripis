@@ -429,7 +429,12 @@ def test_reset_keeps_mfa_and_flags_and_ends_console_sessions():
 
 @pytest.mark.django_db
 def test_audit_failure_rolls_back_password_code_and_sessions():
+    from apps.admin_helper import keys
+    from apps.admin_helper.models import AdminHelperKey
+    from apps.admin_helper.tests.world import bearer, new_key
+
     staff = make_staff("staff-audit@example.test")
+    plain = new_key(staff)
     client = Client()
     staff_login(client, staff)
     session_key = client.session.session_key
@@ -446,10 +451,105 @@ def test_audit_failure_rolls_back_password_code_and_sessions():
     assert staff.check_password(PASSWORD) and not staff.check_password(NEW_PASSWORD)
     assert row.used_at is None and row.attempts == 0
     assert Session.objects.filter(session_key=session_key).exists()
+    assert keys.resolve_key(plain) is not None
+    assert AdminHelperKey.objects.filter(admin=staff, revoked_at__isnull=True).count() == 1
+    assert client.get("/api/admin/helper/v1/guide", **bearer(plain)).status_code == 200
     assert not AdminAuditLog.objects.filter(action="admin.password_reset").exists()
     assert not OutboundMessage.objects.filter(
         kind=OutboundMessage.Kind.SECURITY_EVENT
     ).exists()
+
+
+@pytest.mark.django_db
+def test_reset_stops_helper_keys_and_expires_waiting_changes():
+    from apps.admin_helper import keys
+    from apps.admin_helper.models import AdminHelperKey, PreparedAction
+    from apps.admin_helper.tests.world import bearer, new_key
+
+    staff = make_staff("staff-helper-keys@example.test", AdminRole.SUPER_ADMIN)
+    read_plain = new_key(staff, kind=AdminHelperKey.Kind.READ)
+    change_plain = new_key(staff, kind=AdminHelperKey.Kind.CHANGE)
+    change_key = keys.resolve_key(change_plain)
+    pending = PreparedAction.objects.create(
+        admin=staff,
+        key=change_key,
+        action="journey.pause",
+        target_type="journey",
+        target_id=17,
+        helper_reason="Review",
+        summary="Pause journey",
+        created_at=change_key.created_at,
+        expires_at=change_key.expires_at,
+    )
+    api = Client()
+    assert api.get("/api/admin/helper/v1/guide", **bearer(read_plain)).status_code == 200
+
+    _row, _message, code = issue(staff)
+    assert reset_password(staff.email, code, NEW_PASSWORD) is True
+
+    assert api.get("/api/admin/helper/v1/guide", **bearer(read_plain)).status_code == 401
+    assert api.get("/api/admin/helper/v1/guide", **bearer(change_plain)).status_code == 401
+    reasons = set(AdminHelperKey.objects.filter(admin=staff).values_list("revoked_reason", flat=True))
+    assert reasons == {AdminHelperKey.StopReason.PASSWORD_RESET}
+    pending.refresh_from_db()
+    assert pending.status == PreparedAction.Status.EXPIRED
+    audit = AdminAuditLog.objects.get(action="admin.password_reset", actor=staff)
+    assert audit.metadata["helper_keys_stopped"] == 2
+
+
+@pytest.mark.django_db
+def test_reset_password_does_one_hash_for_every_address_and_code_state():
+    import threading
+    from django.contrib.auth import hashers
+
+    staff = make_staff("staff-timing@example.test")
+    member = make_member("member-timing@example.test")
+    hasher = type(hashers.get_hasher())
+    costs = {}
+
+    def cost(label, email):
+        count = 0
+        depth = threading.local()
+
+        def wrap(original):
+            def inner(this, *args, **kwargs):
+                nonlocal count
+                nested = getattr(depth, "on", False)
+                if not nested:
+                    count += 1
+                depth.on = True
+                try:
+                    return original(this, *args, **kwargs)
+                finally:
+                    depth.on = nested
+
+            return inner
+
+        with (
+            patch.object(hasher, "encode", wrap(hasher.encode)),
+            patch.object(hasher, "verify", wrap(hasher.verify)),
+        ):
+            assert reset_password(email, "12345678", NEW_PASSWORD) is False
+        costs[label] = count
+
+    cost("unknown", "nobody@example.test")
+    cost("member", member.email)
+    cost("staff_no_code", staff.email)
+    request_code(staff.email)
+    cost("staff_live_code", staff.email)
+    PasswordResetCode.objects.filter(user=staff).update(
+        attempts=settings.PASSWORD_RESET_MAX_ATTEMPTS
+    )
+    cost("staff_burnt_code", staff.email)
+    PasswordResetCode.objects.filter(user=staff).update(
+        attempts=0, expires_at=timezone.now() - timedelta(seconds=1)
+    )
+    cost("staff_expired_code", staff.email)
+    PasswordResetCode.objects.filter(user=staff).update(
+        expires_at=timezone.now() + timedelta(minutes=30), used_at=timezone.now()
+    )
+    cost("staff_used_code", staff.email)
+    assert set(costs.values()) == {1}, costs
 
 
 @pytest.mark.django_db

@@ -82,7 +82,7 @@ Two endpoints, 20 reviews per page by default, at most 50 per page, offset up to
 - Gone: "This is not available any more" / "The person or trip is no longer listed, so its reviews cannot be shown."
 - No reviews yet: "No reviews yet. A review shows here once a delivery has been rated and the review is open to both sides."
 - A member's own received ratings are always readable on Profile, "Ratings". The person reviews list above follows the profiles switch even for the owner.
-- The listings switch ("Show trips and parcel requests on Home") and the profiles switch ("Show public profiles on Home") are in Settings, section "Marketplace features". Both default to on. They apply at the moment of each request; they change nothing already written.
+- The listings switch ("Show trips and parcel requests on Home") and the profiles switch ("Show public profiles on Home") are in Administration > Business settings, section "Marketplace features". Both default to on. They apply at the moment of each request; they change nothing already written.
 - Note: a trip is "listed now" only while it passes listing rules (current ID check, not banned, has a future departure with capacity left, every needed ticket approved, sea legs only if the sea switch is on and crossings active).
 <!-- src: backend/monolith/apps/ratings/public.py, discovery/views.py, discovery/listings.py, core/marketplace_policy.py, admin_panel/console_forms.py -->
 

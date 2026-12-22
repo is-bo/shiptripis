@@ -34,6 +34,12 @@ from apps.finance.tests.test_phase8fh4_manual import configured_h4  # noqa: F401
 from apps.finance.tests.test_phase_j12_finance_route_performance import build_profile
 from apps.kyc.models import KycSubmission
 from apps.trips.models import JourneyLegProof
+from apps.trips.services import (
+    pause_journey,
+    pause_own_journey,
+    resume_journey,
+    resume_own_journey,
+)
 
 pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
@@ -218,3 +224,45 @@ def test_own_identity_attestation_is_refused():
     assert not PayoutIdentityReviewAssignment.objects.filter(
         traveler_id=staff.pk
     ).exists()
+
+
+@pytest.mark.django_db
+def test_own_journey_pause_and_resume_are_refused_and_other_staff_decides():
+    from apps.admin_helper.actions import Refused, _journey_check
+
+    scenario = build_scenario(prefix="s6-journey")
+    journey = scenario.leg.journey
+    traveler = scenario.traveler
+    assign_admin_roles_after_staff(traveler, AdminRole.OPS)
+
+    with pytest.raises(PermissionDenied):
+        pause_journey(actor=traveler, journey_id=journey.pk, reason="Self pause")
+    with pytest.raises(Refused):
+        _journey_check(True)(traveler, journey, {}, "Self pause")
+    journey.refresh_from_db()
+    assert journey.paused_at is None
+    assert not AdminAuditLog.objects.filter(action__startswith="journey.").exists()
+
+    # The member path still works for the owner of the trip.
+    pause_own_journey(journey=journey, actor=traveler)
+    journey.refresh_from_db()
+    assert journey.paused_at is not None and not journey.paused_by_staff
+    resume_own_journey(journey=journey, actor=traveler)
+    journey.refresh_from_db()
+    assert journey.paused_at is None
+
+    other = make_staff("s6-journey-other@example.test", AdminRole.OPS)
+    pause_journey(actor=other, journey_id=journey.pk, reason="Safety review")
+    journey.refresh_from_db()
+    assert journey.paused_by_staff is True
+
+    with pytest.raises(PermissionDenied):
+        resume_journey(actor=traveler, journey_id=journey.pk, reason="Self resume")
+    with pytest.raises(Refused):
+        _journey_check(False)(traveler, journey, {}, "Self resume")
+    journey.refresh_from_db()
+    assert journey.paused_by_staff is True
+
+    resume_journey(actor=other, journey_id=journey.pk, reason="Cleared")
+    journey.refresh_from_db()
+    assert journey.paused_at is None

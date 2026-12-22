@@ -231,9 +231,9 @@ See problems-and-disputes.md and money.md.
   - Payouts: created date, tracking number, payout reference, method, status, amount, currency, dinar amount, eligible date, paid date, failure reason, traveler id and name.
   - Amounts are recorded values in EUR. No emails, phones, addresses, bank or card details.
   - Dates belong to a row by UTC date: payment by capture, refund by request, commission by funding, payout by creation.
-- Finance dashboard pages (Overview, Payouts, Manual DZD, Refunds and disputes, Reconciliation): show liabilities, health and integrity, only when the server flag is on.
+- Finance dashboard pages (Overview, Payouts, Manual DZD payouts, Refund exceptions, Reconciliation): show liabilities, health and integrity, only when the server flag is on.
 - Overview (all staff): work waiting, provider status, latest audit rows.
-- Lists with filters: Users, Delivery requests, Journeys, Deals, Disputes, Payments, Refunds, Payouts, Ledger, Audit log, Background jobs.
+- Lists with filters: Users, Parcels, Trips, Deliveries, Disputes, Payments, Refunds, Payouts, Ledger, Audit log, Background jobs.
 - Not in the app: user growth charts, conversion funnels, revenue-over-time charts, a count of active users. Counts must be taken from lists or from the exports.
 <!-- src: apps/admin_panel/exports.py, console_exports.py, console_urls.py, worklist.py, apps/finance/finance_dashboard.py -->
 

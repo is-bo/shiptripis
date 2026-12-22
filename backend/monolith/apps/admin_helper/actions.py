@@ -649,6 +649,8 @@ def _journey_check(pausing: bool):
         from apps.admin_panel.console_journey_pause import JourneyPauseForm, pause_state
 
         _form(JourneyPauseForm, {"reason": reason})
+        if journey.traveler_id == admin.pk:
+            raise Refused(NOT_OFFERED, "You cannot pause or resume your own trip.")
         offered = pause_state(journey, may_manage=True)["action"]
         if offered is None or offered["name"] != ("pause" if pausing else "resume"):
             raise Refused(

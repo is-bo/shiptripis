@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import timedelta
 from unittest import mock
@@ -479,6 +480,29 @@ class TaskCoverageTests(TestCase):
             # L16: the helper changes name their task (`actions.Action.task`);
             # a task no longer carries an action code of its own.
             assert task.asks and task.steps, task.code
+
+    def test_step_menu_names_match_console_navigation(self):
+        from apps.core.templatetags.shiptrip_admin import NAVIGATION
+
+        pairs = {
+            (section, item[0])
+            for section, entries in NAVIGATION
+            for item in entries
+        }
+        pattern = re.compile(
+            r"(?:Open|from|in) ([A-Z][A-Za-z& ]+?), then (?:the )?"
+            r"([A-Z][A-Za-z& ]+?)(?:\s*[.,(]| tab| and)"
+        )
+        missing = []
+        matched = 0
+        for task in tasks.TASKS:
+            for step in task.steps:
+                for section, item in pattern.findall(step):
+                    matched += 1
+                    if (section, item) not in pairs:
+                        missing.append((task.code, section, item))
+        assert matched >= 40, matched
+        assert not missing, missing
 
     def test_the_answer_lists_only_what_the_role_may_do(self):
         cache.clear()

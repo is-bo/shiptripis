@@ -408,8 +408,8 @@ Global search is read only and filters results by role. It returns up to ten mat
 | Deliveries | `marketplace/deals/` | view_deals | Ops, Support, Finance, Trust, Super | Read; record no-show (Ops, Trust, Super); notes |
 | Disputes | `disputes/` | view_disputes | Ops, Support, Finance, Trust, Super | Read; change state; resolve |
 | Problems | `disputes/problems/` | view_disputes | same | Acknowledge or close reports (manage_disputes) |
-| Finance Overview, Payouts, Manual DZD, Refunds & disputes, Reconciliation | `finance/dashboard/`, `finance/payouts-hub/`, `finance/manual-dzd/`, `finance/exceptions/`, `finance/reconciliation/` | view_finance_summary AND the server flag FINANCE_DASHBOARD_ENABLED | Finance, Super | Read-only workspace; the flag defaults to off (page then answers 404 and is hidden from the menu) |
-| Payout method reviews | `finance/payout-reviews/` | review_payout_profiles; always in the menu, but works only when the server flag PAYOUT_PROFILES_ENABLED is on (default off; the page then says "Payout method reviews are not enabled") | Finance, Super | Approve, reject, ask correction |
+| Finance Overview, Payouts, Manual DZD payouts, Refund exceptions, Reconciliation | `finance/dashboard/`, `finance/payouts-hub/`, `finance/manual-dzd/`, `finance/exceptions/`, `finance/reconciliation/` | view_finance_summary AND the server flag FINANCE_DASHBOARD_ENABLED | Finance, Super | Read-only workspace; the flag defaults to off (page then answers 404 and is hidden from the menu) |
+| Payout methods | `finance/payout-reviews/` | review_payout_profiles; always in the menu, but works only when the server flag PAYOUT_PROFILES_ENABLED is on (default off; the page then says "Payout method reviews are not enabled") | Finance, Super | Approve, reject, ask correction |
 | Exports | `finance/exports/` | export_finance | Finance, Super | Download CSV |
 | Payments | `finance/payments/` | view_payment_attempts or view_payment_orders | Finance, Super | Read; reconcile, resolve |
 | Refunds | `finance/refunds/` | issue_refunds or settle_manual_refunds | Finance, Super | Request; settle by hand |
@@ -1193,7 +1193,7 @@ flowchart TD
     G -->|confirm| H["Server re-checks rights and record, runs action, audits via ai_helper"]
     G -->|reject or 24 h pass| I["Nothing changes"]
 ```
-- Console pages by area: Overview, AI helper, Users, Verification, Reviews, Requests, Journeys, Deals, Disputes, Problem reports, Payments, Refunds, Payouts, Ledger, Finance dashboard, Manual DZD, Exports, Staff, Settings, System (jobs, email, geography), Audit log. Roles: `ops`, `support`, `finance`, `trust_verification`, `super_admin`.
+- Console pages by area: Overview, Operations (Deliveries, Trips, Parcels), Support (Disputes, Problems), Trust & safety (Verification, Payout identity checks, Reported reviews, Reported chat messages, Reported listings, Paid parcels awaiting approval), People (Users), Finance (Overview, Payments, Payouts, Refunds, Payout methods, Reconciliation, Payout accounts, Ledger, Manual DZD payouts, Refund exceptions, Exports), Administration (Staff & access, Business settings, System, Background jobs, Email queue, Geography catalogue, Audit log, Technical records, Work emails, AI helper). Roles: `ops`, `support`, `finance`, `trust_verification`, `super_admin`.
 ## Where does data live, and what is private?
 | Data | Where | Who can see it |
 |---|---|---|
@@ -1445,7 +1445,7 @@ A traveler may re-time legs of an active journey. A parcel is "affected" if on t
 ## What are no-show reports and what does staff do?
 - Reporting (parties): the person left waiting reports. A traveler reports `sender_unavailable` ("The sender did not come"); a sender reports `traveler_no_show` ("The traveler did not come"). Allowed only from the agreed pickup time until pickup is confirmed, on a funded, active deal with no no-show already recorded. Refusal `no_show_report_not_allowed` with reason: `deal_not_funded`, `deal_not_active`, `pickup_time_unknown`, `pickup_time_not_reached` (with when), `pickup_already_confirmed`, `no_show_already_recorded`. Wrong person: "Only the person who was left waiting can report this."
 - Either party may report delivery problems. The traveler can refuse the parcel before pickup. Parcel incidents can be reported during carriage and while the dispute window remains open after delivery. Reports have no financial effect. See problems-and-disputes.md for parcel value claims, evidence and timing.
-- Staff: Console, Disputes > Problems list shows the reports; a no-show report has a "Record a no-show" link to Marketplace > Deals > (deal) > no-show page. Needs the "record no-show" permission. Staff choose the party (sender or traveler) and add a note (max 255).
+- Staff: Console, Support > Problems list shows the reports; a no-show report has a "Record a no-show" link to Operations > Deliveries > (delivery) > no-show page. Needs the "record no-show" permission. Staff choose the party (sender or traveler) and add a note (max 255).
 - Traveler no-show: sender refunded in full, deal `refunded` (or `cancelled` if nothing was collected), request cancelled, space freed, reason `traveler_no_show`. Sender no-show: by default the same money as a late sender cancellation (25% of the base reward to the traveler, Wassla keeps its base fee, the rest back to the sender), deal `partially_refunded` (`refunded` if nothing was kept, `cancelled` if nothing was collected), request cancelled, space freed, reason `sender_no_show`; staff may override with a full refund or record only. Not allowed after pickup, or if a no-show was already recorded (the second call returns the first).
 
 ## What is the tracking number?
@@ -1472,8 +1472,8 @@ Staff see the full stored timeline.
 Each party's timeline shows only allowed fields (status, times, amounts, ids), never code material or contact details.
 
 ## Where does staff see deals and requests?
-- Console menu: Marketplace > "Delivery requests" (view_requests), "Journeys" (view_journeys), "Deals" (view_deals; each deal has a detail page with its timeline and a no-show page); Disputes > "Disputes" and "Problems" (view_disputes).
-- Settings > "Business settings": the "Discovery, routes and proposals" card (eyebrow "Marketplace features") holds the proposal deadline switches and the "I can carry this" cap. The page also has the pricing form ("Commission and the fixed price"), Chargily exchange rate, provider availability and boost commission forms.
+- Console menu: Operations > "Parcels" (view_requests), "Trips" (view_journeys), "Deliveries" (view_deals; each delivery has a detail page with its timeline and a no-show page); Support > "Disputes" and "Problems" (view_disputes).
+- Administration > "Business settings": the "Discovery, routes and proposals" card (eyebrow "Marketplace features") holds the proposal deadline switches and the "I can carry this" cap. The page also has the pricing form ("Commission and the fixed price"), Chargily exchange rate, provider availability and boost commission forms.
 - The handover buffer (30 min), protection window (48 h), payment grace (1 h), free-cancellation cutoff, late-cancellation compensation and cap, and review window are shown read-only in the "Lifecycle guardrails" table. No console form changes them; they change only through a full new settings version posted through the staff settings API (needs `manage_settings`, a written reason, audited). A change never affects a deal already funded.
 
 ## Not covered here
@@ -1788,7 +1788,7 @@ Statuses: `pending`, `processing`, `succeeded`, `failed`.
 - Stripe: the refund is sent to Stripe right away. Provider unreachable: retried with growing waits (1 min, doubling, at most 6 h apart). After 8 tries it is flagged as needing manual action. A refund the provider reports as still pending is re-checked after 5 minutes.
 - Chargily has NO refund API. Its refund stays `pending` with "Manual required" until staff send the money back outside Wassla (bank transfer) and record it. Re-checked every 6 hours.
 - A provider refusal does not cancel the sender's right to the money: it becomes pending with manual action required.
-- Manual settlement: open the refund (Finance > Refunds, or "Refunds & disputes" when the finance dashboard flag is on), enter the exact amount sent in EUR cents or whole dinars, "Settlement reference" (required, max 128 chars), optional "Note", tick "I confirm the refund was sent outside Wassla and the reference is correct." Needs capability `settle_manual_refunds` (Finance, Super Admin). Allowed on a pending, processing or failed refund ("Only an unresolved refund can be settled by hand"). Without a reference: "A manual refund settlement requires a reference."
+- Manual settlement: open the refund (Finance > Refunds, or "Refund exceptions" when the finance dashboard flag is on), enter the exact amount sent in EUR cents or whole dinars, "Settlement reference" (required, max 128 chars), optional "Note", tick "I confirm the refund was sent outside Wassla and the reference is correct." Needs capability `settle_manual_refunds` (Finance, Super Admin). Allowed on a pending, processing or failed refund ("Only an unresolved refund can be settled by hand"). Without a reference: "A manual refund settlement requires a reference."
 - Order status follows: refund in progress = `refund_pending`; some back = `partially_refunded`; all back = `refunded`.
 - Sender gets refund status emails (pending / done).
 
@@ -1856,7 +1856,7 @@ Traveler-app wording: Awaiting delivery, Protection period, Awaiting release, Pa
 
 ## How does the DZD manual payout work?
 - Traveler adds: first and last name, CCP account number (1 to 20 digits), CCP key (2 digits), RIP (20 digits), and a clear photo of the full crossed cheque. Must be in the traveler's own name. Applies to future payouts only; funded payouts keep their original destination.
-- Review (Finance and Super Admin; needs `review_payout_profiles`, `view_payout_sensitive` and `view_payout_evidence`): Finance > "Payout method reviews". The cheque photo must be fully uploaded ("Full crossed cheque evidence required."). Outcomes: approved; needs attention (traveler asked to correct and resubmit); rejected ("This CCP account was not accepted for payouts. Submit a different account in your own name."). Approval needs a current identity attestation ("Current attested identity required.", see below). If the account name does not match the attested identity, approval needs an explicit "accept name difference" tick, else it is recorded as needs attention.
+- Review (Finance and Super Admin; needs `review_payout_profiles`, `view_payout_sensitive` and `view_payout_evidence`): Finance > "Payout methods". The cheque photo must be fully uploaded ("Full crossed cheque evidence required."). Outcomes: approved; needs attention (traveler asked to correct and resubmit); rejected ("This CCP account was not accepted for payouts. Submit a different account in your own name."). Approval needs a current identity attestation ("Current attested identity required.", see below). If the account name does not match the attested identity, approval needs an explicit "accept name difference" tick, else it is recorded as needs attention.
 - Showing the real CCP/RIP numbers needs `view_payout_sensitive` and is audited. Numbers are encrypted; console shows only last four digits otherwise.
 - Operator steps on the payout's "Manual DZD payout" page: "Claim and prepare transfer" (reserves source funds; one operator owns it) -> "Start the transfer" (commit) -> send the dinars outside Wassla -> "Record transfer evidence" (JPEG, PNG or WebP image, at most 8 MiB, plus an attestation tick; tick "The receipt proves the transfer completed" to record settlement as well) -> payout `sent` then `paid`. Only the claiming operator can continue. "Release the claim" works only before the transfer is started. Receipts are never replaced; a correction needs a new upload. "Reveal payout details" shows the CCP data (audited).
 - Needs capabilities view_payouts, retry_payouts, view_payout_sensitive, view_payout_evidence, and the deployment flag PAYOUT_DZD_EXECUTION_ENABLED (off by default: "Manual DZD execution is disabled.").
@@ -1867,7 +1867,7 @@ Traveler-app wording: Awaiting delivery, Protection period, Awaiting release, Pa
 ## How do manual EUR payouts work?
 - Travelers whose bank is in a country Stripe Connect cannot pay to (AE, TR, CN, QA, SA, MA, TN) can receive EUR earnings by manual bank transfer. The sender pays by card in EUR as usual; the money stays with Wassla and staff send the exact EUR amount by international bank transfer. There is no conversion and no FX snapshot.
 - Setup: the traveler chooses EUR payouts and a manual country, its `method` becomes `manual` (rail `manual`, currency EUR) while Stripe countries keep `stripe_connect`. They submit first and last name, bank country, IBAN (or a 6-34 character account number where the country has no IBAN, such as CN or MA), SWIFT/BIC, bank name and a bank account document (image or PDF, purpose `account_document`). The app states that Wassla pays the sending fee and the traveler's bank may charge a receiving fee.
-- Review uses the same "Payout method reviews" queue and the same approval, identity attestation, name comparison and audited reveal as DZD; EUR profiles show the bank document and mask only the last four of the IBAN/account. Revealing the holder, IBAN/account, SWIFT/BIC, bank name and bank country needs `view_payout_sensitive` and writes `payout_profile.revealed`.
+- Review uses the same "Payout methods" queue and the same approval, identity attestation, name comparison and audited reveal as DZD; EUR profiles show the bank document and mask only the last four of the IBAN/account. Revealing the holder, IBAN/account, SWIFT/BIC, bank name and bank country needs `view_payout_sensitive` and writes `payout_profile.revealed`.
 - The payment policy switch `payments.payout.manual_eur_enabled` (seeded true, editable in Business settings with audit) is read at the moment of the action. Off: new manual EUR setups and new funding onto a manual EUR method are refused with `manual_eur_payouts_disabled`; staff can still pay out already-funded manual EUR payouts.
 - Execution uses the same manual payout page and workflow as DZD (claim, start, receipt, settlement), but EUR is not gated by PAYOUT_DZD_EXECUTION_ENABLED. The instruction reads "Send by international bank transfer in EUR; Wassla pays its sending fee (SHA)". Amounts in the console show the euro figure with € and the DZD figure with DZD.
 - Funding accepts a manual EUR method for Stripe EUR payments; the snapshot stores method `manual`, currency EUR, exponent 2, no FX, the frozen profile revision, and blocks on `payout_setup_required` until the profile is approved. Stripe transfer execution never picks a manual EUR payout.
@@ -1881,9 +1881,9 @@ All are in the console's Finance menu (path under the console).
 |---|---|---|
 | Overview (finance/dashboard) | Landing: liabilities, health, integrity | view_finance_summary + flag |
 | Payouts (finance/payouts-hub) | Payout queues | view_finance_summary + flag |
-| Manual DZD (finance/manual-dzd) | Manual DZD and EUR payouts waiting for a person | view_finance_summary + flag |
-| Payout method reviews (finance/payout-reviews) | DZD payout profile queue | review_payout_profiles (always shown) |
-| Refunds & disputes (finance/exceptions) | Refund and dispute exceptions | view_finance_summary + flag |
+| Manual DZD payouts (finance/manual-dzd) | Manual DZD and EUR payouts waiting for a person | view_finance_summary + flag |
+| Payout methods (finance/payout-reviews) | DZD payout profile queue | review_payout_profiles (always shown) |
+| Refund exceptions (finance/exceptions) | Refund and dispute exceptions | view_finance_summary + flag |
 | Reconciliation (finance/reconciliation) | Integrity checks | view_finance_summary + flag |
 | Exports (finance/exports) | CSV: transactions, commissions, payouts | export_finance (always shown) |
 | Payments (finance/payments) | Every payment attempt; reconcile, resolve, refund | view_payment_attempts or view_payment_orders |
@@ -2555,7 +2555,7 @@ Two endpoints, 20 reviews per page by default, at most 50 per page, offset up to
 - Gone: "This is not available any more" / "The person or trip is no longer listed, so its reviews cannot be shown."
 - No reviews yet: "No reviews yet. A review shows here once a delivery has been rated and the review is open to both sides."
 - A member's own received ratings are always readable on Profile, "Ratings". The person reviews list above follows the profiles switch even for the owner.
-- The listings switch ("Show trips and parcel requests on Home") and the profiles switch ("Show public profiles on Home") are in Settings, section "Marketplace features". Both default to on. They apply at the moment of each request; they change nothing already written.
+- The listings switch ("Show trips and parcel requests on Home") and the profiles switch ("Show public profiles on Home") are in Administration > Business settings, section "Marketplace features". Both default to on. They apply at the moment of each request; they change nothing already written.
 - Note: a trip is "listed now" only while it passes listing rules (current ID check, not banned, has a future departure with capacity left, every needed ticket approved, sea legs only if the sea switch is on and crossings active).
 
 ## Where do users see their own received ratings?
@@ -3124,9 +3124,9 @@ See problems-and-disputes.md and money.md.
   - Payouts: created date, tracking number, payout reference, method, status, amount, currency, dinar amount, eligible date, paid date, failure reason, traveler id and name.
   - Amounts are recorded values in EUR. No emails, phones, addresses, bank or card details.
   - Dates belong to a row by UTC date: payment by capture, refund by request, commission by funding, payout by creation.
-- Finance dashboard pages (Overview, Payouts, Manual DZD, Refunds and disputes, Reconciliation): show liabilities, health and integrity, only when the server flag is on.
+- Finance dashboard pages (Overview, Payouts, Manual DZD payouts, Refund exceptions, Reconciliation): show liabilities, health and integrity, only when the server flag is on.
 - Overview (all staff): work waiting, provider status, latest audit rows.
-- Lists with filters: Users, Delivery requests, Journeys, Deals, Disputes, Payments, Refunds, Payouts, Ledger, Audit log, Background jobs.
+- Lists with filters: Users, Parcels, Trips, Deliveries, Disputes, Payments, Refunds, Payouts, Ledger, Audit log, Background jobs.
 - Not in the app: user growth charts, conversion funnels, revenue-over-time charts, a count of active users. Counts must be taken from lists or from the exports.
 
 ## What is parked, and what is a future item?
@@ -3251,7 +3251,7 @@ Journey statuses (field `status`):
 ## How does pausing a journey work?
 - Pausing hides the journey from discovery and refuses new offers. Offers already pending cannot be accepted while paused. Funded deals continue untouched.
 - Traveler: pause/resume own journey (statuses `active`, `in_progress` only; else `journey_not_pausable`). No reason needed. Idempotent.
-- Staff: console, Marketplace, Journeys, journey page, "Pause journey" / "Resume journey" ("Take over the pause" if the traveler already paused). Needs `manage_journeys` and a reason (max 500 characters, audited, never shown to the traveler). Staff may also pause drafts.
+- Staff: console, Operations, Trips, trip page, "Pause trip" / "Resume trip" ("Take over the pause" if the traveler already paused). Needs `manage_journeys` and a reason (max 500 characters, audited, never shown to the traveler). Staff may also pause drafts.
 - A staff pause can only be lifted by staff. The traveler sees: "Wassla staff paused this journey; contact support to resume it." (`journey_paused_by_staff`). Staff cannot lift a traveler's own pause: "The traveler paused this journey; only they can resume it."
 - The AI helper can prepare `journey.pause` / `journey.resume` (an admin with `manage_journeys` confirms it on the console; a reason is required).
 
@@ -3386,7 +3386,7 @@ Settings (console Business settings, "Marketplace features" card; stored under `
 
 ## Which places can a traveler's Home "route" search find, and what can staff see?
 - A city filter matches the city and every airport serving it.
-- Console Marketplace, Journeys list (needs `view_journeys`): columns Journey, Traveler, Ordered route, Capacity (smallest leg), Departs, Tickets, State; filter by stored journey status; search by traveler. Each journey page shows stops, pause state and status. Ticket proofs are decided on Verification, Tickets.
+- Console Operations, Trips list (needs `view_journeys`): columns Journey, Traveler, Ordered route, Capacity (smallest leg), Departs, Tickets, State; filter by stored journey status; search by traveler. Each trip page shows stops, pause state and status. Ticket proofs are decided on Trust & safety, Verification (Tickets tab).
 
 ## Not covered here
 - Live sea crossing on/off state and current catalogue counts (database-dependent).
