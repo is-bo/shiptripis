@@ -785,8 +785,7 @@ class _MethodHeader extends StatelessWidget {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
     // "Ready" stands beside the name; a longer state goes under it.
-    final roomy =
-        state.label.length * MediaQuery.textScalerOf(context).scale(1) <= 14;
+    final roomy = hasRoomBeside(context) && state.label.length <= 14;
     final pill = StatusPill(
       label: state.label,
       tone: state.tone,

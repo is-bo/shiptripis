@@ -619,6 +619,12 @@ class AppRowCard extends StatelessWidget {
   );
 }
 
+/// Whether an amount, a state or a date still fits beside the words it belongs
+/// to. On a narrow page or with large text it goes under them instead.
+bool hasRoomBeside(BuildContext context) =>
+    MediaQuery.sizeOf(context).width >=
+    MediaQuery.textScalerOf(context).scale(320);
+
 /// One row: what it is, one quiet line about it, and where it leads.
 ///
 /// The whole row is the target. The chevron shows only when [onTap] is set

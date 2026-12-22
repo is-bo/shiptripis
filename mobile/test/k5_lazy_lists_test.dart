@@ -294,7 +294,6 @@ void main() {
         container: container,
       );
       await tester.pumpAndSettle();
-      final l = L.of(tester.element(find.byType(JourneyDetailScreen)));
       await openTripRequests(tester);
       await tester.scrollUntilVisible(
         find.byType(InlineFailure),

@@ -19,7 +19,6 @@ import 'package:shiptrip/app/profile_photo_state.dart';
 import 'package:shiptrip/core/media/pick_guard.dart';
 import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/design/components/primitives.dart';
-import 'package:shiptrip/design/components/sheets.dart' show AppSheet;
 import 'package:shiptrip/features/discovery/browse_screens.dart';
 import 'package:shiptrip/features/discovery/discovery_widgets.dart'
     show RequestListingCard;

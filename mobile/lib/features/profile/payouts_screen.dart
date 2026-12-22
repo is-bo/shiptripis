@@ -468,7 +468,7 @@ class PayoutsScreen extends ConsumerWidget {
     final paid = sum(EarningsBucket.paidOut);
     if (expected == null && paid == null) return const [];
     Widget row(String title, String amount, {String? note}) {
-      final beside = _amountBeside(context);
+      final beside = hasRoomBeside(context);
       final words = Text(
         amount,
         textAlign: beside ? TextAlign.end : TextAlign.start,
@@ -494,12 +494,6 @@ class PayoutsScreen extends ConsumerWidget {
     ];
   }
 }
-
-/// An amount never breaks, so on a narrow page or with large text it goes
-/// under the words instead of beside them.
-bool _amountBeside(BuildContext context) =>
-    MediaQuery.sizeOf(context).width >=
-    MediaQuery.textScalerOf(context).scale(320);
 
 bool _settlesInDzd(PayoutMobile mobile) =>
     mobile.settlementCurrency?.toUpperCase() == 'DZD' ||
@@ -551,7 +545,7 @@ class _PayoutRow extends StatelessWidget {
         ? Money.minor(dzd, 'DZD', 0)
         : mobile?.canonicalEurAmount ?? item.amountEur;
     final name = deal?.counterparty?.name.trim() ?? '';
-    final beside = _amountBeside(context);
+    final beside = hasRoomBeside(context);
     final money = MoneyText(amount, semanticPrefix: l.moneyYourEarnings);
 
     return AppRow(
