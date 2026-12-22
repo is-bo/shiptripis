@@ -24,19 +24,23 @@ import '../../core/session/session.dart';
 import '../../data/discovery_repository.dart';
 import '../../data/repositories.dart' show parcelCategoriesProvider;
 import '../../design/components/feedback.dart';
+import '../../design/components/images.dart';
 import '../../design/components/money.dart';
+import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/route.dart';
 import '../../design/components/sheets.dart';
 import '../../design/components/status.dart';
+import '../../design/components/trip.dart';
+import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
+import '../../design/typography.dart';
 import '../../domain/delivery_request.dart';
 import '../../domain/find_travelers.dart' show RouteDifference;
 import '../../domain/journey.dart';
 import '../../domain/public_discovery.dart';
 import '../../l10n/app_localizations.dart';
 import '../auth/account_gate.dart';
-import '../common/formatters.dart';
 import '../common/listing_safety.dart';
 import '../common/partial_match.dart';
 import '../common/traveler_candidate_card.dart' show travelerInitial;
@@ -505,7 +509,7 @@ class _TripPreviewSheet extends ConsumerWidget {
 // Request preview
 // ---------------------------------------------------------------------------
 
-/// Opens the full request card with the "I can carry this" action. A traveler
+/// Opens the page of one parcel with the "I can carry this" action. A traveler
 /// with no live trip is offered the publish screen instead.
 ///
 /// [carryJourneyId] is the trip a "a parcel fits your trip" alert named. It is
@@ -516,30 +520,31 @@ Future<void> showRequestPreview(
   RequestCard card, {
   int? carryJourneyId,
 }) async {
-  // A guest may sign in from the sheet, and the tab under it is then built
+  // A guest may sign in from the page, and the tab under it is then built
   // again for the member: the trip form opens from the app's own navigator,
   // which outlives that.
   final root = Navigator.of(context, rootNavigator: true).context;
-  final publish = await showAppSheet<bool>(
-    context,
-    builder: (_) =>
-        _RequestPreviewSheet(card: card, carryJourneyId: carryJourneyId),
+  final publish = await Navigator.of(root).push<bool>(
+    MaterialPageRoute(
+      builder: (_) =>
+          _RequestPreviewPage(card: card, carryJourneyId: carryJourneyId),
+    ),
   );
   if (publish == true && root.mounted) await root.openJourneyCreate();
 }
 
-class _RequestPreviewSheet extends ConsumerStatefulWidget {
-  const _RequestPreviewSheet({required this.card, this.carryJourneyId});
+class _RequestPreviewPage extends ConsumerStatefulWidget {
+  const _RequestPreviewPage({required this.card, this.carryJourneyId});
 
   final RequestCard card;
   final int? carryJourneyId;
 
   @override
-  ConsumerState<_RequestPreviewSheet> createState() =>
-      _RequestPreviewSheetState();
+  ConsumerState<_RequestPreviewPage> createState() =>
+      _RequestPreviewPageState();
 }
 
-class _RequestPreviewSheetState extends ConsumerState<_RequestPreviewSheet> {
+class _RequestPreviewPageState extends ConsumerState<_RequestPreviewPage> {
   bool _busy = false;
   CarryOutcome? _outcome;
 
@@ -640,41 +645,28 @@ class _RequestPreviewSheetState extends ConsumerState<_RequestPreviewSheet> {
     final text = Theme.of(context).textTheme;
     final locale = Localizations.localeOf(context);
     final card = widget.card;
-    final categoryLabel = requestCategoryLabel(
-      l: l,
-      locale: locale,
-      keys: card.categoryKeys,
-      roots: ref.watch(parcelCategoriesProvider(null)).value,
-    );
-
     final guest = ref.watch(isGuestProvider);
     final myJourneys = ref.watch(myJourneysProvider);
     final journeys = ref.watch(activeJourneysProvider);
     _continueCarry(myJourneys, journeys);
     final sent = _outcome is CarrySent;
-    final stops = placeStops([card.pickup, card.delivery]);
     final suggested = journeys
         .where((j) => j.id == widget.carryJourneyId)
         .firstOrNull;
 
-    Widget? footer;
+    final Widget footer;
     if (sent) {
       footer = AppButton(
         label: l.actionDone,
         onPressed: () => Navigator.of(context).pop(),
       );
     } else if (guest) {
-      footer = AppButton(
-        label: l.requestCarryAction,
-        icon: Icons.back_hand_outlined,
-        onPressed: _carryAsGuest,
-      );
+      footer = AppButton(label: l.requestCarryAction, onPressed: _carryAsGuest);
     } else if (myJourneys.hasError && !myJourneys.hasValue) {
       // The refusal says why; this retries the trips read and carries on
       // once they are known.
       footer = AppButton(
         label: l.requestCarryAction,
-        icon: Icons.back_hand_outlined,
         onPressed: () {
           setState(() {
             _carryOnceSignedIn = true;
@@ -692,151 +684,296 @@ class _RequestPreviewSheetState extends ConsumerState<_RequestPreviewSheet> {
     } else {
       footer = AppButton(
         label: l.requestCarryAction,
-        icon: Icons.back_hand_outlined,
         isLoading: _busy || (myJourneys.isLoading && !myJourneys.hasValue),
         onPressed: journeys.isEmpty ? null : () => _carry(journeys),
       );
     }
 
-    return AppSheet(
-      title: card.title,
-      actions: [
-        if (!isOwnRequest(ref, card.requestId))
-          ListingSafetyMenu(
-            target: ListingTarget.request(card.requestId),
-            name: card.sender,
-          ),
-      ],
+    // Only a signed-in member may read the parcel itself: its photo and its
+    // product lines. A guest sees what the public card says.
+    final details = guest
+        ? null
+        : ref.watch(requestDetailProvider(card.requestId));
+    final photoId = details?.value?.itemPhotoMediaId;
+    final reward = card.totalOfferedReward;
+    final category = ref.watch(parcelCategoriesProvider(null)).value;
+    final weight = requestWeightLabel(context, card.weightKg, card.category);
+    final kind = requestCategoryLabel(
+      l: l,
+      locale: locale,
+      keys: card.categoryKeys,
+      roots: category,
+    );
+    String at(PlaceRef? place, String when) =>
+        [place?.label ?? '', when].where((part) => part.isNotEmpty).length == 2
+        ? l.previewCityWhen(place!.label, when)
+        : place?.label ?? when;
+
+    final collect = _collect(l, locale);
+    final deadline = card.deadlineAt;
+    final deliverZone = card.delivery?.timeZone;
+
+    return AppScaffold(
+      topBar: AppTopBar(
+        title: card.title,
+        showBack: true,
+        showTitle: false,
+        foreground: photoId == null ? null : context.colors.onBrand,
+        leading: photoId == null
+            ? null
+            : _OnPhoto(
+                ground: context.colors.brand,
+                child: AppIconButton(
+                  icon: Icons.arrow_back_rounded,
+                  tone: context.colors.onBrand,
+                  label: MaterialLocalizations.of(context).backButtonTooltip,
+                  onPressed: () => Navigator.of(context).maybePop(),
+                ),
+              ),
+        actions: [
+          if (!isOwnRequest(ref, card.requestId))
+            switch (ListingSafetyMenu(
+              target: ListingTarget.request(card.requestId),
+              name: card.sender,
+            )) {
+              final menu =>
+                photoId == null
+                    ? menu
+                    : _OnPhoto(ground: context.colors.surface, child: menu),
+            },
+        ],
+      ),
+      extendBodyBehindTopBar: photoId != null,
+      fullBleed: photoId != null,
       footer: footer,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      body: ListView(
+        padding: EdgeInsets.zero,
         children: [
-          // The sender, with their photo: a guest sees it on the card, so the
-          // sheet keeps it.
-          if (card.sender.isNotEmpty) ...[
-            Row(
+          if (photoId != null)
+            _PreviewPhoto(requestId: card.requestId, mediaId: photoId),
+          Padding(
+            padding: AppScrollPadding.pageWithFooter(
+              context,
+              top: photoId == null ? AppSpace.sm : AppSpace.lg,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                AppAvatar(
-                  initials: travelerInitial(card.sender),
-                  name: card.sender,
-                  photo: card.senderPhoto,
-                  size: 32,
-                ),
-                const SizedBox(width: AppSpace.sm),
-                Expanded(
-                  child: Text(
-                    l.requestCardFrom(card.sender),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: context.colors.textSecondary,
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.end,
+                  spacing: AppSpace.md,
+                  runSpacing: AppSpace.md,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(card.title, style: text.headlineLarge),
+                        Text(
+                          [
+                            if (weight.isNotEmpty) weight,
+                            if (kind.isNotEmpty && kind != weight) kind,
+                          ].join(' · '),
+                          style: text.bodyLarge?.copyWith(
+                            color: c.textSecondary,
+                          ),
+                        ),
+                      ],
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                    if (reward != null)
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l.previewYouEarn,
+                            style: text.titleSmall?.copyWith(color: c.success),
+                          ),
+                          MoneyText(
+                            reward,
+                            color: c.success,
+                            size: AppTypography.title,
+                            weight: 700,
+                          ),
+                        ],
+                      ),
+                  ],
                 ),
+                if (card.fragile) ...[
+                  const SizedBox(height: AppSpace.sm),
+                  HintLine(
+                    text: l.requestFragile,
+                    icon: Icons.wine_bar_outlined,
+                    color: c.attention,
+                  ),
+                ],
+                const SizedBox(height: AppSpace.lg),
+                AppRowCard(
+                  children: [
+                    if (collect != null || card.pickup != null)
+                      AppRow(
+                        leading: _flag(card.pickup),
+                        title: collect?.title ?? l.previewCollect,
+                        subtitle: at(card.pickup, collect?.when ?? ''),
+                      ),
+                    if (deadline != null || card.delivery != null)
+                      AppRow(
+                        leading: _flag(card.delivery),
+                        title: deadline == null
+                            ? l.previewDeliver
+                            : l.previewDeliverBy(
+                                LocaleFormats.dayMonth(
+                                  locale,
+                                  deadline,
+                                  zone: deliverZone,
+                                ),
+                              ),
+                        subtitle: at(
+                          card.delivery,
+                          deadline == null
+                              ? ''
+                              : LocaleFormats.time(
+                                  locale,
+                                  deadline,
+                                  zone: deliverZone,
+                                ),
+                        ),
+                      ),
+                    if (card.sender.isNotEmpty)
+                      AppRow(
+                        leading: AppAvatar(
+                          initials: travelerInitial(card.sender),
+                          name: card.sender,
+                          photo: card.senderPhoto,
+                          size: 40,
+                        ),
+                        title: card.sender,
+                        subtitle: l.previewSender,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: AppSpace.lg),
+                if (_outcome case CarrySent(:final created, :final differences))
+                  InfoNotice(
+                    title: created ? l.carrySentTitle : l.carryAlreadySentTitle,
+                    message: differences.isEmpty
+                        ? l.carrySentBody
+                        : l.carrySentPartialBody,
+                    tone: StatusTone.good,
+                    icon: Icons.check_circle_outline_rounded,
+                  )
+                else if (_outcome case CarryRefused(:final message))
+                  InfoNotice(
+                    message: message,
+                    tone: StatusTone.waiting,
+                    icon: Icons.info_outline_rounded,
+                  )
+                else ...[
+                  if (suggested != null) ...[
+                    HintLine(
+                      text: l.requestFitsTripHint(
+                        journeyOptionLabel(suggested),
+                      ),
+                      icon: Icons.luggage_outlined,
+                    ),
+                    const SizedBox(height: AppSpace.md),
+                  ],
+                  HintLine(text: l.carryExplain),
+                ],
+                if (myJourneys.hasError && !myJourneys.hasValue)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpace.md),
+                    child: InlineFailure(
+                      error: myJourneys.error,
+                      onRetry: () => ref.invalidate(myJourneysProvider),
+                    ),
+                  ),
+                // Last, so a long description never pushes the carry answer
+                // away.
+                if (!guest) _PreviewProducts(requestId: card.requestId),
               ],
             ),
-            const SizedBox(height: AppSpace.md),
-          ],
-          if (suggested != null) ...[
-            InfoNotice(
-              message: l.requestFitsTripHint(journeyOptionLabel(suggested)),
-              tone: StatusTone.progress,
-              icon: Icons.luggage_outlined,
-            ),
-            const SizedBox(height: AppSpace.md),
-          ],
-          InlineRoute(stops: stops),
-          const SizedBox(height: AppSpace.md),
-          if (card.fragile)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpace.sm),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: StatusPill(
-                  label: l.requestFragile,
-                  tone: StatusTone.waiting,
-                  icon: Icons.warning_amber_rounded,
-                ),
-              ),
-            ),
-          if (categoryLabel.isNotEmpty)
-            DetailRow(
-              label: l.requestCategory,
-              icon: Icons.category_outlined,
-              value: Text(categoryLabel),
-            ),
-          // Documents have no weight of their own; the category row above
-          // says what they are.
-          if (card.category != ItemCategory.documents && card.weightKg != null)
-            DetailRow(
-              label: l.requestWeight,
-              icon: Icons.scale_outlined,
-              value: Text(formatWeight(context, card.weightKg)),
-            ),
-          if (card.readyWindowStart != null && card.readyWindowEnd != null)
-            DetailRow(
-              label: l.requestReadyWindow,
-              icon: Icons.schedule_rounded,
-              value: Text(
-                LocaleFormats.range(
-                  locale,
-                  card.readyWindowStart!,
-                  card.readyWindowEnd!,
-                  zone: card.pickup?.timeZone,
-                ),
-              ),
-            ),
-          if (card.deadlineAt != null)
-            DetailRow(
-              label: l.requestDeadline,
-              icon: Icons.flag_outlined,
-              value: Text(
-                LocaleFormats.dateTime(
-                  locale,
-                  card.deadlineAt!,
-                  zone: card.delivery?.timeZone,
-                ),
-              ),
-            ),
-          if (card.totalOfferedReward != null)
-            DetailRow(
-              label: l.requestOfferedReward,
-              icon: Icons.payments_outlined,
-              emphasise: true,
-              value: MoneyText(card.totalOfferedReward!, color: c.textPrimary),
-            ),
-          const SizedBox(height: AppSpace.md),
-          if (_outcome case CarrySent(:final created, :final differences)) ...[
-            InfoNotice(
-              title: created ? l.carrySentTitle : l.carryAlreadySentTitle,
-              message: differences.isEmpty
-                  ? l.carrySentBody
-                  : l.carrySentPartialBody,
-              tone: StatusTone.good,
-              icon: Icons.check_circle_outline_rounded,
-            ),
-          ] else if (_outcome case CarryRefused(:final message))
-            InfoNotice(
-              message: message,
-              tone: StatusTone.waiting,
-              icon: Icons.info_outline_rounded,
-            )
-          else
-            Text(
-              l.carryExplain,
-              style: text.bodySmall?.copyWith(color: c.textSecondary),
-            ),
-          if (myJourneys.hasError && !myJourneys.hasValue)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpace.md),
-              child: InlineFailure(
-                error: myJourneys.error,
-                onRetry: () => ref.invalidate(myJourneysProvider),
-              ),
-            ),
-          // Last, so a long description never pushes the carry answer away.
-          if (!guest) _PreviewProducts(requestId: card.requestId),
+          ),
         ],
+      ),
+    );
+  }
+
+  static Widget? _flag(PlaceRef? place) => CountryMark.has(place?.countryCode)
+      ? CountryMark(place!.countryCode, width: 32)
+      : null;
+
+  /// "Collect Dec 21, 08:00 to 20:00" when the window is one day; both days
+  /// when it is longer.
+  ({String title, String when})? _collect(L l, Locale locale) {
+    final zone = widget.card.pickup?.timeZone;
+    final (from, to) = (
+      widget.card.readyWindowStart ?? widget.card.readyWindowEnd,
+      widget.card.readyWindowEnd ?? widget.card.readyWindowStart,
+    );
+    if (from == null || to == null) return null;
+    String day(DateTime at) => LocaleFormats.dayMonth(locale, at, zone: zone);
+    String time(DateTime at) => LocaleFormats.time(locale, at, zone: zone);
+    if (day(from) != day(to)) {
+      return (
+        title: l.previewCollect,
+        when: LocaleFormats.range(locale, from, to, zone: zone),
+      );
+    }
+    return (
+      title: l.previewCollectOn(day(from)),
+      when: from == to ? time(from) : l.tripHours(time(from), time(to)),
+    );
+  }
+}
+
+/// A round ground for a button that sits on a photo.
+class _OnPhoto extends StatelessWidget {
+  const _OnPhoto({required this.ground, required this.child});
+
+  final Color ground;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Material(color: ground, shape: const CircleBorder(), child: child),
+  );
+}
+
+/// The parcel's photo at the head of its page. While it loads, and when it
+/// cannot be read, the space stays quiet: every fact is on the page below.
+class _PreviewPhoto extends ConsumerWidget {
+  const _PreviewPhoto({required this.requestId, required this.mediaId});
+
+  final int requestId;
+  final int mediaId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final url = ref
+        .watch(parcelPhotoUrlProvider((requestId: requestId, mediaId: mediaId)))
+        .value;
+    return Semantics(
+      image: true,
+      label: L.of(context).requestItemPhoto,
+      child: SizedBox(
+        height: 260,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ColoredBox(color: c.surfaceSunken),
+            if (url != null)
+              Image.network(
+                url,
+                fit: BoxFit.cover,
+                cacheWidth: decodeWidthFor(
+                  context,
+                  MediaQuery.sizeOf(context).width,
+                ),
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
+          ],
+        ),
       ),
     );
   }

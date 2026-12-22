@@ -27,6 +27,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 import 'support/fake_api.dart';
 import 'support/harness.dart';
 import 'support/journey_form_walk.dart';
+import 'support/trip_page.dart';
 import 'support/parcel_catalogue_fixture.dart';
 
 // ---------------------------------------------------------------------------
@@ -364,7 +365,7 @@ Future<FakeBackend> _openForm(
   List<String> refused = _refused,
   Map<String, bool> exceptions = _exceptions,
   Locale locale = const Locale('en'),
-  int step = 6,
+  bool kinds = false,
 }) async {
   _stillSkeletons(tester);
   final initial = _draft()
@@ -381,7 +382,8 @@ Future<FakeBackend> _openForm(
   // The form lets nobody past the water leg until it is a ferry.
   draft.setSegmentMode(1, LegMode.sea);
   await tester.pumpAndSettle();
-  await journeyWalkTo(tester, _l(tester), step);
+  await journeyWalkTo(tester, _l(tester), kinds ? 3 : 4);
+  if (kinds) await journeyOpenKinds(tester, _l(tester));
   return backend;
 }
 
@@ -442,7 +444,7 @@ void main() {
 
           // The review step's last field clears the pinned Save button once the
           // step is scrolled to its end.
-          await journeyWalkTo(tester, l, 6);
+          await journeyWalkTo(tester, l, 4);
           for (var i = 0; i < 12; i++) {
             await tester.drag(
               find.byType(Scrollable).first,
@@ -451,7 +453,7 @@ void main() {
             await tester.pump();
           }
           await tester.pumpAndSettle();
-          final notes = find.byType(AppTextField).last;
+          final notes = find.text(l.journeyAddNote);
           final save = find.widgetWithText(AppButton, l.journeySaveDraft);
           expect(
             tester.getRect(notes).bottom,
@@ -547,7 +549,7 @@ void main() {
           'reason': ['sea_crossing_unavailable'],
         }),
       );
-      await journeyWalkTo(tester, l, 6);
+      await journeyWalkTo(tester, l, 4);
       await journeySubmit(tester, l.journeySaveDraft);
 
       expect(draft.seaProblemFor(1), SeaRefusal.noCrossing);
@@ -575,7 +577,7 @@ void main() {
         '/api/journeys',
         (_) => FakeResponse(201, _journey()),
       );
-      await journeyWalkTo(tester, l, 6);
+      await journeyWalkTo(tester, l, 4);
       await journeySubmit(tester, l.journeySaveDraft);
 
       final sent = backend.lastTo('POST', '/api/journeys')!.body;
@@ -620,7 +622,7 @@ void main() {
       final l = _l(tester);
       draft.setSegmentMode(1, LegMode.sea);
       await tester.pumpAndSettle();
-      await journeyWalkTo(tester, l, 4);
+      await journeyWalkTo(tester, l, 3);
       expect(find.text(l.routeParcelsLabel), findsNothing);
 
       final more = find.text(l.routeCapacityMore).first;
@@ -649,13 +651,14 @@ void main() {
       final l = _l(tester);
       draft.setSegmentMode(1, LegMode.sea);
       await tester.pumpAndSettle();
-      await journeyWalkTo(tester, l, 5);
+      await journeyWalkTo(tester, l, 4);
+      await journeyOpenPickup(tester);
 
       // Every stop a route touches has a card of its own.
-      expect(find.text(l.routeHandoverNoteLabel), findsNWidgets(4));
+      expect(find.text(l.journeyAddNote), findsNWidgets(4));
 
-      // "2 h before I leave" computes the window from the stop's own times.
-      final twoHours = find.text(l.journeyPickupTwoHoursBefore).first;
+      // "2 h before" computes the window from the stop's own times.
+      final twoHours = find.text(l.journeyMeetHoursBefore(2)).first;
       await _scrollTo(tester, twoHours);
       await tester.tap(twoHours);
       await tester.pumpAndSettle();
@@ -667,6 +670,10 @@ void main() {
       );
       expect(window.end, draft.segments[0].departAt);
 
+      final addNote = find.text(l.journeyAddNote).first;
+      await _scrollTo(tester, addNote);
+      await tester.tap(addNote);
+      await tester.pumpAndSettle();
       final note = find
           .widgetWithText(AppTextField, l.routeHandoverNoteLabel)
           .first;
@@ -675,10 +682,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(draft.stops[0].note.text, 'Café by the terminal');
 
-      // "Remove" takes the window away entirely.
-      final remove = find.text(l.journeyPickupWindowRemove).first;
-      await _scrollTo(tester, remove);
-      await tester.tap(remove);
+      // Pressing the chosen time again takes the window away entirely.
+      await _scrollTo(tester, twoHours);
+      await tester.tap(twoHours);
       await tester.pumpAndSettle();
       expect(draft.stops[0].windowHours, isNull);
       expect(draft.effectiveWindow(0), isNull);
@@ -698,10 +704,16 @@ void main() {
         final l = _l(tester);
         draft.setSegmentMode(1, LegMode.sea);
         await tester.pumpAndSettle();
-        await journeyWalkTo(tester, l, 5);
+        await journeyWalkTo(tester, l, 4);
+        await journeyOpenPickup(tester);
 
         // With a 300 px keyboard up, a stop's note scrolls clear of the
         // pinned button rather than hiding under it.
+        final addNote = find.text(l.journeyAddNote).first;
+        await tester.ensureVisible(addNote);
+        await tester.pumpAndSettle();
+        await tester.tap(addNote);
+        await tester.pumpAndSettle();
         final note = find
             .widgetWithText(AppTextField, l.routeHandoverNoteLabel)
             .first;
@@ -710,7 +722,7 @@ void main() {
         // A further drag brings the whole field above the pinned button.
         await tester.drag(find.byType(Scrollable).first, const Offset(0, -200));
         await tester.pumpAndSettle();
-        final next = find.widgetWithText(AppButton, l.actionNext);
+        final next = find.widgetWithText(AppButton, l.actionSave);
         expect(
           tester.getRect(note).bottom,
           lessThanOrEqualTo(tester.getRect(next).top + 0.5),
@@ -728,6 +740,7 @@ void main() {
       draft.setSegmentMode(1, LegMode.sea);
       await tester.pumpAndSettle();
       await journeyWalkTo(tester, l, 3);
+      await journeyOpenKinds(tester, l);
       for (final category in _carryRoots.skip(1)) {
         draft.setCarries(category, carries: false, available: _carryRoots);
       }
@@ -760,6 +773,7 @@ void main() {
           await tester.pumpAndSettle();
 
           await journeyWalkTo(tester, l, 3);
+          await journeyOpenKinds(tester, l);
           final expand = find.byTooltip('${l.a11yExpandSection} · $beauty');
           await _scrollTo(tester, expand);
           await tester.tap(expand);
@@ -775,7 +789,8 @@ void main() {
           await _scrollTo(tester, partial);
           expect(partial, findsOneWidget);
 
-          await journeyWalkTo(tester, l, 6);
+          await journeySubmit(tester, l.actionSave);
+          await journeyWalkTo(tester, l, 4);
           final summary = find.text(l.journeyCarryRefuses(perfumes));
           await _scrollTo(tester, summary);
           expect(summary, findsOneWidget);
@@ -797,9 +812,9 @@ void main() {
 
   // -------------------------------------------------------------------------
   group('a category is never shown by its key', () {
-    for (final (screen, open) in [
-      ('the trip summary', _openSummary),
-      ('the review step', _openForm),
+    for (final (screen, open, everything) in [
+      ('the trip summary', _openSummary, (L l) => l.journeyCarryAll),
+      ('the review step', _openForm, (L l) => l.journeyAnyKindAnySize),
     ]) {
       group(screen, () {
         for (final MapEntry(key: language, value: names) in _names.entries) {
@@ -814,7 +829,7 @@ void main() {
             );
             final l = _l(tester);
             expect(find.text(l.a11yLoadingContent), findsOneWidget);
-            expect(find.text(l.journeyCarryAll), findsNothing);
+            expect(find.text(everything(l)), findsNothing);
             _expectNoKeys();
 
             gate.complete(FakeResponse(200, _customCatalogue));
@@ -831,7 +846,7 @@ void main() {
           final backend = await open(tester, categories: _failed);
           final l = _l(tester);
           expect(find.text(l.actionRetry), findsOneWidget);
-          expect(find.text(l.journeyCarryAll), findsNothing);
+          expect(find.text(everything(l)), findsNothing);
           expect(find.textContaining('Perfumes'), findsNothing);
           _expectNoKeys();
 
@@ -850,7 +865,7 @@ void main() {
           await open(tester, categories: _empty);
           final l = _l(tester);
           expect(find.text(l.actionRetry), findsOneWidget);
-          expect(find.text(l.journeyCarryAll), findsNothing);
+          expect(find.text(everything(l)), findsNothing);
           _expectNoKeys();
         });
 
@@ -875,7 +890,7 @@ void main() {
             exceptions: const {},
           );
           final l = _l(tester);
-          expect(find.text(l.journeyCarryAll), findsOneWidget);
+          expect(find.text(everything(l)), findsOneWidget);
           expect(find.text(l.a11yLoadingContent), findsNothing);
           gate.complete(FakeResponse(200, _customCatalogue));
           await tester.pumpAndSettle();
@@ -886,7 +901,7 @@ void main() {
     group('the carry step', () {
       testWidgets('loading shows a placeholder and no key', (tester) async {
         final gate = Completer<FakeResponse>();
-        await _openForm(tester, categories: (_) => gate.future, step: 3);
+        await _openForm(tester, categories: (_) => gate.future, kinds: true);
         final l = _l(tester);
         expect(_loadingPlaceholder(l), findsOneWidget);
         _expectNoKeys();
@@ -900,7 +915,11 @@ void main() {
         testWidgets('a $name catalogue offers a retry that brings the names', (
           tester,
         ) async {
-          final backend = await _openForm(tester, categories: answer, step: 3);
+          final backend = await _openForm(
+            tester,
+            categories: answer,
+            kinds: true,
+          );
           final l = _l(tester);
           expect(find.text(l.actionRetry), findsOneWidget);
           expect(find.text(l.journeyCarryAll), findsNothing);
@@ -925,7 +944,7 @@ void main() {
             tester,
             categories: _loaded,
             locale: Locale(language),
-            step: 3,
+            kinds: true,
           );
           expect(find.text(name), findsOneWidget);
           _expectNoKeys();
@@ -987,18 +1006,21 @@ void main() {
     ) async {
       await pumpProof(tester, legId: 101);
       final l = _l(tester);
-      expect(find.text(l.proofExplainerSea), findsOneWidget);
-      expect(find.text(l.proofChecklistSea), findsOneWidget);
+      expect(find.text(l.proofShowsCrossing), findsOneWidget);
+      expect(find.text(l.proofShowsPorts), findsOneWidget);
+      await _scrollTo(tester, find.text(l.proofExplainerSea));
       expect(find.text(l.proofExplainerFlight), findsNothing);
-      expect(find.text(l.proofStatusMissing), findsOneWidget);
+      expect(find.text(l.proofTakePhoto), findsOneWidget);
+      expect(find.text(l.photoFromLibrary), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
     testWidgets('a flight leg keeps the boarding-pass copy', (tester) async {
       await pumpProof(tester, legId: 101, secondMode: 'FLIGHT');
       final l = _l(tester);
-      expect(find.text(l.proofExplainerFlight), findsOneWidget);
-      expect(find.text(l.proofChecklistFlight), findsOneWidget);
+      expect(find.text(l.proofShowsFlight), findsOneWidget);
+      expect(find.text(l.proofShowsAirports), findsOneWidget);
+      await _scrollTo(tester, find.text(l.proofExplainerFlight));
       expect(find.text(l.proofExplainerSea), findsNothing);
     });
 
@@ -1009,6 +1031,7 @@ void main() {
       final l = _l(tester);
       expect(find.text(l.proofDriveNotRequired), findsOneWidget);
       expect(find.text(l.proofExplainerSea), findsNothing);
+      expect(find.text(l.proofTakePhoto), findsNothing);
     });
 
     testWidgets('renders in Arabic on a 360 px phone without overflow', (
@@ -1066,9 +1089,7 @@ void main() {
     ) async {
       await pumpDetail(tester, pause: {'paused': false});
       final l = _l(tester);
-      await _scrollTo(tester, find.text(l.tripTabDetails));
-      await tester.tap(find.text(l.tripTabDetails));
-      await tester.pumpAndSettle();
+      await openTripDetails(tester);
 
       await _scrollTo(
         tester,
@@ -1112,9 +1133,7 @@ void main() {
         return FakeResponse(200, _journey());
       });
 
-      await _scrollTo(tester, find.text(l.tripTabDetails));
-      await tester.tap(find.text(l.tripTabDetails));
-      await tester.pumpAndSettle();
+      await openTripDetails(tester);
       await _scrollTo(tester, find.text(l.journeyPauseAction));
       await tester.tap(find.text(l.journeyPauseAction));
       await tester.pumpAndSettle();
@@ -1123,8 +1142,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(backend.to('POST', '/api/journeys/7/pause'), hasLength(1));
-      // The page was scrolled to the button; the banner is at the top.
-      await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+      // The trip page says it at the top.
+      await tester.tap(find.byTooltip('Back').last);
       await tester.pumpAndSettle();
       expect(find.text(l.journeyPausedBannerTitle), findsOneWidget);
       expect(find.text(l.journeyResumeAction), findsOneWidget);

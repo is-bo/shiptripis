@@ -112,11 +112,8 @@ Future<void> _pumpEditor(
 
 L _l(WidgetTester tester) => L.of(tester.element(find.byType(JourneyLegsStep)));
 
-/// A chip by its label, inside leg [leg]'s card.
-Finder _chip(String label, {required int leg}) => find.descendant(
-  of: find.byType(AppCard).at(leg),
-  matching: find.widgetWithText(ChoiceChip, label),
-);
+/// A connection chip by its label.
+Finder _chip(String label) => find.widgetWithText(ChoiceChip, label);
 
 const _en = Locale('en');
 
@@ -139,9 +136,7 @@ void main() {
     await _pumpEditor(tester, draft, places: [_lyon]);
 
     expect(
-      find.text(
-        LocaleFormats.preciseDateTime(_en, departs, zone: 'Africa/Algiers'),
-      ),
+      find.text(LocaleFormats.dateTime(_en, departs, zone: 'Africa/Algiers')),
       findsOneWidget,
     );
     final landing = draft.segments[0].arriveAt!;
@@ -149,9 +144,7 @@ void main() {
     // and Marseille are both UTC+1 in December, so the zone shift is zero).
     expect(LocaleFormats.time(_en, landing, zone: 'Europe/Paris'), '11:10');
     expect(
-      find.text(
-        LocaleFormats.preciseDateTime(_en, landing, zone: 'Europe/Paris'),
-      ),
+      find.text(LocaleFormats.dateTime(_en, landing, zone: 'Europe/Paris')),
       findsOneWidget,
     );
 
@@ -169,20 +162,17 @@ void main() {
     expect(find.text('Lyon'), findsWidgets);
 
     // A one-hour transfer leaves Marseille at 12:10.
-    await tester.tap(_chip('1h', leg: 1));
+    await tester.tap(_chip('1h'));
     await tester.pumpAndSettle();
 
     final leaves = draft.segments[1].departAt!;
     expect(LocaleFormats.time(_en, leaves, zone: 'Europe/Paris'), '12:10');
 
-    // A journey time the chips do not offer: 3 h 20 from the "Other" sheet.
-    final otherChips = find.descendant(
-      of: find.byType(AppCard).at(1),
-      matching: find.widgetWithText(ChoiceChip, l.routeOther),
-    );
-    await tester.ensureVisible(otherChips.last);
+    // An exact journey time: 3 h 20 from the sheet behind the length.
+    final length = find.text(l.journeyChooseDuration);
+    await tester.ensureVisible(length);
     await tester.pumpAndSettle();
-    await tester.tap(otherChips.last);
+    await tester.tap(length);
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(AppSelectField, l.routeHoursLabel));
@@ -201,26 +191,14 @@ void main() {
     final arrives = draft.segments[1].arriveAt!;
     expect(LocaleFormats.time(_en, arrives, zone: 'Europe/Paris'), '15:30');
     expect(
-      find.text(
-        LocaleFormats.preciseDateTime(_en, arrives, zone: 'Europe/Paris'),
-      ),
+      find.text(LocaleFormats.dateTime(_en, arrives, zone: 'Europe/Paris')),
       findsOneWidget,
     );
-    expect(
-      find.text(
-        l.routeCalculatedFrom(
-          formatDuration(
-            tester.element(find.byType(JourneyLegsStep)),
-            const Duration(hours: 3, minutes: 20),
-          ),
-        ),
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('3h 20m'), findsOneWidget);
   });
 
   // -------------------------------------------------------------------------
-  testWidgets('a place on another clock says so under its time', (
+  testWidgets('a place on another clock is read on that clock, and says so', (
     tester,
   ) async {
     final draft = JourneyRouteDraft()
@@ -238,17 +216,16 @@ void main() {
     await _pumpEditor(tester, draft);
     final l = _l(tester);
 
-    // The helper's presence follows the same rule the screen uses, so the
-    // expectation is right whatever zone the test machine runs in.
-    final differs = PlaceClock.differsFromDevice('Asia/Tokyo', arrives);
+    // Each time is read on its own city's clock, and one line says so.
     expect(
-      find.text(l.journeyLocalTime('Tokyo')),
-      differs ? findsOneWidget : findsNothing,
+      find.text(LocaleFormats.dateTime(_en, arrives, zone: 'Asia/Tokyo')),
+      findsOneWidget,
     );
+    expect(find.text(l.journeyLocalTimes), findsOneWidget);
   });
 
   // -------------------------------------------------------------------------
-  testWidgets('the leg says whether its arrival is calculated or entered', (
+  testWidgets('the length moves the arrival, and the arrival the length', (
     tester,
   ) async {
     final draft = JourneyRouteDraft()
@@ -256,45 +233,34 @@ void main() {
       ..setDestination(_lyon);
     // A day ahead of the real clock: the arrival picker offers no past date.
     final day = DateTime.now().add(const Duration(days: 30));
-    draft.setSegmentDeparture(
-      0,
-      PlaceClock.instant(
-        'Europe/Paris',
-        DateTime(day.year, day.month, day.day, 9),
-      ),
+    final leaves = PlaceClock.instant(
+      'Europe/Paris',
+      DateTime(day.year, day.month, day.day, 9),
     );
+    draft.setSegmentDeparture(0, leaves);
     await _pumpEditor(tester, draft);
     final l = _l(tester);
-    final context = tester.element(find.byType(JourneyLegsStep));
 
-    await tester.tap(_chip('2h', leg: 0));
+    // Half an hour at a time, from an hour.
+    await tester.tap(find.byTooltip(l.journeyLonger));
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(l.journeyLonger));
+    await tester.pumpAndSettle();
+    expect(draft.segments[0].duration, const Duration(minutes: 90));
+    expect(draft.segments[0].arriveAt, leaves.add(const Duration(minutes: 90)));
+    await tester.tap(find.byTooltip(l.journeyShorter));
+    await tester.pumpAndSettle();
+    expect(draft.segments[0].duration, const Duration(hours: 1));
 
-    expect(draft.segments[0].duration, const Duration(hours: 2));
-    expect(
-      find.text(
-        l.routeCalculatedFrom(
-          formatDuration(context, const Duration(hours: 2)),
-        ),
-      ),
-      findsOneWidget,
-    );
-
-    // Choosing the arrival by hand switches the leg to manual mode.
-    await tester.tap(find.widgetWithText(AppSelectField, l.journeyArrives));
+    // Choosing the arrival by hand leaves the length to the two times.
+    await tester.tap(find.text(l.journeyArrivesIn('Lyon')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
-
     expect(draft.segments[0].duration, isNull);
-    expect(
-      find.text(
-        l.routeEnteredByYou(formatDuration(context, const Duration(hours: 2))),
-      ),
-      findsOneWidget,
-    );
+    expect(draft.segments[0].arriveAt, leaves.add(const Duration(hours: 1)));
   });
 
   // -------------------------------------------------------------------------

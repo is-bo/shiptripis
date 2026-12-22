@@ -1,7 +1,6 @@
 {
   "@@locale": "en",
   "payoutLegalCountryTitle": "Payout account country",
-  "payoutLegalCountryLabel": "Country",
   "payoutLegalCountryBody": "Select the country where your Stripe account is legally based.",
   "appName": "Wassla",
   "actionContinue": "Continue",
@@ -174,17 +173,13 @@
   "requestOfferRoute": "Use this route for your parcel? Your other details will stay the same.",
   "requestApplyRoute": "Apply route",
   "requestKeepRoute": "Keep current route",
-  "requestStepRoute": "Route",
-  "requestStepParcel": "Parcel",
-  "requestStepTiming": "Timing",
-  "requestStepReview": "Review",
   "requestPickupLocation": "Pickup from",
   "requestDeliveryLocation": "Deliver to",
   "requestPickupHint": "Where the traveler collects the parcel",
   "requestDeliveryHint": "Where the parcel is handed to the recipient",
   "requestReadyFrom": "Available for pickup from",
   "requestDeadline": "Must arrive by",
-  "requestTitle": "What's inside?",
+  "requestTitle": "What are you sending?",
   "requestTitleHint": "For example: 2 jeans and a jacket",
   "requestCategory": "Category",
   "requestWeight": "Weight",
@@ -197,10 +192,9 @@
   "requestSizeSmall": "Small",
   "requestSizeMedium": "Medium",
   "requestSizeExact": "Exact size",
-  "requestSizeSmallHelp": "About a shoebox: 30 × 20 × 15 cm",
-  "requestSizeMediumHelp": "About 40 × 30 × 20 cm",
-  "requestSizeExactHelp": "For anything bigger, enter the length, width and height.",
-  "requestPackedInBox": "It's packed in a box",
+  "requestSizeSmallHelp": "Fits in a shoe box",
+  "requestSizeMediumHelp": "Up to 40 × 30 × 20 cm",
+  "requestSizeExactHelp": "I’ll measure it",
   "requestDeclaredValue": "Declared value",
   "requestDeclaredValueHelp": "What it would cost to replace. Used if something goes wrong.",
   "requestPhotos": "Photos",
@@ -209,13 +203,13 @@
   "requestHandlingNotesHintDocuments": "For example: don't fold, keep it dry",
   "requestNoteLabel": "Note",
   "requestFragile": "Fragile",
-  "requestAcknowledgementsTitle": "Before you post this",
-  "requestAckDescriptionAccurate": "My description of this parcel is accurate",
-  "requestAckItemLegal": "This item is legal to send and to receive",
-  "requestAckNoProhibited": "It contains no prohibited goods",
-  "requestAckValueAccurate": "The declared value is accurate",
-  "requestAckCustoms": "I understand I'm responsible for any customs or import rules that apply",
-  "requestProhibitedItemsLink": "See what can't be sent",
+  "requestAcknowledgementsTitle": "Tick each one if it’s true",
+  "requestAckDescriptionAccurate": "My description is accurate",
+  "requestAckItemLegal": "It’s legal to send and receive",
+  "requestAckNoProhibited": "Nothing prohibited is inside",
+  "requestAckValueAccurate": "The value is accurate",
+  "requestAckCustoms": "Customs rules are on me",
+  "requestProhibitedItemsLink": "What can’t I send?",
   "requestSizeExplainer": "Larger parcels take more luggage space, so the price uses the bigger of the real weight and the size.",
   "sizePricingCountsAs": "Counts as {chargeable} because of its size (actual weight {actual})",
   "@sizePricingCountsAs": {
@@ -235,7 +229,6 @@
   "depositRefundNote": "It is refunded in full if nobody takes your parcel or if you cancel before a traveler accepts.",
   "pricingUpdating": "Updating the price",
   "journeyTitle": "Journey",
-  "journeyCreateTitle": "Add a journey",
   "journeyFrom": "From",
   "journeyTo": "To",
   "journeyLegs": "Legs",
@@ -260,7 +253,6 @@
   "journeyRouteShape": "Your route",
   "journeyModeLabel": "How you're traveling",
   "journeyChooseDateTime": "Choose date and time",
-  "journeyArriveHelp": "Needed to match you with senders: their deadline is checked against this time.",
   "journeyMaxLegsReached": "A journey can hold at most 20 legs.",
   "journeyCapacityInvalid": "Enter between 0.01 and 200 kg, to two decimal places.",
   "journeyLegDepartRequired": "Say when this leg departs.",
@@ -270,10 +262,9 @@
   "journeyLegArriveBeforeDepart": "Arrival has to be after departure.",
   "journeyNotesLabel": "Anything senders should know (optional)",
   "journeyNotesHint": "No liquids, small parcels only, meeting near the terminal…",
-  "journeySaveDraft": "Save journey",
+  "journeySaveDraft": "Yes, save it",
   "journeyCreatedDraft": "Saved as a draft. Add flight proof, then publish it.",
   "journeyDraftNextSteps": "Nothing is visible to senders yet. Publish it when your flight proof is approved.",
-  "journeyLegsNeedProofTitle": "Tickets to check",
   "journeyPublishBlockedProof": "Every flight and ferry leg needs an approved ticket before this can go live.",
   "journeyPublished": "Your journey is live. Senders heading your way can see it.",
   "journeyErrorNotPublishable": "This journey can't be published from where it is now.",
@@ -301,10 +292,8 @@
   "journeyErrorNotCancellable": "This journey can't be cancelled from where it is now.",
   "journeyErrorHasFundedDeal": "A paid delivery is riding on this journey. Sort that delivery out first.",
   "journeyMatchesInfoTitle": "Senders make the first move",
-  "journeyMatchesInfoBody": "You can't offer on these. If one of these senders picks you, their offer arrives in Offers.",
-  "routeStopsHelp": "Add where you start, where you end, and anywhere you stop on the way. We work out the legs between them.",
+  "journeyMatchesInfoBody": "You can't offer on these. If one of these senders picks you, their request arrives here.",
   "routeStopLabel": "Stop",
-  "routeAddStopHere": "Add a stop here",
   "routeAddStopTitle": "Where do you stop?",
   "routeChangeStopTitle": "Change this stop",
   "routeRemoveStop": "Remove this stop",
@@ -323,7 +312,6 @@
       }
     }
   },
-  "routeFlightOnlyExplainer": "There's no road between these two countries, so this part has to be a flight.",
   "routeFlightAirportsRequired": "A flight starts and ends at an airport. Choose the airport for each end of this part.",
   "routeAirportNeededTitle": "Which airport?",
   "routeAirportNeededBody": "You're flying from {stop}, so we need the airport. The stop stays {stop} — we just need to know how you leave it.",
@@ -338,15 +326,6 @@
   "routeChooseAirport": "Choose airport",
   "routeChooseAirportTitle": "Which airport?",
   "routeChangeAirport": "Change",
-  "routeAirportChosen": "Flying via {airport}",
-  "@routeAirportChosen": {
-    "description": "Confirms the airport a stop is reached by.",
-    "placeholders": {
-      "airport": {
-        "type": "String"
-      }
-    }
-  },
   "routeErrorModeUnavailable": "That part of the route can't be driven. There's no road between those two countries, so it has to be a flight.",
   "journeyEditTitle": "Edit journey",
   "journeyEditAction": "Edit",
@@ -372,10 +351,10 @@
   "proofRetryTitle": "Upload didn't finish",
   "proofRetryFileKept": "Your image is still selected.",
   "proofRetry": "Try again",
-  "proofTitle": "Ticket proof",
-  "proofExplainerFlight": "Upload your boarding pass or booking confirmation. We check it before your journey can match parcels.",
-  "proofDriveNotRequired": "Driving legs don't need any proof.",
-  "proofUpload": "Upload proof",
+  "proofTitle": "Show us your ticket",
+  "proofExplainerFlight": "Boarding pass or booking. We check it, then you can publish your trip.",
+  "proofDriveNotRequired": "You drive this part, so there is nothing to send.",
+  "proofUpload": "Send my ticket",
   "proofStatusMissing": "Not uploaded",
   "proofStatusPending": "Being reviewed",
   "proofStatusApproved": "Approved",
@@ -388,16 +367,13 @@
       }
     }
   },
-  "proofKindLabel": "What are you uploading?",
+  "proofKindLabel": "What is it?",
   "proofKindTicket": "Ticket",
   "proofKindBoardingPass": "Boarding pass",
   "proofKindBookingConfirmation": "Booking",
-  "proofFormatRule": "JPEG, PNG or WebP, up to 10 MB. We check the file itself, so renaming one won't get it through.",
   "proofFileTooLarge": "That image is over 10 MB. Pick a smaller one.",
   "proofFileTypeNotAllowed": "Only JPEG, PNG and WebP images are accepted.",
-  "proofChooseImage": "Choose an image",
   "proofTakePhoto": "Take a photo",
-  "proofSelectedFile": "Ready to upload",
   "proofUploading": "Uploading your proof…",
   "proofUploaded": "Proof received. We'll review it shortly.",
   "proofExistingTitle": "What you've already sent",
@@ -418,8 +394,6 @@
     }
   },
   "kycTitle": "Identity check",
-  "kycWhyTitle": "Why we ask",
-  "kycWhyBody": "Senders are handing a stranger something that matters to them. Verifying travelers is what makes that reasonable.",
   "kycStatusNotStarted": "Not started",
   "kycStatusPending": "Being reviewed",
   "kycStatusApproved": "Verified",
@@ -430,10 +404,6 @@
   "kycApprovedBody": "You're verified. You can publish journeys and carry parcels.",
   "kycRejectedBody": "We couldn't verify your documents. You can submit again.",
   "kycRequiredForJourney": "You need to be verified before you can publish a journey.",
-  "kycDocumentType": "Document type",
-  "kycFrontImage": "Front of document",
-  "kycBackImage": "Back of document",
-  "kycSelfie": "Selfie",
   "discoveryTravelersTitle": "Travelers for this parcel",
   "discoveryEmptyTravelersBody": "Nobody is going your way right now. We'll notify you when someone is.",
   "discoveryEmptyRequestsTitle": "No parcels yet",
@@ -444,7 +414,6 @@
   "findTravelersTimingComfortable": "Arrives with time to spare",
   "findTravelersTimingFits": "Fits your delivery window",
   "findTravelersNewTraveller": "New",
-  "findTravelersViewTrip": "View trip",
   "findTravelersWhyThisFits": "Why this trip fits",
   "findTravelersEmptyTitle": "No travelers going your way yet",
   "findTravelersEmptyBody": "Your request stays active. We’ll tell you as soon as somebody posts a trip along your route.",
@@ -548,7 +517,7 @@
   "offerStatusExpired": "Expired",
   "offerDeclineConfirmTitle": "Decline this request?",
   "offerDeclineConfirmBody": "The other side will be told. This parcel closes for this trip.",
-  "offerAcceptTravelerBody": "The parcel is paid. You will meet the sender to collect it.",
+  "offerAcceptTravelerBody": "You’re paid 48 hours after delivery. You can chat once you say yes.",
   "offerAcceptTravelerConfirmTitle": "Receive {amount} for this delivery?",
   "@offerAcceptTravelerConfirmTitle": {
     "placeholders": {
@@ -568,9 +537,9 @@
   "offerEmptyBody": "A request to carry a parcel will show up here.",
   "paymentTitle": "Payment",
   "paymentChooseProvider": "How would you like to pay?",
-  "paymentProviderStripe": "Stripe",
+  "paymentProviderStripe": "Card, in euros",
   "paymentProviderStripeSubtitle": "Visa, Mastercard and other cards",
-  "paymentProviderChargily": "Chargily",
+  "paymentProviderChargily": "CIB or Edahabia card, in dinars",
   "paymentProviderChargilySubtitle": "Algerian cards — CIB and Edahabia",
   "paymentProviderUnavailable": "Unavailable right now",
   "paymentProviderNotConfigured": "Not available yet",
@@ -596,17 +565,6 @@
     }
   },
   "paymentRailRateLocked": "The rate is locked when you start the payment. The delivery price stays in euros.",
-  "paymentPayWith": "Pay {amount} with {provider}",
-  "@paymentPayWith": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      },
-      "provider": {
-        "type": "String"
-      }
-    }
-  },
   "a11yPaymentRailCharge": "{provider}, charges {amount}",
   "@a11yPaymentRailCharge": {
     "placeholders": {
@@ -652,26 +610,22 @@
   "guestPayPayerEmailHelp": "We’ll send your receipt here, and tell you if a refund is ever due. It doesn’t create an account.",
   "guestPayInvalidTitle": "This link isn't valid",
   "guestPayInvalidBody": "It may have expired, been cancelled, or already been paid.",
-  "recipientTitle": "Who receives the parcel?",
-  "recipientExplainer": "Wassla emails this person the delivery code, so they can confirm the parcel arrived.",
-  "recipientName": "Recipient's name",
-  "recipientEmail": "Recipient's email",
+  "recipientTitle": "Who receives it?",
+  "recipientExplainer": "We email them the secret code.",
+  "recipientName": "Name",
+  "recipientEmail": "Email",
   "recipientEmailUnavailable": "This email cannot be used. Enter another email for the recipient.",
   "recipientEmailConflictAfterPickup": "The recipient email cannot be used. Contact support to update it.",
-  "recipientEmailHelp": "The delivery code is sent here. Make sure it's right.",
-  "recipientLanguage": "Recipient's language",
-  "recipientLanguageHelp": "This is the language we'll use for the recipient's delivery email.",
+  "recipientEmailHelp": "Check the email twice. Whoever has the code can take the parcel.",
+  "recipientLanguage": "Language",
   "recipientPhone": "Phone (optional)",
   "recipientNote": "Note for the recipient (optional)",
-  "recipientSave": "Save recipient",
+  "recipientSave": "Save",
   "recipientSaved": "Recipient saved",
   "recipientRequiredBody": "Add the recipient to get your pickup code.",
   "recipientRecordedForTraveler": "The sender has provided the recipient's details.",
-  "pickupSenderTitle": "Hand over your parcel",
-  "pickupSenderExplainer": "Give this code to the traveler only when you're physically handing over the parcel. It's how they confirm they have it.",
-  "pickupSenderReveal": "Show pickup code",
-  "pickupSenderWarning": "Don't send this code in a message. Say it in person, at handover.",
-  "pickupTravelerTitle": "Confirm collection",
+  "pickupSenderReveal": "Show my code",
+  "pickupSenderWarning": "Never send this code in a message",
   "pickupTravelerExplainer": "Ask the sender for their pickup code when they hand you the parcel.",
   "pickupCodeLabel": "Pickup code",
   "pickupConfirmAction": "Confirm collection",
@@ -680,8 +634,7 @@
   "pickupAwaitingTitle": "Waiting for pickup",
   "pickupAwaitingSenderBody": "The traveler will ask for your pickup code when you meet.",
   "pickupAwaitingTravelerBody": "Meet the sender and ask for their pickup code.",
-  "deliveryTravelerTitle": "Confirm delivery",
-  "deliveryTravelerExplainer": "Hand the parcel to the recipient, then ask them for their delivery code.",
+  "deliveryTravelerExplainer": "Give the parcel first. Then type the code.",
   "deliveryCodeLabel": "Delivery code",
   "deliveryConfirmAction": "Confirm delivery",
   "deliveryConfirmedTitle": "Delivery confirmed",
@@ -691,7 +644,6 @@
   "deliveryCodeLockedBody": "For safety, the delivery code stays locked for 30 minutes after pickup. The recipient hasn't been emailed yet either.",
   "deliveryCodeLockedWhy": "Why the wait?",
   "deliveryCodeLockedWhyBody": "The pause means a code can't be handed over at the same moment as the parcel. It's what stops a delivery being marked complete before it happens.",
-  "deliveryCodeReadyTitle": "Delivery code ready",
   "deliveryCodeSentToRecipient": "We've emailed the code to {recipient}.",
   "@deliveryCodeSentToRecipient": {
     "placeholders": {
@@ -701,8 +653,8 @@
     }
   },
   "deliveryCodeReveal": "Show delivery code",
-  "deliveryCodeSenderWarning": "Never give this code to the traveler before the parcel is in the recipient's hands. The recipient gives it to them at the door.",
-  "deliveryCodeTravelerNever": "Only the recipient has this code. Ask them for it when you arrive.",
+  "deliveryCodeSenderWarning": "Give it only to your recipient, never to the traveler.",
+  "deliveryCodeTravelerNever": "Only the recipient has this code. Take it from them, face to face.",
   "codeAttemptsRemaining": "{count, plural, =1{1 attempt left} other{{count} attempts left}}",
   "@codeAttemptsRemaining": {
     "placeholders": {
@@ -726,7 +678,6 @@
   "codeRotateConfirmTitle": "Issue a new code?",
   "codeRotateConfirmBody": "The code you already shared will stop working immediately.",
   "codeNotAvailableYet": "This code isn't available yet. Wait for the safety period to end, then try again.",
-  "codeCopyForReading": "Read the code out loud rather than sending it.",
   "protectionTitle": "Payment protected",
   "protectionSenderBody": "Your payment is held until {when}. If something's wrong with the delivery, open a dispute before then.",
   "@protectionSenderBody": {
@@ -745,7 +696,6 @@
     }
   },
   "protectionEnded": "Protection window closed",
-  "protectionExplainerTitle": "What this means",
   "protectionExplainerBody": "Funds are held pending delivery confirmation and the 48-hour protection period. Wassla releases them only after that period ends and no dispute is open.",
   "payoutTitle": "Payout",
   "payoutStatusNotEligible": "Not yet",
@@ -759,24 +709,17 @@
   "payoutFrozenBody": "A dispute is open on this delivery, so the payout is on hold until it's resolved.",
   "payoutEmptyTitle": "No payouts yet",
   "payoutEmptyBody": "Complete a delivery and your earnings appear here.",
-  "disputeOpenTitle": "Open a dispute",
-  "disputeOpenExplainer": "Tell us what went wrong. Opening a dispute puts the traveler's payout on hold while we look into it.",
-  "disputeOpenExplainerTraveler": "Tell us what went wrong. Your payout stays on hold while we look into this.",
-  "@disputeOpenExplainerTraveler": {
-    "description": "Explainer on the dispute form when the traveler opens it."
-  },
-  "disputeCategory": "What happened?",
-  "disputeDescription": "Describe the problem",
+  "disputeOpenTitle": "What went wrong?",
+  "disputeDescription": "What happened?",
   "disputeDescriptionHint": "What you expected, and what actually happened",
-  "disputeSubmit": "Open dispute",
+  "disputeSubmit": "Next: add photos",
   "disputeStatusOpen": "Open",
   "disputeStatusAwaitingEvidence": "Waiting for evidence",
   "disputeStatusUnderReview": "Being reviewed",
   "disputeStatusResolved": "Resolved",
   "disputeStatusClosed": "Closed",
   "disputeEvidenceTitle": "Evidence",
-  "disputeEvidenceExplainer": "Photos and notes help us understand what happened.",
-  "disputeAddPhoto": "Add photo",
+  "disputeAddPhoto": "Add a photo",
   "disputeAddNote": "Add a note",
   "disputeUploading": "Uploading… {percent}%",
   "@disputeUploading": {
@@ -833,7 +776,7 @@
   "ratingEmptyTitle": "No ratings yet",
   "ratingEmptyBody": "Ratings appear after a delivery is completed.",
   "boostTitle": "Boost this request",
-  "boostExplainer": "A Boost moves your parcel higher in search results. The traveler gets the full bonus.",
+  "boostExplainer": "Travelers see your parcel first, and get the full bonus.",
   "boostDurationDays": "{days, plural, =1{1 day} other{{days} days}}",
   "@boostDurationDays": {
     "placeholders": {
@@ -1020,7 +963,6 @@
       }
     }
   },
-  "locationPrivacyBeforeFunding": "Only the city is shared until the delivery is paid for.",
   "locationHiddenUntilFunded": "Exact address available after payment",
   "locationSearchEmptyTitle": "No results",
   "countryNameAlgeria": "Algeria",
@@ -1270,18 +1212,12 @@
   "authTermsAccept": "Accept and continue",
   "authTermsRequired": "Tick the box to accept the Terms.",
   "authVerifyNoCode": "Nothing arrived? Check your spam folder, then ask for a new code. Only the code in the newest email works.",
-  "kycDocIdCard": "National ID card",
-  "kycDocPassport": "Passport",
-  "kycDocDrivingLicense": "Driving licence",
-  "kycAddPhoto": "Add photo",
-  "kycReplacePhoto": "Replace",
   "kycFileTooLarge": "That image is too large. Each photo must be under 8 MB.",
   "kycFileTypeNotAllowed": "Only JPEG and PNG photos are accepted.",
   "kycUploading": "Sending your documents…",
-  "kycSubmitAction": "Submit for review",
+  "kycSubmitAction": "Send my photos",
   "kycSubmitted": "Documents received. We'll review them shortly.",
-  "kycBackNotNeeded": "A passport only needs its photo page.",
-  "kycSelfieHelp": "A clear photo of your face, taken now — it's checked against your document.",
+  "kycSelfieHelp": "A clear photo of your face, taken now. We compare it with your document.",
   "kycUnavailable": "Verification is temporarily unavailable. Please try again shortly.",
   "notificationChat": "New message",
   "notificationOther": "Update from Wassla",
@@ -1313,26 +1249,24 @@
   "requestDeadlineHelp": "Choose the latest delivery time, at or after the end of the pickup window.",
   "requestDeadlineSameDay": "Same day",
   "requestDeadlineNextDay": "Next day",
-  "requestDeadlineThreeDays": "Within 3 days",
-  "requestDeadlineChoose": "Choose",
+  "requestDeadlineThreeDays": "In 3 days",
+  "requestDeadlineChoose": "Pick a date",
   "requestWeightHelp": "Between 0.01 and 100 kg.",
   "requestCategoryDocuments": "Documents",
   "requestCategorySmallBox": "Box",
   "requestCategoryElectronics": "Electronics",
   "requestCategoryClothing": "Clothing",
   "requestCategoryOther": "Something else",
-  "requestReviewTitle": "Check this over",
-  "requestAckAllRequired": "Confirm all five before you post.",
+  "requestReviewTitle": "Is this right?",
   "requestDraftKept": "We kept what you entered last time.",
   "requestPostAction": "Continue",
   "requestDetailTitle": "Your request",
   "requestRouteNotRecorded": "Route not recorded",
-  "requestMatchesSection": "Travelers you've approached",
-  "requestNoMatchesYet": "You haven't proposed to anyone yet.",
-  "requestNotPublishedTitle": "Not published yet: pay to publish",
-  "requestAwaitingDepositNotice": "Travelers can't see this request until the full payment is made.",
+  "requestMatchesSection": "Asked",
+  "requestNotPublishedTitle": "Not posted yet",
+  "requestAwaitingDepositNotice": "Travelers see it once you pay.",
   "requestFindTravelers": "Find travelers",
-  "requestCancelAction": "Cancel request",
+  "requestCancelAction": "Cancel this parcel",
   "requestCancelConfirmTitle": "Cancel this request?",
   "requestCancelConfirmBody": "Travelers will stop seeing your parcel. You’ll get a full refund, including any paid Boost and all fees.",
   "requestCancelled": "Request cancelled",
@@ -1362,7 +1296,7 @@
       }
     }
   },
-  "boostCompatibilityNote": "Only travelers who already match your parcel ever see it. A boost doesn't change who those travelers are.",
+  "boostCompatibilityNote": "Only travelers who can take your parcel see it. A bonus doesn’t change that.",
   "moneyBaseReward": "Base delivery reward",
   "moneyBoostBonus": "Boost bonus",
   "moneyBoostFee": "Boost fee",
@@ -1449,7 +1383,7 @@
   "@deliveryTitle": {
     "description": "Top bar of the delivery handover screen. Neutral: the same screen serves both parties."
   },
-  "deliverySenderExplainer": "The recipient receives this code by email. They read it to the traveler at the door, and that is what confirms the delivery.",
+  "deliverySenderExplainer": "Your recipient reads it to the traveler once the parcel is in their hands.",
   "@deliverySenderExplainer": {
     "description": "Sender explainer on the delivery screen."
   },
@@ -1501,15 +1435,7 @@
   "@disputeExistingOpenedBody": {
     "description": "Shown when the idempotent open endpoint returned an existing dispute."
   },
-  "disputeFreezesPayoutTitle": "The traveler's payout goes on hold",
-  "@disputeFreezesPayoutTitle": {
-    "description": "Notice title on the dispute form."
-  },
-  "disputeFreezesPayoutTravelerTitle": "Your payout stays on hold",
-  "@disputeFreezesPayoutTravelerTitle": {
-    "description": "Notice title on the dispute form when the traveler opens it."
-  },
-  "disputeFreezesPayoutBody": "Nothing is paid out while we look into this. Both sides can add evidence.",
+  "disputeFreezesPayoutBody": "We hear both sides, then decide. A refund isn’t guaranteed.",
   "@disputeFreezesPayoutBody": {
     "description": "Notice body on the dispute form."
   },
@@ -1553,11 +1479,11 @@
   "@disputeProtectionEndsLabel": {
     "description": "Row label for the dispute's protection deadline."
   },
-  "disputePayoutFrozenTitle": "Payout on hold",
+  "disputePayoutFrozenTitle": "The money is on pause",
   "@disputePayoutFrozenTitle": {
     "description": "Notice title while payout_frozen is true."
   },
-  "disputePayoutFrozenTravelerTitle": "Your payout is on hold",
+  "disputePayoutFrozenTravelerTitle": "Your payment is on pause",
   "@disputePayoutFrozenTravelerTitle": {
     "description": "Notice title while payout_frozen is true, shown to the traveler."
   },
@@ -1702,10 +1628,6 @@
   "@disputeEvidenceContentMismatchBody": {
     "description": "Shown for dispute_evidence_content_mismatch."
   },
-  "disputeEvidenceLinkNote": "Evidence links expire after a few minutes, so we fetch a fresh one each time you open something.",
-  "@disputeEvidenceLinkNote": {
-    "description": "Explains why viewing evidence takes a moment."
-  },
   "disputeEvidenceTextRequiredBody": "Write something before adding a note.",
   "@disputeEvidenceTextRequiredBody": {
     "description": "Shown for dispute_evidence_text_required."
@@ -1740,12 +1662,11 @@
   "requestItemPhotoChoose": "Choose a photo",
   "requestItemPhotoFromGallery": "From gallery",
   "requestItemPhotoTakePhoto": "Take a photo",
-  "requestItemPhotoReplace": "Replace",
+  "requestItemPhotoReplace": "Retake",
   "requestItemPhotoRemove": "Remove photo",
   "requestItemPhotoUploading": "Uploading your photo…",
   "requestItemPhotoReady": "Photo added",
   "requestItemPhotoRequired": "A photo of the item is required.",
-  "requestItemPhotoFormatRule": "JPEG, PNG or WebP, up to 10 MB.",
   "requestItemPhotoTooLarge": "That image is too large. Choose one under 10 MB.",
   "requestItemPhotoTypeNotAllowed": "That file type isn't accepted. Use a JPEG, PNG or WebP image.",
   "requestItemPhotoUploadFailed": "The photo didn't upload. It's still selected — try again.",
@@ -1790,21 +1711,20 @@
   "pushMessagesBody": "New chat activity.",
   "pushMarketplaceTitle": "Marketplace activity",
   "pushMarketplaceBody": "Offers, matches, journeys and requests.",
-  "payoutMethodsTitle": "Payout methods",
+  "payoutMethodsTitle": "How you get paid",
   "profilePayoutMethods": "Payout methods",
-  "payoutPreferenceTitle": "Payout preference",
-  "payoutPreferenceEurOnly": "EUR only",
-  "payoutPreferenceDzdOnly": "DZD only",
+  "payoutPreferenceTitle": "What senders can pay you in",
+  "payoutPreferenceEurOnly": "Euros",
+  "payoutPreferenceDzdOnly": "Dinars",
   "payoutPreferenceBoth": "Both",
-  "payoutPreferenceBothExplainer": "Stripe-funded deliveries are paid in EUR; Chargily-funded deliveries are paid in DZD.",
-  "payoutPreferenceScopeNote": "Choose the currencies senders can use to pay you on future deliveries.",
-  "payoutEurTitle": "EUR payouts (Stripe)",
+  "payoutPreferenceBothExplainer": "Paid by card in euros, you get euros. Paid in dinars, you get dinars.",
+  "payoutPreferenceScopeNote": "For your next deliveries.",
   "payoutEurNotConfiguredBody": "Connect your bank account with Stripe. Your earnings are in euros; a UK, US or Canadian bank receives them in its own currency, converted by Stripe.",
   "payoutEurSetupRequiredBody": "Complete your account setup with Stripe to enable EUR payouts.",
   "payoutEurPendingVerificationBody": "Stripe is verifying your account details. You'll be notified once approved.",
   "payoutEurReadyBody": "Your EUR account is verified and ready to receive payouts.",
   "payoutEurNeedsAttentionBody": "Your Stripe account requires attention before payouts can proceed.",
-  "payoutActionSetupEur": "Set up EUR payouts",
+  "payoutActionSetupEur": "Set up my euro account",
   "payoutActionResumeEur": "Resume setup",
   "payoutActionManageEur": "Manage with Stripe",
   "payoutActionRefresh": "Refresh status",
@@ -1853,7 +1773,7 @@
   "payoutDzdRejectedBody": "This CCP account was not accepted for payouts. Submit a different account in your own name.",
   "payoutDzdCorrectionBody": "Your payout details need a correction. Submit them again with a clear photo of the whole crossed cheque.",
   "payoutDzdInactiveBody": "DZD payouts are currently inactive for your account.",
-  "payoutActionSetupDzd": "Set up DZD payouts",
+  "payoutActionSetupDzd": "Add my CCP account",
   "payoutActionReplaceDzd": "Update payout information",
   "payoutDzdCcpLabel": "CCP account",
   "payoutDzdRipLabel": "RIP",
@@ -1902,7 +1822,7 @@
   "payoutPaidAtLabel": "Paid at",
   "payoutProtectionEndsAtLabel": "Protection ends at",
   "payoutViewAction": "View payout",
-  "payoutViewHistoryAction": "View payout history",
+  "payoutViewHistoryAction": "See past payments",
   "payoutOpenStripeError": "Could not open Stripe setup link. Please try again.",
   "payoutStatusAwaitingDelivery": "Awaiting delivery",
   "payoutStatusProtectionActive": "Protection period",
@@ -1910,8 +1830,6 @@
   "payoutStatusReady": "Payout ready",
   "payoutStatusSent": "Payout sent",
   "payoutStatusNeedsAttention": "Needs attention",
-  "payoutProfileReady": "Payout method ready",
-  "payoutProfileNeedsAttention": "Method needs attention",
   "payoutFloorScheduledArrivalLabel": "Scheduled arrival for this delivery",
   "payoutFloorExplanation": "Arriving early does not make the payout available earlier than the protected payout date for this delivery.",
   "payoutFloorEligibleFromLabel": "Payout eligible from",
@@ -1925,9 +1843,9 @@
   "boostSectionTitle": "Boost this request",
   "boostPreset5": "€5",
   "boostPreset10": "€10",
-  "boostPresetCustom": "Custom",
-  "boostCustomAmountLabel": "New Boost total",
-  "boostCurrentActive": "Active Boost: {amount}",
+  "boostPresetCustom": "Other",
+  "boostCustomAmountLabel": "Total bonus",
+  "boostCurrentActive": "Your bonus now: {amount}",
   "@boostCurrentActive": {
     "placeholders": {
       "amount": {
@@ -1935,19 +1853,12 @@
       }
     }
   },
-  "boostEditAction": "Increase Boost",
-  "boostAddAction": "Add Boost",
-  "boostPostPublicationOnly": "You can now add a Boost to this published parcel.",
-  "boostPayFirst": "A Boost takes effect after payment is confirmed. Once paid, you can only increase it.",
-  "boostRefund": "If nobody takes your parcel, your full refund includes the Boost and all fees.",
-  "boostReview": "Review payment",
-  "boostQuoteTitle": "Boost after payment",
-  "boostCharge": "To pay now",
-  "boostIncrease": "Boost increase",
-  "boostHigherRequired": "Enter a total higher than your paid Boost.",
+  "boostAddAction": "Add a bonus",
+  "boostReview": "See the price",
+  "boostHigherRequired": "Enter a total higher than the bonus you paid.",
   "boostAmountBelowMinimum": "Enter at least {amount}",
-  "boostChangeQuote": "Edit amount",
-  "boostRefresh": "Check the current Boost and payment details before continuing.",
+  "boostChangeQuote": "Change the bonus",
+  "boostRefresh": "Check your bonus and payment again before continuing.",
   "situationBalancePaymentNeeded": "Balance due",
   "@boostAmountBelowMinimum": {
     "placeholders": {
@@ -1956,9 +1867,9 @@
       }
     }
   },
-  "boostHistoryTitle": "Boost history",
-  "boostNotEditable": "You can’t add or increase a Boost on this parcel right now.",
-  "guestPaymentTitle": "Someone else can pay",
+  "boostHistoryTitle": "Bonus details",
+  "boostNotEditable": "You can’t add or raise a bonus on this parcel right now.",
+  "guestPaymentTitle": "Someone else pays",
   "guestCreateAction": "Create payment link",
   "guestShareLead": "Share this secure payment link with someone you trust. They can pay without a Wassla account.",
   "guestShareAction": "Share link",
@@ -2052,9 +1963,8 @@
   "@boostAddsOnTop": {
     "description": "boostAddsOnTop"
   },
-  "boostAmountAboveMaximum": "The most you can Boost is {amount}",
+  "boostAmountAboveMaximum": "The most you can add is {amount}",
   "@boostAmountAboveMaximum": {
-    "description": "boostAmountAboveMaximum",
     "placeholders": {
       "amount": {
         "type": "String"
@@ -2268,7 +2178,7 @@
   "setupTravelerBody": "Verify your identity before publishing a trip.",
   "setupVerifyIdentity": "Verify my identity",
   "browseTripsTitle": "Trips leaving soon",
-  "browseRequestsTitle": "Parcels looking for a traveler",
+  "browseRequestsTitle": "Parcels to carry",
   "browseTripsEmptyTitle": "No trips right now",
   "browseTripsEmptyBody": "Trips appear here as soon as travelers publish them.",
   "browseTripsEmptyAction": "Send a parcel",
@@ -2309,10 +2219,10 @@
   "discoveryProfileGone": "This profile is no longer available.",
   "discoveryShowingEarlier": "Showing what we loaded earlier",
   "requestCarryAction": "I can carry this",
-  "carryExplain": "Tell the sender you could carry this. It isn't an offer: there is no price, nothing is reserved, and the sender decides what happens next.",
+  "carryExplain": "We tell the sender you could carry it. It isn't an offer, and nothing is reserved.",
   "carryChooseTrip": "Which trip?",
   "carryChooseTripHint": "Pick the journey you would carry this on.",
-  "carryPublishTrip": "Add a journey to carry this",
+  "carryPublishTrip": "Post a trip to carry this",
   "carrySentTitle": "Sender notified",
   "carryAlreadySentTitle": "Already sent",
   "carrySentBody": "We let the sender know. They can ask you to carry it.",
@@ -2405,14 +2315,6 @@
   "@requestCardDeadline": {
     "placeholders": {
       "date": {
-        "type": "String"
-      }
-    }
-  },
-  "requestCardFrom": "From {name}",
-  "@requestCardFrom": {
-    "placeholders": {
-      "name": {
         "type": "String"
       }
     }
@@ -2515,7 +2417,6 @@
   "journeyErrorStopInvalid": "One of your stops has handover options we can't use. Check the options on each stop.",
   "journeyErrorRoutesInvalid": "Those pickup and delivery routes can't be used. Keep at least one route on and try again.",
   "routeOfferedTitle": "Where can you carry parcels?",
-  "routeOfferedHelp": "Choose which pickup and delivery routes you offer.",
   "routePresetAll": "All routes",
   "routePresetInternational": "International only",
   "routePresetFinalDestination": "To my final destination",
@@ -2549,7 +2450,6 @@
   "routeWindowOutside": "The window has to fall between arriving at this stop and leaving it.",
   "routeCarryTitle": "What you carry",
   "routeCarryHelp": "Switch off anything you won't take. Expand a group to pick items. Senders only find you for parcels you accept.",
-  "routeCarryFragile": "Fragile items",
   "routeCarryLastOne": "At least one kind of item has to stay on.",
   "routeCarryAcceptedCount": "{accepted} of {total} accepted",
   "@routeCarryAcceptedCount": {
@@ -2568,52 +2468,15 @@
   "routeMaxParcelAnyHelp": "No size limit",
   "journeyStepRoute": "Route",
   "journeyStepLegs": "Transport and times",
-  "journeyStepCarry": "What you carry",
   "journeyStepCapacity": "Capacity",
-  "journeyStepPickup": "Pickup times",
   "journeyStepReview": "Review",
-  "journeyStepProgress": "Step {step} of {total} · {title}",
-  "@journeyStepProgress": {
-    "description": "Where the traveller is in the journey form, written out because six steps hide their labels on a narrow phone.",
-    "placeholders": {
-      "step": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      },
-      "title": {
-        "type": "String"
-      }
-    }
-  },
   "journeyRouteWhere": "Where are you going?",
-  "journeyRouteQuestion": "How do you get there?",
-  "journeyRouteDirect": "Direct",
-  "journeyRouteWithStops": "With stops on the way",
-  "journeyRouteDirectTitle": "Go direct?",
-  "journeyRouteRemoveStops": "Remove the {count, plural, =1{stop} other{{count} stops}} on the way?",
-  "@journeyRouteRemoveStops": {
-    "description": "Asks before removing the stops between the two ends.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "journeyRouteRemoveStopsAction": "Remove",
-  "journeyCapacityTitle": "How much can you carry?",
+  "journeyCapacityTitle": "How much can you take?",
   "journeyCapacityHelp": "One capacity for the whole trip. A parcel only uses space on the legs it travels.",
   "journeyCapacityPerLeg": "My capacity is different on some legs",
-  "journeyCapacityPerLegHelp": "Set a weight for each leg.",
-  "journeyPickupIntro": "Optional. Without a time here, the sender and you agree on one in the chat.",
   "journeyPickupRolePickup": "Pickup",
   "journeyPickupRoleDropoff": "Drop-off",
   "journeyPickupRoleBoth": "Pickup and drop-off",
-  "journeyPickupOneHourBefore": "1 h before I leave",
-  "journeyPickupTwoHoursBefore": "2 h before I leave",
-  "journeyPickupOneHourAfter": "1 h after I arrive",
-  "journeyPickupTwoHoursAfter": "2 h after I arrive",
   "journeyPickupOtherTimes": "Other times",
   "journeyPickupNoWindow": "No time set: you'll agree on one in the chat.",
   "journeyPickupWindowRemove": "Remove",
@@ -2650,19 +2513,7 @@
       }
     }
   },
-  "journeyReviewTitle": "Check your journey",
-  "journeyReviewLegTimes": "{departs} → {arrives}",
-  "@journeyReviewLegTimes": {
-    "description": "One leg's departure and arrival on the review step.",
-    "placeholders": {
-      "departs": {
-        "type": "String"
-      },
-      "arrives": {
-        "type": "String"
-      }
-    }
-  },
+  "journeyReviewTitle": "Is this your trip?",
   "journeyPauseAction": "Pause journey",
   "journeyPauseConfirmTitle": "Pause this journey?",
   "journeyPauseConfirmBody": "Senders stop finding it and nobody can start a new offer on it. Deliveries already paid for carry on, and an offer already pending can't be accepted until you resume.",
@@ -2725,10 +2576,10 @@
       }
     }
   },
-  "proofExplainerSea": "Upload your ferry ticket or booking confirmation. We check it before your journey can match parcels.",
-  "proofChecklistTitle": "A good photo shows",
-  "proofChecklistFlight": "Your name, the flight number, the date and both airports.",
-  "proofChecklistSea": "Your name, the ferry company, the date and both ports.",
+  "proofExplainerSea": "Ferry ticket or booking. We check it, then you can publish your trip.",
+  "proofChecklistTitle": "Can you read it all?",
+  "proofChecklistFlight": "Your name, the flight, the date and both airports.",
+  "proofChecklistSea": "Your name, the ferry, the date and both ports.",
   "rejectSea": "A ferry line on this trip isn't available right now.",
   "rejectPaused": "The traveler has paused this trip.",
   "rejectHandover": "The traveler doesn't take handovers at the places you need.",
@@ -2763,9 +2614,8 @@
   "progressStepDriveArrived": "Arrived",
   "progressStepSeaDeparted": "Ferry left",
   "progressStepSeaArrived": "Ferry arrived",
-  "progressAvailableFrom": "You can report this from {time}.",
+  "progressAvailableFrom": "You can press it after {time}.",
   "@progressAvailableFrom": {
-    "description": "When the report opens.",
     "placeholders": {
       "time": {
         "type": "String"
@@ -2822,7 +2672,7 @@
       }
     }
   },
-  "progressQuestionFlightDepartedBare": "Have you boarded your flight?",
+  "progressQuestionFlightDepartedBare": "Are you on the plane?",
   "progressQuestionFlightArrived": "Have you landed in {place}?",
   "@progressQuestionFlightArrived": {
     "description": "Asks if the flight landed at a place.",
@@ -2876,8 +2726,8 @@
   "progressYesDeparted": "Yes, departed",
   "progressYesArrived": "Yes, arrived",
   "progressYesAtPort": "Yes, I'm here",
-  "progressYesFlightDeparted": "Yes, boarded",
-  "progressYesFlightArrived": "Yes, landed",
+  "progressYesFlightDeparted": "Yes, I’m on board",
+  "progressYesFlightArrived": "I’ve landed",
   "progressYesDriveDeparted": "Yes, I've set off",
   "progressYesDriveArrived": "Yes, I've arrived",
   "progressYesSea": "Yes",
@@ -3149,16 +2999,16 @@
   "scheduleWithdrawnByYou": "You withdrew the last new times. Your trip keeps its earlier times.",
   "scheduleWithdrawnNoLongerValid": "The last new times were dropped because the trip had moved on. Your trip keeps its current times.",
   "scheduleChangeTitle": "Change times",
-  "scheduleChangeIntro": "Pick the new departure and arrival for the legs that changed. You will see who is affected before anything is sent.",
+  "scheduleChangeIntro": "Pick the new times. You will see who is affected before anything is sent.",
   "scheduleStopsNote": "Only times can change on a live trip. To add or remove a stop, cancel the trip and create a new one.",
-  "scheduleReviewAction": "Review the changes",
-  "scheduleReviewTitle": "Review new times",
-  "scheduleEditTimes": "Edit times",
-  "scheduleSendAction": "Send new times",
-  "scheduleApplyAction": "Apply new times",
-  "scheduleAppliesAtOnceTitle": "No sender needs to agree",
-  "scheduleAppliesAtOnceBody": "These times apply as soon as you send them. Affected senders are told.",
-  "scheduleWaitsTitle": "{count, plural, =1{1 sender must agree first} other{{count} senders must agree first}}",
+  "scheduleReviewAction": "Next",
+  "scheduleReviewTitle": "Your new times",
+  "scheduleEditTimes": "Change the times",
+  "scheduleSendAction": "Ask the senders",
+  "scheduleApplyAction": "Save the new times",
+  "scheduleAppliesAtOnceTitle": "No one has to say yes",
+  "scheduleAppliesAtOnceBody": "The new times start when you save them. We tell the senders they affect.",
+  "scheduleWaitsTitle": "{count, plural, =1{The sender must say yes} other{{count} senders must say yes}}",
   "@scheduleWaitsTitle": {
     "placeholders": {
       "count": {
@@ -3166,15 +3016,12 @@
       }
     }
   },
-  "scheduleWaitsBody": "The new times apply once they all agree. Until then your trip keeps its current times. A sender who declines can cancel, and that cancellation is counted as yours.",
-  "scheduleNewTimesTitle": "New times",
-  "scheduleAffectedTitle": "Parcels affected",
+  "scheduleWaitsBody": "Until then, nothing changes.",
   "scheduleNoParcelsAffected": "No parcel is affected by these times.",
-  "scheduleMustAgreeTitle": "Senders who must agree",
-  "scheduleToldTitle": "Senders who will be told",
-  "scheduleReasonLabel": "Note to senders (optional)",
-  "scheduleReasonHint": "For example: the flight was moved by the airline.",
-  "scheduleReasonHelper": "Senders who are asked will read this.",
+  "scheduleMustAgreeTitle": "Who must say yes",
+  "scheduleToldTitle": "Who we will tell",
+  "scheduleReasonLabel": "Tell them why (optional)",
+  "scheduleReasonHint": "My flight is delayed.",
   "scheduleSentToSenders": "{count, plural, =1{Sent. Waiting for 1 sender.} other{Sent. Waiting for {count} senders.}}",
   "@scheduleSentToSenders": {
     "placeholders": {
@@ -3196,7 +3043,6 @@
   "scheduleNoneTitle": "No change to the times",
   "scheduleNoneBody": "The traveler has not changed the times of this delivery.",
   "scheduleAskedHeadline": "The traveler changed the times",
-  "scheduleAskedBody": "Your delivery is affected. Check the new times and tell us if they work for you.",
   "scheduleYouAcceptedHeadline": "You agreed to the new times",
   "scheduleYouDeclinedHeadline": "You declined the new times",
   "scheduleAppliedHeadline": "The new times are in force",
@@ -3205,21 +3051,10 @@
   "scheduleWithdrawnBody": "Nothing changes for your delivery. The earlier times still stand.",
   "scheduleInformedHeadline": "The traveler’s times changed",
   "scheduleInformedBody": "Your parcel has already been collected, so you are not asked to agree. The arrival you agreed to when you paid still protects you. If something is wrong, you can report a problem or open a dispute.",
-  "scheduleCompareTitle": "Old and new times",
-  "scheduleYourDeadline": "Your deadline: {date}",
-  "@scheduleYourDeadline": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "scheduleWhyTitle": "Why we are asking",
-  "scheduleTravelerNote": "Note from the traveler",
   "scheduleLegsTitle": "Changed legs",
-  "scheduleAcceptAction": "Accept the new times",
+  "scheduleAcceptAction": "Yes, that’s fine",
   "scheduleAcceptInstead": "Accept the new times instead",
-  "scheduleDeclineAction": "Decline",
+  "scheduleDeclineAction": "No",
   "scheduleDeclineInstead": "Decline instead",
   "scheduleDeclineKeep": "Go back",
   "scheduleDeclineConfirmTitle": "Decline the new times?",
@@ -3683,24 +3518,6 @@
   "@routeJourneyTime": {
     "description": "Label of the duration chip row."
   },
-  "routeCalculatedFrom": "Calculated from a {duration} journey",
-  "@routeCalculatedFrom": {
-    "description": "The arrival follows from the chosen duration.",
-    "placeholders": {
-      "duration": {
-        "type": "String"
-      }
-    }
-  },
-  "routeEnteredByYou": "Entered by you · {duration}",
-  "@routeEnteredByYou": {
-    "description": "The arrival was entered by hand; the duration is what they add up to.",
-    "placeholders": {
-      "duration": {
-        "type": "String"
-      }
-    }
-  },
   "routeRecalculateAction": "Recalculate from the arrival",
   "@routeRecalculateAction": {
     "description": "Moves this leg and any later overlapping one after the arrival."
@@ -3817,21 +3634,18 @@
     }
   },
   "postingPaymentPayActionGeneric": "Pay to post",
-  "pricingFixedPriceTitle": "Your fixed price",
-  "pricingFixedPriceHelp": "Wassla calculates this price from your route and parcel. It is fixed when you pay.",
   "requestTravelerReward": "Traveler's reward",
   "requestFixedPriceCaption": "This is the fixed price you paid when you posted. Your traveler receives it in full.",
-  "requestDeadlinePassedTitle": "No traveler took your parcel by its deadline",
-  "requestDeadlineAutoRefund": "If you don't choose, we refund you in full on {date}",
+  "requestDeadlinePassedTitle": "No one took it in time",
+  "requestDeadlineAutoRefund": "If you do nothing, we refund you on {date}.",
   "@requestDeadlineAutoRefund": {
-    "description": "Automatic refund date shown when a request passed its deadline.",
     "placeholders": {
       "date": {
         "type": "String"
       }
     }
   },
-  "requestExtendDeadlineAction": "Extend the deadline",
+  "requestExtendDeadlineAction": "Keep looking",
   "requestFullRefundAction": "Get a full refund",
   "requestRefundConfirmTitle": "Get a full refund?",
   "requestRefundConfirmBody": "You’ll get {amount} back, including any paid Boost and all fees. Card refunds are automatic. Wassla handles dinar refunds.",
@@ -3901,11 +3715,11 @@
   "situationCompleted": "Completed",
   "situationDelivered": "Delivered",
   "situationDeliveredPayoutPending": "Delivered · paid out after the protection period",
-  "situationProblemReported": "A problem is open",
+  "situationProblemReported": "Under review",
   "situationClosed": "Closed",
   "nextActionPay": "Pay the balance",
   "nextActionAddRecipient": "Add recipient",
-  "nextActionShowPickupCode": "Show pickup code",
+  "nextActionShowPickupCode": "Pickup code",
   "nextActionConfirmCollection": "Confirm collection",
   "nextActionShowDeliveryCode": "Delivery code",
   "nextActionConfirmDelivery": "Confirm delivery",
@@ -3962,7 +3776,6 @@
   "tripsEmptyBody": "Tell us where you are going and what you can carry.",
   "tripsHistoryEmptyBody": "Finished trips stay here.",
   "parcelStatusDeadlinePassed": "Deadline passed",
-  "parcelStatusLookingForTraveler": "Looking for a traveler",
   "parcelStatusWaitingForAnswer": "Waiting for {name} to answer",
   "@parcelStatusWaitingForAnswer": {
     "placeholders": {
@@ -3988,14 +3801,6 @@
       }
     }
   },
-  "tripCardToCollect": "{count, plural, =1{1 to collect} other{{count} to collect}}",
-  "@tripCardToCollect": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "tripCardInCare": "{count, plural, =1{1 in your care} other{{count} in your care}}",
   "@tripCardInCare": {
     "placeholders": {
@@ -4004,7 +3809,7 @@
       }
     }
   },
-  "tripCardAsksWaiting": "{count, plural, =1{1 ask waiting for you} other{{count} asks waiting for you}}",
+  "tripCardAsksWaiting": "{count, plural, =1{1 reply waiting} other{{count} replies waiting}}",
   "@tripCardAsksWaiting": {
     "placeholders": {
       "count": {
@@ -4012,21 +3817,16 @@
       }
     }
   },
-  "tripManageAction": "Manage trip",
   "tripNeedsIdentityCheck": "Identity check needed",
   "tripNeedsFlightTicket": "Flight ticket needed",
   "tripNeedsFerryTicket": "Ferry ticket needed",
   "tripsUnlinkedParcelsTitle": "Parcels you carry without a trip",
-  "tripTabDeliveries": "Deliveries",
-  "tripTabOffers": "Offers",
+  "tripTabOffers": "Requests",
   "tripTabDetails": "Trip details",
   "tripFigureBooked": "Booked",
   "tripFigureCollected": "Collected",
   "tripFigureDelivered": "Delivered",
   "tripFigureExpected": "Expected earnings",
-  "tripGroupIssues": "Issues",
-  "tripGroupToCollect": "To collect",
-  "tripGroupInCare": "In my care",
   "tripGroupAwaitingConfirmation": "Awaiting confirmation",
   "tripGroupDelivered": "Delivered",
   "tripGroupHeader": "{label} · {count}",
@@ -4040,10 +3840,7 @@
       }
     }
   },
-  "tripDeliveriesEmptyTitle": "No deliveries yet",
-  "tripDeliveriesEmptyBody": "Offers from senders on this trip appear in Offers. You can also find parcels to carry.",
   "tripDeliveriesStopEmpty": "No deliveries at this stop.",
-  "tripViewOffersAction": "View offers",
   "tripStopAll": "All",
   "tripDeliveryFrom": "From {name}",
   "@tripDeliveryFrom": {
@@ -4053,7 +3850,6 @@
       }
     }
   },
-  "tripOffersSection": "Asks for this trip",
   "tripOffersCompatibleTitle": "Parcels you could carry",
   "tripDetailsTicketsTitle": "Tickets",
   "tripProgressInCare": "{count, plural, =0{No parcels are in your care.} =1{1 parcel is in your care.} other{{count} parcels are in your care.}}",
@@ -4074,7 +3870,6 @@
     }
   },
   "dealViewTrip": "View trip",
-  "dealViewProfile": "View profile",
   "dealDeliveryConfirmationOpensAt": "Delivery confirmation opens at {time}",
   "@dealDeliveryConfirmationOpensAt": {
     "placeholders": {
@@ -4092,7 +3887,7 @@
   "dealExplainCompleted": "This delivery is complete.",
   "dealExplainClosed": "This delivery is closed.",
   "dealExplainOpenProblem": "A problem has been reported on this delivery. Follow it below.",
-  "dealHavingProblem": "Having a problem?",
+  "dealHavingProblem": "Something wrong?",
   "dealParcelDetails": "Parcel details",
   "recipientSectionTitle": "Recipient",
   "requestBookedWith": "Booked with {name}",
@@ -4103,11 +3898,11 @@
       }
     }
   },
-  "requestOpenExplain": "Your parcel is visible to travelers who fit this route.",
+  "requestOpenExplain": "Your parcel is posted.",
   "requestBookedExplain": "Your payment is protected. Follow the delivery for pickup, transit and delivery updates.",
   "requestPriceSection": "Price",
   "requestDatesSection": "Dates",
-  "requestOpenTitle": "Your parcel is live",
+  "requestOpenTitle": "Looking for a traveler",
   "offerSenderTitle": "Your request",
   "offerWaitingForAnswer": "Waiting for {name} to answer",
   "@offerWaitingForAnswer": {
@@ -4119,16 +3914,8 @@
   },
   "offerYouEarn": "You earn",
   "offerYouPaid": "You paid",
-  "offerAcceptEarn": "Accept · Earn {amount}",
-  "@offerAcceptEarn": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
   "offerAcceptedTitle": "Booked.",
-  "offerAcceptedOpenAction": "Open the delivery",
+  "offerAcceptedOpenAction": "See when to meet",
   "offerIdentityTitle": "Complete your identity check",
   "offerIdentityTraveler": "Your identity check is no longer valid, so this request can't be accepted. Complete it to continue.",
   "offerHistoryTitle": "History",
@@ -4142,7 +3929,7 @@
   "paymentRefundPendingBody": "Your refund is being processed. It will go back to your original payment method.",
   "paymentRefundedBody": "This payment has been refunded.",
   "situationWaitingSenderRecipient": "Waiting for the sender to add the recipient",
-  "pickupSenderInstruction": "Show this code only when you physically hand the parcel to {name}.",
+  "pickupSenderInstruction": "Only when {name} is holding the parcel.",
   "@pickupSenderInstruction": {
     "placeholders": {
       "name": {
@@ -4150,7 +3937,7 @@
       }
     }
   },
-  "pickupTravelerInstruction": "Ask {name} for the pickup code after you receive and check the parcel.",
+  "pickupTravelerInstruction": "{name} has it on the phone. Type it here.",
   "@pickupTravelerInstruction": {
     "placeholders": {
       "name": {
@@ -4168,12 +3955,11 @@
       }
     }
   },
-  "pickupCollectedSenderTitle": "Your parcel has been collected",
   "pickupCollectedSenderBody": "Your recipient will get the delivery code by email.",
   "handoverBackToTripAction": "Back to my trip",
   "handoverViewDeliveryAction": "View delivery",
   "deliveryConfirmedBody": "The parcel is with its recipient.",
-  "deliveryPayoutAfterProtection": "Paid out after the 48-hour protection period, if no dispute is opened. Protection ends {when}.",
+  "deliveryPayoutAfterProtection": "Yours on {when}, after 48 hours of protection, if no problem is reported.",
   "@deliveryPayoutAfterProtection": {
     "placeholders": {
       "when": {
@@ -4181,7 +3967,7 @@
       }
     }
   },
-  "deliveryPayoutAfterProtectionPending": "Paid out after the 48-hour protection period, if no dispute is opened.",
+  "deliveryPayoutAfterProtectionPending": "Yours after 48 hours of protection, if no problem is reported.",
   "chatMenuTitle": "Conversation options",
   "chatViewDelivery": "View delivery",
   "chatViewOffer": "View offer",
@@ -4318,14 +4104,9 @@
     }
   },
   "publicHiddenEffect": "While your profile is off, people cannot find you in discovery, open your public profile, or follow your routes. Deliveries you are part of are not affected.",
-  "earningsTitle": "Earnings",
-  "earningsOverviewTitle": "Earnings overview",
-  "earningsPaidOut": "Paid out",
-  "earningsInProtection": "In protection",
-  "earningsAwaitingPayout": "Awaiting payout",
-  "earningsHeld": "Held",
-  "earningsExpected": "Expected",
-  "earningsExpectedNote": "Not yet earned",
+  "earningsTitle": "Your money",
+  "earningsExpected": "For parcels you carry now",
+  "earningsExpectedNote": "Not earned yet",
   "ratingScreenTitle": "Review",
   "ratingMaybeLater": "Maybe later",
   "ratingReviewSubmitted": "Review submitted",
@@ -4373,17 +4154,7 @@
   "problemStatusLabel": "Status",
   "problemConfirmationNote": "You can follow this report on the delivery.",
   "problemBackToDelivery": "Back to the delivery",
-  "disputeOpenWhy": "Use a dispute for a formal review of a delivery problem: a missing, damaged or wrong parcel, a late delivery, a no-show, or a payment issue.",
-  "disputeOpenRequired": "You need to choose what happened and describe it. You can add photos or notes as evidence once the case is open.",
-  "disputeOpenNoGuarantee": "Opening a dispute does not guarantee a refund. Wassla decides after reviewing both sides.",
-  "disputeOpenDeadlineHint": "You can open a dispute until {deadline}.",
-  "@disputeOpenDeadlineHint": {
-    "placeholders": {
-      "deadline": {
-        "type": "String"
-      }
-    }
-  },
+  "disputeOpenWhy": "For a missing, damaged or wrong parcel, a late delivery, a missed meeting or a payment problem.",
   "disputeCaseReference": "Case reference",
   "disputeViewDelivery": "View delivery",
   "disputeWhatHappensNext": "What happens next",
@@ -4409,7 +4180,7 @@
   "parcelProductDescriptionHint": "e.g. Blue cotton shirt",
   "parcelChooseCategory": "Choose a category",
   "parcelChooseSubcategory": "Choose a type",
-  "parcelAddProduct": "Add a product",
+  "parcelAddProduct": "Add another item",
   "parcelRemoveProduct": "Remove product",
   "parcelChangeProduct": "Change product",
   "parcelCategoryUnavailable": "This category is no longer available. Choose another.",
@@ -4705,5 +4476,1227 @@
   "publicNeverBody": "Your last name, contact details and exact place.",
   "publicPreviewAction": "See what others see",
   "alertsWatchingTitle": "{count, plural, =1{We’re watching 1 trip} other{We’re watching {count} trips}}",
-  "alertWatchAnother": "Watch another trip"
+  "alertWatchAnother": "Watch another trip",
+  "requestWhereWhenTitle": "Where and when?",
+  "requestFromLabel": "From",
+  "requestToLabel": "To",
+  "requestReadyQuestion": "When is it ready?",
+  "requestReadyToday": "Ready today",
+  "requestReadyTomorrow": "Ready tomorrow",
+  "requestReadyOn": "Ready {date}",
+  "@requestReadyOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "requestTimeSpan": "{from} to {to}",
+  "@requestTimeSpan": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "requestDateSpan": "{from} to {to}",
+  "@requestDateSpan": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "requestReadyUntilShort": "Until {when}",
+  "@requestReadyUntilShort": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "requestMustArrive": "It must arrive",
+  "requestArriveBy": "By {when}",
+  "@requestArriveBy": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "requestCityOnlyNote": "Until a traveler says yes, others only see the city.",
+  "requestTypesTitle": "What’s inside?",
+  "requestItemTitle": "Your parcel",
+  "requestItemPhotoAdd": "Add a photo",
+  "requestFactWeight": "weight",
+  "requestFactWorth": "worth",
+  "requestFactItems": "items",
+  "requestEditItem": "Edit this item",
+  "requestAddNote": "Add a note for the traveler",
+  "requestSizeTitle": "How big is it?",
+  "requestSizeSubtitle": "Once it’s packed.",
+  "requestFragileHelp": "Travelers will see this",
+  "requestTicksLeft": "{count, plural, =1{1 more to tick} other{{count} more to tick}}",
+  "@requestTicksLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "requestDetails": "Details",
+  "moneySplit": "{reward} traveler + {fee} Wassla",
+  "@moneySplit": {
+    "placeholders": {
+      "reward": {
+        "type": "String"
+      },
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "payStoryYouPay": "You pay",
+  "payStoryWeHold": "We hold it",
+  "payStoryDelivered": "It’s delivered",
+  "payStoryPaidLater": "Traveler paid 48 h after delivery.",
+  "payStoryRefund": "No traveler? You get it all back.",
+  "guestPaymentHint": "By link, no account needed",
+  "boostAddTitle": "Add a bonus?",
+  "boostRaiseTitle": "Raise your bonus?",
+  "boostOnlyUp": "Once paid, it can only go up. If no one takes your parcel, you get it back.",
+  "boostSplit": "{bonus} bonus + {fee} fee",
+  "@boostSplit": {
+    "placeholders": {
+      "bonus": {
+        "type": "String"
+      },
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "boostTravelerWillGet": "The traveler will get",
+  "boostAsSoonAsYouPay": "As soon as you pay.",
+  "boostGoesUp": "Your bonus goes from {from} to {to}.",
+  "@boostGoesUp": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "boostPaidTitle": "Your parcel is first",
+  "boostPaidBody": "Travelers see your parcel before other parcels.",
+  "boostTravelerGets": "The traveler gets",
+  "boostIfNoOne": "If no one takes it",
+  "boostYouGetItBack": "You get it back",
+  "boostSeeParcel": "See my parcel",
+  "requestFindTraveler": "Find a traveler",
+  "requestFromDay": "From {day}",
+  "@requestFromDay": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "requestByDay": "By {day}",
+  "@requestByDay": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "requestHeld": "{amount} held by Wassla",
+  "@requestHeld": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "boostSeenFirst": "Be seen first",
+  "boostSeenFirstNow": "Seen first",
+  "requestIfNoOne": "No one by {day}? Extend it or get {amount} back. If you do nothing, we refund you.",
+  "@requestIfNoOne": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "requestIfNoOnePlain": "No one by {day}? Extend it or get your money back.",
+  "@requestIfNoOnePlain": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "parcelApprovalTitle": "Wassla is checking",
+  "requestHadToArriveBy": "It had to arrive by {day}. What now?",
+  "@requestHadToArriveBy": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "requestGetAmountBack": "Get my {amount} back",
+  "@requestGetAmountBack": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "requestAllOfIt": "All of it",
+  "requestKeepLookingHint": "New date, same price",
+  "boostKeptOrRefunded": "Your bonus stays if you keep looking, and comes back with a refund.",
+  "offerSaidYes": "{name} said yes",
+  "@offerSaidYes": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "offerParcelFlies": "Your parcel flies {day} at {time}.",
+  "@offerParcelFlies": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "offerParcelLeaves": "Your parcel leaves {day} at {time}.",
+  "@offerParcelLeaves": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "offerYes": "Yes, I’ll take it",
+  "offerNo": "No",
+  "offerCollectIn": "Collect in {place}",
+  "@offerCollectIn": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "offerDeliverIn": "Deliver in {place}",
+  "@offerDeliverIn": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "offerAlreadyPaid": "Already paid",
+  "findTravelersCanTakeIt": "{name} can take it",
+  "@findTravelersCanTakeIt": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "findTravelersAsk": "Ask {name}",
+  "@findTravelersAsk": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "findTravelersAlso": "Also possible",
+  "findTravelersSort": "Sort",
+  "findTravelersYouNeed": "You need {weight} kg",
+  "@findTravelersYouNeed": {
+    "placeholders": {
+      "weight": {
+        "type": "String"
+      }
+    }
+  },
+  "findTravelersRoomTitle": "Room for your parcel",
+  "parcelsNow": "Now",
+  "parcelsFinished": "Finished",
+  "parcelsSeeAllTravelers": "See all travelers",
+  "parcelNotPaidYet": "Not paid yet, so no one sees it",
+  "parcelPayToPost": "Pay to post it",
+  "parcelDeliverBy": "Deliver by {day}",
+  "@parcelDeliverBy": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "parcelMeetBy": "Meet by {time}",
+  "@parcelMeetBy": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "parcelActionFindTravelers": "Find travelers",
+  "dealTheTraveler": "the traveler",
+  "dealTheSender": "the sender",
+  "dealTheRecipient": "the recipient",
+  "dealYourTraveler": "Your traveler",
+  "dealYourSender": "Sender",
+  "dealDetails": "Details",
+  "wayWhenTime": "at {time}",
+  "@wayWhenTime": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "wayWhenDate": "on {date} at {time}",
+  "@wayWhenDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "wayHasParcel": "{name} has your parcel",
+  "@wayHasParcel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wayBoarded": "{name} is on the plane",
+  "@wayBoarded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wayLate": "{name} is running late",
+  "@wayLate": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wayAskLeft": "{mode, select, flight{Has {name} left?} drive{Has {name} left?} sea{Has {name} left?} other{Has {name} left?}}",
+  "@wayAskLeft": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wayAskArrived": "{mode, select, flight{Has {name} landed?} drive{Has {name} arrived?} sea{Has {name} arrived?} other{Has {name} arrived?}}",
+  "@wayAskArrived": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wayWaitingConfirm": "Waiting for {name} to confirm",
+  "@wayWaitingConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wayArrived": "{name} is in {city}",
+  "@wayArrived": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "wayNext": "Next: {name} meets {recipient}",
+  "@wayNext": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "recipient": {
+        "type": "String"
+      }
+    }
+  },
+  "wayLeaves": "{mode, select, flight{Nothing to do. The flight leaves {when}.} drive{Nothing to do. The drive starts {when}.} sea{Nothing to do. The ferry leaves {when}.} other{Nothing to do. The drive starts {when}.}}",
+  "@wayLeaves": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "wayMoving": "{mode, select, flight{Flying to {city}} drive{On the road to {city}} sea{Sailing to {city}} other{On the road to {city}}}",
+  "@wayMoving": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "wayUntil": "Nothing to do until about {time}.",
+  "@wayUntil": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "wayLeg": "Part {part} of {total}, then on to {city}",
+  "@wayLeg": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      },
+      "part": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "wayYouHaveParcel": "You have the parcel",
+  "wayYouBoarded": "You’re on the plane",
+  "wayYouLate": "You’re running late",
+  "wayYouAskLeft": "Have you left?",
+  "wayYouAskArrived": "{mode, select, flight{Have you landed?} drive{Have you arrived?} sea{Have you arrived?} other{Have you arrived?}}",
+  "@wayYouAskArrived": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "wayYouConfirm": "Confirm it on your trip",
+  "wayYouArrived": "You’re in {city}",
+  "@wayYouArrived": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "wayYouNext": "Next: meet {recipient}",
+  "@wayYouNext": {
+    "placeholders": {
+      "recipient": {
+        "type": "String"
+      }
+    }
+  },
+  "wayChipPicked": "Picked up",
+  "wayChipBoarded": "On board",
+  "wayChipMoving": "{mode, select, flight{In the air} drive{On the road} sea{At sea} other{On the road}}",
+  "@wayChipMoving": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "wayChipLate": "Late",
+  "wayChipWaiting": "Waiting for news",
+  "wayChipArrived": "{mode, select, flight{Landed} drive{Arrived} sea{Arrived} other{Arrived}}",
+  "@wayChipArrived": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "wayCodeOf": "{name}’s secret code",
+  "@wayCodeOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wayCodeOfRecipient": "The recipient’s secret code",
+  "wayCodeAtDelivery": "Shown at delivery",
+  "wayCodeAsk": "Ask for it at delivery",
+  "wayCodeOpens": "Opens at {time}, for safety",
+  "@wayCodeOpens": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "readyGive": "Give it to {name}",
+  "@readyGive": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "readyWindow": "{date}, {from} to {to}",
+  "@readyWindow": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "readyToday": "Today",
+  "readyAgreeTime": "Agree the time in chat",
+  "readyAgreePlace": "Agree the exact spot in chat",
+  "readyLeaves": "{mode, select, flight{{name} flies {when}} drive{{name} leaves {when}} sea{The ferry leaves {when}} other{{name} leaves {when}}}",
+  "@readyLeaves": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "readyYouLeave": "{mode, select, flight{You fly {when}} drive{You leave {when}} sea{Your ferry leaves {when}} other{You leave {when}}}",
+  "@readyYouLeave": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "readyMoney": "Your {amount} stays with us until 48 hours after delivery.",
+  "@readyMoney": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "readyEarn": "{amount} for you, 48 hours after delivery.",
+  "@readyEarn": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "readyWith": "I’m with {name}",
+  "@readyWith": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "readyCodeNext": "Your secret code comes next.",
+  "readyCheckNext": "Next: look at the parcel together.",
+  "pickupShowTo": "Show this to {name}",
+  "@pickupShowTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pickupTurnsGreen": "{name} types it in. Then this page turns green.",
+  "@pickupTurnsGreen": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pickupDoneToday": "Done today at {time}",
+  "@pickupDoneToday": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "pickupDoneOn": "Done on {date} at {time}",
+  "@pickupDoneOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "pickupFollowTrip": "Follow the trip",
+  "collectTitle": "Is it the same?",
+  "collectBody": "Open the parcel with {name} and look.",
+  "@collectBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "collectYes": "Yes, enter the code",
+  "collectNo": "No, it’s different",
+  "collectItems": "{count, plural, =1{item} other{items}}",
+  "@collectItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "collectWeight": "weight",
+  "codeAskFor": "Ask {name} for the code",
+  "@codeAskFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "codeMoreToType": "{count, plural, =1{1 more to type} other{{count} more to type}}",
+  "@codeMoreToType": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "arrivedTitle": "It arrived",
+  "arrivedGiven": "{name} gave it to {recipient} on {date} at {time}.",
+  "@arrivedGiven": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "recipient": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "arrivedGivenTo": "Given to {recipient}",
+  "@arrivedGivenTo": {
+    "placeholders": {
+      "recipient": {
+        "type": "String"
+      }
+    }
+  },
+  "arrivedHow": "How was {name}?",
+  "@arrivedHow": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "arrivedWellDone": "Well done, {name}",
+  "@arrivedWellDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "arrivedWellDoneNoName": "Well done",
+  "arrivedHasIt": "{recipient} has the parcel.",
+  "@arrivedHasIt": {
+    "placeholders": {
+      "recipient": {
+        "type": "String"
+      }
+    }
+  },
+  "recipientMore": "Phone or note, if you like",
+  "scheduleNeedsNewTime": "{name} needs a new time",
+  "@scheduleNeedsNewTime": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleQuote": "“{words}”",
+  "@scheduleQuote": {
+    "placeholders": {
+      "words": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleLeaves": "{name} leaves",
+  "@scheduleLeaves": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleArrives": "It arrives",
+  "scheduleStillOnTime": "Still on time for you",
+  "scheduleTooLate": "It would arrive after your date",
+  "scheduleYouNeedIt": "You need it by {when}.",
+  "@scheduleYouNeedIt": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleIfYouSayNo": "If you say no, the delivery stays booked. You can change your mind.",
+  "disputeAbout": "{parcel}, with {name}",
+  "@disputeAbout": {
+    "placeholders": {
+      "parcel": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "disputeChooseAnother": "Choose something else",
+  "disputePauses": "This pauses {name}’s payment while we check. A refund isn’t guaranteed.",
+  "@disputePauses": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "disputePausesYours": "Your payment stays on pause while we check both sides.",
+  "disputePossibleUntil": "Possible until {deadline}",
+  "@disputePossibleUntil": {
+    "placeholders": {
+      "deadline": {
+        "type": "String"
+      }
+    }
+  },
+  "disputeShowTitle": "Show us what happened",
+  "disputeShowBody": "Photos and a few words help us decide.",
+  "disputeSent": "Sent",
+  "disputeDone": "I’m done",
+  "scheduleDeclineConfirmAction": "Say no",
+  "routeAddStop": "Add a stop",
+  "journeyChooseCity": "Choose a city",
+  "journeyChooseStart": "Choose where you start",
+  "journeyChooseEnd": "Choose where you land",
+  "journeySwapEnds": "Swap the two cities",
+  "journeyEarlierRoutes": "You went here before",
+  "journeyWhenFly": "When do you fly?",
+  "journeyWhenLeave": "When do you leave?",
+  "journeyLeaves": "Leaves {city}",
+  "@journeyLeaves": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "journeyLands": "Lands in {city}",
+  "@journeyLands": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "journeyArrivesIn": "Arrives in {city}",
+  "@journeyArrivesIn": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "journeyHowLongFlight": "How long is the flight?",
+  "journeyHowLongDrive": "How long is the drive?",
+  "journeyHowLongSea": "How long is the crossing?",
+  "journeyChooseDuration": "Choose",
+  "journeyShorter": "Half an hour less",
+  "journeyLonger": "Half an hour more",
+  "journeyHours": "{count, plural, =1{1 hour} other{{count} hours}}",
+  "@journeyHours": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "journeyLocalTimes": "Local time in each city.",
+  "journeyTakeAnything": "I take anything",
+  "journeyAnyKindAnySize": "Any kind, any size",
+  "journeyFragileToo": "Fragile things too",
+  "journeyWeightLess": "One kilo less",
+  "journeyWeightMore": "One kilo more",
+  "journeyMeetInChat": "Agree times in chat",
+  "journeyMeetTimesSet": "Times to meet you",
+  "journeyMeetTitle": "When can people meet you?",
+  "journeyMeetBeforeFlight": "Before the flight",
+  "journeyMeetAfterLanding": "After landing",
+  "journeyMeetBeforeLeaving": "Before you leave {city}",
+  "@journeyMeetBeforeLeaving": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "journeyMeetAfterArriving": "After you arrive in {city}",
+  "@journeyMeetAfterArriving": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "journeyMeetHoursBefore": "{count} h before",
+  "@journeyMeetHoursBefore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "journeyMeetForHours": "For {count} h",
+  "@journeyMeetForHours": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "journeyMeetSpan": "{from} – {to}",
+  "@journeyMeetSpan": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "journeyMeetEndsHourBefore": "Ends 1 h before",
+  "journeyMeetEndsNextDay": "Ends the next day",
+  "journeyAddNote": "Add a note",
+  "journeyNextTicket": "Next: a photo of your ticket",
+  "tripFindParcels": "Find parcels",
+  "tripToday": "Today",
+  "tripBoarding": "Boarding",
+  "tripInTheAir": "In the air",
+  "tripOnTheRoad": "On the road",
+  "tripAtSea": "At sea",
+  "tripWeTellSenders": "{count, plural, =1{We tell your sender.} other{We tell your {count} senders.}}",
+  "@tripWeTellSenders": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tripFinishedTitle": "Trip finished",
+  "tripToCollectTitle": "{count, plural, =1{1 parcel to collect} other{{count} parcels to collect}}",
+  "@tripToCollectTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tripToGiveTitle": "{count, plural, =1{1 parcel to give} other{{count} parcels to give}}",
+  "@tripToGiveTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tripYouHaveTitle": "{count, plural, =1{You have 1 parcel} other{You have {count} parcels}}",
+  "@tripYouHaveTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tripGoodFlight": "Have a good flight",
+  "tripGoodTrip": "Have a good trip",
+  "tripNothingUntilLanding": "Nothing to do until you land, about {time}.",
+  "@tripNothingUntilLanding": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "tripNothingUntilArrival": "Nothing to do until you arrive, about {time}.",
+  "@tripNothingUntilArrival": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "tripAllDelivered": "All delivered",
+  "tripNoParcelsTitle": "No parcels yet",
+  "tripNoParcelsBody": "Senders on your way can ask you. You can also look for parcels.",
+  "tripNothingToDo": "Nothing to do yet",
+  "tripNothingToDoBody": "We tell you when a parcel is ready to collect.",
+  "tripLegOf": "Leg {index} of {total}",
+  "@tripLegOf": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "tripYouEarn": "You earn {amount}",
+  "@tripYouEarn": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "tripWithPerson": "I’m with {name}",
+  "@tripWithPerson": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tripGiveParcel": "Give {parcel}",
+  "@tripGiveParcel": {
+    "placeholders": {
+      "parcel": {
+        "type": "String"
+      }
+    }
+  },
+  "tripYouHaveIt": "You have it",
+  "tripTimeAndPlace": "{time}, {place}",
+  "@tripTimeAndPlace": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "tripPublishTicket": "Your ticket",
+  "tripsNow": "Now",
+  "tripsFinished": "Finished",
+  "tripsSeeAllParcels": "See all parcels",
+  "tripHours": "{from} to {to}",
+  "@tripHours": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "tripCardEmpty": "No parcels yet",
+  "tripCardFindParcels": "Find parcels",
+  "proofThreeThings": "Your photo must show these 3 things.",
+  "proofShowsName": "Your name",
+  "proofShowsFlight": "Flight and date",
+  "proofShowsCrossing": "Ferry and date",
+  "proofShowsAirports": "Both airports",
+  "proofShowsPorts": "Both ports",
+  "proofAnother": "Take another photo",
+  "photoFromLibrary": "Choose from my photos",
+  "proofPhotoLabel": "The photo of your ticket",
+  "kycPhotosLeft": "{count, plural, =0{Your photos are ready} =1{One photo to go} =2{Two photos to go} other{Three photos to go}}",
+  "@kycPhotosLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "kycWhyShort": "People trust a verified traveler.",
+  "kycSlotIdFront": "ID card, front",
+  "kycSlotIdBack": "ID card, back",
+  "kycSlotLicenceFront": "Driving licence, front",
+  "kycSlotLicenceBack": "Driving licence, back",
+  "kycSlotPassport": "Passport, photo page",
+  "kycSlotFace": "Your face",
+  "kycSlotDone": "Done",
+  "kycSlotNow": "Now",
+  "kycSlotNext": "Then this one",
+  "kycTakeFront": "Take a photo of the front",
+  "kycTakeBack": "Take a photo of the back",
+  "kycTakePassport": "Take a photo of the page",
+  "kycTakeFace": "Take a photo of my face",
+  "kycUseIdCard": "Use an ID card instead",
+  "kycUsePassport": "Use a passport instead",
+  "kycUseLicence": "Use a driving licence instead",
+  "kycPendingTitle": "We’re checking your photos",
+  "kycApprovedTitle": "You’re verified",
+  "kycRejectedTitle": "We couldn’t check you",
+  "proofNoneTitle": "No ticket needed",
+  "browseParcelsOnWay": "{count, plural, =1{1 parcel on your way} other{{count} parcels on your way}}",
+  "@browseParcelsOnWay": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "browseFilter": "Filter",
+  "browseFilterCount": "Filter ({count})",
+  "@browseFilterCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "browseNoParcelsHere": "No parcels here yet",
+  "browseNoTripsHere": "No trips here yet",
+  "browseCanTell": "We can tell you when someone posts one.",
+  "browseWillTell": "We’ll tell you when someone posts one.",
+  "browseTellMe": "Tell me",
+  "browseLookEverywhere": "Look everywhere",
+  "previewYouEarn": "You earn",
+  "previewCollectOn": "Collect {day}",
+  "@previewCollectOn": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "previewCollect": "Collect",
+  "previewDeliverBy": "Deliver by {day}",
+  "@previewDeliverBy": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "previewDeliver": "Deliver",
+  "previewCityWhen": "{city}, {when}",
+  "@previewCityWhen": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "previewSender": "The sender",
+  "browseByDay": "by {date}",
+  "@browseByDay": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleYouLeave": "You leave",
+  "scheduleYouArrive": "You arrive",
+  "scheduleOneMustAgree": "{name} must say yes",
+  "@scheduleOneMustAgree": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleCancelCounts": "If {name} cancels, it counts against you",
+  "@scheduleCancelCounts": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleCancelCountsAny": "If a sender cancels, it counts against you",
+  "scheduleTellWhy": "Tell {name} why (optional)",
+  "@scheduleTellWhy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleAskName": "Ask {name}",
+  "@scheduleAskName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleNewArrival": "New arrival {time}",
+  "@scheduleNewArrival": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "earningsOnTheWay": "On its way to you",
+  "earningsPaidSoFar": "Paid to you so far",
+  "earningsLineComing": "{amount} being sent",
+  "@earningsLineComing": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "earningsLineProtected": "{amount} after the 48 hours",
+  "@earningsLineProtected": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "earningsDeliveries": "Your deliveries",
+  "earningsHowPaid": "How I get paid",
+  "earningsHeldUntil": "Held until {day}",
+  "@earningsHeldUntil": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "earningsPaidOn": "Paid {day}",
+  "@earningsPaidOn": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "earningsSentOn": "Sent {day}",
+  "@earningsSentOn": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "earningsNeedsCcp": "Needs a CCP account",
+  "payoutCurrencyEur": "Euros",
+  "payoutCurrencyDzd": "Dinars",
+  "payoutEurViaStripe": "Stripe",
+  "payoutEurViaBank": "Bank transfer",
+  "payoutAccountIn": "{way}, account in {country}",
+  "@payoutAccountIn": {
+    "placeholders": {
+      "way": {
+        "type": "String"
+      },
+      "country": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutDzdVia": "CCP, for an account in Algeria",
+  "payoutMethodReady": "Ready",
+  "payoutMethodNotSetUp": "Not set up",
+  "payoutMethodChecking": "Being checked",
+  "payoutMethodAttention": "Needs a fix",
+  "payoutMethodOff": "Off",
+  "payoutMoneyWaiting": "{amount} is waiting for you",
+  "@payoutMoneyWaiting": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutMoneyWaitingCcp": "Add your CCP account to get it.",
+  "payoutMoneyWaitingEur": "Set up your account to get it.",
+  "payoutMethodMore": "Show account details",
+  "earningsTotals": "All together"
 }

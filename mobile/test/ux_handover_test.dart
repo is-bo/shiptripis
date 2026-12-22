@@ -1084,21 +1084,14 @@ void main() {
         await tester.tap(find.text('start-trip'));
         await tester.pumpAndSettle();
         expect(find.byType(JourneyDetailScreen), findsOneWidget);
-        expect(
-          find.text(l.tripGroupHeader(l.tripGroupToCollect, 1)),
-          findsOneWidget,
-        );
+        expect(find.text(l.tripToCollectTitle(1)), findsOneWidget);
 
+        // The way to the code stays on screen wherever the page is scrolled.
         final action = find.widgetWithText(
           AppButton,
-          l.nextActionConfirmCollection,
+          l.tripWithPerson('Sarah'),
         );
-        await tester.scrollUntilVisible(
-          action,
-          200,
-          scrollable: _verticalScroll.first,
-        );
-        await tester.ensureVisible(action);
+        await tester.drag(_verticalScroll.first, const Offset(0, -200));
         await tester.pumpAndSettle();
         final offsetBefore = tester
             .state<ScrollableState>(_verticalScroll.first)
@@ -1139,14 +1132,8 @@ void main() {
         );
         await tester.drag(_verticalScroll.first, const Offset(0, 3000));
         await tester.pumpAndSettle();
-        expect(
-          find.text(l.tripGroupHeader(l.tripGroupInCare, 1)),
-          findsOneWidget,
-        );
-        expect(
-          find.text(l.tripGroupHeader(l.tripGroupToCollect, 1)),
-          findsNothing,
-        );
+        expect(find.text(l.tripYouHaveTitle(1)), findsOneWidget);
+        expect(find.text(l.tripToCollectTitle(1)), findsNothing);
       },
     );
   });

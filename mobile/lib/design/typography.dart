@@ -14,6 +14,9 @@ abstract final class AppTypography {
     FontFeature.slashedZero(),
   ];
 
+  /// The one number a page asks for: "5 kg".
+  static const quantity = 56.0;
+
   /// The one sentence of a page that ends something: "It arrived".
   static const moment = 38.0;
 

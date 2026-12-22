@@ -629,11 +629,11 @@ void main() {
           _tripsBackend(),
         );
 
-        expect(find.text(l.tripCardBooked(3)), findsOneWidget);
-        expect(find.text(l.tripCardToCollect(1)), findsOneWidget);
-        expect(find.text(l.tripCardInCare(1)), findsOneWidget);
+        // One count, the one that asks for something; the trip has the rest.
+        expect(find.text(l.tripToCollectTitle(1)), findsOneWidget);
+        expect(find.text(l.tripCardInCare(1)), findsNothing);
         expect(find.text(l.tripCardAsksWaiting(1)), findsOneWidget);
-        expect(find.text(l.tripManageAction), findsNWidgets(2));
+        expect(find.text(l.actionOpen), findsNWidgets(2));
         expect(find.text(l.tripsUnlinkedParcelsTitle), findsNothing);
 
         await _reveal(tester, find.text(l.journeyStatusDraft));
@@ -644,7 +644,7 @@ void main() {
     );
 
     testWidgets('a carrying deal without a journey is listed as a fallback '
-        'and Manage trip opens the journey', (tester) async {
+        'and Open opens the journey', (tester) async {
       final unlinked = _deal(
         id: 401,
         status: 'funded',
@@ -656,10 +656,14 @@ void main() {
       final backend = _tripsBackend()
         ..on('GET', '/api/deals', FakeResponse(200, [unlinked]));
       final l = await _pumpScreen(tester, const MyTripsScreen(), backend);
+      final fallback = find.byKey(const ValueKey('carried-deal-401'));
+      await _reveal(tester, fallback);
       expect(find.text(l.tripsUnlinkedParcelsTitle), findsOneWidget);
-      expect(find.byKey(const ValueKey('carried-deal-401')), findsOneWidget);
+      expect(fallback, findsOneWidget);
 
-      await tester.tap(find.text(l.tripManageAction).first);
+      await tester.drag(_verticalScroll.first, const Offset(0, 3000));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.actionOpen).first);
       await tester.pumpAndSettle();
       expect(find.textContaining('at journey-detail'), findsOneWidget);
     });
@@ -672,6 +676,21 @@ void main() {
       final l = await _pumpScreen(tester, const MyTripsScreen(), backend);
       expect(find.text(l.tripsEmptyTitle), findsOneWidget);
       expect(find.text(l.journeyPostNew), findsOneWidget);
+      expect(find.text(l.tripFindParcels), findsOneWidget);
+    });
+
+    testWidgets('a trip that carries nothing offers parcels for this trip', (
+      tester,
+    ) async {
+      final backend = _tripsBackend()
+        ..on('GET', '/api/deals', FakeResponse(200, <Object>[]))
+        ..on('GET', '/api/matches', FakeResponse(200, <Object>[]));
+      final l = await _pumpScreen(tester, const MyTripsScreen(), backend);
+      expect(find.text(l.tripCardEmpty), findsOneWidget);
+      await tester.tap(find.text(l.tripCardFindParcels));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('at browse-requests'), findsOneWidget);
+      expect(find.textContaining('journey: '), findsOneWidget);
     });
   });
 
@@ -840,8 +859,7 @@ List<UxMatrixScreen> uxListsMatrixScreens() => [
         device: device,
       );
     },
-    primary: (_, l, _) =>
-        find.widgetWithText(AppButton, l.parcelPayToPost),
+    primary: (_, l, _) => find.widgetWithText(AppButton, l.parcelPayToPost),
   ),
   UxMatrixScreen(
     name: 'My trips',
@@ -854,6 +872,6 @@ List<UxMatrixScreen> uxListsMatrixScreens() => [
         device: device,
       );
     },
-    primary: (_, l, _) => find.widgetWithText(AppButton, l.tripManageAction),
+    primary: (_, l, _) => find.widgetWithText(AppButton, l.actionOpen),
   ),
 ];
