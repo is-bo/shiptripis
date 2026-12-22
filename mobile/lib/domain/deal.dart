@@ -339,6 +339,8 @@ class DealRouteEndpoint {
     this.countryCode,
     this.parentName,
     this.timeZone,
+    this.latitude,
+    this.longitude,
   });
 
   factory DealRouteEndpoint.fromJson(Map<String, dynamic> json) =>
@@ -352,6 +354,8 @@ class DealRouteEndpoint {
         countryCode: readString(json['country_code']),
         parentName: readString(json['parent_name']),
         timeZone: readString(json['time_zone']),
+        latitude: readDouble(json['latitude']),
+        longitude: readDouble(json['longitude']),
       );
 
   static DealRouteEndpoint? maybe(Object? raw) {
@@ -371,6 +375,11 @@ class DealRouteEndpoint {
   /// The IANA zone of the city this endpoint is in; null falls back to the
   /// phone's clock.
   final String? timeZone;
+
+  /// Where the city or airport is on Earth; null when the server has none, and
+  /// always null for a place a person named themselves.
+  final double? latitude;
+  final double? longitude;
 
   bool get isAirport =>
       placeType == 'airport' || (iataCode != null && iataCode!.isNotEmpty);

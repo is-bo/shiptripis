@@ -14258,6 +14258,24 @@ abstract class L {
   /// **'Details'**
   String get dealDetails;
 
+  /// No description provided for @wayMapOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'See the route on the map'**
+  String get wayMapOpen;
+
+  /// No description provided for @wayMapHow.
+  ///
+  /// In en, this message translates to:
+  /// **'We work this out from what {name} tells us. It isn’t GPS.'**
+  String wayMapHow(String name);
+
+  /// No description provided for @wayMapHowYou.
+  ///
+  /// In en, this message translates to:
+  /// **'We work this out from what you confirm. It isn’t GPS.'**
+  String get wayMapHowYou;
+
   /// No description provided for @wayWhenTime.
   ///
   /// In en, this message translates to:

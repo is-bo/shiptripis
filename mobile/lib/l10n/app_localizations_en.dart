@@ -8430,6 +8430,18 @@ class LEn extends L {
   String get dealDetails => 'Details';
 
   @override
+  String get wayMapOpen => 'See the route on the map';
+
+  @override
+  String wayMapHow(String name) {
+    return 'We work this out from what $name tells us. It isn’t GPS.';
+  }
+
+  @override
+  String get wayMapHowYou =>
+      'We work this out from what you confirm. It isn’t GPS.';
+
+  @override
   String wayWhenTime(String time) {
     return 'at $time';
   }

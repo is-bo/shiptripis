@@ -24,6 +24,10 @@ and dots are the same everywhere. It never appears on a list, a form or a
 card for something that is not moving, and there is no Earth on Home when
 nothing is on its way.
 
+The route page is the one place that looks at it from above:
+`design/route_earth.dart` turns the same blue and the same dots to the real
+cities and draws the way between them.
+
 **Anti-references:** cartoon icons, coins, shields and suitcases; stamps and
 boarding passes used as decoration; photographs of the planet; several
 colours competing on one page.

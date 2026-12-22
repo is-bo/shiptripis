@@ -4722,6 +4722,16 @@
   "dealYourTraveler": "Your traveler",
   "dealYourSender": "Sender",
   "dealDetails": "Details",
+  "wayMapOpen": "See the route on the map",
+  "wayMapHow": "We work this out from what {name} tells us. It isn’t GPS.",
+  "@wayMapHow": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wayMapHowYou": "We work this out from what you confirm. It isn’t GPS.",
   "wayWhenTime": "at {time}",
   "@wayWhenTime": {
     "placeholders": {

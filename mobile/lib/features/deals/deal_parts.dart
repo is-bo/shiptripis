@@ -11,14 +11,17 @@ import '../../app/app_state.dart';
 import '../../app/router.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/format/locale_formats.dart';
+import '../../core/format/sentences.dart';
 import '../../core/session/session.dart';
 import '../../core/time/place_clock.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/primitives.dart';
+import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/deal.dart';
 import '../../domain/delivery_request.dart' show ItemCategory;
+import '../../domain/trip_position.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/delivery_card.dart';
 import '../common/formatters.dart';
@@ -101,6 +104,94 @@ String dayPhrase(
 }) => isSameDay(when, now, zone)
     ? l.readyToday
     : LocaleFormats.dayMonth(locale, when, zone: zone);
+
+/// The title, the line under it and the pill of a parcel on its way.
+({String title, String? subtitle, StatusPill pill}) wayHead(
+  BuildContext context,
+  Deal deal,
+  TripPosition position,
+  DateTime now, {
+  required bool isSender,
+}) {
+  final l = L.of(context);
+  final locale = Localizations.localeOf(context);
+  final leg = deal.route!.legs[position.legIndex];
+  final mode = leg.mode.name;
+  final name = otherPerson(l, deal, isSender: isSender);
+  final city = endpointCity(leg.destination);
+  final leaves = l.wayLeaves(
+    mode,
+    whenPhrase(
+      l,
+      locale,
+      position.departAt,
+      now: now,
+      zone: leg.origin?.timeZone,
+    ),
+  );
+  final until = l.wayUntil(
+    shortWhen(
+      locale,
+      position.arriveAt,
+      now: now,
+      zone: leg.destination?.timeZone,
+    ),
+  );
+  StatusPill chip(String label, StatusTone tone, IconData icon) =>
+      StatusPill(label: label, tone: tone, icon: icon, compact: true);
+  final waiting = chip(
+    l.wayChipWaiting,
+    StatusTone.action,
+    Icons.hourglass_top_rounded,
+  );
+
+  var (title, subtitle, pill) = switch (position.moment) {
+    TripMoment.before => (
+      isSender ? l.wayHasParcel(name) : l.wayYouHaveParcel,
+      leaves,
+      chip(l.wayChipPicked, StatusTone.good, Icons.check_rounded),
+    ),
+    TripMoment.boarded => (
+      isSender ? l.wayBoarded(name) : l.wayYouBoarded,
+      leaves,
+      chip(l.wayChipBoarded, StatusTone.good, Icons.check_rounded),
+    ),
+    TripMoment.moving => (
+      l.wayMoving(mode, city),
+      until,
+      chip(l.wayChipMoving(mode), StatusTone.good, switch (leg.mode) {
+        TransportMode.drive => Icons.directions_car_filled_rounded,
+        TransportMode.sea => Icons.directions_boat_filled_rounded,
+        _ => Icons.flight_rounded,
+      }),
+    ),
+    TripMoment.waitingToLeave => (
+      isSender ? l.wayAskLeft(mode, name) : l.wayYouAskLeft,
+      null,
+      waiting,
+    ),
+    TripMoment.waitingToArrive => (
+      isSender ? l.wayAskArrived(mode, name) : l.wayYouAskArrived(mode),
+      null,
+      waiting,
+    ),
+    TripMoment.arrived => (
+      isSender
+          ? placeSentence(l.wayArrived(name, city))
+          : placeSentence(l.wayYouArrived(city)),
+      null,
+      chip(l.wayChipArrived(mode), StatusTone.good, Icons.check_rounded),
+    ),
+  };
+  final late = position.isLate;
+  if (late &&
+      position.moment != TripMoment.waitingToLeave &&
+      position.moment != TripMoment.waitingToArrive) {
+    title = isSender ? l.wayLate(name) : l.wayYouLate;
+    pill = chip(l.wayChipLate, StatusTone.action, Icons.schedule_rounded);
+  }
+  return (title: asSentence(title), subtitle: subtitle, pill: pill);
+}
 
 /// Reads one delivery for one of its two people.
 ///

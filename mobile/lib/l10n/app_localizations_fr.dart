@@ -8536,6 +8536,18 @@ class LFr extends L {
   String get dealDetails => 'Détails';
 
   @override
+  String get wayMapOpen => 'Voir le trajet sur la carte';
+
+  @override
+  String wayMapHow(String name) {
+    return 'Estimé d’après ce que $name nous dit. Ce n’est pas une position GPS.';
+  }
+
+  @override
+  String get wayMapHowYou =>
+      'Estimé d’après ce que vous confirmez. Ce n’est pas une position GPS.';
+
+  @override
   String wayWhenTime(String time) {
     return 'à $time';
   }

@@ -8437,6 +8437,17 @@ class LAr extends L {
   String get dealDetails => 'التفاصيل';
 
   @override
+  String get wayMapOpen => 'عرض المسار على الخريطة';
+
+  @override
+  String wayMapHow(String name) {
+    return 'نقدّره مما يخبرنا به $name وليس عبر GPS.';
+  }
+
+  @override
+  String get wayMapHowYou => 'نقدّره مما تؤكده أنت وليس عبر GPS.';
+
+  @override
   String wayWhenTime(String time) {
     return 'على الساعة $time';
   }

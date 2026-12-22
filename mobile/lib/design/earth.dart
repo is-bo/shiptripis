@@ -22,6 +22,23 @@ import '../domain/transport_mode.dart';
 import 'earth_dots.dart';
 import 'tokens.dart';
 
+/// The Earth's colors, the same in both themes.
+abstract final class EarthColors {
+  static const day = Color(0xFF17507F);
+  static const deep = Color(0xFF042D49);
+  static const halo = Color(0x555B93CC);
+  static const haloEnd = Color(0x005B93CC);
+  static const dot = Color(0x8FA9CDEB);
+  static const grid = Color(0x17FFFFFF);
+}
+
+/// What carries the parcel, as it is drawn on the way.
+IconData travelIcon(TransportMode mode) => switch (mode) {
+  TransportMode.drive => Icons.directions_car_filled_rounded,
+  TransportMode.sea => Icons.directions_boat_filled_rounded,
+  _ => Icons.flight_rounded,
+};
+
 /// The globe's radius, as a share of the page width.
 const _radius = 1.02;
 
@@ -93,7 +110,7 @@ class EarthPage extends StatelessWidget {
       children: [
         Expanded(child: page),
         ColoredBox(
-          color: _EarthPainter._deep,
+          color: EarthColors.deep,
           child: Padding(
             padding: EdgeInsets.fromLTRB(
               AppSpace.gutter,
@@ -269,13 +286,6 @@ class _EarthPainter extends CustomPainter {
     required this.glow,
   });
 
-  static const _day = Color(0xFF17507F);
-  static const _deep = Color(0xFF042D49);
-  static const _halo = Color(0x555B93CC);
-  static const _haloEnd = Color(0x005B93CC);
-  static const _dot = Color(0x8FA9CDEB);
-  static const _grid = Color(0x17FFFFFF);
-
   final Offset centre;
   final double radius;
   final double latitude;
@@ -312,7 +322,7 @@ class _EarthPainter extends CustomPainter {
           ..shader = ui.Gradient.radial(
             centre,
             outer,
-            const [_haloEnd, _halo, _haloEnd],
+            const [EarthColors.haloEnd, EarthColors.halo, EarthColors.haloEnd],
             [(radius - 2) / outer, radius / outer, 1],
           ),
       )
@@ -323,7 +333,7 @@ class _EarthPainter extends CustomPainter {
           ..shader = ui.Gradient.linear(
             Offset(0, centre.dy - radius),
             Offset(0, size.height),
-            const [_day, _deep],
+            const [EarthColors.day, EarthColors.deep],
           ),
       )
       ..clipPath(
@@ -362,7 +372,7 @@ class _EarthPainter extends CustomPainter {
       grid,
       Paint()
         ..style = PaintingStyle.stroke
-        ..color = _grid,
+        ..color = EarthColors.grid,
     );
 
     final points = <double>[];
@@ -379,7 +389,7 @@ class _EarthPainter extends CustomPainter {
         ui.PointMode.points,
         Float32List.fromList(points),
         Paint()
-          ..color = _dot
+          ..color = EarthColors.dot
           ..strokeWidth = 2.3
           ..strokeCap = StrokeCap.round,
       )
@@ -519,7 +529,7 @@ class _FlightPainter extends CustomPainter {
       );
     }
 
-    const navy = Color(0xFF042D49);
+    const navy = EarthColors.deep;
     if (line.boarded) {
       canvas.drawCircle(
         _at(0),
@@ -535,7 +545,7 @@ class _FlightPainter extends CustomPainter {
       canvas
         ..drawCircle(_at(1), 14, Paint()..color = onTick)
         ..drawCircle(_at(1), 12, Paint()..color = tick);
-      _glyph(canvas, Icons.check_rounded, _at(1), 17, onTick, 0);
+      paintIcon(canvas, Icons.check_rounded, _at(1), 17, onTick, 0);
     } else {
       _stop(canvas, _at(1), navy);
     }
@@ -543,13 +553,9 @@ class _FlightPainter extends CustomPainter {
     if (moving) {
       final tangent = metric.getTangentForOffset(travelled)!;
       final flying = line.mode == TransportMode.flight;
-      _glyph(
+      paintIcon(
         canvas,
-        switch (line.mode) {
-          TransportMode.drive => Icons.directions_car_filled_rounded,
-          TransportMode.sea => Icons.directions_boat_filled_rounded,
-          _ => Icons.flight_rounded,
-        },
+        travelIcon(line.mode),
         tangent.position - Offset(0, flying ? 0 : plane * 0.55),
         flying ? plane : plane * 0.8,
         ink,
@@ -560,39 +566,9 @@ class _FlightPainter extends CustomPainter {
 
   void _stop(Canvas canvas, Offset at, Color fill) {
     canvas
-      ..drawCircle(at, 7.7, Paint()..color = const Color(0xFF042D49))
+      ..drawCircle(at, 7.7, Paint()..color = EarthColors.deep)
       ..drawCircle(at, 6.3, Paint()..color = const Color(0xFFFFFFFF))
       ..drawCircle(at, 3.7, Paint()..color = fill);
-  }
-
-  void _glyph(
-    Canvas canvas,
-    IconData icon,
-    Offset at,
-    double size,
-    Color color,
-    double turn,
-  ) {
-    final painter = TextPainter(
-      textDirection: TextDirection.ltr,
-      text: TextSpan(
-        text: String.fromCharCode(icon.codePoint),
-        style: TextStyle(
-          fontFamily: icon.fontFamily,
-          package: icon.fontPackage,
-          fontSize: size,
-          height: 1,
-          color: color,
-        ),
-      ),
-    )..layout();
-    canvas
-      ..save()
-      ..translate(at.dx, at.dy)
-      ..rotate(turn);
-    painter.paint(canvas, Offset(-painter.width / 2, -painter.height / 2));
-    canvas.restore();
-    painter.dispose();
   }
 
   @override
@@ -602,4 +578,35 @@ class _FlightPainter extends CustomPainter {
       old.centre != centre ||
       old.ink != ink ||
       old.mirrored != mirrored;
+}
+
+/// An icon drawn around [at], turned by [turn].
+void paintIcon(
+  Canvas canvas,
+  IconData icon,
+  Offset at,
+  double size,
+  Color color,
+  double turn,
+) {
+  final painter = TextPainter(
+    textDirection: TextDirection.ltr,
+    text: TextSpan(
+      text: String.fromCharCode(icon.codePoint),
+      style: TextStyle(
+        fontFamily: icon.fontFamily,
+        package: icon.fontPackage,
+        fontSize: size,
+        height: 1,
+        color: color,
+      ),
+    ),
+  )..layout();
+  canvas
+    ..save()
+    ..translate(at.dx, at.dy)
+    ..rotate(turn);
+  painter.paint(canvas, Offset(-painter.width / 2, -painter.height / 2));
+  canvas.restore();
+  painter.dispose();
 }

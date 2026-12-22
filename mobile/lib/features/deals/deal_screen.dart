@@ -46,6 +46,7 @@ import '../problems/problem_widgets.dart';
 import 'arrived_page.dart';
 import 'deal_details_screen.dart';
 import 'deal_parts.dart';
+import 'route_map_page.dart';
 
 class DealScreen extends ConsumerStatefulWidget {
   const DealScreen({required this.dealId, super.key});
@@ -173,80 +174,14 @@ class _DealScreenState extends ConsumerState<DealScreen> {
     final locale = Localizations.localeOf(context);
     final legs = deal.route!.legs;
     final leg = legs[position.legIndex];
-    final mode = leg.mode.name;
     final name = otherPerson(l, deal, isSender: isSender);
-    final city = endpointCity(leg.destination);
-    final leaves = l.wayLeaves(
-      mode,
-      whenPhrase(
-        l,
-        locale,
-        position.departAt,
-        now: now,
-        zone: leg.origin?.timeZone,
-      ),
+    final (:title, :subtitle, :pill) = wayHead(
+      context,
+      deal,
+      position,
+      now,
+      isSender: isSender,
     );
-    final until = l.wayUntil(
-      shortWhen(
-        locale,
-        position.arriveAt,
-        now: now,
-        zone: leg.destination?.timeZone,
-      ),
-    );
-    StatusPill chip(String label, StatusTone tone, IconData icon) =>
-        StatusPill(label: label, tone: tone, icon: icon, compact: true);
-    final waiting = chip(
-      l.wayChipWaiting,
-      StatusTone.action,
-      Icons.hourglass_top_rounded,
-    );
-
-    var (title, subtitle, pill) = switch (position.moment) {
-      TripMoment.before => (
-        isSender ? l.wayHasParcel(name) : l.wayYouHaveParcel,
-        leaves,
-        chip(l.wayChipPicked, StatusTone.good, Icons.check_rounded),
-      ),
-      TripMoment.boarded => (
-        isSender ? l.wayBoarded(name) : l.wayYouBoarded,
-        leaves,
-        chip(l.wayChipBoarded, StatusTone.good, Icons.check_rounded),
-      ),
-      TripMoment.moving => (
-        l.wayMoving(mode, city),
-        until,
-        chip(l.wayChipMoving(mode), StatusTone.good, switch (leg.mode) {
-          TransportMode.drive => Icons.directions_car_filled_rounded,
-          TransportMode.sea => Icons.directions_boat_filled_rounded,
-          _ => Icons.flight_rounded,
-        }),
-      ),
-      TripMoment.waitingToLeave => (
-        isSender ? l.wayAskLeft(mode, name) : l.wayYouAskLeft,
-        null,
-        waiting,
-      ),
-      TripMoment.waitingToArrive => (
-        isSender ? l.wayAskArrived(mode, name) : l.wayYouAskArrived(mode),
-        null,
-        waiting,
-      ),
-      TripMoment.arrived => (
-        isSender
-            ? placeSentence(l.wayArrived(name, city))
-            : placeSentence(l.wayYouArrived(city)),
-        null,
-        chip(l.wayChipArrived(mode), StatusTone.good, Icons.check_rounded),
-      ),
-    };
-    final late = position.isLate;
-    if (late &&
-        position.moment != TripMoment.waitingToLeave &&
-        position.moment != TripMoment.waitingToArrive) {
-      title = isSender ? l.wayLate(name) : l.wayYouLate;
-      pill = chip(l.wayChipLate, StatusTone.action, Icons.schedule_rounded);
-    }
 
     final journeyId = deal.route?.journeyId ?? deal.journeyId;
     final notice = switch (position.moment) {
@@ -303,10 +238,23 @@ class _DealScreenState extends ConsumerState<DealScreen> {
     return AppScaffold(
       fullBleed: true,
       topBar: AppTopBar(
-        title: asSentence(title),
+        title: title,
         subtitle: subtitle,
         showBack: true,
         middle: pill,
+        actions: [
+          // Without the cities' positions there is no map to open.
+          if (mapStops(legs) != null)
+            AppIconButton(
+              icon: Icons.map_outlined,
+              label: l.wayMapOpen,
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => RouteMapPage(dealId: deal.id, now: _now),
+                ),
+              ),
+            ),
+        ],
       ),
       body: _refreshing(
         (context, _, _) => EarthPage(
