@@ -18,6 +18,7 @@ import 'package:shiptrip/core/money/money.dart';
 import 'package:shiptrip/data/repositories.dart';
 import 'package:shiptrip/design/components/forms.dart';
 import 'package:shiptrip/design/components/money.dart';
+import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/domain/canonical_place.dart';
 import 'package:shiptrip/domain/delivery_request.dart';
 import 'package:shiptrip/domain/parcel_catalogue.dart';
@@ -29,6 +30,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/request_form_walk.dart';
 import 'support/parcel_catalogue_fixture.dart';
 
 const _quotePath = '/api/parcels/pricing-quote';
@@ -162,7 +164,10 @@ Future<L> _pumpCreate(
   return L.of(tester.element(find.byType(RequestCreateScreen)));
 }
 
+/// The lines behind the total, in the details of the last page.
 Future<List<(String, String)>> _cardLines(WidgetTester tester) async {
+  final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+  await tapInForm(tester, find.text(l.requestDetails));
   final breakdown = find.descendant(
     of: find.byKey(const ValueKey('request-pricing-totals')),
     matching: find.byType(MoneyBreakdown),
@@ -374,8 +379,9 @@ void main() {
     final backend = _backend();
     final seed = _postableSeed();
     final l = await _pumpCreate(tester, backend, seed: seed);
-    await tester.tap(find.text(l.actionBack));
+    await tester.tap(find.byKey(const ValueKey('step-0')));
     await tester.pumpAndSettle();
+    await tapInForm(tester, find.byIcon(Icons.edit_outlined));
 
     expect(find.text(l.requestReadyWindowHelp), findsOneWidget);
     final readyUntil = find.descendant(
@@ -391,9 +397,12 @@ void main() {
     await tester.pumpAndSettle();
 
     final quotes = backend.to('POST', _quotePath).length;
+    // Kind, the envelope's photo, then the last look.
+    await formNext(tester);
+    await formNext(tester);
     await tester.tap(find.text(l.actionNext));
     await _tick(tester);
-    expect(find.text(l.requestPostAction), findsOneWidget);
+    expect(find.text(l.requestReviewTitle), findsOneWidget);
     final updatedQuote = backend.to('POST', _quotePath).skip(quotes).single;
     expect(
       updatedQuote.body['ready_window_end'],
@@ -453,6 +462,8 @@ void main() {
       tester,
     ) async {
       final l = await _pumpCreate(tester, _backend());
+      // The total is on the page before anything is opened.
+      expect(find.text('€37.50'), findsOneWidget);
       expect(await _cardLines(tester), [
         (l.moneyTravelerReceives, '€30'),
         (l.moneyPlatformFee, '€7.50'),
@@ -552,6 +563,37 @@ void main() {
       }
     });
 
+    testWidgets('the button counts the boxes left and opens with the last', (
+      tester,
+    ) async {
+      final backend = _backend();
+      final l = await _pumpCreate(tester, backend, seed: _postableSeed());
+      final acks = [
+        l.requestAckDescriptionAccurate,
+        l.requestAckItemLegal,
+        l.requestAckNoProhibited,
+        l.requestAckValueAccurate,
+        l.requestAckCustoms,
+      ];
+      for (final (i, ack) in acks.indexed) {
+        final waiting = find.widgetWithText(
+          AppButton,
+          l.requestTicksLeft(acks.length - i),
+        );
+        expect(tester.widget<AppButton>(waiting).onPressed, isNull);
+        await tapInForm(tester, find.text(ack));
+      }
+      expect(
+        tester
+            .widget<AppButton>(
+              find.widgetWithText(AppButton, l.requestPostAction),
+            )
+            .onPressed,
+        isNotNull,
+      );
+      expect(backend.to('POST', _createPath), isEmpty);
+    });
+
     testWidgets('rapid Post taps create one request', (tester) async {
       final release = Completer<void>();
       final backend = _backend()
@@ -599,8 +641,7 @@ void main() {
       tester,
     ) async {
       final l = await _pumpCreate(tester, _backend());
-      await _scrollTo(tester, find.text(l.pricingFixedPriceTitle));
-      expect(find.text(l.pricingFixedPriceTitle), findsOneWidget);
+      await tapInForm(tester, find.text(l.requestDetails));
       expect(find.byType(AppAmountStepper), findsNothing);
       expect(find.byType(AppAmountField), findsNothing);
       expect(find.byType(ChoiceChip), findsNothing);
@@ -701,33 +742,25 @@ void main() {
       );
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(RequestDetailScreen)));
-      final priceHeader = find.text(l.requestPriceSection);
-      await _scrollTo(tester, priceHeader);
-      await tester.tap(priceHeader);
-      await tester.pumpAndSettle();
-      await _scrollTo(tester, find.text(l.boostExplainer));
-      await tester.pumpAndSettle();
       return l;
     }
 
-    testWidgets('an open request with no Boost offers Add Boost', (
-      tester,
-    ) async {
+    testWidgets('an open request with no Boost offers a bonus', (tester) async {
       final l = await pumpDetail(tester, _publishedBackend());
 
       expect(find.text(l.boostAddAction), findsWidgets);
-      expect(find.text(l.boostPostPublicationOnly), findsOneWidget);
-      expect(find.text(l.boostPayFirst), findsOneWidget);
-      expect(find.text(l.boostEditAction), findsNothing);
+      expect(find.text(l.boostSeenFirst), findsOneWidget);
+      expect(find.text(l.boostSeenFirstNow), findsNothing);
     });
 
-    testWidgets('a boosted request offers Increase Boost and states it', (
+    testWidgets('a boosted request states its bonus and offers to raise it', (
       tester,
     ) async {
       final l = await pumpDetail(tester, _publishedBackend(boostCents: 500));
 
       expect(find.text(l.boostCurrentActive('€5')), findsOneWidget);
-      expect(find.text(l.boostEditAction), findsWidgets);
+      final row = find.widgetWithText(AppRow, l.boostSeenFirstNow);
+      expect(tester.widget<AppRow>(row).onTap, isNotNull);
       expect(find.text(l.boostAddAction), findsNothing);
     });
 
@@ -738,7 +771,9 @@ void main() {
         tester,
         _publishedBackend(boostCents: 500, canEditBoost: false),
       );
-      expect(find.text(l.boostNotEditable), findsOneWidget);
+      expect(find.textContaining(l.boostNotEditable), findsOneWidget);
+      final row = find.widgetWithText(AppRow, l.boostSeenFirstNow);
+      expect(tester.widget<AppRow>(row).onTap, isNull);
     });
 
     testWidgets('setting a Boost afterwards still works, at server prices', (
@@ -755,13 +790,13 @@ void main() {
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(BoostScreen)));
 
-      expect(find.text(l.boostPayFirst), findsOneWidget);
+      expect(find.text(l.boostOnlyUp), findsOneWidget);
       await tester.tap(find.text(l.boostPreset5));
       await tester.pumpAndSettle();
       expect(find.text('€0.75'), findsNothing);
       await tester.tap(find.text(l.boostReview));
       await tester.pumpAndSettle();
-      expect(find.text('€0.75'), findsOneWidget);
+      expect(find.text(l.boostSplit('€5', '€0.75')), findsOneWidget);
       expect(find.text('€5.75'), findsOneWidget);
       expect(find.text(l.boostCurrentActive('€5')), findsNothing);
 
@@ -799,20 +834,23 @@ void main() {
         await tester.pump(const Duration(milliseconds: 10));
       }
       expect(backend.to('PUT', '/api/parcels/42/boost'), hasLength(1));
-      final ten = tester.widget<ChoiceChip>(
-        find.widgetWithText(ChoiceChip, l.boostPreset10),
-      );
-      expect(ten.onSelected, isNull);
-      expect(
-        tester.widget<AppAmountField>(find.byType(AppAmountField)).enabled,
-        isFalse,
-      );
+      for (final label in [
+        l.boostPreset5,
+        l.boostPreset10,
+        l.boostPresetCustom,
+      ]) {
+        expect(
+          tester.widget<InkWell>(find.widgetWithText(InkWell, label)).onTap,
+          isNull,
+          reason: label,
+        );
+      }
 
       release.complete();
       await tester.pumpAndSettle();
       expect(backend.to('PUT', '/api/parcels/42/boost'), hasLength(1));
-      expect(find.text(l.boostQuoteTitle), findsOneWidget);
-      expect(find.text('€5'), findsNWidgets(2));
+      expect(find.text(l.boostTravelerWillGet), findsOneWidget);
+      expect(find.text(l.boostSplit('€5', '€0.75')), findsOneWidget);
       expect(find.text('€5.75'), findsOneWidget);
       expect(find.text(l.boostCurrentActive('€5')), findsNothing);
     });

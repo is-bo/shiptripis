@@ -85,7 +85,7 @@ List<ParcelCategory> _parse(List<Map<String, dynamic>> raw) => [
   for (final node in raw) ParcelCategory.fromJson(node),
 ];
 
-/// The untouched server fixture: `documents` is an envelope at 0.50 kg.
+/// The untouched server fixture: `documents` is an envelope at 0.5 kg.
 List<ParcelCategory> _fixtureCatalogue() => _parse(_rawRoots());
 
 /// The fixture with the picker flags the editor has to handle: `documents` is

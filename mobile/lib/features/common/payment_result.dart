@@ -5,26 +5,11 @@
 /// payment someone else made, a return from the provider that has not been
 /// confirmed yet, a declined card, an abandoned checkout, a payment opened long
 /// after it was settled — each used to be a generic receipt or a one-line
-/// notice. They are now one layout with different words:
+/// notice. They are now one layout with different words: a mark,
 ///
-/// ```
-///            (seal ✓)                ← mark: seal / checking / failed / cancelled
-///   REMAINING DELIVERY PAYMENT       ← purpose, terracotta eyebrow
-///        Payment received            ← one heading
-///            €30.00                  ← what was just paid
-///         Jijel → Paris              ← only from the request's own route
-///  Someone else paid €30.00 for …    ← only when they did
-///  ┌──────────────────────────────┐
-///  │ ✓ Payment protected           │ ← the outcome, in words
-///  │ Paid now              €30.00  │
-///  │ Posting payment paid  −€12.00 │
-///  │ Delivery total        €42.00  │
-///  │ [PAID IN FULL]                │ ← a pill, never "Remaining €0.00"
-///  └──────────────────────────────┘
-///  WHAT HAPPENS NEXT
-///  Funds are held pending delivery…
-///  [ View delivery ]                  ← where the server's state says to go
-/// ```
+/// what was paid for, one heading, the sum, the route, then a card with the
+/// outcome and the figures, and what happens next. "Paid in full" is a pill,
+/// never "Remaining €0.00".
 ///
 /// **Nothing here is a claim the server has not made.** A settled result is
 /// only ever built from an order whose status is `paid`; every figure is a
@@ -227,7 +212,6 @@ PaymentResultContent settledPaymentResult({
   required PaymentOrder order,
   required bool justPaid,
   bool requestPublished = false,
-  Money? activeBoost,
 }) {
   final settlement = order.settlement;
   final paidNow = lastPaymentOf(order);
@@ -268,9 +252,6 @@ PaymentResultContent settledPaymentResult({
       amount: paidNow,
       amountLabel: l.paymentSuccessAmountPaid,
       lead: lead,
-      outcome: activeBoost == null
-          ? null
-          : l.boostCurrentActive(activeBoost.format(locale)),
       paidInFull: order.status.isSettled && !hasRemaining,
       lines: [
         if (hasRemaining)
@@ -438,7 +419,6 @@ class PaymentResultView extends StatelessWidget {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
     final locale = Localizations.localeOf(context);
-    final isArabic = Directionality.of(context) == TextDirection.rtl;
     final item = content;
     final amount = item.amount;
     final hasLedger =
@@ -469,12 +449,9 @@ class PaymentResultView extends StatelessWidget {
             if (item.eyebrow != null) ...[
               ExcludeSemantics(
                 child: Text(
-                  isArabic ? item.eyebrow! : item.eyebrow!.toUpperCase(),
+                  item.eyebrow!,
                   textAlign: TextAlign.center,
-                  style: AppTypography.eyebrow(
-                    context,
-                    color: c.onAttentionSoft,
-                  ),
+                  style: text.titleSmall?.copyWith(color: c.textSecondary),
                 ),
               ),
               const SizedBox(height: AppSpace.xs),
@@ -548,15 +525,7 @@ class PaymentResultView extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      isArabic
-                          ? l.payResultNextTitle
-                          : l.payResultNextTitle.toUpperCase(),
-                      style: AppTypography.eyebrow(
-                        context,
-                        color: c.textTertiary,
-                      ),
-                    ),
+                    Text(l.payResultNextTitle, style: text.titleSmall),
                     const SizedBox(height: AppSpace.xs),
                     Text(
                       item.nextStep!,
@@ -594,7 +563,7 @@ class PaymentResultView extends StatelessWidget {
   }
 }
 
-/// The sunken panel under the heading: the outcome, the figures, the pill.
+/// The card under the heading: the outcome, the figures, the pill.
 class _Ledger extends StatelessWidget {
   const _Ledger({required this.content});
 
@@ -607,8 +576,7 @@ class _Ledger extends StatelessWidget {
     final locale = Localizations.localeOf(context);
     final l = L.of(context);
 
-    return AppInsetGroup(
-      padding: const EdgeInsets.all(AppSpace.lg),
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -619,7 +587,7 @@ class _Ledger extends StatelessWidget {
                   child: Icon(
                     Icons.verified_outlined,
                     size: AppIconSize.medium,
-                    color: c.onAttentionSoft,
+                    color: c.success,
                   ),
                 ),
                 const SizedBox(width: AppSpace.sm),
@@ -670,11 +638,15 @@ class _Ledger extends StatelessWidget {
             if (content.lines.isNotEmpty) const SizedBox(height: AppSpace.md),
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: StatusPill(
-                label: l.payResultPaidInFull,
-                tone: StatusTone.good,
-                icon: Icons.check_rounded,
-                compact: true,
+              // Its own node, not run together with the figures above.
+              child: Semantics(
+                container: true,
+                child: StatusPill(
+                  label: l.payResultPaidInFull,
+                  tone: StatusTone.good,
+                  icon: Icons.check_rounded,
+                  compact: true,
+                ),
               ),
             ),
           ],

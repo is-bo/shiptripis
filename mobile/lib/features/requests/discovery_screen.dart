@@ -127,6 +127,9 @@ class FindTravelersController extends ChangeNotifier {
   int _queryGeneration = 0;
   String _requestedSort = 'best_match';
 
+  /// The order asked for, which the list follows once it is read.
+  String get sort => _requestedSort;
+
   /// The first-page read in flight, and the next-page one. A new query
   /// cancels both; the generation guards still decide what may land, since a
   /// response can arrive before its cancellation does (K5).
@@ -431,8 +434,55 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
     final controller = ref.watch(findTravelersControllerProvider(requestId));
     _resolveFocus(controller);
 
+    final state = controller.state;
+    final settled = !controller.isLoading ? state : null;
+    final listed =
+        settled != null &&
+        settled.candidates.isNotEmpty &&
+        (settled.envelopeState == DiscoveryState.results ||
+            settled.envelopeState == DiscoveryState.unknown);
+    // The server's own first row, and only when it fits the parcel as posted.
+    final best = listed && settled.candidates.first.isDirect
+        ? settled.candidates.first
+        : null;
+    final bestName = best?.traveler.displayName.trim() ?? '';
+
     return AppScaffold(
-      topBar: AppTopBar(title: l.discoveryTravelersTitle, showBack: true),
+      topBar: AppTopBar(
+        title: bestName.isEmpty
+            ? l.discoveryTravelersTitle
+            : l.findTravelersCanTakeIt(bestName),
+        showBack: true,
+        actions: [
+          if (state != null && (listed || controller.isLoading))
+            _SortAction(
+              current: controller.sort,
+              onChanged: controller.setSort,
+            ),
+        ],
+      ),
+      footer: best == null
+          ? null
+          : best.can(CandidateAction.proposeOffer)
+          ? AppButton(
+              label: bestName.isEmpty
+                  ? l.offerProposeTitle
+                  : l.findTravelersAsk(bestName),
+              onPressed: () => _openProposeSheet(
+                context,
+                ref,
+                best,
+                settled!.requestSummary,
+              ),
+            )
+          : best.can(CandidateAction.viewOffer) &&
+                best.negotiation?.matchId != null
+          ? AppButton(
+              label: l.discoveryViewOffer,
+              onPressed: () =>
+                  context.openNegotiation(best.negotiation!.matchId!),
+            )
+          : null,
       body: Builder(
         builder: (context) {
           if (controller.isLoading) {
@@ -459,127 +509,94 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
             return const SizedBox.shrink();
           }
 
-          final body = switch (state.envelopeState) {
-            DiscoveryState.noCandidates => _NoCandidatesView(
-              requestId: requestId,
-              onRefresh: () => controller.refresh(),
-            ),
+          final header = _header(context, l, state, showParcel: best == null);
+          return switch (state.envelopeState) {
             DiscoveryState.requestIneligible => _IneligibleView(
               requestId: requestId,
               reason: state.ineligibleReason,
+              header: header,
             ),
-            DiscoveryState.results || DiscoveryState.unknown =>
-              state.candidates.isEmpty
-                  ? _NoCandidatesView(
-                      requestId: requestId,
-                      onRefresh: () => controller.refresh(),
-                    )
-                  : _CandidateListView(
-                      state: state,
-                      onRefresh: () => controller.refresh(),
-                      onLoadMore: () => controller.loadMore(),
-                      onSortChanged: (sort) => controller.setSort(sort),
-                      onCandidateTap: (candidate) =>
-                          _openTripDetail(context, ref, candidate, state),
-                    ),
-          };
-
-          final framed = _framed(context, l, state, body);
-          final missing = _focusMissingCodes;
-          if (missing == null) return framed;
-          final reasons = rejectionReasons(l, missing);
-          return Column(
-            children: [
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  AppSpace.gutter,
-                  AppSpace.md,
-                  AppSpace.gutter,
-                  0,
-                ),
-                child: InfoNotice(
-                  title: l.focusTripMissingTitle,
-                  message: reasons.isEmpty
-                      ? l.focusTripMissingBody
-                      : reasons.map((reason) => '• $reason').join('\n'),
-                  tone: StatusTone.waiting,
-                  icon: Icons.info_outline_rounded,
-                ),
+            DiscoveryState.results || DiscoveryState.unknown
+                when state.candidates.isNotEmpty =>
+              _CandidateListView(
+                state: state,
+                header: header,
+                best: best,
+                onRefresh: () => controller.refresh(),
+                onLoadMore: () => controller.loadMore(),
+                onCandidateTap: (candidate) =>
+                    _openTripDetail(context, ref, candidate, state),
               ),
-              Expanded(child: framed),
-            ],
-          );
+            _ => _NoCandidatesView(
+              requestId: requestId,
+              header: header,
+              onRefresh: () => controller.refresh(),
+            ),
+          };
         },
       ),
     );
   }
 
-  /// The parcel's identity and route above the results, and the confirmation
-  /// of an ask just sent. Keeps the list's own scroll view.
-  Widget _framed(
+  /// What scrolls above the results: why a trip that was asked for is not
+  /// there, the ask just sent, and the parcel when no traveler speaks for the
+  /// page.
+  List<Widget> _header(
     BuildContext context,
     L l,
-    FindTravelersState state,
-    Widget body,
-  ) {
+    FindTravelersState state, {
+    required bool showParcel,
+  }) {
     final summary = state.requestSummary;
     final sent = _askSent;
-    if (summary == null && sent == null) return body;
-
+    final missing = _focusMissingCodes;
+    final reasons = missing == null
+        ? const <String>[]
+        : rejectionReasons(l, missing);
     final locale = Localizations.localeOf(context);
-    final title = summary == null
-        ? ''
-        : summary.title.trim().isNotEmpty
-        ? summary.title.trim()
-        : summary.category == ItemCategory.unknown
-        ? l.parcelFallbackName
-        : itemCategoryLabel(l, summary.category);
-    final from = summary == null ? null : placeLabel(summary.pickupPlace);
-    final to = summary == null ? null : placeLabel(summary.deliveryPlace);
-
-    return Column(
-      children: [
-        if (summary != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpace.gutter,
-              AppSpace.md,
-              AppSpace.gutter,
-              0,
-            ),
-            child: ParcelContextHeader(
-              perspective: Perspective.sending,
-              title: title,
-              category: summary.category,
-              fromLabel: from,
-              toLabel: to,
-              weightKg: summary.actualWeightKg ?? summary.chargeableWeightKg,
-              compact: true,
-            ),
-          ),
-        if (sent != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpace.gutter,
-              AppSpace.md,
-              AppSpace.gutter,
-              0,
-            ),
-            child: InfoNotice(
-              key: const ValueKey('find-travelers-ask-sent'),
-              message: sent.deadline == null
-                  ? l.findTravelersAskSentNoDeadline(sent.name)
-                  : l.findTravelersAskSent(
-                      sent.name,
-                      LocaleFormats.dateTime(locale, sent.deadline!),
-                    ),
-              tone: StatusTone.good,
-              icon: Icons.outbox_rounded,
-            ),
-          ),
-        Expanded(child: body),
+    return [
+      if (missing != null) ...[
+        InfoNotice(
+          title: l.focusTripMissingTitle,
+          message: reasons.isEmpty
+              ? l.focusTripMissingBody
+              : reasons.map((reason) => '• $reason').join('\n'),
+          tone: StatusTone.waiting,
+          icon: Icons.info_outline_rounded,
+        ),
+        const SizedBox(height: AppSpace.md),
       ],
-    );
+      if (sent != null) ...[
+        InfoNotice(
+          key: const ValueKey('find-travelers-ask-sent'),
+          message: sent.deadline == null
+              ? l.findTravelersAskSentNoDeadline(sent.name)
+              : l.findTravelersAskSent(
+                  sent.name,
+                  LocaleFormats.dateTime(locale, sent.deadline!),
+                ),
+          tone: StatusTone.good,
+          icon: Icons.outbox_rounded,
+        ),
+        const SizedBox(height: AppSpace.md),
+      ],
+      if (showParcel && summary != null) ...[
+        ParcelContextHeader(
+          perspective: Perspective.sending,
+          title: summary.title.trim().isNotEmpty
+              ? summary.title.trim()
+              : summary.category == ItemCategory.unknown
+              ? l.parcelFallbackName
+              : itemCategoryLabel(l, summary.category),
+          category: summary.category,
+          fromLabel: placeLabel(summary.pickupPlace),
+          toLabel: placeLabel(summary.deliveryPlace),
+          weightKg: summary.actualWeightKg ?? summary.chargeableWeightKg,
+          compact: true,
+        ),
+        const SizedBox(height: AppSpace.md),
+      ],
+    ];
   }
 
   Future<void> _openTripDetail(
@@ -709,16 +726,20 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
 class _CandidateListView extends StatelessWidget {
   const _CandidateListView({
     required this.state,
+    required this.header,
+    required this.best,
     required this.onRefresh,
     required this.onLoadMore,
-    required this.onSortChanged,
     required this.onCandidateTap,
   });
 
   final FindTravelersState state;
+  final List<Widget> header;
+
+  /// The first row, drawn large; null when nobody fits the parcel as posted.
+  final TravelerCandidate? best;
   final Future<void> Function() onRefresh;
   final VoidCallback onLoadMore;
-  final ValueChanged<String> onSortChanged;
   final ValueChanged<TravelerCandidate> onCandidateTap;
 
   @override
@@ -744,61 +765,64 @@ class _CandidateListView extends StatelessWidget {
           return false;
         },
         child: ListView.builder(
-          padding: AppScrollPadding.page(context),
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: best == null
+              ? AppScrollPadding.page(context, top: AppSpace.sm)
+              : AppScrollPadding.pageWithFooter(context, top: AppSpace.sm),
           itemCount: state.candidates.length + 2, // header + items + footer
           itemBuilder: (context, index) {
             if (index == 0) {
-              return _SortHeader(
-                currentSort: state.sort,
-                total: state.total,
-                onSortChanged: onSortChanged,
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ...header,
+                  if (showNoDirectNotice) ...[
+                    InfoNotice(
+                      message: l.findTravelersNoDirectBody(state.total),
+                      tone: StatusTone.progress,
+                      icon: Icons.alt_route_rounded,
+                    ),
+                    const SizedBox(height: AppSpace.md),
+                  ],
+                ],
               );
             }
 
             final candidateIndex = index - 1;
-            if (candidateIndex < state.candidates.length) {
-              final candidate = state.candidates[candidateIndex];
-              return Padding(
-                padding: const EdgeInsets.only(bottom: AppSpace.sm),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (candidateIndex == 0 && showNoDirectNotice)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: AppSpace.md),
-                        child: InfoNotice(
-                          message: l.findTravelersNoDirectBody(state.total),
-                          tone: StatusTone.progress,
-                          icon: Icons.alt_route_rounded,
-                        ),
-                      ),
-                    // With no direct row above it the notice already says
-                    // this; the header only separates two sections.
-                    if (candidateIndex == firstPartial && firstPartial > 0)
-                      const _PartialSectionHeader(),
-                    TravelerCandidateCard(
-                      candidate: candidate,
-                      travelerReceives: state.requestSummary == null
-                          ? null
-                          : Money.eurCents(
-                              state.requestSummary!.totalOfferedRewardEurCents,
-                            ),
-                      onTap: candidate.can(CandidateAction.viewJourney)
-                          ? () => onCandidateTap(candidate)
-                          : null,
-                    ),
-                  ],
-                ),
+            if (candidateIndex == state.candidates.length) {
+              return _ListFooter(
+                hasMore: state.hasMore,
+                isLoadingMore: state.isLoadingMore,
+                error: state.paginationError,
+                onRetry: onLoadMore,
+                onShowMore: onLoadMore,
               );
             }
 
-            // Footer / pagination indicator
-            return _ListFooter(
-              hasMore: state.hasMore,
-              isLoadingMore: state.isLoadingMore,
-              error: state.paginationError,
-              onRetry: onLoadMore,
-              onShowMore: onLoadMore,
+            final candidate = state.candidates[candidateIndex];
+            final onTap = candidate.can(CandidateAction.viewJourney)
+                ? () => onCandidateTap(candidate)
+                : null;
+            if (candidateIndex == 0 && best != null) {
+              return BestMatchCard(candidate: candidate, onTap: onTap);
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // With no direct row above it the notice already says this;
+                // the header only separates two sections.
+                if (candidateIndex == firstPartial && firstPartial > 0)
+                  _SectionLabel(
+                    title: l.findTravelersOtherTripsTitle,
+                    body: l.findTravelersOtherTripsBody,
+                  )
+                else if (candidateIndex == 1 && best != null)
+                  _SectionLabel(title: l.findTravelersAlso)
+                else if (candidateIndex == 0)
+                  _SectionLabel(title: l.findTravelersCount(state.total)),
+                TravelerCandidateCard(candidate: candidate, onTap: onTap),
+                const SizedBox(height: AppSpace.md),
+              ],
             );
           },
         ),
@@ -807,134 +831,80 @@ class _CandidateListView extends StatelessWidget {
   }
 }
 
-/// Where the direct fits end and the trips that need a parcel change begin.
-class _PartialSectionHeader extends StatelessWidget {
-  const _PartialSectionHeader();
+/// Names the rows under it: the others who fit, or the trips that need a
+/// parcel change.
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel({required this.title, this.body});
+
+  final String title;
+  final String? body;
 
   @override
   Widget build(BuildContext context) {
-    final l = L.of(context);
     final c = context.colors;
     final text = Theme.of(context).textTheme;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.md),
+      padding: const EdgeInsets.only(top: AppSpace.lg, bottom: AppSpace.sm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            l.findTravelersOtherTripsTitle,
-            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+          Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: text.titleSmall?.copyWith(color: c.textSecondary),
+            ),
           ),
-          const SizedBox(height: AppSpace.xs),
-          Text(
-            l.findTravelersOtherTripsBody,
-            style: text.bodySmall?.copyWith(color: c.textSecondary),
-          ),
+          if (body != null)
+            Text(
+              body!,
+              style: text.bodySmall?.copyWith(color: c.textSecondary),
+            ),
         ],
       ),
     );
   }
 }
 
-class _SortHeader extends StatelessWidget {
-  const _SortHeader({
-    required this.currentSort,
-    required this.total,
-    required this.onSortChanged,
-  });
+/// The order the server lists travelers in, as one quiet word at the end of
+/// the bar.
+class _SortAction extends StatelessWidget {
+  const _SortAction({required this.current, required this.onChanged});
 
-  final String currentSort;
-  final int total;
-  final ValueChanged<String> onSortChanged;
+  final String current;
+  final ValueChanged<String> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.md),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        runAlignment: WrapAlignment.center,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: AppSpace.sm,
-        runSpacing: AppSpace.xs,
-        children: [
-          Text(
-            // Was a bare "4" floating over the list with no noun attached.
-            l.findTravelersCount(total),
-            style: text.labelMedium?.copyWith(
-              color: c.textSecondary,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          Wrap(
-            spacing: AppSpace.xs,
-            runSpacing: AppSpace.xs,
-            children: [
-              _SortPill(
-                label: l.findTravelersSortBestMatch,
-                isSelected: currentSort == 'best_match',
-                onTap: () => onSortChanged('best_match'),
-              ),
-              _SortPill(
-                label: l.findTravelersSortSoonest,
-                isSelected: currentSort == 'soonest_departure',
-                onTap: () => onSortChanged('soonest_departure'),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SortPill extends StatelessWidget {
-  const _SortPill({
-    required this.label,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-
-    return Material(
-      color: isSelected ? c.brand : c.surface,
-      borderRadius: AppRadius.rPill,
-      elevation: isSelected ? 0 : 0.5,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: AppRadius.rPill,
-        child: Container(
-          constraints: AppSpace.tapConstraints,
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpace.md,
-            vertical: AppSpace.xs,
-          ),
-          decoration: BoxDecoration(
-            borderRadius: AppRadius.rPill,
-            border: Border.all(color: isSelected ? c.brandInk : c.hairline),
-          ),
-          // Centres the label in the 48 px tap height without stretching the pill.
-          child: Align(
+    final orders = {
+      'best_match': l.findTravelersSortBestMatch,
+      'soonest_departure': l.findTravelersSortSoonest,
+    };
+    return PopupMenuButton<String>(
+      initialValue: current,
+      tooltip: l.findTravelersSort,
+      onSelected: onChanged,
+      itemBuilder: (_) => [
+        for (final order in orders.entries)
+          PopupMenuItem(value: order.key, child: Text(order.value)),
+      ],
+      child: ConstrainedBox(
+        constraints: AppSpace.tapConstraints.copyWith(
+          maxWidth: MediaQuery.sizeOf(context).width * 0.7,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+          child: Center(
             widthFactor: 1,
             child: Text(
-              label,
-              style: text.labelSmall?.copyWith(
-                color: isSelected ? c.onBrand : c.textSecondary,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-              ),
+              orders[current] ?? l.findTravelersSortBestMatch,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(
+                context,
+              ).textTheme.titleSmall?.copyWith(color: context.colors.info),
             ),
           ),
         ),
@@ -1483,7 +1453,15 @@ class _WhyThisTripFits extends StatelessWidget {
     final locale = Localizations.localeOf(context);
 
     final reasons = candidate.matchReasons;
-    final items = <String>[];
+    final items = <String>[
+      ?switch (candidate.routeFit) {
+        RouteFit.excellent => l.findTravelersRouteFitExcellent,
+        RouteFit.good => l.findTravelersRouteFitGood,
+        RouteFit.compatible => l.findTravelersRouteFitCompatible,
+        // A verdict this app has never heard of is not one it may name.
+        RouteFit.unknown => null,
+      },
+    ];
 
     for (final reason in reasons) {
       final rendered = switch (reason.code) {
@@ -1541,42 +1519,34 @@ class _WhyThisTripFits extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    return Container(
-      padding: const EdgeInsets.all(AppSpace.md),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: AppRadius.rMd,
-        border: Border.all(color: c.hairline),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final item in items)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: AppSpace.xs),
-                    child: Icon(
-                      Icons.check_circle_rounded,
-                      size: AppIconSize.small,
-                      color: c.success,
-                    ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final item in items)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpace.xs),
+                  child: Icon(
+                    Icons.check_circle_rounded,
+                    size: AppIconSize.small,
+                    color: c.success,
                   ),
-                  const SizedBox(width: AppSpace.sm),
-                  Expanded(
-                    child: Text(
-                      item,
-                      style: text.bodyMedium?.copyWith(color: c.textSecondary),
-                    ),
+                ),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  child: Text(
+                    item,
+                    style: text.bodyMedium?.copyWith(color: c.textSecondary),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 }
@@ -1873,14 +1843,7 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
           const SizedBox(height: AppSpace.lg),
 
           if (total != null)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(AppSpace.md),
-              decoration: BoxDecoration(
-                color: c.brandSoft,
-                borderRadius: AppRadius.rMd,
-                border: Border.all(color: c.brand.withValues(alpha: 0.2)),
-              ),
+            AppInsetGroup(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1943,7 +1906,13 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
 // ---------------------------------------------------------------------------
 
 class _NoCandidatesView extends StatelessWidget {
-  const _NoCandidatesView({required this.requestId, required this.onRefresh});
+  const _NoCandidatesView({
+    required this.requestId,
+    required this.header,
+    required this.onRefresh,
+  });
+
+  final List<Widget> header;
 
   final int requestId;
   final VoidCallback onRefresh;
@@ -1955,8 +1924,9 @@ class _NoCandidatesView extends StatelessWidget {
     // Per J5 instruction: DO NOT show "Boost request" here.
     // Boost does not create compatibility or alter traveler ordering on Find Travelers.
     return ListView(
-      padding: AppScrollPadding.page(context),
+      padding: AppScrollPadding.page(context, top: AppSpace.sm),
       children: [
+        ...header,
         AppEmptyState(
           title: l.findTravelersEmptyTitle,
           body: l.findTravelersEmptyBody,
@@ -1972,7 +1942,13 @@ class _NoCandidatesView extends StatelessWidget {
 }
 
 class _IneligibleView extends StatelessWidget {
-  const _IneligibleView({required this.requestId, required this.reason});
+  const _IneligibleView({
+    required this.requestId,
+    required this.reason,
+    required this.header,
+  });
+
+  final List<Widget> header;
 
   final int requestId;
   final IneligibleReason? reason;
@@ -2020,8 +1996,9 @@ class _IneligibleView extends StatelessWidget {
     };
 
     return ListView(
-      padding: AppScrollPadding.page(context),
+      padding: AppScrollPadding.page(context, top: AppSpace.sm),
       children: [
+        ...header,
         AppEmptyState(
           title: title,
           body: body,

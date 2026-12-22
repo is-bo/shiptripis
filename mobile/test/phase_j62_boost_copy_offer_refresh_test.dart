@@ -225,7 +225,7 @@ int _detailReads(FakeBackend backend) =>
     backend.to('GET', '/api/matches/$_matchId').length;
 
 Money _hero(WidgetTester tester) =>
-    tester.widget<MoneyHero>(find.byType(MoneyHero)).amount;
+    tester.widget<OfferFigure>(find.byType(OfferFigure)).amount;
 
 Map<String, dynamic> _senderDeal() => {
   'id': 7,
@@ -291,7 +291,7 @@ void main() {
         );
         final l = screen.l;
         final shown = Money.eurCents(3500).format(locale);
-        final acceptLabel = l.offerAcceptEarn(shown);
+        final acceptLabel = l.offerYes;
         expect(find.text(l.offerLoweredBoost(shown)), findsOneWidget);
         expect(find.text(acceptLabel), findsNothing);
         const path = '/api/offers/1/confirm-total';
@@ -305,7 +305,7 @@ void main() {
         expect(screen.backend.to('POST', path), hasLength(1));
         expect(find.text(l.actionConfirm), findsNothing);
         expect(find.widgetWithText(AppButton, acceptLabel), findsOneWidget);
-        expect(find.widgetWithText(AppButton, l.offerDecline), findsOneWidget);
+        expect(find.widgetWithText(AppButton, l.offerNo), findsOneWidget);
         expect(find.text(l.offerWithdraw), findsNothing);
       });
     }
@@ -341,17 +341,12 @@ void main() {
         const FakeResponse(409, {'code': 'traveler_confirmation_required'}),
       );
       expect(find.text(l.actionConfirm), findsNothing);
-      await tester.tap(
-        find.widgetWithText(AppButton, l.offerAcceptEarn(_eur(3500))),
-      );
+      await tester.tap(find.widgetWithText(AppButton, l.offerYes));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(TextButton, l.offerAccept));
       await tester.pumpAndSettle();
       expect(find.text(l.offerTravelerMustConfirm), findsOneWidget);
-      final accept = find.widgetWithText(
-        AppButton,
-        l.offerAcceptEarn(_eur(3500)),
-      );
+      final accept = find.widgetWithText(AppButton, l.offerYes);
       expect(tester.widget<AppButton>(accept).onPressed, isNull);
       negotiation.seenTotal = 3500;
       await _deliver(tester, screen.container, [_signal('confirmed')]);
@@ -405,7 +400,7 @@ void main() {
       final l = screen.l;
 
       expect(find.text('Wassla boost share'), findsNothing);
-      await tester.tap(find.text(l.moneyBreakdownTitle));
+      await tester.tap(find.text(l.requestDetails));
       await tester.pumpAndSettle();
       expect(find.text('Boost fee'), findsOneWidget);
       // Base reward, Boost, Traveler receives, Wassla fee, Boost fee, total.
@@ -420,7 +415,7 @@ void main() {
         l.moneyTravelerReceives,
         l.moneyPlatformFee,
         l.moneyBoostFee,
-        l.moneyYouPay,
+        l.offerYouPaid,
       ]);
       expect(find.textContaining(_eur(125)), findsOneWidget);
     });
@@ -514,6 +509,13 @@ void main() {
       );
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(BoostScreen)));
+      await tester.scrollUntilVisible(
+        find.text(l.boostHistoryTitle),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text(l.boostHistoryTitle));
+      await tester.pumpAndSettle();
 
       // A card titled "What the Boost costs" used to list "Wassla fee", the
       // same words the delivery's own commission goes by everywhere else.
@@ -536,11 +538,11 @@ void main() {
             device: DeviceProfile.smallAndroid,
           );
           await tester.scrollUntilVisible(
-            find.text(screen.l.moneyBreakdownTitle),
+            find.text(screen.l.requestDetails),
             120,
             scrollable: find.byType(Scrollable).first,
           );
-          await tester.tap(find.text(screen.l.moneyBreakdownTitle));
+          await tester.tap(find.text(screen.l.requestDetails));
           await tester.pumpAndSettle();
           expect(find.text(fee), findsOneWidget);
           expect(tester.takeException(), isNull);
@@ -715,24 +717,22 @@ void main() {
     ) async {
       final negotiation = _Negotiation(viewerIsSender: true);
       final screen = await _open(tester, negotiation);
-      expect(find.textContaining(_eur(4375)), findsOneWidget);
 
       negotiation.boost = 800;
       await _deliver(tester, screen.container, [_signal('sender')]);
 
       // €30 + €7.50 + €8 + €2, as the server published it.
-      expect(find.textContaining(_eur(4750)), findsOneWidget);
+      expect(find.text(screen.l.offerEconomicsUpdated), findsOneWidget);
       await tester.scrollUntilVisible(
-        find.text(screen.l.moneyBreakdownTitle),
+        find.text(screen.l.requestDetails),
         120,
         scrollable: find.byType(Scrollable).first,
       );
-      await tester.tap(find.text(screen.l.moneyBreakdownTitle));
+      await tester.tap(find.text(screen.l.requestDetails));
       await tester.pumpAndSettle();
       expect(find.textContaining(_eur(4750)), findsWidgets);
       expect(find.textContaining(_eur(200)), findsOneWidget);
       expect(find.text(screen.l.moneyBoostFee), findsOneWidget);
-      expect(find.text(screen.l.offerEconomicsUpdated), findsOneWidget);
     });
 
     testWidgets('a re-read that changes nothing says nothing', (tester) async {
@@ -822,7 +822,9 @@ void main() {
       await _deliver(tester, screen.container, [_signal('frozen')]);
 
       expect(_detailReads(screen.backend), before);
-      expect(_hero(tester), Money.eurCents(3500));
+      await tester.tap(find.text(screen.l.requestDetails));
+      await tester.pumpAndSettle();
+      expect(find.text(_eur(3500)), findsOneWidget);
     });
 
     testWidgets('an offer that closes while open stops listening', (
@@ -891,9 +893,7 @@ void main() {
         });
 
         // The Traveler opens the confirmation at €35...
-        await tester.tap(
-          find.widgetWithText(AppButton, l.offerAcceptEarn(_eur(3500))),
-        );
+        await tester.tap(find.widgetWithText(AppButton, l.offerYes));
         await tester.pumpAndSettle();
         expect(
           find.text(l.offerAcceptTravelerConfirmTitle(_eur(3500))),
@@ -919,9 +919,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Accepting now is an explicit choice of the new figures.
-        await tester.tap(
-          find.widgetWithText(AppButton, l.offerAcceptEarn(_eur(3800))),
-        );
+        await tester.tap(find.widgetWithText(AppButton, l.offerYes));
         await tester.pumpAndSettle();
         expect(
           find.text(l.offerAcceptTravelerConfirmTitle(_eur(3800))),

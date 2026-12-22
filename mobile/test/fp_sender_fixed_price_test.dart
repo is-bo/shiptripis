@@ -260,11 +260,16 @@ void main() {
         final title = find.text(l.requestDeadlinePassedTitle);
         expect(title, findsOneWidget);
         final autoRefund = l.requestDeadlineAutoRefund(
-          LocaleFormats.dateTime(locale, autoRefundAt.toLocal()),
+          LocaleFormats.dayMonth(locale, autoRefundAt.toLocal()),
         );
         expect(find.text(autoRefund), findsOneWidget);
         expect(find.text(l.requestExtendDeadlineAction), findsOneWidget);
-        expect(find.text(l.requestFullRefundAction), findsOneWidget);
+        expect(
+          find.text(
+            l.requestGetAmountBack(Money.eurCents(2063).format(locale)),
+          ),
+          findsOneWidget,
+        );
         expect(find.text(l.requestFindTravelers), findsNothing);
         expect(find.text(l.boostAddAction), findsNothing);
         expect(tester.getTopLeft(title).dy, lessThan(740));
@@ -314,7 +319,7 @@ void main() {
       await tester.pumpAndSettle();
       final l = lookupL(const Locale('en'));
 
-      await tester.tap(find.text(l.requestFullRefundAction));
+      await tester.tap(find.text(l.requestGetAmountBack('€20.63')));
       await tester.pumpAndSettle();
       expect(find.text(l.requestRefundConfirmTitle), findsOneWidget);
       expect(
@@ -356,10 +361,14 @@ void main() {
         );
         await tester.pumpAndSettle();
         final l = lookupL(const Locale('en'));
-        expect(find.text(l.boostAddsOnTop), findsOneWidget);
-        expect(find.text(l.boostRefund), findsOneWidget);
-        await tester.ensureVisible(find.text(l.requestFullRefundAction));
-        await tester.tap(find.text(l.requestFullRefundAction));
+        expect(find.text(l.boostKeptOrRefunded), findsOneWidget);
+        final refund = find.text(
+          l.requestGetAmountBack(
+            Money.minor(3120, 'DZD', 0).format(const Locale('en')),
+          ),
+        );
+        await tester.ensureVisible(refund);
+        await tester.tap(refund);
         await tester.pumpAndSettle();
         expect(
           find.text(

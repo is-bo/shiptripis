@@ -15,6 +15,7 @@ import 'package:shiptrip/core/format/locale_formats.dart';
 import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/domain/canonical_place.dart';
 import 'package:shiptrip/domain/transport_rules.dart' show LegMode;
+import 'package:shiptrip/features/common/traveler_candidate_card.dart';
 import 'package:shiptrip/features/deals/deal_screen.dart';
 import 'package:shiptrip/features/discovery/browse_screens.dart';
 import 'package:shiptrip/features/disputes/dispute_detail_screen.dart';
@@ -581,7 +582,7 @@ void main() {
   loadUxScreenshotFonts();
 
   group('Find travelers', () {
-    testWidgets('shows the parcel header and the card in the new order', (
+    testWidgets('names who can take it, then the card, then the others', (
       tester,
     ) async {
       final backend = _discoveryBackend(
@@ -590,33 +591,34 @@ void main() {
       await _openDiscovery(tester, backend);
       final l = L.of(tester.element(find.byType(DiscoveryScreen)));
 
-      // Parcel identity and route on top.
-      expect(find.text('Winter clothes'), findsOneWidget);
-      expect(find.text(l.perspectiveSending), findsOneWidget);
-      expect(find.text('Paris'), findsWidgets);
-      expect(find.text('Algiers'), findsWidgets);
+      expect(find.text(l.findTravelersCanTakeIt('Karim')), findsOneWidget);
+      expect(find.text(l.findTravelersAsk('Karim')), findsOneWidget);
 
-      // Card order: traveler, route and dates, capacity, amount, explanation.
-      final name = find.text('Karim').first;
-      final route = find.text(l.findTravelersStop('Paris', 'CDG')).first;
-      final capacity = find.text(l.findTravelersHasRoomFor('2.5')).first;
-      final amount = find.text(l.discoveryTheyReceive('€35')).first;
-      final fit = find.text(l.findTravelersRouteFitExcellent).first;
-      expect(find.text('Karim'), findsOneWidget);
-      expect(find.text(l.findTravelersStop('Paris', 'CDG')), findsNWidgets(2));
-      expect(capacity, findsWidgets);
-      expect(amount, findsWidgets);
-      expect(fit, findsWidgets);
-
-      final nameY = tester.getTopLeft(name).dy;
-      final routeY = tester.getTopLeft(route).dy;
-      final capacityY = tester.getTopLeft(capacity).dy;
-      final amountY = tester.getTopLeft(amount).dy;
-      final fitY = tester.getTopLeft(fit).dy;
-      expect(routeY, greaterThan(nameY));
-      expect(capacityY, greaterThan(routeY));
-      expect(amountY, greaterThan(capacityY));
-      expect(fitY, greaterThan(amountY));
+      // Card order: traveler, route and dates, room.
+      final name = find.text('Karim');
+      final from = find.descendant(
+        of: find.byType(BestMatchCard),
+        matching: find.text('Paris'),
+      );
+      final room = find.text(l.findTravelersRoomTitle);
+      expect(name, findsOneWidget);
+      expect(from, findsOneWidget);
+      expect(room, findsOneWidget);
+      expect(
+        find.text(
+          '${l.findTravelersYouNeed('2.5')} · '
+          '${l.findTravelersRouteFitExcellent}',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester.getTopLeft(from).dy,
+        greaterThan(tester.getTopLeft(name).dy),
+      );
+      expect(
+        tester.getTopLeft(room).dy,
+        greaterThan(tester.getTopLeft(from).dy),
+      );
 
       // A partial trip says what does not fit, without a route-fixed label.
       await tester.scrollUntilVisible(
@@ -629,7 +631,6 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Route fixed'), findsNothing);
-      expect(find.text(l.findTravelersRouteFitExcellent), findsOneWidget);
     });
 
     testWidgets('renders in English and Arabic RTL at 360 px and 1.3 text', (
@@ -652,9 +653,12 @@ void main() {
           locale.languageCode == 'ar' ? TextDirection.rtl : TextDirection.ltr,
         );
         final l = L.of(tester.element(screen));
-        expect(find.text(l.perspectiveSending), findsOneWidget);
-        expect(find.text(l.findTravelersIdentityVerified), findsWidgets);
-        expect(find.text(l.findTravelersRouteFitExcellent), findsOneWidget);
+        expect(find.text(l.findTravelersCanTakeIt('Karim')), findsOneWidget);
+        expect(find.byIcon(Icons.verified_rounded), findsWidgets);
+        expect(
+          find.textContaining(l.findTravelersRouteFitExcellent),
+          findsOneWidget,
+        );
         await tester.pumpWidget(const SizedBox.shrink());
       }
     });

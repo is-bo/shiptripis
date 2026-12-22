@@ -152,6 +152,9 @@ List<String> visibleText(WidgetTester tester) => tester
     .map((t) => t.data ?? t.textSpan?.toPlainText() ?? '')
     .toList(growable: false);
 
+/// The dinar rail, as it names itself.
+const _dinars = 'CIB or Edahabia card, in dinars';
+
 void main() {
   group('a rail states its own charge', () {
     testWidgets('Stripe shows euros and Chargily shows dinars, side by side', (
@@ -166,8 +169,8 @@ void main() {
       final text = visibleText(tester);
       // Both rails are named as providers, and both carry a figure. Before
       // this phase neither row had one and the euro total sat alone below.
-      expect(find.text('Stripe'), findsOneWidget);
-      expect(find.text('Chargily'), findsOneWidget);
+      expect(find.text('Card, in euros'), findsOneWidget);
+      expect(find.text(_dinars), findsOneWidget);
       expect(text, contains('€37.50'));
       expect(text.any((t) => t.contains('5,625')), isTrue);
     });
@@ -273,23 +276,21 @@ void main() {
         order: orderFixture(providers: [_stripeRow, broken]),
       );
 
-      await tester.tap(find.text('Chargily'));
+      await tester.tap(find.text(_dinars));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('with Chargily'), findsNothing);
-      expect(find.text('Pay €37.50 with Stripe'), findsOneWidget);
+      expect(find.textContaining(RegExp('^Pay .*5,625')), findsNothing);
+      expect(find.text('Pay €37.50'), findsOneWidget);
     });
 
-    testWidgets('Stripe selected pays euros, and says which rail', (
-      tester,
-    ) async {
+    testWidgets('the euro card selected pays euros', (tester) async {
       await pumpCheckout(
         tester,
         backend: backendWith([_stripeRow, _chargilyRow]),
         order: orderFixture(),
       );
 
-      expect(find.text('Pay €37.50 with Stripe'), findsOneWidget);
+      expect(find.text('Pay €37.50'), findsOneWidget);
     });
 
     testWidgets('choosing Chargily changes the amount AND the currency', (
@@ -301,19 +302,19 @@ void main() {
         order: orderFixture(),
       );
 
-      await tester.tap(find.text('Chargily'));
+      await tester.tap(find.text(_dinars));
       await tester.pumpAndSettle();
 
       // The exact defect: this button used to read "Pay €37.50" for a rail
       // that debits dinars.
-      expect(find.text('Pay €37.50 with Stripe'), findsNothing);
+      expect(find.text('Pay €37.50'), findsNothing);
       expect(
-        find.textContaining('with Chargily'),
+        find.textContaining(RegExp('^Pay .*5,625')),
         findsOneWidget,
-        reason: 'the button must name the rail it will actually use',
+        reason: 'the button must state what the chosen rail takes',
       );
       final button = tester
-          .widgetList<Text>(find.textContaining('with Chargily'))
+          .widgetList<Text>(find.textContaining(RegExp('^Pay .*5,625')))
           .first
           .data!;
       expect(button.contains('5,625'), isTrue, reason: button);
@@ -333,13 +334,13 @@ void main() {
       // The euro obligation appears only as the stated equivalence.
       final text = visibleText(tester);
       final stripeAdjacent = text.where(
-        (t) => t.contains('Visa') || t == 'Stripe',
+        (t) => t.contains('Visa') || t == 'Card, in euros',
       );
       expect(stripeAdjacent.any((t) => t.contains('DA')), isFalse);
 
       // And no control exists to pick one: exactly two rails, no more.
-      expect(find.text('Stripe'), findsOneWidget);
-      expect(find.text('Chargily'), findsOneWidget);
+      expect(find.text('Card, in euros'), findsOneWidget);
+      expect(find.text(_dinars), findsOneWidget);
       expect(find.text('EUR'), findsNothing);
       expect(find.text('DZD'), findsNothing);
     });
@@ -383,14 +384,14 @@ void main() {
 
       // Present and named — a payment method that silently vanishes reads as a
       // bug — but carrying a reason and no amount, and not selectable.
-      expect(find.text('Chargily'), findsOneWidget);
+      expect(find.text(_dinars), findsOneWidget);
       expect(find.text('Not ready yet'), findsOneWidget);
 
-      await tester.tap(find.text('Chargily'));
+      await tester.tap(find.text(_dinars));
       await tester.pumpAndSettle();
 
       // Selection did not move: the euro rail is still the one being paid.
-      expect(find.text('Pay €37.50 with Stripe'), findsOneWidget);
+      expect(find.text('Pay €37.50'), findsOneWidget);
     });
 
     testWidgets('an amount under the rail minimum reads as such', (
@@ -456,7 +457,7 @@ void main() {
 
           // A key that fell back to English would read identically to `en`, and
           // that is what a missing translation looks like at runtime.
-          expect(l.paymentPayWith('X', 'Y'), isNot('Pay X with Y'));
+          expect(l.paymentPayAction('X'), isNot('Pay X'));
           expect(l.paymentRailEquivalent('X'), isNot('Equivalent to X'));
           expect(l.paymentProviderConfigurationInvalid, isNot('Not ready yet'));
           expect(
@@ -464,8 +465,8 @@ void main() {
             isNot('We could not start this payment'),
           );
           expect(l.paymentRailRateLocked.isNotEmpty, isTrue);
-          // The provider's own name is a proper noun and stays as it is.
-          expect(l.paymentProviderStripe, 'Stripe');
+          expect(l.paymentProviderStripe, isNot('Card, in euros'));
+          expect(l.paymentProviderChargily, isNot(_dinars));
         },
       );
     }
@@ -481,7 +482,11 @@ void main() {
       );
 
       expect(
-        Directionality.of(tester.element(find.text('Stripe'))),
+        Directionality.of(
+          tester.element(
+            find.text(lookupL(const Locale('ar')).paymentProviderStripe),
+          ),
+        ),
         TextDirection.rtl,
       );
     });
@@ -519,7 +524,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
-        expect(find.text('Chargily'), findsOneWidget);
+        expect(find.text(_dinars), findsOneWidget);
       });
     }
   });
@@ -552,11 +557,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Stripe'), findsOneWidget);
+      expect(find.text('Card, in euros'), findsOneWidget);
       // The rail's own charge, beside its name.
       expect(find.text('€37.50'), findsWidgets);
       // And the dinar rail is simply not there to be chosen.
-      expect(find.text('Chargily'), findsNothing);
+      expect(find.text(_dinars), findsNothing);
     });
   });
 
@@ -574,11 +579,11 @@ void main() {
       // A screen-reader user must not have to infer the charge from a figure
       // rendered beside a name they cannot see beside it.
       expect(
-        find.bySemanticsLabel(RegExp(r'Stripe, charges €37\.50')),
+        find.bySemanticsLabel(RegExp(r'Card, in euros, charges €37\.50')),
         findsOneWidget,
       );
       expect(
-        find.bySemanticsLabel(RegExp(r'Chargily, charges .*5,625')),
+        find.bySemanticsLabel(RegExp(r'in dinars, charges .*5,625')),
         findsOneWidget,
       );
       handle.dispose();
@@ -600,7 +605,7 @@ void main() {
         order: orderFixture(providers: [_stripeRow, broken]),
       );
 
-      final node = tester.getSemantics(find.bySemanticsLabel('Chargily'));
+      final node = tester.getSemantics(find.bySemanticsLabel(_dinars));
       // Explicitly disabled, not merely "no opinion": a screen reader must
       // announce the rail as unavailable rather than as a plain button.
       expect(node.getSemanticsData().flagsCollection.isEnabled.name, 'isFalse');

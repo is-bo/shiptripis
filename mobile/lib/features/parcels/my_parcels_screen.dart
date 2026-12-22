@@ -10,10 +10,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_state.dart';
 import '../../app/router.dart';
+import '../../core/format/locale_formats.dart';
 import '../../core/session/session.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/forms.dart';
 import '../../design/components/navigation.dart';
+import '../../design/components/primitives.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
@@ -159,14 +161,8 @@ class _MyParcelsScreenState extends ConsumerState<MyParcelsScreen> {
                   selected: _tab,
                   onSelect: (value) => setState(() => _tab = value),
                   options: [
-                    AppChoice(
-                      value: _Tab.active,
-                      label: l.deliveriesFilterActive,
-                    ),
-                    AppChoice(
-                      value: _Tab.history,
-                      label: l.deliveriesFilterHistory,
-                    ),
+                    AppChoice(value: _Tab.active, label: l.parcelsNow),
+                    AppChoice(value: _Tab.history, label: l.parcelsFinished),
                   ],
                 ),
               ),
@@ -180,6 +176,8 @@ class _MyParcelsScreenState extends ConsumerState<MyParcelsScreen> {
                           icon: Icons.inventory_2_outlined,
                           actionLabel: l.homeCreateRequest,
                           onAction: () => context.openRequestCreate(),
+                          secondaryLabel: l.requestFindTravelers,
+                          onSecondary: () => context.openBrowseTrips(),
                         )
                       : AppEmptyState(
                           title: l.listHistoryEmptyTitle,
@@ -207,6 +205,15 @@ class _MyParcelsScreenState extends ConsumerState<MyParcelsScreen> {
                       ),
                     );
                   },
+                ),
+              // A person can see who is traveling before they have a parcel.
+              if (_tab == _Tab.active && entries.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: AppButton(
+                    label: l.parcelsSeeAllTravelers,
+                    variant: AppButtonVariant.tertiary,
+                    onPressed: () => context.openBrowseTrips(),
+                  ),
                 ),
               if (history != null)
                 SliverToBoxAdapter(
@@ -282,6 +289,7 @@ class _MyParcelsScreenState extends ConsumerState<MyParcelsScreen> {
     required _ParcelEntry entry,
     required List<Match> matches,
   }) {
+    final locale = Localizations.localeOf(context);
     final request = entry.request;
     final deal = entry.deal;
     final category =
@@ -305,7 +313,21 @@ class _MyParcelsScreenState extends ConsumerState<MyParcelsScreen> {
 
     if (deal != null) {
       final step = dealNextStep(deal, viewerId);
-      situation = dealSituationCopy(l, deal, step);
+      final pickupZone = request?.pickupPlace?.timeZone;
+      final meetBy = deal.agreedPickupAt;
+      situation =
+          step.action == NextAction.showPickupCode &&
+              pickupZone != null &&
+              meetBy != null &&
+              meetBy.isAfter(DateTime.now())
+          ? StatusCopy(
+              label: l.parcelMeetBy(
+                LocaleFormats.dateTime(locale, meetBy, zone: pickupZone),
+              ),
+              tone: StatusTone.action,
+              icon: Icons.schedule_rounded,
+            )
+          : dealSituationCopy(l, deal, step);
       final action = step.action;
       if (action != null) {
         actionLabel = nextActionLabel(l, action);
@@ -320,16 +342,16 @@ class _MyParcelsScreenState extends ConsumerState<MyParcelsScreen> {
       onTap = () => context.openRequest(request!.id);
       if (request!.status == RequestStatus.awaitingDeposit) {
         situation = StatusCopy(
-          label: l.situationPaymentNeeded,
+          label: l.parcelNotPaidYet,
           tone: StatusTone.action,
           icon: Icons.credit_card_rounded,
         );
-        actionLabel = l.findTravelersPayDeposit;
+        actionLabel = l.parcelPayToPost;
         onAction = () => context.openPostingPayment(request.id);
       } else if (request.status == RequestStatus.pendingApproval) {
         situation = StatusCopy(
-          label: l.parcelAwaitingApproval,
-          tone: StatusTone.waiting,
+          label: l.parcelApprovalTitle,
+          tone: StatusTone.progress,
           icon: Icons.fact_check_outlined,
         );
       } else if (request.status == RequestStatus.open && request.isExpired) {
@@ -356,12 +378,21 @@ class _MyParcelsScreenState extends ConsumerState<MyParcelsScreen> {
             icon: Icons.hourglass_top_rounded,
           );
         } else if (request.status == RequestStatus.open) {
+          final deadline = request.deadlineAt;
           situation = StatusCopy(
-            label: l.parcelStatusLookingForTraveler,
+            label: deadline == null
+                ? l.requestStatusOpen
+                : l.parcelDeliverBy(
+                    LocaleFormats.dayMonth(
+                      locale,
+                      deadline,
+                      zone: request.deliveryPlace?.timeZone,
+                    ),
+                  ),
             tone: StatusTone.progress,
             icon: Icons.travel_explore_rounded,
           );
-          actionLabel = l.requestFindTravelers;
+          actionLabel = l.parcelActionFindTravelers;
           onAction = () => context.openDiscovery(request.id);
         } else {
           situation = requestStatusCopy(context, request.status);

@@ -332,7 +332,7 @@ void main() {
       expect(find.text(l.guestPayPurposeDelivery), findsOneWidget);
       expect(find.text(l.guestPayHandoff), findsOneWidget);
 
-      await tester.tap(find.text('Stripe'));
+      await tester.tap(find.text('Card, in euros'));
       await tester.pump();
       // Pay is refused until the required Terms box is ticked.
       final terms = find.byType(Checkbox);
@@ -732,7 +732,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('Stripe'), findsNothing);
+      expect(find.text('Card, in euros'), findsNothing);
       expect(backend.to('GET', '/api/payments/providers'), isEmpty);
     });
 
@@ -982,7 +982,7 @@ void main() {
             findsOneWidget,
           );
           expect(find.text(l.paymentCheckAgain), findsOneWidget);
-          expect(find.text(l.paymentChooseProvider), findsNothing);
+          expect(find.bySemanticsLabel(l.paymentChooseProvider), findsNothing);
           expect(find.byIcon(Icons.lock_rounded), findsNothing);
           expect(find.text(l.paymentContinueAction), findsNothing);
         },
@@ -1039,7 +1039,7 @@ void main() {
       );
 
       expect(find.text(l.paymentContinueAction), findsNothing);
-      expect(find.text(l.paymentChooseProvider), findsOneWidget);
+      expect(find.bySemanticsLabel(l.paymentChooseProvider), findsOneWidget);
     });
 
     testWidgets('a checkout being opened is waited for, not continued', (
@@ -1059,7 +1059,7 @@ void main() {
       expect(find.text(l.paymentInProgressTitle), findsOneWidget);
       expect(find.text(l.paymentCheckAgain), findsOneWidget);
       expect(find.text(l.paymentContinueAction), findsNothing);
-      expect(find.text(l.paymentChooseProvider), findsNothing);
+      expect(find.bySemanticsLabel(l.paymentChooseProvider), findsNothing);
     });
 
     testWidgets('the Sender\'s own open checkout is continued', (tester) async {
@@ -1074,7 +1074,7 @@ void main() {
       );
 
       expect(find.text(l.paymentContinueAction), findsOneWidget);
-      expect(find.text(l.paymentChooseProvider), findsNothing);
+      expect(find.bySemanticsLabel(l.paymentChooseProvider), findsNothing);
     });
 
     // A posting deposit's summary carries no attempt history: "continue"
@@ -1118,7 +1118,7 @@ void main() {
       final l = L.of(tester.element(find.byType(CheckoutSection)));
 
       expect(find.text(l.paymentContinueAction), findsOneWidget);
-      expect(find.text(l.paymentChooseProvider), findsNothing);
+      expect(find.bySemanticsLabel(l.paymentChooseProvider), findsNothing);
 
       await tester.tap(find.text(l.paymentContinueAction));
       await tester.pumpAndSettle();
@@ -1175,7 +1175,7 @@ void main() {
 
         expect(backend.to('GET', _orderPath), hasLength(2));
         expect(find.text(l.paymentContinueAction), findsNothing);
-        expect(find.text(l.paymentChooseProvider), findsOneWidget);
+        expect(find.bySemanticsLabel(l.paymentChooseProvider), findsOneWidget);
       },
     );
 

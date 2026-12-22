@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shiptrip/app/app_state.dart';
 import 'package:shiptrip/app/router.dart';
+import 'package:shiptrip/core/format/locale_formats.dart';
 import 'package:shiptrip/core/push/notification_socket.dart';
 import 'package:shiptrip/core/push/push_coordinator.dart';
 import 'package:shiptrip/core/session/session.dart';
@@ -39,6 +40,9 @@ String _future() =>
     DateTime.now().toUtc().add(const Duration(days: 10)).toIso8601String();
 String _past() =>
     DateTime.now().toUtc().subtract(const Duration(days: 1)).toIso8601String();
+
+String _deadlineDay() =>
+    LocaleFormats.dayMonth(const Locale('en'), DateTime.parse(_future()));
 
 Map<String, dynamic> _place(int id, String name, String country) => {
   'id': id,
@@ -499,12 +503,12 @@ void main() {
         );
         final l = await _pumpScreen(tester, const MyParcelsScreen(), backend);
 
-        expect(find.text(l.findTravelersPayDeposit), findsOneWidget);
-        expect(find.text(l.situationPaymentNeeded), findsOneWidget);
+        expect(find.text(l.parcelPayToPost), findsOneWidget);
+        expect(find.text(l.parcelNotPaidYet), findsOneWidget);
 
-        await _reveal(tester, find.text(l.requestFindTravelers));
-        expect(find.text(l.requestFindTravelers), findsOneWidget);
-        expect(find.text(l.parcelStatusLookingForTraveler), findsOneWidget);
+        await _reveal(tester, find.text(l.parcelActionFindTravelers));
+        expect(find.text(l.parcelActionFindTravelers), findsOneWidget);
+        expect(find.text(l.parcelDeliverBy(_deadlineDay())), findsOneWidget);
 
         await _reveal(tester, find.text(l.nextActionShowPickupCode));
         expect(find.text(l.nextActionShowPickupCode), findsOneWidget);
@@ -512,12 +516,12 @@ void main() {
 
         expect(find.text('Old parcel'), findsNothing);
 
-        await tester.tap(find.text(l.deliveriesFilterHistory));
+        await tester.tap(find.text(l.parcelsFinished));
         await tester.pumpAndSettle();
         expect(find.text('Old parcel'), findsOneWidget);
         expect(find.text(l.situationCompleted), findsOneWidget);
-        expect(find.text(l.findTravelersPayDeposit), findsNothing);
-        expect(find.text(l.requestFindTravelers), findsNothing);
+        expect(find.text(l.parcelPayToPost), findsNothing);
+        expect(find.text(l.parcelActionFindTravelers), findsNothing);
         expect(find.text(l.nextActionShowPickupCode), findsNothing);
 
         await tester.pumpWidget(const SizedBox.shrink());
@@ -558,7 +562,7 @@ void main() {
         matches: const [],
       );
       final l = await _pumpScreen(tester, const MyParcelsScreen(), openBackend);
-      await tester.tap(find.text(l.requestFindTravelers));
+      await tester.tap(find.text(l.parcelActionFindTravelers));
       await tester.pumpAndSettle();
       expect(find.textContaining('at request-discovery'), findsOneWidget);
     });
@@ -579,7 +583,6 @@ void main() {
       await tester.tap(find.text('Open parcel'));
       await tester.pumpAndSettle();
       expect(find.textContaining('at request-detail'), findsOneWidget);
-      expect(l.parcelStatusLookingForTraveler, isNotEmpty);
     });
 
     testWidgets('tapping a booked parcel opens the delivery', (tester) async {
@@ -838,7 +841,7 @@ List<UxMatrixScreen> uxListsMatrixScreens() => [
       );
     },
     primary: (_, l, _) =>
-        find.widgetWithText(AppButton, l.findTravelersPayDeposit),
+        find.widgetWithText(AppButton, l.parcelPayToPost),
   ),
   UxMatrixScreen(
     name: 'My trips',
