@@ -1254,6 +1254,25 @@ final attentionProvider = Provider.autoDispose<List<AttentionItem>>((ref) {
   return [for (final entry in ordered) entry.$2];
 });
 
+/// True once every read behind [attentionProvider] has a value with no error.
+final attentionReadyProvider = Provider.autoDispose<bool>((ref) {
+  final accountId = _watchAccountId(ref);
+  if (accountId == null) return false;
+  final matches = ref.watch(matchesProvider);
+  final deals = ref.watch(currentDealsProvider);
+  final requests = ref.watch(myRequestsProvider);
+  final journeys = ref.watch(myJourneysProvider);
+  final pending = ref.watch(activeJourneysProvider).isNotEmpty
+      ? _projectLiveQuery(ref, _pendingProgressQuery(accountId))
+      : null;
+  bool ready(AsyncValue<Object?> value) => value.hasValue && !value.hasError;
+  return ready(matches) &&
+      ready(deals) &&
+      ready(requests) &&
+      ready(journeys) &&
+      (pending == null || ready(pending));
+});
+
 /// How many things currently need this member on each tab, split by side.
 ///
 /// One row of [attentionProvider] is the sender's business when the viewer is

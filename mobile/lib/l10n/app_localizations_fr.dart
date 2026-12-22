@@ -593,14 +593,7 @@ class LFr extends L {
       'Pour un colis plus grand, indiquez la longueur, la largeur et la hauteur.';
 
   @override
-  String get requestPackedInBox => 'C\'est emballé dans une boîte';
-
-  @override
   String get requestDeclaredValue => 'Valeur déclarée';
-
-  @override
-  String get requestDeclaredValueHelp =>
-      'Le coût de remplacement. Utilisé en cas de problème.';
 
   @override
   String get requestPhotos => 'Photos';
@@ -2805,9 +2798,6 @@ class LFr extends L {
   String get requestDeadlineChoose => 'Choisir';
 
   @override
-  String get requestWeightHelp => 'Entre 0,01 et 100 kg.';
-
-  @override
   String get requestCategoryDocuments => 'Documents';
 
   @override
@@ -4290,10 +4280,12 @@ class LFr extends L {
   String get boostHistoryReasonSenderIncreased => 'Vous avez augmenté le Boost';
 
   @override
-  String get boostHistoryReasonSenderDecreased => 'Vous avez réduit le Boost';
+  String get boostLateRefundPending =>
+      'Ce paiement est arrivé trop tard pour booster votre colis. Le remboursement a commencé.';
 
   @override
-  String get boostHistoryReasonSenderRemoved => 'Vous avez retiré le Boost';
+  String get boostLateRefunded =>
+      'Ce paiement est arrivé trop tard pour booster votre colis et a été remboursé.';
 
   @override
   String get boostHistoryReasonFrozen =>

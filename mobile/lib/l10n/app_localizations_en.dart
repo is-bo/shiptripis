@@ -589,14 +589,7 @@ class LEn extends L {
       'For anything bigger, enter the length, width and height.';
 
   @override
-  String get requestPackedInBox => 'It\'s packed in a box';
-
-  @override
   String get requestDeclaredValue => 'Declared value';
-
-  @override
-  String get requestDeclaredValueHelp =>
-      'What it would cost to replace. Used if something goes wrong.';
 
   @override
   String get requestPhotos => 'Photos';
@@ -2772,9 +2765,6 @@ class LEn extends L {
   String get requestDeadlineChoose => 'Choose';
 
   @override
-  String get requestWeightHelp => 'Between 0.01 and 100 kg.';
-
-  @override
   String get requestCategoryDocuments => 'Documents';
 
   @override
@@ -4240,10 +4230,12 @@ class LEn extends L {
   String get boostHistoryReasonSenderIncreased => 'You raised the Boost';
 
   @override
-  String get boostHistoryReasonSenderDecreased => 'You lowered the Boost';
+  String get boostLateRefundPending =>
+      'This payment arrived too late to boost your parcel. Your refund has started.';
 
   @override
-  String get boostHistoryReasonSenderRemoved => 'You removed the Boost';
+  String get boostLateRefunded =>
+      'This payment arrived too late to boost your parcel and has been refunded.';
 
   @override
   String get boostHistoryReasonFrozen =>

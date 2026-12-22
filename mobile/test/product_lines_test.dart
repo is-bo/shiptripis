@@ -265,8 +265,65 @@ void main() {
         expect(find.text('Clothing · Clothes'), findsOneWidget);
         expect(find.text('Blue shirt, size M'), findsOneWidget);
         expect(find.text(en.parcelLineValue), findsNothing);
+        expect(find.text(en.requestCategory), findsNothing);
+        expect(find.text(en.requestCategoryOther), findsNothing);
       });
     }
+
+    testWidgets('hides the fallback category when products use a new category', (
+      tester,
+    ) async {
+      final backend = discoveryBackend()
+        ..on(
+          'GET',
+          '/api/deals/7',
+          FakeResponse(200, {
+            'id': 7,
+            'sender_id': 42,
+            'traveler_id': 99,
+            'status': 'funded',
+            'parcel': {
+              'title': 'Snacks',
+              'category': 'food',
+              'weight_kg': '1.0',
+              'products': const [
+                {
+                  'category': 'food',
+                  'category_labels': {
+                    'en': 'Food',
+                    'fr': 'Nourriture',
+                    'ar': 'طعام',
+                  },
+                  'description': '',
+                  'quantity': 1,
+                  'total_weight_kg': '1.00',
+                },
+              ],
+            },
+          }),
+        )
+        ..on('GET', '/api/deals/7/problems', const FakeResponse(404))
+        ..on('GET', '/api/deals/7/schedule-change', const FakeResponse(404));
+      await pumpDiscovery(
+        tester,
+        const DealScreen(dealId: 7),
+        backend,
+        device: _phone,
+      );
+      final section = find.text(en.dealParcelDetails);
+      await tester.scrollUntilVisible(
+        section,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(section);
+      await tester.pumpAndSettle();
+      await tester.tap(section);
+      await tester.pumpAndSettle();
+      expect(find.text('Food'), findsOneWidget);
+      expect(find.text(en.requestCategory), findsNothing);
+      expect(find.text(en.requestCategoryOther), findsNothing);
+    });
   });
 
   group('the longest description at 360 px', () {

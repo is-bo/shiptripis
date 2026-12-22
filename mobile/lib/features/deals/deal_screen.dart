@@ -1069,10 +1069,11 @@ class _ParcelDetailsSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          DetailRow(
-            label: l.requestCategory,
-            value: Text(itemCategoryLabel(l, category)),
-          ),
+          if (products.isEmpty)
+            DetailRow(
+              label: l.requestCategory,
+              value: Text(itemCategoryLabel(l, category)),
+            ),
           if (category != ItemCategory.documents && weight != null)
             DetailRow(
               label: l.requestWeight,

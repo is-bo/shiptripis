@@ -25,6 +25,10 @@ class _Server {
   bool pending;
   final bool dinars;
   bool paid = false;
+  bool canEdit = true;
+  String? orderStatus;
+  List<Map<String, dynamic>>? refunds;
+  List<Map<String, dynamic>>? history;
   String? attempt;
   String purpose = 'boost';
   String? editRefusal;
@@ -42,9 +46,9 @@ class _Server {
 
   Map<String, dynamic> state() => {
     'delivery_request_id': 42,
-    'request_status': 'open',
+    'request_status': canEdit ? 'open' : 'matched',
     'is_owner': true,
-    'can_edit': true,
+    'can_edit': canEdit,
     'ranking_boost_active': true,
     'boost_eur_cents': paid ? 1000 : 501,
     'economics': {
@@ -57,7 +61,8 @@ class _Server {
       'minimum_boost_eur_cents': 100,
       'maximum_boost_eur_cents': 10000,
     },
-    if (pending && !paid) 'pending_payment': pendingPayment(),
+    if (pending && !paid && canEdit) 'pending_payment': pendingPayment(),
+    if (history != null) 'history': history,
   };
 
   late final api = FakeBackend()
@@ -82,9 +87,10 @@ class _Server {
         'purpose': purpose,
         'delivery_request_id': 42,
         'amount_eur_cents': 623,
-        'status': paid ? 'paid' : 'pending',
-        'outstanding_eur_cents': paid ? 0 : 623,
+        'status': orderStatus ?? (paid ? 'paid' : 'pending'),
+        'outstanding_eur_cents': (paid || orderStatus != null) ? 0 : 623,
         'paid_eur_cents': paid ? 623 : 0,
+        if (refunds != null) 'refunds': refunds,
         'providers': [
           {
             'provider': dinars ? 'chargily' : 'stripe',
@@ -402,4 +408,113 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  for (final (refundStatus, expectPending, expectRefunded) in [
+    ('pending', true, false),
+    ('processing', true, false),
+    ('succeeded', false, true),
+    ('failed', false, false),
+    (null, false, false),
+  ]) {
+    testWidgets(
+      'a late cancelled Boost with refund=$refundStatus tells the truth',
+      (tester) async {
+        final server = _Server()
+          ..orderStatus = 'cancelled'
+          ..refunds = refundStatus == null
+              ? const []
+              : [
+                  {
+                    'id': 1,
+                    'reason': 'unapplied_payment',
+                    'status': refundStatus,
+                    'amount_eur_cents': 623,
+                  },
+                ];
+        await _open(tester, server);
+        expect(
+          find.text(_l.boostLateRefundPending),
+          expectPending ? findsOneWidget : findsNothing,
+        );
+        expect(
+          find.text(_l.boostLateRefunded),
+          expectRefunded ? findsOneWidget : findsNothing,
+        );
+        if (!expectPending && !expectRefunded) {
+          expect(find.text(_l.boostRefresh), findsOneWidget);
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets('a late Boost refund stays visible after Boost state refreshes', (
+    tester,
+  ) async {
+    final server = _Server();
+    const channel = MethodChannel('plugins.flutter.io/url_launcher');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (_) async => true,
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      ),
+    );
+    await _open(tester, server);
+    final pay = _l.paymentPayWith('€6.23', _l.paymentProviderStripe);
+    await _tap(tester, pay);
+    await tester.tap(find.text(pay), warnIfMissed: false);
+    await _settle(tester);
+
+    server
+      ..canEdit = false
+      ..orderStatus = 'cancelled'
+      ..refunds = const [
+        {
+          'id': 1,
+          'reason': 'unapplied_payment',
+          'status': 'pending',
+          'amount_eur_cents': 623,
+        },
+      ];
+    await tester.pump(const Duration(seconds: 3));
+    await _settle(tester);
+
+    expect(find.text(_l.paymentStatusRefundPending), findsOneWidget);
+    expect(find.text(_l.boostLateRefundPending), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('removed Boost history reasons fall back to generic label', (
+    tester,
+  ) async {
+    final server = _Server(pending: false)
+      ..history = const [
+        {
+          'reason': 'sender_decreased',
+          'previous_eur_cents': 1000,
+          'amount_eur_cents': 500,
+          'created_at': '2026-12-01T10:00:00Z',
+        },
+        {
+          'reason': 'sender_removed',
+          'previous_eur_cents': 500,
+          'amount_eur_cents': 0,
+          'created_at': '2026-12-02T10:00:00Z',
+        },
+      ];
+    await _open(tester, server);
+    await tester.scrollUntilVisible(
+      find.text(_l.boostHistoryTitle),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(_l.boostHistoryReasonOther), findsNWidgets(2));
+    expect(find.textContaining('sender_'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -584,14 +584,7 @@ class LAr extends L {
       'لأي طرد أكبر، أدخل الطول والعرض والارتفاع.';
 
   @override
-  String get requestPackedInBox => 'مغلّف في صندوق';
-
-  @override
   String get requestDeclaredValue => 'القيمة المصرح بها';
-
-  @override
-  String get requestDeclaredValueHelp =>
-      'التكلفة التي يتطلبها استبداله. تُستخدم في حال حدوث خطأ ما.';
 
   @override
   String get requestPhotos => 'الصور';
@@ -2775,9 +2768,6 @@ class LAr extends L {
   String get requestDeadlineChoose => 'اختر';
 
   @override
-  String get requestWeightHelp => 'بين 0.01 و100 كغ.';
-
-  @override
   String get requestCategoryDocuments => 'وثائق';
 
   @override
@@ -4244,10 +4234,12 @@ class LAr extends L {
   String get boostHistoryReasonSenderIncreased => 'رفعت قيمة التعزيز';
 
   @override
-  String get boostHistoryReasonSenderDecreased => 'خفّضت قيمة التعزيز';
+  String get boostLateRefundPending =>
+      'وصل هذا الدفع متأخرًا جدًا لتعزيز طردك. بدأ استرداد المبلغ.';
 
   @override
-  String get boostHistoryReasonSenderRemoved => 'أزلت التعزيز';
+  String get boostLateRefunded =>
+      'وصل هذا الدفع متأخرًا جدًا لتعزيز طردك وقد تم استرداده.';
 
   @override
   String get boostHistoryReasonFrozen => 'تم تثبيته عند الاتفاق على التوصيل';
