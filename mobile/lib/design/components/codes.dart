@@ -159,7 +159,7 @@ class CodeTiles extends StatelessWidget {
     Widget tile(int i) {
       final here = i == cursor;
       final fill = accepted
-          ? light.success
+          ? light.successFill
           : onDark
           ? light.surface
           : c.surface;

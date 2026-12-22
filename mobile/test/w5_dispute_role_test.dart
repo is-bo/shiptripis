@@ -100,15 +100,8 @@ void main() {
     await _pumpOpen(tester, senderId: _viewerId, travelerId: 99);
     final l = L.of(tester.element(find.byType(DisputeOpenScreen)));
 
-    expect(find.text(l.disputeOpenExplainer), findsOneWidget);
-    expect(find.text(l.disputeFreezesPayoutTitle), findsOneWidget);
-    expect(find.text(l.disputeOpenExplainerTraveler), findsNothing);
-    expect(find.text(l.disputeFreezesPayoutTravelerTitle), findsNothing);
-
-    await tester.ensureVisible(find.text(l.actionSelect));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(l.actionSelect));
-    await tester.pumpAndSettle();
+    expect(find.text(l.disputePauses(l.dealTheTraveler)), findsOneWidget);
+    expect(find.text(l.disputePausesYours), findsNothing);
 
     for (final label in [
       l.disputeCategoryNotDelivered,
@@ -131,15 +124,8 @@ void main() {
     await _pumpOpen(tester, senderId: 99, travelerId: _viewerId);
     final l = L.of(tester.element(find.byType(DisputeOpenScreen)));
 
-    expect(find.text(l.disputeOpenExplainerTraveler), findsOneWidget);
-    expect(find.text(l.disputeFreezesPayoutTravelerTitle), findsOneWidget);
-    expect(find.text(l.disputeOpenExplainer), findsNothing);
-    expect(find.text(l.disputeFreezesPayoutTitle), findsNothing);
-
-    await tester.ensureVisible(find.text(l.actionSelect));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(l.actionSelect));
-    await tester.pumpAndSettle();
+    expect(find.text(l.disputePausesYours), findsOneWidget);
+    expect(find.text(l.disputePauses(l.dealTheSender)), findsNothing);
 
     for (final label in [
       l.disputeCategorySenderNoShow,

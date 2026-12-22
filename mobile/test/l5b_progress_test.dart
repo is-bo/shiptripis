@@ -16,7 +16,7 @@ import 'package:shiptrip/domain/deal.dart';
 import 'package:shiptrip/domain/notification.dart';
 import 'package:shiptrip/domain/progress.dart';
 import 'package:shiptrip/domain/transport_mode.dart';
-import 'package:shiptrip/features/deals/deal_screen.dart';
+import 'package:shiptrip/features/deals/deal_details_screen.dart';
 import 'package:shiptrip/features/home/home_screen.dart';
 import 'package:shiptrip/features/journeys/journey_detail_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
@@ -825,7 +825,7 @@ void main() {
         );
       await pumpApp(
         tester,
-        const DealScreen(dealId: 7),
+        const DealDetailsScreen(dealId: 7),
         container: containerFor(backend),
         device: _tall,
       );
@@ -861,7 +861,7 @@ void main() {
           },
         ],
       );
-      final l = L.of(tester.element(find.byType(DealScreen)));
+      final l = L.of(tester.element(find.byType(DealDetailsScreen)));
       expect(
         find.text(
           l.progressEventConfirmed(
@@ -904,7 +904,7 @@ void main() {
           },
         ],
       );
-      final l = L.of(tester.element(find.byType(DealScreen)));
+      final l = L.of(tester.element(find.byType(DealDetailsScreen)));
       expect(
         find.text(l.progressEventNotReported(l.progressStepFlightDeparted)),
         findsOneWidget,
@@ -914,7 +914,7 @@ void main() {
 
     testWidgets('no tracking, no event lines', (tester) async {
       await pumpDeal(tester);
-      final l = L.of(tester.element(find.byType(DealScreen)));
+      final l = L.of(tester.element(find.byType(DealDetailsScreen)));
       expect(find.text(l.progressEventConfirmedBy), findsNothing);
       expect(
         find.text(l.progressEventNotReported(l.progressStepFlightDeparted)),

@@ -672,26 +672,22 @@
   "guestPayPayerEmailHelp": "We’ll send your receipt here, and tell you if a refund is ever due. It doesn’t create an account.",
   "guestPayInvalidTitle": "This link isn't valid",
   "guestPayInvalidBody": "It may have expired, been cancelled, or already been paid.",
-  "recipientTitle": "Who receives the parcel?",
-  "recipientExplainer": "Wassla emails this person the delivery code, so they can confirm the parcel arrived.",
-  "recipientName": "Recipient's name",
-  "recipientEmail": "Recipient's email",
+  "recipientTitle": "Who receives it?",
+  "recipientExplainer": "We email them the secret code.",
+  "recipientName": "Name",
+  "recipientEmail": "Email",
   "recipientEmailUnavailable": "This email cannot be used. Enter another email for the recipient.",
   "recipientEmailConflictAfterPickup": "The recipient email cannot be used. Contact support to update it.",
-  "recipientEmailHelp": "The delivery code is sent here. Make sure it's right.",
-  "recipientLanguage": "Recipient's language",
-  "recipientLanguageHelp": "This is the language we'll use for the recipient's delivery email.",
+  "recipientEmailHelp": "Check the email twice. Whoever has the code can take the parcel.",
+  "recipientLanguage": "Language",
   "recipientPhone": "Phone (optional)",
   "recipientNote": "Note for the recipient (optional)",
-  "recipientSave": "Save recipient",
+  "recipientSave": "Save",
   "recipientSaved": "Recipient saved",
   "recipientRequiredBody": "Add the recipient to get your pickup code.",
   "recipientRecordedForTraveler": "The sender has provided the recipient's details.",
-  "pickupSenderTitle": "Hand over your parcel",
-  "pickupSenderExplainer": "Give this code to the traveler only when you're physically handing over the parcel. It's how they confirm they have it.",
-  "pickupSenderReveal": "Show pickup code",
-  "pickupSenderWarning": "Don't send this code in a message. Say it in person, at handover.",
-  "pickupTravelerTitle": "Confirm collection",
+  "pickupSenderReveal": "Show my code",
+  "pickupSenderWarning": "Never send this code in a message",
   "pickupTravelerExplainer": "Ask the sender for their pickup code when they hand you the parcel.",
   "pickupCodeLabel": "Pickup code",
   "pickupConfirmAction": "Confirm collection",
@@ -700,8 +696,7 @@
   "pickupAwaitingTitle": "Waiting for pickup",
   "pickupAwaitingSenderBody": "The traveler will ask for your pickup code when you meet.",
   "pickupAwaitingTravelerBody": "Meet the sender and ask for their pickup code.",
-  "deliveryTravelerTitle": "Confirm delivery",
-  "deliveryTravelerExplainer": "Hand the parcel to the recipient, then ask them for their delivery code.",
+  "deliveryTravelerExplainer": "Give the parcel first. Then type the code.",
   "deliveryCodeLabel": "Delivery code",
   "deliveryConfirmAction": "Confirm delivery",
   "deliveryConfirmedTitle": "Delivery confirmed",
@@ -711,7 +706,6 @@
   "deliveryCodeLockedBody": "For safety, the delivery code stays locked for 30 minutes after pickup. The recipient hasn't been emailed yet either.",
   "deliveryCodeLockedWhy": "Why the wait?",
   "deliveryCodeLockedWhyBody": "The pause means a code can't be handed over at the same moment as the parcel. It's what stops a delivery being marked complete before it happens.",
-  "deliveryCodeReadyTitle": "Delivery code ready",
   "deliveryCodeSentToRecipient": "We've emailed the code to {recipient}.",
   "@deliveryCodeSentToRecipient": {
     "placeholders": {
@@ -721,8 +715,8 @@
     }
   },
   "deliveryCodeReveal": "Show delivery code",
-  "deliveryCodeSenderWarning": "Never give this code to the traveler before the parcel is in the recipient's hands. The recipient gives it to them at the door.",
-  "deliveryCodeTravelerNever": "Only the recipient has this code. Ask them for it when you arrive.",
+  "deliveryCodeSenderWarning": "Give it only to your recipient, never to the traveler.",
+  "deliveryCodeTravelerNever": "Only the recipient has this code. Take it from them, face to face.",
   "codeAttemptsRemaining": "{count, plural, =1{1 attempt left} other{{count} attempts left}}",
   "@codeAttemptsRemaining": {
     "placeholders": {
@@ -746,7 +740,6 @@
   "codeRotateConfirmTitle": "Issue a new code?",
   "codeRotateConfirmBody": "The code you already shared will stop working immediately.",
   "codeNotAvailableYet": "This code isn't available yet. Wait for the safety period to end, then try again.",
-  "codeCopyForReading": "Read the code out loud rather than sending it.",
   "protectionTitle": "Payment protected",
   "protectionSenderBody": "Your payment is held until {when}. If something's wrong with the delivery, open a dispute before then.",
   "@protectionSenderBody": {
@@ -765,7 +758,6 @@
     }
   },
   "protectionEnded": "Protection window closed",
-  "protectionExplainerTitle": "What this means",
   "protectionExplainerBody": "Funds are held pending delivery confirmation and the 48-hour protection period. Wassla releases them only after that period ends and no dispute is open.",
   "payoutTitle": "Payout",
   "payoutStatusNotEligible": "Not yet",
@@ -779,24 +771,17 @@
   "payoutFrozenBody": "A dispute is open on this delivery, so the payout is on hold until it's resolved.",
   "payoutEmptyTitle": "No payouts yet",
   "payoutEmptyBody": "Complete a delivery and your earnings appear here.",
-  "disputeOpenTitle": "Open a dispute",
-  "disputeOpenExplainer": "Tell us what went wrong. Opening a dispute puts the traveler's payout on hold while we look into it.",
-  "disputeOpenExplainerTraveler": "Tell us what went wrong. Your payout stays on hold while we look into this.",
-  "@disputeOpenExplainerTraveler": {
-    "description": "Explainer on the dispute form when the traveler opens it."
-  },
-  "disputeCategory": "What happened?",
-  "disputeDescription": "Describe the problem",
+  "disputeOpenTitle": "What went wrong?",
+  "disputeDescription": "What happened?",
   "disputeDescriptionHint": "What you expected, and what actually happened",
-  "disputeSubmit": "Open dispute",
+  "disputeSubmit": "Next: add photos",
   "disputeStatusOpen": "Open",
   "disputeStatusAwaitingEvidence": "Waiting for evidence",
   "disputeStatusUnderReview": "Being reviewed",
   "disputeStatusResolved": "Resolved",
   "disputeStatusClosed": "Closed",
   "disputeEvidenceTitle": "Evidence",
-  "disputeEvidenceExplainer": "Photos and notes help us understand what happened.",
-  "disputeAddPhoto": "Add photo",
+  "disputeAddPhoto": "Add a photo",
   "disputeAddNote": "Add a note",
   "disputeUploading": "Uploading… {percent}%",
   "@disputeUploading": {
@@ -1473,7 +1458,7 @@
   "@deliveryTitle": {
     "description": "Top bar of the delivery handover screen. Neutral: the same screen serves both parties."
   },
-  "deliverySenderExplainer": "The recipient receives this code by email. They read it to the traveler at the door, and that is what confirms the delivery.",
+  "deliverySenderExplainer": "Your recipient reads it to the traveler once the parcel is in their hands.",
   "@deliverySenderExplainer": {
     "description": "Sender explainer on the delivery screen."
   },
@@ -1525,15 +1510,7 @@
   "@disputeExistingOpenedBody": {
     "description": "Shown when the idempotent open endpoint returned an existing dispute."
   },
-  "disputeFreezesPayoutTitle": "The traveler's payout goes on hold",
-  "@disputeFreezesPayoutTitle": {
-    "description": "Notice title on the dispute form."
-  },
-  "disputeFreezesPayoutTravelerTitle": "Your payout stays on hold",
-  "@disputeFreezesPayoutTravelerTitle": {
-    "description": "Notice title on the dispute form when the traveler opens it."
-  },
-  "disputeFreezesPayoutBody": "Nothing is paid out while we look into this. Both sides can add evidence.",
+  "disputeFreezesPayoutBody": "We hear both sides, then decide. A refund isn’t guaranteed.",
   "@disputeFreezesPayoutBody": {
     "description": "Notice body on the dispute form."
   },
@@ -1577,11 +1554,11 @@
   "@disputeProtectionEndsLabel": {
     "description": "Row label for the dispute's protection deadline."
   },
-  "disputePayoutFrozenTitle": "Payout on hold",
+  "disputePayoutFrozenTitle": "The money is on pause",
   "@disputePayoutFrozenTitle": {
     "description": "Notice title while payout_frozen is true."
   },
-  "disputePayoutFrozenTravelerTitle": "Your payout is on hold",
+  "disputePayoutFrozenTravelerTitle": "Your payment is on pause",
   "@disputePayoutFrozenTravelerTitle": {
     "description": "Notice title while payout_frozen is true, shown to the traveler."
   },
@@ -1725,10 +1702,6 @@
   "disputeEvidenceContentMismatchBody": "That file isn't what it claims to be. Try a different one.",
   "@disputeEvidenceContentMismatchBody": {
     "description": "Shown for dispute_evidence_content_mismatch."
-  },
-  "disputeEvidenceLinkNote": "Evidence links expire after a few minutes, so we fetch a fresh one each time you open something.",
-  "@disputeEvidenceLinkNote": {
-    "description": "Explains why viewing evidence takes a moment."
   },
   "disputeEvidenceTextRequiredBody": "Write something before adding a note.",
   "@disputeEvidenceTextRequiredBody": {
@@ -3242,7 +3215,6 @@
   "scheduleNoneTitle": "No change to the times",
   "scheduleNoneBody": "The traveler has not changed the times of this delivery.",
   "scheduleAskedHeadline": "The traveler changed the times",
-  "scheduleAskedBody": "Your delivery is affected. Check the new times and tell us if they work for you.",
   "scheduleYouAcceptedHeadline": "You agreed to the new times",
   "scheduleYouDeclinedHeadline": "You declined the new times",
   "scheduleAppliedHeadline": "The new times are in force",
@@ -3251,21 +3223,10 @@
   "scheduleWithdrawnBody": "Nothing changes for your delivery. The earlier times still stand.",
   "scheduleInformedHeadline": "The traveler’s times changed",
   "scheduleInformedBody": "Your parcel has already been collected, so you are not asked to agree. The arrival you agreed to when you paid still protects you. If something is wrong, you can report a problem or open a dispute.",
-  "scheduleCompareTitle": "Old and new times",
-  "scheduleYourDeadline": "Your deadline: {date}",
-  "@scheduleYourDeadline": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "scheduleWhyTitle": "Why we are asking",
-  "scheduleTravelerNote": "Note from the traveler",
   "scheduleLegsTitle": "Changed legs",
-  "scheduleAcceptAction": "Accept the new times",
+  "scheduleAcceptAction": "Yes, that’s fine",
   "scheduleAcceptInstead": "Accept the new times instead",
-  "scheduleDeclineAction": "Decline",
+  "scheduleDeclineAction": "No",
   "scheduleDeclineInstead": "Decline instead",
   "scheduleDeclineKeep": "Go back",
   "scheduleDeclineConfirmTitle": "Decline the new times?",
@@ -4122,7 +4083,6 @@
     }
   },
   "dealViewTrip": "View trip",
-  "dealViewProfile": "View profile",
   "dealDeliveryConfirmationOpensAt": "Delivery confirmation opens at {time}",
   "@dealDeliveryConfirmationOpensAt": {
     "placeholders": {
@@ -4140,7 +4100,7 @@
   "dealExplainCompleted": "This delivery is complete.",
   "dealExplainClosed": "This delivery is closed.",
   "dealExplainOpenProblem": "A problem has been reported on this delivery. Follow it below.",
-  "dealHavingProblem": "Having a problem?",
+  "dealHavingProblem": "Something wrong?",
   "dealParcelDetails": "Parcel details",
   "recipientSectionTitle": "Recipient",
   "requestBookedWith": "Booked with {name}",
@@ -4190,7 +4150,7 @@
   "paymentRefundPendingBody": "Your refund is being processed. It will go back to your original payment method.",
   "paymentRefundedBody": "This payment has been refunded.",
   "situationWaitingSenderRecipient": "Waiting for the sender to add the recipient",
-  "pickupSenderInstruction": "Show this code only when you physically hand the parcel to {name}.",
+  "pickupSenderInstruction": "Only when {name} is holding the parcel.",
   "@pickupSenderInstruction": {
     "placeholders": {
       "name": {
@@ -4198,7 +4158,7 @@
       }
     }
   },
-  "pickupTravelerInstruction": "Ask {name} for the pickup code after you receive and check the parcel.",
+  "pickupTravelerInstruction": "{name} has it on the phone. Type it here.",
   "@pickupTravelerInstruction": {
     "placeholders": {
       "name": {
@@ -4216,12 +4176,11 @@
       }
     }
   },
-  "pickupCollectedSenderTitle": "Your parcel has been collected",
   "pickupCollectedSenderBody": "Your recipient will get the delivery code by email.",
   "handoverBackToTripAction": "Back to my trip",
   "handoverViewDeliveryAction": "View delivery",
   "deliveryConfirmedBody": "The parcel is with its recipient.",
-  "deliveryPayoutAfterProtection": "Paid out after the 48-hour protection period, if no dispute is opened. Protection ends {when}.",
+  "deliveryPayoutAfterProtection": "Yours on {when}, after 48 hours of protection, if no problem is reported.",
   "@deliveryPayoutAfterProtection": {
     "placeholders": {
       "when": {
@@ -4229,7 +4188,7 @@
       }
     }
   },
-  "deliveryPayoutAfterProtectionPending": "Paid out after the 48-hour protection period, if no dispute is opened.",
+  "deliveryPayoutAfterProtectionPending": "Yours after 48 hours of protection, if no problem is reported.",
   "chatMenuTitle": "Conversation options",
   "chatViewDelivery": "View delivery",
   "chatViewOffer": "View offer",
@@ -4428,17 +4387,7 @@
   "problemStatusLabel": "Status",
   "problemConfirmationNote": "You can follow this report on the delivery.",
   "problemBackToDelivery": "Back to the delivery",
-  "disputeOpenWhy": "Use a dispute for a formal review of a delivery problem: a missing, damaged or wrong parcel, a late delivery, a no-show, or a payment issue.",
-  "disputeOpenRequired": "You need to choose what happened and describe it. You can add photos or notes as evidence once the case is open.",
-  "disputeOpenNoGuarantee": "Opening a dispute does not guarantee a refund. Wassla decides after reviewing both sides.",
-  "disputeOpenDeadlineHint": "You can open a dispute until {deadline}.",
-  "@disputeOpenDeadlineHint": {
-    "placeholders": {
-      "deadline": {
-        "type": "String"
-      }
-    }
-  },
+  "disputeOpenWhy": "For a missing, damaged or wrong parcel, a late delivery, a missed meeting or a payment problem.",
   "disputeCaseReference": "Case reference",
   "disputeViewDelivery": "View delivery",
   "disputeWhatHappensNext": "What happens next",
@@ -4524,5 +4473,488 @@
   "parcelRailOnTheWay": "On the way",
   "parcelRailDelivered": "Delivered",
   "parcelNoTravelerYet": "No traveler yet",
-  "parcelActionFollow": "Follow"
+  "parcelActionFollow": "Follow",
+  "dealTheTraveler": "the traveler",
+  "dealTheSender": "the sender",
+  "dealTheRecipient": "the recipient",
+  "dealYourTraveler": "Your traveler",
+  "dealYourSender": "Sender",
+  "dealDetails": "Details",
+  "wayWhenTime": "at {time}",
+  "@wayWhenTime": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "wayWhenDate": "on {date} at {time}",
+  "@wayWhenDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "wayHasParcel": "{name} has your parcel",
+  "@wayHasParcel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wayBoarded": "{name} is on the plane",
+  "@wayBoarded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wayLate": "{name} is running late",
+  "@wayLate": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wayAskLeft": "{mode, select, flight{Has {name} left?} drive{Has {name} left?} sea{Has {name} left?} other{Has {name} left?}}",
+  "@wayAskLeft": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wayAskArrived": "{mode, select, flight{Has {name} landed?} drive{Has {name} arrived?} sea{Has {name} arrived?} other{Has {name} arrived?}}",
+  "@wayAskArrived": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wayWaitingConfirm": "Waiting for {name} to confirm",
+  "@wayWaitingConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wayArrived": "{name} is in {city}",
+  "@wayArrived": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "wayNext": "Next: {name} meets {recipient}",
+  "@wayNext": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "recipient": {
+        "type": "String"
+      }
+    }
+  },
+  "wayLeaves": "{mode, select, flight{Nothing to do. The flight leaves {when}.} drive{Nothing to do. The drive starts {when}.} sea{Nothing to do. The ferry leaves {when}.} other{Nothing to do. The drive starts {when}.}}",
+  "@wayLeaves": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "wayMoving": "{mode, select, flight{Flying to {city}} drive{On the road to {city}} sea{Sailing to {city}} other{On the road to {city}}}",
+  "@wayMoving": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "wayUntil": "Nothing to do until about {time}.",
+  "@wayUntil": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "wayLeg": "Part {part} of {total}, then on to {city}",
+  "@wayLeg": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      },
+      "part": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "wayYouHaveParcel": "You have the parcel",
+  "wayYouBoarded": "You’re on the plane",
+  "wayYouLate": "You’re running late",
+  "wayYouAskLeft": "Have you left?",
+  "wayYouAskArrived": "{mode, select, flight{Have you landed?} drive{Have you arrived?} sea{Have you arrived?} other{Have you arrived?}}",
+  "@wayYouAskArrived": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "wayYouConfirm": "Confirm it on your trip",
+  "wayYouArrived": "You’re in {city}",
+  "@wayYouArrived": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "wayYouNext": "Next: meet {recipient}",
+  "@wayYouNext": {
+    "placeholders": {
+      "recipient": {
+        "type": "String"
+      }
+    }
+  },
+  "wayChipPicked": "Picked up",
+  "wayChipBoarded": "On board",
+  "wayChipMoving": "{mode, select, flight{In the air} drive{On the road} sea{At sea} other{On the road}}",
+  "@wayChipMoving": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "wayChipLate": "Late",
+  "wayChipWaiting": "Waiting for news",
+  "wayChipArrived": "{mode, select, flight{Landed} drive{Arrived} sea{Arrived} other{Arrived}}",
+  "@wayChipArrived": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "wayCodeOf": "{name}’s secret code",
+  "@wayCodeOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wayCodeOfRecipient": "The recipient’s secret code",
+  "wayCodeAtDelivery": "Shown at delivery",
+  "wayCodeAsk": "Ask for it at delivery",
+  "wayCodeOpens": "Opens at {time}, for safety",
+  "@wayCodeOpens": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "readyGive": "Give it to {name}",
+  "@readyGive": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "readyWindow": "{date}, {from} to {to}",
+  "@readyWindow": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "readyToday": "Today",
+  "readyAgreeTime": "Agree the time in chat",
+  "readyAgreePlace": "Agree the exact spot in chat",
+  "readyLeaves": "{mode, select, flight{{name} flies {when}} drive{{name} leaves {when}} sea{The ferry leaves {when}} other{{name} leaves {when}}}",
+  "@readyLeaves": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "readyYouLeave": "{mode, select, flight{You fly {when}} drive{You leave {when}} sea{Your ferry leaves {when}} other{You leave {when}}}",
+  "@readyYouLeave": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "readyMoney": "Your {amount} stays with us until 48 hours after delivery.",
+  "@readyMoney": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "readyEarn": "{amount} for you, 48 hours after delivery.",
+  "@readyEarn": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "readyWith": "I’m with {name}",
+  "@readyWith": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "readyCodeNext": "Your secret code comes next.",
+  "readyCheckNext": "Next: look at the parcel together.",
+  "pickupShowTo": "Show this to {name}",
+  "@pickupShowTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pickupTurnsGreen": "{name} types it in. Then this page turns green.",
+  "@pickupTurnsGreen": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pickupDoneToday": "Done today at {time}",
+  "@pickupDoneToday": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "pickupDoneOn": "Done on {date} at {time}",
+  "@pickupDoneOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "pickupFollowTrip": "Follow the trip",
+  "collectTitle": "Is it the same?",
+  "collectBody": "Open the parcel with {name} and look.",
+  "@collectBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "collectYes": "Yes, enter the code",
+  "collectNo": "No, it’s different",
+  "collectItems": "{count, plural, =1{item} other{items}}",
+  "@collectItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "collectWeight": "weight",
+  "codeAskFor": "Ask {name} for the code",
+  "@codeAskFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "codeMoreToType": "{count, plural, =1{1 more to type} other{{count} more to type}}",
+  "@codeMoreToType": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "arrivedTitle": "It arrived",
+  "arrivedGiven": "{name} gave it to {recipient} on {date} at {time}.",
+  "@arrivedGiven": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "recipient": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "arrivedGivenTo": "Given to {recipient}",
+  "@arrivedGivenTo": {
+    "placeholders": {
+      "recipient": {
+        "type": "String"
+      }
+    }
+  },
+  "arrivedHow": "How was {name}?",
+  "@arrivedHow": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "arrivedWellDone": "Well done, {name}",
+  "@arrivedWellDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "arrivedWellDoneNoName": "Well done",
+  "arrivedHasIt": "{recipient} has the parcel.",
+  "@arrivedHasIt": {
+    "placeholders": {
+      "recipient": {
+        "type": "String"
+      }
+    }
+  },
+  "recipientMore": "Phone or note, if you like",
+  "scheduleNeedsNewTime": "{name} needs a new time",
+  "@scheduleNeedsNewTime": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleQuote": "“{words}”",
+  "@scheduleQuote": {
+    "placeholders": {
+      "words": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleLeaves": "{name} leaves",
+  "@scheduleLeaves": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleArrives": "It arrives",
+  "scheduleStillOnTime": "Still on time for you",
+  "scheduleTooLate": "It would arrive after your date",
+  "scheduleYouNeedIt": "You need it by {when}.",
+  "@scheduleYouNeedIt": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "scheduleIfYouSayNo": "If you say no, the delivery stays booked. You can change your mind.",
+  "disputeAbout": "{parcel}, with {name}",
+  "@disputeAbout": {
+    "placeholders": {
+      "parcel": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "disputeChooseAnother": "Choose something else",
+  "disputePauses": "This pauses {name}’s payment while we check. A refund isn’t guaranteed.",
+  "@disputePauses": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "disputePausesYours": "Your payment stays on pause while we check both sides.",
+  "disputePossibleUntil": "Possible until {deadline}",
+  "@disputePossibleUntil": {
+    "placeholders": {
+      "deadline": {
+        "type": "String"
+      }
+    }
+  },
+  "disputeShowTitle": "Show us what happened",
+  "disputeShowBody": "Photos and a few words help us decide.",
+  "disputeSent": "Sent",
+  "disputeDone": "I’m done",
+  "scheduleDeclineConfirmAction": "Say no"
 }

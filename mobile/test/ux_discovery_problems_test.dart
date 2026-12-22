@@ -22,6 +22,7 @@ import 'package:shiptrip/features/disputes/dispute_open_screen.dart';
 import 'package:shiptrip/features/journeys/journey_create_screen.dart';
 import 'package:shiptrip/features/journeys/journey_route_draft.dart';
 import 'package:shiptrip/features/requests/discovery_screen.dart';
+import 'package:shiptrip/features/problems/problem_widgets.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/discovery_harness.dart';
@@ -1207,15 +1208,16 @@ void main() {
 
         expect(find.text(l.disputeOpenWhy), findsOneWidget);
         expect(
-          find.text(
-            l.disputeOpenDeadlineHint(LocaleFormats.dateTime(_en, ends)),
-          ),
+          find.text(l.disputePossibleUntil(LocaleFormats.dateTime(_en, ends))),
           findsOneWidget,
         );
-        expect(find.text(l.disputeFreezesPayoutTitle), findsOneWidget);
-        expect(find.text(l.disputeOpenNoGuarantee), findsOneWidget);
-        expect(find.text(l.disputeOpenRequired), findsOneWidget);
-        expect(find.text('Winter clothes'), findsOneWidget);
+        expect(find.text(l.disputePauses('Karim')), findsOneWidget);
+        expect(l.disputePauses('Karim'), contains('isn’t guaranteed'));
+        expect(find.text(l.disputeSubmit), findsOneWidget);
+        expect(
+          find.text(l.disputeAbout('Winter clothes', 'Karim')),
+          findsOneWidget,
+        );
         expect(tester.takeException(), isNull);
         await saveUxScreenshot(tester, boundary, 'dispute-en');
       },
@@ -1397,12 +1399,8 @@ void main() {
         device: _rtlPhone,
       );
       final l = L.of(tester.element(find.byType(DealScreen)));
-      await tester.scrollUntilVisible(
-        find.text(l.dealHavingProblem),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text(l.dealHavingProblem));
+      // Large text folds the words into the icon.
+      await tester.tap(find.byTooltip(l.dealHavingProblem));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(
@@ -1443,23 +1441,7 @@ Future<void> _openHelpSheet(
     locale: locale,
     device: device,
   );
-  final trigger = find.text(lookupL(locale).dealHavingProblem);
-  final scrollable = find.byWidgetPredicate(
-    (widget) =>
-        widget is Scrollable && widget.axisDirection == AxisDirection.down,
-  );
-  if (trigger.evaluate().isEmpty) {
-    await tester.scrollUntilVisible(
-      trigger,
-      240,
-      scrollable: scrollable.first,
-      maxScrolls: 80,
-    );
-  } else {
-    await tester.ensureVisible(trigger.first);
-  }
-  await tester.pumpAndSettle();
-  await tester.tap(trigger.first);
+  await tester.tap(find.byType(DeliveryHelpLink));
   await tester.pumpAndSettle();
 }
 

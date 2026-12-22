@@ -15,7 +15,7 @@ import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/data/repositories.dart';
 import 'package:shiptrip/domain/account.dart';
 import 'package:shiptrip/domain/deal.dart';
-import 'package:shiptrip/features/deals/deal_screen.dart';
+import 'package:shiptrip/features/deals/deal_details_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
@@ -235,7 +235,7 @@ void main() {
 
         await pumpApp(
           tester,
-          const DealScreen(dealId: 7),
+          const DealDetailsScreen(dealId: 7),
           container: container,
         );
         await tester.pumpAndSettle();
@@ -342,11 +342,11 @@ void main() {
 
         await pumpApp(
           tester,
-          const DealScreen(dealId: 7),
+          const DealDetailsScreen(dealId: 7),
           container: container,
         );
         await tester.pumpAndSettle();
-        final l = L.of(tester.element(find.byType(DealScreen)));
+        final l = L.of(tester.element(find.byType(DealDetailsScreen)));
         final moneyHeader = find.text(l.dealMoneySection);
         await tester.scrollUntilVisible(
           moneyHeader,
@@ -379,7 +379,7 @@ void main() {
       const Locale('ar'),
     ]) {
       testWidgets(
-        '${locale.languageCode}: DealScreen renders route and payout floor without overflow',
+        '${locale.languageCode}: DealDetailsScreen renders route and payout floor without overflow',
         (tester) async {
           final backend = FakeBackend();
           backend.handle(
@@ -395,7 +395,7 @@ void main() {
 
           await pumpApp(
             tester,
-            const DealScreen(dealId: 7),
+            const DealDetailsScreen(dealId: 7),
             locale: locale,
             container: container,
             device: DeviceProfile.iphone,

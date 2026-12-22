@@ -447,8 +447,7 @@ void main() {
         final backend = await open(tester, senderLanguage: 'en');
 
         await _fillRecipient(tester);
-        await tester.tap(find.text(label));
-        await tester.pumpAndSettle();
+        await _pickLanguage(tester, label);
         await _save(tester);
 
         expect(
@@ -531,8 +530,7 @@ void main() {
         recipient: recipientFixture(communicationLanguage: 'en'),
       );
 
-      await tester.tap(find.text('العربية'));
-      await tester.pumpAndSettle();
+      await _pickLanguage(tester, 'العربية');
       await _save(tester);
 
       expect(
@@ -830,12 +828,20 @@ Future<void> _fillRecipient(
   String name = 'Yacine Haddad',
   String email = 'yacine@example.com',
 }) async {
-  await tester.enterText(_field("Recipient's name"), name);
-  await tester.enterText(_field("Recipient's email"), email);
+  await tester.enterText(_field('Name'), name);
+  await tester.enterText(_field('Email'), email);
   await tester.pumpAndSettle();
 }
 
 Future<void> _save(WidgetTester tester) async {
-  await tester.tap(find.text('Save recipient'));
+  await tester.tap(find.text('Save'));
+  await tester.pumpAndSettle();
+}
+
+/// Opens the language list from the field and picks [label] in it.
+Future<void> _pickLanguage(WidgetTester tester, String label) async {
+  await tester.tap(find.byType(AppSelectField));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(label).last);
   await tester.pumpAndSettle();
 }

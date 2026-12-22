@@ -269,9 +269,12 @@ class _RenderTicket extends RenderFlex {
 
 /// A round green tick for something finished: paid, delivered, saved.
 class DoneMark extends StatelessWidget {
-  const DoneMark({this.size = 76, super.key});
+  const DoneMark({this.size = 76, this.onDark = false, super.key});
 
   final double size;
+
+  /// It sits on the navy page.
+  final bool onDark;
 
   @override
   Widget build(BuildContext context) {
@@ -280,8 +283,15 @@ class DoneMark extends StatelessWidget {
       child: Container(
         width: size,
         height: size,
-        decoration: BoxDecoration(color: c.success, shape: BoxShape.circle),
-        child: Icon(Icons.check_rounded, size: size * 0.58, color: c.surface),
+        decoration: BoxDecoration(
+          color: onDark ? c.successFill : c.success,
+          shape: BoxShape.circle,
+        ),
+        child: Icon(
+          Icons.check_rounded,
+          size: size * 0.58,
+          color: onDark ? c.onBrand : c.surface,
+        ),
       ),
     );
   }

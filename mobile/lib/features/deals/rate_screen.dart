@@ -32,9 +32,12 @@ import '../common/next_step.dart';
 import '../common/traveler_candidate_card.dart';
 
 class RateScreen extends ConsumerStatefulWidget {
-  const RateScreen({required this.dealId, super.key});
+  const RateScreen({required this.dealId, this.score, super.key});
 
   final int dealId;
+
+  /// The star already tapped on the page that led here.
+  final int? score;
 
   @override
   ConsumerState<RateScreen> createState() => _RateScreenState();
@@ -44,7 +47,7 @@ class _RateScreenState extends ConsumerState<RateScreen> {
   final _comment = TextEditingController();
   final _tags = <String>{};
 
-  int _score = 0;
+  late int _score = (widget.score ?? 0).clamp(0, 5);
   bool _busy = false;
 
   /// Set once this screen's own submit was accepted (or answered as already
@@ -163,22 +166,22 @@ class _RateScreenState extends ConsumerState<RateScreen> {
             return ListView(
               padding: AppScrollPadding.pageWithFooter(context),
               children: [
+                _ReviewContext(deal: data, row: row),
+                const SizedBox(height: AppSpace.xxl),
                 Text(
                   l.ratingTitle,
+                  textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
-                const SizedBox(height: AppSpace.lg),
-                _ReviewContext(deal: data, row: row),
-                const SizedBox(height: AppSpace.lg),
-                InfoNotice(
-                  message: l.ratingBlindNote,
-                  icon: Icons.visibility_off_outlined,
-                ),
-                const SizedBox(height: AppSpace.lg),
-
+                const SizedBox(height: AppSpace.md),
                 _Stars(
                   score: _score,
                   onChanged: (value) => setState(() => _score = value),
+                ),
+                const SizedBox(height: AppSpace.md),
+                HintLine(
+                  text: l.ratingBlindNote,
+                  icon: Icons.visibility_off_outlined,
                 ),
 
                 if (ratings.allowedTags.isNotEmpty) ...[

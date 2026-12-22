@@ -986,12 +986,9 @@ void main() {
       final l = lookupL(const Locale('en'));
 
       expect(find.text(l.recipientTitle), findsOneWidget);
-      expect(l.recipientTitle, 'Who receives the parcel?');
+      expect(l.recipientTitle, 'Who receives it?');
       expect(find.text(l.recipientExplainer), findsOneWidget);
-      expect(
-        l.recipientExplainer,
-        'Wassla emails this person the delivery code, so they can confirm the parcel arrived.',
-      );
+      expect(l.recipientExplainer, 'We email them the secret code.');
 
       await tester.enterText(_recipientField(l.recipientName), 'Yacine Haddad');
       await tester.enterText(
@@ -1005,8 +1002,8 @@ void main() {
       expect(saves, 1);
       expect(find.byType(RecipientScreen), findsNothing);
       expect(find.byType(DealScreen), findsOneWidget);
-      expect(find.text(l.situationMeetTraveler('Karim')), findsOneWidget);
-      expect(find.text(l.nextActionShowPickupCode), findsOneWidget);
+      expect(find.text(l.readyGive('Karim')), findsOneWidget);
+      expect(find.text(l.readyWith('Karim')), findsOneWidget);
       expect(backend.to('GET', '/api/deals/7').length, greaterThanOrEqualTo(2));
     });
   });
