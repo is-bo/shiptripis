@@ -8457,4 +8457,188 @@ class LAr extends L {
 
   @override
   String get parcelActionFollow => 'تتبّع';
+
+  @override
+  String get homeQuestion => 'إلى أين يذهب طردك؟';
+
+  @override
+  String get homeHowPostTitle => 'انشر وادفع';
+
+  @override
+  String get homeHowPostBody => 'يُحتجز المال ولا يُرسل إلى المسافر.';
+
+  @override
+  String get homeHowCarryTitle => 'ينقله مسافر موثّق';
+
+  @override
+  String get homeHowCarryBody => 'تتابع كل مرحلة من الرحلة.';
+
+  @override
+  String get homeHowCodeTitle => 'رمز يؤكد التسليم';
+
+  @override
+  String get homeHowCodeBody => 'يُدفع للمسافر بعد 48 ساعة.';
+
+  @override
+  String get homeExploreAction => 'تصفّح الرحلات والطرود';
+
+  @override
+  String get homeExploreFits => 'بعضها يناسب ما نشرته';
+
+  @override
+  String get homeParcelOnItsWay => 'طردك في الطريق';
+
+  @override
+  String homeParcelNamedOnItsWay(String name) {
+    return '$name، في الطريق';
+  }
+
+  @override
+  String homeTripLeaves(String name, String time) {
+    return 'ينطلق $name على الساعة $time';
+  }
+
+  @override
+  String homeTripLeavesOn(String name, String day, String time) {
+    return 'ينطلق $name يوم $day على $time';
+  }
+
+  @override
+  String homeTripArrives(String mode, String name, String time) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': 'يهبط $name نحو $time',
+      'other': 'يصل $name نحو $time',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String homeTripArrivesOn(String mode, String name, String day, String time) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': 'يهبط $name يوم $day نحو $time',
+      'other': 'يصل $name يوم $day نحو $time',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String homeTripDue(String time) {
+    return 'كان الوصول مقررًا على $time';
+  }
+
+  @override
+  String homeTripThere(String name, String city) {
+    return '$name في $city';
+  }
+
+  @override
+  String homeYouTravel(String mode, String city) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': 'أنت في الطريق إلى $city',
+      'other': 'أنت في الطريق إلى $city',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String homeYourTrip(String city) {
+    return 'رحلتك إلى $city';
+  }
+
+  @override
+  String homeYouAreIn(String city) {
+    return 'أنت في $city';
+  }
+
+  @override
+  String homeYouLeave(String time) {
+    return 'الانطلاق على $time';
+  }
+
+  @override
+  String homeYouLeaveOn(String day, String time) {
+    return 'الانطلاق يوم $day على $time';
+  }
+
+  @override
+  String homeYouArrive(String mode, String time) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': 'الهبوط نحو $time',
+      'other': 'الوصول نحو $time',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String homeYouArriveOn(String mode, String day, String time) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': 'الهبوط يوم $day نحو $time',
+      'other': 'الوصول يوم $day نحو $time',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWhatsNext => 'الخطوة التالية';
+
+  @override
+  String get homePressWhenLanded => 'اضغط عند الهبوط';
+
+  @override
+  String get homePressWhenArrived => 'اضغط عند الوصول';
+
+  @override
+  String get homePressWhenBoarded => 'اضغط عند الصعود';
+
+  @override
+  String get homePressWhenLeft => 'اضغط عند الانطلاق';
+
+  @override
+  String get homePressWhenAtPort => 'اضغط عند وصولك إلى الميناء';
+
+  @override
+  String homeWeTellSenders(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'سنخبر المُرسلين وعددهم $count',
+      few: 'سنخبر المُرسلين وعددهم $count',
+      two: 'سنخبر المُرسلَين',
+      one: 'سنخبر المُرسل',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeParcelsToGive(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count طردًا للتسليم',
+      few: '$count طرود للتسليم',
+      two: 'طردان للتسليم',
+      one: 'طرد واحد للتسليم',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeParcelsToGiveIn(String city) {
+    return 'في $city';
+  }
+
+  @override
+  String get homeIveLanded => 'هبطت';
+
+  @override
+  String get homeIveArrived => 'وصلت';
+
+  @override
+  String get homeImOnBoard => 'أنا على متن الطائرة';
+
+  @override
+  String get homeIveLeft => 'انطلقت';
+
+  @override
+  String get homeImAtPort => 'أنا في الميناء';
 }

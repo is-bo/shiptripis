@@ -91,7 +91,7 @@ void main() {
       device: DeviceProfile.android,
     );
 
-    final anchor = find.text('Matches for you');
+    final anchor = find.text('Some fit what you posted');
     expect(anchor, findsOneWidget);
     final anchorTop = tester.getTopLeft(anchor).dy;
 

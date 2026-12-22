@@ -8584,4 +8584,185 @@ class LFr extends L {
 
   @override
   String get parcelActionFollow => 'Suivre';
+
+  @override
+  String get homeQuestion => 'Où va votre colis ?';
+
+  @override
+  String get homeHowPostTitle => 'Publiez et payez';
+
+  @override
+  String get homeHowPostBody =>
+      'Votre argent est retenu, pas envoyé au voyageur.';
+
+  @override
+  String get homeHowCarryTitle => 'Un voyageur vérifié le transporte';
+
+  @override
+  String get homeHowCarryBody => 'Vous voyez chaque étape du trajet.';
+
+  @override
+  String get homeHowCodeTitle => 'Un code confirme la livraison';
+
+  @override
+  String get homeHowCodeBody => 'Le voyageur est payé 48 h plus tard.';
+
+  @override
+  String get homeExploreAction => 'Voir les trajets et les colis';
+
+  @override
+  String get homeExploreFits => 'Certains vous correspondent';
+
+  @override
+  String get homeParcelOnItsWay => 'Votre colis est en route';
+
+  @override
+  String homeParcelNamedOnItsWay(String name) {
+    return '$name, en route';
+  }
+
+  @override
+  String homeTripLeaves(String name, String time) {
+    return '$name part à $time';
+  }
+
+  @override
+  String homeTripLeavesOn(String name, String day, String time) {
+    return '$name part le $day à $time';
+  }
+
+  @override
+  String homeTripArrives(String mode, String name, String time) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': '$name atterrit vers $time',
+      'other': '$name arrive vers $time',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String homeTripArrivesOn(String mode, String name, String day, String time) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': '$name atterrit le $day vers $time',
+      'other': '$name arrive le $day vers $time',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String homeTripDue(String time) {
+    return 'Arrivée prévue à $time';
+  }
+
+  @override
+  String homeTripThere(String name, String city) {
+    return '$name est à $city';
+  }
+
+  @override
+  String homeYouTravel(String mode, String city) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': 'Vous volez vers $city',
+      'other': 'Vous êtes en route vers $city',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String homeYourTrip(String city) {
+    return 'Votre trajet vers $city';
+  }
+
+  @override
+  String homeYouAreIn(String city) {
+    return 'Vous êtes à $city';
+  }
+
+  @override
+  String homeYouLeave(String time) {
+    return 'Départ à $time';
+  }
+
+  @override
+  String homeYouLeaveOn(String day, String time) {
+    return 'Départ le $day à $time';
+  }
+
+  @override
+  String homeYouArrive(String mode, String time) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': 'Arrivée vers $time',
+      'other': 'Arrivée vers $time',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String homeYouArriveOn(String mode, String day, String time) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': 'Arrivée le $day vers $time',
+      'other': 'Arrivée le $day vers $time',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWhatsNext => 'La suite';
+
+  @override
+  String get homePressWhenLanded => 'Appuyez à l’arrivée';
+
+  @override
+  String get homePressWhenArrived => 'Appuyez à l’arrivée';
+
+  @override
+  String get homePressWhenBoarded => 'Appuyez une fois à bord';
+
+  @override
+  String get homePressWhenLeft => 'Appuyez au départ';
+
+  @override
+  String get homePressWhenAtPort => 'Appuyez une fois au port';
+
+  @override
+  String homeWeTellSenders(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'On prévient vos $count expéditeurs',
+      one: 'On prévient votre expéditeur',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeParcelsToGive(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count colis à remettre',
+      one: '1 colis à remettre',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeParcelsToGiveIn(String city) {
+    return 'À $city';
+  }
+
+  @override
+  String get homeIveLanded => 'J’ai atterri';
+
+  @override
+  String get homeIveArrived => 'J’y suis';
+
+  @override
+  String get homeImOnBoard => 'Je suis à bord';
+
+  @override
+  String get homeIveLeft => 'Je suis en route';
+
+  @override
+  String get homeImAtPort => 'Je suis au port';
 }

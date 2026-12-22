@@ -14449,6 +14449,234 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Follow'**
   String get parcelActionFollow;
+
+  /// No description provided for @homeQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Where is your parcel going?'**
+  String get homeQuestion;
+
+  /// No description provided for @homeHowPostTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Post and pay'**
+  String get homeHowPostTitle;
+
+  /// No description provided for @homeHowPostBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your money is held, not sent to the traveler.'**
+  String get homeHowPostBody;
+
+  /// No description provided for @homeHowCarryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A verified traveler carries it'**
+  String get homeHowCarryTitle;
+
+  /// No description provided for @homeHowCarryBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You see each step of the trip.'**
+  String get homeHowCarryBody;
+
+  /// No description provided for @homeHowCodeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A code confirms delivery'**
+  String get homeHowCodeTitle;
+
+  /// No description provided for @homeHowCodeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The traveler is paid 48 hours later.'**
+  String get homeHowCodeBody;
+
+  /// No description provided for @homeExploreAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Look at trips and parcels'**
+  String get homeExploreAction;
+
+  /// No description provided for @homeExploreFits.
+  ///
+  /// In en, this message translates to:
+  /// **'Some fit what you posted'**
+  String get homeExploreFits;
+
+  /// No description provided for @homeParcelOnItsWay.
+  ///
+  /// In en, this message translates to:
+  /// **'Your parcel is on its way'**
+  String get homeParcelOnItsWay;
+
+  /// No description provided for @homeParcelNamedOnItsWay.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, on its way'**
+  String homeParcelNamedOnItsWay(String name);
+
+  /// No description provided for @homeTripLeaves.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} leaves at {time}'**
+  String homeTripLeaves(String name, String time);
+
+  /// No description provided for @homeTripLeavesOn.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} leaves on {day} at {time}'**
+  String homeTripLeavesOn(String name, String day, String time);
+
+  /// No description provided for @homeTripArrives.
+  ///
+  /// In en, this message translates to:
+  /// **'{mode, select, flight{{name} lands about {time}} other{{name} arrives about {time}}}'**
+  String homeTripArrives(String mode, String name, String time);
+
+  /// No description provided for @homeTripArrivesOn.
+  ///
+  /// In en, this message translates to:
+  /// **'{mode, select, flight{{name} lands on {day}, about {time}} other{{name} arrives on {day}, about {time}}}'**
+  String homeTripArrivesOn(String mode, String name, String day, String time);
+
+  /// No description provided for @homeTripDue.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrival was planned for {time}'**
+  String homeTripDue(String time);
+
+  /// No description provided for @homeTripThere.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is in {city}'**
+  String homeTripThere(String name, String city);
+
+  /// No description provided for @homeYouTravel.
+  ///
+  /// In en, this message translates to:
+  /// **'{mode, select, flight{You’re flying to {city}} other{You’re on your way to {city}}}'**
+  String homeYouTravel(String mode, String city);
+
+  /// No description provided for @homeYourTrip.
+  ///
+  /// In en, this message translates to:
+  /// **'Your trip to {city}'**
+  String homeYourTrip(String city);
+
+  /// No description provided for @homeYouAreIn.
+  ///
+  /// In en, this message translates to:
+  /// **'You’re in {city}'**
+  String homeYouAreIn(String city);
+
+  /// No description provided for @homeYouLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'Leaving at {time}'**
+  String homeYouLeave(String time);
+
+  /// No description provided for @homeYouLeaveOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Leaving on {day} at {time}'**
+  String homeYouLeaveOn(String day, String time);
+
+  /// No description provided for @homeYouArrive.
+  ///
+  /// In en, this message translates to:
+  /// **'{mode, select, flight{Landing about {time}} other{Arriving about {time}}}'**
+  String homeYouArrive(String mode, String time);
+
+  /// No description provided for @homeYouArriveOn.
+  ///
+  /// In en, this message translates to:
+  /// **'{mode, select, flight{Landing on {day}, about {time}} other{Arriving on {day}, about {time}}}'**
+  String homeYouArriveOn(String mode, String day, String time);
+
+  /// No description provided for @homeWhatsNext.
+  ///
+  /// In en, this message translates to:
+  /// **'What’s next'**
+  String get homeWhatsNext;
+
+  /// No description provided for @homePressWhenLanded.
+  ///
+  /// In en, this message translates to:
+  /// **'Press when you land'**
+  String get homePressWhenLanded;
+
+  /// No description provided for @homePressWhenArrived.
+  ///
+  /// In en, this message translates to:
+  /// **'Press when you arrive'**
+  String get homePressWhenArrived;
+
+  /// No description provided for @homePressWhenBoarded.
+  ///
+  /// In en, this message translates to:
+  /// **'Press when you’re on board'**
+  String get homePressWhenBoarded;
+
+  /// No description provided for @homePressWhenLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Press when you leave'**
+  String get homePressWhenLeft;
+
+  /// No description provided for @homePressWhenAtPort.
+  ///
+  /// In en, this message translates to:
+  /// **'Press when you’re at the port'**
+  String get homePressWhenAtPort;
+
+  /// No description provided for @homeWeTellSenders.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{We tell your sender} other{We tell your {count} senders}}'**
+  String homeWeTellSenders(int count);
+
+  /// No description provided for @homeParcelsToGive.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 parcel to give} other{{count} parcels to give}}'**
+  String homeParcelsToGive(int count);
+
+  /// No description provided for @homeParcelsToGiveIn.
+  ///
+  /// In en, this message translates to:
+  /// **'In {city}'**
+  String homeParcelsToGiveIn(String city);
+
+  /// No description provided for @homeIveLanded.
+  ///
+  /// In en, this message translates to:
+  /// **'I’ve landed'**
+  String get homeIveLanded;
+
+  /// No description provided for @homeIveArrived.
+  ///
+  /// In en, this message translates to:
+  /// **'I’ve arrived'**
+  String get homeIveArrived;
+
+  /// No description provided for @homeImOnBoard.
+  ///
+  /// In en, this message translates to:
+  /// **'I’m on board'**
+  String get homeImOnBoard;
+
+  /// No description provided for @homeIveLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'I’ve left'**
+  String get homeIveLeft;
+
+  /// No description provided for @homeImAtPort.
+  ///
+  /// In en, this message translates to:
+  /// **'I’m at the port'**
+  String get homeImAtPort;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

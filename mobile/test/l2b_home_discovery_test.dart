@@ -1,4 +1,5 @@
-/// L2B: Home's discovery sections, one state at a time.
+/// L2B: what others posted, one section and one state at a time. Home keeps
+/// one quiet row to it; the sections themselves are on Explore.
 ///
 /// Every section reads on its own, so each test breaks or switches off one and
 /// proves the others carry on. The server's cards are rendered as they come;
@@ -10,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/design/components/feedback.dart';
+import 'package:shiptrip/features/home/explore_screen.dart';
 import 'package:shiptrip/features/home/home_screen.dart';
 
 import 'support/discovery_harness.dart';
@@ -35,7 +37,22 @@ Future<void> _pumpHome(
   );
 }
 
-Future<void> _pumpGuestHome(
+Future<void> _pumpExplore(
+  WidgetTester tester,
+  FakeBackend backend, {
+  Locale locale = const Locale('en'),
+  DeviceProfile device = _tall,
+}) async {
+  await pumpDiscovery(
+    tester,
+    const ExploreScreen(),
+    backend,
+    locale: locale,
+    device: device,
+  );
+}
+
+Future<void> _pumpGuestExplore(
   WidgetTester tester,
   FakeBackend backend, {
   Locale locale = const Locale('en'),
@@ -53,7 +70,7 @@ Future<void> _pumpGuestHome(
   await launchPumped(tester, container);
   await pumpApp(
     tester,
-    const HomeScreen(),
+    const ExploreScreen(),
     container: container,
     locale: locale,
     device: device,
@@ -126,7 +143,7 @@ void main() {
           travelerMatchGroup(3, [compatibleRequestFixture(21)]),
         ],
       );
-      await _pumpHome(tester, backend);
+      await _pumpExplore(tester, backend);
 
       expect(find.text('Matches for you'), findsOneWidget);
       expect(find.text('Karim'), findsOneWidget);
@@ -136,13 +153,6 @@ void main() {
           .map((r) => r.query['role'])
           .toSet();
       expect(roles, {'sender', 'traveler'});
-      expect(find.text('Find travelers'), findsOneWidget);
-      expect(find.text('Find parcels to carry'), findsOneWidget);
-      expect(
-        find.text('Trips leaving soon'),
-        findsNothing,
-        reason: 'a member explores through the two rows, not carousels',
-      );
       expect(find.text('Travelers on Wassla'), findsNothing);
     });
 
@@ -174,7 +184,7 @@ void main() {
           ]),
         ],
       );
-      await _pumpHome(tester, backend);
+      await _pumpExplore(tester, backend);
 
       expect(find.text('Other delivery city'), findsOneWidget);
       expect(
@@ -200,7 +210,7 @@ void main() {
           senderMatchGroup(5, [travelerCandidateFixture(101, name: 'Karim')]),
         ],
       );
-      await _pumpHome(tester, backend);
+      await _pumpExplore(tester, backend);
 
       await tester.tap(find.text('Karim'));
       await tester.pumpAndSettle();
@@ -219,7 +229,7 @@ void main() {
           senderMatchGroup(5, [travelerCandidateFixture(101)], more: true),
         ],
       );
-      await _pumpHome(tester, backend);
+      await _pumpExplore(tester, backend);
 
       await tester.tap(find.text('See all').first);
       await tester.pumpAndSettle();
@@ -233,7 +243,7 @@ void main() {
     testWidgets('with nothing posted, Matches is absent rather than empty', (
       tester,
     ) async {
-      await _pumpHome(tester, discoveryBackend());
+      await _pumpExplore(tester, discoveryBackend());
 
       expect(find.text('Matches for you'), findsNothing);
       expect(find.text('No matches yet'), findsNothing);
@@ -243,7 +253,7 @@ void main() {
       'while nothing fits yet, Matches says so and asks for nothing',
       (tester) async {
         final backend = _matchesBackend(senderState: 'none');
-        await _pumpHome(tester, backend);
+        await _pumpExplore(tester, backend);
 
         expect(
           find.textContaining('No traveler fits your open parcels yet'),
@@ -270,7 +280,7 @@ void main() {
                 'created': true,
               }),
             );
-        await _pumpHome(tester, backend);
+        await _pumpExplore(tester, backend);
 
         await tester.tap(find.text('I can carry this'));
         await tester.pumpAndSettle();
@@ -333,7 +343,7 @@ void main() {
                 'differences': ['delivery_city_differs'],
               }),
             );
-        await _pumpHome(tester, backend);
+        await _pumpExplore(tester, backend);
 
         expect(find.text('Other delivery city'), findsOneWidget);
         expect(
@@ -378,7 +388,7 @@ void main() {
                 'created': true,
               }),
             );
-        await _pumpHome(tester, backend);
+        await _pumpExplore(tester, backend);
 
         expect(find.text('Pickup time passed'), findsOneWidget);
         await tester.tap(find.text('I can carry this'));
@@ -413,7 +423,7 @@ void main() {
               ],
             }),
           );
-      await _pumpHome(tester, backend);
+      await _pumpExplore(tester, backend);
 
       await tester.tap(find.text('I can carry this'));
       await tester.pumpAndSettle();
@@ -446,15 +456,35 @@ void main() {
     });
   });
 
-  group('Explore rows', () {
-    testWidgets('open Browse trips and Browse requests', (tester) async {
+  group('from Home', () {
+    testWidgets('one row opens what others posted', (tester) async {
       await _pumpHome(tester, discoveryBackend());
-      await tester.tap(find.text('Find travelers'));
+      expect(find.text('Some fit what you posted'), findsNothing);
+      await tester.tap(find.text('Look at trips and parcels'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('at explore'), findsOneWidget);
+    });
+
+    testWidgets('the row says so when something fits', (tester) async {
+      await _pumpHome(
+        tester,
+        _matchesBackend(
+          traveler: [
+            travelerMatchGroup(3, [compatibleRequestFixture(21)]),
+          ],
+        ),
+      );
+      expect(find.text('Some fit what you posted'), findsOneWidget);
+    });
+
+    testWidgets('each listing opens its whole list', (tester) async {
+      await _pumpExplore(tester, discoveryBackend());
+      await tester.tap(find.text('See all').first);
       await tester.pumpAndSettle();
       expect(find.textContaining('at browse-trips'), findsOneWidget);
 
-      await _pumpHome(tester, discoveryBackend());
-      await tester.tap(find.text('Find parcels to carry'));
+      await _pumpExplore(tester, discoveryBackend());
+      await tester.tap(find.text('See all').last);
       await tester.pumpAndSettle();
       expect(find.textContaining('at browse-requests'), findsOneWidget);
     });
@@ -480,7 +510,7 @@ void main() {
                   ]),
                 ]);
         });
-      await _pumpHome(tester, backend);
+      await _pumpExplore(tester, backend);
 
       expect(
         find.text('I can carry this'),
@@ -502,7 +532,7 @@ void main() {
       final backend = discoveryBackend();
       await pumpDiscovery(
         tester,
-        const HomeScreen(),
+        const ExploreScreen(),
         backend,
         device: _tall,
         settle: false,
@@ -527,7 +557,7 @@ void main() {
               ? discoveryPage([tripCardFixture(11, name: 'Nadia')])
               : const FakeResponse(500, {'detail': 'boom'});
         });
-      await _pumpGuestHome(tester, backend);
+      await _pumpGuestExplore(tester, backend);
       expect(find.text('Nadia'), findsOneWidget);
 
       await _pullToRefresh(tester);
@@ -552,7 +582,7 @@ void main() {
           '/api/discovery/requests',
           discoveryPage([requestCardFixture(31, title: 'Passport photos')]),
         );
-      await _pumpGuestHome(tester, backend);
+      await _pumpGuestExplore(tester, backend);
 
       expect(find.text('Explore Wassla'), findsOneWidget);
       expect(find.text('Trips leaving soon'), findsOneWidget);
@@ -575,7 +605,7 @@ void main() {
               ? discoveryPage([tripCardFixture(12, name: 'Lina')])
               : discoveryPage([tripCardFixture(11, name: 'Nadia')]);
         });
-      await _pumpGuestHome(tester, backend);
+      await _pumpGuestExplore(tester, backend);
       expect(find.text('Nadia'), findsOneWidget);
 
       await tester.tap(_chip('From France to Algeria').first);
@@ -589,7 +619,7 @@ void main() {
     });
 
     testWidgets('are the six launch corridors, nothing else', (tester) async {
-      await _pumpGuestHome(tester, discoveryBackend());
+      await _pumpGuestExplore(tester, discoveryBackend());
 
       for (final label in [
         'From France to Algeria',
@@ -617,7 +647,7 @@ void main() {
           '/api/discovery/requests',
           discoveryPage([requestCardFixture(31, title: 'Passport photos')]),
         );
-      await _pumpGuestHome(tester, backend);
+      await _pumpGuestExplore(tester, backend);
 
       expect(find.text('Trips leaving soon'), findsNothing);
       expect(find.text('Parcels looking for a traveler'), findsOneWidget);
@@ -639,7 +669,7 @@ void main() {
               ? const FakeResponse(500, {'detail': 'boom'})
               : discoveryPage([tripCardFixture(11, name: 'Nadia')]);
         });
-      await _pumpGuestHome(tester, backend);
+      await _pumpGuestExplore(tester, backend);
 
       expect(find.text('Passport photos'), findsOneWidget);
       expect(find.text('Try again'), findsOneWidget);
@@ -657,7 +687,7 @@ void main() {
     testWidgets(
       'an empty list says what to do next, and an empty route offers all routes',
       (tester) async {
-        await _pumpGuestHome(tester, discoveryBackend());
+        await _pumpGuestExplore(tester, discoveryBackend());
 
         expect(find.text('Nothing listed yet'), findsNWidgets(2));
         expect(
@@ -884,10 +914,13 @@ void main() {
         );
 
       await _pumpHome(tester, backend, locale: const Locale('ar'));
+      expect(find.text('بعضها يناسب ما نشرته'), findsOneWidget);
+      expect(find.text('كن ظاهرًا على Wassla'), findsOneWidget);
+      expect(tester.takeException(), isNull);
 
+      await _pumpExplore(tester, backend, locale: const Locale('ar'));
       expect(find.text('مطابقات لك'), findsOneWidget);
       expect(find.text('استكشف Wassla'), findsOneWidget);
-      expect(find.text('كن ظاهرًا على Wassla'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -905,7 +938,7 @@ void main() {
           ]);
         });
 
-      await _pumpHome(
+      await _pumpExplore(
         tester,
         backend,
         locale: const Locale('fr'),
@@ -931,11 +964,10 @@ void main() {
             requestCardFixture(31, title: 'طرود', sender: 'ليلى'),
           ]),
         );
-      await _pumpGuestHome(tester, backend, locale: const Locale('ar'));
+      await _pumpGuestExplore(tester, backend, locale: const Locale('ar'));
 
       expect(find.text('رحلات تنطلق قريبًا'), findsOneWidget);
       expect(find.text('طرود تبحث عن مسافر'), findsOneWidget);
-      expect(find.text('كيف تعمل Wassla؟'), findsOneWidget);
       expect(tester.takeException(), isNull);
       // The chips start on the reading side: "All routes" is at the right edge.
       final all = tester.getTopRight(find.text('كل المسارات').first).dx;

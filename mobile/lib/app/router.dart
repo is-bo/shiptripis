@@ -63,6 +63,7 @@ import '../features/discovery/public_profile_screen.dart';
 import '../features/disputes/dispute_detail_screen.dart';
 import '../features/disputes/dispute_open_screen.dart';
 import '../features/guest/guest_pay_screen.dart';
+import '../features/home/explore_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/journeys/change_times_screen.dart';
 import '../features/journeys/journey_create_screen.dart';
@@ -120,6 +121,7 @@ abstract final class Routes {
 
   static const notifications = 'notifications';
 
+  static const explore = 'explore';
   static const browseTrips = 'browse-trips';
   static const browseRequests = 'browse-requests';
   static const browsePeople = 'browse-people';
@@ -192,6 +194,7 @@ const _publicLocations = <String>[
   '/profile/notifications',
   '/how-it-works',
   '/location/pick',
+  '/discover',
   '/discover/',
   '/reviews/',
   '/auth/',
@@ -473,6 +476,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
 
       // ---- Discovery ----
+      GoRoute(
+        path: '/discover',
+        name: Routes.explore,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const ExploreScreen(),
+      ),
       GoRoute(
         path: '/discover/trips',
         name: Routes.browseTrips,
@@ -911,6 +920,8 @@ extension AppNavigation on BuildContext {
   void goTrips() => goNamed(Routes.trips);
 
   void openHowItWorks() => pushNamed(Routes.howItWorks);
+
+  void openExplore() => pushNamed(Routes.explore);
 
   /// Opens the request form, optionally with the route already chosen (a trip
   /// the sender found in Browse). A guest makes an account first, and the

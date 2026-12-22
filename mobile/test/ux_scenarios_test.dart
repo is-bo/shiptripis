@@ -1241,14 +1241,14 @@ Future<void> _runDisputeScenario(
   final bar = find.byType(AppNavigationBar);
   expect(find.descendant(of: bar, matching: find.text('1')), findsNWidgets(2));
 
-  final winterCard = find.ancestor(
-    of: find.text('Winter clothes'),
-    matching: find.byType(AppCard),
+  // One card holds both; the first row is the parcel sent.
+  expect(
+    tester.getTopLeft(find.text('Winter clothes')).dy,
+    lessThan(tester.getTopLeft(find.text('Documents')).dy),
   );
-  final winterIssue = find.descendant(
-    of: winterCard,
-    matching: find.widgetWithText(AppButton, l.nextActionViewIssue),
-  );
+  final winterIssue = find
+      .widgetWithText(AppButton, l.nextActionViewIssue)
+      .first;
   await _reveal(tester, winterIssue, delta: 150);
   await tester.tap(winterIssue);
   await _settle(tester, 20);
@@ -1512,8 +1512,8 @@ void main() {
             Directionality.of(tester.element(find.byType(HomeScreen))),
             language == 'ar' ? TextDirection.rtl : TextDirection.ltr,
           );
-          expect(find.text(l.perspectiveSending), findsOneWidget);
-          expect(find.text(l.perspectiveCarrying), findsOneWidget);
+          expect(find.text(l.situationRecipientNeeded), findsOneWidget);
+          expect(find.text(l.situationCollectFrom('Sarah')), findsOneWidget);
           expect(find.text('Winter clothes'), findsOneWidget);
           expect(find.text('Documents'), findsOneWidget);
           expect(find.text(l.nextActionAddRecipient), findsOneWidget);

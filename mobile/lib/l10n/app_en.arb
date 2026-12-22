@@ -4524,5 +4524,204 @@
   "parcelRailOnTheWay": "On the way",
   "parcelRailDelivered": "Delivered",
   "parcelNoTravelerYet": "No traveler yet",
-  "parcelActionFollow": "Follow"
+  "parcelActionFollow": "Follow",
+  "homeQuestion": "Where is your parcel going?",
+  "homeHowPostTitle": "Post and pay",
+  "homeHowPostBody": "Your money is held, not sent to the traveler.",
+  "homeHowCarryTitle": "A verified traveler carries it",
+  "homeHowCarryBody": "You see each step of the trip.",
+  "homeHowCodeTitle": "A code confirms delivery",
+  "homeHowCodeBody": "The traveler is paid 48 hours later.",
+  "homeExploreAction": "Look at trips and parcels",
+  "homeExploreFits": "Some fit what you posted",
+  "homeParcelOnItsWay": "Your parcel is on its way",
+  "homeParcelNamedOnItsWay": "{name}, on its way",
+  "@homeParcelNamedOnItsWay": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeTripLeaves": "{name} leaves at {time}",
+  "@homeTripLeaves": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "homeTripLeavesOn": "{name} leaves on {day} at {time}",
+  "@homeTripLeavesOn": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "homeTripArrives": "{mode, select, flight{{name} lands about {time}} other{{name} arrives about {time}}}",
+  "@homeTripArrives": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "homeTripArrivesOn": "{mode, select, flight{{name} lands on {day}, about {time}} other{{name} arrives on {day}, about {time}}}",
+  "@homeTripArrivesOn": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "homeTripDue": "Arrival was planned for {time}",
+  "@homeTripDue": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "homeTripThere": "{name} is in {city}",
+  "@homeTripThere": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "homeYouTravel": "{mode, select, flight{You’re flying to {city}} other{You’re on your way to {city}}}",
+  "@homeYouTravel": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "homeYourTrip": "Your trip to {city}",
+  "@homeYourTrip": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "homeYouAreIn": "You’re in {city}",
+  "@homeYouAreIn": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "homeYouLeave": "Leaving at {time}",
+  "@homeYouLeave": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "homeYouLeaveOn": "Leaving on {day} at {time}",
+  "@homeYouLeaveOn": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "homeYouArrive": "{mode, select, flight{Landing about {time}} other{Arriving about {time}}}",
+  "@homeYouArrive": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "homeYouArriveOn": "{mode, select, flight{Landing on {day}, about {time}} other{Arriving on {day}, about {time}}}",
+  "@homeYouArriveOn": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWhatsNext": "What’s next",
+  "homePressWhenLanded": "Press when you land",
+  "homePressWhenArrived": "Press when you arrive",
+  "homePressWhenBoarded": "Press when you’re on board",
+  "homePressWhenLeft": "Press when you leave",
+  "homePressWhenAtPort": "Press when you’re at the port",
+  "homeWeTellSenders": "{count, plural, =1{We tell your sender} other{We tell your {count} senders}}",
+  "@homeWeTellSenders": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeParcelsToGive": "{count, plural, =1{1 parcel to give} other{{count} parcels to give}}",
+  "@homeParcelsToGive": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeParcelsToGiveIn": "In {city}",
+  "@homeParcelsToGiveIn": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "homeIveLanded": "I’ve landed",
+  "homeIveArrived": "I’ve arrived",
+  "homeImOnBoard": "I’m on board",
+  "homeIveLeft": "I’ve left",
+  "homeImAtPort": "I’m at the port"
 }
