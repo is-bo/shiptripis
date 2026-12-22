@@ -1254,7 +1254,7 @@ Future<void> _runDisputeScenario(
   await _settle(tester, 20);
   expect(find.byType(DealScreen), findsOneWidget);
   expect(find.text(l.situationProblemReported), findsOneWidget);
-  final dealIssue = find.widgetWithText(AppButton, l.nextActionViewIssue);
+  final dealIssue = find.text(l.disputeViewAction);
   await _reveal(tester, dealIssue, delta: 120);
   expect(dealIssue, findsOneWidget);
   await tester.tap(dealIssue);
@@ -2166,7 +2166,10 @@ void main() {
             await tester.pumpAndSettle();
             expect(find.byType(PickupScreen), findsOneWidget);
             expect(find.text(title), findsWidgets);
+            await tester.tap(find.widgetWithText(AppButton, l.collectYes));
+            await tester.pumpAndSettle();
             await tester.enterText(find.byType(TextField), code);
+            await tester.pumpAndSettle();
             await tester.tap(
               find.widgetWithText(AppButton, l.pickupConfirmAction),
             );
@@ -2272,15 +2275,10 @@ void main() {
         );
         final situation = find.text(l.situationRecipientNeeded);
         expect(situation, findsOneWidget);
-        final statusCard = find.ancestor(
-          of: situation,
-          matching: find.byType(AppCard),
+        final addRecipient = find.widgetWithText(
+          AppButton,
+          l.nextActionAddRecipient,
         );
-        final addRecipient = find.descendant(
-          of: statusCard,
-          matching: find.widgetWithText(AppButton, l.nextActionAddRecipient),
-        );
-        await _reveal(tester, addRecipient, delta: 120);
         expect(addRecipient, findsOneWidget);
         await tester.tap(addRecipient);
         await tester.pumpAndSettle();
@@ -2406,7 +2404,10 @@ void main() {
           device: _phone,
         );
 
+        await tester.tap(find.widgetWithText(AppButton, l.collectYes));
+        await tester.pumpAndSettle();
         await tester.enterText(find.byType(TextField), 'ZZZZZZZZ');
+        await tester.pumpAndSettle();
         await tester.tap(find.widgetWithText(AppButton, l.pickupConfirmAction));
         await tester.pumpAndSettle();
         expect(find.text(l.codeIncorrect), findsOneWidget);
@@ -2414,6 +2415,7 @@ void main() {
         expect(l.codeIncorrect, contains('try again'));
 
         await tester.enterText(find.byType(TextField), 'YYYYYYYY');
+        await tester.pumpAndSettle();
         await tester.tap(find.widgetWithText(AppButton, l.pickupConfirmAction));
         await tester.pumpAndSettle();
         expect(find.text(l.codeLockedTitle), findsWidgets);
@@ -2657,14 +2659,22 @@ void main() {
             expect(find.byType(DeliveryScreen), findsOneWidget);
             expect(find.text(title), findsWidgets);
             await tester.enterText(find.byType(TextField), code);
+            await tester.pumpAndSettle();
             await tester.tap(
               find.widgetWithText(AppButton, l.deliveryConfirmAction),
             );
             await tester.pumpAndSettle();
-            expect(find.text(l.deliveryConfirmedTitle), findsWidgets);
-            await tester.tap(
-              find.widgetWithText(AppButton, l.handoverBackToTripAction),
+            expect(
+              find.textContaining(l.arrivedWellDoneNoName),
+              findsOneWidget,
             );
+            final back = find.widgetWithText(
+              AppButton,
+              l.handoverBackToTripAction,
+            );
+            await tester.ensureVisible(back);
+            await tester.pumpAndSettle();
+            await tester.tap(back);
             await tester.pumpAndSettle();
             expect(find.byType(DeliveryScreen), findsNothing);
             expect(find.byType(JourneyDetailScreen), findsOneWidget);
@@ -3135,31 +3145,24 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(ScheduleChangeAnswerScreen), findsOneWidget);
-        expect(find.text(l.scheduleAskedHeadline), findsOneWidget);
-        expect(find.text(l.scheduleAskedBody), findsOneWidget);
-        expect(find.text(l.scheduleCompareTitle), findsOneWidget);
-        expect(find.text(l.schedulePickup), findsWidgets);
-        expect(find.text(l.scheduleArrival), findsWidgets);
+        expect(find.text(l.scheduleNeedsNewTime('Karim')), findsOneWidget);
         expect(find.text(l.scheduleReasonShift), findsOneWidget);
-        expect(find.text('The airline moved my flight.'), findsOneWidget);
-        String when(String iso, String zone) =>
-            LocaleFormats.dateTime(_en, DateTime.parse(iso), zone: zone);
         expect(
-          find.text(when('2026-12-02T10:00:00Z', 'Europe/Paris')),
-          findsWidgets,
+          find.textContaining('The airline moved my flight.'),
+          findsOneWidget,
         );
-        expect(
-          find.text(when('2026-12-02T14:00:00Z', 'Europe/Paris')),
-          findsWidgets,
-        );
-        expect(
-          find.text(when('2026-12-02T13:00:00Z', 'Africa/Algiers')),
-          findsWidgets,
-        );
-        expect(
-          find.text(when('2026-12-02T17:00:00Z', 'Africa/Algiers')),
-          findsWidgets,
-        );
+        // Old and new, each on the clock of its own city.
+        for (final (iso, zone) in const [
+          ('2026-12-02T10:00:00Z', 'Europe/Paris'),
+          ('2026-12-02T14:00:00Z', 'Europe/Paris'),
+          ('2026-12-02T13:00:00Z', 'Africa/Algiers'),
+          ('2026-12-02T17:00:00Z', 'Africa/Algiers'),
+        ]) {
+          expect(
+            find.text(LocaleFormats.time(_en, DateTime.parse(iso), zone: zone)),
+            findsOneWidget,
+          );
+        }
         expect(
           find.widgetWithText(AppButton, l.scheduleAcceptAction),
           findsOneWidget,
@@ -3273,8 +3276,9 @@ void main() {
         await tester.tap(nextAction);
         await _settle(tester, 20);
         expect(find.byType(PickupScreen), findsOneWidget);
-        expect(find.text(l.pickupTravelerTitle), findsWidgets);
         expect(find.text('Winter clothes'), findsWidgets);
+        await tester.tap(find.widgetWithText(AppButton, l.collectYes));
+        await _settle(tester, 20);
         expect(find.byType(CodeEntryField), findsOneWidget);
         expect(tester.takeException(), isNull);
         await _shutdownApp(tester);

@@ -727,7 +727,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: 'rate',
             name: Routes.dealRate,
             parentNavigatorKey: rootNavigatorKey,
-            builder: (context, state) => RateScreen(dealId: _id(state, 'id')),
+            builder: (context, state) => RateScreen(
+              dealId: _id(state, 'id'),
+              score: int.tryParse(state.uri.queryParameters['score'] ?? ''),
+            ),
           ),
           GoRoute(
             path: 'dispute',
@@ -1160,8 +1163,12 @@ extension AppNavigation on BuildContext {
     pathParameters: {'id': '$journeyId'},
   );
 
-  void openRate(int dealId) =>
-      pushNamed(Routes.dealRate, pathParameters: {'id': '$dealId'});
+  /// [score] is the star already tapped, when there is one.
+  void openRate(int dealId, {int? score}) => pushNamed(
+    Routes.dealRate,
+    pathParameters: {'id': '$dealId'},
+    queryParameters: {if (score != null) 'score': '$score'},
+  );
 
   void openDisputeForm(int dealId) =>
       pushNamed(Routes.disputeOpen, pathParameters: {'id': '$dealId'});

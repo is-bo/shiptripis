@@ -324,12 +324,17 @@ class ParcelThumb extends ConsumerWidget {
         parcelPhotoUrlProvider((requestId: requestId!, mediaId: mediaId!)),
       );
     }
-    final url = requestId == null || mediaId == null
+    final loaded = ref.watch(parcelPhotoCacheProvider);
+    // A delivery names its request but not the photo, so any photo of that
+    // request this phone has already loaded is the one.
+    final url = requestId == null
         ? null
-        : ref.watch(parcelPhotoCacheProvider)[(
-            requestId: requestId!,
-            mediaId: mediaId!,
-          )];
+        : mediaId == null
+        ? loaded.entries
+              .where((entry) => entry.key.requestId == requestId)
+              .firstOrNull
+              ?.value
+        : loaded[(requestId: requestId!, mediaId: mediaId!)];
     final fallback = Container(
       width: size,
       height: size,

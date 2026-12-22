@@ -16,7 +16,7 @@ import 'package:shiptrip/design/components/route.dart';
 import 'package:shiptrip/design/components/status.dart';
 import 'package:shiptrip/domain/deal.dart';
 import 'package:shiptrip/domain/progress.dart';
-import 'package:shiptrip/features/deals/deal_screen.dart';
+import 'package:shiptrip/features/deals/deal_details_screen.dart';
 import 'package:shiptrip/features/home/home_screen.dart';
 import 'package:shiptrip/features/journeys/journey_detail_screen.dart';
 import 'package:shiptrip/features/journeys/progress_actions.dart';
@@ -240,7 +240,7 @@ Future<void> _pumpDeal(
     ..on('GET', '/api/deals/7', FakeResponse(200, deal));
   await pumpApp(
     tester,
-    const DealScreen(dealId: 7),
+    const DealDetailsScreen(dealId: 7),
     container: containerFor(backend),
     locale: locale,
     device: device,
@@ -248,7 +248,8 @@ Future<void> _pumpDeal(
   await tester.pumpAndSettle();
 }
 
-L _dealL(WidgetTester tester) => L.of(tester.element(find.byType(DealScreen)));
+L _dealL(WidgetTester tester) =>
+    L.of(tester.element(find.byType(DealDetailsScreen)));
 
 Color _colourOf(WidgetTester tester, String text) {
   final widget = tester.widget<Text>(find.text(text));
@@ -440,7 +441,7 @@ void main() {
       expect(
         _colourOf(tester, text),
         StatusStyle.of(
-          tester.element(find.byType(DealScreen)),
+          tester.element(find.byType(DealDetailsScreen)),
           StatusTone.good,
         ).foreground,
       );
@@ -483,7 +484,7 @@ void main() {
       expect(
         _colourOf(tester, estimate),
         StatusStyle.of(
-          tester.element(find.byType(DealScreen)),
+          tester.element(find.byType(DealDetailsScreen)),
           StatusTone.action,
         ).foreground,
       );
@@ -513,7 +514,7 @@ void main() {
       expect(
         _colourOf(tester, due),
         StatusStyle.of(
-          tester.element(find.byType(DealScreen)),
+          tester.element(find.byType(DealDetailsScreen)),
           StatusTone.action,
         ).foreground,
       );
@@ -543,7 +544,7 @@ void main() {
       expect(
         _colourOf(tester, scheduled),
         StatusStyle.of(
-          tester.element(find.byType(DealScreen)),
+          tester.element(find.byType(DealDetailsScreen)),
           StatusTone.neutral,
         ).foreground,
       );
@@ -575,7 +576,7 @@ void main() {
       expect(
         _colourOf(tester, text),
         StatusStyle.of(
-          tester.element(find.byType(DealScreen)),
+          tester.element(find.byType(DealDetailsScreen)),
           StatusTone.neutral,
         ).foreground,
       );
@@ -1580,7 +1581,7 @@ void main() {
             locale: locale,
             device: _compact,
           );
-          final l = L.of(tester.element(find.byType(DealScreen)));
+          final l = L.of(tester.element(find.byType(DealDetailsScreen)));
           await tester.scrollUntilVisible(find.text(l.trackingTitle), 300);
           await tester.pumpAndSettle();
           expect(find.text(l.trackingTitle), findsOneWidget);

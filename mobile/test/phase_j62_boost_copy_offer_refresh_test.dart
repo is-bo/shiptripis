@@ -27,7 +27,7 @@ import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/design/components/money.dart';
 import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/domain/notification.dart';
-import 'package:shiptrip/features/deals/deal_screen.dart';
+import 'package:shiptrip/features/deals/deal_details_screen.dart';
 import 'package:shiptrip/features/deals/payment_screen.dart';
 import 'package:shiptrip/features/offers/negotiation_screen.dart';
 import 'package:shiptrip/features/requests/boost_screen.dart';
@@ -426,11 +426,11 @@ void main() {
         ..on('GET', '/api/deals/7', FakeResponse(200, _senderDeal()));
       await pumpApp(
         tester,
-        const DealScreen(dealId: 7),
+        const DealDetailsScreen(dealId: 7),
         container: containerFor(backend),
       );
       await tester.pumpAndSettle();
-      final l = L.of(tester.element(find.byType(DealScreen)));
+      final l = L.of(tester.element(find.byType(DealDetailsScreen)));
       final moneyHeader = find.text(l.dealMoneySection);
       await tester.scrollUntilVisible(
         moneyHeader,

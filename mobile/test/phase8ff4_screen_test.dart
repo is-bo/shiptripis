@@ -262,7 +262,10 @@ void main() {
       );
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(PickupScreen)));
+      await tester.tap(find.text(l.collectYes));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'ABCD1234');
+      await tester.pumpAndSettle();
       await tester.tap(find.text(l.pickupConfirmAction).last);
       await tester.pumpAndSettle();
 
@@ -296,7 +299,8 @@ void main() {
     await pumpApp(tester, const DealScreen(dealId: 7), container: container);
     await tester.pumpAndSettle();
     final l = L.of(tester.element(find.byType(DealScreen)));
-    expect(find.text(l.dealStatusFunded), findsOneWidget);
+    final title = l.wayHasParcel(l.dealTheTraveler);
+    expect(find.textContaining(title.substring(1)), findsNothing);
 
     pickedUp = true;
     await _emit(
@@ -307,7 +311,7 @@ void main() {
       data: {'deal_id': 7},
     );
 
-    expect(find.text(l.dealStatusPickedUp), findsOneWidget);
+    expect(find.textContaining(title.substring(1)), findsWidgets);
     expect(backend.to('GET', '/api/deals/7').length, greaterThanOrEqualTo(2));
   });
 
@@ -537,9 +541,16 @@ void main() {
         );
         await tester.pumpAndSettle();
         final l = L.of(tester.element(find.byType(DisputeDetailScreen)));
-        await tester.scrollUntilVisible(find.text(l.disputeAddPhoto), 180);
+        expect(
+          find.widgetWithText(AppButton, l.disputeAddPhoto),
+          findsOneWidget,
+        );
+        await tester.scrollUntilVisible(
+          find.text(l.disputeEvidenceKindVideo),
+          180,
+          scrollable: find.byType(Scrollable).first,
+        );
         await tester.pumpAndSettle();
-        expect(find.text(l.disputeAddPhoto), findsOneWidget);
         expect(find.text(l.disputeAddNote), findsOneWidget);
         expect(find.text(l.disputeEvidenceKindVideo), findsOneWidget);
         expect(find.text(l.disputeEvidenceView), findsOneWidget);
@@ -628,7 +639,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     final l = L.of(tester.element(find.byType(DeliveryScreen)));
-    expect(find.text(l.deliveryCodeReadyTitle), findsNothing);
+    expect(find.text(l.deliveryCodeReveal), findsNothing);
     available = true;
     await _emit(
       tester,
@@ -637,7 +648,7 @@ void main() {
       eventId: 'code-ready-7',
       data: {'deal_id': 7, 'match_id': 77},
     );
-    expect(find.text(l.deliveryCodeReadyTitle), findsOneWidget);
+    expect(find.text(l.deliverySafetyWaitingSenderBody), findsNothing);
     expect(find.text(l.deliveryCodeReveal), findsOneWidget);
   });
 }

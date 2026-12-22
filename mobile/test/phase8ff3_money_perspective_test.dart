@@ -9,7 +9,7 @@ import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/domain/deal.dart';
 import 'package:shiptrip/domain/money_perspective.dart';
 import 'package:shiptrip/domain/offer.dart';
-import 'package:shiptrip/features/deals/deal_screen.dart';
+import 'package:shiptrip/features/deals/deal_details_screen.dart';
 import 'package:shiptrip/features/deals/payment_screen.dart';
 import 'package:shiptrip/features/offers/negotiation_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
@@ -356,11 +356,11 @@ void main() {
       );
     await pumpApp(
       tester,
-      const DealScreen(dealId: 7),
+      const DealDetailsScreen(dealId: 7),
       container: containerFor(backend),
     );
     await tester.pumpAndSettle();
-    final l = L.of(tester.element(find.byType(DealScreen)));
+    final l = L.of(tester.element(find.byType(DealDetailsScreen)));
     final moneyHeader = find.text(l.dealMoneySection);
     await tester.scrollUntilVisible(
       moneyHeader,

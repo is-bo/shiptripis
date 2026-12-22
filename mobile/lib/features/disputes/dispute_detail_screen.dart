@@ -25,8 +25,7 @@ import 'package:image_picker/image_picker.dart' show ImageSource, XFile;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../common/contact_support.dart';
-import '../common/next_step.dart' show Perspective, dealParcelName;
-import '../common/parcel_context.dart';
+import '../deals/deal_parts.dart' show ParcelRow;
 import '../../app/app_state.dart';
 import '../../app/router.dart';
 import '../../core/api/api_exception.dart';
@@ -46,7 +45,6 @@ import '../../design/components/sheets.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
-import '../../domain/delivery_request.dart' show ItemCategory;
 import '../../domain/dispute.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/status_copy.dart';
@@ -226,8 +224,36 @@ class _DisputeDetailScreenState extends ConsumerState<DisputeDetailScreen> {
     );
     final dispute = ref.watch(_disputeProvider(widget.disputeId));
 
+    final loaded = dispute.value;
+    final collecting = loaded?.canAddEvidence ?? false;
+    final canAddPhoto =
+        collecting && loaded!.evidence.length < _maxEvidenceItems;
+
     return AppScaffold(
-      topBar: AppTopBar(title: l.disputeDetailTitle, showBack: true),
+      topBar: AppTopBar(
+        title: collecting ? l.disputeShowTitle : l.disputeDetailTitle,
+        subtitle: collecting ? l.disputeShowBody : null,
+        showBack: true,
+      ),
+      footer: canAddPhoto
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppButton(
+                  label: l.disputeAddPhoto,
+                  icon: Icons.photo_camera_outlined,
+                  isLoading: _busy,
+                  onPressed: _addPhoto,
+                ),
+                const SizedBox(height: AppSpace.xs),
+                AppButton(
+                  label: l.disputeDone,
+                  variant: AppButtonVariant.tertiary,
+                  onPressed: () => Navigator.of(context).maybePop(),
+                ),
+              ],
+            )
+          : null,
       body: RefreshIndicator(
         onRefresh: () async => _refresh(),
         child: AsyncView<Dispute>(
@@ -237,42 +263,47 @@ class _DisputeDetailScreenState extends ConsumerState<DisputeDetailScreen> {
             padding: AppScrollPadding.page(context),
             children: const [SkeletonDetail()],
           ),
-          data: (data) => SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: AppScrollPadding.page(context),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _CaseContext(
-                  dispute: data,
-                  viewerIsSender: _viewerIsSender(data, accountId),
-                ),
-                _Header(
-                  dispute: data,
-                  viewerIsSender: _viewerIsSender(data, accountId),
-                ),
-                const SizedBox(height: AppSpace.lg),
-                _NextSteps(dispute: data),
-                const SizedBox(height: AppSpace.lg),
-                _Evidence(
-                  dispute: data,
-                  busy: _busy,
-                  progress: _progress,
-                  onAddNote: _addNote,
-                  onAddPhoto: _addPhoto,
-                  onView: _view,
-                ),
-                const SizedBox(height: AppSpace.lg),
-                _Timeline(dispute: data),
-                if (data.hasResolution) ...[
+          data: (data) {
+            final isSender = _viewerIsSender(data, accountId);
+            final evidence = _Evidence(
+              dispute: data,
+              busy: _busy,
+              progress: _progress,
+              onAddNote: _addNote,
+              onAddPhoto: _addPhoto,
+              onView: _view,
+            );
+            return SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: canAddPhoto
+                  ? AppScrollPadding.pageWithFooter(context, top: AppSpace.xs)
+                  : AppScrollPadding.page(context, top: AppSpace.xs),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // While they can still show something, that comes first;
+                  // afterwards the outcome does.
+                  if (collecting) ...[
+                    evidence,
+                    const SizedBox(height: AppSpace.lg),
+                  ],
+                  _Outcome(dispute: data, isSender: isSender ?? true),
+                  _NextSteps(dispute: data),
+                  if (data.hasResolution) _Settlement(dispute: data),
+                  const SizedBox(height: AppSpace.xxl),
+                  _Header(dispute: data, viewerIsSender: isSender),
+                  if (!collecting) ...[
+                    SectionHeader(title: l.disputeEvidenceTitle),
+                    evidence,
+                  ],
+                  _Timeline(dispute: data),
                   const SizedBox(height: AppSpace.lg),
-                  _Settlement(dispute: data),
+                  _CaseDelivery(dealId: data.dealId),
+                  ContactSupportButton(trackingNumber: data.trackingNumber),
                 ],
-                const SizedBox(height: AppSpace.lg),
-                ContactSupportButton(trackingNumber: data.trackingNumber),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -290,46 +321,26 @@ bool? _viewerIsSender(Dispute dispute, int? accountId) {
   };
 }
 
-/// The parcel and delivery this case belongs to, when the deal read has
-/// arrived. The dispute payload carries the tracking number; the deal adds the
-/// parcel identity and route the case page opens with.
-class _CaseContext extends ConsumerWidget {
-  const _CaseContext({required this.dispute, required this.viewerIsSender});
+/// The delivery this case belongs to, once its read has arrived.
+class _CaseDelivery extends ConsumerWidget {
+  const _CaseDelivery({required this.dealId});
 
-  final Dispute dispute;
-  final bool? viewerIsSender;
+  final int dealId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final deal = ref.watch(dealDetailProvider(dispute.dealId)).value;
+    final deal = ref.watch(dealDetailProvider(dealId)).value;
     if (deal == null) return const SizedBox.shrink();
-    final l = L.of(context);
-    final sending = viewerIsSender ?? true;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ParcelContextHeader(
-          perspective: sending ? Perspective.sending : Perspective.carrying,
-          title: dealParcelName(l, deal),
-          category: deal.parcel?.category ?? ItemCategory.unknown,
-          fromLabel: deal.pickupCity,
-          toLabel: deal.deliveryCity,
-          weightKg: deal.parcel?.weightKg,
-          counterpartyName: deal.counterparty?.name,
-          compact: true,
-        ),
+        AppRowCard(children: [ParcelRow(deal: deal)]),
         const SizedBox(height: AppSpace.sm),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: AppButton(
-            label: l.disputeViewDelivery,
-            icon: Icons.inventory_2_outlined,
-            variant: AppButtonVariant.secondary,
-            expand: false,
-            onPressed: () => context.openDeal(deal.id),
-          ),
+        AppButton(
+          label: L.of(context).disputeViewDelivery,
+          variant: AppButtonVariant.secondary,
+          onPressed: () => context.openDeal(deal.id),
         ),
-        const SizedBox(height: AppSpace.lg),
       ],
     );
   }
@@ -390,7 +401,6 @@ class _Header extends StatelessWidget {
     final isSender = viewerIsSender ?? true;
 
     return AppCard(
-      accent: copy.tone,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -470,54 +480,61 @@ class _Header extends StatelessWidget {
                 LocaleFormats.dateTime(locale, dispute.protectionEndsAt!),
               ),
             ),
-
-          // `payout_frozen` records that this dispute froze the payout once;
-          // only an active dispute is still holding it. Once resolved, state
-          // the outcome instead of a stale hold.
-          if (dispute.isActive) ...[
-            if (dispute.payoutFrozen) ...[
-              const SizedBox(height: AppSpace.md),
-              InfoNotice(
-                title: isSender
-                    ? l.disputePayoutFrozenTitle
-                    : l.disputePayoutFrozenTravelerTitle,
-                message: l.disputeFreezesPayoutBody,
-                tone: StatusTone.waiting,
-                icon: Icons.ac_unit_rounded,
-              ),
-            ] else if (dispute.payoutAlreadySettled) ...[
-              const SizedBox(height: AppSpace.md),
-              InfoNotice(message: l.disputePayoutSettledBody),
-            ],
-          ] else if (dispute.hasResolution) ...[
-            const SizedBox(height: AppSpace.md),
-            InfoNotice(
-              title: l.disputeDecidedTitle,
-              message: switch (dispute.resolution) {
-                DisputeResolution.fullSenderRefund =>
-                  isSender
-                      ? l.disputeOutcomeRefundedSender
-                      : l.disputeOutcomeRefundedTraveler,
-                DisputeResolution.fullTravelerPayout =>
-                  isSender
-                      ? l.disputeOutcomeTravelerPaidSender
-                      : l.disputeOutcomeTravelerPaidTraveler,
-                DisputeResolution.partialSplit =>
-                  isSender
-                      ? l.disputeOutcomeSplitSender
-                      : l.disputeOutcomeSplitTraveler,
-                DisputeResolution.unknown => l.disputeResolutionTitle,
-              },
-              tone: StatusTone.good,
-              icon: Icons.check_circle_rounded,
-            ),
-          ] else if (dispute.payoutAlreadySettled) ...[
-            const SizedBox(height: AppSpace.md),
-            InfoNotice(message: l.disputePayoutSettledBody),
-          ],
         ],
       ),
     );
+  }
+}
+
+/// Where the money stands, in one notice.
+///
+/// `payout_frozen` records that this dispute froze the payout once; only an
+/// active dispute is still holding it. Once resolved, it states the outcome
+/// instead of a stale hold.
+class _Outcome extends StatelessWidget {
+  const _Outcome({required this.dispute, required this.isSender});
+
+  final Dispute dispute;
+  final bool isSender;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    if (dispute.isActive && dispute.payoutFrozen) {
+      return InfoNotice(
+        title: isSender
+            ? l.disputePayoutFrozenTitle
+            : l.disputePayoutFrozenTravelerTitle,
+        message: l.disputeFreezesPayoutBody,
+        tone: StatusTone.progress,
+        icon: Icons.pause_circle_outline_rounded,
+      );
+    }
+    if (!dispute.isActive && dispute.hasResolution) {
+      return InfoNotice(
+        title: l.disputeDecidedTitle,
+        message: switch (dispute.resolution) {
+          DisputeResolution.fullSenderRefund =>
+            isSender
+                ? l.disputeOutcomeRefundedSender
+                : l.disputeOutcomeRefundedTraveler,
+          DisputeResolution.fullTravelerPayout =>
+            isSender
+                ? l.disputeOutcomeTravelerPaidSender
+                : l.disputeOutcomeTravelerPaidTraveler,
+          DisputeResolution.partialSplit =>
+            isSender
+                ? l.disputeOutcomeSplitSender
+                : l.disputeOutcomeSplitTraveler,
+          DisputeResolution.unknown => l.disputeResolutionTitle,
+        },
+        tone: StatusTone.good,
+        icon: Icons.check_circle_outline_rounded,
+      );
+    }
+    return dispute.payoutAlreadySettled
+        ? InfoNotice(message: l.disputePayoutSettledBody)
+        : const SizedBox.shrink();
   }
 }
 
@@ -623,37 +640,40 @@ class _Evidence extends StatelessWidget {
     final canAdd =
         dispute.canAddEvidence && dispute.evidence.length < _maxEvidenceItems;
 
+    final photos = [
+      for (final item in dispute.evidence)
+        if (item.kind == EvidenceKind.photo) item,
+    ];
+    final others = [
+      for (final item in dispute.evidence)
+        if (item.kind != EvidenceKind.photo) item,
+    ];
+    final quiet = Theme.of(
+      context,
+    ).textTheme.bodySmall?.copyWith(color: c.textSecondary);
+
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeader(
-          title: l.disputeEvidenceTitle,
-          subtitle: l.disputeEvidenceExplainer,
-        ),
-
-        if (dispute.evidence.isEmpty)
-          Text(
-            l.disputeEvidenceNone,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: c.textTertiary),
+        if (photos.isNotEmpty || canAdd)
+          GridView.count(
+            crossAxisCount: 2,
+            mainAxisSpacing: AppSpace.md,
+            crossAxisSpacing: AppSpace.md,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            padding: EdgeInsets.zero,
+            childAspectRatio: 1.25,
+            children: [
+              for (final item in photos)
+                _PhotoTile(evidence: item, onView: () => onView(item)),
+              if (canAdd) _AddTile(onTap: busy ? null : onAddPhoto),
+            ],
           )
-        else
-          for (final item in dispute.evidence) ...[
-            _EvidenceRow(evidence: item, onView: () => onView(item)),
-            const SizedBox(height: AppSpace.sm),
-          ],
-
-        const SizedBox(height: AppSpace.md),
-        Text(
-          l.disputeEvidenceCount(dispute.evidence.length, _maxEvidenceItems),
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: c.textTertiary),
-        ),
-
+        else if (dispute.evidence.isEmpty)
+          Text(l.disputeEvidenceNone, style: quiet),
         if (busy) ...[
-          const SizedBox(height: AppSpace.lg),
+          const SizedBox(height: AppSpace.md),
           Semantics(
             liveRegion: true,
             label: l.disputeUploading((progress * 100).round()),
@@ -662,48 +682,140 @@ class _Evidence extends StatelessWidget {
             ),
           ),
         ],
-
-        if (canAdd) ...[
-          const SizedBox(height: AppSpace.lg),
-          Wrap(
-            spacing: AppSpace.sm,
-            runSpacing: AppSpace.sm,
-            children: [
-              AppButton(
-                label: l.disputeAddNote,
-                variant: AppButtonVariant.secondary,
-                icon: Icons.notes_rounded,
-                expand: false,
-                onPressed: busy ? null : onAddNote,
-              ),
-              AppButton(
-                label: l.disputeAddPhoto,
-                variant: AppButtonVariant.secondary,
-                icon: Icons.photo_outlined,
-                expand: false,
-                onPressed: busy ? null : onAddPhoto,
-              ),
-            ],
-          ),
+        for (final item in others) ...[
           const SizedBox(height: AppSpace.md),
-          Text(
-            l.disputeEvidenceLinkNote,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: c.textTertiary),
+          _EvidenceRow(evidence: item, onView: () => onView(item)),
+        ],
+        if (canAdd) ...[
+          const SizedBox(height: AppSpace.sm),
+          AppButton(
+            label: l.disputeAddNote,
+            variant: AppButtonVariant.tertiary,
+            icon: Icons.edit_outlined,
+            onPressed: busy ? null : onAddNote,
           ),
         ] else if (!dispute.canAddEvidence) ...[
-          const SizedBox(height: AppSpace.lg),
-          InfoNotice(message: l.disputeEvidenceClosedBody),
+          const SizedBox(height: AppSpace.md),
+          HintLine(text: l.disputeEvidenceClosedBody),
         ] else ...[
-          const SizedBox(height: AppSpace.lg),
+          const SizedBox(height: AppSpace.md),
           InfoNotice(
             message: l.disputeEvidenceLimitReached,
             tone: StatusTone.waiting,
             icon: Icons.info_outline_rounded,
           ),
         ],
+        if (dispute.evidence.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.sm),
+          Text(
+            l.disputeEvidenceCount(dispute.evidence.length, _maxEvidenceItems),
+            style: quiet,
+          ),
+        ],
       ],
+    );
+  }
+}
+
+/// A photo already with Wassla. The picture itself opens on a tap: its signed
+/// address lasts minutes, so it is asked for at that moment.
+class _PhotoTile extends StatelessWidget {
+  const _PhotoTile({required this.evidence, required this.onView});
+
+  final DisputeEvidence evidence;
+  final VoidCallback onView;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final c = context.colors;
+    return Semantics(
+      button: evidence.hasFile,
+      label: [
+        l.disputeEvidenceKindPhoto,
+        l.disputeSent,
+        if (evidence.hasFile) l.disputeEvidenceView,
+      ].join(', '),
+      onTap: evidence.hasFile ? onView : null,
+      child: ExcludeSemantics(
+        child: Material(
+          color: c.surfaceSunken,
+          borderRadius: AppRadius.rMd,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: evidence.hasFile ? onView : null,
+            child: Stack(
+              children: [
+                Center(
+                  child: Icon(
+                    Icons.image_outlined,
+                    size: 40,
+                    color: c.textTertiary,
+                  ),
+                ),
+                PositionedDirectional(
+                  start: AppSpace.sm,
+                  top: AppSpace.sm,
+                  child: StatusPill(
+                    label: l.disputeSent,
+                    tone: StatusTone.good,
+                    icon: Icons.check_rounded,
+                    compact: true,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AddTile extends StatelessWidget {
+  const _AddTile({required this.onTap});
+
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: l.disputeAddPhoto,
+      onTap: onTap,
+      child: ExcludeSemantics(
+        child: Material(
+          color: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: AppRadius.rMd,
+            side: BorderSide(color: c.hairlineStrong, width: 1.3),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.add_rounded, size: 30, color: c.info),
+                    Text(
+                      l.actionAdd,
+                      style: Theme.of(
+                        context,
+                      ).textTheme.titleSmall?.copyWith(color: c.info),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -721,8 +833,7 @@ class _EvidenceRow extends StatelessWidget {
     final locale = Localizations.localeOf(context);
 
     final (label, icon) = switch (evidence.kind) {
-      EvidenceKind.photo => (l.disputeEvidenceKindPhoto, Icons.image_outlined),
-      EvidenceKind.video => (
+      EvidenceKind.photo || EvidenceKind.video => (
         l.disputeEvidenceKindVideo,
         Icons.videocam_outlined,
       ),

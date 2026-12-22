@@ -546,17 +546,20 @@ void main() {
         ],
       );
       final l = _l(tester);
-      expect(find.text(l.problemRefuseAction), findsOneWidget);
       expect(find.text(l.problemReportAction), findsNothing);
-      await tester.tap(find.text(l.dealActionPickup));
-      await tester.pumpAndSettle();
-      expect(
-        find.widgetWithText(AppButton, l.pickupConfirmAction),
-        findsOneWidget,
+      await tester.tap(
+        find.widgetWithText(AppButton, l.readyWith(l.dealTheSender)),
       );
-      // Refusal sits in the one "Having a problem?" sheet.
-      await tester.ensureVisible(find.text(l.dealHavingProblem));
       await tester.pumpAndSettle();
+      expect(find.widgetWithText(AppButton, l.collectYes), findsOneWidget);
+      // Saying the parcel is not the same opens the refusal at once.
+      await tester.tap(find.widgetWithText(AppButton, l.collectNo));
+      await tester.pumpAndSettle();
+      expect(find.text(l.problemRefuseBody), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      expect(find.text(l.problemRefuseBody), findsNothing);
+      // It also sits in the one help sheet.
       await tester.tap(find.text(l.dealHavingProblem));
       await tester.pumpAndSettle();
       await tester.tap(
@@ -589,10 +592,7 @@ void main() {
         'kind': 'pickup_refused',
         'note': 'Wrong parcel',
       });
-      expect(
-        find.widgetWithText(AppButton, l.pickupConfirmAction),
-        findsOneWidget,
-      );
+      expect(find.widgetWithText(AppButton, l.collectYes), findsOneWidget);
       expect(find.text(l.problemRefuseAction), findsNothing);
     });
 
@@ -981,7 +981,10 @@ void main() {
       await pumpAnswer(tester, _senderChange());
       final l = _l(tester);
       expect(find.text(l.scheduleReasonShift), findsOneWidget);
-      expect(find.text('The airline moved my flight.'), findsOneWidget);
+      expect(
+        find.textContaining('The airline moved my flight.'),
+        findsOneWidget,
+      );
       expect(find.text(l.scheduleAcceptAction), findsOneWidget);
       expect(find.text(l.scheduleDeclineAction), findsOneWidget);
     });
@@ -997,8 +1000,12 @@ void main() {
 
       // 10:00 UTC is already the evening in Tokyo, where the parcel is picked
       // up, and 17:00 UTC is the next morning where it is delivered.
-      expect(find.text('Dec 2, 19:00'), findsOneWidget);
-      expect(find.text('Dec 3, 02:00'), findsOneWidget);
+      expect(find.text('19:00'), findsOneWidget);
+      expect(find.text('23:00'), findsOneWidget);
+      expect(find.text('Dec 2'), findsOneWidget);
+      expect(find.text('Dec 2, 22:00'), findsOneWidget);
+      expect(find.text('02:00'), findsOneWidget);
+      expect(find.text('Dec 3'), findsOneWidget);
       expect(find.textContaining('Dec 3, 05:00'), findsOneWidget);
     });
 
@@ -1056,7 +1063,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(AlertDialog),
-          matching: find.text(l.scheduleDeclineAction),
+          matching: find.text(l.scheduleDeclineConfirmAction),
         ),
       );
       await tester.pumpAndSettle();

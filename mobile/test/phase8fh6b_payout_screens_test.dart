@@ -24,7 +24,7 @@ import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/domain/account.dart';
 import 'package:shiptrip/domain/notification.dart';
 import 'package:shiptrip/domain/payout.dart';
-import 'package:shiptrip/features/deals/delivery_screen.dart';
+import 'package:shiptrip/features/deals/deal_details_screen.dart';
 import 'package:shiptrip/features/profile/dzd_setup_screen.dart';
 import 'package:shiptrip/features/profile/payout_detail_screen.dart';
 import 'package:shiptrip/features/profile/payout_methods_screen.dart';
@@ -1359,8 +1359,8 @@ void main() {
     });
   });
 
-  group('DeliveryScreen payout integration', () {
-    testWidgets('renders payoutSummary in traveler delivery screen', (
+  group('DealDetailsScreen payout integration', () {
+    testWidgets('renders payoutSummary in traveler delivery details', (
       tester,
     ) async {
       final backend = FakeBackend();
@@ -1407,7 +1407,7 @@ void main() {
       );
       await pumpRouted(
         tester,
-        const DeliveryScreen(dealId: 42),
+        const DealDetailsScreen(dealId: 42),
         container: container,
       );
       // Pump frame without hanging on periodic countdown timer
@@ -1415,6 +1415,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       // Payout section rendered
+      await tester.scrollUntilVisible(
+        find.text('View payout'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Payout'), findsWidgets);
       expect(find.text('Payout ready'), findsOneWidget);
       expect(find.text('€45'), findsWidgets);
