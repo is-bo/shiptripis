@@ -443,14 +443,11 @@ class _ProfileOptInCardState extends ConsumerState<ProfileOptInCard> {
 
     return Padding(
       padding: const EdgeInsets.only(top: AppSpace.lg),
-      child: AppInsetGroup(
+      child: AppCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              l.optInTitle,
-              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-            ),
+            Text(l.optInTitle, style: text.titleSmall),
             const SizedBox(height: AppSpace.xs),
             Text(
               l.optInBody,
@@ -459,13 +456,15 @@ class _ProfileOptInCardState extends ConsumerState<ProfileOptInCard> {
             const SizedBox(height: AppSpace.md),
             Text(
               l.optInPreviewLabel,
-              style: text.labelMedium?.copyWith(color: c.textTertiary),
+              style: text.bodyMedium?.copyWith(color: c.textSecondary),
             ),
             const SizedBox(height: AppSpace.xs),
             ProfileTile(card: profile.card, width: null, onTap: null),
             const SizedBox(height: AppSpace.lg),
             AppButton(
               label: l.optInShow,
+              // Home keeps one primary action, and this offer is not it.
+              variant: AppButtonVariant.secondary,
               isLoading: _busy,
               onPressed: _busy ? null : () => _choose(show: true),
             ),
