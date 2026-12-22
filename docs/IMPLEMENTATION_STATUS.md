@@ -1,5 +1,14 @@
 # Waçla V1 Implementation Status
 
+## Audit and design review fixes (2026-12-22)
+
+Fixes from the audit of `codex/wassla-next` and the review of the new design. Payouts resume after a
+hold or a refund, staff cannot pay out their own deliveries, a payout with never-approved bank details
+moves to the corrected account once Finance approves it, a finished dispute cannot get a second,
+different decision, and one PDF check serves proofs and bank documents. The server sends the data the
+new screens lacked. Two small migrations (`admin_helper` 0004, `boosts` 0004) change choices only.
+No deployment or build. See the [phase record](PHASE_AUDIT_FIXES.md).
+
 ## New look (2026-12-22)
 
 The app's screens follow the design Ismail approved on 2026-12-22: ivory and navy, one plain next

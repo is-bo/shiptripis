@@ -64,8 +64,8 @@ Ismail's explicit approval.
    `1.0.5+6`). Check the iOS Google prefix, Apple capability and matching token audiences before
    enabling [social sign-in](../WASSLA_SETUP_FOR_ISMAIL.md).
    [R3A](../PHASE_R3A_SMALL_APP_FIXES.md) removed the need for map tiles.
-8. Run `vps deploy`. It applies `admin_panel` 0013 and 0014, `finance` 0047 and 0048, `parcels`
-   0019 to 0024 and `trips` 0018.
+8. Run `vps deploy`. It applies `admin_helper` 0004, `admin_panel` 0013 and 0014, `boosts` 0004,
+   `finance` 0047 and 0048, `parcels` 0019 to 0024 and `trips` 0018.
 9. Check `/healthz`, `/readyz`, the worker, 19 countries and 106,743 places. Release the app at the
    same time.
 10. Staff turn on approval for the Medicine category in the staff console. Open **Business

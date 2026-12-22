@@ -175,6 +175,7 @@ pending approvals, migrations and app compatibility.
 | Console 7 | Profiles, administration, settings and search | Astra + Luna | high | merged | `codex/admin-console-people` | [#253](https://github.com/is-bo/shiptripis/pull/253) | `352bcbb5` | [People](PHASE_ADMIN_CONSOLE_7_PEOPLE.md) |
 | Console 8 | Responsive fixes, access review and helper guidance | Astra + Luna | high | merged | `codex/admin-console-quality` | [#254](https://github.com/is-bo/shiptripis/pull/254) | `f1a641e3` | [Quality](PHASE_ADMIN_CONSOLE_8_QUALITY.md) |
 | Review fixes | Eight fixes from the independent branch review | Claude | high, extra-high for permissions and parcel rules | in review | `claude/vibrant-ride-3pj072` | [#257](https://github.com/is-bo/shiptripis/pull/257) | | [Review fixes](PHASE_REVIEW_FIXES.md) |
+| Audit fixes | Fixes from the branch audit and the design review, server data for the new screens | Opus + Helium | high, extra-high for money | in review | `claude/project-thread-05w6df` | [#260](https://github.com/is-bo/shiptripis/pull/260) | | [Audit fixes](PHASE_AUDIT_FIXES.md) |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
@@ -257,6 +258,15 @@ cards; L6B is parked, so nothing is owed. L5A's note that route changes must cal
 
 One block per package, written by that package's agent in its pull request. Keep each block short and
 factual. Use exactly these headings.
+
+### Audit and design review fixes (2026-12-22)
+
+- Contract as built — [Audit fixes](PHASE_AUDIT_FIXES.md).
+- Left for a later package — console gaps that belong to the coming admin redesign.
+- Switches added and their defaults — none. One new limit setting for photo reads, 120 a minute.
+- Deviations from the plan — one pull request stacked on the three open ones, at Ismail's request.
+- Tests — new and rewritten tests are listed in the pull request.
+- Known limits — no real phone, live server or live Stripe account was used.
 
 ### Review fixes (2026-12-21)
 
