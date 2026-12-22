@@ -105,7 +105,7 @@ class LEn extends L {
   String get authSignIn => 'Sign in';
 
   @override
-  String get authSignUp => 'Create account';
+  String get authSignUp => 'Create my account';
 
   @override
   String get authSignOut => 'Sign out';
@@ -123,18 +123,10 @@ class LEn extends L {
   String get authForgotPassword => 'Forgot your password?';
 
   @override
-  String get authNoAccount => 'New to Wassla?';
-
-  @override
-  String get authHaveAccount => 'Already have an account?';
+  String get authHaveAccount => 'I already have one';
 
   @override
   String get authVerifyEmailTitle => 'Confirm your email';
-
-  @override
-  String authVerifyEmailBody(String email) {
-    return 'We sent a link to $email. Confirm it to keep your account secure.';
-  }
 
   @override
   String get authSignOutConfirmTitle => 'Sign out?';
@@ -1286,11 +1278,6 @@ class LEn extends L {
   String get discoveryDetourLarge => 'Noticeable detour';
 
   @override
-  String discoveryRatingCount(String rating, int count) {
-    return '$rating ($count)';
-  }
-
-  @override
   String get offerProposeTitle => 'Request to carry';
 
   @override
@@ -1994,8 +1981,7 @@ class LEn extends L {
       'Chat opens for this delivery once payment is confirmed.';
 
   @override
-  String get chatNeverShareCodes =>
-      'Never send a pickup or delivery code in chat.';
+  String get chatNeverShareCodes => 'Never send a secret code here.';
 
   @override
   String get notificationsTitle => 'Notifications';
@@ -2012,9 +1998,6 @@ class LEn extends L {
 
   @override
   String get profileTitle => 'Profile';
-
-  @override
-  String get profileAccount => 'Account';
 
   @override
   String get profilePhotoTitle => 'Profile photo';
@@ -2122,13 +2105,7 @@ class LEn extends L {
   String get profilePhotoDiscard => 'Discard this photo';
 
   @override
-  String get profileCompletedDeliveries => 'Completed deliveries';
-
-  @override
   String get profileVerification => 'Identity verification';
-
-  @override
-  String get profileRatings => 'Ratings';
 
   @override
   String get profileNotificationSettings => 'Notifications';
@@ -2151,13 +2128,10 @@ class LEn extends L {
 
   @override
   String get profileEmailLanguageHelp =>
-      'What we write to you in — payments, verification, deliveries, disputes and account security. Saved to your account.';
+      'What we write to you in: payments, verification, deliveries, disputes and account security. Saved to your account.';
 
   @override
   String get profileEmailLanguageSaved => 'Email language updated';
-
-  @override
-  String get profileSupport => 'Help and support';
 
   @override
   String get profileTerms => 'Terms of service';
@@ -2170,7 +2144,7 @@ class LEn extends L {
       'We couldn\'t open that page. Check that you have a browser installed.';
 
   @override
-  String get profileAppearance => 'Appearance';
+  String get profileAppearance => 'Light or dark';
 
   @override
   String get profileAppearanceSystem => 'Match device';
@@ -2547,7 +2521,7 @@ class LEn extends L {
   String get authHidePassword => 'Hide password';
 
   @override
-  String get authPhone => 'Phone number';
+  String get authPhone => 'Phone';
 
   @override
   String get authResetCodeSent =>
@@ -3285,9 +3259,6 @@ class LEn extends L {
   String get authSignUpHeadline => 'Nice to meet you';
 
   @override
-  String get authSignUpSubhead => 'Two minutes, then you can send or travel.';
-
-  @override
   String get authForgotHeadline => 'Let’s get you back in';
 
   @override
@@ -3298,10 +3269,6 @@ class LEn extends L {
   @override
   String get authForgotSubhead =>
       'Tell us the address on your account and we\'ll send a six-digit code to it.';
-
-  @override
-  String get authVerifySubhead =>
-      'Enter the six-digit code we emailed you. It\'s the last step.';
 
   @override
   String get requestItemPhoto => 'Photo of the item';
@@ -4335,11 +4302,10 @@ class LEn extends L {
       'Complete the payment on our payment provider\'s secure page. That page will show you the result, and the person who asked you will see it in Wassla.';
 
   @override
-  String get alertsTitle => 'Route alerts';
+  String get alertsTitle => 'Alerts';
 
   @override
-  String get alertsIntro =>
-      'We send at most one notification per alert every few hours.';
+  String get alertsIntro => 'At most one message per trip every few hours.';
 
   @override
   String get alertsEmptyTitle => 'No route alerts yet';
@@ -4797,11 +4763,6 @@ class LEn extends L {
   }
 
   @override
-  String personTrips(String name) {
-    return '$name\'s trips';
-  }
-
-  @override
   String personRequests(String name) {
     return '$name\'s parcels';
   }
@@ -4812,45 +4773,13 @@ class LEn extends L {
   }
 
   @override
-  String get publicProfileTitle => 'Public profile';
-
-  @override
-  String get publicProfileIntro =>
-      'A public profile lets senders and travelers find you and follow your routes. It is off unless you turn it on, and you can turn it off at any time.';
-
-  @override
   String get publicShownTitle => 'What others see';
 
   @override
-  String get publicShownFirstName => 'Your first name';
+  String get publicNeverTitle => 'Always private';
 
   @override
-  String get publicShownTrust =>
-      'Whether your identity is verified, your rating and your completed deliveries';
-
-  @override
-  String get publicShownMemberSince => 'The month and year you joined';
-
-  @override
-  String get publicShownRoutes => 'The usual routes you choose';
-
-  @override
-  String get publicNeverTitle => 'Never shown';
-
-  @override
-  String get publicNeverContact => 'Your last name, email or phone number';
-
-  @override
-  String get publicNeverPlaces => 'An exact address or position';
-
-  @override
-  String get publicShowSwitch => 'Show my public profile';
-
-  @override
-  String get publicSwitchOn => 'Others can find you.';
-
-  @override
-  String get publicSwitchOff => 'Others can\'t find you.';
+  String get publicShowSwitch => 'Show my profile';
 
   @override
   String get publicProfileOn => 'Your public profile is on';
@@ -4860,23 +4789,19 @@ class LEn extends L {
       'Your profile is not currently visible to others.';
 
   @override
-  String get publicRoutesTitle => 'Usual routes';
+  String get publicRoutesTitle => 'Trips you often make';
 
   @override
-  String get publicRoutesHint =>
-      'Up to three routes you often travel or send on.';
+  String get publicRoutesLimit => 'Three trips is the most you can show.';
 
   @override
-  String get publicRoutesLimit => 'You\'ve added the maximum of three routes.';
+  String get publicRouteAdd => 'Add a trip';
 
   @override
-  String get publicRouteAdd => 'Add a usual route';
+  String get publicRouteFrom => 'Trip you often make: from';
 
   @override
-  String get publicRouteFrom => 'Usual route: from';
-
-  @override
-  String get publicRouteTo => 'Usual route: to';
+  String get publicRouteTo => 'Trip you often make: to';
 
   @override
   String publicRouteRemove(String route) {
@@ -4885,9 +4810,6 @@ class LEn extends L {
 
   @override
   String get publicRouteDuplicate => 'That route is already on your profile.';
-
-  @override
-  String get publicPreviewTitle => 'Your public card';
 
   @override
   String get publicPreviewVisible => 'This is what others see right now.';
@@ -6475,9 +6397,6 @@ class LEn extends L {
   String get profileVerifyEmail => 'Verify email';
 
   @override
-  String get profileRating => 'Rating';
-
-  @override
   String get accountGateEmail => 'Continue with email';
 
   @override
@@ -6578,9 +6497,6 @@ class LEn extends L {
   @override
   String get guestProfileBody =>
       'Create an account to send a parcel or to carry one. It takes two minutes.';
-
-  @override
-  String get guestSettings => 'Settings';
 
   @override
   String get socialContinueWithApple => 'Continue with Apple';
@@ -7396,10 +7312,10 @@ class LEn extends L {
   String get parcelFallbackName => 'Parcel';
 
   @override
-  String get perspectiveSending => 'You\'re sending';
+  String get perspectiveSending => 'Sending';
 
   @override
-  String get perspectiveCarrying => 'You\'re carrying';
+  String get perspectiveCarrying => 'Carrying';
 
   @override
   String get profileButtonLabel => 'Profile';
@@ -7872,12 +7788,6 @@ class LEn extends L {
   String get chatGetHelp => 'Get help with this delivery';
 
   @override
-  String get chatContextCollapse => 'Hide delivery details';
-
-  @override
-  String get chatContextExpand => 'Show delivery details';
-
-  @override
   String get chatNoPublicProfile =>
       'This person has not shared a public profile.';
 
@@ -8049,31 +7959,16 @@ class LEn extends L {
   String get notificationTicketUpdated => 'Ticket updated';
 
   @override
-  String get profileTrustIdentity => 'Trust and identity';
-
-  @override
-  String get profileMoney => 'Money';
-
-  @override
-  String get profilePreferences => 'Preferences';
-
-  @override
-  String get profileHelpAccount => 'Help and account';
-
-  @override
-  String get profileViewPublicProfile => 'View my public profile';
-
-  @override
   String get profileNoReviewsYet => 'No reviews yet';
 
   @override
-  String get profileRatingsAndReviews => 'My ratings and reviews';
+  String get profileRatingsAndReviews => 'My reviews';
 
   @override
-  String get profileEarnings => 'Earnings and payouts';
+  String get profileEarnings => 'My earnings';
 
   @override
-  String get profilePublicAndRoutes => 'Public profile and usual routes';
+  String get profilePublicAndRoutes => 'What others see';
 
   @override
   String get identityNotVerified => 'Identity not verified';
@@ -8464,4 +8359,258 @@ class LEn extends L {
 
   @override
   String get parcelActionFollow => 'Follow';
+
+  @override
+  String get homeQuestion => 'Where is your parcel going?';
+
+  @override
+  String get homeHowPostTitle => 'Post and pay';
+
+  @override
+  String get homeHowPostBody => 'Your money is held, not sent to the traveler.';
+
+  @override
+  String get homeHowCarryTitle => 'A verified traveler carries it';
+
+  @override
+  String get homeHowCarryBody => 'You see each step of the trip.';
+
+  @override
+  String get homeHowCodeTitle => 'A code confirms delivery';
+
+  @override
+  String get homeHowCodeBody => 'The traveler is paid 48 hours later.';
+
+  @override
+  String get homeExploreAction => 'Look at trips and parcels';
+
+  @override
+  String get homeExploreFits => 'Some fit what you posted';
+
+  @override
+  String get homeParcelOnItsWay => 'Your parcel is on its way';
+
+  @override
+  String homeParcelNamedOnItsWay(String name) {
+    return '$name, on its way';
+  }
+
+  @override
+  String homeTripLeaves(String name, String time) {
+    return '$name leaves at $time';
+  }
+
+  @override
+  String homeTripLeavesOn(String name, String day, String time) {
+    return '$name leaves on $day at $time';
+  }
+
+  @override
+  String homeTripArrives(String mode, String name, String time) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': '$name lands about $time',
+      'other': '$name arrives about $time',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String homeTripArrivesOn(String mode, String name, String day, String time) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': '$name lands on $day, about $time',
+      'other': '$name arrives on $day, about $time',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String homeTripDue(String time) {
+    return 'Arrival was planned for $time';
+  }
+
+  @override
+  String homeTripThere(String name, String city) {
+    return '$name is in $city';
+  }
+
+  @override
+  String homeYouTravel(String mode, String city) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': 'You’re flying to $city',
+      'other': 'You’re on your way to $city',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String homeYourTrip(String city) {
+    return 'Your trip to $city';
+  }
+
+  @override
+  String homeYouAreIn(String city) {
+    return 'You’re in $city';
+  }
+
+  @override
+  String homeYouLeave(String time) {
+    return 'Leaving at $time';
+  }
+
+  @override
+  String homeYouLeaveOn(String day, String time) {
+    return 'Leaving on $day at $time';
+  }
+
+  @override
+  String homeYouArrive(String mode, String time) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': 'Landing about $time',
+      'other': 'Arriving about $time',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String homeYouArriveOn(String mode, String day, String time) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': 'Landing on $day, about $time',
+      'other': 'Arriving on $day, about $time',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWhatsNext => 'What’s next';
+
+  @override
+  String get homePressWhenLanded => 'Press when you land';
+
+  @override
+  String get homePressWhenArrived => 'Press when you arrive';
+
+  @override
+  String get homePressWhenBoarded => 'Press when you’re on board';
+
+  @override
+  String get homePressWhenLeft => 'Press when you leave';
+
+  @override
+  String get homePressWhenAtPort => 'Press when you’re at the port';
+
+  @override
+  String homeWeTellSenders(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'We tell your $count senders',
+      one: 'We tell your sender',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeParcelsToGive(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count parcels to give',
+      one: '1 parcel to give',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeParcelsToGiveIn(String city) {
+    return 'In $city';
+  }
+
+  @override
+  String get homeIveLanded => 'I’ve landed';
+
+  @override
+  String get homeIveArrived => 'I’ve arrived';
+
+  @override
+  String get homeImOnBoard => 'I’m on board';
+
+  @override
+  String get homeIveLeft => 'I’ve left';
+
+  @override
+  String get homeImAtPort => 'I’m at the port';
+
+  @override
+  String get authSignUpTitle => 'Create an account';
+
+  @override
+  String authVerifySent(String email) {
+    return 'We sent a six-digit code to $email.';
+  }
+
+  @override
+  String get notificationsEarlier => 'Earlier';
+
+  @override
+  String get notificationSeeAndReply => 'See and reply';
+
+  @override
+  String get notificationSeeIt => 'See it';
+
+  @override
+  String notificationYouEarn(String amount) {
+    return 'You earn $amount';
+  }
+
+  @override
+  String notificationToday(String time) {
+    return 'Today, $time';
+  }
+
+  @override
+  String personAsk(Object name) {
+    return 'Ask $name';
+  }
+
+  @override
+  String personSeeAllReviews(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'See all $count reviews',
+      one: 'See the review',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get publicTitleOn => 'People can find you';
+
+  @override
+  String get publicTitleOff => 'People can’t find you';
+
+  @override
+  String get publicShownBody =>
+      'Others see your first name, photo, reviews and deliveries, whether your identity is verified, the month you joined and these trips.';
+
+  @override
+  String get publicNeverBody =>
+      'Your last name, contact details and exact place.';
+
+  @override
+  String get publicPreviewAction => 'See what others see';
+
+  @override
+  String alertsWatchingTitle(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'We’re watching $count trips',
+      one: 'We’re watching 1 trip',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get alertWatchAnother => 'Watch another trip';
 }

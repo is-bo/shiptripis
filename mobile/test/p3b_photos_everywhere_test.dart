@@ -190,9 +190,7 @@ void main() {
   });
 
   group('the person page', () {
-    testWidgets('draws the photo in the header and on their trip', (
-      tester,
-    ) async {
+    testWidgets('draws the photo at the top, once', (tester) async {
       installPhotoCache(PhotoCacheBehavior.serve);
       final backend = discoveryBackend()
         ..on(
@@ -212,8 +210,8 @@ void main() {
       );
       await settlePhotos(tester);
 
-      // Header and trip card: the same version, so one image in the cache.
-      expect(_pictures, findsNWidgets(2));
+      // The trip under it is theirs, so it does not repeat the face.
+      expect(_pictures, findsOneWidget);
     });
 
     testWidgets('fits 360 px in Arabic with a photo', (tester) async {

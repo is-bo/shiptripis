@@ -83,7 +83,7 @@ class _NotificationSettingsScreenState
           error: error,
           onRetry: () => ref.invalidate(pushPreferencesProvider),
         ),
-        data: (value) => Column(
+        data: (value) => AppRowCard(
           children: [
             _PreferenceRow(
               title: l.pushEssentialTitle,
@@ -303,7 +303,7 @@ class _PreferenceRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SwitchListTile.adaptive(
     contentPadding: EdgeInsets.zero,
-    title: Text(title),
+    title: Text(title, style: Theme.of(context).textTheme.titleSmall),
     subtitle: Padding(
       padding: const EdgeInsets.only(top: AppSpace.xs),
       child: Text(body),

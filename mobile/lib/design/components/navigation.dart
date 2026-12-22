@@ -174,16 +174,19 @@ class _NavItem extends StatelessWidget {
               const SizedBox(height: AppSpace.xs),
               // Labels always shown. Icon-only navigation is a guess in any
               // language and more so across three.
+              // They shrink before they are cut: four tabs share a small phone.
               Flexible(
-                child: Text(
-                  destination.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.labelMedium?.copyWith(
-                    // Not `tint`: the label is on the bar, not on the sun
-                    // lozenge, so it takes ink rather than the on-accent
-                    // colour.
-                    color: isSelected ? c.textPrimary : c.textTertiary,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    destination.label,
+                    maxLines: 1,
+                    style: text.labelMedium?.copyWith(
+                      // Not `tint`: the label is on the bar, not on the sun
+                      // lozenge, so it takes ink rather than the on-accent
+                      // colour.
+                      color: isSelected ? c.textPrimary : c.textTertiary,
+                    ),
                   ),
                 ),
               ),

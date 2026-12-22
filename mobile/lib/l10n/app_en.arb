@@ -39,23 +39,14 @@
   "roleSender": "Sending",
   "roleTraveler": "Traveling",
   "authSignIn": "Sign in",
-  "authSignUp": "Create account",
+  "authSignUp": "Create my account",
   "authSignOut": "Sign out",
   "authEmail": "Email",
   "authPassword": "Password",
   "authFullName": "Full name",
   "authForgotPassword": "Forgot your password?",
-  "authNoAccount": "New to Wassla?",
-  "authHaveAccount": "Already have an account?",
+  "authHaveAccount": "I already have one",
   "authVerifyEmailTitle": "Confirm your email",
-  "authVerifyEmailBody": "We sent a link to {email}. Confirm it to keep your account secure.",
-  "@authVerifyEmailBody": {
-    "placeholders": {
-      "email": {
-        "type": "String"
-      }
-    }
-  },
   "authSignOutConfirmTitle": "Sign out?",
   "authSignOutConfirmBody": "You'll need to sign in again to see your deliveries.",
   "validationRequired": "This is required",
@@ -535,17 +526,6 @@
   "discoveryDetourSmall": "Barely a detour",
   "discoveryDetourModerate": "Small detour",
   "discoveryDetourLarge": "Noticeable detour",
-  "discoveryRatingCount": "{rating} ({count})",
-  "@discoveryRatingCount": {
-    "placeholders": {
-      "rating": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "offerProposeTitle": "Request to carry",
   "offerLoweredBoost": "The sender lowered the Boost. New total {amount}.",
   "@offerLoweredBoost": {
@@ -875,13 +855,12 @@
   "chatClosedBody": "You can still read it, but new messages aren't possible.",
   "chatUnavailableTitle": "Chat isn't available yet",
   "chatUnavailableBody": "Chat opens for this delivery once payment is confirmed.",
-  "chatNeverShareCodes": "Never send a pickup or delivery code in chat.",
+  "chatNeverShareCodes": "Never send a secret code here.",
   "notificationsTitle": "Notifications",
   "notificationsMarkAllRead": "Mark all as read",
   "notificationsEmptyTitle": "Nothing new",
   "notificationsEmptyBody": "Offers, payments and delivery updates show up here.",
   "profileTitle": "Profile",
-  "profileAccount": "Account",
   "profilePhotoTitle": "Profile photo",
   "profilePhotoHelpEmpty": "Add a photo so people recognise you. It's optional. Anyone who sees your first name also sees your photo, visitors included.",
   "profilePhotoHelpActive": "Anyone who sees your first name also sees this photo, visitors included.",
@@ -919,25 +898,22 @@
   "profilePhotoUncertain": "We couldn't be sure that photo was the one you chose, so it wasn't used. Choose it again.",
   "profilePhotoPrepareFailed": "We couldn't get that photo ready. Try again, or choose a different photo.",
   "profilePhotoDiscard": "Discard this photo",
-  "profileCompletedDeliveries": "Completed deliveries",
   "profileVerification": "Identity verification",
-  "profileRatings": "Ratings",
   "profileNotificationSettings": "Notifications",
   "profileLanguage": "Language",
   "profileLanguageSystem": "Device language",
   "profileAppLanguage": "App language",
   "profileAppLanguageHelp": "What you read inside Wassla. Stored on this phone.",
   "profileEmailLanguage": "Email language",
-  "profileEmailLanguageHelp": "What we write to you in — payments, verification, deliveries, disputes and account security. Saved to your account.",
+  "profileEmailLanguageHelp": "What we write to you in: payments, verification, deliveries, disputes and account security. Saved to your account.",
   "profileEmailLanguageSaved": "Email language updated",
-  "profileSupport": "Help and support",
   "profileTerms": "Terms of service",
   "profilePrivacy": "Privacy policy",
   "profileLinkOpenFailed": "We couldn't open that page. Check that you have a browser installed.",
   "@profileLinkOpenFailed": {
     "description": "Shown when tapping a legal link like Terms or Privacy cannot open in an external browser."
   },
-  "profileAppearance": "Appearance",
+  "profileAppearance": "Light or dark",
   "profileAppearanceSystem": "Match device",
   "profileAppearanceLight": "Light",
   "profileAppearanceDark": "Dark",
@@ -1272,7 +1248,7 @@
   "authInvalidCredentials": "Email or password is incorrect",
   "authShowPassword": "Show password",
   "authHidePassword": "Hide password",
-  "authPhone": "Phone number",
+  "authPhone": "Phone",
   "authResetCodeSent": "If that address has an account, we've sent it a six-digit code.",
   "authChallengeTitle": "Check your email",
   "authChallengeSignIn": "If your email and password are correct, look for a six-digit code. If nothing arrives, go back and check your details.",
@@ -1747,7 +1723,6 @@
   "authSignInHeadline": "Welcome back",
   "authSignInSubhead": "Sign in to follow your deliveries.",
   "authSignUpHeadline": "Nice to meet you",
-  "authSignUpSubhead": "Two minutes, then you can send or travel.",
   "authForgotHeadline": "Let’s get you back in",
   "stateRateLimitedWait": "Wait about {seconds} seconds before trying again.",
   "@stateRateLimitedWait": {
@@ -1759,7 +1734,6 @@
     }
   },
   "authForgotSubhead": "Tell us the address on your account and we'll send a six-digit code to it.",
-  "authVerifySubhead": "Enter the six-digit code we emailed you. It's the last step.",
   "requestItemPhoto": "Photo of the item",
   "requestItemPhotoHelp": "Add a clear photo of what you're sending. Travelers decide from this.",
   "requestItemPhotoHelpDocuments": "A photo of the closed envelope or folder is enough. Travelers decide from this.",
@@ -2246,8 +2220,8 @@
   },
   "guestPayHandoffTitle": "Finish on the payment page",
   "guestPayHandoffBody": "Complete the payment on our payment provider's secure page. That page will show you the result, and the person who asked you will see it in Wassla.",
-  "alertsTitle": "Route alerts",
-  "alertsIntro": "We send at most one notification per alert every few hours.",
+  "alertsTitle": "Alerts",
+  "alertsIntro": "At most one message per trip every few hours.",
   "alertsEmptyTitle": "No route alerts yet",
   "alertsEmptyBody": "Get a notification when a trip or a parcel appears on a route you care about.",
   "alertAdd": "Add alert",
@@ -2489,14 +2463,6 @@
       }
     }
   },
-  "personTrips": "{name}'s trips",
-  "@personTrips": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "personRequests": "{name}'s parcels",
   "@personRequests": {
     "placeholders": {
@@ -2513,27 +2479,16 @@
       }
     }
   },
-  "publicProfileTitle": "Public profile",
-  "publicProfileIntro": "A public profile lets senders and travelers find you and follow your routes. It is off unless you turn it on, and you can turn it off at any time.",
   "publicShownTitle": "What others see",
-  "publicShownFirstName": "Your first name",
-  "publicShownTrust": "Whether your identity is verified, your rating and your completed deliveries",
-  "publicShownMemberSince": "The month and year you joined",
-  "publicShownRoutes": "The usual routes you choose",
-  "publicNeverTitle": "Never shown",
-  "publicNeverContact": "Your last name, email or phone number",
-  "publicNeverPlaces": "An exact address or position",
-  "publicShowSwitch": "Show my public profile",
-  "publicSwitchOn": "Others can find you.",
-  "publicSwitchOff": "Others can't find you.",
+  "publicNeverTitle": "Always private",
+  "publicShowSwitch": "Show my profile",
   "publicProfileOn": "Your public profile is on",
   "publicHiddenNotice": "Your profile is not currently visible to others.",
-  "publicRoutesTitle": "Usual routes",
-  "publicRoutesHint": "Up to three routes you often travel or send on.",
-  "publicRoutesLimit": "You've added the maximum of three routes.",
-  "publicRouteAdd": "Add a usual route",
-  "publicRouteFrom": "Usual route: from",
-  "publicRouteTo": "Usual route: to",
+  "publicRoutesTitle": "Trips you often make",
+  "publicRoutesLimit": "Three trips is the most you can show.",
+  "publicRouteAdd": "Add a trip",
+  "publicRouteFrom": "Trip you often make: from",
+  "publicRouteTo": "Trip you often make: to",
   "publicRouteRemove": "Remove {route}",
   "@publicRouteRemove": {
     "placeholders": {
@@ -2543,7 +2498,6 @@
     }
   },
   "publicRouteDuplicate": "That route is already on your profile.",
-  "publicPreviewTitle": "Your public card",
   "publicPreviewVisible": "This is what others see right now.",
   "publicPreviewHidden": "This is what others would see if you turn it on.",
   "notificationRouteAlert": "A new listing matches your route alert",
@@ -3420,7 +3374,6 @@
   "authVerifyResent": "We sent a new code. Use the code in the newest email.",
   "authVerifyResend": "Send the code again",
   "profileVerifyEmail": "Verify email",
-  "profileRating": "Rating",
   "accountGateEmail": "Continue with email",
   "accountGateHaveAccount": "I already have an account",
   "accountReasonPostRequestTitle": "Create your account\nto send your parcel.",
@@ -3449,7 +3402,6 @@
   "guestChatBody": "Chat opens between a sender and a traveler once a delivery is paid for.",
   "guestProfileTitle": "You are looking around as a guest",
   "guestProfileBody": "Create an account to send a parcel or to carry one. It takes two minutes.",
-  "guestSettings": "Settings",
   "socialContinueWithApple": "Continue with Apple",
   "socialContinueWithGoogle": "Continue with Google",
   "socialOr": "or",
@@ -3960,8 +3912,8 @@
   "nextActionViewIssue": "View problem",
   "nextActionRate": "Leave a review",
   "parcelFallbackName": "Parcel",
-  "perspectiveSending": "You're sending",
-  "perspectiveCarrying": "You're carrying",
+  "perspectiveSending": "Sending",
+  "perspectiveCarrying": "Carrying",
   "profileButtonLabel": "Profile",
   "homeNeedsAttention": "Needs your attention",
   "homeViewAllAttention": "View all ({count})",
@@ -4236,8 +4188,6 @@
   "chatViewProfile": "View profile",
   "chatReportPersonTitle": "Report this person",
   "chatGetHelp": "Get help with this delivery",
-  "chatContextCollapse": "Hide delivery details",
-  "chatContextExpand": "Show delivery details",
   "chatNoPublicProfile": "This person has not shared a public profile.",
   "chatReportUnavailable": "There is no message from this person to report yet.",
   "notificationActionNeeded": "Action needed",
@@ -4351,15 +4301,10 @@
   "notificationKycResubmit": "A new ID upload is needed",
   "notificationKycUpdated": "Identity check updated",
   "notificationTicketUpdated": "Ticket updated",
-  "profileTrustIdentity": "Trust and identity",
-  "profileMoney": "Money",
-  "profilePreferences": "Preferences",
-  "profileHelpAccount": "Help and account",
-  "profileViewPublicProfile": "View my public profile",
   "profileNoReviewsYet": "No reviews yet",
-  "profileRatingsAndReviews": "My ratings and reviews",
-  "profileEarnings": "Earnings and payouts",
-  "profilePublicAndRoutes": "Public profile and usual routes",
+  "profileRatingsAndReviews": "My reviews",
+  "profileEarnings": "My earnings",
+  "profilePublicAndRoutes": "What others see",
   "identityNotVerified": "Identity not verified",
   "usualRoutePair": "{origin} ↔ {destination}",
   "@usualRoutePair": {
@@ -4524,5 +4469,241 @@
   "parcelRailOnTheWay": "On the way",
   "parcelRailDelivered": "Delivered",
   "parcelNoTravelerYet": "No traveler yet",
-  "parcelActionFollow": "Follow"
+  "parcelActionFollow": "Follow",
+  "homeQuestion": "Where is your parcel going?",
+  "homeHowPostTitle": "Post and pay",
+  "homeHowPostBody": "Your money is held, not sent to the traveler.",
+  "homeHowCarryTitle": "A verified traveler carries it",
+  "homeHowCarryBody": "You see each step of the trip.",
+  "homeHowCodeTitle": "A code confirms delivery",
+  "homeHowCodeBody": "The traveler is paid 48 hours later.",
+  "homeExploreAction": "Look at trips and parcels",
+  "homeExploreFits": "Some fit what you posted",
+  "homeParcelOnItsWay": "Your parcel is on its way",
+  "homeParcelNamedOnItsWay": "{name}, on its way",
+  "@homeParcelNamedOnItsWay": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeTripLeaves": "{name} leaves at {time}",
+  "@homeTripLeaves": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "homeTripLeavesOn": "{name} leaves on {day} at {time}",
+  "@homeTripLeavesOn": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "homeTripArrives": "{mode, select, flight{{name} lands about {time}} other{{name} arrives about {time}}}",
+  "@homeTripArrives": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "homeTripArrivesOn": "{mode, select, flight{{name} lands on {day}, about {time}} other{{name} arrives on {day}, about {time}}}",
+  "@homeTripArrivesOn": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "homeTripDue": "Arrival was planned for {time}",
+  "@homeTripDue": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "homeTripThere": "{name} is in {city}",
+  "@homeTripThere": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "homeYouTravel": "{mode, select, flight{You’re flying to {city}} other{You’re on your way to {city}}}",
+  "@homeYouTravel": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "homeYourTrip": "Your trip to {city}",
+  "@homeYourTrip": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "homeYouAreIn": "You’re in {city}",
+  "@homeYouAreIn": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "homeYouLeave": "Leaving at {time}",
+  "@homeYouLeave": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "homeYouLeaveOn": "Leaving on {day} at {time}",
+  "@homeYouLeaveOn": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "homeYouArrive": "{mode, select, flight{Landing about {time}} other{Arriving about {time}}}",
+  "@homeYouArrive": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "homeYouArriveOn": "{mode, select, flight{Landing on {day}, about {time}} other{Arriving on {day}, about {time}}}",
+  "@homeYouArriveOn": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWhatsNext": "What’s next",
+  "homePressWhenLanded": "Press when you land",
+  "homePressWhenArrived": "Press when you arrive",
+  "homePressWhenBoarded": "Press when you’re on board",
+  "homePressWhenLeft": "Press when you leave",
+  "homePressWhenAtPort": "Press when you’re at the port",
+  "homeWeTellSenders": "{count, plural, =1{We tell your sender} other{We tell your {count} senders}}",
+  "@homeWeTellSenders": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeParcelsToGive": "{count, plural, =1{1 parcel to give} other{{count} parcels to give}}",
+  "@homeParcelsToGive": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeParcelsToGiveIn": "In {city}",
+  "@homeParcelsToGiveIn": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "homeIveLanded": "I’ve landed",
+  "homeIveArrived": "I’ve arrived",
+  "homeImOnBoard": "I’m on board",
+  "homeIveLeft": "I’ve left",
+  "homeImAtPort": "I’m at the port",
+  "authSignUpTitle": "Create an account",
+  "authVerifySent": "We sent a six-digit code to {email}.",
+  "@authVerifySent": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationsEarlier": "Earlier",
+  "notificationSeeAndReply": "See and reply",
+  "notificationSeeIt": "See it",
+  "notificationYouEarn": "You earn {amount}",
+  "@notificationYouEarn": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationToday": "Today, {time}",
+  "@notificationToday": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "personAsk": "Ask {name}",
+  "personSeeAllReviews": "{count, plural, =1{See the review} other{See all {count} reviews}}",
+  "publicTitleOn": "People can find you",
+  "publicTitleOff": "People can’t find you",
+  "publicShownBody": "Others see your first name, photo, reviews and deliveries, whether your identity is verified, the month you joined and these trips.",
+  "publicNeverBody": "Your last name, contact details and exact place.",
+  "publicPreviewAction": "See what others see",
+  "alertsWatchingTitle": "{count, plural, =1{We’re watching 1 trip} other{We’re watching {count} trips}}",
+  "alertWatchAnother": "Watch another trip"
 }

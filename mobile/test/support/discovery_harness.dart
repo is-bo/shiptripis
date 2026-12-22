@@ -69,6 +69,7 @@ GoRoute marker(String name, String path) => GoRoute(
 /// The destinations a discovery screen navigates to by name.
 List<RouteBase> discoveryMarkers() => [
   marker(Routes.person, '/discover/people/:id'),
+  marker(Routes.explore, '/discover'),
   marker(Routes.browseTrips, '/discover/trips'),
   marker(Routes.browseRequests, '/discover/requests'),
   marker(Routes.browsePeople, '/discover/people'),

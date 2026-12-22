@@ -324,6 +324,15 @@ Future<void> _openTab(WidgetTester tester, String label) async {
   await _settle(tester);
 }
 
+/// What others posted, from Home's one row to it.
+Future<void> _openExplore(WidgetTester tester) async {
+  final row = find.text(_en.homeExploreAction);
+  await tester.ensureVisible(row);
+  await _settle(tester, 3);
+  await tester.tap(row);
+  await _settle(tester);
+}
+
 /// Opens Profile from the avatar in the current tab header.
 Future<void> _openProfile(WidgetTester tester, L l) async {
   await tester.tap(find.bySemanticsLabel(l.profileButtonLabel).first);
@@ -604,6 +613,7 @@ void main() {
         '/profile/notifications',
         '/how-it-works',
         '/location/pick',
+        '/discover',
         '/discover/trips',
         '/discover/people/p-1',
         '/reviews/person/p-1',
@@ -629,7 +639,7 @@ void main() {
         '/kyc',
         '/splash',
         '/homes',
-        '/discover',
+        '/discovery',
       ]) {
         expect(isPublicLocation(path), isFalse, reason: path);
       }
@@ -669,6 +679,7 @@ void main() {
       expect(find.text(_en.homeCreateRequest), findsOneWidget);
       expect(find.text(_en.homeTravelAction), findsOneWidget);
       expect(find.text(_en.guestHowItWorks), findsOneWidget);
+      await _openExplore(tester);
       expect(find.text('Samira'), findsWidgets, reason: 'the listings');
       expect(find.text('Passport photos'), findsWidgets);
 
@@ -684,6 +695,7 @@ void main() {
       expect(find.text(_en.roleTraveler), findsNothing);
       expect(find.text(_en.homeCreateRequest), findsOneWidget);
       expect(find.text(_en.homeTravelAction), findsOneWidget);
+      await _openExplore(tester);
       expect(find.text('Samira'), findsWidgets);
       expect(find.text('Passport photos'), findsWidgets);
 
@@ -789,7 +801,8 @@ void main() {
     final container = await _boot(tester, server);
     final router = _router(container);
 
-    // Home shows both sides' public listings, and a card from each.
+    // Explore shows both sides' public listings, and a card from each.
+    await _openExplore(tester);
     await tester.tap(find.text('Samira').first);
     await _settle(tester);
     await _systemBack(tester);
@@ -797,6 +810,7 @@ void main() {
     await _settle(tester, 3);
     await tester.tap(find.text('Passport photos').first);
     await _settle(tester);
+    await _systemBack(tester);
     await _systemBack(tester);
 
     // The other tabs.
@@ -1265,14 +1279,12 @@ void main() {
       await _shutdown(tester);
     });
 
-    for (final from in ['/home', '/discover/trips']) {
+    for (final from in ['/discover', '/discover/trips']) {
       testWidgets('"Post a parcel for this route" from $from keeps the route '
           'through sign-in', (tester) async {
         final container = await _boot(tester, _Server());
-        if (from != '/home') {
-          _router(container).push(from);
-          await _settle(tester);
-        }
+        _router(container).push(from);
+        await _settle(tester);
 
         await tester.tap(find.text('Samira').first);
         await _settle(tester);
@@ -1301,6 +1313,7 @@ void main() {
       final server = _Server(journeys: [3]);
       await _boot(tester, server);
 
+      await _openExplore(tester);
       await tester.ensureVisible(find.text('Passport photos').first);
       await _settle(tester, 3);
       await tester.tap(find.text('Passport photos').first);
@@ -1349,6 +1362,7 @@ void main() {
       );
       await _boot(tester, server);
 
+      await _openExplore(tester);
       await tester.ensureVisible(find.text('Passport photos').first);
       await _settle(tester, 3);
       await tester.tap(find.text('Passport photos').first);
@@ -1379,6 +1393,7 @@ void main() {
       );
       await _boot(tester, server);
 
+      await _openExplore(tester);
       await tester.ensureVisible(find.text('Passport photos').first);
       await _settle(tester, 3);
       await tester.tap(find.text('Passport photos').first);
@@ -1409,6 +1424,7 @@ void main() {
       final server = _Server();
       await _boot(tester, server);
 
+      await _openExplore(tester);
       await tester.ensureVisible(find.text('Passport photos').first);
       await _settle(tester, 3);
       await tester.tap(find.text('Passport photos').first);
@@ -1754,7 +1770,10 @@ void main() {
       final storage = MemoryStorage({SessionCore.recordKey: signedInRecord()});
       final container = await _boot(tester, server, storage: storage);
       expect(container.read(sessionProvider), isA<SessionSignedIn>());
+      expect(find.text(_en.homeParcelOnItsWay), findsOneWidget);
+      await _openExplore(tester);
       expect(find.text('Mounir', skipOffstage: false), findsWidgets);
+      await _systemBack(tester);
 
       slow = true;
       final write = storage.writeGate = Completer<void>();
@@ -1769,6 +1788,9 @@ void main() {
         isA<SessionSignedOut>(),
       );
       expect(find.byType(HomeScreen), findsOneWidget);
+      expect(find.text(_en.homeQuestion), findsOneWidget);
+      expect(find.text(_en.homeParcelOnItsWay), findsNothing);
+      await _openExplore(tester);
       expect(find.text('Samira', skipOffstage: false), findsWidgets);
       expect(find.text('Nadia parcel', skipOffstage: false), findsWidgets);
       expect(find.text('Mounir', skipOffstage: false), findsNothing);
@@ -1903,6 +1925,7 @@ void main() {
       final out = container.read(sessionProvider.notifier).signOut();
       await _settle(tester);
       await _openTab(tester, _en.navHome);
+      await _openExplore(tester);
 
       final sent = server.backend.requests.skip(from).toList();
       final signOutCall = sent.singleWhere(
@@ -1941,6 +1964,7 @@ void main() {
         const FakeResponse(429, {'detail': 'throttled'}),
       );
       await _boot(tester, server);
+      await _openExplore(tester);
 
       expect(server.backend.to('GET', '/api/discovery/trips'), hasLength(1));
       expect(find.textContaining(_en.stateRateLimitedBody), findsWidgets);

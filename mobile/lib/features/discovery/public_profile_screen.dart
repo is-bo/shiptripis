@@ -1,10 +1,11 @@
 /// Profile → Public profile.
 ///
 /// Public profiles are **off by default** (spec 4.3). This screen is where the
-/// choice lives and where it can be changed at any time. Above the switch it
-/// says in plain words what turning it on shows, and below it the member sees
-/// the very card other people would see — the server's own answer, never a
-/// local imitation — so consent is informed rather than assumed.
+/// choice lives and where it can be changed at any time. The title says where
+/// it stands, one line under the switch says what turning it on shows, and the
+/// button at the bottom opens the very card other people would see: the
+/// server's own answer, never a local imitation, so consent is informed rather
+/// than assumed.
 library;
 
 import 'package:flutter/material.dart';
@@ -15,6 +16,9 @@ import '../../app/router.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
+import '../../design/components/route.dart';
+import '../../design/components/sheets.dart';
+import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/public_discovery.dart';
@@ -97,9 +101,31 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
   Widget build(BuildContext context) {
     final l = L.of(context);
     final profile = ref.watch(ownProfileProvider);
+    final own = switch (profile.value) {
+      final own? when own.state != OwnProfileState.disabled => own,
+      _ => null,
+    };
 
     return AppScaffold(
-      topBar: AppTopBar(title: l.publicProfileTitle, showBack: true),
+      topBar: AppTopBar(
+        title: own == null
+            ? l.profilePublicAndRoutes
+            : own.state == OwnProfileState.visible
+            ? l.publicTitleOn
+            : l.publicTitleOff,
+        showBack: true,
+      ),
+      footer: own == null
+          ? null
+          : AppButton(
+              label: l.publicPreviewAction,
+              icon: Icons.visibility_outlined,
+              variant: AppButtonVariant.outline,
+              onPressed: () => showAppSheet<void>(
+                context,
+                builder: (_) => const _PreviewSheet(),
+              ),
+            ),
       body: DiscoverySection<OwnProfile>(
         value: profile,
         onRetry: () => ref.invalidate(ownProfileProvider),
@@ -122,102 +148,76 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
     final l = L.of(context);
     final c = context.colors;
     final text = Theme.of(context).textTheme;
-    final hidden = profile.state == OwnProfileState.hidden;
-    final visible = profile.state == OwnProfileState.visible;
 
     return ListView(
-      padding: AppScrollPadding.page(context),
+      padding: AppScrollPadding.pageWithFooter(context),
       children: [
-        Text(
-          l.publicProfileIntro,
-          style: text.bodyMedium?.copyWith(color: c.textSecondary),
-        ),
-        const SizedBox(height: AppSpace.lg),
-        _Visibility(
-          title: l.publicShownTitle,
-          icon: Icons.visibility_outlined,
-          items: [
-            l.publicShownFirstName,
-            l.publicShownTrust,
-            l.publicShownMemberSince,
-            l.publicShownRoutes,
-          ],
-        ),
-        const SizedBox(height: AppSpace.md),
-        _Visibility(
-          title: l.publicNeverTitle,
-          icon: Icons.visibility_off_outlined,
-          items: [l.publicNeverContact, l.publicNeverPlaces],
-        ),
-        const SizedBox(height: AppSpace.lg),
         AppCard(
-          padding: const EdgeInsetsDirectional.only(
-            start: AppSpace.lg,
-            end: AppSpace.sm,
-            top: AppSpace.xs,
-            bottom: AppSpace.xs,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.lg,
+            vertical: AppSpace.sm,
           ),
-          // A ListTile paints on the nearest Material, and the card's own
-          // decoration would hide its ink; a transparent Material gives it one.
-          child: Material(
-            type: MaterialType.transparency,
-            child: SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              title: Text(l.publicShowSwitch),
-              subtitle: Text(
-                profile.isDiscoverable ? l.publicSwitchOn : l.publicSwitchOff,
-              ),
-              value: profile.isDiscoverable,
-              onChanged: _busy
-                  ? null
-                  : (value) => _write((ctl) => ctl.setDiscoverable(value)),
+          child: MergeSemantics(
+            child: Row(
+              children: [
+                Icon(
+                  Icons.visibility_outlined,
+                  size: AppIconSize.large,
+                  color: c.textPrimary,
+                ),
+                const SizedBox(width: AppSpace.lg),
+                Expanded(
+                  child: Text(l.publicShowSwitch, style: text.titleSmall),
+                ),
+                Switch.adaptive(
+                  value: profile.isDiscoverable,
+                  onChanged: _busy
+                      ? null
+                      : (value) => _write((ctl) => ctl.setDiscoverable(value)),
+                ),
+              ],
             ),
           ),
         ),
-        if (hidden) ...[
+        if (profile.state == OwnProfileState.hidden) ...[
           const SizedBox(height: AppSpace.md),
           InfoNotice(
             message: l.publicHiddenNotice,
             icon: Icons.info_outline_rounded,
           ),
         ],
-        SectionHeader(title: l.publicRoutesTitle, subtitle: l.publicRoutesHint),
-        for (final (index, route) in profile.usualRoutes.indexed)
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpace.sm),
-            child: AppCard(
-              padding: const EdgeInsetsDirectional.only(
-                start: AppSpace.md,
-                end: AppSpace.xs,
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: AppSpace.md,
-                      ),
-                      child: UsualRouteLabel(
-                        route: route,
-                        style: text.titleSmall,
+        const SizedBox(height: AppSpace.md),
+        HintLine(text: l.publicShownBody),
+        SectionHeader(title: l.publicRoutesTitle),
+        if (profile.usualRoutes.isNotEmpty)
+          AppRowCard(
+            children: [
+              for (final (index, route) in profile.usualRoutes.indexed)
+                Row(
+                  children: [
+                    Expanded(
+                      child: RouteSummary(
+                        from: route.origin.label,
+                        to: route.destination.label,
+                        fromCountry: route.origin.countryCode,
+                        toCountry: route.destination.countryCode,
                       ),
                     ),
-                  ),
-                  AppIconButton(
-                    icon: Icons.delete_outline_rounded,
-                    label: l.publicRouteRemove(
-                      l.usualRoutePair(
-                        route.origin.label,
-                        route.destination.label,
+                    AppIconButton(
+                      icon: Icons.close_rounded,
+                      label: l.publicRouteRemove(
+                        l.usualRoutePair(
+                          route.origin.label,
+                          route.destination.label,
+                        ),
                       ),
+                      onPressed: _busy
+                          ? null
+                          : () => _removeRoute(profile, index),
                     ),
-                    onPressed: _busy
-                        ? null
-                        : () => _removeRoute(profile, index),
-                  ),
-                ],
-              ),
-            ),
+                  ],
+                ),
+            ],
           ),
         if (profile.usualRoutes.length < maxUsualRoutes)
           AppButton(
@@ -228,108 +228,67 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
             onPressed: _busy ? null : () => _addRoute(profile),
           )
         else
-          Text(
-            l.publicRoutesLimit,
-            style: text.bodySmall?.copyWith(color: c.textTertiary),
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpace.md),
+            child: HintLine(text: l.publicRoutesLimit),
           ),
-        SectionHeader(
-          title: l.publicPreviewTitle,
-          subtitle: visible ? l.publicPreviewVisible : l.publicPreviewHidden,
-        ),
-        if (!visible) ...[
-          InfoNotice(
-            message: l.publicHiddenEffect,
-            icon: Icons.visibility_off_outlined,
-          ),
-          const SizedBox(height: AppSpace.md),
-        ],
-        AppCard(
-          padding: EdgeInsets.zero,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              PublicProfileSummary(card: profile.card),
-              Divider(height: 1, color: c.hairline),
-              Padding(
-                padding: const EdgeInsets.all(AppSpace.lg),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l.personUsualRoutes,
-                      style: text.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpace.xs),
-                    if (profile.card.usualRoutes.isEmpty)
-                      Text(
-                        l.profileNoUsualRoutes,
-                        style: text.bodySmall?.copyWith(color: c.textTertiary),
-                      )
-                    else
-                      for (final route in profile.card.usualRoutes)
-                        Padding(
-                          padding: const EdgeInsets.only(top: AppSpace.xs),
-                          child: UsualRouteLabel(route: route),
-                        ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+        const SizedBox(height: AppSpace.sm),
+        InfoNotice(
+          title: l.publicNeverTitle,
+          message: l.publicNeverBody,
+          tone: StatusTone.good,
+          icon: Icons.lock_outline_rounded,
         ),
       ],
     );
   }
 }
 
-/// A short, titled list of what a public profile shows or never shows.
-class _Visibility extends StatelessWidget {
-  const _Visibility({
-    required this.title,
-    required this.icon,
-    required this.items,
-  });
-
-  final String title;
-  final IconData icon;
-  final List<String> items;
+/// The card other people see, or would see.
+class _PreviewSheet extends ConsumerWidget {
+  const _PreviewSheet();
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    return Semantics(
-      container: true,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = L.of(context);
+    final profile = ref.watch(ownProfileProvider).value;
+    if (profile == null) return const SizedBox.shrink();
+    final visible = profile.state == OwnProfileState.visible;
+    return AppSheet(
+      title: l.publicShownTitle,
+      subtitle: visible ? l.publicPreviewVisible : l.publicPreviewHidden,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Icon(icon, size: AppIconSize.medium, color: c.textSecondary),
-              const SizedBox(width: AppSpace.sm),
-              Flexible(
-                child: Text(
-                  title,
-                  style: text.labelLarge?.copyWith(fontWeight: FontWeight.w700),
-                ),
+          PublicProfileFace(card: profile.card),
+          const SizedBox(height: AppSpace.lg),
+          if (profile.card.usualRoutes.isEmpty)
+            Text(
+              l.profileNoUsualRoutes,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: context.colors.textSecondary,
               ),
-            ],
-          ),
-          const SizedBox(height: AppSpace.xs),
-          for (final item in items)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(
-                start: AppSpace.xxl,
-                top: AppSpace.xs,
-                bottom: AppSpace.xs,
-              ),
-              child: Text(
-                item,
-                style: text.bodyMedium?.copyWith(color: c.textSecondary),
-              ),
+            )
+          else
+            AppRowCard(
+              children: [
+                for (final route in profile.card.usualRoutes)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
+                    child: RouteSummary(
+                      from: route.origin.label,
+                      to: route.destination.label,
+                      fromCountry: route.origin.countryCode,
+                      toCountry: route.destination.countryCode,
+                    ),
+                  ),
+              ],
             ),
+          if (!visible) ...[
+            const SizedBox(height: AppSpace.lg),
+            HintLine(text: l.publicHiddenEffect),
+          ],
         ],
       ),
     );

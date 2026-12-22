@@ -35,19 +35,20 @@ class AlertsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
     final alerts = ref.watch(routeAlertsProvider);
+    final count = alerts.value?.length ?? 0;
 
     return AppScaffold(
       topBar: AppTopBar(
-        title: l.alertsTitle,
+        title: count == 0 ? l.alertsTitle : l.alertsWatchingTitle(count),
         showBack: true,
-        actions: [
-          AppIconButton(
-            icon: Icons.add_rounded,
-            label: l.alertAdd,
-            onPressed: () => showRouteAlertForm(context, ref),
-          ),
-        ],
       ),
+      footer: count == 0
+          ? null
+          : AppButton(
+              label: l.alertWatchAnother,
+              icon: Icons.add_rounded,
+              onPressed: () => showRouteAlertForm(context, ref),
+            ),
       body: DiscoverySection<List<RouteAlert>>(
         value: alerts,
         onRetry: () => ref.invalidate(routeAlertsProvider),
@@ -72,19 +73,21 @@ class AlertsScreen extends ConsumerWidget {
                 )
               : ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: AppScrollPadding.page(context),
+                  padding: AppScrollPadding.pageWithFooter(context),
                   children: [
                     Text(
                       l.alertsIntro,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                         color: context.colors.textSecondary,
                       ),
                     ),
                     const SizedBox(height: AppSpace.lg),
-                    for (final alert in data) ...[
-                      _AlertCard(alert: alert),
-                      const SizedBox(height: AppSpace.md),
-                    ],
+                    AppRowCard(
+                      children: [
+                        for (final alert in data)
+                          _AlertRow(key: ValueKey(alert.id), alert: alert),
+                      ],
+                    ),
                   ],
                 ),
         ),
@@ -124,16 +127,16 @@ Future<void> showRouteAlertForm(
   }
 }
 
-class _AlertCard extends ConsumerStatefulWidget {
-  const _AlertCard({required this.alert});
+class _AlertRow extends ConsumerStatefulWidget {
+  const _AlertRow({required this.alert, super.key});
 
   final RouteAlert alert;
 
   @override
-  ConsumerState<_AlertCard> createState() => _AlertCardState();
+  ConsumerState<_AlertRow> createState() => _AlertRowState();
 }
 
-class _AlertCardState extends ConsumerState<_AlertCard> {
+class _AlertRowState extends ConsumerState<_AlertRow> {
   bool _busy = false;
 
   void _open() {
@@ -179,64 +182,66 @@ class _AlertCardState extends ConsumerState<_AlertCard> {
         ? l.alertWatchesTrips
         : l.alertWatchesRequests;
 
-    return AppCard(
-      onTap: _busy ? null : _open,
-      padding: const EdgeInsetsDirectional.only(
-        start: AppSpace.md,
-        end: AppSpace.xs,
-      ),
-      semanticLabel:
-          '$watching, '
-          '${routeSemanticLabel(stops: stops, locale: Localizations.localeOf(context))}',
-      child: Row(
-        children: [
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  InlineRoute(
-                    stops: stops,
-                    style: text.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
+    return Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            button: true,
+            label:
+                '$watching, '
+                '${routeSemanticLabel(stops: stops, locale: Localizations.localeOf(context))}',
+            excludeSemantics: true,
+            onTap: _busy ? null : _open,
+            child: InkWell(
+              onTap: _busy ? null : _open,
+              borderRadius: AppRadius.rSm,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    RouteSummary(
+                      from: alert.origin.label,
+                      to: alert.destination.label,
+                      fromCountry: alert.origin.countryCode,
+                      toCountry: alert.destination.countryCode,
                     ),
-                  ),
-                  const SizedBox(height: AppSpace.xs),
-                  Row(
-                    children: [
-                      if (alert.followsPerson) ...[
-                        AppAvatar(
-                          initials: travelerInitial(alert.subjectName ?? ''),
-                          name: alert.subjectName ?? '',
-                          photo: alert.subjectPhoto,
-                          size: 20,
-                        ),
-                        const SizedBox(width: AppSpace.sm),
-                      ],
-                      Expanded(
-                        child: Text(
-                          watching,
-                          style: text.bodySmall?.copyWith(
-                            color: c.textSecondary,
+                    const SizedBox(height: AppSpace.xs),
+                    Row(
+                      children: [
+                        if (alert.followsPerson) ...[
+                          AppAvatar(
+                            initials: travelerInitial(alert.subjectName ?? ''),
+                            name: alert.subjectName ?? '',
+                            photo: alert.subjectPhoto,
+                            size: 20,
+                          ),
+                          const SizedBox(width: AppSpace.sm),
+                        ],
+                        Expanded(
+                          child: Text(
+                            watching,
+                            style: text.bodyMedium?.copyWith(
+                              color: c.textSecondary,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-          AppIconButton(
-            icon: Icons.delete_outline_rounded,
-            label: l.alertRemoveA11y(
-              '${alert.origin.label} → ${alert.destination.label}',
-            ),
-            onPressed: _busy ? null : _remove,
+        ),
+        AppIconButton(
+          icon: Icons.close_rounded,
+          label: l.alertRemoveA11y(
+            '${alert.origin.label} → ${alert.destination.label}',
           ),
-        ],
-      ),
+          onPressed: _busy ? null : _remove,
+        ),
+      ],
     );
   }
 }

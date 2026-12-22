@@ -27,17 +27,18 @@ bool? chatIsSending(String? viewerRole) => switch (viewerRole) {
   _ => null,
 };
 
+ItemCategory chatParcelCategory(ChatThread thread) => readEnum(
+  thread.parcelCategory,
+  ItemCategory.values,
+  fallback: ItemCategory.unknown,
+);
+
 /// The parcel's name as the row names it: title, else its category.
 String chatParcelName(L l, ChatThread thread) {
   final title = thread.parcelTitle.trim();
   if (title.isNotEmpty) return title;
-  final category = readEnum(
-    thread.parcelCategory,
-    ItemCategory.values,
-    fallback: ItemCategory.unknown,
-  );
   if (thread.parcelCategory.trim().isEmpty) return l.parcelFallbackName;
-  return itemCategoryLabel(l, category);
+  return itemCategoryLabel(l, chatParcelCategory(thread));
 }
 
 /// Whether there is a route to draw: both cities, or the server's coarse pair.

@@ -89,7 +89,7 @@ class ChatListScreen extends ConsumerWidget {
               padding: AppScrollPadding.page(context),
               itemCount: ordered.length,
               separatorBuilder: (context, _) =>
-                  Divider(height: 1, color: context.colors.hairline),
+                  const SizedBox(height: AppSpace.md),
               itemBuilder: (context, index) =>
                   _ThreadRow(thread: ordered[index]),
             );
@@ -100,6 +100,7 @@ class ChatListScreen extends ConsumerWidget {
   }
 }
 
+/// One conversation: who, what they last said, and which parcel it is about.
 class _ThreadRow extends StatelessWidget {
   const _ThreadRow({required this.thread});
 
@@ -110,112 +111,97 @@ class _ThreadRow extends StatelessWidget {
     final l = L.of(context);
     final c = context.colors;
     final text = Theme.of(context).textTheme;
-    final locale = Localizations.localeOf(context);
-    final last = thread.lastMessageAt;
     final name = chatCounterpartyName(l, thread);
     final preview = thread.lastMessageRemoved
         ? l.chatMessageRemoved
-        : thread.lastMessage;
+        : thread.lastMessage ?? '';
     final sending = chatIsSending(thread.viewerRole);
     final parcelName = chatParcelName(l, thread);
-    final routeStyle = text.bodySmall?.copyWith(color: c.textSecondary);
+    final quiet = text.bodySmall?.copyWith(color: c.textSecondary);
 
-    return Semantics(
-      button: true,
-      label: thread.hasUnread ? '$name, ${thread.unreadCount}' : name,
+    return AppCard(
       onTap: () =>
           context.openChatThread(thread.matchId, dealId: thread.dealId),
+      semanticLabel: [
+        name,
+        if (thread.hasUnread) '${thread.unreadCount}',
+        parcelName,
+        if (preview.isNotEmpty) preview,
+      ].join(', '),
       child: ExcludeSemantics(
-        child: InkWell(
-          onTap: () =>
-              context.openChatThread(thread.matchId, dealId: thread.dealId),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AppAvatar(
-                  initials: initialsFor(name),
-                  name: name,
-                  photo: chatCounterpartyPhoto(thread),
-                ),
-                const SizedBox(width: AppSpace.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AppAvatar(
+              initials: initialsFor(name),
+              name: name,
+              photo: chatCounterpartyPhoto(thread),
+              size: 48,
+            ),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              name,
-                              style: text.titleSmall?.copyWith(
-                                fontWeight: thread.hasUnread
-                                    ? FontWeight.w700
-                                    : FontWeight.w600,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          if (last != null) ...[
-                            const SizedBox(width: AppSpace.sm),
-                            Text(
-                              LocaleFormats.dayMonth(locale, last),
-                              style: text.bodySmall?.copyWith(
-                                color: c.textTertiary,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                      if (sending != null) ...[
-                        const SizedBox(height: AppSpace.xs),
-                        PerspectiveTag(sending: sending),
-                      ],
-                      const SizedBox(height: AppSpace.xs),
-                      Text(
-                        parcelName,
-                        style: text.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      if (chatHasRoute(
-                        thread.pickupCity,
-                        thread.deliveryCity,
-                        thread.route,
-                      )) ...[
-                        const SizedBox(height: 2),
-                        ChatRoute(
-                          pickupCity: thread.pickupCity,
-                          deliveryCity: thread.deliveryCity,
-                          fallback: thread.route,
-                          style: routeStyle,
-                          arrowColor: c.textTertiary,
-                        ),
-                      ],
-                      if (preview != null && preview.isNotEmpty) ...[
-                        const SizedBox(height: AppSpace.xs),
-                        Text(
-                          preview,
-                          style: text.bodyMedium?.copyWith(
-                            color: thread.hasUnread
-                                ? c.textPrimary
-                                : c.textSecondary,
-                            fontStyle: thread.lastMessageRemoved
-                                ? FontStyle.italic
-                                : null,
-                          ),
+                      Expanded(
+                        child: Text(
+                          name,
+                          style: text.titleSmall,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
+                      ),
+                      if (thread.lastMessageAt case final last?) ...[
+                        const SizedBox(width: AppSpace.sm),
+                        Text(_when(context, last), style: quiet),
                       ],
-                      // Read-only is a real state and gets said, not implied by
-                      // a greyed-out composer the user only meets after tapping.
-                      if (!thread.canSend) ...[
-                        const SizedBox(height: AppSpace.sm),
+                    ],
+                  ),
+                  if (preview.isNotEmpty || thread.hasUnread)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            preview,
+                            style: text.bodyMedium?.copyWith(
+                              color: thread.hasUnread
+                                  ? c.textPrimary
+                                  : c.textSecondary,
+                              fontWeight: thread.hasUnread
+                                  ? FontWeight.w600
+                                  : null,
+                              fontStyle: thread.lastMessageRemoved
+                                  ? FontStyle.italic
+                                  : null,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (thread.hasUnread) ...[
+                          const SizedBox(width: AppSpace.sm),
+                          _Unread(thread.unreadCount),
+                        ],
+                      ],
+                    ),
+                  const SizedBox(height: AppSpace.sm),
+                  Wrap(
+                    spacing: AppSpace.sm,
+                    runSpacing: AppSpace.xs,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (sending != null) PerspectiveTag(sending: sending),
+                      Text(
+                        parcelName,
+                        style: quiet,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      // Read-only is a real state and gets said, not implied
+                      // by a composer the user only misses after tapping.
+                      if (!thread.canSend)
                         StatusPill(
                           label: thread.blockedByMe
                               ? l.chatBlockedPill
@@ -226,31 +212,49 @@ class _ThreadRow extends StatelessWidget {
                               : Icons.lock_outline_rounded,
                           compact: true,
                         ),
-                      ],
                     ],
                   ),
-                ),
-                if (thread.hasUnread) ...[
-                  const SizedBox(width: AppSpace.sm),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpace.xs,
-                    ),
-                    constraints: const BoxConstraints(minWidth: 20),
-                    height: 20,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: c.brand,
-                      borderRadius: AppRadius.rPill,
-                    ),
-                    child: Text(
-                      thread.unreadCount > 9 ? '9+' : '${thread.unreadCount}',
-                      style: text.labelSmall?.copyWith(color: c.onBrand),
-                    ),
-                  ),
                 ],
-              ],
+              ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The hour today, the day before that.
+  static String _when(BuildContext context, DateTime last) {
+    final locale = Localizations.localeOf(context);
+    return DateUtils.isSameDay(last.toLocal(), DateTime.now())
+        ? LocaleFormats.time(locale, last)
+        : LocaleFormats.dayMonth(locale, last);
+  }
+}
+
+class _Unread extends StatelessWidget {
+  const _Unread(this.count);
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+      decoration: BoxDecoration(
+        color: c.attention,
+        borderRadius: AppRadius.rPill,
+      ),
+      child: Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: Text(
+          count > 9 ? '9+' : '$count',
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSecondary,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),

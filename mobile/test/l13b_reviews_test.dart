@@ -410,9 +410,7 @@ void main() {
       'requests': <Object>[],
     };
 
-    testWidgets('tapping a rating on the person page opens its reviews', (
-      tester,
-    ) async {
+    testWidgets('the person page opens all their reviews', (tester) async {
       final backend = discoveryBackend()
         ..on(
           'GET',
@@ -429,7 +427,7 @@ void main() {
         extraRoutes: [marker(Routes.reviewsPerson, '/reviews/person/:id')],
       );
 
-      await tester.tap(find.text('4.8 · 24 reviews'));
+      await tester.tap(find.text('See all 24 reviews'));
       await tester.pumpAndSettle();
 
       expect(find.textContaining('at reviews-person'), findsOneWidget);
@@ -548,7 +546,8 @@ void main() {
       await pumpDiscovery(tester, const RatingsScreen(), backend);
 
       expect(find.text('Removed by Wassla, not counted'), findsOneWidget);
-      expect(find.text('4.0 (1)'), findsOneWidget);
+      expect(find.text('4.0'), findsOneWidget);
+      expect(find.text('1 review'), findsOneWidget);
     });
 
     testWidgets('a hidden comment is marked and still counts', (tester) async {
@@ -569,7 +568,8 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('3.0 (2)'), findsOneWidget);
+      expect(find.text('3.0'), findsOneWidget);
+      expect(find.text('2 reviews'), findsOneWidget);
     });
 
     testWidgets('reports a received rating, once', (tester) async {

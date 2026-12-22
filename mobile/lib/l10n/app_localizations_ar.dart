@@ -105,7 +105,7 @@ class LAr extends L {
   String get authSignIn => 'تسجيل الدخول';
 
   @override
-  String get authSignUp => 'إنشاء حساب';
+  String get authSignUp => 'أنشئ حسابي';
 
   @override
   String get authSignOut => 'تسجيل الخروج';
@@ -123,18 +123,10 @@ class LAr extends L {
   String get authForgotPassword => 'نسيت كلمة المرور؟';
 
   @override
-  String get authNoAccount => 'جديد على Wassla؟';
-
-  @override
-  String get authHaveAccount => 'لديك حساب بالفعل؟';
+  String get authHaveAccount => 'لدي حساب بالفعل';
 
   @override
   String get authVerifyEmailTitle => 'أكّد بريدك الإلكتروني';
-
-  @override
-  String authVerifyEmailBody(String email) {
-    return 'أرسلنا رابطًا إلى $email. أكّده للحفاظ على أمان حسابك.';
-  }
 
   @override
   String get authSignOutConfirmTitle => 'تسجيل الخروج؟';
@@ -1284,11 +1276,6 @@ class LAr extends L {
   String get discoveryDetourLarge => 'انحراف ملحوظ عن المسار';
 
   @override
-  String discoveryRatingCount(String rating, int count) {
-    return '$rating ($count)';
-  }
-
-  @override
   String get offerProposeTitle => 'طلب الحمل';
 
   @override
@@ -1994,8 +1981,7 @@ class LAr extends L {
       'تُفتح المحادثة لهذا التوصيل بمجرد تأكيد الدفع.';
 
   @override
-  String get chatNeverShareCodes =>
-      'لا تشارك رمز الاستلام أو رمز التسليم في المحادثة أبدًا.';
+  String get chatNeverShareCodes => 'لا ترسل رمزًا سريًا هنا أبدًا.';
 
   @override
   String get notificationsTitle => 'الإشعارات';
@@ -2012,9 +1998,6 @@ class LAr extends L {
 
   @override
   String get profileTitle => 'الحساب';
-
-  @override
-  String get profileAccount => 'الحساب';
 
   @override
   String get profilePhotoTitle => 'الصورة الشخصية';
@@ -2122,13 +2105,7 @@ class LAr extends L {
   String get profilePhotoDiscard => 'تجاهل هذه الصورة';
 
   @override
-  String get profileCompletedDeliveries => 'عمليات التسليم المكتملة';
-
-  @override
   String get profileVerification => 'التحقق من الهوية';
-
-  @override
-  String get profileRatings => 'التقييمات';
 
   @override
   String get profileNotificationSettings => 'الإشعارات';
@@ -2151,13 +2128,10 @@ class LAr extends L {
 
   @override
   String get profileEmailLanguageHelp =>
-      'اللغة التي نراسلك بها — المدفوعات والتحقق والتوصيل والنزاعات وأمان الحساب. محفوظة في حسابك.';
+      'اللغة التي نراسلك بها: المدفوعات والتحقق والتوصيل والنزاعات وأمان الحساب. محفوظة في حسابك.';
 
   @override
   String get profileEmailLanguageSaved => 'تم تحديث لغة الرسائل';
-
-  @override
-  String get profileSupport => 'المساعدة والدعم';
 
   @override
   String get profileTerms => 'شروط الخدمة';
@@ -2170,7 +2144,7 @@ class LAr extends L {
       'تعذّر علينا فتح هذه الصفحة. تأكد من تثبيت متصفح.';
 
   @override
-  String get profileAppearance => 'المظهر';
+  String get profileAppearance => 'فاتح أو داكن';
 
   @override
   String get profileAppearanceSystem => 'مطابقة الجهاز';
@@ -2552,7 +2526,7 @@ class LAr extends L {
   String get authHidePassword => 'إخفاء كلمة المرور';
 
   @override
-  String get authPhone => 'رقم الهاتف';
+  String get authPhone => 'الهاتف';
 
   @override
   String get authResetCodeSent =>
@@ -3293,9 +3267,6 @@ class LAr extends L {
   String get authSignUpHeadline => 'أهلًا بك';
 
   @override
-  String get authSignUpSubhead => 'دقيقتان، ثم يمكنك الإرسال أو السفر.';
-
-  @override
   String get authForgotHeadline => 'لنستعد دخولك';
 
   @override
@@ -3306,10 +3277,6 @@ class LAr extends L {
   @override
   String get authForgotSubhead =>
       'أدخل البريد المرتبط بحسابك وسنرسل إليه رمزاً من ستة أرقام.';
-
-  @override
-  String get authVerifySubhead =>
-      'أدخل الرمز المكوّن من ستة أرقام الذي أرسلناه إليك. هذه الخطوة الأخيرة.';
 
   @override
   String get requestItemPhoto => 'صورة الغرض';
@@ -4338,11 +4305,10 @@ class LAr extends L {
       'أكمل الدفع على الصفحة الآمنة لمزوّد الدفع لدينا. ستُظهر لك تلك الصفحة النتيجة، وسيراها الشخص الذي طلب منك الدفع في Wassla.';
 
   @override
-  String get alertsTitle => 'تنبيهات المسارات';
+  String get alertsTitle => 'التنبيهات';
 
   @override
-  String get alertsIntro =>
-      'نرسل إشعارًا واحدًا على الأكثر لكل تنبيه كل بضع ساعات.';
+  String get alertsIntro => 'رسالة واحدة على الأكثر لكل مسار كل بضع ساعات.';
 
   @override
   String get alertsEmptyTitle => 'لا توجد تنبيهات بعد';
@@ -4791,11 +4757,6 @@ class LAr extends L {
   }
 
   @override
-  String personTrips(String name) {
-    return 'رحلات $name';
-  }
-
-  @override
   String personRequests(String name) {
     return 'طرود $name';
   }
@@ -4806,45 +4767,13 @@ class LAr extends L {
   }
 
   @override
-  String get publicProfileTitle => 'الملف العام';
-
-  @override
-  String get publicProfileIntro =>
-      'يتيح الملف العام للمرسلين والمسافرين العثور عليك ومتابعة مساراتك. وهو متوقف ما لم تفعّله، ويمكنك إيقافه في أي وقت.';
-
-  @override
   String get publicShownTitle => 'ما يراه الآخرون';
 
   @override
-  String get publicShownFirstName => 'اسمك الأول';
+  String get publicNeverTitle => 'خاص دائمًا';
 
   @override
-  String get publicShownTrust => 'هل هويتك موثّقة، وتقييمك، وتوصيلاتك المكتملة';
-
-  @override
-  String get publicShownMemberSince => 'شهر وسنة انضمامك';
-
-  @override
-  String get publicShownRoutes => 'المسارات المعتادة التي تختارها';
-
-  @override
-  String get publicNeverTitle => 'لا يظهر أبدًا';
-
-  @override
-  String get publicNeverContact =>
-      'اسم العائلة أو البريد الإلكتروني أو رقم الهاتف';
-
-  @override
-  String get publicNeverPlaces => 'عنوان أو موقع دقيق';
-
-  @override
-  String get publicShowSwitch => 'إظهار ملفي العام';
-
-  @override
-  String get publicSwitchOn => 'يمكن للآخرين العثور عليك.';
-
-  @override
-  String get publicSwitchOff => 'لا يستطيع الآخرون العثور عليك.';
+  String get publicShowSwitch => 'إظهار ملفي';
 
   @override
   String get publicProfileOn => 'تم تفعيل ملفك العام';
@@ -4853,23 +4782,19 @@ class LAr extends L {
   String get publicHiddenNotice => 'ملفك غير ظاهر للآخرين حاليًا.';
 
   @override
-  String get publicRoutesTitle => 'المسارات المعتادة';
+  String get publicRoutesTitle => 'رحلاتك المعتادة';
 
   @override
-  String get publicRoutesHint =>
-      'حتى ثلاثة مسارات تسلكها أو ترسل عليها كثيرًا.';
+  String get publicRoutesLimit => 'يمكنك إظهار ثلاث رحلات كحد أقصى.';
 
   @override
-  String get publicRoutesLimit => 'أضفت الحد الأقصى وهو ثلاثة مسارات.';
+  String get publicRouteAdd => 'أضف رحلة';
 
   @override
-  String get publicRouteAdd => 'إضافة مسار معتاد';
+  String get publicRouteFrom => 'رحلتك المعتادة: من';
 
   @override
-  String get publicRouteFrom => 'المسار المعتاد: من';
-
-  @override
-  String get publicRouteTo => 'المسار المعتاد: إلى';
+  String get publicRouteTo => 'رحلتك المعتادة: إلى';
 
   @override
   String publicRouteRemove(String route) {
@@ -4878,9 +4803,6 @@ class LAr extends L {
 
   @override
   String get publicRouteDuplicate => 'هذا المسار موجود بالفعل في ملفك.';
-
-  @override
-  String get publicPreviewTitle => 'بطاقتك العامة';
 
   @override
   String get publicPreviewVisible => 'هذا ما يراه الآخرون الآن.';
@@ -6470,9 +6392,6 @@ class LAr extends L {
   String get profileVerifyEmail => 'تأكيد البريد الإلكتروني';
 
   @override
-  String get profileRating => 'التقييم';
-
-  @override
   String get accountGateEmail => 'المتابعة بالبريد الإلكتروني';
 
   @override
@@ -6566,9 +6485,6 @@ class LAr extends L {
   @override
   String get guestProfileBody =>
       'أنشئ حسابًا لإرسال طرد أو حمله. يستغرق ذلك دقيقتين.';
-
-  @override
-  String get guestSettings => 'الإعدادات';
 
   @override
   String get socialContinueWithApple => 'المتابعة باستخدام Apple';
@@ -7374,10 +7290,10 @@ class LAr extends L {
   String get parcelFallbackName => 'طرد';
 
   @override
-  String get perspectiveSending => 'أنت ترسل';
+  String get perspectiveSending => 'أُرسل';
 
   @override
-  String get perspectiveCarrying => 'أنت تحمل';
+  String get perspectiveCarrying => 'أنقل';
 
   @override
   String get profileButtonLabel => 'الملف الشخصي';
@@ -7868,12 +7784,6 @@ class LAr extends L {
   String get chatGetHelp => 'الحصول على مساعدة بشأن هذا التوصيل';
 
   @override
-  String get chatContextCollapse => 'إخفاء تفاصيل التوصيل';
-
-  @override
-  String get chatContextExpand => 'إظهار تفاصيل التوصيل';
-
-  @override
   String get chatNoPublicProfile => 'لم ينشر هذا الشخص ملفًا عامًا.';
 
   @override
@@ -8045,31 +7955,16 @@ class LAr extends L {
   String get notificationTicketUpdated => 'تم تحديث التذكرة';
 
   @override
-  String get profileTrustIdentity => 'الثقة والهوية';
-
-  @override
-  String get profileMoney => 'المال';
-
-  @override
-  String get profilePreferences => 'التفضيلات';
-
-  @override
-  String get profileHelpAccount => 'المساعدة والحساب';
-
-  @override
-  String get profileViewPublicProfile => 'عرض ملفي العام';
-
-  @override
   String get profileNoReviewsYet => 'لا توجد تقييمات بعد';
 
   @override
-  String get profileRatingsAndReviews => 'تقييماتي ومراجعاتي';
+  String get profileRatingsAndReviews => 'تقييماتي';
 
   @override
-  String get profileEarnings => 'الأرباح والمدفوعات';
+  String get profileEarnings => 'أرباحي';
 
   @override
-  String get profilePublicAndRoutes => 'الملف العام والمسارات المعتادة';
+  String get profilePublicAndRoutes => 'ما يراه الآخرون';
 
   @override
   String get identityNotVerified => 'الهوية غير موثّقة';
@@ -8457,4 +8352,267 @@ class LAr extends L {
 
   @override
   String get parcelActionFollow => 'تتبّع';
+
+  @override
+  String get homeQuestion => 'إلى أين يذهب طردك؟';
+
+  @override
+  String get homeHowPostTitle => 'انشر وادفع';
+
+  @override
+  String get homeHowPostBody => 'يُحتجز المال ولا يُرسل إلى المسافر.';
+
+  @override
+  String get homeHowCarryTitle => 'ينقله مسافر موثّق';
+
+  @override
+  String get homeHowCarryBody => 'تتابع كل مرحلة من الرحلة.';
+
+  @override
+  String get homeHowCodeTitle => 'رمز يؤكد التسليم';
+
+  @override
+  String get homeHowCodeBody => 'يُدفع للمسافر بعد 48 ساعة.';
+
+  @override
+  String get homeExploreAction => 'تصفّح الرحلات والطرود';
+
+  @override
+  String get homeExploreFits => 'بعضها يناسب ما نشرته';
+
+  @override
+  String get homeParcelOnItsWay => 'طردك في الطريق';
+
+  @override
+  String homeParcelNamedOnItsWay(String name) {
+    return '$name، في الطريق';
+  }
+
+  @override
+  String homeTripLeaves(String name, String time) {
+    return 'ينطلق $name على الساعة $time';
+  }
+
+  @override
+  String homeTripLeavesOn(String name, String day, String time) {
+    return 'ينطلق $name يوم $day على $time';
+  }
+
+  @override
+  String homeTripArrives(String mode, String name, String time) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': 'يهبط $name نحو $time',
+      'other': 'يصل $name نحو $time',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String homeTripArrivesOn(String mode, String name, String day, String time) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': 'يهبط $name يوم $day نحو $time',
+      'other': 'يصل $name يوم $day نحو $time',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String homeTripDue(String time) {
+    return 'كان الوصول مقررًا على $time';
+  }
+
+  @override
+  String homeTripThere(String name, String city) {
+    return '$name في $city';
+  }
+
+  @override
+  String homeYouTravel(String mode, String city) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': 'أنت في الطريق إلى $city',
+      'other': 'أنت في الطريق إلى $city',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String homeYourTrip(String city) {
+    return 'رحلتك إلى $city';
+  }
+
+  @override
+  String homeYouAreIn(String city) {
+    return 'أنت في $city';
+  }
+
+  @override
+  String homeYouLeave(String time) {
+    return 'الانطلاق على $time';
+  }
+
+  @override
+  String homeYouLeaveOn(String day, String time) {
+    return 'الانطلاق يوم $day على $time';
+  }
+
+  @override
+  String homeYouArrive(String mode, String time) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': 'الهبوط نحو $time',
+      'other': 'الوصول نحو $time',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String homeYouArriveOn(String mode, String day, String time) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': 'الهبوط يوم $day نحو $time',
+      'other': 'الوصول يوم $day نحو $time',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWhatsNext => 'الخطوة التالية';
+
+  @override
+  String get homePressWhenLanded => 'اضغط عند الهبوط';
+
+  @override
+  String get homePressWhenArrived => 'اضغط عند الوصول';
+
+  @override
+  String get homePressWhenBoarded => 'اضغط عند الصعود';
+
+  @override
+  String get homePressWhenLeft => 'اضغط عند الانطلاق';
+
+  @override
+  String get homePressWhenAtPort => 'اضغط عند وصولك إلى الميناء';
+
+  @override
+  String homeWeTellSenders(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'سنخبر المُرسلين وعددهم $count',
+      few: 'سنخبر المُرسلين وعددهم $count',
+      two: 'سنخبر المُرسلَين',
+      one: 'سنخبر المُرسل',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeParcelsToGive(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count طردًا للتسليم',
+      few: '$count طرود للتسليم',
+      two: 'طردان للتسليم',
+      one: 'طرد واحد للتسليم',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeParcelsToGiveIn(String city) {
+    return 'في $city';
+  }
+
+  @override
+  String get homeIveLanded => 'هبطت';
+
+  @override
+  String get homeIveArrived => 'وصلت';
+
+  @override
+  String get homeImOnBoard => 'أنا على متن الطائرة';
+
+  @override
+  String get homeIveLeft => 'انطلقت';
+
+  @override
+  String get homeImAtPort => 'أنا في الميناء';
+
+  @override
+  String get authSignUpTitle => 'إنشاء حساب';
+
+  @override
+  String authVerifySent(String email) {
+    return 'أرسلنا رمزًا من ستة أرقام إلى $email.';
+  }
+
+  @override
+  String get notificationsEarlier => 'سابقًا';
+
+  @override
+  String get notificationSeeAndReply => 'اعرض ورد';
+
+  @override
+  String get notificationSeeIt => 'اعرض';
+
+  @override
+  String notificationYouEarn(String amount) {
+    return 'تربح $amount';
+  }
+
+  @override
+  String notificationToday(String time) {
+    return 'اليوم، $time';
+  }
+
+  @override
+  String personAsk(Object name) {
+    return 'اطلب من $name';
+  }
+
+  @override
+  String personSeeAllReviews(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'عرض $count تقييم',
+      many: 'عرض $count تقييمًا',
+      few: 'عرض $count تقييمات',
+      two: 'عرض التقييمين',
+      one: 'عرض التقييم',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get publicTitleOn => 'يمكن للناس إيجادك';
+
+  @override
+  String get publicTitleOff => 'لا يمكن للناس إيجادك';
+
+  @override
+  String get publicShownBody =>
+      'يرى الآخرون اسمك الأول وصورتك وتقييماتك وتوصيلاتك، وهل هويتك موثّقة، وشهر انضمامك، وهذه الرحلات.';
+
+  @override
+  String get publicNeverBody => 'لقبك وبيانات الاتصال ومكانك الدقيق.';
+
+  @override
+  String get publicPreviewAction => 'اعرضه كما يراه الآخرون';
+
+  @override
+  String alertsWatchingTitle(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'نراقب $count مسار لك',
+      many: 'نراقب $count مسارًا لك',
+      few: 'نراقب $count مسارات لك',
+      two: 'نراقب مسارين لك',
+      one: 'نراقب مسارًا لك',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get alertWatchAnother => 'راقب مسارًا آخر';
 }

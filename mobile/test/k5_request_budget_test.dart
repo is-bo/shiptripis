@@ -33,9 +33,9 @@ import 'support/harness.dart';
 /// Cold start to a settled Home. Measured at 11 since R3: Home builds every
 /// section on the first frame, so people, the opt-in card and the member's own
 /// requests are read up front instead of on first scroll, and none of them is
-/// ever read again on the way back. It is a budget, not a per-row fan-out
-/// allowance.
-const _coldStartBudget = 11;
+/// ever read again on the way back. One more for the hours of the one parcel
+/// on its way. It is a budget, not a per-row fan-out allowance.
+const _coldStartBudget = 12;
 
 /// A resume after a real absence. Measured at 5 after K5.
 const _resumeBudget = 6;
@@ -313,9 +313,11 @@ void main() {
     final cold = server.since(0);
 
     expect(
-      cold.where(_isDealDetail),
-      isEmpty,
-      reason: 'Home must not fetch one Deal detail per row',
+      cold.where(_isDealDetail).map((r) => r.path),
+      ['/api/deals/98'],
+      reason:
+          'one detail, of the parcel on its way whose hours the top card '
+          'shows; never one per row',
     );
     expect(
       cold.length,
@@ -398,7 +400,11 @@ void main() {
     history = _history(server.since(0));
     expect(history.map((r) => r.query['page']).toList(), [null, 2]);
     expect(_ids(container.read(historyDealsProvider)), hasLength(22));
-    expect(server.since(0).where(_isDealDetail), isEmpty);
+    expect(
+      server.since(0).where(_isDealDetail),
+      hasLength(1),
+      reason: 'the one Home read for its top card',
+    );
 
     await _shutdown(tester);
   });

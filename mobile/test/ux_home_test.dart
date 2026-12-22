@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/core/session/session.dart';
+import 'package:shiptrip/design/earth.dart';
 import 'package:shiptrip/features/home/home_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
@@ -161,33 +162,43 @@ void main() {
     final l = lookupL(locale);
 
     group('member Home in $language', () {
-      testWidgets('a member with nothing sees actions, How it works, Explore', (
-        tester,
-      ) async {
-        await _pumpMember(tester, _backend(), locale: locale);
+      testWidgets(
+        'someone new sees the two actions, How it works and the way to look',
+        (tester) async {
+          await _pumpMember(tester, _backend(), locale: locale);
 
-        expect(find.text(l.homeCreateRequest), findsOneWidget);
-        expect(find.text(l.homeSendParcelHint), findsOneWidget);
-        expect(find.text(l.homeTravelAction), findsOneWidget);
-        expect(find.text(l.homeTravelHint), findsOneWidget);
-        expect(find.text(l.guestHowItWorks), findsOneWidget);
-        expect(find.text(l.homeExploreTitle), findsOneWidget);
-        expect(find.text(l.requestFindTravelers), findsOneWidget);
-        expect(find.text(l.homeFindParcels), findsOneWidget);
-        expect(find.text(l.homeNeedsAttention), findsNothing);
-        expect(find.text(l.homeInProgress), findsNothing);
-        expect(find.text(l.homeMatchesTitle), findsNothing);
-        expect(
-          Directionality.of(tester.element(find.byType(HomeScreen))),
-          language == 'ar' ? TextDirection.rtl : TextDirection.ltr,
-        );
-        expect(find.bySemanticsLabel(l.profileButtonLabel), findsOneWidget);
-        expect(tester.takeException(), isNull);
+          expect(find.text(l.homeCreateRequest), findsOneWidget);
+          expect(
+            find.bySemanticsLabel(
+              '${l.homeCreateRequest}. ${l.homeSendParcelHint}',
+            ),
+            findsOneWidget,
+          );
+          expect(find.text(l.homeTravelAction), findsOneWidget);
+          expect(
+            find.bySemanticsLabel('${l.homeTravelAction}. ${l.homeTravelHint}'),
+            findsOneWidget,
+          );
+          expect(find.text(l.homeQuestion), findsOneWidget);
+          expect(find.text(l.guestHowItWorks), findsOneWidget);
+          expect(find.text(l.homeHowPostTitle), findsOneWidget);
+          expect(find.text(l.homeExploreAction), findsOneWidget);
+          expect(find.byType(EarthEdge), findsNothing);
+          expect(find.text(l.homeNeedsAttention), findsNothing);
+          expect(find.text(l.homeInProgress), findsNothing);
+          expect(find.text(l.homeMatchesTitle), findsNothing);
+          expect(
+            Directionality.of(tester.element(find.byType(HomeScreen))),
+            language == 'ar' ? TextDirection.rtl : TextDirection.ltr,
+          );
+          expect(find.bySemanticsLabel(l.profileButtonLabel), findsOneWidget);
+          expect(tester.takeException(), isNull);
 
-        await tester.tap(find.bySemanticsLabel(l.profileButtonLabel));
-        await tester.pumpAndSettle();
-        expect(find.textContaining('at profile'), findsOneWidget);
-      });
+          await tester.tap(find.bySemanticsLabel(l.profileButtonLabel));
+          await tester.pumpAndSettle();
+          expect(find.textContaining('at profile'), findsOneWidget);
+        },
+      );
 
       testWidgets(
         'both perspectives show, the recipient first, each with its one button',
@@ -199,12 +210,9 @@ void main() {
           );
 
           expect(find.text(l.homeNeedsAttention), findsOneWidget);
-          expect(find.text(l.perspectiveSending), findsOneWidget);
-          expect(find.text(l.perspectiveCarrying), findsOneWidget);
+          expect(find.text(l.homeQuestion), findsNothing);
           expect(find.text('Winter clothes'), findsOneWidget);
           expect(find.text('Documents'), findsOneWidget);
-          expect(find.text(l.homeCounterparty('Karim')), findsOneWidget);
-          expect(find.text(l.homeCounterparty('Sarah')), findsOneWidget);
           expect(find.text(l.situationRecipientNeeded), findsOneWidget);
           expect(find.text(l.situationCollectFrom('Sarah')), findsOneWidget);
           expect(find.text(l.nextActionAddRecipient), findsOneWidget);
@@ -282,32 +290,40 @@ void main() {
     });
 
     group('guest Home in $language', () {
-      testWidgets('shows the actions, How it works and both listings', (
-        tester,
-      ) async {
-        final backend = _backend(
-          trips: [tripCardFixture(11, name: 'Samira')],
-          parcels: [
-            requestCardFixture(31, title: 'Passport photos', sender: 'Yacine'),
-          ],
-        );
-        await _pumpGuest(tester, backend, locale: locale);
+      testWidgets(
+        'shows the actions, How it works and the way to the listings',
+        (tester) async {
+          final backend = _backend(
+            trips: [tripCardFixture(11, name: 'Samira')],
+            parcels: [
+              requestCardFixture(
+                31,
+                title: 'Passport photos',
+                sender: 'Yacine',
+              ),
+            ],
+          );
+          await _pumpGuest(tester, backend, locale: locale);
 
-        expect(find.text(l.homeCreateRequest), findsOneWidget);
-        expect(find.text(l.homeTravelAction), findsOneWidget);
-        expect(find.text(l.guestHowItWorks), findsOneWidget);
-        expect(find.text(l.homeTripsTitle), findsOneWidget);
-        expect(find.text('Samira'), findsOneWidget);
-        expect(find.text(l.homeRequestsTitle), findsOneWidget);
-        expect(find.text('Passport photos'), findsOneWidget);
-        expect(find.text(l.navNotifications), findsNothing);
-        expect(find.bySemanticsLabel(l.profileButtonLabel), findsOneWidget);
-        expect(
-          Directionality.of(tester.element(find.byType(HomeScreen))),
-          language == 'ar' ? TextDirection.rtl : TextDirection.ltr,
-        );
-        expect(tester.takeException(), isNull);
-      });
+          expect(find.text(l.homeCreateRequest), findsOneWidget);
+          expect(find.text(l.homeTravelAction), findsOneWidget);
+          expect(find.text(l.guestHowItWorks), findsOneWidget);
+          expect(find.text(l.homeQuestion), findsOneWidget);
+          expect(find.text(l.homeExploreAction), findsOneWidget);
+          expect(
+            backend.requests.where((r) => r.path.startsWith('/api/discovery')),
+            isEmpty,
+            reason: 'the listings are read when they are opened',
+          );
+          expect(find.text(l.navNotifications), findsNothing);
+          expect(find.bySemanticsLabel(l.profileButtonLabel), findsOneWidget);
+          expect(
+            Directionality.of(tester.element(find.byType(HomeScreen))),
+            language == 'ar' ? TextDirection.rtl : TextDirection.ltr,
+          );
+          expect(tester.takeException(), isNull);
+        },
+      );
     });
   }
 

@@ -112,17 +112,21 @@ class _ReportSheetState<T> extends State<ReportSheet<T>> {
         children: [
           Text(l.chatReportReasonLabel, style: text.titleSmall),
           const SizedBox(height: AppSpace.sm),
-          for (final option in widget.reasons)
-            _ReasonRow(
-              label: option.label,
-              selected: option.value == _reason,
-              onTap: _busy
-                  ? null
-                  : () => setState(() {
-                      _reason = option.value;
-                      _missingReason = false;
-                    }),
-            ),
+          AppRowCard(
+            children: [
+              for (final option in widget.reasons)
+                _ReasonRow(
+                  label: option.label,
+                  selected: option.value == _reason,
+                  onTap: _busy
+                      ? null
+                      : () => setState(() {
+                          _reason = option.value;
+                          _missingReason = false;
+                        }),
+                ),
+            ],
+          ),
           if (_missingReason)
             Padding(
               padding: const EdgeInsets.only(top: AppSpace.xs),

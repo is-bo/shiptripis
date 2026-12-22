@@ -627,6 +627,7 @@ class AppRow extends StatelessWidget {
   const AppRow({
     required this.title,
     this.subtitle,
+    this.detail,
     this.icon,
     this.leading,
     this.trailing,
@@ -638,6 +639,9 @@ class AppRow extends StatelessWidget {
 
   final String title;
   final String? subtitle;
+
+  /// A second quiet line that is not plain words, such as a route.
+  final Widget? detail;
 
   /// A Material icon in the leading column, or any [leading] widget.
   final IconData? icon;
@@ -673,6 +677,7 @@ class AppRow extends StatelessWidget {
               color: subtitleColor ?? c.textSecondary,
             ),
           ),
+        ?detail,
       ],
     );
     final row = ConstrainedBox(

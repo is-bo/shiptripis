@@ -42,6 +42,7 @@ import 'package:shiptrip/features/auth/account_name_screen.dart';
 import 'package:shiptrip/features/auth/sign_in_screen.dart';
 import 'package:shiptrip/features/auth/sign_up_screen.dart';
 import 'package:shiptrip/features/auth/social_sign_in_buttons.dart';
+import 'package:shiptrip/features/common/terms_check_tile.dart';
 import 'package:shiptrip/features/home/home_screen.dart';
 import 'package:shiptrip/features/requests/request_create_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
@@ -1312,7 +1313,7 @@ void main() {
           find.widgetWithText(AppButton, _ar.accountGateEmail),
         ),
         ('/auth/sign-in', SignInScreen, find.text(_ar.authForgotPassword)),
-        ('/auth/sign-up', SignUpScreen, find.text(_ar.authTermsAcceptPrefix)),
+        ('/auth/sign-up', SignUpScreen, find.byType(TermsCheckTile)),
       ]) {
         router.push(location);
         await _settle(tester, 10);

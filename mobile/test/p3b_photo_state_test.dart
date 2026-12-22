@@ -311,9 +311,9 @@ void main() {
         tester,
         const PublicProfileScreen(),
         backend,
-        // Tall, so the preview at the foot of the page is built.
-        device: const DeviceProfile(name: 'tall', size: Size(412, 2400)),
       );
+      await tester.tap(find.text('See what others see'));
+      await tester.pumpAndSettle();
       await settlePhotos(tester);
       Finder pictures() => find.descendant(
         of: find.byType(AppAvatar),

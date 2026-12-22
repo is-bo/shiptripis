@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/route.dart';
 import '../../design/components/tracking.dart';
+import '../../design/icons.dart';
 import '../../design/tokens.dart';
 import '../../domain/delivery_request.dart' show ItemCategory;
 import '../../l10n/app_localizations.dart';
@@ -179,6 +180,7 @@ class PerspectiveTag extends StatelessWidget {
     final ink = sending ? c.onSending : c.onCarrying;
     return Align(
       alignment: AlignmentDirectional.centerStart,
+      widthFactor: 1,
       child: Container(
         padding: const EdgeInsetsDirectional.fromSTEB(
           AppSpace.sm,
@@ -193,11 +195,15 @@ class PerspectiveTag extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              sending ? Icons.outbox_rounded : Icons.luggage_rounded,
-              size: AppIconSize.small,
-              color: ink,
-            ),
+            if (sending)
+              WasslaIcon(
+                WasslaGlyph.send,
+                size: AppIconSize.small,
+                color: ink,
+                corner: ink,
+              )
+            else
+              Icon(Icons.luggage_rounded, size: AppIconSize.small, color: ink),
             const SizedBox(width: AppSpace.xs),
             Flexible(
               child: Text(
