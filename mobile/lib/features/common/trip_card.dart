@@ -19,6 +19,7 @@ import '../../design/identity.dart';
 import '../../design/tokens.dart';
 import '../../domain/journey.dart';
 import '../../l10n/app_localizations.dart';
+import '../journeys/journey_labels.dart';
 import '../journeys/trip_moment.dart';
 import 'next_step.dart';
 import 'status_copy.dart';
@@ -87,7 +88,8 @@ class TripCard extends ConsumerWidget {
             if (missing.isEmpty)
               if (_carrying(l) case final line?)
                 Text(line, style: text.titleSmall)
-              else
+              // The parcels of a finished trip are on its own page.
+              else if (!journey.status.isFinished)
                 Text(
                   l.tripCardEmpty,
                   style: text.bodyMedium?.copyWith(color: c.textSecondary),
@@ -326,10 +328,10 @@ class TripStops extends StatelessWidget {
       final leg = legs.firstOrNull;
       return RouteSummary(
         from: leg == null
-            ? journey.startPlace?.name ?? '—'
+            ? journeyStartLabel(journey)
             : legCity(leg, origin: true),
         to: leg == null
-            ? journey.destinationPlace?.name ?? '—'
+            ? journeyDestinationLabel(journey)
             : legCity(leg, origin: false),
         fromCountry: (leg?.originPlace ?? journey.startPlace)?.countryCode,
         toCountry:

@@ -6961,9 +6961,6 @@ class LAr extends L {
   String get homeExploreTitle => 'استكشف Wassla';
 
   @override
-  String get homeFindParcels => 'ابحث عن طرود لحملها';
-
-  @override
   String get homePayToPublish => 'ادفع للنشر';
 
   @override

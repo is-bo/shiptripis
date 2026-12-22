@@ -1551,7 +1551,7 @@ void main() {
   group('scenario 3: traveler saves a trip', () {
     testWidgets(
       'sees the publication checklist, then the published trip with Find '
-      'parcels to carry',
+      'parcels',
       (tester) async {
         final l = lookupL(_en);
         var approved = false;
@@ -1614,8 +1614,9 @@ void main() {
         expect(find.text(pageL.routeParcelsLabel), findsOneWidget);
         await journeyNext(tester, pageL);
         await journeyOpenPickup(tester);
+        await journeyAddNote(tester, pageL);
         expect(find.text(pageL.routeHandoverNoteLabel), findsWidgets);
-        await journeyNext(tester, pageL);
+        await journeySubmit(tester, pageL.actionSave);
         await journeySubmit(tester, pageL.journeySaveDraft);
 
         expect(find.text(l.tripPublishChecklistTitle), findsOneWidget);
@@ -1648,7 +1649,7 @@ void main() {
         expect(find.text(l.tripPublishedTitle), findsWidgets);
         expect(find.text(l.tripPublishedBody), findsOneWidget);
         expect(
-          find.widgetWithText(AppButton, l.homeFindParcels),
+          find.widgetWithText(AppButton, l.tripFindParcels),
           findsOneWidget,
         );
         expect(tester.takeException(), isNull);

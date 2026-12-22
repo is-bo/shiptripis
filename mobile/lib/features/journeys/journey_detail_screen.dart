@@ -353,7 +353,11 @@ class _JourneyDetailScreenState extends ConsumerState<JourneyDetailScreen>
         final held = moment.at(DeliveryStage.inPossession).length;
         if (held > 0) return (title: l.tripYouHaveTitle(held), body: null);
         return moment.parcels.isEmpty
-            ? (title: l.tripNoParcelsTitle, body: l.tripNoParcelsBody)
+            ? (
+                title: l.tripNoParcelsTitle,
+                // Nobody can ask while the trip is paused.
+                body: journey.isPaused ? null : l.tripNoParcelsBody,
+              )
             : (title: l.tripNothingToDo, body: l.tripNothingToDoBody);
     }
   }

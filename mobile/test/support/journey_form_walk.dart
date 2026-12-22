@@ -55,6 +55,15 @@ Future<void> journeyOpenPickup(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Opens a note field, which stands behind its own small button.
+Future<void> journeyAddNote(WidgetTester tester, L l) async {
+  final add = find.text(l.journeyAddNote).first;
+  await tester.ensureVisible(add);
+  await tester.pumpAndSettle();
+  await tester.tap(add);
+  await tester.pumpAndSettle();
+}
+
 /// The 1-based step the form is showing: 1 the route, 2 the times, 3 the
 /// space, 4 the review.
 int journeyStepNumber(WidgetTester tester, L l) {
@@ -73,7 +82,8 @@ Future<void> journeyWalkTo(WidgetTester tester, L l, int step) async {
   }
 }
 
-/// Taps the final button of the review step.
+/// Taps the final button of the review step, or the Save of a page opened
+/// from a step.
 Future<void> journeySubmit(WidgetTester tester, String label) async {
   final save = find.widgetWithText(AppButton, label);
   await tester.ensureVisible(save);

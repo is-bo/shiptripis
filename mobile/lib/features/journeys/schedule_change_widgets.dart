@@ -219,29 +219,31 @@ class _LegChange extends StatelessWidget {
       );
     }
 
+    final beside = hasRoomBeside(context);
+    final route = RouteSummary(
+      from: leg.originName,
+      to: leg.destinationName,
+      fromCountry: own?.originPlace?.countryCode,
+      toCountry: own?.destinationPlace?.countryCode,
+      style: text.titleSmall,
+    );
+    final date = day == null
+        ? null
+        : Text(day, style: text.titleSmall?.copyWith(color: c.textSecondary));
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
-            Expanded(
-              child: RouteSummary(
-                from: leg.originName,
-                to: leg.destinationName,
-                fromCountry: own?.originPlace?.countryCode,
-                toCountry: own?.destinationPlace?.countryCode,
-                style: text.titleSmall,
-              ),
-            ),
-            if (day != null) ...[
+            Expanded(child: route),
+            if (date != null && beside) ...[
               const SizedBox(width: AppSpace.sm),
-              Text(
-                day,
-                style: text.titleSmall?.copyWith(color: c.textSecondary),
-              ),
+              date,
             ],
           ],
         ),
+        if (date != null && !beside) date,
         const Divider(height: AppSpace.xxl),
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
@@ -257,7 +259,7 @@ class _LegChange extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.all(AppSpace.sm),
               child: ExcludeSemantics(
-                child: Icon(leg.mode.icon, color: c.ocean),
+                child: Icon(leg.mode.icon, color: c.modeFlight),
               ),
             ),
             Expanded(

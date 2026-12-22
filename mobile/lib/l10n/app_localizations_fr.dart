@@ -4796,10 +4796,10 @@ class LFr extends L {
   String get journeyStepReview => 'Vérification';
 
   @override
-  String get journeyRouteWhere => 'Où allez-vous ?';
+  String get journeyRouteWhere => 'Où allez-vous ?';
 
   @override
-  String get journeyCapacityTitle => 'Combien de kilos avez-vous ?';
+  String get journeyCapacityTitle => 'Combien de kilos avez-vous ?';
 
   @override
   String get journeyCapacityHelp =>
@@ -4844,7 +4844,7 @@ class LFr extends L {
   }
 
   @override
-  String get journeyReviewTitle => 'C’est bien votre trajet ?';
+  String get journeyReviewTitle => 'C’est bien votre trajet ?';
 
   @override
   String get journeyPauseAction => 'Mettre en pause';
@@ -7074,9 +7074,6 @@ class LFr extends L {
   String get homeExploreTitle => 'Explorer Wassla';
 
   @override
-  String get homeFindParcels => 'Trouver des colis à transporter';
-
-  @override
   String get homePayToPublish => 'Payer pour publier';
 
   @override
@@ -9043,10 +9040,10 @@ class LFr extends L {
   String get journeyEarlierRoutes => 'Vos derniers trajets';
 
   @override
-  String get journeyWhenFly => 'Quand partez-vous ?';
+  String get journeyWhenFly => 'Quand partez-vous ?';
 
   @override
-  String get journeyWhenLeave => 'Quand partez-vous ?';
+  String get journeyWhenLeave => 'Quand partez-vous ?';
 
   @override
   String journeyLeaves(String city) {
@@ -9117,7 +9114,7 @@ class LFr extends L {
   String get journeyMeetTimesSet => 'Vos horaires de rendez-vous';
 
   @override
-  String get journeyMeetTitle => 'Quand peut-on vous retrouver ?';
+  String get journeyMeetTitle => 'Quand peut-on vous retrouver ?';
 
   @override
   String get journeyMeetBeforeFlight => 'Avant le vol';

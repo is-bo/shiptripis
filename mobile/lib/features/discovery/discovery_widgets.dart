@@ -363,6 +363,17 @@ class RequestListingCard extends ConsumerWidget {
             zone: card.pickup?.timeZone,
           );
 
+    final beside = hasRoomBeside(context);
+    final money = reward == null
+        ? null
+        : MoneyText(
+            reward,
+            color: c.success,
+            size: AppTypography.section,
+            weight: 700,
+            semanticPrefix: l.requestOfferedReward,
+          );
+
     return AppCard(
       onTap: onTap,
       padding: const EdgeInsets.all(AppSpace.md),
@@ -401,18 +412,13 @@ class RequestListingCard extends ConsumerWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    if (reward != null) ...[
+                    if (money != null && beside) ...[
                       const SizedBox(width: AppSpace.sm),
-                      MoneyText(
-                        reward,
-                        color: c.success,
-                        size: AppTypography.section,
-                        weight: 700,
-                        semanticPrefix: l.requestOfferedReward,
-                      ),
+                      money,
                     ],
                   ],
                 ),
+                if (money != null && !beside) money,
                 const SizedBox(height: AppSpace.xs),
                 InlineRoute(stops: stops, style: text.bodyMedium),
                 Text(

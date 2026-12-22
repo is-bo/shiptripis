@@ -421,25 +421,28 @@ Future<void> _saveJourney(
   );
   await tester.pumpAndSettle();
   final l = L.of(tester.element(find.byType(JourneyCreateScreen)));
-  await journeyWalkTo(tester, l, 4);
+  await journeyWalkTo(tester, l, 3);
   final more = find.text(l.routeCapacityMore);
   await tester.ensureVisible(more);
   await tester.pumpAndSettle();
   await tester.tap(more);
   await tester.pumpAndSettle();
   expect(find.text(l.routeParcelsLabel), findsOneWidget);
-  if (locale.languageCode == 'en') {
-    expect(l.routeParcelsLabel.toLowerCase(), contains('optional'));
-  }
   await journeyNext(tester, l);
-  if (locale.languageCode == 'en') {
-    expect(l.routeHandoverNoteLabel.toLowerCase(), contains('optional'));
-  }
+  await journeyOpenPickup(tester);
+  await journeyAddNote(tester, l);
   expect(find.text(l.routeHandoverNoteLabel), findsWidgets);
-  await journeyNext(tester, l);
+  await journeySubmit(tester, l.actionSave);
+  await journeyAddNote(tester, l);
   expect(find.text(l.journeyNotesLabel), findsOneWidget);
   if (locale.languageCode == 'en') {
-    expect(l.journeyNotesLabel.toLowerCase(), contains('optional'));
+    for (final label in [
+      l.routeParcelsLabel,
+      l.routeHandoverNoteLabel,
+      l.journeyNotesLabel,
+    ]) {
+      expect(label.toLowerCase(), contains('optional'));
+    }
   }
   await journeySubmit(tester, l.journeySaveDraft);
 }
@@ -781,23 +784,30 @@ void main() {
       expect(find.text('Passport photos'), findsOneWidget);
       expect(find.text('Algiers'), findsWidgets);
       expect(find.text('Paris'), findsWidgets);
-      expect(find.text('Documents'), findsWidgets);
+      expect(find.text('€25'), findsOneWidget);
       final start = DateTime.parse(
         card['ready_window_start'] as String,
       ).toLocal();
       final end = DateTime.parse(card['ready_window_end'] as String).toLocal();
       final deadline = DateTime.parse(card['deadline_at'] as String).toLocal();
+      final by = LocaleFormats.dayMonth(_en, deadline);
       final range = LocaleFormats.range(_en, start, end);
-      expect(find.textContaining(l.requestReadyWindow), findsOneWidget);
-      expect(find.text('${l.requestReadyWindow}: $range'), findsOneWidget);
+      // What it is and by when; the pickup window is on the parcel's page, and
+      // read out with the card.
+      expect(find.text('Documents · ${l.browseByDay(by)}'), findsOneWidget);
       expect(
-        find.text(l.requestCardDeadline(LocaleFormats.dayMonth(_en, deadline))),
+        find.bySemanticsLabel(RegExp('${l.requestReadyWindow}: $range')),
         findsOneWidget,
       );
-      expect(find.text('€25'), findsOneWidget);
 
       await tester.tap(find.text('Passport photos'));
       await tester.pumpAndSettle();
+      expect(find.textContaining(l.previewDeliverBy(by)), findsOneWidget);
+      expect(
+        find.textContaining(LocaleFormats.dayMonth(_en, start)),
+        findsWidgets,
+      );
+      expect(find.textContaining(LocaleFormats.time(_en, start)), findsWidgets);
       await tester.tap(find.text(l.requestCarryAction));
       await tester.pumpAndSettle();
       expect(
@@ -833,7 +843,10 @@ void main() {
       expect(tester.widget<AppButton>(publish).onPressed, isNull);
 
       // Each open line opens its action.
-      await tester.tap(find.text(l.tripPublishTicketAction));
+      final ticket = find.text(l.tripPublishTicketAction);
+      await tester.ensureVisible(ticket);
+      await tester.pumpAndSettle();
+      await tester.tap(ticket);
       await tester.pumpAndSettle();
       expect(find.textContaining('at leg-proof'), findsOneWidget);
       expect(find.textContaining('102'), findsOneWidget);
@@ -841,7 +854,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(l.proofStatusPending), findsOneWidget);
 
-      await tester.tap(find.text(l.kycStartAction));
+      final identity = find.text(l.kycStartAction);
+      await tester.ensureVisible(identity);
+      await tester.pumpAndSettle();
+      await tester.tap(identity);
       await tester.pumpAndSettle();
       expect(find.textContaining('at kyc'), findsOneWidget);
     });
@@ -889,7 +905,7 @@ void main() {
       expect(backend.to('POST', '/api/journeys/7/publish'), hasLength(1));
       expect(find.text(l.tripPublishedTitle), findsWidgets);
       expect(find.text(l.tripPublishedBody), findsOneWidget);
-      expect(find.widgetWithText(AppButton, l.homeFindParcels), findsOneWidget);
+      expect(find.widgetWithText(AppButton, l.tripFindParcels), findsOneWidget);
       expect(
         find.widgetWithText(AppButton, l.tripPublishedManage),
         findsOneWidget,
@@ -900,7 +916,7 @@ void main() {
       expect(tester.takeException(), isNull);
       await saveUxScreenshot(tester, boundary, 'trip-published-en');
 
-      await tester.tap(find.widgetWithText(AppButton, l.homeFindParcels));
+      await tester.tap(find.widgetWithText(AppButton, l.tripFindParcels));
       await tester.pumpAndSettle();
       expect(find.textContaining('at browse-requests'), findsOneWidget);
       expect(find.textContaining('journey: 7'), findsOneWidget);

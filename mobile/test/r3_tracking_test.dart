@@ -26,6 +26,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 import 'support/discovery_harness.dart';
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/trip_page.dart';
 
 const _tall = DeviceProfile(name: 'tall (412x3000)', size: Size(412, 3000));
 
@@ -826,17 +827,19 @@ void main() {
 
       expect(find.text(l.progressYesFlightArrived), findsOneWidget);
       expect(find.text(l.progressYesDriveDeparted), findsNothing);
-      expect(find.text(l.progressEventConfirmedByYou), findsOneWidget);
-      expect(find.text(l.progressEventDueNoteYou), findsOneWidget);
-      expect(find.text(l.progressEventConfirmedBy), findsNothing);
-      expect(find.text(l.progressEventDueNote), findsNothing);
-
       await tester.tap(find.text(l.progressYesFlightArrived));
       await tester.pumpAndSettle();
       expect(
         backend.lastTo('POST', '/api/journeys/9/legs/200/progress')?.body,
         {'kind': 'arrived'},
       );
+
+      // The steps themselves, in the traveler's own words.
+      await openTripDetails(tester);
+      expect(find.text(l.progressEventConfirmedByYou), findsOneWidget);
+      expect(find.text(l.progressEventDueNoteYou), findsOneWidget);
+      expect(find.text(l.progressEventConfirmedBy), findsNothing);
+      expect(find.text(l.progressEventDueNote), findsNothing);
     });
 
     testWidgets('without a question it answers the first step it may', (
@@ -1228,6 +1231,7 @@ void main() {
       await _pumpJourney(tester, backend);
       final l = _l(tester);
 
+      await openTripDetails(tester);
       await tester.tap(find.text(l.progressRunningLate));
       await tester.pumpAndSettle();
       expect(find.text(l.progressDelayTitle), findsOneWidget);
@@ -1325,6 +1329,7 @@ void main() {
       await _pumpJourney(tester, backend);
       final l = _l(tester);
 
+      await openTripDetails(tester);
       await tester.tap(find.text(l.progressRunningLate));
       await tester.pumpAndSettle();
 
@@ -1370,6 +1375,7 @@ void main() {
       await _pumpJourney(tester, backend);
       final l = _l(tester);
 
+      await openTripDetails(tester);
       await tester.tap(find.text(l.progressRunningLate));
       await tester.pumpAndSettle();
       expect(find.text(l.progressDelayLate30), findsNothing);
@@ -1402,6 +1408,7 @@ void main() {
       await _pumpJourney(tester, backend);
       final l = _l(tester);
 
+      await openTripDetails(tester);
       await tester.tap(find.text(l.progressRunningLate));
       await tester.pumpAndSettle();
       await tester.tap(find.text(l.progressDelayOther));
@@ -1454,6 +1461,7 @@ void main() {
       await _pumpJourney(tester, backend);
       final l = _l(tester);
 
+      await openTripDetails(tester);
       await tester.tap(find.text(l.progressRunningLate));
       await tester.pumpAndSettle();
       await tester.tap(find.text(l.progressDelayLate30));
@@ -1635,6 +1643,8 @@ void main() {
             device: _compact,
           );
           final l = L.of(tester.element(find.byType(Scaffold).first));
+          expect(find.text(l.progressRunningLate), findsOneWidget);
+          await openTripDetails(tester);
           await tester.scrollUntilVisible(find.text(l.progressTitle), 300);
           await tester.pumpAndSettle();
           expect(find.text(l.progressRunningLate), findsOneWidget);
@@ -1678,6 +1688,7 @@ void main() {
             keyboardInset: 260,
           );
           final l = L.of(tester.element(find.byType(Scaffold).first));
+          await openTripDetails(tester);
           await tester.scrollUntilVisible(
             find.text(l.progressRunningLate),
             300,

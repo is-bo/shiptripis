@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart' show ImageSource, XFile;
+import 'package:intl/intl.dart' show Bidi;
 
 import '../../app/app_state.dart';
 import '../../core/api/api_exception.dart';
@@ -480,7 +481,7 @@ class _SampleTicket extends StatelessWidget {
       (l.proofShowsName, name),
       (
         sea ? l.proofShowsCrossing : l.proofShowsFlight,
-        [leg.flightNumber, day].where((part) => part.isNotEmpty).join(' · '),
+        [day, leg.flightNumber].where((part) => part.isNotEmpty).join(' · '),
       ),
       (
         sea ? l.proofShowsPorts : l.proofShowsAirports,
@@ -537,7 +538,16 @@ class _SampleTicket extends StatelessWidget {
                                     ),
                                   ),
                                   if (value.isNotEmpty)
-                                    Text(value, style: text.titleSmall),
+                                    Text(
+                                      value,
+                                      style: text.titleSmall,
+                                      // A Latin name keeps its full stop at
+                                      // its end on an Arabic page.
+                                      textDirection:
+                                          Bidi.detectRtlDirectionality(value)
+                                          ? TextDirection.rtl
+                                          : TextDirection.ltr,
+                                    ),
                                 ],
                               ),
                             ),

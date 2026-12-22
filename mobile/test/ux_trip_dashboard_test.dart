@@ -13,7 +13,6 @@ import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/core/money/money.dart';
 import 'package:shiptrip/domain/money_totals.dart';
 import 'package:shiptrip/design/components/primitives.dart';
-import 'package:shiptrip/design/identity.dart';
 import 'package:shiptrip/features/journeys/journey_detail_screen.dart';
 import 'package:shiptrip/features/offers/offer_deadline.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
@@ -959,7 +958,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.byType(PageBackButton).last);
+      final back = MaterialLocalizations.of(
+        tester.element(find.byType(Scaffold).last),
+      ).backButtonTooltip;
+      await tester.tap(find.byTooltip(back).last);
       await tester.pumpAndSettle();
       await openTripDetails(tester);
       await tester.scrollUntilVisible(

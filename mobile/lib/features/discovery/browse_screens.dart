@@ -18,7 +18,6 @@ import '../../app/app_state.dart';
 import '../../app/discovery_state.dart';
 import '../../app/router.dart';
 import '../../core/format/locale_formats.dart';
-import '../../core/session/session.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/place.dart';
@@ -491,7 +490,8 @@ class _BrowseViewState<T> extends ConsumerState<_BrowseView<T>> {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      if (!_alertCovers(ref, _filter, widget.alertWatches))
+      if (routeAlertOffer(ref, _filter, widget.alertWatches) ==
+          RouteAlertOffer.open)
         AppButton(
           label: l.browseTellMe,
           icon: Icons.notifications_none_rounded,
@@ -544,7 +544,7 @@ class _BrowseViewState<T> extends ConsumerState<_BrowseView<T>> {
         return _NoneHere(
           filter: _filter,
           title: widget.noneHere,
-          told: _alertCovers(ref, _filter, widget.alertWatches),
+          alert: routeAlertOffer(ref, _filter, widget.alertWatches),
         );
       }
       return AppEmptyState(
@@ -569,30 +569,18 @@ class _BrowseViewState<T> extends ConsumerState<_BrowseView<T>> {
   }
 }
 
-/// Whether an alert this member already has covers the route of [filter].
-bool _alertCovers(WidgetRef ref, BrowseFilter filter, AlertWatch watches) =>
-    !ref.watch(isGuestProvider) &&
-    (ref.watch(routeAlertsProvider).ofCurrentAccount.value ?? const []).any(
-      (alert) =>
-          !alert.followsPerson &&
-          alert.watches == watches &&
-          alert.origin.placeId == filter.origin?.placeId &&
-          alert.destination.placeId == filter.destination?.placeId,
-    );
-
 /// The two cities that were asked for, with nothing between them yet.
 class _NoneHere extends StatelessWidget {
   const _NoneHere({
     required this.filter,
     required this.title,
-    required this.told,
+    required this.alert,
   });
 
   final BrowseFilter filter;
   final String title;
 
-  /// An alert already watches this route.
-  final bool told;
+  final RouteAlertOffer alert;
 
   @override
   Widget build(BuildContext context) {
@@ -630,7 +618,11 @@ class _NoneHere extends StatelessWidget {
         Text(title, style: text.headlineLarge, textAlign: TextAlign.center),
         const SizedBox(height: AppSpace.sm),
         Text(
-          told ? l.browseWillTell : l.browseCanTell,
+          switch (alert) {
+            RouteAlertOffer.open => l.browseCanTell,
+            RouteAlertOffer.covered => l.browseWillTell,
+            RouteAlertOffer.no => l.browseNoMatchBody,
+          },
           style: text.bodyLarge?.copyWith(color: context.colors.textSecondary),
           textAlign: TextAlign.center,
         ),

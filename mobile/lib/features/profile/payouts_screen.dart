@@ -467,23 +467,28 @@ class PayoutsScreen extends ConsumerWidget {
     final expected = sum(EarningsBucket.expected);
     final paid = sum(EarningsBucket.paidOut);
     if (expected == null && paid == null) return const [];
-    Widget amount(String words) => Text(
-      words,
-      textAlign: TextAlign.end,
-      style: Theme.of(context).textTheme.titleSmall,
-    );
+    Widget row(String title, String amount, {String? note}) {
+      final beside = hasRoomBeside(context);
+      final words = Text(
+        amount,
+        textAlign: beside ? TextAlign.end : TextAlign.start,
+        style: Theme.of(context).textTheme.titleSmall,
+      );
+      return AppRow(
+        title: title,
+        subtitle: note,
+        trailing: beside ? words : null,
+        detail: beside ? null : words,
+      );
+    }
+
     return [
       const SizedBox(height: AppSpace.lg),
       AppRowCard(
         children: [
           if (expected != null)
-            AppRow(
-              title: l.earningsExpected,
-              subtitle: l.earningsExpectedNote,
-              trailing: amount(expected),
-            ),
-          if (paid != null)
-            AppRow(title: l.earningsPaidSoFar, trailing: amount(paid)),
+            row(l.earningsExpected, expected, note: l.earningsExpectedNote),
+          if (paid != null) row(l.earningsPaidSoFar, paid),
         ],
       ),
     ];
@@ -540,6 +545,8 @@ class _PayoutRow extends StatelessWidget {
         ? Money.minor(dzd, 'DZD', 0)
         : mobile?.canonicalEurAmount ?? item.amountEur;
     final name = deal?.counterparty?.name.trim() ?? '';
+    final beside = hasRoomBeside(context);
+    final money = MoneyText(amount, semanticPrefix: l.moneyYourEarnings);
 
     return AppRow(
       leading: ParcelThumb(
@@ -553,7 +560,8 @@ class _PayoutRow extends StatelessWidget {
         PayoutDisplayState.sent || PayoutDisplayState.processing => c.success,
         _ => null,
       },
-      trailing: MoneyText(amount, semanticPrefix: l.moneyYourEarnings),
+      trailing: beside ? money : null,
+      detail: beside ? null : money,
       onTap: () =>
           context.openPayoutDetail(mobile?.reference ?? item.reference),
     );
