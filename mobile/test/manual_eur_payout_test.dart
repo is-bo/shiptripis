@@ -641,6 +641,73 @@ void main() {
     expect(backend.to('POST', _eurManualPath), isEmpty);
   });
 
+  testWidgets(
+    'refused and oversized uploads show their own message without refreshing revision',
+    (tester) async {
+      for (final (code, expected) in [
+        (
+          'payout_document_refused',
+          "We couldn't accept this document. Upload a clear photo or a plain PDF without a password.",
+        ),
+        (
+          'payout_document_too_large',
+          'That file is over 8 MB. Choose a smaller one.',
+        ),
+      ]) {
+        var methodReads = 0;
+        var uploads = 0;
+        final backend = FakeBackend()
+          ..handle('GET', _methodsPath, (_) {
+            methodReads++;
+            return FakeResponse(
+              200,
+              manualMethods(eurActions: const ['configure_eur_manual']),
+            );
+          })
+          ..handle('POST', _proofPath, (_) {
+            uploads++;
+            return FakeResponse(400, {'code': code, 'detail': 'Refused.'});
+          });
+        await pumpApp(
+          tester,
+          const EurManualSetupScreen(),
+          routed: true,
+          container: _containerWithPdfPicker(
+            backend,
+            () async =>
+                XFile.fromData(_pdfBytes(), path: 'private-statement.pdf'),
+          ),
+          extraRoutes: [
+            GoRoute(
+              name: Routes.eurManualProfileSetup,
+              path: '/eur-manual-fixture',
+              builder: (_, _) => const EurManualSetupScreen(),
+            ),
+          ],
+        );
+        await tester.pumpAndSettle();
+        final readsAfterLoad = methodReads;
+        await _fillBankDetails(tester);
+        await _choosePdf(tester);
+        final submit = find.text('Submit bank details');
+        await tester.ensureVisible(submit);
+        await tester.pumpAndSettle();
+        await tester.tap(submit);
+        for (var i = 0; i < 100 && uploads == 0; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await tester.pumpAndSettle();
+        expect(find.text(expected), findsOneWidget);
+        expect(find.textContaining('changed while you were'), findsNothing);
+        expect(methodReads, readsAfterLoad);
+        expect(backend.to('POST', _eurManualPath), isEmpty);
+      }
+    },
+  );
+
   testWidgets('manual EUR screen renders right-to-left in Arabic', (
     tester,
   ) async {

@@ -8,6 +8,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.views.decorators.debug import sensitive_variables
 
+from apps.core.pdf import validate_pdf
 from apps.core.storage import StorageNotConfigured, evidence_without_metadata, storage_for
 from apps.admin_panel.services import record_admin_action
 from .models import PayoutEvidence
@@ -67,21 +68,31 @@ def evidence_store_configured():
     return True
 
 
-def _pdf_document(body: bytes, upload) -> bool:
-    """A plain PDF bank document, never a scripted or embedded-file one."""
+class PayoutDocumentRefused(ValidationError):
+    code = "payout_document_refused"
 
-    extension = PurePosixPath(str(upload.name or "").replace("\\", "/")).suffix.lower()
-    if upload.content_type != "application/pdf" or extension != ".pdf":
-        return False
-    if len(body) < 16 or not body.startswith(b"%PDF-"):
-        return False
-    lowered = body.lower()
-    if any(
-        marker in lowered
-        for marker in (b"/javascript", b"/js", b"/launch", b"/embeddedfile", b"/openaction")
+    def __init__(
+        self,
+        message="A valid JPEG, PNG or WebP image or PDF document is required.",
     ):
-        return False
-    return True
+        super().__init__(message, code=self.code)
+
+
+class PayoutDocumentTooLarge(ValidationError):
+    code = "payout_document_too_large"
+
+    def __init__(self, message="Evidence image exceeds the size limit."):
+        super().__init__(message, code=self.code)
+
+
+def _is_pdf_upload(body: bytes, upload) -> bool:
+    extension = PurePosixPath(str(upload.name or "").replace("\\", "/")).suffix.lower()
+    return (
+        upload.content_type == "application/pdf"
+        and extension == ".pdf"
+        and len(body) >= 16
+        and body.startswith(b"%PDF-")
+    )
 
 
 @sensitive_variables()
@@ -97,23 +108,29 @@ def upload_evidence(*, actor, upload, purpose="account_document"):
     else:
         raise ValidationError("Invalid evidence purpose.")
     body = upload.read(MAX_BYTES + 1)
-    if not body or len(body) > MAX_BYTES:
-        raise ValidationError("Evidence image exceeds the size limit.")
-    if purpose == "account_document" and _pdf_document(body, upload):
+    if not body:
+        raise PayoutDocumentRefused()
+    if len(body) > MAX_BYTES:
+        raise PayoutDocumentTooLarge()
+    if purpose == "account_document" and _is_pdf_upload(body, upload):
+        try:
+            validate_pdf(body, strict=False)
+        except Exception:
+            raise PayoutDocumentRefused() from None
         expected_mime = "application/pdf"
     else:
         try:
             body, fmt = evidence_without_metadata(body, max_pixels=20_000_000)
             expected_mime, extensions = FORMATS[fmt]
-            extension = PurePosixPath(upload.name.replace("\\", "/")).suffix.lower()
+            extension = PurePosixPath(
+                str(upload.name or "").replace("\\", "/")
+            ).suffix.lower()
             if upload.content_type != expected_mime or extension not in extensions:
                 raise ValueError
         except (ValueError, KeyError):
-            raise ValidationError(
-                "A valid JPEG, PNG or WebP image or PDF document is required."
-            ) from None
+            raise PayoutDocumentRefused() from None
     if len(body) > MAX_BYTES:
-        raise ValidationError("Evidence image exceeds the size limit.")
+        raise PayoutDocumentTooLarge()
     import base64
 
     evidence = PayoutEvidence(

@@ -681,6 +681,18 @@ abstract class L {
   /// **'The uploaded document is no longer available. Please upload the crossed cheque again.'**
   String get stalePayoutEvidenceUnavailable;
 
+  /// No description provided for @stalePayoutDocumentRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t accept this document. Upload a clear photo or a plain PDF without a password.'**
+  String get stalePayoutDocumentRefused;
+
+  /// No description provided for @stalePayoutDocumentTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'That file is over 8 MB. Choose a smaller one.'**
+  String get stalePayoutDocumentTooLarge;
+
   /// No description provided for @staleOfferExpired.
   ///
   /// In en, this message translates to:

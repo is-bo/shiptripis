@@ -97,6 +97,8 @@
   "stalePayoutSetupInvalid": "تعذّر إعداد تحويل الأرباح. تحقّق من البيانات وأعد المحاولة.",
   "stalePayoutSetupInProgress": "جارٍ إنشاء حسابك لتحويل الأرباح باليورو لدى Stripe. أكمل الإعداد أولًا، ويمكنك بعد انتهائه تغيير البلد أو إيقاف تحويل الأرباح باليورو.",
   "stalePayoutEvidenceUnavailable": "المستند المُرسل لم يعد متاحًا. يرجى رفع الشيك المسطّر من جديد.",
+  "stalePayoutDocumentRefused": "تعذّر قبول هذه الوثيقة. أرسل صورة واضحة أو ملف PDF بسيطًا بدون كلمة مرور.",
+  "stalePayoutDocumentTooLarge": "يتجاوز حجم هذا الملف 8 ميغابايت. اختر ملفًا أصغر.",
   "staleOfferExpired": "لم يعد هذا العرض متاحًا.",
   "moneyYouPay": "المبلغ الذي تدفعه",
   "moneyYouReceive": "تحصل على",

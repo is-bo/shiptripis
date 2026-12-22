@@ -326,6 +326,14 @@ class LAr extends L {
       'المستند المُرسل لم يعد متاحًا. يرجى رفع الشيك المسطّر من جديد.';
 
   @override
+  String get stalePayoutDocumentRefused =>
+      'تعذّر قبول هذه الوثيقة. أرسل صورة واضحة أو ملف PDF بسيطًا بدون كلمة مرور.';
+
+  @override
+  String get stalePayoutDocumentTooLarge =>
+      'يتجاوز حجم هذا الملف 8 ميغابايت. اختر ملفًا أصغر.';
+
+  @override
   String get staleOfferExpired => 'لم يعد هذا العرض متاحًا.';
 
   @override

@@ -646,3 +646,109 @@ def test_manual_commit_refuses_a_prepared_source_that_no_longer_matches(configur
     assert payout.status == "scheduled"
     assert payout.attempts.get().status == "prepared"
     assert not LedgerEntry.objects.filter(payout=payout).exists()
+
+
+@pytest.mark.django_db
+def test_payout_document_pdf_rules_and_error_codes(configured_h4):
+    import random
+    from pypdf import PdfWriter
+    from pypdf.generic import ArrayObject, DictionaryObject, NameObject, NumberObject, StreamObject, TextStringObject
+    from rest_framework.test import APIClient
+    from apps.finance.payout_evidence import MAX_BYTES
+    from .factories import make_user
+
+    def make_pdf(change=None, *, encrypt=None):
+        writer = PdfWriter()
+        page = writer.add_blank_page(100, 100)
+        if change is not None:
+            change(writer, page)
+        if encrypt is not None:
+            writer.encrypt(user_password=encrypt[0], owner_password=encrypt[1], algorithm="AES-256")
+        buf = BytesIO()
+        writer.write(buf)
+        return buf.getvalue()
+
+    def scanned_js_marker(writer, page):
+        stream = StreamObject()
+        stream[NameObject("/Subtype")] = NameObject("/Image")
+        stream[NameObject("/Filter")] = NameObject("/DCTDecode")
+        stream._data = b"/js /javascript /launch " + random.Random(3).randbytes(64 * 1024)
+        page[NameObject("/Resources")] = DictionaryObject(
+            {NameObject("/XObject"): DictionaryObject({NameObject("/Im0"): writer._add_object(stream)})}
+        )
+
+    def signed_like(writer, page):
+        sig = writer._add_object(
+            DictionaryObject(
+                {
+                    NameObject("/Type"): NameObject("/Annot"),
+                    NameObject("/Subtype"): NameObject("/Widget"),
+                    NameObject("/FT"): NameObject("/Sig"),
+                    NameObject("/Rect"): ArrayObject([NumberObject(0)] * 4),
+                }
+            )
+        )
+        page[NameObject("/Annots")] = ArrayObject([sig])
+        writer._root_object[NameObject("/AcroForm")] = DictionaryObject(
+            {NameObject("/Fields"): ArrayObject([sig]), NameObject("/SigFlags"): NumberObject(3)}
+        )
+
+    def active_js(writer, _page):
+        writer._root_object[NameObject("/OpenAction")] = DictionaryObject(
+            {NameObject("/S"): NameObject("/JavaScript"), NameObject("/JS"): TextStringObject("SECRET-JS")}
+        )
+
+    traveler = make_user("pdf-doc@example.invalid", is_email_verified=True)
+    traveler.role = "traveler"
+    traveler.save(update_fields=["role"])
+    from .test_phase8fh3_concurrency import _seed_admin_roles
+
+    _seed_admin_roles()
+    admin = make_user("pdf-doc-admin@example.invalid", is_staff=True, is_email_verified=True)
+    assign_admin_roles(admin, ["finance"])
+    client = APIClient()
+    client.force_authenticate(traveler)
+
+    for label, body in (
+        ("scanned_marker", make_pdf(scanned_js_marker)),
+        ("signed", make_pdf(signed_like)),
+        ("owner_only", make_pdf(encrypt=("", "bank-secret"))),
+    ):
+        resp = client.post(
+            "/api/payouts/proofs",
+            {"image": SimpleUploadedFile("bank.pdf", body, content_type="application/pdf")},
+            format="multipart",
+        )
+        assert resp.status_code == 201, (label, resp.data)
+
+    no_pages = BytesIO()
+    PdfWriter().write(no_pages)
+    refused_cases = (
+        ("user_pw", SimpleUploadedFile("bank.pdf", make_pdf(encrypt=("pw", "owner")), content_type="application/pdf")),
+        ("active_js", SimpleUploadedFile("bank.pdf", make_pdf(active_js), content_type="application/pdf")),
+        ("zero_pages", SimpleUploadedFile("bank.pdf", no_pages.getvalue(), content_type="application/pdf")),
+        ("bad_ext", SimpleUploadedFile("bank.jpg", make_pdf(), content_type="application/pdf")),
+        ("bad_mime", SimpleUploadedFile("bank.pdf", make_pdf(), content_type="image/jpeg")),
+        ("corrupt_pdf", SimpleUploadedFile("bank.pdf", b"%PDF-1.4\nnot-a-real-pdf", content_type="application/pdf")),
+        ("empty", SimpleUploadedFile("bank.pdf", b"", content_type="application/pdf")),
+        ("bad_image", SimpleUploadedFile("bank.png", b"\x89PNG\r\n", content_type="image/png")),
+    )
+    for label, upload in refused_cases:
+        resp = client.post("/api/payouts/proofs", {"image": upload}, format="multipart")
+        assert resp.status_code == 400, (label, resp.data)
+        assert resp.data["code"] == "payout_document_refused", (label, resp.data)
+        assert "SECRET-JS" not in str(resp.data)
+
+    oversize = client.post(
+        "/api/payouts/proofs",
+        {"image": SimpleUploadedFile("bank.pdf", b"%PDF-1.4\n" + b"0" * MAX_BYTES, content_type="application/pdf")},
+        format="multipart",
+    )
+    assert oversize.status_code == 400 and oversize.data["code"] == "payout_document_too_large"
+
+    with pytest.raises(ValidationError):
+        upload_evidence(
+            actor=admin,
+            upload=SimpleUploadedFile("receipt.pdf", make_pdf(), content_type="application/pdf"),
+            purpose="transfer_receipt",
+        )
