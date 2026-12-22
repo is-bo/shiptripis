@@ -2013,8 +2013,7 @@ class LFr extends L {
       'Le chat s’ouvre pour cette livraison une fois le paiement confirmé.';
 
   @override
-  String get chatNeverShareCodes =>
-      'N’envoyez jamais un code de remise ou de livraison dans le chat.';
+  String get chatNeverShareCodes => 'N’envoyez jamais un code secret ici.';
 
   @override
   String get notificationsTitle => 'Notifications';
@@ -7484,10 +7483,10 @@ class LFr extends L {
   String get parcelFallbackName => 'Colis';
 
   @override
-  String get perspectiveSending => 'Vous envoyez';
+  String get perspectiveSending => 'J’envoie';
 
   @override
-  String get perspectiveCarrying => 'Vous transportez';
+  String get perspectiveCarrying => 'Je transporte';
 
   @override
   String get profileButtonLabel => 'Profil';
@@ -7964,12 +7963,6 @@ class LFr extends L {
 
   @override
   String get chatGetHelp => 'Obtenir de l’aide pour cette livraison';
-
-  @override
-  String get chatContextCollapse => 'Masquer les détails de la livraison';
-
-  @override
-  String get chatContextExpand => 'Afficher les détails de la livraison';
 
   @override
   String get chatNoPublicProfile =>
@@ -8756,5 +8749,24 @@ class LFr extends L {
   @override
   String authVerifySent(String email) {
     return 'Nous avons envoyé un code à six chiffres à $email.';
+  }
+
+  @override
+  String get notificationsEarlier => 'Plus tôt';
+
+  @override
+  String get notificationSeeAndReply => 'Voir et répondre';
+
+  @override
+  String get notificationSeeIt => 'Voir';
+
+  @override
+  String notificationYouEarn(String amount) {
+    return 'Vous gagnez $amount';
+  }
+
+  @override
+  String notificationToday(String time) {
+    return 'Aujourd’hui, $time';
   }
 }

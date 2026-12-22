@@ -3546,7 +3546,7 @@ abstract class L {
   /// No description provided for @chatNeverShareCodes.
   ///
   /// In en, this message translates to:
-  /// **'Never send a pickup or delivery code in chat.'**
+  /// **'Never send a secret code here.'**
   String get chatNeverShareCodes;
 
   /// No description provided for @notificationsTitle.
@@ -12611,13 +12611,13 @@ abstract class L {
   /// No description provided for @perspectiveSending.
   ///
   /// In en, this message translates to:
-  /// **'You\'re sending'**
+  /// **'Sending'**
   String get perspectiveSending;
 
   /// No description provided for @perspectiveCarrying.
   ///
   /// In en, this message translates to:
-  /// **'You\'re carrying'**
+  /// **'Carrying'**
   String get perspectiveCarrying;
 
   /// No description provided for @profileButtonLabel.
@@ -13363,18 +13363,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Get help with this delivery'**
   String get chatGetHelp;
-
-  /// No description provided for @chatContextCollapse.
-  ///
-  /// In en, this message translates to:
-  /// **'Hide delivery details'**
-  String get chatContextCollapse;
-
-  /// No description provided for @chatContextExpand.
-  ///
-  /// In en, this message translates to:
-  /// **'Show delivery details'**
-  String get chatContextExpand;
 
   /// No description provided for @chatNoPublicProfile.
   ///
@@ -14665,6 +14653,36 @@ abstract class L {
   /// In en, this message translates to:
   /// **'We sent a six-digit code to {email}.'**
   String authVerifySent(String email);
+
+  /// No description provided for @notificationsEarlier.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier'**
+  String get notificationsEarlier;
+
+  /// No description provided for @notificationSeeAndReply.
+  ///
+  /// In en, this message translates to:
+  /// **'See and reply'**
+  String get notificationSeeAndReply;
+
+  /// No description provided for @notificationSeeIt.
+  ///
+  /// In en, this message translates to:
+  /// **'See it'**
+  String get notificationSeeIt;
+
+  /// No description provided for @notificationYouEarn.
+  ///
+  /// In en, this message translates to:
+  /// **'You earn {amount}'**
+  String notificationYouEarn(String amount);
+
+  /// No description provided for @notificationToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today, {time}'**
+  String notificationToday(String time);
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

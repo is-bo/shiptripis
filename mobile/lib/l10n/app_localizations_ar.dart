@@ -1986,8 +1986,7 @@ class LAr extends L {
       'تُفتح المحادثة لهذا التوصيل بمجرد تأكيد الدفع.';
 
   @override
-  String get chatNeverShareCodes =>
-      'لا تشارك رمز الاستلام أو رمز التسليم في المحادثة أبدًا.';
+  String get chatNeverShareCodes => 'لا ترسل رمزًا سريًا هنا أبدًا.';
 
   @override
   String get notificationsTitle => 'الإشعارات';
@@ -7359,10 +7358,10 @@ class LAr extends L {
   String get parcelFallbackName => 'طرد';
 
   @override
-  String get perspectiveSending => 'أنت ترسل';
+  String get perspectiveSending => 'أُرسل';
 
   @override
-  String get perspectiveCarrying => 'أنت تحمل';
+  String get perspectiveCarrying => 'أنقل';
 
   @override
   String get profileButtonLabel => 'الملف الشخصي';
@@ -7851,12 +7850,6 @@ class LAr extends L {
 
   @override
   String get chatGetHelp => 'الحصول على مساعدة بشأن هذا التوصيل';
-
-  @override
-  String get chatContextCollapse => 'إخفاء تفاصيل التوصيل';
-
-  @override
-  String get chatContextExpand => 'إظهار تفاصيل التوصيل';
 
   @override
   String get chatNoPublicProfile => 'لم ينشر هذا الشخص ملفًا عامًا.';
@@ -8633,5 +8626,24 @@ class LAr extends L {
   @override
   String authVerifySent(String email) {
     return 'أرسلنا رمزًا من ستة أرقام إلى $email.';
+  }
+
+  @override
+  String get notificationsEarlier => 'سابقًا';
+
+  @override
+  String get notificationSeeAndReply => 'اعرض ورد';
+
+  @override
+  String get notificationSeeIt => 'اعرض';
+
+  @override
+  String notificationYouEarn(String amount) {
+    return 'تربح $amount';
+  }
+
+  @override
+  String notificationToday(String time) {
+    return 'اليوم، $time';
   }
 }

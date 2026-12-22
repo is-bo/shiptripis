@@ -5,6 +5,10 @@
 /// message string is ever parsed to decide where a tap goes, which is also
 /// what lets the whole inbox be translated.
 ///
+/// The newest notice that still waits for the person opens the page: its
+/// sentence is the title and its button the one thing to press. Everything
+/// else is one list under it.
+///
 /// Push and WebSocket delivery both reconcile back to this authoritative list.
 library;
 
@@ -21,19 +25,25 @@ import '../../core/session/session.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/navigation.dart';
+import '../../design/components/primitives.dart';
 import '../../design/components/route.dart';
 import '../../design/components/status.dart';
+import '../../design/icons.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/deal.dart';
 import '../../domain/delivery_request.dart';
 import '../../domain/json.dart';
+import '../../domain/money_perspective.dart';
 import '../../domain/notification.dart';
 import '../../domain/offer.dart';
 import '../../domain/progress.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/delivery_card.dart';
+import '../common/formatters.dart';
 import '../common/next_step.dart';
 import '../journeys/progress_actions.dart';
+import '../offers/offer_deadline.dart';
 import '../requests/request_labels.dart';
 
 class _Inbox {
@@ -141,9 +151,16 @@ class NotificationsScreen extends ConsumerWidget {
       attention: ref.watch(attentionProvider),
     );
 
+    final items = page.value?.items ?? const <AppNotification>[];
+    final lead = history ? null : items.where(inbox.needsAction).firstOrNull;
+
     return AppScaffold(
       topBar: AppTopBar(
-        title: history ? l.deliveriesFilterHistory : l.notificationsTitle,
+        title: history
+            ? l.deliveriesFilterHistory
+            : lead != null
+            ? _Row._describe(l, lead, inbox.resolve(l, lead)).$1
+            : l.notificationsTitle,
         showBack: true,
         actions: [
           if (!history)
@@ -201,34 +218,12 @@ class NotificationsScreen extends ConsumerWidget {
                 }
                 return false;
               },
-              child: ListView.separated(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: AppScrollPadding.page(context),
-                itemCount:
-                    data.items.length +
-                    (data.loading || data.error != null ? 1 : 0),
-                separatorBuilder: (context, _) =>
-                    Divider(height: 1, color: context.colors.hairline),
-                itemBuilder: (context, index) {
-                  if (index == data.items.length) {
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: AppSpace.lg,
-                      ),
-                      child: data.loading
-                          ? const Center(
-                              child: CircularProgressIndicator.adaptive(),
-                            )
-                          : InlineFailure(error: data.error, onRetry: loadMore),
-                    );
-                  }
-                  final item = data.items[index];
-                  return _Row(
-                    notification: item,
-                    inbox: inbox,
-                    onTap: () => _open(context, ref, item),
-                  );
-                },
+              child: _InboxList(
+                data: data,
+                lead: lead,
+                inbox: inbox,
+                onOpen: (item) => _open(context, ref, item),
+                onLoadMore: loadMore,
               ),
             );
           },
@@ -426,6 +421,12 @@ class _InboxContext {
     }
     return _RowContext(
       deal: deal,
+      match: match,
+      category:
+          deal?.parcel?.category ??
+          request?.category ??
+          match?.parcel?.category ??
+          ItemCategory.unknown,
       counterparty: counterparty,
       viewerIsSender: viewerIsSender,
       parcelName: parcelName,
@@ -507,6 +508,8 @@ String _requestParcelName(L l, DeliveryRequest request) =>
 class _RowContext {
   const _RowContext({
     this.deal,
+    this.match,
+    this.category = ItemCategory.unknown,
     this.counterparty,
     this.viewerIsSender,
     this.parcelName,
@@ -515,6 +518,8 @@ class _RowContext {
   });
 
   final Deal? deal;
+  final Match? match;
+  final ItemCategory category;
   final String? counterparty;
   final bool? viewerIsSender;
   final String? parcelName;
@@ -524,6 +529,202 @@ class _RowContext {
   bool get hasContextLine =>
       (parcelName?.trim().isNotEmpty ?? false) ||
       ((from?.trim().isNotEmpty ?? false) && (to?.trim().isNotEmpty ?? false));
+}
+
+/// The notice that waits, then the others in one card. The card is drawn
+/// behind the lazy list, so a long inbox still builds only what shows.
+class _InboxList extends StatelessWidget {
+  const _InboxList({
+    required this.data,
+    required this.lead,
+    required this.inbox,
+    required this.onOpen,
+    required this.onLoadMore,
+  });
+
+  final _Inbox data;
+  final AppNotification? lead;
+  final _InboxContext inbox;
+  final ValueChanged<AppNotification> onOpen;
+  final VoidCallback onLoadMore;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final c = context.colors;
+    final lead = this.lead;
+    final rest = [
+      for (final item in data.items)
+        if (item.id != lead?.id) item,
+    ];
+    final page = AppScrollPadding.page(context, top: AppSpace.sm);
+
+    return CustomScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      slivers: [
+        SliverPadding(
+          padding: page,
+          sliver: SliverMainAxisGroup(
+            slivers: [
+              if (lead != null)
+                SliverToBoxAdapter(
+                  child: _LeadCard(
+                    notification: lead,
+                    inbox: inbox,
+                    onOpen: () => onOpen(lead),
+                  ),
+                ),
+              if (lead != null && rest.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.only(
+                      top: AppSpace.xxl,
+                      bottom: AppSpace.sm,
+                    ),
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        l.notificationsEarlier,
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: c.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              if (rest.isNotEmpty)
+                DecoratedSliver(
+                  decoration: BoxDecoration(
+                    color: c.surface,
+                    borderRadius: AppRadius.card,
+                    border: Border.all(color: c.hairline),
+                    boxShadow: context.elevation.card,
+                  ),
+                  sliver: SliverPadding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpace.lg,
+                      vertical: AppSpace.xs,
+                    ),
+                    sliver: SliverList.separated(
+                      itemCount: rest.length,
+                      separatorBuilder: (_, _) => const Divider(),
+                      itemBuilder: (context, index) => _Row(
+                        notification: rest[index],
+                        inbox: inbox,
+                        onTap: () => onOpen(rest[index]),
+                      ),
+                    ),
+                  ),
+                ),
+              if (data.loading || data.error != null)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: AppSpace.lg),
+                    child: data.loading
+                        ? const Center(
+                            child: CircularProgressIndicator.adaptive(),
+                          )
+                        : InlineFailure(error: data.error, onRetry: onLoadMore),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The one notice to answer: which parcel, what it earns when it is an offer
+/// to carry, until when, and the button.
+class _LeadCard extends StatelessWidget {
+  const _LeadCard({
+    required this.notification,
+    required this.inbox,
+    required this.onOpen,
+  });
+
+  final AppNotification notification;
+  final _InboxContext inbox;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final resolved = inbox.resolve(l, notification);
+    final viewer = inbox.viewerId;
+    final offer = resolved.match?.latestOffer;
+    final asked = offer != null && viewer != null && offer.isAwaiting(viewer)
+        ? offer
+        : null;
+    // Only what the server states the traveler receives.
+    final earns = asked != null && resolved.viewerIsSender == false
+        ? asked.amountFor(MoneyPerspective.traveler)
+        : null;
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (resolved.hasContextLine) ...[
+            Row(
+              children: [
+                ParcelThumb(category: resolved.category, size: 64),
+                const SizedBox(width: AppSpace.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (resolved.parcelName case final name?)
+                        Text(name.trim(), style: text.titleSmall),
+                      _NoticeRoute(resolved),
+                      if (earns != null)
+                        Text(
+                          l.notificationYouEarn(
+                            earns.format(Localizations.localeOf(context)),
+                          ),
+                          style: text.titleSmall?.copyWith(color: c.success),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpace.lg),
+          ],
+          AppButton(
+            label: asked != null
+                ? l.notificationSeeAndReply
+                : l.notificationSeeIt,
+            onPressed: onOpen,
+          ),
+          if (asked != null && viewer != null) ...[
+            const SizedBox(height: AppSpace.md),
+            Center(
+              child: OfferDeadline(offer: asked, viewerId: viewer),
+            ),
+          ] else if (notification.createdAt case final sentAt?) ...[
+            const SizedBox(height: AppSpace.sm),
+            Center(
+              child: Text(
+                _noticeTime(context, sentAt),
+                style: text.bodySmall?.copyWith(color: c.textTertiary),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// "Today, 12:04", and the date before today.
+String _noticeTime(BuildContext context, DateTime when) {
+  final locale = Localizations.localeOf(context);
+  return DateUtils.isSameDay(when.toLocal(), DateTime.now())
+      ? L.of(context).notificationToday(LocaleFormats.time(locale, when))
+      : LocaleFormats.dateTime(locale, when);
 }
 
 class _Row extends StatelessWidget {
@@ -542,7 +743,6 @@ class _Row extends StatelessWidget {
     final l = L.of(context);
     final c = context.colors;
     final text = Theme.of(context).textTheme;
-    final locale = Localizations.localeOf(context);
     final when = notification.createdAt;
     final navigable = notification.destination != null;
     final resolved = inbox.resolve(l, notification);
@@ -561,10 +761,11 @@ class _Row extends StatelessWidget {
                   InlineRouteStop(label: from),
                   InlineRouteStop(label: to),
                 ],
-                locale: locale,
+                locale: Localizations.localeOf(context),
               ),
           ].join(' · ')
         : null;
+    final name = resolved.counterparty?.trim() ?? '';
     final semantics = [
       title,
       ?contextText,
@@ -576,82 +777,99 @@ class _Row extends StatelessWidget {
       label: semantics,
       onTap: navigable ? onTap : null,
       child: ExcludeSemantics(
-        child: InkWell(
-          onTap: navigable ? onTap : null,
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: AppSpace.lg),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: notification.isUnread
-                        ? c.brandSoft
-                        : c.surfaceSunken,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    icon,
-                    size: AppIconSize.medium,
-                    color: notification.isUnread ? c.brandInk : c.textTertiary,
-                  ),
-                ),
-                const SizedBox(width: AppSpace.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: text.titleSmall?.copyWith(
-                          fontWeight: notification.isUnread
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                        ),
-                      ),
-                      if (resolved.hasContextLine)
-                        _ContextLine(context: resolved),
-                      const SizedBox(height: AppSpace.xs),
-                      Wrap(
-                        spacing: AppSpace.sm,
-                        runSpacing: AppSpace.xs,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          if (when != null)
-                            Text(
-                              LocaleFormats.dateTime(locale, when),
-                              style: text.bodySmall?.copyWith(
-                                color: c.textTertiary,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: navigable ? onTap : null,
+            borderRadius: AppRadius.rSm,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 40,
+                    child: Center(
+                      child:
+                          notification.channel ==
+                                  NotificationChannel.chatMessage &&
+                              name.isNotEmpty
+                          ? AppAvatar(initials: initialsFor(name), name: name)
+                          : switch (notification.channel) {
+                              NotificationChannel.offerAccepted =>
+                                const WasslaIcon(WasslaGlyph.handover),
+                              NotificationChannel.parcelCreated =>
+                                const WasslaIcon(WasslaGlyph.parcel),
+                              NotificationChannel.deliveryConfirmed ||
+                              NotificationChannel.matchCompleted =>
+                                const WasslaIcon(WasslaGlyph.delivered),
+                              NotificationChannel.deliveryCodeAvailable =>
+                                const WasslaIcon(WasslaGlyph.code),
+                              _ => Icon(
+                                icon,
+                                size: AppIconSize.large,
+                                color: c.textPrimary,
                               ),
-                            ),
-                          if (actionNeeded)
-                            StatusPill(
+                            },
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title, style: text.titleSmall),
+                        Text(
+                          [
+                            if (when != null) _noticeTime(context, when),
+                            if (resolved.parcelName case final parcel?
+                                when parcel.trim().isNotEmpty)
+                              parcel.trim(),
+                          ].join(' · '),
+                          style: text.bodySmall?.copyWith(
+                            color: c.textSecondary,
+                          ),
+                        ),
+                        if (actionNeeded)
+                          Padding(
+                            padding: const EdgeInsets.only(top: AppSpace.xs),
+                            child: StatusPill(
                               label: l.notificationActionNeeded,
                               tone: StatusTone.action,
                               icon: Icons.priority_high_rounded,
                               compact: true,
                             ),
-                        ],
+                          ),
+                        // An unrecognised channel is listed but not tappable,
+                        // rather than being dropped or leading nowhere.
+                        if (!navigable)
+                          Text(
+                            l.stateUnexpectedTitle,
+                            style: text.labelSmall?.copyWith(
+                              color: c.textTertiary,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (notification.isUnread) ...[
+                    const SizedBox(width: AppSpace.sm),
+                    Container(
+                      width: AppSpace.sm,
+                      height: AppSpace.sm,
+                      decoration: BoxDecoration(
+                        color: c.attention,
+                        shape: BoxShape.circle,
                       ),
-                    ],
-                  ),
-                ),
-                if (navigable)
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: AppIconSize.medium,
-                    color: c.textTertiary,
-                  )
-                else
-                  // An unrecognised channel is listed but not tappable, rather
-                  // than being dropped or leading nowhere.
-                  Text(
-                    l.stateUnexpectedTitle,
-                    style: text.labelSmall?.copyWith(color: c.textTertiary),
-                  ),
-              ],
+                    ),
+                  ],
+                  if (navigable)
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: AppIconSize.large,
+                      color: c.textTertiary,
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -660,7 +878,11 @@ class _Row extends StatelessWidget {
   }
 
   /// Copy chosen from the channel, payload and the lists already loaded.
-  (String, IconData) _describe(L l, AppNotification n, _RowContext resolved) {
+  static (String, IconData) _describe(
+    L l,
+    AppNotification n,
+    _RowContext resolved,
+  ) {
     final name = resolved.counterparty?.trim();
     final named = name == null || name.isEmpty ? null : name;
     String? status() {
@@ -852,7 +1074,7 @@ class _Row extends StatelessWidget {
     };
   }
 
-  String _kycTitle(L l, AppNotification notification) {
+  static String _kycTitle(L l, AppNotification notification) {
     final decision =
         (readString(notification.payload['outcome']) ??
                 readString(notification.payload['status']) ??
@@ -869,7 +1091,7 @@ class _Row extends StatelessWidget {
   /// "Flight ticket approved" and its siblings, from the mode and decision the
   /// server published. Null when either is missing or unknown, so the row
   /// keeps its generic label.
-  String? _ticketTitle(L l, AppNotification notification) =>
+  static String? _ticketTitle(L l, AppNotification notification) =>
       switch ((notification.ticketMode, notification.ticketDecision)) {
         (TicketMode.flight, TicketDecision.approved) =>
           l.notificationFlightTicketApproved,
@@ -886,7 +1108,7 @@ class _Row extends StatelessWidget {
         _ => null,
       };
 
-  String _payoutTitle(L l, AppNotification notification) {
+  static String _payoutTitle(L l, AppNotification notification) {
     final event = (readString(notification.payload['event']) ?? '')
         .toLowerCase();
     final key = (readString(notification.payload['message_key']) ?? '')
@@ -918,42 +1140,27 @@ class _Row extends StatelessWidget {
   }
 }
 
-class _ContextLine extends StatelessWidget {
-  const _ContextLine({required this.context});
+/// The way of the parcel a notice is about.
+class _NoticeRoute extends StatelessWidget {
+  const _NoticeRoute(this.resolved);
 
-  final _RowContext context;
+  final _RowContext resolved;
 
   @override
-  Widget build(BuildContext buildContext) {
-    final c = buildContext.colors;
-    final style = Theme.of(
-      buildContext,
-    ).textTheme.bodySmall?.copyWith(color: c.textSecondary);
-    final name = context.parcelName?.trim() ?? '';
-    final from = context.from?.trim() ?? '';
-    final to = context.to?.trim() ?? '';
-    final hasRoute = from.isNotEmpty && to.isNotEmpty;
-    if (name.isEmpty && !hasRoute) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpace.xs),
-      child: Wrap(
-        spacing: AppSpace.xs,
-        runSpacing: 2,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          if (name.isNotEmpty) Text(name, style: style),
-          if (name.isNotEmpty && hasRoute) Text('·', style: style),
-          if (hasRoute)
-            InlineRoute(
-              stops: [
-                InlineRouteStop(label: from),
-                InlineRouteStop(label: to),
-              ],
-              style: style,
-              arrowColor: c.textTertiary,
-            ),
-        ],
-      ),
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final from = resolved.from?.trim() ?? '';
+    final to = resolved.to?.trim() ?? '';
+    if (from.isEmpty || to.isEmpty) return const SizedBox.shrink();
+    return InlineRoute(
+      stops: [
+        InlineRouteStop(label: from),
+        InlineRouteStop(label: to),
+      ],
+      style: Theme.of(
+        context,
+      ).textTheme.bodySmall?.copyWith(color: c.textSecondary),
+      arrowColor: c.textTertiary,
     );
   }
 }

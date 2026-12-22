@@ -866,7 +866,7 @@
   "chatClosedBody": "You can still read it, but new messages aren't possible.",
   "chatUnavailableTitle": "Chat isn't available yet",
   "chatUnavailableBody": "Chat opens for this delivery once payment is confirmed.",
-  "chatNeverShareCodes": "Never send a pickup or delivery code in chat.",
+  "chatNeverShareCodes": "Never send a secret code here.",
   "notificationsTitle": "Notifications",
   "notificationsMarkAllRead": "Mark all as read",
   "notificationsEmptyTitle": "Nothing new",
@@ -3949,8 +3949,8 @@
   "nextActionViewIssue": "View problem",
   "nextActionRate": "Leave a review",
   "parcelFallbackName": "Parcel",
-  "perspectiveSending": "You're sending",
-  "perspectiveCarrying": "You're carrying",
+  "perspectiveSending": "Sending",
+  "perspectiveCarrying": "Carrying",
   "profileButtonLabel": "Profile",
   "homeNeedsAttention": "Needs your attention",
   "homeViewAllAttention": "View all ({count})",
@@ -4225,8 +4225,6 @@
   "chatViewProfile": "View profile",
   "chatReportPersonTitle": "Report this person",
   "chatGetHelp": "Get help with this delivery",
-  "chatContextCollapse": "Hide delivery details",
-  "chatContextExpand": "Show delivery details",
   "chatNoPublicProfile": "This person has not shared a public profile.",
   "chatReportUnavailable": "There is no message from this person to report yet.",
   "notificationActionNeeded": "Action needed",
@@ -4718,6 +4716,25 @@
   "@authVerifySent": {
     "placeholders": {
       "email": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationsEarlier": "Earlier",
+  "notificationSeeAndReply": "See and reply",
+  "notificationSeeIt": "See it",
+  "notificationYouEarn": "You earn {amount}",
+  "@notificationYouEarn": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationToday": "Today, {time}",
+  "@notificationToday": {
+    "placeholders": {
+      "time": {
         "type": "String"
       }
     }

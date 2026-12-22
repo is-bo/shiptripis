@@ -1986,8 +1986,7 @@ class LEn extends L {
       'Chat opens for this delivery once payment is confirmed.';
 
   @override
-  String get chatNeverShareCodes =>
-      'Never send a pickup or delivery code in chat.';
+  String get chatNeverShareCodes => 'Never send a secret code here.';
 
   @override
   String get notificationsTitle => 'Notifications';
@@ -7381,10 +7380,10 @@ class LEn extends L {
   String get parcelFallbackName => 'Parcel';
 
   @override
-  String get perspectiveSending => 'You\'re sending';
+  String get perspectiveSending => 'Sending';
 
   @override
-  String get perspectiveCarrying => 'You\'re carrying';
+  String get perspectiveCarrying => 'Carrying';
 
   @override
   String get profileButtonLabel => 'Profile';
@@ -7855,12 +7854,6 @@ class LEn extends L {
 
   @override
   String get chatGetHelp => 'Get help with this delivery';
-
-  @override
-  String get chatContextCollapse => 'Hide delivery details';
-
-  @override
-  String get chatContextExpand => 'Show delivery details';
 
   @override
   String get chatNoPublicProfile =>
@@ -8636,5 +8629,24 @@ class LEn extends L {
   @override
   String authVerifySent(String email) {
     return 'We sent a six-digit code to $email.';
+  }
+
+  @override
+  String get notificationsEarlier => 'Earlier';
+
+  @override
+  String get notificationSeeAndReply => 'See and reply';
+
+  @override
+  String get notificationSeeIt => 'See it';
+
+  @override
+  String notificationYouEarn(String amount) {
+    return 'You earn $amount';
+  }
+
+  @override
+  String notificationToday(String time) {
+    return 'Today, $time';
   }
 }
