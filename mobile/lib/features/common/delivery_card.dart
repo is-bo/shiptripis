@@ -175,23 +175,28 @@ class ParcelCard extends StatelessWidget {
       bottom: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          StepRail(
-            done: moving.done,
-            moving: moving.moving,
-            steps: [
-              RailStep(label: l.parcelRailPosted),
-              moving == ParcelProgress.searching
-                  ? RailStep(
-                      label: l.parcelRailSearching,
-                      activeIcon: Icons.search_rounded,
-                    )
-                  : RailStep(label: l.parcelRailTravelerFound),
-              RailStep(
-                label: l.parcelRailOnTheWay,
-                activeIcon: Icons.flight_rounded,
-              ),
-              RailStep(label: l.parcelRailDelivered),
-            ],
+          // Four words share the width, so they stop growing before they break;
+          // the line under them says where the parcel stands at full size.
+          MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.15,
+            child: StepRail(
+              done: moving.done,
+              moving: moving.moving,
+              steps: [
+                RailStep(label: l.parcelRailPosted),
+                moving == ParcelProgress.searching
+                    ? RailStep(
+                        label: l.parcelRailSearching,
+                        activeIcon: Icons.search_rounded,
+                      )
+                    : RailStep(label: l.parcelRailTravelerFound),
+                RailStep(
+                  label: l.parcelRailOnTheWay,
+                  activeIcon: Icons.flight_rounded,
+                ),
+                RailStep(label: l.parcelRailDelivered),
+              ],
+            ),
           ),
           const SizedBox(height: AppSpace.md),
           Wrap(

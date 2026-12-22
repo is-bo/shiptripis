@@ -1440,9 +1440,8 @@ void main() {
         await _openTab(tester, l.navParcels);
         expect(find.byType(MyParcelsScreen), findsOneWidget);
         expect(find.text('Winter clothes'), findsOneWidget);
-        expect(find.text(l.parcelStatusLookingForTraveler), findsOneWidget);
         expect(
-          find.widgetWithText(AppButton, l.requestFindTravelers),
+          find.widgetWithText(AppButton, l.parcelActionFindTravelers),
           findsOneWidget,
         );
         expect(tester.takeException(), isNull);

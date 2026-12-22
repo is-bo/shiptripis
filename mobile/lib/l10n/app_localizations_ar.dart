@@ -7270,7 +7270,7 @@ class LAr extends L {
       'تم التسليم · يُدفع بعد فترة الحماية';
 
   @override
-  String get situationProblemReported => 'توجد مشكلة قيد المعالجة';
+  String get situationProblemReported => 'مشكلة قيد المراجعة';
 
   @override
   String get situationClosed => 'مغلق';
@@ -7282,7 +7282,7 @@ class LAr extends L {
   String get nextActionAddRecipient => 'أضِف المستلِم';
 
   @override
-  String get nextActionShowPickupCode => 'اعرض رمز الاستلام';
+  String get nextActionShowPickupCode => 'رمز الاستلام';
 
   @override
   String get nextActionConfirmCollection => 'أكِّد الاستلام';
@@ -7406,9 +7406,6 @@ class LAr extends L {
 
   @override
   String get parcelStatusDeadlinePassed => 'انتهت المهلة';
-
-  @override
-  String get parcelStatusLookingForTraveler => 'جارٍ البحث عن مسافر';
 
   @override
   String parcelStatusWaitingForAnswer(String name) {
@@ -8582,7 +8579,7 @@ class LAr extends L {
   }
 
   @override
-  String get parcelApprovalTitle => 'واصلة تتحقق';
+  String get parcelApprovalTitle => 'واصلة تراجعه';
 
   @override
   String requestHadToArriveBy(String day) {
@@ -8661,4 +8658,32 @@ class LAr extends L {
   String findTravelersYouNeed(String weight) {
     return 'تحتاج $weight كغ';
   }
+
+  @override
+  String get parcelsNow => 'الآن';
+
+  @override
+  String get parcelsFinished => 'المنتهية';
+
+  @override
+  String get parcelsSeeAllTravelers => 'عرض كل المسافرين';
+
+  @override
+  String get parcelNotPaidYet => 'لم يُدفع بعد ولا يراه أحد';
+
+  @override
+  String get parcelPayToPost => 'ادفع لنشره';
+
+  @override
+  String parcelDeliverBy(String day) {
+    return 'التسليم قبل $day';
+  }
+
+  @override
+  String parcelMeetBy(String time) {
+    return 'اللقاء قبل $time';
+  }
+
+  @override
+  String get parcelActionFindTravelers => 'ابحث عن مسافر';
 }

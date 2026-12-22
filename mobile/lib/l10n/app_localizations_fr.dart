@@ -7390,7 +7390,7 @@ class LFr extends L {
       'Livré · versé après la période de protection';
 
   @override
-  String get situationProblemReported => 'Un problème est en cours';
+  String get situationProblemReported => 'Problème à l’étude';
 
   @override
   String get situationClosed => 'Clôturé';
@@ -7402,7 +7402,7 @@ class LFr extends L {
   String get nextActionAddRecipient => 'Ajouter le destinataire';
 
   @override
-  String get nextActionShowPickupCode => 'Afficher le code de remise';
+  String get nextActionShowPickupCode => 'Code de remise';
 
   @override
   String get nextActionConfirmCollection => 'Confirmer la récupération';
@@ -7526,9 +7526,6 @@ class LFr extends L {
 
   @override
   String get parcelStatusDeadlinePassed => 'Délai dépassé';
-
-  @override
-  String get parcelStatusLookingForTraveler => 'Recherche d’un voyageur';
 
   @override
   String parcelStatusWaitingForAnswer(String name) {
@@ -8701,7 +8698,7 @@ class LFr extends L {
   }
 
   @override
-  String get parcelApprovalTitle => 'Wassla vérifie';
+  String get parcelApprovalTitle => 'Wassla le vérifie';
 
   @override
   String requestHadToArriveBy(String day) {
@@ -8780,4 +8777,32 @@ class LFr extends L {
   String findTravelersYouNeed(String weight) {
     return 'Il vous faut $weight kg';
   }
+
+  @override
+  String get parcelsNow => 'En cours';
+
+  @override
+  String get parcelsFinished => 'Terminés';
+
+  @override
+  String get parcelsSeeAllTravelers => 'Voir tous les voyageurs';
+
+  @override
+  String get parcelNotPaidYet => 'Pas encore payé, donc invisible';
+
+  @override
+  String get parcelPayToPost => 'Payer pour publier';
+
+  @override
+  String parcelDeliverBy(String day) {
+    return 'À livrer avant le $day';
+  }
+
+  @override
+  String parcelMeetBy(String time) {
+    return 'RDV avant le $time';
+  }
+
+  @override
+  String get parcelActionFindTravelers => 'Trouver';
 }

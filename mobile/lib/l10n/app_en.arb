@@ -3917,11 +3917,11 @@
   "situationCompleted": "Completed",
   "situationDelivered": "Delivered",
   "situationDeliveredPayoutPending": "Delivered · paid out after the protection period",
-  "situationProblemReported": "A problem is open",
+  "situationProblemReported": "Under review",
   "situationClosed": "Closed",
   "nextActionPay": "Pay the balance",
   "nextActionAddRecipient": "Add recipient",
-  "nextActionShowPickupCode": "Show pickup code",
+  "nextActionShowPickupCode": "Pickup code",
   "nextActionConfirmCollection": "Confirm collection",
   "nextActionShowDeliveryCode": "Delivery code",
   "nextActionConfirmDelivery": "Confirm delivery",
@@ -3978,7 +3978,6 @@
   "tripsEmptyBody": "Tell us where you are going and what you can carry.",
   "tripsHistoryEmptyBody": "Finished trips stay here.",
   "parcelStatusDeadlinePassed": "Deadline passed",
-  "parcelStatusLookingForTraveler": "Looking for a traveler",
   "parcelStatusWaitingForAnswer": "Waiting for {name} to answer",
   "@parcelStatusWaitingForAnswer": {
     "placeholders": {
@@ -4750,5 +4749,27 @@
         "type": "String"
       }
     }
-  }
+  },
+  "parcelsNow": "Now",
+  "parcelsFinished": "Finished",
+  "parcelsSeeAllTravelers": "See all travelers",
+  "parcelNotPaidYet": "Not paid yet, so no one sees it",
+  "parcelPayToPost": "Pay to post it",
+  "parcelDeliverBy": "Deliver by {day}",
+  "@parcelDeliverBy": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "parcelMeetBy": "Meet by {time}",
+  "@parcelMeetBy": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "parcelActionFindTravelers": "Find travelers"
 }

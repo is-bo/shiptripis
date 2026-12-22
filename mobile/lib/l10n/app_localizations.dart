@@ -12449,7 +12449,7 @@ abstract class L {
   /// No description provided for @situationProblemReported.
   ///
   /// In en, this message translates to:
-  /// **'A problem is open'**
+  /// **'Under review'**
   String get situationProblemReported;
 
   /// No description provided for @situationClosed.
@@ -12473,7 +12473,7 @@ abstract class L {
   /// No description provided for @nextActionShowPickupCode.
   ///
   /// In en, this message translates to:
-  /// **'Show pickup code'**
+  /// **'Pickup code'**
   String get nextActionShowPickupCode;
 
   /// No description provided for @nextActionConfirmCollection.
@@ -12685,12 +12685,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Deadline passed'**
   String get parcelStatusDeadlinePassed;
-
-  /// No description provided for @parcelStatusLookingForTraveler.
-  ///
-  /// In en, this message translates to:
-  /// **'Looking for a traveler'**
-  String get parcelStatusLookingForTraveler;
 
   /// No description provided for @parcelStatusWaitingForAnswer.
   ///
@@ -14767,6 +14761,54 @@ abstract class L {
   /// In en, this message translates to:
   /// **'You need {weight} kg'**
   String findTravelersYouNeed(String weight);
+
+  /// No description provided for @parcelsNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get parcelsNow;
+
+  /// No description provided for @parcelsFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished'**
+  String get parcelsFinished;
+
+  /// No description provided for @parcelsSeeAllTravelers.
+  ///
+  /// In en, this message translates to:
+  /// **'See all travelers'**
+  String get parcelsSeeAllTravelers;
+
+  /// No description provided for @parcelNotPaidYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not paid yet, so no one sees it'**
+  String get parcelNotPaidYet;
+
+  /// No description provided for @parcelPayToPost.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay to post it'**
+  String get parcelPayToPost;
+
+  /// No description provided for @parcelDeliverBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Deliver by {day}'**
+  String parcelDeliverBy(String day);
+
+  /// No description provided for @parcelMeetBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Meet by {time}'**
+  String parcelMeetBy(String time);
+
+  /// No description provided for @parcelActionFindTravelers.
+  ///
+  /// In en, this message translates to:
+  /// **'Find travelers'**
+  String get parcelActionFindTravelers;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

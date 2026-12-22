@@ -7291,7 +7291,7 @@ class LEn extends L {
       'Delivered · paid out after the protection period';
 
   @override
-  String get situationProblemReported => 'A problem is open';
+  String get situationProblemReported => 'Under review';
 
   @override
   String get situationClosed => 'Closed';
@@ -7303,7 +7303,7 @@ class LEn extends L {
   String get nextActionAddRecipient => 'Add recipient';
 
   @override
-  String get nextActionShowPickupCode => 'Show pickup code';
+  String get nextActionShowPickupCode => 'Pickup code';
 
   @override
   String get nextActionConfirmCollection => 'Confirm collection';
@@ -7425,9 +7425,6 @@ class LEn extends L {
 
   @override
   String get parcelStatusDeadlinePassed => 'Deadline passed';
-
-  @override
-  String get parcelStatusLookingForTraveler => 'Looking for a traveler';
 
   @override
   String parcelStatusWaitingForAnswer(String name) {
@@ -8665,4 +8662,32 @@ class LEn extends L {
   String findTravelersYouNeed(String weight) {
     return 'You need $weight kg';
   }
+
+  @override
+  String get parcelsNow => 'Now';
+
+  @override
+  String get parcelsFinished => 'Finished';
+
+  @override
+  String get parcelsSeeAllTravelers => 'See all travelers';
+
+  @override
+  String get parcelNotPaidYet => 'Not paid yet, so no one sees it';
+
+  @override
+  String get parcelPayToPost => 'Pay to post it';
+
+  @override
+  String parcelDeliverBy(String day) {
+    return 'Deliver by $day';
+  }
+
+  @override
+  String parcelMeetBy(String time) {
+    return 'Meet by $time';
+  }
+
+  @override
+  String get parcelActionFindTravelers => 'Find travelers';
 }
