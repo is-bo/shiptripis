@@ -481,7 +481,11 @@ jobs:
       - name: pip-audit
         run: |
           pip install pip-audit
-          pip-audit -r infra/vps/requirements.lock
+          # One exception, approved by Ismail on 2026-12-22: Pillow 13.0.0 is the
+          # newest release and has no fix for CVE-2026-137940. The bug needs
+          # ImageMath, which the backend never uses. Remove this flag as soon as
+          # Pillow ships a fixed version.
+          pip-audit -r infra/vps/requirements.lock --ignore-vuln CVE-2026-137940
 
   # ── Go vulnerability check ──────────────────────────────────────────────
   # govulncheck follows call paths, so it flags a vulnerable dependency only
