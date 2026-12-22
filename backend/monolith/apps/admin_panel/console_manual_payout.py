@@ -160,6 +160,10 @@ REFUSALS = {
         "The frozen payout profile has no current approval. Review the bank "
         "document first."
     ),
+    "This submission has been replaced by a newer profile revision.": (
+        "This payout profile revision has been replaced by a newer submission. "
+        "Review the current submission instead."
+    ),
     "A valid JPEG, PNG or WebP image or PDF document is required.": (
         "That file was not accepted. Upload a JPEG, PNG or WebP image, or a PDF "
         "bank document under 8 MB."

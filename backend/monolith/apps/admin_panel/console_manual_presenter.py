@@ -47,7 +47,11 @@ from apps.finance.payout_evidence import (
     RECEIPT_LABELS,
 )
 from apps.finance.payout_manual_profiles import approved_profile
-from apps.finance.payout_setup_reconciliation import SETTLEMENT_BASES
+from apps.finance.payout_setup_reconciliation import (
+    INITIAL_SETUP_REASON,
+    SETTLEMENT_BASES,
+    UNAPPROVED_CORRECTION_REASON,
+)
 from apps.core.admin_display import format_eur
 from apps.parcels import tracking
 from .permissions import has_admin_permission
@@ -243,6 +247,10 @@ EVENT_LABELS: dict[str, tuple[str, str]] = {
         "Initial payout setup reconciled",
         "The Traveler's first approved payout setup was bound through an audited amendment.",
     ),
+    "unapproved_profile_replaced": (
+        "Replaced unapproved destination",
+        "The never-approved destination was replaced with the Traveler's approved corrected account through an audited amendment.",
+    ),
     "dispute_active_at_protection_expiry": (
         "Dispute froze the payout",
         "A dispute was active when the protection window closed.",
@@ -407,13 +415,34 @@ def _latest_review(profile):
     return max(profile.reviews.all(), key=lambda row: row.pk, default=None)
 
 
-def destination_of(payout, profile, version) -> dict:
-    """The frozen destination, masked, with the version it is bound to.
+def _setup_followup(current, version):
+    if not (current and current.pk != version.pk and current.dzd_profile_revision_id):
+        return None
+    current_profile = current.dzd_profile_revision
+    latest = _latest_review(current_profile)
+    return {
+        "sequence": current.sequence,
+        "status": (
+            "Approved; reconciliation required"
+            if approved_profile(current_profile)
+            else "Awaiting approval"
+            if latest is None
+            else "Correction required"
+            if latest.status == "needs_attention"
+            else "Rejected"
+            if latest.status == "rejected"
+            else "Approval no longer valid"
+        ),
+    }
 
-    The Traveler may have replaced their CCP details since this Deal was
-    funded. The payout is bound to the version that existed at funding, and
-    nothing on this screen may nudge an operator toward the newer one — so a
-    newer revision is reported as context, never as an alternative destination.
+
+def destination_of(payout, profile, version) -> dict:
+    """The active destination, masked, with the version it is bound to.
+
+    The Traveler may have replaced their details since this Deal was funded.
+    A destination that was ever approved stays bound to that version, so a
+    newer revision is reported as context only. A never-approved destination
+    moves to the approved newer revision once Finance approves it.
     """
 
     review = _latest_review(profile)
@@ -422,34 +451,35 @@ def destination_of(payout, profile, version) -> dict:
     )
     newer = None
     setup_followup = None
+    replaced = False
     if profile is not None:
         current = profile.method.current_version
-        if current and current.dzd_profile_revision_id != profile.pk:
-            newer = {
-                "sequence": current.sequence,
-                "submitted_at": getattr(
-                    current.dzd_profile_revision, "submitted_at", None
-                ),
-            }
+        replaced = bool(current and current.dzd_profile_revision_id != profile.pk)
+        if replaced:
+            never_approved = not any(
+                row.status == "approved" for row in profile.reviews.all()
+            )
+            attempts = getattr(payout, "_view_attempts", None)
+            has_attempts = (
+                bool(attempts) if attempts is not None else payout.attempts.exists()
+            )
+            if (
+                never_approved
+                and not has_attempts
+                and payout.block_reason == "payout_setup_required"
+                and payout.status in ("blocked", "not_eligible")
+                and payout.method_version_id == version.pk
+            ):
+                setup_followup = _setup_followup(current, version)
+            else:
+                newer = {
+                    "sequence": current.sequence,
+                    "submitted_at": getattr(
+                        current.dzd_profile_revision, "submitted_at", None
+                    ),
+                }
     elif version and payout.block_reason == "payout_setup_required":
-        current = version.method.current_version
-        if current and current.pk != version.pk and current.dzd_profile_revision_id:
-            current_profile = current.dzd_profile_revision
-            latest = _latest_review(current_profile)
-            setup_followup = {
-                "sequence": current.sequence,
-                "status": (
-                    "Approved; reconciliation required"
-                    if approved_profile(current_profile)
-                    else "Awaiting approval"
-                    if latest is None
-                    else "Correction required"
-                    if latest.status == "needs_attention"
-                    else "Rejected"
-                    if latest.status == "rejected"
-                    else "Approval no longer valid"
-                ),
-            }
+        setup_followup = _setup_followup(version.method.current_version, version)
     is_eur = (
         profile.currency == "EUR" if profile is not None
         else payout.payout_currency == "EUR"
@@ -484,8 +514,17 @@ def destination_of(payout, profile, version) -> dict:
         },
         "newer_version": newer,
         "setup_followup": setup_followup,
+        "replaced": replaced,
         "initial_setup_reconciled": any(
-            row.reason_code == "initial_payout_setup_completed"
+            row.reason_code == INITIAL_SETUP_REASON
+            for row in getattr(
+                payout,
+                "_view_amendments",
+                payout.instruction_amendments.all(),
+            )
+        ),
+        "unapproved_profile_replaced": any(
+            row.reason_code == UNAPPROVED_CORRECTION_REASON
             for row in getattr(
                 payout,
                 "_view_amendments",
@@ -1019,7 +1058,9 @@ def manual_view(payout, *, user, revealed=None) -> dict:
                 "view_payout_evidence",
             )
             and destination["present"]
-            and not destination["review"]["approved"],
+            and not destination["review"]["approved"]
+            and not destination["replaced"]
+            and user.pk not in (payout.traveler_id, payout.deal.sender_id),
             "prepare": may_execute
             and unblocked
             and payout.status == "eligible"

@@ -1,9 +1,10 @@
-"""Complete the destination of a funded payout that had no manual profile yet."""
+"""Complete an empty slot or replace a never-approved manual destination."""
 
 from django.db import transaction
 from django.db import models
 from django.utils import timezone
 
+from apps.admin_panel.permissions import refuse_own_subject
 from apps.admin_panel.services import record_admin_action
 from apps.core.financial_locks import lock_deal_lifecycle
 from apps.disputes.models import Dispute
@@ -11,6 +12,7 @@ from apps.disputes.models import Dispute
 from .models import (
     Payout,
     PayoutInstructionAmendment,
+    PayoutProfileReview,
     StripePayoutAccount,
     TravelerPayoutMethod,
 )
@@ -21,22 +23,45 @@ from .payout_profiles import POLICY_VERSION, require_capabilities
 
 
 SETTLEMENT_BASES = frozenset({"cancellation_compensation", "dispute_settlement"})
+INITIAL_SETUP_REASON = "initial_payout_setup_completed"
+UNAPPROVED_CORRECTION_REASON = "unapproved_profile_replaced"
+MANUAL_SETUP_REASONS = (INITIAL_SETUP_REASON, UNAPPROVED_CORRECTION_REASON)
 
 
 def setup_required_payouts():
     """Read-only inventory; the domain command repeats all checks under locks."""
-    return Payout.objects.filter(
-        snapshot_version__gt=0,
-        method="manual",
-        payout_currency__in=("DZD", "EUR"),
-        block_reason="payout_setup_required",
-        status__in=("blocked", "not_eligible"),
-        method_version_id__isnull=False,
-        active_instruction_version_id__isnull=False,
-        dzd_profile_revision_id__isnull=True,
-        active_instruction_version_id=models.F("method_version_id"),
-        active_instruction_version__dzd_profile_revision_id__isnull=True,
-    ).order_by("pk")
+    approved_old = PayoutProfileReview.objects.filter(
+        profile_id=models.OuterRef(
+            "active_instruction_version__dzd_profile_revision_id"
+        ),
+        status="approved",
+    )
+    return (
+        Payout.objects.filter(
+            snapshot_version__gt=0,
+            method="manual",
+            payout_currency__in=("DZD", "EUR"),
+            block_reason="payout_setup_required",
+            status__in=("blocked", "not_eligible"),
+            method_version_id__isnull=False,
+            active_instruction_version_id__isnull=False,
+            active_instruction_version_id=models.F("method_version_id"),
+        )
+        .filter(
+            models.Q(
+                dzd_profile_revision_id__isnull=True,
+                active_instruction_version__dzd_profile_revision_id__isnull=True,
+            )
+            | models.Q(
+                dzd_profile_revision_id=models.F(
+                    "active_instruction_version__dzd_profile_revision_id"
+                ),
+                active_instruction_version__dzd_profile_revision_id__isnull=False,
+            )
+        )
+        .exclude(models.Exists(approved_old))
+        .order_by("pk")
+    )
 
 
 def pending_setup_rechecks():
@@ -45,7 +70,7 @@ def pending_setup_rechecks():
         Payout.objects.filter(
             block_reason="payout_setup_required",
             status__in=("blocked", "not_eligible"),
-            instruction_amendments__reason_code="initial_payout_setup_completed",
+            instruction_amendments__reason_code__in=MANUAL_SETUP_REASONS,
         )
         .distinct()
         .order_by("pk")
@@ -72,8 +97,7 @@ def initial_setup_reason(payout, method):
         or payout.status not in ("blocked", "not_eligible")
         or not old
         or payout.method_version_id != old.pk
-        or payout.dzd_profile_revision_id is not None
-        or old.dzd_profile_revision_id is not None
+        or payout.dzd_profile_revision_id != old.dzd_profile_revision_id
         or old.rail != "manual"
         or old.currency != currency
         or old.method_id != method.pk
@@ -82,6 +106,14 @@ def initial_setup_reason(payout, method):
         or method.method != "manual"
     ):
         return "not_initial_setup_placeholder"
+    old_profile = old.dzd_profile_revision
+    if old_profile is not None:
+        if old_profile.method_id != method.pk or old_profile.currency != currency:
+            return "not_initial_setup_placeholder"
+        # Full review history: an approval later withdrawn, rejected or
+        # superseded still counts as approved and never qualifies.
+        if old_profile.reviews.filter(status="approved").exists():
+            return "previous_profile_was_approved"
     if (
         payout.instruction_amendments.exists()
         or payout.instruction_confirmations.exists()
@@ -111,6 +143,13 @@ def initial_setup_reason(payout, method):
         or not version.dzd_profile_revision_id
         or version.dzd_profile_revision.method_id != method.pk
         or version.dzd_profile_revision.currency != currency
+        or (
+            old_profile is not None
+            and (
+                version.dzd_profile_revision_id == old_profile.pk
+                or version.dzd_profile_revision.sequence <= old_profile.sequence
+            )
+        )
         or version.created_by_id != payout.traveler_id
         or version.source != "traveler"
         or not payout.snapshot_at
@@ -126,11 +165,13 @@ def initial_setup_reason(payout, method):
 
 @transaction.atomic
 def complete_initial_dzd_setup(*, payout_id, actor):
-    """One explicit amendment from a funded empty slot to the first ready method.
+    """One explicit amendment from an empty slot or never-approved profile.
 
-    The traveler's post-funding profile submission and version consent are the
-    authorization for this *initial setup* only. A real funded destination is
-    never eligible here; it still needs confirm_instruction/amend_instruction.
+    The traveler's post-funding profile submission and version consent, plus
+    Finance's approval of that revision, authorize moving a manual EUR or DZD
+    payout when nothing was sent and its funded profile revision was never
+    approved. A destination that was ever approved is never eligible here; it
+    still needs confirm_instruction/amend_instruction.
     """
     require_capabilities(actor, "review_payout_profiles", "view_payout_sensitive")
     seed = Payout.objects.get(pk=payout_id)
@@ -139,9 +180,14 @@ def complete_initial_dzd_setup(*, payout_id, actor):
     require_object_mode(seed.provider_mode)
     require_provider_mode(seed.provider_mode)
     lock_deal_lifecycle(seed.deal_id)
-    payout = Payout.objects.select_for_update(no_key=True).get(pk=payout_id)
+    payout = (
+        Payout.objects.select_for_update(of=("self",), no_key=True)
+        .select_related("deal")
+        .get(pk=payout_id)
+    )
+    refuse_own_subject(actor.pk, payout.traveler_id, payout.deal.sender_id)
     if payout.instruction_amendments.filter(
-        reason_code="initial_payout_setup_completed"
+        reason_code__in=MANUAL_SETUP_REASONS
     ).exists():
         return "already_reconciled"
     if payout.block_reason != "payout_setup_required":
@@ -159,6 +205,8 @@ def complete_initial_dzd_setup(*, payout_id, actor):
         return reason
     require_uncommitted(payout)
     version = method.current_version
+    replaced = old.dzd_profile_revision_id is not None
+    reason_code = UNAPPROVED_CORRECTION_REASON if replaced else INITIAL_SETUP_REASON
     amendment = PayoutInstructionAmendment.objects.create(
         payout=payout,
         sequence=1,
@@ -167,7 +215,7 @@ def complete_initial_dzd_setup(*, payout_id, actor):
         traveler=payout.traveler,
         confirmed_at=version.consent_at,
         reviewed_by=actor,
-        reason_code="initial_payout_setup_completed",
+        reason_code=reason_code,
         expected_state=payout.status,
         expected_state_version=payout.state_version,
     )
@@ -176,13 +224,26 @@ def complete_initial_dzd_setup(*, payout_id, actor):
     append_event_locked(
         payout,
         previous=payout.status,
-        reason="initial_payout_setup_completed",
+        reason=reason_code,
         actor=actor,
     )
     record_admin_action(
         actor=actor,
-        action="payout.initial_setup_reconciled",
+        action=(
+            "payout.unapproved_profile_replaced"
+            if replaced
+            else "payout.initial_setup_reconciled"
+        ),
         target=amendment,
+        before=(
+            {
+                "payout": payout.pk,
+                "old_version": old.pk,
+                "profile_revision": old.dzd_profile_revision_id,
+            }
+            if replaced
+            else None
+        ),
         after={
             "payout": payout.pk,
             "old_version": old.pk,
@@ -191,7 +252,7 @@ def complete_initial_dzd_setup(*, payout_id, actor):
             "source": "traveler_submission_and_admin_approval",
         },
     )
-    # Snapshot fields (including the originally empty profile) remain immutable.
+    # Snapshot fields (including the originally funded profile) remain immutable.
     # Readiness is evaluated separately after this transition commits.
     return "reconciled"
 
@@ -386,11 +447,11 @@ def reevaluate_settlement_setup(*, payout_id):
 
 
 def release_after_profile_approval(*, profile, actor):
-    """Release both already-bound payouts and qualifying empty setup slots."""
+    """Release active-bound payouts and move eligible setup-required slots."""
     from .payout_release import evaluate_payout_release
 
     bound = Payout.objects.filter(
-        dzd_profile_revision_id=profile.pk,
+        active_instruction_version__dzd_profile_revision_id=profile.pk,
         status__in=("blocked", "eligible", "scheduled"),
     ).values_list("pk", "deal_id", "eligibility_basis")
     for payout_id, deal_id, basis in bound.iterator():
@@ -403,7 +464,11 @@ def release_after_profile_approval(*, profile, actor):
         profile.method.current_version.dzd_profile_revision_id != profile.pk
     ):
         return
-    candidates = setup_required_payouts().filter(traveler_id=profile.method.traveler_id)
+    candidates = setup_required_payouts().filter(
+        traveler_id=profile.method.traveler_id,
+        payout_currency=profile.currency,
+        active_instruction_version__method_id=profile.method_id,
+    )
     for payout_id, deal_id, basis in candidates.values_list(
         "pk", "deal_id", "eligibility_basis"
     ).iterator():

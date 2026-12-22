@@ -200,7 +200,7 @@ skips any of them.
     </dl>
 
     <div class="st-readonly-note">
-      <span>{% if manual.destination.initial_setup_reconciled %}<strong>The funding snapshot had no destination; this approved initial setup was attached through an audited reconciliation.</strong>{% else %}<strong>This destination was locked when the shipment was funded{% if manual.destination.locked_at %} on {{ manual.destination.locked_at|date:"d M Y" }}{% endif %}.</strong>{% endif %}
+      <span>{% if manual.destination.initial_setup_reconciled %}<strong>The funding snapshot had no destination; this approved initial setup was attached through an audited reconciliation.</strong>{% elif manual.destination.unapproved_profile_replaced %}<strong>The funding snapshot's destination was never approved; this approved corrected account was attached through an audited reconciliation.</strong>{% else %}<strong>This destination was locked when the shipment was funded{% if manual.destination.locked_at %} on {{ manual.destination.locked_at|date:"d M Y" }}{% endif %}.</strong>{% endif %}
       Version&nbsp;#{{ manual.destination.version_sequence }} is the only account this payout may be sent to.</span>
     </div>
 
@@ -211,6 +211,11 @@ skips any of them.
     <div class="st-alert st-alert-info" role="status">
       <strong>The Traveler has since changed their payout details.</strong>
       <span>Version&nbsp;#{{ manual.destination.newer_version.sequence }} was submitted{% if manual.destination.newer_version.submitted_at %} on {{ manual.destination.newer_version.submitted_at|date:"d M Y" }}{% endif %} and applies to future payouts only. This payout remains bound to version&nbsp;#{{ manual.destination.version_sequence }}.</span>
+    </div>
+    {% elif manual.destination.setup_followup %}
+    <div class="st-alert st-alert-info" role="status">
+      <strong>Traveler's current {{ manual.amounts.currency }} method: version&nbsp;#{{ manual.destination.setup_followup.sequence }}.</strong>
+      <span>{{ manual.destination.setup_followup.status }}. Because version&nbsp;#{{ manual.destination.version_sequence }} was never approved and nothing has been sent, this payout moves to the new version once Finance approves it.</span>
     </div>
     {% endif %}
 
