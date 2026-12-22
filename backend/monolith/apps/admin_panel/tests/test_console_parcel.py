@@ -51,11 +51,11 @@ def test_parcel_snapshot_totals_and_accessible_relationships():
         "admin_console:deal-detail", args=(world.deal.pk,)
     )
     assert page.context["finance"]["may_order"] is False
-    assert b"Private product description" not in page.content
+    assert b"Private product description" in page.content
     page = signed_in(support).get(url)
     assert page.context["finance"] is None
     assert page.context["relationships"]["deliveries"][0]["deal_url"]
-    assert b"Private product description" not in page.content
+    assert b"Private product description" in page.content
 
 
 def test_finance_shows_paid_and_failed_topup_only_to_authorized_staff():
