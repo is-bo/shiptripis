@@ -296,5 +296,8 @@ IconData itemCategoryIcon(ItemCategory category) => switch (category) {
   ItemCategory.smallBox => Icons.inventory_2_outlined,
   ItemCategory.electronics => Icons.devices_other_outlined,
   ItemCategory.clothing => Icons.checkroom_outlined,
+  ItemCategory.medicine => Icons.medication_outlined,
+  ItemCategory.food => Icons.restaurant_outlined,
+  ItemCategory.beautyCare => Icons.spa_outlined,
   ItemCategory.other || ItemCategory.unknown => Icons.local_shipping_outlined,
 };

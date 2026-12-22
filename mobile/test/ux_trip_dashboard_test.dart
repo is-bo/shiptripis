@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shiptrip/app/router.dart';
+import 'package:shiptrip/core/format/locale_formats.dart';
 import 'package:shiptrip/core/money/money.dart';
 import 'package:shiptrip/domain/money_totals.dart';
 import 'package:shiptrip/design/components/primitives.dart';
@@ -691,6 +692,22 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.textContaining('at deal-pickup'), findsOneWidget);
+    });
+
+    testWidgets('a meet-by limit shows Meet by with day and time', (
+      tester,
+    ) async {
+      final deal = {
+        ..._toCollectDeal,
+        'agreed_pickup_at': '2026-12-22T10:00:00Z',
+      };
+      final l = await _pump(tester, _backend(currentDeals: [deal]));
+      final formatted = LocaleFormats.dateTime(
+        _en,
+        DateTime.utc(2026, 12, 22, 10),
+      );
+      expect(_inRow(302, l.parcelMeetBy(formatted)), findsOneWidget);
+      expect(_inRow(302, 'Paris'), findsOneWidget);
     });
   });
 

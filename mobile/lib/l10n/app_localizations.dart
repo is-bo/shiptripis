@@ -4509,6 +4509,24 @@ abstract class L {
   /// **'Clothing'**
   String get requestCategoryClothing;
 
+  /// No description provided for @requestCategoryMedicine.
+  ///
+  /// In en, this message translates to:
+  /// **'Medicine'**
+  String get requestCategoryMedicine;
+
+  /// No description provided for @requestCategoryFood.
+  ///
+  /// In en, this message translates to:
+  /// **'Food'**
+  String get requestCategoryFood;
+
+  /// No description provided for @requestCategoryBeautyCare.
+  ///
+  /// In en, this message translates to:
+  /// **'Beauty & care'**
+  String get requestCategoryBeautyCare;
+
   /// No description provided for @requestCategoryOther.
   ///
   /// In en, this message translates to:
@@ -5426,6 +5444,12 @@ abstract class L {
   /// In en, this message translates to:
   /// **'The photo didn\'t upload. It\'s still selected — try again.'**
   String get requestItemPhotoUploadFailed;
+
+  /// No description provided for @photoLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load the photo'**
+  String get photoLoadFailed;
 
   /// No description provided for @requestItemPhotoStorageUnavailable.
   ///
@@ -13739,7 +13763,7 @@ abstract class L {
   /// No description provided for @alertsWatchingTitle.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{We’re watching 1 trip} other{We’re watching {count} trips}}'**
+  /// **'{count, plural, =1{We’re watching 1 route} other{We’re watching {count} routes}}'**
   String alertsWatchingTitle(num count);
 
   /// No description provided for @alertWatchAnother.

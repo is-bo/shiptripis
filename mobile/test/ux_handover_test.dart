@@ -640,6 +640,124 @@ void main() {
       expect(find.text(l.deliveryHelpWhatHappened), findsNothing);
       expect(find.text(l.problemKindParcelDamaged), findsWidgets);
     });
+
+    testWidgets('a parcel photo that cannot load says so and offers retry', (
+      tester,
+    ) async {
+      var urlCalls = 0;
+      final deal = _deal(
+        sender: false,
+        status: 'pickup_ready',
+        canSubmitPickup: true,
+      )..['delivery_request_id'] = 12;
+      final backend = _baseBackend(deal)
+        ..on(
+          'GET',
+          '/api/parcels/12',
+          const FakeResponse(200, {
+            'id': 12,
+            'sender_id': 99,
+            'status': 'matched',
+            'kind': 'delivery',
+            'title': 'Winter clothes',
+            'category': 'clothing',
+            'item_photo_media_id': 501,
+            'media': [
+              {
+                'id': 501,
+                'purpose': 'item_photo',
+                'content_type': 'image/jpeg',
+                'byte_size': 1024,
+              },
+            ],
+          }),
+        )
+        ..handle('GET', '/api/parcels/12/media/501/url', (_) {
+          urlCalls++;
+          return const FakeResponse(500, {'detail': 'boom'});
+        });
+      await _pump(tester, const PickupScreen(dealId: 7), backend);
+      final l = lookupL(_en);
+
+      expect(find.text(l.photoLoadFailed), findsOneWidget);
+      expect(find.text(l.collectPhotoFrom('Sarah')), findsNothing);
+      await tester.tap(find.widgetWithText(AppButton, l.actionRetry));
+      await tester.pumpAndSettle();
+      expect(urlCalls, 2);
+    });
+
+    testWidgets('arrived ticket uses updated leg times from tracking', (
+      tester,
+    ) async {
+      final deal =
+          _deal(
+              sender: false,
+              status: 'protection_window',
+              pickupConfirmed: true,
+              deliveryConfirmed: true,
+              protectionEndsAt: DateTime.now()
+                  .toUtc()
+                  .add(const Duration(hours: 47))
+                  .toIso8601String(),
+            )
+            ..['route'] = {
+              'basis': 'funded_snapshot',
+              'journey_id': 501,
+              'legs': [
+                {
+                  'leg_id': 101,
+                  'position': 0,
+                  'mode': 'FLIGHT',
+                  'depart_at': '2026-12-22T10:00:00Z',
+                  'arrive_at': '2026-12-22T13:00:00Z',
+                  'carries_parcel': true,
+                  'origin': {
+                    'kind': 'locality',
+                    'id': 1,
+                    'name': 'Paris',
+                    'display_label': 'Paris',
+                    'time_zone': 'Europe/Paris',
+                  },
+                  'destination': {
+                    'kind': 'locality',
+                    'id': 2,
+                    'name': 'Algiers',
+                    'display_label': 'Algiers',
+                    'time_zone': 'Africa/Algiers',
+                  },
+                },
+              ],
+              'handover_stops': <Object>[],
+            }
+            ..['tracking'] = [
+              {
+                'leg_id': 101,
+                'position': 0,
+                'mode': 'FLIGHT',
+                'events': [
+                  {
+                    'kind': 'departed',
+                    'state': 'pending',
+                    'scheduled_at': '2026-12-22T17:00:00Z',
+                    'expected_at': '2026-12-22T18:00:00Z',
+                    'confirmed_at': null,
+                  },
+                  {
+                    'kind': 'arrived',
+                    'state': 'pending',
+                    'scheduled_at': '2026-12-22T20:00:00Z',
+                    'expected_at': '2026-12-22T21:00:00Z',
+                    'confirmed_at': null,
+                  },
+                ],
+              },
+            ];
+      await _pump(tester, const DeliveryScreen(dealId: 7), _baseBackend(deal));
+      // 18:00Z in Paris is 19:00; 21:00Z in Algiers is 22:00.
+      expect(find.text('19:00'), findsOneWidget);
+      expect(find.text('22:00'), findsOneWidget);
+      expect(find.text('11:00'), findsNothing);
+    });
   });
 
   group('delivery, traveller', () {

@@ -2571,6 +2571,15 @@ class LAr extends L {
   String get requestCategoryClothing => 'ملابس';
 
   @override
+  String get requestCategoryMedicine => 'أدوية';
+
+  @override
+  String get requestCategoryFood => 'أغذية';
+
+  @override
+  String get requestCategoryBeautyCare => 'الجمال والعناية';
+
+  @override
   String get requestCategoryOther => 'شيء آخر';
 
   @override
@@ -3120,6 +3129,9 @@ class LAr extends L {
   @override
   String get requestItemPhotoUploadFailed =>
       'لم يتم رفع الصورة. ما زالت محدّدة — أعد المحاولة.';
+
+  @override
+  String get photoLoadFailed => 'تعذّر تحميل الصورة';
 
   @override
   String get requestItemPhotoStorageUnavailable =>

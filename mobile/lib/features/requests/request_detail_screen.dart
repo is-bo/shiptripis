@@ -205,7 +205,8 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
       );
     }
 
-    final pricing = ref.watch(requestPricingProvider(data.id)).asData?.value;
+    final pricingAsync = ref.watch(requestPricingProvider(data.id));
+    final pricing = pricingAsync.asData?.value;
     final deadlinePassed =
         (data.status == RequestStatus.open ||
             data.status == RequestStatus.pendingApproval) &&
@@ -285,7 +286,17 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
               const SizedBox(height: AppSpace.md),
             ],
             if (timedOut)
-              ..._timedOut(context, l, data, pricing)
+              ..._timedOut(
+                context,
+                l,
+                data,
+                pricing,
+                pricingError: pricing == null && pricingAsync.hasError
+                    ? pricingAsync.error
+                    : null,
+                onRetryPricing: () =>
+                    ref.invalidate(requestPricingProvider(data.id)),
+              )
             else
               ..._parcel(
                 context,
@@ -619,8 +630,10 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
     BuildContext context,
     L l,
     DeliveryRequest request,
-    RequestPricing? pricing,
-  ) {
+    RequestPricing? pricing, {
+    Object? pricingError,
+    VoidCallback? onRetryPricing,
+  }) {
     final locale = Localizations.localeOf(context);
     final zone = request.deliveryPlace?.timeZone;
     final deadline = request.deadlineAt;
@@ -637,6 +650,10 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
                 LocaleFormats.dayMonth(locale, deadline, zone: zone),
               ),
       ),
+      if (pricingError != null) ...[
+        InlineFailure(error: pricingError, onRetry: onRetryPricing),
+        const SizedBox(height: AppSpace.md),
+      ],
       AppRowCard(
         children: [
           if (pricing != null)

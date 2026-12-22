@@ -65,6 +65,22 @@ class TripPosition {
           (moment == TripMoment.before || moment == TripMoment.boarded));
 }
 
+/// The current planned or expected time for a step, falling back to the
+/// funded route's frozen [planned] time.
+DateTime? trackingEventTime(TrackingEvent? event, DateTime? planned) =>
+    event?.expectedAt ?? event?.scheduledAt ?? planned;
+
+/// The current departure or arrival time of [leg] from [tracking], falling
+/// back to the funded route's frozen time.
+DateTime? legTime(
+  DealRouteLeg leg,
+  List<TrackingLeg> tracking,
+  ProgressKind kind,
+) => trackingEventTime(
+  tracking.where((t) => t.legId == leg.legId).firstOrNull?.event(kind),
+  kind == ProgressKind.departed ? leg.departAt : leg.arriveAt,
+);
+
 /// The position on [route] at [now], or null when nothing honest can be said:
 /// no steps to confirm, a missing time, or a way of traveling this app does
 /// not know.
@@ -94,8 +110,9 @@ TripPosition? tripPosition(
 
   final plannedDepart = left.scheduledAt ?? leg.departAt;
   final plannedArrive = arrived.scheduledAt ?? leg.arriveAt;
-  final expectedDepart = left.expectedAt ?? plannedDepart;
-  final arriveAt = arrived.confirmedAt ?? arrived.expectedAt ?? plannedArrive;
+  final expectedDepart = trackingEventTime(left, leg.departAt);
+  final arriveAt =
+      arrived.confirmedAt ?? trackingEventTime(arrived, leg.arriveAt);
   if (expectedDepart == null || arriveAt == null) return null;
 
   final confirmed = left.confirmedAt;

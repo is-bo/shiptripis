@@ -810,7 +810,8 @@ class _ParcelRow extends StatelessWidget {
     );
   }
 
-  /// "17:30, Jijel": when and where they meet, or that they still have to say.
+  /// "Meet by Dec 22, 10:00, Jijel": the latest moment to collect, or that
+  /// they still have to say.
   String _meeting(BuildContext context, Deal deal) {
     final l = L.of(context);
     final at = deal.agreedPickupAt;
@@ -819,12 +820,14 @@ class _ParcelRow extends StatelessWidget {
     final leg = moment.journey.legs
         .where((leg) => legCity(leg, origin: true) == city)
         .firstOrNull;
-    final time = LocaleFormats.time(
-      Localizations.localeOf(context),
-      at,
-      zone: (leg ?? moment.leg)?.originPlace?.timeZone,
+    final meetBy = l.parcelMeetBy(
+      LocaleFormats.dateTime(
+        Localizations.localeOf(context),
+        at,
+        zone: (leg ?? moment.leg)?.originPlace?.timeZone,
+      ),
     );
-    return city.isEmpty ? time : l.tripTimeAndPlace(time, city);
+    return city.isEmpty ? meetBy : l.tripTimeAndPlace(meetBy, city);
   }
 }
 

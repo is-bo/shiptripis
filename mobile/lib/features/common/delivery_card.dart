@@ -22,6 +22,7 @@ import '../../design/identity.dart';
 import '../../design/tokens.dart';
 import '../../domain/delivery_request.dart' show ItemCategory;
 import '../../l10n/app_localizations.dart';
+import '../requests/product_editor.dart' show parcelCategoryIcon;
 import 'formatters.dart';
 import 'next_step.dart';
 import 'status_copy.dart';
@@ -382,6 +383,13 @@ class CategoryIcon extends StatelessWidget {
     ),
     ItemCategory.electronics => WasslaIcon(WasslaGlyph.electronics, size: size),
     ItemCategory.clothing => WasslaIcon(WasslaGlyph.clothes, size: size),
+    ItemCategory.medicine => WasslaIcon(WasslaGlyph.medicine, size: size),
+    ItemCategory.beautyCare => WasslaIcon(WasslaGlyph.beauty, size: size),
+    ItemCategory.food => Icon(
+      parcelCategoryIcon('restaurant'),
+      size: size,
+      color: context.colors.textPrimary,
+    ),
     ItemCategory.smallBox => WasslaIcon(WasslaGlyph.parcel, size: size),
     ItemCategory.other ||
     ItemCategory.unknown => WasslaIcon(WasslaGlyph.other, size: size),

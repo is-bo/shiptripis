@@ -12,13 +12,15 @@ import '../../design/components/primitives.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_localizations.dart';
 
-/// While it loads, and when it cannot be read, the space stays quiet: every
-/// fact is on the page below.
-class ParcelPhotoHead extends ConsumerWidget {
+/// While it loads, and when it cannot be read, the space stays quiet unless
+/// [showFailure] asks for a retry.
+class ParcelPhotoHead extends ConsumerStatefulWidget {
   const ParcelPhotoHead({
     required this.requestId,
     required this.mediaId,
     this.height = 260,
+    this.showFailure = false,
+    this.overlay,
     super.key,
   });
 
@@ -27,40 +29,124 @@ class ParcelPhotoHead extends ConsumerWidget {
   /// The request's item photo; null while the request itself is being read.
   final int? mediaId;
   final double height;
+  final bool showFailure;
+
+  /// Shown over the loaded photo only, never over an empty box or an error.
+  final Widget? overlay;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ParcelPhotoHead> createState() => _ParcelPhotoHeadState();
+}
+
+class _ParcelPhotoHeadState extends ConsumerState<ParcelPhotoHead> {
+  int _attempt = 0;
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.colors;
-    final url = mediaId == null
+    final photoRef = widget.mediaId == null
         ? null
-        : ref
-              .watch(
-                parcelPhotoUrlProvider((
-                  requestId: requestId,
-                  mediaId: mediaId!,
-                )),
-              )
-              .value;
-    return Semantics(
-      image: true,
-      label: L.of(context).requestItemPhoto,
-      child: SizedBox(
-        height: height,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            ColoredBox(color: c.surfaceSunken),
-            if (url != null)
-              Image.network(
-                url,
-                fit: BoxFit.cover,
-                cacheWidth: decodeWidthFor(
-                  context,
-                  MediaQuery.sizeOf(context).width,
-                ),
-                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+        : (requestId: widget.requestId, mediaId: widget.mediaId!);
+    final photo = photoRef == null
+        ? null
+        : ref.watch(parcelPhotoUrlProvider(photoRef));
+    final url = photo?.value;
+    final failure = !widget.showFailure
+        ? const SizedBox.shrink()
+        : _PhotoFailure(
+            onRetry: () {
+              if (photoRef != null) {
+                ref.invalidate(parcelPhotoUrlProvider(photoRef));
+              }
+              setState(() => _attempt++);
+            },
+          );
+    return SizedBox(
+      height: widget.height,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ColoredBox(color: c.surfaceSunken),
+          if (url != null)
+            Image.network(
+              url,
+              key: ValueKey('$url:$_attempt'),
+              fit: BoxFit.cover,
+              cacheWidth: decodeWidthFor(
+                context,
+                MediaQuery.sizeOf(context).width,
               ),
-          ],
+              frameBuilder: (_, child, frame, wasSynchronouslyLoaded) {
+                final image = Semantics(
+                  image: true,
+                  label: L.of(context).requestItemPhoto,
+                  child: child,
+                );
+                if ((frame != null || wasSynchronouslyLoaded) &&
+                    widget.overlay != null) {
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [image, widget.overlay!],
+                  );
+                }
+                return image;
+              },
+              errorBuilder: (_, _, _) =>
+                  ColoredBox(color: c.surfaceSunken, child: failure),
+            )
+          else if (photo != null && photo.hasError)
+            failure,
+        ],
+      ),
+    );
+  }
+}
+
+class _PhotoFailure extends StatelessWidget {
+  const _PhotoFailure({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final c = context.colors;
+    return Center(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppSpace.gutter,
+          MediaQuery.paddingOf(context).top + kToolbarHeight,
+          AppSpace.gutter,
+          AppSpace.sm,
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.broken_image_outlined,
+                size: AppIconSize.large,
+                color: c.textSecondary,
+              ),
+              const SizedBox(height: AppSpace.xs),
+              Text(
+                l.photoLoadFailed,
+                textAlign: TextAlign.center,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: c.textSecondary),
+              ),
+              const SizedBox(height: AppSpace.xs),
+              AppButton(
+                label: l.actionRetry,
+                icon: Icons.refresh_rounded,
+                variant: AppButtonVariant.tertiary,
+                expand: false,
+                onPressed: onRetry,
+              ),
+            ],
+          ),
         ),
       ),
     );

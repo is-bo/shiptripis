@@ -550,32 +550,27 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
         body: ListView(
           padding: EdgeInsets.zero,
           children: [
-            Stack(
-              children: [
-                ParcelPhotoHead(
-                  requestId: requestId,
-                  mediaId: photoId,
-                  height: (screen * 0.4).clamp(140, 320),
-                ),
-                PositionedDirectional(
-                  start: AppSpace.gutter,
-                  end: AppSpace.gutter,
-                  bottom: AppSpace.md,
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: StatusPill(
-                      label: asSentence(
-                        l.collectPhotoFrom(
-                          otherPerson(l, deal, isSender: false),
-                        ),
-                      ),
-                      tone: StatusTone.good,
-                      icon: Icons.photo_camera_outlined,
-                      compact: true,
+            ParcelPhotoHead(
+              requestId: requestId,
+              mediaId: photoId,
+              height: (screen * 0.4).clamp(140, 320),
+              showFailure: true,
+              overlay: PositionedDirectional(
+                start: AppSpace.gutter,
+                end: AppSpace.gutter,
+                bottom: AppSpace.md,
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: StatusPill(
+                    label: asSentence(
+                      l.collectPhotoFrom(otherPerson(l, deal, isSender: false)),
                     ),
+                    tone: StatusTone.good,
+                    icon: Icons.photo_camera_outlined,
+                    compact: true,
                   ),
                 ),
-              ],
+              ),
             ),
             Padding(
               padding: AppScrollPadding.pageWithFooter(context),

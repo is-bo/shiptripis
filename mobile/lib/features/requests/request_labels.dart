@@ -78,6 +78,9 @@ String itemCategoryLabel(L l, ItemCategory category) => switch (category) {
   ItemCategory.smallBox => l.requestCategorySmallBox,
   ItemCategory.electronics => l.requestCategoryElectronics,
   ItemCategory.clothing => l.requestCategoryClothing,
+  ItemCategory.medicine => l.requestCategoryMedicine,
+  ItemCategory.food => l.requestCategoryFood,
+  ItemCategory.beautyCare => l.requestCategoryBeautyCare,
   ItemCategory.other || ItemCategory.unknown => l.requestCategoryOther,
 };
 

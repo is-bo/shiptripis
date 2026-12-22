@@ -49,13 +49,24 @@ enum RequestStatus {
       this == open || this == awaitingDeposit || this == pendingApproval;
 }
 
-enum ItemCategory { documents, smallBox, electronics, clothing, other, unknown }
+enum ItemCategory {
+  documents,
+  smallBox,
+  electronics,
+  clothing,
+  medicine,
+  food,
+  beautyCare,
+  other,
+  unknown,
+}
 
 /// The category as the API names it. One home: the create body and the draft
 /// quote must classify a parcel the same way, or the quote is priced for a
 /// different parcel than the one posted.
 String itemCategoryWire(ItemCategory category) => switch (category) {
   ItemCategory.smallBox => 'small_box',
+  ItemCategory.beautyCare => 'beauty_care',
   ItemCategory.unknown => 'other',
   _ => category.name,
 };

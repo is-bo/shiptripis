@@ -2593,6 +2593,15 @@ class LFr extends L {
   String get requestCategoryClothing => 'Vêtements';
 
   @override
+  String get requestCategoryMedicine => 'Médicaments';
+
+  @override
+  String get requestCategoryFood => 'Alimentation';
+
+  @override
+  String get requestCategoryBeautyCare => 'Beauté et soins';
+
+  @override
   String get requestCategoryOther => 'Autre chose';
 
   @override
@@ -3144,6 +3153,9 @@ class LFr extends L {
   @override
   String get requestItemPhotoUploadFailed =>
       'La photo n’a pas été envoyée. Elle est toujours sélectionnée — réessayez.';
+
+  @override
+  String get photoLoadFailed => 'Impossible de charger la photo';
 
   @override
   String get requestItemPhotoStorageUnavailable =>
@@ -8093,7 +8105,7 @@ class LFr extends L {
   String get homeWhatsNext => 'La suite';
 
   @override
-  String get homePressWhenLanded => 'Appuyez à l’arrivée';
+  String get homePressWhenLanded => 'Appuyez à l’atterrissage';
 
   @override
   String get homePressWhenArrived => 'Appuyez à l’arrivée';
@@ -8214,8 +8226,8 @@ class LFr extends L {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'On surveille $count trajets',
-      one: 'On surveille 1 trajet',
+      other: 'On surveille $count itinéraires',
+      one: 'On surveille 1 itinéraire',
     );
     return '$_temp0';
   }
