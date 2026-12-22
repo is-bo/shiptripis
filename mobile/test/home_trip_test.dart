@@ -13,6 +13,7 @@ import 'package:shiptrip/domain/transport_mode.dart';
 import 'package:shiptrip/features/home/home_screen.dart';
 import 'package:shiptrip/features/home/home_trip.dart';
 import 'package:shiptrip/features/journeys/progress_widgets.dart';
+import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/discovery_harness.dart';
 import 'support/fake_api.dart';
@@ -461,5 +462,80 @@ void main() {
       expect(find.byType(EarthEdge), findsNothing);
       expect(find.text('Your trip to Paris'), findsOneWidget);
     });
+
+    testWidgets('waitsToLeave checks the next leg that has not arrived', (
+      tester,
+    ) async {
+      final secondDepart = _arrive.add(const Duration(hours: 2));
+      final secondArrive = _arrive.add(const Duration(hours: 5));
+      await _pumpParcel(
+        tester,
+        now: secondDepart.add(const Duration(minutes: 20)),
+        detail: {
+          'route': {
+            'basis': 'funded_snapshot',
+            'legs': [
+              {
+                'leg_id': 1,
+                'position': 0,
+                'mode': 'DRIVE',
+                'depart_at': _depart.toIso8601String(),
+                'arrive_at': _arrive.toIso8601String(),
+                'origin': _end('Jijel', 'DZ', 'Africa/Algiers'),
+                'destination': _end('Algiers', 'DZ', 'Africa/Algiers'),
+              },
+              {
+                'leg_id': 2,
+                'position': 1,
+                'mode': 'FLIGHT',
+                'depart_at': secondDepart.toIso8601String(),
+                'arrive_at': secondArrive.toIso8601String(),
+                'origin': _end('Algiers', 'DZ', 'Africa/Algiers'),
+                'destination': _end('Paris', 'FR', 'Europe/Paris'),
+              },
+            ],
+          },
+          'tracking': [
+            {
+              'leg_id': 1,
+              'position': 0,
+              'mode': 'DRIVE',
+              'events': [
+                {
+                  'kind': 'departed',
+                  'state': 'confirmed',
+                  'confirmed_at': _depart.toIso8601String(),
+                },
+                {
+                  'kind': 'arrived',
+                  'state': 'confirmed',
+                  'confirmed_at': _arrive.toIso8601String(),
+                },
+              ],
+            },
+            {
+              'leg_id': 2,
+              'position': 1,
+              'mode': 'FLIGHT',
+              'events': const [
+                {'kind': 'departed', 'state': 'pending'},
+                {'kind': 'arrived', 'state': 'pending'},
+              ],
+            },
+          ],
+        },
+      );
+      expect(find.text('Has Karim left?'), findsOneWidget);
+    });
+  });
+
+  test('French landing vs arrival and route alert wording', () {
+    final en = lookupL(const Locale('en'));
+    final fr = lookupL(const Locale('fr'));
+    final ar = lookupL(const Locale('ar'));
+    expect(fr.homePressWhenLanded, isNot(fr.homePressWhenArrived));
+    expect(en.alertsWatchingTitle(1), contains('route'));
+    expect(fr.alertsWatchingTitle(1), contains('itinéraire'));
+    expect(ar.alertsWatchingTitle(1), contains('مسار'));
   });
 }

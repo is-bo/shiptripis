@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/app/app_state.dart';
 import 'package:shiptrip/design/components/route.dart';
+import 'package:shiptrip/design/icons.dart';
 import 'package:shiptrip/domain/deal.dart';
 import 'package:shiptrip/domain/delivery_request.dart';
 import 'package:shiptrip/features/common/delivery_card.dart';
+import 'package:shiptrip/features/common/next_step.dart';
 import 'package:shiptrip/features/parcels/my_parcels_screen.dart';
 import 'package:shiptrip/features/home/home_screen.dart';
 import 'package:shiptrip/features/home/home_trip.dart';
@@ -104,5 +106,33 @@ void main() {
       findsOneWidget,
     );
     expect(find.byType(Image), findsOneWidget);
+  });
+
+  testWidgets('medicine, food and beauty_care get their own icons', (
+    tester,
+  ) async {
+    expect(itemCategoryWire(ItemCategory.medicine), 'medicine');
+    expect(itemCategoryWire(ItemCategory.food), 'food');
+    expect(itemCategoryWire(ItemCategory.beautyCare), 'beauty_care');
+    expect(itemCategoryIcon(ItemCategory.medicine), Icons.medication_outlined);
+    expect(itemCategoryIcon(ItemCategory.food), Icons.restaurant_outlined);
+    expect(itemCategoryIcon(ItemCategory.beautyCare), Icons.spa_outlined);
+
+    await pumpApp(
+      tester,
+      const Row(
+        children: [
+          CategoryIcon(ItemCategory.medicine),
+          CategoryIcon(ItemCategory.food),
+          CategoryIcon(ItemCategory.beautyCare),
+        ],
+      ),
+    );
+    final glyphs = tester
+        .widgetList<WasslaIcon>(find.byType(WasslaIcon))
+        .map((w) => w.glyph)
+        .toList();
+    expect(glyphs, [WasslaGlyph.medicine, WasslaGlyph.beauty]);
+    expect(find.byIcon(Icons.restaurant_rounded), findsOneWidget);
   });
 }

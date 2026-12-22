@@ -2564,6 +2564,15 @@ class LEn extends L {
   String get requestCategoryClothing => 'Clothing';
 
   @override
+  String get requestCategoryMedicine => 'Medicine';
+
+  @override
+  String get requestCategoryFood => 'Food';
+
+  @override
+  String get requestCategoryBeautyCare => 'Beauty & care';
+
+  @override
   String get requestCategoryOther => 'Something else';
 
   @override
@@ -3108,6 +3117,9 @@ class LEn extends L {
   @override
   String get requestItemPhotoUploadFailed =>
       'The photo didn\'t upload. It\'s still selected — try again.';
+
+  @override
+  String get photoLoadFailed => 'Couldn’t load the photo';
 
   @override
   String get requestItemPhotoStorageUnavailable =>
@@ -8108,8 +8120,8 @@ class LEn extends L {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'We’re watching $count trips',
-      one: 'We’re watching 1 trip',
+      other: 'We’re watching $count routes',
+      one: 'We’re watching 1 route',
     );
     return '$_temp0';
   }

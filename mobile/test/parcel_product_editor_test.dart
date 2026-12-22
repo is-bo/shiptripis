@@ -222,6 +222,7 @@ class _EditorHost extends StatefulWidget {
     required this.initialLines,
     required this.initialShowErrors,
     this.onBeforePick,
+    this.head,
     super.key,
   });
 
@@ -229,6 +230,7 @@ class _EditorHost extends StatefulWidget {
   final List<ProductDraft> initialLines;
   final bool initialShowErrors;
   final Future<bool> Function()? onBeforePick;
+  final List<Widget> Function(BuildContext context, VoidCallback? edit)? head;
 
   @override
   State<_EditorHost> createState() => _EditorHostState();
@@ -258,6 +260,7 @@ class _EditorHostState extends State<_EditorHost> {
     onChanged: _onChanged,
     showErrors: _showErrors,
     onBeforePick: widget.onBeforePick,
+    head: widget.head,
   );
 }
 
@@ -1411,4 +1414,91 @@ void main() {
     expect(picker.imageBounds, [(itemPhotoMaxEdge, itemPhotoMaxEdge)]);
     expect(picker.imageQualities, [itemPhotoQuality]);
   });
+
+  testWidgets(
+    'with a head and two lines, deleting the first keeps the second intact',
+    (tester) async {
+      final categories = _pickerCatalogue();
+      final key = GlobalKey<_EditorHostState>();
+      final fake = FakeBackend();
+      final container = ProviderContainer(
+        retry: (_, _) => null,
+        overrides: [
+          tokenStoreProvider.overrideWithValue(FakeTokenStore()),
+          sessionCoreProvider.overrideWithValue(coreFor(fake, signedIn: false)),
+          fakeApiClient(fake),
+          pendingPickStoreProvider.overrideWithValue(FakePendingPickStore()),
+        ],
+      );
+      await pumpApp(
+        tester,
+        Scaffold(
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: _EditorHost(
+              key: key,
+              categories: categories,
+              initialShowErrors: false,
+              head: (context, edit) => [
+                Row(
+                  children: [
+                    const Expanded(child: Text('Title head')),
+                    if (edit != null)
+                      AppIconButton(
+                        icon: Icons.edit_outlined,
+                        label: L.of(context).requestEditItem,
+                        onPressed: edit,
+                      ),
+                  ],
+                ),
+              ],
+              initialLines: const [
+                ProductDraft(
+                  category: 'clothing',
+                  subcategory: 'shoes',
+                  description: 'First item',
+                  quantity: '1',
+                  weight: '1',
+                  value: '10',
+                ),
+                ProductDraft(
+                  category: 'medicine',
+                  description: 'Second item',
+                  quantity: '2',
+                  weight: '0.5',
+                  value: '25',
+                  proofId: 77,
+                ),
+              ],
+            ),
+          ),
+        ),
+        container: container,
+        device: _phone360,
+      );
+      await tester.pumpAndSettle();
+      final host = key.currentState!;
+      final l = _l(tester);
+
+      expect(find.byTooltip(l.parcelRemoveProduct), findsNWidgets(2));
+      await _tap(tester, find.byTooltip(l.parcelRemoveProduct).first);
+
+      expect(host.last, hasLength(1));
+      expect(host.last.single.category, 'medicine');
+      expect(host.last.single.description, 'Second item');
+      expect(host.last.single.quantity, '2');
+      expect(host.last.single.proofId, 77);
+      // The surviving line stays closed (it was complete); reopening it shows
+      // its own controller text.
+      await _tap(tester, find.byTooltip(l.requestEditItem));
+      expect(
+        tester
+            .widget<TextField>(_input(l.parcelProductDescription))
+            .controller
+            ?.text,
+        'Second item',
+      );
+      expect(find.byTooltip(l.parcelRemoveProduct), findsNothing);
+    },
+  );
 }

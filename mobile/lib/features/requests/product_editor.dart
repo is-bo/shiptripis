@@ -824,7 +824,7 @@ class _ProductEditorState extends State<ProductEditor> {
             ],
           ),
         ),
-        if (selected != null)
+        if (selected != null && (head == null || !closed))
           AppIconButton(
             icon: Icons.edit_outlined,
             label: closed ? l.requestEditItem : l.parcelChangeProduct,
@@ -920,6 +920,8 @@ class _ProductEditorState extends State<ProductEditor> {
       }
     }
 
+    final showHeader =
+        head == null || selected == null || _lines.length > _minLines;
     return AppCard(
       key: ValueKey<int>(line.id),
       padding: const EdgeInsets.all(AppSpace.md),
@@ -927,9 +929,10 @@ class _ProductEditorState extends State<ProductEditor> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ...?head?.call(context, closed && widget.enabled ? edit : null),
+          if (head != null && showHeader) const SizedBox(height: AppSpace.md),
           // The kind of the first line was chosen on the page before; it comes
-          // back here only when that choice no longer stands.
-          if (head == null || selected == null) header,
+          // back when that choice no longer stands or there are several items.
+          if (showHeader) header,
           ...body,
         ],
       ),

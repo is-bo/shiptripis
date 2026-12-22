@@ -26,6 +26,7 @@ import '../../domain/deal.dart';
 import '../../domain/delivery_request.dart' show ItemCategory;
 import '../../domain/money_perspective.dart';
 import '../../domain/progress.dart';
+import '../../domain/trip_position.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/delivery_card.dart';
 import '../common/next_step.dart';
@@ -255,17 +256,21 @@ class _Ticket extends StatelessWidget {
     final legs = deal.route?.legs ?? const <DealRouteLeg>[];
     final first = legs.firstOrNull;
     final last = legs.lastOrNull;
-    final landedAt =
-        deal.tracking
-            .where((leg) => leg.legId == last?.legId)
-            .firstOrNull
-            ?.event(ProgressKind.arrived)
-            ?.confirmedAt ??
-        last?.arriveAt;
+    final departedAt = first == null
+        ? null
+        : legTime(first, deal.tracking, ProgressKind.departed);
+    final landedAt = last == null
+        ? null
+        : deal.tracking
+                  .where((leg) => leg.legId == last.legId)
+                  .firstOrNull
+                  ?.event(ProgressKind.arrived)
+                  ?.confirmedAt ??
+              legTime(last, deal.tracking, ProgressKind.arrived);
     String? time(DateTime? at, DealRouteEndpoint? place) => at == null
         ? null
         : LocaleFormats.time(locale, at, zone: place?.timeZone);
-    final day = first?.departAt ?? deal.deliveryConfirmedAt;
+    final day = departedAt ?? deal.deliveryConfirmedAt;
 
     final delivered = StatusPill(
       label: l.dealStatusDeliveryConfirmed,
@@ -311,7 +316,7 @@ class _Ticket extends StatelessWidget {
         from: TripEnd(
           place: from ?? '',
           countryCode: first?.origin?.countryCode,
-          time: time(first?.departAt, first?.origin),
+          time: time(departedAt, first?.origin),
         ),
         to: TripEnd(
           place: to ?? '',

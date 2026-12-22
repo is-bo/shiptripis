@@ -62,6 +62,8 @@ import '../../domain/deal.dart';
 import '../../domain/location.dart';
 import '../../domain/money_perspective.dart';
 import '../../domain/offer.dart';
+import '../../domain/progress.dart';
+import '../../domain/trip_position.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/details_fold.dart';
 import '../common/formatters.dart';
@@ -673,13 +675,19 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
 
     final accepted = offer?.status == OfferStatus.accepted;
     final dealId = match.dealId;
-    final legs = !accepted || dealId == null
-        ? const <DealRouteLeg>[]
-        : (ref.watch(dealDetailProvider(dealId)).value?.route?.legs ??
-                  const <DealRouteLeg>[])
-              .where((leg) => leg.carriesParcel)
-              .toList(growable: false);
-    final leaves = legs.isEmpty ? null : legs.first.departAt;
+    final deal = !accepted || dealId == null
+        ? null
+        : ref.watch(dealDetailProvider(dealId)).value;
+    final tracking = deal?.tracking ?? const <TrackingLeg>[];
+    final legs = (deal?.route?.legs ?? const <DealRouteLeg>[])
+        .where((leg) => leg.carriesParcel)
+        .toList(growable: false);
+    final leaves = legs.isEmpty
+        ? null
+        : legTime(legs.first, tracking, ProgressKind.departed);
+    final arrives = legs.isEmpty
+        ? null
+        : legTime(legs.last, tracking, ProgressKind.arrived);
     final zone = legs.isEmpty ? null : legs.first.origin?.timeZone;
 
     final String title;
@@ -751,8 +759,8 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
         AppCard(
           child: TripTimes(
             mode: legs.first.mode,
-            from: _end(locale, legs.first.origin, legs.first.departAt),
-            to: _end(locale, legs.last.destination, legs.last.arriveAt),
+            from: _end(locale, legs.first.origin, leaves),
+            to: _end(locale, legs.last.destination, arrives),
           ),
         ),
         const SizedBox(height: AppSpace.md),

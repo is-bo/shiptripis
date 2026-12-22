@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/core/format/locale_formats.dart';
+import 'package:shiptrip/design/components/feedback.dart';
 import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/features/deals/deal_details_screen.dart';
 import 'package:shiptrip/features/deals/deal_screen.dart';
@@ -743,6 +744,100 @@ void main() {
       expect(find.text(l.requestExtendDeadlineAction), findsOneWidget);
       expect(find.text(l.requestAllOfIt), findsOneWidget);
       expect(find.text(l.requestFindTraveler), findsNothing);
+    });
+
+    testWidgets(
+      'deadline passed shows inline failure with retry when pricing fails',
+      (tester) async {
+        var attempts = 0;
+        final backend = FakeBackend()
+          ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+          ..on(
+            'GET',
+            '/api/parcels/42',
+            FakeResponse(200, {
+              ..._requestJson(),
+              'deadline_at': DateTime.now()
+                  .toUtc()
+                  .subtract(const Duration(days: 1))
+                  .toIso8601String(),
+            }),
+          )
+          ..on('GET', '/api/matches', const FakeResponse(200, <Object>[]))
+          ..handle('GET', '/api/parcels/42/pricing', (_) {
+            attempts++;
+            return attempts == 1
+                ? const FakeResponse(500, {'detail': 'boom'})
+                : FakeResponse(
+                    200,
+                    _pricing(deadlinePassed: true, canExtend: true),
+                  );
+          });
+        await _pump(tester, const RequestDetailScreen(requestId: 42), backend);
+        await tester.pumpAndSettle();
+        final l = lookupL(const Locale('en'));
+
+        expect(find.text(l.requestDeadlinePassedTitle), findsOneWidget);
+        expect(find.byType(InlineFailure), findsOneWidget);
+
+        await tester.tap(
+          find.descendant(
+            of: find.byType(InlineFailure),
+            matching: find.text(l.actionRetry),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(attempts, 2);
+        expect(find.byType(InlineFailure), findsNothing);
+        expect(find.text(l.requestAllOfIt), findsOneWidget);
+        expect(find.text(l.requestExtendDeadlineAction), findsOneWidget);
+      },
+    );
+
+    testWidgets('the meeting page names the new departure after a change', (
+      tester,
+    ) async {
+      final deal = _deal(
+        sender: true,
+        status: 'pickup_ready',
+        canRevealPickup: true,
+        serverTime: '2026-12-22T08:00:00Z',
+        tracking: [
+          {
+            'leg_id': 101,
+            'position': 0,
+            'mode': 'FLIGHT',
+            'events': [
+              {
+                'kind': 'departed',
+                'state': 'pending',
+                'scheduled_at': '2026-12-22T17:00:00Z',
+                'expected_at': null,
+                'confirmed_at': null,
+              },
+              {
+                'kind': 'arrived',
+                'state': 'pending',
+                'scheduled_at': '2026-12-22T20:00:00Z',
+                'expected_at': null,
+                'confirmed_at': null,
+              },
+            ],
+          },
+        ],
+      )..['agreed_pickup_at'] = '2026-12-22T17:00:00Z';
+      await _pump(
+        tester,
+        const DealScreen(dealId: 7),
+        _dealBackend(deal),
+        device: _tall,
+      );
+      await tester.pumpAndSettle();
+
+      // 17:00Z in Europe/Paris is 18:00 (not the frozen 10:00Z / 11:00).
+      expect(find.textContaining('18:00'), findsOneWidget);
+      expect(find.textContaining('11:00'), findsNothing);
     });
 
     testWidgets('a booked parcel opens the delivery', (tester) async {

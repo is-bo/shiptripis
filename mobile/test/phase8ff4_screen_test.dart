@@ -371,6 +371,102 @@ void main() {
     );
   });
 
+  testWidgets('accepted request uses updated leg times from tracking', (
+    tester,
+  ) async {
+    final offer = {
+      'id': 901,
+      'match': 77,
+      'status': 'accepted',
+      'currency': 'EUR',
+      'traveler_reward_minor': 3000,
+      'traveler_total_minor': 3000,
+      'sender_total_minor': 3500,
+      'sender_total_with_boost_minor': 3500,
+      'platform_fee_minor': 500,
+      'awaiting_party': null,
+      'awaiting_user_id': null,
+      'allowed_actions': const <String>[],
+    };
+    final deal = dealFixture(id: 7, status: 'pickup_ready')
+      ..['route'] = {
+        'basis': 'funded_snapshot',
+        'journey_id': 9,
+        'legs': [
+          {
+            'leg_id': 101,
+            'position': 0,
+            'mode': 'FLIGHT',
+            'depart_at': '2026-12-22T10:00:00Z',
+            'arrive_at': '2026-12-22T13:00:00Z',
+            'carries_parcel': true,
+            'origin': {
+              'kind': 'locality',
+              'id': 1,
+              'name': 'Paris',
+              'display_label': 'Paris',
+              'time_zone': 'Europe/Paris',
+            },
+            'destination': {
+              'kind': 'locality',
+              'id': 2,
+              'name': 'Algiers',
+              'display_label': 'Algiers',
+              'time_zone': 'Africa/Algiers',
+            },
+          },
+        ],
+        'handover_stops': <Object>[],
+      }
+      ..['tracking'] = [
+        {
+          'leg_id': 101,
+          'position': 0,
+          'mode': 'FLIGHT',
+          'events': [
+            {
+              'kind': 'departed',
+              'state': 'pending',
+              'scheduled_at': '2026-12-22T17:00:00Z',
+              'expected_at': null,
+              'confirmed_at': null,
+            },
+            {
+              'kind': 'arrived',
+              'state': 'pending',
+              'scheduled_at': '2026-12-22T20:00:00Z',
+              'expected_at': null,
+              'confirmed_at': null,
+            },
+          ],
+        },
+      ];
+    final backend = FakeBackend()
+      ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+      ..on(
+        'GET',
+        '/api/matches/77',
+        FakeResponse(200, {
+          ..._matchWithOffer(offer),
+          'deal_id': 7,
+          'status': 'accepted',
+        }),
+      )
+      ..on('GET', '/api/matches/77/offers', FakeResponse(200, [offer]))
+      ..on('GET', '/api/deals/7', FakeResponse(200, deal));
+    await pumpApp(
+      tester,
+      const NegotiationScreen(matchId: 77),
+      container: containerFor(backend),
+    );
+    await tester.pumpAndSettle();
+
+    // 17:00Z in Paris is 18:00; 20:00Z in Algiers is 21:00.
+    expect(find.textContaining('18:00'), findsWidgets);
+    expect(find.text('21:00'), findsOneWidget);
+    expect(find.textContaining('11:00'), findsNothing);
+  });
+
   testWidgets('payment screen refreshes from captured and failed events', (
     tester,
   ) async {

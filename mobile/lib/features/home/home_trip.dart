@@ -27,6 +27,7 @@ import '../../domain/journey.dart';
 import '../../domain/location.dart';
 import '../../domain/progress.dart';
 import '../../domain/transport_mode.dart';
+import '../../domain/trip_position.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/delivery_card.dart';
 import '../common/next_step.dart';
@@ -61,7 +62,7 @@ class LegHours {
     final left = of(ProgressKind.departed);
     final landed = of(ProgressKind.arrived);
     final said = left?.confirmedAt;
-    final planned = left?.expectedAt ?? depart;
+    final planned = trackingEventTime(left, depart);
     // On board is not in the air: the plane still leaves at its hour.
     final onBoard =
         mode == TransportMode.flight &&
@@ -71,7 +72,7 @@ class LegHours {
     return LegHours(
       mode: mode,
       depart: onBoard ? planned : said ?? planned,
-      arrive: landed?.expectedAt ?? arrive,
+      arrive: trackingEventTime(landed, arrive),
       left: left == null ? null : left.state != ProgressEventState.pending,
       arrived: landed?.isConfirmed ?? false,
     );
@@ -123,10 +124,9 @@ class _Trip {
 
   /// The hour to leave has passed and the traveler has not said they left.
   bool waitsToLeave(DateTime now) {
-    final leg = legs.firstOrNull;
+    final leg = _current;
     return leg != null &&
         leg.left == false &&
-        !(leg.arrived ?? false) &&
         leg.depart != null &&
         !now.isBefore(leg.depart!);
   }

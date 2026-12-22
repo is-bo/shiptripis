@@ -37,6 +37,7 @@ import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/deal.dart';
 import '../../domain/money_perspective.dart';
+import '../../domain/progress.dart';
 import '../../domain/schedule_change.dart';
 import '../../domain/trip_position.dart';
 import '../../l10n/app_localizations.dart';
@@ -528,7 +529,9 @@ class _DealScreenState extends ConsumerState<DealScreen> {
               legs.first;
     final place = leg?.origin;
     final zone = place?.timeZone;
-    final leavesAt = leg?.departAt;
+    final leavesAt = leg == null
+        ? null
+        : legTime(leg, deal.tracking, ProgressKind.departed);
     final when = leavesAt == null
         ? null
         : whenPhrase(l, locale, leavesAt, now: now, zone: zone);
