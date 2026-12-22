@@ -405,9 +405,6 @@ class LFr extends L {
   String get deliveriesFilterHistory => 'Historique';
 
   @override
-  String get deliveriesSenderSection => 'Envois';
-
-  @override
   String get deliveriesJourneysSection => 'Mes trajets';
 
   @override
@@ -566,10 +563,6 @@ class LFr extends L {
 
   @override
   String get requestDeclaredValue => 'Valeur déclarée';
-
-  @override
-  String get requestDeclaredValueHelp =>
-      'Le coût de remplacement. Utilisé en cas de problème.';
 
   @override
   String get requestPhotos => 'Photos';
@@ -1789,9 +1782,6 @@ class LFr extends L {
   String get ratingSubmit => 'Envoyer l’avis';
 
   @override
-  String get ratingSubmitted => 'Merci pour votre évaluation';
-
-  @override
   String get ratingWaitingForOther =>
       'Votre évaluation est enregistrée. Vous verrez la leur une fois qu’ils vous auront aussi évalué.';
 
@@ -2356,17 +2346,6 @@ class LFr extends L {
   String get homeAttentionOfferAwaiting => 'Une offre attend votre réponse';
 
   @override
-  String get deliveryCardSending => 'Envoi';
-
-  @override
-  String get deliveryCardCarrying => 'Transport';
-
-  @override
-  String deliveryCardWith(String name) {
-    return 'avec $name';
-  }
-
-  @override
   String journeyLegCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2611,9 +2590,6 @@ class LFr extends L {
 
   @override
   String get requestDeadlineChoose => 'Choisir une date';
-
-  @override
-  String get requestWeightHelp => 'Entre 0,01 et 100 kg.';
 
   @override
   String get requestCategoryDocuments => 'Documents';
@@ -4025,9 +4001,6 @@ class LFr extends L {
 
   @override
   String get findTravelersTrustTitle => 'Vérifications faites par Wassla';
-
-  @override
-  String get deliveriesOpenOffersSection => 'Offres en cours';
 
   @override
   String get journeyPostNew => 'Publier un trajet';
@@ -9634,4 +9607,13 @@ class LFr extends L {
 
   @override
   String get payoutMethodMore => 'Afficher les détails du compte';
+
+  @override
+  String collectPhotoFrom(String name) {
+    return 'Photo envoyée par $name';
+  }
+
+  @override
+  String get collectPhotoProtects =>
+      'Cette photo vous protège à la douane et en cas de litige.';
 }

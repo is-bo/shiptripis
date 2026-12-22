@@ -20,6 +20,7 @@ import 'package:shiptrip/features/journeys/journey_detail_screen.dart';
 import 'package:shiptrip/features/profile/ratings_screen.dart';
 import 'package:shiptrip/features/requests/request_detail_screen.dart';
 import 'package:shiptrip/features/trips/my_trips_screen.dart';
+import 'package:shiptrip/design/components/sheets.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
@@ -392,33 +393,38 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final l = L.of(tester.element(find.byType(RequestDetailScreen)));
-      final details = find.text(l.dealParcelDetails);
-      await tester.scrollUntilVisible(
-        details,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(details);
-      await tester.pumpAndSettle();
-
-      final photo = find.byWidgetPredicate(
+      final remote = find.byWidgetPredicate(
         (w) =>
             w is Image &&
             w.image is ResizeImage &&
             (w.image as ResizeImage).imageProvider is NetworkImage,
       );
+      void decodesAsDrawn(Finder photo) {
+        expect(photo, findsOneWidget);
+        final resize = tester.widget<Image>(photo).image as ResizeImage;
+        final ratio = MediaQuery.devicePixelRatioOf(tester.element(photo));
+        expect(resize.width, (tester.getSize(photo).width * ratio).ceil());
+        // Aspect ratio is kept: only the width is pinned.
+        expect(resize.height, isNull);
+      }
+
+      // Small on the page, at the screen's own pixel ratio.
+      decodesAsDrawn(remote);
+      expect(MediaQuery.devicePixelRatioOf(tester.element(remote)), 3);
+
+      // Large in the details behind it.
+      await tester.tap(find.byKey(const ValueKey('parcel-details')));
+      await tester.pumpAndSettle();
+      final sheet = find.byType(AppSheet);
+      final photo = find.descendant(of: sheet, matching: remote);
       await tester.scrollUntilVisible(
         photo,
         200,
-        scrollable: find.byType(Scrollable).first,
+        scrollable: find
+            .descendant(of: sheet, matching: find.byType(Scrollable))
+            .first,
       );
-      expect(photo, findsOneWidget);
-      final resize = tester.widget<Image>(photo).image as ResizeImage;
-      final drawnWidth = tester.getSize(photo).width;
-      expect(resize.width, (drawnWidth * 3).ceil());
-      // Aspect ratio is kept: only the width is pinned.
-      expect(resize.height, isNull);
+      decodesAsDrawn(photo);
     });
   });
 }

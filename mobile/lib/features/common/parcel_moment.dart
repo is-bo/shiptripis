@@ -46,7 +46,6 @@ class ParcelMoment extends StatelessWidget {
           ? 160
           : 128,
       showKind: false,
-      load: true,
     );
     return Column(
       children: [

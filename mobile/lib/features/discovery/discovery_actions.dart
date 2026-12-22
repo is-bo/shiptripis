@@ -24,7 +24,6 @@ import '../../core/session/session.dart';
 import '../../data/discovery_repository.dart';
 import '../../data/repositories.dart' show parcelCategoriesProvider;
 import '../../design/components/feedback.dart';
-import '../../design/components/images.dart';
 import '../../design/components/money.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
@@ -45,6 +44,7 @@ import '../common/listing_safety.dart';
 import '../common/partial_match.dart';
 import '../common/traveler_candidate_card.dart' show travelerInitial;
 import '../common/trip_details.dart';
+import '../common/parcel_photo.dart';
 import '../journeys/journey_labels.dart';
 import '../requests/product_lines.dart';
 import '../requests/request_labels.dart';
@@ -719,17 +719,7 @@ class _RequestPreviewPageState extends ConsumerState<_RequestPreviewPage> {
         showBack: true,
         showTitle: false,
         foreground: photoId == null ? null : context.colors.onBrand,
-        leading: photoId == null
-            ? null
-            : _OnPhoto(
-                ground: context.colors.brand,
-                child: AppIconButton(
-                  icon: Icons.arrow_back_rounded,
-                  tone: context.colors.onBrand,
-                  label: MaterialLocalizations.of(context).backButtonTooltip,
-                  onPressed: () => Navigator.of(context).maybePop(),
-                ),
-              ),
+        leading: photoId == null ? null : const PhotoBackButton(),
         actions: [
           if (!isOwnRequest(ref, card.requestId))
             switch (ListingSafetyMenu(
@@ -739,7 +729,7 @@ class _RequestPreviewPageState extends ConsumerState<_RequestPreviewPage> {
               final menu =>
                 photoId == null
                     ? menu
-                    : _OnPhoto(ground: context.colors.surface, child: menu),
+                    : OnPhoto(ground: context.colors.surface, child: menu),
             },
         ],
       ),
@@ -750,7 +740,7 @@ class _RequestPreviewPageState extends ConsumerState<_RequestPreviewPage> {
         padding: EdgeInsets.zero,
         children: [
           if (photoId != null)
-            _PreviewPhoto(requestId: card.requestId, mediaId: photoId),
+            ParcelPhotoHead(requestId: card.requestId, mediaId: photoId),
           Padding(
             padding: AppScrollPadding.pageWithFooter(
               context,
@@ -922,59 +912,6 @@ class _RequestPreviewPageState extends ConsumerState<_RequestPreviewPage> {
     return (
       title: l.previewCollectOn(day(from)),
       when: from == to ? time(from) : l.tripHours(time(from), time(to)),
-    );
-  }
-}
-
-/// A round ground for a button that sits on a photo.
-class _OnPhoto extends StatelessWidget {
-  const _OnPhoto({required this.ground, required this.child});
-
-  final Color ground;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Material(color: ground, shape: const CircleBorder(), child: child),
-  );
-}
-
-/// The parcel's photo at the head of its page. While it loads, and when it
-/// cannot be read, the space stays quiet: every fact is on the page below.
-class _PreviewPhoto extends ConsumerWidget {
-  const _PreviewPhoto({required this.requestId, required this.mediaId});
-
-  final int requestId;
-  final int mediaId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
-    final url = ref
-        .watch(parcelPhotoUrlProvider((requestId: requestId, mediaId: mediaId)))
-        .value;
-    return Semantics(
-      image: true,
-      label: L.of(context).requestItemPhoto,
-      child: SizedBox(
-        height: 260,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            ColoredBox(color: c.surfaceSunken),
-            if (url != null)
-              Image.network(
-                url,
-                fit: BoxFit.cover,
-                cacheWidth: decodeWidthFor(
-                  context,
-                  MediaQuery.sizeOf(context).width,
-                ),
-                errorBuilder: (_, _, _) => const SizedBox.shrink(),
-              ),
-          ],
-        ),
-      ),
     );
   }
 }

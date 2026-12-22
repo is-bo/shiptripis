@@ -40,7 +40,6 @@ class ParcelCard extends StatelessWidget {
     required this.situation,
     this.progress,
     this.requestId,
-    this.photoMediaId,
     this.fromLabel,
     this.toLabel,
     this.fromCountry,
@@ -66,7 +65,6 @@ class ParcelCard extends StatelessWidget {
 
   /// The parcel photo already loaded this session, when there is one.
   final int? requestId;
-  final int? photoMediaId;
 
   final String? fromLabel;
   final String? toLabel;
@@ -97,11 +95,7 @@ class ParcelCard extends StatelessWidget {
     final head = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ParcelThumb(
-          requestId: requestId,
-          mediaId: photoMediaId,
-          category: category,
-        ),
+        ParcelThumb(requestId: requestId, category: category),
         const SizedBox(width: AppSpace.md),
         Expanded(
           child: Column(
@@ -300,7 +294,6 @@ class ParcelThumb extends ConsumerWidget {
     this.mediaId,
     this.size = 56,
     this.showKind = true,
-    this.load = false,
     super.key,
   });
 
@@ -309,32 +302,23 @@ class ParcelThumb extends ConsumerWidget {
   /// The small drawing of the kind on the photo's corner.
   final bool showKind;
 
-  /// Fetches the photo when it is not in the session's cache yet. Only for a
-  /// page about this one parcel: a list never asks for a signed URL per row.
-  final bool load;
   final int? requestId;
+
+  /// The request's item photo, to fetch it when this session has not yet. Only
+  /// for a page about this one parcel: a list never asks for a signed URL per
+  /// row, so it leaves this out and shows a photo already loaded.
   final int? mediaId;
   final double size;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-    if (load && requestId != null && mediaId != null) {
+    if (requestId != null && mediaId != null) {
       ref.watch(
         parcelPhotoUrlProvider((requestId: requestId!, mediaId: mediaId!)),
       );
     }
-    final loaded = ref.watch(parcelPhotoCacheProvider);
-    // A delivery names its request but not the photo, so any photo of that
-    // request this phone has already loaded is the one.
-    final url = requestId == null
-        ? null
-        : mediaId == null
-        ? loaded.entries
-              .where((entry) => entry.key.requestId == requestId)
-              .firstOrNull
-              ?.value
-        : loaded[(requestId: requestId!, mediaId: mediaId!)];
+    final url = ref.watch(parcelPhotoCacheProvider)[requestId];
     final fallback = Container(
       width: size,
       height: size,

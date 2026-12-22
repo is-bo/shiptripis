@@ -407,7 +407,6 @@ class _MyParcelsScreenState extends ConsumerState<MyParcelsScreen> {
       title: title,
       category: category,
       requestId: request?.id,
-      photoMediaId: request?.itemPhotoMediaId,
       fromLabel: from,
       toLabel: to,
       fromCountry: request?.pickupPlace?.countryCode,

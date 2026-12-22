@@ -529,7 +529,8 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
       const SizedBox(height: AppSpace.lg),
       DetailsFold(
         children: [
-          _OfferHistory(offer: offer, trackingNumber: match.trackingNumber),
+          ..._trackingNumber(match),
+          _OfferHistory(offer: offer),
         ],
       ),
     ];
@@ -660,6 +661,7 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
       DetailsFold(
         children: [
           _ParcelDetails(match: match),
+          ..._trackingNumber(match),
           if (offer != null) ...[
             if (offer.note.isNotEmpty) ...[
               Text(offer.note, style: text.bodyMedium),
@@ -677,7 +679,7 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
               DetailRow(label: l.offerYouEarn, value: MoneyText(amount)),
               const SizedBox(height: AppSpace.md),
             ],
-            _OfferHistory(offer: offer, trackingNumber: match.trackingNumber),
+            _OfferHistory(offer: offer),
           ],
         ],
       ),
@@ -871,12 +873,18 @@ _ShownFigures _shownFigures(Offer offer, MoneyPerspective perspective) => (
   perspective.isSender ? offer.senderTotalWithBoost?.minorUnits : null,
 );
 
+List<Widget> _trackingNumber(Match match) => [
+  if ((match.trackingNumber ?? '').trim().isNotEmpty) ...[
+    TrackingNumberView(number: match.trackingNumber, dense: true),
+    const SizedBox(height: AppSpace.sm),
+  ],
+];
+
 /// The history of what has happened to this request. Every row is a server timestamp and status.
 class _OfferHistory extends StatelessWidget {
-  const _OfferHistory({required this.offer, required this.trackingNumber});
+  const _OfferHistory({required this.offer});
 
   final Offer offer;
-  final String? trackingNumber;
 
   @override
   Widget build(BuildContext context) {
@@ -908,10 +916,6 @@ class _OfferHistory extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if ((trackingNumber ?? '').trim().isNotEmpty) ...[
-          TrackingNumberView(number: trackingNumber, dense: true),
-          const SizedBox(height: AppSpace.sm),
-        ],
         if (entries.isNotEmpty)
           Text(
             l.offerHistoryTitle,

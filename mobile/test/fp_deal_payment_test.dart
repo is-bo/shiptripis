@@ -8,6 +8,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/features/deals/payment_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
@@ -97,7 +98,15 @@ void main() {
       final l = lookupL(const Locale('en'));
 
       expect(find.text(l.paymentProviderStripe), findsOneWidget);
-      expect(find.text(l.paymentProviderStripeSubtitle), findsOneWidget);
+      // Named by the card it takes, ready to be paid with.
+      expect(
+        tester
+            .widget<AppButton>(
+              find.widgetWithText(AppButton, l.paymentPayAction('€6.25')),
+            )
+            .onPressed,
+        isNotNull,
+      );
       expect(find.text(l.payoutActionSetupEur), findsNothing);
       expect(tester.takeException(), isNull);
     },

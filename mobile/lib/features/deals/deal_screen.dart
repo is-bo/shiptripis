@@ -248,7 +248,7 @@ class _DealScreenState extends ConsumerState<DealScreen> {
     final journeyId = deal.route?.journeyId ?? deal.journeyId;
     final notice = switch (position.moment) {
       TripMoment.waitingToLeave || TripMoment.waitingToArrive => InfoNotice(
-        message: isSender ? l.wayWaitingConfirm(name) : l.wayYouConfirm,
+        title: isSender ? l.wayWaitingConfirm(name) : l.wayYouConfirm,
         tone: StatusTone.action,
         icon: Icons.hourglass_top_rounded,
         actionLabel: isSender || journeyId == null ? null : l.dealViewTrip,
@@ -257,7 +257,7 @@ class _DealScreenState extends ConsumerState<DealScreen> {
             : () => context.openJourney(journeyId),
       ),
       TripMoment.arrived => InfoNotice(
-        message: isSender
+        title: isSender
             ? l.wayNext(name, recipientPerson(l, deal))
             : l.wayYouNext(recipientPerson(l, deal)),
         tone: StatusTone.good,

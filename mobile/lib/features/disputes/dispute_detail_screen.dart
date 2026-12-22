@@ -36,6 +36,7 @@ import '../../core/live/live_updates.dart';
 import '../../core/session/session.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
+import '../../design/components/images.dart';
 import '../../design/components/forms.dart';
 import '../../design/components/money.dart';
 import '../../design/components/navigation.dart';
@@ -80,6 +81,17 @@ final _disputeProvider = Provider.autoDispose.family<AsyncValue<Dispute>, int>((
   ref.onManualInvalidation(() => ref.invalidate(query));
   return ref.watch(query);
 });
+
+/// The signed address of one photo, for as long as its tile is on screen: it
+/// expires in minutes, so nothing keeps it longer.
+final _evidencePhotoProvider = FutureProvider.autoDispose
+    .family<String, ({int disputeId, int evidenceId})>((ref, key) async {
+      ref.watch(accountSessionProvider);
+      final link = await ref
+          .watch(disputeRepositoryProvider)
+          .evidenceUrl(disputeId: key.disputeId, evidenceId: key.evidenceId);
+      return link.url;
+    });
 
 class DisputeDetailScreen extends ConsumerStatefulWidget {
   const DisputeDetailScreen({required this.disputeId, super.key});
@@ -717,18 +729,31 @@ class _Evidence extends StatelessWidget {
   }
 }
 
-/// A photo already with Wassla. The picture itself opens on a tap: its signed
-/// address lasts minutes, so it is asked for at that moment.
-class _PhotoTile extends StatelessWidget {
+/// A photo already with Wassla; a tap opens it whole. Without a picture to
+/// show (still loading, deleted, offline) the tile keeps its place.
+class _PhotoTile extends ConsumerWidget {
   const _PhotoTile({required this.evidence, required this.onView});
 
   final DisputeEvidence evidence;
   final VoidCallback onView;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
     final c = context.colors;
+    final url = evidence.hasFile
+        ? ref
+              .watch(
+                _evidencePhotoProvider((
+                  disputeId: evidence.disputeId,
+                  evidenceId: evidence.id,
+                )),
+              )
+              .value
+        : null;
+    final placeholder = Center(
+      child: Icon(Icons.image_outlined, size: 40, color: c.textTertiary),
+    );
     return Semantics(
       button: evidence.hasFile,
       label: [
@@ -745,14 +770,19 @@ class _PhotoTile extends StatelessWidget {
           child: InkWell(
             onTap: evidence.hasFile ? onView : null,
             child: Stack(
+              fit: StackFit.expand,
               children: [
-                Center(
-                  child: Icon(
-                    Icons.image_outlined,
-                    size: 40,
-                    color: c.textTertiary,
+                if (url == null || url.isEmpty)
+                  placeholder
+                else
+                  LayoutBuilder(
+                    builder: (context, box) => Image.network(
+                      url,
+                      fit: BoxFit.cover,
+                      cacheWidth: decodeWidthFor(context, box.maxWidth),
+                      errorBuilder: (_, _, _) => placeholder,
+                    ),
                   ),
-                ),
                 PositionedDirectional(
                   start: AppSpace.sm,
                   top: AppSpace.sm,

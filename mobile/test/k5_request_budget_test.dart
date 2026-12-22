@@ -284,7 +284,7 @@ Future<void> _openFilter(WidgetTester tester, String label) async {
 }
 
 Future<void> _openHistoryFilter(WidgetTester tester) =>
-    _openFilter(tester, 'History');
+    _openFilter(tester, 'Finished');
 
 Finder _parcelCardFor(int dealId) =>
     find.byKey(ValueKey('parcel-deal-$dealId'), skipOffstage: false);
@@ -563,7 +563,7 @@ void main() {
     final settled = server.backend.requests.length;
     await _openTab(tester, Icons.home_outlined);
     await _openTab(tester, Icons.inventory_2_outlined);
-    await _openFilter(tester, 'Active');
+    await _openFilter(tester, 'Now');
     await _openHistoryFilter(tester);
     expect(
       server.since(settled),
@@ -573,7 +573,7 @@ void main() {
     expect(_ids(container.read(historyDealsProvider)), hasLength(20));
 
     // Past it, history starts again from page one.
-    await _openFilter(tester, 'Active');
+    await _openFilter(tester, 'Now');
     await tester.pump(DealHistoryController.keptFor);
     await _settle(tester, 2);
     await _openHistoryFilter(tester);

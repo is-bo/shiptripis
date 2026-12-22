@@ -48,6 +48,7 @@ import '../../domain/handover.dart';
 import '../../domain/parcel_catalogue.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/formatters.dart';
+import '../common/parcel_photo.dart';
 import '../problems/problem_widgets.dart';
 import '../requests/product_lines.dart';
 import '../requests/request_labels.dart';
@@ -465,24 +466,167 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
       if (parcel?.weightKg case final kg?)
         (formatWeight(context, kg), l.collectWeight),
     ];
+    final about = l.collectBody(otherPerson(l, deal, isSender: false));
+    final footer = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AppButton(
+          label: l.collectYes,
+          onPressed: () => setState(() => _checked = true),
+        ),
+        const SizedBox(height: AppSpace.md),
+        RefuseParcelAction(deal: deal),
+      ],
+    );
+    final figures = facts.isEmpty
+        ? null
+        : Row(
+            children: [
+              for (final (value, label) in facts)
+                Expanded(
+                  child: MergeSemantics(
+                    child: Column(
+                      children: [
+                        Text(value, style: text.titleMedium),
+                        Text(
+                          label,
+                          style: text.bodySmall?.copyWith(
+                            color: c.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          );
+    final description = products.length != 1
+        ? null
+        : Text(
+            [
+              productSnapshotLabel(locale, products.single),
+              products.single.description ?? '',
+            ].where((words) => words.isNotEmpty).join('. '),
+            style: text.bodyMedium,
+          );
+    final several = products.length < 2
+        ? null
+        : AppCard(child: ProductLines(products: products));
+
+    // The photo the sender posted is what the parcel is compared with. The
+    // delivery does not name it, so it comes from the request.
+    final requestId = deal.deliveryRequestId;
+    final request = requestId == null
+        ? null
+        : ref.watch(requestDetailProvider(requestId));
+    final photoId = request?.value?.itemPhotoMediaId;
+    if (requestId != null &&
+        (photoId != null ||
+            (request!.isLoading && !request.hasValue && !request.hasError))) {
+      final screen = MediaQuery.sizeOf(context).height;
+      return AppScaffold(
+        fullBleed: true,
+        extendBodyBehindTopBar: true,
+        topBar: AppTopBar(
+          title: l.collectTitle,
+          showBack: true,
+          showTitle: false,
+          foreground: c.onBrand,
+          leading: const PhotoBackButton(),
+          actions: [
+            OnPhoto(
+              ground: c.surface,
+              child: AppIconButton(
+                icon: Icons.support_agent_rounded,
+                label: l.dealHavingProblem,
+                tone: c.info,
+                onPressed: () => showDeliveryHelp(context, deal),
+              ),
+            ),
+          ],
+        ),
+        footer: footer,
+        body: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            Stack(
+              children: [
+                ParcelPhotoHead(
+                  requestId: requestId,
+                  mediaId: photoId,
+                  height: (screen * 0.4).clamp(140, 320),
+                ),
+                PositionedDirectional(
+                  start: AppSpace.gutter,
+                  end: AppSpace.gutter,
+                  bottom: AppSpace.md,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: StatusPill(
+                      label: asSentence(
+                        l.collectPhotoFrom(
+                          otherPerson(l, deal, isSender: false),
+                        ),
+                      ),
+                      tone: StatusTone.good,
+                      icon: Icons.photo_camera_outlined,
+                      compact: true,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Padding(
+              padding: AppScrollPadding.pageWithFooter(context),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (notice != null) ...[
+                    notice,
+                    const SizedBox(height: AppSpace.lg),
+                  ],
+                  Semantics(
+                    header: true,
+                    child: Text(l.collectTitle, style: text.headlineLarge),
+                  ),
+                  const SizedBox(height: AppSpace.xs),
+                  Text(
+                    about,
+                    style: text.bodyLarge?.copyWith(color: c.textSecondary),
+                  ),
+                  if (figures != null) ...[
+                    const SizedBox(height: AppSpace.lg),
+                    figures,
+                  ],
+                  if (description != null) ...[
+                    const SizedBox(height: AppSpace.lg),
+                    description,
+                  ],
+                  if (several != null) ...[
+                    const SizedBox(height: AppSpace.lg),
+                    several,
+                  ],
+                  const SizedBox(height: AppSpace.lg),
+                  HintLine(
+                    text: l.collectPhotoProtects,
+                    icon: Icons.shield_outlined,
+                    color: c.success,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return AppScaffold(
       topBar: AppTopBar(
         title: l.collectTitle,
-        subtitle: l.collectBody(otherPerson(l, deal, isSender: false)),
+        subtitle: about,
         showBack: true,
         actions: [DeliveryHelpLink(deal: deal)],
       ),
-      footer: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AppButton(
-            label: l.collectYes,
-            onPressed: () => setState(() => _checked = true),
-          ),
-          const SizedBox(height: AppSpace.md),
-          RefuseParcelAction(deal: deal),
-        ],
-      ),
+      footer: footer,
       body: ListView(
         padding: AppScrollPadding.pageWithFooter(context, top: AppSpace.xs),
         children: [
@@ -492,47 +636,22 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 ParcelRow(deal: deal),
-                if (products.length == 1)
+                if (description != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: AppSpace.md),
-                    child: Text(
-                      [
-                        productSnapshotLabel(locale, products.single),
-                        products.single.description ?? '',
-                      ].where((words) => words.isNotEmpty).join('. '),
-                      style: text.bodyMedium,
-                    ),
+                    child: description,
                   ),
-                if (facts.isNotEmpty) ...[
+                if (figures != null) ...[
                   const Divider(),
                   const SizedBox(height: AppSpace.md),
-                  Row(
-                    children: [
-                      for (final (value, label) in facts)
-                        Expanded(
-                          child: MergeSemantics(
-                            child: Column(
-                              children: [
-                                Text(value, style: text.titleMedium),
-                                Text(
-                                  label,
-                                  style: text.bodySmall?.copyWith(
-                                    color: c.textSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
+                  figures,
                 ],
               ],
             ),
           ),
-          if (products.length > 1) ...[
+          if (several != null) ...[
             const SizedBox(height: AppSpace.lg),
-            AppCard(child: ProductLines(products: products)),
+            several,
           ],
         ],
       ),

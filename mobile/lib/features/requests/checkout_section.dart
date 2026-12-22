@@ -106,7 +106,8 @@ class CheckoutSection extends ConsumerStatefulWidget {
   /// page: it scrolls by itself and pins its button.
   final Widget? summary;
 
-  /// Stays above the page whatever it shows. Only with [summary].
+  /// What is being paid for, above a result: the [summary] that names it has
+  /// stepped aside by then.
   final Widget? header;
 
   /// Where a payer can go instead of retrying — *View request* for a posting payment,
@@ -594,8 +595,11 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ?widget.header,
-                if (choosing) ...[summary, const SizedBox(height: AppSpace.md)],
+                if (choosing) ...[
+                  summary,
+                  const SizedBox(height: AppSpace.md),
+                ] else
+                  ?widget.header,
                 ...content,
               ],
             ),

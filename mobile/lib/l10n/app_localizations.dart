@@ -813,12 +813,6 @@ abstract class L {
   /// **'History'**
   String get deliveriesFilterHistory;
 
-  /// No description provided for @deliveriesSenderSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Sending'**
-  String get deliveriesSenderSection;
-
   /// No description provided for @deliveriesJourneysSection.
   ///
   /// In en, this message translates to:
@@ -1136,12 +1130,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Declared value'**
   String get requestDeclaredValue;
-
-  /// No description provided for @requestDeclaredValueHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'What it would cost to replace. Used if something goes wrong.'**
-  String get requestDeclaredValueHelp;
 
   /// No description provided for @requestPhotos.
   ///
@@ -3177,12 +3165,6 @@ abstract class L {
   /// **'Submit review'**
   String get ratingSubmit;
 
-  /// No description provided for @ratingSubmitted.
-  ///
-  /// In en, this message translates to:
-  /// **'Thanks for the rating'**
-  String get ratingSubmitted;
-
   /// No description provided for @ratingWaitingForOther.
   ///
   /// In en, this message translates to:
@@ -4119,24 +4101,6 @@ abstract class L {
   /// **'An offer is waiting for your answer'**
   String get homeAttentionOfferAwaiting;
 
-  /// No description provided for @deliveryCardSending.
-  ///
-  /// In en, this message translates to:
-  /// **'Sending'**
-  String get deliveryCardSending;
-
-  /// No description provided for @deliveryCardCarrying.
-  ///
-  /// In en, this message translates to:
-  /// **'Carrying'**
-  String get deliveryCardCarrying;
-
-  /// Names the counterparty on a delivery card.
-  ///
-  /// In en, this message translates to:
-  /// **'with {name}'**
-  String deliveryCardWith(String name);
-
   /// No description provided for @journeyLegCount.
   ///
   /// In en, this message translates to:
@@ -4544,12 +4508,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Pick a date'**
   String get requestDeadlineChoose;
-
-  /// No description provided for @requestWeightHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'Between 0.01 and 100 kg.'**
-  String get requestWeightHelp;
 
   /// No description provided for @requestCategoryDocuments.
   ///
@@ -6950,12 +6908,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Checks Wassla has done'**
   String get findTravelersTrustTitle;
-
-  /// deliveriesOpenOffersSection
-  ///
-  /// In en, this message translates to:
-  /// **'Open offers'**
-  String get deliveriesOpenOffersSection;
 
   /// journeyPostNew
   ///
@@ -15835,6 +15787,18 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Show account details'**
   String get payoutMethodMore;
+
+  /// No description provided for @collectPhotoFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}’s photo'**
+  String collectPhotoFrom(String name);
+
+  /// No description provided for @collectPhotoProtects.
+  ///
+  /// In en, this message translates to:
+  /// **'This photo protects you at customs and in a dispute.'**
+  String get collectPhotoProtects;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {
