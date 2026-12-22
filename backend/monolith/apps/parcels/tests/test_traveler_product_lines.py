@@ -150,7 +150,9 @@ class TravelerProductLinesTests(DiscoveryWorld, TestCase):
 
                 listed = client_for(viewer).get(reverse("deals-list"))
                 self.assertEqual(listed.status_code, 200, listed.data)
-                self.assertEqual(listed.data["results"][0]["parcel"], card)
+                self.assertEqual(
+                    listed.data["results"][0]["parcel"], {**card, "item_photo_media_id": None}
+                )
                 self.assertNotIn(SECRET, _body(listed))
 
     def test_a_parcel_awaiting_approval_or_rejected_stays_unreadable(self):

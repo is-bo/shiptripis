@@ -99,7 +99,7 @@ class QueryCountTests(DiscoveryWorld, TestCase):
             guest=guest,
             grow=lambda: self._requests(ROWS - 1),
             results=lambda data: data["results"],
-            pinned=4,
+            pinned=4 if guest else 5,
             limit=ROWS,
         )
 
@@ -110,7 +110,7 @@ class QueryCountTests(DiscoveryWorld, TestCase):
             guest=guest,
             grow=lambda: self._travelers(ROWS - 1, opt_in=True),
             results=lambda data: data["results"],
-            pinned=6,
+            pinned=5,
             role="sender",
             limit=ROWS,
         )
@@ -125,7 +125,7 @@ class QueryCountTests(DiscoveryWorld, TestCase):
             results=lambda data: data["requests"],
             # The page shows at most ten of a person's own requests.
             most=10,
-            pinned=10,
+            pinned=9 if guest else 10,
         )
 
     def test_trips(self):
@@ -142,6 +142,7 @@ class QueryCountTests(DiscoveryWorld, TestCase):
 
     # A guest's reads cost what a member's do: leaving out a viewer's own rows
     # is a condition in the same query, not a query of its own.
+    # Parcel cards are the exception: only a member's read loads the item photos.
 
     def test_trips_for_a_guest(self):
         self.assertTripsFlat(guest=True)

@@ -311,10 +311,7 @@ def listable_requests(*, at: datetime, viewer_id: int | None = None) -> QuerySet
             "pickup_place__parent",
             "delivery_place__parent",
         )
-        .prefetch_related(
-            *_place_matching_prefetches("pickup_place", "delivery_place"),
-            "media",
-        )
+        .prefetch_related(*_place_matching_prefetches("pickup_place", "delivery_place"))
         .filter(
             targets,
             kind=ParcelRequest.Kind.DELIVERY,

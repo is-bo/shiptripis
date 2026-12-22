@@ -841,14 +841,14 @@ class ReviewsQueryCountTests(ReviewsWorld, TestCase):
         self.assertEqual(at_one, pinned)
 
     def test_person_reviews(self):
-        self.assertFlat(lambda: self.person_reviews(limit=self.ROWS), pinned=7)
+        self.assertFlat(lambda: self.person_reviews(limit=self.ROWS), pinned=6)
 
     def test_trip_reviews(self):
         self.assertFlat(lambda: self.trip_reviews(limit=self.ROWS), pinned=7)
 
     def test_person_reviews_for_a_guest(self):
         # The same as a member's: the report state is part of the page's query.
-        self.assertFlat(lambda: self.person_reviews(guest=True, limit=self.ROWS), pinned=7)
+        self.assertFlat(lambda: self.person_reviews(guest=True, limit=self.ROWS), pinned=6)
 
     def test_trip_reviews_for_a_guest(self):
         # One fewer than a member's: a guest shares no match to look up.

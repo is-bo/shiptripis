@@ -264,8 +264,10 @@ class RequestsView(_PublicDiscoveryView):
             return _refusal(exc)
         queryset = listable_requests(at=at)
         if (viewer_id := _viewer_id(request)) is not None:
-            queryset = queryset.exclude(sender_id=viewer_id).filter(
-                not_blocked_with(viewer_id, "sender_id")
+            queryset = (
+                queryset.exclude(sender_id=viewer_id)
+                .filter(not_blocked_with(viewer_id, "sender_id"))
+                .prefetch_related("media")
             )
         queryset = queryset.filter(request_route_q(route)).order_by("-created_at", "-pk")
         if category := values.get("category"):
@@ -416,11 +418,16 @@ class PersonView(_PublicDiscoveryView):
                 .order_by("next_departure", "pk")[:PERSON_ITEMS_LIMIT]
             )
             trips = _trip_cards(journeys, at=at)
+            listed = (
+                listable_requests(at=at)
+                .filter(sender_id=profile.user_id)
+                .order_by("-created_at", "-pk")
+            )
+            if viewer_id is not None:
+                listed = listed.prefetch_related("media")
             requests = [
                 request_card(row, include_photo_id=viewer_id is not None)
-                for row in listable_requests(at=at)
-                .filter(sender_id=profile.user_id)
-                .order_by("-created_at", "-pk")[:PERSON_ITEMS_LIMIT]
+                for row in listed[:PERSON_ITEMS_LIMIT]
             ]
         return Response(
             {

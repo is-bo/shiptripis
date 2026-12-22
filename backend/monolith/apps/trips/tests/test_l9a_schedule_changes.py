@@ -283,6 +283,8 @@ class ClassificationTests(ScheduleWorld, TestCase):
         assert deal.agreed_pickup_at == original
         assert deal.effective_pickup_at == new_time
         assert self._listed_pickup() == new_time
+        # The list view's query sets these two.
+        deal.sender_verified = deal.traveler_verified = False
         [summary] = DealSummarySerializer([deal], many=True).data
         assert datetime.fromisoformat(summary["agreed_pickup_at"]) == new_time
         assert no_show_window(deal, now=new_time - timedelta(seconds=1)).available_at == new_time

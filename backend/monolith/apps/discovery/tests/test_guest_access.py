@@ -86,7 +86,14 @@ class GuestReadTests(ReviewsWorld, TestCase):
 
     def assertGuestReadsAsAMember(self) -> dict[str, tuple[int, dict]]:
         guest = self.answers(APIClient())
-        self.assertEqual(guest, self.answers(client_for(self.other)))
+        member = self.answers(client_for(self.other))
+        # The one difference: only a member's parcel cards name the item photo.
+        for label, key in (
+            ("requests", "results"), ("traveler page", "requests"), ("sender page", "requests")
+        ):
+            for card in member[label][1].get(key, []):
+                card.pop("item_photo_media_id")
+        self.assertEqual(guest, member)
         return guest
 
     def test_a_guest_reads_every_public_tier_as_a_member_who_owns_nothing(self):

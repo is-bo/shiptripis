@@ -37,6 +37,7 @@ from rest_framework.views import APIView
 
 from apps.core.business_settings import NoActiveBusinessSettings
 from apps.core.phase4_policy import InvalidPhase4Policy
+from apps.discovery.profiles import current_kyc
 from apps.disputes.models import Dispute
 from apps.handover.services import live_handover_codes_prefetch
 from apps.problems.models import ShipmentProblem
@@ -204,6 +205,9 @@ class DealListView(generics.ListAPIView):
                 live_handover_codes_prefetch(),
                 "delivery_request__media",
             )
+        ).annotate(
+            sender_verified=Exists(current_kyc(OuterRef("sender_id"))),
+            traveler_verified=Exists(current_kyc(OuterRef("traveler_id"))),
         )
         scope = self.request.query_params.get("scope")
         if scope:

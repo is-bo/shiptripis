@@ -22,14 +22,12 @@ by nothing else, so there is no writable serializer for one anywhere.
 
 from __future__ import annotations
 
-from django.contrib.auth import get_user_model
-from django.db.models import Exists, OuterRef
 from django.utils import timezone
 from rest_framework import serializers
 
 from apps.accounts.photos import public_photo
 from apps.core.languages import CommunicationLanguage
-from apps.discovery.profiles import current_kyc, is_visible, profiles_enabled_in
+from apps.discovery.profiles import is_visible, profiles_enabled_in
 from apps.locations.city_names import request_city, request_country_code
 from apps.locations.models import attach_served_mappings
 from apps.matching.find_travelers import name_seen_by, trust_signals
@@ -109,6 +107,14 @@ def deal_delivery_city(deal: Deal) -> str:
 def _counterparty_member(deal: Deal, viewer):
     viewer_id = getattr(viewer, "id", None)
     return deal.traveler if viewer_id == deal.sender_id else deal.sender
+
+
+def _without_position(end: dict | None) -> dict | None:
+    """A route end for a list row: the map position stays on the detail."""
+
+    if end is None:
+        return None
+    return {k: v for k, v in end.items() if k not in ("latitude", "longitude")}
 
 
 def _member_is_public(member) -> bool:
@@ -199,7 +205,7 @@ LIFECYCLE_TIMESTAMP_FIELDS = (
 
 
 class DealSummaryListSerializer(serializers.ListSerializer):
-    """The list serializer: batch airports, route endpoints, trust and KYC per page."""
+    """The list serializer: batch airports, route endpoints and trust per page."""
 
     def to_representation(self, data):
         deals = list(data)
@@ -224,16 +230,6 @@ class DealSummaryListSerializer(serializers.ListSerializer):
         )
         self.child.context["counterparty_trust"] = (
             trust_signals(active_ids, at=at, side=None) if active_ids else {}
-        )
-        self.child.context["counterparty_verified_ids"] = (
-            set(
-                get_user_model()
-                .objects.filter(pk__in=active_ids)
-                .filter(Exists(current_kyc(OuterRef("pk"), at=at)))
-                .values_list("pk", flat=True)
-            )
-            if active_ids
-            else set()
         )
         return super().to_representation(deals)
 
@@ -319,17 +315,20 @@ class DealSummarySerializer(serializers.ModelSerializer):
             for alloc in deal.leg_allocations.all()
             if alloc.journey_leg_id is not None
         }
-        return [
-            {
+        legs = []
+        for row in route["legs"]:
+            if not row.get("carries_parcel"):
+                continue
+            row = {
                 **row,
-                "depart_at": leg.expected_depart_at or leg.depart_at or row["depart_at"],
-                "arrive_at": leg.expected_arrive_at or leg.arrive_at or row["arrive_at"],
+                "origin": _without_position(row["origin"]),
+                "destination": _without_position(row["destination"]),
             }
-            if (leg := by_id.get(row["leg_id"])) is not None
-            else row
-            for row in route["legs"]
-            if row.get("carries_parcel")
-        ]
+            if (leg := by_id.get(row["leg_id"])) is not None:
+                row["depart_at"] = leg.expected_depart_at or leg.depart_at or row["depart_at"]
+                row["arrive_at"] = leg.expected_arrive_at or leg.arrive_at or row["arrive_at"]
+            legs.append(row)
+        return legs
 
     def get_counterparty(self, deal: Deal) -> dict:
         viewer = _viewer_for(self.context)
@@ -347,7 +346,11 @@ class DealSummarySerializer(serializers.ModelSerializer):
             **data,
             "rating": trust["rating"],
             "completed_deliveries": trust["completed_deliveries"],
-            "identity_verified": member.pk in self.context["counterparty_verified_ids"],
+            "identity_verified": (
+                deal.traveler_verified
+                if member.pk == deal.traveler_id
+                else deal.sender_verified
+            ),
         }
 
     def get_parcel(self, deal: Deal) -> dict:

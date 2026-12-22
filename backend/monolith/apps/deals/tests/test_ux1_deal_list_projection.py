@@ -299,16 +299,7 @@ class DealListProjectionTests(TestCase):
 
         rows = [sender_row, traveler_row]
         for row in rows:
-            # `legs` comes straight from `funded_route(deal, viewer)["legs"]`,
-            # which carries city-precision catalogue Place coords (never user Location coords).
-            row_without_legs = {k: v for k, v in row.items() if k != "legs"}
-            self.assertFalse(FORBIDDEN_KEYS & set(_walk_keys(row_without_legs)))
-            for leg in row["legs"]:
-                for end in (leg["origin"], leg["destination"]):
-                    if end is not None and end["kind"] != "place":
-                        self.assertFalse(
-                            {"latitude", "longitude"} & set(end.keys())
-                        )
+            self.assertFalse(FORBIDDEN_KEYS & set(_walk_keys(row)))
 
         # The detail carries the recipient block on purpose; the sweep here is
         # the detail's new list-shaped keys, which must add nothing private.
