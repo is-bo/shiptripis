@@ -766,12 +766,9 @@ class _RequestPreviewPageState extends ConsumerState<_RequestPreviewPage> {
       );
     }
 
-    // Only a signed-in member may read the parcel itself: its photo and its
-    // product lines. A guest sees what the public card says.
-    final details = guest
-        ? null
-        : ref.watch(requestDetailProvider(card.requestId));
-    final photoId = details?.value?.itemPhotoMediaId;
+    // Signed-in cards already carry the item photo id; guests never receive
+    // it. Product lines are still read by _PreviewProducts below.
+    final photoId = guest ? null : card.itemPhotoMediaId;
     final reward = card.totalOfferedReward;
     final category = ref.watch(parcelCategoriesProvider(null)).value;
     final weight = requestWeightLabel(context, card.weightKg, card.category);

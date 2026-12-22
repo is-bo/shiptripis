@@ -283,6 +283,10 @@ class MatchParcel {
     this.lengthCm,
     this.widthCm,
     this.heightCm,
+    this.readyWindowStart,
+    this.readyWindowEnd,
+    this.deadlineAt,
+    this.itemPhotoMediaId,
     this.targetTravelerId,
     this.origin,
     this.destination,
@@ -307,6 +311,10 @@ class MatchParcel {
       lengthCm: readDouble(json['length_cm']),
       widthCm: readDouble(json['width_cm']),
       heightCm: readDouble(json['height_cm']),
+      readyWindowStart: readDate(json['ready_window_start']),
+      readyWindowEnd: readDate(json['ready_window_end']),
+      deadlineAt: readDate(json['deadline_at']),
+      itemPhotoMediaId: readInt(json['item_photo_media_id']),
       targetTravelerId: readInt(json['target_traveler_id']),
       // Either a coarse Location or, for a legacy row, an airport. Both are
       // handled by AppLocation.maybe.
@@ -332,6 +340,10 @@ class MatchParcel {
   final double? lengthCm;
   final double? widthCm;
   final double? heightCm;
+  final DateTime? readyWindowStart;
+  final DateTime? readyWindowEnd;
+  final DateTime? deadlineAt;
+  final int? itemPhotoMediaId;
   final int? targetTravelerId;
   final AppLocation? origin;
   final AppLocation? destination;

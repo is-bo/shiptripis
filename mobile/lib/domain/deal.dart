@@ -17,6 +17,7 @@ import 'cancellation.dart';
 import 'communication_language.dart';
 import 'delivery_request.dart' show ItemCategory;
 import 'dispute.dart';
+import 'find_travelers.dart' show TravelerRating;
 import 'handover.dart';
 import 'json.dart';
 import 'money_perspective.dart';
@@ -648,16 +649,25 @@ class DealCounterparty {
     required this.name,
     this.photo,
     this.publicProfileId,
+    this.rating,
+    this.completedDeliveries,
+    this.identityVerified,
   });
 
   static DealCounterparty? maybe(Object? raw) {
     final json = readObject(raw);
     if (json == null) return null;
+    final rating = readObject(json['rating']);
     return DealCounterparty(
       id: readInt(json['id']) ?? 0,
       name: readText(json['name']),
       photo: PersonPhoto.maybe(json['photo']),
       publicProfileId: readString(json['public_profile_id']),
+      rating: rating == null ? null : TravelerRating.fromJson(rating),
+      completedDeliveries: readInt(json['completed_deliveries']),
+      identityVerified: json['identity_verified'] is bool
+          ? json['identity_verified'] as bool
+          : null,
     );
   }
 
@@ -667,15 +677,21 @@ class DealCounterparty {
 
   /// Present only while the other party's public profile is visible.
   final String? publicProfileId;
+
+  /// List-row trust summary; null when absent or the member is not public.
+  final TravelerRating? rating;
+  final int? completedDeliveries;
+  final bool? identityVerified;
 }
 
-/// The parcel a Deal names: title, category and weight, plus its product lines
-/// on the Deal detail.
+/// The parcel a Deal names: title, category and weight, plus its item photo id
+/// on list rows and its product lines on the Deal detail.
 class DealParcelMini {
   const DealParcelMini({
     required this.title,
     required this.category,
     this.weightKg,
+    this.itemPhotoMediaId,
     this.products = const [],
   });
 
@@ -690,6 +706,7 @@ class DealParcelMini {
         fallback: ItemCategory.unknown,
       ),
       weightKg: readDouble(json['weight_kg']),
+      itemPhotoMediaId: readInt(json['item_photo_media_id']),
       products: readObjectList(
         json['products'],
       ).map(ParcelProduct.fromJson).toList(growable: false),
@@ -699,6 +716,7 @@ class DealParcelMini {
   final String title;
   final ItemCategory category;
   final double? weightKg;
+  final int? itemPhotoMediaId;
   final List<ParcelProduct> products;
 }
 
@@ -717,6 +735,9 @@ class Deal {
     this.trackingNumber,
     this.pickupCity,
     this.deliveryCity,
+    this.pickupCountryCode,
+    this.deliveryCountryCode,
+    this.legs,
     this.counterparty,
     this.parcel,
     this.openIssue = false,
@@ -760,6 +781,12 @@ class Deal {
     trackingNumber: readTrackingNumber(json['tracking_number']),
     pickupCity: readString(json['pickup_city']),
     deliveryCity: readString(json['delivery_city']),
+    pickupCountryCode: readString(json['pickup_country_code']),
+    deliveryCountryCode: readString(json['delivery_country_code']),
+    legs: json['legs'] is List
+        ? (readObjectList(json['legs']).map(DealRouteLeg.fromJson).toList()
+            ..sort((a, b) => a.position.compareTo(b.position)))
+        : null,
     counterparty: DealCounterparty.maybe(json['counterparty']),
     parcel: DealParcelMini.maybe(json['parcel']),
     openIssue: readBool(json['open_issue']),
@@ -834,6 +861,12 @@ class Deal {
   /// them. Null on a legacy payload or a route entry that names no city.
   final String? pickupCity;
   final String? deliveryCity;
+  final String? pickupCountryCode;
+  final String? deliveryCountryCode;
+
+  /// The carrying legs from the list projection, with current times. Null on
+  /// a detail read (which carries `route.legs` instead) or when unfunded.
+  final List<DealRouteLeg>? legs;
 
   /// The other party and the parcel, on a list row only. Null on a detail
   /// read, which names neither.

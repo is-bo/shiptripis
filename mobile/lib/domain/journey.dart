@@ -16,6 +16,7 @@ library;
 import 'json.dart';
 import 'canonical_place.dart';
 import 'location.dart';
+import 'progress.dart';
 import 'transport_mode.dart';
 
 enum JourneyStatus {
@@ -295,6 +296,35 @@ class JourneyRouteOption {
   final bool enabled;
 }
 
+/// The latest confirmed progress step of a journey, from the list row.
+class LastProgress {
+  const LastProgress({
+    required this.legId,
+    required this.position,
+    required this.kind,
+    this.confirmedAt,
+  });
+
+  static LastProgress? maybe(Object? raw) {
+    final json = readObject(raw);
+    if (json == null) return null;
+    final legId = readInt(json['leg_id']);
+    final kind = ProgressKind.parse(json['kind']);
+    if (legId == null || kind == null) return null;
+    return LastProgress(
+      legId: legId,
+      position: readInt(json['position']) ?? 0,
+      kind: kind,
+      confirmedAt: readDate(json['confirmed_at']),
+    );
+  }
+
+  final int legId;
+  final int position;
+  final ProgressKind kind;
+  final DateTime? confirmedAt;
+}
+
 class Journey {
   const Journey({
     required this.id,
@@ -319,6 +349,7 @@ class Journey {
     this.acceptsFragile = true,
     this.maxParcelSize = ParcelSizeLimit.any,
     this.pause,
+    this.lastProgress,
   });
 
   factory Journey.fromJson(Map<String, dynamic> json) => Journey(
@@ -363,6 +394,7 @@ class Journey {
     pause: readObject(json['pause']) == null
         ? null
         : JourneyPause.fromJson(readObject(json['pause'])!),
+    lastProgress: LastProgress.maybe(json['last_progress']),
   );
 
   final int id;
@@ -407,6 +439,9 @@ class Journey {
 
   /// Owner only; null for anyone else, who never sees a paused journey.
   final JourneyPause? pause;
+
+  /// Latest confirmed step from the list row; null when none or absent.
+  final LastProgress? lastProgress;
 
   bool get isPaused => pause?.paused ?? false;
   bool get isPausedByStaff => pause?.pausedByStaff ?? false;

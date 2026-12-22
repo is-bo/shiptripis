@@ -22,11 +22,7 @@ Nothing blocks the merge. Each line removes a workaround or a gap on a page.
 
 | Where | Add | Today |
 | --- | --- | --- |
-| Delivery list (`DealSummarySerializer`) | countries, leg times, item photo id, rating and verified flag of the other person, product categories | Home reads one delivery in full; the cards leave the rest out, and medicine shows the general icon |
-| Match and offer (`_MatchParcelMini`) | pickup window, deadline, item photo id | the page where a traveler says yes reads the request as well |
-| Public parcel cards (`discovery/listings.py`) | item photo | the list shows the kind of parcel; the photo shows once the parcel is opened |
-| Route ends (`_place_summary` in `deals/route.py`) | position of the catalogue city or airport, in its own pull request | the map button stays hidden |
-| My trips list | progress of the trip under way | one extra read for that trip |
+| Delivery list (`DealSummarySerializer`) | `tracking` step events | Home still reads one delivery in full for confirmed/pending step events |
 
 ## Checks
 

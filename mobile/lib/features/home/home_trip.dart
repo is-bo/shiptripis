@@ -23,6 +23,7 @@ import '../../design/tokens.dart';
 import '../../domain/canonical_place.dart';
 import '../../domain/deal.dart';
 import '../../domain/delivery_request.dart' show ItemCategory;
+import '../../domain/find_travelers.dart' show TravelerRating;
 import '../../domain/journey.dart';
 import '../../domain/location.dart';
 import '../../domain/progress.dart';
@@ -209,6 +210,7 @@ class _TripCard extends StatelessWidget {
     required this.now,
     required this.onTap,
     this.subtitle,
+    this.trust,
     this.leading,
     this.loading = false,
     this.name,
@@ -216,6 +218,13 @@ class _TripCard extends StatelessWidget {
 
   final String title;
   final String? subtitle;
+  final ({
+    String name,
+    TravelerRating? rating,
+    int? deliveries,
+    bool? verified,
+  })?
+  trust;
   final Widget? leading;
   final _Trip trip;
   final DateTime now;
@@ -281,6 +290,16 @@ class _TripCard extends StatelessWidget {
                               color: c.textSecondary,
                             ),
                           ),
+                        if (trust case final t?)
+                          PersonTrustLine(
+                            name: t.name,
+                            rating: t.rating,
+                            deliveries: t.deliveries,
+                            verified: t.verified,
+                            style: text.bodySmall?.copyWith(
+                              color: c.textSecondary,
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -337,8 +356,10 @@ class _TripCard extends StatelessWidget {
 // The sender's parcel
 // ---------------------------------------------------------------------------
 
-/// The sender's parcel that a traveler has with them. Its list row holds the
-/// two cities; the hours come from this one delivery's own page of data.
+/// The sender's parcel that a traveler has with them. The summary row carries
+/// the route countries, current leg times, photo id and counterparty trust;
+/// the detail read stays only for the traveler's confirmed/pending tracking
+/// steps.
 class HomeParcelTrip extends ConsumerWidget {
   const HomeParcelTrip({required this.deal, required this.alone, super.key});
 
@@ -353,29 +374,47 @@ class HomeParcelTrip extends ConsumerWidget {
     final detail = ref.watch(dealDetailProvider(deal.id));
     final now = ref.watch(clockProvider)();
     final full = detail.value;
-    final trip = _tripOfDeal(full ?? deal);
+    final trip = _tripOfDeal(full ?? deal, fallback: deal);
     final name = dealParcelName(l, deal);
-    final person = deal.counterparty?.name ?? full?.counterparty?.name;
+    final counterparty = deal.counterparty ?? full?.counterparty;
+    final person = counterparty?.name;
     final line = _whenLine(context, trip, now, person);
+    final showTrust =
+        person != null &&
+        person.isNotEmpty &&
+        (counterparty?.identityVerified == true ||
+            (counterparty?.rating?.hasScore ?? false) ||
+            (counterparty?.completedDeliveries ?? 0) > 0);
     return _TripCard(
       title: alone ? l.homeParcelOnItsWay : l.homeParcelNamedOnItsWay(name),
       subtitle: line ?? (person == null ? null : l.homeCounterparty(person)),
+      trust: !showTrust
+          ? null
+          : (
+              name: person,
+              rating: counterparty?.rating,
+              deliveries: counterparty?.completedDeliveries,
+              verified: counterparty?.identityVerified,
+            ),
       name: name,
       leading: ParcelThumb(
         category: deal.parcel?.category ?? ItemCategory.unknown,
         requestId: deal.deliveryRequestId,
+        mediaId: deal.parcel?.itemPhotoMediaId,
         size: 46,
       ),
       trip: trip,
       now: now,
-      loading: detail.isLoading && full == null,
+      loading: detail.isLoading && full == null && (deal.legs?.isEmpty ?? true),
       onTap: () => context.openDeal(deal.id),
     );
   }
 }
 
-_Trip _tripOfDeal(Deal deal) {
-  final all = deal.route?.legs ?? const <DealRouteLeg>[];
+_Trip _tripOfDeal(Deal deal, {Deal? fallback}) {
+  final all = (deal.route?.legs.isNotEmpty ?? false)
+      ? deal.route!.legs
+      : deal.legs ?? const <DealRouteLeg>[];
   final carried = all.where((leg) => leg.carriesParcel).toList();
   final legs = carried.isEmpty ? all : carried;
   final reported = {for (final leg in deal.tracking) leg.legId: leg.events};
@@ -383,12 +422,18 @@ _Trip _tripOfDeal(Deal deal) {
   return _Trip(
     from: (
       label: from ?? '',
-      country: legs.firstOrNull?.origin?.countryCode,
+      country:
+          legs.firstOrNull?.origin?.countryCode ??
+          deal.pickupCountryCode ??
+          fallback?.pickupCountryCode,
       zone: legs.firstOrNull?.origin?.timeZone,
     ),
     to: (
       label: to ?? '',
-      country: legs.lastOrNull?.destination?.countryCode,
+      country:
+          legs.lastOrNull?.destination?.countryCode ??
+          deal.deliveryCountryCode ??
+          fallback?.deliveryCountryCode,
       zone: legs.lastOrNull?.destination?.timeZone,
     ),
     legs: [

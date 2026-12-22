@@ -8,7 +8,6 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app/app_state.dart';
 import '../../app/router.dart';
 import '../../core/format/locale_formats.dart';
 import '../../core/time/clock.dart';
@@ -62,14 +61,10 @@ class TripCard extends ConsumerWidget {
     void open() => context.openJourney(journey.id);
 
     final tall = tripIsNow(journey, now);
-    final progress = tall
-        ? ref.watch(journeyProgressProvider(journey.id)).value
-        : null;
     final moment = TripMoment.read(
       journey: journey,
       parcels: parcels,
-      progress: progress,
-      now: progress?.serverTime ?? now,
+      now: now,
     );
 
     final search =

@@ -195,3 +195,13 @@ class MatchListProjectionTests(TestCase):
         req.save(update_fields=["hidden_at"])
         hidden_row, _ = self._pair(self.scenario.traveler)
         assert hidden_row["parcel"]["item_photo_media_id"] is None
+
+    def test_parcel_mini_place_endpoints_carry_time_zone(self):
+        req = self.scenario.delivery_request
+        req.pickup_location = None
+        req.delivery_location = None
+        req.save(update_fields=["pickup_location", "delivery_location"])
+        row, detail = self._pair(self.scenario.traveler)
+        for payload in (row["parcel"], detail["parcel"]):
+            assert payload["origin"]["time_zone"] == req.pickup_place.time_zone
+            assert payload["destination"]["time_zone"] == req.delivery_place.time_zone

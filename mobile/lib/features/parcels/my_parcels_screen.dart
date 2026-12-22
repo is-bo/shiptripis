@@ -314,7 +314,9 @@ class _MyParcelsScreenState extends ConsumerState<MyParcelsScreen> {
 
     if (deal != null) {
       final step = dealNextStep(deal, viewerId);
-      final pickupZone = request?.pickupPlace?.timeZone;
+      final pickupZone =
+          request?.pickupPlace?.timeZone ??
+          deal.legs?.firstOrNull?.origin?.timeZone;
       final meetBy = deal.agreedPickupAt;
       situation =
           step.action == NextAction.showPickupCode &&
@@ -409,17 +411,23 @@ class _MyParcelsScreenState extends ConsumerState<MyParcelsScreen> {
           : ValueKey('parcel-request-${request!.id}'),
       title: title,
       category: category,
-      requestId: request?.id,
+      requestId: request?.id ?? deal?.deliveryRequestId,
+      photoMediaId: request?.itemPhotoMediaId ?? deal?.parcel?.itemPhotoMediaId,
       fromLabel: from,
       toLabel: to,
-      fromCountry: request?.pickupPlace?.countryCode,
-      toCountry: request?.deliveryPlace?.countryCode,
+      fromCountry: request?.pickupPlace?.countryCode ?? deal?.pickupCountryCode,
+      toCountry:
+          request?.deliveryPlace?.countryCode ?? deal?.deliveryCountryCode,
       weightKg: weight,
+      legTime: deal == null ? null : dealLegTimeLabel(context, deal),
       person: travelerName != null
           ? l.homeCounterparty(travelerName)
           : progress == ParcelProgress.searching
           ? l.parcelNoTravelerYet
           : null,
+      personRating: deal?.counterparty?.rating,
+      personDeliveries: deal?.counterparty?.completedDeliveries,
+      personVerified: deal?.counterparty?.identityVerified,
       situation: situation,
       progress: progress,
       actionLabel: actionLabel,

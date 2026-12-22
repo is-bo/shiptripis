@@ -214,15 +214,31 @@ class _MyTripsScreenState extends ConsumerState<MyTripsScreen> {
                     final deal = unlinked[index];
                     final step = dealNextStep(deal, viewerId);
                     final action = step.action;
+                    final senderName = deal.counterparty?.name
+                        .trim()
+                        .split(RegExp(r'\s+'))
+                        .first;
                     return Padding(
                       padding: const EdgeInsets.only(bottom: AppSpace.md),
                       child: ParcelCard(
                         key: ValueKey('carried-deal-${deal.id}'),
                         title: dealParcelName(l, deal),
                         category: deal.parcel?.category ?? ItemCategory.unknown,
+                        requestId: deal.deliveryRequestId,
+                        photoMediaId: deal.parcel?.itemPhotoMediaId,
                         fromLabel: deal.pickupCity,
                         toLabel: deal.deliveryCity,
+                        fromCountry: deal.pickupCountryCode,
+                        toCountry: deal.deliveryCountryCode,
                         weightKg: deal.parcel?.weightKg,
+                        legTime: dealLegTimeLabel(context, deal),
+                        person: (senderName ?? '').isEmpty
+                            ? null
+                            : l.homeCounterparty(senderName!),
+                        personRating: deal.counterparty?.rating,
+                        personDeliveries:
+                            deal.counterparty?.completedDeliveries,
+                        personVerified: deal.counterparty?.identityVerified,
                         situation: dealSituationCopy(l, deal, step),
                         progress: ParcelProgress.ofDeal(step),
                         actionLabel: action == null
