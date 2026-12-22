@@ -279,3 +279,119 @@ def test_concurrent_double_cancel_posts_one_reversal(configured_h4):  # noqa: F8
     assert PayoutFundingRelease.objects.filter(allocation__payout=payout).count() == (
         PayoutFundingAllocation.objects.filter(payout=payout).count()
     )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("party", ["traveler", "sender"])
+def test_staff_party_cannot_prepare_begin_or_confirm_own_payout(
+    configured_h4, party  # noqa: F811
+):
+    from apps.finance.payout_evidence import upload_evidence
+    from apps.finance.tests.test_phase8fh4_manual import image_upload
+
+    s, payout, _ = build_manual(prefix=f"guard-own-{party}")
+    own = getattr(s, party)
+    own.is_staff = True
+    own.save(update_fields=["is_staff"])
+    assign_admin_roles(own, ["finance"])
+    own = type(own).objects.get(pk=own.pk)
+
+    with pytest.raises(PermissionDenied, match="own account"):
+        payout_manual.prepare(
+            actor=own, payout_id=payout.pk, expected_state_version=payout.state_version
+        )
+    payout.refresh_from_db()
+    assert payout.status == "eligible"
+
+    # Another Finance operator prepares and begins; the party is refused with the
+    # own-account error (before the claiming-operator check) at both steps.
+    payout_manual.prepare(
+        actor=s.admin, payout_id=payout.pk, expected_state_version=payout.state_version
+    )
+    payout.refresh_from_db()
+    attempt = payout.attempts.get()
+    with pytest.raises(PermissionDenied, match="own account"):
+        payout_manual.begin(actor=own, payout_id=payout.pk, sequence=attempt.sequence)
+    payout.refresh_from_db()
+    assert payout.status == "scheduled"
+
+    payout_manual.begin(actor=s.admin, payout_id=payout.pk, sequence=attempt.sequence)
+    receipt = upload_evidence(
+        actor=own, upload=image_upload(), purpose="transfer_receipt"
+    )
+    with pytest.raises(PermissionDenied, match="own account"):
+        payout_manual.confirm(
+            actor=own,
+            payout_id=payout.pk,
+            sequence=attempt.sequence,
+            evidence_reference=receipt.public_reference,
+            confirmed=True,
+            settled=True,
+        )
+    payout.refresh_from_db()
+    assert payout.status == "processing"
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("attempt_no", range(4))
+def test_concurrent_cancel_and_confirm(configured_h4, attempt_no):  # noqa: F811
+    from apps.finance.payout_evidence import upload_evidence
+    from apps.finance.settlement import assert_deal_reconciles
+    from apps.finance.tests.test_phase8fh3_concurrency import (
+        _seed_admin_roles,
+        _seed_settings,
+    )
+    from apps.finance.tests.test_phase8fh4_manual import image_upload
+
+    _seed_settings()
+    _seed_admin_roles()
+    s, payout, _ = build_manual(prefix=f"guard-cc{attempt_no}")
+    owed = payout.amount_eur_cents
+    payout = _drive(payout, s.admin, "processing")
+    version = payout.state_version
+    receipt = upload_evidence(
+        actor=s.admin, upload=image_upload(), purpose="transfer_receipt"
+    )
+    barrier = Barrier(2)
+
+    def run(which):
+        connections.close_all()
+        try:
+            barrier.wait(timeout=10)
+            if which == "cancel":
+                _cancel(payout, s.admin, expected_version=version)
+            else:
+                payout_manual.confirm(
+                    actor=s.admin,
+                    payout_id=payout.pk,
+                    sequence=1,
+                    evidence_reference=receipt.public_reference,
+                    confirmed=True,
+                    settled=True,
+                )
+            return which, "ok"
+        except ValidationError as exc:
+            return which, f"refused:{exc}"
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = dict(pool.map(run, ("cancel", "confirm")))
+
+    payout.refresh_from_db()
+    assert list(results.values()).count("ok") == 1, results
+    money = assert_deal_reconciles(payout.deal_id)
+    assert money["net"] == 0
+    if results["confirm"] == "ok":
+        assert payout.status == "paid"
+        assert money["traveler_payable"] == 0
+        assert (
+            PayoutFundingRelease.objects.filter(allocation__payout=payout).count() == 0
+        )
+    else:
+        assert payout.status == "eligible"
+        assert money["traveler_payable"] == -owed
+        assert PayoutFundingRelease.objects.filter(
+            allocation__payout=payout
+        ).count() == PayoutFundingAllocation.objects.filter(payout=payout).count()
+

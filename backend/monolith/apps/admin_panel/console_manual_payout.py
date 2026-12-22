@@ -145,8 +145,9 @@ REFUSALS = {
         "act on it."
     ),
     "Committed instructions require recovery review.": (
-        "The transfer is already committed and cannot be released. Open a hold "
-        "for recovery review instead."
+        "The transfer is already committed and cannot be released. If no money "
+        "left Wassla’s account, use Cancel unsent payout instead; opening a hold "
+        "blocks cancellation."
     ),
     "Delivery, protection or hold gate prevents progression.": (
         "A hold, an active dispute or the protection period is stopping this "
@@ -192,7 +193,7 @@ REFUSALS = {
     ),
     "You cannot decide a case about your own account.": (
         "This payout is on your own account. A different Finance operator must "
-        "cancel it."
+        "handle it."
     ),
     "A finance hold prevents cancellation.": (
         "A Finance hold is stopping this payout. Release the hold before "

@@ -937,6 +937,7 @@ def manual_view(payout, *, user, revealed=None) -> dict:
         "view_payouts", "retry_payouts", "view_payout_sensitive", "view_payout_evidence"
     )
     unblocked = not blockers
+    own_case = user.pk in (payout.traveler_id, payout.deal.sender_id)
     cancel_unsent = _cancel_eligible(
         payout, attempt, user=user, holds=holds, blockers=blockers
     )
@@ -1021,10 +1022,12 @@ def manual_view(payout, *, user, revealed=None) -> dict:
             and destination["present"]
             and not destination["review"]["approved"],
             "prepare": may_execute
+            and not own_case
             and unblocked
             and payout.status == "eligible"
             and not live_claim,
             "begin": may_execute
+            and not own_case
             and unblocked
             and payout.status == "scheduled"
             and claimed_by_me,
@@ -1033,10 +1036,12 @@ def manual_view(payout, *, user, revealed=None) -> dict:
             and claimed_by_me
             and not (attempt and attempt.committed_at),
             "receipt": may_execute
+            and not own_case
             and unblocked
             and payout.status in ("processing", "sent")
             and claimed_by_me,
             "settle": may_execute
+            and not own_case
             and unblocked
             and payout.status in ("processing", "sent")
             and claimed_by_me,

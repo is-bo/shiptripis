@@ -158,8 +158,6 @@ class BoostIntentEvent(models.Model):
     class Reason(models.TextChoices):
         SENDER_SET = "sender_set", "Sender set the boost"
         SENDER_INCREASED = "sender_increased", "Sender increased the boost"
-        SENDER_DECREASED = "sender_decreased", "Sender decreased the boost"
-        SENDER_REMOVED = "sender_removed", "Sender removed the boost"
         FROZEN_INTO_DEAL = "frozen_into_deal", "Frozen into a committed Deal"
         CONSUMED_BY_FUNDING = "consumed_by_funding", "Consumed by Deal funding"
         RELEASED_WITH_RESERVATION = (

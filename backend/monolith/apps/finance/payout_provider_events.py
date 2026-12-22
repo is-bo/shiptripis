@@ -457,6 +457,10 @@ def _handle_dispute_event(payload: dict, event_type: str) -> str:
             source_reference=f"stripe_dispute:{dispute_id}",
             cleared_at__isnull=True,
         ).update(cleared_at=timezone.now())
+        if cleared:
+            from .payout_domain import wake_held_payouts
+
+            wake_held_payouts()
         return f"provider_dispute_cleared:{cleared}"
     return f"provider_dispute_{status or 'observed'}"[:64]
 

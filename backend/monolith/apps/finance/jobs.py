@@ -473,6 +473,9 @@ def handle_refund_reconcile(payload: dict) -> str:
     return result
 
 
+HOLD_OR_REFUND_DEFER_DELAY = timedelta(hours=1)
+
+
 def handle_payout_release_check(payload: dict) -> str:
     """Re-evaluate one payout against the Phase 4 release gate.
 
@@ -498,6 +501,14 @@ def handle_payout_release_check(payload: dict) -> str:
     result = evaluate_payout_release(
         deal_id=payout.deal_id, reason="payout_release_check"
     )
+    if result in {"finance_hold_active", "financial_state_refund_in_flight"}:
+        # The gate instant is already in the past, so poll on a bounded timer
+        # rather than retiring the obligation (hold clearing wakes it sooner).
+        raise JobDeferred(
+            "Payout is temporarily held or awaiting a refund.",
+            code=result,
+            delay=HOLD_OR_REFUND_DEFER_DELAY,
+        )
     if result in {
         "delivery_not_confirmed",
         "protection_not_armed",
@@ -603,6 +614,12 @@ def handle_protection_expiry(payload: dict) -> str:
     result = evaluate_payout_release(
         deal_id=deal_id, reason="protection_window_expired"
     )
+    if result in {"finance_hold_active", "financial_state_refund_in_flight"}:
+        raise JobDeferred(
+            "The payout is temporarily held or awaiting a refund.",
+            code=result,
+            delay=HOLD_OR_REFUND_DEFER_DELAY,
+        )
     if result in {"protection_open", "scheduled_arrival_floor_open"}:
         # Fired before the gate. Retry rather than record a decision that has
         # not been earned yet -- and retry at the instant the gate opens, not on

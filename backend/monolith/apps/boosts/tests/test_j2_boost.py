@@ -743,3 +743,46 @@ class BoostApiTests(TestCase):
         assert boost["total_offered_reward_eur_cents"] == 2_800
         assert boost["boost_platform_fee_eur_cents"] == 200
         assert res.data["actions"]["can_edit_boost"] is True
+
+    def test_boost_is_refused_neutrally_while_hidden_by_staff(self):
+        from django.utils import timezone
+
+        from apps.boosts.services import boost_payment_source
+        from apps.parcels.models import DeliveryRequest
+
+        scenario = build_scenario(prefix="bhid")
+        req = scenario.delivery_request
+        sender = client_for(scenario.sender)
+
+        # Quote an order while visible, then hide the parcel like staff moderation does.
+        pending = boost_order(req.pk, scenario.sender.pk, 500)
+        DeliveryRequest.objects.filter(pk=req.pk).update(hidden_at=timezone.now())
+        req.refresh_from_db()
+
+        res = sender.put(
+            reverse("boosts-intent", args=[req.pk]),
+            {"boost_eur_cents": 800},
+            format="json",
+        )
+        assert res.status_code == 409
+        assert res.data["code"] == "boost_request_not_active"
+        assert "hidden" not in str(res.data).lower()
+        assert "request_status" not in res.data
+
+        assert sender.get(reverse("boosts-intent", args=[req.pk])).data["can_edit"] is False
+        assert (
+            sender.get(reverse("parcels-pricing", args=[req.pk])).data["actions"][
+                "can_edit_boost"
+            ]
+            is False
+        )
+        with self.assertRaises(BoostError) as caught:
+            boost_payment_source(pending, req)
+        assert caught.exception.code == "boost_request_not_active"
+        assert "hidden" not in str(caught.exception).lower()
+
+    def test_dead_boost_intent_reasons_removed(self):
+        values = set(BoostIntentEvent.Reason.values)
+        assert "sender_decreased" not in values
+        assert "sender_removed" not in values
+

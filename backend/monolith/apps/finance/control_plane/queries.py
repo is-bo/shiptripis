@@ -687,7 +687,8 @@ class Queries:
             ),
             "deposits_refunded": MetricQuery(
                 finalized.filter(
-                    attempt__is_unapplied=False, order__purpose="posting_deposit"
+                    attempt__is_unapplied=False,
+                    order__purpose__in=("posting_deposit", "boost"),
                 ),
                 kind="refund",
             ),
@@ -704,7 +705,7 @@ class Queries:
         deposits = mode_ledger(scope.mode).filter(
             account="sender_deposit",
             order_id__in=self.captures()
-            .filter(order__purpose="posting_deposit")
+            .filter(order__purpose__in=("posting_deposit", "boost"))
             .values("order_id"),
         )
         metrics["deposits_credited"] = MetricQuery(

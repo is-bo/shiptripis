@@ -237,6 +237,7 @@ def _attempt(payout, actor, sequence):
 def prepare(*, actor, payout_id, expected_state_version):
     authorize(actor)
     payout, balance, sources = _lock_payout_aggregate(payout_id)
+    refuse_own_subject(actor.pk, payout.traveler_id, payout.deal.sender_id)
     _require_rail_enabled(payout)
     _gate(payout, balance, sources)
     if payout.state_version != expected_state_version or payout.status != "eligible":
@@ -321,6 +322,7 @@ def _check_allocations(payout, attempt, balance, sources):
 def begin(*, actor, payout_id, sequence):
     authorize(actor)
     payout, balance, sources = _lock_payout_aggregate(payout_id)
+    refuse_own_subject(actor.pk, payout.traveler_id, payout.deal.sender_id)
     _require_rail_enabled(payout)
     _gate(payout, balance, sources)
     attempt = _attempt(payout, actor, sequence)
@@ -377,6 +379,7 @@ def confirm(
     if confirmed is not True or type(settled) is not bool:
         raise ValidationError("Explicit exact-transfer attestation is required.")
     payout, balance, sources = _lock_payout_aggregate(payout_id)
+    refuse_own_subject(actor.pk, payout.traveler_id, payout.deal.sender_id)
     _require_rail_enabled(payout)
     attempt = _attempt(payout, actor, sequence)
     if payout.status == "paid" and attempt.status == "succeeded":
