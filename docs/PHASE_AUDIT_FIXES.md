@@ -24,6 +24,28 @@ server data the new screens lacked. One pull request, stacked on #257, #259 and 
 | Product proof in the app | The reason for a refusal is shown. The draft is kept before the camera opens. The old proof is not used while a new one uploads. | `product_proof.dart` |
 | Rollback | The three required columns added to existing tables have database defaults. | `parcels` 0019 and 0021, `trips` 0018 |
 
+## Design review
+
+- The meeting, arrival and accepted pages show the current departure and arrival after a change of
+  times (`legTime` in `trip_position.dart`). The server moves the pickup window it sends by the same
+  amount; the stored snapshot, and the earliest payout date it sets, never change.
+- The trip page says "Meet by" with day and time: that hour is a limit, not an appointment.
+- Photo reads have their own limit, 120 a minute (`DRF_MEDIA_READ_THROTTLE_RATE`). Uploads keep theirs.
+- A photo or a price that cannot load says so and offers to try again. Each of several items can be
+  deleted. Medicine, food and beauty have their own icons.
+
+## Server data for the new screens
+
+| Where | Added |
+| --- | --- |
+| Delivery list | country codes, the legs that carry the parcel with current times, item photo id, and the other person's rating, completed deliveries and verified tick |
+| Public parcel cards | item photo id, for signed-in members only |
+| Requests to answer | pickup window, deadline, item photo id, time zone of both cities |
+| My trips | last confirmed step |
+
+A parcel staff have hidden sends no photo id. A closed account sends no rating, count or tick. Opening
+a photo still goes through the same permission check. Each list keeps a constant number of queries.
+
 ## Left as it is
 
 - PDF/A-3 files with embedded documents stay refused.
