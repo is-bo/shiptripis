@@ -30,6 +30,7 @@ from .console_requests import (
     dispute_proof,
     request_approval,
     request_detail,
+    request_photo,
     request_proof,
     request_visibility,
 )
@@ -242,6 +243,12 @@ urlpatterns = [
         "marketplace/requests/<int:pk>/proofs/<int:line_index>/",
         capability_required("manage_requests")(request_proof),
         name="request-proof",
+    ),
+    # Audited parcel item photo. POST only; pending parcels require manage_requests.
+    path(
+        "marketplace/requests/<int:pk>/photos/<int:media_id>/",
+        capability_required("view_requests")(request_photo),
+        name="request-photo",
     ),
     # A2. Hide or show a request, the mirror of the journey pause.
     path(

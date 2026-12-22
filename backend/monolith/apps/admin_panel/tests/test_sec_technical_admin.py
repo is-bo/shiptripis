@@ -120,6 +120,33 @@ class TechnicalAdminOwnerOnlyTests(TestCase):
         for url in pages:
             assert owner.get(url).status_code == 200, url
 
+    def test_every_active_staff_role_can_change_own_password(self):
+        from django.urls import reverse
+
+        staff = [
+            *self.staff,
+            make_staff("sec-ops@example.test", AdminRole.OPS),
+        ]
+        url = reverse("admin:password_change")
+        done_url = reverse("admin:password_change_done")
+        for member in staff:
+            client = self.client_for(member)
+            page = client.get(url)
+            assert page.status_code == 200, member.email
+            changed = client.post(
+                url,
+                {
+                    "old_password": "Strong-pass-123!",
+                    "new_password1": "New-Strong-pass-456!",
+                    "new_password2": "New-Strong-pass-456!",
+                },
+            )
+            assert changed.status_code == 302 and changed["Location"] == done_url
+            assert client.get(done_url).status_code == 200
+            member.refresh_from_db()
+            assert member.check_password("New-Strong-pass-456!")
+        assert Client().get(url).status_code == 302
+
 
 @UNHASHED_STATIC
 class DirectPermissionGrantsNothingTests(TestCase):

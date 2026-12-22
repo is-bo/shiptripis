@@ -145,9 +145,11 @@ def test_request_detail_shows_review_card_and_blocks_expired_approval():
     response = client.post(
         decision_url, {"decision": "approve", "reason": "Deadline check."}
     )
-    assert response.status_code == 302
+    assert response.status_code == 200
+    assert "Deadline check." in response.content.decode()
     assert any(
-        "approval_deadline_passed" in str(message)
+        "deadline has passed" in str(message).lower()
+        and "approval_deadline_passed" not in str(message)
         for message in get_messages(response.wsgi_request)
     )
     scenario.delivery_request.refresh_from_db()
@@ -292,7 +294,9 @@ def test_paid_parcel_preserves_valid_queue_filters_through_review():
     assert page.context["queue_url"] == f"{listing}?{query}"
     assert escape(f"{decision}?{query}", quote=True) in html
     response = client.post(f"{decision}?{query}", {"decision": "approve", "reason": ""})
-    assert response["Location"] == f"{detail}?{query}"
+    assert response.status_code == 200
+    assert response.context["queue_url"] == f"{listing}?{query}"
+    assert "This field is required." in response.content.decode()
     response = client.post(f"{decision}?{query}", {"decision": "approve", "reason": "Checked."})
     assert response["Location"] == f"{detail}?{query}"
     scenario.delivery_request.refresh_from_db()
@@ -314,7 +318,9 @@ def test_request_queue_context_rejects_untrusted_parameters():
     assert page.context["queue_url"] == listing
     assert page.context["approval"]["action"] == decision
     response = client.post(f"{decision}?{bad}", {"decision": "invalid"})
-    assert response["Location"] == detail
+    assert response.status_code == 200
+    assert response.context["queue_url"] == listing
+    assert response.context["approval"]["action"] == decision
     assert client.get(detail).context["queue_url"] == listing
 
 
@@ -435,12 +441,12 @@ def test_missing_permissions_are_refused():
     ).exists()
 
 
+@override_settings(STORAGES=TEST_STORAGES)
 def test_invalid_input_get_and_stale_decision_change_nothing():
     scenario, _order = pending_request("pr-invalid")
     ops = make_staff("pr-invalid-ops@example.test", AdminRole.OPS)
     client = signed_in(ops)
     pk = scenario.delivery_request.pk
-    detail = reverse("admin_console:request-detail", args=(pk,))
     url = reverse("admin_console:request-approval", args=(pk,))
     assert client.get(url).status_code == 405
     for payload in (
@@ -448,10 +454,14 @@ def test_invalid_input_get_and_stale_decision_change_nothing():
         {"decision": "approve", "reason": "   "},
         {"decision": "approve"},
         {"decision": "reject", "reason": ""},
+        {"decision": "approve", "reason": "x" * 501},
     ):
         response = client.post(url, payload)
-        assert response.status_code == 302
-        assert response["Location"] == detail
+        assert response.status_code == 200
+        if payload.get("reason") == "Valid reason":
+            assert "Valid reason" in response.content.decode()
+        if payload.get("reason") == "x" * 501:
+            assert "x" * 501 in response.content.decode()
     scenario.delivery_request.refresh_from_db()
     assert scenario.delivery_request.status == ParcelRequest.Status.PENDING_APPROVAL
     assert not AdminAuditLog.objects.filter(
@@ -461,10 +471,10 @@ def test_invalid_input_get_and_stale_decision_change_nothing():
     ok = client.post(url, {"decision": "approve", "reason": "Checked declaration."})
     assert ok.status_code == 302
     stale = client.post(url, {"decision": "reject", "reason": "Second try."})
-    assert stale.status_code == 302
-    assert stale["Location"] == detail
+    assert stale.status_code == 200
     assert any(
-        "approval_not_pending" in str(message)
+        "not awaiting approval" in str(message).lower()
+        and "approval_not_pending" not in str(message)
         for message in get_messages(stale.wsgi_request)
     )
     scenario.delivery_request.refresh_from_db()
@@ -561,7 +571,147 @@ def test_alerts_include_the_paid_queue_and_never_leak_case_details():
 
 
 def test_helper_never_reaches_the_approval_route():
-    assert "request-approval" in actions.NEVER
-    assert actions.NEVER["request-approval"].endswith(".")
-    assert "request-approval" not in actions.CONSOLE_POSTS
-    assert "request-approval" not in actions.registry()
+    for route in ("request-approval", "request-photo"):
+        assert route in actions.NEVER
+        assert actions.NEVER[route].endswith(".")
+        assert route not in actions.CONSOLE_POSTS
+        assert route not in actions.registry()
+
+
+@override_settings(STORAGES=TEST_STORAGES)
+def test_approval_page_shows_note_audited_photo_and_post_approval_description():
+    from unittest.mock import patch
+
+    from botocore.exceptions import ClientError
+
+    from apps.parcels.approval import decide_approval
+    from apps.parcels.models import ParcelMedia
+
+    scenario, _order = pending_request("pr-media")
+    pk = scenario.delivery_request.pk
+    DeliveryRequest.objects.filter(pk=pk).update(
+        handling_notes="Call recipient <script>alert(1)</script>",
+        products=[{**PRODUCT, "description": "Sealed laptop <img src=x>"}],
+    )
+    media = ParcelMedia.objects.create(
+        parcel_id=pk,
+        uploaded_by=scenario.sender,
+        purpose=ParcelMedia.Purpose.ITEM_PHOTO,
+        bucket="private-parcel-bucket",
+        object_key=f"parcels/secret-{pk}.jpg",
+        content_type="image/jpeg",
+        bytes=12,
+    )
+    ops = make_staff("pr-media-ops@example.test", AdminRole.OPS)
+    support = make_staff("pr-media-support@example.test", AdminRole.SUPPORT)
+    ops_client = signed_in(ops)
+    support_client = signed_in(support)
+    detail = reverse("admin_console:request-detail", args=(pk,))
+    photo_url = reverse("admin_console:request-photo", args=(pk, media.pk))
+
+    html = ops_client.get(detail).content.decode()
+    assert "Note to the traveler" in html
+    assert "Call recipient &lt;script&gt;alert(1)&lt;/script&gt;" in html
+    assert f'action="{photo_url}"' in html
+    assert media.object_key not in html
+    assert "Open parcel photo" in html
+
+    # Pending parcel photo stays restricted to reviewers.
+    assert support_client.post(photo_url).status_code == 404
+    assert ops_client.get(photo_url).status_code == 405
+
+    class _PhotoStore:
+        def __init__(self, body=b"\xff\xd8\xffabc", err=None):
+            self.body = body
+            self.err = err
+
+        def get(self, _key):
+            if self.err is not None:
+                raise self.err
+            return self.body
+
+    with patch("apps.core.storage.store_for_bucket", return_value=_PhotoStore()):
+        served = ops_client.post(photo_url)
+    assert served.status_code == 200
+    assert served.content == b"\xff\xd8\xffabc"
+    assert served["Cache-Control"] == "private, no-store"
+    assert served["Content-Security-Policy"] == "sandbox"
+    assert served["X-Content-Type-Options"] == "nosniff"
+    assert served["Referrer-Policy"] == "no-referrer"
+    log = AdminAuditLog.objects.get(action="request.photo_viewed", target_id=str(media.pk))
+    assert log.actor_id == ops.pk
+    assert media.object_key not in json.dumps([log.before, log.after, log.metadata, log.reason])
+
+    # Storage outage returns 503 and logs without private data; missing key returns 404.
+    outage = RuntimeError("https://secret-endpoint/private-parcel-bucket/secret-key")
+    with (
+        patch("apps.core.storage.store_for_bucket", return_value=_PhotoStore(err=outage)),
+        patch("apps.admin_panel.console_requests.logger.error") as logged,
+    ):
+        unavailable = ops_client.post(photo_url)
+    assert unavailable.status_code == 503
+    assert "temporarily unavailable" in unavailable.content.decode().lower()
+    log_text = " ".join(str(a) for a in logged.call_args.args)
+    assert "secret-endpoint" not in log_text
+    assert media.object_key not in log_text
+    assert media.bucket not in log_text
+
+    missing = ClientError({"Error": {"Code": "NoSuchKey"}, "ResponseMetadata": {"HTTPStatusCode": 404}}, "GetObject")
+    with patch("apps.core.storage.store_for_bucket", return_value=_PhotoStore(err=missing)):
+        assert ops_client.post(photo_url).status_code == 404
+
+    # After approval, staff with view_requests can still read escaped product descriptions and open the photo.
+    decide_approval(actor=ops, request_id=pk, approve=True, reason="Looks fine.")
+    for client_ in (ops_client, support_client):
+        after = client_.get(detail).content.decode()
+        assert "Sealed laptop &lt;img src=x&gt;" in after
+        assert "Call recipient &lt;script&gt;alert(1)&lt;/script&gt;" in after
+    with patch("apps.core.storage.store_for_bucket", return_value=_PhotoStore()):
+        assert support_client.post(photo_url).status_code == 200
+
+
+@override_settings(STORAGES=TEST_STORAGES)
+def test_target_traveler_staff_cannot_review_or_see_approval_controls():
+    from django.core.exceptions import PermissionDenied
+
+    from apps.admin_helper.resources import _request_next
+    from apps.parcels.approval import decide_approval
+
+    scenario, _order = pending_request("pr-target")
+    pk = scenario.delivery_request.pk
+    traveler = make_staff("pr-target-traveler@example.test", AdminRole.OPS)
+    ParcelRequest.objects.filter(pk=pk).update(target_traveler_id=traveler.pk)
+    scenario.delivery_request.refresh_from_db()
+
+    assert "waiting for staff approval" in _request_next(scenario.delivery_request)
+    assert worklist.alert_cases(traveler)["parcel_approvals"] == []
+    assert worklist.work_item("parcel_approvals", traveler).count == 0
+
+    with pytest.raises(PermissionDenied):
+        decide_approval(actor=traveler, request_id=pk, approve=True, reason="Self.")
+
+    client = signed_in(traveler)
+    listing = client.get(reverse("admin_console:requests"), {"status": "pending_approval"})
+    assert scenario.delivery_request.tracking_number not in listing.content.decode()
+    detail_html = client.get(reverse("admin_console:request-detail", args=(pk,))).content.decode()
+    assert "Paid parcel awaiting approval" not in detail_html
+    assert reverse("admin_console:request-approval", args=(pk,)) not in detail_html
+    assert "addressed to you" in detail_html
+    assert (
+        client.post(
+            reverse("admin_console:request-approval", args=(pk,)),
+            {"decision": "approve", "reason": "Self."},
+        ).status_code
+        == 403
+    )
+
+
+@override_settings(STORAGES=TEST_STORAGES)
+def test_requests_filter_hides_pending_approval_from_support():
+    pending_request("pr-filter")
+    support = make_staff("pr-filter-support@example.test", AdminRole.SUPPORT)
+    ops = make_staff("pr-filter-ops@example.test", AdminRole.OPS)
+    listing = reverse("admin_console:requests")
+    assert 'value="pending_approval"' not in signed_in(support).get(listing).content.decode()
+    assert 'value="pending_approval"' in signed_in(ops).get(listing).content.decode()
+    assert signed_in(support).get(listing, {"status": "pending_approval"}).status_code == 403

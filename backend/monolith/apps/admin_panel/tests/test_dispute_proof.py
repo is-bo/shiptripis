@@ -193,15 +193,21 @@ def test_closed_dispute_wrong_line_wrong_owner_or_type_answer_404(client):
 
 
 @override_settings(STORAGES=TEST_STORAGES)
-def test_storage_failure_or_missing_or_oversized_file_answers_404(client):
+def test_storage_failure_returns_503_and_missing_or_oversized_file_answers_404(client):
     _scenario, dispute, _proofs = disputed(client, "dp-store")
     staff_client = signed_in(make_staff("dp-store@example.test", AdminRole.OPS))
 
     def fail():
         raise OSError("storage down")
 
+    outage_store = _Store(on_get=fail)
+    outage = post(staff_client, proof_url(dispute), outage_store)
+    assert outage.status_code == 503
+    assert "temporarily unavailable" in outage.content.decode().lower()
+    assert outage_store.calls == 1
+
     for store in (
-        _Store(on_get=fail),
+        _Store(on_get=lambda: (_ for _ in ()).throw(FileNotFoundError())),
         _Store(body=b""),
         _Store(body=b"x" * (10 * 1024 * 1024 + 1)),
     ):

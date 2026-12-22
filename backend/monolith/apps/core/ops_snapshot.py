@@ -102,7 +102,7 @@ def _memory() -> dict:
     except (OSError, ValueError):
         return {}
     report = {"container_memory_bytes": current}
-    if raw_max.isdigit():
+    if raw_max.isascii() and raw_max.isdigit():
         report["container_memory_limit_bytes"] = int(raw_max)
     return report
 

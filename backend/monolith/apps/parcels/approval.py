@@ -126,7 +126,7 @@ def decide_approval(
     actor = get_user_model().objects.select_for_update(no_key=True).get(pk=actor.pk)
     if not has_admin_permission(actor, PERMISSION):
         raise PermissionDenied("Approving a request requires manage_requests.")
-    refuse_own_subject(actor.pk, request.sender_id)
+    refuse_own_subject(actor.pk, request.sender_id, request.target_traveler_id)
     reason = (reason or "").strip()
     if not reason:
         raise RequestModerationError("reason_required", "A reason is required.")

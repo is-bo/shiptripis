@@ -177,6 +177,8 @@ def test_manual_eur_profile_review_shows_bank_document_and_reveals(configured_h4
     body = page.content.decode()
     assert "Manual EUR" in body
     assert "Bank account document" in body
+    img_tag = body.split('<img src="', 1)[1].split(">", 1)[0]
+    assert "<bdi" not in img_tag and "</bdi>" not in img_tag
     assert f"•••• {iban[-4:]}" in body
     assert iban not in body and bic not in body and "Synthetic Bank" not in body
 

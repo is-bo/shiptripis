@@ -554,7 +554,7 @@ class DisputeResolutionTests(TestCase):
         assert caught.exception.code == "settlement_refund_out_of_range"
         assert refunded_cents(self.scenario.deal.pk) == 0
 
-    def test_resolving_twice_does_not_refund_twice(self):
+    def test_resolving_twice_allows_exact_repeat_and_refuses_different_decision(self):
         resolve_dispute(
             dispute_id=self.dispute.pk,
             admin_actor_id=self.scenario.admin.pk,
@@ -566,11 +566,63 @@ class DisputeResolutionTests(TestCase):
         repeat = resolve_dispute(
             dispute_id=self.dispute.pk,
             admin_actor_id=self.scenario.admin.pk,
-            resolution=Dispute.Resolution.FULL_TRAVELER_PAYOUT,
+            resolution=Dispute.Resolution.FULL_SENDER_REFUND,
         )
         assert repeat.resolution == Dispute.Resolution.FULL_SENDER_REFUND
         assert repeat.resolved_at == resolved_at
         assert refunded_cents(self.scenario.deal.pk) == refunded
+
+        for kwargs in (
+            {"resolution": Dispute.Resolution.FULL_TRAVELER_PAYOUT},
+            {
+                "resolution": Dispute.Resolution.FULL_SENDER_REFUND,
+                "sender_refund_eur_cents": 1,
+            },
+            {
+                "resolution": Dispute.Resolution.PARTIAL_SPLIT,
+                "sender_refund_eur_cents": 1_000,
+            },
+        ):
+            with self.assertRaises(DisputeError) as caught:
+                resolve_dispute(
+                    dispute_id=self.dispute.pk,
+                    admin_actor_id=self.scenario.admin.pk,
+                    **kwargs,
+                )
+            assert caught.exception.code == "dispute_already_finished"
+        assert Dispute.objects.get(pk=self.dispute.pk).resolution == (
+            Dispute.Resolution.FULL_SENDER_REFUND
+        )
+        assert Dispute.objects.get(pk=self.dispute.pk).resolved_at == resolved_at
+        assert refunded_cents(self.scenario.deal.pk) == refunded
+
+    def test_partial_split_repeat_compares_amounts_and_split(self):
+        first = resolve_dispute(
+            dispute_id=self.dispute.pk,
+            admin_actor_id=self.scenario.admin.pk,
+            resolution=Dispute.Resolution.PARTIAL_SPLIT,
+            sender_refund_eur_cents=1_000,
+            traveler_payout_eur_cents=500,
+        )
+        # Exact match returns quietly (explicit or omitted when matching same split is checked).
+        repeat = resolve_dispute(
+            dispute_id=self.dispute.pk,
+            admin_actor_id=self.scenario.admin.pk,
+            resolution=Dispute.Resolution.PARTIAL_SPLIT,
+            sender_refund_eur_cents=1_000,
+            traveler_payout_eur_cents=500,
+        )
+        assert repeat.resolved_at == first.resolved_at
+        for refund, payout in ((1_001, 500), (1_000, 600), (1_000, None)):
+            with self.assertRaises(DisputeError) as caught:
+                resolve_dispute(
+                    dispute_id=self.dispute.pk,
+                    admin_actor_id=self.scenario.admin.pk,
+                    resolution=Dispute.Resolution.PARTIAL_SPLIT,
+                    sender_refund_eur_cents=refund,
+                    traveler_payout_eur_cents=payout,
+                )
+            assert caught.exception.code == "dispute_already_finished"
 
     def test_a_resolved_dispute_no_longer_freezes_the_payout(self):
         resolve_dispute(
@@ -752,14 +804,66 @@ class DisputeApiTests(TestCase):
         )
         assert refused.status_code == 403
 
+        from django.contrib.auth import get_user_model
+
+        ops = get_user_model().objects.create_user(
+            username="dapi-ops@example.test",
+            email="dapi-ops@example.test",
+            password="Sup3rStrong!",
+            is_staff=True,
+        )
+        ops = grant(ops, "Ops")
+        ops_client = staff_client_for(ops)
+        assert (
+            ops_client.post(
+                reverse("admin-dispute-status", args=[dispute.pk]),
+                {"status": Dispute.Status.UNDER_REVIEW, "note": "   "},
+                format="json",
+            ).status_code
+            == 400
+        )
         finance = grant(self.scenario.admin, "Finance")
-        allowed = staff_client_for(finance).post(
+        finance_client = staff_client_for(finance)
+        assert (
+            finance_client.post(
+                reverse("admin-dispute-resolve", args=[dispute.pk]),
+                {"resolution": Dispute.Resolution.FULL_TRAVELER_PAYOUT, "note": "   "},
+                format="json",
+            ).status_code
+            == 400
+        )
+        allowed = finance_client.post(
             reverse("admin-dispute-resolve", args=[dispute.pk]),
-            {"resolution": Dispute.Resolution.FULL_TRAVELER_PAYOUT},
+            {
+                "resolution": Dispute.Resolution.FULL_TRAVELER_PAYOUT,
+                "note": "Delivery confirmed intact.",
+            },
             format="json",
         )
         assert allowed.status_code == 200, allowed.data
         assert Dispute.objects.get(pk=dispute.pk).status == Dispute.Status.RESOLVED
+        opposite = finance_client.post(
+            reverse("admin-dispute-resolve", args=[dispute.pk]),
+            {
+                "resolution": Dispute.Resolution.FULL_SENDER_REFUND,
+                "note": "Conflicting retry.",
+            },
+            format="json",
+        )
+        assert opposite.status_code == 409
+        assert opposite.data["code"] == "dispute_already_finished"
+        repeat = finance_client.post(
+            reverse("admin-dispute-resolve", args=[dispute.pk]),
+            {
+                "resolution": Dispute.Resolution.FULL_TRAVELER_PAYOUT,
+                "note": "Exact retry.",
+            },
+            format="json",
+        )
+        assert repeat.status_code == 200
+        from apps.admin_panel.models import AdminAuditLog
+
+        assert AdminAuditLog.objects.filter(action="dispute.resolved").count() == 1
 
     def test_the_no_show_route_requires_its_own_permission(self):
         scenario = fund_scenario(self.client, prefix="dapi-ns")
