@@ -216,6 +216,7 @@ class _DealPaymentScreenState extends ConsumerState<DealPaymentScreen> {
                 key: ValueKey(reference),
                 orderReference: reference,
                 summary: summary,
+                header: header,
                 onSettled: () {
                   ref.invalidate(_dealPaymentProvider(key));
                   refreshVolatileState(ref);

@@ -642,11 +642,24 @@ class _ContextCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(next ?? name, style: text.titleSmall),
+                    // The messages keep most of the page; the delivery itself
+                    // says it in full.
+                    Text(
+                      next ?? name,
+                      style: text.titleSmall,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     Wrap(
                       spacing: AppSpace.sm,
                       children: [
-                        if (next != null) Text(name, style: quiet),
+                        if (next != null)
+                          Text(
+                            name,
+                            style: quiet,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         if (chatHasRoute(
                           thread.pickupCity,
                           thread.deliveryCity,

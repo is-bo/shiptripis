@@ -324,6 +324,7 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
         label: l.paymentSuccessViewRequestAction,
         onPressed: _leaveForRequest,
       ),
+      header: _header(context, l, request),
       summary: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

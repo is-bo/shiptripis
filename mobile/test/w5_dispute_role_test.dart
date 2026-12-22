@@ -2,6 +2,7 @@
 /// resolved dispute no longer claims the payout is still on hold.
 library;
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/features/disputes/dispute_detail_screen.dart';
 import 'package:shiptrip/features/disputes/dispute_open_screen.dart';
@@ -239,4 +240,56 @@ void main() {
       });
     }
   }
+
+  testWidgets('a photo sent as evidence shows on its tile, a note asks for no '
+      'file', (tester) async {
+    Map<String, dynamic> item(int id, String kind, {required bool file}) => {
+      'id': id,
+      'dispute_id': 9,
+      'submitted_by_id': _viewerId,
+      'kind': kind,
+      'has_file': file,
+      'created_at': '2026-08-29T10:00:00Z',
+    };
+    final backend = FakeBackend()
+      ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+      ..on(
+        'GET',
+        '/api/disputes/9',
+        FakeResponse(200, {
+          ..._dispute(
+            status: 'open',
+            category: 'damaged',
+            openedByRole: 'sender',
+            openedById: _viewerId,
+          ),
+          'evidence': [
+            item(1, 'photo', file: true),
+            {...item(2, 'text', file: false), 'text': 'The box was open.'},
+          ],
+        }),
+      )
+      ..on(
+        'GET',
+        '/api/disputes/9/evidence/1/url',
+        const FakeResponse(200, {
+          'url': 'https://storage.invalid/signed/evidence.jpg',
+          'kind': 'photo',
+        }),
+      );
+    await pumpApp(
+      tester,
+      const DisputeDetailScreen(disputeId: 9),
+      container: containerFor(backend),
+    );
+    await tester.pumpAndSettle();
+
+    final shown = tester.widget<Image>(find.byType(Image)).image as ResizeImage;
+    expect(
+      (shown.imageProvider as NetworkImage).url,
+      'https://storage.invalid/signed/evidence.jpg',
+    );
+    expect(backend.to('GET', '/api/disputes/9/evidence/1/url'), hasLength(1));
+    expect(backend.to('GET', '/api/disputes/9/evidence/2/url'), isEmpty);
+  });
 }

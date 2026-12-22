@@ -141,7 +141,6 @@
   "dealUnavailableTitle": "Delivery unavailable",
   "dealUnavailableBody": "This delivery is not available for this account. It may have changed, or the link may be out of date.",
   "deliveriesFilterHistory": "History",
-  "deliveriesSenderSection": "Sending",
   "deliveriesJourneysSection": "My journeys",
   "requestStatusAwaitingDeposit": "Payment needed",
   "requestStatusOpen": "Finding a traveler",
@@ -195,7 +194,6 @@
   "requestSizeMediumHelp": "Up to 40 × 30 × 20 cm",
   "requestSizeExactHelp": "I’ll measure it",
   "requestDeclaredValue": "Declared value",
-  "requestDeclaredValueHelp": "What it would cost to replace. Used if something goes wrong.",
   "requestPhotos": "Photos",
   "requestHandlingNotes": "Anything the traveler should know?",
   "requestHandlingNotesHint": "For example: keep it upright",
@@ -767,7 +765,6 @@
   "ratingTagsLabel": "What stood out?",
   "ratingCommentLabel": "Anything else? (optional)",
   "ratingSubmit": "Submit review",
-  "ratingSubmitted": "Thanks for the rating",
   "ratingWaitingForOther": "Your rating is saved. You'll see theirs once they've rated you too.",
   "ratingHiddenUntilBoth": "Hidden until you both rate",
   "ratingWindowClosed": "The rating window has closed.",
@@ -1145,17 +1142,6 @@
   "homeVerifyIdentityTitle": "Verify your identity",
   "homeVerifyIdentityBody": "Travelers must be verified before a journey can go live.",
   "homeAttentionOfferAwaiting": "An offer is waiting for your answer",
-  "deliveryCardSending": "Sending",
-  "deliveryCardCarrying": "Carrying",
-  "deliveryCardWith": "with {name}",
-  "@deliveryCardWith": {
-    "description": "Names the counterparty on a delivery card.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "journeyLegCount": "{count, plural, =1{1 leg} other{{count} legs}}",
   "@journeyLegCount": {
     "placeholders": {
@@ -1249,7 +1235,6 @@
   "requestDeadlineNextDay": "Next day",
   "requestDeadlineThreeDays": "In 3 days",
   "requestDeadlineChoose": "Pick a date",
-  "requestWeightHelp": "Between 0.01 and 100 kg.",
   "requestCategoryDocuments": "Documents",
   "requestCategorySmallBox": "Box",
   "requestCategoryElectronics": "Electronics",
@@ -2029,10 +2014,6 @@
   "findTravelersTrustTitle": "Checks Wassla has done",
   "@findTravelersTrustTitle": {
     "description": "findTravelersTrustTitle"
-  },
-  "deliveriesOpenOffersSection": "Open offers",
-  "@deliveriesOpenOffersSection": {
-    "description": "deliveriesOpenOffersSection"
   },
   "journeyPostNew": "Post a trip",
   "@journeyPostNew": {
@@ -5693,5 +5674,14 @@
   },
   "payoutMoneyWaitingCcp": "Add your CCP account to get it.",
   "payoutMoneyWaitingEur": "Set up your account to get it.",
-  "payoutMethodMore": "Show account details"
+  "payoutMethodMore": "Show account details",
+  "collectPhotoFrom": "{name}’s photo",
+  "@collectPhotoFrom": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "collectPhotoProtects": "This photo protects you at customs and in a dispute."
 }

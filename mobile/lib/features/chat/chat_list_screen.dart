@@ -155,7 +155,10 @@ class _ThreadRow extends StatelessWidget {
                       ),
                       if (thread.lastMessageAt case final last?) ...[
                         const SizedBox(width: AppSpace.sm),
-                        Text(_when(context, last), style: quiet),
+                        MediaQuery.withClampedTextScaling(
+                          maxScaleFactor: 1.3,
+                          child: Text(_when(context, last), style: quiet),
+                        ),
                       ],
                     ],
                   ),

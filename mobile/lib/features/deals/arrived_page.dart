@@ -255,6 +255,14 @@ class _Ticket extends StatelessWidget {
         : LocaleFormats.time(locale, at, zone: place?.timeZone);
     final day = first?.departAt ?? deal.deliveryConfirmedAt;
 
+    final delivered = StatusPill(
+      label: l.dealStatusDeliveryConfirmed,
+      tone: StatusTone.good,
+      icon: Icons.check_rounded,
+      compact: true,
+    );
+    // Large words need the whole line, so the pill goes under them.
+    final large = MediaQuery.textScalerOf(context).scale(1) > 1.2;
     return TicketCard(
       topColor: c.moneyCard,
       top: TripArc(
@@ -316,16 +324,11 @@ class _Ticket extends StatelessWidget {
                   l.arrivedGivenTo(recipient),
                   style: text.bodySmall?.copyWith(color: c.textSecondary),
                 ),
+                if (large) ...[const SizedBox(height: AppSpace.sm), delivered],
               ],
             ),
           ),
-          const SizedBox(width: AppSpace.sm),
-          StatusPill(
-            label: l.dealStatusDeliveryConfirmed,
-            tone: StatusTone.good,
-            icon: Icons.check_rounded,
-            compact: true,
-          ),
+          if (!large) ...[const SizedBox(width: AppSpace.sm), delivered],
         ],
       ),
     );

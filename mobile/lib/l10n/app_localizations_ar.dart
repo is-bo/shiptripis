@@ -396,9 +396,6 @@ class LAr extends L {
   String get deliveriesFilterHistory => 'السجل';
 
   @override
-  String get deliveriesSenderSection => 'الإرسال';
-
-  @override
   String get deliveriesJourneysSection => 'رحلاتي';
 
   @override
@@ -558,10 +555,6 @@ class LAr extends L {
 
   @override
   String get requestDeclaredValue => 'القيمة المصرح بها';
-
-  @override
-  String get requestDeclaredValueHelp =>
-      'التكلفة التي يتطلبها استبداله. تُستخدم في حال حدوث خطأ ما.';
 
   @override
   String get requestPhotos => 'الصور';
@@ -1765,9 +1758,6 @@ class LAr extends L {
   String get ratingSubmit => 'إرسال التقييم';
 
   @override
-  String get ratingSubmitted => 'شكرًا على تقييمك';
-
-  @override
   String get ratingWaitingForOther =>
       'تم حفظ تقييمك. ستراه بمجرد أن يقيّمك الطرف الآخر أيضًا.';
 
@@ -2329,17 +2319,6 @@ class LAr extends L {
   String get homeAttentionOfferAwaiting => 'هناك عرض بانتظار ردك';
 
   @override
-  String get deliveryCardSending => 'إرسال';
-
-  @override
-  String get deliveryCardCarrying => 'حمل';
-
-  @override
-  String deliveryCardWith(String name) {
-    return 'مع $name';
-  }
-
-  @override
   String journeyLegCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2585,9 +2564,6 @@ class LAr extends L {
 
   @override
   String get requestDeadlineChoose => 'اختر تاريخًا';
-
-  @override
-  String get requestWeightHelp => 'بين 0.01 و100 كغ.';
 
   @override
   String get requestCategoryDocuments => 'وثائق';
@@ -3987,9 +3963,6 @@ class LAr extends L {
 
   @override
   String get findTravelersTrustTitle => 'عمليات تحقق أجرتها Wassla';
-
-  @override
-  String get deliveriesOpenOffersSection => 'العروض الجارية';
 
   @override
   String get journeyPostNew => 'انشر رحلة';
@@ -8886,7 +8859,7 @@ class LAr extends L {
 
   @override
   String scheduleLeaves(String name) {
-    return 'المغادرة';
+    return 'مغادرة $name';
   }
 
   @override
@@ -9546,4 +9519,13 @@ class LAr extends L {
 
   @override
   String get payoutMethodMore => 'عرض تفاصيل الحساب';
+
+  @override
+  String collectPhotoFrom(String name) {
+    return 'صورة $name';
+  }
+
+  @override
+  String get collectPhotoProtects =>
+      'هذه الصورة تحميك عند الجمارك وفي حال النزاع.';
 }

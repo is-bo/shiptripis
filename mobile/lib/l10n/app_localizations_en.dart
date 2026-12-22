@@ -401,9 +401,6 @@ class LEn extends L {
   String get deliveriesFilterHistory => 'History';
 
   @override
-  String get deliveriesSenderSection => 'Sending';
-
-  @override
   String get deliveriesJourneysSection => 'My journeys';
 
   @override
@@ -563,10 +560,6 @@ class LEn extends L {
 
   @override
   String get requestDeclaredValue => 'Declared value';
-
-  @override
-  String get requestDeclaredValueHelp =>
-      'What it would cost to replace. Used if something goes wrong.';
 
   @override
   String get requestPhotos => 'Photos';
@@ -1769,9 +1762,6 @@ class LEn extends L {
   String get ratingSubmit => 'Submit review';
 
   @override
-  String get ratingSubmitted => 'Thanks for the rating';
-
-  @override
   String get ratingWaitingForOther =>
       'Your rating is saved. You\'ll see theirs once they\'ve rated you too.';
 
@@ -2333,17 +2323,6 @@ class LEn extends L {
       'An offer is waiting for your answer';
 
   @override
-  String get deliveryCardSending => 'Sending';
-
-  @override
-  String get deliveryCardCarrying => 'Carrying';
-
-  @override
-  String deliveryCardWith(String name) {
-    return 'with $name';
-  }
-
-  @override
   String journeyLegCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2582,9 +2561,6 @@ class LEn extends L {
 
   @override
   String get requestDeadlineChoose => 'Pick a date';
-
-  @override
-  String get requestWeightHelp => 'Between 0.01 and 100 kg.';
 
   @override
   String get requestCategoryDocuments => 'Documents';
@@ -3982,9 +3958,6 @@ class LEn extends L {
 
   @override
   String get findTravelersTrustTitle => 'Checks Wassla has done';
-
-  @override
-  String get deliveriesOpenOffersSection => 'Open offers';
 
   @override
   String get journeyPostNew => 'Post a trip';
@@ -9518,4 +9491,13 @@ class LEn extends L {
 
   @override
   String get payoutMethodMore => 'Show account details';
+
+  @override
+  String collectPhotoFrom(String name) {
+    return '$name’s photo';
+  }
+
+  @override
+  String get collectPhotoProtects =>
+      'This photo protects you at customs and in a dispute.';
 }

@@ -772,7 +772,7 @@ class HintLine extends StatelessWidget {
 /// must persist — a stale-state explanation, a KYC prompt, a safety warning.
 class InfoNotice extends StatelessWidget {
   const InfoNotice({
-    required this.message,
+    this.message = '',
     this.tone = StatusTone.neutral,
     this.icon = Icons.info_outline_rounded,
     this.title,
@@ -781,6 +781,7 @@ class InfoNotice extends StatelessWidget {
     super.key,
   });
 
+  /// Empty when the bold [title] says it all.
   final String message;
   final String? title;
   final StatusTone tone;
@@ -822,12 +823,13 @@ class InfoNotice extends StatelessWidget {
                       style: text.titleSmall?.copyWith(color: c.textPrimary),
                     ),
                   ],
-                  Text(
-                    message,
-                    style: text.bodyMedium?.copyWith(
-                      color: title == null ? c.textPrimary : c.textSecondary,
+                  if (message.isNotEmpty)
+                    Text(
+                      message,
+                      style: text.bodyMedium?.copyWith(
+                        color: title == null ? c.textPrimary : c.textSecondary,
+                      ),
                     ),
-                  ),
                   if (actionLabel != null && onAction != null) ...[
                     const SizedBox(height: AppSpace.sm),
                     _NoticeAction(

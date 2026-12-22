@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/core/live/live_updates.dart';
 import 'package:shiptrip/design/components/codes.dart';
+import 'package:shiptrip/features/common/parcel_photo.dart';
 import 'package:shiptrip/features/deals/deal_screen.dart';
 import 'package:shiptrip/features/deals/delivery_screen.dart';
 import 'package:shiptrip/features/deals/pickup_screen.dart';
@@ -490,6 +491,61 @@ void main() {
       expect(find.text(l.recipientRequiredTravelerBody), findsNothing);
     },
   );
+
+  testWidgets('the traveler compares the parcel with the sender’s item photo '
+      'before the code', (tester) async {
+    final backend = FakeBackend()
+      ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+      ..on(
+        'GET',
+        '/api/deals/7',
+        FakeResponse(200, {
+          ..._pickupDeal(
+            viewerIsSender: false,
+            recipientRecorded: true,
+            status: 'pickup_ready',
+            canSubmitPickup: true,
+          ),
+          'delivery_request_id': 12,
+        }),
+      )
+      ..on(
+        'GET',
+        '/api/parcels/12',
+        FakeResponse(200, {
+          ...ownRequestFixture(12),
+          'item_photo_media_id': 501,
+          // A later attachment is never the picture to compare with.
+          'media': [
+            {'id': 501, 'content_type': 'image/jpeg', 'purpose': 'item_photo'},
+            {'id': 502, 'content_type': 'image/jpeg', 'purpose': 'attachment'},
+          ],
+        }),
+      )
+      ..on(
+        'GET',
+        '/api/parcels/12/media/501/url',
+        const FakeResponse(200, {'url': 'https://storage.invalid/item.jpg'}),
+      );
+    await pumpApp(
+      tester,
+      const PickupScreen(dealId: 7),
+      container: containerFor(backend),
+    );
+    await tester.pumpAndSettle();
+    final l = L.of(tester.element(find.byType(PickupScreen)));
+
+    expect(find.text(l.collectTitle), findsOneWidget);
+    expect(find.byType(ParcelPhotoHead), findsOneWidget);
+    expect(find.text(l.collectPhotoProtects), findsOneWidget);
+    expect(backend.to('GET', '/api/parcels/12/media/501/url'), hasLength(1));
+    expect(backend.to('GET', '/api/parcels/12/media/502/url'), isEmpty);
+    expect(find.byTooltip(l.dealHavingProblem), findsOneWidget);
+
+    await tester.tap(find.text(l.collectYes));
+    await tester.pumpAndSettle();
+    expect(find.byType(CodeEntryField), findsOneWidget);
+  });
 
   testWidgets(
     'sender reveal refused until the recipient exists uses the clear reason',
