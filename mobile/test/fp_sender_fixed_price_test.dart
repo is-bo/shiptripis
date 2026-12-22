@@ -262,6 +262,7 @@ void main() {
         final autoRefund = l.requestDeadlineAutoRefund(
           LocaleFormats.dayMonth(locale, autoRefundAt.toLocal()),
         );
+        await tester.scrollUntilVisible(find.text(autoRefund), 120);
         expect(find.text(autoRefund), findsOneWidget);
         expect(find.text(l.requestExtendDeadlineAction), findsOneWidget);
         expect(

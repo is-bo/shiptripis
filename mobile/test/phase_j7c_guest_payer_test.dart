@@ -25,6 +25,7 @@ import 'package:shiptrip/domain/payment.dart';
 import 'package:shiptrip/features/guest/guest_pay_screen.dart';
 import 'package:shiptrip/features/guest/guest_payment_sheet.dart';
 import 'package:shiptrip/features/requests/checkout_section.dart';
+import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
@@ -884,7 +885,7 @@ void main() {
 
       // Chargily is listed first and so selected, and takes no guest payment;
       // Stripe does, and that is what the guest will use.
-      final entry = find.widgetWithText(TextButton, l.guestPaymentTitle);
+      final entry = find.widgetWithText(AppRow, l.guestPaymentTitle);
       expect(entry, findsOneWidget);
       expect(
         find.widgetWithText(FilledButton, l.guestPaymentTitle),

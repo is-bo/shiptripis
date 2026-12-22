@@ -352,7 +352,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     final l = L.of(tester.element(find.byType(NegotiationScreen)));
-    expect(find.widgetWithText(AppButton, l.offerAccept), findsOneWidget);
+    expect(find.widgetWithText(AppButton, l.offerYes), findsOneWidget);
 
     accepted = true;
     await _emit(
@@ -363,8 +363,8 @@ void main() {
       data: {'match_id': 77, 'deal_id': 7},
     );
 
-    expect(find.text(l.offerStatusAccepted), findsWidgets);
-    expect(find.widgetWithText(AppButton, l.offerAccept), findsNothing);
+    expect(find.text(l.offerSaidYes('Karim')), findsOneWidget);
+    expect(find.widgetWithText(AppButton, l.offerYes), findsNothing);
     expect(
       backend.to('GET', '/api/matches/77').length,
       greaterThanOrEqualTo(2),

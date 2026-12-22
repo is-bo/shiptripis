@@ -1410,7 +1410,7 @@ void main() {
         expect(find.text(l.publishedTitle), findsOneWidget);
         expect(find.text(l.publishedBody), findsOneWidget);
         expect(
-          find.widgetWithText(AppButton, l.requestFindTravelers),
+          find.widgetWithText(AppButton, l.requestFindTraveler),
           findsOneWidget,
         );
         expect(
@@ -2653,7 +2653,6 @@ void main() {
       'the stop filter shows which parcels to collect and deliver at each '
       'stop',
       (tester) async {
-        final l = lookupL(_en);
         final journey = _journey(
           legs: [
             _leg(id: 1, position: 0, mode: 'DRIVE', from: 'Paris', to: 'Lyon'),

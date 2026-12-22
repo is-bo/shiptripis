@@ -1371,7 +1371,7 @@ void main() {
       expect(find.text('Your ticket will be checked again.'), findsOneWidget);
       // The parcel's arrival is read on its delivery city's clock: 17:00 UTC
       // is the next morning in Tokyo.
-      expect(find.text('Dec 3, 02:00'), findsOneWidget);
+      expect(find.textContaining('Dec 3, 02:00'), findsOneWidget);
       expect(backend.to('POST', '/api/journeys/9/schedule-changes'), isEmpty);
 
       await tester.enterText(
