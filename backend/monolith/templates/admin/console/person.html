@@ -35,9 +35,10 @@
         {% for item in header.verification %}<li><span class="st-chip st-{{ item.tone }}">{{ item.label }}</span></li>{% endfor %}
       </ul>
     </div>
-    {% if header.actions %}
+    {% if header.actions or support_url %}
     <div class="st-person-actions">
       {% for action in header.actions %}<a class="button{% if not action.primary %} st-button-quiet{% endif %}" href="{{ action.url }}">{{ action.label }}</a>{% endfor %}
+      {% if support_url %}<a class="button st-button-quiet" href="{{ support_url }}">Messages with Wassla Support</a>{% endif %}
     </div>
     {% endif %}
   </header>

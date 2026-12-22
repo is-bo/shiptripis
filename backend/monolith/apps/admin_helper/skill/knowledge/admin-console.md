@@ -18,9 +18,9 @@ Five roles: Super Admin, Ops, Support, Finance, Trust / Verification. (No others
 | Role | What it is for | Capabilities |
 |---|---|---|
 | Ops | Marketplace operations | view_dashboard, view_requests, manage_requests, view_journeys, manage_journeys, view_matches, manage_matches, view_deals, manage_deals, manage_lifecycle, view_operational_incidents, view_support_context, view_ratings, view_boosts, view_audit_log, record_no_show, view_disputes, manage_disputes, view_provider_health |
-| Support | Helping members | view_dashboard, view_users, view_requests, view_journeys, view_deals, view_support_context, manage_cancellations, view_ratings, view_audit_log, view_disputes |
+| Support | Helping members | view_dashboard, view_users, view_requests, view_journeys, view_deals, view_support_context, manage_cancellations, view_ratings, view_audit_log, view_disputes, answer_support |
 | Finance | Money | export_finance, view_finance_summary, view_payout_sensitive, view_payout_evidence, review_payout_profiles, manage_payout_holds, retry_payouts, view_dashboard, view_deals, view_payment_orders, view_payment_attempts, view_provider_events, issue_refunds, settle_manual_refunds, view_payouts, settle_payouts, cancel_manual_payouts, reconcile_finance, view_scheduled_jobs, view_provider_health, view_audit_log, view_disputes, resolve_disputes |
-| Trust / Verification | Identity, tickets, evidence, reviews | attest_payout_identity, manage_payout_holds, view_dashboard, view_users, view_user_sensitive, view_kyc, review_kyc, view_flight_proofs, review_flight_proofs, view_evidence, review_safety, record_no_show, view_deals, view_audit_log, view_disputes, manage_disputes, moderate_ratings, moderate_chat, moderate_profile_photos |
+| Trust / Verification | Identity, tickets, evidence, reviews | attest_payout_identity, manage_payout_holds, view_dashboard, view_users, view_user_sensitive, view_kyc, review_kyc, view_flight_proofs, review_flight_proofs, view_evidence, review_safety, record_no_show, view_deals, view_audit_log, view_disputes, manage_disputes, moderate_ratings, moderate_chat, moderate_profile_photos, answer_support |
 | Super Admin | Owner | Every capability, including the ones only Super Admin holds |
 
 Capabilities only Super Admin holds: manage_users (account ban, hide profile), view_settings, manage_settings (settings, sea crossings), manage_admins and manage_permissions (staff management), plus technical records.
@@ -50,6 +50,8 @@ Global search is read only and filters results by role. It returns up to ten mat
 | Trips | `marketplace/journeys/` | view_journeys | Ops, Support, Super | Read; pause/resume needs manage_journeys (Ops, Super) |
 | Deliveries | `marketplace/deals/` | view_deals | Ops, Support, Finance, Trust, Super | Read; record no-show (Ops, Trust, Super); notes |
 | Disputes | `disputes/` | view_disputes | Ops, Support, Finance, Trust, Super | Read; change state; resolve |
+| Dispute chat | `disputes/<id>/chat/` | view_disputes and view_evidence | Trust, Super | Read the sender and traveler's chat while the dispute is active (read-only, audited, never own case) |
+| Messages (Wassla Support) | `support/` | answer_support | Support, Trust, Super | Answer member support conversations, take over, send buttons, mark as solved (never own chat) |
 | Problems | `disputes/problems/` | view_disputes | same | Acknowledge or close reports (manage_disputes) |
 | Finance Overview, Payouts, Manual DZD payouts, Refund exceptions, Reconciliation | `finance/dashboard/`, `finance/payouts-hub/`, `finance/manual-dzd/`, `finance/exceptions/`, `finance/reconciliation/` | view_finance_summary AND the server flag FINANCE_DASHBOARD_ENABLED | Finance, Super | Read-only workspace; the flag defaults to off (page then answers 404 and is hidden from the menu) |
 | Payout methods | `finance/payout-reviews/` | review_payout_profiles; always in the menu, but works only when the server flag PAYOUT_PROFILES_ENABLED is on (default off; the page then says "Payout method reviews are not enabled") | Finance, Super | Approve, reject, ask correction |
@@ -209,8 +211,18 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 - Change state (Open, Awaiting evidence, Under review): manage_disputes (Ops, Trust, Super), optional note.
 - Resolve: resolve_disputes (Finance, Super). Resolutions: Full sender refund, Full traveler payout, Partial split (sender refund amount required; traveler payout optional). The page first shows a preview of the money, then needs an explicit confirm ("Confirm the financial consequence before resolving."). Audited as `dispute.resolved`.
 - Open an evidence file: view_evidence (Trust, Super); each open is audited (`dispute.evidence_viewed`).
+- Read the sender and traveler's chat: `disputes/<id>/chat/`, only while the dispute is active (`open`, `awaiting_evidence`, `under_review`). Requires both `view_disputes` and `view_evidence` (Trust, Super), never on the staff member's own case. Read-only, newest 100 messages with `?before=<id>` paging. Every page load and photo opening is audited (`dispute.chat_viewed`) without message text, and both members are told in the app. Closed disputes answer 404.
 - Problems lists delivery reports with their incident stage. Pickup refusals, parcel incidents, mismatches, damage and no-shows go to staff immediately. Managers may acknowledge or close with an internal reason. A claim requires a separate recorded or declined outcome at closure. A private photo requires both `manage_disputes` and `view_evidence`. Neither reporting nor closing changes money. The no-show decision is separate.
 <!-- src: backend/monolith/apps/admin_panel/console_views.py, console_forms.py, console_problems.py, apps/problems/models.py -->
+
+## How does Wassla Support work in the console?
+- Capability `answer_support` (Support, Trust / Verification, Super Admin). Nobody can open or answer their own support chat.
+- One conversation per member (`support/<person id>/`), with states `waiting_us`, `waiting_member` and `solved`. Staff reply (text, photo or delivery button), take over a colleague's conversation, or mark it as solved. Every action is locked and audited without message text.
+- If a member writes while staff are typing, the reply is refused (`support_newer_message`) so the new message is seen first, and the typed text stays in the form.
+- Reply promise: the same day, 9:00 to 22:00 every day (Algeria time; messages after 20:00 are promised for the next day). Staff get an instant email with no name or message text when a chat starts waiting (or only the assignee once taken), and one reminder after 20 minutes (waiting for 9:00 overnight).
+- Writing to support never pauses money. A member waiting 7 days after a staff answer is solved automatically.
+- The AI helper never receives chat or support message content; it knows only the queue's waiting count.
+<!-- src: docs/SUPPORT_CHAT_PLAN.md, backend/monolith/apps/support/ -->
 
 ## How do reported reviews work?
 - Reported reviews page (moderate_ratings: Trust, Super): reviews with reports, open ones first. Report reasons: Offensive, Contains personal information, Not about this delivery, Untrue, Other.

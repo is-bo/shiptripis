@@ -56,6 +56,8 @@
           {% if may_link_deal %}<a class="button st-button-quiet" href="{% url 'admin_console:deal-detail' dispute.deal_id %}">Open delivery</a>{% endif %}
           {% if may_link_trip %}<a class="button st-button-quiet" href="{% url 'admin_console:journey-detail' dispute.deal.journey_id %}">Open trip</a>{% endif %}
           {% if may_link_parcel %}<a class="button st-button-quiet" href="{% url 'admin_console:request-detail' dispute.deal.delivery_request_id %}">Open parcel</a>{% endif %}
+          {% if dispute_chat_url %}<a class="button st-button-quiet" href="{{ dispute_chat_url }}">Read their chat</a>{% endif %}
+          {% for link in support_links %}<a class="button st-button-quiet" href="{{ link.url }}">Write to {{ link.name }}</a>{% endfor %}
         </div>
       </section>
 

@@ -52,6 +52,7 @@ Staff cannot unlock chat for an unfunded deal from the chat itself; the rule fol
 - Staff read chat only through reports: console page "Reported chat messages" (Trust menu, `trust/chat-reports/`, capability `moderate_chat`: Trust and Super Admin). Only reported messages are shown, each with the 5 messages before and after it, every report with its reporter, reason and note. Decisions, each with a required internal reason (audited): Dismiss the reports (message unchanged), Remove the message (both members see "Removed by Wassla" instead, and the text also leaves the recipient's notifications; the text stays for staff), Restore the message. Every decision closes the message's open reports. A member who keeps sending abuse is banned from their person page (Super Admin).
 - The work list shows open chat reports ("Reported chat messages"), urgent after 24 hours. The AI helper sees only that count; chat contents never reach the helper, and it cannot decide a report.
 - Dispute evidence bundles only record that a conversation existed (message count, first and last message time), not the text.
+- While a dispute is active (`open`, `awaiting_evidence` or `under_review`), staff with both `view_disputes` and `view_evidence` (Trust / Verification and Super Admin, never on their own case) can read that delivery's chat read-only (`disputes/<id>/chat/`). Every page load and photo opening is audited (`dispute.chat_viewed`) without message text, and the app tells both parties (`staff_can_read` on chat eligibility). Once the dispute is closed or resolved, the page answers 404.
 <!-- src: backend/monolith/apps/chat/moderation.py, apps/accounts/blocks.py, apps/chat/views.py, apps/matching/v1_services.py (PartiesBlocked), apps/discovery/interest.py, apps/admin_panel/console_chat_reports.py, worklist.py -->
 
 ## How does the notification bell work?
@@ -148,13 +149,14 @@ Every email is tied to a durable record (visible in Django admin "Outbound messa
 | Payment protection ends soon | sender and traveler | 24 h before protection ends |
 | Payment protection has ended | sender and traveler | protection closed with no dispute |
 | A dispute has been opened | sender and traveler | dispute opened |
+| More information is needed for your Wassla case | sender and traveler | staff move a dispute to awaiting evidence (once per transition; skips deleted or emailless accounts) |
 | Your dispute has been resolved | sender and traveler | resolution recorded (full sender refund, full traveler payout, partial split) |
 | Payout update | traveler | payout becomes eligible, needs payout setup, is processing, sent, paid, needs attention, or the bank returned it |
 | Delivery cancelled | sender and traveler | deal cancelled (reason: by sender, traveler, admin, or declined new times) |
 | Leave a review | sender and traveler | at delivery confirmation (review window opens) |
 | Wassla: work needs you now / Wassla: your daily work summary | staff who can open the console | New work, urgent work or the 09:00 Algeria time summary, depending on their choice. Emails show queue names, counts and waiting times with a private `/admin/` link. |
 
-- Not used by any code path today (templates exist but nothing arms them): "Payment needed for your Wassla delivery", "Your Wassla payment is processing", "Wassla payment confirmed" for account owners, and "More information is needed for your Wassla case" (evidence request). Do not promise these emails.
+- Not used by any code path today (templates exist but nothing arms them): "Payment needed for your Wassla delivery", "Your Wassla payment is processing", and "Wassla payment confirmed" for account owners. Do not promise these emails.
 - Offers, chat, route alerts and similar marketplace events are NOT emailed; they are bell/push only.
 - Staff choose Off, Urgent only, Urgent and a daily summary, or New work immediately and a daily summary on the console overview. Super Admins start with immediate emails and a daily summary. Other staff start with urgent emails and a daily summary. Each immediate email groups cases new since the previous worker check. Staff work emails exclude the operator's own cases, failed staff alerts and the jobs that send those alerts. The sender checks the recipient's permissions again before delivery.
 - Emails are plain, branded layout with code box, fact rows (tracking number, payment reference, amount in EUR, dispute reference).
@@ -225,6 +227,19 @@ Static site in `web/` (no build step). Routes: `/en/`, `/fr/`, `/ar/` (Arabic is
 - Emails: all mail comes from "Wassla <contact@wassla.eu>", which is also the reply-to and the support address. These are deployment settings (`EMAIL_FROM_ADDR`, `EMAIL_SUPPORT_ADDR`, `EMAIL_REPLY_TO`, sender name default "Wassla"), and contact@wassla.eu is the default for each; the admin invitation email tells recipients to "contact Wassla support" if unexpected.
 - The server tells the app the same address: `GET /api/support` (no sign-in, limit 30 a minute) answers `{"email": <EMAIL_SUPPORT_ADDR>}`, which is contact@wassla.eu unless the deployment names another (a blank setting also means contact@wassla.eu), so it is never null. The app's "Contact support" action opens an email to it (the delivery's tracking number goes in the subject when asked from a delivery). It appears in Profile, on the dispute screen, with the problem list on a delivery, and on a journey paused by staff, and is absent everywhere until the address has loaded (or when the server cannot be reached).
 <!-- src: web/support.html, mobile/lib/l10n/app_en.arb, mobile/lib/features/profile/profile_screen.dart, mobile/lib/features/disputes/dispute_open_screen.dart, config/settings/base.py, notifications/outbox.py, notifications/views.py (SupportContactView) -->
+
+## How does Wassla Support work?
+- Each member has one Wassla Support conversation in Messages. Staff answer only from the console, never from the app.
+- Reply promise: the same day, 9:00 to 22:00 every day (Algeria time). Messages received after 20:00 are promised for the next day.
+- Switch: `support_chat_enabled` in marketplace settings (on by default). When switched off, members are directed to email instead.
+- Writing to support never pauses money. For a delivered parcel within its 48-hour protection window, the app shows the dispute card.
+- A member can choose once to attach their own support photo as evidence to an open dispute (through the dispute service's own rules and limits).
+- Staff (`answer_support`: Support, Trust / Verification, Super Admin; never on their own chat) manage threads in three states: `waiting_us`, `waiting_member`, `solved`. Actions: reply (text, photo or button), take over, mark as solved. Every action is audited without message text. If the member writes while staff are typing, the reply is stopped (`support_newer_message`) and the text is kept.
+- Staff emails: every person who may answer (unless their staff emails are off) gets an instant email when a chat starts waiting, with no name or message text. Once a colleague takes a chat, only that colleague is told about new messages. If nobody answers after 20 minutes, everyone is reminded once (between 22:00 and 9:00 the reminder waits for 9:00).
+- Member notices: live channel `support.message.new` (ids only), push "Wassla Support answered you" (no content), and one email if unread for 30 minutes (no content). A chat waiting for the member for 7 days is solved automatically.
+- Retention: support messages about a delivery follow that delivery's retention date and holds. Others are cleared 90 days after the last message of a solved chat.
+- The AI helper never receives support or chat message content; it sees the waiting queue's count only.
+<!-- src: docs/SUPPORT_CHAT_PLAN.md, backend/monolith/apps/support/ -->
 
 ## Worked examples
 - Sender pays at 10:00 and the traveler confirms pickup at 14:00: pickup email to the sender at 14:00 saying the code appears in 30 minutes; at 14:30 the recipient gets "Your Wassla delivery code" by email and the sender gets "Your delivery code is now available" (no code inside). The traveler sees nothing with the code.
