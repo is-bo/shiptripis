@@ -231,3 +231,45 @@ class PublicPayloadPrivacyTests(DiscoveryWorld, TestCase):
         for user, name in ((self.traveler, "Yacine"), (self.sender, "Samira")):
             with self.subTest(name):
                 self.assertPublic(self._get(user, "discovery-profile-me"), expect=name)
+
+    def test_request_item_photo_id_is_for_signed_in_members_only(self):
+        from unittest.mock import patch
+
+        from apps.discovery.listings import request_card
+        from apps.parcels.models import ParcelMedia
+
+        media = ParcelMedia.objects.create(
+            parcel=self.open_request,
+            uploaded_by=self.sender,
+            purpose=ParcelMedia.Purpose.ITEM_PHOTO,
+            bucket="b",
+            object_key=f"parcels/{self.open_request.pk}/item.jpg",
+            content_type="image/jpeg",
+            bytes=10,
+        )
+        person_id = self.sender.public_profile.public_id
+
+        guest_list = self._get(None, "discovery-requests")["results"][0]
+        guest_person = self._get(None, "discovery-person", person_id)["requests"][0]
+        self.assertNotIn("item_photo_media_id", guest_list)
+        self.assertNotIn("item_photo_media_id", guest_person)
+
+        member_list = self._get(self.other, "discovery-requests")["results"][0]
+        member_person = self._get(self.other, "discovery-person", person_id)["requests"][0]
+        self.assertEqual(member_list["item_photo_media_id"], media.pk)
+        self.assertEqual(member_person["item_photo_media_id"], media.pk)
+
+        media_url = reverse("parcels-media-url", args=(self.open_request.pk, media.pk))
+        self.assertEqual(APIClient().get(media_url).status_code, 401)
+        with patch("apps.parcels.views.s3_client") as s3:
+            s3.return_value.generate_presigned_url.return_value = "https://x/y"
+            self.assertEqual(client_for(self.other).get(media_url).status_code, 200)
+
+        self.open_request.hidden_at = self.now
+        self.open_request.save(update_fields=["hidden_at"])
+        self.assertEqual(self._get(self.other, "discovery-requests")["results"], [])
+        self.assertIsNone(
+            request_card(self.open_request, include_photo_id=True)[
+                "item_photo_media_id"
+            ]
+        )

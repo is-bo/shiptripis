@@ -168,3 +168,30 @@ class MatchListProjectionTests(TestCase):
         assert client_for(self.scenario.sender).get(
             reverse("matches-list") + "?role=traveler"
         ).data == []
+
+    def test_parcel_mini_carries_window_deadline_and_item_photo_id(self):
+        from django.utils import timezone
+
+        from apps.parcels.models import ParcelMedia
+
+        req = self.scenario.delivery_request
+        media = ParcelMedia.objects.create(
+            parcel=req,
+            uploaded_by=self.scenario.sender,
+            purpose=ParcelMedia.Purpose.ITEM_PHOTO,
+            bucket="b",
+            object_key=f"parcels/{req.pk}/item.jpg",
+            content_type="image/jpeg",
+            bytes=10,
+        )
+        row, detail = self._pair(self.scenario.traveler)
+        for payload in (row["parcel"], detail["parcel"]):
+            assert payload["ready_window_start"] == req.ready_window_start.isoformat()
+            assert payload["ready_window_end"] == req.ready_window_end.isoformat()
+            assert payload["deadline_at"] == req.deadline_at.isoformat()
+            assert payload["item_photo_media_id"] == media.pk
+
+        req.hidden_at = timezone.now()
+        req.save(update_fields=["hidden_at"])
+        hidden_row, _ = self._pair(self.scenario.traveler)
+        assert hidden_row["parcel"]["item_photo_media_id"] is None

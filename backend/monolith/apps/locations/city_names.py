@@ -115,6 +115,20 @@ def request_city(delivery_request, place_field: str, location_field: str) -> str
     return ""
 
 
+def request_country_code(delivery_request, place_field: str, location_field: str) -> str:
+    """The ISO country code for one end of a parcel's route."""
+
+    if delivery_request is None:
+        return ""
+    place = getattr(delivery_request, place_field)
+    if place is not None:
+        return place.country_id or ""
+    location = getattr(delivery_request, location_field)
+    if location is not None:
+        return location.country_code or ""
+    return ""
+
+
 def card_place(place: Place | None) -> dict | None:
     """A catalogue place as a list card or list row carries it.
 

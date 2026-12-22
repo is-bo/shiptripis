@@ -108,6 +108,7 @@ def _match_read_queryset():
         "traveler__profile_photo",
         "deal",
     ).prefetch_related(
+        "parcel__deliveryrequest__media",
         Prefetch(
             "offers",
             # An accepted offer's Boost economics are read from its Deal's

@@ -201,7 +201,8 @@ class DealListView(generics.ListAPIView):
     def get_queryset(self):
         queryset = with_viewer_rated_flags(
             _party_deals(self.request.user.id).prefetch_related(
-                live_handover_codes_prefetch()
+                live_handover_codes_prefetch(),
+                "delivery_request__media",
             )
         )
         scope = self.request.query_params.get("scope")

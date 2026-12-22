@@ -1092,6 +1092,27 @@ class JourneyListSerializer(JourneySerializer):
     """Collection projection sharing Journey's authoritative field helpers."""
 
     legs = JourneyLegListSerializer(many=True, read_only=True)
+    last_progress = serializers.SerializerMethodField()
+
+    class Meta(JourneySerializer.Meta):
+        fields = (*JourneySerializer.Meta.fields, "last_progress")
+        read_only_fields = fields
+
+    def get_last_progress(self, obj: Journey) -> dict | None:
+        from .progress import last_confirmed_progress
+
+        if getattr(obj, "lifecycle_status", obj.status) == Journey.Status.CANCELLED:
+            return None
+        legs = list(obj.legs.all())
+        if not legs:
+            return None
+        live = {
+            (row.leg_id, row.kind): row
+            for leg in legs
+            for row in leg.progress_reports.all()
+            if row.retracted_at is None
+        }
+        return last_confirmed_progress(legs, live)
 
 
 class JourneyProgressReportSerializer(serializers.Serializer):

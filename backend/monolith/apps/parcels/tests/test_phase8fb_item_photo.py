@@ -733,6 +733,49 @@ class ItemPhotoAccessTests(_PhotoTestBase):
         assert response.data["code"] == "parcel_photo_storage_unavailable"
         assert "AccessDenied" not in str(response.data)
 
+    def test_photo_reads_use_media_read_throttle_and_do_not_block_uploads(
+        self, _publish
+    ):
+        from django.core.cache import cache
+        from rest_framework.throttling import ScopedRateThrottle
+
+        cache.clear()
+        parcel, media = self._created()
+        read_url = self._url(parcel, media)
+        rates = {
+            **ScopedRateThrottle.THROTTLE_RATES,
+            "media_upload": "20/hour",
+            "media_read": "120/min",
+        }
+        with (
+            patch("apps.parcels.views.s3_client") as client,
+            patch.dict(ScopedRateThrottle.THROTTLE_RATES, rates),
+        ):
+            client.return_value.generate_presigned_url.return_value = "https://x/y"
+            codes = [self.client.get(read_url).status_code for _ in range(21)]
+            upload = self.client.post(
+                reverse("parcels-media-upload", args=[parcel.pk]), {}, format="multipart"
+            )
+        assert codes == [200] * 21
+        assert upload.status_code != 429
+
+        cache.clear()
+        tight = {**rates, "media_read": "2/min"}
+        with (
+            patch("apps.parcels.views.s3_client") as client,
+            patch.dict(ScopedRateThrottle.THROTTLE_RATES, tight),
+        ):
+            client.return_value.generate_presigned_url.return_value = "https://x/y"
+            assert [self.client.get(read_url).status_code for _ in range(3)] == [
+                200,
+                200,
+                429,
+            ]
+            upload = self.client.post(
+                reverse("parcels-media-upload", args=[parcel.pk]), {}, format="multipart"
+            )
+        assert upload.status_code != 429
+
 
 # ---------------------------------------------------------------------------
 # Reclaiming what was never posted
