@@ -161,8 +161,8 @@ class _MyTripsScreenState extends ConsumerState<MyTripsScreen> {
                   selected: _tab,
                   onSelect: (value) => setState(() => _tab = value),
                   options: [
-                    AppChoice(value: _Tab.active, label: l.tripsNow),
-                    AppChoice(value: _Tab.history, label: l.tripsFinished),
+                    AppChoice(value: _Tab.active, label: l.parcelsNow),
+                    AppChoice(value: _Tab.history, label: l.parcelsFinished),
                   ],
                 ),
               ),

@@ -140,7 +140,6 @@
   "deliveriesTitle": "Deliveries",
   "dealUnavailableTitle": "Delivery unavailable",
   "dealUnavailableBody": "This delivery is not available for this account. It may have changed, or the link may be out of date.",
-  "deliveriesFilterActive": "Active",
   "deliveriesFilterHistory": "History",
   "deliveriesSenderSection": "Sending",
   "deliveriesJourneysSection": "My journeys",
@@ -405,7 +404,6 @@
   "kycRejectedBody": "We couldn't verify your documents. You can submit again.",
   "kycRequiredForJourney": "You need to be verified before you can publish a journey.",
   "discoveryTravelersTitle": "Travelers for this parcel",
-  "discoveryEmptyTravelersBody": "Nobody is going your way right now. We'll notify you when someone is.",
   "discoveryEmptyRequestsTitle": "No parcels yet",
   "discoveryEmptyRequestsBody": "Nothing matches your journey right now. We'll notify you when something does.",
   "findTravelersRouteFitExcellent": "Excellent route match",
@@ -5462,8 +5460,6 @@
     }
   },
   "tripPublishTicket": "Your ticket",
-  "tripsNow": "Now",
-  "tripsFinished": "Finished",
   "tripsSeeAllParcels": "See all parcels",
   "tripHours": "{from} to {to}",
   "@tripHours": {
@@ -5697,6 +5693,5 @@
   },
   "payoutMoneyWaitingCcp": "Add your CCP account to get it.",
   "payoutMoneyWaitingEur": "Set up your account to get it.",
-  "payoutMethodMore": "Show account details",
-  "earningsTotals": "All together"
+  "payoutMethodMore": "Show account details"
 }

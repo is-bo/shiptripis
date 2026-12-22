@@ -402,9 +402,6 @@ class LFr extends L {
       'Cette livraison n’est pas disponible pour ce compte. Elle a peut-être changé ou le lien n’est plus à jour.';
 
   @override
-  String get deliveriesFilterActive => 'Actives';
-
-  @override
   String get deliveriesFilterHistory => 'Historique';
 
   @override
@@ -1078,10 +1075,6 @@ class LFr extends L {
 
   @override
   String get discoveryTravelersTitle => 'Voyageurs pour ce colis';
-
-  @override
-  String get discoveryEmptyTravelersBody =>
-      'Personne ne va dans votre direction pour le moment. Nous vous préviendrons dès que ce sera le cas.';
 
   @override
   String get discoveryEmptyRequestsTitle => 'Aucun colis pour le moment';
@@ -9332,12 +9325,6 @@ class LFr extends L {
   String get tripPublishTicket => 'Votre billet';
 
   @override
-  String get tripsNow => 'En cours';
-
-  @override
-  String get tripsFinished => 'Terminés';
-
-  @override
   String get tripsSeeAllParcels => 'Voir tous les colis';
 
   @override
@@ -9647,7 +9634,4 @@ class LFr extends L {
 
   @override
   String get payoutMethodMore => 'Afficher les détails du compte';
-
-  @override
-  String get earningsTotals => 'Au total';
 }

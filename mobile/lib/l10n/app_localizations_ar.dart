@@ -393,9 +393,6 @@ class LAr extends L {
       'هذه الصفقة غير متاحة لهذا الحساب. ربما تغيّرت أو انتهت صلاحية الرابط.';
 
   @override
-  String get deliveriesFilterActive => 'نشطة';
-
-  @override
   String get deliveriesFilterHistory => 'السجل';
 
   @override
@@ -1063,10 +1060,6 @@ class LAr extends L {
 
   @override
   String get discoveryTravelersTitle => 'المسافرون المناسبون لهذا الطرد';
-
-  @override
-  String get discoveryEmptyTravelersBody =>
-      'لا أحد متجه إلى وجهتك الآن. سنُعلمك عندما يتوفر أحد.';
 
   @override
   String get discoveryEmptyRequestsTitle => 'لا توجد طرود بعد';
@@ -9244,12 +9237,6 @@ class LAr extends L {
   String get tripPublishTicket => 'تذكرتك';
 
   @override
-  String get tripsNow => 'الآن';
-
-  @override
-  String get tripsFinished => 'المنتهية';
-
-  @override
   String get tripsSeeAllParcels => 'عرض كل الطرود';
 
   @override
@@ -9559,7 +9546,4 @@ class LAr extends L {
 
   @override
   String get payoutMethodMore => 'عرض تفاصيل الحساب';
-
-  @override
-  String get earningsTotals => 'الإجمالي';
 }

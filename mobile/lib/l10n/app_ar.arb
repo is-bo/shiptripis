@@ -118,7 +118,6 @@
   "deliveriesTitle": "التوصيلات",
   "dealUnavailableTitle": "الصفقة غير متاحة",
   "dealUnavailableBody": "هذه الصفقة غير متاحة لهذا الحساب. ربما تغيّرت أو انتهت صلاحية الرابط.",
-  "deliveriesFilterActive": "نشطة",
   "deliveriesFilterHistory": "السجل",
   "deliveriesSenderSection": "الإرسال",
   "deliveriesJourneysSection": "رحلاتي",
@@ -316,7 +315,6 @@
   "kycRejectedBody": "تعذّر علينا التحقق من مستنداتك. يمكنك إعادة الإرسال.",
   "kycRequiredForJourney": "يجب أن يتم التحقق من هويتك قبل أن تتمكن من نشر رحلة.",
   "discoveryTravelersTitle": "المسافرون المناسبون لهذا الطرد",
-  "discoveryEmptyTravelersBody": "لا أحد متجه إلى وجهتك الآن. سنُعلمك عندما يتوفر أحد.",
   "discoveryEmptyRequestsTitle": "لا توجد طرود بعد",
   "discoveryEmptyRequestsBody": "لا شيء يطابق رحلتك الآن. سنُعلمك عندما يتوفر شيء.",
   "findTravelersRouteFitExcellent": "مسار مطابق ممتاز",
@@ -2560,8 +2558,6 @@
   "tripYouHaveIt": "بحوزتك",
   "tripTimeAndPlace": "{time}، {place}",
   "tripPublishTicket": "تذكرتك",
-  "tripsNow": "الآن",
-  "tripsFinished": "المنتهية",
   "tripsSeeAllParcels": "عرض كل الطرود",
   "tripHours": "من {from} إلى {to}",
   "tripCardEmpty": "لا طرود بعد",
@@ -2646,6 +2642,5 @@
   "payoutMoneyWaiting": "{amount} في انتظارك",
   "payoutMoneyWaitingCcp": "أضف حساب CCP لاستلامها.",
   "payoutMoneyWaitingEur": "هيّئ حسابك لاستلامها.",
-  "payoutMethodMore": "عرض تفاصيل الحساب",
-  "earningsTotals": "الإجمالي"
+  "payoutMethodMore": "عرض تفاصيل الحساب"
 }

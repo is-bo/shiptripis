@@ -398,9 +398,6 @@ class LEn extends L {
       'This delivery is not available for this account. It may have changed, or the link may be out of date.';
 
   @override
-  String get deliveriesFilterActive => 'Active';
-
-  @override
   String get deliveriesFilterHistory => 'History';
 
   @override
@@ -1066,10 +1063,6 @@ class LEn extends L {
 
   @override
   String get discoveryTravelersTitle => 'Travelers for this parcel';
-
-  @override
-  String get discoveryEmptyTravelersBody =>
-      'Nobody is going your way right now. We\'ll notify you when someone is.';
 
   @override
   String get discoveryEmptyRequestsTitle => 'No parcels yet';
@@ -9217,12 +9210,6 @@ class LEn extends L {
   String get tripPublishTicket => 'Your ticket';
 
   @override
-  String get tripsNow => 'Now';
-
-  @override
-  String get tripsFinished => 'Finished';
-
-  @override
   String get tripsSeeAllParcels => 'See all parcels';
 
   @override
@@ -9531,7 +9518,4 @@ class LEn extends L {
 
   @override
   String get payoutMethodMore => 'Show account details';
-
-  @override
-  String get earningsTotals => 'All together';
 }

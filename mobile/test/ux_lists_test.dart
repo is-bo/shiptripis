@@ -574,7 +574,7 @@ void main() {
         historyDeals: const [],
         matches: const [],
       );
-      final l = await _pumpScreen(
+      await _pumpScreen(
         tester,
         const MyParcelsScreen(),
         backend,
@@ -780,7 +780,7 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.drag(_verticalScroll.first, const Offset(0, 1600));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(l.deliveriesFilterHistory));
+      await tester.tap(find.text(l.parcelsFinished));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await tester.drag(_verticalScroll.first, const Offset(0, -900));

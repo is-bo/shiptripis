@@ -807,12 +807,6 @@ abstract class L {
   /// **'This delivery is not available for this account. It may have changed, or the link may be out of date.'**
   String get dealUnavailableBody;
 
-  /// No description provided for @deliveriesFilterActive.
-  ///
-  /// In en, this message translates to:
-  /// **'Active'**
-  String get deliveriesFilterActive;
-
   /// No description provided for @deliveriesFilterHistory.
   ///
   /// In en, this message translates to:
@@ -1994,12 +1988,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Travelers for this parcel'**
   String get discoveryTravelersTitle;
-
-  /// No description provided for @discoveryEmptyTravelersBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Nobody is going your way right now. We\'ll notify you when someone is.'**
-  String get discoveryEmptyTravelersBody;
 
   /// No description provided for @discoveryEmptyRequestsTitle.
   ///
@@ -15338,18 +15326,6 @@ abstract class L {
   /// **'Your ticket'**
   String get tripPublishTicket;
 
-  /// No description provided for @tripsNow.
-  ///
-  /// In en, this message translates to:
-  /// **'Now'**
-  String get tripsNow;
-
-  /// No description provided for @tripsFinished.
-  ///
-  /// In en, this message translates to:
-  /// **'Finished'**
-  String get tripsFinished;
-
   /// No description provided for @tripsSeeAllParcels.
   ///
   /// In en, this message translates to:
@@ -15859,12 +15835,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Show account details'**
   String get payoutMethodMore;
-
-  /// No description provided for @earningsTotals.
-  ///
-  /// In en, this message translates to:
-  /// **'All together'**
-  String get earningsTotals;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

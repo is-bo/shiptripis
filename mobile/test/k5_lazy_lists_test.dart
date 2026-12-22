@@ -169,7 +169,7 @@ void main() {
       final container = await _signedIn(tester, backend);
       final l = await _pumpParcels(tester, container);
 
-      expect(find.text(l.deliveriesFilterActive), findsOneWidget);
+      expect(find.text(l.parcelsNow), findsOneWidget);
       expect(_built('Parcel'), inInclusiveRange(1, 20));
 
       await tester.scrollUntilVisible(
@@ -214,7 +214,7 @@ void main() {
       final container = await _signedIn(tester, backend, role: 'traveler');
       final l = await _pumpTrips(tester, container);
 
-      await tester.tap(find.text(l.deliveriesFilterHistory));
+      await tester.tap(find.text(l.parcelsFinished));
       await tester.pumpAndSettle();
 
       expect(_built('Origin'), inInclusiveRange(1, 12));

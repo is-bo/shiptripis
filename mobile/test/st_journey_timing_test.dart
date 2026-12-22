@@ -19,7 +19,6 @@ import 'package:shiptrip/design/components/forms.dart';
 import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/design/tokens.dart';
 import 'package:shiptrip/domain/canonical_place.dart';
-import 'package:shiptrip/features/common/formatters.dart' show formatDuration;
 import 'package:shiptrip/features/journeys/journey_form.dart';
 import 'package:shiptrip/features/journeys/journey_route_draft.dart';
 import 'package:shiptrip/features/journeys/journey_route_steps.dart';

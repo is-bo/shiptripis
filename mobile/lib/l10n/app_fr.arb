@@ -118,7 +118,6 @@
   "deliveriesTitle": "Livraisons",
   "dealUnavailableTitle": "Livraison indisponible",
   "dealUnavailableBody": "Cette livraison n’est pas disponible pour ce compte. Elle a peut-être changé ou le lien n’est plus à jour.",
-  "deliveriesFilterActive": "Actives",
   "deliveriesFilterHistory": "Historique",
   "deliveriesSenderSection": "Envois",
   "deliveriesJourneysSection": "Mes trajets",
@@ -316,7 +315,6 @@
   "kycRejectedBody": "Nous n’avons pas pu vérifier vos documents. Vous pouvez les soumettre à nouveau.",
   "kycRequiredForJourney": "Vous devez être vérifié avant de pouvoir publier un trajet.",
   "discoveryTravelersTitle": "Voyageurs pour ce colis",
-  "discoveryEmptyTravelersBody": "Personne ne va dans votre direction pour le moment. Nous vous préviendrons dès que ce sera le cas.",
   "discoveryEmptyRequestsTitle": "Aucun colis pour le moment",
   "discoveryEmptyRequestsBody": "Rien ne correspond à votre trajet pour le moment. Nous vous préviendrons dès que ce sera le cas.",
   "findTravelersRouteFitExcellent": "Itinéraire idéal",
@@ -2560,8 +2558,6 @@
   "tripYouHaveIt": "Vous l’avez",
   "tripTimeAndPlace": "{time}, {place}",
   "tripPublishTicket": "Votre billet",
-  "tripsNow": "En cours",
-  "tripsFinished": "Terminés",
   "tripsSeeAllParcels": "Voir tous les colis",
   "tripHours": "{from} à {to}",
   "tripCardEmpty": "Aucun colis",
@@ -2646,6 +2642,5 @@
   "payoutMoneyWaiting": "{amount} vous attendent",
   "payoutMoneyWaitingCcp": "Ajoutez votre CCP pour les recevoir.",
   "payoutMoneyWaitingEur": "Configurez votre compte pour les recevoir.",
-  "payoutMethodMore": "Afficher les détails du compte",
-  "earningsTotals": "Au total"
+  "payoutMethodMore": "Afficher les détails du compte"
 }
