@@ -1061,7 +1061,7 @@ def manual_view(payout, *, user, revealed=None) -> dict:
             and destination["present"]
             and not destination["review"]["approved"]
             and not destination["replaced"]
-            and user.pk not in (payout.traveler_id, payout.deal.sender_id),
+            and not own_case,
             "prepare": may_execute
             and not own_case
             and unblocked
