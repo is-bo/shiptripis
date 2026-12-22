@@ -530,18 +530,16 @@ void main() {
       tester,
     ) async {
       final negotiation = _Negotiation();
+      final match = _match(negotiation.offer());
+      match['parcel'] = {
+        ...(match['parcel'] as Map<String, Object>),
+        'ready_window_start': '2026-12-21T07:00:00Z',
+        'ready_window_end': '2026-12-21T19:00:00Z',
+        'deadline_at': '2026-12-24T17:00:00Z',
+        'item_photo_media_id': 5,
+      };
       final backend = negotiation.backend()
-        ..on(
-          'GET',
-          '/api/parcels/12',
-          const FakeResponse(200, {
-            'id': 12,
-            'ready_window_start': '2026-12-21T07:00:00Z',
-            'ready_window_end': '2026-12-21T19:00:00Z',
-            'deadline_at': '2026-12-24T17:00:00Z',
-            'item_photo_media_id': 5,
-          }),
-        );
+        ..on('GET', '/api/matches/$_matchId', FakeResponse(200, match));
       await pumpApp(
         tester,
         const NegotiationScreen(matchId: _matchId),
@@ -553,6 +551,7 @@ void main() {
       expect(find.textContaining('Deliver by Dec 24'), findsOneWidget);
       expect(find.byType(ParcelPhotoHead), findsOneWidget);
       expect(find.byType(OfferDeadline), findsOneWidget);
+      expect(backend.to('GET', '/api/parcels/12'), isEmpty);
     });
 
     for (final (locale, fee) in [

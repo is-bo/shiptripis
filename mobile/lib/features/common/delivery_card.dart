@@ -21,6 +21,7 @@ import '../../design/icons.dart';
 import '../../design/identity.dart';
 import '../../design/tokens.dart';
 import '../../domain/delivery_request.dart' show ItemCategory;
+import '../../domain/find_travelers.dart' show TravelerRating;
 import '../../l10n/app_localizations.dart';
 import '../requests/product_editor.dart' show parcelCategoryIcon;
 import 'formatters.dart';
@@ -41,12 +42,17 @@ class ParcelCard extends StatelessWidget {
     required this.situation,
     this.progress,
     this.requestId,
+    this.photoMediaId,
     this.fromLabel,
     this.toLabel,
     this.fromCountry,
     this.toCountry,
     this.weightKg,
+    this.legTime,
     this.person,
+    this.personRating,
+    this.personDeliveries,
+    this.personVerified,
     this.actionLabel,
     this.onAction,
     this.onMessage,
@@ -64,17 +70,22 @@ class ParcelCard extends StatelessWidget {
   /// How far along it is; null when it is not moving.
   final ParcelProgress? progress;
 
-  /// The parcel photo already loaded this session, when there is one.
+  /// The parcel photo request id and media id, when known.
   final int? requestId;
+  final int? photoMediaId;
 
   final String? fromLabel;
   final String? toLabel;
   final String? fromCountry;
   final String? toCountry;
   final double? weightKg;
+  final String? legTime;
 
   /// The line naming the other party, already written out.
   final String? person;
+  final TravelerRating? personRating;
+  final int? personDeliveries;
+  final bool? personVerified;
 
   final String? actionLabel;
   final VoidCallback? onAction;
@@ -96,7 +107,11 @@ class ParcelCard extends StatelessWidget {
     final head = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ParcelThumb(requestId: requestId, category: category),
+        ParcelThumb(
+          requestId: requestId,
+          mediaId: photoMediaId,
+          category: category,
+        ),
         const SizedBox(width: AppSpace.md),
         Expanded(
           child: Column(
@@ -131,9 +146,19 @@ class ParcelCard extends StatelessWidget {
                 )
               else
                 Text(l.requestRouteNotRecorded, style: quiet),
+              if (legTime != null && legTime!.isNotEmpty) ...[
+                const SizedBox(height: AppSpace.xs),
+                Text(legTime!, style: quiet),
+              ],
               if (person != null && person!.isNotEmpty) ...[
                 const SizedBox(height: AppSpace.xs),
-                Text(person!, style: quiet),
+                PersonTrustLine(
+                  name: person!,
+                  rating: personRating,
+                  deliveries: personDeliveries,
+                  verified: personVerified,
+                  style: quiet,
+                ),
               ],
             ],
           ),
@@ -305,9 +330,8 @@ class ParcelThumb extends ConsumerWidget {
 
   final int? requestId;
 
-  /// The request's item photo, to fetch it when this session has not yet. Only
-  /// for a page about this one parcel: a list never asks for a signed URL per
-  /// row, so it leaves this out and shows a photo already loaded.
+  /// The request's item photo id, to fetch its short-lived URL when not yet
+  /// cached. Lazy lists pass this only for rows being built on screen.
   final int? mediaId;
   final double size;
 
@@ -362,6 +386,81 @@ class ParcelThumb extends ConsumerWidget {
               child: CategoryIcon(category, size: AppIconSize.small),
             ),
           ),
+      ],
+    );
+  }
+}
+
+/// A counterparty's name with their verified tick, rating and completed
+/// delivery count when the server sent them.
+class PersonTrustLine extends StatelessWidget {
+  const PersonTrustLine({
+    required this.name,
+    this.rating,
+    this.deliveries,
+    this.verified,
+    this.style,
+    super.key,
+  });
+
+  final String name;
+  final TravelerRating? rating;
+  final int? deliveries;
+  final bool? verified;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasRating = rating?.hasScore ?? false;
+    final hasDeliveries = (deliveries ?? 0) > 0;
+    final isVerified = verified == true;
+    if (!isVerified && !hasRating && !hasDeliveries) {
+      return Text(name, style: style);
+    }
+    final l = L.of(context);
+    final c = context.colors;
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: AppSpace.sm,
+      runSpacing: 2,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(child: Text(name, style: style)),
+            if (isVerified) ...[
+              const SizedBox(width: AppSpace.xs),
+              Semantics(
+                label: l.findTravelersIdentityVerified,
+                excludeSemantics: true,
+                child: Icon(
+                  Icons.verified_rounded,
+                  size: AppIconSize.small,
+                  color: c.success,
+                ),
+              ),
+            ],
+          ],
+        ),
+        if (hasRating)
+          Semantics(
+            label: l.publicRatingA11y(formatRating(context, rating!.average!)),
+            excludeSemantics: true,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.star_rounded,
+                  size: AppIconSize.small,
+                  color: c.star,
+                ),
+                const SizedBox(width: 2),
+                Text(formatRating(context, rating!.average!), style: style),
+              ],
+            ),
+          ),
+        if (hasDeliveries)
+          Text(l.findTravelersDeliveries(deliveries!), style: style),
       ],
     );
   }

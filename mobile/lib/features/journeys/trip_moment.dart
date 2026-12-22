@@ -128,6 +128,26 @@ LegProgress? delayableLeg(JourneyProgress progress) {
   return latest;
 }
 
+/// Whether [leg] is finished per [progress], else the row's [Journey.lastProgress].
+bool _legFinished(JourneyLeg leg, Journey journey, JourneyProgress? progress) {
+  final view = progress?.legs;
+  if (view != null && view.isNotEmpty) {
+    return view.any((item) => item.legId == leg.id && item.isFinished);
+  }
+  final last = progress == null ? journey.lastProgress : null;
+  return last != null &&
+      (last.kind == ProgressKind.arrived
+          ? leg.position <= last.position
+          : leg.position < last.position);
+}
+
+bool _allLegsFinished(Journey journey, JourneyProgress? progress) {
+  final view = progress?.legs;
+  if (view != null && view.isNotEmpty) return view.every((l) => l.isFinished);
+  return journey.legs.isNotEmpty &&
+      journey.legs.every((l) => _legFinished(l, journey, progress));
+}
+
 @immutable
 class TripMoment {
   const TripMoment._({
@@ -147,16 +167,24 @@ class TripMoment {
   }) {
     final step = progress == null ? null : nextProgressStep(progress);
     final legs = progress?.legs ?? const <LegProgress>[];
-    final arrived = legs.isNotEmpty && legs.every((leg) => leg.isFinished);
+    final last = progress == null ? journey.lastProgress : null;
+    bool finished(JourneyLeg leg) => _legFinished(leg, journey, progress);
+    final arrived = _allLegsFinished(journey, progress);
     final reached = {
       for (final leg in legs)
         if (leg.isFinished) leg.destinationName.trim().toLowerCase(),
+      if (legs.isEmpty)
+        for (final leg in journey.legs)
+          if (finished(leg)) legCity(leg, origin: false).trim().toLowerCase(),
     };
+    final listMoving =
+        last?.kind == ProgressKind.departed &&
+        journey.legs.where((l) => !finished(l)).firstOrNull?.id == last!.legId;
     // Without a progress view nothing says where the traveler is, so a parcel
     // whose code can be entered is the best answer there is.
     bool here(CarriedParcel parcel) =>
         arrived ||
-        legs.isEmpty ||
+        (legs.isEmpty && last == null) ||
         reached.contains(parcel.deal.deliveryCity?.trim().toLowerCase());
 
     TripStage stage() {
@@ -167,7 +195,8 @@ class TripMoment {
             ? TripStage.arriving
             : TripStage.leaving;
       }
-      if (progress != null && (currentLeg(progress)?.hasDeparted ?? false)) {
+      if ((progress != null && (currentLeg(progress)?.hasDeparted ?? false)) ||
+          listMoving) {
         return TripStage.moving;
       }
       final care = parcels.where(
@@ -216,10 +245,14 @@ class TripMoment {
   JourneyLeg? get leg {
     final legs = journey.legs;
     if (legs.isEmpty) return null;
-    final view = progress;
-    if (view == null || view.legs.isEmpty) return legs.first;
-    final id = (step?.leg ?? currentLeg(view))?.legId;
-    return legs.where((leg) => leg.id == id).firstOrNull ?? legs.last;
+    final id = step?.leg.legId;
+    if (id != null) {
+      return legs.where((leg) => leg.id == id).firstOrNull ?? legs.last;
+    }
+    return legs
+            .where((leg) => !_legFinished(leg, journey, progress))
+            .firstOrNull ??
+        legs.last;
   }
 
   LegProgress? get legProgress => progress?.legs
@@ -237,12 +270,7 @@ class TripMoment {
   /// How far the leg is along its way by the clock; null before it leaves.
   double? get share {
     if (stage != TripStage.moving && stage != TripStage.arriving) {
-      final view = progress;
-      final all =
-          view != null &&
-          view.legs.isNotEmpty &&
-          view.legs.every((leg) => leg.isFinished);
-      return all ? 1 : null;
+      return _allLegsFinished(journey, progress) ? 1 : null;
     }
     final departs = legProgress?.expectedDepartAt ?? leg?.departAt;
     final arrives = legProgress?.expectedArriveAt ?? leg?.arriveAt;

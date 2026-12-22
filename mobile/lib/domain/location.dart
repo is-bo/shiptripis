@@ -59,6 +59,7 @@ class AppLocation {
     this.latitude,
     this.longitude,
     this.canonicalPlaceId,
+    this.timeZone,
   });
 
   factory AppLocation.fromJson(Map<String, dynamic> json) => AppLocation(
@@ -135,6 +136,7 @@ class AppLocation {
       coordinatesTrusted: true,
       airportIata: readString(json['iata_code']),
       canonicalPlaceId: readInt(json['id']),
+      timeZone: readString(json['time_zone']),
     );
   }
 
@@ -180,6 +182,7 @@ class AppLocation {
   final double? latitude;
   final double? longitude;
   final int? canonicalPlaceId;
+  final String? timeZone;
 
   /// True only when the server released exact coordinates to this viewer.
   bool get isExact => latitude != null && longitude != null;

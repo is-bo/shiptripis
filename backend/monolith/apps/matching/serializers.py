@@ -300,6 +300,7 @@ class _MatchParcelMini(serializers.Serializer):
                 "place_type": place.place_type,
                 "country_code": place.country_id,
                 "iata_code": place.iata_code or None,
+                "time_zone": place.time_zone,
             }
         return {}
 
@@ -318,6 +319,7 @@ class _MatchParcelMini(serializers.Serializer):
                 "place_type": place.place_type,
                 "country_code": place.country_id,
                 "iata_code": place.iata_code or None,
+                "time_zone": place.time_zone,
             }
         return {}
 

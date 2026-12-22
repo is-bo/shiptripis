@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/discovery_state.dart' show AccountScopedValue, DiscoveryFeed;
 import '../../core/format/locale_formats.dart';
+import '../../core/session/session.dart' show isGuestProvider;
 import '../../data/repositories.dart' show parcelCategoriesProvider;
 import '../../design/components/feedback.dart';
 import '../../design/components/money.dart';
@@ -394,7 +395,12 @@ class RequestListingCard extends ConsumerWidget {
       ]),
       child: Row(
         children: [
-          ParcelThumb(category: card.category, size: 72),
+          ParcelThumb(
+            category: card.category,
+            requestId: card.requestId,
+            mediaId: ref.watch(isGuestProvider) ? null : card.itemPhotoMediaId,
+            size: 72,
+          ),
           const SizedBox(width: AppSpace.md),
           Expanded(
             child: Column(

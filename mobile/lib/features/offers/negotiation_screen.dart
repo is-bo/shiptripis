@@ -77,7 +77,7 @@ import '../requests/product_lines.dart';
 import '../requests/request_labels.dart'
     show itemCategoryLabel, requestWeightLabel;
 import 'offer_deadline.dart';
-import '../../domain/delivery_request.dart';
+import '../../domain/delivery_request.dart' show ItemCategory;
 
 class NegotiationScreen extends ConsumerStatefulWidget {
   const NegotiationScreen({required this.matchId, super.key});
@@ -324,18 +324,8 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
         ? l.offerSenderTitle
         : l.offerProposeTitle;
     final deciding = account != null && _decides(match.value, account.id);
-    // The match names the cities only; the photo and the dates the traveler
-    // says yes to come from the request.
-    final request = deciding
-        ? ref.watch(requestDetailProvider(match.value!.parcelId))
-        : null;
-    final photoId = request?.value?.itemPhotoMediaId;
-    final photo =
-        photoId != null ||
-        (request != null &&
-            request.isLoading &&
-            !request.hasValue &&
-            !request.hasError);
+    final photoId = deciding ? match.value?.parcel?.itemPhotoMediaId : null;
+    final photo = photoId != null;
 
     return AppScaffold(
       // The page opens with the person or the parcel itself.
@@ -442,7 +432,6 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
                     data,
                     offer!,
                     account.id,
-                    request?.value,
                     onPhoto: photo,
                   )
                 else
@@ -505,8 +494,7 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
     L l,
     Match match,
     Offer offer,
-    int viewerId,
-    DeliveryRequest? request, {
+    int viewerId, {
     required bool onPhoto,
   }) {
     final c = context.colors;
@@ -524,12 +512,12 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
     final collect = collectWords(
       l,
       locale,
-      from: request?.readyWindowStart,
-      to: request?.readyWindowEnd,
-      zone: request?.pickupPlace?.timeZone,
+      from: parcel?.readyWindowStart,
+      to: parcel?.readyWindowEnd,
+      zone: parcel?.origin?.timeZone,
     );
-    final deadline = request?.deadlineAt;
-    final deliverZone = request?.deliveryPlace?.timeZone;
+    final deadline = parcel?.deadlineAt;
+    final deliverZone = parcel?.destination?.timeZone;
 
     Widget? place(
       AppLocation? end,
