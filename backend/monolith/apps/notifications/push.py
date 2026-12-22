@@ -574,6 +574,19 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
             "ar": ("رسالة جديدة", "افتح Wassla لقراءتها والردّ عليها."),
         },
     ),
+    "support.message.new": (
+        "messages",
+        "messages",
+        "shiptrip_messages",
+        {
+            "en": ("Wassla Support answered you", "Open Wassla to read the answer."),
+            "fr": (
+                "Le support Wassla vous a répondu",
+                "Ouvrez Wassla pour lire la réponse.",
+            ),
+            "ar": ("ردّ عليك دعم Wassla", "افتح Wassla لقراءة الردّ."),
+        },
+    ),
 }
 
 _CHAT_PHOTO_PUSH_COPY: dict[str, tuple[str, str]] = {

@@ -229,6 +229,8 @@ class OutboundMessage(models.Model):
         RATING_AVAILABLE = "rating_available", "Rating available"
         SECURITY_EVENT = "security_event", "Security/account event"
         STAFF_ALERT = "staff_alert", "Staff work alert"
+        SUPPORT_WAITING = "support_waiting", "Somebody waits for Wassla Support"
+        SUPPORT_ANSWER = "support_answer", "Wassla Support answered"
 
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"

@@ -597,6 +597,16 @@ class MarketplaceFeaturesForm(ConsoleForm):
             "goes on."
         ),
     )
+    support_chat_enabled = forms.BooleanField(
+        required=False,
+        widget=SettingsSwitch,
+        label="Let members write to Wassla Support in the app",
+        help_text=(
+            "On: every member can write to Wassla Support from their messages. "
+            "Off: the app gives the support email address instead. Conversations "
+            "already open can still be read and answered."
+        ),
+    )
     response_deadline_enabled = forms.BooleanField(
         required=False,
         widget=SettingsSwitch,

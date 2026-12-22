@@ -55,6 +55,7 @@ def resolved_notifications(user, *, at=None):
     from apps.trips.models import JourneyLeg, JourneyLegProgress, JourneyScheduleChangeConsent
     from apps.ratings.services import review_window_open_q, with_review_deadline
     from apps.deals.lifecycle import IN_CARRIAGE_STATUSES
+    from apps.support.models import SupportMessage
 
     at = at or timezone.now()
     rows = Notification.objects.filter(recipient=user)
@@ -140,6 +141,8 @@ def resolved_notifications(user, *, at=None):
         _awaiting_answer=Exists(awaiting_answer),
         _chat=Exists(ChatMessage.objects.filter(pk=OuterRef("_message_id"), read_at__isnull=True)
                      .filter(Q(match__sender=user) | Q(match__traveler=user)).exclude(sender=user)),
+        _support=Exists(SupportMessage.objects.filter(
+            pk=OuterRef("_message_id"), read_at__isnull=True, from_staff=True, thread__member=user)),
         _offer=Exists(Offer.objects.filter(Q(match__sender=user) | Q(match__traveler=user))
                       .filter(pk=OuterRef("_offer_id"), status="pending")
                       .exclude(proposer=user)
@@ -158,6 +161,7 @@ def resolved_notifications(user, *, at=None):
         When(channel="recipient.required", then=~Q(_recipient=True)),
         When(channel="handover.delivery_code_available", then=~Q(_delivery_code=True)),
         When(channel="chat.message.new", then=~Q(_chat=True)),
+        When(channel="support.message.new", then=~Q(_support=True)),
         When(channel="offer.updated", payload__kind="offer_total_changed",
              then=~Q(event_id__in=total_reminders) if total_reminders else Value(True)),
         When(channel__in=["offer.created", "offer.updated", "offer.response_reminder"],

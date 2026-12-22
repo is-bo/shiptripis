@@ -14,6 +14,7 @@ section stands for::
                            "trip_fit_alerts_enabled": true,
                            "trip_fit_max_travelers": 30, "trip_fit_daily_cap": 5},
       "sea_legs_enabled": false,
+      "support_chat_enabled": true,
       "reminders":        {"enabled": true, "depart_after_minutes": 30,
                            "arrive_after_minutes": 60, "repeat_after_minutes": 180,
                            "max_repeats": 2, "board_before_minutes": 20,
@@ -97,6 +98,8 @@ class OfferDeadlinePolicy:
 class MarketplacePolicy:
     discovery: DiscoveryPolicy
     sea_legs_enabled: bool
+    #: Off: members write to support by email, and staff can still answer.
+    support_chat_enabled: bool
     reminders: ReminderPolicy
     route_change: RouteChangePolicy
     offers: OfferDeadlinePolicy
@@ -150,6 +153,7 @@ class MarketplacePolicy:
                 ),
             ),
             sea_legs_enabled=section.boolean("sea_legs_enabled", False),
+            support_chat_enabled=section.boolean("support_chat_enabled", True),
             reminders=ReminderPolicy(
                 enabled=reminders.boolean("enabled", True),
                 depart_after_minutes=reminders.integer(
@@ -208,6 +212,7 @@ _OFFER_KEYS = frozenset({"response_deadline_enabled", "response_hours", "reminde
 _SCHEMA = {
     "discovery": _DISCOVERY_KEYS,
     "sea_legs_enabled": None,
+    "support_chat_enabled": None,
     # Retired with the fixed price: old revisions still carry it, unread.
     "traveler_pricing": None,
     "reminders": _REMINDER_KEYS,

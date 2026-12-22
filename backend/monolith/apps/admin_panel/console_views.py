@@ -4257,6 +4257,7 @@ def business_settings(request):
             "trip_fit_max_travelers": marketplace.discovery.trip_fit_max_travelers,
             "trip_fit_daily_cap": marketplace.discovery.trip_fit_daily_cap,
             "sea_legs_enabled": marketplace.sea_legs_enabled,
+            "support_chat_enabled": marketplace.support_chat_enabled,
             "response_deadline_enabled": marketplace.offers.response_deadline_enabled,
             "response_hours": marketplace.offers.response_hours,
             "reminder_before_hours": marketplace.offers.reminder_before_hours,
@@ -4400,6 +4401,7 @@ def business_settings(request):
                             "trip_fit_daily_cap"
                         ],
                         "marketplace.sea_legs_enabled": data["sea_legs_enabled"],
+                        "marketplace.support_chat_enabled": data["support_chat_enabled"],
                         "marketplace.offers.response_deadline_enabled": data[
                             "response_deadline_enabled"
                         ],

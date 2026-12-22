@@ -899,6 +899,14 @@ def handle_profile_photo_object_delete(payload: dict) -> str:
     return run(payload)
 
 
+def handle_support_follow_up(payload: dict) -> str:
+    """SC: remind staff, email an unread answer, or end a silent conversation."""
+
+    from apps.support.follow_ups import handle_job as run
+
+    return run(payload)
+
+
 HANDLERS = {
     ScheduledJob.Kind.NOTIFICATION_DISPATCH: handle_notification_dispatch,
     ScheduledJob.Kind.DEPOSIT_EXPIRY_REFUND: handle_deposit_expiry_refund,
@@ -925,6 +933,7 @@ HANDLERS = {
     ScheduledJob.Kind.ADMIN_HELPER_CALL_PRUNE: handle_admin_helper_call_prune,
     ScheduledJob.Kind.ADMIN_HELPER_ACTION_EXPIRY: handle_admin_helper_action_expiry,
     ScheduledJob.Kind.PROFILE_PHOTO_OBJECT_DELETE: handle_profile_photo_object_delete,
+    ScheduledJob.Kind.SUPPORT_FOLLOW_UP: handle_support_follow_up,
 }
 
 

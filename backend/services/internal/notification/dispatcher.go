@@ -109,6 +109,8 @@ var subscribeChannels = []string{
 	"journey.schedule_change_answered",
 	"journey.schedule_change_applied",
 	"journey.schedule_change_withdrawn",
+	// SC: Wassla Support answered the member.
+	"support.message.new",
 }
 
 // targetsEnvelope is the shared shape every Django publish carries.
