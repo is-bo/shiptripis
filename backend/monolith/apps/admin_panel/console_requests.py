@@ -9,6 +9,7 @@ collects the reason.
 
 from __future__ import annotations
 
+import logging
 from functools import partial
 
 from django import forms
@@ -23,7 +24,7 @@ from django.views.decorators.http import require_POST
 from apps.disputes.models import Dispute
 from apps.parcels import tracking
 from apps.parcels.approval import decide_approval
-from apps.parcels.models import DeliveryRequest
+from apps.parcels.models import DeliveryRequest, ParcelMedia
 from apps.parcels.moderation import PERMISSION as REQUEST_HIDE_PERMISSION
 from apps.parcels.moderation import RequestModerationError, set_request_hidden
 
@@ -32,6 +33,8 @@ from .console_presenters import parcel_summary, request_route, request_route_nod
 from .console_views import capability_required
 from .permissions import has_admin_permission
 from .utils import admin_url
+
+logger = logging.getLogger(__name__)
 
 
 def _products(parcel):
@@ -42,12 +45,18 @@ def _products(parcel):
             continue
         labels = item.get("category_labels")
         sub_labels = item.get("subcategory_labels")
+        description = item.get("description")
         products.append({
             "index": index,
             "category": (labels.get("en") if isinstance(labels, dict) else None)
             or item.get("category") or "—",
             "subcategory": (sub_labels.get("en") if isinstance(sub_labels, dict) else None)
             or item.get("subcategory") or "",
+            "description": (
+                description
+                if isinstance(description, str) and description.strip()
+                else ""
+            ),
             "quantity": item.get("quantity") or 1,
             "weight": item.get("total_weight_kg"),
             "value": item.get("total_value_eur_cents"),
@@ -230,7 +239,11 @@ def _visibility(request, delivery_request) -> dict:
     }
 
 
-def _approval(request, delivery_request, payment) -> dict | None:
+def _is_own_approval_party(actor_id, parcel) -> bool:
+    return actor_id in (parcel.sender_id, parcel.target_traveler_id)
+
+
+def _approval(request, delivery_request, payment, *, form=None) -> dict | None:
     from apps.admin_panel.models import AdminAuditLog
     from apps.parcels.approval import live_requirements
     from apps.parcels.catalogue import effective_approval
@@ -239,7 +252,7 @@ def _approval(request, delivery_request, payment) -> dict | None:
     if (
         delivery_request.status != DeliveryRequest.Status.PENDING_APPROVAL
         or not delivery_request.requires_approval
-        or delivery_request.sender_id == request.user.pk
+        or _is_own_approval_party(request.user.pk, delivery_request)
         or not has_admin_permission(request.user, "manage_requests")
         or not payment
         or not payment["paid"]
@@ -329,7 +342,7 @@ def _approval(request, delivery_request, payment) -> dict | None:
         "expired": expired,
         "deadline_at": delivery_request.deadline_at,
         "missing_proof": bool(required - set(proofs)),
-        "form": RequestApprovalForm(),
+        "form": form if form is not None else RequestApprovalForm(),
         "action": _request_url(
             request, "admin_console:request-approval", delivery_request.pk
         ),
@@ -341,7 +354,7 @@ def _review_payment(request, parcel):
     if (
         not parcel.requires_approval
         or not has_admin_permission(request.user, "manage_requests")
-        or parcel.sender_id == request.user.pk
+        or _is_own_approval_party(request.user.pk, parcel)
     ):
         return None
     from apps.finance.models import PaymentOrder
@@ -379,7 +392,7 @@ def _next_review(request, parcel):
     if (
         request.session.get("parcel_review_completed") != parcel.pk
         or not has_admin_permission(request.user, "manage_requests")
-        or parcel.sender_id == request.user.pk
+        or _is_own_approval_party(request.user.pk, parcel)
         or request.GET.get("status", "")
         not in ("", DeliveryRequest.Status.PENDING_APPROVAL)
     ):
@@ -402,14 +415,42 @@ def _next_review(request, parcel):
     )
 
 
-@capability_required("view_requests")
-def request_detail(request, pk: int):
+def _parcel_photos(request, delivery_request) -> list[dict]:
+    if delivery_request.status == DeliveryRequest.Status.PENDING_APPROVAL:
+        if (
+            not has_admin_permission(request.user, "manage_requests")
+            or _is_own_approval_party(request.user.pk, delivery_request)
+        ):
+            return []
+    elif not has_admin_permission(request.user, "view_requests"):
+        return []
+    rows = ParcelMedia.objects.filter(
+        parcel_id=delivery_request.pk,
+        purpose=ParcelMedia.Purpose.ITEM_PHOTO,
+        content_type__in=_PHOTO_MIME_TYPES,
+    ).order_by("created_at", "pk")
+    return [
+        {
+            "action": reverse(
+                "admin_console:request-photo",
+                args=(delivery_request.pk, media.pk),
+            )
+        }
+        for media in rows
+    ]
+
+
+def _render_request_detail(request, delivery_request, *, approval_form=None):
     from .console_views import _render
     from apps.parcels.pricing_api import _auto_refund_at, _deadline_passed
 
-    delivery_request = get_object_or_404(_request_queryset(), pk=pk)
     deadline_passed = _deadline_passed(delivery_request)
     review_payment = _review_payment(request, delivery_request)
+    is_own_review_target = (
+        delivery_request.status == DeliveryRequest.Status.PENDING_APPROVAL
+        and has_admin_permission(request.user, "manage_requests")
+        and _is_own_approval_party(request.user.pk, delivery_request)
+    )
     return _render(
         request,
         "admin/console/request_detail.html",
@@ -420,8 +461,13 @@ def request_detail(request, pk: int):
             "summary": parcel_summary(delivery_request),
             "route": request_route(delivery_request),
             "route_nodes": request_route_nodes(delivery_request),
+            "handling_notes": (delivery_request.handling_notes or "").strip(),
+            "photos": _parcel_photos(request, delivery_request),
             "visibility": _visibility(request, delivery_request),
-            "approval": _approval(request, delivery_request, review_payment),
+            "approval": _approval(
+                request, delivery_request, review_payment, form=approval_form
+            ),
+            "is_own_review_target": is_own_review_target,
             "review_payment": review_payment,
             "next_review_url": _next_review(request, delivery_request),
             "products": _products(delivery_request),
@@ -436,11 +482,15 @@ def request_detail(request, pk: int):
     )
 
 
+@capability_required("view_requests")
+def request_detail(request, pk: int):
+    delivery_request = get_object_or_404(_request_queryset(), pk=pk)
+    return _render_request_detail(request, delivery_request)
+
+
 @require_POST
 def request_approval(request, pk: int):
     """`manage_requests` only, POST only; `decide_approval` re-checks the rules."""
-
-    from .console_views import _operation_error
 
     delivery_request = get_object_or_404(_request_queryset(), pk=pk)
     back = _request_url(request, "admin_console:request-detail", delivery_request.pk)
@@ -448,13 +498,9 @@ def request_approval(request, pk: int):
     form = RequestApprovalForm(request.POST)
     if decision not in ("approve", "reject"):
         messages.error(request, "Choose approve or reject.")
-        return redirect(back)
+        return _render_request_detail(request, delivery_request, approval_form=form)
     if not form.is_valid():
-        messages.error(
-            request,
-            " ".join(str(error) for errors in form.errors.values() for error in errors),
-        )
-        return redirect(back)
+        return _render_request_detail(request, delivery_request, approval_form=form)
     approving = decision == "approve"
     try:
         decide_approval(
@@ -464,20 +510,30 @@ def request_approval(request, pk: int):
             reason=form.cleaned_data["reason"],
         )
     except RequestModerationError as exc:
-        _operation_error(request, "Deciding the parcel approval", exc)
-    else:
-        request.session["parcel_review_completed"] = delivery_request.pk
-        messages.success(
-            request,
-            "The request is approved and published to matching."
-            if approving
-            else "The request is rejected and a full refund of the posting payment "
-            "to the original payment source has started.",
-        )
+        logger.warning("admin_console.parcel_approval_refused code=%s", exc.code)
+        messages.error(request, str(exc))
+        delivery_request = get_object_or_404(_request_queryset(), pk=pk)
+        return _render_request_detail(request, delivery_request, approval_form=form)
+    request.session["parcel_review_completed"] = delivery_request.pk
+    messages.success(
+        request,
+        "The request is approved and published to matching."
+        if approving
+        else "The request is rejected and a full refund of the posting payment "
+        "to the original payment source has started.",
+    )
     return redirect(back)
 
 
 _PROOF_MIME_TYPES = ("image/jpeg", "image/png", "application/pdf")
+_PHOTO_MIME_TYPES = ("image/jpeg", "image/png", "image/webp")
+_MISSING_OBJECT_CODES = frozenset({"NoSuchKey", "404", "NotFound"})
+_MEDIA_FILENAMES = {
+    "application/pdf": ("attachment", "pdf"),
+    "image/jpeg": ("inline", "jpg"),
+    "image/png": ("inline", "png"),
+    "image/webp": ("inline", "webp"),
+}
 
 
 def _proof_review_allowed(actor, delivery_request, proof, *, lock: bool = False) -> bool:
@@ -488,7 +544,7 @@ def _proof_review_allowed(actor, delivery_request, proof, *, lock: bool = False)
     if (
         not actor.is_active
         or not has_admin_permission(actor, "manage_requests")
-        or actor.pk == delivery_request.sender_id
+        or _is_own_approval_party(actor.pk, delivery_request)
         or delivery_request.status != DeliveryRequest.Status.PENDING_APPROVAL
         or not delivery_request.requires_approval
         or proof.parcel_id != delivery_request.pk
@@ -516,13 +572,38 @@ def _proof_review_allowed(actor, delivery_request, proof, *, lock: bool = False)
     )
 
 
-def _serve_proof(request, request_id, line_index: int, *, allowed, audit: dict):
-    """One private product proof, under the calling view's rule and audit details.
+def _photo_review_allowed(actor, delivery_request, media, *, lock: bool = False) -> bool:
+    """Staff viewing one item photo; pending parcels stay restricted to reviewers."""
 
-    The bytes are read with no row lock held, then the viewer and the proof are
-    loaded again under the request and viewer locks, and `allowed` is asked
-    again, before anything is returned.
-    """
+    del lock
+    if (
+        not actor.is_active
+        or media.parcel_id != delivery_request.pk
+        or media.purpose != ParcelMedia.Purpose.ITEM_PHOTO
+        or media.content_type not in _PHOTO_MIME_TYPES
+    ):
+        return False
+    if delivery_request.status == DeliveryRequest.Status.PENDING_APPROVAL:
+        return has_admin_permission(
+            actor, "manage_requests"
+        ) and not _is_own_approval_party(actor.pk, delivery_request)
+    return has_admin_permission(actor, "view_requests")
+
+
+def _serve_stored_media(
+    request,
+    request_id,
+    *,
+    fetch_record,
+    fetch_locked,
+    allowed,
+    audit: dict,
+    default_store: str,
+    mime_attr: str,
+    filename_stem: str,
+    same_owner: bool = False,
+):
+    """Serve one private proof or parcel photo with lock-free read and fresh audit."""
 
     from django.contrib.auth import get_user_model
     from django.db import transaction
@@ -531,33 +612,44 @@ def _serve_proof(request, request_id, line_index: int, *, allowed, audit: dict):
     from apps.admin_panel.services import record_admin_action
     from apps.core.financial_locks import lock_request_graph
     from apps.core.storage import store_for_bucket
-    from apps.parcels.models import ParcelProof
-    from apps.parcels.products import MAX_PRODUCTS
     from apps.parcels.proofs import MAX_UPLOAD_BYTES
 
-    if line_index >= MAX_PRODUCTS:
-        raise Http404
     User = get_user_model()
     actor = User.objects.filter(pk=request.user.pk).first()
     delivery_request = DeliveryRequest.objects.filter(pk=request_id).first()
-    proof = (
-        ParcelProof.objects.filter(
-            parcel_id=delivery_request.pk, line_index=line_index
-        ).first()
+    record = (
+        fetch_record(delivery_request)
         if delivery_request is not None
         else None
     )
     if (
         actor is None
         or delivery_request is None
-        or proof is None
-        or not allowed(actor, delivery_request, proof)
+        or record is None
+        or not allowed(actor, delivery_request, record)
     ):
         raise Http404
     try:
-        body = store_for_bucket(proof.bucket, default="proof").get(proof.object_key)
-    except Exception:
-        raise Http404 from None
+        body = store_for_bucket(record.bucket, default=default_store).get(
+            record.object_key
+        )
+    except Exception as exc:
+        details = getattr(exc, "response", None) or {}
+        error_code = str(details.get("Error", {}).get("Code") or "")
+        if isinstance(exc, FileNotFoundError) or error_code in _MISSING_OBJECT_CODES:
+            raise Http404 from None
+        logger.error(
+            "admin_console.media_storage_unavailable kind=%s error_type=%s code=%s",
+            filename_stem,
+            type(exc).__name__,
+            error_code,
+        )
+        return HttpResponse(
+            "This file is temporarily unavailable. Try again in a moment.",
+            content_type="text/plain; charset=utf-8",
+            status=503,
+            headers={"Cache-Control": "private, no-store"},
+        )
     if not body or len(body) > MAX_UPLOAD_BYTES:
         raise Http404
     with transaction.atomic():
@@ -569,36 +661,57 @@ def _serve_proof(request, request_id, line_index: int, *, allowed, audit: dict):
             .filter(pk=request.user.pk)
             .first()
         )
-        locked_proof = (
-            ParcelProof.objects.select_for_update(no_key=True)
-            .filter(pk=proof.pk, parcel_id=locked_request.pk, line_index=line_index)
-            .first()
-        )
+        locked_record = fetch_locked(locked_request, record)
         if (
             actor is None
-            or locked_proof is None
-            or locked_proof.owner_id != locked_request.sender_id
-            or locked_proof.bucket != proof.bucket
-            or locked_proof.object_key != proof.object_key
-            or locked_proof.mime_type != proof.mime_type
-            or not allowed(actor, locked_request, locked_proof, lock=True)
+            or locked_record is None
+            or (same_owner and locked_record.owner_id != locked_request.sender_id)
+            or locked_record.bucket != record.bucket
+            or locked_record.object_key != record.object_key
+            or getattr(locked_record, mime_attr) != getattr(record, mime_attr)
+            or not allowed(actor, locked_request, locked_record, lock=True)
         ):
             raise Http404
-        record_admin_action(actor=actor, target=locked_proof, **audit)
-        mime = locked_proof.mime_type
-    if mime == "application/pdf":
-        disposition = 'attachment; filename="proof.pdf"'
-    elif mime == "image/jpeg":
-        disposition = 'inline; filename="proof.jpg"'
-    else:
-        disposition = 'inline; filename="proof.png"'
+        record_admin_action(actor=actor, target=locked_record, **audit)
+        mime = getattr(locked_record, mime_attr)
+    disposition_kind, ext = _MEDIA_FILENAMES[mime]
     response = HttpResponse(body, content_type=mime)
     response["Cache-Control"] = "private, no-store"
     response["Content-Security-Policy"] = "sandbox"
     response["X-Content-Type-Options"] = "nosniff"
-    response["Content-Disposition"] = disposition
+    response["Content-Disposition"] = (
+        f'{disposition_kind}; filename="{filename_stem}.{ext}"'
+    )
     response["Referrer-Policy"] = "no-referrer"
     return response
+
+
+def _serve_proof(request, request_id, line_index: int, *, allowed, audit: dict):
+    """One private product proof, under the calling view's rule and audit details."""
+
+    from apps.parcels.models import ParcelProof
+    from apps.parcels.products import MAX_PRODUCTS
+
+    if line_index >= MAX_PRODUCTS:
+        raise Http404
+    return _serve_stored_media(
+        request,
+        request_id,
+        fetch_record=lambda req: ParcelProof.objects.filter(
+            parcel_id=req.pk, line_index=line_index
+        ).first(),
+        fetch_locked=lambda locked_req, proof: ParcelProof.objects.select_for_update(
+            no_key=True
+        )
+        .filter(pk=proof.pk, parcel_id=locked_req.pk, line_index=line_index)
+        .first(),
+        allowed=allowed,
+        audit=audit,
+        default_store="proof",
+        mime_attr="mime_type",
+        filename_stem="proof",
+        same_owner=True,
+    )
 
 
 @require_POST
@@ -612,6 +725,34 @@ def request_proof(request, pk: int, line_index: int):
         line_index,
         allowed=_proof_review_allowed,
         audit={"action": "request.proof_viewed"},
+    )
+
+
+@require_POST
+@sensitive_variables()
+def request_photo(request, pk: int, media_id: int):
+    """`view_requests` at URL, POST only; pending parcels also check `manage_requests`."""
+
+    return _serve_stored_media(
+        request,
+        pk,
+        fetch_record=lambda req: ParcelMedia.objects.filter(
+            pk=media_id, parcel_id=req.pk, purpose=ParcelMedia.Purpose.ITEM_PHOTO
+        ).first(),
+        fetch_locked=lambda locked_req, media: ParcelMedia.objects.select_for_update(
+            no_key=True
+        )
+        .filter(
+            pk=media.pk,
+            parcel_id=locked_req.pk,
+            purpose=ParcelMedia.Purpose.ITEM_PHOTO,
+        )
+        .first(),
+        allowed=_photo_review_allowed,
+        audit={"action": "request.photo_viewed"},
+        default_store="parcel",
+        mime_attr="content_type",
+        filename_stem="photo",
     )
 
 

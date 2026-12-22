@@ -16,6 +16,7 @@ from uuid import uuid4
 import pytest
 
 from django.contrib.auth import get_user_model
+from django.contrib.messages import get_messages
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -897,7 +898,7 @@ class ConsoleDisputeFinanceTests(ConsoleHttpMixin, TestCase):
             self.dispatch(
                 self.path,
                 "post",
-                {"action": "preview-resolution", "resolution": "full_sender_refund"},
+                {"action": "preview-resolution", "resolution": "full_sender_refund", "note": "Check."},
                 support,
             ).status_code,
             403,
@@ -935,12 +936,22 @@ class ConsoleDisputeFinanceTests(ConsoleHttpMixin, TestCase):
             ).exists()
         )
         count = PaymentRefund.objects.count()
-        self.dispatch(
+        repeat = self.dispatch(
             self.path,
             "post",
             {**data, "action": "confirm-resolution", "confirm_resolution": "yes"},
         )
         self.assertEqual(PaymentRefund.objects.count(), count)
+        self.assertEqual(
+            AdminAuditLog.objects.filter(
+                action="dispute.resolved", target_id=str(self.dispute.pk)
+            ).count(),
+            1,
+        )
+        self.assertIn(
+            "already resolved with the same decision",
+            " ".join(str(m) for m in get_messages(repeat.wsgi_request)),
+        )
 
     def test_finance_lists_show_formatted_money_and_refund_form_needs_confirmation(
         self,

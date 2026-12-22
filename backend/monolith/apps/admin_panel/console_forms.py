@@ -652,7 +652,7 @@ class DisputeStatusForm(ConsoleForm):
         label="Review state",
     )
     note = forms.CharField(
-        required=False,
+        required=True,
         max_length=4_000,
         label="Operator note",
         widget=forms.Textarea(attrs={"rows": 3}),
@@ -681,7 +681,7 @@ class DisputeResolutionForm(ConsoleForm):
         help_text="Optional for a partial split; the settlement engine can apportion it.",
     )
     note = forms.CharField(
-        required=False,
+        required=True,
         max_length=4_000,
         label="Decision note",
         widget=forms.Textarea(attrs={"rows": 4}),

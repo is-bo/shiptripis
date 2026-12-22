@@ -317,7 +317,7 @@ def _parcel_approvals(admin=None):
         payment_orders__paid_at__isnull=False,
     )
     if admin is not None:
-        queryset = queryset.exclude(sender=admin)
+        queryset = queryset.exclude(sender=admin).exclude(target_traveler=admin)
     return _since(queryset, F("payment_orders__paid_at"))
 
 

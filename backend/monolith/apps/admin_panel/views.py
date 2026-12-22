@@ -38,7 +38,7 @@ from apps.disputes.serializers import (
     DisputeStatusSerializer,
     NoShowSerializer,
 )
-from apps.disputes.services import DisputeError, resolve_dispute, set_dispute_status
+from apps.disputes.services import DisputeError
 from apps.finance.models import (
     PaymentAttempt,
     PaymentOrder,
@@ -158,6 +158,7 @@ from .services import (
     review_kyc_submission,
     revoke_admin_invitation,
 )
+from .utils import parse_positive_id
 
 
 class AdminPagination(PageNumberPagination):
@@ -718,24 +719,15 @@ class AdminDisputeStatusView(StaffAPIView):
     def post(self, request, pk):
         serializer = DisputeStatusSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        before = get_object_or_404(Dispute.objects.only("status"), pk=pk).status
+        get_object_or_404(Dispute.objects.only("pk"), pk=pk)
         try:
-            with transaction.atomic():
-                dispute = set_dispute_status(
-                    dispute_id=pk,
-                    status=serializer.validated_data["status"],
-                    admin_actor_id=request.user.pk,
-                    note=serializer.validated_data.get("note", ""),
-                )
-                record_admin_action(
-                    actor=request.user,
-                    action="dispute.status_changed",
-                    target=dispute,
-                    before={"status": before},
-                    after={"status": dispute.status},
-                    reason=serializer.validated_data.get("note", ""),
-                )
-        except DisputeError as exc:
+            dispute, _changed = staff_actions.change_dispute_status(
+                actor=request.user,
+                dispute_id=pk,
+                status=serializer.validated_data["status"],
+                note=serializer.validated_data["note"],
+            )
+        except (DisputeError, staff_actions.StaffActionError) as exc:
             return _domain_error(exc, fallback_code="dispute_status_invalid")
         return Response(
             AdminDisputeSerializer(dispute, context={"request": request}).data
@@ -748,29 +740,21 @@ class AdminDisputeResolveView(StaffAPIView):
     def post(self, request, pk):
         serializer = DisputeResolveSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        before = get_object_or_404(Dispute.objects.only("status", "resolution"), pk=pk)
+        get_object_or_404(Dispute.objects.only("pk"), pk=pk)
         try:
-            with transaction.atomic():
-                dispute = resolve_dispute(
-                    dispute_id=pk,
-                    admin_actor_id=request.user.pk,
-                    **serializer.validated_data,
-                )
-                record_admin_action(
-                    actor=request.user,
-                    action="dispute.resolved",
-                    target=dispute,
-                    before={"status": before.status, "resolution": before.resolution},
-                    after={
-                        "status": dispute.status,
-                        "resolution": dispute.resolution,
-                        "sender_refund_eur_cents": dispute.sender_refund_eur_cents,
-                        "traveler_payout_eur_cents": dispute.traveler_payout_eur_cents,
-                        "platform_fee_eur_cents": dispute.platform_fee_eur_cents,
-                    },
-                    reason=serializer.validated_data.get("note", ""),
-                )
-        except (DisputeError, FinanceError) as exc:
+            dispute, _changed = staff_actions.resolve_dispute(
+                actor=request.user,
+                dispute_id=pk,
+                resolution=serializer.validated_data["resolution"],
+                sender_refund_eur_cents=serializer.validated_data.get(
+                    "sender_refund_eur_cents"
+                ),
+                traveler_payout_eur_cents=serializer.validated_data.get(
+                    "traveler_payout_eur_cents"
+                ),
+                note=serializer.validated_data["note"],
+            )
+        except (DisputeError, FinanceError, staff_actions.StaffActionError) as exc:
             return _domain_error(exc, fallback_code="dispute_resolution_invalid")
         return Response(
             AdminDisputeSerializer(dispute, context={"request": request}).data
@@ -991,11 +975,12 @@ class AdminRatingListView(StaffAPIView):
             "-created_at"
         )
         if user_id := request.query_params.get("user_id"):
-            if not user_id.isdigit():
+            parsed = parse_positive_id(user_id)
+            if parsed is None:
                 raise serializers.ValidationError(
                     {"user_id": "A numeric user id is required."}
                 )
-            queryset = queryset.filter(Q(rater_id=user_id) | Q(ratee_id=user_id))
+            queryset = queryset.filter(Q(rater_id=parsed) | Q(ratee_id=parsed))
         return _paginate(request, queryset, AdminRatingSerializer)
 
 

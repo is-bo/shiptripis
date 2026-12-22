@@ -117,3 +117,20 @@ class SystemConsoleTests(TestCase):
                     self.assertContains(page, label)
                     if url:
                         self.assertContains(page, f'href="{url}"')
+
+    def test_non_ascii_and_oversized_digit_queries_do_not_crash(self):
+        from apps.admin_helper.views import _limit
+        from apps.admin_panel.finance_dashboard import _row_pk
+        from apps.admin_panel.utils import parse_positive_id
+
+        self.operator("view_provider_health", "view_disputes", "view_ratings")
+        for bad in ("²", "٠١٢", "9" * 200):
+            assert self.client.get(reverse("admin_console:email"), {"q": bad}).status_code == 200
+            assert self.client.get(reverse("admin_console:disputes"), {"user_id": bad}).status_code == 200
+            assert parse_positive_id(bad) is None
+            assert _limit(bad) is None
+            assert _row_pk({"row_reference": f"PAYOUT-{bad}"}, "PAYOUT") is None
+        # Staff API ratings user_id returns 400 rather than 500.
+        assert self.client.get("/api/admin/ratings", {"user_id": "²"}).status_code == 400
+        assert parse_positive_id("42") == 42
+        assert _row_pk({"row_reference": "PAYOUT-42"}, "PAYOUT") == 42

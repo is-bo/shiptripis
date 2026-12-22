@@ -60,6 +60,7 @@ from apps.finance.control_plane.snapshot import (
 )
 
 from .console_presenters import format_minor_amount
+from .utils import parse_positive_id
 from .finance_dashboard import (
     SCOPE_FIELDS,
     _guard,
@@ -628,8 +629,8 @@ def _operational_facts(references):
     identifiers = []
     for reference in references:
         prefix, _, raw = str(reference or "").partition("-")
-        if prefix == "PAYOUT" and raw.isdigit():
-            identifiers.append(int(raw))
+        if prefix == "PAYOUT" and (pk := parse_positive_id(raw)) is not None:
+            identifiers.append(pk)
     if not identifiers:
         return {}
     from apps.finance.models import Payout
@@ -696,7 +697,7 @@ def _queue_rows(
     rows = []
     for raw in result["rows"]:
         prefix, _, identifier = str(raw.get("row_reference") or "").partition("-")
-        pk = int(identifier) if prefix == "PAYOUT" and identifier.isdigit() else None
+        pk = parse_positive_id(identifier) if prefix == "PAYOUT" else None
         fact = facts.get(pk, {})
         markers = []
         if raw.get("has_hold"):

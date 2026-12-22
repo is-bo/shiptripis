@@ -3,9 +3,12 @@ from unittest.mock import patch
 import pytest
 
 from django.contrib.auth import get_user_model
+from django.contrib.messages import get_messages
 from django.test import TestCase
 from django.urls import reverse
 
+from apps.admin_panel import staff_actions
+from apps.admin_panel.models import AdminAuditLog
 from apps.admin_panel.permissions import AdminRole, assign_admin_roles
 from apps.admin_panel.tests.two_step_helpers import staff_login
 from apps.admin_panel.tests.test_phase8d_console import ConsoleHttpMixin, UNHASHED_STATIC
@@ -58,11 +61,15 @@ class DisputeDetailTests(ConsoleHttpMixin, TestCase):
         assert f'href="{evidence_url}"' not in restricted
         assert "Preview consequence" not in restricted
         assert self.dispatch(self.url, "post", {"action": "preview-resolution",
-            "resolution": "full_sender_refund"}, support).status_code == 403
+            "resolution": "full_sender_refund", "note": "Checked."}, support).status_code == 403
 
     def test_preview_and_recorded_outcome_show_actual_execution(self):
         plan = preview_dispute_resolution(dispute_id=self.dispute.pk, resolution="full_sender_refund")
-        data = {"action": "preview-resolution", "resolution": "full_sender_refund"}
+        data = {
+            "action": "preview-resolution",
+            "resolution": "full_sender_refund",
+            "note": "Evidence confirms damage.",
+        }
         before = PaymentRefund.objects.count()
         response = self.dispatch(self.url, "post", data)
         assert response.status_code == 200
@@ -102,6 +109,95 @@ class DisputeDetailTests(ConsoleHttpMixin, TestCase):
         assert "Private claim for review." not in body
         assert "Preview consequence" not in body
         assert self.client.post(self.url, {"action": "preview-resolution",
-            "resolution": "full_sender_refund"}).status_code == 403
+            "resolution": "full_sender_refund", "note": "Own case."}).status_code == 403
         evidence_url = reverse("admin_console:dispute-evidence", args=(self.dispute.pk, self.evidence.pk))
         assert evidence_url not in body
+
+    def test_dispute_requires_reason_and_refuses_conflicting_second_decision(self):
+        ops_a = self.staff_user(AdminRole.OPS, prefix="ops-a")
+        ops_b = self.staff_user(AdminRole.OPS, prefix="ops-b")
+        finance_a = self.staff_user(AdminRole.FINANCE, prefix="fin-a")
+        finance_b = self.staff_user(AdminRole.FINANCE, prefix="fin-b")
+        for empty in ("", "   "):
+            r_status = self.dispatch(
+                self.url, "post",
+                {"action": "status", "status": "under_review", "note": empty},
+                ops_a,
+            )
+            assert r_status.status_code == 200
+            assert "This field is required." in r_status.content.decode()
+            r_resolve = self.dispatch(
+                self.url, "post",
+                {"action": "confirm-resolution", "confirm_resolution": "yes",
+                 "resolution": "full_sender_refund", "note": empty},
+                finance_a,
+            )
+            assert r_resolve.status_code == 200
+            assert "This field is required." in r_resolve.content.decode()
+            with pytest.raises(staff_actions.StaffActionError) as exc:
+                staff_actions.change_dispute_status(
+                    actor=ops_a, dispute_id=self.dispute.pk,
+                    status="under_review", note=empty,
+                )
+            assert exc.value.code == "reason_required"
+            with pytest.raises(staff_actions.StaffActionError) as exc:
+                staff_actions.resolve_dispute(
+                    actor=finance_a, dispute_id=self.dispute.pk,
+                    resolution="full_sender_refund",
+                    sender_refund_eur_cents=None, traveler_payout_eur_cents=None,
+                    note=empty,
+                )
+            assert exc.value.code == "reason_required"
+
+        # Status change repeated writes only one audit row and no misleading message.
+        first_status = self.dispatch(
+            self.url, "post",
+            {"action": "status", "status": "under_review", "note": "Reviewing photos."},
+            ops_a,
+        )
+        assert first_status.status_code == 302
+        repeat_status = self.dispatch(
+            self.url, "post",
+            {"action": "status", "status": "under_review", "note": "Same state."},
+            ops_b,
+        )
+        assert repeat_status.status_code == 302
+        assert "already in that review state" in " ".join(
+            str(m) for m in get_messages(repeat_status.wsgi_request)
+        )
+        assert AdminAuditLog.objects.filter(action="dispute.status_changed").count() == 1
+
+        # A decides full refund; B submits opposite decision and is refused; exact repeat is quiet.
+        decided = self.dispatch(
+            self.url, "post",
+            {"action": "confirm-resolution", "confirm_resolution": "yes",
+             "resolution": "full_sender_refund", "note": "A refunds."},
+            finance_a,
+        )
+        assert decided.status_code == 302
+        opposite = self.dispatch(
+            self.url, "post",
+            {"action": "confirm-resolution", "confirm_resolution": "yes",
+             "resolution": "full_traveler_payout", "note": "B pays traveler."},
+            finance_b,
+        )
+        assert opposite.status_code == 200
+        assert "dispute_already_finished" in " ".join(
+            str(m) for m in get_messages(opposite.wsgi_request)
+        )
+        repeat = self.dispatch(
+            self.url, "post",
+            {"action": "confirm-resolution", "confirm_resolution": "yes",
+             "resolution": "full_sender_refund", "note": "B repeats A."},
+            finance_b,
+        )
+        assert repeat.status_code == 302
+        assert "already resolved with the same decision" in " ".join(
+            str(m) for m in get_messages(repeat.wsgi_request)
+        )
+        self.dispute.refresh_from_db()
+        assert self.dispute.resolution == Dispute.Resolution.FULL_SENDER_REFUND
+        logs = list(AdminAuditLog.objects.filter(action="dispute.resolved"))
+        assert len(logs) == 1
+        assert logs[0].actor_id == finance_a.pk
+        assert logs[0].reason == "A refunds."

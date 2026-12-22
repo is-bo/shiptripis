@@ -128,7 +128,7 @@
       <p class="st-muted">The Traveler uploaded a PDF bank document. Each view is audited.</p>
       {% else %}
       <figure class="st-cheque-frame">
-        <img src="{% url 'admin_console:payout-review-evidence' review.reference %}" alt="{% if review.is_eur %}Bank account document submitted by{% else %}Photo of the crossed cheque submitted by{% endif %} <bdi dir="auto">{{ review.traveler.name }}</bdi>" referrerpolicy="no-referrer" decoding="async">
+        <img src="{% url 'admin_console:payout-review-evidence' review.reference %}" alt="{% if review.is_eur %}Bank account document submitted by{% else %}Photo of the crossed cheque submitted by{% endif %} {{ review.traveler.name }}" referrerpolicy="no-referrer" decoding="async">
       </figure>
       <p class="st-muted">{% if review.is_eur %}Check that the name, bank account and bank document match the payout method.{% else %}Check that the name, CCP account and key on the cheque match the payout method.{% endif %} Each view is audited.</p>
       {% endif %}

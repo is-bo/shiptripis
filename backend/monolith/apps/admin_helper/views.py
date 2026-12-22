@@ -291,7 +291,7 @@ def _after(cursor: str) -> tuple[datetime, int] | None:
 def _limit(raw: str | None) -> int | None:
     if raw is None or raw == "":
         return QUEUE_LIMIT
-    if not raw.isdigit():
+    if not raw.isascii() or not raw.isdigit() or len(raw) > 10:
         return None
     value = int(raw)
     return value if 1 <= value <= QUEUE_LIMIT else None

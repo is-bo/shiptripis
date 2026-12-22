@@ -77,7 +77,20 @@
     {% if approval.expired %}
     <p><strong>Deadline passed.</strong> Approval is blocked until the sender extends the deadline. Rejecting still starts a full refund.</p>
     {% endif %}
+    {% if handling_notes %}<p><strong>Note to the traveler:</strong> {{ handling_notes }}</p>{% endif %}
+    {% if photos %}
+    <div class="st-split-actions">
+      {% for photo in photos %}
+      <form method="post" action="{{ photo.action }}" target="_blank" rel="noopener" class="st-form">{% csrf_token %}
+        <button type="submit">Open parcel photo{% if photos|length > 1 %} {{ forloop.counter }}{% endif %}</button>
+      </form>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="st-muted">No parcel photo is stored.</p>
+    {% endif %}
     <form method="post" action="{{ approval.action }}" class="st-form">{% csrf_token %}
+      {{ approval.form.reason.errors }}
       <p>{{ approval.form.reason.label_tag }} {{ approval.form.reason }}</p>
       <p class="st-muted">{{ approval.form.reason.help_text }}</p>
       <div class="st-split-actions">
@@ -86,6 +99,10 @@
         <button type="submit" name="decision" value="approve"{% if approval.expired %} disabled{% endif %}>Approve request</button>
       </div>
     </form>
+  </section>
+  {% elif is_own_review_target %}
+  <section class="st-card">
+    <p class="st-muted">{% if delivery_request.sender_id == request.user.pk %}This is your own request. Another staff member decides it.{% else %}This parcel is addressed to you. Another staff member decides it.{% endif %}</p>
   </section>
   {% endif %}
 
@@ -126,7 +143,17 @@
         <div><dt>Reward</dt><dd>{{ delivery_request.traveler_reward_eur_cents|eur }}</dd></div>
         <div><dt>State</dt><dd>{{ delivery_request.get_status_display }}</dd></div>
         <div><dt>Created</dt><dd>{{ delivery_request.created_at|date:"d M Y, H:i" }}</dd></div>
+        {% if not approval and handling_notes %}<div class="st-fact-wide"><dt>Note to the traveler</dt><dd>{{ handling_notes }}</dd></div>{% endif %}
       </dl>
+      {% if not approval and photos %}
+      <div class="st-split-actions">
+        {% for photo in photos %}
+        <form method="post" action="{{ photo.action }}" target="_blank" rel="noopener" class="st-form">{% csrf_token %}
+          <button type="submit">Open parcel photo{% if photos|length > 1 %} {{ forloop.counter }}{% endif %}</button>
+        </form>
+        {% endfor %}
+      </div>
+      {% endif %}
     </section>
 
     <aside>
@@ -151,6 +178,7 @@
     <dl class="st-facts">
       <div><dt>Category</dt><dd>{{ product.category }}</dd></div>
       {% if product.subcategory %}<div><dt>Subcategory</dt><dd>{{ product.subcategory }}</dd></div>{% endif %}
+      {% if product.description %}<div class="st-fact-wide"><dt>Description</dt><dd>{{ product.description }}</dd></div>{% endif %}
       <div><dt>Quantity</dt><dd>{{ product.quantity }}</dd></div>
       <div><dt>Total weight</dt><dd>{% if product.weight is not None %}{{ product.weight }} kg{% else %}—{% endif %}</dd></div>
       <div><dt>Total value</dt><dd>{% if product.value is not None %}{{ product.value|eur }}{% else %}—{% endif %}</dd></div>
