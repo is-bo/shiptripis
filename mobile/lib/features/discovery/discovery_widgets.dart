@@ -419,7 +419,7 @@ class RequestListingCard extends ConsumerWidget {
                   [
                     if (weight.isNotEmpty) weight else categoryLabel,
                     if (deadline != null)
-                      l.requestByDay(
+                      l.browseByDay(
                         LocaleFormats.dayMonth(
                           locale,
                           deadline,
