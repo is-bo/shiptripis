@@ -29,7 +29,7 @@ from apps.deals.route import funded_route
 from apps.matching.v1_services import accept_offer
 from apps.matching.tests.test_phase8dr_offer_locks import CanonicalOfferFixture
 
-from apps.finance.tests.factories import ready_for_test_eur
+from apps.finance.tests.factories import make_location, ready_for_test_eur
 from apps.deals.tests.phase4_factories import enable_mock_rail
 from apps.parcels.models import DeliveryRequest
 
@@ -123,7 +123,64 @@ class CanonicalFundedRouteTests(CanonicalOfferFixture, TestCase):
             "country_code",
             "parent_name",
             "time_zone",
+            "latitude",
+            "longitude",
         }
+
+    def test_each_stop_is_placed_where_the_catalogue_has_it(self):
+        for viewer in (self.sender, self.traveler):
+            legs = client_for(viewer).get(
+                reverse("deals-detail", args=[self.deal.pk])
+            ).json()["route"]["legs"]
+            stops = [legs[0]["origin"], *[leg["destination"] for leg in legs]]
+            # City precision: two decimals, about a kilometre.
+            assert [(stop["latitude"], stop["longitude"]) for stop in stops] == [
+                (round(float(place.latitude), 2), round(float(place.longitude), 2))
+                for place in (self.cdg, self.alg, self.jijel)
+            ]
+
+    def test_a_place_the_catalogue_cannot_place_has_no_position(self):
+        type(self.jijel).objects.filter(pk=self.jijel.pk).update(
+            latitude=None, longitude=None
+        )
+        last = client_for(self.sender).get(
+            reverse("deals-detail", args=[self.deal.pk])
+        ).json()["route"]["legs"][-1]["destination"]
+        assert last["name"] == "Jijel"
+        assert last["latitude"] is None and last["longitude"] is None
+
+    def test_the_route_stops_are_the_only_positions_in_the_payload(self):
+        """A meeting point, a member's own place or a raw route never adds one."""
+
+        def positions(value, path=""):
+            if isinstance(value, dict):
+                for key, item in value.items():
+                    if any(
+                        word in key.lower()
+                        for word in ("latitude", "longitude", "coordinate", "polyline")
+                    ) or key.lower() in {"lat", "lng", "lon", "point"}:
+                        yield f"{path}.{key}"
+                    yield from positions(item, f"{path}.{key}")
+            elif isinstance(value, list):
+                for item in value:
+                    yield from positions(item, f"{path}[]")
+
+        meeting_point = make_location("Secret corner", "66.123456", "75.654321")
+        DeliveryRequest.objects.filter(pk=self.deal.delivery_request_id).update(
+            pickup_location=meeting_point
+        )
+        for viewer in (self.sender, self.traveler):
+            response = client_for(viewer).get(
+                reverse("deals-detail", args=[self.deal.pk])
+            )
+            assert set(positions(response.json())) == {
+                f".route.legs[].{end}.{axis}"
+                for end in ("origin", "destination")
+                for axis in ("latitude", "longitude")
+            }
+            text = response.content.decode()
+            for leaked in ("66.12", "75.65", "Secret corner"):
+                assert leaked not in text
 
     def test_the_canonical_route_still_withholds_private_traveler_detail(self):
         route = client_for(self.sender).get(
@@ -140,9 +197,9 @@ class CanonicalFundedRouteTests(CanonicalOfferFixture, TestCase):
         }
         for leg in route["legs"]:
             assert forbidden.isdisjoint(leg)
+            # A position belongs to a catalogue place, never to a member's own.
             for endpoint in (leg["origin"], leg["destination"]):
-                assert "latitude" not in endpoint
-                assert "longitude" not in endpoint
+                assert endpoint["kind"] == "place"
 
     def test_a_historical_deal_with_no_frozen_route_says_so_rather_than_guessing(self):
         # The backfill left these as `route: []`. Live Journey rows are not

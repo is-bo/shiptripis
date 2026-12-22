@@ -24,10 +24,12 @@ reserves for exactly this audience. `apps.trips.serializers` withholds
 exactly that set from a non-owner and this projection is built from the frozen
 snapshot rather than by relaxing that serializer.
 
-Canonical `Place` rows are a public catalogue, so their labels are safe. Legacy
-version-1 journeys have no Places, only user-owned `Location` rows; those are
-projected at their **coarse** public label, never the private one, because a
-leg endpoint is the traveler's own meeting detail and is not part of what
+Canonical `Place` rows are a public catalogue, so their labels are safe, and so
+is where the city or airport is on a map: the app draws the way between them on
+its own Earth. The position is the catalogue's, to about a kilometre, and says
+nothing the city's name does not. Legacy version-1 journeys have no Places, only user-owned `Location` rows; those are
+projected at their **coarse** public label, never the private one and never with
+a position, not even the coarse one, because a leg endpoint is the traveler's own meeting detail and is not part of what
 funding unlocks to the sender.
 """
 
@@ -183,11 +185,22 @@ def _place_summary(place) -> dict | None:
             place.parent.display_name if place.parent_id and place.parent else None
         ),
         "time_zone": place.time_zone,
+        "latitude": _catalogue_degrees(place.latitude),
+        "longitude": _catalogue_degrees(place.longitude),
     }
 
 
+def _catalogue_degrees(value) -> float | None:
+    """A catalogue coordinate at city precision. For `Place` rows only."""
+
+    return None if value is None else round(float(value), 2)
+
+
 def _location_summary(location) -> dict | None:
-    """Legacy version-1 endpoints, at coarse precision only."""
+    """Legacy version-1 endpoints, at coarse precision only.
+
+    A `Location` is a member's own point, so it is named and never placed.
+    """
 
     if location is None:
         return None

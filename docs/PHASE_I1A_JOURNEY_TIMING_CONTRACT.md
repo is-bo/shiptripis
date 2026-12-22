@@ -241,7 +241,8 @@ record as what it was — unanswered — and the sender's actions are withdrawn.
       "leg_id": 132, "position": 0, "mode": "DRIVE",
       "origin":      {"kind": "place", "id": 9001, "name": "Jijel",
                       "display_label": "Jijel · Algeria", "place_type": "locality",
-                      "iata_code": null, "country_code": "DZ", "parent_name": "Algeria"},
+                      "iata_code": null, "country_code": "DZ", "parent_name": "Algeria",
+                      "time_zone": "Africa/Algiers", "latitude": 36.82, "longitude": 5.77},
       "destination": {"kind": "place", "id": 9002, "name": "Algiers", "…": "…"},
       "depart_at": "2026-09-20T06:00:00Z",
       "arrive_at": "2026-09-20T09:30:00Z",
@@ -261,13 +262,16 @@ record as what it was — unanswered — and the sender's actions are withdrawn.
 * Endpoint `kind` is `place` for canonical catalogue places and
   `coarse_location` for legacy version-1 journeys, which are projected at their
   **public/coarse** label only.
+* `latitude` and `longitude` (added 2026-12-22) are the **catalogue** city's or airport's, to two decimals
+  (about a kilometre), or `null` when the catalogue has none. The app draws the way between the cities with
+  them. A `coarse_location` is a member's own place and has neither key.
 
 ### Route privacy — what is deliberately absent
 
 No `route_polyline`, `route_metadata`, `departure_airport_metadata`,
 `arrival_airport_metadata`, `distance_meters`, `route_duration_seconds`,
-`allowed_detour_meters`, `capacity_kg`, `flight_number`, leg proofs, exact
-coordinates or private labels. Do not ask for any of them in I1B: the route
+`allowed_detour_meters`, `capacity_kg`, `flight_number`, leg proofs, private
+labels, or coordinates of anything but the catalogue city or airport. Do not ask for any of them in I1B: the route
 projection is not a relaxation of `apps.trips.serializers`, which withholds
 exactly that set from a non-owner.
 
