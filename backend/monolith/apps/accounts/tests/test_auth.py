@@ -96,6 +96,57 @@ class SignUpTests(APITestCase):
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("preferred_language", resp.data)
 
+    def test_reserved_name_is_rejected_at_sign_up(self):
+        reserved = (
+            "Wassla",
+            "WASSLA Support",
+            "My wassla team",
+            "W.a.s.s.l.a",
+            "W-a-s-s-l-a",
+            "W_a_s_s_l_a",
+            "W a s s l a",
+            "Wàsslá",
+            "Ｗａｓｓｌａ",
+            "W\u200ba\u200cs\u200ds\ufeffla",
+            "W4$$14",
+            "W@55l4",
+            "واصلة",
+            "فريق واصلة",
+            "وَاصلَة",
+            "و.ا.ص.ل.ة",
+            "و ا ص ل ة",
+            "واصلـــة",
+        )
+        for index, name in enumerate(reserved):
+            with self.subTest(name=name):
+                payload = {
+                    **SIGN_UP_PAYLOAD,
+                    "email": f"reserved-{index}@example.com",
+                    "full_name": name,
+                }
+                resp = self.client.post(self.url, payload, format="json")
+                self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(resp.data["full_name"][0].code, "name_reserved")
+                self.assertEqual(
+                    str(resp.data["full_name"][0]),
+                    "This name can't be used. Please use your own name.",
+                )
+        self.assertFalse(User.objects.exists())
+
+    def test_real_names_close_to_wassla_are_accepted_at_sign_up(self):
+        for index, name in enumerate(
+            ("Wassila", "Wassim", "Wasla", "Vassla", "وصال", "وسيلة", "وسيم", "وصلة")
+        ):
+            with self.subTest(name=name):
+                payload = {
+                    **SIGN_UP_PAYLOAD,
+                    "email": f"allowed-{index}@example.com",
+                    "full_name": name,
+                }
+                resp = self.client.post(self.url, payload, format="json")
+                self.assertEqual(resp.status_code, status.HTTP_201_CREATED, resp.data)
+                self.assertEqual(User.objects.get(email=payload["email"]).full_name, name)
+
 
 class SignInTests(APITestCase):
     sign_in_url = reverse("auth-sign-in")

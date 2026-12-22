@@ -683,6 +683,176 @@ class DisputeAdministrationTests(TestCase):
                 admin_actor_id=self.scenario.admin.pk,
             )
 
+    def test_awaiting_evidence_emails_both_parties_once_per_transition(self):
+        from apps.notifications import outbox
+        from apps.notifications.models import OutboundMessage
+        from apps.parcels import tracking
+
+        secret_note = "PRIVATE STAFF NOTE 9942"
+        expected_tracking = tracking.for_deal(self.scenario.deal)
+        set_dispute_status(
+            dispute_id=self.dispute.pk,
+            status=Dispute.Status.AWAITING_EVIDENCE,
+            admin_actor_id=self.scenario.admin.pk,
+            note=secret_note,
+        )
+        first_batch = list(
+            OutboundMessage.objects.filter(
+                kind=OutboundMessage.Kind.EVIDENCE_REQUEST,
+                deal_id=self.scenario.deal.pk,
+            ).order_by("recipient_user_id")
+        )
+        assert len(first_batch) == 2
+        assert {m.recipient_user_id for m in first_batch} == {
+            self.scenario.sender.pk,
+            self.scenario.traveler.pk,
+        }
+        for message in first_batch:
+            assert message.context == {
+                "tracking_number": expected_tracking,
+                "dispute_reference": f"DSP-{self.dispute.pk}",
+            }
+            subject, text, html = outbox.render_parts(message)
+            combined = f"{subject}\n{text}\n{html}"
+            assert expected_tracking in combined
+            assert f"DSP-{self.dispute.pk}" in combined
+            assert secret_note not in combined
+            assert f"deal {self.scenario.deal.pk}" not in combined.lower()
+
+        # Repeated click on the same status sends nothing.
+        set_dispute_status(
+            dispute_id=self.dispute.pk,
+            status=Dispute.Status.AWAITING_EVIDENCE,
+            admin_actor_id=self.scenario.admin.pk,
+            note="Repeated click.",
+        )
+        assert (
+            OutboundMessage.objects.filter(
+                kind=OutboundMessage.Kind.EVIDENCE_REQUEST,
+                deal_id=self.scenario.deal.pk,
+            ).count()
+            == 2
+        )
+
+        # Moving away sends nothing; asking again later sends a second pair.
+        set_dispute_status(
+            dispute_id=self.dispute.pk,
+            status=Dispute.Status.UNDER_REVIEW,
+            admin_actor_id=self.scenario.admin.pk,
+        )
+        assert (
+            OutboundMessage.objects.filter(
+                kind=OutboundMessage.Kind.EVIDENCE_REQUEST,
+                deal_id=self.scenario.deal.pk,
+            ).count()
+            == 2
+        )
+        set_dispute_status(
+            dispute_id=self.dispute.pk,
+            status=Dispute.Status.AWAITING_EVIDENCE,
+            admin_actor_id=self.scenario.admin.pk,
+        )
+        all_rows = list(
+            OutboundMessage.objects.filter(
+                kind=OutboundMessage.Kind.EVIDENCE_REQUEST,
+                deal_id=self.scenario.deal.pk,
+            )
+        )
+        assert len(all_rows) == 4
+        assert len({m.key for m in all_rows}) == 4
+
+    def test_awaiting_evidence_skips_deleted_and_emailless_members(self):
+        from apps.accounts.models import User
+        from apps.notifications.models import OutboundMessage
+
+        User.objects.filter(pk=self.scenario.sender.pk).update(
+            deleted_at=timezone.now(),
+            email=f"deleted-{self.scenario.sender.pk}@deleted.invalid",
+        )
+        User.objects.filter(pk=self.scenario.traveler.pk).update(email="")
+        set_dispute_status(
+            dispute_id=self.dispute.pk,
+            status=Dispute.Status.AWAITING_EVIDENCE,
+            admin_actor_id=self.scenario.admin.pk,
+        )
+        assert not OutboundMessage.objects.filter(
+            kind=OutboundMessage.Kind.EVIDENCE_REQUEST,
+            deal_id=self.scenario.deal.pk,
+        ).exists()
+
+        # Restoring one party sends only to that party.
+        User.objects.filter(pk=self.scenario.traveler.pk).update(
+            email="traveler.restored@example.com"
+        )
+        set_dispute_status(
+            dispute_id=self.dispute.pk,
+            status=Dispute.Status.UNDER_REVIEW,
+            admin_actor_id=self.scenario.admin.pk,
+        )
+        set_dispute_status(
+            dispute_id=self.dispute.pk,
+            status=Dispute.Status.AWAITING_EVIDENCE,
+            admin_actor_id=self.scenario.admin.pk,
+        )
+        rows = list(
+            OutboundMessage.objects.filter(
+                kind=OutboundMessage.Kind.EVIDENCE_REQUEST,
+                deal_id=self.scenario.deal.pk,
+            )
+        )
+        assert [m.recipient_user_id for m in rows] == [self.scenario.traveler.pk]
+
+    def test_awaiting_evidence_uses_each_recipients_language(self):
+        from apps.accounts.models import User
+        from apps.notifications import outbox
+        from apps.notifications.models import OutboundMessage
+
+        User.objects.filter(pk=self.scenario.sender.pk).update(preferred_language="fr")
+        User.objects.filter(pk=self.scenario.traveler.pk).update(preferred_language="ar")
+        set_dispute_status(
+            dispute_id=self.dispute.pk,
+            status=Dispute.Status.AWAITING_EVIDENCE,
+            admin_actor_id=self.scenario.admin.pk,
+        )
+        by_user = {
+            m.recipient_user_id: m
+            for m in OutboundMessage.objects.filter(
+                kind=OutboundMessage.Kind.EVIDENCE_REQUEST,
+                deal_id=self.scenario.deal.pk,
+            )
+        }
+        assert by_user[self.scenario.sender.pk].language == "fr"
+        assert by_user[self.scenario.traveler.pk].language == "ar"
+
+        fr_subject, fr_text, _ = outbox.render_parts(by_user[self.scenario.sender.pk])
+        ar_subject, ar_text, _ = outbox.render_parts(by_user[self.scenario.traveler.pk])
+        assert "justificatifs" in fr_text
+        assert fr_subject != "More information is needed for your Wassla case"
+        assert "الأدلة" in ar_text
+        assert ar_subject != "More information is needed for your Wassla case"
+
+        # English fallback / explicit English.
+        User.objects.filter(pk=self.scenario.sender.pk).update(preferred_language="en")
+        set_dispute_status(
+            dispute_id=self.dispute.pk,
+            status=Dispute.Status.UNDER_REVIEW,
+            admin_actor_id=self.scenario.admin.pk,
+        )
+        set_dispute_status(
+            dispute_id=self.dispute.pk,
+            status=Dispute.Status.AWAITING_EVIDENCE,
+            admin_actor_id=self.scenario.admin.pk,
+        )
+        en_msg = OutboundMessage.objects.filter(
+            kind=OutboundMessage.Kind.EVIDENCE_REQUEST,
+            deal_id=self.scenario.deal.pk,
+            recipient_user_id=self.scenario.sender.pk,
+        ).order_by("-id").first()
+        assert en_msg.language == "en"
+        en_subject, en_text, _ = outbox.render_parts(en_msg)
+        assert en_subject == "More information is needed for your Wassla case"
+        assert "additional evidence" in en_text
+
 
 # --- API surface --------------------------------------------------------------
 

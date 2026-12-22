@@ -1180,7 +1180,7 @@ def set_dispute_status(
         previous = dispute.status
         dispute.status = status
         dispute.save(update_fields=["status", "updated_at"])
-        _dispute_event(
+        event = _dispute_event(
             dispute,
             DisputeEvent.Kind.STATUS_CHANGED,
             {
@@ -1200,7 +1200,34 @@ def set_dispute_status(
             },
             actor_id=admin_actor_id,
         )
+        if status == Dispute.Status.AWAITING_EVIDENCE:
+            _notify_evidence_requested(aggregate, dispute, event_id=event.pk)
     return dispute
+
+
+def _notify_evidence_requested(
+    aggregate: LockedLifecycleAggregate, dispute: Dispute, *, event_id: int
+) -> None:
+    from apps.notifications.models import OutboundMessage
+    from apps.notifications.outbox import enqueue_message
+
+    deal = aggregate.deal
+    context = {
+        "tracking_number": tracking.for_deal(deal),
+        "dispute_reference": f"DSP-{dispute.pk}",
+    }
+    for party in (deal.sender, deal.traveler):
+        email = getattr(party, "email", "")
+        if party is None or not email or getattr(party, "deleted_at", None) is not None:
+            continue
+        enqueue_message(
+            kind=OutboundMessage.Kind.EVIDENCE_REQUEST,
+            key=f"evidence_request:{dispute.pk}:{party.pk}:{event_id}",
+            to_email=email,
+            recipient_user_id=party.pk,
+            deal_id=deal.pk,
+            context=context,
+        )
 
 
 # --- resolution: the financial operation --------------------------------------
