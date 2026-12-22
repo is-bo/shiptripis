@@ -412,6 +412,7 @@ String? _failure(
 void _invalidateProgress(WidgetRef ref, int journeyId) {
   ref
     ..invalidate(journeyProgressProvider(journeyId))
+    ..invalidate(myJourneysProvider)
     ..invalidate(pendingProgressProvider)
     ..invalidate(unreadNotificationsProvider)
     ..invalidate(unreadActiveNotificationsProvider);

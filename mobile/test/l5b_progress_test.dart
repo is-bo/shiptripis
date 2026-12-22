@@ -669,8 +669,11 @@ void main() {
         );
       await pumpHome(tester, backend);
       final l = _l(tester);
+      final tripReads = backend.to('GET', '/api/journeys').length;
       await tester.tap(find.text(l.progressYesDriveDeparted));
       await tester.pumpAndSettle();
+      // The trip list carries the last step, so a report reads it again.
+      expect(backend.to('GET', '/api/journeys').length, greaterThan(tripReads));
       expect(
         backend.lastTo('POST', '/api/journeys/9/legs/100/progress')?.body,
         {'kind': 'departed'},
