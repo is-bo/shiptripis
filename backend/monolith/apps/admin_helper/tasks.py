@@ -722,6 +722,7 @@ NO_TASK: dict[str, str] = {
     "ai-helper-instructions": "The skill's own pasted text, on the helper card.",
     "ai-helper-change": "Confirming what the helper prepared is the admin's own click on the console.",
     "staff-alerts": "The admin's own work-email choice, a card on the overview.",
+    "chat-report-photo": "Reported chat messages: chat contents never reach an assistant.",
 }
 
 BY_CODE = {task.code: task for task in TASKS}

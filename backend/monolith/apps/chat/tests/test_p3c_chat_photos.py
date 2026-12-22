@@ -60,6 +60,8 @@ MESSAGE_KEYS = {
     "sender_id",
     "body",
     "removed",
+    "photo",
+    "photo_expired",
     "client_message_id",
     "created_at",
     "read_at",
@@ -69,6 +71,7 @@ EVENT_KEYS = {
     "match_id",
     "sender_id",
     "body",
+    "has_photo",
     "created_at",
     "client_message_id",
 }
@@ -135,7 +138,7 @@ class ChatPhotoTests(TestCase):
         }
         self.assertEqual(
             set(self.row(self.sender)),
-            ROW_KEYS | {"counterparty_photo"} | projection_keys,
+            ROW_KEYS | {"counterparty_photo", "has_photo"} | projection_keys,
         )
 
     # -- null cases ----------------------------------------------------------

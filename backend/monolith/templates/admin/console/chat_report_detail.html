@@ -31,7 +31,10 @@
     <section class="st-card">
       <p class="st-eyebrow">The message</p>
       <h2>As written</h2>
-      <p class="st-case-reason">{{ message.body }}</p>
+      <p class="st-case-reason">{% if message.body %}{{ message.body }}{% elif message.photo_key %}Photo{% elif message.photo_width %}Photo (expired){% endif %}</p>
+      {% if message.photo_key and not own_case %}
+      <p><img src="{% url 'admin_console:chat-report-photo' message.pk message.pk %}" alt="Photo attached to the reported message"></p>
+      {% endif %}
       <dl class="st-facts">
         <div><dt>Sent by</dt><dd>{% person_link message.sender "chat-reports" %}<small>{{ message.sender.email }}</small></dd></div>
         <div><dt>Shown to members</dt><dd>{% if message.removed_at %}No, removed {{ message.removed_at|date:"d M Y, H:i" }}<small>{{ message.removed_by.email|default:"—" }}</small>{% else %}Yes{% endif %}</dd></div>
@@ -47,7 +50,10 @@
         <li>
           <strong>{% if line.pk == message.pk %}Reported &middot; {% endif %}{{ line.sender.full_name|default:line.sender.email }}</strong>
           <span>{{ line.created_at|date:"d M Y, H:i" }}{% if line.removed_at %} &middot; removed{% endif %}</span>
-          <span{% if line.pk != message.pk %} class="st-muted"{% endif %}>{{ line.body }}</span>
+          <span{% if line.pk != message.pk %} class="st-muted"{% endif %}>{% if line.body %}{{ line.body }}{% elif line.photo_key %}Photo{% elif line.photo_width %}Photo (expired){% endif %}</span>
+          {% if line.photo_key and not own_case %}
+          <img src="{% url 'admin_console:chat-report-photo' message.pk line.pk %}" alt="Photo attached to message from {{ line.sender.full_name|default:line.sender.email }}">
+          {% endif %}
         </li>
         {% endfor %}
       </ol>

@@ -14,6 +14,7 @@ from apps.core.case_retention import (
     payments_due,
     request_due,
 )
+from apps.core.stored_photos import release_object
 from apps.deals.models import Deal, DealRecipient
 from apps.finance.models import (
     GuestPaymentLink,
@@ -28,7 +29,7 @@ from apps.parcels.models import ParcelRequest
 def purge_chat(*, cutoff, now, limit):
     messages = ChatMessage.objects.filter(
         match__deal__status__in=CLOSED_DEALS, created_at__lte=cutoff
-    ).exclude(body="")
+    ).exclude(body="", photo_key="")
     for pk in candidate_ids("chat", messages, limit):
         with transaction.atomic():
             deal = Deal.objects.select_for_update(no_key=True, of=("self",)).get(
@@ -39,10 +40,24 @@ def purge_chat(*, cutoff, now, limit):
                 continue
             forget_text_in_inbox(row.pk)
             row.reports.update(note="", decision_reason="")
-            # Keep the message id and tombstone for retry and moderation history.
+            if row.photo_key:
+                release_object(row.photo_bucket, row.photo_key)
+            # Keep the message id, dimensions (so photo_expired stays true) and
+            # tombstone for retry and moderation history.
             row.body = ""
+            row.photo_bucket = ""
+            row.photo_key = ""
+            row.photo_sha256 = ""
             row.removed_at = row.removed_at or now
-            row.save(update_fields=("body", "removed_at"))
+            row.save(
+                update_fields=(
+                    "body",
+                    "photo_bucket",
+                    "photo_key",
+                    "photo_sha256",
+                    "removed_at",
+                )
+            )
 
 
 def _clear_mail(messages, cutoff):
