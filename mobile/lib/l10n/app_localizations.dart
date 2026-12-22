@@ -7308,7 +7308,7 @@ abstract class L {
   /// No description provided for @browseRequestsEmptyTitle.
   ///
   /// In en, this message translates to:
-  /// **'No open parcels right now'**
+  /// **'No parcels to carry right now'**
   String get browseRequestsEmptyTitle;
 
   /// No description provided for @browseRequestsEmptyBody.
@@ -7320,7 +7320,7 @@ abstract class L {
   /// No description provided for @browseRequestsEmptyAction.
   ///
   /// In en, this message translates to:
-  /// **'Add a journey'**
+  /// **'Post a trip'**
   String get browseRequestsEmptyAction;
 
   /// No description provided for @browseNoMatchTitle.
@@ -7428,7 +7428,7 @@ abstract class L {
   /// No description provided for @carryExplain.
   ///
   /// In en, this message translates to:
-  /// **'We tell the sender you could carry it. It isn\'t an offer, and nothing is reserved.'**
+  /// **'We\'ll let the sender know you can carry it, and they decide. Nothing is reserved yet.'**
   String get carryExplain;
 
   /// No description provided for @carryChooseTrip.
@@ -7698,7 +7698,7 @@ abstract class L {
   /// No description provided for @tripPreviewSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'You propose first. Nothing is booked from here.'**
+  /// **'Nothing is booked until the traveler says yes.'**
   String get tripPreviewSubtitle;
 
   /// No description provided for @tripChooseParcel.

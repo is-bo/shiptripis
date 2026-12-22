@@ -117,3 +117,10 @@ String initialsFor(String name) {
   final letters = parts.take(2).map((p) => p.characters.first);
   return letters.join().toUpperCase();
 }
+
+/// A star score with one digit, "4.8" or "4,8" as the language writes it.
+String formatRating(BuildContext context, double average) =>
+    NumberFormat.decimalPatternDigits(
+      locale: LocaleFormats.intlTag(Localizations.localeOf(context)),
+      decimalDigits: 1,
+    ).format(average);

@@ -515,8 +515,14 @@ class _TripPreviewPage extends ConsumerWidget {
                     ],
                     parcelPart: parcelPart,
                   ),
+                const SizedBox(height: AppSpace.xs),
+                Text(
+                  l.itineraryLocalTimes,
+                  textAlign: TextAlign.center,
+                  style: text.bodySmall?.copyWith(color: c.textSecondary),
+                ),
                 if (space.isNotEmpty) ...[
-                  const SizedBox(height: AppSpace.lg),
+                  const SizedBox(height: AppSpace.md),
                   InfoNotice(
                     message: space,
                     tone: StatusTone.good,
@@ -527,7 +533,7 @@ class _TripPreviewPage extends ConsumerWidget {
             ),
           ),
           if (canAct && open.isNotEmpty) ...[
-            const SizedBox(height: AppSpace.xxl),
+            const SizedBox(height: AppSpace.lg),
             QuietHeading(l.tripChooseParcel),
             AppRowCard(
               children: [
@@ -551,7 +557,7 @@ class _TripPreviewPage extends ConsumerWidget {
             ),
           ],
           if (canAct) ...[
-            const SizedBox(height: AppSpace.lg),
+            const SizedBox(height: AppSpace.md),
             HintLine(text: l.tripPreviewSubtitle),
           ],
           if (canAct && requests.isLoading && !requests.hasValue)
@@ -793,11 +799,12 @@ class _RequestPreviewPageState extends ConsumerState<_RequestPreviewPage> {
             switch (ListingSafetyMenu(
               target: ListingTarget.request(card.requestId),
               name: card.sender,
+              tone: photoId == null ? null : context.colors.onBrand,
             )) {
               final menu =>
                 photoId == null
                     ? menu
-                    : OnPhoto(ground: context.colors.surface, child: menu),
+                    : OnPhoto(ground: context.colors.brand, child: menu),
             },
         ],
       ),
@@ -840,7 +847,7 @@ class _RequestPreviewPageState extends ConsumerState<_RequestPreviewPage> {
                     ),
                     if (reward != null)
                       Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Text(
                             l.previewYouEarn,

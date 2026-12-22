@@ -85,13 +85,16 @@ class PhotoBackButton extends StatelessWidget {
   const PhotoBackButton({super.key});
 
   @override
-  Widget build(BuildContext context) => OnPhoto(
-    ground: context.colors.brand,
-    child: AppIconButton(
-      icon: Icons.arrow_back_rounded,
-      tone: context.colors.onBrand,
-      label: MaterialLocalizations.of(context).backButtonTooltip,
-      onPressed: () => Navigator.of(context).maybePop(),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsetsDirectional.only(start: AppSpace.gutter),
+    child: OnPhoto(
+      ground: context.colors.brand,
+      child: AppIconButton(
+        icon: Icons.arrow_back_rounded,
+        tone: context.colors.onBrand,
+        label: MaterialLocalizations.of(context).backButtonTooltip,
+        onPressed: () => Navigator.of(context).maybePop(),
+      ),
     ),
   );
 }

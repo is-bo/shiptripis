@@ -4234,14 +4234,15 @@ class LFr extends L {
   String get browseTripsEmptyAction => 'Envoyer un colis';
 
   @override
-  String get browseRequestsEmptyTitle => 'Aucun colis ouvert pour le moment';
+  String get browseRequestsEmptyTitle =>
+      'Aucun colis à transporter pour le moment';
 
   @override
   String get browseRequestsEmptyBody =>
       'Les colis apparaissent ici dès que les expéditeurs les publient.';
 
   @override
-  String get browseRequestsEmptyAction => 'Ajouter un trajet';
+  String get browseRequestsEmptyAction => 'Publier un trajet';
 
   @override
   String get browseNoMatchTitle => 'Aucun résultat';
@@ -4304,7 +4305,7 @@ class LFr extends L {
 
   @override
   String get carryExplain =>
-      'On dit à l’expéditeur que vous pourriez le transporter. Ce n’est pas une offre et rien n’est réservé.';
+      'Nous préviendrons l\'expéditeur, et c\'est lui qui décide. Rien n\'est encore réservé.';
 
   @override
   String get carryChooseTrip => 'Quel trajet ?';
@@ -4468,7 +4469,7 @@ class LFr extends L {
 
   @override
   String get tripPreviewSubtitle =>
-      'Vous proposez en premier. Rien n\'est réservé depuis ici.';
+      'Rien n\'est réservé sans l\'accord du voyageur.';
 
   @override
   String get tripChooseParcel => 'Choisissez l\'un de vos colis';
@@ -9621,7 +9622,7 @@ class LFr extends L {
   String get homeLookTravelersHint => 'Voyez qui part bientôt';
 
   @override
-  String get homeLookTravelersFits => 'Certains vous conviennent';
+  String get homeLookTravelersFits => 'Il y en a pour votre colis';
 
   @override
   String get homeLookParcels => 'Trouver des colis';
@@ -9630,7 +9631,7 @@ class LFr extends L {
   String get homeLookParcelsHint => 'Voyez les colis à transporter';
 
   @override
-  String get homeLookParcelsFits => 'Certains vous conviennent';
+  String get homeLookParcelsFits => 'Il y en a pour votre trajet';
 
   @override
   String get browseForParcels => 'Pour vos colis';

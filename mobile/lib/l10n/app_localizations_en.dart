@@ -4191,14 +4191,14 @@ class LEn extends L {
   String get browseTripsEmptyAction => 'Send a parcel';
 
   @override
-  String get browseRequestsEmptyTitle => 'No open parcels right now';
+  String get browseRequestsEmptyTitle => 'No parcels to carry right now';
 
   @override
   String get browseRequestsEmptyBody =>
       'Parcels appear here as soon as senders post them.';
 
   @override
-  String get browseRequestsEmptyAction => 'Add a journey';
+  String get browseRequestsEmptyAction => 'Post a trip';
 
   @override
   String get browseNoMatchTitle => 'No results';
@@ -4260,7 +4260,7 @@ class LEn extends L {
 
   @override
   String get carryExplain =>
-      'We tell the sender you could carry it. It isn\'t an offer, and nothing is reserved.';
+      'We\'ll let the sender know you can carry it, and they decide. Nothing is reserved yet.';
 
   @override
   String get carryChooseTrip => 'Which trip?';
@@ -4420,7 +4420,7 @@ class LEn extends L {
 
   @override
   String get tripPreviewSubtitle =>
-      'You propose first. Nothing is booked from here.';
+      'Nothing is booked until the traveler says yes.';
 
   @override
   String get tripChooseParcel => 'Choose one of your parcels';

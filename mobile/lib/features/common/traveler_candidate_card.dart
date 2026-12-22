@@ -10,6 +10,7 @@ import '../../design/components/status.dart';
 import '../../design/components/trip.dart';
 import '../../design/tokens.dart';
 import '../../domain/find_travelers.dart';
+import 'formatters.dart';
 import '../../l10n/app_localizations.dart';
 import 'partial_match.dart';
 import 'status_copy.dart';
@@ -130,7 +131,7 @@ class _Stars extends StatelessWidget {
         if (traveler.rating.hasScore) ...[
           Icon(Icons.star_rounded, size: AppIconSize.medium, color: c.star),
           Text(
-            traveler.rating.average!.toStringAsFixed(1),
+            formatRating(context, traveler.rating.average!),
             style: text.titleSmall,
           ),
         ] else

@@ -422,6 +422,7 @@ class _BrowseViewState<T> extends ConsumerState<_BrowseView<T>> {
       ),
       footer: empty && cities ? _emptyActions(context, l) : null,
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (_filtering) ...[
             _FilterBar(
@@ -451,7 +452,7 @@ class _BrowseViewState<T> extends ConsumerState<_BrowseView<T>> {
             ),
             if (widget.showCategories)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+                padding: const EdgeInsets.only(bottom: AppSpace.sm),
                 child: RequestCategoryChips(
                   selected: _filter.category,
                   onSelected: _selectCategory,
@@ -601,12 +602,17 @@ class _MyParcelsMatches extends ConsumerWidget {
     final l = L.of(context);
     if (ref.watch(isGuestProvider)) return const SizedBox.shrink();
     final groups = ref.watch(senderMatchesProvider).ofCurrentAccount.value;
+    final requests = ref.watch(myRequestsProvider).value ?? const [];
     return _Mine(
       title: l.browseForParcels,
       all: l.browseAllTravelers,
       rows: [
         for (final group in groups?.withResults ?? const <SenderMatchGroup>[])
           (
+            name: requests
+                .where((request) => request.id == group.requestId)
+                .firstOrNull
+                ?.title,
             stops: placeStops([group.pickup, group.delivery]),
             fits: l.browseTravelersFit(group.results.length),
             onTap: () => context.openDiscovery(group.requestId),
@@ -631,6 +637,7 @@ class _MyTripsMatches extends ConsumerWidget {
       rows: [
         for (final group in groups?.withResults ?? const <TravelerMatchGroup>[])
           (
+            name: null,
             stops: placeStops([group.origin, group.destination]),
             fits: l.browseParcelsFit(group.results.length),
             onTap: () => context.openJourney(group.journeyId),
@@ -641,6 +648,7 @@ class _MyTripsMatches extends ConsumerWidget {
 }
 
 typedef _MineRow = ({
+  String? name,
   List<InlineRouteStop> stops,
   String fits,
   VoidCallback onTap,
@@ -667,11 +675,16 @@ class _Mine extends StatelessWidget {
             for (final row in rows)
               AppRow(
                 icon: Icons.check_circle_outline_rounded,
-                title: row.fits,
-                detail: InlineRoute(
-                  stops: row.stops,
-                  style: text.bodyMedium?.copyWith(color: c.textSecondary),
-                ),
+                title: row.name ?? row.fits,
+                subtitle: row.name == null ? null : row.fits,
+                detail: row.name != null
+                    ? null
+                    : InlineRoute(
+                        stops: row.stops,
+                        style: text.bodyMedium?.copyWith(
+                          color: c.textSecondary,
+                        ),
+                      ),
                 onTap: row.onTap,
               ),
           ],
@@ -789,11 +802,9 @@ class _FilterBar extends StatelessWidget {
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(
-        AppSpace.gutter,
-        AppSpace.sm,
-        AppSpace.gutter,
-        0,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.gutter,
+        vertical: AppSpace.sm,
       ),
       child: Row(
         children: [

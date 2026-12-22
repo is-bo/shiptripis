@@ -176,16 +176,19 @@ class _NavItem extends StatelessWidget {
               // language and more so across three.
               // They shrink before they are cut: four tabs share a small phone.
               Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    destination.label,
-                    maxLines: 1,
-                    style: text.labelMedium?.copyWith(
-                      // Not `tint`: the label is on the bar, not on the sun
-                      // lozenge, so it takes ink rather than the on-accent
-                      // colour.
-                      color: isSelected ? c.textPrimary : c.textTertiary,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      destination.label,
+                      maxLines: 1,
+                      style: text.labelMedium?.copyWith(
+                        // Not `tint`: the label is on the bar, not on the sun
+                        // lozenge, so it takes ink rather than the on-accent
+                        // colour.
+                        color: isSelected ? c.textPrimary : c.textTertiary,
+                      ),
                     ),
                   ),
                 ),
@@ -511,12 +514,16 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
                   onPressed: onBack ?? () => Navigator.of(context).maybePop(),
                 )
               : null),
+      // A button on its own disc stands on the page's edge line.
+      leadingWidth: leading == null
+          ? null
+          : AppSpace.gutter + AppSpace.minTapTarget,
       titleSpacing: leading == null && !showBack ? AppSpace.gutter : 0,
       centerTitle: (large || !showTitle) && middle != null,
       title: line,
       actions: [
         ...actions,
-        const SizedBox(width: AppSpace.sm),
+        SizedBox(width: leading == null ? AppSpace.sm : AppSpace.gutter),
       ],
       bottom: block == 0 && own == null
           ? null

@@ -1166,7 +1166,9 @@ class LAr extends L {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count توصيلات',
+      other: '$count توصيلة',
+      many: '$count توصيلة',
+      few: '$count توصيلات',
       two: 'توصيلتان',
       one: 'توصيلة واحدة',
       zero: 'لا توجد توصيلات بعد',
@@ -2566,7 +2568,7 @@ class LAr extends L {
   String get requestDeadlineChoose => 'اختر تاريخًا';
 
   @override
-  String get requestCategoryDocuments => 'وثائق';
+  String get requestCategoryDocuments => 'مستندات';
 
   @override
   String get requestCategorySmallBox => 'صندوق';
@@ -4192,14 +4194,14 @@ class LAr extends L {
   String get browseTripsEmptyAction => 'أرسل طردًا';
 
   @override
-  String get browseRequestsEmptyTitle => 'لا توجد طرود مفتوحة حاليًا';
+  String get browseRequestsEmptyTitle => 'لا توجد طرود للنقل حاليًا';
 
   @override
   String get browseRequestsEmptyBody =>
       'تظهر الطرود هنا بمجرد نشرها من المُرسِلين.';
 
   @override
-  String get browseRequestsEmptyAction => 'أضف رحلة';
+  String get browseRequestsEmptyAction => 'انشر رحلة';
 
   @override
   String get browseNoMatchTitle => 'لا توجد نتائج';
@@ -4261,7 +4263,7 @@ class LAr extends L {
 
   @override
   String get carryExplain =>
-      'نخبر المُرسل أنك تستطيع نقله. هذا ليس عرضًا ولا يُحجز أي شيء.';
+      'سنخبر المُرسل أنك تستطيع نقله، والقرار له. لا يُحجز شيء الآن.';
 
   @override
   String get carryChooseTrip => 'أي رحلة؟';
@@ -4415,7 +4417,7 @@ class LAr extends L {
   String get tripSpaceKgUnderOne => 'أقل من 1 كغ';
 
   @override
-  String get tripPreviewSubtitle => 'أنت من يقترح أولًا. لا يُحجز شيء من هنا.';
+  String get tripPreviewSubtitle => 'لا يُحجز شيء قبل موافقة المسافر.';
 
   @override
   String get tripChooseParcel => 'اختر أحد طرودك';

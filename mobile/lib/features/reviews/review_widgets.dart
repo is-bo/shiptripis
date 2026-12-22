@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../design/tokens.dart';
 import '../../design/typography.dart';
 import '../../domain/find_travelers.dart';
+import '../common/formatters.dart';
 import '../../l10n/app_localizations.dart';
 
 /// The score over a list of reviews, and how many it is based on.
@@ -21,7 +22,7 @@ class ReviewsScore extends StatelessWidget {
     final l = L.of(context);
     final c = context.colors;
     final text = Theme.of(context).textTheme;
-    final value = average.toStringAsFixed(1);
+    final value = formatRating(context, average);
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.lg),
       child: Semantics(
@@ -125,7 +126,7 @@ class ReviewsLink extends StatelessWidget {
     final l = L.of(context);
     final c = context.colors;
     final text = Theme.of(context).textTheme;
-    final value = rating.average!.toStringAsFixed(1);
+    final value = formatRating(context, rating.average!);
 
     return Semantics(
       button: true,

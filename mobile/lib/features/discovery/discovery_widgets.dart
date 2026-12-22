@@ -31,6 +31,7 @@ import '../../design/typography.dart';
 import '../../domain/discovery.dart' show DiscoveryCandidate;
 import '../../domain/parcel_catalogue.dart';
 import '../../domain/public_discovery.dart';
+import '../common/formatters.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/delivery_card.dart' show ParcelThumb;
 import '../common/traveler_candidate_card.dart';
@@ -172,7 +173,7 @@ class RatingOrNew extends StatelessWidget {
     final rating = person.rating;
 
     if (rating.hasScore) {
-      final value = rating.average!.toStringAsFixed(1);
+      final value = formatRating(context, rating.average!);
       return Semantics(
         label: l.publicRatingA11y(value),
         excludeSemantics: true,

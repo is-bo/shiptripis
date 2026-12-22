@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../design/tokens.dart';
 import '../../domain/find_travelers.dart';
+import 'formatters.dart';
 import '../../l10n/app_localizations.dart';
 
 class PersonFace extends StatelessWidget {
@@ -62,7 +63,9 @@ class PersonFace extends StatelessWidget {
             if (rating != null)
               if (rating.hasScore)
                 Semantics(
-                  label: l.publicRatingA11y(rating.average!.toStringAsFixed(1)),
+                  label: l.publicRatingA11y(
+                    formatRating(context, rating.average!),
+                  ),
                   excludeSemantics: true,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -74,7 +77,7 @@ class PersonFace extends StatelessWidget {
                       ),
                       const SizedBox(width: AppSpace.xs),
                       Text(
-                        rating.average!.toStringAsFixed(1),
+                        formatRating(context, rating.average!),
                         style: text.titleSmall,
                       ),
                     ],
