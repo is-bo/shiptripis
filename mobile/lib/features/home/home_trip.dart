@@ -325,12 +325,6 @@ class HomeParcelTrip extends ConsumerWidget {
       leading: ParcelThumb(
         category: deal.parcel?.category ?? ItemCategory.unknown,
         requestId: deal.deliveryRequestId,
-        mediaId: ref
-            .watch(myRequestsProvider)
-            .value
-            ?.where((request) => request.id == deal.deliveryRequestId)
-            .firstOrNull
-            ?.itemPhotoMediaId,
         size: 46,
       ),
       trip: trip,

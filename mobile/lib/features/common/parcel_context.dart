@@ -93,7 +93,6 @@ class ParcelContextHeader extends StatelessWidget {
             category: category,
             requestId: requestId,
             mediaId: photoMediaId,
-            load: true,
             showKind: false,
             size: compact ? 48 : 56,
           ),

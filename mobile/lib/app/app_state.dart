@@ -135,28 +135,28 @@ final requestDetailProvider = Provider.autoDispose
       );
     });
 
-/// Which photo, on which request.
+/// The item photo of a request: `mediaId` is the server's
+/// `item_photo_media_id`, never an attachment or a product's proof.
 typedef ParcelPhotoRef = ({int requestId, int mediaId});
 
-/// Parcel photo URLs already loaded this session, by photo.
+/// The item photo URLs already loaded this session, by request.
 ///
-/// A list card draws a parcel's photo only when one was loaded (opening the
-/// request); it never asks for a signed URL per row.
-class ParcelPhotoCache extends Notifier<Map<ParcelPhotoRef, String>> {
+/// A list card draws a parcel's photo only when it was loaded (opening the
+/// request); it never asks for a signed URL per row. Keyed by request because
+/// a delivery names its request and not the photo.
+class ParcelPhotoCache extends Notifier<Map<int, String>> {
   @override
-  Map<ParcelPhotoRef, String> build() => const {};
+  Map<int, String> build() => const {};
 
   void put(ParcelPhotoRef photo, String url) {
-    state = {...state, photo: url};
+    state = {...state, photo.requestId: url};
   }
 }
 
 final parcelPhotoCacheProvider =
-    NotifierProvider<ParcelPhotoCache, Map<ParcelPhotoRef, String>>(
-      ParcelPhotoCache.new,
-    );
+    NotifierProvider<ParcelPhotoCache, Map<int, String>>(ParcelPhotoCache.new);
 
-/// A short-lived signed URL for one parcel photo.
+/// A short-lived signed URL for one item photo.
 ///
 /// The bucket is private and its object keys never leave the server, so this
 /// is the only route to the bytes. `autoDispose` matters more than usual: the

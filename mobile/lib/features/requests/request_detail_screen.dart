@@ -504,7 +504,6 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
                     requestId: request.id,
                     mediaId: request.itemPhotoMediaId,
                     showKind: false,
-                    load: true,
                   ),
                   const SizedBox(width: AppSpace.md),
                   Expanded(
