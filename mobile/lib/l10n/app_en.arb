@@ -4534,6 +4534,7 @@
   "parcelProofReady": "Proof added",
   "parcelProofUploadFailed": "The proof didn’t upload. Try again.",
   "parcelProofTooLarge": "That file is over 10 MB. Choose a smaller one.",
-  "parcelProofTypeNotAllowed": "Only JPEG, PNG and PDF files are accepted.",
+  "parcelProofTypeNotAllowed": "Choose a JPEG or PNG photo, or a plain PDF, then upload it again.",
+  "parcelProofOneFile": "Send one file at a time.",
   "parcelProofPickFailed": "We couldn’t open that. Try again."
 }

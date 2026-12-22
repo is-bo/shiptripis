@@ -8478,7 +8478,11 @@ class LAr extends L {
       'حجم هذا الملف يتجاوز 10 ميغابايت. اختر ملفًا أصغر.';
 
   @override
-  String get parcelProofTypeNotAllowed => 'لا تُقبل إلا ملفات JPEG وPNG وPDF.';
+  String get parcelProofTypeNotAllowed =>
+      'اختر صورة JPEG أو PNG أو ملف PDF عاديًا، ثم أعد رفعه.';
+
+  @override
+  String get parcelProofOneFile => 'أرسل ملفًا واحدًا في كل مرة.';
 
   @override
   String get parcelProofPickFailed => 'تعذّر فتح هذا العنصر. أعد المحاولة.';
