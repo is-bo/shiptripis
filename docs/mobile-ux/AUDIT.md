@@ -28,7 +28,7 @@ I inspected source, state branches, localization and tests. I also generated 18 
 
 ## Screen decisions
 
-The [French review PDF](Wassla-revue-mobile-FR.pdf) shows every route in Style A. The original comparison captures remain unchanged.
+The [French review PDF](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/mobile-ux/Wassla-revue-mobile-FR.pdf) shows every route in Style A. The original comparison captures remain unchanged.
 
 **Reshape** means change the information order or layout. **Refine** means a focused change within the existing structure. **Keep** means preserve the layout, apply the shared Style A theme and include it in regression testing. The proposed delivery order is in [the plan](PLAN.md). These are recommendations, not a commitment to rebuild every route.
 

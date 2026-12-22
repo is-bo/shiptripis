@@ -1,6 +1,6 @@
 # Wassla mobile implementation plan
 
-[French review PDF](Wassla-revue-mobile-FR.pdf) · [Design gallery](index.html) · [59-route audit](AUDIT.md) · [Priority designs](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/mobile-ux/overview.png) · [Previous revisions](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/mobile-ux/revisions.png) · [Journey and Messages](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/mobile-ux/journey-messages.png)
+[French review PDF](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/mobile-ux/Wassla-revue-mobile-FR.pdf) · [Design gallery](index.html) · [59-route audit](AUDIT.md) · [Priority designs](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/mobile-ux/overview.png) · [Previous revisions](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/mobile-ux/revisions.png) · [Journey and Messages](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/mobile-ux/journey-messages.png)
 
 **Style A · `codex/wassla-next` · App baseline `94e2fad9`.** The 66 review views, including four earlier form examples, illustrate 21 route layouts worth restructuring, 26 routes that benefit from focused edits and 12 to leave structurally alone. Several views cover different states of the same route. The proposals do not change production code.
 
@@ -10,7 +10,7 @@
 
 The owner selected [the navy journey card](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/mobile-ux/screens/active-fr-light.png). Apply the same visual language to every route, including those marked **Keep** in the audit. Keep the light canvas white. Use one strong navy area where it helps identify a trip, a person or a balance. For a form, search result or warning, let the task itself lead. A second banner costs space and competes with the primary action.
 
-The [French PDF](Wassla-revue-mobile-FR.pdf) covers 108 views per theme across all routes. **Maquette** marks a proposed layout and **Présentation actualisée** marks the current structure rendered with Style A. Both use synthetic fixtures. The gallery retains 18 original app captures for comparison. The four earlier form examples still document the old sequence.
+The [French PDF](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/mobile-ux/Wassla-revue-mobile-FR.pdf) covers 108 views per theme across all routes. **Maquette** marks a proposed layout and **Présentation actualisée** marks the current structure rendered with Style A. Both use synthetic fixtures. The gallery retains 18 original app captures for comparison. The four earlier form examples still document the old sequence.
 
 ### 0 · Shared visual implementation
 

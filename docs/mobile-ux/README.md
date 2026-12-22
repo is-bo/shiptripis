@@ -1,12 +1,12 @@
 # Wassla mobile design review
 
-[Implementation plan](PLAN.md) · [French review PDF](Wassla-revue-mobile-FR.pdf) · [59-route audit](AUDIT.md) · [Interactive gallery](index.html)
+[Implementation plan](PLAN.md) · [French review PDF](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/mobile-ux/Wassla-revue-mobile-FR.pdf) · [59-route audit](AUDIT.md) · [Interactive gallery](index.html)
 
 ## Style A
 
 ![Style A in French across Home, Journey, My parcels and Profile](https://github.com/is-bo/shiptripis/raw/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/mobile-ux/style-a.png)
 
-The [implementation plan](PLAN.md#style-a-across-all-59-routes) starts with the shared white surfaces, navy headers, outlined tickets, colored actions and dark theme. The [French PDF](Wassla-revue-mobile-FR.pdf) shows all 59 routes, with 108 views in each theme. **Maquette** identifies a proposed layout. **Présentation actualisée** identifies a retained layout with the new styling. All examples use fictional data.
+The [implementation plan](PLAN.md#style-a-across-all-59-routes) starts with the shared white surfaces, navy headers, outlined tickets, colored actions and dark theme. The [French PDF](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/mobile-ux/Wassla-revue-mobile-FR.pdf) shows all 59 routes, with 108 views in each theme. **Maquette** identifies a proposed layout. **Présentation actualisée** identifies a retained layout with the new styling. All examples use fictional data.
 
 For the interactive gallery, open `docs/mobile-ux/index.html` in a browser from a local checkout. Its pictures load from commit `20e2eb4d` on GitHub, so you need an internet connection. It includes language and theme controls, full-size views and comparisons with the current app.
 
