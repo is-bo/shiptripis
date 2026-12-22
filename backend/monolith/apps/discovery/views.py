@@ -279,7 +279,12 @@ class RequestsView(_PublicDiscoveryView):
             # "Ready to leave on or after": the parcel can still be handed over then.
             queryset = queryset.filter(ready_window_end__gte=departing_after)
         rows, next_offset = window(queryset, limit=values["limit"], offset=values["offset"])
-        return Response(_page([request_card(row) for row in rows], next_offset))
+        return Response(
+            _page(
+                [request_card(row, include_photo_id=viewer_id is not None) for row in rows],
+                next_offset,
+            )
+        )
 
 
 class InterestView(_MemberDiscoveryView):
@@ -412,7 +417,7 @@ class PersonView(_PublicDiscoveryView):
             )
             trips = _trip_cards(journeys, at=at)
             requests = [
-                request_card(row)
+                request_card(row, include_photo_id=viewer_id is not None)
                 for row in listable_requests(at=at)
                 .filter(sender_id=profile.user_id)
                 .order_by("-created_at", "-pk")[:PERSON_ITEMS_LIMIT]

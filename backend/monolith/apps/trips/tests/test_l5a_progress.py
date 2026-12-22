@@ -791,3 +791,62 @@ class PendingQuestionsTests(ProgressWorld, TestCase):
         self.go_back_in_time(80)
         assert self.pending(client_for(self.sender)) == []
         assert pending_questions(self.sender) == []
+
+
+class JourneyListLastProgressTests(ProgressWorld, TestCase):
+    def setUp(self):
+        self.build_progress_world()
+        self.go_back_in_time(80)
+
+    def _row(self, journey_id=None):
+        response = self.traveler_client.get(reverse("journeys-list-create"))
+        assert response.status_code == 200, response.data
+        target = journey_id or self.journey.pk
+        return next(row for row in response.json() if row["id"] == target)
+
+    def test_last_progress_tracks_live_reports_retraction_and_cancellation(self):
+        assert self._row()["last_progress"] is None
+
+        first_dep = self.report(self.first, DEPARTED).json()
+        assert self._row()["last_progress"] == {
+            "leg_id": self.first.pk,
+            "position": self.first.position,
+            "kind": DEPARTED,
+            "confirmed_at": first_dep["reported_at"],
+        }
+
+        first_arr = self.report(self.first, ARRIVED).json()
+        assert self._row()["last_progress"]["kind"] == ARRIVED
+        assert self._row()["last_progress"]["confirmed_at"] == first_arr["reported_at"]
+
+        self.retract(first_arr["id"])
+        assert self._row()["last_progress"]["kind"] == DEPARTED
+        assert self._row()["last_progress"]["confirmed_at"] == first_dep["reported_at"]
+
+        Journey.objects.filter(pk=self.journey.pk).update(
+            status=Journey.Status.CANCELLED
+        )
+        assert self._row()["last_progress"] is None
+
+    def test_last_progress_query_count_is_flat(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        self.report(self.first, DEPARTED)
+
+        def measure():
+            self.traveler_client.get(reverse("journeys-list-create"))
+            with CaptureQueriesContext(connection) as captured:
+                response = self.traveler_client.get(reverse("journeys-list-create"))
+            assert response.status_code == 200
+            return len(captured.captured_queries)
+
+        one = measure()
+        for idx in range(4):
+            other = self.make_journey(
+                self.traveler,
+                [(DRIVE, self.oran, self.algiers)],
+                start=self.now - timedelta(hours=80 + idx),
+            )
+            self.report(other.legs.first(), DEPARTED)
+        assert measure() == one

@@ -66,6 +66,25 @@ def parcel_weight_kg(delivery_request) -> str | None:
     return None if weight is None else str(weight)
 
 
+def item_photo_media_id(parcel) -> int | None:
+    """Primary item photo id (oldest first), or None when hidden or absent."""
+
+    if parcel is None or parcel.hidden_at is not None:
+        return None
+    from .models import ParcelMedia
+
+    photos = [
+        media
+        for media in parcel.media.all()
+        if media.purpose == ParcelMedia.Purpose.ITEM_PHOTO
+    ]
+    return (
+        min(photos, key=lambda media: (media.created_at, media.pk)).pk
+        if photos
+        else None
+    )
+
+
 def parcel_summary(delivery_request) -> dict:
     return {
         "title": parcel_title(delivery_request),
