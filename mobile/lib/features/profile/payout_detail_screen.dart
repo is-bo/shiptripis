@@ -134,81 +134,20 @@ class _PayoutDetailState extends ConsumerState<PayoutDetailScreen> {
                   const SizedBox(height: AppSpace.lg),
                 ],
 
-                // Top Financial Overview Card
-                AppCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: AppSpace.md,
-                        runSpacing: AppSpace.sm,
-                        children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                l.moneyYourEarnings,
-                                style: text.bodySmall?.copyWith(
-                                  color: c.textSecondary,
-                                ),
-                              ),
-                              const SizedBox(height: AppSpace.xs),
-                              MoneyText(
-                                payout.canonicalEurAmount,
-                                semanticPrefix: l.moneyYourEarnings,
-                              ),
-                            ],
-                          ),
-                          StatusPill(
-                            label: stateCopy.label,
-                            tone: stateCopy.tone,
-                            icon: stateCopy.icon,
-                          ),
-                        ],
-                      ),
-
-                      // DZD conversion snapshot if applicable
-                      if (isDzd) ...[
-                        const SizedBox(height: AppSpace.md),
-                        Divider(height: 1, color: c.hairline),
-                        const SizedBox(height: AppSpace.md),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              l.payoutDzdTitle,
-                              style: text.bodySmall?.copyWith(
-                                color: c.textSecondary,
-                              ),
-                            ),
-                            const SizedBox(height: AppSpace.xs),
-                            Wrap(
-                              spacing: AppSpace.md,
-                              runSpacing: AppSpace.xs,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                MoneyText(Money.minor(dzdAmount, 'DZD', 0)),
-                                if (fxRate != null)
-                                  Text(
-                                    l.payoutRateLabel(
-                                      dzdRateEquation(context, fxRate),
-                                    ),
-                                    style: text.bodySmall?.copyWith(
-                                      color: c.textSecondary,
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ],
-                    ],
-                  ),
+                // What the traveler gets: dinars at the rate frozen for this
+                // payout when it settles in dinars, euros otherwise.
+                MoneyHero(
+                  label: stateCopy.label,
+                  amount: isDzd
+                      ? Money.minor(dzdAmount, 'DZD', 0)
+                      : payout.canonicalEurAmount,
+                  caption: !isDzd
+                      ? null
+                      : [
+                          payout.canonicalEurAmount.format(locale),
+                          if (fxRate != null)
+                            l.payoutRateLabel(dzdRateEquation(context, fxRate)),
+                        ].join(' · '),
                 ),
                 const SizedBox(height: AppSpace.lg),
 

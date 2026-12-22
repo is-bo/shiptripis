@@ -27,10 +27,12 @@ import '../../design/components/route.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
+import '../../design/typography.dart';
 import '../../domain/discovery.dart' show DiscoveryCandidate;
 import '../../domain/parcel_catalogue.dart';
 import '../../domain/public_discovery.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/delivery_card.dart' show ParcelThumb;
 import '../common/traveler_candidate_card.dart';
 import '../requests/request_labels.dart';
 
@@ -380,101 +382,74 @@ class RequestListingCard extends ConsumerWidget {
           ),
         if (reward != null) reward.format(locale),
       ]),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  card.title,
-                  style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (card.fragile) ...[
-                const SizedBox(width: AppSpace.sm),
-                StatusPill(
-                  label: l.requestFragile,
-                  tone: StatusTone.waiting,
-                  icon: Icons.warning_amber_rounded,
-                  compact: true,
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: AppSpace.sm),
-          InlineRoute(stops: stops),
-          const SizedBox(height: AppSpace.sm),
-          Row(
-            children: [
-              Expanded(
-                child: Wrap(
-                  spacing: AppSpace.md,
-                  runSpacing: AppSpace.xs,
+          ParcelThumb(category: card.category, size: 72),
+          const SizedBox(width: AppSpace.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (categoryLabel.isNotEmpty && categoryLabel != weight)
-                      Text(
-                        categoryLabel,
-                        style: text.bodySmall?.copyWith(color: c.textSecondary),
+                    Expanded(
+                      child: Text(
+                        card.title,
+                        style: text.titleSmall,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                    if (weight.isNotEmpty)
-                      Text(
-                        weight,
-                        style: text.bodySmall?.copyWith(color: c.textSecondary),
+                    ),
+                    if (reward != null) ...[
+                      const SizedBox(width: AppSpace.sm),
+                      MoneyText(
+                        reward,
+                        color: c.success,
+                        size: AppTypography.section,
+                        weight: 700,
+                        semanticPrefix: l.requestOfferedReward,
                       ),
-                    if (pickup != null)
-                      Text(
-                        '${l.requestReadyWindow}: $pickup',
-                        style: text.bodySmall?.copyWith(color: c.textSecondary),
-                      ),
-                    if (deadline != null)
-                      Text(
-                        l.requestCardDeadline(
-                          LocaleFormats.dayMonth(
-                            locale,
-                            deadline,
-                            zone: card.delivery?.timeZone,
-                          ),
-                        ),
-                        style: text.bodySmall?.copyWith(color: c.textSecondary),
-                      ),
+                    ],
                   ],
                 ),
-              ),
-              if (reward != null) ...[
-                const SizedBox(width: AppSpace.sm),
-                MoneyText(
-                  reward,
-                  color: c.textPrimary,
-                  semanticPrefix: l.requestOfferedReward,
+                const SizedBox(height: AppSpace.xs),
+                InlineRoute(stops: stops, style: text.bodyMedium),
+                Text(
+                  [
+                    if (weight.isNotEmpty) weight else categoryLabel,
+                    if (deadline != null)
+                      l.requestByDay(
+                        LocaleFormats.dayMonth(
+                          locale,
+                          deadline,
+                          zone: card.delivery?.timeZone,
+                        ),
+                      ),
+                  ].where((part) => part.isNotEmpty).join(' · '),
+                  style: text.bodyMedium?.copyWith(color: c.textSecondary),
                 ),
-              ],
-            ],
-          ),
-          if (card.sender.isNotEmpty) ...[
-            const SizedBox(height: AppSpace.sm),
-            Row(
-              children: [
-                AppAvatar(
-                  initials: travelerInitial(card.sender),
-                  name: card.sender,
-                  photo: card.senderPhoto,
-                  size: 24,
-                ),
-                const SizedBox(width: AppSpace.sm),
-                Expanded(
-                  child: Text(
-                    l.requestCardFrom(card.sender),
-                    style: text.bodySmall?.copyWith(color: c.textTertiary),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                if (card.fragile) ...[
+                  const SizedBox(height: AppSpace.xs),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.wine_bar_outlined,
+                        size: AppIconSize.small,
+                        color: c.attention,
+                      ),
+                      const SizedBox(width: AppSpace.sm),
+                      Text(
+                        l.requestFragile,
+                        style: text.labelLarge?.copyWith(color: c.attention),
+                      ),
+                    ],
                   ),
-                ),
+                ],
               ],
             ),
-          ],
+          ),
+          Icon(Icons.chevron_right_rounded, color: c.textTertiary),
         ],
       ),
     );
@@ -1072,13 +1047,15 @@ class FeedFooter extends StatelessWidget {
 /// A lazy list that asks for the next page when the end comes into reach.
 ///
 /// [header] scrolls with the rows, so a summary above a list is not a second
-/// scroll view.
+/// scroll view. [tail] scrolls under the last row, for a suggestion that must not stand
+/// before what the person came for.
 class PagedFeedList<T> extends StatelessWidget {
   const PagedFeedList({
     required this.feed,
     required this.itemBuilder,
     required this.onLoadMore,
     this.header,
+    this.tail,
     super.key,
   });
 
@@ -1086,6 +1063,7 @@ class PagedFeedList<T> extends StatelessWidget {
   final Widget Function(BuildContext, T) itemBuilder;
   final Future<void> Function() onLoadMore;
   final Widget? header;
+  final Widget? tail;
 
   @override
   Widget build(BuildContext context) {
@@ -1109,11 +1087,12 @@ class PagedFeedList<T> extends StatelessWidget {
           if (lead == 1 && index == 0) return header;
           final row = index - lead;
           if (row == feed.items.length) {
-            return FeedFooter(
+            final footer = FeedFooter(
               loadingMore: feed.loadingMore,
               error: feed.loadMoreError,
               onRetry: () => unawaited(onLoadMore()),
             );
+            return tail == null ? footer : Column(children: [footer, tail!]);
           }
           return Padding(
             padding: const EdgeInsets.only(bottom: AppSpace.md),

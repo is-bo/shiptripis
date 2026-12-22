@@ -12,9 +12,6 @@ class LAr extends L {
   String get payoutLegalCountryTitle => 'بلد حساب تحويل الأرباح';
 
   @override
-  String get payoutLegalCountryLabel => 'البلد';
-
-  @override
   String get payoutLegalCountryBody =>
       'اختر البلد المسجّل فيه حسابك لدى Stripe قانونيًا.';
 
@@ -664,9 +661,6 @@ class LAr extends L {
   String get journeyTitle => 'الرحلة';
 
   @override
-  String get journeyCreateTitle => 'أضف رحلة';
-
-  @override
   String get journeyFrom => 'من';
 
   @override
@@ -740,10 +734,6 @@ class LAr extends L {
   String get journeyChooseDateTime => 'اختر التاريخ والوقت';
 
   @override
-  String get journeyArriveHelp =>
-      'مطلوب لمطابقتك مع المُرسِلين، إذ يُقارَن موعدهم النهائي بهذا الوقت.';
-
-  @override
   String get journeyMaxLegsReached =>
       'يمكن أن تحتوي الرحلة على 20 مرحلة كحد أقصى.';
 
@@ -776,7 +766,7 @@ class LAr extends L {
   String get journeyNotesHint => 'لا سوائل، طرود صغيرة فقط، اللقاء قرب المطار…';
 
   @override
-  String get journeySaveDraft => 'حفظ الرحلة';
+  String get journeySaveDraft => 'نعم، احفظها';
 
   @override
   String get journeyCreatedDraft =>
@@ -785,9 +775,6 @@ class LAr extends L {
   @override
   String get journeyDraftNextSteps =>
       'لا شيء مرئي للمُرسِلين بعد. انشرها عند الموافقة على إثبات رحلتك الجوية.';
-
-  @override
-  String get journeyLegsNeedProofTitle => 'تذاكر تحتاج إلى التحقق';
 
   @override
   String get journeyPublishBlockedProof =>
@@ -872,17 +859,10 @@ class LAr extends L {
 
   @override
   String get journeyMatchesInfoBody =>
-      'لا يمكنك تقديم عرض على هؤلاء. إذا اختارك أحد هؤلاء المُرسِلين، سيصلك عرضه في العروض.';
-
-  @override
-  String get routeStopsHelp =>
-      'أضف نقطة الانطلاق والوصول وأي محطة في الطريق. نحن نستنتج المراحل بينها.';
+      'لا يمكنك تقديم عرض على هذه الطرود. إذا اختارك أحد هؤلاء المُرسلين يصل طلبه هنا.';
 
   @override
   String get routeStopLabel => 'محطة';
-
-  @override
-  String get routeAddStopHere => 'أضف محطة هنا';
 
   @override
   String get routeAddStopTitle => 'أين تتوقف؟';
@@ -909,10 +889,6 @@ class LAr extends L {
   }
 
   @override
-  String get routeFlightOnlyExplainer =>
-      'لا يوجد طريق بري بين هذين البلدين، لذا يجب أن يكون هذا الجزء رحلة جوية.';
-
-  @override
   String get routeFlightAirportsRequired =>
       'الرحلة الجوية تبدأ وتنتهي في مطار. اختر المطار لكل طرف من هذا الجزء.';
 
@@ -932,11 +908,6 @@ class LAr extends L {
 
   @override
   String get routeChangeAirport => 'تغيير';
-
-  @override
-  String routeAirportChosen(String airport) {
-    return 'عبر $airport';
-  }
 
   @override
   String get routeErrorModeUnavailable =>
@@ -1010,17 +981,17 @@ class LAr extends L {
   String get proofRetry => 'أعد المحاولة';
 
   @override
-  String get proofTitle => 'إثبات التذكرة';
+  String get proofTitle => 'أرنا تذكرتك';
 
   @override
   String get proofExplainerFlight =>
-      'ارفع بطاقة الصعود إلى الطائرة أو تأكيد الحجز. نتحقق منها قبل أن تتمكن رحلتك من مطابقة الطرود.';
+      'بطاقة صعود أو حجز. نتحقق منها ثم يمكنك نشر رحلتك.';
 
   @override
-  String get proofDriveNotRequired => 'لا تحتاج مراحل القيادة إلى أي إثبات.';
+  String get proofDriveNotRequired => 'تقود في هذه المرحلة، فلا شيء لإرساله.';
 
   @override
-  String get proofUpload => 'رفع الإثبات';
+  String get proofUpload => 'أرسل تذكرتي';
 
   @override
   String get proofStatusMissing => 'لم يُرفع';
@@ -1040,7 +1011,7 @@ class LAr extends L {
   }
 
   @override
-  String get proofKindLabel => 'ماذا ترفع؟';
+  String get proofKindLabel => 'ما هذا المستند؟';
 
   @override
   String get proofKindTicket => 'تذكرة';
@@ -1052,10 +1023,6 @@ class LAr extends L {
   String get proofKindBookingConfirmation => 'تأكيد الحجز';
 
   @override
-  String get proofFormatRule =>
-      'JPEG أو PNG أو WebP، بحجم أقصى 10 ميغابايت. نتحقق من الملف نفسه، لذا لن تفيد إعادة تسميته.';
-
-  @override
   String get proofFileTooLarge =>
       'حجم هذه الصورة يتجاوز 10 ميغابايت. اختر صورة أصغر.';
 
@@ -1063,13 +1030,7 @@ class LAr extends L {
   String get proofFileTypeNotAllowed => 'لا تُقبل إلا صور JPEG وPNG وWebP.';
 
   @override
-  String get proofChooseImage => 'اختر صورة';
-
-  @override
   String get proofTakePhoto => 'التقط صورة';
-
-  @override
-  String get proofSelectedFile => 'جاهز للرفع';
 
   @override
   String get proofUploading => 'جارٍ رفع إثباتك…';
@@ -1091,13 +1052,6 @@ class LAr extends L {
 
   @override
   String get kycTitle => 'التحقق من الهوية';
-
-  @override
-  String get kycWhyTitle => 'لماذا نطلب هذا';
-
-  @override
-  String get kycWhyBody =>
-      'يسلّم المُرسِلون شيئًا يهمهم إلى شخص غريب. التحقق من المسافرين هو ما يجعل ذلك أمرًا معقولاً.';
 
   @override
   String get kycStatusNotStarted => 'لم يبدأ';
@@ -1131,18 +1085,6 @@ class LAr extends L {
   @override
   String get kycRequiredForJourney =>
       'يجب أن يتم التحقق من هويتك قبل أن تتمكن من نشر رحلة.';
-
-  @override
-  String get kycDocumentType => 'نوع المستند';
-
-  @override
-  String get kycFrontImage => 'الوجه الأمامي للمستند';
-
-  @override
-  String get kycBackImage => 'الوجه الخلفي للمستند';
-
-  @override
-  String get kycSelfie => 'صورة شخصية';
 
   @override
   String get discoveryTravelersTitle => 'المسافرون المناسبون لهذا الطرد';
@@ -2625,21 +2567,6 @@ class LAr extends L {
       'لم يصلك شيء؟ تحقق من مجلد الرسائل غير المرغوب فيها، ثم اطلب رمزًا جديدًا. الرمز في أحدث رسالة فقط هو الذي يعمل.';
 
   @override
-  String get kycDocIdCard => 'بطاقة التعريف الوطنية';
-
-  @override
-  String get kycDocPassport => 'جواز السفر';
-
-  @override
-  String get kycDocDrivingLicense => 'رخصة القيادة';
-
-  @override
-  String get kycAddPhoto => 'إضافة صورة';
-
-  @override
-  String get kycReplacePhoto => 'استبدال';
-
-  @override
   String get kycFileTooLarge =>
       'هذه الصورة كبيرة جدًا. يجب ألا يتجاوز حجم كل صورة 8 ميغابايت.';
 
@@ -2650,16 +2577,13 @@ class LAr extends L {
   String get kycUploading => 'جارٍ إرسال مستنداتك…';
 
   @override
-  String get kycSubmitAction => 'إرسال للمراجعة';
+  String get kycSubmitAction => 'أرسل صوري';
 
   @override
   String get kycSubmitted => 'تم استلام المستندات. سنراجعها قريبًا.';
 
   @override
-  String get kycBackNotNeeded => 'لا يحتاج جواز السفر إلا إلى صفحة الصورة.';
-
-  @override
-  String get kycSelfieHelp => 'صورة واضحة لوجهك، تُلتقط الآن — تُقارن بمستندك.';
+  String get kycSelfieHelp => 'صورة واضحة لوجهك تُلتقط الآن. نقارنها بمستندك.';
 
   @override
   String get kycUnavailable =>
@@ -3488,33 +3412,29 @@ class LAr extends L {
   String get pushMarketplaceBody => 'العروض والمطابقات والرحلات والطلبات.';
 
   @override
-  String get payoutMethodsTitle => 'وسائل تحويل الأرباح';
+  String get payoutMethodsTitle => 'كيف تستلم أموالك';
 
   @override
   String get profilePayoutMethods => 'وسائل تحويل الأرباح';
 
   @override
-  String get payoutPreferenceTitle => 'تفضيل تحويل الأرباح';
+  String get payoutPreferenceTitle => 'العملة التي يدفع بها المُرسلون';
 
   @override
-  String get payoutPreferenceEurOnly => 'باليورو فقط';
+  String get payoutPreferenceEurOnly => 'اليورو';
 
   @override
-  String get payoutPreferenceDzdOnly => 'بالدينار الجزائري فقط';
+  String get payoutPreferenceDzdOnly => 'الدينار';
 
   @override
   String get payoutPreferenceBoth => 'كلاهما';
 
   @override
   String get payoutPreferenceBothExplainer =>
-      'تُحوَّل أرباح الطلبات المدفوعة عبر Stripe باليورو، وأرباح الطلبات المدفوعة عبر Chargily بالدينار الجزائري.';
+      'إن دُفع باليورو تستلم اليورو، وإن دُفع بالدينار تستلم الدينار.';
 
   @override
-  String get payoutPreferenceScopeNote =>
-      'اختر العملات التي يمكن للمرسلين استخدامها للدفع لك في التوصيلات القادمة.';
-
-  @override
-  String get payoutEurTitle => 'تحويل الأرباح باليورو (Stripe)';
+  String get payoutPreferenceScopeNote => 'لعمليات التوصيل القادمة.';
 
   @override
   String get payoutEurNotConfiguredBody =>
@@ -3536,7 +3456,7 @@ class LAr extends L {
       'يتطلب حسابك لدى Stripe مراجعة قبل تحويل الأرباح.';
 
   @override
-  String get payoutActionSetupEur => 'إعداد تحويل الأرباح باليورو';
+  String get payoutActionSetupEur => 'هيّئ حساب اليورو';
 
   @override
   String get payoutActionResumeEur => 'متابعة الإعداد';
@@ -3709,7 +3629,7 @@ class LAr extends L {
       'تحويل الأرباح بالدينار غير مفعّل حاليًا لحسابك.';
 
   @override
-  String get payoutActionSetupDzd => 'إعداد تحويل الأرباح بالدينار الجزائري';
+  String get payoutActionSetupDzd => 'أضف حساب CCP';
 
   @override
   String get payoutActionReplaceDzd => 'تحديث بيانات تحويل الأرباح';
@@ -3839,7 +3759,7 @@ class LAr extends L {
   String get payoutViewAction => 'عرض تفاصيل تحويل الأرباح';
 
   @override
-  String get payoutViewHistoryAction => 'عرض سجل تحويلات الأرباح';
+  String get payoutViewHistoryAction => 'عرض المدفوعات السابقة';
 
   @override
   String get payoutOpenStripeError =>
@@ -3862,12 +3782,6 @@ class LAr extends L {
 
   @override
   String get payoutStatusNeedsAttention => 'يلزم اتخاذ إجراء';
-
-  @override
-  String get payoutProfileReady => 'جاهزة للتحويل';
-
-  @override
-  String get payoutProfileNeedsAttention => 'تتطلب التحقق';
 
   @override
   String get payoutFloorScheduledArrivalLabel =>
@@ -4451,7 +4365,7 @@ class LAr extends L {
   String get browseTripsTitle => 'رحلات تنطلق قريبًا';
 
   @override
-  String get browseRequestsTitle => 'طرود تبحث عن مسافر';
+  String get browseRequestsTitle => 'طرود للنقل';
 
   @override
   String get browseTripsEmptyTitle => 'لا توجد رحلات حاليًا';
@@ -4533,7 +4447,7 @@ class LAr extends L {
 
   @override
   String get carryExplain =>
-      'أخبر المُرسِل أنك تستطيع حمل الطرد. إبداء الاستعداد لا يحدّد سعرًا ولا يحجز الطرد. يقرّر المُرسِل الخطوة التالية.';
+      'نخبر المُرسل أنك تستطيع نقله. هذا ليس عرضًا ولا يُحجز أي شيء.';
 
   @override
   String get carryChooseTrip => 'أي رحلة؟';
@@ -4542,7 +4456,7 @@ class LAr extends L {
   String get carryChooseTripHint => 'اختر الرحلة التي ستحمله عليها.';
 
   @override
-  String get carryPublishTrip => 'أضف رحلة لحمله';
+  String get carryPublishTrip => 'انشر رحلة لنقله';
 
   @override
   String get carrySentTitle => 'تم إشعار المُرسِل';
@@ -4698,11 +4612,6 @@ class LAr extends L {
   @override
   String requestCardDeadline(String date) {
     return 'قبل $date';
-  }
-
-  @override
-  String requestCardFrom(String name) {
-    return 'من $name';
   }
 
   @override
@@ -4942,9 +4851,6 @@ class LAr extends L {
   String get routeOfferedTitle => 'أين يمكنك حمل الطرود؟';
 
   @override
-  String get routeOfferedHelp => 'اختر مسارات الاستلام والتسليم التي تعرضها.';
-
-  @override
   String get routePresetAll => 'كل المسارات';
 
   @override
@@ -5028,9 +4934,6 @@ class LAr extends L {
       'أوقف ما لن تحمله. وسّع المجموعة لاختيار عناصرها. لا يجدك المُرسِلون إلا للطرود التي تقبلها.';
 
   @override
-  String get routeCarryFragile => 'الأشياء القابلة للكسر';
-
-  @override
   String get routeCarryLastOne => 'يجب أن يبقى نوع واحد على الأقل مفعّلًا.';
 
   @override
@@ -5054,53 +4957,16 @@ class LAr extends L {
   String get journeyStepLegs => 'الوسيلة والأوقات';
 
   @override
-  String get journeyStepCarry => 'ما تحمله';
-
-  @override
   String get journeyStepCapacity => 'السعة';
-
-  @override
-  String get journeyStepPickup => 'أوقات الاستلام';
 
   @override
   String get journeyStepReview => 'المراجعة';
 
   @override
-  String journeyStepProgress(int step, int total, String title) {
-    return 'الخطوة $step من $total · $title';
-  }
+  String get journeyRouteWhere => 'إلى أين تسافر؟';
 
   @override
-  String get journeyRouteWhere => 'إلى أين أنت ذاهب؟';
-
-  @override
-  String get journeyRouteQuestion => 'كيف ستصل؟';
-
-  @override
-  String get journeyRouteDirect => 'مباشرة';
-
-  @override
-  String get journeyRouteWithStops => 'مع محطات في الطريق';
-
-  @override
-  String get journeyRouteDirectTitle => 'السفر مباشرة؟';
-
-  @override
-  String journeyRouteRemoveStops(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count محطات',
-      one: 'محطة واحدة',
-    );
-    return 'هل تريد إزالة $_temp0 من الطريق؟';
-  }
-
-  @override
-  String get journeyRouteRemoveStopsAction => 'إزالة';
-
-  @override
-  String get journeyCapacityTitle => 'كم يمكنك أن تحمل؟';
+  String get journeyCapacityTitle => 'كم كيلو يمكنك أن تحمل؟';
 
   @override
   String get journeyCapacityHelp =>
@@ -5110,13 +4976,6 @@ class LAr extends L {
   String get journeyCapacityPerLeg => 'سعتي مختلفة في بعض المقاطع';
 
   @override
-  String get journeyCapacityPerLegHelp => 'حدّد الوزن لكل مقطع.';
-
-  @override
-  String get journeyPickupIntro =>
-      'اختياري. دون وقت هنا، تتفق أنت والمرسل على موعد في المحادثة.';
-
-  @override
   String get journeyPickupRolePickup => 'استلام';
 
   @override
@@ -5124,18 +4983,6 @@ class LAr extends L {
 
   @override
   String get journeyPickupRoleBoth => 'استلام وتسليم';
-
-  @override
-  String get journeyPickupOneHourBefore => 'قبل مغادرتي بساعة';
-
-  @override
-  String get journeyPickupTwoHoursBefore => 'قبل مغادرتي بساعتين';
-
-  @override
-  String get journeyPickupOneHourAfter => 'بعد وصولي بساعة';
-
-  @override
-  String get journeyPickupTwoHoursAfter => 'بعد وصولي بساعتين';
 
   @override
   String get journeyPickupOtherTimes => 'أوقات أخرى';
@@ -5163,12 +5010,7 @@ class LAr extends L {
   }
 
   @override
-  String get journeyReviewTitle => 'راجع رحلتك';
-
-  @override
-  String journeyReviewLegTimes(String departs, String arrives) {
-    return '$departs ← $arrives';
-  }
+  String get journeyReviewTitle => 'هل هذه رحلتك؟';
 
   @override
   String get journeyPauseAction => 'إيقاف الرحلة مؤقتًا';
@@ -5257,16 +5099,16 @@ class LAr extends L {
 
   @override
   String get proofExplainerSea =>
-      'ارفع تذكرة الباخرة أو تأكيد الحجز. نتحقق منها قبل أن تتمكن رحلتك من استقبال الطرود.';
+      'تذكرة العبّارة أو الحجز. نتحقق منها ثم يمكنك نشر رحلتك.';
 
   @override
-  String get proofChecklistTitle => 'الصورة الجيدة تُظهر';
+  String get proofChecklistTitle => 'هل كل شيء واضح؟';
 
   @override
-  String get proofChecklistFlight => 'اسمك ورقم الرحلة والتاريخ والمطارين.';
+  String get proofChecklistFlight => 'اسمك والرحلة والتاريخ والمطاران.';
 
   @override
-  String get proofChecklistSea => 'اسمك وشركة الباخرة والتاريخ والميناءين.';
+  String get proofChecklistSea => 'اسمك والعبّارة والتاريخ والميناءان.';
 
   @override
   String get rejectSea => 'خط باخرة في هذه الرحلة غير متاح حاليًا.';
@@ -5357,7 +5199,7 @@ class LAr extends L {
 
   @override
   String progressAvailableFrom(String time) {
-    return 'يمكنك الإبلاغ عن هذا ابتداءً من $time.';
+    return 'متاح بعد الساعة $time.';
   }
 
   @override
@@ -5429,7 +5271,7 @@ class LAr extends L {
   }
 
   @override
-  String get progressQuestionFlightDepartedBare => 'هل صعدت إلى طائرتك؟';
+  String get progressQuestionFlightDepartedBare => 'هل أنت في الطائرة؟';
 
   @override
   String progressQuestionFlightArrived(String place) {
@@ -5481,10 +5323,10 @@ class LAr extends L {
   String get progressYesAtPort => 'نعم، أنا هنا';
 
   @override
-  String get progressYesFlightDeparted => 'نعم، صعدت';
+  String get progressYesFlightDeparted => 'نعم، أنا في الطائرة';
 
   @override
-  String get progressYesFlightArrived => 'نعم، هبطت';
+  String get progressYesFlightArrived => 'هبطت';
 
   @override
   String get progressYesDriveDeparted => 'نعم، انطلقت';
@@ -5991,77 +5833,64 @@ class LAr extends L {
 
   @override
   String get scheduleChangeIntro =>
-      'اختر المغادرة والوصول الجدیدين للمراحل التي تغيّرت. سترى من يتأثر قبل إرسال أي شيء.';
+      'اختر الأوقات الجديدة. سترى من يتأثر قبل إرسال أي شيء.';
 
   @override
   String get scheduleStopsNote =>
       'يمكن تغيير المواعيد فقط في رحلة قائمة. لإضافة محطة أو إزالتها، ألغِ الرحلة وأنشئ رحلة جديدة.';
 
   @override
-  String get scheduleReviewAction => 'مراجعة التغييرات';
+  String get scheduleReviewAction => 'التالي';
 
   @override
-  String get scheduleReviewTitle => 'مراجعة المواعيد الجديدة';
+  String get scheduleReviewTitle => 'أوقاتك الجديدة';
 
   @override
-  String get scheduleEditTimes => 'تعديل المواعيد';
+  String get scheduleEditTimes => 'تغيير الأوقات';
 
   @override
-  String get scheduleSendAction => 'إرسال المواعيد الجديدة';
+  String get scheduleSendAction => 'اسأل المُرسلين';
 
   @override
-  String get scheduleApplyAction => 'تطبيق المواعيد الجديدة';
+  String get scheduleApplyAction => 'احفظ الأوقات الجديدة';
 
   @override
-  String get scheduleAppliesAtOnceTitle => 'لا يحتاج أي مُرسِل إلى الموافقة';
+  String get scheduleAppliesAtOnceTitle => 'لا يلزم أي موافقة';
 
   @override
   String get scheduleAppliesAtOnceBody =>
-      'تُطبَّق هذه المواعيد فور إرسالها. يُبلَّغ المُرسِلون المتأثرون.';
+      'تسري الأوقات الجديدة عند حفظها، ونخبر المُرسلين المعنيين.';
 
   @override
   String scheduleWaitsTitle(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'يجب أن يوافق $count مُرسِل أولًا',
-      many: 'يجب أن يوافق $count مُرسِلًا أولًا',
-      few: 'يجب أن يوافق $count مُرسِلين أولًا',
-      two: 'يجب أن يوافق مُرسِلان أولًا',
-      one: 'يجب أن يوافق مُرسِل واحد أولًا',
-      zero: 'لا تلزم موافقة أحد',
+      other: 'يلزم أن يوافق $count مُرسلًا',
+      few: 'يلزم أن يوافق $count مُرسلين',
+      two: 'يلزم أن يوافق المُرسلان',
+      one: 'يلزم أن يوافق المُرسل',
     );
     return '$_temp0';
   }
 
   @override
-  String get scheduleWaitsBody =>
-      'تُطبَّق المواعيد الجديدة عندما يوافقون جميعًا. حتى ذلك الحين تبقى مواعيد رحلتك كما هي. المُرسِل الذي يرفض يمكنه الإلغاء، ويُحتسب الإلغاء عليك.';
-
-  @override
-  String get scheduleNewTimesTitle => 'المواعيد الجديدة';
-
-  @override
-  String get scheduleAffectedTitle => 'الطرود المتأثرة';
+  String get scheduleWaitsBody => 'حتى ذلك الحين لا يتغير شيء.';
 
   @override
   String get scheduleNoParcelsAffected => 'لا يتأثر أي طرد بهذه المواعيد.';
 
   @override
-  String get scheduleMustAgreeTitle => 'المُرسِلون المطلوب موافقتهم';
+  String get scheduleMustAgreeTitle => 'من يلزم أن يوافق';
 
   @override
-  String get scheduleToldTitle => 'المُرسِلون الذين سيُبلَّغون';
+  String get scheduleToldTitle => 'من سنخبره';
 
   @override
-  String get scheduleReasonLabel => 'ملاحظة للمرسلين (اختياري)';
+  String get scheduleReasonLabel => 'أخبرهم بالسبب (اختياري)';
 
   @override
-  String get scheduleReasonHint => 'مثال: غيّرت شركة الطيران موعد الرحلة.';
-
-  @override
-  String get scheduleReasonHelper =>
-      'سيقرأ المُرسِلون المطلوب ردهم هذه الملاحظة.';
+  String get scheduleReasonHint => 'تأخرت رحلتي.';
 
   @override
   String scheduleSentToSenders(int count) {
@@ -7113,16 +6942,6 @@ class LAr extends L {
   String get routeJourneyTime => 'مدة الرحلة';
 
   @override
-  String routeCalculatedFrom(String duration) {
-    return 'محسوبة على أساس رحلة مدتها $duration';
-  }
-
-  @override
-  String routeEnteredByYou(String duration) {
-    return 'أدخلتها بنفسك · $duration';
-  }
-
-  @override
   String get routeRecalculateAction => 'أعد الحساب من وقت الوصول';
 
   @override
@@ -7510,21 +7329,6 @@ class LAr extends L {
   }
 
   @override
-  String tripCardToCollect(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count طرد للاستلام',
-      many: '$count طردًا للاستلام',
-      few: '$count طرود للاستلام',
-      two: 'طردان للاستلام',
-      one: 'طرد واحد للاستلام',
-      zero: 'لا طرود للاستلام',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String tripCardInCare(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -7544,18 +7348,13 @@ class LAr extends L {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count طلب بانتظارك',
-      many: '$count طلبًا بانتظارك',
-      few: '$count طلبات بانتظارك',
-      two: 'طلبان بانتظارك',
-      one: 'طلب واحد بانتظارك',
-      zero: 'لا طلبات بانتظارك',
+      other: '$count ردًا في الانتظار',
+      few: '$count ردود في الانتظار',
+      two: 'ردان في الانتظار',
+      one: 'رد واحد في الانتظار',
     );
     return '$_temp0';
   }
-
-  @override
-  String get tripManageAction => 'إدارة الرحلة';
 
   @override
   String get tripNeedsIdentityCheck => 'يلزم التحقق من الهوية';
@@ -7570,10 +7369,7 @@ class LAr extends L {
   String get tripsUnlinkedParcelsTitle => 'طرود تحملها دون رحلة';
 
   @override
-  String get tripTabDeliveries => 'التسليمات';
-
-  @override
-  String get tripTabOffers => 'العروض';
+  String get tripTabOffers => 'الطلبات';
 
   @override
   String get tripTabDetails => 'تفاصيل الرحلة';
@@ -7591,15 +7387,6 @@ class LAr extends L {
   String get tripFigureExpected => 'الأرباح المتوقعة';
 
   @override
-  String get tripGroupIssues => 'المشاكل';
-
-  @override
-  String get tripGroupToCollect => 'للاستلام';
-
-  @override
-  String get tripGroupInCare => 'في عهدتي';
-
-  @override
   String get tripGroupAwaitingConfirmation => 'بانتظار التأكيد';
 
   @override
@@ -7611,17 +7398,7 @@ class LAr extends L {
   }
 
   @override
-  String get tripDeliveriesEmptyTitle => 'لا توجد تسليمات بعد';
-
-  @override
-  String get tripDeliveriesEmptyBody =>
-      'تظهر طلبات المُرسِلين على هذه الرحلة في العروض. يمكنك أيضًا البحث عن طرود لحملها.';
-
-  @override
   String get tripDeliveriesStopEmpty => 'لا توجد تسليمات في هذه المحطة.';
-
-  @override
-  String get tripViewOffersAction => 'عرض العروض';
 
   @override
   String get tripStopAll => 'الكل';
@@ -7630,9 +7407,6 @@ class LAr extends L {
   String tripDeliveryFrom(String name) {
     return 'من $name';
   }
-
-  @override
-  String get tripOffersSection => 'طلبات هذه الرحلة';
 
   @override
   String get tripOffersCompatibleTitle => 'طرود يمكنك حملها';
@@ -8084,28 +7858,13 @@ class LAr extends L {
       'عند إيقاف ملفك العام، لا يظهر لك أحد في الاكتشاف ولا يمكن للآخرين فتح ملفك العام أو متابعة مساراتك. لا تتأثر عمليات التسليم التي تشارك فيها.';
 
   @override
-  String get earningsTitle => 'الأرباح';
+  String get earningsTitle => 'أموالك';
 
   @override
-  String get earningsOverviewTitle => 'نظرة عامة على الأرباح';
+  String get earningsExpected => 'عن الطرود التي معك الآن';
 
   @override
-  String get earningsPaidOut => 'مدفوع';
-
-  @override
-  String get earningsInProtection => 'في فترة الحماية';
-
-  @override
-  String get earningsAwaitingPayout => 'في انتظار الدفع';
-
-  @override
-  String get earningsHeld => 'محتجز';
-
-  @override
-  String get earningsExpected => 'متوقع';
-
-  @override
-  String get earningsExpectedNote => 'لم يُكتسب بعد';
+  String get earningsExpectedNote => 'لم تكسبها بعد';
 
   @override
   String get ratingScreenTitle => 'تقييم';
@@ -8457,4 +8216,616 @@ class LAr extends L {
 
   @override
   String get parcelActionFollow => 'تتبّع';
+
+  @override
+  String get routeAddStop => 'أضف محطة';
+
+  @override
+  String get journeyChooseCity => 'اختر مدينة';
+
+  @override
+  String get journeyChooseStart => 'اختر مدينة الانطلاق';
+
+  @override
+  String get journeyChooseEnd => 'اختر مدينة الوصول';
+
+  @override
+  String get journeySwapEnds => 'بدّل المدينتين';
+
+  @override
+  String get journeyEarlierRoutes => 'رحلاتك السابقة';
+
+  @override
+  String get journeyWhenFly => 'متى تسافر؟';
+
+  @override
+  String get journeyWhenLeave => 'متى تنطلق؟';
+
+  @override
+  String journeyLeaves(String city) {
+    return 'المغادرة من $city';
+  }
+
+  @override
+  String journeyLands(String city) {
+    return 'الهبوط في $city';
+  }
+
+  @override
+  String journeyArrivesIn(String city) {
+    return 'الوصول إلى $city';
+  }
+
+  @override
+  String get journeyHowLongFlight => 'كم تدوم الرحلة؟';
+
+  @override
+  String get journeyHowLongDrive => 'كم تستغرق الطريق؟';
+
+  @override
+  String get journeyHowLongSea => 'كم يستغرق العبور؟';
+
+  @override
+  String get journeyChooseDuration => 'اختر';
+
+  @override
+  String get journeyShorter => 'نصف ساعة أقل';
+
+  @override
+  String get journeyLonger => 'نصف ساعة أكثر';
+
+  @override
+  String journeyHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ساعة',
+      few: '$count ساعات',
+      two: 'ساعتان',
+      one: 'ساعة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get journeyLocalTimes => 'الأوقات بالتوقيت المحلي لكل مدينة.';
+
+  @override
+  String get journeyTakeAnything => 'أقبل كل شيء';
+
+  @override
+  String get journeyAnyKindAnySize => 'كل الأنواع والأحجام';
+
+  @override
+  String get journeyFragileToo => 'حتى القابل للكسر';
+
+  @override
+  String get journeyWeightLess => 'كيلو أقل';
+
+  @override
+  String get journeyWeightMore => 'كيلو أكثر';
+
+  @override
+  String get journeyMeetInChat => 'المواعيد عبر الرسائل';
+
+  @override
+  String get journeyMeetTimesSet => 'مواعيد اللقاء بك';
+
+  @override
+  String get journeyMeetTitle => 'متى يمكن اللقاء بك؟';
+
+  @override
+  String get journeyMeetBeforeFlight => 'قبل الرحلة';
+
+  @override
+  String get journeyMeetAfterLanding => 'بعد الهبوط';
+
+  @override
+  String journeyMeetBeforeLeaving(String city) {
+    return 'قبل مغادرة $city';
+  }
+
+  @override
+  String journeyMeetAfterArriving(String city) {
+    return 'بعد الوصول إلى $city';
+  }
+
+  @override
+  String journeyMeetHoursBefore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ساعة',
+      few: '$count ساعات',
+      two: 'ساعتان',
+      one: 'ساعة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String journeyMeetForHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ساعة',
+      few: '$count ساعات',
+      two: 'ساعتان',
+      one: 'ساعة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String journeyMeetSpan(String from, String to) {
+    return 'من $from إلى $to';
+  }
+
+  @override
+  String get journeyMeetEndsHourBefore => 'قبل الإقلاع بساعة';
+
+  @override
+  String get journeyMeetEndsNextDay => 'اليوم التالي';
+
+  @override
+  String get journeyAddNote => 'أضف ملاحظة';
+
+  @override
+  String get journeyNextTicket => 'التالي: صورة تذكرتك';
+
+  @override
+  String get tripFindParcels => 'ابحث عن طرود';
+
+  @override
+  String get tripToday => 'اليوم';
+
+  @override
+  String get tripBoarding => 'الصعود';
+
+  @override
+  String get tripInTheAir => 'في الجو';
+
+  @override
+  String get tripOnTheRoad => 'على الطريق';
+
+  @override
+  String get tripAtSea => 'في البحر';
+
+  @override
+  String tripWeTellSenders(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'سنخبر $count مُرسلًا.',
+      few: 'سنخبر $count مُرسلين.',
+      two: 'سنخبر المُرسلَين.',
+      one: 'سنخبر المُرسل.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get tripFinishedTitle => 'انتهت الرحلة';
+
+  @override
+  String tripToCollectTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count طردًا للاستلام',
+      few: '$count طرود للاستلام',
+      two: 'طردان للاستلام',
+      one: 'طرد واحد للاستلام',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tripToGiveTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count طردًا للتسليم',
+      few: '$count طرود للتسليم',
+      two: 'طردان للتسليم',
+      one: 'طرد واحد للتسليم',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tripYouHaveTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'بحوزتك $count طردًا',
+      few: 'بحوزتك $count طرود',
+      two: 'بحوزتك طردان',
+      one: 'بحوزتك طرد واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get tripGoodFlight => 'رحلة سعيدة';
+
+  @override
+  String get tripGoodTrip => 'رحلة موفقة';
+
+  @override
+  String tripNothingUntilLanding(String time) {
+    return 'لا شيء مطلوب حتى الهبوط، نحو $time.';
+  }
+
+  @override
+  String tripNothingUntilArrival(String time) {
+    return 'لا شيء مطلوب حتى الوصول، نحو $time.';
+  }
+
+  @override
+  String get tripAllDelivered => 'تم تسليم كل شيء';
+
+  @override
+  String get tripNoParcelsTitle => 'لا طرود بعد';
+
+  @override
+  String get tripNoParcelsBody =>
+      'يمكن للمُرسلين على طريقك أن يطلبوا منك، ويمكنك أيضًا البحث عن طرود.';
+
+  @override
+  String get tripNothingToDo => 'لا شيء مطلوب الآن';
+
+  @override
+  String get tripNothingToDoBody => 'سنخبرك عندما يصبح طرد جاهزًا للاستلام.';
+
+  @override
+  String tripLegOf(int index, int total) {
+    return 'المقطع $index من $total';
+  }
+
+  @override
+  String tripYouEarn(String amount) {
+    return 'تكسب $amount';
+  }
+
+  @override
+  String tripWithPerson(String name) {
+    return 'أنا مع $name';
+  }
+
+  @override
+  String tripGiveParcel(String parcel) {
+    return 'سلّم $parcel';
+  }
+
+  @override
+  String get tripYouHaveIt => 'بحوزتك';
+
+  @override
+  String tripTimeAndPlace(String time, String place) {
+    return '$time، $place';
+  }
+
+  @override
+  String get tripPublishTicket => 'تذكرتك';
+
+  @override
+  String get tripsNow => 'الآن';
+
+  @override
+  String get tripsFinished => 'المنتهية';
+
+  @override
+  String get tripsSeeAllParcels => 'عرض كل الطرود';
+
+  @override
+  String tripHours(String from, String to) {
+    return 'من $from إلى $to';
+  }
+
+  @override
+  String get tripCardEmpty => 'لا طرود بعد';
+
+  @override
+  String get tripCardFindParcels => 'ابحث عن طرود';
+
+  @override
+  String get proofThreeThings => 'يجب أن تُظهر الصورة هذه المعلومات الثلاث.';
+
+  @override
+  String get proofShowsName => 'اسمك';
+
+  @override
+  String get proofShowsFlight => 'الرحلة والتاريخ';
+
+  @override
+  String get proofShowsCrossing => 'العبّارة والتاريخ';
+
+  @override
+  String get proofShowsAirports => 'المطاران';
+
+  @override
+  String get proofShowsPorts => 'الميناءان';
+
+  @override
+  String get proofAnother => 'التقط صورة أخرى';
+
+  @override
+  String get photoFromLibrary => 'اختر من صوري';
+
+  @override
+  String get proofPhotoLabel => 'صورة تذكرتك';
+
+  @override
+  String kycPhotosLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'بقيت ثلاث صور',
+      two: 'بقيت صورتان',
+      one: 'بقيت صورة واحدة',
+      zero: 'صورك جاهزة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get kycWhyShort => 'يثق الناس بالمسافر الموثّق.';
+
+  @override
+  String get kycSlotIdFront => 'وجه البطاقة';
+
+  @override
+  String get kycSlotIdBack => 'ظهر البطاقة';
+
+  @override
+  String get kycSlotLicenceFront => 'وجه رخصة القيادة';
+
+  @override
+  String get kycSlotLicenceBack => 'ظهر رخصة القيادة';
+
+  @override
+  String get kycSlotPassport => 'صفحة الصورة في الجواز';
+
+  @override
+  String get kycSlotFace => 'وجهك';
+
+  @override
+  String get kycSlotDone => 'تم';
+
+  @override
+  String get kycSlotNow => 'الآن';
+
+  @override
+  String get kycSlotNext => 'بعد ذلك';
+
+  @override
+  String get kycTakeFront => 'صوّر وجه البطاقة';
+
+  @override
+  String get kycTakeBack => 'صوّر ظهر البطاقة';
+
+  @override
+  String get kycTakePassport => 'صوّر صفحة الجواز';
+
+  @override
+  String get kycTakeFace => 'صوّر وجهي';
+
+  @override
+  String get kycUseIdCard => 'استخدم بطاقة الهوية بدلًا منه';
+
+  @override
+  String get kycUsePassport => 'استخدم جواز السفر بدلًا منها';
+
+  @override
+  String get kycUseLicence => 'استخدم رخصة القيادة بدلًا منها';
+
+  @override
+  String get kycPendingTitle => 'نتحقق من صورك';
+
+  @override
+  String get kycApprovedTitle => 'تم التحقق من هويتك';
+
+  @override
+  String get kycRejectedTitle => 'تعذّر التحقق منك';
+
+  @override
+  String get proofNoneTitle => 'لا حاجة إلى تذكرة';
+
+  @override
+  String browseParcelsOnWay(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count طردًا على طريقك',
+      few: '$count طرود على طريقك',
+      two: 'طردان على طريقك',
+      one: 'طرد واحد على طريقك',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get browseFilter => 'تصفية';
+
+  @override
+  String browseFilterCount(int count) {
+    return 'تصفية ($count)';
+  }
+
+  @override
+  String get browseNoParcelsHere => 'لا طرود هنا بعد';
+
+  @override
+  String get browseNoTripsHere => 'لا رحلات هنا بعد';
+
+  @override
+  String get browseCanTell => 'يمكننا إخبارك عند نشر أول واحد.';
+
+  @override
+  String get browseWillTell => 'سنخبرك عند نشر أول واحد.';
+
+  @override
+  String get browseTellMe => 'أخبروني';
+
+  @override
+  String get browseLookEverywhere => 'ابحث في كل مكان';
+
+  @override
+  String get previewYouEarn => 'تربح';
+
+  @override
+  String previewCollectOn(String day) {
+    return 'الاستلام $day';
+  }
+
+  @override
+  String get previewCollect => 'الاستلام';
+
+  @override
+  String previewDeliverBy(String day) {
+    return 'التسليم بحلول $day';
+  }
+
+  @override
+  String get previewDeliver => 'التسليم';
+
+  @override
+  String previewCityWhen(String city, String when) {
+    return '$city، $when';
+  }
+
+  @override
+  String get previewSender => 'المُرسل';
+
+  @override
+  String requestByDay(String date) {
+    return 'بحلول $date';
+  }
+
+  @override
+  String get scheduleYouLeave => 'المغادرة';
+
+  @override
+  String get scheduleYouArrive => 'الوصول';
+
+  @override
+  String scheduleOneMustAgree(String name) {
+    return 'يلزم قبول $name';
+  }
+
+  @override
+  String scheduleCancelCounts(String name) {
+    return 'أي إلغاء من $name يُحسب عليك';
+  }
+
+  @override
+  String get scheduleCancelCountsAny => 'إن ألغى أحد المُرسلين يُحسب ذلك عليك';
+
+  @override
+  String scheduleTellWhy(String name) {
+    return 'أخبر $name بالسبب (اختياري)';
+  }
+
+  @override
+  String scheduleAskName(String name) {
+    return 'اسأل $name';
+  }
+
+  @override
+  String scheduleNewArrival(String time) {
+    return 'الوصول الجديد $time';
+  }
+
+  @override
+  String get earningsOnTheWay => 'في طريقها إليك';
+
+  @override
+  String get earningsPaidSoFar => 'ما استلمته حتى الآن';
+
+  @override
+  String earningsLineComing(String amount) {
+    return '$amount قيد الإرسال';
+  }
+
+  @override
+  String earningsLineProtected(String amount) {
+    return '$amount بعد مهلة 48 ساعة';
+  }
+
+  @override
+  String get earningsDeliveries => 'عمليات التوصيل';
+
+  @override
+  String get earningsHowPaid => 'كيف أستلم أموالي';
+
+  @override
+  String earningsHeldUntil(String day) {
+    return 'محفوظ حتى $day';
+  }
+
+  @override
+  String earningsPaidOn(String day) {
+    return 'دُفع في $day';
+  }
+
+  @override
+  String earningsSentOn(String day) {
+    return 'أُرسل في $day';
+  }
+
+  @override
+  String get earningsNeedsCcp => 'يلزم حساب CCP';
+
+  @override
+  String get earningsTotals => 'الإجمالي';
+
+  @override
+  String get payoutCurrencyEur => 'اليورو';
+
+  @override
+  String get payoutCurrencyDzd => 'الدينار';
+
+  @override
+  String get payoutEurViaStripe => 'Stripe';
+
+  @override
+  String get payoutEurViaBank => 'تحويل بنكي';
+
+  @override
+  String payoutAccountIn(String way, String country) {
+    return '$way، حساب في $country';
+  }
+
+  @override
+  String get payoutDzdVia => 'CCP، لحساب في الجزائر';
+
+  @override
+  String get payoutMethodReady => 'جاهز';
+
+  @override
+  String get payoutMethodNotSetUp => 'غير مهيأ';
+
+  @override
+  String get payoutMethodChecking => 'قيد التحقق';
+
+  @override
+  String get payoutMethodAttention => 'يحتاج تصحيحًا';
+
+  @override
+  String get payoutMethodOff => 'متوقف';
+
+  @override
+  String payoutMoneyWaiting(String amount) {
+    return '$amount في انتظارك';
+  }
+
+  @override
+  String get payoutMoneyWaitingCcp => 'أضف حساب CCP لاستلامها.';
+
+  @override
+  String get payoutMoneyWaitingEur => 'هيّئ حسابك لاستلامها.';
+
+  @override
+  String get payoutMethodMore => 'عرض تفاصيل الحساب';
 }

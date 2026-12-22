@@ -24,10 +24,11 @@ import '../../design/tokens.dart';
 import '../../domain/progress.dart';
 import '../../l10n/app_localizations.dart';
 import 'progress_actions.dart';
+import 'trip_moment.dart';
 
 /// The zone and the city a step is about: the origin for a departure (and for
 /// "at the port"), the destination for an arrival.
-(String?, String) _stepPlace(LegProgress leg, ProgressKind kind) =>
+(String?, String) progressStepPlace(LegProgress leg, ProgressKind kind) =>
     kind == ProgressKind.arrived
     ? (leg.destinationTimeZone, leg.destinationName)
     : (leg.originTimeZone, leg.originName);
@@ -39,7 +40,7 @@ String _stepClock(
   LegProgress leg,
   ProgressKind kind,
 ) {
-  final (zone, city) = _stepPlace(leg, kind);
+  final (zone, city) = progressStepPlace(leg, kind);
   return progressClockTime(l, locale, when, zone: zone, city: city);
 }
 
@@ -57,7 +58,7 @@ IconData _questionIcon(TransportMode mode, ProgressKind kind) {
   };
 }
 
-IconData _stepIcon(TransportMode mode, ProgressKind kind) {
+IconData progressStepIcon(TransportMode mode, ProgressKind kind) {
   if (kind == ProgressKind.atPort) return Icons.directions_boat_filled_rounded;
   return _questionIcon(mode, kind);
 }
@@ -137,67 +138,14 @@ class _JourneyProgressSectionState
 
     final now = data.serverTime ?? DateTime.now();
 
-    // The current leg is the first one that has not arrived. The server's
-    // question and action list say what can be reported.
-    final currentIndex = data.legs.indexWhere((leg) => !leg.isFinished);
-    final current = currentIndex < 0 ? null : data.legs[currentIndex];
-
-    final question = data.currentQuestion;
-    LegProgress? questionLeg;
-    if (question != null) {
-      for (final leg in data.legs) {
-        if (leg.legId == question.legId) questionLeg = leg;
-      }
-    }
-
-    // Undo belongs to the most recent live update that can still be taken
-    // back, whichever leg it was on.
-    ProgressReport? undoable;
-    LegProgress? undoableLeg;
-    for (final leg in data.legs) {
-      for (final report in leg.liveReports) {
-        if (report.canRetract &&
-            (undoable == null ||
-                report.reportedAt.isAfter(undoable.reportedAt))) {
-          undoable = report;
-          undoableLeg = leg;
-        }
-      }
-    }
-
-    // Which step the one large button answers: the question the server asks
-    // now, otherwise the first step the server accepts now, otherwise the
-    // first step it will accept later (shown disabled, with when).
-    ProgressKind? stepKind;
-    LegProgress? stepLeg;
-    var canReport = false;
-    DateTime? availableAt;
-    if (question != null && questionLeg != null) {
-      stepKind = question.kind;
-      stepLeg = questionLeg;
-      canReport = true;
-    } else if (current != null) {
-      final action =
-          current.nextActions.where((a) => a.canReportNow).firstOrNull ??
-          current.primaryAction;
-      if (action != null) {
-        stepKind = action.kind;
-        stepLeg = current;
-        canReport = action.canReportNow;
-        availableAt = action.availableAt;
-      }
-    }
-
-    // A new expected time is offered exactly when the server allows one: the
-    // departure before the leg leaves, the arrival after.
-    final canEstimate =
-        current != null &&
-        (current.hasDeparted
-            ? current.canEstimateArrival
-            : current.canEstimateDeparture);
+    final current = currentLeg(data);
+    final undoable = undoableReport(data);
+    final next = nextProgressStep(data);
+    final question = next?.question;
+    final delayed = delayableLeg(data);
 
     final steps = [
-      for (final (index, leg) in data.legs.indexed)
+      for (final leg in data.legs)
         LifecycleStep(
           label: l.proofLegLabel(
             leg.position + 1,
@@ -206,7 +154,7 @@ class _JourneyProgressSectionState
           ),
           state: leg.isFinished
               ? LifecycleState.done
-              : index == currentIndex
+              : leg == current
               ? LifecycleState.waitingOnYou
               : LifecycleState.upcoming,
           notes: trackingEventNotes(
@@ -226,37 +174,32 @@ class _JourneyProgressSectionState
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         LifecycleTimeline(steps: steps),
-        if (stepKind != null && stepLeg != null) ...[
+        if (next != null) ...[
           const SizedBox(height: AppSpace.sm),
           AppButton(
-            label: progressYesLabel(l, stepLeg.mode, stepKind),
-            icon: _stepIcon(stepLeg.mode, stepKind),
+            label: progressYesLabel(l, next.leg.mode, next.kind),
+            icon: progressStepIcon(next.leg.mode, next.kind),
+            variant: AppButtonVariant.secondary,
             isLoading: _busy,
-            onPressed: canReport
+            onPressed: next.canReport
                 ? () => _run(
                     () => sendProgress(
                       ref,
                       context,
                       journeyId: widget.journeyId,
-                      legId: stepLeg!.legId,
-                      kind: stepKind!,
+                      legId: next.leg.legId,
+                      kind: next.kind,
                     ),
                     l.progressSent,
                   )
                 : null,
           ),
-          if (question != null && questionLeg != null && question.isSnoozed)
+          if (question?.snoozedUntil case final until?)
             Padding(
               padding: const EdgeInsets.only(top: AppSpace.xs),
               child: Text(
                 l.progressSnoozedUntil(
-                  _stepClock(
-                    l,
-                    locale,
-                    question.snoozedUntil!,
-                    questionLeg,
-                    question.kind,
-                  ),
+                  _stepClock(l, locale, until, next.leg, next.kind),
                 ),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: context.colors.textTertiary,
@@ -266,14 +209,14 @@ class _JourneyProgressSectionState
           const SizedBox(height: AppSpace.sm),
           // A disabled button always says what would enable it.
           Text(
-            !canReport && availableAt != null
+            next.availableAt != null && !next.canReport
                 ? l.progressAvailableFrom(
-                    progressClockTime(
+                    _stepClock(
                       l,
                       locale,
-                      availableAt,
-                      zone: _stepPlace(stepLeg, stepKind).$1,
-                      city: _stepPlace(stepLeg, stepKind).$2,
+                      next.availableAt!,
+                      next.leg,
+                      next.kind,
                     ),
                   )
                 : l.progressNeedsNetwork,
@@ -284,18 +227,17 @@ class _JourneyProgressSectionState
         ],
         // A new expected time stands on its own: the server may allow one
         // while no step is due to be reported.
-        if (canEstimate) ...[
+        if (delayed != null) ...[
           const SizedBox(height: AppSpace.sm),
           AppButton(
             label: l.progressRunningLate,
-            icon: Icons.schedule_rounded,
-            variant: AppButtonVariant.secondary,
+            variant: AppButtonVariant.tertiary,
             onPressed: _busy
                 ? null
                 : () => showDelaySheet(
                     context,
                     journeyId: widget.journeyId,
-                    leg: current,
+                    leg: delayed,
                     serverTime: data.serverTime,
                   ),
           ),
@@ -318,17 +260,21 @@ class _JourneyProgressSectionState
             icon: Icons.error_outline_rounded,
           ),
         ],
-        if (undoable != null && undoableLeg != null) ...[
+        if (undoable != null) ...[
           const SizedBox(height: AppSpace.md),
-          _UndoRow(
-            label: progressStepLabel(l, undoableLeg.mode, undoable.kind),
+          UndoReportRow(
+            label: progressStepLabel(
+              l,
+              undoable.leg.mode,
+              undoable.report.kind,
+            ),
             busy: _busy,
             onUndo: () => _run(
               () => undoProgress(
                 ref,
                 context,
                 journeyId: widget.journeyId,
-                progressId: undoable!.id,
+                progressId: undoable.report.id,
               ),
               l.progressUndone,
             ),
@@ -339,11 +285,13 @@ class _JourneyProgressSectionState
   }
 }
 
-class _UndoRow extends StatelessWidget {
-  const _UndoRow({
+/// The last update, with the way to take it back while the server allows it.
+class UndoReportRow extends StatelessWidget {
+  const UndoReportRow({
     required this.label,
     required this.busy,
     required this.onUndo,
+    super.key,
   });
 
   final String label;

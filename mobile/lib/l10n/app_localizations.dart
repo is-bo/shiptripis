@@ -105,12 +105,6 @@ abstract class L {
   /// **'Payout account country'**
   String get payoutLegalCountryTitle;
 
-  /// No description provided for @payoutLegalCountryLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Country'**
-  String get payoutLegalCountryLabel;
-
   /// No description provided for @payoutLegalCountryBody.
   ///
   /// In en, this message translates to:
@@ -1323,12 +1317,6 @@ abstract class L {
   /// **'Journey'**
   String get journeyTitle;
 
-  /// No description provided for @journeyCreateTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Add a journey'**
-  String get journeyCreateTitle;
-
   /// No description provided for @journeyFrom.
   ///
   /// In en, this message translates to:
@@ -1473,12 +1461,6 @@ abstract class L {
   /// **'Choose date and time'**
   String get journeyChooseDateTime;
 
-  /// No description provided for @journeyArriveHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'Needed to match you with senders: their deadline is checked against this time.'**
-  String get journeyArriveHelp;
-
   /// No description provided for @journeyMaxLegsReached.
   ///
   /// In en, this message translates to:
@@ -1536,7 +1518,7 @@ abstract class L {
   /// No description provided for @journeySaveDraft.
   ///
   /// In en, this message translates to:
-  /// **'Save journey'**
+  /// **'Yes, save it'**
   String get journeySaveDraft;
 
   /// No description provided for @journeyCreatedDraft.
@@ -1550,12 +1532,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Nothing is visible to senders yet. Publish it when your flight proof is approved.'**
   String get journeyDraftNextSteps;
-
-  /// No description provided for @journeyLegsNeedProofTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Tickets to check'**
-  String get journeyLegsNeedProofTitle;
 
   /// No description provided for @journeyPublishBlockedProof.
   ///
@@ -1674,26 +1650,14 @@ abstract class L {
   /// No description provided for @journeyMatchesInfoBody.
   ///
   /// In en, this message translates to:
-  /// **'You can\'t offer on these. If one of these senders picks you, their offer arrives in Offers.'**
+  /// **'You can\'t offer on these. If one of these senders picks you, their request arrives here.'**
   String get journeyMatchesInfoBody;
-
-  /// No description provided for @routeStopsHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'Add where you start, where you end, and anywhere you stop on the way. We work out the legs between them.'**
-  String get routeStopsHelp;
 
   /// No description provided for @routeStopLabel.
   ///
   /// In en, this message translates to:
   /// **'Stop'**
   String get routeStopLabel;
-
-  /// No description provided for @routeAddStopHere.
-  ///
-  /// In en, this message translates to:
-  /// **'Add a stop here'**
-  String get routeAddStopHere;
 
   /// No description provided for @routeAddStopTitle.
   ///
@@ -1737,12 +1701,6 @@ abstract class L {
   /// **'{from} to {to}'**
   String routeSegmentBetween(String from, String to);
 
-  /// No description provided for @routeFlightOnlyExplainer.
-  ///
-  /// In en, this message translates to:
-  /// **'There\'s no road between these two countries, so this part has to be a flight.'**
-  String get routeFlightOnlyExplainer;
-
   /// No description provided for @routeFlightAirportsRequired.
   ///
   /// In en, this message translates to:
@@ -1778,12 +1736,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Change'**
   String get routeChangeAirport;
-
-  /// Confirms the airport a stop is reached by.
-  ///
-  /// In en, this message translates to:
-  /// **'Flying via {airport}'**
-  String routeAirportChosen(String airport);
 
   /// No description provided for @routeErrorModeUnavailable.
   ///
@@ -1890,25 +1842,25 @@ abstract class L {
   /// No description provided for @proofTitle.
   ///
   /// In en, this message translates to:
-  /// **'Ticket proof'**
+  /// **'Show us your ticket'**
   String get proofTitle;
 
   /// No description provided for @proofExplainerFlight.
   ///
   /// In en, this message translates to:
-  /// **'Upload your boarding pass or booking confirmation. We check it before your journey can match parcels.'**
+  /// **'Boarding pass or booking. We check it, then you can publish your trip.'**
   String get proofExplainerFlight;
 
   /// No description provided for @proofDriveNotRequired.
   ///
   /// In en, this message translates to:
-  /// **'Driving legs don\'t need any proof.'**
+  /// **'You drive this part, so there is nothing to send.'**
   String get proofDriveNotRequired;
 
   /// No description provided for @proofUpload.
   ///
   /// In en, this message translates to:
-  /// **'Upload proof'**
+  /// **'Send my ticket'**
   String get proofUpload;
 
   /// No description provided for @proofStatusMissing.
@@ -1944,7 +1896,7 @@ abstract class L {
   /// No description provided for @proofKindLabel.
   ///
   /// In en, this message translates to:
-  /// **'What are you uploading?'**
+  /// **'What is it?'**
   String get proofKindLabel;
 
   /// No description provided for @proofKindTicket.
@@ -1965,12 +1917,6 @@ abstract class L {
   /// **'Booking'**
   String get proofKindBookingConfirmation;
 
-  /// No description provided for @proofFormatRule.
-  ///
-  /// In en, this message translates to:
-  /// **'JPEG, PNG or WebP, up to 10 MB. We check the file itself, so renaming one won\'t get it through.'**
-  String get proofFormatRule;
-
   /// No description provided for @proofFileTooLarge.
   ///
   /// In en, this message translates to:
@@ -1983,23 +1929,11 @@ abstract class L {
   /// **'Only JPEG, PNG and WebP images are accepted.'**
   String get proofFileTypeNotAllowed;
 
-  /// No description provided for @proofChooseImage.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose an image'**
-  String get proofChooseImage;
-
   /// No description provided for @proofTakePhoto.
   ///
   /// In en, this message translates to:
   /// **'Take a photo'**
   String get proofTakePhoto;
-
-  /// No description provided for @proofSelectedFile.
-  ///
-  /// In en, this message translates to:
-  /// **'Ready to upload'**
-  String get proofSelectedFile;
 
   /// No description provided for @proofUploading.
   ///
@@ -2036,18 +1970,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Identity check'**
   String get kycTitle;
-
-  /// No description provided for @kycWhyTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Why we ask'**
-  String get kycWhyTitle;
-
-  /// No description provided for @kycWhyBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Senders are handing a stranger something that matters to them. Verifying travelers is what makes that reasonable.'**
-  String get kycWhyBody;
 
   /// No description provided for @kycStatusNotStarted.
   ///
@@ -2108,30 +2030,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'You need to be verified before you can publish a journey.'**
   String get kycRequiredForJourney;
-
-  /// No description provided for @kycDocumentType.
-  ///
-  /// In en, this message translates to:
-  /// **'Document type'**
-  String get kycDocumentType;
-
-  /// No description provided for @kycFrontImage.
-  ///
-  /// In en, this message translates to:
-  /// **'Front of document'**
-  String get kycFrontImage;
-
-  /// No description provided for @kycBackImage.
-  ///
-  /// In en, this message translates to:
-  /// **'Back of document'**
-  String get kycBackImage;
-
-  /// No description provided for @kycSelfie.
-  ///
-  /// In en, this message translates to:
-  /// **'Selfie'**
-  String get kycSelfie;
 
   /// No description provided for @discoveryTravelersTitle.
   ///
@@ -4587,36 +4485,6 @@ abstract class L {
   /// **'Nothing arrived? Check your spam folder, then ask for a new code. Only the code in the newest email works.'**
   String get authVerifyNoCode;
 
-  /// No description provided for @kycDocIdCard.
-  ///
-  /// In en, this message translates to:
-  /// **'National ID card'**
-  String get kycDocIdCard;
-
-  /// No description provided for @kycDocPassport.
-  ///
-  /// In en, this message translates to:
-  /// **'Passport'**
-  String get kycDocPassport;
-
-  /// No description provided for @kycDocDrivingLicense.
-  ///
-  /// In en, this message translates to:
-  /// **'Driving licence'**
-  String get kycDocDrivingLicense;
-
-  /// No description provided for @kycAddPhoto.
-  ///
-  /// In en, this message translates to:
-  /// **'Add photo'**
-  String get kycAddPhoto;
-
-  /// No description provided for @kycReplacePhoto.
-  ///
-  /// In en, this message translates to:
-  /// **'Replace'**
-  String get kycReplacePhoto;
-
   /// No description provided for @kycFileTooLarge.
   ///
   /// In en, this message translates to:
@@ -4638,7 +4506,7 @@ abstract class L {
   /// No description provided for @kycSubmitAction.
   ///
   /// In en, this message translates to:
-  /// **'Submit for review'**
+  /// **'Send my photos'**
   String get kycSubmitAction;
 
   /// No description provided for @kycSubmitted.
@@ -4647,16 +4515,10 @@ abstract class L {
   /// **'Documents received. We\'ll review them shortly.'**
   String get kycSubmitted;
 
-  /// No description provided for @kycBackNotNeeded.
-  ///
-  /// In en, this message translates to:
-  /// **'A passport only needs its photo page.'**
-  String get kycBackNotNeeded;
-
   /// No description provided for @kycSelfieHelp.
   ///
   /// In en, this message translates to:
-  /// **'A clear photo of your face, taken now — it\'s checked against your document.'**
+  /// **'A clear photo of your face, taken now. We compare it with your document.'**
   String get kycSelfieHelp;
 
   /// No description provided for @kycUnavailable.
@@ -6054,7 +5916,7 @@ abstract class L {
   /// No description provided for @payoutMethodsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Payout methods'**
+  /// **'How you get paid'**
   String get payoutMethodsTitle;
 
   /// No description provided for @profilePayoutMethods.
@@ -6066,19 +5928,19 @@ abstract class L {
   /// No description provided for @payoutPreferenceTitle.
   ///
   /// In en, this message translates to:
-  /// **'Payout preference'**
+  /// **'What senders can pay you in'**
   String get payoutPreferenceTitle;
 
   /// No description provided for @payoutPreferenceEurOnly.
   ///
   /// In en, this message translates to:
-  /// **'EUR only'**
+  /// **'Euros'**
   String get payoutPreferenceEurOnly;
 
   /// No description provided for @payoutPreferenceDzdOnly.
   ///
   /// In en, this message translates to:
-  /// **'DZD only'**
+  /// **'Dinars'**
   String get payoutPreferenceDzdOnly;
 
   /// No description provided for @payoutPreferenceBoth.
@@ -6090,20 +5952,14 @@ abstract class L {
   /// No description provided for @payoutPreferenceBothExplainer.
   ///
   /// In en, this message translates to:
-  /// **'Stripe-funded deliveries are paid in EUR; Chargily-funded deliveries are paid in DZD.'**
+  /// **'Paid by card in euros, you get euros. Paid in dinars, you get dinars.'**
   String get payoutPreferenceBothExplainer;
 
   /// No description provided for @payoutPreferenceScopeNote.
   ///
   /// In en, this message translates to:
-  /// **'Choose the currencies senders can use to pay you on future deliveries.'**
+  /// **'For your next deliveries.'**
   String get payoutPreferenceScopeNote;
-
-  /// No description provided for @payoutEurTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'EUR payouts (Stripe)'**
-  String get payoutEurTitle;
 
   /// No description provided for @payoutEurNotConfiguredBody.
   ///
@@ -6138,7 +5994,7 @@ abstract class L {
   /// No description provided for @payoutActionSetupEur.
   ///
   /// In en, this message translates to:
-  /// **'Set up EUR payouts'**
+  /// **'Set up my euro account'**
   String get payoutActionSetupEur;
 
   /// No description provided for @payoutActionResumeEur.
@@ -6432,7 +6288,7 @@ abstract class L {
   /// No description provided for @payoutActionSetupDzd.
   ///
   /// In en, this message translates to:
-  /// **'Set up DZD payouts'**
+  /// **'Add my CCP account'**
   String get payoutActionSetupDzd;
 
   /// No description provided for @payoutActionReplaceDzd.
@@ -6684,7 +6540,7 @@ abstract class L {
   /// No description provided for @payoutViewHistoryAction.
   ///
   /// In en, this message translates to:
-  /// **'View payout history'**
+  /// **'See past payments'**
   String get payoutViewHistoryAction;
 
   /// No description provided for @payoutOpenStripeError.
@@ -6728,18 +6584,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Needs attention'**
   String get payoutStatusNeedsAttention;
-
-  /// No description provided for @payoutProfileReady.
-  ///
-  /// In en, this message translates to:
-  /// **'Payout method ready'**
-  String get payoutProfileReady;
-
-  /// No description provided for @payoutProfileNeedsAttention.
-  ///
-  /// In en, this message translates to:
-  /// **'Method needs attention'**
-  String get payoutProfileNeedsAttention;
 
   /// No description provided for @payoutFloorScheduledArrivalLabel.
   ///
@@ -7752,7 +7596,7 @@ abstract class L {
   /// No description provided for @browseRequestsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Parcels looking for a traveler'**
+  /// **'Parcels to carry'**
   String get browseRequestsTitle;
 
   /// No description provided for @browseTripsEmptyTitle.
@@ -7896,7 +7740,7 @@ abstract class L {
   /// No description provided for @carryExplain.
   ///
   /// In en, this message translates to:
-  /// **'Tell the sender you could carry this. It isn\'t an offer: there is no price, nothing is reserved, and the sender decides what happens next.'**
+  /// **'We tell the sender you could carry it. It isn\'t an offer, and nothing is reserved.'**
   String get carryExplain;
 
   /// No description provided for @carryChooseTrip.
@@ -7914,7 +7758,7 @@ abstract class L {
   /// No description provided for @carryPublishTrip.
   ///
   /// In en, this message translates to:
-  /// **'Add a journey to carry this'**
+  /// **'Post a trip to carry this'**
   String get carryPublishTrip;
 
   /// No description provided for @carrySentTitle.
@@ -8186,12 +8030,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'By {date}'**
   String requestCardDeadline(String date);
-
-  /// No description provided for @requestCardFrom.
-  ///
-  /// In en, this message translates to:
-  /// **'From {name}'**
-  String requestCardFrom(String name);
 
   /// No description provided for @requestOfferedReward.
   ///
@@ -8607,12 +8445,6 @@ abstract class L {
   /// **'Where can you carry parcels?'**
   String get routeOfferedTitle;
 
-  /// No description provided for @routeOfferedHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose which pickup and delivery routes you offer.'**
-  String get routeOfferedHelp;
-
   /// No description provided for @routePresetAll.
   ///
   /// In en, this message translates to:
@@ -8745,12 +8577,6 @@ abstract class L {
   /// **'Switch off anything you won\'t take. Expand a group to pick items. Senders only find you for parcels you accept.'**
   String get routeCarryHelp;
 
-  /// No description provided for @routeCarryFragile.
-  ///
-  /// In en, this message translates to:
-  /// **'Fragile items'**
-  String get routeCarryFragile;
-
   /// No description provided for @routeCarryLastOne.
   ///
   /// In en, this message translates to:
@@ -8793,23 +8619,11 @@ abstract class L {
   /// **'Transport and times'**
   String get journeyStepLegs;
 
-  /// No description provided for @journeyStepCarry.
-  ///
-  /// In en, this message translates to:
-  /// **'What you carry'**
-  String get journeyStepCarry;
-
   /// No description provided for @journeyStepCapacity.
   ///
   /// In en, this message translates to:
   /// **'Capacity'**
   String get journeyStepCapacity;
-
-  /// No description provided for @journeyStepPickup.
-  ///
-  /// In en, this message translates to:
-  /// **'Pickup times'**
-  String get journeyStepPickup;
 
   /// No description provided for @journeyStepReview.
   ///
@@ -8817,58 +8631,16 @@ abstract class L {
   /// **'Review'**
   String get journeyStepReview;
 
-  /// Where the traveller is in the journey form, written out because six steps hide their labels on a narrow phone.
-  ///
-  /// In en, this message translates to:
-  /// **'Step {step} of {total} · {title}'**
-  String journeyStepProgress(int step, int total, String title);
-
   /// No description provided for @journeyRouteWhere.
   ///
   /// In en, this message translates to:
   /// **'Where are you going?'**
   String get journeyRouteWhere;
 
-  /// No description provided for @journeyRouteQuestion.
-  ///
-  /// In en, this message translates to:
-  /// **'How do you get there?'**
-  String get journeyRouteQuestion;
-
-  /// No description provided for @journeyRouteDirect.
-  ///
-  /// In en, this message translates to:
-  /// **'Direct'**
-  String get journeyRouteDirect;
-
-  /// No description provided for @journeyRouteWithStops.
-  ///
-  /// In en, this message translates to:
-  /// **'With stops on the way'**
-  String get journeyRouteWithStops;
-
-  /// No description provided for @journeyRouteDirectTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Go direct?'**
-  String get journeyRouteDirectTitle;
-
-  /// Asks before removing the stops between the two ends.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove the {count, plural, =1{stop} other{{count} stops}} on the way?'**
-  String journeyRouteRemoveStops(int count);
-
-  /// No description provided for @journeyRouteRemoveStopsAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove'**
-  String get journeyRouteRemoveStopsAction;
-
   /// No description provided for @journeyCapacityTitle.
   ///
   /// In en, this message translates to:
-  /// **'How much can you carry?'**
+  /// **'How much can you take?'**
   String get journeyCapacityTitle;
 
   /// No description provided for @journeyCapacityHelp.
@@ -8882,18 +8654,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'My capacity is different on some legs'**
   String get journeyCapacityPerLeg;
-
-  /// No description provided for @journeyCapacityPerLegHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'Set a weight for each leg.'**
-  String get journeyCapacityPerLegHelp;
-
-  /// No description provided for @journeyPickupIntro.
-  ///
-  /// In en, this message translates to:
-  /// **'Optional. Without a time here, the sender and you agree on one in the chat.'**
-  String get journeyPickupIntro;
 
   /// No description provided for @journeyPickupRolePickup.
   ///
@@ -8912,30 +8672,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Pickup and drop-off'**
   String get journeyPickupRoleBoth;
-
-  /// No description provided for @journeyPickupOneHourBefore.
-  ///
-  /// In en, this message translates to:
-  /// **'1 h before I leave'**
-  String get journeyPickupOneHourBefore;
-
-  /// No description provided for @journeyPickupTwoHoursBefore.
-  ///
-  /// In en, this message translates to:
-  /// **'2 h before I leave'**
-  String get journeyPickupTwoHoursBefore;
-
-  /// No description provided for @journeyPickupOneHourAfter.
-  ///
-  /// In en, this message translates to:
-  /// **'1 h after I arrive'**
-  String get journeyPickupOneHourAfter;
-
-  /// No description provided for @journeyPickupTwoHoursAfter.
-  ///
-  /// In en, this message translates to:
-  /// **'2 h after I arrive'**
-  String get journeyPickupTwoHoursAfter;
 
   /// No description provided for @journeyPickupOtherTimes.
   ///
@@ -8975,14 +8711,8 @@ abstract class L {
   /// No description provided for @journeyReviewTitle.
   ///
   /// In en, this message translates to:
-  /// **'Check your journey'**
+  /// **'Is this your trip?'**
   String get journeyReviewTitle;
-
-  /// One leg's departure and arrival on the review step.
-  ///
-  /// In en, this message translates to:
-  /// **'{departs} → {arrives}'**
-  String journeyReviewLegTimes(String departs, String arrives);
 
   /// No description provided for @journeyPauseAction.
   ///
@@ -9107,25 +8837,25 @@ abstract class L {
   /// No description provided for @proofExplainerSea.
   ///
   /// In en, this message translates to:
-  /// **'Upload your ferry ticket or booking confirmation. We check it before your journey can match parcels.'**
+  /// **'Ferry ticket or booking. We check it, then you can publish your trip.'**
   String get proofExplainerSea;
 
   /// No description provided for @proofChecklistTitle.
   ///
   /// In en, this message translates to:
-  /// **'A good photo shows'**
+  /// **'Can you read it all?'**
   String get proofChecklistTitle;
 
   /// No description provided for @proofChecklistFlight.
   ///
   /// In en, this message translates to:
-  /// **'Your name, the flight number, the date and both airports.'**
+  /// **'Your name, the flight, the date and both airports.'**
   String get proofChecklistFlight;
 
   /// No description provided for @proofChecklistSea.
   ///
   /// In en, this message translates to:
-  /// **'Your name, the ferry company, the date and both ports.'**
+  /// **'Your name, the ferry, the date and both ports.'**
   String get proofChecklistSea;
 
   /// No description provided for @rejectSea.
@@ -9290,10 +9020,10 @@ abstract class L {
   /// **'Ferry arrived'**
   String get progressStepSeaArrived;
 
-  /// When the report opens.
+  /// No description provided for @progressAvailableFrom.
   ///
   /// In en, this message translates to:
-  /// **'You can report this from {time}.'**
+  /// **'You can press it after {time}.'**
   String progressAvailableFrom(String time);
 
   /// No description provided for @progressNeedsNetwork.
@@ -9407,7 +9137,7 @@ abstract class L {
   /// No description provided for @progressQuestionFlightDepartedBare.
   ///
   /// In en, this message translates to:
-  /// **'Have you boarded your flight?'**
+  /// **'Are you on the plane?'**
   String get progressQuestionFlightDepartedBare;
 
   /// Asks if the flight landed at a place.
@@ -9491,13 +9221,13 @@ abstract class L {
   /// No description provided for @progressYesFlightDeparted.
   ///
   /// In en, this message translates to:
-  /// **'Yes, boarded'**
+  /// **'Yes, I’m on board'**
   String get progressYesFlightDeparted;
 
   /// No description provided for @progressYesFlightArrived.
   ///
   /// In en, this message translates to:
-  /// **'Yes, landed'**
+  /// **'I’ve landed'**
   String get progressYesFlightArrived;
 
   /// No description provided for @progressYesDriveDeparted.
@@ -10373,7 +10103,7 @@ abstract class L {
   /// No description provided for @scheduleChangeIntro.
   ///
   /// In en, this message translates to:
-  /// **'Pick the new departure and arrival for the legs that changed. You will see who is affected before anything is sent.'**
+  /// **'Pick the new times. You will see who is affected before anything is sent.'**
   String get scheduleChangeIntro;
 
   /// No description provided for @scheduleStopsNote.
@@ -10385,68 +10115,56 @@ abstract class L {
   /// No description provided for @scheduleReviewAction.
   ///
   /// In en, this message translates to:
-  /// **'Review the changes'**
+  /// **'Next'**
   String get scheduleReviewAction;
 
   /// No description provided for @scheduleReviewTitle.
   ///
   /// In en, this message translates to:
-  /// **'Review new times'**
+  /// **'Your new times'**
   String get scheduleReviewTitle;
 
   /// No description provided for @scheduleEditTimes.
   ///
   /// In en, this message translates to:
-  /// **'Edit times'**
+  /// **'Change the times'**
   String get scheduleEditTimes;
 
   /// No description provided for @scheduleSendAction.
   ///
   /// In en, this message translates to:
-  /// **'Send new times'**
+  /// **'Ask the senders'**
   String get scheduleSendAction;
 
   /// No description provided for @scheduleApplyAction.
   ///
   /// In en, this message translates to:
-  /// **'Apply new times'**
+  /// **'Save the new times'**
   String get scheduleApplyAction;
 
   /// No description provided for @scheduleAppliesAtOnceTitle.
   ///
   /// In en, this message translates to:
-  /// **'No sender needs to agree'**
+  /// **'No one has to say yes'**
   String get scheduleAppliesAtOnceTitle;
 
   /// No description provided for @scheduleAppliesAtOnceBody.
   ///
   /// In en, this message translates to:
-  /// **'These times apply as soon as you send them. Affected senders are told.'**
+  /// **'The new times start when you save them. We tell the senders they affect.'**
   String get scheduleAppliesAtOnceBody;
 
   /// No description provided for @scheduleWaitsTitle.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 sender must agree first} other{{count} senders must agree first}}'**
+  /// **'{count, plural, =1{The sender must say yes} other{{count} senders must say yes}}'**
   String scheduleWaitsTitle(int count);
 
   /// No description provided for @scheduleWaitsBody.
   ///
   /// In en, this message translates to:
-  /// **'The new times apply once they all agree. Until then your trip keeps its current times. A sender who declines can cancel, and that cancellation is counted as yours.'**
+  /// **'Until then, nothing changes.'**
   String get scheduleWaitsBody;
-
-  /// No description provided for @scheduleNewTimesTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'New times'**
-  String get scheduleNewTimesTitle;
-
-  /// No description provided for @scheduleAffectedTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Parcels affected'**
-  String get scheduleAffectedTitle;
 
   /// No description provided for @scheduleNoParcelsAffected.
   ///
@@ -10457,32 +10175,26 @@ abstract class L {
   /// No description provided for @scheduleMustAgreeTitle.
   ///
   /// In en, this message translates to:
-  /// **'Senders who must agree'**
+  /// **'Who must say yes'**
   String get scheduleMustAgreeTitle;
 
   /// No description provided for @scheduleToldTitle.
   ///
   /// In en, this message translates to:
-  /// **'Senders who will be told'**
+  /// **'Who we will tell'**
   String get scheduleToldTitle;
 
   /// No description provided for @scheduleReasonLabel.
   ///
   /// In en, this message translates to:
-  /// **'Note to senders (optional)'**
+  /// **'Tell them why (optional)'**
   String get scheduleReasonLabel;
 
   /// No description provided for @scheduleReasonHint.
   ///
   /// In en, this message translates to:
-  /// **'For example: the flight was moved by the airline.'**
+  /// **'My flight is delayed.'**
   String get scheduleReasonHint;
-
-  /// No description provided for @scheduleReasonHelper.
-  ///
-  /// In en, this message translates to:
-  /// **'Senders who are asked will read this.'**
-  String get scheduleReasonHelper;
 
   /// No description provided for @scheduleSentToSenders.
   ///
@@ -12212,18 +11924,6 @@ abstract class L {
   /// **'Journey time'**
   String get routeJourneyTime;
 
-  /// The arrival follows from the chosen duration.
-  ///
-  /// In en, this message translates to:
-  /// **'Calculated from a {duration} journey'**
-  String routeCalculatedFrom(String duration);
-
-  /// The arrival was entered by hand; the duration is what they add up to.
-  ///
-  /// In en, this message translates to:
-  /// **'Entered by you · {duration}'**
-  String routeEnteredByYou(String duration);
-
   /// Moves this leg and any later overlapping one after the arrival.
   ///
   /// In en, this message translates to:
@@ -12836,12 +12536,6 @@ abstract class L {
   /// **'{count, plural, =1{1 parcel booked} other{{count} parcels booked}}'**
   String tripCardBooked(int count);
 
-  /// No description provided for @tripCardToCollect.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 to collect} other{{count} to collect}}'**
-  String tripCardToCollect(int count);
-
   /// No description provided for @tripCardInCare.
   ///
   /// In en, this message translates to:
@@ -12851,14 +12545,8 @@ abstract class L {
   /// No description provided for @tripCardAsksWaiting.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 ask waiting for you} other{{count} asks waiting for you}}'**
+  /// **'{count, plural, =1{1 reply waiting} other{{count} replies waiting}}'**
   String tripCardAsksWaiting(int count);
-
-  /// No description provided for @tripManageAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Manage trip'**
-  String get tripManageAction;
 
   /// No description provided for @tripNeedsIdentityCheck.
   ///
@@ -12884,16 +12572,10 @@ abstract class L {
   /// **'Parcels you carry without a trip'**
   String get tripsUnlinkedParcelsTitle;
 
-  /// No description provided for @tripTabDeliveries.
-  ///
-  /// In en, this message translates to:
-  /// **'Deliveries'**
-  String get tripTabDeliveries;
-
   /// No description provided for @tripTabOffers.
   ///
   /// In en, this message translates to:
-  /// **'Offers'**
+  /// **'Requests'**
   String get tripTabOffers;
 
   /// No description provided for @tripTabDetails.
@@ -12926,24 +12608,6 @@ abstract class L {
   /// **'Expected earnings'**
   String get tripFigureExpected;
 
-  /// No description provided for @tripGroupIssues.
-  ///
-  /// In en, this message translates to:
-  /// **'Issues'**
-  String get tripGroupIssues;
-
-  /// No description provided for @tripGroupToCollect.
-  ///
-  /// In en, this message translates to:
-  /// **'To collect'**
-  String get tripGroupToCollect;
-
-  /// No description provided for @tripGroupInCare.
-  ///
-  /// In en, this message translates to:
-  /// **'In my care'**
-  String get tripGroupInCare;
-
   /// No description provided for @tripGroupAwaitingConfirmation.
   ///
   /// In en, this message translates to:
@@ -12962,29 +12626,11 @@ abstract class L {
   /// **'{label} · {count}'**
   String tripGroupHeader(String label, int count);
 
-  /// No description provided for @tripDeliveriesEmptyTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'No deliveries yet'**
-  String get tripDeliveriesEmptyTitle;
-
-  /// No description provided for @tripDeliveriesEmptyBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Offers from senders on this trip appear in Offers. You can also find parcels to carry.'**
-  String get tripDeliveriesEmptyBody;
-
   /// No description provided for @tripDeliveriesStopEmpty.
   ///
   /// In en, this message translates to:
   /// **'No deliveries at this stop.'**
   String get tripDeliveriesStopEmpty;
-
-  /// No description provided for @tripViewOffersAction.
-  ///
-  /// In en, this message translates to:
-  /// **'View offers'**
-  String get tripViewOffersAction;
 
   /// No description provided for @tripStopAll.
   ///
@@ -12997,12 +12643,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'From {name}'**
   String tripDeliveryFrom(String name);
-
-  /// No description provided for @tripOffersSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Asks for this trip'**
-  String get tripOffersSection;
 
   /// No description provided for @tripOffersCompatibleTitle.
   ///
@@ -13775,49 +13415,19 @@ abstract class L {
   /// No description provided for @earningsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Earnings'**
+  /// **'Your money'**
   String get earningsTitle;
-
-  /// No description provided for @earningsOverviewTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Earnings overview'**
-  String get earningsOverviewTitle;
-
-  /// No description provided for @earningsPaidOut.
-  ///
-  /// In en, this message translates to:
-  /// **'Paid out'**
-  String get earningsPaidOut;
-
-  /// No description provided for @earningsInProtection.
-  ///
-  /// In en, this message translates to:
-  /// **'In protection'**
-  String get earningsInProtection;
-
-  /// No description provided for @earningsAwaitingPayout.
-  ///
-  /// In en, this message translates to:
-  /// **'Awaiting payout'**
-  String get earningsAwaitingPayout;
-
-  /// No description provided for @earningsHeld.
-  ///
-  /// In en, this message translates to:
-  /// **'Held'**
-  String get earningsHeld;
 
   /// No description provided for @earningsExpected.
   ///
   /// In en, this message translates to:
-  /// **'Expected'**
+  /// **'For parcels you carry now'**
   String get earningsExpected;
 
   /// No description provided for @earningsExpectedNote.
   ///
   /// In en, this message translates to:
-  /// **'Not yet earned'**
+  /// **'Not earned yet'**
   String get earningsExpectedNote;
 
   /// No description provided for @ratingScreenTitle.
@@ -14449,6 +14059,924 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Follow'**
   String get parcelActionFollow;
+
+  /// No description provided for @routeAddStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a stop'**
+  String get routeAddStop;
+
+  /// No description provided for @journeyChooseCity.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a city'**
+  String get journeyChooseCity;
+
+  /// No description provided for @journeyChooseStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose where you start'**
+  String get journeyChooseStart;
+
+  /// No description provided for @journeyChooseEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose where you land'**
+  String get journeyChooseEnd;
+
+  /// No description provided for @journeySwapEnds.
+  ///
+  /// In en, this message translates to:
+  /// **'Swap the two cities'**
+  String get journeySwapEnds;
+
+  /// No description provided for @journeyEarlierRoutes.
+  ///
+  /// In en, this message translates to:
+  /// **'You went here before'**
+  String get journeyEarlierRoutes;
+
+  /// No description provided for @journeyWhenFly.
+  ///
+  /// In en, this message translates to:
+  /// **'When do you fly?'**
+  String get journeyWhenFly;
+
+  /// No description provided for @journeyWhenLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'When do you leave?'**
+  String get journeyWhenLeave;
+
+  /// No description provided for @journeyLeaves.
+  ///
+  /// In en, this message translates to:
+  /// **'Leaves {city}'**
+  String journeyLeaves(String city);
+
+  /// No description provided for @journeyLands.
+  ///
+  /// In en, this message translates to:
+  /// **'Lands in {city}'**
+  String journeyLands(String city);
+
+  /// No description provided for @journeyArrivesIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrives in {city}'**
+  String journeyArrivesIn(String city);
+
+  /// No description provided for @journeyHowLongFlight.
+  ///
+  /// In en, this message translates to:
+  /// **'How long is the flight?'**
+  String get journeyHowLongFlight;
+
+  /// No description provided for @journeyHowLongDrive.
+  ///
+  /// In en, this message translates to:
+  /// **'How long is the drive?'**
+  String get journeyHowLongDrive;
+
+  /// No description provided for @journeyHowLongSea.
+  ///
+  /// In en, this message translates to:
+  /// **'How long is the crossing?'**
+  String get journeyHowLongSea;
+
+  /// No description provided for @journeyChooseDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose'**
+  String get journeyChooseDuration;
+
+  /// No description provided for @journeyShorter.
+  ///
+  /// In en, this message translates to:
+  /// **'Half an hour less'**
+  String get journeyShorter;
+
+  /// No description provided for @journeyLonger.
+  ///
+  /// In en, this message translates to:
+  /// **'Half an hour more'**
+  String get journeyLonger;
+
+  /// No description provided for @journeyHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 hour} other{{count} hours}}'**
+  String journeyHours(int count);
+
+  /// No description provided for @journeyLocalTimes.
+  ///
+  /// In en, this message translates to:
+  /// **'Local time in each city.'**
+  String get journeyLocalTimes;
+
+  /// No description provided for @journeyTakeAnything.
+  ///
+  /// In en, this message translates to:
+  /// **'I take anything'**
+  String get journeyTakeAnything;
+
+  /// No description provided for @journeyAnyKindAnySize.
+  ///
+  /// In en, this message translates to:
+  /// **'Any kind, any size'**
+  String get journeyAnyKindAnySize;
+
+  /// No description provided for @journeyFragileToo.
+  ///
+  /// In en, this message translates to:
+  /// **'Fragile things too'**
+  String get journeyFragileToo;
+
+  /// No description provided for @journeyWeightLess.
+  ///
+  /// In en, this message translates to:
+  /// **'One kilo less'**
+  String get journeyWeightLess;
+
+  /// No description provided for @journeyWeightMore.
+  ///
+  /// In en, this message translates to:
+  /// **'One kilo more'**
+  String get journeyWeightMore;
+
+  /// No description provided for @journeyMeetInChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Agree times in chat'**
+  String get journeyMeetInChat;
+
+  /// No description provided for @journeyMeetTimesSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Times to meet you'**
+  String get journeyMeetTimesSet;
+
+  /// No description provided for @journeyMeetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'When can people meet you?'**
+  String get journeyMeetTitle;
+
+  /// No description provided for @journeyMeetBeforeFlight.
+  ///
+  /// In en, this message translates to:
+  /// **'Before the flight'**
+  String get journeyMeetBeforeFlight;
+
+  /// No description provided for @journeyMeetAfterLanding.
+  ///
+  /// In en, this message translates to:
+  /// **'After landing'**
+  String get journeyMeetAfterLanding;
+
+  /// No description provided for @journeyMeetBeforeLeaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Before you leave {city}'**
+  String journeyMeetBeforeLeaving(String city);
+
+  /// No description provided for @journeyMeetAfterArriving.
+  ///
+  /// In en, this message translates to:
+  /// **'After you arrive in {city}'**
+  String journeyMeetAfterArriving(String city);
+
+  /// No description provided for @journeyMeetHoursBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} h before'**
+  String journeyMeetHoursBefore(int count);
+
+  /// No description provided for @journeyMeetForHours.
+  ///
+  /// In en, this message translates to:
+  /// **'For {count} h'**
+  String journeyMeetForHours(int count);
+
+  /// No description provided for @journeyMeetSpan.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} – {to}'**
+  String journeyMeetSpan(String from, String to);
+
+  /// No description provided for @journeyMeetEndsHourBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Ends 1 h before'**
+  String get journeyMeetEndsHourBefore;
+
+  /// No description provided for @journeyMeetEndsNextDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Ends the next day'**
+  String get journeyMeetEndsNextDay;
+
+  /// No description provided for @journeyAddNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a note'**
+  String get journeyAddNote;
+
+  /// No description provided for @journeyNextTicket.
+  ///
+  /// In en, this message translates to:
+  /// **'Next: a photo of your ticket'**
+  String get journeyNextTicket;
+
+  /// No description provided for @tripFindParcels.
+  ///
+  /// In en, this message translates to:
+  /// **'Find parcels'**
+  String get tripFindParcels;
+
+  /// No description provided for @tripToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get tripToday;
+
+  /// No description provided for @tripBoarding.
+  ///
+  /// In en, this message translates to:
+  /// **'Boarding'**
+  String get tripBoarding;
+
+  /// No description provided for @tripInTheAir.
+  ///
+  /// In en, this message translates to:
+  /// **'In the air'**
+  String get tripInTheAir;
+
+  /// No description provided for @tripOnTheRoad.
+  ///
+  /// In en, this message translates to:
+  /// **'On the road'**
+  String get tripOnTheRoad;
+
+  /// No description provided for @tripAtSea.
+  ///
+  /// In en, this message translates to:
+  /// **'At sea'**
+  String get tripAtSea;
+
+  /// No description provided for @tripWeTellSenders.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{We tell your sender.} other{We tell your {count} senders.}}'**
+  String tripWeTellSenders(int count);
+
+  /// No description provided for @tripFinishedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Trip finished'**
+  String get tripFinishedTitle;
+
+  /// No description provided for @tripToCollectTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 parcel to collect} other{{count} parcels to collect}}'**
+  String tripToCollectTitle(int count);
+
+  /// No description provided for @tripToGiveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 parcel to give} other{{count} parcels to give}}'**
+  String tripToGiveTitle(int count);
+
+  /// No description provided for @tripYouHaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{You have 1 parcel} other{You have {count} parcels}}'**
+  String tripYouHaveTitle(int count);
+
+  /// No description provided for @tripGoodFlight.
+  ///
+  /// In en, this message translates to:
+  /// **'Have a good flight'**
+  String get tripGoodFlight;
+
+  /// No description provided for @tripGoodTrip.
+  ///
+  /// In en, this message translates to:
+  /// **'Have a good trip'**
+  String get tripGoodTrip;
+
+  /// No description provided for @tripNothingUntilLanding.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to do until you land, about {time}.'**
+  String tripNothingUntilLanding(String time);
+
+  /// No description provided for @tripNothingUntilArrival.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to do until you arrive, about {time}.'**
+  String tripNothingUntilArrival(String time);
+
+  /// No description provided for @tripAllDelivered.
+  ///
+  /// In en, this message translates to:
+  /// **'All delivered'**
+  String get tripAllDelivered;
+
+  /// No description provided for @tripNoParcelsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No parcels yet'**
+  String get tripNoParcelsTitle;
+
+  /// No description provided for @tripNoParcelsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Senders on your way can ask you. You can also look for parcels.'**
+  String get tripNoParcelsBody;
+
+  /// No description provided for @tripNothingToDo.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to do yet'**
+  String get tripNothingToDo;
+
+  /// No description provided for @tripNothingToDoBody.
+  ///
+  /// In en, this message translates to:
+  /// **'We tell you when a parcel is ready to collect.'**
+  String get tripNothingToDoBody;
+
+  /// No description provided for @tripLegOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Leg {index} of {total}'**
+  String tripLegOf(int index, int total);
+
+  /// No description provided for @tripYouEarn.
+  ///
+  /// In en, this message translates to:
+  /// **'You earn {amount}'**
+  String tripYouEarn(String amount);
+
+  /// No description provided for @tripWithPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'I’m with {name}'**
+  String tripWithPerson(String name);
+
+  /// No description provided for @tripGiveParcel.
+  ///
+  /// In en, this message translates to:
+  /// **'Give {parcel}'**
+  String tripGiveParcel(String parcel);
+
+  /// No description provided for @tripYouHaveIt.
+  ///
+  /// In en, this message translates to:
+  /// **'You have it'**
+  String get tripYouHaveIt;
+
+  /// No description provided for @tripTimeAndPlace.
+  ///
+  /// In en, this message translates to:
+  /// **'{time}, {place}'**
+  String tripTimeAndPlace(String time, String place);
+
+  /// No description provided for @tripPublishTicket.
+  ///
+  /// In en, this message translates to:
+  /// **'Your ticket'**
+  String get tripPublishTicket;
+
+  /// No description provided for @tripsNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get tripsNow;
+
+  /// No description provided for @tripsFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished'**
+  String get tripsFinished;
+
+  /// No description provided for @tripsSeeAllParcels.
+  ///
+  /// In en, this message translates to:
+  /// **'See all parcels'**
+  String get tripsSeeAllParcels;
+
+  /// No description provided for @tripHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} to {to}'**
+  String tripHours(String from, String to);
+
+  /// No description provided for @tripCardEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No parcels yet'**
+  String get tripCardEmpty;
+
+  /// No description provided for @tripCardFindParcels.
+  ///
+  /// In en, this message translates to:
+  /// **'Find parcels'**
+  String get tripCardFindParcels;
+
+  /// No description provided for @proofThreeThings.
+  ///
+  /// In en, this message translates to:
+  /// **'Your photo must show these 3 things.'**
+  String get proofThreeThings;
+
+  /// No description provided for @proofShowsName.
+  ///
+  /// In en, this message translates to:
+  /// **'Your name'**
+  String get proofShowsName;
+
+  /// No description provided for @proofShowsFlight.
+  ///
+  /// In en, this message translates to:
+  /// **'Flight and date'**
+  String get proofShowsFlight;
+
+  /// No description provided for @proofShowsCrossing.
+  ///
+  /// In en, this message translates to:
+  /// **'Ferry and date'**
+  String get proofShowsCrossing;
+
+  /// No description provided for @proofShowsAirports.
+  ///
+  /// In en, this message translates to:
+  /// **'Both airports'**
+  String get proofShowsAirports;
+
+  /// No description provided for @proofShowsPorts.
+  ///
+  /// In en, this message translates to:
+  /// **'Both ports'**
+  String get proofShowsPorts;
+
+  /// No description provided for @proofAnother.
+  ///
+  /// In en, this message translates to:
+  /// **'Take another photo'**
+  String get proofAnother;
+
+  /// No description provided for @photoFromLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from my photos'**
+  String get photoFromLibrary;
+
+  /// No description provided for @proofPhotoLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo of your ticket'**
+  String get proofPhotoLabel;
+
+  /// No description provided for @kycPhotosLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Your photos are ready} =1{One photo to go} =2{Two photos to go} other{Three photos to go}}'**
+  String kycPhotosLeft(int count);
+
+  /// No description provided for @kycWhyShort.
+  ///
+  /// In en, this message translates to:
+  /// **'People trust a verified traveler.'**
+  String get kycWhyShort;
+
+  /// No description provided for @kycSlotIdFront.
+  ///
+  /// In en, this message translates to:
+  /// **'ID card, front'**
+  String get kycSlotIdFront;
+
+  /// No description provided for @kycSlotIdBack.
+  ///
+  /// In en, this message translates to:
+  /// **'ID card, back'**
+  String get kycSlotIdBack;
+
+  /// No description provided for @kycSlotLicenceFront.
+  ///
+  /// In en, this message translates to:
+  /// **'Driving licence, front'**
+  String get kycSlotLicenceFront;
+
+  /// No description provided for @kycSlotLicenceBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Driving licence, back'**
+  String get kycSlotLicenceBack;
+
+  /// No description provided for @kycSlotPassport.
+  ///
+  /// In en, this message translates to:
+  /// **'Passport, photo page'**
+  String get kycSlotPassport;
+
+  /// No description provided for @kycSlotFace.
+  ///
+  /// In en, this message translates to:
+  /// **'Your face'**
+  String get kycSlotFace;
+
+  /// No description provided for @kycSlotDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get kycSlotDone;
+
+  /// No description provided for @kycSlotNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get kycSlotNow;
+
+  /// No description provided for @kycSlotNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Then this one'**
+  String get kycSlotNext;
+
+  /// No description provided for @kycTakeFront.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo of the front'**
+  String get kycTakeFront;
+
+  /// No description provided for @kycTakeBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo of the back'**
+  String get kycTakeBack;
+
+  /// No description provided for @kycTakePassport.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo of the page'**
+  String get kycTakePassport;
+
+  /// No description provided for @kycTakeFace.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo of my face'**
+  String get kycTakeFace;
+
+  /// No description provided for @kycUseIdCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Use an ID card instead'**
+  String get kycUseIdCard;
+
+  /// No description provided for @kycUsePassport.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a passport instead'**
+  String get kycUsePassport;
+
+  /// No description provided for @kycUseLicence.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a driving licence instead'**
+  String get kycUseLicence;
+
+  /// No description provided for @kycPendingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We’re checking your photos'**
+  String get kycPendingTitle;
+
+  /// No description provided for @kycApprovedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You’re verified'**
+  String get kycApprovedTitle;
+
+  /// No description provided for @kycRejectedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn’t check you'**
+  String get kycRejectedTitle;
+
+  /// No description provided for @proofNoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No ticket needed'**
+  String get proofNoneTitle;
+
+  /// No description provided for @browseParcelsOnWay.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 parcel on your way} other{{count} parcels on your way}}'**
+  String browseParcelsOnWay(int count);
+
+  /// No description provided for @browseFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter'**
+  String get browseFilter;
+
+  /// No description provided for @browseFilterCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter ({count})'**
+  String browseFilterCount(int count);
+
+  /// No description provided for @browseNoParcelsHere.
+  ///
+  /// In en, this message translates to:
+  /// **'No parcels here yet'**
+  String get browseNoParcelsHere;
+
+  /// No description provided for @browseNoTripsHere.
+  ///
+  /// In en, this message translates to:
+  /// **'No trips here yet'**
+  String get browseNoTripsHere;
+
+  /// No description provided for @browseCanTell.
+  ///
+  /// In en, this message translates to:
+  /// **'We can tell you when someone posts one.'**
+  String get browseCanTell;
+
+  /// No description provided for @browseWillTell.
+  ///
+  /// In en, this message translates to:
+  /// **'We’ll tell you when someone posts one.'**
+  String get browseWillTell;
+
+  /// No description provided for @browseTellMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell me'**
+  String get browseTellMe;
+
+  /// No description provided for @browseLookEverywhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Look everywhere'**
+  String get browseLookEverywhere;
+
+  /// No description provided for @previewYouEarn.
+  ///
+  /// In en, this message translates to:
+  /// **'You earn'**
+  String get previewYouEarn;
+
+  /// No description provided for @previewCollectOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Collect {day}'**
+  String previewCollectOn(String day);
+
+  /// No description provided for @previewCollect.
+  ///
+  /// In en, this message translates to:
+  /// **'Collect'**
+  String get previewCollect;
+
+  /// No description provided for @previewDeliverBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Deliver by {day}'**
+  String previewDeliverBy(String day);
+
+  /// No description provided for @previewDeliver.
+  ///
+  /// In en, this message translates to:
+  /// **'Deliver'**
+  String get previewDeliver;
+
+  /// No description provided for @previewCityWhen.
+  ///
+  /// In en, this message translates to:
+  /// **'{city}, {when}'**
+  String previewCityWhen(String city, String when);
+
+  /// No description provided for @previewSender.
+  ///
+  /// In en, this message translates to:
+  /// **'The sender'**
+  String get previewSender;
+
+  /// No description provided for @requestByDay.
+  ///
+  /// In en, this message translates to:
+  /// **'by {date}'**
+  String requestByDay(String date);
+
+  /// No description provided for @scheduleYouLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'You leave'**
+  String get scheduleYouLeave;
+
+  /// No description provided for @scheduleYouArrive.
+  ///
+  /// In en, this message translates to:
+  /// **'You arrive'**
+  String get scheduleYouArrive;
+
+  /// No description provided for @scheduleOneMustAgree.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} must say yes'**
+  String scheduleOneMustAgree(String name);
+
+  /// No description provided for @scheduleCancelCounts.
+  ///
+  /// In en, this message translates to:
+  /// **'If {name} cancels, it counts against you'**
+  String scheduleCancelCounts(String name);
+
+  /// No description provided for @scheduleCancelCountsAny.
+  ///
+  /// In en, this message translates to:
+  /// **'If a sender cancels, it counts against you'**
+  String get scheduleCancelCountsAny;
+
+  /// No description provided for @scheduleTellWhy.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell {name} why (optional)'**
+  String scheduleTellWhy(String name);
+
+  /// No description provided for @scheduleAskName.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask {name}'**
+  String scheduleAskName(String name);
+
+  /// No description provided for @scheduleNewArrival.
+  ///
+  /// In en, this message translates to:
+  /// **'New arrival {time}'**
+  String scheduleNewArrival(String time);
+
+  /// No description provided for @earningsOnTheWay.
+  ///
+  /// In en, this message translates to:
+  /// **'On its way to you'**
+  String get earningsOnTheWay;
+
+  /// No description provided for @earningsPaidSoFar.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid to you so far'**
+  String get earningsPaidSoFar;
+
+  /// No description provided for @earningsLineComing.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} being sent'**
+  String earningsLineComing(String amount);
+
+  /// No description provided for @earningsLineProtected.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} after the 48 hours'**
+  String earningsLineProtected(String amount);
+
+  /// No description provided for @earningsDeliveries.
+  ///
+  /// In en, this message translates to:
+  /// **'Your deliveries'**
+  String get earningsDeliveries;
+
+  /// No description provided for @earningsHowPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'How I get paid'**
+  String get earningsHowPaid;
+
+  /// No description provided for @earningsHeldUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Held until {day}'**
+  String earningsHeldUntil(String day);
+
+  /// No description provided for @earningsPaidOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid {day}'**
+  String earningsPaidOn(String day);
+
+  /// No description provided for @earningsSentOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent {day}'**
+  String earningsSentOn(String day);
+
+  /// No description provided for @earningsNeedsCcp.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs a CCP account'**
+  String get earningsNeedsCcp;
+
+  /// No description provided for @earningsTotals.
+  ///
+  /// In en, this message translates to:
+  /// **'All together'**
+  String get earningsTotals;
+
+  /// No description provided for @payoutCurrencyEur.
+  ///
+  /// In en, this message translates to:
+  /// **'Euros'**
+  String get payoutCurrencyEur;
+
+  /// No description provided for @payoutCurrencyDzd.
+  ///
+  /// In en, this message translates to:
+  /// **'Dinars'**
+  String get payoutCurrencyDzd;
+
+  /// No description provided for @payoutEurViaStripe.
+  ///
+  /// In en, this message translates to:
+  /// **'Stripe'**
+  String get payoutEurViaStripe;
+
+  /// No description provided for @payoutEurViaBank.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank transfer'**
+  String get payoutEurViaBank;
+
+  /// No description provided for @payoutAccountIn.
+  ///
+  /// In en, this message translates to:
+  /// **'{way}, account in {country}'**
+  String payoutAccountIn(String way, String country);
+
+  /// No description provided for @payoutDzdVia.
+  ///
+  /// In en, this message translates to:
+  /// **'CCP, for an account in Algeria'**
+  String get payoutDzdVia;
+
+  /// No description provided for @payoutMethodReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get payoutMethodReady;
+
+  /// No description provided for @payoutMethodNotSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set up'**
+  String get payoutMethodNotSetUp;
+
+  /// No description provided for @payoutMethodChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Being checked'**
+  String get payoutMethodChecking;
+
+  /// No description provided for @payoutMethodAttention.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs a fix'**
+  String get payoutMethodAttention;
+
+  /// No description provided for @payoutMethodOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get payoutMethodOff;
+
+  /// No description provided for @payoutMoneyWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} is waiting for you'**
+  String payoutMoneyWaiting(String amount);
+
+  /// No description provided for @payoutMoneyWaitingCcp.
+  ///
+  /// In en, this message translates to:
+  /// **'Add your CCP account to get it.'**
+  String get payoutMoneyWaitingCcp;
+
+  /// No description provided for @payoutMoneyWaitingEur.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up your account to get it.'**
+  String get payoutMoneyWaitingEur;
+
+  /// No description provided for @payoutMethodMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Show account details'**
+  String get payoutMethodMore;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

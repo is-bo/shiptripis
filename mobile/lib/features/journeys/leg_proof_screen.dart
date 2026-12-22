@@ -23,6 +23,7 @@ import '../../core/api/api_exception.dart';
 import '../../core/media/pick_guard.dart';
 import '../../core/media/pick_blocked_message.dart';
 import '../../core/format/locale_formats.dart';
+import '../../core/session/session.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/forms.dart';
@@ -31,9 +32,9 @@ import '../../design/components/primitives.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
+import '../../domain/canonical_place.dart';
 import '../../domain/journey.dart';
 import '../../l10n/app_localizations.dart';
-import '../common/traveler_candidate_card.dart' show modeAccentColor;
 import 'journey_labels.dart';
 
 /// What the server accepts. Duplicated here only to avoid a doomed upload.
@@ -66,7 +67,7 @@ String? proofFailureCopy(BuildContext context, ApiException error) {
     'journey_proof_upload_closed' => l.proofErrorUploadClosed,
     'proof_not_required' => l.proofDriveNotRequired,
     'journey_not_owned' => l.journeyErrorNotOwned,
-    'proof_file_missing' => l.proofChooseImage,
+    'proof_file_missing' => l.proofThreeThings,
     'proof_file_too_large' => l.proofFileTooLarge,
     'proof_media_type_unsupported' => l.proofFileTypeNotAllowed,
     'proof_kind_unknown' => l.proofKindLabel,
@@ -219,9 +220,41 @@ class _LegProofScreenState extends ConsumerState<LegProofScreen> {
   Widget build(BuildContext context) {
     final l = L.of(context);
     final journey = ref.watch(journeyDetailProvider(widget.journeyId));
+    final data = journey.value;
+    final leg = data?.legs.where((x) => x.id == widget.legId).firstOrNull;
+    // Whether a leg needs a ticket is the server's answer, never a guess from
+    // its mode. Proof is only accepted before publication: once the journey is
+    // live the upload endpoint refuses, so the screen stops offering.
+    final open = leg != null && leg.proofRequired && data!.status.isEditable;
+    final sea = leg?.mode == TransportMode.sea;
+    final state =
+        leg != null &&
+            leg.proofRequired &&
+            leg.proofState != LegProofState.missing
+        ? legProofStateStyle(l, leg.proofState)
+        : null;
 
     return AppScaffold(
-      topBar: AppTopBar(title: l.proofTitle, showBack: true),
+      topBar: AppTopBar(
+        title: _file == null ? l.proofTitle : l.proofChecklistTitle,
+        showTitle: open || !journey.hasValue || (leg?.proofRequired ?? false),
+        subtitle: !open
+            ? null
+            : _file == null
+            ? l.proofThreeThings
+            : sea
+            ? l.proofChecklistSea
+            : l.proofChecklistFlight,
+        showBack: true,
+        middle: state == null
+            ? null
+            : StatusPill(
+                label: state.label,
+                tone: state.tone,
+                icon: state.icon,
+                compact: true,
+              ),
+      ),
       body: AsyncView<Journey>(
         value: journey,
         onRetry: () => ref.invalidate(journeyDetailProvider(widget.journeyId)),
@@ -230,8 +263,6 @@ class _LegProofScreenState extends ConsumerState<LegProofScreen> {
           child: SkeletonDetail(),
         ),
         data: (data) {
-          final leg = data.legs.where((x) => x.id == widget.legId).firstOrNull;
-
           if (leg == null) {
             return AppEmptyState(
               title: l.stateNotFoundTitle,
@@ -239,251 +270,349 @@ class _LegProofScreenState extends ConsumerState<LegProofScreen> {
               icon: Icons.search_off_rounded,
             );
           }
-
-          // Whether a leg needs a ticket is the server's answer, never a guess
-          // from its mode.
           if (!leg.proofRequired) {
             return AppEmptyState(
-              title: l.proofTitle,
+              title: l.proofNoneTitle,
               body: l.proofDriveNotRequired,
               icon: Icons.directions_car_filled_rounded,
             );
           }
-
-          // Proof is only accepted before publication. Once the journey is
-          // live, the upload endpoint refuses — so the screen stops offering.
-          final closed = !data.status.isEditable;
-
           return ListView(
-            padding: closed
-                ? AppScrollPadding.page(context)
-                : AppScrollPadding.pageWithFooter(context),
+            padding: open
+                ? AppScrollPadding.pageWithFooter(context)
+                : AppScrollPadding.page(context),
             children: [
-              _LegHeading(leg: leg),
-              const SizedBox(height: AppSpace.lg),
-
-              _ProofGuide(mode: leg.mode),
-              const SizedBox(height: AppSpace.lg),
-
-              if (leg.proofs.isNotEmpty) ...[
+              if (data.legs.length > 1) ...[
+                Text(
+                  l.proofLegLabel(
+                    leg.position + 1,
+                    legOriginLabel(leg),
+                    legDestinationLabel(leg),
+                  ),
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: AppSpace.lg),
+              ],
+              if (!open) ...[
+                InfoNotice(
+                  message: l.proofErrorUploadClosed,
+                  icon: Icons.lock_outline_rounded,
+                ),
+                const SizedBox(height: AppSpace.lg),
+              ] else
+                ..._capture(context, l, leg),
+              if (leg.proofs.isNotEmpty && _file == null) ...[
                 SectionHeader(title: l.proofExistingTitle),
                 for (final proof in leg.proofs) ...[
                   _ProofCard(proof: proof),
                   const SizedBox(height: AppSpace.md),
-                ],
-                const SizedBox(height: AppSpace.lg),
-              ],
-
-              if (closed)
-                InfoNotice(
-                  message: l.proofErrorUploadClosed,
-                  tone: StatusTone.neutral,
-                  icon: Icons.lock_outline_rounded,
-                )
-              else ...[
-                AppSegmentedChoice<_ProofKind>(
-                  label: l.proofKindLabel,
-                  selected: _kind,
-                  onSelect: (value) => setState(() => _kind = value),
-                  options: [
-                    AppChoice(
-                      value: _ProofKind.ticket,
-                      label: l.proofKindTicket,
-                    ),
-                    AppChoice(
-                      value: _ProofKind.boardingPass,
-                      label: l.proofKindBoardingPass,
-                    ),
-                    AppChoice(
-                      value: _ProofKind.bookingConfirmation,
-                      label: l.proofKindBookingConfirmation,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpace.lg),
-
-                if (_fileError != null) ...[
-                  InfoNotice(
-                    message: _fileError!,
-                    tone: StatusTone.bad,
-                    icon: Icons.error_outline_rounded,
-                  ),
-                  const SizedBox(height: AppSpace.lg),
-                ],
-
-                // A failed attempt keeps the file. Retrying reuses the same
-                // idempotency key, so a request that actually reached the
-                // server before the connection died attaches to that proof
-                // instead of creating a second one.
-                if (_lastFailure != null && _file != null) ...[
-                  InfoNotice(
-                    title: l.proofRetryTitle,
-                    message: [
-                      proofFailureCopy(context, _lastFailure!) ??
-                          l.proofErrorStorageUnavailable,
-                      l.proofRetryFileKept,
-                    ].join(' '),
-                    tone: _lastFailure!.isRetryable
-                        ? StatusTone.waiting
-                        : StatusTone.bad,
-                    icon: Icons.refresh_rounded,
-                    actionLabel: _lastFailure!.isRetryable
-                        ? l.proofRetry
-                        : null,
-                    onAction: _lastFailure!.isRetryable && !_busy
-                        ? _upload
-                        : null,
-                  ),
-                  const SizedBox(height: AppSpace.lg),
-                ],
-
-                AppSelectField(
-                  label: l.proofUpload,
-                  placeholder: l.proofChooseImage,
-                  value: _file?.name,
-                  secondary: _file == null ? null : l.proofSelectedFile,
-                  helper: l.proofFormatRule,
-                  isRequired: true,
-                  enabled: !_busy,
-                  icon: _file == null
-                      ? Icons.image_outlined
-                      : Icons.check_circle_rounded,
-                  onTap: _busy ? () {} : () => _pick(ImageSource.gallery),
-                ),
-                const SizedBox(height: AppSpace.sm),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: AppButton(
-                    label: l.proofTakePhoto,
-                    variant: AppButtonVariant.tertiary,
-                    icon: Icons.photo_camera_outlined,
-                    expand: false,
-                    onPressed: _busy ? null : () => _pick(ImageSource.camera),
-                  ),
-                ),
-
-                if (_busy) ...[
-                  const SizedBox(height: AppSpace.lg),
-                  Semantics(
-                    liveRegion: true,
-                    label: l.proofUploading,
-                    child: LinearProgressIndicator(
-                      value: _progress == 0 ? null : _progress,
-                    ),
-                  ),
                 ],
               ],
             ],
           );
         },
       ),
-      footer: (journey.value?.status.isEditable ?? false)
-          ? AppButton(
-              label: l.proofUpload,
-              isLoading: _busy,
-              onPressed: _file == null ? null : _upload,
-            )
-          : null,
+      footer: !open
+          ? null
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_file == null)
+                  AppButton(
+                    label: l.proofTakePhoto,
+                    icon: Icons.photo_camera_outlined,
+                    onPressed: () => _pick(ImageSource.camera),
+                  )
+                else ...[
+                  AppButton(
+                    label: l.proofUpload,
+                    isLoading: _busy,
+                    onPressed: _upload,
+                  ),
+                  AppButton(
+                    label: l.proofAnother,
+                    variant: AppButtonVariant.tertiary,
+                    onPressed: _busy ? null : () => _pick(ImageSource.camera),
+                  ),
+                ],
+                AppButton(
+                  label: l.photoFromLibrary,
+                  variant: AppButtonVariant.tertiary,
+                  onPressed: _busy ? null : () => _pick(ImageSource.gallery),
+                ),
+              ],
+            ),
     );
   }
-}
 
-/// Which leg this is, and where its ticket stands.
-class _LegHeading extends StatelessWidget {
-  const _LegHeading({required this.leg});
-
-  final JourneyLeg leg;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final style = legProofStateStyle(l, leg.proofState);
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Text(
-            l.proofLegLabel(
-              leg.position + 1,
-              legOriginLabel(leg),
-              legDestinationLabel(leg),
-            ),
-            style: Theme.of(context).textTheme.titleMedium,
+  /// Before a photo: what it has to show. After: the photo itself, to be read
+  /// once before it is sent.
+  List<Widget> _capture(BuildContext context, L l, JourneyLeg leg) {
+    final file = _file;
+    final failure = _lastFailure;
+    const gap = SizedBox(height: AppSpace.lg);
+    return [
+      if (_fileError != null) ...[
+        InfoNotice(
+          message: _fileError!,
+          tone: StatusTone.bad,
+          icon: Icons.error_outline_rounded,
+        ),
+        gap,
+      ],
+      if (file == null) ...[
+        _SampleTicket(
+          leg: leg,
+          name: ref.watch(
+            accountProvider.select((account) => account?.fullName ?? ''),
           ),
         ),
-        const SizedBox(width: AppSpace.sm),
-        StatusPill(
-          label: style.label,
-          tone: style.tone,
-          icon: style.icon,
-          compact: true,
+        gap,
+        HintLine(
+          text: leg.mode == TransportMode.sea
+              ? l.proofExplainerSea
+              : l.proofExplainerFlight,
+        ),
+        gap,
+      ] else ...[
+        // A failed attempt keeps the file. Retrying reuses the same
+        // idempotency key, so a request that actually reached the server
+        // before the connection died attaches to that proof instead of
+        // creating a second one.
+        if (failure != null) ...[
+          InfoNotice(
+            title: l.proofRetryTitle,
+            message: [
+              proofFailureCopy(context, failure) ??
+                  l.proofErrorStorageUnavailable,
+              l.proofRetryFileKept,
+            ].join(' '),
+            tone: failure.isRetryable ? StatusTone.waiting : StatusTone.bad,
+            icon: Icons.refresh_rounded,
+            actionLabel: failure.isRetryable ? l.proofRetry : null,
+            onAction: failure.isRetryable && !_busy ? _upload : null,
+          ),
+          gap,
+        ],
+        ClipRRect(
+          borderRadius: AppRadius.card,
+          child: ColoredBox(
+            color: context.colors.surfaceSunken,
+            child: SizedBox(
+              height: 260,
+              child: Image.file(
+                File(file.path),
+                key: ValueKey(_idempotencyKey),
+                fit: BoxFit.contain,
+                cacheHeight: 1040,
+                semanticLabel: l.proofPhotoLabel,
+                errorBuilder: (context, _, _) => Center(
+                  child: Icon(
+                    Icons.image_outlined,
+                    size: AppIconSize.large,
+                    color: context.colors.textSecondary,
+                    semanticLabel: l.proofPhotoLabel,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (_busy) ...[
+          const SizedBox(height: AppSpace.md),
+          Semantics(
+            liveRegion: true,
+            label: l.proofUploading,
+            child: LinearProgressIndicator(
+              value: _progress == 0 ? null : _progress,
+            ),
+          ),
+        ],
+        gap,
+        AppSegmentedChoice<_ProofKind>(
+          label: l.proofKindLabel,
+          selected: _kind,
+          enabled: !_busy,
+          onSelect: (value) => setState(() => _kind = value),
+          options: [
+            AppChoice(value: _ProofKind.ticket, label: l.proofKindTicket),
+            AppChoice(
+              value: _ProofKind.boardingPass,
+              label: l.proofKindBoardingPass,
+            ),
+            AppChoice(
+              value: _ProofKind.bookingConfirmation,
+              label: l.proofKindBookingConfirmation,
+            ),
+          ],
         ),
       ],
-    );
+    ];
   }
 }
 
-/// What to upload, in the words and picture of the trip being proved.
-///
-/// A ferry ticket and a boarding pass are different documents with different
-/// things worth checking, so each mode gets its own explanation and its own
-/// short list of what the photo has to show, beside a glyph that matches the
-/// leg's mode colour on the route line.
-class _ProofGuide extends StatelessWidget {
-  const _ProofGuide({required this.mode});
+/// A drawn ticket for this very trip, with the three things a photo has to
+/// show numbered on it.
+class _SampleTicket extends StatelessWidget {
+  const _SampleTicket({required this.leg, required this.name});
 
-  final TransportMode mode;
+  final JourneyLeg leg;
+  final String name;
 
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
     final c = context.colors;
     final text = Theme.of(context).textTheme;
-    final isSea = mode == TransportMode.sea;
-    final accent = modeAccentColor(context, mode);
+    final sea = leg.mode == TransportMode.sea;
+    final departs = leg.departAt;
+    final day = departs == null
+        ? ''
+        : LocaleFormats.dayMonth(
+            Localizations.localeOf(context),
+            departs,
+            zone: leg.originPlace?.timeZone,
+          );
+    String end(CanonicalPlace? place, String label) => place?.iataCode ?? label;
 
-    return AppCard(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ExcludeSemantics(
-            child: Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
+    final facts = [
+      (l.proofShowsName, name),
+      (
+        sea ? l.proofShowsCrossing : l.proofShowsFlight,
+        [leg.flightNumber, day].where((part) => part.isNotEmpty).join(' · '),
+      ),
+      (
+        sea ? l.proofShowsPorts : l.proofShowsAirports,
+        [
+          end(leg.originPlace, legOriginLabel(leg)),
+          end(leg.destinationPlace, legDestinationLabel(leg)),
+        ].join(' – '),
+      ),
+    ];
+
+    return MergeSemantics(
+      child: CustomPaint(
+        painter: _TicketPainter(
+          fill: c.surface,
+          edge: c.hairlineStrong,
+          ink: c.textPrimary,
+          rtl: Directionality.of(context) == TextDirection.rtl,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpace.lg),
+          child: Row(
+            children: [
+              Expanded(
+                flex: 7,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(end: AppSpace.md),
+                  child: Column(
+                    children: [
+                      for (final (i, (label, value)) in facts.indexed) ...[
+                        if (i > 0) const SizedBox(height: AppSpace.md),
+                        Row(
+                          children: [
+                            CircleAvatar(
+                              radius: AppSpace.md,
+                              backgroundColor: c.brandInk,
+                              foregroundColor: c.surface,
+                              child: Text(
+                                '${i + 1}',
+                                textScaler: TextScaler.noScaling,
+                                style: text.labelLarge?.copyWith(
+                                  color: c.surface,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: AppSpace.md),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    label,
+                                    style: text.bodySmall?.copyWith(
+                                      color: c.textSecondary,
+                                    ),
+                                  ),
+                                  if (value.isNotEmpty)
+                                    Text(value, style: text.titleSmall),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
-              child: Icon(mode.icon, color: accent, size: AppIconSize.large),
-            ),
+              const Spacer(flex: 3),
+            ],
           ),
-          const SizedBox(width: AppSpace.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  isSea ? l.proofExplainerSea : l.proofExplainerFlight,
-                  style: text.bodyMedium,
-                ),
-                const SizedBox(height: AppSpace.md),
-                Text(
-                  l.proofChecklistTitle,
-                  style: text.labelMedium?.copyWith(color: c.textSecondary),
-                ),
-                const SizedBox(height: AppSpace.xs),
-                Text(
-                  isSea ? l.proofChecklistSea : l.proofChecklistFlight,
-                  style: text.bodySmall?.copyWith(color: c.textSecondary),
-                ),
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
+}
+
+class _TicketPainter extends CustomPainter {
+  const _TicketPainter({
+    required this.fill,
+    required this.edge,
+    required this.ink,
+    required this.rtl,
+  });
+
+  final Color fill;
+  final Color edge;
+  final Color ink;
+  final bool rtl;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (rtl) {
+      canvas
+        ..translate(size.width, 0)
+        ..scale(-1, 1);
+    }
+    final seam = size.width * 0.7;
+    final outline = Path.combine(
+      PathOperation.difference,
+      Path()..addRRect(AppRadius.card.toRRect(Offset.zero & size)),
+      Path()
+        ..addOval(Rect.fromCircle(center: Offset(seam, 0), radius: 8))
+        ..addOval(
+          Rect.fromCircle(center: Offset(seam, size.height), radius: 8),
+        ),
+    );
+    final line = Paint()
+      ..color = edge
+      ..strokeWidth = 1.3
+      ..style = PaintingStyle.stroke;
+    canvas
+      ..drawPath(outline, Paint()..color = fill)
+      ..drawPath(outline, line);
+    for (var y = 14.0; y < size.height - 12; y += 8) {
+      canvas.drawLine(Offset(seam, y), Offset(seam, y + 4), line);
+    }
+    final bars = Random(2);
+    final bar = Paint()..color = ink;
+    var y = AppSpace.xxl;
+    while (y < size.height - AppSpace.xxl) {
+      final height = 1.2 + bars.nextInt(3) * 1.1;
+      canvas.drawRect(
+        Rect.fromLTRB(size.width * 0.78, y, size.width * 0.93, y + height),
+        bar,
+      );
+      y += height + 1.6 + bars.nextInt(2) * 1.4;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TicketPainter old) =>
+      old.fill != fill || old.edge != edge || old.ink != ink || old.rtl != rtl;
 }
 
 class _ProofCard extends StatelessWidget {
