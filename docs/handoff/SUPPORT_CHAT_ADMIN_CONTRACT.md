@@ -104,7 +104,7 @@ waiting for us: parcels on their way and running deadlines first, then the longe
 | `body` | plain text, or empty |
 | `photo_url` | the photo's page address, or empty; `photo_expired` when it was removed by the retention rule |
 | `tracking_number` | set when the message is about a delivery |
-| `button` | for `button`: `{action, label, done}`; `done` is true once the member used it |
+| `button` | for `button`: `{action, label, done}`; `done` is true once a dispute exists for that delivery (always false for the other two buttons) |
 | `read` | our message was opened by the member |
 
 **The delivery**
@@ -120,7 +120,7 @@ without the right to open deliveries.
 
 | `action` | Fields | What happens |
 | --- | --- | --- |
-| `reply` | `body` (4000 characters at most), `photo` (one image, optional), `deal` (optional), `seen` = `last_message_id`, `client_message_id` | sends; the first reply takes the chat |
+| `reply` | `body` (2000 characters at most), `photo` (one image, optional), `deal` (optional), `seen` = `last_message_id`, `client_message_id` | sends; the first reply takes the chat |
 | `button` | `button` = `open_dispute`, `add_evidence` or `open_delivery`, `deal`, `seen`, `client_message_id` | sends the button |
 | `take` | none | the chat becomes yours, also from a colleague |
 | `solve` | `seen` | the member sees "Solved"; writing again reopens it |

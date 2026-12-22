@@ -31,7 +31,8 @@ Approved by Ismail on 2026-12-22 (screens: https://claude.ai/artifact/AmwyPyPgjT
 - `SupportThread`: one per member; `state` (`waiting_us`, `waiting_member`, `solved`), `waiting_since`, `assignee`,
   `last_message_at`. `SupportMessage`: thread, author, `from_staff`, `kind` (`text`, `button`, `solved`), body, photo fields,
   `deal` (what it is about), `button`, `client_message_id`, `read_at`, `evidence`, `evidence_declined_at`.
-- Member routes: `GET /api/support` (stays public for the email address; signed in it also describes the chat),
+- Member routes: `GET /api/support/chat` (the summary for Messages; the public `GET /api/support` keeps giving
+  the email address and is unchanged),
   `GET` and `POST /api/support/messages` (same paging and sending rules as the other chat),
   `POST /api/support/messages/<id>/evidence` `{"add": true|false}`.
 - Only a delivery the member is a party to can be attached.
@@ -59,8 +60,8 @@ Approved by Ismail on 2026-12-22 (screens: https://claude.ai/artifact/AmwyPyPgjT
 
 ## 5. Privacy
 
-- Support messages about a delivery follow that delivery's chat retention date and holds. Others are cleared 90
-  days after the last message of a solved chat. Account deletion clears the member's text and photos that no open
+- Support messages about a delivery follow that delivery's chat retention date and holds. Others are cleared
+  after 90 days, unless the chat waits for our answer. Account deletion clears the member's text and photos that no open
   case needs.
 - The staff AI helper never receives chat content; it knows the queue's count only.
 
