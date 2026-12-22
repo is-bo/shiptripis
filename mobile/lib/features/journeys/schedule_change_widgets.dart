@@ -257,7 +257,7 @@ class _LegChange extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.all(AppSpace.sm),
               child: ExcludeSemantics(
-                child: Icon(leg.mode.icon, color: c.ocean),
+                child: Icon(leg.mode.icon, color: c.modeFlight),
               ),
             ),
             Expanded(

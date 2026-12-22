@@ -8886,7 +8886,7 @@ class LAr extends L {
 
   @override
   String scheduleLeaves(String name) {
-    return 'المغادرة';
+    return 'مغادرة $name';
   }
 
   @override

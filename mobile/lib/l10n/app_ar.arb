@@ -2477,7 +2477,7 @@
   "recipientMore": "هاتف أو ملاحظة، إن أردت",
   "scheduleNeedsNewTime": "{name} يطلب وقتًا جديدًا",
   "scheduleQuote": "«{words}»",
-  "scheduleLeaves": "المغادرة",
+  "scheduleLeaves": "مغادرة {name}",
   "scheduleArrives": "الوصول",
   "scheduleStillOnTime": "ما زال في موعدك",
   "scheduleTooLate": "سيصل بعد موعدك",

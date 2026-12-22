@@ -24,6 +24,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 import 'support/discovery_harness.dart';
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/trip_page.dart';
 
 const _tall = DeviceProfile(name: 'tall (412x3000)', size: Size(412, 3000));
 
@@ -305,6 +306,9 @@ void main() {
       await _pumpJourney(tester, backend);
       final l = _l(tester);
 
+      // The same step is under the trip details, with the others.
+      expect(find.text(l.progressYesDriveDeparted), findsOneWidget);
+      await openTripDetails(tester);
       expect(find.text(l.progressTitle), findsOneWidget);
       await tester.tap(find.text(l.progressYesDriveDeparted));
       await tester.pumpAndSettle();
@@ -330,6 +334,7 @@ void main() {
       await _pumpJourney(tester, backend);
       final l = _l(tester);
 
+      await openTripDetails(tester);
       await tester.tap(find.text(l.progressYesDriveDeparted));
       await tester.pumpAndSettle();
 
@@ -410,7 +415,9 @@ void main() {
 
       // The button is back, ready for another honest attempt.
       expect(find.text(l.progressYesDriveDeparted), findsOneWidget);
-      expect(find.text(l.progressNeedsNetwork), findsWidgets);
+      expect(find.text(l.progressErrorOffline), findsOneWidget);
+      await openTripDetails(tester);
+      expect(find.text(l.progressNeedsNetwork), findsOneWidget);
     });
 
     testWidgets('a refusal reads as an instruction, not a code', (
