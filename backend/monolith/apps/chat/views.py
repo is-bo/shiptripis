@@ -12,11 +12,16 @@ to the recipient's live WebSocket. It never writes `chat_message` itself.
 
 from __future__ import annotations
 
+import hashlib
+import logging
 import re
+from io import BytesIO
 
 from django.db import transaction
+from django.db.models import Count, Exists, OuterRef, Q, Subquery
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from PIL import Image
 from rest_framework import status as http
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
@@ -25,11 +30,24 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from django.db.models import Count, Exists, OuterRef, Q, Subquery
-
 from apps.accounts.blocks import block, unblock
 from apps.accounts.models import UserBlock
 from apps.core import channels, redis_bus
+from apps.core.storage import (
+    ImageRejected,
+    jpeg_without_metadata,
+    make_key,
+    storage_for,
+)
+from apps.core.stored_photos import (
+    MAX_UPLOAD_BYTES,
+    PHOTO_STORE,
+    UPLOAD_CHECK_DELAY,
+    PhotoRefused,
+    PhotoUploadHandler,
+    _delete_now,
+    _schedule_object_check,
+)
 from apps.locations.models import attach_served_mappings
 from apps.matching.find_travelers import first_name
 from apps.matching.models import Match
@@ -42,7 +60,7 @@ from apps.matching.services import (
     is_party,
 )
 
-from .models import ChatMessage
+from .models import CHAT_PHOTO_PREFIX, ChatMessage
 from .moderation import ChatModerationError, file_report
 from .serializers import (
     ChatMessageSerializer,
@@ -50,6 +68,12 @@ from .serializers import (
     ChatSendSerializer,
     ChatThreadSerializer,
 )
+
+logger = logging.getLogger(__name__)
+
+
+def _is_multipart(request: Request) -> bool:
+    return (request.content_type or "").lower().startswith("multipart/form-data")
 
 
 class _Pagination(PageNumberPagination):
@@ -70,6 +94,27 @@ class ChatMessagesView(APIView):
             self.throttle_scope = "chat_message"
             return [ScopedRateThrottle()]
         return super().get_throttles()
+
+    def _apply_scope(self, request: Request, scope: str) -> None:
+        self.throttle_scope = scope
+        throttle = ScopedRateThrottle()
+        if not throttle.allow_request(request, self):
+            self.throttled(request, throttle.wait())
+
+    def check_throttles(self, request: Request) -> None:
+        self._upload_error = None
+        if request.method == "POST" and _is_multipart(request):
+            request.upload_handlers = [PhotoUploadHandler(request)]
+            try:
+                has_photo = bool(request.FILES)
+            except PhotoRefused as exc:
+                # Throttle oversized floods too; post() checks access first, then returns 400.
+                self._upload_error = exc
+                self._apply_scope(request, "chat_photo")
+                return
+            self._apply_scope(request, "chat_photo" if has_photo else "chat_message")
+            return
+        super().check_throttles(request)
 
     def get_queryset(self):
         match = get_object_or_404(
@@ -219,73 +264,187 @@ class ChatMessagesView(APIView):
             match_id=self.kwargs["pk"], id__in=ids, read_at__isnull=True
         ).exclude(sender_id=request.user.id).update(read_at=timezone.now())
 
-    @transaction.atomic
+    @staticmethod
+    def _eligibility_response(match_id: int, reason: str) -> Response:
+        # not_a_party and blocked are authorization failures (403); every
+        # other reason is "the deal isn't ready for chat yet" (402
+        # payment-required, with the stable reason code so the client can
+        # render the right copy).
+        code = (
+            http.HTTP_403_FORBIDDEN
+            if reason in (REASON_NOT_A_PARTY, REASON_BLOCKED)
+            else http.HTTP_402_PAYMENT_REQUIRED
+        )
+        return Response({"reason": reason, "match_id": match_id}, status=code)
+
+    @staticmethod
+    def _replay_response(
+        previous: ChatMessage, *, body: str, photo_sha256: str
+    ) -> Response:
+        if previous.body != body or previous.photo_sha256 != photo_sha256:
+            return Response({"code": "chat_idempotency_conflict"}, status=409)
+        return Response(ChatMessageSerializer(previous).data, status=200)
+
     def post(self, request: Request, pk: int) -> Response:
+        match_qs = Match.objects.only(
+            "id", "sender_id", "traveler_id", "status", "journey_id"
+        )
+        match = get_object_or_404(match_qs, pk=pk)
+        eligible, reason = chat_eligibility(match, request.user.id)
+        if not eligible:
+            return self._eligibility_response(match.id, reason)
+
+        if getattr(self, "_upload_error", None) is not None:
+            return Response(
+                {"code": "chat_photo_invalid", "detail": "Photo exceeds 10 MiB."},
+                status=http.HTTP_400_BAD_REQUEST,
+            )
+
+        photo_uploads = request.FILES.getlist("photo")
+        total_files = sum(len(request.FILES.getlist(name)) for name in request.FILES)
+        if total_files > 1 or (total_files == 1 and len(photo_uploads) != 1):
+            return Response(
+                {
+                    "code": "chat_photo_invalid",
+                    "detail": "Send exactly one image under 'photo'.",
+                },
+                status=http.HTTP_400_BAD_REQUEST,
+            )
+        upload = photo_uploads[0] if photo_uploads else None
+
+        if upload is not None and not request.data.get("client_message_id"):
+            return Response(
+                {
+                    "code": "chat_photo_needs_client_id",
+                    "detail": "client_message_id is required when sending a photo.",
+                },
+                status=http.HTTP_400_BAD_REQUEST,
+            )
+
+        s = ChatSendSerializer(
+            data=request.data, context={"has_photo": upload is not None}
+        )
+        s.is_valid(raise_exception=True)
+        body = s.validated_data["body"]
+        client_id = s.validated_data.get("client_message_id")
+
+        bucket = photo_key = photo_sha256 = ""
+        photo_width = photo_height = None
+        if upload is not None:
+            raw_bytes = upload.read(MAX_UPLOAD_BYTES + 1)
+            if len(raw_bytes) > MAX_UPLOAD_BYTES:
+                return Response(
+                    {"code": "chat_photo_invalid", "detail": "Photo exceeds 10 MiB."},
+                    status=http.HTTP_400_BAD_REQUEST,
+                )
+            photo_sha256 = hashlib.sha256(raw_bytes).hexdigest()
+            previous = ChatMessage.objects.filter(
+                match=match, sender=request.user, client_message_id=client_id
+            ).first()
+            if previous is not None:
+                return self._replay_response(
+                    previous, body=body, photo_sha256=photo_sha256
+                )
+            try:
+                clean_bytes = jpeg_without_metadata(raw_bytes)
+                with Image.open(BytesIO(clean_bytes)) as img:
+                    photo_width, photo_height = img.size
+            except ImageRejected:
+                return Response(
+                    {
+                        "code": "chat_photo_invalid",
+                        "detail": "File content is not a valid image.",
+                    },
+                    status=http.HTTP_400_BAD_REQUEST,
+                )
+            store = storage_for(PHOTO_STORE)
+            try:
+                bucket = store.require_bucket()
+            except Exception:
+                logger.exception("chat photo storage is not configured")
+                return Response(
+                    {
+                        "code": "chat_photo_storage_unavailable",
+                        "detail": "Photo storage is temporarily unavailable.",
+                    },
+                    status=http.HTTP_503_SERVICE_UNAVAILABLE,
+                )
+            photo_key = make_key(CHAT_PHOTO_PREFIX, "jpg")
+            _schedule_object_check(
+                bucket,
+                photo_key,
+                purpose="upload",
+                run_at=timezone.now() + UPLOAD_CHECK_DELAY,
+            )
+            try:
+                store.put(photo_key, clean_bytes, "image/jpeg")
+            except Exception:
+                logger.exception("chat photo upload failed")
+                return Response(
+                    {
+                        "code": "chat_photo_storage_unavailable",
+                        "detail": "Photo storage is temporarily unavailable.",
+                    },
+                    status=http.HTTP_503_SERVICE_UNAVAILABLE,
+                )
+
         # Serialize sends for this thread before allocating a message ID.
         # Otherwise ID N+1 could commit before N and an after_id cursor would
         # permanently miss N. The same lock serializes eligibility against
         # closing the Match; no financial or lifecycle rule is duplicated here.
-        match = get_object_or_404(
-            Match.objects.select_for_update(no_key=True, of=("self",)).only(
-                "id",
-                "sender_id",
-                "traveler_id",
-                "status",
-                "journey_id",
-            ),
-            pk=pk,
-        )
-        eligible, reason = chat_eligibility(match, request.user.id)
-        if not eligible:
-            # not_a_party and blocked are authorization failures (403); every
-            # other reason is "the deal isn't ready for chat yet" (402
-            # payment-required, with the stable reason code so the client can
-            # render the right copy).
-            code = (
-                http.HTTP_403_FORBIDDEN
-                if reason in (REASON_NOT_A_PARTY, REASON_BLOCKED)
-                else http.HTTP_402_PAYMENT_REQUIRED
-            )
-            return Response({"reason": reason, "match_id": match.id}, status=code)
+        created = False
+        try:
+            with transaction.atomic():
+                match = get_object_or_404(
+                    match_qs.select_for_update(no_key=True, of=("self",)), pk=pk
+                )
+                eligible, reason = chat_eligibility(match, request.user.id)
+                if not eligible:
+                    return self._eligibility_response(match.id, reason)
+                if client_id:
+                    previous = ChatMessage.objects.filter(
+                        match=match, sender=request.user, client_message_id=client_id
+                    ).first()
+                    if previous is not None:
+                        return self._replay_response(
+                            previous, body=body, photo_sha256=photo_sha256
+                        )
 
-        s = ChatSendSerializer(data=request.data)
-        s.is_valid(raise_exception=True)
+                other_id = (
+                    match.traveler_id
+                    if request.user.id == match.sender_id
+                    else match.sender_id
+                )
 
-        client_id = s.validated_data.get("client_message_id")
-        if client_id:
-            previous = ChatMessage.objects.filter(
-                match=match, sender=request.user, client_message_id=client_id,
-            ).first()
-            if previous:
-                if previous.body != s.validated_data["body"]:
-                    return Response({"code": "chat_idempotency_conflict"}, status=409)
-                return Response(ChatMessageSerializer(previous).data, status=200)
-
-        other_id = (
-            match.traveler_id
-            if request.user.id == match.sender_id
-            else match.sender_id
-        )
-
-        msg = ChatMessage.objects.create(
-            match=match,
-            sender=request.user,
-            body=s.validated_data["body"],
-            client_message_id=client_id,
-        )
-        redis_bus.publish_after_commit(
-            channels.CHAT_MESSAGE_NEW,
-            {
-                "message_id": msg.id,
-                "match_id": match.id,
-                "sender_id": request.user.id,
-                "body": msg.body,
-                "created_at": msg.created_at.isoformat(),
-                "client_message_id": str(client_id) if client_id else None,
-            },
-            targets=[other_id, request.user.id],
-            actor_id=request.user.id,
-        )
+                msg = ChatMessage.objects.create(
+                    match=match,
+                    sender=request.user,
+                    body=body,
+                    client_message_id=client_id,
+                    photo_bucket=bucket,
+                    photo_key=photo_key,
+                    photo_sha256=photo_sha256,
+                    photo_width=photo_width,
+                    photo_height=photo_height,
+                )
+                redis_bus.publish_after_commit(
+                    channels.CHAT_MESSAGE_NEW,
+                    {
+                        "message_id": msg.id,
+                        "match_id": match.id,
+                        "sender_id": request.user.id,
+                        "body": msg.body,
+                        "has_photo": bool(msg.photo_key),
+                        "created_at": msg.created_at.isoformat(),
+                        "client_message_id": str(client_id) if client_id else None,
+                    },
+                    targets=[other_id, request.user.id],
+                    actor_id=request.user.id,
+                )
+                created = True
+        finally:
+            if photo_key and not created:
+                _delete_now(bucket, photo_key)
 
         return Response(
             ChatMessageSerializer(msg).data, status=http.HTTP_201_CREATED
@@ -338,6 +497,7 @@ class ChatThreadsView(APIView):
                 last_body=Subquery(last_msg.values("body")[:1]),
                 last_at=Subquery(last_msg.values("created_at")[:1]),
                 last_removed=Subquery(last_msg.values("removed_at")[:1]),
+                last_photo_key=Subquery(last_msg.values("photo_key")[:1]),
                 # Read by `chat_eligibility`, so the block costs no query per row.
                 parties_blocked=Exists(
                     UserBlock.objects.filter(

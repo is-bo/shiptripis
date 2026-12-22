@@ -24,7 +24,7 @@ from .console_people import person_profile
 from .console_search import search
 from .console_photos import photo_remove
 from .console_problems import deal_no_show, problem_detail, problems
-from .console_chat_reports import chat_report_detail, chat_reports
+from .console_chat_reports import chat_report_detail, chat_report_photo, chat_reports
 from .console_listing_reports import listing_report_detail, listing_reports
 from .console_requests import (
     dispute_proof,
@@ -214,6 +214,11 @@ urlpatterns = [
         "trust/chat-reports/<int:pk>/",
         capability_required(CHAT_MODERATE_PERMISSION)(chat_report_detail),
         name="chat-report-detail",
+    ),
+    path(
+        "trust/chat-reports/<int:pk>/photo/<int:message_id>/",
+        capability_required(CHAT_MODERATE_PERMISSION)(chat_report_photo),
+        name="chat-report-photo",
     ),
     # A2. Public profiles, trips and requests members reported, decided by Trust.
     path(

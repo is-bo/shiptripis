@@ -892,9 +892,9 @@ def handle_admin_helper_action_expiry(payload: dict) -> str:
 
 
 def handle_profile_photo_object_delete(payload: dict) -> str:
-    """P3A: delete a stored profile photo once no photo row names it."""
+    """P3A/SC: delete a stored photo once no owner row names it."""
 
-    from apps.accounts.photos import handle_object_delete_job as run
+    from apps.core.stored_photos import handle_object_delete_job as run
 
     return run(payload)
 
