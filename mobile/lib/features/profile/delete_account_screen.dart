@@ -302,9 +302,8 @@ class _Blockers extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final text = Theme.of(context).textTheme;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (request != null) ...[
           _SavedRequestNotice(request: request!),
@@ -317,27 +316,15 @@ class _Blockers extends StatelessWidget {
           icon: Icons.pending_actions_rounded,
         ),
         const SizedBox(height: AppSpace.md),
-        for (final blocker in blockers)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.pending_outlined,
-                  size: AppIconSize.medium,
-                  color: context.colors.textTertiary,
-                ),
-                const SizedBox(width: AppSpace.md),
-                Expanded(
-                  child: Text(
-                    _blockerLabel(l, blocker),
-                    style: text.bodyMedium,
-                  ),
-                ),
-              ],
-            ),
-          ),
+        AppRowCard(
+          children: [
+            for (final blocker in blockers)
+              AppRow(
+                icon: Icons.pending_outlined,
+                title: _blockerLabel(l, blocker),
+              ),
+          ],
+        ),
         const SizedBox(height: AppSpace.md),
         AppButton(
           label: l.deleteAccountOpenDeliveries,

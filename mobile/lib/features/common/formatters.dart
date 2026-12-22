@@ -19,10 +19,9 @@ String formatWeight(BuildContext context, double? kg) {
   if (kg == null) return '';
   final locale = Localizations.localeOf(context);
   final tag = LocaleFormats.intlTag(locale);
-  final text = NumberFormat.decimalPatternDigits(
-    locale: tag,
-    decimalDigits: kg == kg.roundToDouble() ? 0 : 2,
-  ).format(kg);
+  final text = (NumberFormat.decimalPattern(
+    tag,
+  )..maximumFractionDigits = 2).format(kg);
   return L.of(context).unitWeightKg(text);
 }
 
@@ -30,10 +29,9 @@ String formatCapacity(BuildContext context, double? kg) {
   if (kg == null) return '';
   final locale = Localizations.localeOf(context);
   final tag = LocaleFormats.intlTag(locale);
-  final text = NumberFormat.decimalPatternDigits(
-    locale: tag,
-    decimalDigits: kg == kg.roundToDouble() ? 0 : 2,
-  ).format(kg);
+  final text = (NumberFormat.decimalPattern(
+    tag,
+  )..maximumFractionDigits = 2).format(kg);
   return L.of(context).unitCapacityKg(text);
 }
 
@@ -119,3 +117,50 @@ String initialsFor(String name) {
   final letters = parts.take(2).map((p) => p.characters.first);
   return letters.join().toUpperCase();
 }
+
+/// A star score with one digit, "4.8" or "4,8" as the language writes it.
+String formatRating(BuildContext context, double average) =>
+    NumberFormat.decimalPatternDigits(
+      locale: LocaleFormats.intlTag(Localizations.localeOf(context)),
+      decimalDigits: 1,
+    ).format(average);
+
+/// "Collect Dec 21" and "08:00 to 20:00" when a pickup window is one day; the
+/// whole range when it is longer. Null when the parcel names no time.
+({String title, String when})? collectWords(
+  L l,
+  Locale locale, {
+  required DateTime? from,
+  required DateTime? to,
+  required String? zone,
+}) {
+  final start = from ?? to;
+  final end = to ?? from;
+  if (start == null || end == null) return null;
+  String day(DateTime at) => LocaleFormats.dayMonth(locale, at, zone: zone);
+  String time(DateTime at) => LocaleFormats.time(locale, at, zone: zone);
+  if (day(start) != day(end)) {
+    return (
+      title: l.previewCollect,
+      when: LocaleFormats.range(locale, start, end, zone: zone),
+    );
+  }
+  return (
+    title: l.previewCollectOn(day(start)),
+    when: start == end ? time(start) : l.tripHours(time(start), time(end)),
+  );
+}
+
+/// "Jijel, 08:00 to 20:00", or the one of the two that is known.
+String cityWhen(L l, String? city, String? when) {
+  final place = (city ?? '').trim();
+  final time = when ?? '';
+  if (place.isEmpty || time.isEmpty) return place.isEmpty ? time : place;
+  return l.previewCityWhen(place, time);
+}
+
+/// "Jijel → Paris" as one text. In Arabic the arrow turns and every place gets
+/// a right-to-left mark, or two Latin names would read from left to right and
+/// the arrow would point from the end back to the start.
+String routeWords(Locale locale, String from, String to) =>
+    locale.languageCode == 'ar' ? '$from\u200F ← $to\u200F' : '$from → $to';

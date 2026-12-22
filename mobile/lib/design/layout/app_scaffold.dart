@@ -190,11 +190,26 @@ class AppScaffold extends StatelessWidget {
       // underneath the very field the user is typing into.
       resizeToAvoidBottomInset: true,
 
-      body: Column(
-        children: [
-          Expanded(child: content),
-          if (footer != null) AppFooterBar(child: footer!),
-        ],
+      body: LayoutBuilder(
+        builder: (context, room) {
+          Widget? pinned = footer == null ? null : AppFooterBar(child: footer!);
+          // Very large words can make the actions taller than a small phone:
+          // they scroll then, and leave the page its share.
+          if (pinned != null &&
+              MediaQuery.textScalerOf(context).scale(1) > 1.3 &&
+              MediaQuery.sizeOf(context).height < 640) {
+            pinned = ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: room.maxHeight * 0.6),
+              child: SingleChildScrollView(primary: false, child: pinned),
+            );
+          }
+          return Column(
+            children: [
+              Expanded(child: content),
+              ?pinned,
+            ],
+          );
+        },
       ),
     );
   }

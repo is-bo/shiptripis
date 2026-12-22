@@ -26,7 +26,6 @@ import '../../design/components/feedback.dart';
 import '../../design/components/forms.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/status.dart';
-import '../../design/identity.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_localizations.dart';
@@ -140,42 +139,44 @@ class _AccountNameScreenState extends ConsumerState<AccountNameScreen> {
         child: AppScaffold(
           body: Form(
             key: _formKey,
-            child: ListView(
+            // Not a lazy list: with enlarged text the field sits below the
+            // fold, and a field that is not built is a field never checked.
+            child: SingleChildScrollView(
               padding: AppScrollPadding.pageWithFooter(
                 context,
                 top: AppSpace.md,
               ),
-              children: [
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: PageCloseButton(onPressed: _leave),
-                ),
-                const SizedBox(height: AppSpace.lg),
-                AuthHeader(
-                  headline: l.accountNameTitle,
-                  subhead: l.accountNameBody,
-                  showBack: false,
-                ),
-                if (_error != null) ...[
-                  InfoNotice(
-                    message: _error!,
-                    tone: StatusTone.bad,
-                    icon: Icons.error_outline_rounded,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AuthHeader(
+                    headline: l.accountNameTitle,
+                    subhead: l.accountNameBody,
+                    closes: true,
+                    onClose: _leave,
                   ),
-                  const SizedBox(height: AppSpace.lg),
+                  if (_error != null) ...[
+                    InfoNotice(
+                      message: _error!,
+                      tone: StatusTone.bad,
+                      icon: Icons.error_outline_rounded,
+                    ),
+                    const SizedBox(height: AppSpace.lg),
+                  ],
+                  AppTextField(
+                    label: l.accountNameLabel,
+                    controller: _name,
+                    isRequired: true,
+                    starred: false,
+                    autofocus: true,
+                    textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.done,
+                    autofillHints: const [AutofillHints.name],
+                    validator: (value) => validateAccountName(l, value),
+                    onSubmitted: (_) => _submit(),
+                  ),
                 ],
-                AppTextField(
-                  label: l.accountNameLabel,
-                  controller: _name,
-                  isRequired: true,
-                  autofocus: true,
-                  textCapitalization: TextCapitalization.words,
-                  textInputAction: TextInputAction.done,
-                  autofillHints: const [AutofillHints.name],
-                  validator: (value) => validateAccountName(l, value),
-                  onSubmitted: (_) => _submit(),
-                ),
-              ],
+              ),
             ),
           ),
           footer: AppButton(

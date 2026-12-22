@@ -32,6 +32,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:intl/intl.dart' show Bidi;
+
 import '../../app/app_state.dart';
 import '../../app/router.dart';
 import '../../core/format/locale_formats.dart';
@@ -48,7 +50,7 @@ import '../../domain/chat.dart';
 import '../../domain/deal.dart';
 import '../../domain/public_discovery.dart';
 import '../../l10n/app_localizations.dart';
-import '../common/parcel_context.dart';
+import '../common/delivery_card.dart';
 import '../common/formatters.dart';
 import '../common/listing_safety.dart';
 import '../common/next_step.dart';
@@ -80,7 +82,6 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
   final _composer = TextEditingController();
   final _scroll = ScrollController();
   bool _loadingOlderFromScroll = false;
-  bool _contextOpen = true;
 
   @override
   void initState() {
@@ -453,7 +454,6 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
     final situation = currentDeal == null || step == null
         ? null
         : dealSituation(l, currentDeal, step);
-    final sending = chatIsSending(thread?.viewerRole) ?? step?.isSending;
     final showMenu = thread != null || eligibility?.canReadHistory == true;
     void openDelivery() {
       if (dealId != null) {
@@ -473,7 +473,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                 initials: initialsFor(chatCounterpartyName(l, thread)),
                 name: chatCounterpartyName(l, thread),
                 photo: chatCounterpartyPhoto(thread),
-                size: 32,
+                size: 40,
               ),
         onTitleTap: profileId == null
             ? null
@@ -491,13 +491,11 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
       ),
       body: Column(
         children: [
-          if (thread != null)
-            _ContextStrip(
+          // A keyboard leaves room for the messages alone.
+          if (thread != null && !isKeyboardVisible(context))
+            _ContextCard(
               thread: thread,
-              sending: sending,
               situation: situation,
-              open: _contextOpen,
-              onToggle: () => setState(() => _contextOpen = !_contextOpen),
               openLabel: dealId != null ? l.chatViewDelivery : l.chatViewOffer,
               onOpen: openDelivery,
             ),
@@ -548,11 +546,9 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                     horizontal: AppSpace.gutter,
                     vertical: AppSpace.lg,
                   ),
-                  itemCount:
-                      items.length + 1 + (controller.isLoadingOlder ? 1 : 0),
+                  itemCount: items.length + (controller.isLoadingOlder ? 1 : 0),
                   itemBuilder: (context, index) {
-                    if (index == items.length) return const _CodeWarning();
-                    if (index > items.length) {
+                    if (index == items.length) {
                       return const Padding(
                         padding: EdgeInsets.all(AppSpace.md),
                         child: Center(child: CircularProgressIndicator()),
@@ -604,25 +600,18 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
   }
 }
 
-/// The compact parcel context under the conversation header: which parcel,
-/// where it goes, the viewer's side, the delivery's next step and a direct way
-/// to open it. Collapsible so a long conversation keeps its room.
-class _ContextStrip extends StatelessWidget {
-  const _ContextStrip({
+/// What the conversation is about: what happens next for this parcel, and the
+/// way to it.
+class _ContextCard extends StatelessWidget {
+  const _ContextCard({
     required this.thread,
-    required this.sending,
     required this.situation,
-    required this.open,
-    required this.onToggle,
     required this.openLabel,
     required this.onOpen,
   });
 
   final ChatThread thread;
-  final bool? sending;
   final String? situation;
-  final bool open;
-  final VoidCallback onToggle;
   final String openLabel;
   final VoidCallback onOpen;
 
@@ -631,94 +620,73 @@ class _ContextStrip extends StatelessWidget {
     final l = L.of(context);
     final c = context.colors;
     final text = Theme.of(context).textTheme;
-    final routeStyle = text.bodySmall?.copyWith(color: c.textSecondary);
-    final hasRoute = chatHasRoute(
-      thread.pickupCity,
-      thread.deliveryCity,
-      thread.route,
-    );
+    final quiet = text.bodySmall?.copyWith(color: c.textSecondary);
+    final name = chatParcelName(l, thread);
+    final next = situation;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border(bottom: BorderSide(color: c.hairline)),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.gutter,
+        AppSpace.xs,
+        AppSpace.gutter,
+        AppSpace.sm,
       ),
-      padding: const EdgeInsetsDirectional.only(
-        start: AppSpace.gutter,
-        end: AppSpace.xs,
-        bottom: AppSpace.xs,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+      child: AppCard(
+        padding: const EdgeInsets.all(AppSpace.md),
+        onTap: onOpen,
+        child: Semantics(
+          hint: openLabel,
+          child: Row(
             children: [
+              ParcelThumb(category: chatParcelCategory(thread), size: 50),
+              const SizedBox(width: AppSpace.md),
               Expanded(
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.only(end: AppSpace.sm),
-                  child: Text(
-                    chatParcelName(l, thread),
-                    style: text.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // The messages keep most of the page; the delivery itself
+                    // says it in full.
+                    Text(
+                      next ?? name,
+                      style: text.titleSmall,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                    Wrap(
+                      spacing: AppSpace.sm,
+                      children: [
+                        if (next != null)
+                          Text(
+                            name,
+                            style: quiet,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        if (chatHasRoute(
+                          thread.pickupCity,
+                          thread.deliveryCity,
+                          thread.route,
+                        ))
+                          ChatRoute(
+                            pickupCity: thread.pickupCity,
+                            deliveryCity: thread.deliveryCity,
+                            fallback: thread.route,
+                            style: quiet,
+                            arrowColor: c.textTertiary,
+                          ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-              AppIconButton(
-                icon: open
-                    ? Icons.expand_less_rounded
-                    : Icons.expand_more_rounded,
-                label: open ? l.chatContextCollapse : l.chatContextExpand,
-                onPressed: onToggle,
+              Icon(
+                Icons.chevron_right_rounded,
+                size: AppIconSize.large,
+                color: c.textTertiary,
               ),
             ],
           ),
-          if (open)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(
-                end: AppSpace.sm,
-                bottom: AppSpace.xs,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: AppSpace.md,
-                    runSpacing: AppSpace.xs,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      if (sending != null) PerspectiveTag(sending: sending!),
-                      if (hasRoute)
-                        ChatRoute(
-                          pickupCity: thread.pickupCity,
-                          deliveryCity: thread.deliveryCity,
-                          fallback: thread.route,
-                          style: routeStyle,
-                          arrowColor: c.textTertiary,
-                        ),
-                    ],
-                  ),
-                  if (situation != null) ...[
-                    const SizedBox(height: AppSpace.xs),
-                    Text(
-                      situation!,
-                      style: text.bodySmall?.copyWith(color: c.textSecondary),
-                    ),
-                  ],
-                  const SizedBox(height: AppSpace.xs),
-                  AppButton(
-                    label: openLabel,
-                    icon: Icons.local_shipping_outlined,
-                    variant: AppButtonVariant.tertiary,
-                    expand: false,
-                    onPressed: onOpen,
-                  ),
-                ],
-              ),
-            ),
-        ],
+        ),
       ),
     );
   }
@@ -769,32 +737,69 @@ class _Composer extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = L.of(context);
     final c = context.colors;
+    OutlineInputBorder shape(Color color) => OutlineInputBorder(
+      borderRadius: AppRadius.rXl,
+      borderSide: BorderSide(color: color),
+    );
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Expanded(
-          child: TextField(
-            controller: controller,
-            maxLines: 5,
-            minLines: 1,
-            maxLength: 2000,
-            textCapitalization: TextCapitalization.sentences,
-            textInputAction: TextInputAction.newline,
-            decoration: InputDecoration(
-              hintText: l.chatComposerHint,
-              counterText: '',
-              helperText: null,
-              isDense: true,
+        // A handover code read out in chat defeats the whole point of it, and
+        // chat is exactly where somebody would think to put one.
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.shield_outlined,
+              size: AppIconSize.medium,
+              color: c.attention,
             ),
-          ),
+            const SizedBox(width: AppSpace.sm),
+            Flexible(
+              child: Text(
+                l.chatNeverShareCodes,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: c.attention),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: AppSpace.sm),
-        AppIconButton(
-          icon: Icons.send_rounded,
-          label: l.chatSend,
-          tone: c.brandInk,
-          onPressed: sending ? null : onSend,
+        const SizedBox(height: AppSpace.md),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: TextField(
+                controller: controller,
+                maxLines: 5,
+                minLines: 1,
+                maxLength: 2000,
+                textCapitalization: TextCapitalization.sentences,
+                textInputAction: TextInputAction.newline,
+                decoration: InputDecoration(
+                  hintText: l.chatComposerHint,
+                  counterText: '',
+                  helperText: null,
+                  border: shape(c.hairlineStrong),
+                  enabledBorder: shape(c.hairlineStrong),
+                  focusedBorder: shape(c.focus),
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpace.sm),
+            IconButton.filled(
+              onPressed: sending ? null : onSend,
+              tooltip: l.chatSend,
+              style: IconButton.styleFrom(
+                fixedSize: const Size.square(52),
+                backgroundColor: Theme.of(context).colorScheme.primary,
+                foregroundColor: Theme.of(context).colorScheme.onPrimary,
+              ),
+              icon: const Icon(Icons.send_rounded),
+            ),
+          ],
         ),
       ],
     );
@@ -922,13 +927,13 @@ class _Bubble extends StatelessWidget {
                     : isMine
                     ? c.brand
                     : c.surface,
-                borderRadius: BorderRadius.only(
-                  topLeft: const Radius.circular(AppRadius.lg),
-                  topRight: const Radius.circular(AppRadius.lg),
-                  bottomLeft: Radius.circular(
+                borderRadius: BorderRadiusDirectional.only(
+                  topStart: const Radius.circular(AppRadius.lg),
+                  topEnd: const Radius.circular(AppRadius.lg),
+                  bottomStart: Radius.circular(
                     isMine ? AppRadius.lg : AppRadius.xs,
                   ),
-                  bottomRight: Radius.circular(
+                  bottomEnd: Radius.circular(
                     isMine ? AppRadius.xs : AppRadius.lg,
                   ),
                 ),
@@ -936,47 +941,57 @@ class _Bubble extends StatelessWidget {
                     ? null
                     : Border.all(color: c.hairline),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (removed)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.block_rounded,
-                          size: AppIconSize.small,
-                          color: ink,
-                        ),
-                        const SizedBox(width: AppSpace.xs),
-                        Flexible(
-                          child: Text(
-                            l.chatMessageRemoved,
-                            style: text.bodyLarge?.copyWith(
-                              color: ink,
-                              fontStyle: FontStyle.italic,
+              // The hour sits at the end of the bubble, whatever its width.
+              child: IntrinsicWidth(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (removed)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.block_rounded,
+                            size: AppIconSize.small,
+                            color: ink,
+                          ),
+                          const SizedBox(width: AppSpace.xs),
+                          Flexible(
+                            child: Text(
+                              l.chatMessageRemoved,
+                              style: text.bodyLarge?.copyWith(
+                                color: ink,
+                                fontStyle: FontStyle.italic,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    )
-                  else
-                    Text(
-                      message.body,
-                      style: text.bodyLarge?.copyWith(color: ink),
-                    ),
-                  if (when != null) ...[
-                    const SizedBox(height: AppSpace.xs),
-                    Text(
-                      LocaleFormats.time(locale, when),
-                      style: text.labelSmall?.copyWith(
-                        color: isMine && !removed
-                            ? c.onBrand.withValues(alpha: 0.75)
-                            : c.textTertiary,
+                        ],
+                      )
+                    else
+                      Text(
+                        message.body,
+                        // Each message reads in its own direction, whatever the app's.
+                        textDirection:
+                            Bidi.detectRtlDirectionality(message.body)
+                            ? TextDirection.rtl
+                            : TextDirection.ltr,
+                        style: text.bodyLarge?.copyWith(color: ink),
                       ),
-                    ),
+                    if (when != null) ...[
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: Text(
+                          LocaleFormats.time(locale, when),
+                          style: text.labelSmall?.copyWith(
+                            color: isMine && !removed
+                                ? c.onBrand.withValues(alpha: 0.8)
+                                : c.textTertiary,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
@@ -1042,6 +1057,10 @@ class _PendingBubble extends StatelessWidget {
                 ),
                 child: Text(
                   message.body,
+                  // Each message reads in its own direction, whatever the app's.
+                  textDirection: Bidi.detectRtlDirectionality(message.body)
+                      ? TextDirection.rtl
+                      : TextDirection.ltr,
                   style: text.bodyLarge?.copyWith(
                     color: message.hasFailed ? c.onDangerSoft : c.textPrimary,
                   ),
@@ -1061,22 +1080,4 @@ class _PendingBubble extends StatelessWidget {
       ),
     );
   }
-}
-
-/// A standing reminder at the top of every thread.
-///
-/// A handover code read out in chat defeats the whole point of it, and chat is
-/// exactly where somebody would think to put one.
-class _CodeWarning extends StatelessWidget {
-  const _CodeWarning();
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: AppSpace.lg),
-    child: InfoNotice(
-      message: L.of(context).chatNeverShareCodes,
-      tone: StatusTone.waiting,
-      icon: Icons.shield_outlined,
-    ),
-  );
 }

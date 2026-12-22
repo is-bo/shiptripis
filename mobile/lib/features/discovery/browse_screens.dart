@@ -14,20 +14,28 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/app_state.dart';
 import '../../app/discovery_state.dart';
 import '../../app/router.dart';
 import '../../core/format/locale_formats.dart';
+import '../../core/session/session.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/place.dart';
 import '../../design/components/primitives.dart';
+import '../../design/components/route.dart';
 import '../../design/components/status.dart';
+import '../../design/components/trip.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/canonical_place.dart';
 import '../../domain/public_discovery.dart';
+import '../journeys/journey_route_steps.dart';
+import '../journeys/trip_requests_page.dart';
 import '../../l10n/app_localizations.dart';
+import '../auth/account_gate.dart';
 import '../home/setup_prompt.dart';
+import 'alerts_screen.dart';
 import 'discovery_actions.dart';
 import 'discovery_widgets.dart';
 
@@ -81,6 +89,8 @@ class BrowseTripsScreen extends ConsumerWidget {
       emptyAction: l.browseTripsEmptyAction,
       onEmptyAction: () => context.openRequestCreate(),
       emptyIcon: Icons.flight_takeoff_rounded,
+      noneHere: l.browseNoTripsHere,
+      mine: const _MyParcelsMatches(),
     );
   }
 }
@@ -106,6 +116,29 @@ class BrowseRequestsScreen extends ConsumerWidget {
   /// preview of [focusRequestId] offers to carry on that trip.
   final int? carryJourneyId;
 
+  /// "Find parcels" on a trip looks between the trip's own two cities. A trip
+  /// that stops on the way carries on parts of it too, so it looks at every
+  /// parcel.
+  BrowseFilter? _tripFilter(WidgetRef ref) {
+    if (carryJourneyId == null ||
+        corridor != null ||
+        alertId != null ||
+        focusRequestId != null) {
+      return null;
+    }
+    final journey = ref
+        .read(myJourneysProvider)
+        .value
+        ?.where((journey) => journey.id == carryJourneyId)
+        .firstOrNull;
+    if (journey == null || journey.legs.length != 1) return null;
+    final filter = BrowseFilter(
+      origin: PlaceRef.forAlert(journey.startPlace),
+      destination: PlaceRef.forAlert(journey.destinationPlace),
+    );
+    return hasCityPair(filter) ? filter : null;
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
@@ -122,7 +155,8 @@ class BrowseRequestsScreen extends ConsumerWidget {
       idOf: (card) => card.requestId,
       itemBuilder: (context, card, _) => RequestListingCard(
         card: card,
-        onTap: () => showRequestPreview(context, card),
+        onTap: () =>
+            showRequestPreview(context, card, carryJourneyId: carryJourneyId),
       ),
       openItem: (context, card, _) =>
           showRequestPreview(context, card, carryJourneyId: carryJourneyId),
@@ -135,6 +169,10 @@ class BrowseRequestsScreen extends ConsumerWidget {
       emptyAction: l.browseRequestsEmptyAction,
       onEmptyAction: () => context.openJourneyCreate(),
       emptyIcon: Icons.inventory_2_outlined,
+      noneHere: l.browseNoParcelsHere,
+      onTheWay: l.browseParcelsOnWay,
+      carryFilter: _tripFilter(ref),
+      mine: const _MyTripsMatches(),
     );
   }
 }
@@ -164,6 +202,10 @@ class _BrowseView<T> extends ConsumerStatefulWidget {
     required this.emptyAction,
     required this.onEmptyAction,
     required this.emptyIcon,
+    required this.noneHere,
+    this.onTheWay,
+    this.carryFilter,
+    this.mine,
     this.showCategories = false,
   });
 
@@ -197,12 +239,29 @@ class _BrowseView<T> extends ConsumerStatefulWidget {
   final VoidCallback onEmptyAction;
   final IconData emptyIcon;
 
+  /// Said when nothing is posted between the two cities of the filter.
+  final String noneHere;
+
+  /// Names a whole list that was read between two cities, with its count.
+  final String Function(int count)? onTheWay;
+
+  /// The cities of the traveler's own trip, when the page was opened from it.
+  final BrowseFilter? carryFilter;
+
+  /// What fits the member's own parcels or trips, above the whole list.
+  final Widget? mine;
+
   @override
   ConsumerState<_BrowseView<T>> createState() => _BrowseViewState<T>();
 }
 
 class _BrowseViewState<T> extends ConsumerState<_BrowseView<T>> {
-  late BrowseFilter _filter = widget.corridor?.filter ?? const BrowseFilter();
+  late BrowseFilter _filter =
+      widget.corridor?.filter ?? widget.carryFilter ?? const BrowseFilter();
+
+  /// The filter row is one press away. It stays open on a route the person
+  /// did not choose here, so that what narrows the list is on the page.
+  late bool _filtering = widget.alertId != null;
 
   /// A route alert's own route is the filter. Until the alert is read, nothing
   /// is fetched: an unfiltered first page would be thrown away a moment later.
@@ -234,6 +293,24 @@ class _BrowseViewState<T> extends ConsumerState<_BrowseView<T>> {
       });
     });
   }
+
+  /// The country route the list shows, or null.
+  Corridor? get _corridor => Corridor.launchCorridors
+      .where(
+        (corridor) =>
+            corridor.originCountry == _filter.originCountry &&
+            corridor.destinationCountry == _filter.destinationCountry,
+      )
+      .firstOrNull;
+
+  /// The country routes are offered while no city, and no single country,
+  /// already says more.
+  bool get _offersCorridors =>
+      _filter.origin == null &&
+      _filter.destination == null &&
+      (_corridor != null ||
+          (_filter.originCountry == null &&
+              _filter.destinationCountry == null));
 
   void _openFocus(DiscoveryFeed<T> feed) {
     final focus = widget.focusId;
@@ -326,42 +403,90 @@ class _BrowseViewState<T> extends ConsumerState<_BrowseView<T>> {
 
     final feed = widget.feed(ref, _filter);
     final feedReady = !feed.isLoading && !feed.hasError;
+    final current = feed.ofCurrentAccount.value;
+    final empty = current != null && !current.disabled && current.items.isEmpty;
+    final cities = hasCityPair(_filter);
+    final active = [
+      _filter.origin ?? _filter.originCountry,
+      _filter.destination ?? _filter.destinationCountry,
+      _filter.departingAfter,
+      _filter.category,
+    ].nonNulls.length;
+    final counted =
+        cities &&
+            current != null &&
+            !current.hasMore &&
+            current.items.isNotEmpty
+        ? widget.onTheWay?.call(current.items.length)
+        : null;
 
     return AppScaffold(
-      topBar: AppTopBar(title: widget.title, showBack: true),
-      body: Column(
-        children: [
-          _FilterBar(
-            filter: _filter,
-            dateLabel: widget.dateFilterLabel,
-            onFrom: () => _pickPlace(origin: true),
-            onTo: () => _pickPlace(origin: false),
-            onDate: _pickDate,
-            onClearFrom: () => setState(
-              () => _filter = BrowseFilter(
-                destinationCountry: _filter.destinationCountry,
-                destination: _filter.destination,
-                departingAfter: _filter.departingAfter,
-                category: _filter.category,
-              ),
-            ),
-            onClearTo: () => setState(
-              () => _filter = BrowseFilter(
-                originCountry: _filter.originCountry,
-                origin: _filter.origin,
-                departingAfter: _filter.departingAfter,
-                category: _filter.category,
-              ),
-            ),
-            onClearDate: () =>
-                setState(() => _filter = _filter.copyWith(clearDate: true)),
+      topBar: AppTopBar(
+        title: counted ?? widget.title,
+        showBack: true,
+        // An empty page says its own words in the middle.
+        showTitle: !empty,
+        actions: [
+          AppButton(
+            label: active == 0 ? l.browseFilter : l.browseFilterCount(active),
+            icon: _filtering ? Icons.expand_less_rounded : Icons.tune_rounded,
+            variant: AppButtonVariant.tertiary,
+            expand: false,
+            onPressed: () => setState(() => _filtering = !_filtering),
           ),
-          if (widget.showCategories)
+        ],
+      ),
+      footer: empty && cities ? _emptyActions(context, l) : null,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_filtering) ...[
+            _FilterBar(
+              filter: _filter,
+              dateLabel: widget.dateFilterLabel,
+              onFrom: () => _pickPlace(origin: true),
+              onTo: () => _pickPlace(origin: false),
+              onDate: _pickDate,
+              onClearFrom: () => setState(
+                () => _filter = BrowseFilter(
+                  destinationCountry: _filter.destinationCountry,
+                  destination: _filter.destination,
+                  departingAfter: _filter.departingAfter,
+                  category: _filter.category,
+                ),
+              ),
+              onClearTo: () => setState(
+                () => _filter = BrowseFilter(
+                  originCountry: _filter.originCountry,
+                  origin: _filter.origin,
+                  departingAfter: _filter.departingAfter,
+                  category: _filter.category,
+                ),
+              ),
+              onClearDate: () =>
+                  setState(() => _filter = _filter.copyWith(clearDate: true)),
+            ),
+            if (widget.showCategories)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpace.sm),
+                child: RequestCategoryChips(
+                  selected: _filter.category,
+                  onSelected: _selectCategory,
+                ),
+              ),
+          ] else if (_offersCorridors)
             Padding(
-              padding: const EdgeInsets.only(top: AppSpace.sm),
-              child: RequestCategoryChips(
-                selected: _filter.category,
-                onSelected: _selectCategory,
+              padding: const EdgeInsets.only(bottom: AppSpace.xs),
+              child: CorridorChips(
+                selected: _corridor,
+                onSelected: (corridor) => setState(
+                  () => _filter = BrowseFilter(
+                    originCountry: corridor?.originCountry,
+                    destinationCountry: corridor?.destinationCountry,
+                    departingAfter: _filter.departingAfter,
+                    category: _filter.category,
+                  ),
+                ),
               ),
             ),
           if (_focusGone)
@@ -401,6 +526,40 @@ class _BrowseViewState<T> extends ConsumerState<_BrowseView<T>> {
     );
   }
 
+  void _lookEverywhere() => setState(() => _filter = const BrowseFilter());
+
+  /// Nothing between these two cities yet: be told, or look at everything.
+  Widget _emptyActions(BuildContext context, L l) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (routeAlertOffer(ref, _filter, widget.alertWatches) ==
+          RouteAlertOffer.open)
+        AppButton(
+          label: l.browseTellMe,
+          icon: Icons.notifications_none_rounded,
+          onPressed: () async {
+            if (!await ensureAccount(context, AccountReason.alert) ||
+                !context.mounted) {
+              return;
+            }
+            await showRouteAlertForm(
+              context,
+              ref,
+              watches: widget.alertWatches,
+              origin: _filter.origin,
+              destination: _filter.destination,
+            );
+          },
+        ),
+      AppButton(
+        label: l.browseLookEverywhere,
+        variant: AppButtonVariant.tertiary,
+        onPressed: _lookEverywhere,
+      ),
+    ],
+  );
+
   Widget _list(
     BuildContext context,
     DiscoveryFeed<T> feed,
@@ -414,18 +573,7 @@ class _BrowseViewState<T> extends ConsumerState<_BrowseView<T>> {
         icon: Icons.pause_circle_outline_rounded,
       );
     }
-    // A notification-opened list stays clean: the prompt is for browsing.
-    final prompt = feedReady && widget.focusId == null && widget.alertId == null
-        ? BrowseSetupPrompt(filter: _filter, watches: widget.alertWatches)
-        : null;
     if (feed.items.isEmpty) {
-      final noMatch = AppEmptyState(
-        title: l.browseNoMatchTitle,
-        body: l.browseNoMatchBody,
-        icon: Icons.search_off_rounded,
-        actionLabel: l.browseClearFilters,
-        onAction: () => setState(() => _filter = const BrowseFilter()),
-      );
       if (_filter.isEmpty) {
         return AppEmptyState(
           title: widget.emptyTitle,
@@ -435,29 +583,206 @@ class _BrowseViewState<T> extends ConsumerState<_BrowseView<T>> {
           onAction: widget.onEmptyAction,
         );
       }
-      if (prompt == null || !hasCityPair(_filter)) return noMatch;
-      return ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: AppScrollPadding.page(context).copyWith(left: 0, right: 0),
-        children: [
-          PageGutter(child: prompt),
-          AppEmptyState(
-            compact: true,
-            title: l.browseNoMatchTitle,
-            body: l.browseNoMatchBody,
-            icon: Icons.search_off_rounded,
-            actionLabel: l.browseClearFilters,
-            onAction: () => setState(() => _filter = const BrowseFilter()),
-          ),
-        ],
+      if (hasCityPair(_filter)) {
+        return _NoneHere(
+          filter: _filter,
+          title: widget.noneHere,
+          alert: routeAlertOffer(ref, _filter, widget.alertWatches),
+        );
+      }
+      return AppEmptyState(
+        title: l.browseNoMatchTitle,
+        body: l.browseNoMatchBody,
+        icon: Icons.search_off_rounded,
+        actionLabel: l.browseClearFilters,
+        onAction: _lookEverywhere,
       );
     }
+    // A notification-opened list stays clean: the prompt is for browsing.
+    final prompt = feedReady && widget.focusId == null && widget.alertId == null
+        ? BrowseSetupPrompt(filter: _filter, watches: widget.alertWatches)
+        : null;
     return PagedFeedList<T>(
       feed: feed,
-      header: prompt,
+      header: _filter.isEmpty && widget.focusId == null ? widget.mine : null,
+      tail: prompt,
       itemBuilder: (context, item) =>
           widget.itemBuilder(context, item, _filter),
       onLoadMore: () => widget.loadMore(ref, _filter),
+    );
+  }
+}
+
+/// The travelers who can take the member's own parcels, one row a parcel.
+class _MyParcelsMatches extends ConsumerWidget {
+  const _MyParcelsMatches();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = L.of(context);
+    if (ref.watch(isGuestProvider)) return const SizedBox.shrink();
+    final groups = ref.watch(senderMatchesProvider).ofCurrentAccount.value;
+    final requests = ref.watch(myRequestsProvider).value ?? const [];
+    return _Mine(
+      title: l.browseForParcels,
+      all: l.browseAllTravelers,
+      rows: [
+        for (final group in groups?.withResults ?? const <SenderMatchGroup>[])
+          (
+            name: requests
+                .where((request) => request.id == group.requestId)
+                .firstOrNull
+                ?.title,
+            stops: placeStops([group.pickup, group.delivery]),
+            fits: group.moreAvailable
+                ? l.browseTravelersFitMany
+                : l.browseTravelersFit(group.results.length),
+            onTap: () => context.openDiscovery(group.requestId),
+          ),
+      ],
+    );
+  }
+}
+
+/// The parcels that fit the member's own trips, one row a trip.
+class _MyTripsMatches extends ConsumerWidget {
+  const _MyTripsMatches();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = L.of(context);
+    if (ref.watch(isGuestProvider)) return const SizedBox.shrink();
+    final groups = ref.watch(travelerMatchesProvider).ofCurrentAccount.value;
+    return _Mine(
+      title: l.browseForTrips,
+      all: l.browseAllParcels,
+      rows: [
+        for (final group in groups?.withResults ?? const <TravelerMatchGroup>[])
+          (
+            name: null,
+            stops: placeStops([group.origin, group.destination]),
+            fits: group.moreAvailable
+                ? l.browseParcelsFitMany
+                : l.browseParcelsFit(group.results.length),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) =>
+                    TripRequestsPage(journeyId: group.journeyId, live: true),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+typedef _MineRow = ({
+  String? name,
+  List<InlineRouteStop> stops,
+  String fits,
+  VoidCallback onTap,
+});
+
+class _Mine extends StatelessWidget {
+  const _Mine({required this.title, required this.all, required this.rows});
+
+  final String title;
+  final String all;
+  final List<_MineRow> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    if (rows.isEmpty) return const SizedBox.shrink();
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        QuietHeading(title),
+        AppRowCard(
+          children: [
+            for (final row in rows)
+              AppRow(
+                icon: Icons.check_circle_outline_rounded,
+                title: row.name ?? row.fits,
+                subtitle: row.name == null ? null : row.fits,
+                detail: row.name != null
+                    ? null
+                    : InlineRoute(
+                        stops: row.stops,
+                        style: text.bodyMedium?.copyWith(
+                          color: c.textSecondary,
+                        ),
+                      ),
+                onTap: row.onTap,
+              ),
+          ],
+        ),
+        const SizedBox(height: AppSpace.xxl),
+        QuietHeading(all),
+      ],
+    );
+  }
+}
+
+/// The two cities that were asked for, with nothing between them yet.
+class _NoneHere extends StatelessWidget {
+  const _NoneHere({
+    required this.filter,
+    required this.title,
+    required this.alert,
+  });
+
+  final BrowseFilter filter;
+  final String title;
+
+  final RouteAlertOffer alert;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final text = Theme.of(context).textTheme;
+    Widget city(PlaceRef place, double room) => ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: room * 0.4),
+      child: PlaceName(
+        label: place.label,
+        countryCode: place.countryCode,
+        style: text.titleSmall,
+      ),
+    );
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: AppScrollPadding.pageWithFooter(context, top: AppSpace.x3l),
+      children: [
+        AppCard(
+          child: LayoutBuilder(
+            builder: (context, room) => Row(
+              children: [
+                city(filter.origin!, room.maxWidth),
+                const Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: AppSpace.md),
+                    child: JourneyLine(),
+                  ),
+                ),
+                city(filter.destination!, room.maxWidth),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpace.x3l),
+        Text(title, style: text.headlineLarge, textAlign: TextAlign.center),
+        const SizedBox(height: AppSpace.sm),
+        Text(
+          switch (alert) {
+            RouteAlertOffer.open => l.browseCanTell,
+            RouteAlertOffer.covered => l.browseWillTell,
+            RouteAlertOffer.no => l.browseNoMatchBody,
+          },
+          style: text.bodyLarge?.copyWith(color: context.colors.textSecondary),
+          textAlign: TextAlign.center,
+        ),
+      ],
     );
   }
 }
@@ -506,11 +831,9 @@ class _FilterBar extends StatelessWidget {
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(
-        AppSpace.gutter,
-        AppSpace.sm,
-        AppSpace.gutter,
-        0,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.gutter,
+        vertical: AppSpace.sm,
       ),
       child: Row(
         children: [

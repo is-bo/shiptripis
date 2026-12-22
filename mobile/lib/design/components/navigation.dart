@@ -174,16 +174,27 @@ class _NavItem extends StatelessWidget {
               const SizedBox(height: AppSpace.xs),
               // Labels always shown. Icon-only navigation is a guess in any
               // language and more so across three.
+              // They shrink before they are cut: four tabs share a small phone.
               Flexible(
-                child: Text(
-                  destination.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.labelMedium?.copyWith(
-                    // Not `tint`: the label is on the bar, not on the sun
-                    // lozenge, so it takes ink rather than the on-accent
-                    // colour.
-                    color: isSelected ? c.textPrimary : c.textTertiary,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    // Large text fills the cell: the words must not touch.
+                    horizontal: MediaQuery.textScalerOf(context).scale(1) > 1
+                        ? AppSpace.xs
+                        : 0,
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      destination.label,
+                      maxLines: 1,
+                      style: text.labelMedium?.copyWith(
+                        // Not `tint`: the label is on the bar, not on the sun
+                        // lozenge, so it takes ink rather than the on-accent
+                        // colour.
+                        color: isSelected ? c.textPrimary : c.textTertiary,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -237,8 +248,10 @@ class _Badge extends StatelessWidget {
 ///
 /// A page that was opened from another shows its arrow and actions on one
 /// line and its [title] large under them, with one line of [subtitle]. A tab
-/// keeps its title on the line. When room is short (landscape, the keyboard,
-/// enlarged text) the large title moves up onto the line.
+/// keeps its title on the line. When room is short (landscape, the keyboard)
+/// the large title moves up onto the line. Enlarged words take the smaller
+/// title size, and stay under the arrow while they leave most of the screen
+/// to the page, or when they would share the line with [middle].
 class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   const AppTopBar({
     required this.title,
@@ -312,7 +325,24 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
       showTitle &&
       MediaQuery.orientationOf(context) == Orientation.portrait &&
       MediaQuery.viewInsetsOf(context).bottom == 0 &&
-      MediaQuery.textScalerOf(context).scale(1) <= 1.3;
+      (!_enlarged(context) ||
+          (middle != null && !_middleFits(context)) ||
+          _blockHeight(context) <= MediaQuery.sizeOf(context).height * 0.25);
+
+  static bool _enlarged(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(1) > 1.3;
+
+  static TextStyle _blockStyle(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return _enlarged(context) ? text.headlineSmall! : text.headlineLarge!;
+  }
+
+  static TextStyle _blockSubtitle(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return _enlarged(context) ? text.bodyMedium! : text.bodyLarge!;
+  }
+
+  static const _blockLimit = 4;
 
   double _lines(
     BuildContext context,
@@ -333,15 +363,22 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   }
 
   /// The height of the large title block, zero when the title is on the line.
-  double _titleBlock(BuildContext context) {
-    if (!_large(context)) return 0;
-    final text = Theme.of(context).textTheme;
+  double _titleBlock(BuildContext context) =>
+      _large(context) ? _blockHeight(context) : 0;
+
+  double _blockHeight(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width - 2 * AppSpace.gutter;
-    return _lines(context, title, text.headlineLarge!, width, 3) +
+    return _lines(context, title, _blockStyle(context), width, _blockLimit) +
         (subtitle == null
             ? 0
             : AppSpace.xs +
-                  _lines(context, subtitle!, text.bodyLarge!, width, 3)) +
+                  _lines(
+                    context,
+                    subtitle!,
+                    _blockSubtitle(context),
+                    width,
+                    _blockLimit,
+                  )) +
         AppSpace.md;
   }
 
@@ -362,10 +399,19 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
       _lineLimit(context),
     );
     if (subtitle != null) {
-      height += _lines(context, subtitle!, text.bodySmall!, width, 1);
+      height += _lines(
+        context,
+        subtitle!,
+        text.bodySmall!,
+        width,
+        _subtitleLimit,
+      );
     }
     return (height + AppSpace.sm).clamp(kToolbarHeight, double.infinity);
   }
+
+  /// A conversation's second line stays one; an instruction may need two.
+  int get _subtitleLimit => titleLeading == null ? 2 : 1;
 
   int _lineLimit(BuildContext context) =>
       showMark ||
@@ -374,8 +420,22 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
           MediaQuery.viewInsetsOf(context).bottom > 0
       ? 1
       : showBack
-      ? 2
+      ? (_enlarged(context) ? 3 : 2)
       : 4;
+
+  /// Whether [middle] and the enlarged title may share the line.
+  bool _middleFits(BuildContext context) {
+    if (!_enlarged(context)) return true;
+    final painter = TextPainter(
+      text: TextSpan(text: title, style: _lineStyle(context)),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout(maxWidth: MediaQuery.sizeOf(context).width * 0.4);
+    final fits = !painter.didExceedMaxLines;
+    painter.dispose();
+    return fits;
+  }
 
   TextStyle _lineStyle(BuildContext context) {
     final text = Theme.of(context).textTheme;
@@ -425,7 +485,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
             style: text.bodySmall?.copyWith(
               color: foreground ?? c.textSecondary,
             ),
-            maxLines: 1,
+            maxLines: _subtitleLimit,
             overflow: TextOverflow.ellipsis,
           ),
       ],
@@ -508,12 +568,16 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
                   onPressed: onBack ?? () => Navigator.of(context).maybePop(),
                 )
               : null),
+      // A button on its own disc stands on the page's edge line.
+      leadingWidth: leading == null
+          ? null
+          : AppSpace.gutter + AppSpace.minTapTarget,
       titleSpacing: leading == null && !showBack ? AppSpace.gutter : 0,
       centerTitle: (large || !showTitle) && middle != null,
       title: line,
       actions: [
         ...actions,
-        const SizedBox(width: AppSpace.sm),
+        SizedBox(width: leading == null ? AppSpace.sm : AppSpace.gutter),
       ],
       bottom: block == 0 && own == null
           ? null
@@ -537,8 +601,10 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
                             named(
                               Text(
                                 title,
-                                style: text.headlineLarge?.copyWith(color: ink),
-                                maxLines: 3,
+                                style: _blockStyle(
+                                  context,
+                                ).copyWith(color: ink),
+                                maxLines: _blockLimit,
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -546,10 +612,10 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
                               const SizedBox(height: AppSpace.xs),
                               Text(
                                 subtitle!,
-                                style: text.bodyLarge?.copyWith(
+                                style: _blockSubtitle(context).copyWith(
                                   color: foreground ?? c.textSecondary,
                                 ),
-                                maxLines: 3,
+                                maxLines: _blockLimit,
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ],

@@ -28,10 +28,12 @@ import '../../design/components/primitives.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
+import '../../design/typography.dart';
 import '../../domain/payout.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/status_copy.dart';
 import '../auth/email_gate.dart';
+import 'payouts_screen.dart' show moneyWaitingForAccount;
 
 class PayoutMethodsScreen extends ConsumerStatefulWidget {
   const PayoutMethodsScreen({super.key, this.focus});
@@ -280,14 +282,85 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
     }
   }
 
+  bool _canConfigureEur(PayoutMethodsSummary summary) {
+    final choice = _eurChoice(summary);
+    return (summary.preference == choice &&
+            summary.eur?.countrySupported == true) ||
+        summary.canChoose(choice);
+  }
+
+  /// The one account to add now, of the actions the server offers: the one
+  /// this page was opened for, then one that money waits for, then one the
+  /// traveler chose to be paid with.
+  String? _mainAction(PayoutMethodsSummary summary, PayoutHistory? history) {
+    if (!summary.setupAvailable) return null;
+    final eur = summary.eur;
+    final startEur = eur == null
+        ? null
+        : [
+            if (_canConfigureEur(summary)) ...[
+              'configure_eur',
+              'configure_eur_manual',
+            ],
+            'resume_eur_setup',
+          ].where(eur.can).firstOrNull;
+    final startDzd = (summary.dzd?.can('configure_dzd') ?? false)
+        ? 'configure_dzd'
+        : null;
+    final choice = summary.preference;
+    return switch (widget.focus) {
+          PayoutRail.manualDzd => startDzd,
+          PayoutRail.stripeEur || PayoutRail.manualEur => startEur,
+          _ => null,
+        } ??
+        (moneyWaitingForAccount(history, 'DZD') == null ? null : startDzd) ??
+        (moneyWaitingForAccount(history, 'EUR') == null ? null : startEur) ??
+        (choice == PayoutPreference.dzdOnly ? null : startEur) ??
+        (choice == PayoutPreference.dzdOnly || choice == PayoutPreference.both
+            ? startDzd
+            : null);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
     final summaryAsync = ref.watch(payoutMethodsProvider);
     final busy = summaryAsync.hasError;
+    // Only to say that money is waiting for an account; the page works
+    // without it.
+    final history = ref.watch(payoutHistoryProvider).value;
+    final shown = summaryAsync.value;
+    final main = shown == null ? null : _mainAction(shown, history);
+    final past = AppButton(
+      label: l.payoutViewHistoryAction,
+      variant: AppButtonVariant.tertiary,
+      onPressed: () => context.pushNamed(Routes.profilePayouts),
+    );
 
     return AppScaffold(
       topBar: AppTopBar(title: l.payoutMethodsTitle, showBack: true),
+      footer: main == null
+          ? null
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppButton(
+                  label: _startLabel(l, main),
+                  isLoading: _busyAction == main,
+                  onPressed: busy
+                      ? null
+                      : main != 'configure_dzd'
+                      ? () => _handleEurAction(shown!, main)
+                      : () {
+                          if (_busyAction == null) {
+                            context.pushNamed(Routes.dzdProfileSetup);
+                          }
+                        },
+                ),
+                past,
+              ],
+            ),
       body: RefreshIndicator(
         onRefresh: () async => ref.invalidate(payoutMethodsProvider),
         child: AsyncView<PayoutMethodsSummary>(
@@ -315,11 +388,6 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
             final dzdChoice = keepsEur
                 ? PayoutPreference.both
                 : PayoutPreference.dzdOnly;
-            final eurChoice = _eurChoice(summary);
-            final canConfigureEur =
-                (summary.preference == eurChoice &&
-                    eur?.countrySupported == true) ||
-                summary.canChoose(eurChoice);
             final eurCard = eur == null
                 ? null
                 : _EurCard(
@@ -327,7 +395,11 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
                     isBusy: busy || !summary.setupAvailable,
                     busyAction: _busyAction,
                     setupAvailable: summary.setupAvailable,
-                    canConfigure: canConfigureEur,
+                    canConfigure: _canConfigureEur(summary),
+                    startOpen:
+                        widget.focus == PayoutRail.stripeEur ||
+                        widget.focus == PayoutRail.manualEur,
+                    footerAction: main,
                     onAction: (action) => _handleEurAction(summary, action),
                   );
             final dzd = summary.dzd;
@@ -345,6 +417,8 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
                     actionRunning: _busyAction != null,
                     consentLoading: _busyAction == dzdChoice,
                     keepsEur: keepsEur,
+                    startOpen: widget.focus == PayoutRail.manualDzd,
+                    inFooter: main == 'configure_dzd',
                     onConsent:
                         !wantsDzd &&
                             dzd.profile != null &&
@@ -357,8 +431,11 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
               isBusy: busy,
               onSelect: (choice) => _choose(summary, choice),
             );
+            final dzdFirst = widget.focus == PayoutRail.manualDzd;
             return ListView(
-              padding: AppScrollPadding.page(context),
+              padding: main == null
+                  ? AppScrollPadding.page(context)
+                  : AppScrollPadding.pageWithFooter(context),
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
                 if (summaryAsync.hasError) ...[
@@ -379,36 +456,34 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
                   ),
                   const SizedBox(height: AppSpace.lg),
                 ],
-                if ((widget.focus == PayoutRail.stripeEur ||
-                        widget.focus == PayoutRail.manualEur) &&
-                    eurCard != null) ...[
-                  eurCard,
-                  const SizedBox(height: AppSpace.lg),
-                ],
-                if (widget.focus == PayoutRail.manualDzd &&
-                    dzdCard != null) ...[
-                  dzdCard,
-                  const SizedBox(height: AppSpace.lg),
-                ],
+                for (final card
+                    in dzdFirst ? [dzdCard, eurCard] : [eurCard, dzdCard])
+                  if (card != null) ...[
+                    card,
+                    const SizedBox(height: AppSpace.md),
+                  ],
+                for (final (currency, tip) in [
+                  ('DZD', l.payoutMoneyWaitingCcp),
+                  ('EUR', l.payoutMoneyWaitingEur),
+                ])
+                  if (moneyWaitingForAccount(history, currency)
+                      case final money?) ...[
+                    InfoNotice(
+                      title: l.payoutMoneyWaiting(
+                        money.format(Localizations.localeOf(context)),
+                      ),
+                      message: tip,
+                      tone: StatusTone.action,
+                      icon: Icons.payments_outlined,
+                    ),
+                    const SizedBox(height: AppSpace.md),
+                  ],
+                const SizedBox(height: AppSpace.md),
                 preference,
-                const SizedBox(height: AppSpace.lg),
-                if (widget.focus != PayoutRail.stripeEur &&
-                    widget.focus != PayoutRail.manualEur &&
-                    eurCard != null) ...[
-                  eurCard,
-                  const SizedBox(height: AppSpace.lg),
+                if (main == null) ...[
+                  const SizedBox(height: AppSpace.sm),
+                  past,
                 ],
-                if (widget.focus != PayoutRail.manualDzd &&
-                    dzdCard != null) ...[
-                  dzdCard,
-                  const SizedBox(height: AppSpace.lg),
-                ],
-                AppButton(
-                  label: l.payoutViewHistoryAction,
-                  variant: AppButtonVariant.secondary,
-                  icon: Icons.history_rounded,
-                  onPressed: () => context.pushNamed(Routes.profilePayouts),
-                ),
               ],
             );
           },
@@ -417,6 +492,13 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
     );
   }
 }
+
+String _startLabel(L l, String action) => switch (action) {
+  'configure_dzd' => l.payoutActionSetupDzd,
+  'configure_eur_manual' => l.payoutActionSetupEurManual,
+  'resume_eur_setup' => l.payoutActionResumeEur,
+  _ => l.payoutActionSetupEur,
+};
 
 // A saved dinar choice that the server no longer offers cannot be kept, so
 // euro setup then saves euros alone rather than a choice it would refuse.
@@ -509,6 +591,8 @@ class _EurCard extends StatelessWidget {
     required this.busyAction,
     required this.setupAvailable,
     required this.canConfigure,
+    required this.startOpen,
+    required this.footerAction,
     required this.onAction,
   });
 
@@ -517,6 +601,10 @@ class _EurCard extends StatelessWidget {
   final Object? busyAction;
   final bool setupAvailable;
   final bool canConfigure;
+  final bool startOpen;
+
+  /// The action that is this page's main button, and so not repeated here.
+  final String? footerAction;
   final ValueChanged<String> onAction;
 
   @override
@@ -557,104 +645,78 @@ class _EurCard extends StatelessWidget {
             EurPayoutState.unknown => l.stateUnexpectedTitle,
           };
 
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                eur.isManual
-                    ? Icons.account_balance_rounded
-                    : Icons.euro_rounded,
-                size: AppIconSize.large,
-                color: c.brandInk,
-              ),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(
-                child: Text(
-                  eur.isManual ? l.payoutEurManualTitle : l.payoutEurTitle,
-                  style: text.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpace.sm),
-          StatusPill(
-            label: stateCopy.label,
-            tone: stateCopy.tone,
-            icon: stateCopy.icon,
-            compact: true,
-          ),
-          const SizedBox(height: AppSpace.xs),
+    final country = eur.accountCountry ?? eur.country;
+    final way = eur.isManual ? l.payoutEurViaBank : l.payoutEurViaStripe;
+    final settled = eur.state == EurPayoutState.ready && unavailable == null;
+
+    return _MethodCard(
+      settled: settled,
+      startOpen: startOpen,
+      header: _MethodHeader(
+        sign: '€',
+        title: l.payoutCurrencyEur,
+        // The account's legal country, not a role.
+        subtitle: country == null
+            ? way
+            : l.payoutAccountIn(way, countryDisplayName(l, country)),
+        state: stateCopy,
+      ),
+      children: [
+        if (!settled) ...[
+          const SizedBox(height: AppSpace.md),
           Text(
             unavailable ?? explainer,
-            style: text.bodySmall?.copyWith(color: c.textSecondary),
+            style: text.bodyMedium?.copyWith(color: c.textSecondary),
           ),
+        ],
 
-          if (profile != null &&
-              profile.ibanLastFour != null &&
-              profile.ibanLastFour!.isNotEmpty) ...[
-            const SizedBox(height: AppSpace.md),
-            DetailRow(
-              label: l.payoutEurManualLastFourLabel,
-              value: Text(
-                '•••• ${profile.ibanLastFour}',
-                textDirection: TextDirection.ltr,
-                style: text.bodyMedium,
-              ),
+        if (profile != null &&
+            profile.ibanLastFour != null &&
+            profile.ibanLastFour!.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.md),
+          DetailRow(
+            label: l.payoutEurManualLastFourLabel,
+            value: Text(
+              '•••• ${profile.ibanLastFour}',
+              textDirection: TextDirection.ltr,
+              style: text.bodyMedium,
             ),
-          ],
-          if (profile?.submittedAt != null) ...[
-            const SizedBox(height: AppSpace.xs),
-            DetailRow(
-              label: l.timelineDone,
-              value: Text(
-                LocaleFormats.fullDate(
-                  Localizations.localeOf(context),
-                  profile!.submittedAt!,
-                ),
-                style: text.bodySmall?.copyWith(color: c.textTertiary),
+          ),
+        ],
+        if (profile?.submittedAt != null) ...[
+          const SizedBox(height: AppSpace.xs),
+          DetailRow(
+            label: l.timelineDone,
+            value: Text(
+              LocaleFormats.fullDate(
+                Localizations.localeOf(context),
+                profile!.submittedAt!,
               ),
+              style: text.bodySmall?.copyWith(color: c.textTertiary),
             ),
-          ],
+          ),
+        ],
 
-          if ((eur.accountCountry ?? eur.country) case final country?) ...[
-            const SizedBox(height: AppSpace.md),
-            DetailRow(
-              // This row names the account's legal country, not a role. It was
-              // labelled "Switch role" on the live page.
-              label: eur.isManual
-                  ? l.payoutEurBankCountryLabel
-                  : l.payoutLegalCountryLabel,
-              value: Text(
-                countryDisplayName(l, country),
-                style: text.bodySmall?.copyWith(color: c.textTertiary),
-              ),
-            ),
-          ],
-
-          if (setupAvailable && eur.availableActions.isNotEmpty) ...[
-            const SizedBox(height: AppSpace.lg),
-            for (final action in [
-              'configure_eur',
-              'configure_eur_manual',
-              'resume_eur_setup',
-              'manage_eur',
-              'replace_eur_manual_profile',
-              'refresh',
-            ].where(eur.can)) ...[
-              if ((action == 'configure_eur' ||
-                      action == 'configure_eur_manual') &&
-                  !canConfigure)
-                Text(l.payoutEurChooseBeforeSetup)
-              else
-                _buildEurActionButton(context, action),
-              const SizedBox(height: AppSpace.sm),
-            ],
+        if (setupAvailable && eur.availableActions.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.lg),
+          for (final action in [
+            'configure_eur',
+            'configure_eur_manual',
+            'resume_eur_setup',
+            'manage_eur',
+            'replace_eur_manual_profile',
+            'refresh',
+          ].where(eur.can)) ...[
+            if ((action == 'configure_eur' ||
+                    action == 'configure_eur_manual') &&
+                !canConfigure)
+              Text(l.payoutEurChooseBeforeSetup)
+            else if (action != footerAction)
+              _buildEurActionButton(context, action),
+            const SizedBox(height: AppSpace.sm),
           ],
         ],
-      ),
+      ],
     );
   }
 
@@ -662,14 +724,14 @@ class _EurCard extends StatelessWidget {
     final l = L.of(context);
     final (label, icon, variant) = switch (action) {
       'configure_eur' => (
-        l.payoutActionSetupEur,
+        _startLabel(l, action),
         Icons.add_link_rounded,
-        AppButtonVariant.primary,
+        AppButtonVariant.secondary,
       ),
       'configure_eur_manual' => (
-        l.payoutActionSetupEurManual,
+        _startLabel(l, action),
         Icons.account_balance_rounded,
-        AppButtonVariant.primary,
+        AppButtonVariant.secondary,
       ),
       'replace_eur_manual_profile' => (
         l.payoutActionReplaceEurManual,
@@ -677,9 +739,9 @@ class _EurCard extends StatelessWidget {
         AppButtonVariant.secondary,
       ),
       'resume_eur_setup' => (
-        l.payoutActionResumeEur,
+        _startLabel(l, action),
         Icons.play_arrow_rounded,
-        AppButtonVariant.primary,
+        AppButtonVariant.secondary,
       ),
       'manage_eur' => (
         l.payoutActionManageEur,
@@ -704,6 +766,124 @@ class _EurCard extends StatelessWidget {
   }
 }
 
+/// One way to be paid: the currency, how it arrives, and where it stands.
+class _MethodHeader extends StatelessWidget {
+  const _MethodHeader({
+    required this.sign,
+    required this.title,
+    required this.subtitle,
+    required this.state,
+  });
+
+  final String sign;
+  final String title;
+  final String subtitle;
+  final StatusCopy state;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    // "Ready" stands beside the name; a longer state goes under it.
+    final roomy = hasRoomBeside(context) && state.label.length <= 14;
+    final pill = StatusPill(
+      label: state.label,
+      tone: state.tone,
+      icon: state.icon,
+      compact: true,
+    );
+    return Row(
+      children: [
+        ExcludeSemantics(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 40),
+            child: Text(
+              sign,
+              textAlign: TextAlign.center,
+              style: AppTypography.figure(context, color: c.textPrimary),
+            ),
+          ),
+        ),
+        const SizedBox(width: AppSpace.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: text.titleSmall),
+              Text(
+                subtitle,
+                style: text.bodyMedium?.copyWith(color: c.textSecondary),
+              ),
+              if (!roomy) ...[const SizedBox(height: AppSpace.xs), pill],
+            ],
+          ),
+        ),
+        if (roomy) ...[const SizedBox(width: AppSpace.sm), pill],
+      ],
+    );
+  }
+}
+
+/// A method that is ready says so on one line; its account and what can be
+/// changed open under it. Any other method shows everything at once.
+class _MethodCard extends StatefulWidget {
+  const _MethodCard({
+    required this.header,
+    required this.settled,
+    required this.startOpen,
+    required this.children,
+  });
+
+  final Widget header;
+  final bool settled;
+  final bool startOpen;
+  final List<Widget> children;
+
+  @override
+  State<_MethodCard> createState() => _MethodCardState();
+}
+
+class _MethodCardState extends State<_MethodCard> {
+  late bool _open = widget.startOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final folds = widget.settled && widget.children.isNotEmpty;
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!folds)
+            widget.header
+          else
+            Semantics(
+              button: true,
+              expanded: _open,
+              hint: L.of(context).payoutMethodMore,
+              child: InkWell(
+                onTap: () => setState(() => _open = !_open),
+                borderRadius: AppRadius.rMd,
+                child: Row(
+                  children: [
+                    Expanded(child: widget.header),
+                    const SizedBox(width: AppSpace.xs),
+                    Icon(
+                      _open
+                          ? Icons.expand_less_rounded
+                          : Icons.expand_more_rounded,
+                      color: context.colors.textTertiary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          if (!folds || _open) ...widget.children,
+        ],
+      ),
+    );
+  }
+}
+
 // ---------------------------------------------------------------------------
 // DZD Card (CCP / RIP)
 // ---------------------------------------------------------------------------
@@ -716,6 +896,8 @@ class _DzdCard extends StatelessWidget {
     required this.consentLoading,
     required this.setupAvailable,
     required this.keepsEur,
+    required this.startOpen,
+    required this.inFooter,
     this.onConsent,
   });
 
@@ -725,6 +907,10 @@ class _DzdCard extends StatelessWidget {
   final bool consentLoading;
   final bool setupAvailable;
   final bool keepsEur;
+  final bool startOpen;
+
+  /// Adding the account is this page's main button.
+  final bool inFooter;
   final VoidCallback? onConsent;
 
   @override
@@ -758,108 +944,95 @@ class _DzdCard extends StatelessWidget {
       DzdPayoutState.unknown => l.stateUnexpectedTitle,
     };
 
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.account_balance_rounded,
-                size: AppIconSize.large,
-                color: c.brandInk,
-              ),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(
-                child: Text(
-                  l.payoutDzdTitle,
-                  style: text.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpace.sm),
-          StatusPill(
-            label: stateCopy.label,
-            tone: stateCopy.tone,
-            icon: stateCopy.icon,
-            compact: true,
-          ),
-          const SizedBox(height: AppSpace.xs),
+    return _MethodCard(
+      settled:
+          dzd.state == DzdPayoutState.ready &&
+          unavailable == null &&
+          onConsent == null,
+      startOpen: startOpen,
+      header: _MethodHeader(
+        sign: locale.languageCode == 'ar' ? 'دج' : 'DA',
+        title: l.payoutCurrencyDzd,
+        subtitle: l.payoutDzdVia,
+        state: stateCopy,
+      ),
+      children: [
+        if (dzd.state != DzdPayoutState.ready) ...[
+          const SizedBox(height: AppSpace.md),
           Text(
             explainer,
-            style: text.bodySmall?.copyWith(color: c.textSecondary),
+            style: text.bodyMedium?.copyWith(color: c.textSecondary),
           ),
-          if (unavailable != null) ...[
-            const SizedBox(height: AppSpace.sm),
-            Text(unavailable, style: text.bodySmall),
-          ],
+        ],
+        if (unavailable != null) ...[
+          const SizedBox(height: AppSpace.sm),
+          Text(unavailable, style: text.bodySmall),
+        ],
 
-          if (profile != null) ...[
-            if (dzd.state == DzdPayoutState.inactive) ...[
-              const SizedBox(height: AppSpace.sm),
-              Text(switch (profile.reviewState) {
-                'pending_review' => l.dzdSubmitSuccess,
-                'approved' => l.payoutDzdReviewApproved,
-                'needs_attention' => l.payoutDzdCorrectionBody,
-                'rejected' => l.payoutDzdRejectedBody,
-                _ => l.payoutDzdNeedsAttentionBody,
-              }, style: text.bodyMedium),
-            ],
-            if (profile.ccpLastFour != null &&
-                profile.ccpLastFour!.isNotEmpty) ...[
-              const SizedBox(height: AppSpace.md),
-              DetailRow(
-                label: l.payoutDzdCcpLabel,
-                value: Text(
-                  '•••• ${profile.ccpLastFour}',
-                  textDirection: TextDirection.ltr,
-                  style: text.bodyMedium,
-                ),
-              ),
-            ],
-            if (profile.ripLastFour != null &&
-                profile.ripLastFour!.isNotEmpty) ...[
-              const SizedBox(height: AppSpace.xs),
-              DetailRow(
-                label: l.payoutDzdRipLabel,
-                value: Text(
-                  '•••• ${profile.ripLastFour}',
-                  textDirection: TextDirection.ltr,
-                  style: text.bodyMedium,
-                ),
-              ),
-            ],
-            if (profile.submittedAt != null) ...[
-              const SizedBox(height: AppSpace.xs),
-              DetailRow(
-                label: l.timelineDone,
-                value: Text(
-                  LocaleFormats.fullDate(locale, profile.submittedAt!),
-                  style: text.bodySmall?.copyWith(color: c.textTertiary),
-                ),
-              ),
-            ],
-          ],
-
-          if (setupAvailable && dzd.canEditProfile) ...[
-            const SizedBox(height: AppSpace.lg),
-            _buildDzdActionButton(context),
-          ],
-          if (onConsent != null) ...[
-            const SizedBox(height: AppSpace.lg),
-            Text(l.payoutDzdConsentBody),
-            if (keepsEur) Text(l.payoutDzdConsentKeepEur),
+        if (profile != null) ...[
+          if (dzd.state == DzdPayoutState.inactive) ...[
             const SizedBox(height: AppSpace.sm),
-            AppButton(
-              label: l.payoutDzdConsentAction,
-              variant: AppButtonVariant.secondary,
-              isLoading: consentLoading,
-              onPressed: isBusy ? null : onConsent,
+            Text(switch (profile.reviewState) {
+              'pending_review' => l.dzdSubmitSuccess,
+              'approved' => l.payoutDzdReviewApproved,
+              'needs_attention' => l.payoutDzdCorrectionBody,
+              'rejected' => l.payoutDzdRejectedBody,
+              _ => l.payoutDzdNeedsAttentionBody,
+            }, style: text.bodyMedium),
+          ],
+          if (profile.ccpLastFour != null &&
+              profile.ccpLastFour!.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.md),
+            DetailRow(
+              label: l.payoutDzdCcpLabel,
+              value: Text(
+                '•••• ${profile.ccpLastFour}',
+                textDirection: TextDirection.ltr,
+                style: text.bodyMedium,
+              ),
+            ),
+          ],
+          if (profile.ripLastFour != null &&
+              profile.ripLastFour!.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.xs),
+            DetailRow(
+              label: l.payoutDzdRipLabel,
+              value: Text(
+                '•••• ${profile.ripLastFour}',
+                textDirection: TextDirection.ltr,
+                style: text.bodyMedium,
+              ),
+            ),
+          ],
+          if (profile.submittedAt != null) ...[
+            const SizedBox(height: AppSpace.xs),
+            DetailRow(
+              label: l.timelineDone,
+              value: Text(
+                LocaleFormats.fullDate(locale, profile.submittedAt!),
+                style: text.bodySmall?.copyWith(color: c.textTertiary),
+              ),
             ),
           ],
         ],
-      ),
+
+        if (setupAvailable && dzd.canEditProfile && !inFooter) ...[
+          const SizedBox(height: AppSpace.lg),
+          _buildDzdActionButton(context),
+        ],
+        if (onConsent != null) ...[
+          const SizedBox(height: AppSpace.lg),
+          Text(l.payoutDzdConsentBody),
+          if (keepsEur) Text(l.payoutDzdConsentKeepEur),
+          const SizedBox(height: AppSpace.sm),
+          AppButton(
+            label: l.payoutDzdConsentAction,
+            variant: AppButtonVariant.secondary,
+            isLoading: consentLoading,
+            onPressed: isBusy ? null : onConsent,
+          ),
+        ],
+      ],
     );
   }
 
@@ -869,7 +1042,7 @@ class _DzdCard extends StatelessWidget {
         ? (
             l.payoutActionSetupDzd,
             Icons.add_card_rounded,
-            AppButtonVariant.primary,
+            AppButtonVariant.secondary,
           )
         : (
             l.payoutActionReplaceDzd,

@@ -28,15 +28,14 @@ import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/account.dart';
-import '../../domain/find_travelers.dart';
 import '../../l10n/app_localizations.dart';
-import '../shell/app_shell.dart';
 import 'profile_photo_section.dart';
 import '../auth/account_gate.dart';
 import '../auth/email_gate.dart';
 import '../auth/guest_states.dart';
 import '../common/contact_support.dart';
 import '../common/legal_links.dart';
+import '../common/person_face.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -61,130 +60,137 @@ class ProfileScreen extends ConsumerWidget {
       );
     }
 
+    final verified =
+        account.isKycVerified || account.kycStatus == KycStatus.verified;
     return AppScaffold(
       topBar: AppTopBar(
         title: l.profileTitle,
         showBack: true,
+        showTitle: false,
         onBack: () => _closeProfile(context),
-        actions: const [NotificationBell()],
       ),
       body: RefreshIndicator(
         onRefresh: () => ref.read(sessionProvider.notifier).refreshAccount(),
         child: ListView(
           padding: AppScrollPadding.page(context),
           children: [
-            _OverviewCard(
-              account: account,
-              completedDeals: completedDeals,
-              rating: rating,
+            PersonFace(
+              avatar: ProfilePhotoAvatar(account: account),
+              name: account.fullName.trim().isEmpty
+                  ? account.email
+                  : account.fullName,
+              rating: rating.value,
+              unrated: l.profileNoReviewsYet,
+              deliveries: completedDeals.value,
+              notes: [if (verified) l.findTravelersIdentityVerified],
             ),
             ProfilePhotoNotices(account: account),
             const SizedBox(height: AppSpace.lg),
-
-            SectionHeader(title: l.profileTrustIdentity),
-            _VerificationCard(account: account),
-            if (!account.isEmailVerified)
-              _Row(
-                icon: Icons.mark_email_unread_outlined,
-                label: l.profileVerifyEmail,
-                value: l.profileEmailUnverified,
-                onTap: () async {
-                  final confirmed = await openVerifyEmail(context);
-                  if (confirmed) {
-                    await ref.read(sessionProvider.notifier).refreshAccount();
-                  }
-                },
-              )
-            else
-              _Row(
-                icon: Icons.mark_email_read_outlined,
-                label: l.profileEmailVerified,
+            if (!verified) ...[
+              _VerificationCard(account: account),
+              const SizedBox(height: AppSpace.lg),
+            ],
+            if (!account.isEmailVerified) ...[
+              AppRowCard(
+                children: [
+                  AppRow(
+                    icon: Icons.mark_email_unread_outlined,
+                    title: l.profileVerifyEmail,
+                    subtitle: l.profileEmailUnverified,
+                    subtitleColor: context.colors.attention,
+                    onTap: () async {
+                      final confirmed = await openVerifyEmail(context);
+                      if (confirmed) {
+                        await ref
+                            .read(sessionProvider.notifier)
+                            .refreshAccount();
+                      }
+                    },
+                  ),
+                ],
               ),
-            _Row(
-              icon: Icons.star_outline_rounded,
-              label: l.profileRatingsAndReviews,
-              onTap: () => context.pushNamed(Routes.profileRatings),
+              const SizedBox(height: AppSpace.lg),
+            ],
+            AppRowCard(
+              children: [
+                AppRow(
+                  icon: Icons.payments_outlined,
+                  title: l.profileEarnings,
+                  onTap: () => context.pushNamed(Routes.profilePayouts),
+                ),
+                AppRow(
+                  icon: Icons.visibility_outlined,
+                  title: l.profilePublicAndRoutes,
+                  onTap: () => context.openPublicProfile(),
+                ),
+                _ValueRow(
+                  icon: Icons.star_outline_rounded,
+                  title: l.profileRatingsAndReviews,
+                  value: rating.value?.count.toString(),
+                  onTap: () => context.pushNamed(Routes.profileRatings),
+                ),
+              ],
             ),
             const SizedBox(height: AppSpace.lg),
-
-            SectionHeader(title: l.profileMoney),
-            _Row(
-              icon: Icons.payments_outlined,
-              label: l.profileEarnings,
-              onTap: () => context.pushNamed(Routes.profilePayouts),
-            ),
-            _Row(
-              icon: Icons.account_balance_outlined,
-              label: l.payoutMethodsTitle,
-              onTap: () => context.pushNamed(Routes.profilePayoutMethods),
+            AppRowCard(
+              children: [
+                AppRow(
+                  icon: Icons.notifications_none_rounded,
+                  title: l.alertsTitle,
+                  onTap: () => context.openRouteAlerts(),
+                ),
+                ..._deviceRows(context, ref),
+              ],
             ),
             const SizedBox(height: AppSpace.lg),
-
-            SectionHeader(title: l.profilePreferences),
-            _Row(
-              icon: Icons.public_rounded,
-              label: l.profilePublicAndRoutes,
-              onTap: () => context.openPublicProfile(),
-            ),
-            _Row(
-              icon: Icons.add_alert_outlined,
-              label: l.alertsTitle,
-              onTap: () => context.openRouteAlerts(),
-            ),
-            _Row(
-              icon: Icons.notifications_active_outlined,
-              label: l.profileNotificationSettings,
-              onTap: () => context.pushNamed(Routes.profileNotifications),
-            ),
-            _Row(
-              icon: Icons.translate_rounded,
-              label: l.profileLanguage,
-              value: _localeLabel(context, ref),
-              onTap: () => context.pushNamed(Routes.profileLanguage),
-            ),
-            _Row(
-              icon: Icons.contrast_rounded,
-              label: l.profileAppearance,
-              value: _themeLabel(context, ref.watch(themeModeProvider)),
-              onTap: () => context.pushNamed(Routes.profileAppearance),
-            ),
-            _Row(
-              icon: Icons.block_rounded,
-              label: l.blockedPeopleTitle,
-              onTap: () => context.pushNamed(Routes.profileBlocked),
+            AppRowCard(
+              children: [
+                AppRow(
+                  icon: Icons.account_balance_outlined,
+                  title: l.payoutMethodsTitle,
+                  onTap: () => context.pushNamed(Routes.profilePayoutMethods),
+                ),
+                AppRow(
+                  icon: Icons.notifications_active_outlined,
+                  title: l.profileNotificationSettings,
+                  onTap: () => context.pushNamed(Routes.profileNotifications),
+                ),
+                AppRow(
+                  icon: Icons.block_rounded,
+                  title: l.blockedPeopleTitle,
+                  onTap: () => context.pushNamed(Routes.profileBlocked),
+                ),
+                if (account.isEmailVerified)
+                  AppRow(
+                    icon: Icons.mark_email_read_outlined,
+                    title: l.profileEmailVerified,
+                  ),
+              ],
             ),
             const SizedBox(height: AppSpace.lg),
-
-            SectionHeader(title: l.profileHelpAccount),
-            if (supportEmail != null)
-              _Row(
-                icon: Icons.mail_outline_rounded,
-                label: l.actionContactSupport,
-                onTap: () => openSupportEmail(context, supportEmail),
-              ),
-            _Row(
-              icon: Icons.description_outlined,
-              label: l.profileTerms,
-              onTap: () => openLegalUrl(context, '/terms'),
-            ),
-            _Row(
-              icon: Icons.privacy_tip_outlined,
-              label: l.profilePrivacy,
-              onTap: () => openLegalUrl(context, '/privacy'),
-            ),
-            const SizedBox(height: AppSpace.sm),
-            const Divider(height: 1),
-            _Row(
-              icon: Icons.logout_rounded,
-              label: l.authSignOut,
-              destructive: true,
-              onTap: () => _signOut(context, ref),
-            ),
-            _Row(
-              icon: Icons.delete_outline_rounded,
-              label: l.profileDeleteAccount,
-              destructive: true,
-              onTap: () => context.pushNamed(Routes.profileDeleteAccount),
+            AppRowCard(children: _helpRows(context, supportEmail)),
+            const SizedBox(height: AppSpace.lg),
+            AppRowCard(
+              children: [
+                AppRow(
+                  leading: Icon(
+                    Icons.logout_rounded,
+                    size: AppIconSize.large,
+                    color: context.colors.danger,
+                  ),
+                  title: l.authSignOut,
+                  onTap: () => _signOut(context, ref),
+                ),
+                AppRow(
+                  leading: Icon(
+                    Icons.delete_outline_rounded,
+                    size: AppIconSize.large,
+                    color: context.colors.danger,
+                  ),
+                  title: l.profileDeleteAccount,
+                  onTap: () => context.pushNamed(Routes.profileDeleteAccount),
+                ),
+              ],
             ),
             const SizedBox(height: AppSpace.lg),
             const _VersionFooter(),
@@ -192,6 +198,48 @@ class ProfileScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  /// What belongs to this phone: its language and its light. The same two rows
+  /// with an account and without one.
+  static List<Widget> _deviceRows(BuildContext context, WidgetRef ref) {
+    final l = L.of(context);
+    return [
+      _ValueRow(
+        icon: Icons.translate_rounded,
+        title: l.profileLanguage,
+        value: _localeLabel(context, ref),
+        onTap: () => context.pushNamed(Routes.profileLanguage),
+      ),
+      _ValueRow(
+        icon: Icons.dark_mode_outlined,
+        title: l.profileAppearance,
+        value: _themeLabel(context, ref.watch(themeModeProvider)),
+        onTap: () => context.pushNamed(Routes.profileAppearance),
+      ),
+    ];
+  }
+
+  static List<Widget> _helpRows(BuildContext context, String? supportEmail) {
+    final l = L.of(context);
+    return [
+      if (supportEmail != null)
+        AppRow(
+          icon: Icons.mail_outline_rounded,
+          title: l.actionContactSupport,
+          onTap: () => openSupportEmail(context, supportEmail),
+        ),
+      AppRow(
+        icon: Icons.description_outlined,
+        title: l.profileTerms,
+        onTap: () => openLegalUrl(context, '/terms'),
+      ),
+      AppRow(
+        icon: Icons.privacy_tip_outlined,
+        title: l.profilePrivacy,
+        onTap: () => openLegalUrl(context, '/privacy'),
+      ),
+    ];
   }
 
   static String _localeLabel(BuildContext context, WidgetRef ref) {
@@ -339,51 +387,27 @@ class _GuestProfile extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpace.lg),
 
-          SectionHeader(title: l.guestSettings),
-          _Row(
-            icon: Icons.notifications_active_outlined,
-            label: l.profileNotificationSettings,
-            onTap: () => context.pushNamed(Routes.profileNotifications),
-          ),
-          _Row(
-            icon: Icons.translate_rounded,
-            label: l.profileLanguage,
-            value: ProfileScreen._localeLabel(context, ref),
-            onTap: () => context.pushNamed(Routes.profileLanguage),
-          ),
-          _Row(
-            icon: Icons.contrast_rounded,
-            label: l.profileAppearance,
-            value: ProfileScreen._themeLabel(
-              context,
-              ref.watch(themeModeProvider),
-            ),
-            onTap: () => context.pushNamed(Routes.profileAppearance),
+          AppRowCard(
+            children: [
+              AppRow(
+                icon: Icons.notifications_active_outlined,
+                title: l.profileNotificationSettings,
+                onTap: () => context.pushNamed(Routes.profileNotifications),
+              ),
+              ...ProfileScreen._deviceRows(context, ref),
+            ],
           ),
           const SizedBox(height: AppSpace.lg),
-
-          SectionHeader(title: l.profileSupport),
-          _Row(
-            icon: Icons.auto_stories_outlined,
-            label: l.guestHowItWorks,
-            onTap: () => context.openHowItWorks(),
+          AppRowCard(
+            children: [
+              AppRow(
+                icon: Icons.auto_stories_outlined,
+                title: l.guestHowItWorks,
+                onTap: () => context.openHowItWorks(),
+              ),
+              ...ProfileScreen._helpRows(context, supportEmail),
+            ],
           ),
-          _Row(
-            icon: Icons.description_outlined,
-            label: l.profileTerms,
-            onTap: () => openLegalUrl(context, '/terms'),
-          ),
-          _Row(
-            icon: Icons.privacy_tip_outlined,
-            label: l.profilePrivacy,
-            onTap: () => openLegalUrl(context, '/privacy'),
-          ),
-          if (supportEmail != null)
-            _Row(
-              icon: Icons.mail_outline_rounded,
-              label: l.actionContactSupport,
-              onTap: () => openSupportEmail(context, supportEmail),
-            ),
           const SizedBox(height: AppSpace.lg),
           const _VersionFooter(),
         ],
@@ -413,190 +437,8 @@ class _VersionFooter extends ConsumerWidget {
   }
 }
 
-/// The account at a glance: who they are, whether their identity is verified,
-/// the server's published rating and completed-delivery count, and the way to
-/// the public profile others see.
-class _OverviewCard extends StatelessWidget {
-  const _OverviewCard({
-    required this.account,
-    required this.completedDeals,
-    required this.rating,
-  });
-
-  final Account account;
-  final AsyncValue<int> completedDeals;
-  final AsyncValue<TravelerRating> rating;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final displayName = account.fullName.trim().isEmpty
-        ? account.email
-        : account.fullName;
-    final identity = _kycState(context, account);
-    final identityLabel = identity.tone == StatusTone.good
-        ? l.findTravelersIdentityVerified
-        : identity.label;
-    final summary = rating.value;
-    final completed = completedDeals.value;
-
-    return Semantics(
-      container: true,
-      label: '${l.profileAccount}, $displayName',
-      child: AppCard(
-        padding: const EdgeInsets.all(AppSpace.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ProfilePhotoAvatar(account: account),
-                const SizedBox(width: AppSpace.lg),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        displayName,
-                        style: text.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: AppSpace.sm),
-                      StatusPill(
-                        label: identityLabel,
-                        tone: identity.tone,
-                        icon: identity.icon,
-                        compact: true,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpace.lg),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final twoColumns = constraints.maxWidth >= 240;
-                final width = twoColumns
-                    ? (constraints.maxWidth - AppSpace.lg) / 2
-                    : constraints.maxWidth;
-                final ratingValue = summary == null
-                    ? '—'
-                    : summary.hasScore
-                    ? summary.average!.toStringAsFixed(1)
-                    : l.profileNoReviewsYet;
-                final ratingCaption = summary != null && summary.hasScore
-                    ? l.reviewsCount(summary.count)
-                    : null;
-                return Wrap(
-                  spacing: AppSpace.lg,
-                  runSpacing: AppSpace.md,
-                  children: [
-                    _OverviewStat(
-                      width: width,
-                      label: l.profileRating,
-                      value: ratingValue,
-                      showStar: summary?.hasScore ?? false,
-                      caption: ratingCaption,
-                    ),
-                    _OverviewStat(
-                      width: width,
-                      label: l.profileCompletedDeliveries,
-                      value: completed?.toString() ?? '—',
-                    ),
-                  ],
-                );
-              },
-            ),
-            const SizedBox(height: AppSpace.md),
-            Divider(height: 1, color: c.hairline),
-            const SizedBox(height: AppSpace.sm),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: AppButton(
-                label: l.profileViewPublicProfile,
-                variant: AppButtonVariant.tertiary,
-                icon: Icons.public_rounded,
-                expand: false,
-                onPressed: () => context.openPublicProfile(),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _OverviewStat extends StatelessWidget {
-  const _OverviewStat({
-    required this.width,
-    required this.label,
-    required this.value,
-    this.caption,
-    this.showStar = false,
-  });
-
-  final double width;
-  final String label;
-  final String value;
-  final String? caption;
-  final bool showStar;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final figure = Text(value, style: text.titleMedium);
-    return SizedBox(
-      width: width,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label.toUpperCase(),
-            style: text.labelSmall?.copyWith(
-              color: c.textTertiary,
-              letterSpacing: 0.7,
-            ),
-          ),
-          const SizedBox(height: AppSpace.xs),
-          if (showStar)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.star_rounded,
-                  size: AppIconSize.medium,
-                  color: c.attention,
-                ),
-                const SizedBox(width: AppSpace.xs),
-                Flexible(child: figure),
-              ],
-            )
-          else
-            figure,
-          if (caption != null) ...[
-            const SizedBox(height: AppSpace.xs),
-            Text(
-              caption!,
-              style: text.bodySmall?.copyWith(color: c.textSecondary),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// Identity verification keeps its own card in Trust and identity: the status
-/// and, when the member must act, the action that resolves it.
+/// Where the identity check stands and, when the member must act, the action
+/// that resolves it. A verified member has the tick on their picture instead.
 class _VerificationCard extends StatelessWidget {
   const _VerificationCard({required this.account});
 
@@ -608,7 +450,6 @@ class _VerificationCard extends StatelessWidget {
     final state = _kycState(context, account);
 
     return AppCard(
-      accent: state.tone,
       onTap: state.action == null ? null : () => context.openKyc(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -656,85 +497,51 @@ class _VerificationCard extends StatelessWidget {
   }
 }
 
-/// One settings row for the whole profile: icon, label, optional value and
-/// chevron. A row with no action is a status, and carries no chevron.
-class _Row extends StatelessWidget {
-  const _Row({
+/// A row with what is chosen now at its end.
+class _ValueRow extends StatelessWidget {
+  const _ValueRow({
     required this.icon,
-    required this.label,
+    required this.title,
+    required this.onTap,
     this.value,
-    this.onTap,
-    this.destructive = false,
   });
 
   final IconData icon;
-  final String label;
+  final String title;
   final String? value;
-  final VoidCallback? onTap;
-  final bool destructive;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final enabled = onTap != null;
-    final color = destructive ? c.danger : c.textPrimary;
-
-    return Semantics(
-      button: enabled,
-      enabled: enabled,
-      label: value == null ? label : '$label, $value',
-      onTap: onTap,
-      child: ExcludeSemantics(
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: AppRadius.rSm,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: AppSpace.minTapTarget),
-            padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-            child: LayoutBuilder(
-              builder: (context, box) => Row(
-                children: [
-                  Icon(
-                    icon,
-                    size: AppIconSize.medium,
-                    color: destructive ? c.danger : c.textTertiary,
-                  ),
-                  const SizedBox(width: AppSpace.lg),
-                  Expanded(
-                    child: Text(
-                      label,
-                      style: text.bodyLarge?.copyWith(color: color),
-                    ),
-                  ),
-                  if (value != null) ...[
-                    const SizedBox(width: AppSpace.sm),
-                    // Its own width, but never more than 40% of the row: a
-                    // long translated value or a large text size wraps here
-                    // instead of squeezing the label to nothing or overflowing.
-                    ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: box.maxWidth * 0.4),
-                      child: Text(
-                        value!,
-                        textAlign: TextAlign.end,
-                        style: text.bodyMedium?.copyWith(
-                          color: c.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ],
-                  if (enabled) ...[
-                    const SizedBox(width: AppSpace.sm),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      size: AppIconSize.medium,
-                      color: c.textTertiary,
-                    ),
-                  ],
-                ],
+    return LayoutBuilder(
+      builder: (context, box) => AppRow(
+        icon: icon,
+        title: title,
+        onTap: onTap,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (value case final value?)
+              // Never more than a third of the row: a long translated value or
+              // a large text size wraps here instead of squeezing the label.
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: box.maxWidth / 3),
+                child: Text(
+                  value,
+                  textAlign: TextAlign.end,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyLarge?.copyWith(color: c.textSecondary),
+                ),
               ),
+            const SizedBox(width: AppSpace.xs),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: AppIconSize.large,
+              color: c.textTertiary,
             ),
-          ),
+          ],
         ),
       ),
     );

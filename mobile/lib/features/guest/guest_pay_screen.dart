@@ -267,7 +267,7 @@ class _GuestPayScreenState extends ConsumerState<GuestPayScreen> {
   );
 }
 
-/// "Pay X with Y" for the chosen rail; "Pay X" before one is chosen.
+/// "Pay X" for the chosen rail.
 ///
 /// X is the amount that rail will actually take, in the currency it settles
 /// in. Today only Stripe accepts a guest payment and that happens to equal the
@@ -285,12 +285,7 @@ String _payLabel(
   final rail = view.providers.where((p) => p.provider == selected).firstOrNull;
   final charge = rail?.settlementAmount;
   if (rail == null || charge == null) return l.paymentPayAction(canonical);
-  return l.paymentPayWith(
-    charge.format(locale),
-    selected == PaymentProviderId.chargily
-        ? l.paymentProviderChargily
-        : l.paymentProviderStripe,
-  );
+  return l.paymentPayAction(charge.format(locale));
 }
 
 class _PayForm extends StatelessWidget {

@@ -6,6 +6,8 @@
 /// (`next_step.dart`), so every list says the same thing.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -38,7 +40,6 @@ class ParcelCard extends StatelessWidget {
     required this.situation,
     this.progress,
     this.requestId,
-    this.photoMediaId,
     this.fromLabel,
     this.toLabel,
     this.fromCountry,
@@ -64,7 +65,6 @@ class ParcelCard extends StatelessWidget {
 
   /// The parcel photo already loaded this session, when there is one.
   final int? requestId;
-  final int? photoMediaId;
 
   final String? fromLabel;
   final String? toLabel;
@@ -95,11 +95,7 @@ class ParcelCard extends StatelessWidget {
     final head = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ParcelThumb(
-          requestId: requestId,
-          mediaId: photoMediaId,
-          category: category,
-        ),
+        ParcelThumb(requestId: requestId, category: category),
         const SizedBox(width: AppSpace.md),
         Expanded(
           child: Column(
@@ -173,23 +169,28 @@ class ParcelCard extends StatelessWidget {
       bottom: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          StepRail(
-            done: moving.done,
-            moving: moving.moving,
-            steps: [
-              RailStep(label: l.parcelRailPosted),
-              moving == ParcelProgress.searching
-                  ? RailStep(
-                      label: l.parcelRailSearching,
-                      activeIcon: Icons.search_rounded,
-                    )
-                  : RailStep(label: l.parcelRailTravelerFound),
-              RailStep(
-                label: l.parcelRailOnTheWay,
-                activeIcon: Icons.flight_rounded,
-              ),
-              RailStep(label: l.parcelRailDelivered),
-            ],
+          // Four words share the width, so they stop growing before they break;
+          // the line under them says where the parcel stands at full size.
+          MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.15,
+            child: StepRail(
+              done: moving.done,
+              moving: moving.moving,
+              steps: [
+                RailStep(label: l.parcelRailPosted),
+                moving == ParcelProgress.searching
+                    ? RailStep(
+                        label: l.parcelRailSearching,
+                        activeIcon: Icons.search_rounded,
+                      )
+                    : RailStep(label: l.parcelRailTravelerFound),
+                RailStep(
+                  label: l.parcelRailOnTheWay,
+                  activeIcon: Icons.flight_rounded,
+                ),
+                RailStep(label: l.parcelRailDelivered),
+              ],
+            ),
           ),
           const SizedBox(height: AppSpace.md),
           Wrap(
@@ -292,23 +293,32 @@ class ParcelThumb extends ConsumerWidget {
     this.requestId,
     this.mediaId,
     this.size = 56,
+    this.showKind = true,
     super.key,
   });
 
   final ItemCategory category;
+
+  /// The small drawing of the kind on the photo's corner.
+  final bool showKind;
+
   final int? requestId;
+
+  /// The request's item photo, to fetch it when this session has not yet. Only
+  /// for a page about this one parcel: a list never asks for a signed URL per
+  /// row, so it leaves this out and shows a photo already loaded.
   final int? mediaId;
   final double size;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-    final url = requestId == null || mediaId == null
-        ? null
-        : ref.watch(parcelPhotoCacheProvider)[(
-            requestId: requestId!,
-            mediaId: mediaId!,
-          )];
+    if (requestId != null && mediaId != null) {
+      ref.watch(
+        parcelPhotoUrlProvider((requestId: requestId!, mediaId: mediaId!)),
+      );
+    }
+    final url = ref.watch(parcelPhotoCacheProvider)[requestId];
     final fallback = Container(
       width: size,
       height: size,
@@ -317,7 +327,10 @@ class ParcelThumb extends ConsumerWidget {
         color: c.surfaceSunken,
         borderRadius: AppRadius.rMd,
       ),
-      child: CategoryIcon(category),
+      child: CategoryIcon(
+        category,
+        size: math.max(AppIconSize.large, size * 0.4),
+      ),
     );
     if (url == null) return fallback;
     return Stack(
@@ -334,19 +347,20 @@ class ParcelThumb extends ConsumerWidget {
             errorBuilder: (_, _, _) => fallback,
           ),
         ),
-        PositionedDirectional(
-          end: -AppSpace.xs,
-          bottom: -AppSpace.xs,
-          child: Container(
-            padding: const EdgeInsets.all(AppSpace.xs),
-            decoration: BoxDecoration(
-              color: c.surface,
-              shape: BoxShape.circle,
-              border: Border.all(color: c.hairline),
+        if (showKind)
+          PositionedDirectional(
+            end: -AppSpace.xs,
+            bottom: -AppSpace.xs,
+            child: Container(
+              padding: const EdgeInsets.all(AppSpace.xs),
+              decoration: BoxDecoration(
+                color: c.surface,
+                shape: BoxShape.circle,
+                border: Border.all(color: c.hairline),
+              ),
+              child: CategoryIcon(category, size: AppIconSize.small),
             ),
-            child: CategoryIcon(category, size: AppIconSize.small),
           ),
-        ),
       ],
     );
   }

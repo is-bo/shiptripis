@@ -117,17 +117,22 @@ class _LanguageScreenState extends ConsumerState<LanguageScreen> {
             title: l.profileAppLanguage,
             subtitle: l.profileAppLanguageHelp,
           ),
-          for (final option in appOptions)
-            _Option(
-              label: option.locale == null
-                  ? l.profileLanguageSystem
-                  : option.label,
-              selected:
-                  chosenLocale?.languageCode == option.locale?.languageCode,
-              // Arabic reads right to left even inside a list of options.
-              isRtlLabel: option.locale?.languageCode == 'ar',
-              onTap: () => ref.read(localeProvider.notifier).set(option.locale),
-            ),
+          AppRowCard(
+            children: [
+              for (final option in appOptions)
+                _Option(
+                  label: option.locale == null
+                      ? l.profileLanguageSystem
+                      : option.label,
+                  selected:
+                      chosenLocale?.languageCode == option.locale?.languageCode,
+                  // Arabic reads right to left even inside a list of options.
+                  isRtlLabel: option.locale?.languageCode == 'ar',
+                  onTap: () =>
+                      ref.read(localeProvider.notifier).set(option.locale),
+                ),
+            ],
+          ),
 
           // A guest has no account to write to yet: the language they sign
           // up in becomes its first email language.
@@ -156,18 +161,22 @@ class _LanguageScreenState extends ConsumerState<LanguageScreen> {
                 child: SkeletonBox(width: 120),
               )
             else
-              for (final language in CommunicationLanguage.values)
-                _Option(
-                  label: language.nativeLabel,
-                  selected: language == emailLanguage,
-                  isRtlLabel: language.isRtlLabel,
-                  isSaving: _saving == language,
-                  // One write at a time. The rest of the list goes inert rather
-                  // than queueing a second PATCH behind the first.
-                  onTap: _saving != null
-                      ? null
-                      : () => _setEmailLanguage(language),
-                ),
+              AppRowCard(
+                children: [
+                  for (final language in CommunicationLanguage.values)
+                    _Option(
+                      label: language.nativeLabel,
+                      selected: language == emailLanguage,
+                      isRtlLabel: language.isRtlLabel,
+                      isSaving: _saving == language,
+                      // One write at a time. The rest of the list goes inert rather
+                      // than queueing a second PATCH behind the first.
+                      onTap: _saving != null
+                          ? null
+                          : () => _setEmailLanguage(language),
+                    ),
+                ],
+              ),
           ],
         ],
       ),
@@ -252,7 +261,7 @@ class _Option extends StatelessWidget {
                           : TextDirection.ltr,
                       child: Text(
                         label,
-                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
                           color: onTap == null && !isSaving
                               ? c.textTertiary
                               : c.textPrimary,

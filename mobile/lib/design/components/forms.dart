@@ -188,6 +188,7 @@ class AppTextField extends StatelessWidget {
     this.minLines,
     this.maxLength,
     this.isRequired = false,
+    this.starred = true,
     this.autofillHints,
     this.prefixIcon,
     this.suffix,
@@ -218,6 +219,10 @@ class AppTextField extends StatelessWidget {
   final int? minLines;
   final int? maxLength;
   final bool isRequired;
+
+  /// False on a form where every field is needed, which needs no stars. A
+  /// screen reader still hears that the field is required.
+  final bool starred;
   final Iterable<String>? autofillHints;
   final IconData? prefixIcon;
 
@@ -246,7 +251,7 @@ class AppTextField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _FieldLabel(label: label, isRequired: isRequired),
+        _FieldLabel(label: label, isRequired: isRequired && starred),
         const SizedBox(height: AppSpace.sm),
         TextFormField(
           controller: controller,
@@ -811,9 +816,8 @@ class AppCheckTile extends StatelessWidget {
           onTap: toggle,
           borderRadius: AppRadius.rSm,
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.xs / 2),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SizedBox(
                   width: AppSpace.minTapTarget,
@@ -825,7 +829,7 @@ class AppCheckTile extends StatelessWidget {
                         : (v) => change(v ?? false),
                   ),
                 ),
-                const SizedBox(width: AppSpace.md),
+                const SizedBox(width: AppSpace.xs),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

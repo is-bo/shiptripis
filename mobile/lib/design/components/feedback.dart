@@ -522,41 +522,46 @@ class SkeletonCardList extends StatelessWidget {
     return Semantics(
       label: l.a11yLoadingContent,
       liveRegion: true,
-      child: Column(
-        children: [
-          for (var i = 0; i < count; i++) ...[
-            if (i > 0) const SizedBox(height: AppSpace.md),
-            const AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      SkeletonBox(
-                        width: 36,
-                        height: 36,
-                        radius: AppRadius.rPill,
-                      ),
-                      SizedBox(width: AppSpace.md),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SkeletonBox(width: 140, height: 13),
-                            SizedBox(height: AppSpace.sm),
-                            SkeletonBox(width: 84, height: 11),
-                          ],
+      // Cut at the bottom of a short page, like the list it stands for.
+      child: SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        primary: false,
+        child: Column(
+          children: [
+            for (var i = 0; i < count; i++) ...[
+              if (i > 0) const SizedBox(height: AppSpace.md),
+              const AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        SkeletonBox(
+                          width: 36,
+                          height: 36,
+                          radius: AppRadius.rPill,
                         ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: AppSpace.lg),
-                  SkeletonLines(count: 2),
-                ],
+                        SizedBox(width: AppSpace.md),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SkeletonBox(width: 140, height: 13),
+                              SizedBox(height: AppSpace.sm),
+                              SkeletonBox(width: 84, height: 11),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: AppSpace.lg),
+                    SkeletonLines(count: 2),
+                  ],
+                ),
               ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

@@ -152,66 +152,70 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       child: AppScaffold(
         body: Form(
           key: _formKey,
-          child: ListView(
+          // Every field stays built, so every field is checked.
+          child: SingleChildScrollView(
             padding: AppScrollPadding.pageWithFooter(context, top: AppSpace.md),
-            children: [
-              AuthHeader(
-                headline: l.authForgotHeadline,
-                subhead: l.authForgotSubhead,
-              ),
-              if (!isRequest) ...[
-                InfoNotice(
-                  message: l.authResetCodeSent,
-                  tone: StatusTone.progress,
-                  icon: Icons.mark_email_read_outlined,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AuthHeader(
+                  headline: l.authForgotHeadline,
+                  subhead: l.authForgotSubhead,
                 ),
-                const SizedBox(height: AppSpace.lg),
-              ],
-              AppTextField(
-                label: l.authEmail,
-                controller: _email,
-                isRequired: true,
-                enabled: isRequest,
-                keyboardType: TextInputType.emailAddress,
-                autofillHints: const [AutofillHints.email],
-                validator: validators.email,
-              ),
-              if (!isRequest) ...[
-                const SizedBox(height: AppSpace.md),
-                CodeEntryField(
-                  controller: _code,
-                  label: l.authResetCodeLabel,
-                  length: 6,
-                  errorText: _codeError,
-                  enabled: !_busy,
-                ),
-                const SizedBox(height: AppSpace.lg),
+                if (!isRequest) ...[
+                  InfoNotice(
+                    message: l.authResetCodeSent,
+                    tone: StatusTone.progress,
+                    icon: Icons.mark_email_read_outlined,
+                  ),
+                  const SizedBox(height: AppSpace.lg),
+                ],
                 AppTextField(
-                  label: l.authNewPassword,
-                  controller: _newPassword,
-                  enabled: !_busy,
+                  label: l.authEmail,
+                  controller: _email,
                   isRequired: true,
-                  obscureText: _obscure,
-                  autofillHints: const [AutofillHints.newPassword],
-                  validator: validators.password,
-                  helper: l.validationPasswordTooShort,
-                  suffix: AppIconButton(
-                    icon: _obscure
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
-                    label: _obscure ? l.authShowPassword : l.authHidePassword,
-                    onPressed: () => setState(() => _obscure = !_obscure),
-                  ),
+                  starred: false,
+                  enabled: isRequest,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
+                  validator: validators.email,
                 ),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: TextButton(
+                if (!isRequest) ...[
+                  const SizedBox(height: AppSpace.md),
+                  CodeEntryField(
+                    controller: _code,
+                    label: l.authResetCodeLabel,
+                    length: 6,
+                    errorText: _codeError,
+                    enabled: !_busy,
+                  ),
+                  const SizedBox(height: AppSpace.lg),
+                  AppTextField(
+                    label: l.authNewPassword,
+                    controller: _newPassword,
+                    enabled: !_busy,
+                    isRequired: true,
+                    starred: false,
+                    obscureText: _obscure,
+                    autofillHints: const [AutofillHints.newPassword],
+                    validator: validators.password,
+                    hint: l.validationPasswordTooShort,
+                    suffix: AppIconButton(
+                      icon: _obscure
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                      label: _obscure ? l.authShowPassword : l.authHidePassword,
+                      onPressed: () => setState(() => _obscure = !_obscure),
+                    ),
+                  ),
+                  AppButton(
+                    label: l.authResendCode,
+                    variant: AppButtonVariant.tertiary,
                     onPressed: _busy ? null : _requestCode,
-                    child: Text(l.authResendCode),
                   ),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
         footer: AppButton(

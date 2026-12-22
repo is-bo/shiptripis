@@ -9,6 +9,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../../core/format/sentences.dart';
 import '../../app/router.dart';
 import '../../design/components/status.dart';
 import '../../domain/deal.dart';
@@ -170,7 +171,7 @@ String dealSituation(L l, Deal deal, DealNextStep step) {
                 : l.situationMeetTraveler(name))
           : (name.isEmpty
                 ? l.situationToCollect
-                : l.situationCollectFrom(name)),
+                : personSentence(l.situationCollectFrom(name))),
     DeliveryStage.inPossession =>
       sending
           ? l.situationOnTheWay
@@ -255,8 +256,13 @@ void openNextAction(BuildContext context, Deal deal, NextAction action) {
 String dealParcelName(L l, Deal deal) {
   final parcel = deal.parcel;
   if (parcel == null) return l.parcelFallbackName;
-  if (parcel.title.trim().isNotEmpty) return parcel.title.trim();
-  return itemCategoryLabel(l, parcel.category);
+  final title = parcel.title.trim();
+  if (title.isEmpty) return itemCategoryLabel(l, parcel.category);
+  // "2 T-shirts" typed in Latin letters would read "T-shirts 2" in Arabic.
+  return l.localeName.startsWith('ar') &&
+          RegExp(r'^\d+ [A-Za-zÀ-ÿ]').hasMatch(title)
+      ? '\u200E$title'
+      : title;
 }
 
 /// The route a parcel header names: the funded route when present, else the

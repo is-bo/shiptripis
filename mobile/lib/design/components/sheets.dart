@@ -31,6 +31,8 @@ Future<T?> showAppSheet<T>(
     isScrollControlled: true,
     isDismissible: isDismissible,
     enableDrag: enableDrag,
+    // [AppSheet] draws its own handle on the sheet itself.
+    showDragHandle: false,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
     builder: (sheetContext) {

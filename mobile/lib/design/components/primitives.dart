@@ -619,6 +619,12 @@ class AppRowCard extends StatelessWidget {
   );
 }
 
+/// Whether an amount, a state or a date still fits beside the words it belongs
+/// to. On a narrow page or with large text it goes under them instead.
+bool hasRoomBeside(BuildContext context) =>
+    MediaQuery.sizeOf(context).width >=
+    MediaQuery.textScalerOf(context).scale(320);
+
 /// One row: what it is, one quiet line about it, and where it leads.
 ///
 /// The whole row is the target. The chevron shows only when [onTap] is set
@@ -627,6 +633,7 @@ class AppRow extends StatelessWidget {
   const AppRow({
     required this.title,
     this.subtitle,
+    this.detail,
     this.icon,
     this.leading,
     this.trailing,
@@ -638,6 +645,9 @@ class AppRow extends StatelessWidget {
 
   final String title;
   final String? subtitle;
+
+  /// A second quiet line that is not plain words, such as a route.
+  final Widget? detail;
 
   /// A Material icon in the leading column, or any [leading] widget.
   final IconData? icon;
@@ -673,6 +683,7 @@ class AppRow extends StatelessWidget {
               color: subtitleColor ?? c.textSecondary,
             ),
           ),
+        ?detail,
       ],
     );
     final row = ConstrainedBox(
@@ -767,7 +778,7 @@ class HintLine extends StatelessWidget {
 /// must persist — a stale-state explanation, a KYC prompt, a safety warning.
 class InfoNotice extends StatelessWidget {
   const InfoNotice({
-    required this.message,
+    this.message = '',
     this.tone = StatusTone.neutral,
     this.icon = Icons.info_outline_rounded,
     this.title,
@@ -776,6 +787,7 @@ class InfoNotice extends StatelessWidget {
     super.key,
   });
 
+  /// Empty when the bold [title] says it all.
   final String message;
   final String? title;
   final StatusTone tone;
@@ -817,12 +829,13 @@ class InfoNotice extends StatelessWidget {
                       style: text.titleSmall?.copyWith(color: c.textPrimary),
                     ),
                   ],
-                  Text(
-                    message,
-                    style: text.bodyMedium?.copyWith(
-                      color: title == null ? c.textPrimary : c.textSecondary,
+                  if (message.isNotEmpty)
+                    Text(
+                      message,
+                      style: text.bodyMedium?.copyWith(
+                        color: title == null ? c.textPrimary : c.textSecondary,
+                      ),
                     ),
-                  ),
                   if (actionLabel != null && onAction != null) ...[
                     const SizedBox(height: AppSpace.sm),
                     _NoticeAction(

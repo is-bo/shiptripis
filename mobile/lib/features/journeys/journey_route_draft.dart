@@ -207,9 +207,9 @@ class RouteStopDraft {
   DateTime? windowStart;
   DateTime? windowEnd;
 
-  /// A handover window stated as a quick choice, 1 or 2 hours relative to this
+  /// A handover window stated as a quick choice, in hours relative to this
   /// stop's own times: before leaving from it, or after arriving at the last
-  /// stop. When set, it is the window — [windowStart] and [windowEnd] are
+  /// stop (see [JourneyRouteDraft.quickHoursFor]). When set, it is the window — [windowStart] and [windowEnd] are
   /// ignored until the traveller picks other times.
   int? windowHours;
 
@@ -337,7 +337,27 @@ enum RoutePreset { all, international, finalDestination, custom }
 
 /// The steps the journey form is split into. Validation is asked per step so
 /// a screen can tell which one still has an answer missing.
-enum JourneyFormStep { route, legs, carry, capacity, pickup, review }
+///
+/// The first four are counted in the step bar. The last two are pages opened
+/// from one of them for a detail most trips leave alone: the kinds of parcel
+/// (from the space step) and the meeting times (from the review).
+enum JourneyFormStep {
+  route,
+  legs,
+  space,
+  review,
+  kinds,
+  pickup;
+
+  static const counted = [route, legs, space, review];
+
+  /// The step a detail page goes back to; null for a counted step.
+  JourneyFormStep? get parent => switch (this) {
+    kinds => space,
+    pickup => review,
+    _ => null,
+  };
+}
 
 /// The stops, the segments derived from them, and the edits people make.
 ///
@@ -692,6 +712,15 @@ class JourneyRouteDraft extends ChangeNotifier {
     _reconcile();
   }
 
+  /// The same trip the other way round, while it has only its two ends.
+  void swapEnds() {
+    if (_stops.length != 2) return;
+    final from = _stops.first.place;
+    _replacePlace(0, _stops.last.place);
+    _replacePlace(1, from);
+    _reconcile();
+  }
+
   /// Changes any stop, including one in the middle.
   void setStop(int index, CanonicalPlace place) {
     if (index < 0 || index >= _stops.length) return;
@@ -970,6 +999,12 @@ class JourneyRouteDraft extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Nothing is refused and any size fits.
+  bool get carriesEverything =>
+      refusedCategories.isEmpty &&
+      !categoryExceptions.containsValue(false) &&
+      maxParcelSize == ParcelSizeLimit.any;
+
   void setMaxParcelSize(ParcelSizeLimit size) {
     maxParcelSize = size;
     notifyListeners();
@@ -1151,6 +1186,12 @@ class JourneyRouteDraft extends ChangeNotifier {
         segment.id = null;
       }
     }
+    // A choice made for a flight means nothing before a drive.
+    for (var i = 0; i < _stops.length; i++) {
+      if (!quickHoursFor(i).contains(_stops[i].windowHours)) {
+        _stops[i].windowHours = null;
+      }
+    }
     notifyListeners();
   }
 
@@ -1305,11 +1346,11 @@ class JourneyRouteDraft extends ChangeNotifier {
           }
         }
         return true;
-      case JourneyFormStep.carry:
-        // Nothing on this step can be wrong: it answers what the traveller
+      case JourneyFormStep.kinds:
+        // Nothing on this page can be wrong: it answers what the traveller
         // will take, and carrying everything is a valid answer.
         return true;
-      case JourneyFormStep.capacity:
+      case JourneyFormStep.space:
         if (!perLegCapacity) {
           final shared = sharedCapacityIssues(copy);
           return shared.capacity == null && shared.parcels == null;
@@ -1395,9 +1436,21 @@ class JourneyRouteDraft extends ChangeNotifier {
     return start == null || end == null ? null : (start: start, end: end);
   }
 
-  /// The window [hours] means at stop [stopIndex]: before leaving from it
-  /// (clamped to the arrival at an intermediate stop), or after arriving at
-  /// the last one. Null while the times it reads are not known.
+  /// The hour before a flight that no window reaches into: the traveller is
+  /// at the gate by then.
+  static const flightGate = Duration(hours: 1);
+
+  bool _fliesFrom(int stopIndex) =>
+      stopIndex < _segments.length && _segments[stopIndex].mode.isFlight;
+
+  /// The quick choices of stop [stopIndex], in hours.
+  List<int> quickHoursFor(int stopIndex) =>
+      _fliesFrom(stopIndex) ? const [2, 3] : const [1, 2];
+
+  /// The window [hours] means at stop [stopIndex]: from that long before
+  /// leaving it (clamped to the arrival at an intermediate stop) until it
+  /// leaves, or until [flightGate] before a flight; or after arriving at the
+  /// last one. Null while the times it reads are not known.
   ({DateTime start, DateTime end})? _quickWindow(int stopIndex, int hours) {
     final arrives = stopIndex > 0 ? _segments[stopIndex - 1].arriveAt : null;
     if (stopIndex < _segments.length) {
@@ -1405,7 +1458,9 @@ class JourneyRouteDraft extends ChangeNotifier {
       if (leaves == null) return null;
       var start = leaves.subtract(Duration(hours: hours));
       if (arrives != null && start.isBefore(arrives)) start = arrives;
-      return (start: start, end: leaves);
+      final end = _fliesFrom(stopIndex) ? leaves.subtract(flightGate) : leaves;
+      // A connection too short for the gate hour keeps the whole stop.
+      return (start: start, end: end.isAfter(start) ? end : leaves);
     }
     if (arrives == null) return null;
     return (start: arrives, end: arrives.add(Duration(hours: hours)));
@@ -1414,7 +1469,7 @@ class JourneyRouteDraft extends ChangeNotifier {
   /// The quick choice a stored window at [stopIndex] is, when it is exactly
   /// one: what reopening a journey needs to keep a relative choice relative.
   int? _matchingQuickWindow(int stopIndex, DateTime start, DateTime end) {
-    for (final hours in const [1, 2]) {
+    for (final hours in quickHoursFor(stopIndex)) {
       final quick = _quickWindow(stopIndex, hours);
       if (quick != null &&
           quick.start.isAtSameMomentAs(start) &&
@@ -1463,11 +1518,10 @@ class JourneyRouteDraft extends ChangeNotifier {
   // Stop options
   // -------------------------------------------------------------------------
 
-  /// A quick handover window at stop [index]: 1 or 2 hours before leaving
-  /// from it, or after arriving at the last stop.
+  /// A quick handover window at stop [index], one of its [quickHoursFor].
   void setStopWindowHours(int index, int hours) {
     if (index < 0 || index >= _stops.length) return;
-    if (hours != 1 && hours != 2) return;
+    if (!quickHoursFor(index).contains(hours)) return;
     final stop = _stops[index];
     stop.windowHours = hours;
     // The two kinds are alternatives, never both.
@@ -1487,6 +1541,14 @@ class JourneyRouteDraft extends ChangeNotifier {
     if (end != null) stop.windowEnd = end;
     notifyListeners();
   }
+
+  /// No stop has a handover window, not even a half-typed one.
+  bool get hasNoWindow => _stops.every(
+    (stop) =>
+        stop.windowHours == null &&
+        stop.windowStart == null &&
+        stop.windowEnd == null,
+  );
 
   /// Removes the handover window entirely, quick or absolute. This is the
   /// clear the traveller had no way to reach.

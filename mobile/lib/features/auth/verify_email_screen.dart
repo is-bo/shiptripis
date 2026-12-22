@@ -16,7 +16,6 @@ import '../../design/components/codes.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/forms.dart';
 import '../../design/components/primitives.dart';
-import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_localizations.dart';
@@ -134,14 +133,8 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
             children: [
               AuthHeader(
                 headline: l.authVerifyEmailTitle,
-                subhead: l.authVerifySubhead,
+                subhead: l.authVerifySent(_email),
               ),
-              InfoNotice(
-                message: l.authVerifyEmailBody(_email),
-                tone: StatusTone.progress,
-                icon: Icons.mark_email_read_outlined,
-              ),
-              const SizedBox(height: AppSpace.lg),
               CodeEntryField(
                 controller: _code,
                 label: l.authResetCodeLabel,
@@ -160,7 +153,6 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
               const SizedBox(height: AppSpace.md),
               AppButton(
                 label: l.authVerifyResend,
-                icon: Icons.refresh_rounded,
                 variant: AppButtonVariant.tertiary,
                 isLoading: _resending,
                 onPressed: _busy ? null : _resend,

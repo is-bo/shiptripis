@@ -32,8 +32,8 @@ import '../../design/components/feedback.dart';
 import '../../design/components/forms.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
-import '../../design/components/route.dart';
 import '../../design/components/status.dart';
+import '../../design/identity.dart' show DoneMark;
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/journey.dart';
@@ -42,6 +42,7 @@ import '../home/setup_prompt.dart';
 import 'journey_form.dart';
 import 'journey_labels.dart';
 import 'journey_route_draft.dart';
+import 'trip_moment.dart';
 
 class JourneyCreateScreen extends ConsumerStatefulWidget {
   const JourneyCreateScreen({super.key, this.debugDraft, this.debugNow});
@@ -185,7 +186,6 @@ class _JourneyCreateScreenState extends ConsumerState<JourneyCreateScreen> {
       );
     }
     return JourneyForm(
-      title: l.journeyCreateTitle,
       draft: _draft,
       notes: _notes,
       busy: _busy,
@@ -199,10 +199,6 @@ class _JourneyCreateScreenState extends ConsumerState<JourneyCreateScreen> {
   }
 }
 
-/// What stands between a saved journey and publication: its details (already
-/// saved), identity verification and a ticket for each flight or ferry leg.
-/// Every open line carries the action that opens it; Publish is live only
-/// once nothing is open.
 class _TripPublishChecklist extends StatelessWidget {
   const _TripPublishChecklist({
     required this.journey,
@@ -223,17 +219,13 @@ class _TripPublishChecklist extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final text = Theme.of(context).textTheme;
-    final c = context.colors;
-    final ticketsDone = journey.legsNeedingProof.isEmpty;
-    final canPublish = kycVerified && ticketsDone;
-    final proofLegs = [
-      for (final leg in journey.legs)
-        if (leg.proofRequired) leg,
-    ];
-
+    final canPublish = kycVerified && journey.legsNeedingProof.isEmpty;
     return AppScaffold(
-      topBar: AppTopBar(title: l.tripPublishChecklistTitle, showBack: true),
+      topBar: AppTopBar(
+        title: l.tripPublishChecklistTitle,
+        subtitle: l.tripPublishChecklistBody,
+        showBack: true,
+      ),
       footer: AppButton(
         label: l.journeyPublish,
         isLoading: publishing,
@@ -242,155 +234,137 @@ class _TripPublishChecklist extends StatelessWidget {
       body: ListView(
         padding: AppScrollPadding.pageWithFooter(context),
         children: [
-          Text(
-            l.tripPublishChecklistBody,
-            style: text.bodyMedium?.copyWith(color: c.textSecondary),
-          ),
-          const SizedBox(height: AppSpace.lg),
           AppCard(
-            padding: const EdgeInsets.all(AppSpace.md),
-            child: RouteSummary(
-              from: journeyStartLabel(journey),
-              to: journeyDestinationLabel(journey),
-            ),
-          ),
-          const SizedBox(height: AppSpace.lg),
-          _RequirementRow(
-            icon: Icons.check_circle_rounded,
-            tone: StatusTone.good,
-            title: l.tripPublishTripDetails,
-            trailing: StatusPill(
-              label: l.tripPublishDone,
-              tone: StatusTone.good,
-              icon: Icons.check_circle_rounded,
-              compact: true,
+            child: TripMomentTimes(
+              TripMoment.read(
+                journey: journey,
+                parcels: const [],
+                now: DateTime.now(),
+              ),
             ),
           ),
           const SizedBox(height: AppSpace.md),
-          if (kycVerified)
-            _RequirementRow(
-              key: const ValueKey('trip-publish-kyc'),
-              icon: Icons.verified_user_rounded,
-              tone: StatusTone.good,
-              title: l.tripPublishIdentityCheck,
-              trailing: StatusPill(
-                label: l.tripPublishDone,
-                tone: StatusTone.good,
-                icon: Icons.check_circle_rounded,
-                compact: true,
-              ),
-            )
-          else
-            _RequirementRow(
-              key: const ValueKey('trip-publish-kyc'),
-              icon: Icons.verified_user_outlined,
-              tone: StatusTone.action,
-              title: l.tripPublishIdentityCheck,
-              subtitle: l.kycRequiredForJourney,
-              trailing: AppButton(
-                label: l.kycStartAction,
-                variant: AppButtonVariant.secondary,
-                expand: false,
-                onPressed: onOpenKyc,
-              ),
-            ),
-          for (final leg in proofLegs) ...[
-            const SizedBox(height: AppSpace.md),
-            _proofRow(context, l, leg),
-          ],
+          TripRequirements(
+            journey: journey,
+            kycVerified: kycVerified,
+            onOpenKyc: onOpenKyc,
+            onOpenLegProof: onOpenLegProof,
+          ),
         ],
       ),
-    );
-  }
-
-  Widget _proofRow(BuildContext context, L l, JourneyLeg leg) {
-    final style = legProofStateStyle(l, leg.proofState);
-    final approved = leg.proofState == LegProofState.approved;
-    return _RequirementRow(
-      key: ValueKey('trip-publish-leg-${leg.id}'),
-      icon: leg.mode.icon,
-      tone: style.tone,
-      title: l.proofLegLabel(
-        leg.position + 1,
-        legOriginLabel(leg),
-        legDestinationLabel(leg),
-      ),
-      subtitle: approved ? null : style.label,
-      trailing: approved
-          ? StatusPill(
-              label: style.label,
-              tone: style.tone,
-              icon: style.icon,
-              compact: true,
-            )
-          : AppButton(
-              label: l.tripPublishTicketAction,
-              variant: AppButtonVariant.secondary,
-              expand: false,
-              onPressed: () => onOpenLegProof(leg),
-            ),
     );
   }
 }
 
+/// What stands between a saved journey and publication: its details (already
+/// saved), identity verification and a ticket for each flight or ferry leg.
+/// Every open line carries the action that opens it.
+class TripRequirements extends StatelessWidget {
+  const TripRequirements({
+    required this.journey,
+    required this.kycVerified,
+    required this.onOpenKyc,
+    required this.onOpenLegProof,
+    super.key,
+  });
+
+  final Journey journey;
+  final bool kycVerified;
+  final VoidCallback onOpenKyc;
+  final ValueChanged<JourneyLeg> onOpenLegProof;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    return AppRowCard(
+      children: [
+        _RequirementRow(
+          icon: Icons.route_outlined,
+          title: l.tripPublishTripDetails,
+          state: l.tripPublishDone,
+          done: true,
+        ),
+        _RequirementRow(
+          key: const ValueKey('trip-publish-kyc'),
+          icon: Icons.badge_outlined,
+          title: l.tripPublishIdentityCheck,
+          state: kycVerified ? l.tripPublishDone : l.kycRequiredForJourney,
+          done: kycVerified,
+          actionLabel: l.kycStartAction,
+          onAction: onOpenKyc,
+        ),
+        for (final leg in journey.legs)
+          if (leg.proofRequired)
+            _RequirementRow(
+              key: ValueKey('trip-publish-leg-${leg.id}'),
+              icon: leg.mode.icon,
+              title: journey.legs.length == 1
+                  ? l.tripPublishTicket
+                  : l.proofLegLabel(
+                      leg.position + 1,
+                      legOriginLabel(leg),
+                      legDestinationLabel(leg),
+                    ),
+              state: legProofStateStyle(l, leg.proofState).label,
+              done: leg.proofState == LegProofState.approved,
+              actionLabel: l.tripPublishTicketAction,
+              onAction: () => onOpenLegProof(leg),
+            ),
+      ],
+    );
+  }
+}
+
+/// One thing to have before publishing: ticked, or with the button that gets
+/// it.
 class _RequirementRow extends StatelessWidget {
   const _RequirementRow({
     required this.icon,
-    required this.tone,
     required this.title,
-    required this.trailing,
-    this.subtitle,
+    required this.state,
+    required this.done,
+    this.actionLabel,
+    this.onAction,
     super.key,
   });
 
   final IconData icon;
-  final StatusTone tone;
   final String title;
-  final String? subtitle;
-  final Widget trailing;
+  final String state;
+  final bool done;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     final c = context.colors;
-    return AppCard(
-      padding: const EdgeInsets.all(AppSpace.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpace.xs),
-                child: Icon(
-                  icon,
-                  size: AppIconSize.medium,
-                  color: StatusStyle.of(context, tone).accent,
-                ),
-              ),
-              const SizedBox(width: AppSpace.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: text.titleSmall),
-                    if (subtitle != null) ...[
-                      const SizedBox(height: AppSpace.xs),
-                      Text(
-                        subtitle!,
-                        style: text.bodySmall?.copyWith(color: c.textSecondary),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
+    final row = AppRow(
+      icon: icon,
+      title: title,
+      subtitle: state,
+      subtitleColor: done ? c.success : null,
+      trailing: done
+          ? Icon(
+              Icons.check_circle_rounded,
+              size: AppIconSize.large,
+              color: c.success,
+            )
+          : null,
+    );
+    if (done || onAction == null) return row;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        row,
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpace.md),
+          child: AppButton(
+            label: actionLabel!,
+            variant: AppButtonVariant.secondary,
+            onPressed: onAction,
           ),
-          const SizedBox(height: AppSpace.sm),
-          trailing,
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -404,48 +378,55 @@ class _PublishedTripView extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = L.of(context);
     final text = Theme.of(context).textTheme;
-    final c = context.colors;
     return AppScaffold(
-      topBar: AppTopBar(title: l.tripPublishedTitle, showBack: true),
-      body: ListView(
-        padding: AppScrollPadding.page(context),
+      topBar: AppTopBar(
+        title: l.tripPublishedTitle,
+        showBack: true,
+        showTitle: false,
+      ),
+      footer: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          AppCard(
-            accent: StatusTone.good,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.check_circle_rounded, size: 36, color: c.success),
-                const SizedBox(height: AppSpace.md),
-                Text(
-                  l.tripPublishedTitle,
-                  style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: AppSpace.sm),
-                Text(
-                  l.tripPublishedBody,
-                  style: text.bodyMedium?.copyWith(color: c.textSecondary),
-                ),
-                const SizedBox(height: AppSpace.md),
-                RouteSummary(
-                  from: journeyStartLabel(journey),
-                  to: journeyDestinationLabel(journey),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppSpace.lg),
           AppButton(
-            label: l.homeFindParcels,
+            label: l.tripFindParcels,
             icon: Icons.search_rounded,
             onPressed: () =>
                 context.openBrowseRequests(carryJourneyId: journey.id),
           ),
-          const SizedBox(height: AppSpace.md),
           AppButton(
             label: l.tripPublishedManage,
-            variant: AppButtonVariant.secondary,
+            variant: AppButtonVariant.tertiary,
             onPressed: () => context.openJourney(journey.id),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: AppScrollPadding.pageWithFooter(context),
+        children: [
+          const Center(child: DoneMark()),
+          const SizedBox(height: AppSpace.lg),
+          Text(
+            l.tripPublishedTitle,
+            textAlign: TextAlign.center,
+            style: text.headlineLarge,
+          ),
+          const SizedBox(height: AppSpace.sm),
+          Text(
+            l.tripPublishedBody,
+            textAlign: TextAlign.center,
+            style: text.bodyLarge?.copyWith(
+              color: context.colors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: AppSpace.xxl),
+          AppCard(
+            child: TripMomentTimes(
+              TripMoment.read(
+                journey: journey,
+                parcels: const [],
+                now: DateTime.now(),
+              ),
+            ),
           ),
           PublishedRoutePrompt.journey(journey: journey),
         ],
