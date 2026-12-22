@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 
 import '../tokens.dart';
 import 'status.dart';
+import 'trip.dart';
 
 /// What the traveler reported about a step at this stop: a confirmation, an
 /// estimate, a step that is due, or one that was never reported.
@@ -404,6 +405,8 @@ class RouteSummary extends StatelessWidget {
   const RouteSummary({
     required this.from,
     required this.to,
+    this.fromCountry,
+    this.toCountry,
     this.mode,
     this.style,
     super.key,
@@ -411,6 +414,8 @@ class RouteSummary extends StatelessWidget {
 
   final String from;
   final String to;
+  final String? fromCountry;
+  final String? toCountry;
   final TransportMode? mode;
   final TextStyle? style;
 
@@ -438,11 +443,10 @@ class RouteSummary extends StatelessWidget {
             const SizedBox(width: AppSpace.sm),
           ],
           Flexible(
-            child: Text(
-              from,
+            child: PlaceName(
+              label: from,
+              countryCode: fromCountry,
               style: effective,
-              overflow: TextOverflow.ellipsis,
-              maxLines: 1,
             ),
           ),
           Padding(
@@ -454,11 +458,10 @@ class RouteSummary extends StatelessWidget {
             ),
           ),
           Flexible(
-            child: Text(
-              to,
+            child: PlaceName(
+              label: to,
+              countryCode: toCountry,
               style: effective,
-              overflow: TextOverflow.ellipsis,
-              maxLines: 1,
             ),
           ),
         ],
@@ -470,10 +473,17 @@ class RouteSummary extends StatelessWidget {
 /// A single stop for an [InlineRoute].
 @immutable
 class InlineRouteStop {
-  const InlineRouteStop({required this.label, this.airportIata});
+  const InlineRouteStop({
+    required this.label,
+    this.airportIata,
+    this.countryCode,
+  });
 
   final String label;
   final String? airportIata;
+
+  /// Draws the flag before the name. A stop without one shows its name alone.
+  final String? countryCode;
 
   String get displayText => airportIata != null && airportIata!.isNotEmpty
       ? '$label · $airportIata'
@@ -596,11 +606,10 @@ class InlineRoute extends StatelessWidget {
         children.add(buildArrow());
       }
       children.add(
-        Text(
-          stops[i].displayText,
+        PlaceName(
+          label: stops[i].displayText,
+          countryCode: stops[i].countryCode,
           style: effectiveStyle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
         ),
       );
     }

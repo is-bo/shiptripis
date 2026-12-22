@@ -133,7 +133,6 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final c = context.colors;
     final validators = Validators.of(context);
     final unclaimed = _errors.unclaimed(_claimedFields);
 
@@ -145,10 +144,8 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
             padding: AppScrollPadding.pageWithFooter(context, top: AppSpace.md),
             children: [
               AuthHeader(
-                stamp: l.authJoinStamp,
                 headline: l.authSignUpHeadline,
                 subhead: l.authSignUpSubhead,
-                stampColor: c.attention,
               ),
               if (unclaimed.isNotEmpty) ...[
                 InfoNotice(

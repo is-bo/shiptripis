@@ -952,7 +952,7 @@ void main() {
       await _settle(tester);
 
       expect(find.byType(AccountNameScreen), findsOneWidget);
-      await tester.tap(find.byType(PaperCloseButton));
+      await tester.tap(find.byType(PageCloseButton));
       await _settle(tester);
       _expectRequestFormOverHome(container);
       expect(
@@ -1022,7 +1022,7 @@ void main() {
       await _tap(tester, _google());
       expect(find.byType(AccountNameScreen), findsOneWidget);
 
-      await tester.tap(find.byType(PaperCloseButton));
+      await tester.tap(find.byType(PageCloseButton));
       await _settle(tester);
 
       _expectRequestFormOverHome(container);
@@ -1060,7 +1060,7 @@ void main() {
 
       var container = await _boot(tester, server, member: true);
       expect(find.byType(AccountNameScreen), findsOneWidget);
-      await tester.tap(find.byType(PaperCloseButton));
+      await tester.tap(find.byType(PageCloseButton));
       await _settle(tester);
       expect(_at(container).path, '/home');
       expect(find.byType(AccountNameScreen), findsNothing);
@@ -1218,7 +1218,7 @@ void main() {
       await _openGate(tester);
       await _tap(tester, _google());
       expect(find.byType(AccountNameScreen), findsOneWidget);
-      await tester.tap(find.byType(PaperCloseButton));
+      await tester.tap(find.byType(PageCloseButton));
       await _settle(tester);
       _expectRequestFormOverHome(container);
 

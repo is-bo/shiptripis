@@ -343,7 +343,7 @@ void main() {
 
     expect(
       senderDeal.terms!.totalFor(senderSide)!.format(const Locale('en')),
-      '€45.00',
+      '€45',
     );
     expect(
       travelerDeal.terms!.totalFor(travelerSide)!.format(const Locale('en')),

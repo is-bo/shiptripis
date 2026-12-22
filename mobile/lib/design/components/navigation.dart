@@ -8,6 +8,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../identity.dart';
 import '../tokens.dart';
@@ -122,10 +123,8 @@ class _NavItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
-    // Ink on sun when selected. The original ShipTrip bar marked the current
-    // destination with a sun-filled lozenge under the glyph, and it is the
-    // one place the accent appears on every screen — which is what made the
-    // colour read as the app's rather than as one screen's.
+    // Ink on yellow when selected, the one place the accent shows on every
+    // tab.
     final tint = isSelected ? c.onAccent : c.textTertiary;
 
     return Semantics(
@@ -232,9 +231,14 @@ class _Badge extends StatelessWidget {
 /// The standard screen header.
 ///
 /// Deliberately not `AppBar` directly at call sites: this centralises the
-/// notification bell, the back affordance and the title style, so a screen
+/// back affordance, where the title sits and how it gives way, so a screen
 /// cannot accidentally ship a header that behaves differently from every
 /// other one.
+///
+/// A page that was opened from another shows its arrow and actions on one
+/// line and its [title] large under them, with one line of [subtitle]. A tab
+/// keeps its title on the line. When room is short (landscape, the keyboard,
+/// enlarged text) the large title moves up onto the line.
 class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   const AppTopBar({
     required this.title,
@@ -249,13 +253,16 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     this.backLabel,
     this.bottom,
     this.showMark = false,
+    this.middle,
+    this.showTitle = true,
+    this.foreground,
     super.key,
   });
 
   final String title;
 
   /// Shows the Wassla mark in place of the title text, which stays the
-  /// bar's accessible name. For the front page a guest opens on.
+  /// bar's accessible name. For the front page.
   final bool showMark;
   final String? subtitle;
   final List<Widget> actions;
@@ -263,7 +270,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
 
   /// A small widget before the title, such as a person's avatar. Decoration
   /// only: the title stays the bar's accessible name, so give it no label of
-  /// its own.
+  /// its own. Keeps the title on the line.
   final Widget? titleLeading;
 
   /// Makes the avatar and title one tappable target, e.g. to open a person's
@@ -281,124 +288,211 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
 
   final PreferredSizeWidget? bottom;
 
+  /// Sits on the line between the arrow and the actions: where a delivery
+  /// stands, or the steps of a form.
+  final Widget? middle;
+
+  /// False for a page whose body opens with its own words (a sum, a photo, a
+  /// moment). The title is still what a screen reader hears.
+  final bool showTitle;
+
+  /// The line's ink over a dark page.
+  final Color? foreground;
+
   @override
   Size get preferredSize =>
       Size.fromHeight(kToolbarHeight + (bottom?.preferredSize.height ?? 0));
 
-  int _lineLimit(BuildContext context) {
-    if (showMark ||
-        titleLeading != null ||
-        MediaQuery.orientationOf(context) == Orientation.landscape ||
-        MediaQuery.viewInsetsOf(context).bottom > 0) {
-      return 1;
-    }
-    return showBack ? 2 : 4;
+  bool get _onLine =>
+      showMark || titleLeading != null || onTitleTap != null || !showBack;
+
+  /// Whether the title gets its own large lines under the arrow.
+  bool _large(BuildContext context) =>
+      !_onLine &&
+      showTitle &&
+      MediaQuery.orientationOf(context) == Orientation.portrait &&
+      MediaQuery.viewInsetsOf(context).bottom == 0 &&
+      MediaQuery.textScalerOf(context).scale(1) <= 1.3;
+
+  double _lines(
+    BuildContext context,
+    String words,
+    TextStyle style,
+    double width,
+    int limit,
+  ) {
+    final painter = TextPainter(
+      text: TextSpan(text: words, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: limit,
+    )..layout(maxWidth: width.clamp(0, double.infinity));
+    final height = painter.height.ceilToDouble();
+    painter.dispose();
+    return height;
   }
 
-  double toolbarHeight(BuildContext context) {
-    final theme = Theme.of(context).textTheme;
-    final scaler = MediaQuery.textScalerOf(context);
-    final titleStyle = theme.headlineSmall!;
-    final limit = _lineLimit(context);
-    double line(TextStyle style) =>
-        (scaler.scale(style.fontSize!) * style.height!).ceilToDouble();
-    var height = line(titleStyle);
-    if (limit > 1) {
-      final width =
-          MediaQuery.sizeOf(context).width -
-          (showBack || leading != null ? kToolbarHeight : AppSpace.gutter) -
-          AppSpace.sm -
-          actions.length * AppSpace.minTapTarget;
-      final painter = TextPainter(
-        text: TextSpan(text: title, style: titleStyle),
-        textDirection: Directionality.of(context),
-        textScaler: scaler,
-        maxLines: limit,
-      )..layout(maxWidth: width.clamp(0, double.infinity));
-      height = painter.height.ceilToDouble();
-      painter.dispose();
+  /// The height of the large title block, zero when the title is on the line.
+  double _titleBlock(BuildContext context) {
+    if (!_large(context)) return 0;
+    final text = Theme.of(context).textTheme;
+    final width = MediaQuery.sizeOf(context).width - 2 * AppSpace.gutter;
+    return _lines(context, title, text.headlineLarge!, width, 3) +
+        (subtitle == null
+            ? 0
+            : AppSpace.xs +
+                  _lines(context, subtitle!, text.bodyLarge!, width, 3)) +
+        AppSpace.md;
+  }
+
+  double _line(BuildContext context) {
+    if (_large(context) || !showTitle) return kToolbarHeight;
+    final text = Theme.of(context).textTheme;
+    final media = MediaQuery.of(context);
+    final width =
+        media.size.width -
+        (showBack || leading != null ? kToolbarHeight : AppSpace.gutter) -
+        AppSpace.sm -
+        actions.length * AppSpace.minTapTarget;
+    var height = _lines(
+      context,
+      title,
+      _lineStyle(context),
+      width,
+      _lineLimit(context),
+    );
+    if (subtitle != null) {
+      height += _lines(context, subtitle!, text.bodySmall!, width, 1);
     }
-    if (subtitle != null) height += line(theme.bodySmall!);
     return (height + AppSpace.sm).clamp(kToolbarHeight, double.infinity);
   }
+
+  int _lineLimit(BuildContext context) =>
+      showMark ||
+          titleLeading != null ||
+          MediaQuery.orientationOf(context) == Orientation.landscape ||
+          MediaQuery.viewInsetsOf(context).bottom > 0
+      ? 1
+      : showBack
+      ? 2
+      : 4;
+
+  TextStyle _lineStyle(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return titleLeading != null ? text.titleMedium! : text.headlineSmall!;
+  }
+
+  /// Everything this bar needs above the page, without [bottom].
+  double toolbarHeight(BuildContext context) =>
+      _line(context) + _titleBlock(context);
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final c = context.colors;
+    final large = _large(context);
+    final ink = foreground ?? c.textPrimary;
 
-    final titleColumn = Column(
+    Widget named(Widget child) => Semantics(header: true, child: child);
+
+    final Widget heading;
+    if (showMark) {
+      heading = Semantics(
+        header: true,
+        label: title,
+        excludeSemantics: true,
+        child: const ShipTripMark(size: 28),
+      );
+    } else {
+      heading = named(
+        Text(
+          title,
+          style: _lineStyle(context).copyWith(color: ink),
+          maxLines: _lineLimit(context),
+          overflow: TextOverflow.ellipsis,
+        ),
+      );
+    }
+
+    Widget onLine = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (showMark)
-          Semantics(
-            header: true,
-            label: title,
-            excludeSemantics: true,
-            child: const ShipTripMark(size: 28),
-          )
-        else
-          Semantics(
-            header: true,
-            child: Text(
-              title,
-              style: text.headlineSmall,
-              textScaler: MediaQuery.textScalerOf(context),
-              maxLines: _lineLimit(context),
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        if (subtitle != null)
+        heading,
+        if (subtitle != null && !showMark)
           Text(
             subtitle!,
-            style: text.bodySmall?.copyWith(color: c.textSecondary),
+            style: text.bodySmall?.copyWith(
+              color: foreground ?? c.textSecondary,
+            ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
       ],
     );
-
-    final titleContent = titleLeading == null
-        ? titleColumn
-        : Row(
-            children: [
-              ExcludeSemantics(child: titleLeading!),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(child: titleColumn),
-            ],
-          );
-    final titleWidget = onTitleTap == null
-        ? titleContent
-        : Semantics(
-            button: true,
-            label: title,
-            hint: titleTapHint,
+    if (titleLeading != null) {
+      onLine = Row(
+        children: [
+          ExcludeSemantics(child: titleLeading!),
+          const SizedBox(width: AppSpace.md),
+          Expanded(child: onLine),
+        ],
+      );
+    }
+    if (onTitleTap != null) {
+      onLine = Semantics(
+        button: true,
+        label: title,
+        hint: titleTapHint,
+        onTap: onTitleTap,
+        child: ExcludeSemantics(
+          child: InkWell(
             onTap: onTitleTap,
-            child: ExcludeSemantics(
-              child: InkWell(
-                onTap: onTitleTap,
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minHeight: AppSpace.minTapTarget,
-                  ),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: AppSpace.xs,
-                      ),
-                      child: titleContent,
-                    ),
-                  ),
-                ),
+            borderRadius: AppRadius.rSm,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: AppSpace.minTapTarget,
+              ),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: onLine,
               ),
             ),
+          ),
+        ),
+      );
+    }
+
+    final block = _titleBlock(context);
+    final own = bottom;
+    // The title is on the page when it is large, and said once when it is not
+    // shown at all.
+    final line = large
+        ? middle
+        : showTitle
+        ? (middle == null
+              ? onLine
+              : Row(
+                  children: [
+                    Expanded(child: onLine),
+                    Flexible(child: middle!),
+                  ],
+                ))
+        : Semantics(
+            header: true,
+            label: title,
+            child: middle ?? const SizedBox.shrink(),
           );
 
     return AppBar(
-      toolbarHeight: toolbarHeight(context),
+      toolbarHeight: _line(context),
+      backgroundColor: foreground == null ? null : Colors.transparent,
+      systemOverlayStyle: foreground == null
+          ? null
+          : SystemUiOverlayStyle.light.copyWith(
+              statusBarColor: Colors.transparent,
+              systemNavigationBarColor: Colors.transparent,
+            ),
       automaticallyImplyLeading: false,
       leading:
           leading ??
@@ -407,6 +501,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
                   // Directional: mirrors in Arabic, where "back" is the other
                   // way round.
                   icon: Icons.arrow_back_rounded,
+                  tone: ink,
                   label:
                       backLabel ??
                       MaterialLocalizations.of(context).backButtonTooltip,
@@ -414,12 +509,58 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
                 )
               : null),
       titleSpacing: leading == null && !showBack ? AppSpace.gutter : 0,
-      title: titleWidget,
+      centerTitle: (large || !showTitle) && middle != null,
+      title: line,
       actions: [
         ...actions,
         const SizedBox(width: AppSpace.sm),
       ],
-      bottom: bottom,
+      bottom: block == 0 && own == null
+          ? null
+          : PreferredSize(
+              preferredSize: Size.fromHeight(
+                block + (own?.preferredSize.height ?? 0),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (block > 0)
+                    SizedBox(
+                      height: block,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpace.gutter,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            named(
+                              Text(
+                                title,
+                                style: text.headlineLarge?.copyWith(color: ink),
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (subtitle != null) ...[
+                              const SizedBox(height: AppSpace.xs),
+                              Text(
+                                subtitle!,
+                                style: text.bodyLarge?.copyWith(
+                                  color: foreground ?? c.textSecondary,
+                                ),
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ?own,
+                ],
+              ),
+            ),
     );
   }
 }

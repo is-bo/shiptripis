@@ -1,8 +1,8 @@
 /// Phase J6.1: an offer's money includes the Boost, and the server says so.
 ///
 /// Before J6.1 an Offer carried the base reward and nothing else, so a
-/// Traveler with a €30.00 base and a €5.00 Boost read "You receive €30.00" at
-/// the moment they decided whether to accept €35.00. The server now publishes
+/// Traveler with a €30 base and a €5 Boost read "You receive €30" at
+/// the moment they decided whether to accept €35. The server now publishes
 /// the Boost and the totals that include it, under the names a Deal's terms
 /// already use. These tests hold the client to rendering those — never adding
 /// them up — and to sending back what it showed when accepting.
@@ -35,7 +35,7 @@ const _en = Locale('en');
 
 String _eur(int cents) => Money.eurCents(cents).format(_en);
 
-/// An offer as the J6.1 server publishes it. Base €30.00 at a 25% commission;
+/// An offer as the J6.1 server publishes it. Base €30 at a 25% commission;
 /// [boost] is added on top with its own 25% commission. The totals below are
 /// fixture data standing in for the server — the app under test never
 /// computes them.
@@ -409,7 +409,7 @@ void main() {
       expect(find.text(l.moneyPlatformFee), findsOneWidget);
       expect(find.text(l.moneyBoostFee), findsOneWidget);
       expect(find.text(l.moneyYouPay), findsOneWidget);
-      // €30.00 + €5.00 = €35.00 for the Traveler, exactly as their own screen
+      // €30 + €5 = €35 for the Traveler, exactly as their own screen
       // says; €43.75 is everything the sender owes.
       expect(find.textContaining(_eur(3500)), findsOneWidget);
       expect(find.textContaining(_eur(4375)), findsWidgets);
@@ -496,11 +496,11 @@ void main() {
     testWidgets('shows the server amounts and no price field', (tester) async {
       final l = await pumpSheet(tester);
 
-      // The request carries €30.00 and a €5.00 Boost; the server's total is
-      // €35.00. Nothing is typed and nothing is added by the client.
+      // The request carries €30 and a €5 Boost; the server's total is
+      // €35. Nothing is typed and nothing is added by the client.
       expect(find.text(l.moneyBaseReward), findsOneWidget);
       expect(find.text(l.moneyBoostBonus), findsOneWidget);
-      expect(find.text(l.discoveryTheyReceive('€35.00')), findsWidgets);
+      expect(find.text(l.discoveryTheyReceive('€35')), findsWidgets);
       expect(find.text(l.discoveryAskToCarry('Karim')), findsOneWidget);
       expect(find.byType(TextField), findsNothing);
     });

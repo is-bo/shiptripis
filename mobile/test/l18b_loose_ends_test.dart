@@ -95,13 +95,6 @@ void main() {
     });
   });
 
-  test('the welcome caption names no number in any language', () {
-    for (final code in ['en', 'fr', 'ar']) {
-      final caption = lookupL(Locale(code)).benefitsHandoverCaption;
-      expect(RegExp(r'[0-9٠-٩]').hasMatch(caption), isFalse, reason: code);
-    }
-  });
-
   group('contact support', () {
     testWidgets('Profile offers it only when the server has an address', (
       tester,

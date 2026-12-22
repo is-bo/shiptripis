@@ -454,7 +454,7 @@ void main() {
     ) async {
       final l = await _pumpCreate(tester, _backend());
       expect(await _cardLines(tester), [
-        (l.moneyTravelerReceives, '€30.00'),
+        (l.moneyTravelerReceives, '€30'),
         (l.moneyPlatformFee, '€7.50'),
         (l.moneyYouPay, '€37.50'),
       ]);
@@ -726,7 +726,7 @@ void main() {
     ) async {
       final l = await pumpDetail(tester, _publishedBackend(boostCents: 500));
 
-      expect(find.text(l.boostCurrentActive('€5.00')), findsOneWidget);
+      expect(find.text(l.boostCurrentActive('€5')), findsOneWidget);
       expect(find.text(l.boostEditAction), findsWidgets);
       expect(find.text(l.boostAddAction), findsNothing);
     });
@@ -763,7 +763,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('€0.75'), findsOneWidget);
       expect(find.text('€5.75'), findsOneWidget);
-      expect(find.text(l.boostCurrentActive('€5.00')), findsNothing);
+      expect(find.text(l.boostCurrentActive('€5')), findsNothing);
 
       expect(sent, isNotNull);
       expect(sent!.body['boost_eur_cents'], 500);
@@ -812,9 +812,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(backend.to('PUT', '/api/parcels/42/boost'), hasLength(1));
       expect(find.text(l.boostQuoteTitle), findsOneWidget);
-      expect(find.text('€5.00'), findsNWidgets(2));
+      expect(find.text('€5'), findsNWidgets(2));
       expect(find.text('€5.75'), findsOneWidget);
-      expect(find.text(l.boostCurrentActive('€5.00')), findsNothing);
+      expect(find.text(l.boostCurrentActive('€5')), findsNothing);
     });
   });
 }

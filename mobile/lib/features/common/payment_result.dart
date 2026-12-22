@@ -19,7 +19,7 @@
 ///  │ Paid now              €30.00  │
 ///  │ Posting payment paid  −€12.00 │
 ///  │ Delivery total        €42.00  │
-///  │ [PAID IN FULL]                │ ← a stamp, never "Remaining €0.00"
+///  │ [PAID IN FULL]                │ ← a pill, never "Remaining €0.00"
 ///  └──────────────────────────────┘
 ///  WHAT HAPPENS NEXT
 ///  Funds are held pending delivery…
@@ -38,6 +38,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/money/money.dart';
 import '../../design/components/primitives.dart';
+import '../../design/components/status.dart';
 import '../../design/components/route.dart';
 import '../../design/identity.dart';
 import '../../design/tokens.dart';
@@ -140,7 +141,7 @@ class PaymentResultContent {
 
   final List<PaymentResultLine> lines;
 
-  /// The server's remaining balance is zero. Rendered as a stamp.
+  /// The server's remaining balance is zero. Rendered as a pill.
   final bool paidInFull;
 
   final String? ledgerNote;
@@ -328,8 +329,7 @@ PaymentResultContent settledPaymentResult({
 
 /// The one graphic on a result. Decorative: the heading carries the outcome.
 ///
-/// A settled result is pressed into the app's wax seal with a check *icon* —
-/// the bundled faces have no check glyph (J7C). Checking gets a quiet ring and
+/// A settled result is a green tick. Checking gets a quiet ring and
 /// never a tick; failed and cancelled get a plain disc, not a red alarm.
 class PaymentResultMark extends StatelessWidget {
   const PaymentResultMark({required this.kind, this.size = 64, super.key});
@@ -351,13 +351,8 @@ class PaymentResultMark extends StatelessWidget {
     );
 
     final mark = switch (kind) {
-      PaymentResultKind.received || PaymentResultKind.alreadyComplete => Stack(
-        alignment: Alignment.center,
-        children: [
-          WaxSeal(glyph: '', diameter: size),
-          Icon(Icons.check_rounded, size: size * 0.48, color: c.surface),
-        ],
-      ),
+      PaymentResultKind.received ||
+      PaymentResultKind.alreadyComplete => DoneMark(size: size),
       PaymentResultKind.checking => SizedBox(
         width: size,
         height: size,
@@ -379,7 +374,7 @@ class PaymentResultMark extends StatelessWidget {
                 // A still arc when the system asks for less motion.
                 value: reduceMotion ? 0.25 : null,
                 strokeWidth: 2.5,
-                valueColor: AlwaysStoppedAnimation(c.attentionVivid),
+                valueColor: AlwaysStoppedAnimation(c.brandInk),
                 backgroundColor: c.hairline,
               ),
             ),
@@ -599,7 +594,7 @@ class PaymentResultView extends StatelessWidget {
   }
 }
 
-/// The sunken panel under the heading: the outcome, the figures, the stamp.
+/// The sunken panel under the heading: the outcome, the figures, the pill.
 class _Ledger extends StatelessWidget {
   const _Ledger({required this.content});
 
@@ -675,15 +670,11 @@ class _Ledger extends StatelessWidget {
             if (content.lines.isNotEmpty) const SizedBox(height: AppSpace.md),
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: Semantics(
-                container: true,
+              child: StatusPill(
                 label: l.payResultPaidInFull,
-                excludeSemantics: true,
-                child: StampChip(
-                  label: l.payResultPaidInFull,
-                  color: c.onAttentionSoft,
-                  icon: Icons.check_rounded,
-                ),
+                tone: StatusTone.good,
+                icon: Icons.check_rounded,
+                compact: true,
               ),
             ),
           ],

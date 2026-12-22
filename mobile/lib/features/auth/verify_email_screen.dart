@@ -133,10 +133,8 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
             padding: AppScrollPadding.pageWithFooter(context, top: AppSpace.md),
             children: [
               AuthHeader(
-                stamp: l.authVerifyStamp,
                 headline: l.authVerifyEmailTitle,
                 subhead: l.authVerifySubhead,
-                stampColor: context.colors.brandInk,
               ),
               InfoNotice(
                 message: l.authVerifyEmailBody(_email),

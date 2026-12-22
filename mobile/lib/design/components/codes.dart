@@ -31,7 +31,6 @@ import '../../l10n/app_localizations.dart';
 import '../tokens.dart';
 import '../typography.dart';
 import 'primitives.dart';
-import 'status.dart';
 
 // ---------------------------------------------------------------------------
 // Display
@@ -39,17 +38,16 @@ import 'status.dart';
 
 /// Renders a revealed handover code.
 ///
-/// Monospaced, generously tracked and grouped, because this number is read out
-/// loud across a doorstep or a phone line and a misread digit is a failed
-/// handover. Forced to LTR: a numeric code is not a sentence and must not
-/// reorder in Arabic.
+/// Big tiles, four and four, because this code is read out loud across a
+/// doorstep or a phone line and a misread character is a failed handover.
 class CodeDisplay extends StatelessWidget {
   const CodeDisplay({
     required this.code,
     required this.label,
     this.formatted,
     this.caption,
-    this.tone = StatusTone.good,
+    this.accepted = false,
+    this.onDark = false,
     this.onCopy,
     super.key,
   });
@@ -58,14 +56,16 @@ class CodeDisplay extends StatelessWidget {
   /// what gets copied and what a screen reader spells out.
   final String code;
 
-  /// The server's own grouping, e.g. `3F7K-QP9M`. Rendered verbatim when
-  /// given, because re-grouping an already-grouped string produces nonsense.
-  /// [code] remains the value that is copied.
+  /// The server's own grouping, e.g. `3F7K-QP9M`. Its separators become the
+  /// break between the two rows of tiles.
   final String? formatted;
 
+  /// Says whose code it is to a screen reader; the page's title says it on
+  /// screen.
   final String label;
   final String? caption;
-  final StatusTone tone;
+  final bool accepted;
+  final bool onDark;
 
   /// Optional clipboard action. Off by default: a code on the clipboard
   /// outlives the screen and can be pasted anywhere, so a screen only offers
@@ -75,141 +75,148 @@ class CodeDisplay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
+    final c = context.colors;
     final text = Theme.of(context).textTheme;
-    final style = StatusStyle.of(context, tone);
+    final shown = (formatted ?? code).replaceAll(RegExp('[ -]'), '');
+    final ink = onDark ? AppColorScheme.light.onBrand : c.textPrimary;
 
-    return AppInsetGroup(
-      background: style.background,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    return Column(
+      children: [
+        Semantics(
+          // Read out character by character. "Four seven two nine" is
+          // transcribable; "four thousand seven hundred and twenty-nine" is
+          // not.
+          label: '$label, ${code.split('').join(' ')}',
+          excludeSemantics: true,
+          child: CodeTiles(
+            length: shown.length,
+            text: shown,
+            accepted: accepted,
+            onDark: onDark,
+          ),
+        ),
+        if (caption != null) ...[
+          const SizedBox(height: AppSpace.lg),
           Text(
-            label,
-            style: text.labelLarge?.copyWith(color: style.foreground),
+            caption!,
+            textAlign: TextAlign.center,
+            style: text.titleSmall?.copyWith(color: ink),
           ),
-          const SizedBox(height: AppSpace.md),
-          Semantics(
-            // Read out character by character. "Four seven two nine" is
-            // transcribable; "four thousand seven hundred and twenty-nine"
-            // is not.
-            label: '$label, ${code.split('').join(' ')}',
-            excludeSemantics: true,
-            child: Directionality(
-              // A code is a machine token. It does not mirror in Arabic, or
-              // the recipient reads it out backwards.
-              textDirection: TextDirection.ltr,
-              child: _CodeTiles(
-                text: formatted ?? _grouped(code),
-                foreground: style.foreground,
-              ),
-            ),
-          ),
-          if (caption != null) ...[
-            const SizedBox(height: AppSpace.md),
-            Text(
-              caption!,
-              style: text.bodySmall?.copyWith(color: style.foreground),
-            ),
-          ],
-          if (onCopy != null) ...[
-            const SizedBox(height: AppSpace.md),
-            AppButton(
-              label: l.actionCopy,
-              icon: Icons.copy_rounded,
-              variant: AppButtonVariant.tertiary,
-              expand: false,
-              onPressed: () {
-                Clipboard.setData(ClipboardData(text: code));
-                onCopy!();
-              },
-            ),
-          ],
         ],
-      ),
+        if (onCopy != null) ...[
+          const SizedBox(height: AppSpace.sm),
+          TextButton.icon(
+            style: TextButton.styleFrom(foregroundColor: ink),
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: code));
+              onCopy!();
+            },
+            icon: const Icon(Icons.copy_rounded, size: AppIconSize.medium),
+            label: Text(l.actionCopy),
+          ),
+        ],
+      ],
     );
-  }
-
-  /// Splits into threes for a six-digit code, pairs otherwise. Grouping is the
-  /// difference between a number you can dictate and one you cannot.
-  static String _grouped(String code) {
-    if (code.length <= 4) return code;
-    final size = code.length % 3 == 0 ? 3 : 2;
-    final buffer = StringBuffer();
-    for (var i = 0; i < code.length; i++) {
-      if (i > 0 && i % size == 0) buffer.write(' ');
-      buffer.write(code[i]);
-    }
-    return buffer.toString();
   }
 }
 
-/// The code, set one character to a tile.
+/// A code as big tiles. Eight characters are two rows of four, which is how
+/// people read them out; a shorter code is one row.
 ///
-/// This is the ShipTrip handover moment, and the original app gave it the
-/// split-flap treatment: each character in its own framed well with a hard
-/// stamped shadow and a hairline across the middle, so it reads as something
-/// mechanical and official rather than as a line of text.
-///
-/// It replaced a `SelectableText`, which is a small security improvement as
-/// well as a visual one: a handover code on the clipboard outlives the screen
-/// and can be pasted anywhere, and screens that genuinely need to move it
-/// still offer an explicit copy action. The screen-reader label above spells
-/// the code out character by character either way.
-class _CodeTiles extends StatelessWidget {
-  const _CodeTiles({required this.text, required this.foreground});
+/// Not selectable on purpose: a handover code on the clipboard outlives the
+/// screen and can be pasted anywhere.
+class CodeTiles extends StatelessWidget {
+  const CodeTiles({
+    required this.length,
+    this.text = '',
+    this.cursor,
+    this.accepted = false,
+    this.onDark = false,
+    this.invalid = false,
+    super.key,
+  });
 
+  /// How many tiles to draw; missing characters are empty tiles.
+  final int length;
   final String text;
-  final Color foreground;
+
+  /// The tile the next character goes to, outlined.
+  final int? cursor;
+
+  /// The code went through: every tile turns green.
+  final bool accepted;
+
+  /// The tiles sit on the navy page.
+  final bool onDark;
+  final bool invalid;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    // Scales down rather than wrapping: a code split across two lines is a
-    // code that gets read out wrong.
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: AlignmentDirectional.centerStart,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final char in text.split(''))
-            if (char == ' ' || char == '-')
-              // The server's own grouping, kept as a gap rather than as a
-              // tile — the separator is not part of the code.
-              const SizedBox(width: AppSpace.md)
-            else
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
-                child: Container(
-                  width: 38,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: c.canvas,
-                    border: Border.all(color: foreground, width: 1.4),
-                    borderRadius: AppRadius.rXs,
-                    boxShadow: context.elevation.stamped,
-                  ),
-                  alignment: Alignment.center,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        top: 25,
-                        child: Container(height: 1, color: c.hairline),
-                      ),
-                      Text(
-                        char,
-                        style: AppTypography.code(
-                          color: foreground,
-                        ).copyWith(letterSpacing: 0),
-                      ),
-                    ],
-                  ),
-                ),
+    final light = AppColorScheme.light;
+    final perRow = length > 6 ? (length / 2).ceil() : length;
+
+    Widget tile(int i) {
+      final here = i == cursor;
+      final fill = accepted
+          ? light.success
+          : onDark
+          ? light.surface
+          : c.surface;
+      final ink = accepted
+          ? light.surface
+          : onDark
+          ? light.brand
+          : c.textPrimary;
+      return Container(
+        width: 62,
+        height: 72,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: fill,
+          borderRadius: AppRadius.rMd,
+          border: Border.all(
+            color: invalid
+                ? c.danger
+                : here
+                ? c.textPrimary
+                : accepted || onDark
+                ? fill
+                : c.hairlineStrong,
+            width: here ? 2.4 : 1.2,
+          ),
+        ),
+        child: Text(
+          i < text.length ? text[i] : '',
+          textScaler: TextScaler.noScaling,
+          style: AppTypography.code(color: ink, size: 34, weight: 700),
+        ),
+      );
+    }
+
+    // A code is a machine token. It does not mirror in Arabic. It shrinks to
+    // fit rather than breaking: a code split anywhere else is read out wrong.
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          spacing: AppSpace.md,
+          children: [
+            for (var row = 0; row * perRow < length; row++)
+              Row(
+                spacing: AppSpace.sm,
+                children: [
+                  for (
+                    var i = row * perRow;
+                    i < length && i < (row + 1) * perRow;
+                    i++
+                  )
+                    tile(i),
+                ],
               ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -500,10 +507,10 @@ String formatCountdown(BuildContext context, CountdownParts parts) {
 
 /// The field a traveller types a handover code into.
 ///
-/// Deliberately a single text field with a numeric keypad rather than a row of
-/// per-digit boxes: split boxes fight autofill, fight paste, break under RTL
-/// and are hostile to a screen reader, all to look like a security product.
-/// The field is forced to LTR so digits stay in dictation order in Arabic.
+/// It looks like the tiles the other person reads from, and it is one text
+/// field underneath: separate boxes fight paste, break under RTL and are
+/// hostile to a screen reader. The field is forced to LTR so the code stays in
+/// dictation order in Arabic.
 ///
 /// Two alphabets, one field. The email and password-reset codes are six
 /// digits and get a numeric keypad, which is why [allowLetters] defaults to
@@ -551,55 +558,93 @@ class CodeEntryField extends StatelessWidget {
     final text = Theme.of(context).textTheme;
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(label, style: text.labelLarge?.copyWith(color: c.textSecondary)),
-        const SizedBox(height: AppSpace.sm),
+        const SizedBox(height: AppSpace.md),
         Directionality(
           textDirection: TextDirection.ltr,
-          child: TextField(
-            controller: controller,
-            enabled: enabled,
-            autofocus: autofocus,
-            // `visiblePassword` rather than `text`: it is the ASCII-capable
-            // keyboard on both platforms, so an Arabic-locale user is not
-            // handed a keyboard that cannot type the code they were given.
-            keyboardType: allowLetters
-                ? TextInputType.visiblePassword
-                : const TextInputType.numberWithOptions(signed: false),
-            textCapitalization: allowLetters
-                ? TextCapitalization.characters
-                : TextCapitalization.none,
-            textInputAction: TextInputAction.done,
-            onSubmitted: onSubmitted,
-            textAlign: TextAlign.center,
-            maxLength: length,
-            // No autofill, no suggestions, no autocorrect. A handover code is
-            // not something the OS should learn or offer to complete.
-            autofillHints: const [],
-            enableSuggestions: false,
-            autocorrect: false,
-            // The server normalises case, spaces and dashes, so the field
-            // accepts whatever the user heard and only strips what could never
-            // be part of a code.
-            inputFormatters: [
-              if (allowLetters) ...[
-                FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9]')),
-                _upperCase,
-              ] else
-                FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(length),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              ExcludeSemantics(
+                child: ValueListenableBuilder(
+                  valueListenable: controller,
+                  builder: (context, value, _) => CodeTiles(
+                    length: length,
+                    text: value.text,
+                    cursor: enabled ? value.text.length : null,
+                    invalid: errorText != null,
+                  ),
+                ),
+              ),
+              Positioned.fill(
+                child: TextField(
+                  controller: controller,
+                  enabled: enabled,
+                  autofocus: autofocus,
+                  // `visiblePassword` rather than `text`: it is the
+                  // ASCII-capable keyboard on both platforms, so an
+                  // Arabic-locale user is not handed a keyboard that cannot
+                  // type the code they were given.
+                  keyboardType: allowLetters
+                      ? TextInputType.visiblePassword
+                      : const TextInputType.numberWithOptions(signed: false),
+                  textCapitalization: allowLetters
+                      ? TextCapitalization.characters
+                      : TextCapitalization.none,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: onSubmitted,
+                  textAlign: TextAlign.center,
+                  maxLength: length,
+                  // No autofill, no suggestions, no autocorrect. A handover
+                  // code is not something the OS should learn or offer to
+                  // complete.
+                  autofillHints: const [],
+                  enableSuggestions: false,
+                  autocorrect: false,
+                  // The server normalises case, spaces and dashes, so the
+                  // field accepts whatever the user heard and only strips
+                  // what could never be part of a code.
+                  inputFormatters: [
+                    if (allowLetters) ...[
+                      FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9]')),
+                      _upperCase,
+                    ] else
+                      FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(length),
+                  ],
+                  // The tiles show what is typed; the field only takes it.
+                  showCursor: false,
+                  style: AppTypography.code(color: Colors.transparent),
+                  decoration: InputDecoration(
+                    counterText: '',
+                    semanticCounterText: '',
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
+                    contentPadding: EdgeInsets.symmetric(
+                      vertical: length > 6 ? 54 : 18,
+                    ),
+                  ),
+                ),
+              ),
             ],
-            style: AppTypography.code(color: c.textPrimary),
-            decoration: InputDecoration(
-              counterText: '',
-              errorText: errorText,
-              errorMaxLines: 3,
-              hintText: '•' * length,
-              hintStyle: AppTypography.code(color: c.textTertiary),
-            ),
           ),
         ),
+        if (errorText != null) ...[
+          const SizedBox(height: AppSpace.md),
+          Semantics(
+            liveRegion: true,
+            child: HintLine(
+              text: errorText!,
+              icon: Icons.error_outline_rounded,
+              color: c.danger,
+            ),
+          ),
+        ],
         if (attemptsRemaining != null) ...[
           const SizedBox(height: AppSpace.sm),
           Semantics(

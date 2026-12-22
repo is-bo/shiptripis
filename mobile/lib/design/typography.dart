@@ -4,6 +4,7 @@ abstract final class AppFonts {
   static const display = 'Fraunces';
   static const sans = 'DMSans';
   static const arabic = 'NotoSansArabic';
+  static const arabicDisplay = 'ElMessiri';
   static const fallback = [arabic];
 }
 
@@ -12,10 +13,19 @@ abstract final class AppTypography {
     FontFeature.tabularFigures(),
     FontFeature.slashedZero(),
   ];
+
+  /// The one sentence of a page that ends something: "It arrived".
+  static const moment = 38.0;
+
+  /// The title a page opens with.
+  static const title = 30.0;
   static const page = 24.0;
   static const section = 20.0;
+  static const button = 17.0;
   static const body = 16.0;
-  static const secondary = 14.0;
+  static const secondary = 14.5;
+  static const small = 14.0;
+  static const label = 13.0;
   static const caption = 12.0;
 
   static TextTheme textTheme({
@@ -34,7 +44,12 @@ abstract final class AppTypography {
     );
     TextStyle headingRole(double size, FontWeight weight, double height) {
       final base = role(size, weight, height);
-      if (arabic) return base;
+      if (arabic) {
+        return base.copyWith(
+          fontFamily: AppFonts.arabicDisplay,
+          fontFamilyFallback: const [AppFonts.arabic, AppFonts.sans],
+        );
+      }
       return base.copyWith(
         fontFamily: AppFonts.display,
         fontFamilyFallback: const [AppFonts.sans, AppFonts.arabic],
@@ -46,36 +61,48 @@ abstract final class AppTypography {
       );
     }
 
-    final heading = headingRole(page, FontWeight.w700, 1.3);
-    final subheading = headingRole(section, FontWeight.w600, 1.35);
-    final title = role(body, FontWeight.w600, 1.4);
-    final small = role(caption, FontWeight.w400, 1.5);
+    // Arabic letters stand taller than their size says, so they get more line.
+    final tight = arabic ? 1.38 : 1.15;
+    final big = headingRole(moment, FontWeight.w600, tight);
+    final opening = headingRole(title, FontWeight.w600, tight);
+    final heading = headingRole(page, FontWeight.w600, arabic ? 1.38 : 1.25);
+    final subheading = headingRole(
+      section,
+      FontWeight.w600,
+      arabic ? 1.4 : 1.3,
+    );
+    final strong = role(body, FontWeight.w600, 1.35);
+    final quiet = role(small, FontWeight.w400, 1.4);
     return TextTheme(
-      displayLarge: heading,
-      displayMedium: heading,
-      displaySmall: heading,
-      headlineLarge: heading,
-      headlineMedium: heading,
+      displayLarge: big,
+      displayMedium: big,
+      displaySmall: big,
+      headlineLarge: opening,
+      headlineMedium: opening,
       headlineSmall: heading,
       titleLarge: subheading,
-      titleMedium: title,
-      titleSmall: title,
-      bodyLarge: role(body, FontWeight.w400, 1.5),
-      bodyMedium: role(secondary, FontWeight.w400, 1.5),
-      bodySmall: small,
-      labelLarge: title,
-      labelMedium: role(caption, FontWeight.w500, 1.4),
-      labelSmall: small,
+      titleMedium: strong,
+      titleSmall: strong,
+      bodyLarge: role(body, FontWeight.w400, 1.45),
+      bodyMedium: role(secondary, FontWeight.w400, 1.45),
+      bodySmall: quiet,
+      labelLarge: strong,
+      labelMedium: role(label, FontWeight.w600, 1.3),
+      labelSmall: role(caption, FontWeight.w400, 1.4),
     );
   }
 
   static TextStyle heroMoney(BuildContext context, {Color? color}) =>
-      Theme.of(context).textTheme.titleMedium!.copyWith(
+      Theme.of(context).textTheme.displaySmall!.copyWith(
         color: color,
-        fontSize: page,
-        fontWeight: FontWeight.w700,
+        fontFamily: AppFonts.display,
+        fontFamilyFallback: const [AppFonts.sans, AppFonts.arabic],
         fontFeatures: _digits,
       );
+
+  /// A clock time or another figure a card is about.
+  static TextStyle figure(BuildContext context, {Color? color}) =>
+      money(context, color: color, size: page, weight: 700);
 
   static TextStyle money(
     BuildContext context, {

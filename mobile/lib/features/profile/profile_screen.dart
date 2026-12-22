@@ -25,7 +25,6 @@ import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/sheets.dart';
 import '../../design/components/status.dart';
-import '../../design/identity.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/account.dart';
@@ -451,12 +450,6 @@ class _OverviewCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            StampChip(
-              label: l.profilePassportStamp,
-              color: c.brandStrong,
-              angle: -0.025,
-            ),
-            const SizedBox(height: AppSpace.md),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

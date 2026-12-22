@@ -369,7 +369,7 @@ void main() {
         'provider': 'stripe',
       });
       expect(find.text(_l.payResultCheckingTitle), findsOneWidget);
-      expect(find.text(_l.boostCurrentActive('€10.00')), findsNothing);
+      expect(find.text(_l.boostCurrentActive('€10')), findsNothing);
       final before = server.api.to('GET', _boost).length;
       server.paid = outcome == 'paid';
       server.attempt = server.paid ? 'succeeded' : outcome;
@@ -377,7 +377,7 @@ void main() {
       await _settle(tester);
       if (server.paid) {
         expect(server.api.to('GET', _boost), hasLength(before + 1));
-        expect(find.text(_l.boostCurrentActive('€10.00')), findsOneWidget);
+        expect(find.text(_l.boostCurrentActive('€10')), findsOneWidget);
         expect(find.text(_l.guestPaidTitle), findsOneWidget);
         expect(find.text('€6.23'), findsOneWidget);
         expect(find.text(_l.protectionTitle), findsNothing);

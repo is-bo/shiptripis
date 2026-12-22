@@ -44,7 +44,7 @@ const _en = Locale('en');
 
 String _eur(int cents) => Money.eurCents(cents).format(_en);
 
-/// A pending V1 offer as the J6.1 server publishes it: base €30.00 with a 25%
+/// A pending V1 offer as the J6.1 server publishes it: base €30 with a 25%
 /// commission, and [boost] on top with its own 25% fee. Fixture data standing
 /// in for the server; the app under test never computes these totals.
 Map<String, dynamic> _offer({
@@ -720,7 +720,7 @@ void main() {
       negotiation.boost = 800;
       await _deliver(tester, screen.container, [_signal('sender')]);
 
-      // €30.00 + €7.50 + €8.00 + €2.00, as the server published it.
+      // €30 + €7.50 + €8 + €2, as the server published it.
       expect(find.textContaining(_eur(4750)), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text(screen.l.moneyBreakdownTitle),
@@ -890,7 +890,7 @@ void main() {
           return FakeResponse(201, _senderDeal());
         });
 
-        // The Traveler opens the confirmation at €35.00...
+        // The Traveler opens the confirmation at €35...
         await tester.tap(
           find.widgetWithText(AppButton, l.offerAcceptEarn(_eur(3500))),
         );
@@ -904,7 +904,7 @@ void main() {
         await tester.tap(find.widgetWithText(TextButton, l.offerAccept));
         await tester.pumpAndSettle();
 
-        // ...and the server, not the socket, is what stops a €35.00 Deal.
+        // ...and the server, not the socket, is what stops a €35 Deal.
         expect(bodies, [
           {'traveler_total_minor': 3500, 'sender_total_with_boost_minor': 4375},
         ]);

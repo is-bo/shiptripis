@@ -846,7 +846,7 @@ void main() {
 
       // The route step: the two places, and nothing that picks an exact
       // point or opens a map.
-      await tester.tap(find.text(l.requestStepRoute));
+      await tester.tap(find.byKey(const ValueKey('step-0')));
       await tester.pumpAndSettle();
       expect(find.text(l.requestPickupLocation), findsOneWidget);
       expect(find.text('Preferred meeting point'), findsNothing);

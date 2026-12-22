@@ -223,7 +223,7 @@ void main() {
       );
 
       expect(find.text('€42.50'), findsOneWidget);
-      expect(find.text('€35.00'), findsNothing);
+      expect(find.text('€35'), findsNothing);
       expect(find.text(l.guestPurposeDelivery.toUpperCase()), findsOneWidget);
       expect(find.textContaining('deal_balance'), findsNothing);
     });
@@ -376,7 +376,7 @@ void main() {
       expect(find.text(l.guestPayPayerEmail), findsOneWidget);
       expect(find.text(l.guestPayPayerEmailHelp), findsOneWidget);
       // The amount comes before the field, not after it.
-      final amountY = tester.getTopLeft(find.text('€42.00').first).dy;
+      final amountY = tester.getTopLeft(find.text('€42').first).dy;
       final fieldY = tester.getTopLeft(find.byType(TextFormField)).dy;
       expect(amountY, lessThan(fieldY));
     });

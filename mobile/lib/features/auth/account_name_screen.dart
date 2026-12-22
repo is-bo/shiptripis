@@ -128,7 +128,6 @@ class _AccountNameScreenState extends ConsumerState<AccountNameScreen> {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final c = context.colors;
 
     return PopScope(
       canPop: !widget.flow.active,
@@ -149,14 +148,12 @@ class _AccountNameScreenState extends ConsumerState<AccountNameScreen> {
               children: [
                 Align(
                   alignment: AlignmentDirectional.centerStart,
-                  child: PaperCloseButton(onPressed: _leave),
+                  child: PageCloseButton(onPressed: _leave),
                 ),
                 const SizedBox(height: AppSpace.lg),
                 AuthHeader(
-                  stamp: l.accountNameStamp,
                   headline: l.accountNameTitle,
                   subhead: l.accountNameBody,
-                  stampColor: c.brandInk,
                   showBack: false,
                 ),
                 if (_error != null) ...[

@@ -2122,9 +2122,6 @@ class LAr extends L {
   String get profilePhotoDiscard => 'تجاهل هذه الصورة';
 
   @override
-  String get profilePassportStamp => 'Wassla · عضو';
-
-  @override
   String get profileCompletedDeliveries => 'عمليات التسليم المكتملة';
 
   @override
@@ -2602,10 +2599,7 @@ class LAr extends L {
   String get authVerifyDone => 'تم التحقق من البريد الإلكتروني';
 
   @override
-  String get authTermsStamp => 'الشروط';
-
-  @override
-  String get authTermsHeadline => 'خطوة\nأخيرة.';
+  String get authTermsHeadline => 'خطوة أخيرة';
 
   @override
   String get authTermsBody =>
@@ -3270,93 +3264,39 @@ class LAr extends L {
   String get disputeEvidenceFileRequiredBody => 'اختر ملفًا أولاً.';
 
   @override
-  String get onboardingStamp => 'منذ 2026 · الجزائر ↔ فرنسا';
+  String get benefitsChapterOneTitle => 'أرسل مع من يسافر إلى هناك';
 
   @override
-  String benefitsIndex(int current, int total) {
-    return '$current / $total';
-  }
+  String get benefitsChapterOneBody => 'مسافر موثّق ينقل طردك ضمن أمتعته.';
 
   @override
-  String get benefitsChapterOneEyebrow => 'الفصل الأول · البريد';
-
-  @override
-  String get benefitsChapterOneTitle => 'أرسل إلى أي مكان،\nبجزء من التكلفة.';
-
-  @override
-  String get benefitsChapterOneAccent => 'إلى فرنسا والجزائر وأبعد.';
-
-  @override
-  String get benefitsChapterOneBody =>
-      'يحمل المسافرون طردك ضمن أمتعتهم، فتدفع جزءاً بسيطاً من تكلفة الشحن السريع.';
-
-  @override
-  String get benefitsChapterOneStamp => 'بريد جوي';
-
-  @override
-  String get benefitsChapterTwoEyebrow => 'الفصل الثاني · الحقيبة';
-
-  @override
-  String get benefitsChapterTwoTitle => 'اربح وأنت\nمسافر.';
-
-  @override
-  String get benefitsChapterTwoAccent => 'سافر. اربح.';
+  String get benefitsChapterTwoTitle => 'اربح من رحلاتك المعتادة';
 
   @override
   String get benefitsChapterTwoBody =>
-      'متوجّه إلى الجزائر أو باريس أو وهران؟ املأ الكيلوغرامات غير المستعملة في حقيبتك.';
+      'املأ الكيلوغرامات الفارغة. أنت تختار ما تنقله.';
 
   @override
-  String get benefitsChapterTwoStamp => 'الصعود';
-
-  @override
-  String get benefitsChapterThreeEyebrow => 'الفصل الثالث · الختم';
-
-  @override
-  String get benefitsChapterThreeTitle => 'مبنيّ على\nالثقة.';
-
-  @override
-  String get benefitsChapterThreeAccent => 'لا شيء يمضي بالكلام وحده.';
+  String get benefitsChapterThreeTitle => 'محمي من يد إلى يد';
 
   @override
   String get benefitsChapterThreeBody =>
-      'هويات موثّقة، ومبلغ محجوز حتى التسليم، ورمز عند كل تسليم.';
+      'يُحتجز المبلغ حتى 48 ساعة بعد التوصيل، ويؤكد رمزٌ كل عملية تسليم.';
 
   @override
-  String get benefitsChapterThreeStamp => 'موثّق';
+  String get authSignInHeadline => 'مرحبًا بعودتك';
 
   @override
-  String get benefitsHandoverCaption => 'رمز التسليم';
+  String get authSignInSubhead => 'سجّل الدخول لمتابعة طرودك.';
 
   @override
-  String get benefitsKilosFree => 'كغ\nمتاح';
+  String get authSignUpHeadline => 'أهلًا بك';
 
   @override
-  String get authWelcomeBackStamp => 'أهلاً بعودتك';
+  String get authSignUpSubhead => 'دقيقتان، ثم يمكنك الإرسال أو السفر.';
 
   @override
-  String get authSignInHeadline => 'سعداء برؤيتك\nمن جديد.';
-
-  @override
-  String get authSignInSubhead => 'سجّل الدخول لمتابعة شحناتك من حيث توقّفت.';
-
-  @override
-  String get authJoinStamp => 'انضمّ إلى الممر';
-
-  @override
-  String get authSignUpHeadline => 'أنشئ جواز\nسفرك.';
-
-  @override
-  String get authSignUpSubhead => 'دقيقتان — ثم يمكنك الإرسال أو السفر.';
-
-  @override
-  String get authForgotStamp => 'تعذّر الدخول';
-
-  @override
-  String get authForgotHeadline => 'لنُعِد لك\nالدخول.';
-
-  @override
-  String get authVerifyStamp => 'ختم أخير';
+  String get authForgotHeadline => 'لنستعد دخولك';
 
   @override
   String stateRateLimitedWait(int seconds) {
@@ -6533,9 +6473,6 @@ class LAr extends L {
   String get profileRating => 'التقييم';
 
   @override
-  String get accountGateStamp => 'حسابك في Wassla';
-
-  @override
   String get accountGateEmail => 'المتابعة بالبريد الإلكتروني';
 
   @override
@@ -6665,9 +6602,6 @@ class LAr extends L {
   @override
   String get socialAccountDisabled =>
       'هذا الحساب موقوف. تواصل مع الدعم إذا كنت تعتقد أن هناك خطأ.';
-
-  @override
-  String get accountNameStamp => 'أوشكت على الانتهاء';
 
   @override
   String get accountNameTitle => 'بأي اسم نناديك؟';
@@ -8482,4 +8416,45 @@ class LAr extends L {
 
   @override
   String get parcelProofPickFailed => 'تعذّر فتح هذا العنصر. أعد المحاولة.';
+
+  @override
+  String get splashTagline => 'هناك من يسافر إلى هناك.';
+
+  @override
+  String get benefitsExampleParcel => 'قميصان';
+
+  @override
+  String get benefitsExampleFrom => 'جيجل';
+
+  @override
+  String get benefitsExampleTo => 'باريس';
+
+  @override
+  String benefitsExampleEarn(String amount) {
+    return 'اربح $amount';
+  }
+
+  @override
+  String get actionSkip => 'تخطٍّ';
+
+  @override
+  String get parcelRailPosted => 'نُشر';
+
+  @override
+  String get parcelRailTravelerFound => 'وُجد مسافر';
+
+  @override
+  String get parcelRailSearching => 'جارٍ البحث';
+
+  @override
+  String get parcelRailOnTheWay => 'في الطريق';
+
+  @override
+  String get parcelRailDelivered => 'سُلّم';
+
+  @override
+  String get parcelNoTravelerYet => 'لا يوجد مسافر بعد';
+
+  @override
+  String get parcelActionFollow => 'تتبّع';
 }

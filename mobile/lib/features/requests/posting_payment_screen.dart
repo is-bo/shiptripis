@@ -307,11 +307,7 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
           const SizedBox(height: AppSpace.lg),
         ],
         if (due != null) ...[
-          MoneyHero(
-            amount: due,
-            label: l.moneyRemainingToPay,
-            tone: StatusTone.action,
-          ),
+          MoneyHero(amount: due, label: l.moneyRemainingToPay),
           const SizedBox(height: AppSpace.lg),
         ],
         if (price != null) ...[

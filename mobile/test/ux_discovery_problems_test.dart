@@ -600,7 +600,7 @@ void main() {
       final name = find.text('Karim').first;
       final route = find.text(l.findTravelersStop('Paris', 'CDG')).first;
       final capacity = find.text(l.findTravelersHasRoomFor('2.5')).first;
-      final amount = find.text(l.discoveryTheyReceive('€35.00')).first;
+      final amount = find.text(l.discoveryTheyReceive('€35')).first;
       final fit = find.text(l.findTravelersRouteFitExcellent).first;
       expect(find.text('Karim'), findsOneWidget);
       expect(find.text(l.findTravelersStop('Paris', 'CDG')), findsNWidgets(2));
@@ -718,7 +718,7 @@ void main() {
         findsOneWidget,
       );
       expect(reads, greaterThanOrEqualTo(2));
-      expect(find.text(l.findTravelersOfferSent('€30.00')), findsOneWidget);
+      expect(find.text(l.findTravelersOfferSent('€30')), findsOneWidget);
       expect(find.textContaining('at negotiation'), findsNothing);
       final sent = backend.lastTo('POST', '/api/matches/propose')!;
       expect(sent.body, {
@@ -789,7 +789,7 @@ void main() {
         find.text(l.requestCardDeadline(LocaleFormats.dayMonth(_en, deadline))),
         findsOneWidget,
       );
-      expect(find.text('€25.00'), findsOneWidget);
+      expect(find.text('€25'), findsOneWidget);
 
       await tester.tap(find.text('Passport photos'));
       await tester.pumpAndSettle();

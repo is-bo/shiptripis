@@ -919,7 +919,6 @@
   "profilePhotoUncertain": "We couldn't be sure that photo was the one you chose, so it wasn't used. Choose it again.",
   "profilePhotoPrepareFailed": "We couldn't get that photo ready. Try again, or choose a different photo.",
   "profilePhotoDiscard": "Discard this photo",
-  "profilePassportStamp": "Wassla · MEMBER",
   "profileCompletedDeliveries": "Completed deliveries",
   "profileVerification": "Identity verification",
   "profileRatings": "Ratings",
@@ -1287,8 +1286,7 @@
   "authSendCode": "Send code",
   "authResendCode": "Send a new code",
   "authVerifyDone": "Email verified",
-  "authTermsStamp": "The fine print",
-  "authTermsHeadline": "One last\nstep.",
+  "authTermsHeadline": "One last step",
   "authTermsBody": "To keep using Wassla, confirm you are 18 or older and accept our Terms.",
   "authTermsAcceptPrefix": "I am 18 or older and I accept the ",
   "authTermsAcceptAnd": " and the ",
@@ -1740,45 +1738,17 @@
   "@disputeEvidenceFileRequiredBody": {
     "description": "Shown for dispute_evidence_file_required."
   },
-  "onboardingStamp": "EST. 2026 · ALG ↔ FR",
-  "benefitsIndex": "{current} / {total}",
-  "@benefitsIndex": {
-    "description": "Position marker in the onboarding chapter carousel.",
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "benefitsChapterOneEyebrow": "Chapter I · The post",
-  "benefitsChapterOneTitle": "Send anywhere,\nfor a fraction.",
-  "benefitsChapterOneAccent": "Envoyez vers la France, l’Algérie, et plus loin.",
-  "benefitsChapterOneBody": "Travelers carry your parcel as part of their luggage. You pay a sliver of express shipping.",
-  "benefitsChapterOneStamp": "Par avion",
-  "benefitsChapterTwoEyebrow": "Chapter II · The suitcase",
-  "benefitsChapterTwoTitle": "Earn while\nyou travel.",
-  "benefitsChapterTwoAccent": "Voyagez. Gagnez.",
-  "benefitsChapterTwoBody": "Going to Algiers, Paris or Oran already? Fill the unused kilos in your luggage.",
-  "benefitsChapterTwoStamp": "Boarding",
-  "benefitsChapterThreeEyebrow": "Chapter III · The seal",
-  "benefitsChapterThreeTitle": "Built for\ntrust.",
-  "benefitsChapterThreeAccent": "Conçu pour la confiance.",
-  "benefitsChapterThreeBody": "Verified identities, payment held until delivery, a code at every handover. Nothing moves on trust alone.",
-  "benefitsChapterThreeStamp": "Verified",
-  "benefitsHandoverCaption": "HANDOVER CODE",
-  "benefitsKilosFree": "KG\nFREE",
-  "authWelcomeBackStamp": "Welcome back",
-  "authSignInHeadline": "Good to see\nyou again.",
-  "authSignInSubhead": "Sign in to pick up where your deliveries left off.",
-  "authJoinStamp": "Join the corridor",
-  "authSignUpHeadline": "Create your\npassport.",
-  "authSignUpSubhead": "Two minutes — then you can send or travel.",
-  "authForgotStamp": "Locked out",
-  "authForgotHeadline": "Let's get you\nback in.",
-  "authVerifyStamp": "One more stamp",
+  "benefitsChapterOneTitle": "Send it with someone already going",
+  "benefitsChapterOneBody": "A verified traveler carries your parcel in their luggage.",
+  "benefitsChapterTwoTitle": "Earn on trips you already make",
+  "benefitsChapterTwoBody": "Fill the kilos you don’t use. You choose what you carry.",
+  "benefitsChapterThreeTitle": "Protected from hand to hand",
+  "benefitsChapterThreeBody": "Your payment is held until 48 hours after delivery. A code confirms each handover.",
+  "authSignInHeadline": "Welcome back",
+  "authSignInSubhead": "Sign in to follow your deliveries.",
+  "authSignUpHeadline": "Nice to meet you",
+  "authSignUpSubhead": "Two minutes, then you can send or travel.",
+  "authForgotHeadline": "Let’s get you back in",
   "stateRateLimitedWait": "Wait about {seconds} seconds before trying again.",
   "@stateRateLimitedWait": {
     "description": "Throttle message when the server sent a Retry-After delay.",
@@ -3451,7 +3421,6 @@
   "authVerifyResend": "Send the code again",
   "profileVerifyEmail": "Verify email",
   "profileRating": "Rating",
-  "accountGateStamp": "Your Wassla account",
   "accountGateEmail": "Continue with email",
   "accountGateHaveAccount": "I already have an account",
   "accountReasonPostRequestTitle": "Create your account\nto send your parcel.",
@@ -3498,7 +3467,6 @@
   "socialGoogleUnavailable": "Sign in with Google is not available right now.",
   "socialAppleUnavailable": "Sign in with Apple is not available right now.",
   "socialAccountDisabled": "This account is disabled. Contact support if you think this is a mistake.",
-  "accountNameStamp": "Almost there",
   "accountNameTitle": "What should we call you?",
   "accountNameBody": "Your account has no name yet. The people you send or carry with see it on your offers and deliveries.",
   "accountNameLabel": "Your name",
@@ -4535,5 +4503,26 @@
   "parcelProofUploadFailed": "The proof didn’t upload. Try again.",
   "parcelProofTooLarge": "That file is over 10 MB. Choose a smaller one.",
   "parcelProofTypeNotAllowed": "Only JPEG, PNG and PDF files are accepted.",
-  "parcelProofPickFailed": "We couldn’t open that. Try again."
+  "parcelProofPickFailed": "We couldn’t open that. Try again.",
+  "splashTagline": "Someone is already going there.",
+  "benefitsExampleParcel": "Two T-shirts",
+  "benefitsExampleFrom": "Jijel",
+  "benefitsExampleTo": "Paris",
+  "benefitsExampleEarn": "Earn {amount}",
+  "@benefitsExampleEarn": {
+    "description": "On the example trip of How Wassla works.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "actionSkip": "Skip",
+  "parcelRailPosted": "Posted",
+  "parcelRailTravelerFound": "Traveler found",
+  "parcelRailSearching": "Searching",
+  "parcelRailOnTheWay": "On the way",
+  "parcelRailDelivered": "Delivered",
+  "parcelNoTravelerYet": "No traveler yet",
+  "parcelActionFollow": "Follow"
 }

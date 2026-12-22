@@ -3771,12 +3771,6 @@ abstract class L {
   /// **'Discard this photo'**
   String get profilePhotoDiscard;
 
-  /// No description provided for @profilePassportStamp.
-  ///
-  /// In en, this message translates to:
-  /// **'Wassla · MEMBER'**
-  String get profilePassportStamp;
-
   /// No description provided for @profileCompletedDeliveries.
   ///
   /// In en, this message translates to:
@@ -4545,16 +4539,10 @@ abstract class L {
   /// **'Email verified'**
   String get authVerifyDone;
 
-  /// No description provided for @authTermsStamp.
-  ///
-  /// In en, this message translates to:
-  /// **'The fine print'**
-  String get authTermsStamp;
-
   /// No description provided for @authTermsHeadline.
   ///
   /// In en, this message translates to:
-  /// **'One last\nstep.'**
+  /// **'One last step'**
   String get authTermsHeadline;
 
   /// No description provided for @authTermsBody.
@@ -5691,173 +5679,71 @@ abstract class L {
   /// **'Choose a file first.'**
   String get disputeEvidenceFileRequiredBody;
 
-  /// No description provided for @onboardingStamp.
-  ///
-  /// In en, this message translates to:
-  /// **'EST. 2026 · ALG ↔ FR'**
-  String get onboardingStamp;
-
-  /// Position marker in the onboarding chapter carousel.
-  ///
-  /// In en, this message translates to:
-  /// **'{current} / {total}'**
-  String benefitsIndex(int current, int total);
-
-  /// No description provided for @benefitsChapterOneEyebrow.
-  ///
-  /// In en, this message translates to:
-  /// **'Chapter I · The post'**
-  String get benefitsChapterOneEyebrow;
-
   /// No description provided for @benefitsChapterOneTitle.
   ///
   /// In en, this message translates to:
-  /// **'Send anywhere,\nfor a fraction.'**
+  /// **'Send it with someone already going'**
   String get benefitsChapterOneTitle;
-
-  /// No description provided for @benefitsChapterOneAccent.
-  ///
-  /// In en, this message translates to:
-  /// **'Envoyez vers la France, l’Algérie, et plus loin.'**
-  String get benefitsChapterOneAccent;
 
   /// No description provided for @benefitsChapterOneBody.
   ///
   /// In en, this message translates to:
-  /// **'Travelers carry your parcel as part of their luggage. You pay a sliver of express shipping.'**
+  /// **'A verified traveler carries your parcel in their luggage.'**
   String get benefitsChapterOneBody;
-
-  /// No description provided for @benefitsChapterOneStamp.
-  ///
-  /// In en, this message translates to:
-  /// **'Par avion'**
-  String get benefitsChapterOneStamp;
-
-  /// No description provided for @benefitsChapterTwoEyebrow.
-  ///
-  /// In en, this message translates to:
-  /// **'Chapter II · The suitcase'**
-  String get benefitsChapterTwoEyebrow;
 
   /// No description provided for @benefitsChapterTwoTitle.
   ///
   /// In en, this message translates to:
-  /// **'Earn while\nyou travel.'**
+  /// **'Earn on trips you already make'**
   String get benefitsChapterTwoTitle;
-
-  /// No description provided for @benefitsChapterTwoAccent.
-  ///
-  /// In en, this message translates to:
-  /// **'Voyagez. Gagnez.'**
-  String get benefitsChapterTwoAccent;
 
   /// No description provided for @benefitsChapterTwoBody.
   ///
   /// In en, this message translates to:
-  /// **'Going to Algiers, Paris or Oran already? Fill the unused kilos in your luggage.'**
+  /// **'Fill the kilos you don’t use. You choose what you carry.'**
   String get benefitsChapterTwoBody;
-
-  /// No description provided for @benefitsChapterTwoStamp.
-  ///
-  /// In en, this message translates to:
-  /// **'Boarding'**
-  String get benefitsChapterTwoStamp;
-
-  /// No description provided for @benefitsChapterThreeEyebrow.
-  ///
-  /// In en, this message translates to:
-  /// **'Chapter III · The seal'**
-  String get benefitsChapterThreeEyebrow;
 
   /// No description provided for @benefitsChapterThreeTitle.
   ///
   /// In en, this message translates to:
-  /// **'Built for\ntrust.'**
+  /// **'Protected from hand to hand'**
   String get benefitsChapterThreeTitle;
-
-  /// No description provided for @benefitsChapterThreeAccent.
-  ///
-  /// In en, this message translates to:
-  /// **'Conçu pour la confiance.'**
-  String get benefitsChapterThreeAccent;
 
   /// No description provided for @benefitsChapterThreeBody.
   ///
   /// In en, this message translates to:
-  /// **'Verified identities, payment held until delivery, a code at every handover. Nothing moves on trust alone.'**
+  /// **'Your payment is held until 48 hours after delivery. A code confirms each handover.'**
   String get benefitsChapterThreeBody;
-
-  /// No description provided for @benefitsChapterThreeStamp.
-  ///
-  /// In en, this message translates to:
-  /// **'Verified'**
-  String get benefitsChapterThreeStamp;
-
-  /// No description provided for @benefitsHandoverCaption.
-  ///
-  /// In en, this message translates to:
-  /// **'HANDOVER CODE'**
-  String get benefitsHandoverCaption;
-
-  /// No description provided for @benefitsKilosFree.
-  ///
-  /// In en, this message translates to:
-  /// **'KG\nFREE'**
-  String get benefitsKilosFree;
-
-  /// No description provided for @authWelcomeBackStamp.
-  ///
-  /// In en, this message translates to:
-  /// **'Welcome back'**
-  String get authWelcomeBackStamp;
 
   /// No description provided for @authSignInHeadline.
   ///
   /// In en, this message translates to:
-  /// **'Good to see\nyou again.'**
+  /// **'Welcome back'**
   String get authSignInHeadline;
 
   /// No description provided for @authSignInSubhead.
   ///
   /// In en, this message translates to:
-  /// **'Sign in to pick up where your deliveries left off.'**
+  /// **'Sign in to follow your deliveries.'**
   String get authSignInSubhead;
-
-  /// No description provided for @authJoinStamp.
-  ///
-  /// In en, this message translates to:
-  /// **'Join the corridor'**
-  String get authJoinStamp;
 
   /// No description provided for @authSignUpHeadline.
   ///
   /// In en, this message translates to:
-  /// **'Create your\npassport.'**
+  /// **'Nice to meet you'**
   String get authSignUpHeadline;
 
   /// No description provided for @authSignUpSubhead.
   ///
   /// In en, this message translates to:
-  /// **'Two minutes — then you can send or travel.'**
+  /// **'Two minutes, then you can send or travel.'**
   String get authSignUpSubhead;
-
-  /// No description provided for @authForgotStamp.
-  ///
-  /// In en, this message translates to:
-  /// **'Locked out'**
-  String get authForgotStamp;
 
   /// No description provided for @authForgotHeadline.
   ///
   /// In en, this message translates to:
-  /// **'Let\'s get you\nback in.'**
+  /// **'Let’s get you back in'**
   String get authForgotHeadline;
-
-  /// No description provided for @authVerifyStamp.
-  ///
-  /// In en, this message translates to:
-  /// **'One more stamp'**
-  String get authVerifyStamp;
 
   /// Throttle message when the server sent a Retry-After delay.
   ///
@@ -11234,12 +11120,6 @@ abstract class L {
   /// **'Rating'**
   String get profileRating;
 
-  /// No description provided for @accountGateStamp.
-  ///
-  /// In en, this message translates to:
-  /// **'Your Wassla account'**
-  String get accountGateStamp;
-
   /// No description provided for @accountGateEmail.
   ///
   /// In en, this message translates to:
@@ -11467,12 +11347,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'This account is disabled. Contact support if you think this is a mistake.'**
   String get socialAccountDisabled;
-
-  /// No description provided for @accountNameStamp.
-  ///
-  /// In en, this message translates to:
-  /// **'Almost there'**
-  String get accountNameStamp;
 
   /// No description provided for @accountNameTitle.
   ///
@@ -14497,6 +14371,84 @@ abstract class L {
   /// In en, this message translates to:
   /// **'We couldn’t open that. Try again.'**
   String get parcelProofPickFailed;
+
+  /// No description provided for @splashTagline.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone is already going there.'**
+  String get splashTagline;
+
+  /// No description provided for @benefitsExampleParcel.
+  ///
+  /// In en, this message translates to:
+  /// **'Two T-shirts'**
+  String get benefitsExampleParcel;
+
+  /// No description provided for @benefitsExampleFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Jijel'**
+  String get benefitsExampleFrom;
+
+  /// No description provided for @benefitsExampleTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Paris'**
+  String get benefitsExampleTo;
+
+  /// On the example trip of How Wassla works.
+  ///
+  /// In en, this message translates to:
+  /// **'Earn {amount}'**
+  String benefitsExampleEarn(String amount);
+
+  /// No description provided for @actionSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get actionSkip;
+
+  /// No description provided for @parcelRailPosted.
+  ///
+  /// In en, this message translates to:
+  /// **'Posted'**
+  String get parcelRailPosted;
+
+  /// No description provided for @parcelRailTravelerFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Traveler found'**
+  String get parcelRailTravelerFound;
+
+  /// No description provided for @parcelRailSearching.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching'**
+  String get parcelRailSearching;
+
+  /// No description provided for @parcelRailOnTheWay.
+  ///
+  /// In en, this message translates to:
+  /// **'On the way'**
+  String get parcelRailOnTheWay;
+
+  /// No description provided for @parcelRailDelivered.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivered'**
+  String get parcelRailDelivered;
+
+  /// No description provided for @parcelNoTravelerYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No traveler yet'**
+  String get parcelNoTravelerYet;
+
+  /// No description provided for @parcelActionFollow.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow'**
+  String get parcelActionFollow;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

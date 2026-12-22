@@ -276,7 +276,7 @@ void main() {
     await tester.pumpAndSettle();
     // One confirmation, at the fixed amounts the server sent: base reward,
     // Boost and the total the traveler receives. No amount to type.
-    expect(find.text('They receive €35.00'), findsWidgets);
+    expect(find.text('They receive €35'), findsWidgets);
     expect(find.text('Base delivery reward'), findsOneWidget);
     expect(find.text('Boost bonus'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);

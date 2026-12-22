@@ -412,7 +412,7 @@ void main() {
       });
       await phone.boot(tester);
       await _open(tester, '/profile/payouts');
-      expect(find.text('€45.00'), findsOneWidget);
+      expect(find.text('€45'), findsOneWidget);
       await tester.tap(find.text(_en.payoutHistoryLoadMore));
       await _settle(tester, 5);
       final aPageTwo = phone.sentAs('sid-a', 'GET', '/api/payouts').last;
@@ -423,16 +423,16 @@ void main() {
       await _open(tester, '/profile/payouts');
       // B's complete history shows the protection amount in the overview and
       // on its row; A's paid amount appears nowhere.
-      expect(find.text('€30.00'), findsNWidgets(2));
-      expect(find.text('€45.00'), findsNothing);
+      expect(find.text('€30'), findsNWidgets(2));
+      expect(find.text('€45'), findsNothing);
       lateA.complete(
         FakeResponse(200, {
           'results': [rows.first],
         }),
       );
       await _settle(tester);
-      expect(find.text('€30.00'), findsNWidgets(2));
-      expect(find.text('€45.00'), findsNothing);
+      expect(find.text('€30'), findsNWidgets(2));
+      expect(find.text('€45'), findsNothing);
       expect(aPageTwo.cancelled, true);
     });
   });

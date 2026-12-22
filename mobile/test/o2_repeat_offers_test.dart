@@ -291,9 +291,9 @@ void main() {
         ),
       ),
     );
-    expect(find.text(l.discoveryTheyReceive('€25.00')), findsOneWidget);
+    expect(find.text(l.discoveryTheyReceive('€25')), findsOneWidget);
     expect(l.offerStatusDeclined, 'Declined');
-    expect(l.findTravelersOfferSent(_amount(2500)), 'Offer sent · €25.00');
+    expect(l.findTravelersOfferSent(_amount(2500)), 'Offer sent · €25');
   });
 
   group('the trip sheet', () {
@@ -356,7 +356,7 @@ void main() {
       final l = _l(tester);
 
       expect(find.text(l.discoveryAskToCarry('Karim')), findsOneWidget);
-      expect(find.text(l.discoveryTheyReceive('€25.00')), findsWidgets);
+      expect(find.text(l.discoveryTheyReceive('€25')), findsWidgets);
       expect(find.byType(TextField), findsNothing);
 
       await tester.tap(find.text(l.discoveryAskToCarry('Karim')));

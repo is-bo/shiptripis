@@ -35,7 +35,6 @@ library;
 import 'package:flutter/material.dart';
 
 import '../components/navigation.dart';
-import '../identity.dart';
 import '../tokens.dart';
 
 // ---------------------------------------------------------------------------
@@ -90,7 +89,7 @@ class AppScaffold extends StatelessWidget {
     this.floating,
     this.padBodyHorizontally = false,
     this.extendBodyBehindTopBar = false,
-    this.textured = true,
+    this.fullBleed = false,
     super.key,
   });
 
@@ -120,11 +119,9 @@ class AppScaffold extends StatelessWidget {
   /// itself instead of being pushed below the bar.
   final bool extendBodyBehindTopBar;
 
-  /// Draws the ShipTrip paper grain behind the body. On by default: the
-  /// texture is the ground the whole identity sits on, and a screen that
-  /// opts out looks like it belongs to another app. Turn it off only where
-  /// something else owns the full surface — a map, a photo viewer.
-  final bool textured;
+  /// Lets the body reach every edge of the screen and keep clear of the
+  /// system insets itself: a page that ends on the Earth, a full photo.
+  final bool fullBleed;
 
   @override
   Widget build(BuildContext context) {
@@ -152,11 +149,13 @@ class AppScaffold extends StatelessWidget {
     // end up below an Android gesture pill or an iPhone home indicator. The
     // SafeArea removes the consumed padding from the descendant MediaQuery,
     // which keeps [AppScrollPadding] from counting the same inset twice.
-    content = SafeArea(
-      top: topBar == null || extendBodyBehindTopBar,
-      bottom: footer == null,
-      child: content,
-    );
+    if (!fullBleed) {
+      content = SafeArea(
+        top: topBar == null || extendBodyBehindTopBar,
+        bottom: footer == null,
+        child: content,
+      );
+    }
 
     if (floating != null) {
       content = Stack(
@@ -191,17 +190,10 @@ class AppScaffold extends StatelessWidget {
       // underneath the very field the user is typing into.
       resizeToAvoidBottomInset: true,
 
-      body: Stack(
+      body: Column(
         children: [
-          // Behind everything, and behind the footer's own opaque bar, so it
-          // is texture rather than an overlay on top of type.
-          if (textured) const Positioned.fill(child: PaperGrain()),
-          Column(
-            children: [
-              Expanded(child: content),
-              if (footer != null) AppFooterBar(child: footer!),
-            ],
-          ),
+          Expanded(child: content),
+          if (footer != null) AppFooterBar(child: footer!),
         ],
       ),
     );
@@ -215,48 +207,23 @@ class AppScaffold extends StatelessWidget {
 /// the footer lands flush on the bar; outside a tab it clears the iPhone home
 /// indicator and the Android gesture pill.
 class AppFooterBar extends StatelessWidget {
-  const AppFooterBar({
-    required this.child,
-    this.background,
-    this.showDivider = true,
-    super.key,
-  });
+  const AppFooterBar({required this.child, super.key});
 
   final Widget child;
-  final Color? background;
-  final bool showDivider;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: background ?? colors.surface,
-        border: showDivider
-            ? Border(top: BorderSide(color: colors.hairline))
-            : null,
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.gutter,
+        AppSpace.sm,
+        AppSpace.gutter,
+        AppSpace.lg,
       ),
-      child: Stack(
-        children: [
-          // The bar is opaque, so it would otherwise be the one flat patch on
-          // an otherwise textured screen.
-          const Positioned.fill(child: PaperGrain()),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpace.gutter,
-                AppSpace.md,
-                AppSpace.gutter,
-                AppSpace.md,
-              ),
-              child: child,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+      child: child,
+    ),
+  );
 }
 
 // ---------------------------------------------------------------------------

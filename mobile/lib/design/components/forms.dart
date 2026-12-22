@@ -360,7 +360,10 @@ class _FieldLabel extends StatelessWidget {
         Flexible(
           child: Text(
             label,
-            style: text.labelLarge?.copyWith(color: c.textSecondary),
+            style: text.bodySmall?.copyWith(
+              color: c.textPrimary,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
         if (isRequired)
@@ -656,9 +659,11 @@ class AppSegmentedChoice<T> extends StatelessWidget {
                     child: ExcludeSemantics(
                       child: Material(
                         color: option.value == selected
-                            ? c.surface
+                            ? c.surfaceRaised
                             : Colors.transparent,
                         borderRadius: AppRadius.rSm,
+                        elevation: option.value == selected ? 1 : 0,
+                        shadowColor: c.hairlineStrong,
                         child: InkWell(
                           onTap: enabled ? () => onSelect(option.value) : null,
                           borderRadius: AppRadius.rSm,
@@ -717,7 +722,9 @@ class AppSegmentedChoice<T> extends StatelessWidget {
                                           ? '9+'
                                           : '${option.badgeCount}',
                                       style: text.labelSmall?.copyWith(
-                                        color: c.onAttentionSoft,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onSecondary,
                                         fontWeight: FontWeight.w700,
                                         height: 1.2,
                                       ),
@@ -1346,11 +1353,12 @@ class _StepControlState extends State<_StepControl> {
 // Step indicator
 // ---------------------------------------------------------------------------
 
-/// Progress through a multi-step form.
+/// Progress through a multi-step form: one short bar a step, green behind you,
+/// yellow where you are, and "2 / 5" beside them. It sits on the top bar's line
+/// between the arrow and the edge.
 ///
-/// Numbered and named, not a bare bar: a sender publishing their first request
-/// should be able to see that "Parcel" comes after "Route" and how much is
-/// left. Compresses to numbers only when the labels cannot fit.
+/// A finished step can be tapped to go back to it. Its name is what a screen
+/// reader hears.
 class AppStepIndicator extends StatelessWidget {
   const AppStepIndicator({
     required this.steps,
@@ -1381,84 +1389,166 @@ class AppStepIndicator extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
+    final count = '${currentIndex + 1} / ${steps.length}';
 
     return Semantics(
       container: true,
-      label: '${currentIndex + 1} / ${steps.length}',
+      label: count,
       value: steps[currentIndex.clamp(0, steps.length - 1)],
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final showLabels = constraints.maxWidth / steps.length >= 78;
-          final labelSize = MediaQuery.textScalerOf(
-            context,
-          ).scale(text.labelSmall!.fontSize!);
-          final columns =
-              showLabels && constraints.maxWidth / steps.length < labelSize * 6
-              ? (steps.length / 2).ceil()
-              : (constraints.maxWidth / AppSpace.minTapTarget).floor().clamp(
-                  1,
-                  steps.length,
-                );
-          return Wrap(
-            children: [
-              for (var i = 0; i < steps.length; i++)
-                SizedBox(
-                  width: constraints.maxWidth / columns,
-                  // Only a step the form offers gets an identity of its own.
-                  // Wrapping the whole row in `ExcludeSemantics` announced the
-                  // progress correctly and threw the navigation away with it.
-                  child: Semantics(
-                    button: _tappable(i),
-                    label: _tappable(i) ? steps[i] : null,
-                    onTap: _tappable(i) ? () => onStepTapped!.call(i) : null,
-                    child: ExcludeSemantics(
-                      child: GestureDetector(
-                        onTap: _tappable(i)
-                            ? () => onStepTapped!.call(i)
-                            : null,
-                        behavior: HitTestBehavior.opaque,
+      child: Row(
+        children: [
+          for (final (i, step) in steps.indexed)
+            Expanded(
+              child: Semantics(
+                button: _tappable(i),
+                label: _tappable(i) ? step : null,
+                onTap: _tappable(i) ? () => onStepTapped!(i) : null,
+                child: ExcludeSemantics(
+                  child: GestureDetector(
+                    key: ValueKey('step-$i'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _tappable(i) ? () => onStepTapped!(i) : null,
+                    child: SizedBox(
+                      height: AppSpace.minTapTarget,
+                      child: Center(
                         child: Container(
-                          constraints: AppSpace.tapConstraints,
-                          padding: EdgeInsetsDirectional.only(
-                            end: i == steps.length - 1 ? 0 : AppSpace.sm,
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Container(
-                                height: 3,
-                                decoration: BoxDecoration(
-                                  color: i <= currentIndex
-                                      ? c.brandInk
-                                      : c.hairlineStrong,
-                                  borderRadius: AppRadius.rPill,
-                                ),
-                              ),
-                              if (showLabels) ...[
-                                const SizedBox(height: AppSpace.sm),
-                                Text(
-                                  steps[i],
-                                  style: text.labelSmall?.copyWith(
-                                    color: i == currentIndex
-                                        ? c.textPrimary
-                                        : c.textTertiary,
-                                    fontWeight: i == currentIndex
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                  ),
-                                ),
-                              ],
-                            ],
+                          height: 5,
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          decoration: BoxDecoration(
+                            color: i < currentIndex
+                                ? c.success
+                                : i == currentIndex
+                                ? c.accent
+                                : c.surfaceSunken,
+                            borderRadius: AppRadius.rPill,
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-            ],
-          );
-        },
+              ),
+            ),
+          const SizedBox(width: AppSpace.md),
+          ExcludeSemantics(
+            child: Text(
+              count,
+              textDirection: TextDirection.ltr,
+              style: text.bodySmall?.copyWith(
+                color: c.textSecondary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Option card
+// ---------------------------------------------------------------------------
+
+/// One answer of a short question, as a whole card to press: "Small, fits in a
+/// shoe box". The chosen one has a navy edge and a filled ring.
+class AppOptionCard extends StatelessWidget {
+  const AppOptionCard({
+    required this.title,
+    required this.selected,
+    required this.onTap,
+    this.subtitle,
+    this.icon,
+    this.leading,
+    super.key,
+  }) : assert(icon == null || leading == null);
+
+  final String title;
+  final String? subtitle;
+  final bool selected;
+
+  /// Null shows the answer without letting it change.
+  final VoidCallback? onTap;
+  final IconData? icon;
+  final Widget? leading;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final lead =
+        leading ??
+        (icon == null
+            ? null
+            : Icon(icon, size: AppIconSize.large, color: c.textPrimary));
+    return Semantics(
+      button: true,
+      inMutuallyExclusiveGroup: true,
+      checked: selected,
+      enabled: onTap != null,
+      label: [title, ?subtitle].join('. '),
+      onTap: onTap,
+      child: ExcludeSemantics(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: AppRadius.card,
+            boxShadow: context.elevation.card,
+          ),
+          child: Material(
+            color: c.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: AppRadius.card,
+              side: BorderSide(
+                color: selected ? c.textPrimary : c.hairline,
+                width: selected ? 2 : 1,
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpace.lg,
+                  vertical: AppSpace.md + 2,
+                ),
+                child: Row(
+                  children: [
+                    if (lead != null) ...[
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minWidth: 40),
+                        child: Center(widthFactor: 1, child: lead),
+                      ),
+                      const SizedBox(width: AppSpace.md),
+                    ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(title, style: text.titleSmall),
+                          if (subtitle != null)
+                            Text(
+                              subtitle!,
+                              style: text.bodyMedium?.copyWith(
+                                color: c.textSecondary,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AppSpace.md),
+                    Icon(
+                      selected
+                          ? Icons.radio_button_checked_rounded
+                          : Icons.radio_button_unchecked_rounded,
+                      size: AppIconSize.large,
+                      color: selected ? c.textPrimary : c.textTertiary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

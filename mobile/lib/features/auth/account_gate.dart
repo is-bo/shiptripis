@@ -322,7 +322,6 @@ class _AccountGateScreenState extends ConsumerState<AccountGateScreen> {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final c = context.colors;
     // A sign-in that finished with this screen on top and nobody left to
     // finish it (a sign-in screen backed out of while it was answering) is
     // finished here, the one way every sign-in is.
@@ -341,14 +340,12 @@ class _AccountGateScreenState extends ConsumerState<AccountGateScreen> {
         children: [
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: PaperCloseButton(),
+            child: PageCloseButton(),
           ),
           const SizedBox(height: AppSpace.xxl),
           AuthHeader(
-            stamp: l.accountGateStamp,
             headline: widget.reason.title(l),
             subhead: widget.reason.body(l),
-            stampColor: c.brandInk,
             showBack: false,
           ),
           const SocialSignInButtons(flow: _flow),

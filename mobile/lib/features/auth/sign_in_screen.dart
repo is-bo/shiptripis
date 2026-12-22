@@ -118,7 +118,6 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
             padding: AppScrollPadding.pageWithFooter(context, top: AppSpace.md),
             children: [
               AuthHeader(
-                stamp: l.authWelcomeBackStamp,
                 headline: l.authSignInHeadline,
                 subhead: l.authSignInSubhead,
               ),

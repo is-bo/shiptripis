@@ -160,7 +160,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(backend.to('PUT', '/api/parcels/42/boost'), hasLength(1));
     expect(find.text(l.boostQuoteTitle), findsOneWidget);
-    expect(find.text(l.boostCurrentActive('€10.00')), findsNothing);
+    expect(find.text(l.boostCurrentActive('€10')), findsNothing);
   });
 
   testWidgets('disables editing when can_edit is false from server', (

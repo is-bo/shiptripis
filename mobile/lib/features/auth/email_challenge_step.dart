@@ -102,7 +102,6 @@ class _EmailChallengeStepState extends State<EmailChallengeStep> {
             padding: AppScrollPadding.pageWithFooter(context, top: AppSpace.md),
             children: [
               AuthHeader(
-                stamp: l.authVerifyStamp,
                 headline: l.authChallengeTitle,
                 subhead: widget.explanation,
               ),

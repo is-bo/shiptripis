@@ -2122,9 +2122,6 @@ class LEn extends L {
   String get profilePhotoDiscard => 'Discard this photo';
 
   @override
-  String get profilePassportStamp => 'Wassla · MEMBER';
-
-  @override
   String get profileCompletedDeliveries => 'Completed deliveries';
 
   @override
@@ -2598,10 +2595,7 @@ class LEn extends L {
   String get authVerifyDone => 'Email verified';
 
   @override
-  String get authTermsStamp => 'The fine print';
-
-  @override
-  String get authTermsHeadline => 'One last\nstep.';
+  String get authTermsHeadline => 'One last step';
 
   @override
   String get authTermsBody =>
@@ -3261,95 +3255,40 @@ class LEn extends L {
   String get disputeEvidenceFileRequiredBody => 'Choose a file first.';
 
   @override
-  String get onboardingStamp => 'EST. 2026 · ALG ↔ FR';
-
-  @override
-  String benefitsIndex(int current, int total) {
-    return '$current / $total';
-  }
-
-  @override
-  String get benefitsChapterOneEyebrow => 'Chapter I · The post';
-
-  @override
-  String get benefitsChapterOneTitle => 'Send anywhere,\nfor a fraction.';
-
-  @override
-  String get benefitsChapterOneAccent =>
-      'Envoyez vers la France, l’Algérie, et plus loin.';
+  String get benefitsChapterOneTitle => 'Send it with someone already going';
 
   @override
   String get benefitsChapterOneBody =>
-      'Travelers carry your parcel as part of their luggage. You pay a sliver of express shipping.';
+      'A verified traveler carries your parcel in their luggage.';
 
   @override
-  String get benefitsChapterOneStamp => 'Par avion';
-
-  @override
-  String get benefitsChapterTwoEyebrow => 'Chapter II · The suitcase';
-
-  @override
-  String get benefitsChapterTwoTitle => 'Earn while\nyou travel.';
-
-  @override
-  String get benefitsChapterTwoAccent => 'Voyagez. Gagnez.';
+  String get benefitsChapterTwoTitle => 'Earn on trips you already make';
 
   @override
   String get benefitsChapterTwoBody =>
-      'Going to Algiers, Paris or Oran already? Fill the unused kilos in your luggage.';
+      'Fill the kilos you don’t use. You choose what you carry.';
 
   @override
-  String get benefitsChapterTwoStamp => 'Boarding';
-
-  @override
-  String get benefitsChapterThreeEyebrow => 'Chapter III · The seal';
-
-  @override
-  String get benefitsChapterThreeTitle => 'Built for\ntrust.';
-
-  @override
-  String get benefitsChapterThreeAccent => 'Conçu pour la confiance.';
+  String get benefitsChapterThreeTitle => 'Protected from hand to hand';
 
   @override
   String get benefitsChapterThreeBody =>
-      'Verified identities, payment held until delivery, a code at every handover. Nothing moves on trust alone.';
+      'Your payment is held until 48 hours after delivery. A code confirms each handover.';
 
   @override
-  String get benefitsChapterThreeStamp => 'Verified';
+  String get authSignInHeadline => 'Welcome back';
 
   @override
-  String get benefitsHandoverCaption => 'HANDOVER CODE';
+  String get authSignInSubhead => 'Sign in to follow your deliveries.';
 
   @override
-  String get benefitsKilosFree => 'KG\nFREE';
+  String get authSignUpHeadline => 'Nice to meet you';
 
   @override
-  String get authWelcomeBackStamp => 'Welcome back';
+  String get authSignUpSubhead => 'Two minutes, then you can send or travel.';
 
   @override
-  String get authSignInHeadline => 'Good to see\nyou again.';
-
-  @override
-  String get authSignInSubhead =>
-      'Sign in to pick up where your deliveries left off.';
-
-  @override
-  String get authJoinStamp => 'Join the corridor';
-
-  @override
-  String get authSignUpHeadline => 'Create your\npassport.';
-
-  @override
-  String get authSignUpSubhead => 'Two minutes — then you can send or travel.';
-
-  @override
-  String get authForgotStamp => 'Locked out';
-
-  @override
-  String get authForgotHeadline => 'Let\'s get you\nback in.';
-
-  @override
-  String get authVerifyStamp => 'One more stamp';
+  String get authForgotHeadline => 'Let’s get you back in';
 
   @override
   String stateRateLimitedWait(int seconds) {
@@ -6539,9 +6478,6 @@ class LEn extends L {
   String get profileRating => 'Rating';
 
   @override
-  String get accountGateStamp => 'Your Wassla account';
-
-  @override
   String get accountGateEmail => 'Continue with email';
 
   @override
@@ -6679,9 +6615,6 @@ class LEn extends L {
   @override
   String get socialAccountDisabled =>
       'This account is disabled. Contact support if you think this is a mistake.';
-
-  @override
-  String get accountNameStamp => 'Almost there';
 
   @override
   String get accountNameTitle => 'What should we call you?';
@@ -8490,4 +8423,45 @@ class LEn extends L {
 
   @override
   String get parcelProofPickFailed => 'We couldn’t open that. Try again.';
+
+  @override
+  String get splashTagline => 'Someone is already going there.';
+
+  @override
+  String get benefitsExampleParcel => 'Two T-shirts';
+
+  @override
+  String get benefitsExampleFrom => 'Jijel';
+
+  @override
+  String get benefitsExampleTo => 'Paris';
+
+  @override
+  String benefitsExampleEarn(String amount) {
+    return 'Earn $amount';
+  }
+
+  @override
+  String get actionSkip => 'Skip';
+
+  @override
+  String get parcelRailPosted => 'Posted';
+
+  @override
+  String get parcelRailTravelerFound => 'Traveler found';
+
+  @override
+  String get parcelRailSearching => 'Searching';
+
+  @override
+  String get parcelRailOnTheWay => 'On the way';
+
+  @override
+  String get parcelRailDelivered => 'Delivered';
+
+  @override
+  String get parcelNoTravelerYet => 'No traveler yet';
+
+  @override
+  String get parcelActionFollow => 'Follow';
 }

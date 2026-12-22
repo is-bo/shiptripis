@@ -229,7 +229,7 @@ void main() {
     });
 
     for (final brightness in Brightness.values) {
-      testWidgets('a selected ChoiceChip is the brand fill in $brightness', (
+      testWidgets('a selected ChoiceChip is filled in $brightness', (
         tester,
       ) async {
         await _pumpChoiceChips(tester, brightness: brightness);
@@ -237,12 +237,12 @@ void main() {
             ? AppColorScheme.dark
             : AppColorScheme.light;
 
-        expect(_choiceChipFill(tester, 'Chosen'), c.brand);
+        expect(_choiceChipFill(tester, 'Chosen'), c.choice);
         expect(
           _labelColor(tester, find.widgetWithText(ChoiceChip, 'Chosen')),
           c.onBrand,
         );
-        expect(_choiceChipFill(tester, 'Plain'), c.surfaceSunken);
+        expect(_choiceChipFill(tester, 'Plain'), c.surface);
         expect(
           _labelColor(tester, find.widgetWithText(ChoiceChip, 'Plain')),
           c.textPrimary,

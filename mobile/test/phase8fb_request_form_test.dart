@@ -1139,7 +1139,7 @@ void main() {
       await harness.pump(tester);
       final l = harness.l(tester);
 
-      await tester.tap(find.text(l.requestStepReview));
+      await tester.tap(find.byKey(const ValueKey('step-3')));
       await tester.pumpAndSettle();
 
       expect(find.text(l.requestPickupLocation), findsOneWidget);
@@ -1175,7 +1175,7 @@ void main() {
       await _completeRouteStep(tester, harness);
       final l = harness.l(tester);
 
-      await tester.tap(find.text(l.requestStepRoute));
+      await tester.tap(find.byKey(const ValueKey('step-0')));
       await tester.pumpAndSettle();
 
       expect(find.text(l.requestPickupLocation), findsOneWidget);

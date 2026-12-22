@@ -156,7 +156,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             padding: AppScrollPadding.pageWithFooter(context, top: AppSpace.md),
             children: [
               AuthHeader(
-                stamp: l.authForgotStamp,
                 headline: l.authForgotHeadline,
                 subhead: l.authForgotSubhead,
               ),

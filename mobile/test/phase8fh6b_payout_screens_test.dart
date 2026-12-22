@@ -1226,7 +1226,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Canonical EUR
-      expect(find.text('€45.00'), findsOneWidget);
+      expect(find.text('€45'), findsOneWidget);
 
       // DZD conversion and rate formula
       expect(find.textContaining('11,700'), findsOneWidget);
@@ -1326,14 +1326,14 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Load more payouts'));
       await tester.pumpAndSettle();
-      expect(find.text('€45.00'), findsOneWidget);
+      expect(find.text('€45'), findsOneWidget);
       await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
-      expect(find.text('€45.00'), findsOneWidget);
+      expect(find.text('€45'), findsOneWidget);
       // Once complete, the overview shows the same protection amount above
       // its history row.
       expect(find.text('In protection'), findsOneWidget);
-      expect(find.text('€30.00'), findsNWidgets(2));
+      expect(find.text('€30'), findsNWidgets(2));
       expect(find.text('Load more payouts'), findsNothing);
       expect(pageTwoCalls, 2);
     });
@@ -1353,9 +1353,9 @@ void main() {
       expect(find.text('In protection'), findsOneWidget);
       expect(find.text('DZD'), findsOneWidget);
       expect(find.text('EUR'), findsOneWidget);
-      expect(find.text('€45.00'), findsOneWidget);
+      expect(find.text('€45'), findsOneWidget);
       expect(find.textContaining('11,700'), findsNWidgets(2));
-      expect(find.text('€30.00'), findsNWidgets(2));
+      expect(find.text('€30'), findsNWidgets(2));
     });
   });
 
@@ -1417,7 +1417,7 @@ void main() {
       // Payout section rendered
       expect(find.text('Payout'), findsWidgets);
       expect(find.text('Payout ready'), findsOneWidget);
-      expect(find.text('€45.00'), findsWidgets);
+      expect(find.text('€45'), findsWidgets);
       expect(find.text('View payout'), findsOneWidget);
     });
   });

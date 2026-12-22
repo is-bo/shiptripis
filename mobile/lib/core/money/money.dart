@@ -168,7 +168,8 @@ class Money implements Comparable<Money> {
     return s;
   }
 
-  /// Locale-aware money string — `€37.50`, `37,50 €`, `37,50 €` in Arabic
+  /// Locale-aware money string — `€37.50`, `37,50 €`, and `€25` for a round
+  /// amount: the cents show only when there are some. `37,50 €` in Arabic
   /// with Latin digits (see [LocaleFormats] for why Algeria gets Latin
   /// numerals rather than Arabic-Indic ones).
   ///
@@ -179,17 +180,15 @@ class Money implements Comparable<Money> {
   /// presented standalone or embedded inside RTL sentences, buttons, and cards.
   String format(Locale locale, {bool showCurrency = true}) {
     final tag = LocaleFormats.intlTag(locale);
+    final digits = minorUnits % _scale == 0 ? 0 : exponent;
     final fmt = showCurrency
         ? NumberFormat.currency(
             locale: tag,
             name: currency,
             symbol: symbolFor(currency),
-            decimalDigits: exponent,
+            decimalDigits: digits,
           )
-        : NumberFormat.decimalPatternDigits(
-            locale: tag,
-            decimalDigits: exponent,
-          );
+        : NumberFormat.decimalPatternDigits(locale: tag, decimalDigits: digits);
     final text = fmt.format(_asDecimal);
     if (locale.languageCode != 'ar') return text;
     final cleaned = text.replaceAll('\u200f', '');

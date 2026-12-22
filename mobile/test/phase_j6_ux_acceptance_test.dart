@@ -164,8 +164,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('€4.00'), findsOneWidget);
-      expect(find.text('€14.00'), findsOneWidget);
+      expect(find.text('€4'), findsOneWidget);
+      expect(find.text('€14'), findsOneWidget);
       expect(find.text('€2.50'), findsNothing);
     });
 
@@ -456,9 +456,9 @@ void main() {
 
       final l = L.of(tester.element(find.byType(DiscoveryScreen)));
       // The confirmation names the traveler and the fixed amount the server
-      // sent: base reward €30.00 plus Boost €5.00.
+      // sent: base reward €30 plus Boost €5.
       expect(find.text(l.discoveryAskToCarry('Karim')), findsOneWidget);
-      expect(find.text(l.discoveryTheyReceive('€35.00')), findsWidgets);
+      expect(find.text(l.discoveryTheyReceive('€35')), findsWidgets);
       // The trip sheet used to stay mounted underneath, so returning from the
       // request screen landed on a live "Request to carry" for a Traveler the
       // sender had already asked.
@@ -475,7 +475,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final l = L.of(tester.element(find.byType(DiscoveryScreen)));
-      expect(find.text(l.discoveryTheyReceive('€35.00')), findsWidgets);
+      expect(find.text(l.discoveryTheyReceive('€35')), findsWidgets);
       expect(find.text(l.moneyBaseReward), findsOneWidget);
       expect(find.text(l.moneyBoostBonus), findsOneWidget);
       expect(find.byType(TextField), findsNothing);
@@ -505,7 +505,7 @@ void main() {
 
       // J7C: the figure is headed by what it is for, in words.
       expect(find.text(l.guestPurposeDelivery.toUpperCase()), findsOneWidget);
-      expect(find.text('€35.00'), findsOneWidget);
+      expect(find.text('€35'), findsOneWidget);
       expect(find.text(l.paymentStatusPaid), findsNothing);
     });
 

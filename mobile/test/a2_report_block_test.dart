@@ -290,7 +290,7 @@ void main() {
       expect(find.text(_en.accountReasonReportTitle), findsOneWidget);
       expect(server.backend.to('POST', _Server.reportsPath), isEmpty);
 
-      await tester.tap(find.byType(PaperCloseButton));
+      await tester.tap(find.byType(PageCloseButton));
       await tester.pumpAndSettle();
       expect(find.byType(AccountGateScreen), findsNothing);
 
@@ -299,7 +299,7 @@ void main() {
       await _choose(tester, _en.chatBlockAction);
       expect(find.byType(AccountGateScreen), findsOneWidget);
       expect(server.backend.to('POST', _Server.blocksPath), isEmpty);
-      await tester.tap(find.byType(PaperCloseButton));
+      await tester.tap(find.byType(PageCloseButton));
       await tester.pumpAndSettle();
     });
   });
