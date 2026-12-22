@@ -344,7 +344,6 @@
   "findTravelersTimingComfortable": "Arrive largement à temps",
   "findTravelersTimingFits": "Respecte votre délai de livraison",
   "findTravelersNewTraveller": "Nouveau",
-  "findTravelersViewTrip": "Voir le trajet",
   "findTravelersWhyThisFits": "Pourquoi ce trajet convient",
   "findTravelersEmptyTitle": "Aucun voyageur ne va dans votre direction pour l’instant",
   "findTravelersEmptyBody": "Votre demande reste active. Nous vous préviendrons dès qu’un voyageur publiera un trajet sur votre itinéraire.",
@@ -356,7 +355,7 @@
   "findTravelersWholeTripMatches": "Tout ce trajet correspond à votre itinéraire",
   "findTravelersIdentityVerified": "Identité vérifiée",
   "findTravelersFlightProofApproved": "Billet d’avion vérifié",
-  "findTravelersSortBestMatch": "Meilleure correspondance",
+  "findTravelersSortBestMatch": "Le plus adapté",
   "findTravelersSortSoonest": "Trajet le plus proche",
   "findTravelersShowMore": "Afficher plus de voyageurs",
   "findTravelersStop": "{city} · {iata}",
@@ -2459,5 +2458,11 @@
   "offerNo": "Non",
   "offerCollectIn": "À prendre à {place}",
   "offerDeliverIn": "À livrer à {place}",
-  "offerAlreadyPaid": "Déjà payé"
+  "offerAlreadyPaid": "Déjà payé",
+  "findTravelersCanTakeIt": "{name} peut le prendre",
+  "findTravelersAsk": "Demander à {name}",
+  "findTravelersAlso": "Aussi possible",
+  "findTravelersSort": "Trier",
+  "findTravelersRoomTitle": "Il a de la place",
+  "findTravelersYouNeed": "Il vous faut {weight} kg"
 }

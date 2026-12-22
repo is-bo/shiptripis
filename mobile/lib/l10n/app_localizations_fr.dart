@@ -1175,9 +1175,6 @@ class LFr extends L {
   String get findTravelersNewTraveller => 'Nouveau';
 
   @override
-  String get findTravelersViewTrip => 'Voir le trajet';
-
-  @override
   String get findTravelersWhyThisFits => 'Pourquoi ce trajet convient';
 
   @override
@@ -1216,7 +1213,7 @@ class LFr extends L {
   String get findTravelersFlightProofApproved => 'Billet d’avion vérifié';
 
   @override
-  String get findTravelersSortBestMatch => 'Meilleure correspondance';
+  String get findTravelersSortBestMatch => 'Le plus adapté';
 
   @override
   String get findTravelersSortSoonest => 'Trajet le plus proche';
@@ -8759,4 +8756,28 @@ class LFr extends L {
 
   @override
   String get offerAlreadyPaid => 'Déjà payé';
+
+  @override
+  String findTravelersCanTakeIt(String name) {
+    return '$name peut le prendre';
+  }
+
+  @override
+  String findTravelersAsk(String name) {
+    return 'Demander à $name';
+  }
+
+  @override
+  String get findTravelersAlso => 'Aussi possible';
+
+  @override
+  String get findTravelersSort => 'Trier';
+
+  @override
+  String get findTravelersRoomTitle => 'Il a de la place';
+
+  @override
+  String findTravelersYouNeed(String weight) {
+    return 'Il vous faut $weight kg';
+  }
 }

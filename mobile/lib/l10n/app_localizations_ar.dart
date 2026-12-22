@@ -1160,9 +1160,6 @@ class LAr extends L {
   String get findTravelersNewTraveller => 'جديد';
 
   @override
-  String get findTravelersViewTrip => 'عرض الرحلة';
-
-  @override
   String get findTravelersWhyThisFits => 'لماذا تناسب هذه الرحلة';
 
   @override
@@ -1199,7 +1196,7 @@ class LAr extends L {
   String get findTravelersFlightProofApproved => 'تذكرة الطيران موثّقة';
 
   @override
-  String get findTravelersSortBestMatch => 'أفضل تطابق';
+  String get findTravelersSortBestMatch => 'الأنسب';
 
   @override
   String get findTravelersSortSoonest => 'أقرب رحلة';
@@ -8640,4 +8637,28 @@ class LAr extends L {
 
   @override
   String get offerAlreadyPaid => 'المبلغ مدفوع';
+
+  @override
+  String findTravelersCanTakeIt(String name) {
+    return '$name يستطيع نقله';
+  }
+
+  @override
+  String findTravelersAsk(String name) {
+    return 'اطلب من $name';
+  }
+
+  @override
+  String get findTravelersAlso => 'خيار آخر';
+
+  @override
+  String get findTravelersSort => 'ترتيب';
+
+  @override
+  String get findTravelersRoomTitle => 'يوجد متسع لطردك';
+
+  @override
+  String findTravelersYouNeed(String weight) {
+    return 'تحتاج $weight كغ';
+  }
 }

@@ -344,7 +344,6 @@
   "findTravelersTimingComfortable": "يصل قبل الموعد بوقت كافٍ",
   "findTravelersTimingFits": "يناسب مهلة التسليم",
   "findTravelersNewTraveller": "جديد",
-  "findTravelersViewTrip": "عرض الرحلة",
   "findTravelersWhyThisFits": "لماذا تناسب هذه الرحلة",
   "findTravelersEmptyTitle": "لا يوجد مسافرون في اتجاهك بعد",
   "findTravelersEmptyBody": "طلبك لا يزال نشطًا. سنُعلمك فور نشر أحدهم رحلة على مسارك.",
@@ -356,7 +355,7 @@
   "findTravelersWholeTripMatches": "كامل هذه الرحلة هو مسارك",
   "findTravelersIdentityVerified": "الهوية موثّقة",
   "findTravelersFlightProofApproved": "تذكرة الطيران موثّقة",
-  "findTravelersSortBestMatch": "أفضل تطابق",
+  "findTravelersSortBestMatch": "الأنسب",
   "findTravelersSortSoonest": "أقرب رحلة",
   "findTravelersShowMore": "عرض مسافرين آخرين",
   "findTravelersStop": "{city} · {iata}",
@@ -2459,5 +2458,11 @@
   "offerNo": "لا",
   "offerCollectIn": "الاستلام في {place}",
   "offerDeliverIn": "التسليم في {place}",
-  "offerAlreadyPaid": "المبلغ مدفوع"
+  "offerAlreadyPaid": "المبلغ مدفوع",
+  "findTravelersCanTakeIt": "{name} يستطيع نقله",
+  "findTravelersAsk": "اطلب من {name}",
+  "findTravelersAlso": "خيار آخر",
+  "findTravelersSort": "ترتيب",
+  "findTravelersRoomTitle": "يوجد متسع لطردك",
+  "findTravelersYouNeed": "تحتاج {weight} كغ"
 }

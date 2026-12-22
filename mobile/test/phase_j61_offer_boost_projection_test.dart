@@ -368,6 +368,11 @@ void main() {
         );
 
         expect(find.text(l.offerYouEarn), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text(l.moneyBoostBonus),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
         expect(find.text(l.moneyBoostBonus), findsOneWidget);
         expect(tester.takeException(), isNull);
         if (locale.languageCode == 'ar') {
@@ -473,7 +478,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('View trip').first);
+      await tester.tap(find.text('Karim').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Request to carry').first);
       await tester.pumpAndSettle();

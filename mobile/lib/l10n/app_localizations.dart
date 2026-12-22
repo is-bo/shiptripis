@@ -2163,12 +2163,6 @@ abstract class L {
   /// **'New'**
   String get findTravelersNewTraveller;
 
-  /// No description provided for @findTravelersViewTrip.
-  ///
-  /// In en, this message translates to:
-  /// **'View trip'**
-  String get findTravelersViewTrip;
-
   /// No description provided for @findTravelersWhyThisFits.
   ///
   /// In en, this message translates to:
@@ -14737,6 +14731,42 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Already paid'**
   String get offerAlreadyPaid;
+
+  /// No description provided for @findTravelersCanTakeIt.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} can take it'**
+  String findTravelersCanTakeIt(String name);
+
+  /// No description provided for @findTravelersAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask {name}'**
+  String findTravelersAsk(String name);
+
+  /// No description provided for @findTravelersAlso.
+  ///
+  /// In en, this message translates to:
+  /// **'Also possible'**
+  String get findTravelersAlso;
+
+  /// No description provided for @findTravelersSort.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort'**
+  String get findTravelersSort;
+
+  /// No description provided for @findTravelersRoomTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Room for your parcel'**
+  String get findTravelersRoomTitle;
+
+  /// No description provided for @findTravelersYouNeed.
+  ///
+  /// In en, this message translates to:
+  /// **'You need {weight} kg'**
+  String findTravelersYouNeed(String weight);
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

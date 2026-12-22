@@ -448,7 +448,6 @@
   "findTravelersTimingComfortable": "Arrives with time to spare",
   "findTravelersTimingFits": "Fits your delivery window",
   "findTravelersNewTraveller": "New",
-  "findTravelersViewTrip": "View trip",
   "findTravelersWhyThisFits": "Why this trip fits",
   "findTravelersEmptyTitle": "No travelers going your way yet",
   "findTravelersEmptyBody": "Your request stays active. We’ll tell you as soon as somebody posts a trip along your route.",
@@ -4724,5 +4723,32 @@
       }
     }
   },
-  "offerAlreadyPaid": "Already paid"
+  "offerAlreadyPaid": "Already paid",
+  "findTravelersCanTakeIt": "{name} can take it",
+  "@findTravelersCanTakeIt": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "findTravelersAsk": "Ask {name}",
+  "@findTravelersAsk": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "findTravelersAlso": "Also possible",
+  "findTravelersSort": "Sort",
+  "findTravelersRoomTitle": "Room for your parcel",
+  "findTravelersYouNeed": "You need {weight} kg",
+  "@findTravelersYouNeed": {
+    "placeholders": {
+      "weight": {
+        "type": "String"
+      }
+    }
+  }
 }

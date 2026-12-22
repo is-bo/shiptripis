@@ -1162,9 +1162,6 @@ class LEn extends L {
   String get findTravelersNewTraveller => 'New';
 
   @override
-  String get findTravelersViewTrip => 'View trip';
-
-  @override
   String get findTravelersWhyThisFits => 'Why this trip fits';
 
   @override
@@ -8644,4 +8641,28 @@ class LEn extends L {
 
   @override
   String get offerAlreadyPaid => 'Already paid';
+
+  @override
+  String findTravelersCanTakeIt(String name) {
+    return '$name can take it';
+  }
+
+  @override
+  String findTravelersAsk(String name) {
+    return 'Ask $name';
+  }
+
+  @override
+  String get findTravelersAlso => 'Also possible';
+
+  @override
+  String get findTravelersSort => 'Sort';
+
+  @override
+  String get findTravelersRoomTitle => 'Room for your parcel';
+
+  @override
+  String findTravelersYouNeed(String weight) {
+    return 'You need $weight kg';
+  }
 }

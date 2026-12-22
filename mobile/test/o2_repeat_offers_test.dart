@@ -271,7 +271,6 @@ void main() {
             candidate: TravelerCandidate.fromJson(
               j5.candidateFixture(negotiation: negotiation),
             ),
-            travelerReceives: Money.eurCents(2500),
             onTap: null,
           ),
         ),
@@ -279,19 +278,6 @@ void main() {
       expect(find.text(expected), findsOneWidget, reason: expected);
       await tester.pumpWidget(const SizedBox.shrink());
     }
-    await pumpApp(
-      tester,
-      Scaffold(
-        body: TravelerCandidateCard(
-          candidate: TravelerCandidate.fromJson(
-            j5.candidateFixture(negotiation: _negotiation(state: 'declined')),
-          ),
-          travelerReceives: Money.eurCents(2500),
-          onTap: null,
-        ),
-      ),
-    );
-    expect(find.text(l.discoveryTheyReceive('€25')), findsOneWidget);
     expect(l.offerStatusDeclined, 'Declined');
     expect(l.findTravelersOfferSent(_amount(2500)), 'Offer sent · €25');
   });
@@ -313,10 +299,12 @@ void main() {
       await _pumpDiscovery(tester, backend);
       await _openTripSheet(tester);
 
-      expect(find.text('View offer'), findsOneWidget);
+      // On the page and on the sheet over it.
+      expect(find.text('View offer'), findsNWidgets(2));
       expect(find.text('Request to carry'), findsNothing);
+      expect(find.text('Ask Karim'), findsNothing);
 
-      await tester.tap(find.text('View offer'));
+      await tester.tap(find.text('View offer').last);
       await tester.pumpAndSettle();
       expect(find.textContaining('at negotiation {id: 77}'), findsOneWidget);
     });
