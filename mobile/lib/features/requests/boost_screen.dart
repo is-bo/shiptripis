@@ -74,6 +74,7 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
   String? _editing;
   String? _error;
   PaymentOrder? _receipt;
+  PaymentOrder? _lateOrder;
 
   @override
   void dispose() {
@@ -86,6 +87,9 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
     ref
       ..invalidate(requestPricingProvider(widget.requestId))
       ..invalidate(_boostStateProvider(widget.requestId));
+    if (_lateOrder case final late?) {
+      ref.invalidate(paymentOrderProvider(late.publicReference));
+    }
   }
 
   Future<void> _review(int cents) async {
@@ -218,6 +222,7 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
                 setState(() => _receipt = order);
                 _refresh();
               },
+              onLateRefund: (order) => setState(() => _lateOrder = order),
               onEdit: () => setState(() {
                 _editing = pending.reference;
                 _amount.text = pending.target.editableString;
@@ -255,10 +260,22 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
             (state.policy != null &&
                 amount > state.policy!.maximumBoost.minorUnits),
       );
+    final lateOrder = _lateOrder;
+    final currentLateOrder = lateOrder == null
+        ? null
+        : ref.watch(paymentOrderProvider(lateOrder.publicReference)).value ??
+              lateOrder;
+    final lateRefund = currentLateOrder == null
+        ? null
+        : _unappliedRefund(currentLateOrder);
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: AppScrollPadding.pageWithFooter(context),
       children: [
+        if (lateRefund != null) ...[
+          _lateRefundNotice(context, lateRefund),
+          const SizedBox(height: AppSpace.md),
+        ],
         if (state.isBoosted) ...[
           if (state.rankingBoostActive) ...[
             InfoNotice(
@@ -390,6 +407,7 @@ class _BoostCheckout extends ConsumerStatefulWidget {
     required this.pending,
     required this.onRefresh,
     required this.onPaid,
+    required this.onLateRefund,
     required this.onEdit,
     super.key,
   });
@@ -397,6 +415,7 @@ class _BoostCheckout extends ConsumerStatefulWidget {
   final PendingBoost pending;
   final VoidCallback onRefresh;
   final ValueChanged<PaymentOrder> onPaid;
+  final ValueChanged<PaymentOrder> onLateRefund;
   final VoidCallback onEdit;
 
   @override
@@ -413,6 +432,7 @@ class _BoostCheckoutState extends ConsumerState<_BoostCheckout> {
     if (order.status.isSettled) {
       widget.onPaid(order);
     } else {
+      if (_unappliedRefund(order) != null) widget.onLateRefund(order);
       widget.onRefresh();
     }
   }
@@ -463,6 +483,10 @@ class _BoostCheckoutState extends ConsumerState<_BoostCheckout> {
             );
           }
           if (!order.status.isCollectable) {
+            final refund = _unappliedRefund(order);
+            if (refund != null) {
+              return _lateRefundNotice(context, refund, onRefresh: _reload);
+            }
             final copy = paymentOrderStatusCopy(context, order.status);
             return InfoNotice(
               title: copy.label,
@@ -545,6 +569,39 @@ class _BoostCheckoutState extends ConsumerState<_BoostCheckout> {
   }
 }
 
+/// Returns the unapplied-payment refund to show when the server reports one
+/// that is pending, processing or succeeded. Failed refunds are omitted so the
+/// screen never claims money is coming back when it did not.
+PaymentRefund? _unappliedRefund(PaymentOrder order) {
+  PaymentRefund? pending;
+  for (final refund in order.refunds) {
+    if (refund.reason != 'unapplied_payment') continue;
+    if (refund.status == PaymentRefundStatus.succeeded) return refund;
+    if (refund.status == PaymentRefundStatus.pending ||
+        refund.status == PaymentRefundStatus.processing) {
+      pending ??= refund;
+    }
+  }
+  return pending;
+}
+
+InfoNotice _lateRefundNotice(
+  BuildContext context,
+  PaymentRefund refund, {
+  VoidCallback? onRefresh,
+}) {
+  final l = L.of(context);
+  final done = refund.status == PaymentRefundStatus.succeeded;
+  return InfoNotice(
+    title: done ? l.paymentStatusRefunded : l.paymentStatusRefundPending,
+    tone: done ? StatusTone.neutral : StatusTone.waiting,
+    icon: done ? Icons.undo_rounded : Icons.sync_rounded,
+    message: done ? l.boostLateRefunded : l.boostLateRefundPending,
+    actionLabel: onRefresh == null ? null : l.actionRefresh,
+    onAction: onRefresh,
+  );
+}
+
 /// A `BoostIntentHistoryEvent.reason` as a sentence.
 ///
 /// The wire carries `sender_increased`, `frozen_into_deal` and friends, and the
@@ -553,8 +610,6 @@ class _BoostCheckoutState extends ConsumerState<_BoostCheckout> {
 String _historyReason(L l, String reason) => switch (reason) {
   'sender_set' => l.boostHistoryReasonSenderSet,
   'sender_increased' => l.boostHistoryReasonSenderIncreased,
-  'sender_decreased' => l.boostHistoryReasonSenderDecreased,
-  'sender_removed' => l.boostHistoryReasonSenderRemoved,
   'frozen_into_deal' => l.boostHistoryReasonFrozen,
   'consumed_by_funding' => l.boostHistoryReasonConsumed,
   'released_with_reservation' => l.boostHistoryReasonReleased,

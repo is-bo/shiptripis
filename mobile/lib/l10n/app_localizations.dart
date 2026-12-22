@@ -1179,23 +1179,11 @@ abstract class L {
   /// **'For anything bigger, enter the length, width and height.'**
   String get requestSizeExactHelp;
 
-  /// No description provided for @requestPackedInBox.
-  ///
-  /// In en, this message translates to:
-  /// **'It\'s packed in a box'**
-  String get requestPackedInBox;
-
   /// No description provided for @requestDeclaredValue.
   ///
   /// In en, this message translates to:
   /// **'Declared value'**
   String get requestDeclaredValue;
-
-  /// No description provided for @requestDeclaredValueHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'What it would cost to replace. Used if something goes wrong.'**
-  String get requestDeclaredValueHelp;
 
   /// No description provided for @requestPhotos.
   ///
@@ -4869,12 +4857,6 @@ abstract class L {
   /// **'Choose'**
   String get requestDeadlineChoose;
 
-  /// No description provided for @requestWeightHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'Between 0.01 and 100 kg.'**
-  String get requestWeightHelp;
-
   /// No description provided for @requestCategoryDocuments.
   ///
   /// In en, this message translates to:
@@ -7413,17 +7395,17 @@ abstract class L {
   /// **'You raised the Boost'**
   String get boostHistoryReasonSenderIncreased;
 
-  /// boostHistoryReasonSenderDecreased
+  /// boostLateRefundPending
   ///
   /// In en, this message translates to:
-  /// **'You lowered the Boost'**
-  String get boostHistoryReasonSenderDecreased;
+  /// **'This payment arrived too late to boost your parcel. Your refund has started.'**
+  String get boostLateRefundPending;
 
-  /// boostHistoryReasonSenderRemoved
+  /// boostLateRefunded
   ///
   /// In en, this message translates to:
-  /// **'You removed the Boost'**
-  String get boostHistoryReasonSenderRemoved;
+  /// **'This payment arrived too late to boost your parcel and has been refunded.'**
+  String get boostLateRefunded;
 
   /// boostHistoryReasonFrozen
   ///

@@ -209,9 +209,7 @@
   "requestSizeSmallHelp": "About a shoebox: 30 × 20 × 15 cm",
   "requestSizeMediumHelp": "About 40 × 30 × 20 cm",
   "requestSizeExactHelp": "For anything bigger, enter the length, width and height.",
-  "requestPackedInBox": "It's packed in a box",
   "requestDeclaredValue": "Declared value",
-  "requestDeclaredValueHelp": "What it would cost to replace. Used if something goes wrong.",
   "requestPhotos": "Photos",
   "requestHandlingNotes": "Anything the traveler should know?",
   "requestHandlingNotesHint": "For example: keep it upright",
@@ -1341,7 +1339,6 @@
   "requestDeadlineNextDay": "Next day",
   "requestDeadlineThreeDays": "Within 3 days",
   "requestDeadlineChoose": "Choose",
-  "requestWeightHelp": "Between 0.01 and 100 kg.",
   "requestCategoryDocuments": "Documents",
   "requestCategorySmallBox": "Box",
   "requestCategoryElectronics": "Electronics",
@@ -2125,13 +2122,13 @@
   "@boostHistoryReasonSenderIncreased": {
     "description": "boostHistoryReasonSenderIncreased"
   },
-  "boostHistoryReasonSenderDecreased": "You lowered the Boost",
-  "@boostHistoryReasonSenderDecreased": {
-    "description": "boostHistoryReasonSenderDecreased"
+  "boostLateRefundPending": "This payment arrived too late to boost your parcel. Your refund has started.",
+  "@boostLateRefundPending": {
+    "description": "boostLateRefundPending"
   },
-  "boostHistoryReasonSenderRemoved": "You removed the Boost",
-  "@boostHistoryReasonSenderRemoved": {
-    "description": "boostHistoryReasonSenderRemoved"
+  "boostLateRefunded": "This payment arrived too late to boost your parcel and has been refunded.",
+  "@boostLateRefunded": {
+    "description": "boostLateRefunded"
   },
   "boostHistoryReasonFrozen": "Locked in when the delivery was agreed",
   "@boostHistoryReasonFrozen": {

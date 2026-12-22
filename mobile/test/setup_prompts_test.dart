@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shiptrip/app/discovery_state.dart';
 import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/core/session/token_store.dart';
@@ -247,6 +248,89 @@ void main() {
         );
       });
     }
+
+    testWidgets('waits for deals before showing or spending the 14-day slot', (
+      tester,
+    ) async {
+      final gate = Completer<FakeResponse>();
+      final backend = discoveryBackend()
+        ..on(
+          'GET',
+          '/api/discovery/profile/me',
+          FakeResponse(
+            200,
+            ownProfileFixture(
+              state: 'visible',
+              discoverable: true,
+              showPrompt: false,
+            ),
+          ),
+        )
+        ..handle('GET', '/api/deals', (_) => gate.future);
+      final container = await pumpDiscovery(
+        tester,
+        _host(const HomeSetupPrompt()),
+        backend,
+        now: () => _now,
+        settle: false,
+      );
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.text('Where do you usually travel?'), findsNothing);
+
+      gate.complete(FakeResponse(200, [dealFixture()]));
+      await tester.pumpAndSettle();
+      expect(find.text('Where do you usually travel?'), findsNothing);
+      expect(
+        await container
+            .read(tokenStoreProvider)
+            .claimSetupPrompt(42, _now.add(const Duration(days: 13))),
+        isTrue,
+      );
+    });
+
+    testWidgets('stays visible across a slow profile refresh', (tester) async {
+      final backend = discoveryBackend()
+        ..on(
+          'GET',
+          '/api/discovery/profile/me',
+          FakeResponse(
+            200,
+            ownProfileFixture(
+              state: 'visible',
+              discoverable: true,
+              showPrompt: false,
+            ),
+          ),
+        );
+      final container = await pumpDiscovery(
+        tester,
+        _host(const HomeSetupPrompt()),
+        backend,
+        now: () => _now,
+      );
+      expect(find.text('Where do you usually travel?'), findsOneWidget);
+
+      final gate = Completer<FakeResponse>();
+      backend.handle('GET', '/api/discovery/profile/me', (_) => gate.future);
+      container.invalidate(ownProfileProvider);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('Where do you usually travel?'), findsOneWidget);
+
+      gate.complete(
+        FakeResponse(
+          200,
+          ownProfileFixture(
+            state: 'visible',
+            discoverable: true,
+            showPrompt: false,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Where do you usually travel?'), findsOneWidget);
+    });
   });
 
   group('Browse traveler-ID prompt', () {

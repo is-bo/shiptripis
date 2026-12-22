@@ -404,6 +404,16 @@ class _RequestStatusCard extends StatelessWidget {
       title = l.guestPaidTitle;
       explanation = l.parcelApprovalPostPaymentBody;
       tone = StatusTone.waiting;
+      final autoRefundAt = pricing?.autoRefundAt;
+      if (deadlinePassed && autoRefundAt != null) {
+        notice = InfoNotice(
+          message: l.requestDeadlineAutoRefund(
+            LocaleFormats.dateTime(locale, autoRefundAt, zone: deliveryZone),
+          ),
+          tone: StatusTone.waiting,
+          icon: Icons.timer_off_rounded,
+        );
+      }
       if (deadlinePassed && pricing != null) {
         action = AppButton(
           label: l.requestExtendDeadlineAction,

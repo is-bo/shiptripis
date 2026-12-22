@@ -5,6 +5,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shiptrip/core/format/locale_formats.dart';
 import 'package:shiptrip/core/money/money.dart';
 import 'package:shiptrip/domain/notification.dart';
 import 'package:shiptrip/features/requests/posting_payment_screen.dart';
@@ -82,6 +83,8 @@ Map<String, dynamic> _pricing(
   String status, {
   required String orderStatus,
   int? refundableMinor,
+  bool deadlinePassed = false,
+  String? autoRefundAt,
 }) => {
   'delivery_request_id': 42,
   'request_status': status,
@@ -98,12 +101,12 @@ Map<String, dynamic> _pricing(
     'refundable_amount_minor': ?refundableMinor,
     'order_status': orderStatus,
   },
-  'deadline_passed': false,
-  'auto_refund_at': null,
+  'deadline_passed': deadlinePassed,
+  'auto_refund_at': autoRefundAt,
   'actions': {
     'can_pay': false,
     'can_edit_boost': false,
-    'can_extend_deadline': false,
+    'can_extend_deadline': deadlinePassed,
     'can_cancel': status != 'rejected',
   },
   'requires_approval': true,
@@ -404,6 +407,45 @@ void main() {
       expect(find.textContaining('9876'), findsNothing);
     });
   }
+
+  testWidgets('pending approval detail past its deadline shows the refund date', (
+    tester,
+  ) async {
+    final autoRefundAt = DateTime.utc(2026, 12, 29, 18);
+    final server = _detailBackend('pending_approval', orderStatus: 'paid')
+      ..on(
+        'GET',
+        '/api/parcels/42',
+        FakeResponse(200, {
+          ..._request('pending_approval'),
+          'deadline_at': '2026-12-22T18:00:00Z',
+          'deadline_passed': true,
+        }),
+      )
+      ..on(
+        'GET',
+        '/api/parcels/42/pricing',
+        FakeResponse(
+          200,
+          _pricing(
+            'pending_approval',
+            orderStatus: 'paid',
+            deadlinePassed: true,
+            autoRefundAt: autoRefundAt.toIso8601String(),
+          ),
+        ),
+      );
+    await _pump(tester, const RequestDetailScreen(requestId: 42), server);
+
+    final formatted = LocaleFormats.dateTime(
+      const Locale('en'),
+      autoRefundAt,
+      zone: 'Africa/Algiers',
+    );
+    expect(find.text(l.parcelApprovalPostPaymentBody), findsOneWidget);
+    expect(find.text(l.requestDeadlineAutoRefund(formatted)), findsOneWidget);
+    expect(find.text(l.requestExtendDeadlineAction), findsOneWidget);
+  });
 
   test('parcel.cancelled approval_rejected parses and opens the request', () {
     final notification = AppNotification.fromJson(const {

@@ -225,15 +225,22 @@ class HomeSetupPrompt extends ConsumerWidget {
     final account = ref.watch(accountProvider);
     if (session == null || account == null) return const SizedBox.shrink();
 
-    final profile = _loaded(ref.watch(ownProfileProvider).ofCurrentAccount);
-    if (profile == null ||
-        profile.state != OwnProfileState.visible ||
+    final profileValue = ref.watch(ownProfileProvider).ofCurrentAccount;
+    // Watch attention reads in parallel with the profile so HomeSetupPrompt
+    // never starts them only after the profile resolves.
+    final attentionReady = ref.watch(attentionReadyProvider);
+    final attention = ref.watch(attentionProvider);
+    if (!profileValue.hasValue || profileValue.hasError) {
+      return const SizedBox.shrink();
+    }
+    final profile = profileValue.requireValue;
+    if (profile.state != OwnProfileState.visible ||
         !profile.isDiscoverable ||
         profile.showPrompt ||
         profile.usualRoutes.isNotEmpty) {
       return const SizedBox.shrink();
     }
-    if (ref.watch(attentionProvider).isNotEmpty) {
+    if (!attentionReady || attention.isNotEmpty) {
       return const SizedBox.shrink();
     }
     return SetupPrompt(
