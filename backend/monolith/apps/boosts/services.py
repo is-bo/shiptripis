@@ -203,6 +203,12 @@ def _assert_editable(request, *, actor_id: int) -> None:
             code="boost_request_not_active",
             request_status=request.status,
         )
+    if request.hidden_at is not None:
+        # Neutral refusal: never reveal staff moderation to the sender.
+        raise BoostError(
+            "Boosts are not available for this parcel.",
+            code="boost_request_not_active",
+        )
     if request.deadline_at is None or request.deadline_at <= timezone.now():
         raise BoostError(
             "This request has passed its deadline.",
@@ -571,7 +577,10 @@ def boost_state(*, delivery_request: DeliveryRequest, viewer_id: int) -> dict:
     at = timezone.now()
     amount = int(delivery_request.boost_eur_cents or 0)
     is_owner = delivery_request.sender_id == viewer_id
-    editable_status = delivery_request.status == ParcelRequest.Status.OPEN
+    editable_status = (
+        delivery_request.status == ParcelRequest.Status.OPEN
+        and delivery_request.hidden_at is None
+    )
     deadline = delivery_request.deadline_at
 
     economics: dict | None = None

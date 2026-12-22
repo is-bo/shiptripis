@@ -328,7 +328,9 @@ def _permitted_actions(delivery_request: DeliveryRequest, *, deadline_passed: bo
     return {
         "can_pay": status == DeliveryRequest.Status.AWAITING_DEPOSIT,
         "can_edit_boost": (
-            status == DeliveryRequest.Status.OPEN and not deadline_passed
+            status == DeliveryRequest.Status.OPEN
+            and not deadline_passed
+            and delivery_request.hidden_at is None
         ),
         "can_extend_deadline": deadline_passed,
         "can_cancel": (

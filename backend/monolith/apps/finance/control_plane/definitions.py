@@ -231,7 +231,7 @@ for key, basis, description in (
     (
         "deposits_refunded",
         "PaymentRefund.succeeded_at",
-        "Finalized applied refunds on posting-deposit orders; subset of refunds_applied.",
+        "Finalized applied refunds on posting-deposit and Boost orders; subset of refunds_applied.",
     ),
     (
         "user_disputed_payouts",
