@@ -1921,7 +1921,10 @@ def journey_detail(request, pk: int):
         label = " → ".join(node["name"] for node in nodes)
         leg_links.append({"label": label, "url": base + ("&" if "?" in base else "?")
                           + f"tab=deliveries&leg={item.pk}", "selected": leg == item})
-    may_manage = has_admin_permission(request.user, "manage_journeys")
+    may_manage = (
+        has_admin_permission(request.user, "manage_journeys")
+        and journey.traveler_id != request.user.pk
+    )
     context = {
         "title": f"Trip {journey.pk}", "journey": journey, "tab": tab, "tabs": tabs,
         "back_url": admin_url(request, "admin_console:journeys", preserve_query=query),

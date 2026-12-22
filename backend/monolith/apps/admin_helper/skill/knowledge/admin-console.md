@@ -51,8 +51,8 @@ Global search is read only and filters results by role. It returns up to ten mat
 | Deliveries | `marketplace/deals/` | view_deals | Ops, Support, Finance, Trust, Super | Read; record no-show (Ops, Trust, Super); notes |
 | Disputes | `disputes/` | view_disputes | Ops, Support, Finance, Trust, Super | Read; change state; resolve |
 | Problems | `disputes/problems/` | view_disputes | same | Acknowledge or close reports (manage_disputes) |
-| Finance Overview, Payouts, Manual DZD, Refunds & disputes, Reconciliation | `finance/dashboard/`, `finance/payouts-hub/`, `finance/manual-dzd/`, `finance/exceptions/`, `finance/reconciliation/` | view_finance_summary AND the server flag FINANCE_DASHBOARD_ENABLED | Finance, Super | Read-only workspace; the flag defaults to off (page then answers 404 and is hidden from the menu) |
-| Payout method reviews | `finance/payout-reviews/` | review_payout_profiles; always in the menu, but works only when the server flag PAYOUT_PROFILES_ENABLED is on (default off; the page then says "Payout method reviews are not enabled") | Finance, Super | Approve, reject, ask correction |
+| Finance Overview, Payouts, Manual DZD payouts, Refund exceptions, Reconciliation | `finance/dashboard/`, `finance/payouts-hub/`, `finance/manual-dzd/`, `finance/exceptions/`, `finance/reconciliation/` | view_finance_summary AND the server flag FINANCE_DASHBOARD_ENABLED | Finance, Super | Read-only workspace; the flag defaults to off (page then answers 404 and is hidden from the menu) |
+| Payout methods | `finance/payout-reviews/` | review_payout_profiles; always in the menu, but works only when the server flag PAYOUT_PROFILES_ENABLED is on (default off; the page then says "Payout method reviews are not enabled") | Finance, Super | Approve, reject, ask correction |
 | Exports | `finance/exports/` | export_finance | Finance, Super | Download CSV |
 | Payments | `finance/payments/` | view_payment_attempts or view_payment_orders | Finance, Super | Read; reconcile, resolve |
 | Refunds | `finance/refunds/` | issue_refunds or settle_manual_refunds | Finance, Super | Request; settle by hand |

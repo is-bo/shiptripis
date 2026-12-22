@@ -333,14 +333,16 @@ def accept_admin_invitation(
             write_password(user, password)
         user.email = invitation.email
         user.is_active = True
-        user.is_staff = True
         user.is_email_verified = True
-        user.role = "admin"
-        user.save(
-            update_fields=None
-            if existing is None
-            else ("full_name", "email", "is_active", "is_staff", "is_email_verified", "role")
-        )
+        if existing is None:
+            user.is_staff = True
+            user.role = "admin"
+            user.save(update_fields=None)
+        else:
+            # Leave is_staff False so assign_admin_roles ends existing member sessions.
+            user.save(
+                update_fields=("full_name", "email", "is_active", "is_email_verified")
+            )
         assign_admin_roles(
             user,
             (invitation.role,),

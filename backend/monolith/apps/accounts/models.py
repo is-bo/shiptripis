@@ -208,6 +208,8 @@ class PasswordResetCode(models.Model):
         with transaction.atomic():
             current = type(self).objects.select_for_update().get(pk=self.pk)
             if not current.is_active():
+                # Spend one password hash so burnt, expired or used codes match live timing.
+                make_password(f"password-reset:unavailable:{secrets.token_hex(16)}")
                 return False
             ok = check_password(plaintext, current.code_hash)
             if ok and not consume:

@@ -883,6 +883,9 @@ def pause_journey(*, actor, journey_id: int, reason: str) -> Journey:
     _require_journey_staff(actor)
     cleaned = _staff_reason(reason)
     locked = _lock_journey(journey_id)
+    from apps.admin_panel.permissions import refuse_own_subject
+
+    refuse_own_subject(actor.pk, locked.traveler_id)
     if locked.paused_by_staff:
         return locked
     if locked.status not in STAFF_PAUSABLE_JOURNEY_STATUSES:
@@ -921,6 +924,9 @@ def resume_journey(*, actor, journey_id: int, reason: str) -> Journey:
     _require_journey_staff(actor)
     cleaned = _staff_reason(reason)
     locked = _lock_journey(journey_id)
+    from apps.admin_panel.permissions import refuse_own_subject
+
+    refuse_own_subject(actor.pk, locked.traveler_id)
     if locked.paused_at is None:
         return locked
     if not locked.paused_by_staff:

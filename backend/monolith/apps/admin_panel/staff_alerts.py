@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -43,6 +44,7 @@ CHECK_EVERY = timedelta(minutes=5)
 URGENT_GAP = timedelta(minutes=30)
 SUMMARY_HOUR = 9
 SUMMARY_ZONE = ZoneInfo("Africa/Algiers")
+logger = logging.getLogger(__name__)
 
 
 def run_due(now: datetime | None = None) -> int:
@@ -70,20 +72,32 @@ def run_due(now: datetime | None = None) -> int:
         ignore_conflicts=True,
     )
     sent = 0
+    first_error: Exception | None = None
     for user in users:
-        with transaction.atomic():
-            setting = (
-                StaffAlertSetting.objects.select_for_update(skip_locked=True)
-                .filter(user=user)
-                .filter(
-                    Q(mode=StaffAlertSetting.Mode.IMMEDIATE_DAILY)
-                    | Q(last_checked_at__isnull=True)
-                    | Q(last_checked_at__lte=now - CHECK_EVERY)
+        try:
+            with transaction.atomic():
+                setting = (
+                    StaffAlertSetting.objects.select_for_update(skip_locked=True)
+                    .filter(user=user)
+                    .filter(
+                        Q(mode=StaffAlertSetting.Mode.IMMEDIATE_DAILY)
+                        | Q(last_checked_at__isnull=True)
+                        | Q(last_checked_at__lte=now - CHECK_EVERY)
+                    )
+                    .first()
                 )
-                .first()
+                if setting is not None:
+                    sent += _check(setting, user, now)
+        except Exception as exc:
+            logger.warning(
+                "staff alert check failed for user_id=%s (%s)",
+                user.pk,
+                type(exc).__name__,
             )
-            if setting is not None:
-                sent += _check(setting, user, now)
+            if first_error is None:
+                first_error = exc
+    if first_error is not None:
+        raise first_error
     return sent
 
 
