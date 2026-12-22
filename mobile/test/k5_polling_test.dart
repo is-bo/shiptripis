@@ -219,8 +219,7 @@ Future<void> _pumpFor(WidgetTester tester, Duration total) async {
   }
 }
 
-Finder get _payButton =>
-    find.text(_en.paymentPayWith('€35', _en.paymentProviderStripe));
+Finder get _payButton => find.text(_en.paymentPayAction('€35'));
 
 /// Mounts the section on an unpaid order and pays: the payer is now on the
 /// provider's page and the section is checking.

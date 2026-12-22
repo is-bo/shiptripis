@@ -683,7 +683,7 @@ void main() {
 
       expect(find.text(l.requestOpenTitle), findsOneWidget);
       expect(
-        find.widgetWithText(AppButton, l.requestFindTravelers),
+        find.widgetWithText(AppButton, l.requestFindTraveler),
         findsOneWidget,
       );
       await tester.scrollUntilVisible(
@@ -746,8 +746,8 @@ void main() {
       expect(find.text(l.requestStatusOpen), findsNothing);
       expect(find.text(l.parcelStatusDeadlinePassed), findsOneWidget);
       expect(find.text(l.requestExtendDeadlineAction), findsOneWidget);
-      expect(find.text(l.requestFullRefundAction), findsOneWidget);
-      expect(find.text(l.requestFindTravelers), findsNothing);
+      expect(find.text(l.requestAllOfIt), findsOneWidget);
+      expect(find.text(l.requestFindTraveler), findsNothing);
     });
 
     testWidgets('a booked parcel opens the delivery', (tester) async {
@@ -766,7 +766,7 @@ void main() {
       final l = lookupL(const Locale('en'));
 
       expect(find.text(l.requestBookedWith('Karim')), findsOneWidget);
-      expect(find.text(l.requestFindTravelers), findsNothing);
+      expect(find.text(l.requestFindTraveler), findsNothing);
       expect(find.text(l.requestMatchesSection), findsNothing);
       await tester.tap(
         find.widgetWithText(AppButton, l.paymentSuccessViewDeliveryAction),
@@ -939,8 +939,7 @@ List<UxMatrixScreen> uxParcelWorkspaceMatrixScreens() => [
         device: device,
       );
     },
-    primary: (_, l, _) =>
-        find.widgetWithText(AppButton, l.requestFindTravelers),
+    primary: (_, l, _) => find.widgetWithText(AppButton, l.requestFindTraveler),
   ),
   UxMatrixScreen(
     name: 'Delivery screen sender',

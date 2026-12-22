@@ -103,27 +103,23 @@ void main() {
 
   for (final locale in const [Locale('en'), Locale('fr'), Locale('ar')]) {
     testWidgets(
-      'the fixed price and breakdown render in ${locale.languageCode}',
+      'the fixed price and its two parts render in ${locale.languageCode}',
       (tester) async {
         final l = await pumpPayment(tester, locale);
-        expect(find.text(l.postingPaymentTitle), findsOneWidget);
-        expect(find.text(l.moneyTravelerReceives), findsWidgets);
-        expect(find.text(l.moneyPlatformFee), findsWidgets);
+        String eur(int cents) => Money.eurCents(cents).format(locale);
         expect(find.text(l.moneyYouPay), findsWidgets);
-        expect(find.text(Money.eurCents(1650).format(locale)), findsWidgets);
-        expect(find.text(Money.eurCents(413).format(locale)), findsWidgets);
-        expect(find.text(Money.eurCents(2063).format(locale)), findsWidgets);
+        expect(find.text(eur(2063)), findsOneWidget);
+        expect(find.text(l.moneySplit(eur(1650), eur(413))), findsOneWidget);
         await tester.scrollUntilVisible(
-          find.text(l.postingPaymentFullPriceNote),
+          find.text(l.payStoryRefund),
           180,
           scrollable: find.byType(Scrollable).first,
         );
-        expect(find.text(l.postingPaymentFullPriceNote), findsOneWidget);
+        expect(find.text(l.payStoryRefund), findsOneWidget);
         await tester.pumpAndSettle();
-        expect(find.text(l.paymentChooseProvider), findsOneWidget);
-        final payLabel = l.paymentPayWith(
+        expect(find.bySemanticsLabel(l.paymentChooseProvider), findsOneWidget);
+        final payLabel = l.paymentPayAction(
           Money.eurCents(2063).format(locale),
-          l.paymentProviderStripe,
         );
         await tester.scrollUntilVisible(
           find.text(payLabel),

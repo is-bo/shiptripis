@@ -563,7 +563,7 @@
   "offerStatusExpired": "Expired",
   "offerDeclineConfirmTitle": "Decline this request?",
   "offerDeclineConfirmBody": "The other side will be told. This parcel closes for this trip.",
-  "offerAcceptTravelerBody": "The parcel is paid. You will meet the sender to collect it.",
+  "offerAcceptTravelerBody": "You’re paid 48 hours after delivery. You can chat once you say yes.",
   "offerAcceptTravelerConfirmTitle": "Receive {amount} for this delivery?",
   "@offerAcceptTravelerConfirmTitle": {
     "placeholders": {
@@ -583,9 +583,9 @@
   "offerEmptyBody": "A request to carry a parcel will show up here.",
   "paymentTitle": "Payment",
   "paymentChooseProvider": "How would you like to pay?",
-  "paymentProviderStripe": "Stripe",
+  "paymentProviderStripe": "Card, in euros",
   "paymentProviderStripeSubtitle": "Visa, Mastercard and other cards",
-  "paymentProviderChargily": "Chargily",
+  "paymentProviderChargily": "CIB or Edahabia card, in dinars",
   "paymentProviderChargilySubtitle": "Algerian cards — CIB and Edahabia",
   "paymentProviderUnavailable": "Unavailable right now",
   "paymentProviderNotConfigured": "Not available yet",
@@ -611,17 +611,6 @@
     }
   },
   "paymentRailRateLocked": "The rate is locked when you start the payment. The delivery price stays in euros.",
-  "paymentPayWith": "Pay {amount} with {provider}",
-  "@paymentPayWith": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      },
-      "provider": {
-        "type": "String"
-      }
-    }
-  },
   "a11yPaymentRailCharge": "{provider}, charges {amount}",
   "@a11yPaymentRailCharge": {
     "placeholders": {
@@ -848,7 +837,7 @@
   "ratingEmptyTitle": "No ratings yet",
   "ratingEmptyBody": "Ratings appear after a delivery is completed.",
   "boostTitle": "Boost this request",
-  "boostExplainer": "A Boost moves your parcel higher in search results. The traveler gets the full bonus.",
+  "boostExplainer": "Travelers see your parcel first, and get the full bonus.",
   "boostDurationDays": "{days, plural, =1{1 day} other{{days} days}}",
   "@boostDurationDays": {
     "placeholders": {
@@ -1344,12 +1333,11 @@
   "requestPostAction": "Continue",
   "requestDetailTitle": "Your request",
   "requestRouteNotRecorded": "Route not recorded",
-  "requestMatchesSection": "Travelers you've approached",
-  "requestNoMatchesYet": "You haven't proposed to anyone yet.",
-  "requestNotPublishedTitle": "Not published yet: pay to publish",
-  "requestAwaitingDepositNotice": "Travelers can't see this request until the full payment is made.",
+  "requestMatchesSection": "Asked",
+  "requestNotPublishedTitle": "Not posted yet",
+  "requestAwaitingDepositNotice": "Travelers see it once you pay.",
   "requestFindTravelers": "Find travelers",
-  "requestCancelAction": "Cancel request",
+  "requestCancelAction": "Cancel this parcel",
   "requestCancelConfirmTitle": "Cancel this request?",
   "requestCancelConfirmBody": "Travelers will stop seeing your parcel. You’ll get a full refund, including any paid Boost and all fees.",
   "requestCancelled": "Request cancelled",
@@ -1379,7 +1367,7 @@
       }
     }
   },
-  "boostCompatibilityNote": "Only travelers who already match your parcel ever see it. A boost doesn't change who those travelers are.",
+  "boostCompatibilityNote": "Only travelers who can take your parcel see it. A bonus doesn’t change that.",
   "moneyBaseReward": "Base delivery reward",
   "moneyBoostBonus": "Boost bonus",
   "moneyBoostFee": "Boost fee",
@@ -1943,9 +1931,9 @@
   "boostSectionTitle": "Boost this request",
   "boostPreset5": "€5",
   "boostPreset10": "€10",
-  "boostPresetCustom": "Custom",
-  "boostCustomAmountLabel": "New Boost total",
-  "boostCurrentActive": "Active Boost: {amount}",
+  "boostPresetCustom": "Other",
+  "boostCustomAmountLabel": "Total bonus",
+  "boostCurrentActive": "Your bonus now: {amount}",
   "@boostCurrentActive": {
     "placeholders": {
       "amount": {
@@ -1953,19 +1941,12 @@
       }
     }
   },
-  "boostEditAction": "Increase Boost",
-  "boostAddAction": "Add Boost",
-  "boostPostPublicationOnly": "You can now add a Boost to this published parcel.",
-  "boostPayFirst": "A Boost takes effect after payment is confirmed. Once paid, you can only increase it.",
-  "boostRefund": "If nobody takes your parcel, your full refund includes the Boost and all fees.",
-  "boostReview": "Review payment",
-  "boostQuoteTitle": "Boost after payment",
-  "boostCharge": "To pay now",
-  "boostIncrease": "Boost increase",
-  "boostHigherRequired": "Enter a total higher than your paid Boost.",
+  "boostAddAction": "Add a bonus",
+  "boostReview": "See the price",
+  "boostHigherRequired": "Enter a total higher than the bonus you paid.",
   "boostAmountBelowMinimum": "Enter at least {amount}",
-  "boostChangeQuote": "Edit amount",
-  "boostRefresh": "Check the current Boost and payment details before continuing.",
+  "boostChangeQuote": "Change the bonus",
+  "boostRefresh": "Check your bonus and payment again before continuing.",
   "situationBalancePaymentNeeded": "Balance due",
   "@boostAmountBelowMinimum": {
     "placeholders": {
@@ -1974,9 +1955,9 @@
       }
     }
   },
-  "boostHistoryTitle": "Boost history",
-  "boostNotEditable": "You can’t add or increase a Boost on this parcel right now.",
-  "guestPaymentTitle": "Someone else can pay",
+  "boostHistoryTitle": "Bonus details",
+  "boostNotEditable": "You can’t add or raise a bonus on this parcel right now.",
+  "guestPaymentTitle": "Someone else pays",
   "guestCreateAction": "Create payment link",
   "guestShareLead": "Share this secure payment link with someone you trust. They can pay without a Wassla account.",
   "guestShareAction": "Share link",
@@ -2070,9 +2051,8 @@
   "@boostAddsOnTop": {
     "description": "boostAddsOnTop"
   },
-  "boostAmountAboveMaximum": "The most you can Boost is {amount}",
+  "boostAmountAboveMaximum": "The most you can add is {amount}",
   "@boostAmountAboveMaximum": {
-    "description": "boostAmountAboveMaximum",
     "placeholders": {
       "amount": {
         "type": "String"
@@ -3859,17 +3839,16 @@
   "postingPaymentPayActionGeneric": "Pay to post",
   "requestTravelerReward": "Traveler's reward",
   "requestFixedPriceCaption": "This is the fixed price you paid when you posted. Your traveler receives it in full.",
-  "requestDeadlinePassedTitle": "No traveler took your parcel by its deadline",
-  "requestDeadlineAutoRefund": "If you don't choose, we refund you in full on {date}",
+  "requestDeadlinePassedTitle": "No one took it in time",
+  "requestDeadlineAutoRefund": "If you do nothing, we refund you on {date}.",
   "@requestDeadlineAutoRefund": {
-    "description": "Automatic refund date shown when a request passed its deadline.",
     "placeholders": {
       "date": {
         "type": "String"
       }
     }
   },
-  "requestExtendDeadlineAction": "Extend the deadline",
+  "requestExtendDeadlineAction": "Keep looking",
   "requestFullRefundAction": "Get a full refund",
   "requestRefundConfirmTitle": "Get a full refund?",
   "requestRefundConfirmBody": "You’ll get {amount} back, including any paid Boost and all fees. Card refunds are automatic. Wassla handles dinar refunds.",
@@ -4141,11 +4120,11 @@
       }
     }
   },
-  "requestOpenExplain": "Your parcel is visible to travelers who fit this route.",
+  "requestOpenExplain": "Your parcel is posted.",
   "requestBookedExplain": "Your payment is protected. Follow the delivery for pickup, transit and delivery updates.",
   "requestPriceSection": "Price",
   "requestDatesSection": "Dates",
-  "requestOpenTitle": "Your parcel is live",
+  "requestOpenTitle": "Looking for a traveler",
   "offerSenderTitle": "Your request",
   "offerWaitingForAnswer": "Waiting for {name} to answer",
   "@offerWaitingForAnswer": {
@@ -4157,16 +4136,8 @@
   },
   "offerYouEarn": "You earn",
   "offerYouPaid": "You paid",
-  "offerAcceptEarn": "Accept · Earn {amount}",
-  "@offerAcceptEarn": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
   "offerAcceptedTitle": "Booked.",
-  "offerAcceptedOpenAction": "Open the delivery",
+  "offerAcceptedOpenAction": "See when to meet",
   "offerIdentityTitle": "Complete your identity check",
   "offerIdentityTraveler": "Your identity check is no longer valid, so this request can't be accepted. Complete it to continue.",
   "offerHistoryTitle": "History",
@@ -4588,5 +4559,170 @@
         "type": "String"
       }
     }
-  }
+  },
+  "moneySplit": "{reward} traveler + {fee} Wassla",
+  "@moneySplit": {
+    "placeholders": {
+      "reward": {
+        "type": "String"
+      },
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "payStoryYouPay": "You pay",
+  "payStoryWeHold": "We hold it",
+  "payStoryDelivered": "It’s delivered",
+  "payStoryPaidLater": "Traveler paid 48 h after delivery.",
+  "payStoryRefund": "No traveler? You get it all back.",
+  "guestPaymentHint": "By link, no account needed",
+  "boostAddTitle": "Add a bonus?",
+  "boostRaiseTitle": "Raise your bonus?",
+  "boostOnlyUp": "Once paid, it can only go up. If no one takes your parcel, you get it back.",
+  "boostSplit": "{bonus} bonus + {fee} fee",
+  "@boostSplit": {
+    "placeholders": {
+      "bonus": {
+        "type": "String"
+      },
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "boostTravelerWillGet": "The traveler will get",
+  "boostAsSoonAsYouPay": "As soon as you pay.",
+  "boostGoesUp": "Your bonus goes from {from} to {to}.",
+  "@boostGoesUp": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "boostPaidTitle": "Your parcel is first",
+  "boostPaidBody": "Travelers see your parcel before other parcels.",
+  "boostTravelerGets": "The traveler gets",
+  "boostIfNoOne": "If no one takes it",
+  "boostYouGetItBack": "You get it back",
+  "boostSeeParcel": "See my parcel",
+  "requestFindTraveler": "Find a traveler",
+  "requestFromDay": "From {day}",
+  "@requestFromDay": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "requestByDay": "By {day}",
+  "@requestByDay": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "requestHeld": "{amount} held by Wassla",
+  "@requestHeld": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "boostSeenFirst": "Be seen first",
+  "boostSeenFirstNow": "Seen first",
+  "requestIfNoOne": "No one by {day}? Extend it or get {amount} back. If you do nothing, we refund you.",
+  "@requestIfNoOne": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "requestIfNoOnePlain": "No one by {day}? Extend it or get your money back.",
+  "@requestIfNoOnePlain": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "parcelApprovalTitle": "Wassla is checking",
+  "requestHadToArriveBy": "It had to arrive by {day}. What now?",
+  "@requestHadToArriveBy": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "requestGetAmountBack": "Get my {amount} back",
+  "@requestGetAmountBack": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "requestAllOfIt": "All of it",
+  "requestKeepLookingHint": "New date, same price",
+  "boostKeptOrRefunded": "Your bonus stays if you keep looking, and comes back with a refund.",
+  "offerSaidYes": "{name} said yes",
+  "@offerSaidYes": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "offerParcelFlies": "Your parcel flies {day} at {time}.",
+  "@offerParcelFlies": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "offerParcelLeaves": "Your parcel leaves {day} at {time}.",
+  "@offerParcelLeaves": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "offerYes": "Yes, I’ll take it",
+  "offerNo": "No",
+  "offerCollectIn": "Collect in {place}",
+  "@offerCollectIn": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "offerDeliverIn": "Deliver in {place}",
+  "@offerDeliverIn": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "offerAlreadyPaid": "Already paid"
 }

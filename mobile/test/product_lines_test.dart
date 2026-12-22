@@ -114,6 +114,12 @@ Future<FakeBackend> _openProposal(
     locale: locale,
     device: _phone,
   );
+  // Nothing to decide on this match, so its contents are behind Details.
+  final details = find.text(lookupL(locale).requestDetails);
+  await tester.ensureVisible(details);
+  await tester.pumpAndSettle();
+  await tester.tap(details);
+  await tester.pumpAndSettle();
   return backend;
 }
 

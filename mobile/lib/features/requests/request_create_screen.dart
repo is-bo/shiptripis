@@ -98,6 +98,7 @@ import '../../domain/parcel_catalogue.dart';
 import '../../domain/pricing.dart';
 import '../../domain/public_discovery.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/details_fold.dart';
 import '../common/formatters.dart';
 import '../common/legal_links.dart';
 import '../common/size_pricing_note.dart';
@@ -3222,82 +3223,57 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         ),
       ),
       const SizedBox(height: AppSpace.md),
-      AppRowCard(
+      DetailsFold(
         children: [
-          AppRow(
-            title: l.requestDetails,
-            icon: Icons.receipt_long_outlined,
-            trailing: Icon(
-              _detailsOpen
-                  ? Icons.expand_less_rounded
-                  : Icons.expand_more_rounded,
-              color: context.colors.textTertiary,
+          ..._reviewProductRows(l),
+          // Direct documents have no dimensions to review; the category
+          // row above already says what they are.
+          if (dimensionsReady)
+            DetailRow(
+              label: l.requestDimensions,
+              value: Text(formatDimensions(context, length, width, height)),
             ),
-            onTap: () => setState(() => _detailsOpen = !_detailsOpen),
-          ),
-          if (_detailsOpen)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ..._reviewProductRows(l),
-                // Direct documents have no dimensions to review; the category
-                // row above already says what they are.
-                if (dimensionsReady)
-                  DetailRow(
-                    label: l.requestDimensions,
-                    value: Text(
-                      formatDimensions(context, length, width, height),
-                    ),
-                  ),
-                if (_fragile && !documents)
-                  DetailRow(
-                    label: l.requestFragile,
-                    value: const Icon(
-                      Icons.check_rounded,
-                      size: AppIconSize.medium,
-                    ),
-                  ),
-                if (_handlingNotes.text.trim().isNotEmpty)
-                  DetailRow(
-                    label: l.requestNoteLabel,
-                    value: Text(_handlingNotes.text.trim()),
-                  ),
-                if (_readyStart != null && _readyEnd != null)
-                  DetailRow(
-                    label: l.requestReadyWindow,
-                    value: Text(
-                      LocaleFormats.range(
-                        locale,
-                        _readyStart!,
-                        _readyEnd!,
-                        zone: pickup?.timeZone,
-                      ),
-                    ),
-                  ),
-                if (_deadline != null)
-                  DetailRow(
-                    label: l.requestDeadline,
-                    value: Text(
-                      LocaleFormats.dateTime(
-                        locale,
-                        _deadline!,
-                        zone: delivery?.timeZone,
-                      ),
-                    ),
-                  ),
-                if (quote != null) ...[
-                  const SizedBox(height: AppSpace.sm),
-                  _PricingTotalsCard(quote: quote, isCurrent: _quoteIsCurrent),
-                  const SizedBox(height: AppSpace.sm),
-                ],
-              ],
+          if (_fragile && !documents)
+            DetailRow(
+              label: l.requestFragile,
+              value: const Icon(Icons.check_rounded, size: AppIconSize.medium),
             ),
+          if (_handlingNotes.text.trim().isNotEmpty)
+            DetailRow(
+              label: l.requestNoteLabel,
+              value: Text(_handlingNotes.text.trim()),
+            ),
+          if (_readyStart != null && _readyEnd != null)
+            DetailRow(
+              label: l.requestReadyWindow,
+              value: Text(
+                LocaleFormats.range(
+                  locale,
+                  _readyStart!,
+                  _readyEnd!,
+                  zone: pickup?.timeZone,
+                ),
+              ),
+            ),
+          if (_deadline != null)
+            DetailRow(
+              label: l.requestDeadline,
+              value: Text(
+                LocaleFormats.dateTime(
+                  locale,
+                  _deadline!,
+                  zone: delivery?.timeZone,
+                ),
+              ),
+            ),
+          if (quote != null) ...[
+            const SizedBox(height: AppSpace.sm),
+            _PricingTotalsCard(quote: quote, isCurrent: _quoteIsCurrent),
+          ],
         ],
       ),
     ];
   }
-
-  bool _detailsOpen = false;
 }
 
 // ---------------------------------------------------------------------------

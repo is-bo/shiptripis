@@ -6,6 +6,8 @@
 /// (`next_step.dart`), so every list says the same thing.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -292,10 +294,19 @@ class ParcelThumb extends ConsumerWidget {
     this.requestId,
     this.mediaId,
     this.size = 56,
+    this.showKind = true,
+    this.load = false,
     super.key,
   });
 
   final ItemCategory category;
+
+  /// The small drawing of the kind on the photo's corner.
+  final bool showKind;
+
+  /// Fetches the photo when it is not in the session's cache yet. Only for a
+  /// page about this one parcel: a list never asks for a signed URL per row.
+  final bool load;
   final int? requestId;
   final int? mediaId;
   final double size;
@@ -303,6 +314,11 @@ class ParcelThumb extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
+    if (load && requestId != null && mediaId != null) {
+      ref.watch(
+        parcelPhotoUrlProvider((requestId: requestId!, mediaId: mediaId!)),
+      );
+    }
     final url = requestId == null || mediaId == null
         ? null
         : ref.watch(parcelPhotoCacheProvider)[(
@@ -317,7 +333,10 @@ class ParcelThumb extends ConsumerWidget {
         color: c.surfaceSunken,
         borderRadius: AppRadius.rMd,
       ),
-      child: CategoryIcon(category),
+      child: CategoryIcon(
+        category,
+        size: math.max(AppIconSize.large, size * 0.4),
+      ),
     );
     if (url == null) return fallback;
     return Stack(
@@ -334,19 +353,20 @@ class ParcelThumb extends ConsumerWidget {
             errorBuilder: (_, _, _) => fallback,
           ),
         ),
-        PositionedDirectional(
-          end: -AppSpace.xs,
-          bottom: -AppSpace.xs,
-          child: Container(
-            padding: const EdgeInsets.all(AppSpace.xs),
-            decoration: BoxDecoration(
-              color: c.surface,
-              shape: BoxShape.circle,
-              border: Border.all(color: c.hairline),
+        if (showKind)
+          PositionedDirectional(
+            end: -AppSpace.xs,
+            bottom: -AppSpace.xs,
+            child: Container(
+              padding: const EdgeInsets.all(AppSpace.xs),
+              decoration: BoxDecoration(
+                color: c.surface,
+                shape: BoxShape.circle,
+                border: Border.all(color: c.hairline),
+              ),
+              child: CategoryIcon(category, size: AppIconSize.small),
             ),
-            child: CategoryIcon(category, size: AppIconSize.small),
           ),
-        ),
       ],
     );
   }

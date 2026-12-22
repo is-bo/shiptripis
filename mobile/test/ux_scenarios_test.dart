@@ -1405,7 +1405,7 @@ void main() {
 
         final payButton = find.widgetWithText(
           AppButton,
-          l.paymentPayWith(_eur(3750, _en), l.paymentProviderStripe),
+          l.paymentPayAction(_eur(3750, _en)),
         );
         await _reveal(tester, payButton, delta: 150);
         await tester.tap(payButton);
@@ -1783,10 +1783,7 @@ void main() {
         expect(find.text('Passport photos'), findsOneWidget);
         expect(find.text(l.offerYouEarn), findsOneWidget);
         expect(find.text(_eur(3000, _en)), findsOneWidget);
-        final acceptA = find.widgetWithText(
-          AppButton,
-          l.offerAcceptEarn(_eur(3000, _en)),
-        );
+        final acceptA = find.widgetWithText(AppButton, l.offerYes);
         expect(acceptA, findsOneWidget);
         await tester.tap(acceptA);
         await tester.pumpAndSettle();
@@ -1823,11 +1820,8 @@ void main() {
         expect(find.text(l.offerTravelerHeading('Leila')), findsOneWidget);
         expect(find.text('Birthday gift'), findsOneWidget);
         expect(find.text(_eur(4500, _en)), findsOneWidget);
-        expect(
-          find.widgetWithText(AppButton, l.offerAcceptEarn(_eur(4500, _en))),
-          findsOneWidget,
-        );
-        await tester.tap(find.widgetWithText(AppButton, l.offerDecline));
+        expect(find.widgetWithText(AppButton, l.offerYes), findsOneWidget);
+        await tester.tap(find.widgetWithText(AppButton, l.offerNo));
         await tester.pumpAndSettle();
         expect(find.text(l.offerDeclineConfirmTitle), findsOneWidget);
         expect(l.offerDeclineConfirmBody, contains('closes for this trip'));
@@ -1843,11 +1837,8 @@ void main() {
         expect(declined, hasLength(1));
         expect(declined.single.body, isEmpty);
         expect(find.text(l.offerStatusDeclined), findsWidgets);
-        expect(
-          find.widgetWithText(AppButton, l.offerAcceptEarn(_eur(4500, _en))),
-          findsNothing,
-        );
-        expect(find.widgetWithText(AppButton, l.offerDecline), findsNothing);
+        expect(find.widgetWithText(AppButton, l.offerYes), findsNothing);
+        expect(find.widgetWithText(AppButton, l.offerNo), findsNothing);
         expect(backend.to('POST', '/api/offers/8020/accept'), isEmpty);
         expect(backend.to('POST', '/api/offers/8010/decline'), isEmpty);
         expect(tester.takeException(), isNull);
@@ -2921,7 +2912,7 @@ void main() {
 
         final payButton = find.widgetWithText(
           AppButton,
-          l.paymentPayWith(_eur(3750, _en), l.paymentProviderStripe),
+          l.paymentPayAction(_eur(3750, _en)),
         );
         await _reveal(tester, payButton, delta: 150);
         await tester.tap(payButton);
@@ -2941,10 +2932,7 @@ void main() {
         expect(find.byType(ParcelContextHeader), findsOneWidget);
         expect(find.text('Winter clothes'), findsOneWidget);
         expect(
-          find.widgetWithText(
-            AppButton,
-            l.paymentPayWith(_eur(3750, _en), l.paymentProviderStripe),
-          ),
+          find.widgetWithText(AppButton, l.paymentPayAction(_eur(3750, _en))),
           findsOneWidget,
         );
         expect(tester.takeException(), isNull);
@@ -3019,7 +3007,7 @@ void main() {
 
         final payButton = find.widgetWithText(
           AppButton,
-          l.paymentPayWith(_eur(2500, _en), l.paymentProviderStripe),
+          l.paymentPayAction(_eur(2500, _en)),
         );
         await _reveal(tester, payButton, delta: 150);
         await tester.tap(payButton);
@@ -3038,10 +3026,7 @@ void main() {
         expect(find.byType(ParcelContextHeader), findsOneWidget);
         expect(find.text('Winter clothes'), findsOneWidget);
         expect(
-          find.widgetWithText(
-            AppButton,
-            l.paymentPayWith(_eur(2500, _en), l.paymentProviderStripe),
-          ),
+          find.widgetWithText(AppButton, l.paymentPayAction(_eur(2500, _en))),
           findsOneWidget,
         );
         expect(tester.takeException(), isNull);

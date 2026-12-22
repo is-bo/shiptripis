@@ -742,33 +742,25 @@ void main() {
       );
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(RequestDetailScreen)));
-      final priceHeader = find.text(l.requestPriceSection);
-      await _scrollTo(tester, priceHeader);
-      await tester.tap(priceHeader);
-      await tester.pumpAndSettle();
-      await _scrollTo(tester, find.text(l.boostExplainer));
-      await tester.pumpAndSettle();
       return l;
     }
 
-    testWidgets('an open request with no Boost offers Add Boost', (
-      tester,
-    ) async {
+    testWidgets('an open request with no Boost offers a bonus', (tester) async {
       final l = await pumpDetail(tester, _publishedBackend());
 
       expect(find.text(l.boostAddAction), findsWidgets);
-      expect(find.text(l.boostPostPublicationOnly), findsOneWidget);
-      expect(find.text(l.boostPayFirst), findsOneWidget);
-      expect(find.text(l.boostEditAction), findsNothing);
+      expect(find.text(l.boostSeenFirst), findsOneWidget);
+      expect(find.text(l.boostSeenFirstNow), findsNothing);
     });
 
-    testWidgets('a boosted request offers Increase Boost and states it', (
+    testWidgets('a boosted request states its bonus and offers to raise it', (
       tester,
     ) async {
       final l = await pumpDetail(tester, _publishedBackend(boostCents: 500));
 
       expect(find.text(l.boostCurrentActive('€5')), findsOneWidget);
-      expect(find.text(l.boostEditAction), findsWidgets);
+      final row = find.widgetWithText(AppRow, l.boostSeenFirstNow);
+      expect(tester.widget<AppRow>(row).onTap, isNotNull);
       expect(find.text(l.boostAddAction), findsNothing);
     });
 
@@ -779,7 +771,9 @@ void main() {
         tester,
         _publishedBackend(boostCents: 500, canEditBoost: false),
       );
-      expect(find.text(l.boostNotEditable), findsOneWidget);
+      expect(find.textContaining(l.boostNotEditable), findsOneWidget);
+      final row = find.widgetWithText(AppRow, l.boostSeenFirstNow);
+      expect(tester.widget<AppRow>(row).onTap, isNull);
     });
 
     testWidgets('setting a Boost afterwards still works, at server prices', (
@@ -796,13 +790,13 @@ void main() {
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(BoostScreen)));
 
-      expect(find.text(l.boostPayFirst), findsOneWidget);
+      expect(find.text(l.boostOnlyUp), findsOneWidget);
       await tester.tap(find.text(l.boostPreset5));
       await tester.pumpAndSettle();
       expect(find.text('€0.75'), findsNothing);
       await tester.tap(find.text(l.boostReview));
       await tester.pumpAndSettle();
-      expect(find.text('€0.75'), findsOneWidget);
+      expect(find.text(l.boostSplit('€5', '€0.75')), findsOneWidget);
       expect(find.text('€5.75'), findsOneWidget);
       expect(find.text(l.boostCurrentActive('€5')), findsNothing);
 
@@ -840,20 +834,23 @@ void main() {
         await tester.pump(const Duration(milliseconds: 10));
       }
       expect(backend.to('PUT', '/api/parcels/42/boost'), hasLength(1));
-      final ten = tester.widget<ChoiceChip>(
-        find.widgetWithText(ChoiceChip, l.boostPreset10),
-      );
-      expect(ten.onSelected, isNull);
-      expect(
-        tester.widget<AppAmountField>(find.byType(AppAmountField)).enabled,
-        isFalse,
-      );
+      for (final label in [
+        l.boostPreset5,
+        l.boostPreset10,
+        l.boostPresetCustom,
+      ]) {
+        expect(
+          tester.widget<InkWell>(find.widgetWithText(InkWell, label)).onTap,
+          isNull,
+          reason: label,
+        );
+      }
 
       release.complete();
       await tester.pumpAndSettle();
       expect(backend.to('PUT', '/api/parcels/42/boost'), hasLength(1));
-      expect(find.text(l.boostQuoteTitle), findsOneWidget);
-      expect(find.text('€5'), findsNWidgets(2));
+      expect(find.text(l.boostTravelerWillGet), findsOneWidget);
+      expect(find.text(l.boostSplit('€5', '€0.75')), findsOneWidget);
       expect(find.text('€5.75'), findsOneWidget);
       expect(find.text(l.boostCurrentActive('€5')), findsNothing);
     });

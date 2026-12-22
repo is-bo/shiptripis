@@ -463,7 +463,7 @@ void main() {
       await _pumpNegotiation(tester, backend);
       final l = _nl(tester);
 
-      await tester.tap(find.widgetWithText(AppButton, l.offerDecline));
+      await tester.tap(find.widgetWithText(AppButton, l.offerNo));
       await tester.pumpAndSettle();
       expect(find.text(l.offerDeclineConfirmTitle), findsOneWidget);
       expect(find.text(l.offerDeclineConfirmBody), findsOneWidget);
@@ -475,7 +475,7 @@ void main() {
       expect(backend.lastTo('POST', '/api/offers/5/decline')!.body, isEmpty);
       expect(find.text(l.offerStatusDeclined), findsOneWidget);
       expect(find.widgetWithText(AppButton, l.offerAccept), findsNothing);
-      expect(find.widgetWithText(AppButton, l.offerDecline), findsNothing);
+      expect(find.widgetWithText(AppButton, l.offerNo), findsNothing);
     });
   });
 
@@ -525,6 +525,8 @@ void main() {
       final l = _nl(tester);
 
       expect(find.text('A camera'), findsOneWidget);
+      await tester.tap(find.text(l.requestDetails));
+      await tester.pumpAndSettle();
       expect(find.text('2.5 kg · 40 × 30 × 25 cm'), findsOneWidget);
       expect(find.text(l.requestFragile), findsOneWidget);
       expect(find.text(l.requestNoteLabel), findsOneWidget);
@@ -549,6 +551,8 @@ void main() {
       await _pumpNegotiation(tester, backend);
       final l = _nl(tester);
 
+      await tester.tap(find.text(l.requestDetails));
+      await tester.pumpAndSettle();
       expect(find.text(l.sizePricingCountsAs('5 kg', '2 kg')), findsOneWidget);
       expect(find.text(l.sizePricingWhy), findsOneWidget);
     });
@@ -568,6 +572,9 @@ void main() {
       await _pumpNegotiation(tester, backend);
       final l = _nl(tester);
 
+      await tester.tap(find.text(l.requestDetails));
+      await tester.pumpAndSettle();
+      expect(find.text(l.moneyBreakdownTitle), findsOneWidget);
       expect(find.text(l.sizePricingWhy), findsNothing);
     });
   });
@@ -593,14 +600,8 @@ void main() {
         );
         await tester.pumpAndSettle();
         final l = _nl(tester);
-        expect(
-          find.widgetWithText(
-            AppButton,
-            l.offerAcceptEarn(Money.eurCents(2500).format(locale)),
-          ),
-          findsOneWidget,
-        );
-        expect(find.widgetWithText(AppButton, l.offerDecline), findsOneWidget);
+        expect(find.widgetWithText(AppButton, l.offerYes), findsOneWidget);
+        expect(find.widgetWithText(AppButton, l.offerNo), findsOneWidget);
         expect(tester.takeException(), isNull);
         await saveFpScreenshot(tester, boundary, 'offer-traveler-$language');
       });

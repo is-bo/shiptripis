@@ -438,7 +438,7 @@ void main() {
     // G1: the Sender's own payment is settling, so the screen waits for it
     // instead of offering a rail the server would refuse.
     expect(find.text(l.payResultStillCheckingTitle), findsOneWidget);
-    expect(find.text(l.paymentChooseProvider), findsNothing);
+    expect(find.bySemanticsLabel(l.paymentChooseProvider), findsNothing);
 
     paymentStatus = 'paid';
     attemptStatus = 'succeeded';

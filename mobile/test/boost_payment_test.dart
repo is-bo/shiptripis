@@ -176,13 +176,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(server.api.to('PUT', _boost), hasLength(1));
         expect(server.api.to('POST', '$_order/checkout'), isEmpty);
-        expect(find.text(l.boostIncrease), findsOneWidget);
-        for (final amount in [499, 124, 1000, 4000]) {
-          expect(
-            find.text(Money.eurCents(amount).format(locale)),
-            findsOneWidget,
-          );
-        }
+        String eur(int cents) => Money.eurCents(cents).format(locale);
+        expect(find.text(eur(623)), findsOneWidget);
+        expect(find.text(l.boostSplit(eur(499), eur(124))), findsOneWidget);
+        expect(find.text(l.boostGoesUp(eur(501), eur(1000))), findsOneWidget);
+        expect(find.text(eur(4000)), findsOneWidget);
         expect(
           find.text(l.boostCurrentActive(Money.eurCents(1000).format(locale))),
           findsNothing,
@@ -198,6 +196,9 @@ void main() {
       final server = _Server(pending: false);
       await _open(tester, server);
       final field = find.byType(AppAmountField);
+      expect(field, findsNothing);
+      await _tap(tester, _l.boostPresetCustom);
+      await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         field,
         200,
@@ -223,25 +224,16 @@ void main() {
       final server = _Server(dinars: true);
       await _open(tester, server);
       final charge = Money.minor(935, 'DZD', 0).format(_en);
-      expect(
-        find.text(_l.paymentPayWith(charge, _l.paymentProviderChargily)),
-        findsOneWidget,
-      );
+      expect(find.text(_l.paymentPayAction(charge)), findsOneWidget);
       expect(find.text(_l.paymentProviderStripe), findsNothing);
       expect(server.api.to('PUT', _boost), isEmpty);
       await _tap(tester, _l.boostChangeQuote);
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.byType(AppAmountField),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
+      // The bonus being changed is the one already chosen.
+      await tester.ensureVisible(find.text(_l.boostPreset10));
       expect(
-        tester
-            .widget<AppAmountField>(find.byType(AppAmountField))
-            .controller
-            .text,
-        '10.00',
+        tester.getSemantics(find.text(_l.boostPreset10)),
+        isSemantics(isSelected: true, isButton: true),
       );
       expect(server.api.to('PUT', _boost), isEmpty);
     },
@@ -274,10 +266,7 @@ void main() {
     server.purpose = 'boost';
     await _tap(tester, _l.actionRefresh);
     await tester.pumpAndSettle();
-    expect(
-      find.text(_l.paymentPayWith('€6.23', _l.paymentProviderStripe)),
-      findsOneWidget,
-    );
+    expect(find.text(_l.paymentPayAction('€6.23')), findsOneWidget);
     expect(find.text(_l.boostRefresh), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -288,9 +277,11 @@ void main() {
       (tester) async {
         final server = _Server()..editRefusal = code;
         await _open(tester, server);
-        final pay = _l.paymentPayWith('€6.23', _l.paymentProviderStripe);
+        final pay = _l.paymentPayAction('€6.23');
         expect(find.text(pay), findsOneWidget);
         await _tap(tester, _l.boostChangeQuote);
+        await tester.pumpAndSettle();
+        await _tap(tester, _l.boostPresetCustom);
         await tester.pumpAndSettle();
         await tester.scrollUntilVisible(
           find.byType(AppAmountField),
@@ -361,7 +352,7 @@ void main() {
         ),
       );
       await _open(tester, server);
-      final pay = _l.paymentPayWith('€6.23', _l.paymentProviderStripe);
+      final pay = _l.paymentPayAction('€6.23');
       await _tap(tester, pay);
       await tester.tap(find.text(pay), warnIfMissed: false);
       await _settle(tester);
@@ -377,8 +368,7 @@ void main() {
       await _settle(tester);
       if (server.paid) {
         expect(server.api.to('GET', _boost), hasLength(before + 1));
-        expect(find.text(_l.boostCurrentActive('€10')), findsOneWidget);
-        expect(find.text(_l.guestPaidTitle), findsOneWidget);
+        expect(find.text(_l.boostPaidTitle), findsOneWidget);
         expect(find.text('€6.23'), findsOneWidget);
         expect(find.text(_l.protectionTitle), findsNothing);
         expect(find.text(_l.payResultDealNext), findsNothing);
@@ -395,7 +385,7 @@ void main() {
         await _tap(tester, _l.actionRetry);
         await tester.pumpAndSettle();
         expect(find.text(pay), findsOneWidget);
-        expect(find.text(_l.boostCurrentActive('€5.01')), findsOneWidget);
+        expect(find.text(_l.boostGoesUp('€5.01', '€10')), findsOneWidget);
         expect(server.api.to('POST', '$_order/checkout'), hasLength(1));
       }
       expect(server.api.to('PUT', _boost), isEmpty);

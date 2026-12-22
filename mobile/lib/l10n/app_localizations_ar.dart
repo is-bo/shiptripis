@@ -1322,7 +1322,7 @@ class LAr extends L {
 
   @override
   String get offerAcceptTravelerBody =>
-      'الطرد مدفوع. ستلتقي بالمُرسِل لاستلامه.';
+      'يُدفع لك بعد التسليم بـ48 ساعة. يمكنك المراسلة بعد القبول.';
 
   @override
   String offerAcceptTravelerConfirmTitle(String amount) {
@@ -1366,13 +1366,13 @@ class LAr extends L {
   String get paymentChooseProvider => 'كيف تريد الدفع؟';
 
   @override
-  String get paymentProviderStripe => 'Stripe';
+  String get paymentProviderStripe => 'بطاقة، باليورو';
 
   @override
   String get paymentProviderStripeSubtitle => 'فيزا وماستركارد وبطاقات أخرى';
 
   @override
-  String get paymentProviderChargily => 'Chargily';
+  String get paymentProviderChargily => 'بطاقة CIB أو الذهبية، بالدينار';
 
   @override
   String get paymentProviderChargilySubtitle =>
@@ -1414,11 +1414,6 @@ class LAr extends L {
   @override
   String get paymentRailRateLocked =>
       'يُثبَّت سعر الصرف عند بدء الدفع. يبقى سعر التوصيل باليورو.';
-
-  @override
-  String paymentPayWith(String amount, String provider) {
-    return 'ادفع $amount عبر $provider';
-  }
 
   @override
   String a11yPaymentRailCharge(String provider, String amount) {
@@ -1918,7 +1913,7 @@ class LAr extends L {
 
   @override
   String get boostExplainer =>
-      'يرفع التعزيز ترتيب طردك في نتائج البحث. يحصل المسافر على المكافأة كاملة.';
+      'يظهر طردك أولًا، ويحصل المسافر على المكافأة كاملة.';
 
   @override
   String boostDurationDays(int days) {
@@ -2781,23 +2776,19 @@ class LAr extends L {
   String get requestRouteNotRecorded => 'لم يُسجَّل المسار';
 
   @override
-  String get requestMatchesSection => 'المسافرون الذين تواصلت معهم';
+  String get requestMatchesSection => 'من سألتهم';
 
   @override
-  String get requestNoMatchesYet => 'لم تقترح على أحد بعد.';
+  String get requestNotPublishedTitle => 'لم يُنشر بعد';
 
   @override
-  String get requestNotPublishedTitle => 'لم يُنشر بعد: ادفع للنشر';
-
-  @override
-  String get requestAwaitingDepositNotice =>
-      'لا يمكن للمسافرين رؤية هذا الطلب حتى يتم دفع المبلغ كاملاً.';
+  String get requestAwaitingDepositNotice => 'يراه المسافرون بعد أن تدفع.';
 
   @override
   String get requestFindTravelers => 'ابحث عن مسافرين';
 
   @override
-  String get requestCancelAction => 'إلغاء الطلب';
+  String get requestCancelAction => 'إلغاء هذا الطرد';
 
   @override
   String get requestCancelConfirmTitle => 'إلغاء هذا الطلب؟';
@@ -2877,7 +2868,7 @@ class LAr extends L {
 
   @override
   String get boostCompatibilityNote =>
-      'لا يراه إلا المسافرون المطابقون لطردك بالفعل. التعزيز لا يغيّر هوية هؤلاء المسافرين.';
+      'لا يراه إلا المسافرون القادرون على حمله. المكافأة لا تغيّر ذلك.';
 
   @override
   String get moneyBaseReward => 'مكافأة التوصيل الأساسية';
@@ -3884,48 +3875,25 @@ class LAr extends L {
   String get boostPreset10 => '10 €';
 
   @override
-  String get boostPresetCustom => 'مخصص';
+  String get boostPresetCustom => 'آخر';
 
   @override
-  String get boostCustomAmountLabel => 'إجمالي التعزيز الجديد';
+  String get boostCustomAmountLabel => 'إجمالي المكافأة';
 
   @override
   String boostCurrentActive(String amount) {
-    return 'التعزيز الحالي: $amount';
+    return 'مكافأتك الحالية: $amount';
   }
 
   @override
-  String get boostEditAction => 'زيادة التعزيز';
+  String get boostAddAction => 'أضف مكافأة';
 
   @override
-  String get boostAddAction => 'أضف تعزيزًا';
-
-  @override
-  String get boostPostPublicationOnly => 'يمكنك الآن تعزيز هذا الطرد المنشور.';
-
-  @override
-  String get boostPayFirst =>
-      'يُفعّل التعزيز بعد تأكيد الدفع. بعد الدفع يمكنك زيادته فقط.';
-
-  @override
-  String get boostRefund =>
-      'إذا لم يأخذ أيّ مسافر طردك، تسترد المبلغ كاملًا بما فيه التعزيز وكل الرسوم.';
-
-  @override
-  String get boostReview => 'مراجعة الدفع';
-
-  @override
-  String get boostQuoteTitle => 'التعزيز بعد الدفع';
-
-  @override
-  String get boostCharge => 'المطلوب دفعه الآن';
-
-  @override
-  String get boostIncrease => 'زيادة التعزيز';
+  String get boostReview => 'عرض السعر';
 
   @override
   String get boostHigherRequired =>
-      'أدخل إجماليًا أعلى من قيمة التعزيز المدفوع.';
+      'أدخل إجماليًا أعلى من المكافأة التي دفعتها.';
 
   @override
   String boostAmountBelowMinimum(String amount) {
@@ -3933,24 +3901,23 @@ class LAr extends L {
   }
 
   @override
-  String get boostChangeQuote => 'تعديل المبلغ';
+  String get boostChangeQuote => 'تغيير المكافأة';
 
   @override
-  String get boostRefresh =>
-      'تحقّق من التعزيز الحالي وتفاصيل الدفع قبل المتابعة.';
+  String get boostRefresh => 'تحقق من مكافأتك ودفعتك قبل المتابعة.';
 
   @override
   String get situationBalancePaymentNeeded => 'رصيد مستحق';
 
   @override
-  String get boostHistoryTitle => 'سجل التعزيز';
+  String get boostHistoryTitle => 'تفاصيل المكافأة';
 
   @override
   String get boostNotEditable =>
-      'لا يمكنك حاليًا إضافة تعزيز لهذا الطرد أو زيادته.';
+      'لا يمكنك إضافة مكافأة أو رفعها على هذا الطرد الآن.';
 
   @override
-  String get guestPaymentTitle => 'اطلب من شخص آخر أن يدفع';
+  String get guestPaymentTitle => 'شخص آخر يدفع';
 
   @override
   String get guestCreateAction => 'إنشاء رابط الدفع';
@@ -4146,7 +4113,7 @@ class LAr extends L {
 
   @override
   String boostAmountAboveMaximum(String amount) {
-    return 'أقصى تعزيز ممكن هو $amount';
+    return 'الحد الأقصى هو $amount';
   }
 
   @override
@@ -7199,15 +7166,15 @@ class LAr extends L {
       'هذا هو السعر الثابت الذي دفعته عند النشر. يستلمه مسافرك كاملاً.';
 
   @override
-  String get requestDeadlinePassedTitle => 'لم يتسلم أي مسافر طردك قبل المهلة';
+  String get requestDeadlinePassedTitle => 'لم ينقله أحد في الموعد';
 
   @override
   String requestDeadlineAutoRefund(String date) {
-    return 'إذا لم تختر، سنرد إليك المبلغ كاملاً في $date';
+    return 'إن لم تفعل شيئًا نعيد لك المبلغ في $date.';
   }
 
   @override
-  String get requestExtendDeadlineAction => 'تمديد المهلة';
+  String get requestExtendDeadlineAction => 'واصل البحث';
 
   @override
   String get requestFullRefundAction => 'احصل على استرداد كامل';
@@ -7684,8 +7651,7 @@ class LAr extends L {
   }
 
   @override
-  String get requestOpenExplain =>
-      'طردك ظاهر للمسافرين الذين يناسبهم هذا المسار.';
+  String get requestOpenExplain => 'تم نشر طردك.';
 
   @override
   String get requestBookedExplain =>
@@ -7698,7 +7664,7 @@ class LAr extends L {
   String get requestDatesSection => 'التواريخ';
 
   @override
-  String get requestOpenTitle => 'طردك منشور';
+  String get requestOpenTitle => 'نبحث عن مسافر';
 
   @override
   String get offerSenderTitle => 'طلبك';
@@ -7715,15 +7681,10 @@ class LAr extends L {
   String get offerYouPaid => 'لقد دفعت';
 
   @override
-  String offerAcceptEarn(String amount) {
-    return 'قبول · اكسب $amount';
-  }
-
-  @override
   String get offerAcceptedTitle => 'تم الحجز.';
 
   @override
-  String get offerAcceptedOpenAction => 'افتح التوصيل';
+  String get offerAcceptedOpenAction => 'اعرف موعد اللقاء';
 
   @override
   String get offerIdentityTitle => 'أكمل التحقق من هويتك';
@@ -8521,4 +8482,162 @@ class LAr extends L {
   String requestDateSpan(String from, String to) {
     return 'من $from إلى $to';
   }
+
+  @override
+  String moneySplit(String reward, String fee) {
+    return '$reward للمسافر + $fee لواصلة';
+  }
+
+  @override
+  String get payStoryYouPay => 'أنت تدفع';
+
+  @override
+  String get payStoryWeHold => 'نحتفظ به';
+
+  @override
+  String get payStoryDelivered => 'يتم التسليم';
+
+  @override
+  String get payStoryPaidLater => 'يُدفع للمسافر بعد التسليم بـ48 ساعة.';
+
+  @override
+  String get payStoryRefund => 'لا يوجد مسافر؟ تسترد كامل المبلغ.';
+
+  @override
+  String get guestPaymentHint => 'عبر رابط، دون حساب';
+
+  @override
+  String get boostAddTitle => 'إضافة مكافأة؟';
+
+  @override
+  String get boostRaiseTitle => 'رفع المكافأة؟';
+
+  @override
+  String get boostOnlyUp =>
+      'بعد الدفع يمكن رفعها فقط. وإن لم ينقل أحد طردك تستردها.';
+
+  @override
+  String boostSplit(String bonus, String fee) {
+    return '$bonus مكافأة + $fee رسوم';
+  }
+
+  @override
+  String get boostTravelerWillGet => 'سيحصل المسافر على';
+
+  @override
+  String get boostAsSoonAsYouPay => 'فور الدفع.';
+
+  @override
+  String boostGoesUp(String from, String to) {
+    return 'ترتفع مكافأتك من $from إلى $to.';
+  }
+
+  @override
+  String get boostPaidTitle => 'طردك في المقدمة';
+
+  @override
+  String get boostPaidBody => 'يرى المسافرون طردك قبل الطرود الأخرى.';
+
+  @override
+  String get boostTravelerGets => 'يحصل المسافر على';
+
+  @override
+  String get boostIfNoOne => 'إن لم ينقله أحد';
+
+  @override
+  String get boostYouGetItBack => 'تسترده';
+
+  @override
+  String get boostSeeParcel => 'عرض طردي';
+
+  @override
+  String get requestFindTraveler => 'ابحث عن مسافر';
+
+  @override
+  String requestFromDay(String day) {
+    return 'من $day';
+  }
+
+  @override
+  String requestByDay(String day) {
+    return 'بحلول $day';
+  }
+
+  @override
+  String requestHeld(String amount) {
+    return '$amount محفوظة لدى واصلة';
+  }
+
+  @override
+  String get boostSeenFirst => 'اظهر أولًا';
+
+  @override
+  String get boostSeenFirstNow => 'في المقدمة';
+
+  @override
+  String requestIfNoOne(String day, String amount) {
+    return 'لم يقبله أحد بحلول $day؟ مدّد أو استرد $amount. وإن لم تفعل شيئًا نعيد لك المبلغ.';
+  }
+
+  @override
+  String requestIfNoOnePlain(String day) {
+    return 'لم يقبله أحد بحلول $day؟ مدّد أو استرد مالك.';
+  }
+
+  @override
+  String get parcelApprovalTitle => 'واصلة تتحقق';
+
+  @override
+  String requestHadToArriveBy(String day) {
+    return 'كان آخر موعد $day. ماذا تريد أن تفعل؟';
+  }
+
+  @override
+  String requestGetAmountBack(String amount) {
+    return 'أسترد $amount';
+  }
+
+  @override
+  String get requestAllOfIt => 'كامل المبلغ';
+
+  @override
+  String get requestKeepLookingHint => 'تاريخ جديد بالسعر نفسه';
+
+  @override
+  String get boostKeptOrRefunded =>
+      'تبقى مكافأتك إن واصلت البحث، وتُعاد مع المبلغ المسترد.';
+
+  @override
+  String offerSaidYes(String name) {
+    return 'وافق $name';
+  }
+
+  @override
+  String offerParcelFlies(String day, String time) {
+    return 'طردك يسافر يوم $day على الساعة $time.';
+  }
+
+  @override
+  String offerParcelLeaves(String day, String time) {
+    return 'طردك ينطلق يوم $day على الساعة $time.';
+  }
+
+  @override
+  String get offerYes => 'نعم، سأنقله';
+
+  @override
+  String get offerNo => 'لا';
+
+  @override
+  String offerCollectIn(String place) {
+    return 'الاستلام في $place';
+  }
+
+  @override
+  String offerDeliverIn(String place) {
+    return 'التسليم في $place';
+  }
+
+  @override
+  String get offerAlreadyPaid => 'المبلغ مدفوع';
 }

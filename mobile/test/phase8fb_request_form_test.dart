@@ -51,7 +51,6 @@ import 'package:shiptrip/domain/canonical_place.dart';
 import 'package:shiptrip/domain/delivery_request.dart';
 import 'package:shiptrip/domain/parcel_catalogue.dart';
 import 'package:shiptrip/features/requests/product_editor.dart';
-import 'package:shiptrip/features/requests/product_editor.dart';
 import 'package:shiptrip/features/requests/request_create_screen.dart';
 import 'package:shiptrip/features/requests/request_form_parts.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';

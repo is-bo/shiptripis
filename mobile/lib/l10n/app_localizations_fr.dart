@@ -1337,7 +1337,7 @@ class LFr extends L {
 
   @override
   String get offerAcceptTravelerBody =>
-      'Le colis est payé. Vous rencontrerez l’expéditeur pour le récupérer.';
+      'Payé 48 h après la livraison. Vous pourrez écrire après avoir dit oui.';
 
   @override
   String offerAcceptTravelerConfirmTitle(String amount) {
@@ -1383,14 +1383,14 @@ class LFr extends L {
   String get paymentChooseProvider => 'Comment souhaitez-vous payer ?';
 
   @override
-  String get paymentProviderStripe => 'Stripe';
+  String get paymentProviderStripe => 'Carte, en euros';
 
   @override
   String get paymentProviderStripeSubtitle =>
       'Visa, Mastercard et autres cartes';
 
   @override
-  String get paymentProviderChargily => 'Chargily';
+  String get paymentProviderChargily => 'Carte CIB ou Edahabia, en dinars';
 
   @override
   String get paymentProviderChargilySubtitle =>
@@ -1432,11 +1432,6 @@ class LFr extends L {
   @override
   String get paymentRailRateLocked =>
       'Le taux est fixé au moment où vous démarrez le paiement. Le prix de la livraison reste en euros.';
-
-  @override
-  String paymentPayWith(String amount, String provider) {
-    return 'Payer $amount avec $provider';
-  }
 
   @override
   String a11yPaymentRailCharge(String provider, String amount) {
@@ -1944,7 +1939,7 @@ class LFr extends L {
 
   @override
   String get boostExplainer =>
-      'Le Boost place votre colis plus haut dans les résultats de recherche. Le voyageur reçoit tout le bonus.';
+      'Votre colis est vu en premier, et le voyageur reçoit tout le bonus.';
 
   @override
   String boostDurationDays(int days) {
@@ -2808,25 +2803,20 @@ class LFr extends L {
   String get requestRouteNotRecorded => 'Trajet non enregistré';
 
   @override
-  String get requestMatchesSection => 'Voyageurs contactés';
+  String get requestMatchesSection => 'Déjà contactés';
 
   @override
-  String get requestNoMatchesYet =>
-      'Vous n’avez encore fait de proposition à personne.';
-
-  @override
-  String get requestNotPublishedTitle =>
-      'Pas encore publié : payez pour publier';
+  String get requestNotPublishedTitle => 'Pas encore publié';
 
   @override
   String get requestAwaitingDepositNotice =>
-      'Les voyageurs ne peuvent pas voir cette demande tant que le paiement complet n’est pas effectué.';
+      'Les voyageurs le voient une fois payé.';
 
   @override
   String get requestFindTravelers => 'Trouver des voyageurs';
 
   @override
-  String get requestCancelAction => 'Annuler la demande';
+  String get requestCancelAction => 'Annuler ce colis';
 
   @override
   String get requestCancelConfirmTitle => 'Annuler cette demande ?';
@@ -2901,7 +2891,7 @@ class LFr extends L {
 
   @override
   String get boostCompatibilityNote =>
-      'Seuls les voyageurs déjà compatibles avec votre colis le voient. Un Boost ne change pas qui sont ces voyageurs.';
+      'Seuls les voyageurs qui peuvent prendre votre colis le voient. Un bonus n’y change rien.';
 
   @override
   String get moneyBaseReward => 'Rémunération de base';
@@ -3921,49 +3911,25 @@ class LFr extends L {
   String get boostPreset10 => '10 €';
 
   @override
-  String get boostPresetCustom => 'Personnalisé';
+  String get boostPresetCustom => 'Autre';
 
   @override
-  String get boostCustomAmountLabel => 'Nouveau montant total du Boost';
+  String get boostCustomAmountLabel => 'Bonus total';
 
   @override
   String boostCurrentActive(String amount) {
-    return 'Boost actif : $amount';
+    return 'Votre bonus actuel : $amount';
   }
 
   @override
-  String get boostEditAction => 'Augmenter le Boost';
+  String get boostAddAction => 'Ajoutez un bonus';
 
   @override
-  String get boostAddAction => 'Ajouter un Boost';
-
-  @override
-  String get boostPostPublicationOnly =>
-      'Vous pouvez désormais ajouter un Boost à ce colis publié.';
-
-  @override
-  String get boostPayFirst =>
-      'Le Boost prend effet après confirmation du paiement. Une fois payé, il peut seulement être augmenté.';
-
-  @override
-  String get boostRefund =>
-      'Si personne ne prend votre colis, le remboursement intégral inclut le Boost et tous les frais.';
-
-  @override
-  String get boostReview => 'Vérifier le paiement';
-
-  @override
-  String get boostQuoteTitle => 'Boost après paiement';
-
-  @override
-  String get boostCharge => 'À payer maintenant';
-
-  @override
-  String get boostIncrease => 'Hausse du Boost';
+  String get boostReview => 'Voir le prix';
 
   @override
   String get boostHigherRequired =>
-      'Saisissez un total supérieur au Boost déjà payé.';
+      'Indiquez un total supérieur au bonus déjà payé.';
 
   @override
   String boostAmountBelowMinimum(String amount) {
@@ -3971,24 +3937,24 @@ class LFr extends L {
   }
 
   @override
-  String get boostChangeQuote => 'Modifier le montant';
+  String get boostChangeQuote => 'Changer le bonus';
 
   @override
   String get boostRefresh =>
-      'Vérifiez le Boost et les détails du paiement avant de continuer.';
+      'Vérifiez votre bonus et votre paiement avant de continuer.';
 
   @override
   String get situationBalancePaymentNeeded => 'Solde à payer';
 
   @override
-  String get boostHistoryTitle => 'Historique du Boost';
+  String get boostHistoryTitle => 'Détails du bonus';
 
   @override
   String get boostNotEditable =>
-      'Vous ne pouvez pas ajouter ni augmenter un Boost sur ce colis pour le moment.';
+      'Vous ne pouvez pas ajouter ni augmenter un bonus sur ce colis pour le moment.';
 
   @override
-  String get guestPaymentTitle => 'Faire payer quelqu’un d’autre';
+  String get guestPaymentTitle => 'Quelqu’un d’autre paie';
 
   @override
   String get guestCreateAction => 'Créer le lien de paiement';
@@ -4186,7 +4152,7 @@ class LFr extends L {
 
   @override
   String boostAmountAboveMaximum(String amount) {
-    return 'Le Boost maximum est de $amount';
+    return 'Le maximum est de $amount';
   }
 
   @override
@@ -7316,16 +7282,15 @@ class LFr extends L {
       'C’est le prix fixe que vous avez payé lors de la publication. Votre voyageur le reçoit en entier.';
 
   @override
-  String get requestDeadlinePassedTitle =>
-      'Aucun voyageur n’a pris votre colis avant la date limite';
+  String get requestDeadlinePassedTitle => 'Personne ne l’a pris à temps';
 
   @override
   String requestDeadlineAutoRefund(String date) {
-    return 'Si vous ne choisissez pas, nous vous remboursons intégralement le $date';
+    return 'Sans réponse, vous êtes remboursé le $date';
   }
 
   @override
-  String get requestExtendDeadlineAction => 'Prolonger la date limite';
+  String get requestExtendDeadlineAction => 'Continuer à chercher';
 
   @override
   String get requestFullRefundAction => 'Obtenir un remboursement intégral';
@@ -7791,8 +7756,7 @@ class LFr extends L {
   }
 
   @override
-  String get requestOpenExplain =>
-      'Votre colis est visible par les voyageurs qui font ce trajet.';
+  String get requestOpenExplain => 'Votre colis est publié.';
 
   @override
   String get requestBookedExplain =>
@@ -7805,7 +7769,7 @@ class LFr extends L {
   String get requestDatesSection => 'Dates';
 
   @override
-  String get requestOpenTitle => 'Votre colis est en ligne';
+  String get requestOpenTitle => 'On cherche un voyageur';
 
   @override
   String get offerSenderTitle => 'Votre demande';
@@ -7822,15 +7786,10 @@ class LFr extends L {
   String get offerYouPaid => 'Vous avez payé';
 
   @override
-  String offerAcceptEarn(String amount) {
-    return 'Accepter · Gagner $amount';
-  }
-
-  @override
   String get offerAcceptedTitle => 'Réservé.';
 
   @override
-  String get offerAcceptedOpenAction => 'Ouvrir la livraison';
+  String get offerAcceptedOpenAction => 'Voir quand se retrouver';
 
   @override
   String get offerIdentityTitle => 'Terminez votre vérification d’identité';
@@ -8642,4 +8601,162 @@ class LFr extends L {
   String requestDateSpan(String from, String to) {
     return 'Du $from au $to';
   }
+
+  @override
+  String moneySplit(String reward, String fee) {
+    return '$reward voyageur + $fee Wassla';
+  }
+
+  @override
+  String get payStoryYouPay => 'Vous payez';
+
+  @override
+  String get payStoryWeHold => 'On le garde';
+
+  @override
+  String get payStoryDelivered => 'C’est livré';
+
+  @override
+  String get payStoryPaidLater => 'Voyageur payé 48 h après.';
+
+  @override
+  String get payStoryRefund => 'Pas de voyageur ? Tout vous est rendu.';
+
+  @override
+  String get guestPaymentHint => 'Par lien, sans compte';
+
+  @override
+  String get boostAddTitle => 'Ajouter un bonus ?';
+
+  @override
+  String get boostRaiseTitle => 'Augmenter votre bonus ?';
+
+  @override
+  String get boostOnlyUp =>
+      'Une fois payé, il ne peut qu’augmenter. Si personne ne prend le colis, le bonus est remboursé.';
+
+  @override
+  String boostSplit(String bonus, String fee) {
+    return '$bonus de bonus + $fee de frais';
+  }
+
+  @override
+  String get boostTravelerWillGet => 'Le voyageur recevra';
+
+  @override
+  String get boostAsSoonAsYouPay => 'Dès votre paiement.';
+
+  @override
+  String boostGoesUp(String from, String to) {
+    return 'Votre bonus passe de $from à $to.';
+  }
+
+  @override
+  String get boostPaidTitle => 'Votre colis est en tête';
+
+  @override
+  String get boostPaidBody => 'Votre colis passe avant les autres.';
+
+  @override
+  String get boostTravelerGets => 'Le voyageur reçoit';
+
+  @override
+  String get boostIfNoOne => 'Si personne ne le prend';
+
+  @override
+  String get boostYouGetItBack => 'Remboursé';
+
+  @override
+  String get boostSeeParcel => 'Voir mon colis';
+
+  @override
+  String get requestFindTraveler => 'Trouver un voyageur';
+
+  @override
+  String requestFromDay(String day) {
+    return 'Dès le $day';
+  }
+
+  @override
+  String requestByDay(String day) {
+    return 'D’ici le $day';
+  }
+
+  @override
+  String requestHeld(String amount) {
+    return '$amount gardés par Wassla';
+  }
+
+  @override
+  String get boostSeenFirst => 'Être vu en premier';
+
+  @override
+  String get boostSeenFirstNow => 'Vu en premier';
+
+  @override
+  String requestIfNoOne(String day, String amount) {
+    return 'Personne d’ici le $day ? Prolongez ou récupérez $amount. Sans réponse, on vous rembourse.';
+  }
+
+  @override
+  String requestIfNoOnePlain(String day) {
+    return 'Personne d’ici le $day ? Prolongez ou récupérez votre argent.';
+  }
+
+  @override
+  String get parcelApprovalTitle => 'Wassla vérifie';
+
+  @override
+  String requestHadToArriveBy(String day) {
+    return 'Il devait arriver le $day au plus tard. Que voulez-vous faire ?';
+  }
+
+  @override
+  String requestGetAmountBack(String amount) {
+    return 'Récupérer mes $amount';
+  }
+
+  @override
+  String get requestAllOfIt => 'En totalité';
+
+  @override
+  String get requestKeepLookingHint => 'Nouvelle date, même prix';
+
+  @override
+  String get boostKeptOrRefunded =>
+      'Votre bonus reste si vous continuez, et vous est rendu en cas de remboursement.';
+
+  @override
+  String offerSaidYes(String name) {
+    return '$name a dit oui';
+  }
+
+  @override
+  String offerParcelFlies(String day, String time) {
+    return 'Votre colis s’envole le $day à $time.';
+  }
+
+  @override
+  String offerParcelLeaves(String day, String time) {
+    return 'Votre colis part le $day à $time.';
+  }
+
+  @override
+  String get offerYes => 'Oui, je le prends';
+
+  @override
+  String get offerNo => 'Non';
+
+  @override
+  String offerCollectIn(String place) {
+    return 'À prendre à $place';
+  }
+
+  @override
+  String offerDeliverIn(String place) {
+    return 'À livrer à $place';
+  }
+
+  @override
+  String get offerAlreadyPaid => 'Déjà payé';
 }
