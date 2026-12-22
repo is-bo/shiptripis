@@ -282,8 +282,9 @@ class _WeightPicker extends StatelessWidget {
 
 /// What a trip takes, in one line: "Any kind, any size", or what it refuses
 /// and how big a parcel may be. Names come from the loaded catalogue, never
-/// from a key.
-String carrySummary(
+/// from a key: when they cannot be read the refusals are left out, and the
+/// page that needs them offers the retry.
+String? carrySummary(
   BuildContext context,
   WidgetRef ref, {
   required Iterable<String> refusedKeys,
@@ -297,11 +298,11 @@ String carrySummary(
         ? l.journeyAnyKindAnySize
         : '${l.journeyCarryAll}. $size';
   }
+  final categories = ref.watch(parcelCategoriesProvider(null));
+  if (carryNamesUnavailable(categories)) return size;
   final refused = refusedCategoryLabels(
     refusedKeys: refusedKeys,
-    roots:
-        ref.watch(parcelCategoriesProvider(null)).value ??
-        const <ParcelCategory>[],
+    roots: categories.value ?? const <ParcelCategory>[],
     locale: Localizations.localeOf(context),
     legacyLabel: (category) => itemCategoryLabel(l, category),
     exceptions: exceptions,
@@ -313,6 +314,12 @@ String carrySummary(
     ?size,
   ].join('. ');
 }
+
+/// The category names were asked for and did not come: the read failed, or the
+/// catalogue is empty.
+bool carryNamesUnavailable(AsyncValue<List<ParcelCategory>> categories) =>
+    (categories.value ?? const <ParcelCategory>[]).isEmpty &&
+    (categories.hasError || categories.hasValue);
 
 /// "Biggest parcel: …", or null when any size is taken.
 String? parcelSizeLine(L l, ParcelSizeLimit limit) => switch (limit) {
@@ -854,7 +861,7 @@ class CarryRefusalLine extends ConsumerWidget {
     final categories = ref.watch(parcelCategoriesProvider(null));
     final roots = categories.value ?? const <ParcelCategory>[];
     if (roots.isEmpty) {
-      if (categories.hasError || categories.hasValue) {
+      if (carryNamesUnavailable(categories)) {
         return Padding(
           padding: const EdgeInsets.only(bottom: AppSpace.sm),
           child: _CategoriesUnavailable(
@@ -1544,7 +1551,7 @@ class _JourneyReviewStepState extends State<JourneyReviewStep> {
                             draft.sharedParcels.text,
                           ),
                     subtitle: [
-                      carrySummary(
+                      ?carrySummary(
                         context,
                         ref,
                         refusedKeys: draft.refusedCategories,
@@ -1565,6 +1572,23 @@ class _JourneyReviewStepState extends State<JourneyReviewStep> {
                 ),
               ],
             ),
+            if (!draft.carriesEverything)
+              Consumer(
+                builder: (context, ref, _) {
+                  final categories = ref.watch(parcelCategoriesProvider(null));
+                  if (!carryNamesUnavailable(categories)) {
+                    return const SizedBox.shrink();
+                  }
+                  return Padding(
+                    padding: const EdgeInsets.only(top: AppSpace.md),
+                    child: _CategoriesUnavailable(
+                      categories: categories,
+                      onRetry: () =>
+                          ref.invalidate(parcelCategoriesProvider(null)),
+                    ),
+                  );
+                },
+              ),
             const SizedBox(height: AppSpace.sm),
             if (_noteOpen || noteError != null) ...[
               const SizedBox(height: AppSpace.sm),

@@ -34,6 +34,18 @@ Future<void> journeyBack(WidgetTester tester, L l) async {
   await tester.pumpAndSettle();
 }
 
+/// Opens the page of what the trip carries from the space step.
+Future<void> journeyOpenKinds(WidgetTester tester, L l) async {
+  final anything = find.text(l.journeyTakeAnything);
+  final row = anything.evaluate().isEmpty
+      ? find.text(l.routeCarryTitle)
+      : anything;
+  await tester.ensureVisible(row);
+  await tester.pumpAndSettle();
+  await tester.tap(row);
+  await tester.pumpAndSettle();
+}
+
 /// Opens the meeting times page from the review, where it is a row.
 Future<void> journeyOpenPickup(WidgetTester tester) async {
   final row = find.byIcon(Icons.chat_bubble_outline_rounded);

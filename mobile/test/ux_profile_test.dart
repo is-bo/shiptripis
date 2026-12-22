@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/core/money/money.dart';
 import 'package:shiptrip/core/session/session.dart';
+import 'package:shiptrip/design/components/money.dart';
 import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/domain/deal.dart';
 import 'package:shiptrip/domain/payout.dart';
@@ -795,28 +796,35 @@ void main() {
         final eur70 = Money.eurCents(7000).format(en);
         final dzd13 = Money.minor(13000, 'DZD', 0).format(en);
 
-        expect(find.text(l.earningsTitle), findsOneWidget);
-        expect(find.text(l.earningsOverviewTitle), findsOneWidget);
-        expect(find.text('EUR'), findsOneWidget);
-        expect(find.text('DZD'), findsOneWidget);
-        expect(find.text(l.earningsPaidOut), findsOneWidget);
-        expect(find.text(l.earningsInProtection), findsOneWidget);
-        expect(find.text(l.earningsExpected), findsOneWidget);
-        expect(find.text(l.earningsExpectedNote), findsOneWidget);
-        expect(find.text(l.earningsHeld), findsNothing);
-        expect(find.text(l.earningsAwaitingPayout), findsNothing);
+        // The sum under protection leads, in the currency it settles in.
+        final hero = find.byType(MoneyHero);
+        expect(hero, findsOneWidget);
+        expect(
+          find.descendant(of: hero, matching: find.text(l.earningsOnTheWay)),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: hero, matching: find.text(dzd13)),
+          findsOneWidget,
+        );
+        expect(find.text(l.earningsLineProtected(dzd13)), findsOneWidget);
+        expect(find.text(l.earningsLineComing(dzd13)), findsNothing);
 
         // The last row is below the fold of the lazy list: bring it in, and
         // count built widgets whether on screen or not.
-        await tester.scrollUntilVisible(find.text('WSL-CCCC3333'), 200);
+        await tester.scrollUntilVisible(find.text(l.earningsHowPaid), 200);
         Finder built(String text) => find.text(text, skipOffstage: false);
 
-        // EUR paid out and Expected each appear in the overview and their row.
+        // EUR paid out and Expected each appear in the totals and their row.
+        // The carried deal is expected, never held.
+        expect(built(l.earningsPaidSoFar), findsOneWidget);
+        expect(built(l.earningsExpected), findsOneWidget);
+        expect(built(l.earningsExpectedNote), findsOneWidget);
         expect(built(eur100), findsNWidgets(2));
         expect(built(eur70), findsNWidgets(2));
-        // The DZD payout's canonical EUR column is not added to the EUR
-        // overview, so it appears only on its own row.
-        expect(built(eur50), findsOneWidget);
+        // The DZD payout's row shows the dinars it settles in; its canonical
+        // EUR column is on its own page, and added to nothing here.
+        expect(built(eur50), findsNothing);
         expect(built(dzd13), findsNWidgets(2));
 
         expect(built('WSL-AAAA1111'), findsOneWidget);
@@ -861,8 +869,8 @@ void main() {
       );
       final l = _l(const Locale('en'));
 
-      expect(find.text(l.earningsOverviewTitle), findsNothing);
-      expect(find.text(l.earningsPaidOut), findsNothing);
+      expect(find.byType(MoneyHero), findsNothing);
+      expect(find.text(l.earningsPaidSoFar), findsNothing);
       expect(find.text('WSL-AAAA1111'), findsOneWidget);
       expect(find.text(l.payoutHistoryLoadMore), findsOneWidget);
     });

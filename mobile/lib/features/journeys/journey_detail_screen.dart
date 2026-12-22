@@ -754,9 +754,10 @@ class _ParcelRow extends StatelessWidget {
     final stage = parcel.step.stage;
     final name = deal.counterparty?.name.trim() ?? '';
     final item = dealParcelName(l, deal);
-    final collecting = moment.stage == TripStage.collecting && name.isNotEmpty;
     final inPlay =
         stage == DeliveryStage.toCollect || stage == DeliveryStage.inPossession;
+    final collecting =
+        inPlay && moment.stage == TripStage.collecting && name.isNotEmpty;
     final held = stage == DeliveryStage.inPossession;
 
     final String subtitle;
@@ -772,7 +773,7 @@ class _ParcelRow extends StatelessWidget {
           : l.tripDeliveryFrom(name);
     } else {
       subtitle = [
-        if (!collecting && name.isNotEmpty) l.tripDeliveryFrom(name),
+        if (name.isNotEmpty) l.tripDeliveryFrom(name),
         dealSituation(l, deal, parcel.step),
       ].join(' · ');
     }
