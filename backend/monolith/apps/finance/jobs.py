@@ -137,6 +137,8 @@ def handle_deposit_expiry_refund(payload: dict) -> str:
         except DeliveryRequest.DoesNotExist:
             return "request_missing"
         request_row = graph.request.parcelrequest_ptr
+        if request_row.status == ParcelRequest.Status.REJECTED:
+            return "request_rejected"
         if request_row.status in (
             ParcelRequest.Status.MATCHED,
             ParcelRequest.Status.IN_TRANSIT,
@@ -169,7 +171,8 @@ def handle_deposit_expiry_refund(payload: dict) -> str:
                 delay=deadline - now,
             )
         choice_open = (
-            request_row.status == ParcelRequest.Status.OPEN
+            request_row.status
+            in (ParcelRequest.Status.OPEN, ParcelRequest.Status.PENDING_APPROVAL)
             and deadline is not None
             and now < deadline + EXPIRED_REQUEST_CHOICE_WINDOW
         )
@@ -192,7 +195,10 @@ def _expire_and_refund(graph, request_row: ParcelRequest) -> str:
     from .services import refund_order_in_full
 
     request_id = request_row.pk
-    if request_row.status == ParcelRequest.Status.OPEN:
+    if request_row.status in (
+        ParcelRequest.Status.OPEN,
+        ParcelRequest.Status.PENDING_APPROVAL,
+    ):
         request_row.status = ParcelRequest.Status.EXPIRED
         request_row.save(update_fields=["status", "updated_at"])
 
@@ -205,8 +211,20 @@ def _expire_and_refund(graph, request_row: ParcelRequest) -> str:
 
     from apps.boosts.services import close_request_boost
 
-    # Expired unmatched: the unpaid Boost expires with the request.
+    # Retire ranking and refund every funded increase.
+    graph.request.status = request_row.status
     close_request_boost(delivery_request=graph.request)
+
+    from .services import cancel_order
+
+    boost_refunds = []
+    for boost in locked_orders:
+        if boost.purpose == PaymentOrder.Purpose.BOOST and not boost.deal_id:
+            boost_refunds.extend(refund_order_in_full(
+                order_id=boost.pk, reason=PaymentRefund.Reason.DEPOSIT_EXPIRY,
+            ))
+            if boost.is_collectable:
+                cancel_order(order_id=boost.pk, reason="boost_expired")
 
     order = next(
         (
@@ -224,8 +242,6 @@ def _expire_and_refund(graph, request_row: ParcelRequest) -> str:
         return "deposit_already_credited"
     order_id = order.pk
     if int(order.paid_eur_cents) <= 0:
-        from .services import cancel_order
-
         cancel_order(order_id=order_id, reason="deposit_expired_unpaid")
         return "deposit_unpaid_cancelled"
 
@@ -234,7 +250,7 @@ def _expire_and_refund(graph, request_row: ParcelRequest) -> str:
         order_id=order_id,
         reason=PaymentRefund.Reason.DEPOSIT_EXPIRY,
     )
-    return f"refunds_raised={len(refunds)}"
+    return f"refunds_raised={len(refunds) + len(boost_refunds)}"
 
 
 def _publish_deadline_passed(request_row: ParcelRequest, *, deadline: datetime) -> None:
@@ -457,6 +473,9 @@ def handle_refund_reconcile(payload: dict) -> str:
     return result
 
 
+HOLD_OR_REFUND_DEFER_DELAY = timedelta(hours=1)
+
+
 def handle_payout_release_check(payload: dict) -> str:
     """Re-evaluate one payout against the Phase 4 release gate.
 
@@ -482,6 +501,14 @@ def handle_payout_release_check(payload: dict) -> str:
     result = evaluate_payout_release(
         deal_id=payout.deal_id, reason="payout_release_check"
     )
+    if result in {"finance_hold_active", "financial_state_refund_in_flight"}:
+        # The gate instant is already in the past, so poll on a bounded timer
+        # rather than retiring the obligation (hold clearing wakes it sooner).
+        raise JobDeferred(
+            "Payout is temporarily held or awaiting a refund.",
+            code=result,
+            delay=HOLD_OR_REFUND_DEFER_DELAY,
+        )
     if result in {
         "delivery_not_confirmed",
         "protection_not_armed",
@@ -587,6 +614,12 @@ def handle_protection_expiry(payload: dict) -> str:
     result = evaluate_payout_release(
         deal_id=deal_id, reason="protection_window_expired"
     )
+    if result in {"finance_hold_active", "financial_state_refund_in_flight"}:
+        raise JobDeferred(
+            "The payout is temporarily held or awaiting a refund.",
+            code=result,
+            delay=HOLD_OR_REFUND_DEFER_DELAY,
+        )
     if result in {"protection_open", "scheduled_arrival_floor_open"}:
         # Fired before the gate. Retry rather than record a decision that has
         # not been earned yet -- and retry at the instant the gate opens, not on

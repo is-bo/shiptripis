@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/core/media/avatar_cache.dart';
 import 'package:shiptrip/design/components/navigation.dart';
 import 'package:shiptrip/design/components/primitives.dart';
+import 'package:shiptrip/design/layout/app_scaffold.dart';
 import 'package:shiptrip/domain/person_photo.dart';
 import 'package:shiptrip/domain/public_discovery.dart';
 import 'package:shiptrip/features/discovery/discovery_widgets.dart';
@@ -370,8 +371,9 @@ void main() {
   });
 
   group('the top bar avatar slot', () {
-    Widget bar({Widget? titleLeading}) => Scaffold(
-      appBar: AppTopBar(
+    Widget bar({Widget? titleLeading}) => AppScaffold(
+      body: const SizedBox(),
+      topBar: AppTopBar(
         title: 'Samira',
         subtitle: 'Alger → Paris',
         titleLeading: titleLeading,

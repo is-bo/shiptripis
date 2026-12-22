@@ -40,8 +40,8 @@ Server-side, per parcel and route. At posting no journey exists yet, so the dist
 - Worked example: 3 kg parcel, 30x20x15 cm (volumetric 1.5 kg, so 3.0 kg chargeable), 200 km: base 6.00 + 3 x 2.50 = 13.50 EUR. Minimum = 13.50 EUR.
 - Worked example: 1 kg parcel, 50 km: 4.00 + 2.50 = 6.50, below the 7.00 floor, so minimum = 7.00 EUR.
 - Worked example: 5 kg parcel measuring 60x40x40 cm: volumetric 16 kg, so chargeable 16.0 kg.
-- Documents: the sender enters no weight or size; the server uses the 0.5 kg weight step, so documents cost what any item up to 0.5 kg costs. Example, 200 km: 6.00 + 0.5 x 2.50 = 7.25 EUR.
-- Limits on a parcel: weight 0.01 to 100 kg; each side 0.01 to 500 cm; dimensions are all-or-none (length, width, height together or none), and a box or electronics must state them.
+- Select Documents once for the whole envelope. The server adds its configured weight or one marketplace weight step (initially 0.5 kg). For a mixed parcel it adds this once to the other products’ total weights. A child using actual weight needs its own line total.
+- The parcel may weigh up to 100 kg in total. Each size measurement ranges from 0.01 to 500 cm. Enter all three measurements together for electronics. An envelope alone takes no dimensions.
 <!-- src: backend/monolith/apps/matching/pricing.py, core/migrations/0004_seed_phase2_business_settings.py, parcels/models.py -->
 
 ## How is the traveler's fixed reward calculated?
@@ -53,9 +53,9 @@ Server-side, per parcel and route. At posting no journey exists yet, so the dist
 <!-- src: backend/monolith/apps/matching/pricing.py, matching/posting_pricing.py -->
 
 ## What price does the sender see when posting a request, and what is enforced?
-- Before posting, the app asks the server for a quote (`POST /api/parcels/pricing-quote` with the route, category, weight, size, `ready_window_end` and `deadline_at`). The answer is the fixed price: the traveler reward, Wassla fee and sender total (`economics`), the commission rate, the weights and the pricing version. The app does no arithmetic itself.
+- Before posting, the app sends the route, selected products, size when needed, ready window and deadline to `POST /api/parcels/pricing-quote`. The server returns the traveler reward, Wassla fee, sender total, commission rate, weights, pricing version and whether approval is required.
 - The sender sees the price, fee and total before posting and cannot change them. There is no chosen reward, minimum band or recommendation to edit, and no reward or boost is accepted with the create call.
-- Creating a request always starts it unpublished (`awaiting_deposit`, shown "Payment needed") with one posting payment order for the whole total. Paying it publishes the request.
+- Creating a request always starts it unpublished (`awaiting_deposit`, shown "Payment needed") with one posting payment order for the whole total. It opens after payment and any required category approval.
 - The price is frozen on the posting payment order (`terms_snapshot["posting_price"]`) when the order is created and is never recomputed: a later settings change, a deadline change or a Boost never changes it.
 - Every offer for the request carries exactly the frozen numbers (reward, commission rate, fee, total), recomputed from the posting order's own settings version and checked equal to the amount paid. There is no matched-route minimum: the traveler accepts the fixed reward or declines.
 - At posting time no journey exists yet, so the estimate uses the straight-line distance between the pickup and delivery places and no detour. If a place has no coordinates the distance counts as 0, so the minimum falls to the lowest distance band (or the 7.00 EUR floor).
@@ -73,9 +73,9 @@ Server-side, per parcel and route. At posting no journey exists yet, so the dist
 - The sender proposes first, at the fixed price, to one trip; the proposal carries no reward. The traveler accepts or declines. There are no counter-offers and no raises.
 - Every offer carries exactly the request's frozen price numbers (reward, commission rate, fee, total), computed from the posting payment's own settings version and checked equal to the amount paid.
 - A decline closes that parcel for that trip: the sender cannot propose the same parcel to the same trip again (`traveler_declined`). Another trip or another parcel starts fresh.
-- A pending offer shows the totals including the sender's current boost ("provisional"). If the sender changes the boost while an offer is open, the traveler is notified and acceptance refuses stale numbers with `offer_economics_changed` ("This offer's amounts changed. Review them before accepting."). The acceptor must confirm the total they were shown.
+- A pending offer shows the confirmed Boost. Each paid increase tells the traveler to review the new total. Acceptance refuses stale amounts with `offer_economics_changed`.
 - Offers have a response deadline (setting, default on): 6 hours to answer, never after the pickup time; one reminder 1 hour before. Unanswered, it expires with nothing reserved or charged.
-- At acceptance the numbers freeze into the deal and the posting payment is credited to it. Without a Boost the deal is funded at once; only a Boost added after publishing and its commission remain to pay.
+- Acceptance freezes these figures. The posting payment and confirmed Boost payments fund the deal together.
 - A traveler can accept only if they can be paid in the currency the sender paid in (`payment_currency_not_accepted`). A traveler with no payout method chosen yet is asked to choose one (`payout_preference_required`).
 <!-- src: backend/monolith/apps/matching/v1_services.py, matching/offer_economics.py, finance/services.py, core/marketplace_policy.py -->
 
@@ -83,11 +83,11 @@ Server-side, per parcel and route. At posting no journey exists yet, so the dist
 - A boost is extra reward the sender adds on a request. The traveler receives 100% of it. Wassla's fee on the boost is charged on top to the sender, at its own rate (default 25%, separate from the delivery commission), rounded up to the cent.
 - Smallest boost 1.00 EUR, largest 1,000,000.00 EUR (100,000,000 cents). 0 means no boost. Refusals: `boost_amount_below_minimum`, `boost_amount_above_maximum` ("That boost is below the minimum." / "above the maximum.").
 - Worked example: reward 24.00 EUR, boost 5.00 EUR. Boost fee = 1.25. Traveler gets 24.00 + 5.00 = 29.00. Sender pays 30.00 (reward + fee) + 5.00 + 1.25 = 36.25.
-- Boost is not a timer or package. Its ranking effect lasts until the request's deadline, while the request is open for matching. There is no paid boost and no visibility package to buy.
-- Editable only while the request is open (published, before any offer is accepted), by the sender, before its deadline. A request still awaiting its posting payment is not published and has no boost to set. After an offer is accepted: "This request's boost is no longer editable." (`boost_request_not_active`); after deadline `boost_request_expired`. If boosts are switched off: `boost_disabled` ("Boosts are not available at the moment.").
-- Changing a boost never changes the fixed price already paid. The boost and its commission are paid when a traveler accepts, on the same rail and frozen exchange rate as the posting payment. A capture on another rail is returned.
-- In the app, a boost is added after publishing (presets +5 EUR, +10 EUR, custom). A boost is not accepted when the request is created.
-- Boost history (set, raised, lowered, removed, frozen, consumed, released) is recorded.
+- Only verified payment activates a Boost. Its ranking lasts while the request is open and before its deadline. Extending the deadline keeps the paid amount for free.
+- The sender can only increase the paid Boost while the request is open before its deadline. An equal or lower total, including zero, is refused with `boost_increase_required`. After acceptance the refusal is `boost_request_not_active`, after the deadline `boost_request_expired`, and when switched off `boost_disabled`.
+- Each increase uses the posting currency, payment method and frozen exchange rate. The first paid Boost fixes its commission rate. The sender pays the increase plus the difference between the new and previous rounded fees. A failed or pending checkout leaves the old paid amount in place. A provider may refuse a very small increase.
+- The sender adds Boost after publication. A paid Boost cannot be cancelled or refunded separately. Cancelling an unmatched request or letting its choice window expire returns the remaining posting and Boost payments including fees.
+- Boost history records paid increases, acceptance, funding, release and request closure.
 <!-- src: backend/monolith/apps/boosts/services.py, core/phase4_policy.py, parcels/pricing_api.py, finance/services.py, l10n/app_en.arb -->
 
 ## How does a boost change ranking, and why can it not bypass compatibility?
@@ -100,18 +100,18 @@ Server-side, per parcel and route. At posting no journey exists yet, so the dist
 - Traveler receives = reward + boost. (field `traveler_total_minor`)
 - Wassla receives = reward fee + boost fee. (`platform_total_minor`)
 - Sender pays = reward + reward fee + boost + boost fee. (`sender_total_with_boost_minor`)
-- The fixed price (reward + reward fee) is paid before publishing; the Boost part (boost + boost fee) is paid when a traveler accepts.
+- The fixed price is paid before publishing. Each Boost is paid before it affects the reward or ranking.
 - Cancellation compensation uses only the base reward, not the boost.
 <!-- src: backend/monolith/apps/deals/models.py, finance/settlement.py -->
 
 ## How does the posting payment work?
 - Every request is paid in full before it is published. There is no deposit and no deposit setting: no percentage, floor, ceiling, chosen amount or timing mode on the console.
-- Creating a request starts it at `awaiting_deposit` (shown "Payment needed") with one posting payment order (`posting_deposit`, shown "Posting payment") for the whole fixed total (traveler reward + Wassla fee). The sender pays it and the request becomes `open` only when the provider confirms the money; the app never decides that itself.
+- Creating a request starts it at `awaiting_deposit` (shown "Payment needed") with one posting payment order (`posting_deposit`, shown "Posting payment") for the whole fixed total (traveler reward + Wassla fee). The sender pays it and the request becomes `open` after provider confirmation and any required staff approval.
 - The price is computed by the server for the parcel's route, weight, size and dates and frozen on the order. The sender cannot choose another amount. A later settings change, deadline change or Boost never changes it.
-- At acceptance the posting payment is credited towards the deal total (the smaller of what remains of it and the amount owed). Without a Boost the deal is funded at once; with a Boost added after publishing, only the Boost and its commission remain to pay.
+- The deal receives credit for all paid Boosts and the available posting payment after any earlier refunds. A shortfall can leave a balance due.
 - If the sender cancels before acceptance, or the request is unmatched and refunded, the posting payment comes back in full, Wassla's fee included.
 - A traveler can carry a paid parcel only if they can be paid in the currency the sender paid in (`payment_currency_not_accepted` otherwise).
-- Guest payer: someone else can pay the posting payment (or a Boost balance) through a share link that only pays that amount (no access to the delivery). Link lifetime: 3 days (259,200 s, setting). Checkout attempt lifetime 1 hour (3,600 s, setting).
+- Guest payer: someone else can pay the posting payment (or an outstanding order) through a share link that only pays that amount (no access to the delivery). Link lifetime: 3 days (259,200 s, setting). Checkout attempt lifetime 1 hour (3,600 s, setting).
 <!-- src: backend/monolith/apps/finance/services.py, finance/policy.py, finance/jobs.py, matching/posting_pricing.py -->
 
 ## How does the DZD (Chargily) amount work?
@@ -121,14 +121,14 @@ Server-side, per parcel and route. At posting no journey exists yet, so the dist
 - A new rate applies only to Chargily attempts started afterwards. Each attempt keeps its own frozen rate and DZD amount; refunds use that frozen rate (full refund returns the exact dinars charged).
 - Minimum Chargily charge 75 DZD; below that: "The converted amount is below the provider's minimum charge." (`amount_below_provider_minimum`).
 - Default state: the shipped seed settings have Stripe, Chargily and new Chargily checkouts switched OFF until an admin enables them. The live values are on Settings > "Provider availability" (admins can change them: "Accept new Stripe payments", "Allow Chargily", "Accept new Chargily checkouts").
-- DZD payouts to travelers also use a rate frozen at payout creation (rounded up whole dinars). For a parcel paid with Chargily, the whole posting payment, any Boost balance and the DZD payout use that posting attempt's frozen rate.
+- DZD payouts to travelers also use a rate frozen at payout creation (rounded up whole dinars). For a parcel paid with Chargily, the whole posting payment, every Boost payment and the DZD payout use that posting attempt's frozen rate.
 <!-- src: backend/monolith/apps/finance/money.py, finance/services.py, finance/policy.py, core/migrations/0008_seed_prelaunch_provider_settings.py, finance/payout_snapshots.py -->
 
 ## What does each person see, and where?
 - Sender, posting: the fixed price with "Traveler receives", "Wassla fee" and "Total sender cost"; the posting payment screen shows the whole amount to pay before publishing.
 - Sender, proposing to a traveler: the fixed traveler reward and the total with any boost; there is no amount to choose.
 - Traveler, on an offer: "You receive" / "Total you receive"; includes the sender's boost ("Includes the sender's boost of {amount}. The total is locked in when you accept").
-- Deal money: "You pay", "Wassla fee", "Posting payment already paid", "Remaining to pay" (only a Boost and its commission), "Refund to you", "Traveler compensation".
+- Deal money: "You pay", "Wassla fee", "Posting payment already paid", "Remaining to pay" (for example after a partial refund), "Refund to you", "Traveler compensation".
 - Staff: the console deal and export pages show traveler total, platform total, and sender total with boost; the posting order shows as "Posting payment".
 <!-- src: backend/monolith/apps/deals/serializers.py, l10n/app_en.arb, admin_panel/exports.py -->
 

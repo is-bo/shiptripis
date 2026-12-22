@@ -17,7 +17,7 @@ Related files: pricing.md (how the price and commission are set), deliveries.md 
 - The sender pays the traveler's fixed reward plus the platform commission on top. Commission is 25% (`commission_rate_bps` = 2500), rounded up to the cent. The whole amount is paid before the request is published.
 - Example: reward 8.00 EUR gives commission 2.00 EUR, sender total 10.00 EUR. Reward 8.01 EUR gives commission 2.0025 so 2.01 EUR, total 10.02 EUR.
 - The traveler is paid the full reward (plus the whole Boost, if any). The commission stays with the platform.
-- A Boost is extra reward the sender adds after publishing; it carries its own commission (seeded 25%, `boost.commission_rate_bps`). The Boost amount plus its commission is the only amount that can remain to pay at acceptance; it is paid with the deal balance on the same rail and rate as the posting payment. See pricing.md.
+- The sender prepays a Boost on the posting rail at its frozen exchange rate. Commission is added on top (seed 25%, `boost.commission_rate_bps`). Only a confirmed payment increases the reward or rank. See pricing.md.
 <!-- src: core/business_settings.py calculate_offer_economics, core/migrations/0003,0010 -->
 
 ## What payment obligations ("orders") exist?
@@ -25,8 +25,8 @@ Each obligation is a payment order in EUR with a purpose:
 | Purpose | Meaning |
 |---|---|
 | `posting_deposit` | Posting payment: the whole fixed price (traveler reward + Wassla fee), paid before the request is published |
-| `deal_balance` | The deal total after an offer is accepted; credited with the posting payment. Only a Boost and its commission can remain to pay |
-| `boost` | Not used. There is no paid boost: a Boost is folded into the deal balance. |
+| `deal_balance` | Total due at acceptance, credited with the available posting payment and every paid Boost |
+| `boost` | One increase in traveler reward plus the increase in rounded commission, charged after publication |
 
 Order fields staff see: amount owed, credited (covered by the posting payment, no new cash), paid (cash captured), refunded. Outstanding = owed - credited - paid. The database refuses over-collecting and refunding more than was captured.
 
@@ -35,10 +35,10 @@ Order statuses: `pending`, `partially_paid`, `paid`, `refund_pending`, `partiall
 
 ## What is the posting payment and how much is it?
 - Every request for delivery has one posting payment for the whole fixed price: the traveler's fixed reward plus Wassla's fee. There is no deposit, no percentage, floor, ceiling or chosen amount, and no payment timing setting.
-- Creating a request always starts it at `awaiting_deposit` (shown "Payment needed") with one payment order whose purpose is still stored as `posting_deposit` (shown "Posting payment" in the console). The sender pays the full amount; only the provider's confirmation publishes the request (`open`). The sender cannot choose another amount.
+- Creating a request always starts it at `awaiting_deposit` (shown "Payment needed") with one payment order whose purpose is still stored as `posting_deposit` (shown "Posting payment" in the console). The sender pays the full amount. Provider confirmation opens an unrestricted request. A flagged parcel stays private in `pending_approval`. Staff approval publishes it and rejection returns the full amount including fees to the original payment source (`approval_rejected`). The sender cannot choose another amount.
 - The server computes the fixed price for the parcel's route, weight, size and dates and freezes it on the posting order (`terms_snapshot["posting_price"]`) when the order is created. A later settings change, a deadline change or a Boost never recomputes it.
-- At acceptance the posting payment is credited towards the deal balance. It is the smaller of what remains after any staff refunds (including refunds still in progress) and the amount owed, and it is used at most once. Without a Boost the balance is fully covered and the deal is funded at acceptance; with a Boost added after publishing, only the Boost and its commission remain to pay. A credited DZD posting payment also fixes the balance and award rate.
-- If the sender cancels before acceptance, or the request is unmatched and refunded, the posting payment comes back in full, Wassla's fee included (a card refund is automatic; a Chargily refund waits in the manual refund queue). When the deadline passes unmatched, the sender is notified and has 7 days to choose a new deadline or cancel for a full refund; with no choice the "Deadline check and refund" job (`deposit_expiry_refund`) expires the request and refunds it in full (refund reason `deposit_expiry`, shown "Request expired unmatched").
+- Acceptance credits the available posting payment and all paid Boosts once. The posting payment is reduced for any earlier staff refunds, including those in progress. A credited DZD payment fixes the balance and payout rate.
+- If the sender cancels before acceptance, or the request is unmatched and refunded, all remaining posting and Boost payments come back, fees included (a card refund is automatic; a Chargily refund waits in the manual refund queue). When the deadline passes unmatched, the sender is notified and has 7 days to choose a new deadline or cancel for a full refund; with no choice the "Deadline check and refund" job (`deposit_expiry_refund`) expires the request and refunds it in full (refund reason `deposit_expiry`, shown "Request expired unmatched").
 - A traveler can carry the parcel only if they can be paid in the currency the sender paid in (`payment_currency_not_accepted` otherwise). There is no fee-only cross-currency credit.
 - Old deposit settings keys (`payments.timing_mode`, `payments.posting_deposit.*`) stay in old settings versions and are no longer read.
 <!-- src: finance/services.py ensure_posting_deposit_order/apply_posting_deposit_credit, finance/jobs.py handle_deposit_expiry_refund, matching/posting_pricing.py -->
@@ -69,7 +69,7 @@ Unapplied payment: money captured that no order could take (for example the orde
 <!-- src: finance/services.py create_guest_link etc., models GuestPaymentLink, l10n guest* -->
 
 ## When is a deal "funded"?
-When the deal balance order is fully covered (posting payment credit plus any cash paid for a Boost). At acceptance the posting payment is credited to the deal balance; without a Boost the balance is fully covered and the deal is funded at once. With a Boost added after publishing, only the Boost and its commission remain to pay; the sender pays that balance during the payment grace period (seeded 3600 s = 1 hour, setting `payment_grace_seconds`, no console form; see deliveries.md). Then: the deal moves to funded, the ledger records the sender's money as held (traveler part and platform commission part), a Boost's traveler/platform split is recorded, and the traveler's payout record is created (amount = traveler reward plus the whole Boost). Exact locations unlock after funding.
+Normally the deal is funded on acceptance. A shortfall after a staff refund can leave a balance for the sender to pay during the grace period (seeded 3600 seconds, setting `payment_grace_seconds`). Once fully covered, the deal moves to funded, exact locations unlock and the ledger records the traveler and platform shares. The traveler payout includes the full Boost.
 New deal funding waits for payout profiles and the traveler's explicit currency choice, including when the posting payment credit could cover it fully. The server offers only rails that can pay the traveler in the currency the sender paid in, and checks the current choice again when it applies a capture. A genuine incompatible capture is recorded once and refunded on its original rail. If the grace time runs out unpaid, the deal expires and the request reopens with its posting payment still available.
 <!-- src: finance/services.py _fund_deal_if_covered, payout_snapshots.preflight, core/policy_display -->
 
@@ -87,7 +87,7 @@ Statuses: `pending`, `processing`, `succeeded`, `failed`.
 - Stripe: the refund is sent to Stripe right away. Provider unreachable: retried with growing waits (1 min, doubling, at most 6 h apart). After 8 tries it is flagged as needing manual action. A refund the provider reports as still pending is re-checked after 5 minutes.
 - Chargily has NO refund API. Its refund stays `pending` with "Manual required" until staff send the money back outside Wassla (bank transfer) and record it. Re-checked every 6 hours.
 - A provider refusal does not cancel the sender's right to the money: it becomes pending with manual action required.
-- Manual settlement: open the refund (Finance > Refunds, or "Refunds & disputes" when the finance dashboard flag is on), enter the exact amount sent in EUR cents or whole dinars, "Settlement reference" (required, max 128 chars), optional "Note", tick "I confirm the refund was sent outside Wassla and the reference is correct." Needs capability `settle_manual_refunds` (Finance, Super Admin). Allowed on a pending, processing or failed refund ("Only an unresolved refund can be settled by hand"). Without a reference: "A manual refund settlement requires a reference."
+- Manual settlement: open the refund (Finance > Refunds, or "Refund exceptions" when the finance dashboard flag is on), enter the exact amount sent in EUR cents or whole dinars, "Settlement reference" (required, max 128 chars), optional "Note", tick "I confirm the refund was sent outside Wassla and the reference is correct." Needs capability `settle_manual_refunds` (Finance, Super Admin). Allowed on a pending, processing or failed refund ("Only an unresolved refund can be settled by hand"). Without a reference: "A manual refund settlement requires a reference."
 - Order status follows: refund in progress = `refund_pending`; some back = `partially_refunded`; all back = `refunded`.
 - Sender gets refund status emails (pending / done).
 <!-- src: finance/services.py _settle_refund_with_provider, settle_refund_manually, providers/chargily.py -->
@@ -140,6 +140,12 @@ Traveler-app wording: Awaiting delivery, Protection period, Awaiting release, Pa
 - Finance holds (kinds: dispute, provider_dispute, fraud, refund, compliance, treasury, manual) also stop a payout; clearing a hold returns it to where it was.
 <!-- src: payout_snapshots.py, payout_execution.py, console_manual_presenter.py BLOCK_REASONS/HOLD_REASONS -->
 
+## What happens if Finance cancels an unsent manual payout?
+- The traveler remains owed the full amount. The console cancels the attempt, releases the reserved funding and returns the payout to Eligible. Paying it later requires a new instruction.
+- If the attempt was incorrectly marked Paid, a linked ledger entry reverses the posting. The original posting, receipts and audited reason remain on record.
+- This action cannot recall a bank transfer. Never use it if money left the account or if the transfer could still execute. It does not apply to Stripe payouts.
+<!-- src: payout_manual.py cancel_unsent, ledger.py record_payout -->
+
 ## How does the EUR payout (Stripe Connect) work?
 - After retirement, the traveler confirms the replacement account on each eligible payout. Independent Finance staff review the masked accounts, holder country, readiness and confirmation time, then enter a reason. A routine daily check keeps the same consent. Approval refreshes stale readiness and verifies both destinations and the amount again. The helper cannot approve it. Approval keeps the original amount and release rules. A hold, stale confirmation or transfer already in progress prevents a move.
 - An old bank update cannot undo a paid payout. Finance needs a verified bank reversal to treat a paid payout as returned. A return leaves the original transfer in place.
@@ -156,19 +162,19 @@ Traveler-app wording: Awaiting delivery, Protection period, Awaiting release, Pa
 
 ## How does the DZD manual payout work?
 - Traveler adds: first and last name, CCP account number (1 to 20 digits), CCP key (2 digits), RIP (20 digits), and a clear photo of the full crossed cheque. Must be in the traveler's own name. Applies to future payouts only; funded payouts keep their original destination.
-- Review (Finance and Super Admin; needs `review_payout_profiles`, `view_payout_sensitive` and `view_payout_evidence`): Finance > "Payout method reviews". The cheque photo must be fully uploaded ("Full crossed cheque evidence required."). Outcomes: approved; needs attention (traveler asked to correct and resubmit); rejected ("This CCP account was not accepted for payouts. Submit a different account in your own name."). Approval needs a current identity attestation ("Current attested identity required.", see below). If the account name does not match the attested identity, approval needs an explicit "accept name difference" tick, else it is recorded as needs attention.
+- Review (Finance and Super Admin; needs `review_payout_profiles`, `view_payout_sensitive` and `view_payout_evidence`): Finance > "Payout methods". The cheque photo must be fully uploaded ("Full crossed cheque evidence required."). Outcomes: approved; needs attention (traveler asked to correct and resubmit); rejected ("This CCP account was not accepted for payouts. Submit a different account in your own name."). Approval needs a current identity attestation ("Current attested identity required.", see below). If the account name does not match the attested identity, approval needs an explicit "accept name difference" tick, else it is recorded as needs attention.
 - Showing the real CCP/RIP numbers needs `view_payout_sensitive` and is audited. Numbers are encrypted; console shows only last four digits otherwise.
 - Operator steps on the payout's "Manual DZD payout" page: "Claim and prepare transfer" (reserves source funds; one operator owns it) -> "Start the transfer" (commit) -> send the dinars outside Wassla -> "Record transfer evidence" (JPEG, PNG or WebP image, at most 8 MiB, plus an attestation tick; tick "The receipt proves the transfer completed" to record settlement as well) -> payout `sent` then `paid`. Only the claiming operator can continue. "Release the claim" works only before the transfer is started. Receipts are never replaced; a correction needs a new upload. "Reveal payout details" shows the CCP data (audited).
 - Needs capabilities view_payouts, retry_payouts, view_payout_sensitive, view_payout_evidence, and the deployment flag PAYOUT_DZD_EXECUTION_ENABLED (off by default: "Manual DZD execution is disabled.").
 - DZD amount = frozen EUR amount x frozen rate rounded up (see first section). Example: payout 8.00 EUR at 150 = 1200 DZD. If the sender paid by Chargily, the rate is that attempt's rate; if by Stripe, the setting rate at funding.
-- Console refusals: "Another operator has already claimed this payout.", "Reviewed profile and crossed cheque are required.", "Delivery, protection or hold gate prevents progression.", "Committed instructions require recovery review." (use "Hold for correction or recovery review" instead).
+- Console refusals: "Another operator has already claimed this payout.", "Reviewed profile and crossed cheque are required.", "Delivery, protection or hold gate prevents progression.", "Committed instructions require recovery review." (if no money left, use "Cancel unsent payout" instead; a hold blocks it).
 - Marking paid writes the ledger entry discharging the traveler payable.
 <!-- src: finance/payout_manual.py, payout_profiles.py, payout_manual_profiles.py, console_manual_payout.py -->
 
 ## How do manual EUR payouts work?
 - Travelers whose bank is in a country Stripe Connect cannot pay to (AE, TR, CN, QA, SA, MA, TN) can receive EUR earnings by manual bank transfer. The sender pays by card in EUR as usual; the money stays with Wassla and staff send the exact EUR amount by international bank transfer. There is no conversion and no FX snapshot.
 - Setup: the traveler chooses EUR payouts and a manual country, its `method` becomes `manual` (rail `manual`, currency EUR) while Stripe countries keep `stripe_connect`. They submit first and last name, bank country, IBAN (or a 6-34 character account number where the country has no IBAN, such as CN or MA), SWIFT/BIC, bank name and a bank account document (image or PDF, purpose `account_document`). The app states that Wassla pays the sending fee and the traveler's bank may charge a receiving fee.
-- Review uses the same "Payout method reviews" queue and the same approval, identity attestation, name comparison and audited reveal as DZD; EUR profiles show the bank document and mask only the last four of the IBAN/account. Revealing the holder, IBAN/account, SWIFT/BIC, bank name and bank country needs `view_payout_sensitive` and writes `payout_profile.revealed`.
+- Review uses the same "Payout methods" queue and the same approval, identity attestation, name comparison and audited reveal as DZD; EUR profiles show the bank document and mask only the last four of the IBAN/account. Revealing the holder, IBAN/account, SWIFT/BIC, bank name and bank country needs `view_payout_sensitive` and writes `payout_profile.revealed`.
 - The payment policy switch `payments.payout.manual_eur_enabled` (seeded true, editable in Business settings with audit) is read at the moment of the action. Off: new manual EUR setups and new funding onto a manual EUR method are refused with `manual_eur_payouts_disabled`; staff can still pay out already-funded manual EUR payouts.
 - Execution uses the same manual payout page and workflow as DZD (claim, start, receipt, settlement), but EUR is not gated by PAYOUT_DZD_EXECUTION_ENABLED. The instruction reads "Send by international bank transfer in EUR; Wassla pays its sending fee (SHA)". Amounts in the console show the euro figure with € and the DZD figure with DZD.
 - Funding accepts a manual EUR method for Stripe EUR payments; the snapshot stores method `manual`, currency EUR, exponent 2, no FX, the frozen profile revision, and blocks on `payout_setup_required` until the profile is approved. Stripe transfer execution never picks a manual EUR payout.
@@ -184,9 +190,9 @@ All are in the console's Finance menu (path under the console).
 |---|---|---|
 | Overview (finance/dashboard) | Landing: liabilities, health, integrity | view_finance_summary + flag |
 | Payouts (finance/payouts-hub) | Payout queues | view_finance_summary + flag |
-| Manual DZD (finance/manual-dzd) | Manual DZD and EUR payouts waiting for a person | view_finance_summary + flag |
-| Payout method reviews (finance/payout-reviews) | DZD payout profile queue | review_payout_profiles (always shown) |
-| Refunds & disputes (finance/exceptions) | Refund and dispute exceptions | view_finance_summary + flag |
+| Manual DZD payouts (finance/manual-dzd) | Manual DZD and EUR payouts waiting for a person | view_finance_summary + flag |
+| Payout methods (finance/payout-reviews) | DZD payout profile queue | review_payout_profiles (always shown) |
+| Refund exceptions (finance/exceptions) | Refund and dispute exceptions | view_finance_summary + flag |
 | Reconciliation (finance/reconciliation) | Integrity checks | view_finance_summary + flag |
 | Exports (finance/exports) | CSV: transactions, commissions, payouts | export_finance (always shown) |
 | Payments (finance/payments) | Every payment attempt; reconcile, resolve, refund | view_payment_attempts or view_payment_orders |

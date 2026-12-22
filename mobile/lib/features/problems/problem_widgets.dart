@@ -214,6 +214,9 @@ class NoShowBlock extends ConsumerWidget {
   }
 }
 
+/// "No, it’s different", beside the question whether the parcel is the one
+/// that was described. It opens the refusal when the server takes one now, and
+/// the whole help otherwise.
 class RefuseParcelAction extends ConsumerWidget {
   const RefuseParcelAction({required this.deal, super.key});
 
@@ -222,24 +225,19 @@ class RefuseParcelAction extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final problems = ref.watch(dealProblemsProvider(deal.id)).value;
-    if (problems == null ||
-        problems.isSender ||
-        !problems.reportableKinds.contains(ProblemKind.pickupRefused)) {
-      return const SizedBox.shrink();
-    }
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
-      child: AppButton(
-        label: L.of(context).problemRefuseAction,
-        icon: _kindIcon(ProblemKind.pickupRefused),
-        variant: AppButtonVariant.secondary,
-        onPressed: () => showProblemSheet(
-          context,
-          problems: problems,
-          fixedKind: ProblemKind.pickupRefused,
-          deal: deal,
-        ),
-      ),
+    return AppButton(
+      label: L.of(context).collectNo,
+      variant: AppButtonVariant.destructive,
+      onPressed: () =>
+          problems != null &&
+              problems.reportableKinds.contains(ProblemKind.pickupRefused)
+          ? showProblemSheet(
+              context,
+              problems: problems,
+              fixedKind: ProblemKind.pickupRefused,
+              deal: deal,
+            )
+          : showDeliveryHelp(context, deal),
     );
   }
 }
@@ -444,9 +442,8 @@ class _ReportCard extends StatelessWidget {
   }
 }
 
-/// One "Having a problem?" entry per delivery: the delivery, pickup and
-/// delivery-code screens and (wired by the dashboard) the trip dashboard all
-/// call [showDeliveryHelp].
+/// One "Something wrong?" entry per delivery: its pages, the code pages, the
+/// dispute pages and the conversation all call [showDeliveryHelp].
 class DeliveryHelpButton extends StatelessWidget {
   const DeliveryHelpButton({
     required this.deal,
@@ -464,6 +461,40 @@ class DeliveryHelpButton extends StatelessWidget {
     variant: variant,
     onPressed: () => showDeliveryHelp(context, deal),
   );
+}
+
+/// The same entry in a page's top line: words when there is room for them,
+/// the icon alone beside a title that has moved onto the line.
+class DeliveryHelpLink extends StatelessWidget {
+  const DeliveryHelpLink({required this.deal, this.tone, super.key});
+
+  final Deal deal;
+
+  /// The ink over a dark page.
+  final Color? tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    void open() => showDeliveryHelp(context, deal);
+    final roomy =
+        MediaQuery.textScalerOf(context).scale(1) <= 1.2 &&
+        MediaQuery.orientationOf(context) == Orientation.portrait &&
+        MediaQuery.viewInsetsOf(context).bottom == 0;
+    if (!roomy) {
+      return AppIconButton(
+        icon: Icons.support_agent_rounded,
+        label: l.dealHavingProblem,
+        tone: tone ?? context.colors.info,
+        onPressed: open,
+      );
+    }
+    return TextButton(
+      style: TextButton.styleFrom(foregroundColor: tone ?? context.colors.info),
+      onPressed: open,
+      child: Text(l.dealHavingProblem),
+    );
+  }
 }
 
 /// What the help sheet was told to do after it closes.

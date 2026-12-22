@@ -38,6 +38,7 @@ import '../domain/schedule_change.dart';
 import '../domain/find_travelers.dart';
 import '../domain/rating.dart';
 import '../domain/sea_crossings.dart';
+import 'app_settings.dart';
 
 /// A token that cancels this provider's read once nothing wants its answer:
 /// the provider is disposed (its screen left, its filter changed) or rebuilt
@@ -100,6 +101,7 @@ class _StaleSessionRead implements Exception {
 
 final _myRequestsQuery = FutureProvider.autoDispose
     .family<List<DeliveryRequest>, int?>((ref, accountId) async {
+      ref.watch(placeLanguageProvider);
       final repo = ref.watch(requestRepositoryProvider);
       return _liveRead(
         ref,
@@ -116,6 +118,7 @@ final myRequestsProvider =
 
 final _requestDetailQuery = FutureProvider.autoDispose
     .family<DeliveryRequest, _AccountArgument<int>>((ref, key) async {
+      ref.watch(placeLanguageProvider);
       final repo = ref.watch(requestRepositoryProvider);
       return _liveRead(
         ref,
@@ -132,28 +135,28 @@ final requestDetailProvider = Provider.autoDispose
       );
     });
 
-/// Which photo, on which request.
+/// The item photo of a request: `mediaId` is the server's
+/// `item_photo_media_id`, never an attachment or a product's proof.
 typedef ParcelPhotoRef = ({int requestId, int mediaId});
 
-/// Parcel photo URLs already loaded this session, by photo.
+/// The item photo URLs already loaded this session, by request.
 ///
-/// A list card draws a parcel's photo only when one was loaded (opening the
-/// request); it never asks for a signed URL per row.
-class ParcelPhotoCache extends Notifier<Map<ParcelPhotoRef, String>> {
+/// A list card draws a parcel's photo only when it was loaded (opening the
+/// request); it never asks for a signed URL per row. Keyed by request because
+/// a delivery names its request and not the photo.
+class ParcelPhotoCache extends Notifier<Map<int, String>> {
   @override
-  Map<ParcelPhotoRef, String> build() => const {};
+  Map<int, String> build() => const {};
 
   void put(ParcelPhotoRef photo, String url) {
-    state = {...state, photo: url};
+    state = {...state, photo.requestId: url};
   }
 }
 
 final parcelPhotoCacheProvider =
-    NotifierProvider<ParcelPhotoCache, Map<ParcelPhotoRef, String>>(
-      ParcelPhotoCache.new,
-    );
+    NotifierProvider<ParcelPhotoCache, Map<int, String>>(ParcelPhotoCache.new);
 
-/// A short-lived signed URL for one parcel photo.
+/// A short-lived signed URL for one item photo.
 ///
 /// The bucket is private and its object keys never leave the server, so this
 /// is the only route to the bytes. `autoDispose` matters more than usual: the
@@ -215,6 +218,7 @@ final postingPaymentProvider = Provider.autoDispose
 
 final _myJourneysQuery = FutureProvider.autoDispose.family<List<Journey>, int?>(
   (ref, accountId) async {
+    ref.watch(placeLanguageProvider);
     final repo = ref.watch(journeyRepositoryProvider);
     return _liveRead(
       ref,
@@ -231,6 +235,7 @@ final myJourneysProvider = Provider.autoDispose<AsyncValue<List<Journey>>>(
 
 final _journeyDetailQuery = FutureProvider.autoDispose
     .family<Journey, _AccountArgument<int>>((ref, key) async {
+      ref.watch(placeLanguageProvider);
       final repo = ref.watch(journeyRepositoryProvider);
       return _liveRead(
         ref,
@@ -268,6 +273,7 @@ final journeyDetailProvider = Provider.autoDispose
 /// `LiveResource.journey`.
 final _journeyProgressQuery = FutureProvider.autoDispose
     .family<JourneyProgress, _AccountArgument<int>>((ref, key) async {
+      ref.watch(placeLanguageProvider);
       final repo = ref.watch(journeyRepositoryProvider);
       return _liveRead(
         ref,
@@ -286,6 +292,7 @@ final journeyProgressProvider = Provider.autoDispose
 
 final _pendingProgressQuery = FutureProvider.autoDispose
     .family<List<PendingProgressQuestion>, int?>((ref, accountId) async {
+      ref.watch(placeLanguageProvider);
       final repo = ref.watch(journeyRepositoryProvider);
       return _liveRead(
         ref,
@@ -323,6 +330,7 @@ final _currentDealsQuery = FutureProvider.autoDispose.family<List<Deal>, int?>((
   ref,
   accountId,
 ) async {
+  ref.watch(placeLanguageProvider);
   final repo = ref.watch(dealRepositoryProvider);
   return _liveRead(
     ref,
@@ -416,6 +424,7 @@ class DealHistoryController extends AsyncNotifier<DealHistory> {
   @override
   Future<DealHistory> build() async {
     final generation = ++_generation;
+    ref.watch(placeLanguageProvider);
     ref.onDispose(() {
       _generation++;
       _loadMore?.cancel();
@@ -531,6 +540,7 @@ final completedDealsCountProvider = Provider.autoDispose<AsyncValue<int>>(
 
 final _dealDetailQuery = FutureProvider.autoDispose
     .family<Deal, _AccountArgument<int>>((ref, key) async {
+      ref.watch(placeLanguageProvider);
       final repo = ref.watch(dealRepositoryProvider);
       final deal = await _liveRead(
         ref,
@@ -609,6 +619,7 @@ final dealProblemsProvider = Provider.autoDispose
 /// must never fail the delivery screen, so the screen reads `.value` only.
 final _dealScheduleChangeQuery = FutureProvider.autoDispose
     .family<SenderScheduleChange?, _AccountArgument<int>>((ref, key) async {
+      ref.watch(placeLanguageProvider);
       final repo = ref.watch(dealRepositoryProvider);
       return _liveRead(
         ref,
@@ -631,6 +642,7 @@ final dealScheduleChangeProvider = Provider.autoDispose
 /// The traveler's own changes on a journey, newest first.
 final _journeyScheduleChangesQuery = FutureProvider.autoDispose
     .family<List<ScheduleChange>, _AccountArgument<int>>((ref, key) async {
+      ref.watch(placeLanguageProvider);
       final repo = ref.watch(journeyRepositoryProvider);
       return _liveRead(
         ref,
@@ -654,6 +666,7 @@ final _matchesQuery = FutureProvider.autoDispose.family<List<Match>, int?>((
   ref,
   accountId,
 ) async {
+  ref.watch(placeLanguageProvider);
   final repo = ref.watch(matchingRepositoryProvider);
   return _liveRead(
     ref,
@@ -668,6 +681,7 @@ final matchesProvider = Provider.autoDispose<AsyncValue<List<Match>>>(
 
 final _matchDetailQuery = FutureProvider.autoDispose
     .family<Match, _AccountArgument<int>>((ref, key) async {
+      ref.watch(placeLanguageProvider);
       final repo = ref.watch(matchingRepositoryProvider);
       return _liveRead(
         ref,
@@ -687,6 +701,7 @@ final matchDetailProvider = Provider.autoDispose.family<AsyncValue<Match>, int>(
 
 final _chatThreadsQuery = FutureProvider.autoDispose
     .family<List<ChatThread>, int?>((ref, accountId) async {
+      ref.watch(placeLanguageProvider);
       final repo = ref.watch(chatRepositoryProvider);
       return _liveRead(
         ref,
@@ -1237,6 +1252,25 @@ final attentionProvider = Provider.autoDispose<List<AttentionItem>>((ref) {
       return rank != 0 ? rank : a.$1.compareTo(b.$1);
     });
   return [for (final entry in ordered) entry.$2];
+});
+
+/// True once every read behind [attentionProvider] has a value with no error.
+final attentionReadyProvider = Provider.autoDispose<bool>((ref) {
+  final accountId = _watchAccountId(ref);
+  if (accountId == null) return false;
+  final matches = ref.watch(matchesProvider);
+  final deals = ref.watch(currentDealsProvider);
+  final requests = ref.watch(myRequestsProvider);
+  final journeys = ref.watch(myJourneysProvider);
+  final pending = ref.watch(activeJourneysProvider).isNotEmpty
+      ? _projectLiveQuery(ref, _pendingProgressQuery(accountId))
+      : null;
+  bool ready(AsyncValue<Object?> value) => value.hasValue && !value.hasError;
+  return ready(matches) &&
+      ready(deals) &&
+      ready(requests) &&
+      ready(journeys) &&
+      (pending == null || ready(pending));
 });
 
 /// How many things currently need this member on each tab, split by side.

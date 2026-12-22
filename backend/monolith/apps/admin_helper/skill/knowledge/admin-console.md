@@ -19,21 +19,25 @@ Five roles: Super Admin, Ops, Support, Finance, Trust / Verification. (No others
 |---|---|---|
 | Ops | Marketplace operations | view_dashboard, view_requests, manage_requests, view_journeys, manage_journeys, view_matches, manage_matches, view_deals, manage_deals, manage_lifecycle, view_operational_incidents, view_support_context, view_ratings, view_boosts, view_audit_log, record_no_show, view_disputes, manage_disputes, view_provider_health |
 | Support | Helping members | view_dashboard, view_users, view_requests, view_journeys, view_deals, view_support_context, manage_cancellations, view_ratings, view_audit_log, view_disputes |
-| Finance | Money | export_finance, view_finance_summary, view_payout_sensitive, view_payout_evidence, review_payout_profiles, manage_payout_holds, retry_payouts, view_dashboard, view_deals, view_payment_orders, view_payment_attempts, view_provider_events, issue_refunds, settle_manual_refunds, view_payouts, settle_payouts, reconcile_finance, view_scheduled_jobs, view_provider_health, view_audit_log, view_disputes, resolve_disputes |
+| Finance | Money | export_finance, view_finance_summary, view_payout_sensitive, view_payout_evidence, review_payout_profiles, manage_payout_holds, retry_payouts, view_dashboard, view_deals, view_payment_orders, view_payment_attempts, view_provider_events, issue_refunds, settle_manual_refunds, view_payouts, settle_payouts, cancel_manual_payouts, reconcile_finance, view_scheduled_jobs, view_provider_health, view_audit_log, view_disputes, resolve_disputes |
 | Trust / Verification | Identity, tickets, evidence, reviews | attest_payout_identity, manage_payout_holds, view_dashboard, view_users, view_user_sensitive, view_kyc, review_kyc, view_flight_proofs, review_flight_proofs, view_evidence, review_safety, record_no_show, view_deals, view_audit_log, view_disputes, manage_disputes, moderate_ratings, moderate_chat, moderate_profile_photos |
 | Super Admin | Owner | Every capability, including the ones only Super Admin holds |
 
 Capabilities only Super Admin holds: manage_users (account ban, hide profile), view_settings, manage_settings (settings, sea crossings), manage_admins and manage_permissions (staff management), plus technical records.
-Role descriptions shown on the Staff page: Ops "Runs marketplace operations"; Support "Views users, Deals and disputes for support. Cannot review private verification evidence or change finance settings"; Finance "Cannot read private evidence"; Trust "Reviews KYC, ticket proofs and dispute evidence"; Super "Owner access to every console area, staff roles and business settings."
-Important gaps: Finance cannot change a dispute's review state (no manage_disputes) but can resolve one. Ops and Trust can change a dispute's state but cannot resolve it. Only Trust and Super can open private evidence (view_evidence). Ops has no view_users, so no Users list (Ops can still open a person page from a Deal).
+Staff & access describes Ops as running marketplace operations, Support as helping with users, Deliveries and disputes, Finance as handling payments, refunds, payouts, reconciliation and finance queues, and Trust as reviewing identity checks, tickets and dispute evidence. Finance can open authorized payout evidence with view_payout_evidence. Private dispute evidence requires view_evidence. Super Admin manages staff roles and business settings.
+Important gaps: Finance cannot change a dispute's review state (no manage_disputes) but can resolve one. Ops and Trust can change a dispute's state but cannot resolve it. Only Trust and Super can open private dispute evidence (view_evidence). Ops has no view_users, so no Users list (Ops can still open a person page from a Delivery).
 <!-- src: backend/monolith/apps/admin_panel/permissions.py, console_views.py (ROLE_DESCRIPTIONS) -->
 
 ## Where do I do X, and who can? (page map)
-Menu sections: Overview, People, Verification, Marketplace, Disputes, Finance, Staff, Settings, System, Reference.
+Navigation has seven destinations, shown according to role. Overview shows work needing attention. Operations contains Deliveries, Trips and Parcels. Support contains Disputes and Problems. Trust & safety contains Verification, Payout identity checks, reported reviews, chat messages, listings and paid parcels awaiting approval. People contains Users. Finance contains payment, payout, refund, reconciliation and export tools. Administration contains Staff & access, Business settings, System, Audit log, Work emails and AI helper where permitted. On narrow screens use Menu. The header shows the environment and staff identity.
+
+Use the current staff labels Trip, Parcel, Delivery, Request to carry, Identity check and Tracking number. The route names and paths below remain available for bookmarks. Open linked records and use the tabs shown for the current role. Delivery tabs include Tracking, Cases and, when permitted, Payments and Audit. Trip legs link to their allocated deliveries. Return links preserve validated list filters and pagination.
+
+Global search is read only and filters results by role. It returns up to ten matches per permitted group. Open Console search at `/admin/search/` from the header. Search by name or email for people, tracking number for parcels and linked records, or relevant references. Use `trip 16`, `delivery 21`, `dispute 4`, `payment 9` or `payout 12` for an exact typed ID. People directory search requires view_users. Financial results are limited to the configured environment. Private evidence, identity contents, chat and bank details are excluded. The helper has no additional task for global search.
 
 | Page (menu name) | URL under /admin/ | Gate (any one) | Roles | What staff do there |
 |---|---|---|---|---|
-| Overview ("What needs attention") | `` (empty) | view_dashboard | all | See the work list, provider status, last 6 audit rows, AI helper card |
+| Overview ("What needs attention") | `` (empty) | view_dashboard | all | See the work list and permitted queues; use Administration for Work emails and AI helper |
 | AI helper | `ai-helper/` | view_dashboard | all | Own helper keys, changes waiting for confirmation (see ai-helper) |
 | Users | `users/` | view_users | Support, Trust, Super | Search/filter members, open a person |
 | Person profile | `users/<id>/` | any of view_users, view_kyc, view_deals, view_disputes, view_payouts, view_finance_summary, review_payout_profiles, attest_payout_identity, view_payment_orders, view_payment_attempts | most roles | One page per member (tabs below) |
@@ -42,13 +46,13 @@ Menu sections: Overview, People, Verification, Marketplace, Disputes, Finance, S
 | Payout identity checks | `verification/payout-identity/` | attest_payout_identity | Trust, Super | Confirm a traveler's legal name for DZD payout approval |
 | Reported reviews | `trust/reviews/` | moderate_ratings | Trust, Super | Decide reported reviews |
 | Reported chat messages | `trust/chat-reports/` | moderate_chat | Trust, Super | Dismiss reports, remove or restore a reported message |
-| Delivery requests | `marketplace/requests/` | view_requests | Ops, Support, Super | Read only list |
-| Journeys | `marketplace/journeys/` | view_journeys | Ops, Support, Super | Read; pause/resume needs manage_journeys (Ops, Super) |
-| Deals | `marketplace/deals/` | view_deals | Ops, Support, Finance, Trust, Super | Read; record no-show (Ops, Trust, Super); notes |
+| Parcels | `marketplace/requests/` | view_requests | Ops, Support, Super | Read only list |
+| Trips | `marketplace/journeys/` | view_journeys | Ops, Support, Super | Read; pause/resume needs manage_journeys (Ops, Super) |
+| Deliveries | `marketplace/deals/` | view_deals | Ops, Support, Finance, Trust, Super | Read; record no-show (Ops, Trust, Super); notes |
 | Disputes | `disputes/` | view_disputes | Ops, Support, Finance, Trust, Super | Read; change state; resolve |
 | Problems | `disputes/problems/` | view_disputes | same | Acknowledge or close reports (manage_disputes) |
-| Finance Overview, Payouts, Manual DZD, Refunds & disputes, Reconciliation | `finance/dashboard/`, `finance/payouts-hub/`, `finance/manual-dzd/`, `finance/exceptions/`, `finance/reconciliation/` | view_finance_summary AND the server flag FINANCE_DASHBOARD_ENABLED | Finance, Super | Read-only workspace; the flag defaults to off (page then answers 404 and is hidden from the menu) |
-| Payout method reviews | `finance/payout-reviews/` | review_payout_profiles; always in the menu, but works only when the server flag PAYOUT_PROFILES_ENABLED is on (default off; the page then says "Payout method reviews are not enabled") | Finance, Super | Approve, reject, ask correction |
+| Finance Overview, Payouts, Manual DZD payouts, Refund exceptions, Reconciliation | `finance/dashboard/`, `finance/payouts-hub/`, `finance/manual-dzd/`, `finance/exceptions/`, `finance/reconciliation/` | view_finance_summary AND the server flag FINANCE_DASHBOARD_ENABLED | Finance, Super | Read-only workspace; the flag defaults to off (page then answers 404 and is hidden from the menu) |
+| Payout methods | `finance/payout-reviews/` | review_payout_profiles; always in the menu, but works only when the server flag PAYOUT_PROFILES_ENABLED is on (default off; the page then says "Payout method reviews are not enabled") | Finance, Super | Approve, reject, ask correction |
 | Exports | `finance/exports/` | export_finance | Finance, Super | Download CSV |
 | Payments | `finance/payments/` | view_payment_attempts or view_payment_orders | Finance, Super | Read; reconcile, resolve |
 | Refunds | `finance/refunds/` | issue_refunds or settle_manual_refunds | Finance, Super | Request; settle by hand |
@@ -57,6 +61,7 @@ Menu sections: Overview, People, Verification, Marketplace, Disputes, Finance, S
 | Ledger | `finance/ledger/` | reconcile_finance | Finance, Super | Read ledger transactions |
 | Staff & access | `staff/` | manage_admins | Super | Invite, change role, enable/disable, reset two-step |
 | Business settings | `settings/` | view_settings | Super | Read and change settings |
+| Parcel catalogue | `settings/catalogue/` | view_settings | Super | Inspect categories. Adding or editing also requires manage_settings. |
 | Health | `system/` | view_provider_health, view_operational_incidents or view_scheduled_jobs | Ops, Finance, Super | Status of database, Redis, storage, providers, jobs, email |
 | Background jobs | `system/jobs/` | view_scheduled_jobs or view_operational_incidents | Ops, Finance, Super | Retry or resolve failed jobs |
 | Email queue | `system/email/` | view_provider_health | Ops, Finance, Super | See failed or pending email |
@@ -65,6 +70,9 @@ Menu sections: Overview, People, Verification, Marketplace, Disputes, Finance, S
 | Technical records | `technical/` | Super Admin (superuser) only | Super | Django model admin |
 When the Finance flag is off, the raw Payouts, Refunds, Payout accounts and Ledger pages appear in the menu instead; when on, the five Finance workspace pages replace them in the menu (the raw pages still work by URL).
 <!-- src: backend/monolith/apps/admin_panel/console_urls.py, apps/core/templatetags/shiptrip_admin.py, config/settings/base.py -->
+
+## How does staff password recovery work?
+Use the password recovery link on staff sign-in. The response is neutral regardless of account existence. Enter the latest emailed 8-digit code within 30 minutes. A successful reset ends existing sessions and records the security event. If the authenticator is lost, ask a Super Admin to reset two-step sign-in. Signing in with the new password still requires the authenticator. Recovery does not grant staff access or reset two-step verification.
 
 ## How does staff sign-in with two steps work?
 - Every staff account signs in with password, then a 6-digit code from an authenticator app (time-based, new code every 30 seconds, one step of tolerance either side). Until the code is passed, every page under /admin/ redirects to the two-step page and returns to the requested page afterwards. Open without it: sign-in, sign-out, the two-step pages and invitation acceptance.
@@ -117,26 +125,41 @@ Items are shown only if the staff member can open the page the item links to. Ra
 | Open disputes | Disputes open, awaiting evidence or under review | Always Urgent |
 | Problems to look at | Problem reports in state Escalated | Always Urgent |
 | Reported reviews | Reviews with an open report | Today; Urgent after 72 hours |
+| Reported chat messages | Messages with an open report | Today, then Urgent after 24 hours |
+| Reported listings | Profiles, trips or requests with an open report | Today, then Urgent after 24 hours |
+| Paid parcels awaiting approval | Fully paid requests requiring a category review, excluding your own requests | Always Urgent |
+| Account deletion requests | Open requests for account deletion | Today, then Urgent after 24 hours |
 | Payout methods awaiting approval | DZD payout methods waiting for review | Today; Urgent after 48 hours |
 | Payout identity checks assigned to you | Open checks assigned to this person | Today; Urgent after 48 hours |
 | Payments needing finance review | Payment attempts needing attention (unapplied captures, amount or currency anomalies) | Always Urgent |
 | Refunds requiring operator action | Refunds needing manual action, pending or processing | Always Urgent |
 | Payouts requiring action | Failed payouts, plus eligible manual payouts | Today; Urgent after 24 hours |
+| Unresolved payout operations | Payouts awaiting confirmation of a provider operation | Today, then Urgent after 30 minutes |
 | Failed transactional email | Email messages with status failed | Today (never urgent) |
 | Background jobs needing attention | Failed, unresolved jobs | Always Urgent |
 | Changes waiting for your confirmation | AI helper changes prepared for this admin | Today (never urgent; they expire) |
 | Provider configuration warnings | Providers shown in red (enabled without valid configuration) | Always Urgent |
-The Overview also shows provider status (for those with view_provider_health), the 6 latest audit rows (view_audit_log) and the AI helper card.
+Use Administration → System for provider status, Audit log for authorized audit rows, and AI helper for keys and prepared changes. Work emails opens the Overview preferences. Unavailable queues do not appear as cleared.
 <!-- src: backend/monolith/apps/admin_panel/worklist.py -->
+
+## How do I review a paid parcel?
+Open **Paid parcels awaiting approval** on Overview. Ops or Super Admin staff with `manage_requests` can review another member's request. Check the declared products, quantity, weight, value and deadline on the request page. Use **Open proof** for each attached file before approval. Every access is checked and audited. Only the reviewer who opened every file can approve. If required proof is missing, reject the request for a full refund. Keep private details out of chat, email and audit reasons. Enter an internal reason before approving or rejecting the whole parcel. Only staff can make this decision. The helper cannot submit it. Work emails contain queue counts and waiting times only.
+
+Payment is confirmed before review. Approval publishes the request once. A missed deadline blocks approval until the sender extends it. Rejection starts a full refund to the original payment source, including the fee. Check refund progress in Finance. Dinar refunds require manual settlement. Neither the internal reason nor the reviewer's name goes to the sender.
+<!-- src: backend/monolith/apps/parcels/approval.py, apps/admin_panel/console_requests.py, apps/admin_panel/worklist.py -->
+
+## How can I get an email as soon as an ID, ticket or paid parcel needs review?
+On Overview, under Work emails, choose **New work immediately, and a daily summary**. This is the default for Super Admins. The worker checks all queues you can open on each pass, normally every 30 seconds. The Urgent thresholds above still apply to the dashboard and to the two Urgent email options. The daily summary covers work still waiting at 09:00 Algeria time. Choose Off to stop work emails.
+<!-- src: backend/monolith/apps/admin_panel/staff_alerts.py, backend/monolith/templates/admin/console/overview.html -->
 
 ## How does search and filtering work in the console lists?
 - Each list has a search box (max 200 characters) and a state filter. Lists show 50 rows per page.
-- Searches match: Users by name or email; Tickets by traveler name, email or flight number; Journeys by traveler name or email; Delivery requests by title, sender name or email, or tracking number; Deals by sender or traveler email or tracking number; Disputes by dispute reference, party emails or tracking number; Payments by order reference, payer email, guest email, provider reference or tracking number; Refunds, Payouts by tracking number; Problems by participant email or tracking number; Audit log by action, record type, record id, reason, reference or actor email; Jobs by key, error code or result; Email by message key, kind or number.
+- Searches match: Users by name or email; Tickets by traveler name, email or flight number; Trips by traveler name or email; Parcels by sender email or tracking number; Deliveries by sender or traveler email or tracking number; Disputes by dispute reference, party emails or tracking number; Payments by order reference, payer email, guest email, provider reference or tracking number; Refunds, Payouts by tracking number; Problems by participant email or tracking number; Audit log by action, record type, record id, reason, reference or actor email; Jobs by key, error code or result; Email by message key, kind or number.
 - Users filter: Active or Restricted (disabled or banned). Disputes have an "attention" filter (active disputes only). Payments, Payouts, Refunds, Problems, Jobs have an attention view of what needs a person.
 <!-- src: backend/monolith/apps/admin_panel/console_views.py, console_problems.py -->
 
 ## What does the Person profile show?
-Tabs appear only if the role may read that data: Overview; Identity (view_users, view_kyc, review_payout_profiles or attest_payout_identity); Activity (requests, journeys, offers); Deliveries (view_deals); Payments (view_payment_orders or attempts); Payouts (view_payouts, view_finance_summary or review_payout_profiles); Trust & support (disputes, ratings, notifications); Discovery (view_users); Audit (view_audit_log). 20 rows per page.
+Tabs appear only if the role may read that data: Overview; Identity (view_users, view_kyc, review_payout_profiles or attest_payout_identity); Activity (Sending · Parcels, Carrying · Trips, Requests to carry); Deliveries (view_deals); Payments (view_payment_orders or attempts); Payouts (view_payouts, view_finance_summary or review_payout_profiles); Trust & support (disputes, ratings, notifications); Discovery (view_users); Audit (view_audit_log). Lists load separately, with 20 rows per page. Deliveries can be filtered by sending or carrying role and state.
 - Header shows the member's profile photo in place of their initials when they have one, account state (Active, Banned, Sign-in disabled), ID state (ID approved, ID waiting for review, ID rejected, ID expired, No ID submitted) and staff role if any. The Overview's Account card has a "Profile photo" line: Shown to everyone, Not shown while the account is restricted, Removed by Wassla (when, by whom, the reason), or None.
 - Header actions: "Review payout method", "Review ID", "Remove photo" (moderate_profile_photos: Trust, Super), "Ban account" or "Restore account" (Super only).
 - No payout account number, ID image or chat content is on this page. Ratings appear only once the product's blind rule has revealed them.
@@ -158,7 +181,7 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 <!-- src: backend/monolith/apps/admin_panel/console_photos.py, apps/accounts/photos.py -->
 
 ## What are internal notes?
-- A card on the Deal, Dispute and Person pages. Staff only, never shown to members and never read by the AI helper.
+- A card on the Delivery, Dispute and Person pages. Staff only, never shown to members and never read by the AI helper.
 - Append only: a note cannot be edited or deleted. Max 2000 characters. The newest 50 are shown.
 - Who may add: anyone who may open that page (Deal: view_deals; Dispute: view_disputes; Person: any profile capability). Each note writes an audit row `admin_note.added`.
 - Notes added through the AI helper are marked as via helper.
@@ -173,12 +196,12 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 - Payout identity check: Finance assigns a Trust or Super reviewer; the reviewer confirms the traveler's legal name from their approved ID; the name is stored encrypted and never shown back.
 <!-- src: backend/monolith/apps/admin_panel/verification_inbox.py, services.py, console_identity_checks.py -->
 
-## How do I handle Deals, no-shows, journeys and requests?
-- Deals page lists tracking number, parties, route, Traveler reward, Wassla fee, Sender total, payment state, lifecycle status and protection ("Dispute open · payout frozen", "Protected until <time>", or the payout status). Deal statuses: Offer accepted, Payment required, Funded, Pickup ready, Picked up, In transit, Delivery ready, Delivery confirmed, Protection window, Completed, Cancelled, Expired, Payment failed, Disputed, Refunded, Partially refunded.
-- Deal page shows route, money terms, events timeline, payments, problems, schedule changes, audit rows (if view_audit_log) and notes.
+## How do I handle Deliveries, no-shows, Trips and Parcels?
+- Deliveries lists tracking number, parties, route, Traveler reward, Wassla fee, Sender total, payment state, lifecycle status and protection ("Dispute open · payout frozen", "Protected until <time>", or the payout status). Deal statuses: Offer accepted, Payment required, Funded, Pickup ready, Picked up, In transit, Delivery ready, Delivery confirmed, Protection window, Completed, Cancelled, Expired, Payment failed, Disputed, Refunded, Partially refunded.
+- Delivery detail shows the route, money terms and notes. Tracking shows progress and handover state. Cases links problems and disputes. Payments and Audit appear when permitted. Use the return link to keep the list filters and page.
 - Record a no-show: `marketplace/deals/<id>/no-show/`, capability record_no_show (Ops, Trust, Super). Offered only from the delivery's pickup time (after any accepted schedule change) until pickup is confirmed, on a funded or pickup-ready deal with a known pickup time and no no-show already recorded, the same window members have. Needs who did not come (sender or traveler) and a note (required, max 255). Traveler no-show: by default the sender gets back everything collected, the delivery becomes Refunded (Cancelled if nothing was collected), the trip space is released and the codes stop working. Sender no-show: by default the money settles like a late cancellation (traveler compensated from the base reward, Wassla keeps its base fee, the rest goes back) and the delivery becomes Partially refunded (Refunded if nothing was kept, Cancelled if nothing was collected); space is released and the codes stop working. The console form has no override; the staff API can override the refund choice (full refund, or record only). Repeating changes nothing. Recording a no-show closes that delivery's open no-show reports.
-- Journeys: pause or resume (manage_journeys: Ops, Super) with a reason (max 500, internal). A pause removes the journey from discovery and blocks new offers; pending offers cannot be accepted until resumed; funded deals are unaffected. The traveler only sees "contact support". A staff pause can only be lifted by staff. Allowed on active and not-yet-live journeys.
-- Delivery requests and Journeys pages are read only lists (filters by status).
+- Trips: pause or resume (manage_journeys: Ops, Super) with a reason (max 500, internal). A pause removes the Trip from discovery and blocks new Requests to carry. Pending requests cannot be accepted until it resumes. Funded deliveries are unaffected. The traveler only sees "contact support". A staff pause can only be lifted by staff. Allowed on active and not-yet-live journeys.
+- Parcels and Trips have status-filtered lists. Open a Parcel for its declaration, Request to carry and linked Deliveries. Open a Trip for its itinerary and allocated deliveries by leg. Use the named return links to preserve validated filters and pagination.
 <!-- src: backend/monolith/apps/admin_panel/console_views.py, console_problems.py, console_journey_pause.py, apps/deals/cancellation.py -->
 
 ## How do disputes and problem reports work in the console?
@@ -204,10 +227,12 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 - Payments (Finance, Super): list of payment attempts; canonical EUR leads, provider settlement (e.g. DZD) beside it. Attempt states: Created, Checkout pending, Processing, Succeeded, Failed, Expired, Cancelled. Actions (reconcile_finance): "Retry payment reconciliation" (queues a re-check; does not mark paid) and "Resolve payment attention item" (archives the queue item only; unapplied money cannot be dismissed until fully refunded).
 - Refunds: "Request refund" (issue_refunds) on a succeeded payment that an order absorbed; amount in EUR (min 0.01) and a reason; refund states Pending, Processing, Succeeded, Failed. "Manual required" refunds are settled by hand (settle_manual_refunds): settlement reference (max 128), optional note, confirm tick that it was sent outside Wassla.
 - Payouts: states Not eligible (protection window open, 48 hours), Blocked, Eligible, Scheduled, Processing, Sent, Paid, Failed, Cancelled, Frozen by a dispute. Open holds show as "On hold". The list shows "Waiting on" so staff see which rows need a person.
+- For a manual EUR or DZD payout incorrectly recorded as Processing, Sent or Paid, first verify with the bank that no funds left Wassla and no instruction can still execute. Only then use **Cancel unsent payout**. Finance or Super Admin needs `cancel_manual_payouts`, a fresh two-step check, a reason and explicit confirmation. A dispute, a hold or being a party to the delivery prevents cancellation. If the code runs out, the reason comes back after the new one; the confirmation must be ticked again. The helper cannot submit it.
 - Manual DZD and manual EUR payout steps (all four capabilities view_payouts, retry_payouts, view_payout_sensitive, view_payout_evidence: Finance, Super; DZD also needs server flag PAYOUT_DZD_EXECUTION_ENABLED, default off; EUR is not gated by that flag): reveal destination (audited) and open the crossed cheque or bank document; "Claim" the instruction; "Begin transfer"; or "Release" the claim before it is committed; then upload the bank receipt with a confirm tick (and a settled tick) to reach Paid. Another operator who already claimed blocks you. Open or clear a hold: manage_payout_holds plus view_payouts (Finance, Super). The manual queue (finance/manual-dzd) lists both DZD and EUR manual payouts with the currency shown; a EUR payout's instruction is "Send by international bank transfer in EUR; Wassla pays its sending fee (SHA)".
 - Manual EUR payouts cover travelers banking in AE, TR, CN, QA, SA, MA or TN; the switch `payments.payout.manual_eur_enabled` is editable on the Business settings page (Super Admin, audited as `settings.version_created`). Off refuses new manual EUR setups and new funding onto manual EUR methods with `manual_eur_payouts_disabled`, without stopping staff paying already-funded ones.
+- Use Release the claim for a prepared manual claim. For a committed instruction, the server checks the attempt, version, environment, allocations and evidence under lock and refuses Stripe payouts, holds and disputes. The traveler is still owed the amount. Cancellation releases funding reservations and returns the payout to Eligible. A Paid correction reverses both original ledger entries with linked entries. Original receipts, events and postings remain. A later payment needs a new instruction and separate posting. The helper cannot cancel or send it.
 - Reviewed manual payouts use the frozen manual instruction and receipt workflow. The older completion form cannot settle an unversioned payout. Stripe payouts: "Refresh" (reconcile_finance), "Retry bank payout" (retry_payouts, with view_payouts and a recorded reason, never on your own case, only on a failed one with nothing in flight and no hold), "Flag" opens a Finance hold (manage_payout_holds).
-- Payout method reviews (review_payout_profiles, only when PAYOUT_PROFILES_ENABLED): covers manual DZD (CCP) and manual EUR (bank account) profiles. Approve, Reject, Ask for a correction. Approval needs an approved ID, a complete cheque or bank document and a confirmed legal name; a name mismatch needs an explicit accept. Account numbers and bank details show only in one audited reveal.
+- Payout method reviews (review_payout_profiles, only when PAYOUT_PROFILES_ENABLED): covers manual DZD (CCP) and manual EUR (bank account) profiles. Approve, Reject, Ask for a correction. Approval needs an approved ID, a complete cheque or bank document and a confirmed legal name; a name mismatch needs an explicit accept. Account numbers and bank details show only in one audited reveal. Manual EUR bank evidence may be a supported image or a PDF up to 8 MiB. Open it through the authorized, audited review control. The catalogue editor cannot open submitted proof, and bank evidence cannot be used as parcel proof.
 - Finance exports (export_finance): kinds Transactions, Commissions, Payouts; money mode Live, Test or Unknown (never mixed); date range up to 366 days, end not in the future. Streamed CSV with only ids and names, no emails or bank data. Each download is audited with kind, range and line count before sending.
 <!-- src: backend/monolith/apps/admin_panel/console_views.py, console_manual_payout.py, console_payout_reviews.py, console_exports.py, exports.py, apps/finance/payout_manual.py -->
 
@@ -223,20 +248,28 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 - Validation runs all policy checks before saving; secrets and credentials cannot be put in settings.
 - Forms and ranges:
   - Pricing ("Commission and the fixed price"): commission 0 to 100 percent; minimum Traveler reward at least 0.01 EUR; weight rate per kg EUR; volumetric divisor; fixed price multiplier 100 to 500 percent.
-  - Boost commission: 0 to 100 percent, future boosts only (the traveler receives the whole boost; the commission is added on top).
+  - Boost commission: 0 to 100 percent, new Boosts only, with the first payment fixing the rate for increases (the traveler receives the whole boost; the commission is added on top).
   - Chargily accepts 100 to 500 DZD per euro with up to six decimal places for new attempts. A change of more than 10% requires a second check of both rates in the console.
   - Provider availability: accept new Stripe payments, allow Chargily, accept new Chargily checkouts. Does not change credentials.
   - Data retention defaults to 90 days each for delivery photos, chat, payment evidence and contact details after the last related delivery, dispute, refund or payout closes. Card cases also require at least 180 days from the last card payment. Open cases, chargebacks and preservation orders prevent deletion. See settings-and-helper for the limits and confirmation.
-  - Marketplace features ("Discovery, routes and proposals"): show trips and requests on Home; show public profiles on Home; "I can carry this" signals per traveler per day (1 to 100); tell travelers when a parcel fits (on/off), max travelers told (1 to 100), alerts per traveler per day (1 to 50); allow sea legs (off by default); proposal response deadline on/off, hours to answer (1 to 168), reminder hours before deadline (0 to 167, shorter than the answer hours).
+  - Marketplace features ("Home discovery, routes and response deadlines"): show trips and requests on Home; show public profiles on Home; "I can carry this" signals per traveler per day (1 to 100); tell travelers when a parcel fits (on/off), max travelers told (1 to 100), alerts per traveler per day (1 to 50); allow sea legs (off by default); proposal response deadline on/off, hours to answer (1 to 168), reminder hours before deadline (0 to 167, shorter than the answer hours).
   - AI helper: on/off, read key hours (1 to 8, default 8), change key minutes (5 to 60, default 30), prepared change waits hours (1 to 72, default 24), calls per minute per key (10 to 300, default 60). Switching it off stops every key for good.
 - Read-only on the page: protection and handover guardrails (delivery-code buffer after pickup, payout protection window, payment grace, free-cancellation cutoff, late-cancellation compensation and cap, rating review window, dispute evidence limit), boost minimum and maximum, retired visibility packages, and every stored value with its key. These are not editable on this page.
 - The page shows a worked example of the commission using a 30.00 EUR traveler reward from the live engine.
 <!-- src: backend/monolith/apps/admin_panel/console_views.py (business_settings), console_forms.py, apps/admin_helper/policy.py, apps/core/business_settings.py -->
 
+## How do I change the categories senders can declare?
+- Open Business settings → Parcel catalogue. A Super Admin can add a category or edit its English, French and Arabic labels, icon, order and rules. Save each independent switch explicitly. The editor never opens submitted proof. The form asks for a recent two-step code when it opens, and each change needs a reason. If the code runs out before saving, what was typed comes back after the new code. The server records who changed what.
+- Keys and parents stay fixed. Turn a category off to retire it. Existing declarations keep their labels. A disabled or destination-blocked parent also blocks its children.
+- A child can inherit its parent's approval, proof and weight rules or set each separately. Follow the parent uses the effective parent rule. At the top level the defaults are no proof and actual weight. Off cancels inherited proof; separately enabled approval still applies. Required proof always implies review. Only one envelope may be declared per parcel, with quantity one. Actual weight is the combined product line weight. For example, set Medicine to require proof and specify the prescription instruction in all three languages. These instructions are public. Leave private details out.
+- The sender supplies any required proof before payment. Paid parcels needing review stay private until approved. Rejection triggers a full refund. Use the paid review queue to decide cases.
+- A parent with children normally requires a child selection. An envelope parent such as Documents stays selectable on its own. Its weight defaults to the marketplace increment unless an explicit weight is set. A Books child can require actual weight.
+<!-- src: backend/monolith/apps/admin_panel/console_catalogue.py, backend/monolith/apps/parcels/catalogue.py -->
+
 ## How do sea crossings work in the console?
 - Geography catalogue page lists crossings (one direction of a ferry line between two catalogue cities, with kilometres) and the "Sea legs" switch state (set in Business settings, off by default).
 - Add, turn on, turn off need manage_settings (Super only) and a reason (max 500). Add: from and to country and city (catalogue names), optional "turn it on straight away" (otherwise saved off). Add the return direction as its own crossing. Refusals include identical ports, missing coordinates, an existing crossing.
-- Turning a crossing off stops new sea legs and new offers on journeys using it, from the next request; funded deals are never touched. Nothing changes for members until the crossing is on and the Sea legs switch is on.
+- Turning a crossing off stops new sea legs and new Requests to carry on Trips using it, from the next request; funded deliveries are never touched. Nothing changes for members until the crossing is on and the Sea legs switch is on.
 <!-- src: backend/monolith/apps/admin_panel/console_sea.py, apps/locations/sea_crossings.py -->
 
 ## What is the audit log and the technical admin?

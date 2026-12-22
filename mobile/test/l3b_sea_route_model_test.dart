@@ -8,15 +8,21 @@
 /// a flight or a road leg.
 library;
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/data/repositories.dart' show TransportModeDraft;
+import 'package:shiptrip/design/components/forms.dart' show AppCheckTile;
 import 'package:shiptrip/domain/canonical_place.dart';
-import 'package:shiptrip/domain/delivery_request.dart' show ItemCategory;
 import 'package:shiptrip/domain/journey.dart';
+import 'package:shiptrip/domain/parcel_catalogue.dart';
 import 'package:shiptrip/domain/sea_crossings.dart';
 import 'package:shiptrip/domain/transport_mode.dart';
 import 'package:shiptrip/domain/transport_rules.dart';
+import 'package:shiptrip/features/journeys/journey_form_steps.dart';
 import 'package:shiptrip/features/journeys/journey_route_draft.dart';
+
+import 'support/fake_api.dart';
+import 'support/harness.dart';
 
 int _nextId = 100;
 
@@ -59,6 +65,32 @@ SeaCrossings _lines({bool enabled = true}) => SeaCrossings(
   enabled: enabled,
   lines: {(marseille.id, algiers.id), (algiers.id, marseille.id)},
 );
+
+const _books = ParcelCategory(
+  key: 'books',
+  labels: LocalizedLabels(en: 'Books', fr: 'Livres'),
+);
+const _perfumes = ParcelCategory(
+  key: 'perfumes',
+  labels: LocalizedLabels(en: 'Perfumes', fr: 'Parfums'),
+);
+const _makeup = ParcelCategory(
+  key: 'makeup',
+  labels: LocalizedLabels(en: 'Makeup', fr: 'Maquillage'),
+);
+const _documents = ParcelCategory(
+  key: 'documents',
+  labels: LocalizedLabels(en: 'Documents', fr: 'Documents'),
+  selectable: true,
+  children: [_books],
+);
+const _beauty = ParcelCategory(
+  key: 'beauty',
+  labels: LocalizedLabels(en: 'Beauty & care', fr: 'Beauté & soins'),
+  selectable: false,
+  children: [_perfumes, _makeup],
+);
+const _carryRoots = [_documents, _beauty];
 
 const RouteCopy _copy = (
   departRequired: 'depart-required',
@@ -497,13 +529,21 @@ void main() {
       addTearDown(draft.dispose);
 
       expect(draft.stops[1].note.text, 'Gate B');
-      expect(draft.refusedCategories, {ItemCategory.electronics});
+      expect(draft.refusedCategories, {'electronics'});
       expect(draft.acceptsFragile, isFalse);
       expect(draft.refusedCategoryWire, ['electronics']);
     });
   });
 
   group('what I carry', () {
+    const available = [
+      'documents',
+      'small_box',
+      'electronics',
+      'clothing',
+      'other',
+    ];
+
     test('everything is on until something is switched off', () {
       final draft = JourneyRouteDraft();
       addTearDown(draft.dispose);
@@ -515,30 +555,392 @@ void main() {
       final draft = JourneyRouteDraft();
       addTearDown(draft.dispose);
       draft
-        ..setCarries(ItemCategory.smallBox, carries: false)
-        ..setCarries(ItemCategory.electronics, carries: false);
-      expect(draft.refusedCategoryWire, ['small_box', 'electronics']);
-      draft.setCarries(ItemCategory.smallBox, carries: true);
+        ..setCarries('small_box', carries: false, available: available)
+        ..setCarries('electronics', carries: false, available: available);
+      expect(draft.refusedCategoryWire, ['electronics', 'small_box']);
+      draft.setCarries('small_box', carries: true, available: available);
       expect(draft.refusedCategoryWire, ['electronics']);
     });
 
-    test('the last category cannot be switched off', () {
+    test('the last available category cannot be switched off', () {
       final draft = JourneyRouteDraft();
       addTearDown(draft.dispose);
-      for (final category in carryableCategories) {
-        draft.setCarries(category, carries: false);
+      for (final category in available.skip(1)) {
+        draft.setCarries(category, carries: false, available: available);
       }
-      expect(
-        draft.refusedCategories,
-        hasLength(carryableCategories.length - 1),
+      expect(draft.refusedCategories, hasLength(available.length - 1));
+      draft.setCarries('documents', carries: false, available: available);
+      expect(draft.refusedCategories, isNot(contains('documents')));
+    });
+
+    test('a custom server parent key is refused, kept on edit and sent', () {
+      final journey = Journey.fromJson({
+        'id': 1,
+        'traveler_id': 1,
+        'status': 'draft',
+        'start_place': _json(lille),
+        'destination_place': _json(marseille),
+        'refused_categories': ['fragile_goods'],
+        'legs': [
+          {
+            'id': 11,
+            'position': 0,
+            'mode': 'DRIVE',
+            'origin_place': _json(lille),
+            'destination_place': _json(marseille),
+            'depart_at': '2026-10-01T08:00:00Z',
+            'arrive_at': '2026-10-01T14:00:00Z',
+            'capacity_kg': '10.00',
+          },
+        ],
+      });
+      final draft = JourneyRouteDraft.fromJourney(journey);
+      addTearDown(draft.dispose);
+      expect(draft.refusedCategories, {'fragile_goods'});
+      expect(draft.refusedCategoryWire, ['fragile_goods']);
+      // The active tree still holds it, so it survives the sync.
+      draft.syncActiveCategories(['documents', 'fragile_goods']);
+      expect(draft.refusedCategoryWire, ['fragile_goods']);
+      // A saved stale key stays in the set and never releases the guard on
+      // the last active category still on.
+      draft.refusedCategories.add('retired');
+      draft.setCarries(
+        'documents',
+        carries: false,
+        available: ['documents', 'fragile_goods'],
       );
+      expect(draft.refusedCategories, {'fragile_goods', 'retired'});
+      draft.setCarries(
+        'retired',
+        carries: true,
+        available: ['documents', 'fragile_goods'],
+      );
+      expect(draft.refusedCategoryWire, ['fragile_goods']);
+    });
+
+    test('a failed or empty catalogue never prunes saved refusals', () {
+      final draft = JourneyRouteDraft();
+      addTearDown(draft.dispose);
+      draft.refusedCategories.addAll(['documents', 'fragile_goods']);
+      draft.syncActiveCategories(const []);
+      expect(draft.refusedCategories, {'documents', 'fragile_goods'});
+      // A successful catalogue drops only the keys it no longer lists.
+      draft.syncActiveCategories(['documents', 'electronics']);
+      expect(draft.refusedCategories, {'documents'});
+    });
+
+    test('a custom parent shows its localized label in each language', () {
+      final root = ParcelCategory.fromJson({
+        'key': 'fragile_goods',
+        'labels': {
+          'en': 'Fragile goods',
+          'fr': 'Objets fragiles',
+          'ar': 'مواد قابلة للكسر',
+        },
+      });
+      for (final (language, label) in const [
+        ('en', 'Fragile goods'),
+        ('fr', 'Objets fragiles'),
+        ('ar', 'مواد قابلة للكسر'),
+      ]) {
+        expect(
+          refusedCategoryLabels(
+            refusedKeys: const ['fragile_goods', 'small_box'],
+            roots: [root],
+            locale: Locale(language),
+            legacyLabel: (category) => category.name,
+          ),
+          [label, 'smallBox'],
+        );
+      }
+      // A saved key the catalogue no longer lists is never shown raw: a legacy
+      // category is named, any other key is left out.
       expect(
-        draft.refusedCategories,
-        isNot(contains(carryableCategories.last)),
+        refusedCategoryLabels(
+          refusedKeys: const ['dry_food', 'clothing'],
+          roots: [root],
+          locale: const Locale('fr'),
+          legacyLabel: (category) => category.name,
+          exceptions: const {'baby_food': false, 'other': false},
+        ),
+        ['clothing', 'other'],
       );
     });
   });
+
+  group('category choices by node', () {
+    test('category exceptions read only booleans from the wire', () {
+      final journey = Journey.fromJson({
+        'id': 9,
+        'traveler_id': 1,
+        'status': 'active',
+        'legs': const [],
+        'category_exceptions': {
+          'books': false,
+          'perfumes': true,
+          'noise_text': 'true',
+          'noise_int': 1,
+          'noise_null': null,
+        },
+      });
+      expect(journey.categoryExceptions, {'books': false, 'perfumes': true});
+      expect(
+        Journey.fromJson({
+          'id': 10,
+          'traveler_id': 1,
+          'status': 'draft',
+          'legs': const [],
+        }).categoryExceptions,
+        isEmpty,
+      );
+    });
+
+    test('an edit restores the saved root and child choices', () {
+      final draft = JourneyRouteDraft.fromJourney(
+        _savedJourney(refused: ['beauty'], exceptions: {'perfumes': true}),
+      );
+      addTearDown(draft.dispose);
+      expect(draft.refusedCategories, {'beauty'});
+      expect(draft.categoryExceptions, {'perfumes': true});
+      expect(draft.refusedCategoryWire, ['beauty']);
+      expect(draft.carriesNode(_beauty, _perfumes), isTrue);
+      expect(draft.carriesNode(_beauty, _makeup), isFalse);
+      expect(draft.acceptedCount(_carryRoots), 3);
+    });
+
+    test('every selectable node is accepted by default', () {
+      final draft = JourneyRouteDraft();
+      addTearDown(draft.dispose);
+      expect(draft.acceptedCount(_carryRoots), 4);
+      expect(draft.carriesNode(_documents, _documents), isTrue);
+      expect(draft.carriesNode(_documents, _books), isTrue);
+      expect(draft.carriesNode(_beauty, _perfumes), isTrue);
+      expect(draft.carriesNode(_beauty, _makeup), isTrue);
+      expect(draft.categoryExceptions, isEmpty);
+      expect(draft.refusedCategoryWire, isEmpty);
+      expect(_refusedLabels(draft, const Locale('en')), isEmpty);
+    });
+
+    test('declining Perfumes only names Perfumes, in each language', () {
+      final draft = JourneyRouteDraft();
+      addTearDown(draft.dispose);
+      draft.setCarryNode(_beauty, _perfumes, false, _carryRoots);
+
+      expect(draft.categoryExceptions, {'perfumes': false});
+      expect(draft.refusedCategoryWire, isEmpty);
+      expect(draft.acceptedCount(_carryRoots), 3);
+      expect(draft.carriesNode(_beauty, _perfumes), isFalse);
+      expect(draft.carriesNode(_beauty, _makeup), isTrue);
+      expect(draft.carriesNode(_documents, _documents), isTrue);
+      expect(draft.carriesNode(_documents, _books), isTrue);
+      expect(_refusedLabels(draft, const Locale('en')), ['Perfumes']);
+      expect(_refusedLabels(draft, const Locale('fr')), ['Parfums']);
+    });
+
+    test('a declined group accepts one child back by exception', () {
+      final draft = JourneyRouteDraft();
+      addTearDown(draft.dispose);
+      draft.setCarryGroup(_beauty, false, _carryRoots);
+
+      expect(draft.refusedCategoryWire, ['beauty']);
+      expect(draft.categoryExceptions, isEmpty);
+      expect(draft.acceptedCount(_carryRoots), 2);
+      expect(draft.carriesNode(_beauty, _perfumes), isFalse);
+      expect(draft.carriesNode(_beauty, _makeup), isFalse);
+      expect(_refusedLabels(draft, const Locale('en')), ['Beauty & care']);
+
+      draft.setCarryNode(_beauty, _perfumes, true, _carryRoots);
+      expect(draft.categoryExceptions, {'perfumes': true});
+      expect(draft.acceptedCount(_carryRoots), 3);
+      expect(draft.carriesNode(_beauty, _perfumes), isTrue);
+      expect(draft.carriesNode(_beauty, _makeup), isFalse);
+      expect(_refusedLabels(draft, const Locale('en')), ['Makeup']);
+      expect(_refusedLabels(draft, const Locale('fr')), ['Maquillage']);
+
+      draft.setCarryGroup(_beauty, true, _carryRoots);
+      expect(draft.refusedCategoryWire, isEmpty);
+      expect(draft.categoryExceptions, isEmpty);
+      expect(draft.acceptedCount(_carryRoots), 4);
+      expect(draft.carriesNode(_beauty, _perfumes), isTrue);
+      expect(draft.carriesNode(_beauty, _makeup), isTrue);
+    });
+
+    test('toggling Documents preserves Books through an exception', () {
+      final draft = JourneyRouteDraft();
+      addTearDown(draft.dispose);
+      draft.setCarryNode(_documents, _documents, false, _carryRoots);
+
+      expect(draft.refusedCategoryWire, ['documents']);
+      expect(draft.categoryExceptions, {'books': true});
+      expect(draft.carriesNode(_documents, _documents), isFalse);
+      expect(draft.carriesNode(_documents, _books), isTrue);
+      expect(draft.acceptedCount(_carryRoots), 3);
+      expect(_refusedLabels(draft, const Locale('en')), ['Documents']);
+
+      draft.setCarryNode(_documents, _documents, true, _carryRoots);
+      expect(draft.refusedCategoryWire, isEmpty);
+      expect(draft.categoryExceptions, isEmpty);
+      expect(draft.carriesNode(_documents, _documents), isTrue);
+      expect(draft.carriesNode(_documents, _books), isTrue);
+      expect(draft.acceptedCount(_carryRoots), 4);
+      expect(_refusedLabels(draft, const Locale('en')), isEmpty);
+    });
+
+    test('the last accepted root cannot be declined', () {
+      final draft = JourneyRouteDraft();
+      addTearDown(draft.dispose);
+      draft.setCarryGroup(_beauty, false, _carryRoots);
+      draft.setCarryNode(_documents, _books, false, _carryRoots);
+      expect(draft.acceptedCount(_carryRoots), 1);
+
+      draft.setCarryNode(_documents, _documents, false, _carryRoots);
+      draft.setCarryGroup(_documents, false, _carryRoots);
+      expect(draft.carriesNode(_documents, _documents), isTrue);
+      expect(draft.acceptedCount(_carryRoots), 1);
+      expect(draft.refusedCategoryWire, ['beauty']);
+      expect(draft.categoryExceptions, {'books': false});
+    });
+
+    test('the last accepted child cannot be declined', () {
+      final draft = JourneyRouteDraft();
+      addTearDown(draft.dispose);
+      draft.setCarryGroup(_beauty, false, _carryRoots);
+      draft.setCarryNode(_documents, _documents, false, _carryRoots);
+      expect(draft.acceptedCount(_carryRoots), 1);
+
+      draft.setCarryNode(_documents, _books, false, _carryRoots);
+      expect(draft.carriesNode(_documents, _books), isTrue);
+      expect(draft.carriesNode(_documents, _documents), isFalse);
+      expect(draft.acceptedCount(_carryRoots), 1);
+    });
+
+    test('only a successful catalogue prunes retired exceptions', () {
+      final draft = JourneyRouteDraft();
+      addTearDown(draft.dispose);
+      draft.setCarryNode(_beauty, _perfumes, false, _carryRoots);
+      draft.refusedCategories.add('retired_root');
+      draft.categoryExceptions['retired_child'] = false;
+
+      draft.syncActiveCategories(const [], activeChildKeys: const []);
+      expect(draft.refusedCategories, {'retired_root'});
+      expect(draft.categoryExceptions, {
+        'perfumes': false,
+        'retired_child': false,
+      });
+
+      // A roots-only sync keeps child exceptions until the child list arrives.
+      draft.syncActiveCategories(['documents', 'beauty']);
+      expect(draft.refusedCategories, isEmpty);
+      expect(draft.categoryExceptions, {
+        'perfumes': false,
+        'retired_child': false,
+      });
+
+      draft.syncActiveCategories(
+        ['documents', 'beauty'],
+        activeChildKeys: ['books', 'perfumes', 'makeup'],
+      );
+      expect(draft.categoryExceptions, {'perfumes': false});
+    });
+  });
+
+  group('the carry section', () {
+    testWidgets('a custom server parent can be refused and is sent by key', (
+      tester,
+    ) async {
+      final backend = FakeBackend()
+        ..on(
+          'GET',
+          '/api/parcels/categories',
+          const FakeResponse(200, {
+            'categories': [
+              {
+                'key': 'documents',
+                'labels': {
+                  'en': 'Documents',
+                  'fr': 'Documents',
+                  'ar': 'مستندات',
+                },
+                'children': <Object>[],
+              },
+              {
+                'key': 'fragile_goods',
+                'labels': {
+                  'en': 'Fragile goods',
+                  'fr': 'Objets fragiles',
+                  'ar': 'مواد قابلة للكسر',
+                },
+                'children': <Object>[],
+              },
+            ],
+          }),
+        );
+      final draft = JourneyRouteDraft()
+        ..setOrigin(lille)
+        ..setDestination(marseille);
+      addTearDown(draft.dispose);
+      final container = containerFor(backend);
+      addTearDown(container.dispose);
+      await pumpApp(
+        tester,
+        Scaffold(
+          body: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: JourneyKindsStep(draft: draft, enabled: true),
+            ),
+          ),
+        ),
+        container: container,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Fragile goods'), findsOneWidget);
+      await tester.tap(find.widgetWithText(AppCheckTile, 'Fragile goods'));
+      await tester.pumpAndSettle();
+      expect(draft.refusedCategoryWire, ['fragile_goods']);
+
+      await tester.tap(find.widgetWithText(AppCheckTile, 'Fragile goods'));
+      await tester.pumpAndSettle();
+      expect(draft.refusedCategoryWire, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+  });
 }
+
+List<String> _refusedLabels(JourneyRouteDraft draft, Locale locale) =>
+    refusedCategoryLabels(
+      refusedKeys: draft.refusedCategoryWire,
+      roots: _carryRoots,
+      locale: locale,
+      legacyLabel: (category) => category.name,
+      exceptions: draft.categoryExceptions,
+    );
+
+Journey _savedJourney({
+  List<String> refused = const [],
+  Map<String, bool> exceptions = const {},
+}) => Journey.fromJson({
+  'id': 1,
+  'traveler_id': 1,
+  'status': 'draft',
+  'start_place': _json(lille),
+  'destination_place': _json(marseille),
+  'legs': [
+    {
+      'id': 11,
+      'position': 0,
+      'mode': 'DRIVE',
+      'origin_place': _json(lille),
+      'destination_place': _json(marseille),
+      'depart_at': '2026-10-01T08:00:00Z',
+      'arrive_at': '2026-10-01T14:00:00Z',
+      'capacity_kg': '10.00',
+    },
+  ],
+  'refused_categories': refused,
+  'category_exceptions': exceptions,
+});
 
 Map<String, dynamic> _json(CanonicalPlace p) => {
   'id': p.id,

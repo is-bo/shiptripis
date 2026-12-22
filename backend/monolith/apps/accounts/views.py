@@ -359,6 +359,15 @@ class AppleSignInView(APIView):
         )
 
 
+def _lock_reset_member(email: str) -> User | None:
+    # Serialize both reset steps with promotion, before issuing or checking any code.
+    return (
+        User.objects.select_for_update(no_key=True)
+        .filter(email__iexact=email.lower().strip(), is_staff=False)
+        .first()
+    )
+
+
 class PasswordResetRequestView(APIView):
     """Always returns 202, even if email is unknown — prevents account enumeration."""
 
@@ -370,8 +379,7 @@ class PasswordResetRequestView(APIView):
     def post(self, request: Request) -> Response:
         s = PasswordResetRequestSerializer(data=request.data)
         s.is_valid(raise_exception=True)
-        email = s.validated_data["email"].lower().strip()
-        user = User.objects.filter(email__iexact=email).first()
+        user = _lock_reset_member(s.validated_data["email"])
         if user is not None:
             code_row, plaintext = PasswordResetCode.issue(user)
             enqueue_secret_message(
@@ -403,12 +411,11 @@ class PasswordResetConfirmView(APIView):
         raise ValidationError(s.errors or {"detail": "Invalid code."})
 
     def _confirm(self, s: PasswordResetConfirmSerializer, throttle) -> Response | None:
-        email = s.validated_data["email"].lower().strip()
         code = s.validated_data["code"]
         new_password = s.validated_data["new_password"]
 
         with transaction.atomic():
-            user = User.objects.select_for_update(no_key=True).filter(email__iexact=email).first()
+            user = _lock_reset_member(s.validated_data["email"])
             if user is None:
                 return None
 

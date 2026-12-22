@@ -110,9 +110,6 @@ class PaymentOrder(models.Model):
     class Purpose(models.TextChoices):
         POSTING_DEPOSIT = "posting_deposit", "Posting payment"
         DEAL_BALANCE = "deal_balance", "Deal balance"
-        #: The removed paid boost's order. Nothing creates one; it stays only
-        #: because `fin_order_reference_required` names it, and that constraint
-        #: changes in the owner-approved cleanup that drops `boosts_purchase`.
         BOOST = "boost", "Boost"
 
     class Status(models.TextChoices):
@@ -767,6 +764,7 @@ class PaymentRefund(models.Model):
         )
         DISPUTE_RESOLUTION = "dispute_resolution", "Dispute resolution"
         NO_SHOW = "no_show", "Verified no-show"
+        APPROVAL_REJECTED = "approval_rejected", "Posting request rejected on approval"
 
     STAFF_REASONS = (Reason.ADMIN,)
 

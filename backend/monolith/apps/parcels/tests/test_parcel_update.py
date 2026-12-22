@@ -20,7 +20,7 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.boosts.services import set_boost_intent
+from apps.finance.tests.factories import refund_posting_share
 from apps.core import channels
 from apps.deals.services import release_pending_deal_reservation
 from apps.finance.tests.factories import place_for, ready_for_test_eur
@@ -268,11 +268,7 @@ class ParcelUpdateConflictTests(RouteAlternativeFixture, TestCase):
         self.assertEqual(response.data["code"], "parcel_has_deal")
 
     def test_a_reopened_parcel_can_be_updated(self):
-        set_boost_intent(
-            delivery_request_id=self.request.pk,
-            actor_id=self.sender.pk,
-            amount_eur_cents=500,
-        )
+        refund_posting_share(self.request)
         offer = self.propose()
         accepted = accept_offer(pending_offer=offer, actor=self.traveler)
         release_pending_deal_reservation(

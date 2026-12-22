@@ -9,7 +9,7 @@ import '../../core/session/session.dart';
 import '../../core/session/token_store.dart';
 import '../../core/time/clock.dart';
 import '../../domain/canonical_place.dart';
-import '../../domain/delivery_request.dart';
+import 'product_editor.dart';
 
 /// Every input of the posting form, as it stood when the sender left.
 ///
@@ -19,13 +19,11 @@ class RequestFormDraft {
     required this.generation,
     required this.pickup,
     required this.delivery,
-    required this.category,
+    required this.products,
     required this.title,
-    required this.weight,
     required this.length,
     required this.width,
     required this.height,
-    required this.declaredValue,
     required this.handlingNotes,
     required this.fragile,
     required this.readyStart,
@@ -46,14 +44,17 @@ class RequestFormDraft {
   final String generation;
   final CanonicalPlace? pickup;
   final CanonicalPlace? delivery;
-  final ItemCategory? category;
+
+  /// The declared product lines, raw strings included, so a half-typed line
+  /// comes back exactly as it was left.
+  final List<ProductDraft> products;
 
   final String title;
-  final String weight;
+
+  /// The single parcel dimension set, kept as typed.
   final String length;
   final String width;
   final String height;
-  final String declaredValue;
   final String handlingNotes;
 
   final bool fragile;
@@ -97,13 +98,11 @@ class RequestFormDraft {
     'generation': generation,
     'pickup': _place(pickup),
     'delivery': _place(delivery),
-    'category': category?.name,
+    'products': [for (final line in products) line.toJson()],
     'title': title,
-    'weight': weight,
     'length': length,
     'width': width,
     'height': height,
-    'declaredValue': declaredValue,
     'handlingNotes': handlingNotes,
     'fragile': fragile,
     'ackDescription': ackDescription,
@@ -142,19 +141,26 @@ class RequestFormDraft {
         (json['photoIdempotencyKey'] as String? ?? '').isEmpty) {
       throw const FormatException('photo key');
     }
+    final rawProducts = json['products'];
+    if (rawProducts is! List ||
+        rawProducts.isEmpty ||
+        rawProducts.length > 20 ||
+        rawProducts.any((line) => line is! Map)) {
+      throw const FormatException('products');
+    }
+    final products = [
+      for (final line in rawProducts)
+        ProductDraft.fromJson(Map<String, dynamic>.from(line as Map)),
+    ];
     return RequestFormDraft(
       generation: generation,
       pickup: place('pickup'),
       delivery: place('delivery'),
-      category: json['category'] == null
-          ? null
-          : ItemCategory.values.byName(json['category'] as String),
+      products: List.unmodifiable(products),
       title: json['title'] as String,
-      weight: json['weight'] as String,
       length: json['length'] as String,
       width: json['width'] as String,
       height: json['height'] as String,
-      declaredValue: json['declaredValue'] as String,
       handlingNotes: json['handlingNotes'] as String,
       fragile: json['fragile'] as bool,
       ackDescription: json['ackDescription'] as bool,

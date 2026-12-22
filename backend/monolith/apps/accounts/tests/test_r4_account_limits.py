@@ -223,6 +223,41 @@ class AccountLimitsTests(APITestCase):
         assert not SignInSession.objects.filter(user=user).exists()
 
     @patch.dict(SimpleRateThrottle.THROTTLE_RATES, password_reset_account="1/hour")
+    def test_staff_reset_at_the_limit_neither_issues_nor_consumes_an_email_challenge(self):
+        email, unknown = "new-staff@example.test", "missing-staff@example.test"
+        user = User.objects.create_user(username=email, email=email, password="Original-Password-123!")
+
+        def confirm(address, code, **extra):
+            return self.client.post(
+                reverse("auth-password-reset-confirm"),
+                {"email": address, "new_password": "Reset-test!973", "code": code, **extra},
+                format="json",
+            )
+
+        for address in (email, unknown):
+            assert confirm(address, "000000").status_code == 400
+        row, primary = PasswordResetCode.issue(user)
+        assert confirm(email, primary).data["code"] == "email_challenge_required"
+        proof = self.mailbox_code("reset")
+        # Let the resend cooldown lapse so it cannot mask a second email.
+        EmailChallenge.objects.update(sent_at=timezone.now() - timedelta(minutes=2))
+        # Promotion must invalidate both proofs even if the session epoch has not moved.
+        User.objects.filter(pk=user.pk).update(is_staff=True)
+        with self.assertRaises(SecretUnavailable):
+            resolve_secret(OutboundMessage.objects.get(context__challenge="reset"))
+        for extra in ({"email_code": proof}, {}):
+            response = confirm(email, primary, **extra)
+            absent = confirm(unknown, primary, **extra)
+            assert response.status_code == absent.status_code == 429
+            assert response.content == absent.content
+        row.refresh_from_db()
+        user.refresh_from_db()
+        assert row.used_at is None and row.attempts == 0
+        assert user.check_password("Original-Password-123!")
+        assert EmailChallenge.objects.get(user=user).attempts == 0
+        assert OutboundMessage.objects.count() == 1
+
+    @patch.dict(SimpleRateThrottle.THROTTLE_RATES, password_reset_account="1/hour")
     def test_extra_reset_code_cannot_replace_the_primary_or_follow_a_new_reset(self):
         email = "primary@example.test"
         user = User.objects.create_user(username=email, email=email, password="Original-Password-123!")

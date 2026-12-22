@@ -234,7 +234,7 @@ class _Refused extends ConsumerWidget {
           title: l.cancelNotAllowedTitle,
           body: body,
           icon: Icons.block_rounded,
-          actionLabel: canDispute ? l.disputeOpenTitle : null,
+          actionLabel: canDispute ? l.dealActionDispute : null,
           onAction: canDispute
               ? () => context.openDisputeForm(quote.dealId)
               : null,

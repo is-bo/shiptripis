@@ -37,6 +37,7 @@ import '../data/discovery_repository.dart';
 import '../domain/public_discovery.dart';
 import '../domain/find_travelers.dart' show TravelerRating;
 import '../domain/reviews.dart';
+import 'app_settings.dart';
 import 'app_state.dart';
 
 /// A read that has nobody to ask for: a personal read for a guest, or any
@@ -153,6 +154,7 @@ const homeListingsPreviewCount = 5;
 
 final senderMatchesProvider =
     FutureProvider.autoDispose<MatchesForYou<SenderMatchGroup>>((ref) {
+      ref.watch(placeLanguageProvider);
       final account = ref.watch(accountSessionProvider);
       if (account == null) return _signedOut();
       return _readAs(
@@ -165,6 +167,7 @@ final senderMatchesProvider =
 
 final travelerMatchesProvider =
     FutureProvider.autoDispose<MatchesForYou<TravelerMatchGroup>>((ref) {
+      ref.watch(placeLanguageProvider);
       final account = ref.watch(accountSessionProvider);
       if (account == null) return _signedOut();
       return _readAs(
@@ -178,6 +181,7 @@ final travelerMatchesProvider =
 /// "Trips leaving soon", optionally narrowed to one corridor.
 final previewTripsProvider = FutureProvider.autoDispose
     .family<DiscoveryPage<TripCard>, Corridor?>((ref, corridor) {
+      ref.watch(placeLanguageProvider);
       final audience = _watchAudience(ref);
       if (audience == null) return _signedOut();
       return _readAs(
@@ -195,6 +199,7 @@ final previewTripsProvider = FutureProvider.autoDispose
 /// "Parcels looking for a traveler", optionally narrowed to one corridor.
 final previewRequestsProvider = FutureProvider.autoDispose
     .family<DiscoveryPage<RequestCard>, Corridor?>((ref, corridor) {
+      ref.watch(placeLanguageProvider);
       final audience = _watchAudience(ref);
       if (audience == null) return _signedOut();
       return _readAs(
@@ -241,6 +246,7 @@ class OwnProfileController extends AsyncNotifier<OwnProfile> {
   @override
   Future<OwnProfile> build() {
     _generation++;
+    ref.watch(placeLanguageProvider);
     final account = ref.watch(accountSessionProvider);
     if (account == null) return _signedOut();
     return _readAs(
@@ -282,6 +288,7 @@ final ownProfileProvider =
 /// switch on a person's page reads "off" and turning it on asks for an
 /// account first.
 final routeAlertsProvider = FutureProvider.autoDispose<List<RouteAlert>>((ref) {
+  ref.watch(placeLanguageProvider);
   if (ref.watch(isGuestProvider)) return Future.value(const []);
   final account = ref.watch(accountSessionProvider);
   if (account == null) return _signedOut();
@@ -298,6 +305,7 @@ final personProvider = FutureProvider.autoDispose.family<PersonLookup, String>((
   ref,
   id,
 ) {
+  ref.watch(placeLanguageProvider);
   final audience = _watchAudience(ref);
   if (audience == null) return _signedOut();
   return _readAs(
@@ -365,6 +373,9 @@ abstract class FeedController<T> extends AsyncNotifier<DiscoveryFeed<T>> {
   /// Identity of a row, so a row that moved between pages is shown once.
   Object keyOf(T item);
 
+  /// Whether the server localizes place names in these rows.
+  bool get usesLocalizedPlaces => true;
+
   @override
   Future<DiscoveryFeed<T>> build() async {
     final generation = ++_generation;
@@ -373,6 +384,9 @@ abstract class FeedController<T> extends AsyncNotifier<DiscoveryFeed<T>> {
       _generation++;
       _more?.cancel();
     });
+    if (usesLocalizedPlaces) {
+      ref.watch(placeLanguageProvider);
+    }
     if (audience == null) return _signedOut();
     return _readAs(
       audience,
@@ -521,6 +535,9 @@ class ReviewsFeedController extends FeedController<PublicReview> {
 
   /// The summary of the first page, or null while the tier is off.
   TravelerRating? rating;
+
+  @override
+  bool get usesLocalizedPlaces => false;
 
   @override
   Future<DiscoveryPage<PublicReview>> fetch(

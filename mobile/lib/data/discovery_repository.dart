@@ -77,7 +77,8 @@ class DiscoveryRepository {
     TripCard.fromJson,
   );
 
-  /// Open requests, newest first.
+  /// Open requests, newest first. [BrowseFilter.category] narrows requests to
+  /// one root category key; trips never send it.
   Future<DiscoveryPage<RequestCard>> requests({
     BrowseFilter filter = const BrowseFilter(),
     int limit = browsePageSize,
@@ -86,7 +87,10 @@ class DiscoveryRepository {
   }) async => DiscoveryPage.fromJson(
     await _api.getObject(
       '/api/discovery/requests',
-      query: _listQuery(filter, limit: limit, offset: offset),
+      query: {
+        ..._listQuery(filter, limit: limit, offset: offset),
+        'category': ?filter.category,
+      },
       cancelToken: cancelToken,
     ),
     RequestCard.fromJson,

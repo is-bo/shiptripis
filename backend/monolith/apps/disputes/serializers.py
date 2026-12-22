@@ -229,7 +229,7 @@ class DisputeStatusSerializer(serializers.Serializer):
 
     status = serializers.ChoiceField(choices=ADMIN_SETTABLE_STATUSES)
     note = serializers.CharField(
-        required=False, allow_blank=True, max_length=4_000
+        required=True, allow_blank=False, max_length=4_000
     )
 
 
@@ -250,7 +250,7 @@ class DisputeResolveSerializer(serializers.Serializer):
         required=False, allow_null=True, min_value=0
     )
     note = serializers.CharField(
-        required=False, allow_blank=True, max_length=4_000
+        required=True, allow_blank=False, max_length=4_000
     )
 
 

@@ -57,6 +57,7 @@ class PostingPrice {
     this.actualWeightKg,
     this.volumetricWeightKg,
     this.chargeableWeightKg,
+    this.requiresApproval = false,
   });
 
   factory PostingPrice.fromJson(Map<String, dynamic> json) {
@@ -77,6 +78,7 @@ class PostingPrice {
       actualWeightKg: readDouble(json['actual_weight_kg']),
       volumetricWeightKg: readDouble(json['volumetric_weight_kg']),
       chargeableWeightKg: readDouble(json['chargeable_weight_kg']),
+      requiresApproval: readBool(json['requires_approval']),
     );
   }
 
@@ -91,6 +93,10 @@ class PostingPrice {
   final double? actualWeightKg;
   final double? volumetricWeightKg;
   final double? chargeableWeightKg;
+
+  /// True when a declared line needs staff approval before the request can be
+  /// posted.
+  final bool requiresApproval;
 
   Money get platformFee => economics.platformFee;
   Money get senderTotal => economics.senderTotal;
@@ -203,6 +209,7 @@ class RequestPayment {
     this.amount,
     this.paid,
     this.outstanding,
+    this.refundable,
     required this.orderStatus,
   });
 
@@ -213,6 +220,13 @@ class RequestPayment {
       amount: Money.eurCentsOrNull(json['amount_eur_cents']),
       paid: Money.eurCentsOrNull(json['paid_eur_cents']),
       outstanding: Money.eurCentsOrNull(json['outstanding_eur_cents']),
+      refundable: switch (json['refundable_currency']) {
+        'EUR' || 'DZD' => Money.minorOrNull(
+          json['refundable_amount_minor'],
+          currency: readString(json['refundable_currency']),
+        ),
+        _ => null,
+      },
       orderStatus: readText(json['order_status']),
     );
   }
@@ -220,6 +234,7 @@ class RequestPayment {
   final Money? amount;
   final Money? paid;
   final Money? outstanding;
+  final Money? refundable;
   final String orderStatus;
 }
 
@@ -258,6 +273,7 @@ class RequestPricing {
     required this.deadlinePassed,
     this.autoRefundAt,
     required this.actions,
+    this.requiresApproval = false,
   });
 
   factory RequestPricing.fromJson(Map<String, dynamic> json) {
@@ -275,6 +291,7 @@ class RequestPricing {
       deadlinePassed: readBool(json['deadline_passed']),
       autoRefundAt: readDate(json['auto_refund_at']),
       actions: PricingActions.fromJson(readObject(json['actions']) ?? const {}),
+      requiresApproval: readBool(json['requires_approval']),
     );
   }
 
@@ -292,4 +309,7 @@ class RequestPricing {
   final bool deadlinePassed;
   final DateTime? autoRefundAt;
   final PricingActions actions;
+
+  /// True when the request needs staff approval before it can be posted.
+  final bool requiresApproval;
 }

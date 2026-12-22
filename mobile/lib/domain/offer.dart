@@ -19,6 +19,7 @@ import 'discovery.dart';
 import 'json.dart';
 import 'location.dart';
 import 'money_perspective.dart';
+import 'parcel_catalogue.dart';
 import 'person_photo.dart';
 
 enum OfferStatus {
@@ -282,9 +283,14 @@ class MatchParcel {
     this.lengthCm,
     this.widthCm,
     this.heightCm,
+    this.readyWindowStart,
+    this.readyWindowEnd,
+    this.deadlineAt,
+    this.itemPhotoMediaId,
     this.targetTravelerId,
     this.origin,
     this.destination,
+    this.products = const [],
   });
 
   static MatchParcel? maybe(Object? raw) {
@@ -305,11 +311,18 @@ class MatchParcel {
       lengthCm: readDouble(json['length_cm']),
       widthCm: readDouble(json['width_cm']),
       heightCm: readDouble(json['height_cm']),
+      readyWindowStart: readDate(json['ready_window_start']),
+      readyWindowEnd: readDate(json['ready_window_end']),
+      deadlineAt: readDate(json['deadline_at']),
+      itemPhotoMediaId: readInt(json['item_photo_media_id']),
       targetTravelerId: readInt(json['target_traveler_id']),
       // Either a coarse Location or, for a legacy row, an airport. Both are
       // handled by AppLocation.maybe.
       origin: AppLocation.maybe(json['origin']),
       destination: AppLocation.maybe(json['destination']),
+      products: readObjectList(
+        json['products'],
+      ).map(ParcelProduct.fromJson).toList(growable: false),
     );
   }
 
@@ -327,9 +340,17 @@ class MatchParcel {
   final double? lengthCm;
   final double? widthCm;
   final double? heightCm;
+  final DateTime? readyWindowStart;
+  final DateTime? readyWindowEnd;
+  final DateTime? deadlineAt;
+  final int? itemPhotoMediaId;
   final int? targetTravelerId;
   final AppLocation? origin;
   final AppLocation? destination;
+
+  /// The declared product lines, without their value. Empty on a payload that
+  /// carries none.
+  final List<ParcelProduct> products;
 }
 
 class Match {

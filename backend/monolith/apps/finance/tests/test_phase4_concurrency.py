@@ -347,10 +347,12 @@ class ConcurrentResolutionTests(Phase4ConcurrencyTestCase):
                     resolution=Dispute.Resolution.FULL_TRAVELER_PAYOUT,
                 )
 
+            # The later, different decision is refused, never announced as applied.
             outcomes = self.race(refund_all, pay_traveler)
-            for outcome in outcomes:
-                if isinstance(outcome, Exception):
-                    raise outcome
+            refused = [o for o in outcomes if isinstance(o, Exception)]
+            assert [getattr(o, "code", o) for o in refused] == [
+                "dispute_already_finished"
+            ]
 
             row = Dispute.objects.get(pk=dispute.pk)
             assert row.status == Dispute.Status.RESOLVED

@@ -137,6 +137,46 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | Review A8 | Merge the mobile design system with Bold Text intact | Claude | | merged | `ui/wassla-design-system` | #190 | `df1dcd88` | `docs/PHASE_FINAL_TYPOGRAPHY_WEIGHTS.md` |
 | Review A9 | Release payout holds from the Stripe payout page and keep stuck payouts visible | Claude | | merged | `codex/review-followups` | #199 | `ebe8a137` | `docs/PHASE_REVIEW_A9_HOLDS_AND_NO_SHOW_NOTE.md` |
 
+**Before the console redesign (18–20 December 2026).** These changes merged into
+`codex/wassla-next`. See the [release handoff](handoff/FINAL_PRE_REDESIGN_2026-12-20.md) for
+pending approvals, migrations and app compatibility.
+
+| Package | What | Model | Effort | Status | Branch | Pull request | Merge commit | Phase doc |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Member reset | Exclude staff from public password reset | Astra | | merged | `codex/member-reset` | #226 | `c92f5ccf` | [Member reset](PHASE_MEMBER_PASSWORD_RESET.md) |
+| Boost app | Review and pay for a Boost or its increase before it applies | Astra + DeepSeek | | merged | `codex/boost-app` | #227 | `2e1ab903` | [Boost checkout](PHASE_BOOST_APP.md) |
+| Paid Boost | Confirm payment before ranking and reward increases | Astra + DeepSeek Flash | max | merged | `codex/boost-server` | #228 | `77b143ab` | [Paid Boost](PHASE_PAID_BOOST.md) |
+| Immediate staff alerts | Email staff when new cases reach their queues | Astra + DeepSeek Flash | max | merged | `codex/immediate-staff-alerts` | #229 | `34a215b2` | [Work emails](PHASE_IMMEDIATE_STAFF_ALERTS.md) |
+| Parcel catalogue | Use the server catalogue for multi-product declarations and matching | Astra + DeepSeek Flash | max | merged | `codex/parcel-catalogue` | #230 | `35fe6a43` | [Catalogue](PHASE_PARCEL_CATALOGUE.md) |
+| Parcel approval | Hold flagged paid parcels for staff review and refund rejections | Astra + DeepSeek | | merged | `codex/parcel-approval` | #231 | `7d1acc14` | [Paid review](PHASE_PAID_PARCEL_APPROVAL.md) |
+| Parcel picker | Declare products, upload proof and show approval states in the app | | | merged | `codex/parcel-picker` | #232 | `1a7474e4` | [Picker](PHASE_PARCEL_PICKER.md) |
+| Parcel proof and weights | Collect required proof before payment and count one envelope per parcel | Astra + DeepSeek Flash | | merged | `codex/parcel-proof-weights` | #233 | `9b0ecdb1` | [Proof and weight](PHASE_PARCEL_PROOF_WEIGHTS.md) |
+| Setup prompts | Suggest usual routes, route alerts and traveler ID when relevant | | | merged | `codex/setup-prompts` | #234 | `ec22f541` | [Setup prompts](PHASE_SETUP_PROMPTS.md) |
+| Catalogue console | Manage categories, destinations, proof, approval and weight rules | Astra + DeepSeek Flash | max | merged | `codex/catalogue-console` | #235 | `2a9417c1` | [Staff editor](PHASE_PARCEL_CATALOGUE_CONSOLE.md) |
+| Product descriptions | Add optional private descriptions without changing quantity or line totals | Astra + DeepSeek Flash | max | merged | `codex/product-descriptions` | #237 | `bbb0f157` | [Descriptions](handoff/PRODUCT_DESCRIPTIONS.md) |
+| Trip product preferences | Set category defaults and per-type exceptions on trips, checked at matching and final acceptance | Astra + DeepSeek Flash | max | merged | `codex/trip-product-preferences` | #238 | `8bf85674` | [Trip preferences](handoff/TRIP_PRODUCT_PREFERENCES.md) |
+| Localized places | Refresh place names on active screens when the app language changes | Astra + DeepSeek Flash | max | merged | `codex/localized-place-labels` | #240 | `e806da76` | [Place refresh](handoff/LOCALIZED_PLACE_REFRESH.md) |
+| Staff recovery | Recover staff passwords through the private console while retaining two-step sign-in | Astra + DeepSeek Flash | max | merged | `codex/staff-recovery` | #241 | `b549c06e` | [Staff recovery](handoff/STAFF_RECOVERY.md) |
+| EUR bank PDF | Accept PDF bank evidence for manual euro payouts | Astra + DeepSeek Flash | max | merged | `codex/eur-bank-pdf` | #242 | `b38961b1` | [Bank PDF](handoff/EUR_BANK_PDF.md) |
+| Route alert offers | Offer opt-in route alerts after publishing trips and paid parcels | Astra + DeepSeek Flash | max | merged | `codex/post-alerts` | #243 | `db8b5744` | [Route alerts](handoff/ROUTE_ALERT_OFFERS.md) |
+| Unsent manual payouts | Correct unsent manual payouts and restore the amount owed to the traveler | Astra + DeepSeek Flash | max | merged | `codex/manual-unsent` | #244 | `094b94e0` | [Unsent payouts](handoff/UNSENT_MANUAL_PAYOUTS.md) |
+| Unused server code | Remove five unused backend definitions and stabilize listing privacy fixtures | Astra + DeepSeek Flash | max | merged | `codex/safe-unused-server` | #245 | `65140087` | [Server cleanup](handoff/UNUSED_SERVER_CODE.md) |
+
+**Staff console redesign on `codex/wassla-next`**
+
+| Package | What | Model | Effort | Status | Branch | Pull request | Merge commit | Phase doc |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Console 1 | 98 existing routes and 19 queues | Astra | high | merged | `codex/admin-console-audit` | [#247](https://github.com/is-bo/shiptripis/pull/247) | `a3584acf` | [Audit](PHASE_ADMIN_CONSOLE_1_AUDIT.md) |
+| Console 2 | Sign-in, authenticator and password recovery | Astra + Luna | high | merged | `codex/admin-console-access` | [#248](https://github.com/is-bo/shiptripis/pull/248) | `71244d22` | [Access](PHASE_ADMIN_CONSOLE_2_ACCESS.md) |
+| Console 3 | Overview, work email links and responsive navigation | Astra + Luna | high | merged | `codex/admin-console-shell` | [#249](https://github.com/is-bo/shiptripis/pull/249) | `b96268c1` | [Shell](PHASE_ADMIN_CONSOLE_3_SHELL.md) |
+| Console 4 | Trips, deliveries, parcels and disruption by leg | Astra + Luna | high | merged | `codex/admin-console-operations` | [#250](https://github.com/is-bo/shiptripis/pull/250) | `baeef40c` | [Operations](PHASE_ADMIN_CONSOLE_4_OPERATIONS.md) |
+| Console 5 | Problems, disputes, verification and moderation | Astra + Luna | high | merged | `codex/admin-console-support` | [#251](https://github.com/is-bo/shiptripis/pull/251) | `6721589d` | [Support](PHASE_ADMIN_CONSOLE_5_SUPPORT.md) |
+| Console 6 | Registers, manual payouts, refunds and reconciliation | Astra + Luna | high | merged | `codex/admin-console-finance` | [#252](https://github.com/is-bo/shiptripis/pull/252) | `753506e8` | [Finance](PHASE_ADMIN_CONSOLE_6_FINANCE.md) |
+| Console 7 | Profiles, administration, settings and search | Astra + Luna | high | merged | `codex/admin-console-people` | [#253](https://github.com/is-bo/shiptripis/pull/253) | `352bcbb5` | [People](PHASE_ADMIN_CONSOLE_7_PEOPLE.md) |
+| Console 8 | Responsive fixes, access review and helper guidance | Astra + Luna | high | merged | `codex/admin-console-quality` | [#254](https://github.com/is-bo/shiptripis/pull/254) | `f1a641e3` | [Quality](PHASE_ADMIN_CONSOLE_8_QUALITY.md) |
+| Review fixes | Eight fixes from the independent branch review | Claude | high, extra-high for permissions and parcel rules | in review | `claude/vibrant-ride-3pj072` | [#257](https://github.com/is-bo/shiptripis/pull/257) | | [Review fixes](PHASE_REVIEW_FIXES.md) |
+| Audit fixes | Fixes from the branch audit and the design review, server data for the new screens | Opus + Helium | high, extra-high for money | in review | `claude/project-thread-05w6df` | [#260](https://github.com/is-bo/shiptripis/pull/260) | | [Audit fixes](PHASE_AUDIT_FIXES.md) |
+
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
 are never picked up. Their full text is in `docs/parked/WASSLA_PROFESSIONAL_AND_COURIER_PLAN.md`.
@@ -218,6 +258,77 @@ cards; L6B is parked, so nothing is owed. L5A's note that route changes must cal
 
 One block per package, written by that package's agent in its pull request. Keep each block short and
 factual. Use exactly these headings.
+
+### Audit and design review fixes (2026-12-22)
+
+- Contract as built — [Audit fixes](PHASE_AUDIT_FIXES.md).
+- Left for a later package — console gaps that belong to the coming admin redesign.
+- Switches added and their defaults — none. One new limit setting for photo reads, 120 a minute.
+- Deviations from the plan — one pull request stacked on the three open ones, at Ismail's request.
+- Tests — new and rewritten tests are listed in the pull request.
+- Known limits — no real phone, live server or live Stripe account was used.
+
+### Review fixes (2026-12-21)
+
+- Contract as built — [Review fixes](PHASE_REVIEW_FIXES.md) covers declared values, quantity, trip
+  category names, staff forms, product descriptions, dispute proof, branch images and release notes.
+- Left for a later package — nothing.
+- Switches added and their defaults — none. Staff turn on approval for Medicine at launch with the
+  existing setting.
+- Deviations from the plan — Ismail asked for one pull request into `codex/wassla-next`, his
+  choice of workers for this round, and full suites in CI only.
+- Tests — new and rewritten tests are listed in the pull request.
+- Known limits — no real phone, screen reader or live server was used.
+
+### Staff console redesign (2026-12-21)
+
+- Contract as built — [eight merged phases](handoff/ADMIN_CONSOLE_REDESIGN_COMPLETE.md) covering
+  private access, role-based queues, case work, finance, administration and read-only search.
+- Left for a later package — separately approved release work and device checks.
+- Switches added and their defaults — none. Proof and approval activation remain off pending
+  compatible clients and explicit approval. Chargily DZD stays off at launch.
+- Deviations from the plan — no change to the product scope. The owner selected `codex/wassla-next` for all phases.
+- Tests — [33 scenarios, six demonstrations and responsive evidence](PHASE_ADMIN_CONSOLE_8_QUALITY.md).
+  All implementation heads passed CI including Schema drift.
+- Known limits — synthetic browser and PostgreSQL evidence only. Real devices, screen readers
+  and the live environment remain unverified.
+
+### Paid Boost server (2026-12-18)
+
+- Contract as built — [Paid Boost](PHASE_PAID_BOOST.md) covers verified incremental payments,
+  owner checkout, protected earnings, free extensions and refunds of every unmatched payment.
+- Left for a later package — companion checkout and refund display are now merged in #227.
+- Switches added and their defaults — none.
+- Deviations from the plan — Ismail moved payment ahead of ranking on 2026-12-18.
+- Tests — payment replay and races, provider amounts, matching, credit, payout and refunds.
+- Known limits — provider minimums can prevent tiny increases. Dinar refunds require staff.
+
+### Member password reset (2026-12-18)
+
+- Contract as built — staff addresses follow the unknown-address path at both reset endpoints.
+  [Phase record](PHASE_MEMBER_PASSWORD_RESET.md).
+- Left for a later package — staff self-service recovery in the console.
+- Switches added and their defaults — none.
+- Deviations from the plan — separate defensive change in PR #226 into `codex/wassla-next`.
+- Tests — six new cases cover staff requests, promotion, pending email and extra email proof.
+- Known limits — a message already sent cannot be recalled. The app refuses its code for staff.
+
+### Boost app (2026-12-18)
+
+- Contract as built — the sender reviews the server's quote (increase plus fee) and pays before a
+  Boost or increase applies, using the existing checkout. Confirmed with backend PR #228.
+  [Phase record](PHASE_BOOST_APP.md) and [handoff](handoff/BOOST_APP_2026-12-18.md).
+- Left for a later package — none here. Backend PR #228 has merged.
+- Switches added and their defaults — none.
+- Deviations from the plan — Ismail's decisions are payment before applying, increases only at
+  delta plus fee, no separate lowering or removal, a free extension, a full unmatched refund
+  including fees and Boost, and no Boost charge at acceptance. A blocked edit returns to the
+  pending checkout, a mismatch refresh reloads order and Boost once, and malformed quotes are
+  refused.
+- Tests — `mobile/test/boost_payment_test.dart`, with focused cases for blocked edit, mismatched
+  refresh and malformed quote.
+- Known limits — screenshots live outside git
+  (`boost-{new,increase,checkout,confirming,cancelled,failed,receipt}-{en,ar}-{light,dark}.png`).
 
 ### Mobile design system (2026-12-13)
 

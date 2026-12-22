@@ -25,6 +25,7 @@ import 'package:shiptrip/domain/payment.dart';
 import 'package:shiptrip/features/guest/guest_pay_screen.dart';
 import 'package:shiptrip/features/guest/guest_payment_sheet.dart';
 import 'package:shiptrip/features/requests/checkout_section.dart';
+import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
@@ -223,7 +224,7 @@ void main() {
       );
 
       expect(find.text('€42.50'), findsOneWidget);
-      expect(find.text('€35.00'), findsNothing);
+      expect(find.text('€35'), findsNothing);
       expect(find.text(l.guestPurposeDelivery.toUpperCase()), findsOneWidget);
       expect(find.textContaining('deal_balance'), findsNothing);
     });
@@ -332,7 +333,7 @@ void main() {
       expect(find.text(l.guestPayPurposeDelivery), findsOneWidget);
       expect(find.text(l.guestPayHandoff), findsOneWidget);
 
-      await tester.tap(find.text('Stripe'));
+      await tester.tap(find.text('Card, in euros'));
       await tester.pump();
       // Pay is refused until the required Terms box is ticked.
       final terms = find.byType(Checkbox);
@@ -376,7 +377,7 @@ void main() {
       expect(find.text(l.guestPayPayerEmail), findsOneWidget);
       expect(find.text(l.guestPayPayerEmailHelp), findsOneWidget);
       // The amount comes before the field, not after it.
-      final amountY = tester.getTopLeft(find.text('€42.00').first).dy;
+      final amountY = tester.getTopLeft(find.text('€42').first).dy;
       final fieldY = tester.getTopLeft(find.byType(TextFormField)).dy;
       expect(amountY, lessThan(fieldY));
     });
@@ -732,7 +733,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('Stripe'), findsNothing);
+      expect(find.text('Card, in euros'), findsNothing);
       expect(backend.to('GET', '/api/payments/providers'), isEmpty);
     });
 
@@ -884,7 +885,7 @@ void main() {
 
       // Chargily is listed first and so selected, and takes no guest payment;
       // Stripe does, and that is what the guest will use.
-      final entry = find.widgetWithText(TextButton, l.guestPaymentTitle);
+      final entry = find.widgetWithText(AppRow, l.guestPaymentTitle);
       expect(entry, findsOneWidget);
       expect(
         find.widgetWithText(FilledButton, l.guestPaymentTitle),
@@ -982,7 +983,7 @@ void main() {
             findsOneWidget,
           );
           expect(find.text(l.paymentCheckAgain), findsOneWidget);
-          expect(find.text(l.paymentChooseProvider), findsNothing);
+          expect(find.bySemanticsLabel(l.paymentChooseProvider), findsNothing);
           expect(find.byIcon(Icons.lock_rounded), findsNothing);
           expect(find.text(l.paymentContinueAction), findsNothing);
         },
@@ -1039,7 +1040,7 @@ void main() {
       );
 
       expect(find.text(l.paymentContinueAction), findsNothing);
-      expect(find.text(l.paymentChooseProvider), findsOneWidget);
+      expect(find.bySemanticsLabel(l.paymentChooseProvider), findsOneWidget);
     });
 
     testWidgets('a checkout being opened is waited for, not continued', (
@@ -1059,7 +1060,7 @@ void main() {
       expect(find.text(l.paymentInProgressTitle), findsOneWidget);
       expect(find.text(l.paymentCheckAgain), findsOneWidget);
       expect(find.text(l.paymentContinueAction), findsNothing);
-      expect(find.text(l.paymentChooseProvider), findsNothing);
+      expect(find.bySemanticsLabel(l.paymentChooseProvider), findsNothing);
     });
 
     testWidgets('the Sender\'s own open checkout is continued', (tester) async {
@@ -1074,7 +1075,7 @@ void main() {
       );
 
       expect(find.text(l.paymentContinueAction), findsOneWidget);
-      expect(find.text(l.paymentChooseProvider), findsNothing);
+      expect(find.bySemanticsLabel(l.paymentChooseProvider), findsNothing);
     });
 
     // A posting deposit's summary carries no attempt history: "continue"
@@ -1118,7 +1119,7 @@ void main() {
       final l = L.of(tester.element(find.byType(CheckoutSection)));
 
       expect(find.text(l.paymentContinueAction), findsOneWidget);
-      expect(find.text(l.paymentChooseProvider), findsNothing);
+      expect(find.bySemanticsLabel(l.paymentChooseProvider), findsNothing);
 
       await tester.tap(find.text(l.paymentContinueAction));
       await tester.pumpAndSettle();
@@ -1175,7 +1176,7 @@ void main() {
 
         expect(backend.to('GET', _orderPath), hasLength(2));
         expect(find.text(l.paymentContinueAction), findsNothing);
-        expect(find.text(l.paymentChooseProvider), findsOneWidget);
+        expect(find.bySemanticsLabel(l.paymentChooseProvider), findsOneWidget);
       },
     );
 

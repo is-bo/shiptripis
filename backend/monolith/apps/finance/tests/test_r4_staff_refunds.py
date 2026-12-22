@@ -188,13 +188,13 @@ class StaffRefundTests(PostingPaymentTestCase):
 
     def test_funded_captures_refused_by_both_staff_apis(self):
         posting, posting_capture = self._posting_capture()
-        self._boost()
-        self.scenario.accept()
-        balance = self.scenario.balance_order()
-        boost_capture = pay_order_with_mock(self.client, balance)
+        boost = self._boost()
+        boost_capture = pay_order_with_mock(self.client, boost)
+        deal = self.scenario.accept()
+        assert deal.funded_at
         counts = [PaymentRefund, ScheduledJob, LedgerTransaction, AdminAuditLog]
         before = [model.objects.count() for model in counts]
-        for order, capture in ((posting, posting_capture), (balance, boost_capture)):
+        for order, capture in ((posting, posting_capture), (boost, boost_capture)):
             for url in (
                 reverse("finance-admin-refund", args=[order.public_reference]),
                 reverse("admin-refund-request"),
@@ -212,8 +212,9 @@ class StaffRefundTests(PostingPaymentTestCase):
 
     def test_extra_unapplied_capture_on_a_funded_delivery_remains_refundable(self):
         self._paid()
-        self._boost()
-        self.scenario.accept()
+        boost = self._boost()
+        pay_order_with_mock(self.client, boost)
+        self.scenario.accept_with_balance_due(shortfall=300)
         order = self.scenario.balance_order()
         extra = pending_test_capture(order, provider="stripe")
         extra.status = extra.Status.SUCCEEDED
@@ -234,15 +235,15 @@ class StaffRefundTests(PostingPaymentTestCase):
 
     def test_full_credit_protected_until_the_reservation_lapses(self):
         posting, capture = self._posting_capture()
-        # Only a Boost leaves an accepted deal waiting for payment (FP).
-        self._boost()
+        partial = self.refund(capture, 300)
         deal = self.scenario.accept()
+        assert deal.funded_at is None
+        remaining = posting.paid_eur_cents - partial.amount_eur_cents
         with pytest.raises(RefundAppliedToDeal):
-            self.refund(capture, 1)
+            self.refund(capture, remaining)
+        assert capture.refunds.count() == 1
         release_pending_deal_reservation(deal_id=deal.pk, reason="payment_grace_expired")
-        assert self.refund(capture, posting.paid_eur_cents).amount_eur_cents == (
-            posting.paid_eur_cents
-        )
+        assert self.refund(capture, remaining).amount_eur_cents == remaining
 
     def test_failed_refund_retry_audits_the_transition_once(self):
         capture = refundable_deposit("failed-retry", provider="chargily")

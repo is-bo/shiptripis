@@ -16,7 +16,7 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import Count, IntegerField, Max, OuterRef, Subquery, Value
 from django.db.models.functions import Coalesce
 from django.http import Http404
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import get_object_or_404
 
 from apps.parcels import tracking
 from apps.ratings.models import Rating, RatingModeration, RatingReport
@@ -36,8 +36,8 @@ from . import tracking_search
 from .console_forms import ConsoleForm
 from .console_presenters import age_label, ref_cell, text_cell
 from .models import AdminAuditLog
-from .permissions import has_admin_permission
-from .utils import admin_url, bounded_query_text, positive_page
+from .permissions import has_admin_permission, refuse_own_subject
+from .utils import admin_redirect, admin_url, bounded_query_text, positive_page
 
 STATE_OPEN = "open"
 STATE_DECIDED = "decided"
@@ -269,6 +269,8 @@ def review_detail(request, pk: int):
     )
     open_reports = sum(1 for report in reports if report.status == RatingReport.Status.OPEN)
     may_moderate = has_admin_permission(request.user, MODERATE_PERMISSION)
+    subjects = (rating.rater_id, rating.ratee_id, *(r.reporter_id for r in reports))
+    own_case = request.user.pk in subjects
 
     action = request.POST.get("action", "") if request.method == "POST" else ""
     forms_by_action = {
@@ -280,6 +282,7 @@ def review_detail(request, pk: int):
             raise Http404
         if not may_moderate:
             raise PermissionDenied
+        refuse_own_subject(request.user.pk, *subjects)
         form = forms_by_action[action]
         if form.is_valid():
             try:
@@ -292,8 +295,12 @@ def review_detail(request, pk: int):
             except ModerationError as exc:
                 _operation_error(request, "Deciding on the review", exc)
             else:
+                request.session["review_completed"] = rating.pk
                 messages.success(request, DECISIONS[action][2])
-                return redirect("admin_console:review-detail", pk=rating.pk)
+                return admin_redirect(
+                    request, "admin_console:review-detail",
+                    route_kwargs={"pk": rating.pk}, preserve_query=REVIEW_QUEUE_QUERY,
+                )
 
     available = available_decisions(rating, moderation, open_reports)
     decisions = [
@@ -305,8 +312,27 @@ def review_detail(request, pk: int):
             "danger": key == ACTION_REMOVE,
         }
         for key in ACTIONS
-        if may_moderate and available[key]
+        if may_moderate and not own_case and available[key]
     ]
+    next_url = None
+    if (
+        may_moderate and not own_case
+        and request.session.get("review_completed") == rating.pk
+        and request.GET.get("status", "") in ("", STATE_OPEN)
+    ):
+        next_id = (
+            _queue(request).filter(open_report_count__gt=0)
+            .exclude(pk=rating.pk)
+            .exclude(rater=request.user)
+            .exclude(ratee=request.user)
+            .exclude(reports__reporter=request.user)
+            .values_list("pk", flat=True).first()
+        )
+        if next_id:
+            next_url = admin_url(
+                request, "admin_console:review-detail",
+                route_kwargs={"pk": next_id}, preserve_query=REVIEW_QUEUE_QUERY,
+            )
     audits = []
     if has_admin_permission(request.user, "view_audit_log"):
         audits = AdminAuditLog.objects.filter(
@@ -328,6 +354,8 @@ def review_detail(request, pk: int):
             "tracking_number": tracking.for_deal(deal),
             "may_moderate": may_moderate,
             "decisions": decisions,
+            "own_case": own_case,
+            "next_url": next_url,
             "audits": audits,
             "may_view_deal": has_admin_permission(request.user, "view_deals"),
             "queue_url": admin_url(

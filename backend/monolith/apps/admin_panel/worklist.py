@@ -25,9 +25,11 @@ admin's own confirmation (L16) are a count and a link only.
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from django.db import DatabaseError, connection, transaction
 from django.db.models import (
     CharField,
     Count,
@@ -38,6 +40,7 @@ from django.db.models import (
     Q,
     QuerySet,
     Subquery,
+    TextField,
     Value,
 )
 from django.db.models.functions import Cast, Coalesce, Concat, Now
@@ -50,6 +53,7 @@ from apps.discovery.models import ListingReport
 from apps.disputes.models import Dispute
 from apps.finance.models import (
     PaymentAttempt,
+    PaymentOrder,
     PaymentRefund,
     Payout,
     PayoutProviderOperation,
@@ -57,6 +61,7 @@ from apps.finance.models import (
 )
 from apps.finance.operations import payment_attention_queryset
 from apps.notifications.models import OutboundMessage
+from apps.parcels.models import DeliveryRequest
 from apps.ratings.models import Rating, RatingReport
 
 from . import verification_inbox as inbox
@@ -105,10 +110,7 @@ class WorkItem:
 
     @property
     def url(self) -> str:
-        url = reverse(self.route)
-        if not self.query:
-            return url
-        return f"{url}{self.query}" if self.query.startswith("#") else f"{url}?{self.query}"
+        return _queue_url(self.route, self.query)
 
     @property
     def raised(self) -> bool:
@@ -132,9 +134,26 @@ class _Queue:
     measure: Callable[..., tuple[int, datetime | None]] | None = None
     queue_type: str | None = None
 
+    @property
+    def url(self) -> str:
+        return _queue_url(self.route, self.query)
+
+
+def _queue_url(route: str, query: str) -> str:
+    url = reverse(route)
+    if not query:
+        return url
+    return f"{url}{query}" if query.startswith("#") else f"{url}?{query}"
+
 
 def _since(queryset: QuerySet, expression) -> QuerySet:
     return queryset.annotate(waiting_since=expression)
+
+
+def _finance_environment(queryset):
+    from .finance_dashboard import default_mode
+
+    return queryset.filter(provider_mode=default_mode())
 
 
 # --- the rows of each queue --------------------------------------------------------
@@ -227,12 +246,15 @@ def _payout_identity(admin):
 
 
 def _payments(admin=None):
-    return _since(payment_attention_queryset(PaymentAttempt.objects.all()), F("updated_at"))
+    return _since(
+        payment_attention_queryset(_finance_environment(PaymentAttempt.objects.all())),
+        F("updated_at"),
+    )
 
 
 def _refunds(admin=None):
     return _since(
-        PaymentRefund.objects.filter(
+        _finance_environment(PaymentRefund.objects.all()).filter(
             requires_manual_action=True,
             status__in=(PaymentRefund.Status.PENDING, PaymentRefund.Status.PROCESSING),
         ),
@@ -242,7 +264,7 @@ def _refunds(admin=None):
 
 def _payouts(admin=None):
     return _since(
-        Payout.objects.filter(
+        _finance_environment(Payout.objects.all()).filter(
             Q(status=Payout.Status.FAILED)
             | Q(status=Payout.Status.ELIGIBLE, method=Payout.Method.MANUAL)
         ),
@@ -250,7 +272,7 @@ def _payouts(admin=None):
     )
 
 
-def _unresolved_payouts(admin=None):
+def unresolved_payouts():
     # A `committed` operation past its lease turns `unknown` only once its payout
     # may be dispatched again, so under a hold or block it stays `committed`.
     unresolved = PayoutProviderOperation.objects.filter(
@@ -261,6 +283,10 @@ def _unresolved_payouts(admin=None):
         Payout.objects.filter(Exists(unresolved)),
         Subquery(unresolved.order_by("last_request_at").values("last_request_at")[:1]),
     )
+
+
+def _unresolved_payouts(admin=None):
+    return _finance_environment(unresolved_payouts())
 
 
 def _email(admin=None):
@@ -280,6 +306,19 @@ def _helper_changes(admin):
     from apps.admin_helper.prepared import waiting_for
 
     return _since(waiting_for(admin), F("created_at"))
+
+
+def _parcel_approvals(admin=None):
+    queryset = DeliveryRequest.objects.filter(
+        status=DeliveryRequest.Status.PENDING_APPROVAL,
+        requires_approval=True,
+        payment_orders__purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
+        payment_orders__status=PaymentOrder.Status.PAID,
+        payment_orders__paid_at__isnull=False,
+    )
+    if admin is not None:
+        queryset = queryset.exclude(sender=admin).exclude(target_traveler=admin)
+    return _since(queryset, F("payment_orders__paid_at"))
 
 
 #: The work list, in the order equal items are shown. Each severity rule is the
@@ -374,6 +413,18 @@ QUEUES: tuple[_Queue, ...] = (
         severity=Severity(TODAY, urgent_after=timedelta(hours=24)),
         measure=_measure_listing_reports,
         # A count and a link only: reported people's words never reach the helper.
+    ),
+    _Queue(
+        code="parcel_approvals",
+        permission=("manage_requests",),
+        title="Paid parcels awaiting approval",
+        hint="Paid requests whose declared categories need approval before publication.",
+        next_step="Open each paid parcel, read its product declaration and deadline, then approve or reject with a reason.",
+        route="admin_console:requests",
+        query="status=pending_approval",
+        # A paid parcel is waiting to be published: always urgent.
+        severity=Severity(URGENT),
+        rows=_parcel_approvals,
     ),
     _Queue(
         code="deletion_requests",
@@ -522,7 +573,29 @@ QUEUES: tuple[_Queue, ...] = (
     ),
 )
 _BY_CODE = {queue.code: queue for queue in QUEUES}
+_BY_TITLE = {queue.title: queue for queue in QUEUES}
 CODES = tuple(_BY_CODE)
+
+#: The lookups of rows about the admin's own account (S6): alert emails never
+#: ask staff to decide a case about themselves.
+_OWN_CASE_LOOKUPS: dict[str, tuple[str, ...]] = {
+    "id_checks": ("user",),
+    "tickets": ("leg__journey__traveler",),
+    "disputes": ("deal__sender", "deal__traveler"),
+    "problems": ("deal__sender", "deal__traveler"),
+    "reviews": ("rater", "ratee"),
+    "chat_reports": ("message__sender",),
+    "listing_reports": ("subject",),
+    "parcel_approvals": ("sender",),
+    "deletion_requests": ("user",),
+    "payout_methods": ("traveler",),
+    "payout_identity": ("traveler",),
+    "payments": ("payer", "order__owner", "order__deal__traveler"),
+    "refunds": ("attempt__payer", "order__owner", "order__deal__traveler"),
+    "payouts": ("traveler", "deal__sender"),
+    "unresolved_payouts": ("traveler", "deal__sender"),
+    "email": ("recipient_user",),
+}
 
 
 def visible(queue: _Queue, admin) -> bool:
@@ -531,18 +604,121 @@ def visible(queue: _Queue, admin) -> bool:
     return any(has_admin_permission(admin, code) for code in queue.permission)
 
 
+def _without_own_cases(queryset: QuerySet, code: str, admin) -> QuerySet:
+    for lookup in _OWN_CASE_LOOKUPS.get(code, ()):
+        queryset = queryset.filter(
+            ~Q(**{lookup: admin}) | Q(**{f"{lookup}__isnull": True})
+        )
+    return queryset
+
+
+def _alert_rows(
+    queue: _Queue, admin, provider_rows
+) -> list[tuple[str, datetime | None]]:
+    """One queue's active alert cases as ``(identifier, waiting_since)``.
+
+    One query per queue, selecting only identifiers and waiting dates. Own
+    cases, the alert system's own failed staff alert mail and the outbound jobs
+    that reference those messages stay out so an email never loops back into
+    another email; other failed outbound jobs stay in.
+    """
+
+    if queue.code == "providers":
+        return [
+            (str(row["name"]), None)
+            for row in provider_rows
+            if row.get("tone") == "bad"
+        ]
+    if queue.code == "chat_reports":
+        queryset = _without_own_cases(
+            ChatMessageReport.objects.filter(status=ChatMessageReport.Status.OPEN),
+            queue.code,
+            admin,
+        )
+        rows = (
+            queryset.order_by()
+            .values("message_id")
+            .annotate(waiting_since=Min("created_at"))
+            .values_list("message_id", "waiting_since")
+        )
+        return [(str(identity), since) for identity, since in rows]
+    if queue.code == "listing_reports":
+        queryset = _without_own_cases(
+            ListingReport.objects.filter(status=ListingReport.Status.OPEN),
+            queue.code,
+            admin,
+        )
+        rows = (
+            queryset.order_by()
+            .values("kind", "target_id")
+            .annotate(waiting_since=Min("created_at"))
+            .values_list("kind", "target_id", "waiting_since")
+        )
+        return [
+            (f"{kind}:{target}", since) for kind, target, since in rows
+        ]
+    queryset = queue.rows(admin)
+    if queue.code == "email":
+        queryset = queryset.exclude(kind=OutboundMessage.Kind.STAFF_ALERT)
+    elif queue.code == "jobs":
+        staff_alert_mail = OutboundMessage.objects.annotate(
+            identity_text=Cast("pk", TextField())
+        ).filter(
+            kind=OutboundMessage.Kind.STAFF_ALERT,
+            identity_text=Cast(OuterRef("payload__message_id"), TextField()),
+        )
+        queryset = queryset.exclude(
+            Exists(staff_alert_mail),
+            kind=ScheduledJob.Kind.OUTBOUND_MESSAGE,
+        )
+    queryset = _without_own_cases(queryset, queue.code, admin)
+    field = "current_version_id" if queue.code == "payout_methods" else "pk"
+    rows = queryset.order_by().values_list(field, "waiting_since")
+    return [(str(identity), since) for identity, since in rows]
+
+
+def alert_cases(
+    admin, *, provider_rows=None
+) -> dict[str, list[tuple[str, datetime | None]]]:
+    """Active alert cases per visible queue, by identifier and waiting date.
+
+    The dashboard and helper keep using ``work_items``; staff alert emails use
+    this narrower read so a pass costs one identifier-only query per visible
+    queue.
+    """
+
+    cases: dict[str, list[tuple[str, datetime | None]]] = {}
+    for queue in QUEUES:
+        if not visible(queue, admin):
+            continue
+        if queue.code == "providers":
+            provider_rows = _providers(queue, provider_rows)
+        cases[queue.code] = _alert_rows(queue, admin, provider_rows or ())
+    return cases
+
+
+def _alert_measure(queue: _Queue, admin, provider_rows) -> tuple[int, datetime | None]:
+    rows = _alert_rows(queue, admin, provider_rows)
+    dates = [since for _identity, since in rows if since is not None]
+    return len(rows), min(dates) if dates else None
+
+
 def _measure(queue: _Queue, admin, provider_rows) -> tuple[int, datetime | None]:
     if queue.code == "providers":
         return sum(1 for row in provider_rows if row["tone"] == "bad"), None
     if queue.measure is not None:
         return queue.measure(admin)
+    if queue.rows is None:
+        raise WorkSourceUnavailable(queue.code)
     totals = queue.rows(admin).aggregate(count=Count("pk"), oldest=Min("waiting_since"))
     return totals["count"], totals["oldest"]
 
 
-def _item(queue: _Queue, admin, provider_rows, now: datetime) -> WorkItem:
-    count, oldest = _measure(queue, admin, provider_rows)
-    count = int(count or 0)
+class WorkSourceUnavailable(LookupError):
+    """A queue has no available measurement source."""
+
+
+def _work_item(queue: _Queue, count: int, oldest: datetime | None, now: datetime) -> WorkItem:
     return WorkItem(
         code=queue.code,
         permission=queue.permission,
@@ -558,6 +734,11 @@ def _item(queue: _Queue, admin, provider_rows, now: datetime) -> WorkItem:
     )
 
 
+def _item(queue: _Queue, admin, provider_rows, now: datetime) -> WorkItem:
+    count, oldest = _measure(queue, admin, provider_rows)
+    return _work_item(queue, int(count or 0), oldest, now)
+
+
 def _providers(queue: _Queue, provider_rows):
     if queue.code != "providers" or provider_rows is not None:
         return provider_rows or ()
@@ -566,12 +747,16 @@ def _providers(queue: _Queue, provider_rows):
     return _provider_rows()
 
 
-def work_items(admin, *, provider_rows=None, now: datetime | None = None) -> list[WorkItem]:
+def work_items(
+    admin, *, provider_rows=None, now: datetime | None = None, for_alerts: bool = False,
+    unavailable: dict[str, str] | None = None,
+) -> list[WorkItem]:
     """The admin's work list: raised items in order, then the clear ones.
 
     ``provider_rows`` are the console's provider readiness rows; pass them when
     the caller already built them, otherwise they are built here for an admin
-    who may see them.
+    who may see them. ``for_alerts`` counts only the alert cases
+    (``alert_cases``) without changing the console's own list.
     """
 
     now = now or timezone.now()
@@ -579,9 +764,24 @@ def work_items(admin, *, provider_rows=None, now: datetime | None = None) -> lis
     for position, queue in enumerate(QUEUES):
         if not visible(queue, admin):
             continue
-        if queue.code == "providers":
-            provider_rows = _providers(queue, provider_rows)
-        items.append((position, _item(queue, admin, provider_rows or (), now)))
+        if unavailable is not None and queue.code in unavailable:
+            continue
+        try:
+            # A failed query must not poison an enclosing transaction.
+            with transaction.atomic() if unavailable is not None and connection.in_atomic_block else nullcontext():
+                if queue.code == "providers":
+                    provider_rows = _providers(queue, provider_rows)
+                if for_alerts:
+                    count, oldest = _alert_measure(queue, admin, provider_rows or ())
+                    item = _work_item(queue, int(count or 0), oldest, now)
+                else:
+                    item = _item(queue, admin, provider_rows or (), now)
+        except (DatabaseError, WorkSourceUnavailable) as exc:
+            if unavailable is None:
+                raise
+            unavailable[queue.code] = "Failed to load" if isinstance(exc, DatabaseError) else "Unavailable"
+            continue
+        items.append((position, item))
 
     def order(entry):
         position, item = entry
@@ -616,6 +816,10 @@ def sees_providers(admin) -> bool:
 
 def queue_definition(code: str) -> _Queue | None:
     return _BY_CODE.get(code)
+
+
+def queue_by_title(title: str) -> _Queue | None:
+    return _BY_TITLE.get(title)
 
 
 def rows(code: str, admin) -> QuerySet:

@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/core/live/live_updates.dart';
+import 'package:shiptrip/design/components/codes.dart';
+import 'package:shiptrip/features/common/parcel_photo.dart';
 import 'package:shiptrip/features/deals/deal_screen.dart';
 import 'package:shiptrip/features/deals/delivery_screen.dart';
 import 'package:shiptrip/features/deals/pickup_screen.dart';
@@ -157,8 +159,8 @@ void main() {
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(DealScreen)));
 
-      expect(find.text(l.pickupConfirmedTitle), findsOneWidget);
-      expect(find.text(l.deliverySafetyWaitingSenderBody), findsOneWidget);
+      expect(find.byIcon(Icons.lock_clock_outlined), findsOneWidget);
+      expect(find.text(l.wayCodeAtDelivery), findsNothing);
       expect(find.text(l.dealActionDelivery), findsNothing);
       expect(tester.takeException(), isNull);
       if (locale.languageCode == 'ar') {
@@ -199,7 +201,7 @@ void main() {
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(DeliveryScreen)));
       expect(find.text(l.deliverySafetyWaitingTravelerBody), findsOneWidget);
-      expect(find.text(l.deliveryConfirmAction), findsNothing);
+      expect(find.byType(CodeEntryField), findsNothing);
       expect(find.text(l.deliveryCodeTravelerNever), findsOneWidget);
       expect(find.text(l.deliverySenderTitle), findsNothing);
       expect(find.text(l.deliverySenderExplainer), findsNothing);
@@ -208,9 +210,8 @@ void main() {
       available = true;
       await _emitAvailability(tester, container);
 
-      expect(find.text(l.deliveryConfirmAction), findsWidgets);
+      expect(find.byType(CodeEntryField), findsOneWidget);
       expect(find.text(l.deliverySafetyWaitingTravelerBody), findsNothing);
-      expect(find.text(l.deliveryTravelerTitle), findsWidgets);
       expect(find.text(l.deliveryTravelerExplainer), findsOneWidget);
       expect(find.text(l.deliverySenderExplainer), findsNothing);
       expect(backend.to('GET', '/api/deals/7').length, greaterThanOrEqualTo(2));
@@ -259,7 +260,6 @@ void main() {
       expect(find.text(l.recipientEmailConflictAfterPickup), findsOneWidget);
       expect(find.text(l.recipientEmailUnavailable), findsNothing);
       expect(find.text(l.actionContactSupport), findsOneWidget);
-      expect(find.text(l.deliveryCodeReadyTitle), findsNothing);
       expect(find.text(l.deliveryCodeReveal), findsNothing);
     },
   );
@@ -291,8 +291,8 @@ void main() {
     await tester.pumpAndSettle();
     final l = L.of(tester.element(find.byType(DeliveryScreen)));
 
-    expect(find.text(l.deliveryConfirmedTitle), findsOneWidget);
-    expect(find.text(l.protectionTitle), findsWidgets);
+    expect(find.text(l.arrivedWellDone('Amina')), findsOneWidget);
+    expect(find.textContaining('48 hours of protection'), findsOneWidget);
     expect(find.text(l.deliveryConfirmAction), findsNothing);
     expect(find.textContaining('fcm-token'), findsNothing);
   });
@@ -325,9 +325,9 @@ void main() {
     await tester.pumpAndSettle();
     final l = L.of(tester.element(find.byType(DealScreen)));
 
-    expect(find.text(l.dealStatusCompleted), findsWidgets);
+    expect(find.text(l.arrivedTitle), findsOneWidget);
     expect(find.text(l.dealActionDelivery), findsNothing);
-    expect(find.text(l.dealStepCompleted), findsWidgets);
+    expect(find.byIcon(Icons.lock_clock_outlined), findsNothing);
   });
 
   testWidgets('sender deal screen asks for the recipient before the code', (
@@ -485,11 +485,67 @@ void main() {
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(PickupScreen)));
 
-      expect(find.text(l.pickupTravelerTitle), findsWidgets);
-      expect(find.text(l.pickupConfirmAction), findsWidgets);
+      await tester.tap(find.text(l.collectYes));
+      await tester.pumpAndSettle();
+      expect(find.byType(CodeEntryField), findsOneWidget);
       expect(find.text(l.recipientRequiredTravelerBody), findsNothing);
     },
   );
+
+  testWidgets('the traveler compares the parcel with the sender’s item photo '
+      'before the code', (tester) async {
+    final backend = FakeBackend()
+      ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+      ..on(
+        'GET',
+        '/api/deals/7',
+        FakeResponse(200, {
+          ..._pickupDeal(
+            viewerIsSender: false,
+            recipientRecorded: true,
+            status: 'pickup_ready',
+            canSubmitPickup: true,
+          ),
+          'delivery_request_id': 12,
+        }),
+      )
+      ..on(
+        'GET',
+        '/api/parcels/12',
+        FakeResponse(200, {
+          ...ownRequestFixture(12),
+          'item_photo_media_id': 501,
+          // A later attachment is never the picture to compare with.
+          'media': [
+            {'id': 501, 'content_type': 'image/jpeg', 'purpose': 'item_photo'},
+            {'id': 502, 'content_type': 'image/jpeg', 'purpose': 'attachment'},
+          ],
+        }),
+      )
+      ..on(
+        'GET',
+        '/api/parcels/12/media/501/url',
+        const FakeResponse(200, {'url': 'https://storage.invalid/item.jpg'}),
+      );
+    await pumpApp(
+      tester,
+      const PickupScreen(dealId: 7),
+      container: containerFor(backend),
+    );
+    await tester.pumpAndSettle();
+    final l = L.of(tester.element(find.byType(PickupScreen)));
+
+    expect(find.text(l.collectTitle), findsOneWidget);
+    expect(find.byType(ParcelPhotoHead), findsOneWidget);
+    expect(find.text(l.collectPhotoProtects), findsOneWidget);
+    expect(backend.to('GET', '/api/parcels/12/media/501/url'), hasLength(1));
+    expect(backend.to('GET', '/api/parcels/12/media/502/url'), isEmpty);
+    expect(find.byTooltip(l.dealHavingProblem), findsOneWidget);
+
+    await tester.tap(find.text(l.collectYes));
+    await tester.pumpAndSettle();
+    expect(find.byType(CodeEntryField), findsOneWidget);
+  });
 
   testWidgets(
     'sender reveal refused until the recipient exists uses the clear reason',

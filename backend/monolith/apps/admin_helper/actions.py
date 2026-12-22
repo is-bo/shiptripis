@@ -649,6 +649,8 @@ def _journey_check(pausing: bool):
         from apps.admin_panel.console_journey_pause import JourneyPauseForm, pause_state
 
         _form(JourneyPauseForm, {"reason": reason})
+        if journey.traveler_id == admin.pk:
+            raise Refused(NOT_OFFERED, "You cannot pause or resume your own trip.")
         offered = pause_state(journey, may_manage=True)["action"]
         if offered is None or offered["name"] != ("pause" if pausing else "resume"):
             raise Refused(
@@ -1265,6 +1267,12 @@ NEVER: dict[str, str] = {
     "user-photo-remove": "Removing a profile photo: the admin looks at the picture, which never reaches an assistant.",
     "listing-report-detail": "Deciding reported listings: staff read the reports and the listing themselves.",
     "request-visibility": "Hiding a parcel request: staff decide it on the request page.",
+    "request-approval": "Approving or rejecting a paid parcel: staff decide it on the request page.",
+    "request-proof": "Private product proofs: staff look at them on the request page.",
+    "request-photo": "Parcel photos: staff look at them on the request page.",
+    "dispute-proof": "Private product proofs: staff look at them on the dispute page.",
+    "catalogue-new": "Adding a parcel category: console-only, needs view_settings and manage_settings, a fresh two-step code and an audit row.",
+    "catalogue-edit": "Editing a parcel category: console-only, needs view_settings and manage_settings, a fresh two-step code and an audit row.",
 }
 
 #: Operations of a page in `CONSOLE_POSTS` that the helper still never does.
@@ -1273,7 +1281,7 @@ NEVER_ON_PAGE: dict[str, str] = {
         "Staff use the console to view private evidence, decide a parcel value claim "
         "and close the report with the people involved."
     ),
-    "payout-detail": "Manual dinar payout steps, re-reading Stripe and opening or releasing a Finance hold.",
+    "payout-detail": "Manual dinar payout steps, re-reading Stripe, opening or releasing a Finance hold and cancelling an unsent manual payout.",
 }
 
 

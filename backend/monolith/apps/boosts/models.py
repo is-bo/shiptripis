@@ -1,25 +1,4 @@
-"""Sender Boost: the J2 reward intent, and one table kept for a cleanup.
-
-One rule outranks everything else here:
-
-    a boost changes where a compatible request appears in a list.
-    It never makes an incompatible request compatible.
-
-That is structural rather than a convention. `apps.matching.ranking` raises if
-asked to rank a candidate that failed compatibility, and nothing in this app
-touches KYC, capacity, route eligibility, timing, safety or verification -- the
-only columns a boost ever writes on a request are `boost_eur_cents` and the two
-ranking fields.
-
-**J2 Boost** is not a product the sender buys. It is extra reward they attach
-to their own request: a plain EUR-cent amount on `DeliveryRequest`, editable
-while the request is unmatched, carrying no timer and no expiry of its own. It
-is frozen into the Deal's terms at the commitment boundary and collected inside
-the Deal balance, so it refunds, settles and reconciles as part of the reward it
-belongs to. `BoostIntentEvent` is its append-only audit trail.
-
-`BoostPurchase` is not a product. See its docstring.
-"""
+"""Paid sender rewards and the unused visibility package table."""
 
 from __future__ import annotations
 
@@ -34,12 +13,8 @@ from django.db.models import Q
 class BoostPurchase(models.Model):
     """The table of the removed J1-era paid visibility boost. Nothing uses it.
 
-    No code reads or writes this model. The paid boost was removed from the
-    code (a paid in-app boost would need Apple and Google billing, and it does
-    not come back), and the app has never been in production, so the table holds
-    no row. It stays only because a table is dropped in a cleanup task the owner
-    has approved, never inside a feature; that cleanup deletes this class, its
-    table and the `boost_purchase` relation names with it.
+    Paid reward increases use PaymentOrder directly. Dropping this table
+    requires a separate owner-approved cleanup.
     """
 
     class EconomicsVersion(models.TextChoices):
@@ -174,11 +149,8 @@ class BoostPurchase(models.Model):
 class BoostIntentEvent(models.Model):
     """Append-only record of every change to a request's Boost amount.
 
-    Boost is money the sender commits to, and it moves without a payment of its
-    own, so "what was it, when, and who changed it" cannot live only in the
-    column's current value. Every write goes through
-    `apps.boosts.services.set_boost_intent`, which appends one row here inside
-    the same transaction as the column update.
+    Provider confirmation and request/deal transitions write the event
+    atomically with the request amount.
 
     Rows are never updated and never deleted. A correction is a new row.
     """
@@ -186,8 +158,6 @@ class BoostIntentEvent(models.Model):
     class Reason(models.TextChoices):
         SENDER_SET = "sender_set", "Sender set the boost"
         SENDER_INCREASED = "sender_increased", "Sender increased the boost"
-        SENDER_DECREASED = "sender_decreased", "Sender decreased the boost"
-        SENDER_REMOVED = "sender_removed", "Sender removed the boost"
         FROZEN_INTO_DEAL = "frozen_into_deal", "Frozen into a committed Deal"
         CONSUMED_BY_FUNDING = "consumed_by_funding", "Consumed by Deal funding"
         RELEASED_WITH_RESERVATION = (

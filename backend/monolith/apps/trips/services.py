@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from django.core.exceptions import PermissionDenied
@@ -629,6 +629,7 @@ def replace_journey_route(
     legs: list[dict],
     stops: Sequence[dict] = (),
     refused_categories: Sequence[str] = (),
+    category_exceptions: Mapping[str, bool] | None = None,
     accepts_fragile: bool = True,
     excluded_routes: Sequence[Sequence[int]] = (),
     max_parcel_size: str = "",
@@ -733,6 +734,7 @@ def replace_journey_route(
         locked.destination_location = destination_location
         locked.notes = notes
         locked.refused_categories = sorted(set(refused_categories))
+        locked.category_exceptions = dict(sorted((category_exceptions or {}).items()))
         locked.accepts_fragile = accepts_fragile
         locked.excluded_routes = sorted([list(pair) for pair in excluded_routes])
         locked.max_parcel_size = max_parcel_size
@@ -744,6 +746,7 @@ def replace_journey_route(
                 "destination_location",
                 "notes",
                 "refused_categories",
+                "category_exceptions",
                 "accepts_fragile",
                 "excluded_routes",
                 "max_parcel_size",
@@ -880,6 +883,9 @@ def pause_journey(*, actor, journey_id: int, reason: str) -> Journey:
     _require_journey_staff(actor)
     cleaned = _staff_reason(reason)
     locked = _lock_journey(journey_id)
+    from apps.admin_panel.permissions import refuse_own_subject
+
+    refuse_own_subject(actor.pk, locked.traveler_id)
     if locked.paused_by_staff:
         return locked
     if locked.status not in STAFF_PAUSABLE_JOURNEY_STATUSES:
@@ -918,6 +924,9 @@ def resume_journey(*, actor, journey_id: int, reason: str) -> Journey:
     _require_journey_staff(actor)
     cleaned = _staff_reason(reason)
     locked = _lock_journey(journey_id)
+    from apps.admin_panel.permissions import refuse_own_subject
+
+    refuse_own_subject(actor.pk, locked.traveler_id)
     if locked.paused_at is None:
         return locked
     if not locked.paused_by_staff:

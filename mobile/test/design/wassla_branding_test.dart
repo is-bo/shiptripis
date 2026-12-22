@@ -19,16 +19,15 @@ void main() {
     () {
       for (final c in [AppColorScheme.light, AppColorScheme.dark]) {
         expect(c.brand, const Color(0xFF042D49));
-        expect(c.accent, const Color(0xFFFBBC04));
-        expect(c.attentionVivid, const Color(0xFFE8763A));
+        expect(c.accent, const Color(0xFFFFCD28));
         expect(contrast(c.brand, c.onBrand), greaterThanOrEqualTo(4.5));
         expect(contrast(c.brandInk, c.canvas), greaterThanOrEqualTo(4.5));
         expect(contrast(c.brandStrong, c.brandSoft), greaterThanOrEqualTo(4.5));
         expect(c.brand, isNot(c.success));
       }
-      expect(AppColorScheme.light.success, const Color(0xFF0E5A4F));
-      expect(AppColorScheme.dark.success, const Color(0xFF4FA697));
-      expect(AppColorScheme.light.canvas, const Color(0xFFF4EFE6));
+      expect(AppColorScheme.light.success, const Color(0xFF0B5D4B));
+      expect(AppColorScheme.dark.success, const Color(0xFF68CDB2));
+      expect(AppColorScheme.light.canvas, const Color(0xFFF8F6F1));
       expect(AppColorScheme.dark.canvas, const Color(0xFF091620));
     },
   );

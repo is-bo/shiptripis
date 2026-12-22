@@ -21,6 +21,7 @@ class FakeImagePicker extends ImagePicker {
   /// Every source a picker was opened for, in order.
   final picks = <ImageSource>[];
   final imageBounds = <(double?, double?)>[];
+  final imageQualities = <int?>[];
 
   /// How many times the lost result was read.
   int lostReads = 0;
@@ -35,6 +36,7 @@ class FakeImagePicker extends ImagePicker {
     bool requestFullMetadata = true,
   }) async {
     imageBounds.add((maxWidth, maxHeight));
+    imageQualities.add(imageQuality);
     picks.add(source);
     return onPick?.call(source);
   }

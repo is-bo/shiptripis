@@ -24,6 +24,8 @@ from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.http import HttpResponseRedirect
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils import timezone
+from django.utils.datastructures import MultiValueDict
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
@@ -283,19 +285,58 @@ def recovery(request):
     )
 
 
-def require_fresh_two_step(request, back_to: str):
+#: One slot: what a person had typed when their code ran out.
+KEPT_FORM_KEY = "two_step_kept_form"
+KEPT_FORM_SECONDS = 60 * 60
+
+
+def fresh_code_url(back_to: str) -> str:
+    return _with_next("admin_console:two-step-verify", back_to)
+
+
+def require_fresh_two_step(request, back_to: str, *, keep: tuple[str, ...] = ()):
     """``None`` when a code was entered recently, else the redirect to enter one.
 
     For the console steps spec 19.1 lists (staff role change, second-step
-    reset; L15 adds helper keys). The POST that needed it is not replayed: the
-    person comes back to ``back_to`` and does it again.
+    reset; L15 adds helper keys). Nothing is replayed: the person comes back to
+    ``back_to`` and does it themselves. The POST fields named in ``keep``, and no
+    others, wait in the session for `take_kept_form`.
     """
 
     if two_step.fresh_two_step(request):
         return None
+    if request.method == "GET":
+        then = "Enter one to open the form."
+    elif keep:
+        request.session[KEPT_FORM_KEY] = {
+            "user": request.user.pk,
+            "path": request.path,
+            "at": int(timezone.now().timestamp()),
+            "fields": {
+                name: request.POST.getlist(name)
+                for name in keep
+                if name in request.POST
+            },
+        }
+        then = "Enter one: what you typed is kept for you to check and send again."
+    else:
+        then = "Enter one, then make the change again."
     messages.info(
         request,
-        f"This change needs a code entered in the last {two_step.FRESH_MINUTES} minutes. "
-        "Enter one, then make the change again.",
+        f"This change needs a code entered in the last {two_step.FRESH_MINUTES} "
+        f"minutes. {then}",
     )
-    return redirect(_with_next("admin_console:two-step-verify", back_to))
+    return redirect(fresh_code_url(back_to))
+
+
+def take_kept_form(request) -> MultiValueDict | None:
+    """What was typed on this page before the code ran out, given back once."""
+
+    kept = request.session.get(KEPT_FORM_KEY)
+    if not kept or kept["path"] != request.path:
+        return None
+    del request.session[KEPT_FORM_KEY]
+    age = int(timezone.now().timestamp()) - kept["at"]
+    if kept["user"] != request.user.pk or age > KEPT_FORM_SECONDS:
+        return None
+    return MultiValueDict(kept["fields"])

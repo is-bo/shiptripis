@@ -59,6 +59,7 @@ import '../../design/components/forms.dart' show parseDecimalInput;
 import '../../domain/canonical_place.dart';
 import '../../domain/delivery_request.dart' show ItemCategory;
 import '../../domain/journey.dart';
+import '../../domain/parcel_catalogue.dart';
 import '../../domain/sea_crossings.dart';
 import '../../domain/transport_mode.dart';
 import '../../domain/transport_rules.dart';
@@ -77,20 +78,67 @@ const int maxJourneyLegParcels = 10000;
 /// The longest handover note the server stores.
 const int maxStopNoteLength = 280;
 
-/// The item categories a traveller can decline, in the order they are shown.
-/// `unknown` is a parse fallback, never something to choose.
-const List<ItemCategory> carryableCategories = [
-  ItemCategory.documents,
-  ItemCategory.smallBox,
-  ItemCategory.electronics,
-  ItemCategory.clothing,
-  ItemCategory.other,
-];
-
-String _categoryWire(ItemCategory category) => switch (category) {
-  ItemCategory.smallBox => 'small_box',
-  _ => category.name,
+ItemCategory? _legacyCategory(String key) => switch (key) {
+  'documents' => ItemCategory.documents,
+  'small_box' => ItemCategory.smallBox,
+  'electronics' => ItemCategory.electronics,
+  'clothing' => ItemCategory.clothing,
+  'other' => ItemCategory.other,
+  _ => null,
 };
+
+/// Localized names of the categories the traveller really refuses, in the
+/// loaded catalogue's order. A group whose selectable nodes are all refused
+/// reads by its group label; a partial refusal names only the refused
+/// selectable nodes, the directly selectable root included. A saved key the
+/// catalogue no longer lists follows if it has a legacy name and is otherwise
+/// left out: a raw key is never returned.
+List<String> refusedCategoryLabels({
+  required Iterable<String> refusedKeys,
+  required List<ParcelCategory> roots,
+  required Locale locale,
+  required String Function(ItemCategory) legacyLabel,
+  Map<String, bool> exceptions = const {},
+}) {
+  final refused = refusedKeys.toSet();
+  final labels = <String>[];
+  for (final root in roots) {
+    final rootCarried = !refused.contains(root.key);
+    final selectable = <ParcelCategory>[
+      if (root.selectable) root,
+      for (final child in root.children)
+        if (child.selectable) child,
+    ];
+    final declined = [
+      for (final node in selectable)
+        if (!(node.key == root.key
+            ? rootCarried
+            : exceptions[node.key] ?? rootCarried))
+          node,
+    ];
+    if (declined.isEmpty) continue;
+    if (declined.length == selectable.length) {
+      labels.add(root.localizedLabel(locale));
+    } else {
+      labels.addAll([for (final node in declined) node.localizedLabel(locale)]);
+    }
+  }
+  final rootKeys = {for (final root in roots) root.key};
+  final childKeys = {
+    for (final root in roots)
+      for (final child in root.children) child.key,
+  };
+  final unlisted = {
+    ...refused,
+    for (final entry in exceptions.entries)
+      if (!entry.value && !childKeys.contains(entry.key)) entry.key,
+  }.difference(rootKeys);
+  for (final key in unlisted) {
+    final legacy = _legacyCategory(key);
+    if (legacy != null) labels.add(legacyLabel(legacy));
+  }
+  return labels;
+}
 
 /// The offered journey times per mode, as the traveller thinks of them.
 const Map<LegMode, List<Duration>> journeyDurationChips = {
@@ -159,9 +207,9 @@ class RouteStopDraft {
   DateTime? windowStart;
   DateTime? windowEnd;
 
-  /// A handover window stated as a quick choice, 1 or 2 hours relative to this
+  /// A handover window stated as a quick choice, in hours relative to this
   /// stop's own times: before leaving from it, or after arriving at the last
-  /// stop. When set, it is the window — [windowStart] and [windowEnd] are
+  /// stop (see [JourneyRouteDraft.quickHoursFor]). When set, it is the window — [windowStart] and [windowEnd] are
   /// ignored until the traveller picks other times.
   int? windowHours;
 
@@ -289,7 +337,27 @@ enum RoutePreset { all, international, finalDestination, custom }
 
 /// The steps the journey form is split into. Validation is asked per step so
 /// a screen can tell which one still has an answer missing.
-enum JourneyFormStep { route, legs, carry, capacity, pickup, review }
+///
+/// The first four are counted in the step bar. The last two are pages opened
+/// from one of them for a detail most trips leave alone: the kinds of parcel
+/// (from the space step) and the meeting times (from the review).
+enum JourneyFormStep {
+  route,
+  legs,
+  space,
+  review,
+  kinds,
+  pickup;
+
+  static const counted = [route, legs, space, review];
+
+  /// The step a detail page goes back to; null for a counted step.
+  JourneyFormStep? get parent => switch (this) {
+    kinds => space,
+    pickup => review,
+    _ => null,
+  };
+}
 
 /// The stops, the segments derived from them, and the edits people make.
 ///
@@ -431,11 +499,10 @@ class JourneyRouteDraft extends ChangeNotifier {
       ));
     }
 
-    draft.refusedCategories.addAll([
-      for (final category in carryableCategories)
-        if (journey.refusedCategories.contains(_categoryWire(category)))
-          category,
-    ]);
+    // The saved keys, exactly as stored: staff-added categories survive, and
+    // nothing is pruned until the active catalogue actually loads.
+    draft.refusedCategories.addAll(journey.refusedCategories);
+    draft.categoryExceptions.addAll(journey.categoryExceptions);
     draft.acceptsFragile = journey.acceptsFragile;
     draft.maxParcelSize = journey.maxParcelSize;
     return draft;
@@ -464,10 +531,15 @@ class JourneyRouteDraft extends ChangeNotifier {
   /// a disposed model.
   bool get isDisposed => _disposed;
 
-  /// What this traveller will not take. Empty — the default — takes
-  /// everything. Declining every category is not a journey, so the editor
-  /// never lets the last one be switched off.
-  final Set<ItemCategory> refusedCategories = {};
+  /// What this traveller will not take, as server root category keys. Empty —
+  /// the default — takes everything. Declining every active category is not a
+  /// journey, so the editor never lets the last one be switched off.
+  final Set<String> refusedCategories = {};
+
+  /// Child-key overrides of the root default: true accepts a child the root
+  /// refuses, false declines one it accepts. Keyed by the globally unique
+  /// active child key; empty — the default — follows each root.
+  final Map<String, bool> categoryExceptions = {};
   bool acceptsFragile = true;
 
   /// The biggest parcel this traveller accepts. [ParcelSizeLimit.any] is the
@@ -637,6 +709,15 @@ class JourneyRouteDraft extends ChangeNotifier {
     } else {
       _replacePlace(_stops.length - 1, place);
     }
+    _reconcile();
+  }
+
+  /// The same trip the other way round, while it has only its two ends.
+  void swapEnds() {
+    if (_stops.length != 2) return;
+    final from = _stops.first.place;
+    _replacePlace(0, _stops.last.place);
+    _replacePlace(1, from);
     _reconcile();
   }
 
@@ -918,6 +999,12 @@ class JourneyRouteDraft extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Nothing is refused and any size fits.
+  bool get carriesEverything =>
+      refusedCategories.isEmpty &&
+      !categoryExceptions.containsValue(false) &&
+      maxParcelSize == ParcelSizeLimit.any;
+
   void setMaxParcelSize(ParcelSizeLimit size) {
     maxParcelSize = size;
     notifyListeners();
@@ -1099,6 +1186,12 @@ class JourneyRouteDraft extends ChangeNotifier {
         segment.id = null;
       }
     }
+    // A choice made for a flight means nothing before a drive.
+    for (var i = 0; i < _stops.length; i++) {
+      if (!quickHoursFor(i).contains(_stops[i].windowHours)) {
+        _stops[i].windowHours = null;
+      }
+    }
     notifyListeners();
   }
 
@@ -1253,11 +1346,11 @@ class JourneyRouteDraft extends ChangeNotifier {
           }
         }
         return true;
-      case JourneyFormStep.carry:
-        // Nothing on this step can be wrong: it answers what the traveller
+      case JourneyFormStep.kinds:
+        // Nothing on this page can be wrong: it answers what the traveller
         // will take, and carrying everything is a valid answer.
         return true;
-      case JourneyFormStep.capacity:
+      case JourneyFormStep.space:
         if (!perLegCapacity) {
           final shared = sharedCapacityIssues(copy);
           return shared.capacity == null && shared.parcels == null;
@@ -1343,9 +1436,21 @@ class JourneyRouteDraft extends ChangeNotifier {
     return start == null || end == null ? null : (start: start, end: end);
   }
 
-  /// The window [hours] means at stop [stopIndex]: before leaving from it
-  /// (clamped to the arrival at an intermediate stop), or after arriving at
-  /// the last one. Null while the times it reads are not known.
+  /// The hour before a flight that no window reaches into: the traveller is
+  /// at the gate by then.
+  static const flightGate = Duration(hours: 1);
+
+  bool _fliesFrom(int stopIndex) =>
+      stopIndex < _segments.length && _segments[stopIndex].mode.isFlight;
+
+  /// The quick choices of stop [stopIndex], in hours.
+  List<int> quickHoursFor(int stopIndex) =>
+      _fliesFrom(stopIndex) ? const [2, 3] : const [1, 2];
+
+  /// The window [hours] means at stop [stopIndex]: from that long before
+  /// leaving it (clamped to the arrival at an intermediate stop) until it
+  /// leaves, or until [flightGate] before a flight; or after arriving at the
+  /// last one. Null while the times it reads are not known.
   ({DateTime start, DateTime end})? _quickWindow(int stopIndex, int hours) {
     final arrives = stopIndex > 0 ? _segments[stopIndex - 1].arriveAt : null;
     if (stopIndex < _segments.length) {
@@ -1353,7 +1458,9 @@ class JourneyRouteDraft extends ChangeNotifier {
       if (leaves == null) return null;
       var start = leaves.subtract(Duration(hours: hours));
       if (arrives != null && start.isBefore(arrives)) start = arrives;
-      return (start: start, end: leaves);
+      final end = _fliesFrom(stopIndex) ? leaves.subtract(flightGate) : leaves;
+      // A connection too short for the gate hour keeps the whole stop.
+      return (start: start, end: end.isAfter(start) ? end : leaves);
     }
     if (arrives == null) return null;
     return (start: arrives, end: arrives.add(Duration(hours: hours)));
@@ -1362,7 +1469,7 @@ class JourneyRouteDraft extends ChangeNotifier {
   /// The quick choice a stored window at [stopIndex] is, when it is exactly
   /// one: what reopening a journey needs to keep a relative choice relative.
   int? _matchingQuickWindow(int stopIndex, DateTime start, DateTime end) {
-    for (final hours in const [1, 2]) {
+    for (final hours in quickHoursFor(stopIndex)) {
       final quick = _quickWindow(stopIndex, hours);
       if (quick != null &&
           quick.start.isAtSameMomentAs(start) &&
@@ -1411,11 +1518,10 @@ class JourneyRouteDraft extends ChangeNotifier {
   // Stop options
   // -------------------------------------------------------------------------
 
-  /// A quick handover window at stop [index]: 1 or 2 hours before leaving
-  /// from it, or after arriving at the last stop.
+  /// A quick handover window at stop [index], one of its [quickHoursFor].
   void setStopWindowHours(int index, int hours) {
     if (index < 0 || index >= _stops.length) return;
-    if (hours != 1 && hours != 2) return;
+    if (!quickHoursFor(index).contains(hours)) return;
     final stop = _stops[index];
     stop.windowHours = hours;
     // The two kinds are alternatives, never both.
@@ -1436,6 +1542,14 @@ class JourneyRouteDraft extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// No stop has a handover window, not even a half-typed one.
+  bool get hasNoWindow => _stops.every(
+    (stop) =>
+        stop.windowHours == null &&
+        stop.windowStart == null &&
+        stop.windowEnd == null,
+  );
+
   /// Removes the handover window entirely, quick or absolute. This is the
   /// clear the traveller had no way to reach.
   void clearStopWindow(int index) {
@@ -1447,15 +1561,139 @@ class JourneyRouteDraft extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setCarries(ItemCategory category, {required bool carries}) {
+  /// Switches one server root category on or off. [available] holds the
+  /// active root keys the server offered: the last one still on stays on, and
+  /// a saved key outside that list neither locks it nor is counted.
+  void setCarries(
+    String category, {
+    required bool carries,
+    required Iterable<String> available,
+  }) {
     if (carries) {
       refusedCategories.remove(category);
     } else {
+      final active = available.toList(growable: false);
       // Declining everything is not a journey: the last one stays on.
-      if (refusedCategories.length >= carryableCategories.length - 1) return;
+      if (active.isNotEmpty &&
+          active.contains(category) &&
+          active.every(
+            (key) => key == category || refusedCategories.contains(key),
+          )) {
+        return;
+      }
       refusedCategories.add(category);
     }
     notifyListeners();
+  }
+
+  /// Whether [node] — [root] itself or one of its children — is carried. A
+  /// child's exception overrides the root default.
+  bool carriesNode(ParcelCategory root, ParcelCategory node) {
+    if (node.key == root.key) return !refusedCategories.contains(root.key);
+    return categoryExceptions[node.key] ??
+        !refusedCategories.contains(root.key);
+  }
+
+  /// How many selectable nodes are carried across [roots]: the root itself
+  /// when it is selectable, plus its selectable children.
+  int acceptedCount(Iterable<ParcelCategory> roots) {
+    var count = 0;
+    for (final root in roots) {
+      if (root.selectable && carriesNode(root, root)) count++;
+      for (final child in root.children) {
+        if (child.selectable && carriesNode(root, child)) count++;
+      }
+    }
+    return count;
+  }
+
+  /// Carries or declines the whole group and clears its child exceptions.
+  /// Declining the last accepted selectable is refused.
+  void setCarryGroup(
+    ParcelCategory root,
+    bool carries,
+    List<ParcelCategory> roots,
+  ) {
+    if (!carries &&
+        acceptedCount(roots.where((other) => other.key != root.key)) == 0) {
+      return;
+    }
+    if (carries) {
+      refusedCategories.remove(root.key);
+    } else {
+      refusedCategories.add(root.key);
+    }
+    for (final child in root.children) {
+      categoryExceptions.remove(child.key);
+    }
+    notifyListeners();
+  }
+
+  /// Switches one node on or off. Toggling [root] itself preserves every
+  /// child's current choice through child exceptions; any other node is one
+  /// child, recorded as an exception while it differs from the root default.
+  /// Declining the last accepted selectable is refused.
+  void setCarryNode(
+    ParcelCategory root,
+    ParcelCategory node,
+    bool carries,
+    List<ParcelCategory> roots,
+  ) {
+    if (node.key == root.key) {
+      final rootCarried = !refusedCategories.contains(root.key);
+      if (rootCarried == carries) return;
+      if (!carries && root.selectable && acceptedCount(roots) <= 1) return;
+      final childrenKept = {
+        for (final child in root.children) child.key: carriesNode(root, child),
+      };
+      if (carries) {
+        refusedCategories.remove(root.key);
+      } else {
+        refusedCategories.add(root.key);
+      }
+      for (final entry in childrenKept.entries) {
+        if (entry.value == carries) {
+          categoryExceptions.remove(entry.key);
+        } else {
+          categoryExceptions[entry.key] = entry.value;
+        }
+      }
+      notifyListeners();
+      return;
+    }
+    final current = carriesNode(root, node);
+    if (current == carries) return;
+    if (!carries && node.selectable && acceptedCount(roots) <= 1) return;
+    if (carries == !refusedCategories.contains(root.key)) {
+      categoryExceptions.remove(node.key);
+    } else {
+      categoryExceptions[node.key] = carries;
+    }
+    notifyListeners();
+  }
+
+  /// Drops refused keys the active catalogue no longer offers, so a retired
+  /// category cannot trip the server's root check on save. Only a successful,
+  /// non-empty catalogue is passed here: a failed read never clears a saved
+  /// refusal. When the listener also passes the active child keys, retired
+  /// child exceptions are dropped too.
+  void syncActiveCategories(
+    Iterable<String> activeRootKeys, {
+    Iterable<String>? activeChildKeys,
+  }) {
+    final active = activeRootKeys.toSet();
+    if (active.isEmpty) return;
+    final children = activeChildKeys?.toSet();
+    final before = refusedCategories.length;
+    final beforeExceptions = categoryExceptions.length;
+    refusedCategories.removeWhere((key) => !active.contains(key));
+    if (children != null) {
+      categoryExceptions.removeWhere((key, _) => !children.contains(key));
+    }
+    if (refusedCategories.length != before ||
+        categoryExceptions.length != beforeExceptions) {
+      notifyListeners();
+    }
   }
 
   void setAcceptsFragile(bool value) {
@@ -1512,11 +1750,9 @@ class JourneyRouteDraft extends ChangeNotifier {
     return drafts;
   }
 
-  /// Wire values of the categories this traveller will not take.
-  List<String> get refusedCategoryWire => [
-    for (final category in carryableCategories)
-      if (refusedCategories.contains(category)) _categoryWire(category),
-  ];
+  /// Wire values of the categories this traveller will not take, sorted so the
+  /// payload does not depend on the order the switches were tapped.
+  List<String> get refusedCategoryWire => [...refusedCategories]..sort();
 
   /// The place stop [stopIndex] sends for segment [segmentIndex]. A ferry
   /// joins cities, so it never takes the airport a stop was reached by on its

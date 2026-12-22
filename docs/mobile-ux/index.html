@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wassla · Mobile design review</title>
+<style>
+@font-face{font-family:DM;src:url(../../mobile/assets/fonts/DMSans-Variable.ttf)}
+@font-face{font-family:Fraunces;src:url(../../mobile/assets/fonts/Fraunces-Variable.ttf)}
+*{box-sizing:border-box}body{margin:0;background:#ffffff;color:#0e1f2c;font:16px/1.45 DM,system-ui,sans-serif}main{max-width:1570px;margin:auto;padding:0 clamp(16px,3vw,60px) 56px}header,.tools,.controls,.meta,.bar,nav,footer{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header,.tools,.bar,footer{justify-content:space-between}header{padding:20px 0;border-bottom:1px solid #cbd5de}.logo{font:700 25px Fraunces,Georgia,serif;color:#042d49;letter-spacing:-1px}.logo b{color:#fbbc04}a{color:#042d49;text-underline-offset:4px;font-size:14px;font-weight:650}header a+a{margin-left:18px}.tools{padding:26px 0 18px}h1,h2,p,figure{margin:0}h1{font:650 clamp(26px,2.5vw,42px)/1.18 Fraunces,Georgia,serif;letter-spacing:-.03em}p,.meta,footer,small{color:#525e69;font-size:14px}p{margin-top:6px}button,select{font:600 14px DM,system-ui;color:inherit;border:1px solid #cbd5de;background:#ffffff;border-radius:10px;padding:10px 12px;cursor:pointer}button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #2a62a6;outline-offset:3px}nav{border-bottom:1px solid #cbd5de;gap:0 22px;flex-wrap:nowrap;overflow:auto}nav button{background:none;border:none;border-bottom:3px solid transparent;border-radius:0;padding:12px 0;white-space:nowrap;color:#525e69}nav button[aria-pressed=true]{border-color:#042d49;color:#042d49}nav button:hover{color:#042d49}section{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:32px 2vw;margin:22px 0 32px}figure{min-width:0}h2{font-size:16px;line-height:1.35}figure small{font-size:12px}button.phone{display:block;width:100%;background:#f0f2f5;padding:0;border:0;border-radius:20px;overflow:hidden;margin:10px 0 13px;box-shadow:0 0 0 1px #0e1f2c24,0 5px 16px #042d4910;cursor:zoom-in}button.phone:hover{box-shadow:0 0 0 2px #042d49}img{width:100%;height:auto;display:block}figure img{aspect-ratio:360/760}footer{padding:20px 0;border-top:1px solid #cbd5de}button.next{background:#042d49;color:#fff;border:0}dialog{width:min(900px,96vw);max-width:96vw;max-height:97dvh;border:none;border-radius:20px;padding:18px 22px;color:#0e1f2c;background:#ffffff}dialog::backdrop{background:#021e33ce}.compare{display:flex;justify-content:center;gap:20px;margin:10px 0;align-items:start}.compare a{display:block;max-width:min(360px,35vh);text-decoration:none;flex:1;text-align:center}.compare img{margin-top:6px;border-radius:15px;box-shadow:0 0 0 1px #0e1f2c22}.compare a:hover{text-decoration:underline}dialog p{text-align:center}dialog .bar{gap:6px}dialog h2{flex:1}dialog button{padding:8px 13px}
+@media(max-width:1030px){section{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}.tools{padding:18px 0}figure{max-width:380px;width:100%;justify-self:center}}
+@media(max-width:590px){section{grid-template-columns:1fr}header{padding:12px 0}header a+a{margin-left:10px}.compare{flex-direction:column;align-items:center}.compare a{max-width:100%;width:100%}dialog{padding:12px}dialog .bar{position:sticky;top:-12px;padding:8px 0;background:#ffffff}.tools{gap:16px}select{max-width:45vw}nav{gap:16px}nav button{font-size:15px}.controls{gap:6px}header a{font-size:13px}}
+nav{flex-wrap:wrap;gap:0 19px}nav button{background:white;color:#2a3b49}
+header a{color:#2a62a6;text-underline-offset:3px}
+button.phone{box-shadow:0 0 0 1px #cbd5de,0 5px 14px #042d4914}
+button:focus-visible,select:focus-visible,a:focus-visible{outline-color:#2a62a6}
+@media(max-width:590px){header{gap:8px}header div:last-child{display:flex;flex-wrap:wrap;gap:8px 14px}header div:last-child a+a{margin:0}nav{scrollbar-width:thin}}
+section.parcel{grid-template-columns:repeat(3,minmax(0,1fr));max-width:1190px;margin-inline:auto}
+section .additional{grid-column:1/-1;border-top:1px solid #cbd5de;padding-top:24px;font:600 22px Fraunces,Georgia,serif}
+@media(max-width:1030px){nav{flex-wrap:nowrap}section.parcel{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:590px){section.parcel{grid-template-columns:1fr}}
+</style>
+<main>
+<header><div class="logo">Wassla<b>.</b></div><div><a href="https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/mobile-ux/Wassla-revue-mobile-FR.pdf">French PDF</a><a href="AUDIT.md">Screen audit</a><a href="PLAN.md">Implementation plan</a></div></header>
+<div class="tools">
+<div><h1>Mobile design review</h1><p>66 Flutter previews · Open a screen to compare it with the current app where available.</p></div>
+<div class="controls">
+<select aria-label="Screen language" id="language"><option value="en">English</option><option value="fr">Français</option><option value="ar">العربية</option></select>
+<select aria-label="Screen theme" id="theme"><option value="auto">As designed</option><option value="light">Light</option><option value="dark">Dark</option></select>
+</div></div>
+<nav aria-label="Screen groups"></nav>
+<section aria-label="Flutter previews"></section>
+<footer><span>Static previews with sample data · codex/wassla-next · Style A</span><button class="next"></button></footer>
+</main>
+<dialog aria-labelledby="screen-title">
+<div class="bar"><h2 id="screen-title"></h2><button id="prev" aria-label="Previous design">←</button><button id="next" aria-label="Next design">→</button><button id="close">Close</button></div>
+<div class="compare"></div>
+<p id="note"></p><p id="explain"></p>
+</dialog>
+<script>
+const groups=[
+ [
+  "Style A",
+  [
+   [
+    "home",
+    "Home",
+    "Yellow for sending and navy for traveling. Blue outlines identify additional actions.",
+    "home-member",
+    "light"
+   ],
+   [
+    "active",
+    "Journey",
+    "Local times and the delay action stay together. Both pickups have the same priority.",
+    "trip-dashboard",
+    "light"
+   ],
+   [
+    "parcels",
+    "My parcels",
+    "Each ticket has a continuous edge, a category icon, progress and the next available action.",
+    "parcels",
+    "light"
+   ],
+   [
+    "profile",
+    "Profile",
+    "The identity card is separate from personal settings and money actions.",
+    "profile",
+    "light"
+   ]
+  ]
+ ],
+ [
+  "Send a parcel",
+  [
+   [
+    "parcel-dates",
+    "1 · Set dates",
+    "Tap a pickup window and delivery deadline. Edit the range for exact start and end times. Both cities stay editable."
+   ],
+   [
+    "parcel-item",
+    "2 · Add items",
+    "Folded clothes or another compact, unboxed parcel? Pick Small, no box once. Only boxed or bulky items need dimensions here."
+   ],
+   [
+    "parcel-checks",
+    "3 · Review",
+    "Check times, amount and all five statements before continuing. Open the top card to edit. Payment follows separately."
+   ],
+   [
+    "parcel-bulky",
+    "2 · Boxed or bulky",
+    "Select a matching preset or measure the outside of the packed parcel. A winter coat can take more room than its weight suggests."
+   ],
+   [
+    "parcel-electronic",
+    "2 · Electronics",
+    "Any electronics line makes size mandatory. Skip the packaging question and show the sizes directly."
+   ],
+   [
+    "parcel-size-price",
+    "3 · When size affects price",
+    "This sample weighs 2 kg. Its 50 × 30 × 20 cm box counts as 5 kg for pricing with a divisor of 6,000. The quote supplies both weights."
+   ],
+   [
+    "parcel-start",
+    "1 · Pick a route",
+    "Select two places or reuse just the cities from a recent parcel. The date options open on this same step."
+   ],
+   [
+    "parcel-types",
+    "2 · Choose a category",
+    "The destination catalogue supplies these choices. Selecting a category opens its fields in place. Some require a subtype or proof."
+   ],
+   [
+    "parcel-docs",
+    "2 · Documents only",
+    "A closed envelope photo is enough in this example. The catalogue supplies the weight. No quantity, dimensions, value, title or fragility to enter."
+   ],
+   [
+    "parcel-review",
+    "3 · Details open",
+    "Open the summary to edit the route, dates or contents. The full price and five confirmations stay on this page."
+   ]
+  ]
+ ],
+ [
+  "Add a journey",
+  [
+   [
+    "trip-start",
+    "1 · Route",
+    "Pick your cities or reuse a recent direct route. Only the places carry over. Add stops when needed."
+   ],
+   [
+    "trip-flight",
+    "2 · Transport and times",
+    "Change either airport, enter the flight number and departure, then tap a duration or set arrival yourself."
+   ],
+   [
+    "trip-space",
+    "3 · Capacity",
+    "Tap a weight or enter your own. Check item types, size, fragile items and optional limits. Leave meeting times for chat or choose them now."
+   ],
+   [
+    "trip-review",
+    "4 · Review",
+    "Check the itinerary, space and preferences. Save the draft, then complete any required proof and verification before publishing."
+   ],
+   [
+    "trip-drive",
+    "2 · Connecting drive",
+    "For the second leg, choose a wait after the previous arrival and a separate drive duration. This example follows a 09:00 arrival."
+   ],
+   [
+    "trip-meet",
+    "3 · Optional times",
+    "Open Meetup times to set or remove a local window for each stop. Done takes you back to capacity."
+   ]
+  ]
+ ],
+ [
+  "Boost",
+  [
+   [
+    "boost-first",
+    "First Boost",
+    "Choose a bonus for the traveler. Check the price before paying."
+   ],
+   [
+    "boost",
+    "Increase a Boost",
+    "See the active amount and what was already paid. Choose a higher total."
+   ],
+   [
+    "boost-quote",
+    "Review price",
+    "The bonus increase and fee difference add up to the amount due today."
+   ],
+   [
+    "boost-paid",
+    "Payment confirmed",
+    "A verified receipt separates the new active bonus from the amount just paid."
+   ]
+  ]
+ ],
+ [
+  "Schedule changes",
+  [
+   [
+    "times",
+    "Edit local times",
+    "Change the departure and arrival for each affected leg. Review before sending."
+   ],
+   [
+    "times-review",
+    "Check the impact",
+    "See who needs to agree and add an optional note."
+   ],
+   [
+    "change",
+    "Reply to a proposal",
+    "Compare pickup and arrival against the delivery deadline."
+   ],
+   [
+    "change-confirm",
+    "Confirm a refusal",
+    "Declining leaves the delivery booked. Cancellation is separate."
+   ],
+   [
+    "change2",
+    "After declining",
+    "A fresh quote shows what a separate cancellation would refund. The sender can still change their mind while allowed."
+   ]
+  ]
+ ],
+ [
+  "Open a dispute",
+  [
+   [
+    "problem",
+    "Required fields",
+    "The filing deadline, reason and description fit above a single payout warning."
+   ],
+   [
+    "problem3",
+    "Before submitting",
+    "Both sides can add evidence after opening the dispute. A refund is never assumed."
+   ]
+  ]
+ ],
+ [
+  "Notification settings",
+  [
+   [
+    "push",
+    "Phone permission",
+    "The device permission and the two account preferences have separate controls."
+   ],
+   [
+    "push2",
+    "After activation",
+    "Messages are on and marketplace updates are off in this example. Essential account alerts stay on."
+   ]
+  ]
+ ],
+ [
+  "Journey & inbox",
+  [
+   [
+    "active",
+    "Journey with bookings",
+    "See both pickups and message either sender. The shared route appears once. The time beside the lock tells you when you can report boarding.",
+    "trip-dashboard",
+    "light"
+   ],
+   [
+    "messages",
+    "Messages",
+    "One conversation per card. Read the latest message first, then check your role, the parcel and its route.",
+    "messages",
+    "light"
+   ],
+   [
+    "trip-info",
+    "Trip details",
+    "The same trip, one tab over. Check earnings, delivery counts, full airport names and trip progress."
+   ],
+   [
+    "journey",
+    "Journey",
+    "Read city, airport and local time together. The two update controls share one row, making room for deliveries.",
+    "trip-dashboard",
+    "dark"
+   ]
+  ]
+ ],
+ [
+  "Daily use",
+  [
+   [
+    "parcels",
+    "My parcels",
+    "Each city uses the same flag as the country picker. Three sample parcel cards fit above the tab bar.",
+    "parcels",
+    "light"
+   ],
+   [
+    "home",
+    "Home",
+    "The same route treatment carries through Needs your attention and In progress.",
+    "home-member"
+   ],
+   [
+    "trips",
+    "My trips",
+    "Compare dates and routes. Surface pending offers or the reason a draft is blocked.",
+    "trips"
+   ],
+   [
+    "journey",
+    "Journey",
+    "Read city, airport and local time together. The two update controls share one row, making room for deliveries.",
+    "trip-dashboard",
+    "dark"
+   ],
+   [
+    "active",
+    "Journey with bookings",
+    "See both pickups and message either sender. The shared route appears once. The time beside the lock tells you when you can report boarding.",
+    "trip-dashboard",
+    "light"
+   ],
+   [
+    "trip-info",
+    "Trip details",
+    "The same trip, one tab over. Check earnings, delivery counts, full airport names and trip progress."
+   ],
+   [
+    "exceptions",
+    "Parcel exceptions",
+    "Payment, review and problems replace the normal progress line. Never imply a parcel is moving."
+   ]
+  ]
+ ],
+ [
+  "Profiles",
+  [
+   [
+    "profile",
+    "Profile",
+    "Show verification once. Put reviews, money and preferences within the first scroll.",
+    "profile"
+   ],
+   [
+    "public",
+    "Public profile",
+    "Lead with visibility. Show the public identity once and edit up to three usual routes in place.",
+    "visibility"
+   ],
+   [
+    "private",
+    "Profile switched off",
+    "Show a private preview and explain what stays active while the profile is hidden.",
+    "visibility",
+    "dark"
+   ],
+   [
+    "person",
+    "Another member",
+    "See public trust details, follow a route and check posted trips before reading reviews.",
+    "public-profile"
+   ],
+   [
+    "setup",
+    "Profile with setup due",
+    "Show the identity task in the context of publishing a trip. Avoid a permanent checklist."
+   ]
+  ]
+ ],
+ [
+  "Find a match",
+  [
+   [
+    "browse",
+    "Find parcels",
+    "Check both flags, route, reward and pickup window on each card. The glyph identifies the parcel type.",
+    "browse",
+    "dark"
+   ],
+   [
+    "travelers",
+    "Find travelers",
+    "Check both countries on the parcel and the proposed trip. A city change is called out before selection.",
+    "find-travelers"
+   ],
+   [
+    "request",
+    "Posted parcel",
+    "Start with the deadline and search. Show pending replies once above the folded details.",
+    "parcel-open"
+   ],
+   [
+    "offer",
+    "Request to carry",
+    "A traveler sees the reward, reply time and decision together. No price negotiation.",
+    "offer-traveler",
+    "dark"
+   ],
+   [
+    "deadline",
+    "Missed deadline",
+    "Offer extension and full refund side by side in importance. Explain the automatic refund window."
+   ],
+   [
+    "empty",
+    "No matching parcels",
+    "Keep the selected route. Offer a filter reset and a separate, opt-in alert."
+   ],
+   [
+    "alerts",
+    "Route alerts",
+    "Keep one line per route and a clear distinction between parcel and trip alerts."
+   ]
+  ]
+ ],
+ [
+  "Proof & payment",
+  [
+   [
+    "proof",
+    "Flight proof",
+    "Identify the exact leg, then show what the reviewer needs to see and how to add an image."
+   ],
+   [
+    "payment",
+    "Pay to publish",
+    "A full-width option explains how a trusted person can pay by link without a Wassla account."
+   ],
+   [
+    "recipient",
+    "Recipient",
+    "Keep the code destination next to the email field. Optional details open below.",
+    "recipient"
+   ]
+  ]
+ ],
+ [
+  "Handover & help",
+  [
+   [
+    "deal",
+    "Ready for pickup",
+    "The sender sees the safety instruction before the reveal action. Keep help close to the traveler.",
+    "delivery-sender"
+   ],
+   [
+    "pickup",
+    "Confirm collection",
+    "The traveler checks the item before entering the sender’s code. Illustrative masked entry.",
+    "pickup-traveler"
+   ],
+   [
+    "locked",
+    "Delivery code locked",
+    "Show the sender a release time only when supplied. No reveal action during the lock.",
+    "",
+    "dark"
+   ],
+   [
+    "dispute",
+    "Dispute",
+    "Show the payout hold, current evidence request and next permitted action before history."
+   ]
+  ]
+ ],
+ [
+  "Account & money",
+  [
+   [
+    "signup",
+    "Create account",
+    "Lead with required fields and explicit consent. Keep the sign-in alternative available."
+   ],
+   [
+    "identity",
+    "Identity check",
+    "List what is attached and what remains. A local selection never means approval."
+   ],
+   [
+    "earnings",
+    "Earnings",
+    "Separate paid, protected, pending and estimated amounts. Sample shows one currency.",
+    "earnings",
+    "dark"
+   ],
+   [
+    "payouts",
+    "Payout methods",
+    "Keep the preference separate from setup status. Example shows one available payout route."
+   ]
+  ]
+ ],
+ [
+  "Messages",
+  [
+   [
+    "messages",
+    "Messages",
+    "One conversation per card. Read the latest message first, then check your role, the parcel and its route.",
+    "messages",
+    "light"
+   ],
+   [
+    "chat",
+    "Conversation",
+    "Keep the same role badge in the conversation and retain the code warning by the composer.",
+    "conversation",
+    "dark"
+   ],
+   [
+    "notices",
+    "Notifications",
+    "Use short event headings, time groups and explicit action markers from the server.",
+    "notifications"
+   ]
+  ]
+ ],
+ [
+  "Earlier forms",
+  [
+   [
+    "products",
+    "Parcel contents",
+    "Previous design for comparison. Summarize one complete product line. Keep photo, proof, warnings and errors beside the affected item."
+   ],
+   [
+    "send",
+    "Pickup and deadline",
+    "Previous design for comparison. The four pickup choices and four deadline choices remain visible. Tomorrow and Within 3 days are selected."
+   ],
+   [
+    "create",
+    "Trip leg",
+    "Previous design for comparison. Separate flight details from local times. All six flight durations and Other appear once departure is set."
+   ],
+   [
+    "drive",
+    "Connecting drive",
+    "Previous design for comparison. Choose the gap after the previous leg separately from the drive duration. This example follows a 09:00 arrival."
+   ]
+  ]
+ ]
+]
+const images='https://github.com/is-bo/shiptripis/raw/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/mobile-ux/'
+const get=s=>document.querySelector(s), dialog=get('dialog'), lang=get('#language'), theme=get('#theme');
+let group=0, focusIndex=0;
+function path([id,name,caption,old,preferred]){
+ const scheme=theme.value==='auto'?(preferred||'light'):theme.value;
+ return images+'screens/'+id+'-'+lang.value+'-'+scheme+'.png';
+}
+function show(){
+ get('nav').innerHTML=groups.map(([name],i)=>'<button aria-pressed="'+(i===group)+'">'+name+'</button>').join('');
+ get('nav').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{openGroup(i);get('nav').children[i].focus()});
+ get('section').classList.toggle('parcel',group===1);
+ get('section').innerHTML=groups[group][1].map((entry,i)=>{
+ const [id,title,note,old]=entry;
+ const extra=group===1&&i===3?'When to ask for size':group===1&&i===6?'Route shortcuts, category selection and more':group===2&&i===4?'Connecting trips and optional meetup times':'';
+ return (extra?'<h2 class="additional">'+extra+'</h2>':'')+'<figure><div class="bar"><h2>'+title+'</h2><small>'+(old?'Compare ↗':'Enlarge ↗')+'</small></div><button class="phone" aria-label="Open '+title+'"><img src="'+path(entry)+'" alt="'+title+' proposal"></button><p>'+note+'</p></figure>';
+ }).join('');
+ get('section').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>zoom(i));
+ get('.next').textContent=groups[(group+1)%groups.length][0]+'  →';
+}
+function openGroup(i){group=i;show();get('nav').children[i].scrollIntoView({inline:'nearest',block:'nearest'});window.scrollTo(0,0)}
+function zoom(i){
+ const entries=groups[group][1];focusIndex=(i+entries.length)%entries.length;
+ const entry=entries[focusIndex], [id,title,note,old]=entry;
+ const shot=(src,label)=>'<a target="_blank" rel="noopener" href="'+src+'">'+label+'<img src="'+src+'" alt="'+title+' · '+label+'"></a>';
+ get('#screen-title').textContent=title;
+ get('.compare').innerHTML=shot(path(entry),'Proposed · '+lang.value.toUpperCase())+(old?shot(images+'current/'+old+'-en.png','Current · EN'):'');
+ get('#note').textContent=note;
+ get('#explain').textContent=old?'Current captures use independent test cases. Content, theme and navigation context can differ.':'Select the image to open the full resolution render.';
+ if(!dialog.open)dialog.showModal();
+ dialog.scrollTop=0;
+}
+get('#close').onclick=()=>dialog.close();
+get('#prev').onclick=()=>zoom(focusIndex-1);
+get('#next').onclick=()=>zoom(focusIndex+1);
+get('.next').onclick=()=>openGroup((group+1)%groups.length);
+lang.onchange=theme.onchange=show;
+document.addEventListener('keydown',e=>{if(dialog.open&&['ArrowLeft','ArrowRight'].includes(e.key))zoom(focusIndex+(e.key==='ArrowLeft'?-1:1))});
+dialog.onclick=e=>{if(e.target===dialog&&e.clientX<dialog.getBoundingClientRect().left)dialog.close()};
+openGroup(({parcel:1,journey:2,boost:3,times:4,problem:5,push:6})[location.hash.slice(1)]||0);
+window.addEventListener('hashchange',()=>{if(dialog.open)dialog.close();openGroup(({parcel:1,journey:2,boost:3,times:4,problem:5,push:6})[location.hash.slice(1)]||0)});
+</script>
+</html>

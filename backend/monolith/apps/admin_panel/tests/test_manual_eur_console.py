@@ -41,6 +41,63 @@ def unhashed_static():
         yield
 
 
+def test_pdf_review_keeps_navigation_and_scopes_evidence(configured_h4):  # noqa: F811
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from apps.finance.tests.test_manual_eur_payouts import setup_manual_eur
+    from apps.parcels.tests.test_product_proofs import _pdf
+
+    def pdf_upload():
+        return SimpleUploadedFile("bank.pdf", _pdf(), content_type="application/pdf")
+
+    with patch("apps.finance.tests.test_manual_eur_payouts.image_upload", side_effect=pdf_upload):
+        _, _, profile, admin, reviewer, proof = setup_manual_eur("pdf-review", approve=False)
+        _, _, other, _, _, other_proof = setup_manual_eur("pdf-other", approve=False)
+    client = Client()
+    staff_login(client, admin)
+    detail = reverse("admin_console:payout-review-detail", args=[profile.public_reference])
+    evidence = reverse("admin_console:payout-review-evidence", args=[profile.public_reference])
+    query = "?bucket=waiting&page=2&from=person&next=https://example.test/"
+    page = client.get(detail + query)
+    body = page.content.decode()
+    assert page.status_code == 200
+    assert "Open PDF document" in body
+    assert body.count(evidence) == 1
+    assert f'<img src="{evidence}"' not in body
+    assert "Back to profile" in body and "example.test/" not in body
+    assert "Approval makes this method available" in body
+    response = client.get(evidence + f"?reference={other_proof.public_reference}")
+    assert response.status_code == 200 and response.content.startswith(b"%PDF")
+    assert response["Content-Type"] == "application/pdf"
+    assert response["Cache-Control"] == "no-store, private"
+    assert response["X-Content-Type-Options"] == "nosniff"
+    assert response["Referrer-Policy"] == "no-referrer"
+    assert response["Content-Disposition"] == 'inline; filename="payout-evidence"'
+    wrong = reverse("admin_console:payout-review-evidence", args=[other_proof.public_reference])
+    assert client.get(wrong).status_code == 404
+    restricted = Client()
+    staff_login(restricted, reviewer)
+    assert restricted.get(evidence).status_code == 403
+    result = client.post(detail + query, {"action": "decide", "decision": "approved"})
+    assert result.status_code == 302
+    assert "bucket=waiting" in result.url and "page=2" in result.url
+    assert "from=person" in result.url and "next=" not in result.url
+    assert profile.reviews.order_by("-pk").first().status == "approved"
+    assert not other.reviews.exists()
+    traveler = profile.method.traveler
+    assign_admin_roles(traveler, ["finance"])
+    own = Client()
+    staff_login(own, traveler)
+    own_page = own.get(detail)
+    own_body = own_page.content.decode()
+    assert own_page.status_code == 200
+    assert "Your own payout method" in own_body
+    assert evidence not in own_body and 'name="action" value="decide"' not in own_body
+    assert own.get(evidence).status_code == 403
+    for action in ("decide", "reveal", "assign", "confirm_identity"):
+        assert own.post(detail, {"action": action}).status_code == 403
+
+
 def test_manual_eur_list_and_detail_show_currency_and_reveal(configured_h4):  # noqa: F811
     scenario, payout, method, profile, admin, capture = build_funded_manual_eur(
         "eur-console"
@@ -67,6 +124,9 @@ def test_manual_eur_list_and_detail_show_currency_and_reveal(configured_h4):  # 
     assert detail.status_code == 200
     body = detail.content.decode()
     assert "Manual EUR transfer" in body
+    assert f"<h1>{format_eur(payout.payout_amount_minor)}</h1>" in body
+    assert "Payout amount" in body and "Ledger obligation (EUR)" in body
+    assert "Claim and prepare the transfer" in body
     assert format_eur(payout.amount_eur_cents) in body
     assert "Send by international bank transfer in EUR; Wassla pays its sending fee (SHA)" in body
     assert "Bank account document" in body
@@ -117,6 +177,8 @@ def test_manual_eur_profile_review_shows_bank_document_and_reveals(configured_h4
     body = page.content.decode()
     assert "Manual EUR" in body
     assert "Bank account document" in body
+    img_tag = body.split('<img src="', 1)[1].split(">", 1)[0]
+    assert "<bdi" not in img_tag and "</bdi>" not in img_tag
     assert f"•••• {iban[-4:]}" in body
     assert iban not in body and bic not in body and "Synthetic Bank" not in body
 

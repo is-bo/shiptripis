@@ -45,6 +45,8 @@ from apps.locations.sea_crossings import (
     deactivate_crossing,
     great_circle_meters,
 )
+from apps.parcels.catalogue import category_tree
+from apps.parcels.models import ParcelCategory
 from apps.trips.models import Journey, JourneyLegProof, JourneyStopDetail
 from apps.trips.services import JourneyDomainError, pause_journey, resume_journey
 from apps.trips.transport_rules import (
@@ -520,12 +522,167 @@ class RouteOptionsApiTests(RouteApiMixin, APITestCase):
         assert data["accepts_fragile"] is False
 
     def test_a_journey_must_accept_some_kind_of_item(self):
-        every = ["documents", "small_box", "electronics", "clothing", "other"]
-        for refused, field in ((every, "refused_categories"), (["weapons"], "refused_categories")):
+        every = [root.key for root, _ in category_tree()]
+        for refused in (every, ["weapons"]):
             with self.subTest(refused=refused):
                 response = self.create(self.three_stop_route(refused_categories=refused))
                 assert response.status_code == 400, response.data
-                assert field in response.data
+                assert "refused_categories" in response.data
+
+    def test_refused_categories_use_the_active_catalogue_roots(self):
+        custom = ParcelCategory.objects.create(
+            key="fragile_goods",
+            label_en="Fragile goods",
+            label_fr="Objets fragiles",
+            label_ar="مواد قابلة للكسر",
+            sort_order=80,
+        )
+        ParcelCategory.objects.create(
+            key="glassware",
+            parent=custom,
+            label_en="Glassware",
+            label_fr="Verrerie",
+            label_ar="زجاجيات",
+            sort_order=10,
+        )
+        journey = self.created(
+            self.three_stop_route(
+                refused_categories=["fragile_goods", "electronics", "fragile_goods"]
+            )
+        )
+        assert journey.refused_categories == ["electronics", "fragile_goods"]
+        assert self.detail(journey).data["refused_categories"] == [
+            "electronics",
+            "fragile_goods",
+        ]
+        # A child key is not a root, and an unknown key is refused.
+        for bad in (["glassware"], ["unknown_category"]):
+            with self.subTest(refused=bad):
+                response = self.create(self.three_stop_route(refused_categories=bad))
+                assert response.status_code == 400, response.data
+                assert "refused_categories" in response.data
+        # An inactive root is no longer selectable.
+        ParcelCategory.objects.filter(pk=custom.pk).update(active=False)
+        response = self.create(self.three_stop_route(refused_categories=["fragile_goods"]))
+        assert response.status_code == 400, response.data
+        assert "refused_categories" in response.data
+
+    def edit(self, journey, **extra):
+        payload = self.three_stop_route(**extra)
+        for leg, existing in zip(payload["legs"], journey.legs.order_by("position"), strict=True):
+            leg["id"] = existing.pk
+        return self.client.patch(
+            reverse("journeys-detail", args=(journey.pk,)), payload, format="json"
+        )
+
+    def test_category_exceptions_accept_and_decline_children_on_create_detail_and_edit(self):
+        # An accepted child overrides its refused root, and a declined child
+        # overrides its accepted root, with keys stored in sorted order.
+        journey = self.created(
+            self.three_stop_route(
+                refused_categories=["beauty_care"],
+                category_exceptions={"perfumes": True, "cosmetics": False},
+            )
+        )
+        assert journey.category_exceptions == {"cosmetics": False, "perfumes": True}
+        data = self.detail(journey).data
+        assert data["refused_categories"] == ["beauty_care"]
+        assert data["category_exceptions"] == {"cosmetics": False, "perfumes": True}
+
+        response = self.edit(
+            journey,
+            refused_categories=[],
+            category_exceptions={"perfumes": False},
+        )
+        assert response.status_code == 200, response.data
+        journey.refresh_from_db()
+        assert journey.refused_categories == []
+        assert journey.category_exceptions == {"perfumes": False}
+        data = self.detail(journey).data
+        assert data["refused_categories"] == []
+        assert data["category_exceptions"] == {"perfumes": False}
+
+    def test_category_exceptions_require_active_child_keys_and_strict_booleans(self):
+        cases = (
+            {"unknown_child": True},
+            {"beauty_care": True},
+            {"perfumes": 1},
+            {"perfumes": "true"},
+            {"perfumes": None},
+        )
+        for exceptions in cases:
+            with self.subTest(exceptions=exceptions):
+                response = self.create(
+                    self.three_stop_route(category_exceptions=exceptions)
+                )
+                assert response.status_code == 400, response.data
+                assert "category_exceptions" in response.data
+        ParcelCategory.objects.filter(key="perfumes").update(active=False)
+        response = self.create(self.three_stop_route(category_exceptions={"perfumes": True}))
+        assert response.status_code == 400, response.data
+        assert "category_exceptions" in response.data
+        assert Journey.objects.count() == 0
+
+    def test_one_accepted_child_satisfies_a_route_refusing_every_root(self):
+        every = sorted(root.key for root, _ in category_tree())
+        journey = self.created(
+            self.three_stop_route(
+                refused_categories=every,
+                category_exceptions={"perfumes": True},
+            )
+        )
+        assert journey.refused_categories == every
+        assert journey.category_exceptions == {"perfumes": True}
+        data = self.detail(journey).data
+        assert data["refused_categories"] == every
+        assert data["category_exceptions"] == {"perfumes": True}
+
+    def test_a_grouping_root_with_every_child_declined_accepts_nothing(self):
+        every = sorted(root.key for root, _ in category_tree())
+        response = self.create(
+            self.three_stop_route(
+                refused_categories=[key for key in every if key != "beauty_care"],
+                category_exceptions={
+                    "perfumes": False,
+                    "cosmetics": False,
+                    "personal_care": False,
+                },
+            )
+        )
+        assert response.status_code == 400, response.data
+        assert "A journey must accept at least one kind of item." in str(response.data)
+        assert Journey.objects.count() == 0
+
+    def test_a_direct_envelope_root_stays_selectable_when_its_child_is_declined(self):
+        documents = ParcelCategory.objects.get(key="documents")
+        ParcelCategory.objects.create(
+            key="books",
+            parent=documents,
+            label_en="Books",
+            label_fr="Livres",
+            label_ar="كتب",
+            weight_mode=ParcelCategory.WeightMode.ACTUAL,
+            sort_order=10,
+        )
+        refused = sorted(
+            root.key for root, _ in category_tree() if root.key != "documents"
+        )
+        journey = self.created(
+            self.three_stop_route(
+                refused_categories=refused,
+                category_exceptions={"books": False},
+            )
+        )
+        assert self.detail(journey).data["category_exceptions"] == {"books": False}
+        # Refusing the envelope root too leaves nothing accepted.
+        response = self.create(
+            self.three_stop_route(
+                refused_categories=sorted([*refused, "documents"]),
+                category_exceptions={"books": False},
+            )
+        )
+        assert response.status_code == 400, response.data
+        assert "A journey must accept at least one kind of item." in str(response.data)
 
     def test_volume_and_parcel_limits_are_optional_and_bounded(self):
         payload = self.three_stop_route()

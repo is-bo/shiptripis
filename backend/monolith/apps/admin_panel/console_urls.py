@@ -13,6 +13,7 @@ from apps.admin_helper import console as helper_console
 from . import console_two_step as two_step
 from . import console_views as views
 from .console_account import account_ban, preservation_order
+from .console_catalogue import catalogue, catalogue_edit, catalogue_new
 from .console_discovery import profile_visibility
 from .console_exports import finance_exports
 from .console_identity_checks import identity_check_detail, identity_checks
@@ -20,11 +21,19 @@ from .console_journey_pause import journey_pause_action
 from .console_payout_account import approve_destination, payout_account_retire
 from .console_notes import NOTE_ROUTE_CAPABILITIES, note_add
 from .console_people import person_profile
+from .console_search import search
 from .console_photos import photo_remove
 from .console_problems import deal_no_show, problem_detail, problems
 from .console_chat_reports import chat_report_detail, chat_reports
 from .console_listing_reports import listing_report_detail, listing_reports
-from .console_requests import request_detail, request_visibility
+from .console_requests import (
+    dispute_proof,
+    request_approval,
+    request_detail,
+    request_photo,
+    request_proof,
+    request_visibility,
+)
 from .console_reviews import review_detail, reviews
 from .console_payout_reviews import (
     payout_review_detail,
@@ -46,6 +55,7 @@ from .finance_operations import (
 app_name = "admin_console"
 
 urlpatterns = [
+    path("search/", search, name="search"),
     # L14, spec 19.1. The second step after the password. The middleware keeps
     # this prefix open, and only this prefix, so the pages can be reached.
     path("two-step/", two_step.start, name="two-step"),
@@ -222,6 +232,24 @@ urlpatterns = [
         request_detail,
         name="request-detail",
     ),
+    # Paid parcels awaiting approval. POST only; decide_approval re-checks all rules.
+    path(
+        "marketplace/requests/<int:pk>/approval/",
+        capability_required("manage_requests")(request_approval),
+        name="request-approval",
+    ),
+    # Private proof of a paid request awaiting approval. POST only.
+    path(
+        "marketplace/requests/<int:pk>/proofs/<int:line_index>/",
+        capability_required("manage_requests")(request_proof),
+        name="request-proof",
+    ),
+    # Audited parcel item photo. POST only; pending parcels require manage_requests.
+    path(
+        "marketplace/requests/<int:pk>/photos/<int:media_id>/",
+        capability_required("view_requests")(request_photo),
+        name="request-photo",
+    ),
     # A2. Hide or show a request, the mirror of the journey pause.
     path(
         "marketplace/requests/<int:pk>/<slug:action>/",
@@ -262,6 +290,12 @@ urlpatterns = [
         "disputes/<int:pk>/evidence/<int:evidence_id>/",
         views.dispute_evidence,
         name="dispute-evidence",
+    ),
+    # Private product proof of a disputed parcel. POST only.
+    path(
+        "disputes/<int:pk>/proofs/<int:line_index>/",
+        capability_required("view_disputes")(dispute_proof),
+        name="dispute-proof",
     ),
     path("finance/payments/", views.payments, name="payments"),
     path("finance/payments/<int:pk>/", views.payment_detail, name="payment-detail"),
@@ -335,6 +369,24 @@ urlpatterns = [
         name="staff-invitation-action",
     ),
     path("settings/", views.business_settings, name="settings"),
+    # Parcel category catalogue editor. Reading needs `view_settings`; every
+    # write needs `manage_settings` AND `view_settings`, re-checked on the
+    # locked staff row inside the write transaction.
+    path(
+        "settings/catalogue/",
+        capability_required("view_settings")(catalogue),
+        name="catalogue",
+    ),
+    path(
+        "settings/catalogue/new/",
+        catalogue_new,
+        name="catalogue-new",
+    ),
+    path(
+        "settings/catalogue/<int:pk>/edit/",
+        catalogue_edit,
+        name="catalogue-edit",
+    ),
     path("system/", views.system_status, name="system"),
     path("system/jobs/", views.background_jobs, name="jobs"),
     path("system/jobs/bulk/", views.background_job_bulk, name="job-bulk"),

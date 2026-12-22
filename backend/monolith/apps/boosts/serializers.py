@@ -16,10 +16,7 @@ from .services import MAX_EUR_CENTS
 class BoostIntentSerializer(serializers.Serializer):
     """The whole request body: what the sender wants the Boost to be.
 
-    Zero is valid and means "remove it". The band is enforced by the service
-    against the active settings revision rather than by a constant compiled into
-    the image, because the band is an operator decision that changes without a
-    deploy; the ceiling here is only the representation guard.
+    The service enforces the configured band and requires an increase.
     """
 
     boost_eur_cents = serializers.IntegerField(min_value=0, max_value=MAX_EUR_CENTS)

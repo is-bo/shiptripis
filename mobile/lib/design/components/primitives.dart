@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import '../../core/media/avatar_cache.dart';
 import '../../domain/person_photo.dart';
 import '../tokens.dart';
+import '../typography.dart';
 import 'images.dart';
 import 'status.dart';
 
@@ -28,11 +29,14 @@ enum AppButtonVariant {
   hero,
 
   /// A real alternative to the primary action, and the action on every card
-  /// but the most urgent one: a soft brand fill, so it reads as a button
-  /// without competing with the one ink [primary].
+  /// but the most urgent one: a soft blue fill with an edge, so it reads as a
+  /// button without competing with the one navy [primary].
   secondary,
 
-  /// Low-emphasis, inline.
+  /// The other answer beside a [primary]: "No" next to "Yes, that's fine".
+  outline,
+
+  /// A link: low-emphasis, inline.
   tertiary,
 
   /// Irreversible and unpleasant: cancel a delivery, open a dispute.
@@ -93,12 +97,23 @@ class AppButton extends StatelessWidget {
       AppButtonVariant.secondary => FilledButton(
         onPressed: enabled ? onPressed : null,
         style: FilledButton.styleFrom(
-          backgroundColor: c.brandSoft,
-          foregroundColor: c.brandInk,
+          backgroundColor: c.infoSoft,
+          foregroundColor: c.info,
+          side: BorderSide(color: c.info.withValues(alpha: 0.6)),
+          minimumSize: const Size.square(AppSpace.minTapTarget),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+          textStyle: Theme.of(context).filledButtonTheme.style?.textStyle
+              ?.resolve(const {})
+              ?.copyWith(fontSize: AppTypography.body),
         ),
         child: child,
       ),
       AppButtonVariant.tertiary => TextButton(
+        onPressed: enabled ? onPressed : null,
+        style: TextButton.styleFrom(foregroundColor: c.info),
+        child: child,
+      ),
+      AppButtonVariant.outline => OutlinedButton(
         onPressed: enabled ? onPressed : null,
         child: child,
       ),
@@ -124,6 +139,44 @@ class AppButton extends StatelessWidget {
             ? SizedBox(width: double.infinity, child: button)
             : button,
       ),
+    );
+  }
+}
+
+/// A pair of actions side by side, stacked full width when the space is tight
+/// or the text is enlarged. Two icon-and-label buttons need about 420 dp to
+/// stay on one line.
+class AppActionPair extends StatelessWidget {
+  const AppActionPair({required this.first, required this.second, super.key});
+
+  final Widget first;
+  final Widget second;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final stack =
+            constraints.maxWidth < 420 ||
+            MediaQuery.textScalerOf(context).scale(1) > 1.25;
+        if (stack) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              first,
+              const SizedBox(height: AppSpace.sm),
+              second,
+            ],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: first),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(child: second),
+          ],
+        );
+      },
     );
   }
 }
@@ -539,6 +592,184 @@ class DetailRow extends StatelessWidget {
   }
 }
 
+/// A card whose rows are separated by hairlines: settings, details, people.
+class AppRowCard extends StatelessWidget {
+  const AppRowCard({required this.children, super.key});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppSpace.lg,
+      vertical: AppSpace.xs,
+    ),
+    child: Material(
+      type: MaterialType.transparency,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (index, row) in children.indexed) ...[
+            if (index > 0) const Divider(),
+            row,
+          ],
+        ],
+      ),
+    ),
+  );
+}
+
+/// Whether an amount, a state or a date still fits beside the words it belongs
+/// to. On a narrow page or with large text it goes under them instead.
+bool hasRoomBeside(BuildContext context) =>
+    MediaQuery.sizeOf(context).width >=
+    MediaQuery.textScalerOf(context).scale(320);
+
+/// One row: what it is, one quiet line about it, and where it leads.
+///
+/// The whole row is the target. The chevron shows only when [onTap] is set
+/// and nothing else sits at the end.
+class AppRow extends StatelessWidget {
+  const AppRow({
+    required this.title,
+    this.subtitle,
+    this.detail,
+    this.icon,
+    this.leading,
+    this.trailing,
+    this.onTap,
+    this.subtitleColor,
+    this.semanticLabel,
+    super.key,
+  }) : assert(icon == null || leading == null);
+
+  final String title;
+  final String? subtitle;
+
+  /// A second quiet line that is not plain words, such as a route.
+  final Widget? detail;
+
+  /// A Material icon in the leading column, or any [leading] widget.
+  final IconData? icon;
+  final Widget? leading;
+
+  /// Replaces the chevron.
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  /// For a line that says something is owed or done.
+  final Color? subtitleColor;
+
+  /// Replaces what a screen reader hears for the words of the row.
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final lead =
+        leading ??
+        (icon == null
+            ? null
+            : Icon(icon, size: AppIconSize.large, color: c.textPrimary));
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: text.titleSmall),
+        if (subtitle != null)
+          Text(
+            subtitle!,
+            style: text.bodyMedium?.copyWith(
+              color: subtitleColor ?? c.textSecondary,
+            ),
+          ),
+        ?detail,
+      ],
+    );
+    final row = ConstrainedBox(
+      constraints: const BoxConstraints(
+        minHeight: AppSpace.minTapTarget + AppSpace.sm,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+        child: Row(
+          children: [
+            if (lead != null) ...[
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 40),
+                child: Center(widthFactor: 1, child: lead),
+              ),
+              const SizedBox(width: AppSpace.md),
+            ],
+            Expanded(
+              child: semanticLabel == null
+                  ? words
+                  : Semantics(
+                      label: semanticLabel,
+                      excludeSemantics: true,
+                      child: words,
+                    ),
+            ),
+            if (trailing != null) ...[
+              const SizedBox(width: AppSpace.sm),
+              trailing!,
+            ] else if (onTap != null) ...[
+              const SizedBox(width: AppSpace.xs),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: AppIconSize.large,
+                color: c.textTertiary,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+    if (onTap == null) return row;
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: InkWell(onTap: onTap, borderRadius: AppRadius.rSm, child: row),
+      ),
+    );
+  }
+}
+
+/// A quiet line under a card: what happens next, or why something is so.
+class HintLine extends StatelessWidget {
+  const HintLine({
+    required this.text,
+    this.icon = Icons.info_outline_rounded,
+    this.color,
+    super.key,
+  });
+
+  final String text;
+  final IconData icon;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = color ?? context.colors.textSecondary;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: Icon(icon, size: AppIconSize.medium, color: ink),
+        ),
+        const SizedBox(width: AppSpace.sm),
+        Expanded(
+          child: Text(
+            text,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: ink),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Inline notices
 // ---------------------------------------------------------------------------
@@ -547,7 +778,7 @@ class DetailRow extends StatelessWidget {
 /// must persist — a stale-state explanation, a KYC prompt, a safety warning.
 class InfoNotice extends StatelessWidget {
   const InfoNotice({
-    required this.message,
+    this.message = '',
     this.tone = StatusTone.neutral,
     this.icon = Icons.info_outline_rounded,
     this.title,
@@ -556,6 +787,7 @@ class InfoNotice extends StatelessWidget {
     super.key,
   });
 
+  /// Empty when the bold [title] says it all.
   final String message;
   final String? title;
   final StatusTone tone;
@@ -566,6 +798,7 @@ class InfoNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = StatusStyle.of(context, tone);
+    final c = context.colors;
     final text = Theme.of(context).textTheme;
 
     return Semantics(
@@ -573,7 +806,7 @@ class InfoNotice extends StatelessWidget {
       liveRegion: true,
       container: true,
       child: Container(
-        padding: const EdgeInsets.all(AppSpace.lg),
+        padding: const EdgeInsets.all(AppSpace.md + 2),
         decoration: BoxDecoration(
           color: style.background,
           borderRadius: AppRadius.rMd,
@@ -582,7 +815,7 @@ class InfoNotice extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.only(top: AppSpace.xs),
+              padding: const EdgeInsets.only(top: 1),
               child: Icon(icon, size: AppIconSize.medium, color: style.accent),
             ),
             const SizedBox(width: AppSpace.md),
@@ -593,14 +826,16 @@ class InfoNotice extends StatelessWidget {
                   if (title != null) ...[
                     Text(
                       title!,
-                      style: text.titleSmall?.copyWith(color: style.foreground),
+                      style: text.titleSmall?.copyWith(color: c.textPrimary),
                     ),
-                    const SizedBox(height: AppSpace.xs),
                   ],
-                  Text(
-                    message,
-                    style: text.bodySmall?.copyWith(color: style.foreground),
-                  ),
+                  if (message.isNotEmpty)
+                    Text(
+                      message,
+                      style: text.bodyMedium?.copyWith(
+                        color: title == null ? c.textPrimary : c.textSecondary,
+                      ),
+                    ),
                   if (actionLabel != null && onAction != null) ...[
                     const SizedBox(height: AppSpace.sm),
                     _NoticeAction(
@@ -664,6 +899,8 @@ class _NoticeAction extends StatelessWidget {
 /// are what shows while the image loads and if it cannot be loaded. The image
 /// is cached by the photo's version, never by its address, because the signed
 /// address changes on every payload and the picture does not.
+int _seed(String name) => name.trim().runes.fold(0, (sum, rune) => sum + rune);
+
 class AppAvatar extends StatelessWidget {
   const AppAvatar({
     required this.initials,
@@ -696,18 +933,24 @@ class AppAvatar extends StatelessWidget {
               width: size,
               height: size,
               decoration: BoxDecoration(
-                color: c.brandSoft,
+                // The same person always gets the same tint.
+                color: c.people[_seed(name) % c.people.length],
                 shape: BoxShape.circle,
-                border: Border.all(color: c.hairline),
               ),
               alignment: Alignment.center,
-              child: Text(
-                initials,
-                // Textual, so it scales with the system font setting like
-                // everything else.
-                style: Theme.of(
-                  context,
-                ).textTheme.labelMedium?.copyWith(color: c.brandStrong),
+              padding: EdgeInsets.all(size * 0.14),
+              // Fills the circle at any size, and never spills out of it when
+              // the phone's text is enlarged.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  initials,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontSize: size * 0.42,
+                    height: 1.1,
+                    letterSpacing: 0,
+                  ),
+                ),
               ),
             ),
             if (photo case final photo?) _AvatarPhoto(photo: photo, size: size),
@@ -716,14 +959,14 @@ class AppAvatar extends StatelessWidget {
                 bottom: -1,
                 end: -1,
                 child: Container(
-                  padding: const EdgeInsets.all(AppSpace.xs),
+                  padding: const EdgeInsets.all(2),
                   decoration: BoxDecoration(
-                    color: c.canvas,
+                    color: c.surface,
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
                     Icons.verified_rounded,
-                    size: size * 0.32,
+                    size: size * 0.34,
                     color: c.success,
                   ),
                 ),

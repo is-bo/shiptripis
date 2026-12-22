@@ -50,7 +50,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from django.db.models import Count, Q
+from django.db.models import Count, F, Q
 from django.utils import timezone
 
 from apps.accounts.photos import public_photo
@@ -296,14 +296,16 @@ def trust_signals(
     deliveries: dict[int, int] = {}
     completed = Deal.objects.filter(status=Deal.Status.COMPLETED)
     parties = ("traveler_id",) if side == TRUST_AS_TRAVELER else ("traveler_id", "sender_id")
-    for party in parties:
-        rows = (
-            completed.filter(**{f"{party}__in": user_ids})
-            .values(party)
-            .annotate(delivered=Count("id"))
+    per_side = [
+        completed.filter(**{f"{party}__in": user_ids})
+        .values(user_id=F(party))
+        .annotate(delivered=Count("id"))
+        for party in parties
+    ]
+    for row in per_side[0].union(*per_side[1:], all=True):
+        deliveries[row["user_id"]] = (
+            deliveries.get(row["user_id"], 0) + row["delivered"]
         )
-        for row in rows:
-            deliveries[row[party]] = deliveries.get(row[party], 0) + row["delivered"]
 
     signals: dict[int, dict] = {}
     for user_id in user_ids:
@@ -677,7 +679,7 @@ def candidate_payload(
     # room for" would quote a number nobody entered.
     weight_kg = (
         None
-        if evaluation.delivery_request.category == ParcelRequest.ItemType.DOCUMENTS
+        if evaluation.delivery_request.is_envelope
         else evaluation.delivery_request.actual_weight_kg
     )
     route_difference = public_route_difference(evaluation.compatibility)
@@ -824,9 +826,15 @@ def request_ineligibility(delivery_request: DeliveryRequest) -> str | None:
         return None
     if status == ParcelRequest.Status.AWAITING_DEPOSIT:
         return "awaiting_deposit"
+    if status == ParcelRequest.Status.PENDING_APPROVAL:
+        return "pending_approval"
     if status == ParcelRequest.Status.MATCHED:
         return "already_matched"
-    if status in (ParcelRequest.Status.CANCELLED, ParcelRequest.Status.EXPIRED):
+    if status in (
+        ParcelRequest.Status.CANCELLED,
+        ParcelRequest.Status.EXPIRED,
+        ParcelRequest.Status.REJECTED,
+    ):
         return "closed"
     return "in_progress"
 

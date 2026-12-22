@@ -1,0 +1,12 @@
+{% extends "admin/login.html" %}
+
+{% block bodyclass %}{{ block.super }} st-auth{% endblock %}
+{% block content %}
+<section class="st-auth-card">
+  <p class="st-eyebrow">Staff access</p>
+  <h1>Sign in</h1>
+  <p>Enter your staff credentials to open Wassla Operations.</p>
+  {{ block.super }}
+  <div class="st-two-step-foot"><a href="{% url 'admin-password-recovery' %}">Forgot password?</a></div>
+</section>
+{% endblock %}

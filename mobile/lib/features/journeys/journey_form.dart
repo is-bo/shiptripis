@@ -3,8 +3,9 @@
 /// The owner's phone test said the one long page did not take him to what was
 /// missing: a field left empty was refused somewhere he could not see, and
 /// Next did not put him back at the top of the new question. So the form is
-/// split into the six steps a traveller actually answers, and **leaving a step
-/// is what validates it**: the first refused Next scrolls the first invalid
+/// split into the four questions a traveller actually answers, plus two pages
+/// for details most trips leave alone, and **leaving a step is what validates
+/// it**: the first refused Next scrolls the first invalid
 /// field into view, focuses it when it takes typing, and says what is wrong.
 ///
 /// One implementation, on purpose. The edit screen keeps what only it has —
@@ -27,6 +28,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_state.dart';
 import '../../core/api/api_exception.dart';
+import '../../data/repositories.dart' show parcelCategoriesProvider;
 import '../../design/components/forms.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
@@ -64,7 +66,8 @@ class JourneyAnchors {
 /// The step that owns a server refusal, so a save says where the problem is
 /// instead of leaving the traveller on the last question.
 JourneyFormStep journeyFailureStep(String code) => switch (code) {
-  'journey_routes_invalid' => JourneyFormStep.carry,
+  'journey_routes_invalid' => JourneyFormStep.space,
+  'refused_categories' || 'category_exceptions' => JourneyFormStep.kinds,
   'journey_stop_invalid' => JourneyFormStep.pickup,
   'journey_stops_invalid' => JourneyFormStep.route,
   'journey_legs_disconnected' => JourneyFormStep.route,
@@ -80,7 +83,6 @@ JourneyFormStep journeyFailureStep(String code) => switch (code) {
 
 class JourneyForm extends ConsumerStatefulWidget {
   const JourneyForm({
-    required this.title,
     required this.draft,
     required this.notes,
     required this.busy,
@@ -94,7 +96,6 @@ class JourneyForm extends ConsumerStatefulWidget {
     super.key,
   });
 
-  final String title;
   final JourneyRouteDraft draft;
   final TextEditingController notes;
 
@@ -115,8 +116,7 @@ class JourneyForm extends ConsumerStatefulWidget {
   /// The clock the future-departure rule reads, when a test fixes it.
   final DateTime Function()? now;
 
-  /// Shown under the progress line on every step — the edit screen's proof
-  /// notice.
+  /// Shown above the question on every step: the edit screen's proof notice.
   final Widget? header;
 
   /// Server field errors of the last refusal.
@@ -152,12 +152,11 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
     'stops',
     'excluded_routes',
     'refused_categories',
+    'category_exceptions',
     'accepts_fragile',
     'max_parcel_size',
     'notes',
   };
-
-  static const _lastStep = JourneyFormStep.review;
 
   @override
   void initState() {
@@ -169,6 +168,19 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
       (_, next) => widget.draft.setSeaCrossings(next.value),
       fireImmediately: true,
     );
+    // The active catalogue decides which saved refusals and child exceptions
+    // still exist; a loading, failed or empty read never prunes them.
+    ref.listenManual(parcelCategoriesProvider(null), (_, next) {
+      final roots = next.value;
+      if (roots == null || roots.isEmpty) return;
+      widget.draft.syncActiveCategories(
+        roots.map((root) => root.key),
+        activeChildKeys: [
+          for (final root in roots)
+            for (final child in root.children) child.key,
+        ],
+      );
+    }, fireImmediately: true);
   }
 
   @override
@@ -185,18 +197,19 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
   // -------------------------------------------------------------------------
 
   void _goToStep(int index) {
-    if (index < 0 || index >= JourneyFormStep.values.length) return;
-    final target = JourneyFormStep.values[index];
-    if (target == _step) return;
     if (index > _step.index) {
       // The indicator only offers what this rule allows; it lives here too,
       // because a forward jump is a validation decision, not a display one.
       for (var i = 0; i < index; i++) {
-        if (!_stepIsValid(JourneyFormStep.values[i])) return;
+        if (!_stepIsValid(JourneyFormStep.counted[i])) return;
       }
     }
+    _show(JourneyFormStep.counted[index]);
+  }
+
+  void _show(JourneyFormStep step) {
     setState(() {
-      _step = target;
+      _step = step;
       _bouncedBySubmit = false;
     });
     _jumpToTop();
@@ -204,11 +217,7 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
 
   void _back() {
     if (widget.busy || _step == JourneyFormStep.route) return;
-    setState(() {
-      _step = JourneyFormStep.values[_step.index - 1];
-      _bouncedBySubmit = false;
-    });
-    _jumpToTop();
+    _show(_step.parent ?? JourneyFormStep.counted[_step.index - 1]);
   }
 
   /// Puts a newly shown step at its top and lets go of the keyboard the old
@@ -224,19 +233,28 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
 
   void _next() {
     if (widget.busy || _submitting) return;
+    final draft = widget.draft;
+    if (_step == JourneyFormStep.route && !draft.hasBothEnds) {
+      // The one thing missing is a city, so the button goes and asks for it.
+      unawaited(
+        pickJourneyEndpoint(context, draft, isOrigin: draft.stops.isEmpty),
+      );
+      return;
+    }
     setState(() => _revealed.add(_step));
     if (!_stepIsValid(_step)) {
       _announceAndFocusFirstProblem();
       return;
     }
+    if (_step.parent case final parent?) {
+      _show(parent);
+      return;
+    }
     // The routes are settled once this step is left; a window on a stop no
     // enabled route touches has no card to remove it from.
-    if (_step == JourneyFormStep.carry) {
-      _clearRolelessStopWindows();
-    }
-    if (_step != _lastStep) {
-      setState(() => _step = JourneyFormStep.values[_step.index + 1]);
-      _jumpToTop();
+    if (_step == JourneyFormStep.space) _clearRolelessStopWindows();
+    if (_step != JourneyFormStep.review) {
+      _show(JourneyFormStep.counted[_step.index + 1]);
       return;
     }
     // The last button re-checks every step, not just this one. Reaching the
@@ -245,7 +263,6 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
     // not be posted for a server to refuse.
     _clearRolelessStopWindows();
     for (final step in JourneyFormStep.values) {
-      if (step == JourneyFormStep.review) break;
       if (_stepIsValid(step)) continue;
       setState(() {
         _revealed.add(step);
@@ -262,7 +279,20 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
     try {
       final refusal = await widget.onSave();
       if (!mounted || refusal == null) return;
-      final owner = journeyFailureStep(refusal.code.raw);
+      final categoryRefused =
+          refusal.fieldErrors.containsKey('refused_categories') ||
+          refusal.fieldErrors.containsKey('category_exceptions') ||
+          refusal.code.raw == 'refused_categories' ||
+          refusal.code.raw == 'category_exceptions';
+      if (categoryRefused) {
+        // The cached catalogue may be stale; fetching it again prunes retired
+        // keys and exposes a draft left with nothing accepted.
+        ref.invalidate(parcelCategoriesProvider(null));
+      }
+      var owner = journeyFailureStep(refusal.code.raw);
+      if (owner == JourneyFormStep.review && categoryRefused) {
+        owner = JourneyFormStep.kinds;
+      }
       setState(() {
         _revealed.add(owner);
         _bouncedBySubmit = owner != _step;
@@ -279,6 +309,10 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
   // -------------------------------------------------------------------------
 
   bool _stepIsValid(JourneyFormStep step) {
+    if ((step == JourneyFormStep.space || step == JourneyFormStep.kinds) &&
+        _noCategoryAccepted()) {
+      return false;
+    }
     return widget.draft.stepIsValid(
       step,
       routeCopyOf(context),
@@ -287,12 +321,21 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
     );
   }
 
+  /// True when the active catalogue is known and non-empty yet the draft
+  /// accepts none of it — reachable after a catalogue refresh or an edit. A
+  /// loading, failed or offline read leaves the question to the server.
+  bool _noCategoryAccepted() {
+    final roots = ref.read(parcelCategoriesProvider(null)).value;
+    if (roots == null || roots.isEmpty) return false;
+    return widget.draft.acceptedCount(roots) == 0;
+  }
+
   /// The highest step whose earlier steps are all valid: the edit screen's
   /// forward taps. Creating sends null, so only earlier steps open.
   int? _maxTappableIndex() {
     var highest = 0;
-    for (var i = 1; i < JourneyFormStep.values.length; i++) {
-      if (!_stepIsValid(JourneyFormStep.values[i - 1])) break;
+    for (var i = 1; i < JourneyFormStep.counted.length; i++) {
+      if (!_stepIsValid(JourneyFormStep.counted[i - 1])) break;
       highest = i;
     }
     return highest;
@@ -320,12 +363,6 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
 
     switch (step) {
       case JourneyFormStep.route:
-        if (draft.stops.isEmpty) {
-          add('from', l.validationRequired);
-          add('to', l.validationRequired);
-        } else if (draft.stops.length < 2) {
-          add('to', l.validationRequired);
-        }
         for (var i = 1; i < draft.stops.length; i++) {
           if (draft.issuesFor(i - 1, copy).stopsAreTheSamePlace) {
             add('stop-$i', l.routeStopSameAsPrevious);
@@ -358,7 +395,7 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
           if (issues.depart != null) add('leg-$i-depart', issues.depart);
           if (issues.arrive != null) add('leg-$i-arrive', issues.arrive);
         }
-      case JourneyFormStep.capacity:
+      case JourneyFormStep.space:
         if (!draft.perLegCapacity) {
           final shared = draft.sharedCapacityIssues(copy);
           add('shared-capacity', shared.capacity);
@@ -370,12 +407,13 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
             add('leg-$i-parcels', issues.parcels);
           }
         }
+        if (_noCategoryAccepted()) add('carry', l.routeCarryLastOne);
       case JourneyFormStep.pickup:
         for (var i = 0; i < draft.stops.length; i++) {
           add('stop-$i-window', draft.stopIssuesFor(i, copy).window);
         }
-      case JourneyFormStep.carry:
-        break;
+      case JourneyFormStep.kinds:
+        if (_noCategoryAccepted()) add('kinds', l.routeCarryLastOne);
       case JourneyFormStep.review:
         break;
     }
@@ -439,9 +477,13 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
   @override
   Widget build(BuildContext context) {
     final l = _l;
-    final titles = [for (final step in JourneyFormStep.values) _title(l, step)];
+    // Recompute step validity when the catalogue arrives or refreshes.
+    ref.watch(parcelCategoriesProvider(null));
     final unclaimed = widget.fieldErrors.unclaimed(_claimedFields);
-    final stepValid = _stepIsValid(_step);
+    final counted = _step.parent == null;
+    // Nothing chosen yet: leaving is an answer too.
+    final canSkip =
+        _step == JourneyFormStep.pickup && !_revealed.contains(_step);
 
     return PopScope(
       // Android back walks the form; only the first step leaves it.
@@ -449,101 +491,138 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
       },
-      child: AppScaffold(
-        topBar: AppTopBar(title: widget.title, showBack: true),
-        // One scroll view that lays out every child, step or not. A lazy one
-        // forgets the fields a step has scrolled past, and an error on one of
-        // them then has nothing to scroll back to.
-        body: SingleChildScrollView(
-          controller: _scroll,
-          padding: AppScrollPadding.pageWithFooter(context),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AppStepIndicator(
-                currentIndex: _step.index,
-                steps: titles,
-                onStepTapped: _goToStep,
-                maxTappableIndex: widget.isEditing ? _maxTappableIndex() : null,
-              ),
-              const SizedBox(height: AppSpace.sm),
-              Text(
-                l.journeyStepProgress(
-                  _step.index + 1,
-                  titles.length,
-                  titles[_step.index],
+      child: ListenableBuilder(
+        listenable: widget.draft,
+        builder: (context, _) => AppScaffold(
+          topBar: AppTopBar(
+            title: _question(l),
+            subtitle: _step == JourneyFormStep.kinds ? l.routeCarryHelp : null,
+            showBack: true,
+            middle: counted
+                ? Padding(
+                    padding: const EdgeInsetsDirectional.only(end: AppSpace.md),
+                    child: AppStepIndicator(
+                      currentIndex: _step.index,
+                      steps: [
+                        for (final step in JourneyFormStep.counted)
+                          _name(l, step),
+                      ],
+                      onStepTapped: _goToStep,
+                      maxTappableIndex: widget.isEditing
+                          ? _maxTappableIndex()
+                          : null,
+                    ),
+                  )
+                : null,
+            actions: [
+              if (canSkip && widget.draft.hasNoWindow)
+                AppButton(
+                  label: l.actionSkip,
+                  variant: AppButtonVariant.tertiary,
+                  expand: false,
+                  onPressed: _back,
                 ),
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: context.colors.textSecondary,
-                ),
-              ),
-              if (widget.header != null) ...[
-                const SizedBox(height: AppSpace.lg),
-                widget.header!,
-              ],
-              if (unclaimed.isNotEmpty) ...[
-                const SizedBox(height: AppSpace.lg),
-                InfoNotice(
-                  message: unclaimed.join('\n'),
-                  tone: StatusTone.bad,
-                  icon: Icons.error_outline_rounded,
-                ),
-              ],
-              // The explanation for a jump the traveller did not ask for.
-              if (_bouncedBySubmit) ...[
-                const SizedBox(height: AppSpace.lg),
-                InfoNotice(
-                  message: l.formServerRefusedOnStep,
-                  tone: StatusTone.bad,
-                  icon: Icons.report_problem_outlined,
-                ),
-              ],
-              const SizedBox(height: AppSpace.lg),
-              _stepBody(l),
             ],
           ),
-        ),
-        footer: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // The button stays enabled on purpose: pressing it is how the
-            // traveller finds out what is missing, and it takes them there.
-            if (_revealed.contains(_step) && !stepValid) ...[
-              InfoNotice(
-                message: _footerProblemMessage(),
-                tone: StatusTone.bad,
-                icon: Icons.error_outline_rounded,
-              ),
-              const SizedBox(height: AppSpace.md),
-            ],
-            Row(
+          // One scroll view that lays out every child, step or not. A lazy one
+          // forgets the fields a step has scrolled past, and an error on one
+          // of them then has nothing to scroll back to.
+          body: SingleChildScrollView(
+            controller: _scroll,
+            padding: AppScrollPadding.pageWithFooter(context),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (_step != JourneyFormStep.route) ...[
-                  Flexible(
-                    child: AppButton(
-                      label: l.actionBack,
-                      variant: AppButtonVariant.secondary,
-                      expand: false,
-                      onPressed: widget.busy ? null : _back,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpace.md),
+                if (widget.header != null) ...[
+                  widget.header!,
+                  const SizedBox(height: AppSpace.lg),
                 ],
-                Expanded(
-                  child: AppButton(
-                    label: _step == _lastStep ? widget.saveLabel : l.actionNext,
-                    isLoading: widget.busy,
-                    onPressed: widget.busy ? null : _next,
+                if (unclaimed.isNotEmpty) ...[
+                  InfoNotice(
+                    message: unclaimed.join('\n'),
+                    tone: StatusTone.bad,
+                    icon: Icons.error_outline_rounded,
                   ),
-                ),
+                  const SizedBox(height: AppSpace.lg),
+                ],
+                // The explanation for a jump the traveller did not ask for.
+                if (_bouncedBySubmit) ...[
+                  InfoNotice(
+                    message: l.formServerRefusedOnStep,
+                    tone: StatusTone.bad,
+                    icon: Icons.report_problem_outlined,
+                  ),
+                  const SizedBox(height: AppSpace.lg),
+                ],
+                _stepBody(l),
               ],
             ),
-          ],
+          ),
+          footer: _footer(l),
         ),
       ),
     );
   }
+
+  Widget _footer(L l) {
+    final draft = widget.draft;
+    final needsTicket =
+        _step == JourneyFormStep.review &&
+        !widget.isEditing &&
+        draft.segments.any((leg) => leg.mode != LegMode.drive);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // The button stays enabled on purpose: pressing it is how the
+        // traveller finds out what is missing, and it takes them there.
+        if (_revealed.contains(_step) && !_stepIsValid(_step)) ...[
+          InfoNotice(
+            message: _footerProblemMessage(),
+            tone: StatusTone.bad,
+            icon: Icons.error_outline_rounded,
+          ),
+          const SizedBox(height: AppSpace.md),
+        ],
+        AppButton(
+          label: switch (_step) {
+            JourneyFormStep.route when draft.stops.isEmpty =>
+              l.journeyChooseStart,
+            JourneyFormStep.route when !draft.hasBothEnds => l.journeyChooseEnd,
+            JourneyFormStep.review => widget.saveLabel,
+            JourneyFormStep.kinds || JourneyFormStep.pickup => l.actionSave,
+            _ => l.actionNext,
+          },
+          isLoading: widget.busy,
+          onPressed: widget.busy ? null : _next,
+        ),
+        if (needsTicket) ...[
+          const SizedBox(height: AppSpace.md),
+          Text(
+            l.journeyNextTicket,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: context.colors.textSecondary,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// The one question of the step, as the page's title.
+  String _question(L l) => switch (_step) {
+    JourneyFormStep.route => l.journeyRouteWhere,
+    JourneyFormStep.legs =>
+      widget.draft.segments.length == 1 &&
+              widget.draft.segments.first.mode.isFlight
+          ? l.journeyWhenFly
+          : l.journeyWhenLeave,
+    JourneyFormStep.space => l.journeyCapacityTitle,
+    JourneyFormStep.review => l.journeyReviewTitle,
+    JourneyFormStep.kinds => l.routeCarryTitle,
+    JourneyFormStep.pickup => l.journeyMeetTitle,
+  };
 
   Widget _stepBody(L l) {
     final draft = widget.draft;
@@ -586,14 +665,19 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
             ),
           ],
         );
-      case JourneyFormStep.carry:
-        return JourneyCarryStep(draft: draft, enabled: enabled);
-      case JourneyFormStep.capacity:
-        return JourneyCapacityStep(
+      case JourneyFormStep.kinds:
+        return JourneyKindsStep(
+          key: _anchors.key('kinds'),
+          draft: draft,
+          enabled: enabled,
+        );
+      case JourneyFormStep.space:
+        return JourneySpaceStep(
           draft: draft,
           enabled: enabled,
           showErrors: showErrors,
           anchors: _anchors,
+          onOpenKinds: () => _show(JourneyFormStep.kinds),
         );
       case JourneyFormStep.pickup:
         return JourneyPickupStep(
@@ -607,9 +691,8 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
           draft: draft,
           notes: widget.notes,
           enabled: enabled,
-          showErrors: showErrors,
           fieldErrors: widget.fieldErrors,
-          anchors: _anchors,
+          onOpen: _show,
         );
     }
   }
@@ -632,11 +715,10 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
   }
 }
 
-String _title(L l, JourneyFormStep step) => switch (step) {
+/// What a screen reader calls a step of the bar.
+String _name(L l, JourneyFormStep step) => switch (step) {
   JourneyFormStep.route => l.journeyStepRoute,
   JourneyFormStep.legs => l.journeyStepLegs,
-  JourneyFormStep.carry => l.journeyStepCarry,
-  JourneyFormStep.capacity => l.journeyStepCapacity,
-  JourneyFormStep.pickup => l.journeyStepPickup,
-  JourneyFormStep.review => l.journeyStepReview,
+  JourneyFormStep.space || JourneyFormStep.kinds => l.journeyStepCapacity,
+  JourneyFormStep.review || JourneyFormStep.pickup => l.journeyStepReview,
 };

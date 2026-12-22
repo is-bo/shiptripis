@@ -157,12 +157,24 @@ def test_no_cohort_invents_an_amount_h5_did_not_publish():
 
     spanning = {
         "rail_operations": [
-            {"rail": "stripe_eur", "operation_stage": "settled", "count": 2, "amount_eur_cents": 1000},
-            {"rail": "manual_dzd", "operation_stage": "settled", "count": 1, "amount_eur_cents": 500},
+            {
+                "rail": "stripe_eur",
+                "operation_stage": "settled",
+                "count": 2,
+                "amount_eur_cents": 1000,
+            },
+            {
+                "rail": "manual_dzd",
+                "operation_stage": "settled",
+                "count": 1,
+                "amount_eur_cents": 500,
+            },
         ]
     }
     paid = next(
-        row for row in ops._cohorts(spanning, ops.PAYOUT_COHORTS) if row["key"] == "paid"
+        row
+        for row in ops._cohorts(spanning, ops.PAYOUT_COHORTS)
+        if row["key"] == "paid"
     )
     # Counts may be grouped: H5's stages are disjoint and a count is not a total.
     assert paid["count"] == 3
@@ -196,7 +208,10 @@ def test_finance_and_super_reach_every_destination_and_the_flag_governs_all_five
     ):
         client = staff(role, "h52role")
         for path in PAGES:
-            assert get(client, path).status_code == (200 if allowed else 403), (role, path)
+            assert get(client, path).status_code == (200 if allowed else 403), (
+                role,
+                path,
+            )
 
     client = signed_in(s.admin)
     # A route that answers 404 is indistinguishable from one never built.
@@ -214,6 +229,80 @@ def test_finance_and_super_reach_every_destination_and_the_flag_governs_all_five
     assert reverse("admin_console:payouts") in off
     assert reverse("admin_console:refunds") in off
     assert reverse("admin_console:ledger") in off
+
+
+def test_finance_navigation_and_custom_role_fallbacks():
+    from types import SimpleNamespace
+
+    from django.contrib.auth import get_user_model
+    from django.contrib.auth.models import Group, Permission
+
+    from apps.admin_panel.permissions import admin_permission
+    from apps.core.templatetags.shiptrip_admin import _navigation_sections
+
+    def operator(name, capabilities):
+        user = get_user_model().objects.create_user(
+            username=f"{name}@example.com", email=f"{name}@example.com", is_staff=True
+        )
+        group = Group.objects.create(name=name)
+        for capability in capabilities:
+            app_label, codename = admin_permission(capability).split(".")
+            group.permissions.add(
+                Permission.objects.get(
+                    content_type__app_label=app_label, codename=codename
+                )
+            )
+        user.groups.add(group)
+        return user
+
+    def destinations(user):
+        sections = _navigation_sections(SimpleNamespace(user=user))
+        return {
+            item["label"]: item["url"]
+            for section in sections
+            if section["label"] == "Finance"
+            for item in section["items"]
+        }
+
+    full = operator(
+        "finance-nav-full",
+        (
+            "view_finance_summary",
+            "view_payment_attempts",
+            "view_payouts",
+            "issue_refunds",
+            "review_payout_profiles",
+            "reconcile_finance",
+            "export_finance",
+        ),
+    )
+    limited = operator("finance-nav-limited", ("view_payouts", "issue_refunds"))
+    summary = operator("finance-nav-summary", ("view_finance_summary",))
+    with override_settings(**ENABLED):
+        nav = destinations(full)
+        assert list(nav)[:6] == [
+            "Overview",
+            "Payments",
+            "Payouts",
+            "Refunds",
+            "Payout methods",
+            "Reconciliation",
+        ]
+        assert len(set(nav.values())) == len(nav)
+        assert nav["Manual DZD payouts"] == DZD
+        assert nav["Ledger"] == reverse("admin_console:ledger")
+        assert nav["Exports"] == reverse("admin_console:finance-exports")
+        assert destinations(limited) == {
+            "Payouts": reverse("admin_console:payouts"),
+            "Refunds": reverse("admin_console:refunds"),
+        }
+        assert destinations(summary)["Refunds"] == EXCEPTIONS
+    with override_settings(FINANCE_DASHBOARD_ENABLED=False):
+        nav = destinations(full)
+        assert "Overview" not in nav and "Reconciliation" not in nav
+        assert nav["Payouts"] == reverse("admin_console:payouts")
+        assert nav["Refunds"] == reverse("admin_console:refunds")
+        assert "Manual DZD payouts" not in nav
 
 
 # ---------------------------------------------------------------------------
@@ -250,7 +339,10 @@ def test_overview_is_five_calm_zones_in_operator_words(world):
         assert gone not in markup, gone
 
     # The dinar queue is one click away.
-    assert f'href="{DZD}"' in markup and "Open DZD queue" in markup
+    assert (
+        f'href="{DZD}?mode=test&amp;period=30d"' in markup
+        and "Open DZD queue" in markup
+    )
 
     # The three amounts that are routinely confused, named as different things.
     for key, label in (
@@ -267,10 +359,12 @@ def test_overview_is_five_calm_zones_in_operator_words(world):
     # operational page makes the comprehensive audit an explicit destination.
     assert "Finance reconciled" not in markup
     assert "Full accounting detail" in markup
-    assert f'href="{RECONCILIATION}"' in markup
+    assert f'href="{RECONCILIATION}?mode=test&amp;period=30d"' in markup
 
     # Nothing to do is a stated sentence, not an absence and not empty cards.
-    assert "Nothing needs Finance right now" in markup
+    assert "No payout actions or failed refunds were found in this scope" in markup
+    for queue in ("Unresolved payments", "Manual refunds", "Payout method reviews"):
+        assert queue in markup
     assert "st-attn-list" not in markup
 
     # Nothing on this page can move money.
@@ -311,6 +405,10 @@ def test_payout_hub_groups_by_what_an_operator_asks_and_opens_the_real_screen(wo
     client = signed_in(s.admin)
 
     markup = main(get(client, PAYOUTS))
+    assert f'href="{DZD}?mode=test&amp;rail=manual_dzd"' in markup
+    assert f'href="{PAYOUTS}?mode=test&amp;rail=manual_eur"' in markup
+    assert f'href="{reverse("admin_console:payouts")}?mode=test"' in markup
+    assert "All payouts register" in markup
     for label in ("Needs attention", "Ready", "Processing", "Not due yet", "Paid"):
         assert label in markup, label
     # Nobody should need H5's eleven-bucket taxonomy to find a payout.
@@ -389,6 +487,54 @@ def test_exceptions_page_names_the_owner_and_stays_calm_when_there_is_nothing(wo
     raised = main(get(client, EXCEPTIONS))
     assert "Finance hold" in raised
     assert "Finance acts next" in raised
+
+
+def test_finance_exception_links_respect_capabilities_and_environment():
+    from django.contrib.auth import get_user_model
+    from django.contrib.auth.models import Group, Permission
+
+    from apps.admin_panel.permissions import admin_permission
+
+    metrics = {key: {"count": 1} for key in (
+        "held_payouts", "user_disputed_payouts", "provider_disputed_payouts"
+    )}
+    for capability in (
+        None, "view_disputes", "view_payment_orders", "view_payment_attempts",
+        "issue_refunds", "settle_manual_refunds",
+    ):
+        name = f"exception-links-{capability}"
+        user = get_user_model().objects.create_user(
+            username=name, email=f"{name}@example.com", is_staff=True
+        )
+        if capability:
+            app_label, codename = admin_permission(capability).split(".")
+            group = Group.objects.create(name=name)
+            group.permissions.add(Permission.objects.get(
+                content_type__app_label=app_label, codename=codename
+            ))
+            user.groups.add(group)
+        result = ops.build_exceptions({"metrics": metrics}, {"mode": "live"}, None, user=user)
+        assert bool(result["disputes_url"]) == (capability == "view_disputes")
+        assert bool(result["blocks"][1]["url"]) == (capability == "view_disputes")
+        assert bool(result["payments_url"]) == (capability in ("view_payment_orders", "view_payment_attempts"))
+        assert bool(result["refunds_url"]) == (capability in ("issue_refunds", "settle_manual_refunds"))
+        for url in (result["disputes_url"], result["payments_url"], result["refunds_url"],
+                    *(row["url"] for row in result["blocks"])):
+            if url:
+                assert "mode=live" in url
+
+
+def test_finance_payout_links_preserve_valid_environment_and_cohort():
+    from django.test import RequestFactory
+
+    from apps.admin_panel.console_manual_payout import _queue_return
+
+    url = ops._payout_detail_url(123, {"mode": "live", "cohort": "waiting"}, manual=True)
+    assert url.endswith("?mode=live&cohort=waiting")
+    request = RequestFactory().get(url)
+    assert _queue_return(request)["url"].endswith("?cohort=waiting&mode=live")
+    invalid = RequestFactory().get("/", {"mode": "bad", "cohort": "bad"})
+    assert "?" not in _queue_return(invalid)["url"]
 
 
 def test_an_amount_h5_refuses_to_assert_is_words_and_never_zero(world, monkeypatch):
@@ -481,3 +627,22 @@ def test_no_destination_leaks_a_sensitive_field_or_explodes_into_tables(
         response = client.get(OVERVIEW, {"mode": "test", "period": "decade"})
     assert response.status_code == 400
     assert "could not be used" in body(response)
+
+
+def test_recent_activity_lists_manual_payout_actions(configured_h4):  # noqa: F811
+    from apps.finance.tests.test_manual_cancel import _cancel, _drive
+
+    s, payout, _ = build_manual(prefix="h52-activity")
+    payout = _drive(payout, s.admin, "paid")
+    _cancel(payout, s.admin, expected_version=payout.state_version)
+
+    labels = [row["label"] for row in ops._activity(20, mode="test")]
+    for expected in (
+        "Manual payout claimed",
+        "Manual transfer started",
+        "Manual transfer receipt recorded",
+        "Manual transfer attested as paid",
+        "Manual transfer cancelled",
+    ):
+        assert expected in labels, (expected, labels)
+

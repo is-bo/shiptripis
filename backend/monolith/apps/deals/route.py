@@ -24,14 +24,18 @@ reserves for exactly this audience. `apps.trips.serializers` withholds
 exactly that set from a non-owner and this projection is built from the frozen
 snapshot rather than by relaxing that serializer.
 
-Canonical `Place` rows are a public catalogue, so their labels are safe. Legacy
-version-1 journeys have no Places, only user-owned `Location` rows; those are
-projected at their **coarse** public label, never the private one, because a
-leg endpoint is the traveler's own meeting detail and is not part of what
+Canonical `Place` rows are a public catalogue, so their labels are safe, and so
+is where the city or airport is on a map: the app draws the way between them on
+its own Earth. The position is the catalogue's, to about a kilometre, and says
+nothing the city's name does not. Legacy version-1 journeys have no Places, only user-owned `Location` rows; those are
+projected at their **coarse** public label, never the private one and never with
+a position, not even the coarse one, because a leg endpoint is the traveler's own meeting detail and is not part of what
 funding unlocks to the sender.
 """
 
 from __future__ import annotations
+
+from datetime import timedelta
 
 from .arrival import parse_instant
 from .models import Deal
@@ -58,6 +62,9 @@ def funded_route(*, deal: Deal, viewer_id: int | None):
 
     frozen = (deal.arrival_snapshot or {}).get("route")
     if isinstance(frozen, list) and frozen:
+        from apps.trips.schedule_changes import pickup_shift
+
+        shift = pickup_shift(deal)
         legs = [row for row in frozen if isinstance(row, dict)]
         legs.sort(key=lambda row: (row.get("position", 0), row.get("leg_id", 0)))
         return {
@@ -65,7 +72,7 @@ def funded_route(*, deal: Deal, viewer_id: int | None):
             "journey_id": deal.journey_id,
             "legs": [_snapshot_leg(row, deal) for row in legs],
             "handover_stops": [
-                _snapshot_stop(row)
+                _snapshot_stop(row, shift=shift)
                 for row in (deal.arrival_snapshot or {}).get("handover_stops") or []
                 if isinstance(row, dict)
             ],
@@ -98,21 +105,30 @@ def _snapshot_leg(row: dict, deal: Deal) -> dict:
     }
 
 
-def _snapshot_stop(row: dict) -> dict:
-    """The pickup or drop-off stop's handover window and note, as frozen.
+def _snapshot_stop(row: dict, *, shift: timedelta = timedelta()) -> dict:
+    """The pickup or drop-off stop's handover window and note.
 
     This is the only payload that ever carries a stop's handover note to
     anyone but the traveler (spec 5.1): a party of this deal, after funding.
+    An accepted schedule change shifts the pickup window sent here without
+    touching the frozen snapshot.
     """
 
     start = row.get("window_start")
     end = row.get("window_end")
+    window_start = parse_instant(start) if isinstance(start, str) else None
+    window_end = parse_instant(end) if isinstance(end, str) else None
+    if row.get("role") == "pickup" and shift:
+        if window_start is not None:
+            window_start = window_start + shift
+        if window_end is not None:
+            window_end = window_end + shift
     return {
         "role": row.get("role"),
         "position": row.get("position"),
         "handover_note": row.get("handover_note") or "",
-        "window_start": parse_instant(start) if isinstance(start, str) else None,
-        "window_end": parse_instant(end) if isinstance(end, str) else None,
+        "window_start": window_start,
+        "window_end": window_end,
     }
 
 
@@ -133,38 +149,56 @@ def _endpoint(*, place_id, location_id, deal: Deal):
     return None
 
 
-def _resolver_cache(deal: Deal) -> dict:
-    """One query for places and one for locations, per Deal, per request."""
+def preload_route_endpoints(deals) -> None:
+    """Load every frozen route endpoint for `deals` in at most two queries."""
 
-    cached = getattr(deal, "_i1a_route_endpoints", None)
-    if cached is not None:
-        return cached
     from apps.locations.models import Location, Place
 
     place_ids: set[int] = set()
     location_ids: set[int] = set()
-    for row in (deal.arrival_snapshot or {}).get("route") or []:
-        if not isinstance(row, dict):
+    for deal in deals:
+        if deal.funded_at is None:
             continue
-        for key, sink in (
-            ("origin_place_id", place_ids),
-            ("destination_place_id", place_ids),
-            ("origin_location_id", location_ids),
-            ("destination_location_id", location_ids),
-        ):
-            value = row.get(key)
-            if isinstance(value, int):
-                sink.add(value)
-    places = {
-        place.pk: _place_summary(place)
-        for place in Place.objects.filter(pk__in=place_ids).select_related("parent")
-    }
-    locations = {
-        row.pk: _location_summary(row)
-        for row in Location.objects.filter(pk__in=location_ids)
-    }
-    cached = {"places": places, "locations": locations}
-    deal._i1a_route_endpoints = cached  # noqa: SLF001 - per-instance read cache
+        for row in (deal.arrival_snapshot or {}).get("route") or []:
+            if not isinstance(row, dict):
+                continue
+            for key, sink in (
+                ("origin_place_id", place_ids),
+                ("destination_place_id", place_ids),
+                ("origin_location_id", location_ids),
+                ("destination_location_id", location_ids),
+            ):
+                value = row.get(key)
+                if isinstance(value, int):
+                    sink.add(value)
+    places = (
+        {
+            place.pk: _place_summary(place)
+            for place in Place.objects.filter(pk__in=place_ids).select_related("parent")
+        }
+        if place_ids
+        else {}
+    )
+    locations = (
+        {
+            row.pk: _location_summary(row)
+            for row in Location.objects.filter(pk__in=location_ids)
+        }
+        if location_ids
+        else {}
+    )
+    cache = {"places": places, "locations": locations}
+    for deal in deals:
+        deal._i1a_route_endpoints = cache  # noqa: SLF001 - per-request read cache
+
+
+def _resolver_cache(deal: Deal) -> dict:
+    """One query for places and one for locations, per Deal, per request."""
+
+    cached = getattr(deal, "_i1a_route_endpoints", None)
+    if cached is None:
+        preload_route_endpoints([deal])
+        cached = deal._i1a_route_endpoints  # noqa: SLF001
     return cached
 
 
@@ -183,11 +217,22 @@ def _place_summary(place) -> dict | None:
             place.parent.display_name if place.parent_id and place.parent else None
         ),
         "time_zone": place.time_zone,
+        "latitude": _catalogue_degrees(place.latitude),
+        "longitude": _catalogue_degrees(place.longitude),
     }
 
 
+def _catalogue_degrees(value) -> float | None:
+    """A catalogue coordinate at city precision. For `Place` rows only."""
+
+    return None if value is None else round(float(value), 2)
+
+
 def _location_summary(location) -> dict | None:
-    """Legacy version-1 endpoints, at coarse precision only."""
+    """Legacy version-1 endpoints, at coarse precision only.
+
+    A `Location` is a member's own point, so it is named and never placed.
+    """
 
     if location is None:
         return None

@@ -146,7 +146,37 @@ def _record_profile_review(
     method = TravelerPayoutMethod.objects.select_for_update(no_key=True).get(
         pk=profile.method_id
     )
-    refuse_own_subject(actor.pk, method.traveler_id)
+    from .payout_setup_reconciliation import setup_required_payouts
+
+    sender_id = (
+        Payout.objects.filter(
+            Q(active_instruction_version__dzd_profile_revision=profile)
+            | Q(
+                pk__in=setup_required_payouts()
+                .filter(
+                    traveler_id=method.traveler_id,
+                    payout_currency=profile.currency,
+                    active_instruction_version__method_id=method.pk,
+                )
+                .values("pk")
+            ),
+            traveler_id=method.traveler_id,
+            method=Payout.Method.MANUAL,
+            payout_currency=profile.currency,
+            deal__sender_id=actor.pk,
+        )
+        .values_list("deal__sender_id", flat=True)
+        .first()
+    )
+    refuse_own_subject(actor.pk, method.traveler_id, sender_id)
+    if decision == "approved" and (
+        not method.current_version_id
+        or method.current_version.dzd_profile_revision_id != profile.pk
+    ):
+        raise ValidationError(
+            "This submission has been replaced by a newer profile revision.",
+            code="profile_revision_superseded",
+        )
     _require_document(profile)
     result = profile_name_consistency(actor=actor, profile=profile)
     identity = (

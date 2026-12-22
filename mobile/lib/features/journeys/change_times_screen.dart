@@ -19,12 +19,15 @@ import '../../design/components/feedback.dart';
 import '../../design/components/forms.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
+import '../../design/components/route.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
+import '../../domain/deal.dart' show DealCounterparty;
 import '../../domain/journey.dart';
 import '../../domain/schedule_change.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/traveler_candidate_card.dart' show travelerInitial;
 import 'journey_labels.dart';
 import 'journey_route_steps.dart' show pickJourneyDateTime;
 import 'schedule_change_widgets.dart';
@@ -187,7 +190,10 @@ class _ChangeTimesScreenState extends ConsumerState<ChangeTimesScreen> {
       child: AppScaffold(
         topBar: AppTopBar(
           title: reviewing ? l.scheduleReviewTitle : l.scheduleChangeTitle,
+          subtitle: reviewing ? null : l.scheduleChangeIntro,
           showBack: true,
+          // The review opens with who has to say yes.
+          showTitle: !reviewing,
         ),
         body: AsyncView<Journey>(
           value: journey,
@@ -199,6 +205,7 @@ class _ChangeTimesScreenState extends ConsumerState<ChangeTimesScreen> {
           ),
           data: (j) => reviewing
               ? _Review(
+                  journey: j,
                   preview: _preview!,
                   reason: _reason,
                   reasonLimit: _reasonLimit,
@@ -223,11 +230,13 @@ class _ChangeTimesScreenState extends ConsumerState<ChangeTimesScreen> {
                   AppButton(
                     label: _preview!.appliesAtOnce
                         ? l.scheduleApplyAction
-                        : l.scheduleSendAction,
+                        : switch (_onlySender(ref, _preview!)) {
+                            final sender? => l.scheduleAskName(sender.name),
+                            _ => l.scheduleSendAction,
+                          },
                     isLoading: _busy,
                     onPressed: () => _send(data),
                   ),
-                  const SizedBox(height: AppSpace.sm),
                   AppButton(
                     label: l.scheduleEditTimes,
                     variant: AppButtonVariant.tertiary,
@@ -267,13 +276,10 @@ class _Edit extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final text = Theme.of(context).textTheme;
 
     return ListView(
       padding: AppScrollPadding.pageWithFooter(context),
       children: [
-        Text(l.scheduleChangeIntro, style: text.bodyMedium),
-        const SizedBox(height: AppSpace.lg),
         if (error != null) ...[
           InfoNotice(
             message: error!,
@@ -293,11 +299,7 @@ class _Edit extends StatelessWidget {
           ),
           const SizedBox(height: AppSpace.md),
         ],
-        const SizedBox(height: AppSpace.sm),
-        Text(
-          l.scheduleStopsNote,
-          style: text.bodySmall?.copyWith(color: context.colors.textTertiary),
-        ),
+        HintLine(text: l.scheduleStopsNote),
       ],
     );
   }
@@ -377,8 +379,11 @@ class _LegEditor extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            '${legOriginLabel(leg)} → ${legDestinationLabel(leg)}',
+          RouteSummary(
+            from: legOriginLabel(leg),
+            to: legDestinationLabel(leg),
+            fromCountry: leg.originPlace?.countryCode,
+            toCountry: leg.destinationPlace?.countryCode,
             style: text.titleSmall,
           ),
           const SizedBox(height: AppSpace.xs),
@@ -401,8 +406,17 @@ class _LegEditor extends StatelessWidget {
   }
 }
 
-class _Review extends StatelessWidget {
+/// The one person who has to say yes, when it is one and the traveler's own
+/// deliveries name them.
+DealCounterparty? _onlySender(WidgetRef ref, SchedulePreview preview) {
+  if (preview.mustAgree.length != 1) return null;
+  final sender = affectedSender(ref, preview.mustAgree.single);
+  return sender == null || sender.name.trim().isEmpty ? null : sender;
+}
+
+class _Review extends ConsumerWidget {
   const _Review({
+    required this.journey,
     required this.preview,
     required this.reason,
     required this.reasonLimit,
@@ -410,6 +424,7 @@ class _Review extends StatelessWidget {
     required this.enabled,
   });
 
+  final Journey journey;
   final SchedulePreview preview;
   final TextEditingController reason;
   final int reasonLimit;
@@ -417,26 +432,54 @@ class _Review extends StatelessWidget {
   final bool enabled;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
+    final c = context.colors;
     final text = Theme.of(context).textTheme;
     final mustAgree = preview.mustAgree;
     final told = preview.onlyTold;
+    final sender = _onlySender(ref, preview);
+    const gap = SizedBox(height: AppSpace.lg);
 
     return ListView(
-      padding: AppScrollPadding.pageWithFooter(context),
+      padding: AppScrollPadding.pageWithFooter(context, top: AppSpace.sm),
       children: [
-        InfoNotice(
-          title: preview.appliesAtOnce
+        if (sender != null) ...[
+          Center(
+            child: AppAvatar(
+              initials: travelerInitial(sender.name),
+              name: sender.name,
+              photo: sender.photo,
+              size: 76,
+            ),
+          ),
+          gap,
+        ],
+        Text(
+          preview.appliesAtOnce
               ? l.scheduleAppliesAtOnceTitle
+              : sender != null
+              ? l.scheduleOneMustAgree(sender.name)
               : l.scheduleWaitsTitle(mustAgree.length),
-          message: preview.appliesAtOnce
+          textAlign: TextAlign.center,
+          style: text.headlineLarge,
+        ),
+        const SizedBox(height: AppSpace.xs),
+        Text(
+          preview.appliesAtOnce
               ? l.scheduleAppliesAtOnceBody
               : l.scheduleWaitsBody,
-          tone: preview.appliesAtOnce ? StatusTone.good : StatusTone.waiting,
-          icon: preview.appliesAtOnce
-              ? Icons.event_available_outlined
-              : Icons.hourglass_top_rounded,
+          textAlign: TextAlign.center,
+          style: text.bodyLarge?.copyWith(color: c.textSecondary),
+        ),
+        const SizedBox(height: AppSpace.xxl),
+        AppCard(
+          child: LegChangeList(
+            legs: preview.legs,
+            journey: journey,
+            departLabel: l.scheduleYouLeave,
+            arriveLabel: l.scheduleYouArrive,
+          ),
         ),
         // The server's own words, such as "Your ticket will be checked
         // again...", shown as sent.
@@ -448,104 +491,91 @@ class _Review extends StatelessWidget {
             icon: Icons.confirmation_number_outlined,
           ),
         ],
-        const SizedBox(height: AppSpace.lg),
-
-        SectionHeader(title: l.scheduleNewTimesTitle),
-        FullWidthGroup(child: LegChangeList(legs: preview.legs)),
-
-        const SizedBox(height: AppSpace.lg),
-        SectionHeader(title: l.scheduleAffectedTitle),
-        if (preview.parcels.isEmpty)
-          Text(l.scheduleNoParcelsAffected, style: text.bodyMedium)
-        else ...[
-          if (mustAgree.isNotEmpty)
-            _ParcelGroup(
-              title: l.scheduleMustAgreeTitle,
-              parcels: mustAgree,
-              showReasons: true,
-            ),
-          if (mustAgree.isNotEmpty && told.isNotEmpty)
-            const SizedBox(height: AppSpace.md),
-          if (told.isNotEmpty)
-            _ParcelGroup(
-              title: l.scheduleToldTitle,
-              parcels: told,
-              showReasons: false,
-            ),
-        ],
-
-        if (mustAgree.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.lg),
-          AppTextField(
-            label: l.scheduleReasonLabel,
-            hint: l.scheduleReasonHint,
-            helper: l.scheduleReasonHelper,
-            controller: reason,
-            minLines: 2,
-            maxLines: 4,
-            maxLength: reasonLimit,
-            enabled: enabled,
-            keyboardType: TextInputType.multiline,
-            textCapitalization: TextCapitalization.sentences,
-          ),
-        ],
-
         if (error != null) ...[
-          const SizedBox(height: AppSpace.lg),
+          gap,
           InfoNotice(
             message: error!,
             tone: StatusTone.bad,
             icon: Icons.error_outline_rounded,
           ),
         ],
+        if (mustAgree.isNotEmpty) ...[
+          gap,
+          AppTextField(
+            label: sender == null
+                ? l.scheduleReasonLabel
+                : l.scheduleTellWhy(sender.name),
+            hint: l.scheduleReasonHint,
+            controller: reason,
+            minLines: 1,
+            maxLines: 4,
+            maxLength: reasonLimit,
+            enabled: enabled,
+            keyboardType: TextInputType.multiline,
+            textCapitalization: TextCapitalization.sentences,
+          ),
+          gap,
+          InfoNotice(
+            message: sender == null
+                ? l.scheduleCancelCountsAny
+                : l.scheduleCancelCounts(sender.name),
+            tone: StatusTone.action,
+            icon: Icons.info_outline_rounded,
+          ),
+        ],
+        if (preview.parcels.isEmpty) ...[
+          gap,
+          HintLine(text: l.scheduleNoParcelsAffected),
+        ],
+        for (final (title, parcels) in [
+          (l.scheduleMustAgreeTitle, mustAgree),
+          (l.scheduleToldTitle, told),
+        ])
+          if (parcels.isNotEmpty) ...[
+            SectionHeader(title: title),
+            AppRowCard(
+              children: [
+                for (final parcel in parcels)
+                  _AffectedRow(
+                    parcel,
+                    name: affectedParcelName(l, ref, parcel),
+                  ),
+              ],
+            ),
+          ],
       ],
     );
   }
 }
 
-class _ParcelGroup extends StatelessWidget {
-  const _ParcelGroup({
-    required this.title,
-    required this.parcels,
-    required this.showReasons,
-  });
+/// One affected parcel: whose, why they are asked, and when it now arrives.
+class _AffectedRow extends StatelessWidget {
+  const _AffectedRow(this.parcel, {required this.name});
 
-  final String title;
-  final List<AffectedParcel> parcels;
-  final bool showReasons;
+  final AffectedParcel parcel;
+  final String name;
 
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final text = Theme.of(context).textTheme;
-    final c = context.colors;
-
-    return FullWidthGroup(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: text.titleSmall),
-          for (final parcel in parcels) ...[
-            const SizedBox(height: AppSpace.md),
-            Text(
-              parcel.trackingNumber ?? l.scheduleParcelFallback,
-              style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
-            ),
-            if (showReasons)
-              for (final reason in parcel.reasons)
-                Text(
-                  changeReasonText(l, reason),
-                  style: text.bodySmall?.copyWith(color: c.textSecondary),
-                ),
-            TimeDiffRow(
-              label: l.scheduleArrival,
-              before: parcel.arrivalBefore,
-              after: parcel.arrivalAfter,
+    final arrival = parcel.arrivalAfter;
+    return AppRow(
+      icon: Icons.inventory_2_outlined,
+      title: name,
+      subtitle: [
+        if (parcel.trackingNumber case final number? when number != name)
+          number,
+        if (parcel.material)
+          for (final reason in parcel.reasons) changeReasonText(l, reason),
+        if (arrival != null)
+          l.scheduleNewArrival(
+            LocaleFormats.dateTime(
+              Localizations.localeOf(context),
+              arrival,
               zone: parcel.deliveryTimeZone,
             ),
-          ],
-        ],
-      ),
+          ),
+      ].join('\n'),
     );
   }
 }

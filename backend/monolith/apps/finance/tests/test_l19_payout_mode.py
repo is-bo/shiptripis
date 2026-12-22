@@ -32,6 +32,7 @@ from apps.finance.models import (
     Payout,
 )
 from apps.finance.payout_snapshots import deal_funding_order, funding_attempt
+from apps.parcels.tests.catalogue_seed import seed_parcel_categories
 from .factories import (
     build_scenario,
     pending_test_capture,
@@ -51,7 +52,7 @@ class UnfundedPayoutTests(TestCase):
     def test_profiles_off_records_and_refunds_a_capture_without_a_payout(self):
         with simulated_stripe_rail():
             scenario = build_scenario(prefix="l19", reward_eur_cents=3_200)
-            scenario.accept_with_balance_due(boost_eur_cents=500)
+            scenario.accept_with_balance_due()
         attempt = pending_test_capture(scenario.balance_order(), provider="stripe")
         assert reconcile_test_capture(attempt) == "unapplied_payment_refunded"
         attempt.refresh_from_db()
@@ -68,6 +69,7 @@ class FundedPayoutModeTests(AcceptanceWorld, TransactionTestCase):
     def setUp(self):
         cache.clear()
         seed_business_settings()
+        seed_parcel_categories()
         seed_admin_roles()
         self.build_acceptance_world()
 

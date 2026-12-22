@@ -1,0 +1,60 @@
+<tr id="st-category-{{ row.pk }}" class="{% if row.is_child %}st-cat-child{% endif %}">
+  <td class="st-cat-main">
+    <div class="st-cat-name">
+      {% if row.is_child %}<span class="st-cat-branch" aria-hidden="true">&rdsh;</span>{% endif %}
+      <strong>{{ row.labels.en }}</strong>
+      <code>{{ row.key }}</code>
+    </div>
+    <small class="st-cat-kind">{% if row.is_child %}Child category{% else %}Top-level category{% endif %}</small>
+    <details class="st-cat-more">
+      <summary>Other labels{% if row.icon %} and icon{% endif %}</summary>
+      <small>{{ row.labels.fr }}</small>
+      <small class="st-cat-ar" dir="rtl" lang="ar">{{ row.labels.ar }}</small>
+      {% if row.icon %}<small>Icon <code>{{ row.icon }}</code></small>{% endif %}
+    </details>
+  </td>
+  <td class="is-numeric" data-label="Order">{{ row.sort_order }}</td>
+  <td data-label="Availability">
+    <div class="st-cat-status">
+      <span class="st-chip st-{{ row.availability_tone }}">{{ row.availability }}</span>
+      <span class="st-chip st-{% if row.active %}ok{% else %}mute{% endif %}">Active setting: {% if row.active %}On{% else %}Off{% endif %}</span>
+    </div>
+    <div class="st-cat-effective">
+      <span class="st-cat-rule{% if row.effective.approval %} is-wait{% endif %}">{{ row.effective.approval_label }}</span>
+      <span class="st-cat-rule{% if row.effective.proof_required %} is-wait{% endif %}">{{ row.effective.proof_label }}</span>
+      <span class="st-cat-rule">Weight: {{ row.effective.weight_label }}</span>
+    </div>
+    {% if row.effective.approval_note or row.effective.proof_note or row.effective.weight_note %}
+      <small class="st-cat-notes">
+        {% if row.effective.approval_note %}<span>{{ row.effective.approval_note }}</span>{% endif %}
+        {% if row.effective.proof_note and row.effective.proof_note != row.effective.approval_note %}<span>{{ row.effective.proof_note }}</span>{% endif %}
+        {% if row.effective.weight_note and row.effective.weight_note != row.effective.approval_note and row.effective.weight_note != row.effective.proof_note %}<span>{{ row.effective.weight_note }}</span>{% endif %}
+      </small>
+    {% endif %}
+    {% if row.effective.prompt %}
+      <details class="st-cat-more">
+        <summary>Proof instruction</summary>
+        <small>English: {{ row.effective.prompt.en }}</small>
+        <small>French: {{ row.effective.prompt.fr }}</small>
+        <small>Arabic: <span class="st-cat-ar" dir="rtl" lang="ar">{{ row.effective.prompt.ar }}</span></small>
+      </details>
+    {% endif %}
+  </td>
+  <td data-label="Destination blocks">
+    <div class="st-cat-blocks">
+      {% for block in row.block_chips %}<span class="st-chip st-bad">{{ block }}</span>{% empty %}{% if not row.inherited_blocks %}<small>None</small>{% endif %}{% endfor %}
+    </div>
+    {% if row.inherited_notes or row.inherited_blocks %}
+      <details class="st-cat-more">
+        <summary>Parent rules</summary>
+        {% for note in row.inherited_notes %}<small>{{ note }}</small>{% endfor %}
+        {% if row.inherited_blocks %}<small>Inherited from parent: {% for code in row.inherited_blocks %}<span class="st-chip st-bad">{{ code }}</span>{% endfor %}</small>{% endif %}
+      </details>
+    {% endif %}
+  </td>
+  {% if row.edit_url %}
+    <td class="st-cat-action"><a href="{{ row.edit_url }}">Edit<span class="st-visually-hidden"> {{ row.key }}</span></a></td>
+  {% elif may_manage %}
+    <td class="st-cat-action"></td>
+  {% endif %}
+</tr>

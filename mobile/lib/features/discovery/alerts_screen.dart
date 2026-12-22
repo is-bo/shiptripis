@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/discovery_state.dart';
 import '../../app/router.dart';
+import '../../core/session/session.dart';
 import '../../data/discovery_repository.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/forms.dart';
@@ -24,6 +25,7 @@ import '../../design/tokens.dart';
 import '../../domain/public_discovery.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/traveler_candidate_card.dart' show travelerInitial;
+import '../common/formatters.dart';
 import 'discovery_actions.dart';
 import 'discovery_widgets.dart';
 
@@ -34,19 +36,20 @@ class AlertsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
     final alerts = ref.watch(routeAlertsProvider);
+    final count = alerts.value?.length ?? 0;
 
     return AppScaffold(
       topBar: AppTopBar(
-        title: l.alertsTitle,
+        title: count == 0 ? l.alertsTitle : l.alertsWatchingTitle(count),
         showBack: true,
-        actions: [
-          AppIconButton(
-            icon: Icons.add_rounded,
-            label: l.alertAdd,
-            onPressed: () => _add(context, ref),
-          ),
-        ],
       ),
+      footer: count == 0
+          ? null
+          : AppButton(
+              label: l.alertWatchAnother,
+              icon: Icons.add_rounded,
+              onPressed: () => showRouteAlertForm(context, ref),
+            ),
       body: DiscoverySection<List<RouteAlert>>(
         value: alerts,
         onRetry: () => ref.invalidate(routeAlertsProvider),
@@ -65,52 +68,76 @@ class AlertsScreen extends ConsumerWidget {
                       body: l.alertsEmptyBody,
                       icon: Icons.notifications_none_rounded,
                       actionLabel: l.alertAdd,
-                      onAction: () => _add(context, ref),
+                      onAction: () => showRouteAlertForm(context, ref),
                     ),
                   ],
                 )
               : ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: AppScrollPadding.page(context),
+                  padding: AppScrollPadding.pageWithFooter(context),
                   children: [
                     Text(
                       l.alertsIntro,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                         color: context.colors.textSecondary,
                       ),
                     ),
                     const SizedBox(height: AppSpace.lg),
-                    for (final alert in data) ...[
-                      _AlertCard(alert: alert),
-                      const SizedBox(height: AppSpace.md),
-                    ],
+                    AppRowCard(
+                      children: [
+                        for (final alert in data)
+                          _AlertRow(key: ValueKey(alert.id), alert: alert),
+                      ],
+                    ),
                   ],
                 ),
         ),
       ),
     );
   }
+}
 
-  Future<void> _add(BuildContext context, WidgetRef ref) async {
-    final created = await showAppSheet<bool>(
-      context,
-      fullHeight: false,
-      builder: (_) => const _AddAlertSheet(),
-    );
-    if (created == true) ref.invalidate(routeAlertsProvider);
+/// Opens the route alert form, optionally prefilled with a watch and the two
+/// cities; every field stays editable and nothing is sent until the member
+/// submits it. The list is re-read only when the form was saved for the same
+/// signed-in account on a still-mounted context.
+Future<void> showRouteAlertForm(
+  BuildContext context,
+  WidgetRef ref, {
+  AlertWatch watches = AlertWatch.trips,
+  PlaceRef? origin,
+  PlaceRef? destination,
+}) async {
+  final account = ref.read(accountSessionProvider);
+  if (account == null) return;
+  final created = await showAppSheet<bool>(
+    context,
+    fullHeight: false,
+    builder: (_) => _AddAlertSheet(
+      session: account,
+      watches: watches,
+      origin: origin,
+      destination: destination,
+    ),
+  );
+  if (created == true &&
+      context.mounted &&
+      ref.read(accountSessionProvider) == account) {
+    ref.invalidate(routeAlertsProvider);
+    AppSnack.success(context, L.of(context).alertSaved);
   }
 }
 
-class _AlertCard extends ConsumerStatefulWidget {
-  const _AlertCard({required this.alert});
+class _AlertRow extends ConsumerStatefulWidget {
+  const _AlertRow({required this.alert, super.key});
 
   final RouteAlert alert;
 
   @override
-  ConsumerState<_AlertCard> createState() => _AlertCardState();
+  ConsumerState<_AlertRow> createState() => _AlertRowState();
 }
 
-class _AlertCardState extends ConsumerState<_AlertCard> {
+class _AlertRowState extends ConsumerState<_AlertRow> {
   bool _busy = false;
 
   void _open() {
@@ -156,92 +183,112 @@ class _AlertCardState extends ConsumerState<_AlertCard> {
         ? l.alertWatchesTrips
         : l.alertWatchesRequests;
 
-    return AppCard(
-      onTap: _busy ? null : _open,
-      padding: const EdgeInsetsDirectional.only(
-        start: AppSpace.md,
-        end: AppSpace.xs,
-      ),
-      semanticLabel:
-          '$watching, '
-          '${routeSemanticLabel(stops: stops, locale: Localizations.localeOf(context))}',
-      child: Row(
-        children: [
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  InlineRoute(
-                    stops: stops,
-                    style: text.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
+    return Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            button: true,
+            label:
+                '$watching, '
+                '${routeSemanticLabel(stops: stops, locale: Localizations.localeOf(context))}',
+            excludeSemantics: true,
+            onTap: _busy ? null : _open,
+            child: InkWell(
+              onTap: _busy ? null : _open,
+              borderRadius: AppRadius.rSm,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    RouteSummary(
+                      from: alert.origin.label,
+                      to: alert.destination.label,
+                      fromCountry: alert.origin.countryCode,
+                      toCountry: alert.destination.countryCode,
                     ),
-                  ),
-                  const SizedBox(height: AppSpace.xs),
-                  Row(
-                    children: [
-                      if (alert.followsPerson) ...[
-                        AppAvatar(
-                          initials: travelerInitial(alert.subjectName ?? ''),
-                          name: alert.subjectName ?? '',
-                          photo: alert.subjectPhoto,
-                          size: 20,
-                        ),
-                        const SizedBox(width: AppSpace.sm),
-                      ],
-                      Expanded(
-                        child: Text(
-                          watching,
-                          style: text.bodySmall?.copyWith(
-                            color: c.textSecondary,
+                    const SizedBox(height: AppSpace.xs),
+                    Row(
+                      children: [
+                        if (alert.followsPerson) ...[
+                          AppAvatar(
+                            initials: travelerInitial(alert.subjectName ?? ''),
+                            name: alert.subjectName ?? '',
+                            photo: alert.subjectPhoto,
+                            size: 20,
+                          ),
+                          const SizedBox(width: AppSpace.sm),
+                        ],
+                        Expanded(
+                          child: Text(
+                            watching,
+                            style: text.bodyMedium?.copyWith(
+                              color: c.textSecondary,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-          AppIconButton(
-            icon: Icons.delete_outline_rounded,
-            label: l.alertRemoveA11y(
-              '${alert.origin.label} → ${alert.destination.label}',
+        ),
+        AppIconButton(
+          icon: Icons.close_rounded,
+          label: l.alertRemoveA11y(
+            routeWords(
+              Localizations.localeOf(context),
+              alert.origin.label,
+              alert.destination.label,
             ),
-            onPressed: _busy ? null : _remove,
           ),
-        ],
-      ),
+          onPressed: _busy ? null : _remove,
+        ),
+      ],
     );
   }
 }
 
 /// Create a route alert: what to watch, and between which two cities.
 class _AddAlertSheet extends ConsumerStatefulWidget {
-  const _AddAlertSheet();
+  const _AddAlertSheet({
+    required this.session,
+    required this.watches,
+    this.origin,
+    this.destination,
+  });
+
+  final AccountSession session;
+  final AlertWatch watches;
+  final PlaceRef? origin;
+  final PlaceRef? destination;
 
   @override
   ConsumerState<_AddAlertSheet> createState() => _AddAlertSheetState();
 }
 
 class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
-  AlertWatch _watches = AlertWatch.trips;
-  PlaceRef? _origin;
-  PlaceRef? _destination;
+  late AlertWatch _watches = widget.watches;
+  late PlaceRef? _origin = widget.origin;
+  late PlaceRef? _destination = widget.destination;
   bool _busy = false;
   String? _error;
 
+  bool get _ownsSession => ref.read(accountSessionProvider) == widget.session;
+
   Future<void> _pick({required bool origin}) async {
+    if (_busy || !_ownsSession) return;
     final l = L.of(context);
     final place = await context.pickCanonicalPlace(
       title: origin ? l.browseFilterFrom : l.browseFilterTo,
       current: (origin ? _origin : _destination)?.toLocality(),
     );
-    if (place == null || !mounted) return;
+    if (place == null || !mounted || !_ownsSession || _busy) return;
+    final city = PlaceRef.forAlert(place);
+    if (city == null) return;
     setState(() {
-      final city = PlaceRef.fromCanonical(place);
       if (origin) {
         _origin = city;
       } else {
@@ -254,7 +301,15 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
   Future<void> _create() async {
     final origin = _origin;
     final destination = _destination;
-    if (origin == null || destination == null) return;
+    if (_busy ||
+        origin == null ||
+        destination == null ||
+        origin.placeId <= 0 ||
+        destination.placeId <= 0 ||
+        origin.placeId == destination.placeId ||
+        !_ownsSession) {
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -267,9 +322,13 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
             originPlaceId: origin.placeId,
             destinationPlaceId: destination.placeId,
           );
-      if (mounted) Navigator.of(context).pop(true);
+      if (mounted && _ownsSession) Navigator.of(context).pop(true);
     } on Object catch (error) {
       if (!mounted) return;
+      if (!_ownsSession) {
+        setState(() => _busy = false);
+        return;
+      }
       setState(() {
         _busy = false;
         _error = discoveryFailureMessage(context, error);
@@ -279,8 +338,24 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(accountSessionProvider) != widget.session) {
+      return const SizedBox.shrink();
+    }
     final l = L.of(context);
-    final ready = _origin != null && _destination != null;
+    final origin = _origin;
+    final destination = _destination;
+    final sameCity =
+        origin != null &&
+        destination != null &&
+        origin.placeId > 0 &&
+        origin.placeId == destination.placeId;
+    final ready =
+        origin != null &&
+        destination != null &&
+        origin.placeId > 0 &&
+        destination.placeId > 0 &&
+        !sameCity;
+    final notice = _error ?? (sameCity ? l.alertSameCity : null);
 
     return AppSheet(
       title: l.alertAddTitle,
@@ -296,7 +371,11 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
           AppSegmentedChoice<AlertWatch>(
             label: l.alertWatchLabel,
             selected: _watches,
-            onSelect: (value) => setState(() => _watches = value),
+            enabled: !_busy,
+            onSelect: (value) {
+              if (_busy) return;
+              setState(() => _watches = value);
+            },
             options: [
               AppChoice(
                 value: AlertWatch.trips,
@@ -316,6 +395,7 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
             placeholder: l.alertPickCity,
             value: _origin?.label,
             icon: Icons.trip_origin_rounded,
+            enabled: !_busy,
             onTap: () => _pick(origin: true),
           ),
           const SizedBox(height: AppSpace.md),
@@ -324,11 +404,12 @@ class _AddAlertSheetState extends ConsumerState<_AddAlertSheet> {
             placeholder: l.alertPickCity,
             value: _destination?.label,
             icon: Icons.place_outlined,
+            enabled: !_busy,
             onTap: () => _pick(origin: false),
           ),
-          if (_error != null) ...[
+          if (notice != null) ...[
             const SizedBox(height: AppSpace.md),
-            InfoNotice(message: _error!, icon: Icons.info_outline_rounded),
+            InfoNotice(message: notice, icon: Icons.info_outline_rounded),
           ],
         ],
       ),

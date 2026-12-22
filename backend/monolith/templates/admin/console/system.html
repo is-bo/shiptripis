@@ -1,10 +1,10 @@
 {% extends "admin/base_site.html" %}
 {% load shiptrip_admin %}
 
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a> &rsaquo; System &amp; operations</div>{% endblock %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Overview</a> &rsaquo; System &amp; operations</div>{% endblock %}
 
 {% block content %}
-<main class="st-console">
+<main class="st-console st-system-page">
   <header class="st-page-head">
     <div>
       <p class="st-eyebrow">Operational health</p>
@@ -40,7 +40,7 @@
   </div>
 
   <div class="st-grid st-grid-2">
-    <section class="st-card" id="jobs">
+    {% if jobs %}<section class="st-card" id="jobs">
       <div class="st-card-head">
         <div><p class="st-eyebrow">Durable work</p><h2>Background jobs</h2></div>
         <a href="{% url 'admin_console:jobs' %}?status=failed">Open failed jobs</a>
@@ -54,9 +54,9 @@
         <div><strong>{{ jobs.resolved }}</strong><span>Resolved history</span></div>
       </div>
       <p class="st-muted">Oldest pending job: {{ jobs.oldest_age }}. Deferred work is waiting on an intentional gate and does not consume retries. Resolved failures retain their execution history.</p>
-    </section>
+    </section>{% endif %}
 
-    <section class="st-card" id="email">
+    {% if email %}<section class="st-card" id="email">
       <div class="st-card-head">
         <div><p class="st-eyebrow">Outbound email</p><h2>Transactional delivery</h2></div>
         <a href="{% url 'admin_console:email' %}?status=failed">Open failed email</a>
@@ -67,7 +67,7 @@
         <div><strong>{{ email.dispatched }}</strong><span>Dispatched</span></div>
       </div>
       <p class="st-muted">The obligation to send is durable. A failed row means delivery has not succeeded, not that the message was lost.</p>
-    </section>
+    </section>{% endif %}
 
     <section class="st-card" id="storage">
       <p class="st-eyebrow">Private object storage</p>
@@ -83,9 +83,9 @@
       <p class="st-muted">Each store is checked with the credential that owns it, because they are not all the same key. A configured bucket name proves nothing, and neither does a signed URL: signing happens locally and succeeds even where the key has no grant.</p>
     </section>
 
-    <section class="st-card" id="providers">
+    {% if providers %}<section class="st-card" id="providers">
       <p class="st-eyebrow">Provider state</p>
-      <h2>Business rails</h2>
+      <h2>Payment provider availability</h2>
       <ul class="st-reading-list">
         {% for provider in providers %}
         <li>
@@ -94,19 +94,22 @@
         </li>
         {% endfor %}
       </ul>
-    </section>
+    </section>{% endif %}
 
     {% comment %}Five cards in two columns leave one alone on the last row; the four counters would rather have the width anyway.{% endcomment %}
-    <section class="st-card st-span-2">
+    {% if finance %}<section class="st-card st-span-2">
       <p class="st-eyebrow">Finance queues</p>
-      <h2>What finance workers still owe</h2>
+      <h2>Finance queues · {{ finance_mode }}</h2>
       <dl class="st-facts">
+        {% if 'provider_retryable' in finance %}
         <div><dt>Provider events retryable</dt><dd>{{ finance.provider_retryable }}</dd></div>
         <div><dt>Provider events failed</dt><dd>{{ finance.provider_failed }}</dd></div>
-        <div><dt>Refunds needing a person</dt><dd>{{ finance.manual_refunds }}</dd></div>
-        <div><dt>Payouts eligible to send</dt><dd>{{ finance.eligible_payouts }}</dd></div>
+        {% endif %}
+        {% if 'manual_refunds' in finance %}<div><dt><a href="{% url 'admin_console:refunds' %}?mode={{ finance_mode }}&amp;manual=1">Refunds needing a person</a></dt><dd>{{ finance.manual_refunds }}</dd></div>{% endif %}
+        {% if 'eligible_payouts' in finance %}<div><dt><a href="{% url 'admin_console:payouts' %}?mode={{ finance_mode }}&amp;status=eligible">Payouts eligible to send</a></dt><dd>{{ finance.eligible_payouts }}</dd></div>{% endif %}
       </dl>
-    </section>
+    </section>{% endif %}
+    {% if may_geography %}<section class="st-card"><h2>Geography</h2><a href="{% url 'admin_console:geography' %}">Open geography catalogue</a></section>{% endif %}
   </div>
 
   <div class="st-readonly-note">

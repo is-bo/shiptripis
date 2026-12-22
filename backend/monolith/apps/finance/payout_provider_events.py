@@ -42,7 +42,6 @@ from .models import (
     Payout,
     ProviderDispute,
     PayoutProviderOperation,
-    ScheduledJob,
     StripeDisbursement,
     StripePayoutAccount,
 )
@@ -458,6 +457,10 @@ def _handle_dispute_event(payload: dict, event_type: str) -> str:
             source_reference=f"stripe_dispute:{dispute_id}",
             cleared_at__isnull=True,
         ).update(cleared_at=timezone.now())
+        if cleared:
+            from .payout_domain import wake_held_payouts
+
+            wake_held_payouts()
         return f"provider_dispute_cleared:{cleared}"
     return f"provider_dispute_{status or 'observed'}"[:64]
 
@@ -615,14 +618,3 @@ def handle_connect_balance_available(account_id: str) -> str:
     for payout_id in payout_ids:
         _wake("payout_execute", f"payout_execute:{payout_id}", {"payout_id": payout_id})
     return f"connected_balance_available:{len(payout_ids)}"
-
-
-def scheduled_job_kinds() -> tuple:
-    """The four H3 job kinds, named once so the sweeper and tests agree."""
-
-    return (
-        ScheduledJob.Kind.PAYOUT_EXECUTE,
-        ScheduledJob.Kind.PAYOUT_RECONCILE,
-        ScheduledJob.Kind.PAYOUT_ACCOUNT_REFRESH,
-        ScheduledJob.Kind.PAYOUT_SWEEP,
-    )

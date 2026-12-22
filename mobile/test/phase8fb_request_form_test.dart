@@ -46,16 +46,23 @@ import 'package:shiptrip/design/components/forms.dart';
 import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/design/components/status.dart';
 import 'package:shiptrip/design/theme.dart';
+import 'package:shiptrip/design/tokens.dart';
 import 'package:shiptrip/domain/canonical_place.dart';
 import 'package:shiptrip/domain/delivery_request.dart';
+import 'package:shiptrip/domain/parcel_catalogue.dart';
+import 'package:shiptrip/features/requests/product_editor.dart';
 import 'package:shiptrip/features/requests/request_create_screen.dart';
+import 'package:shiptrip/features/requests/request_form_parts.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
 import 'support/fake_image_picker.dart';
+import 'support/parcel_catalogue_fixture.dart';
+import 'support/request_form_walk.dart';
 
 const _stagePath = '/api/parcels/media';
 const _createPath = '/api/parcels/delivery/v1';
+const _categoriesPath = '/api/parcels/categories';
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -142,8 +149,12 @@ class _FormHarness {
     WidgetTester tester, {
     Locale locale = const Locale('en'),
     bool restoringPhoto = false,
+
+    /// Opens on the size page with everything before it answered.
+    List<ProductDraft>? sizeOf,
   }) async {
     backend.on('GET', '/api/me', FakeResponse(200, meFixture()));
+    backend.on('GET', _categoriesPath, FakeResponse(200, testParcelCategories));
     final tokens = FakeTokenStore(storage: storage);
     container = ProviderContainer(
       overrides: [
@@ -160,6 +171,15 @@ class _FormHarness {
     );
     addTearDown(container.dispose);
     await launchPumped(tester, container);
+    if (sizeOf != null) {
+      await keepFormDraft(
+        container,
+        pickup: _paris,
+        delivery: _algiers,
+        products: sizeOf,
+        step: 3,
+      );
+    }
 
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(411, 869);
@@ -278,6 +298,13 @@ ItemPhotoPicker _pickerReturning(String path, {List<ImageSource>? calls}) =>
 // Finders and assertions
 // ---------------------------------------------------------------------------
 
+/// The photo while it says [state]: said to a screen reader, since the picture
+/// itself shows it.
+Finder _photoSays(String state, L l) => find.byWidgetPredicate(
+  (w) =>
+      w is Semantics && w.properties.label == '${l.requestItemPhoto}. $state',
+);
+
 Finder _button(String label) => find.widgetWithText(AppButton, label);
 
 /// Every error string the user can currently read.
@@ -294,10 +321,10 @@ List<String> _visibleErrors(WidgetTester tester) => [
     if (field.errorText != null) field.errorText!,
   for (final tile in tester.widgetList<AppCheckTile>(find.byType(AppCheckTile)))
     if (tile.errorText != null) tile.errorText!,
-  for (final choice in tester.widgetList<AppSegmentedChoice>(
-    find.byWidgetPredicate((w) => w is AppSegmentedChoice),
-  ))
-    if (choice.errorText != null) choice.errorText!,
+  // A line under the choice or the place it is about, in the danger ink.
+  for (final line in tester.widgetList<Text>(find.byType(Text)))
+    if (line.style?.color == AppColorScheme.light.danger && line.data != '*')
+      line.data!,
   for (final notice in tester.widgetList<InfoNotice>(find.byType(InfoNotice)))
     // Tone is what separates a complaint from a fact. The route step carries
     // a privacy notice that is neither wrong nor the user's to fix.
@@ -331,6 +358,7 @@ Future<void> _tapPhotoAction(
   required bool Function() until,
   int maxFrames = 200,
 }) async {
+  await _reveal(tester, control);
   await tester.tap(control);
   for (var frame = 0; frame < maxFrames; frame++) {
     await tester.runAsync(
@@ -356,16 +384,10 @@ Finder _input(String label) => find.descendant(
   matching: find.byType(TextField),
 );
 
-/// The select field carrying [label] — the tappable control, not its caption.
-Finder _select(String label) =>
-    find.ancestor(of: find.text(label), matching: find.byType(AppSelectField));
+Future<void> _choosePlace(WidgetTester tester, String label) =>
+    tapInForm(tester, formRow(label));
 
-Future<void> _choosePlace(WidgetTester tester, String label) async {
-  await tester.tap(_select(label));
-  await tester.pumpAndSettle();
-}
-
-/// Walks the form from the route step to the parcel step.
+/// Answers "Where and when?" and leaves it.
 Future<void> _completeRouteStep(
   WidgetTester tester,
   _FormHarness harness,
@@ -373,9 +395,29 @@ Future<void> _completeRouteStep(
   final l = harness.l(tester);
   await _choosePlace(tester, l.requestPickupLocation);
   await _choosePlace(tester, l.requestDeliveryLocation);
-  await tester.tap(_button(l.actionNext));
-  await tester.pumpAndSettle();
+  await chooseFormDates(tester);
+  await formNext(tester);
 }
+
+/// Walks the form to the parcel's own page.
+Future<void> _toItemStep(
+  WidgetTester tester,
+  _FormHarness harness, {
+  List<String> kind = const ['Clothing', 'Clothes'],
+}) async {
+  await _completeRouteStep(tester, harness);
+  await chooseFormKind(tester, kind);
+  await formNext(tester);
+}
+
+const _phone = [
+  ProductDraft(
+    category: 'electronics',
+    subcategory: 'phones',
+    weight: '0.4',
+    value: '60',
+  ),
+];
 
 void main() {
   // -------------------------------------------------------------------------
@@ -397,12 +439,12 @@ void main() {
       await tester.tap(_button(l.actionNext));
       await tester.pumpAndSettle();
 
-      // Still on the route step.
+      // Still on the first page.
       expect(find.text(l.requestPickupLocation), findsOneWidget);
-      expect(find.text(l.requestTitle), findsNothing);
+      expect(find.byType(ParcelKindTile), findsNothing);
       // And now saying so, beside the fields and in the footer.
       expect(_showsError(tester, l.validationRequired), isTrue);
-      expect(find.text(l.formFixCountBeforeContinuing(2)), findsOneWidget);
+      expect(find.text(l.formFixCountBeforeContinuing(5)), findsOneWidget);
     });
 
     testWidgets('the reason survives coming back to the step', (tester) async {
@@ -429,16 +471,17 @@ void main() {
 
       await tester.tap(_button(l.actionNext));
       await tester.pumpAndSettle();
-      expect(find.text(l.requestTitle), findsNothing);
+      expect(find.byType(ParcelKindTile), findsNothing);
 
       await _choosePlace(tester, l.requestPickupLocation);
       await _choosePlace(tester, l.requestDeliveryLocation);
+      await chooseFormDates(tester);
 
       // One press. Not two, not "press it again now that it has re-rendered".
       await tester.tap(_button(l.actionNext));
       await tester.pumpAndSettle();
 
-      expect(find.text(l.requestTitle), findsOneWidget);
+      expect(find.byType(ParcelKindTile), findsWidgets);
     });
   });
 
@@ -448,10 +491,10 @@ void main() {
         'fields are missing', (tester) async {
       final harness = _FormHarness(FakeBackend());
       await harness.pump(tester);
-      await _completeRouteStep(tester, harness);
+      await _toItemStep(tester, harness);
       final l = harness.l(tester);
 
-      expect(find.text(l.requestItemPhoto), findsOneWidget);
+      expect(find.text(l.requestItemPhotoAdd), findsOneWidget);
       expect(_visibleErrors(tester), isEmpty);
 
       await tester.tap(_button(l.actionNext));
@@ -459,48 +502,21 @@ void main() {
 
       // Still on the parcel step, with the photo named as the thing missing.
       expect(_showsError(tester, l.requestItemPhotoRequired), isTrue);
-      // The title sits below the category chips now, so it is scrolled to.
       await _reveal(tester, find.text(l.requestTitle));
       expect(find.text(l.requestTitle), findsOneWidget);
     });
 
-    testWidgets('a box without a size cannot leave the parcel step, and says '
-        'which size to choose', (tester) async {
+    testWidgets('electronics without a size cannot leave the size page, and '
+        'it says which size to choose', (tester) async {
       final harness = _FormHarness(FakeBackend());
-      await harness.pump(tester);
-      await _completeRouteStep(tester, harness);
+      await harness.pump(tester, sizeOf: _phone);
       final l = harness.l(tester);
 
-      await tester.tap(
-        find.widgetWithText(ChoiceChip, l.requestCategorySmallBox),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(_button(l.actionNext));
-      await tester.pumpAndSettle();
+      expect(_visibleErrors(tester), isEmpty);
+      await formNext(tester);
 
-      // Still on the parcel step, and the size says what is missing. The
-      // photo, title and weight are missing too — the point is that the size
-      // is now one of them.
-      await _reveal(tester, find.text(l.requestSizeSmall));
-      expect(_showsError(tester, l.requestSizeRequired), isTrue);
-      expect(_showsError(tester, l.requestDimensionsPartialFix), isFalse);
-    });
-
-    testWidgets('electronics without a size cannot leave the parcel step, '
-        'like a box', (tester) async {
-      final harness = _FormHarness(FakeBackend());
-      await harness.pump(tester);
-      await _completeRouteStep(tester, harness);
-      final l = harness.l(tester);
-
-      await tester.tap(
-        find.widgetWithText(ChoiceChip, l.requestCategoryElectronics),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(_button(l.actionNext));
-      await tester.pumpAndSettle();
-
-      await _reveal(tester, find.text(l.requestSizeSmall));
+      // Still on the size page, and it says what is missing.
+      expect(find.text(l.requestSizeTitle), findsOneWidget);
       expect(_showsError(tester, l.requestSizeRequired), isTrue);
       expect(_showsError(tester, l.requestDimensionsPartialFix), isFalse);
     });
@@ -509,27 +525,14 @@ void main() {
       tester,
     ) async {
       final harness = _FormHarness(FakeBackend());
-      await harness.pump(tester);
-      await _completeRouteStep(tester, harness);
+      await harness.pump(tester, sizeOf: _phone);
       final l = harness.l(tester);
 
-      await tester.tap(
-        find.widgetWithText(ChoiceChip, l.requestCategorySmallBox),
-      );
-      await tester.pumpAndSettle();
-      await _reveal(tester, find.text(l.requestSizeExact));
-      await tester.tap(find.text(l.requestSizeExact));
-      await tester.pumpAndSettle();
-
+      await tapInForm(tester, find.text(l.requestSizeExact));
       await _reveal(tester, find.text(l.requestLength));
       await tester.enterText(_input(l.requestLength), '30');
       await tester.pumpAndSettle();
-      await tester.tap(_button(l.actionNext));
-      await tester.pumpAndSettle();
-
-      // Pressing Next moved the view back to the first missing field, so the
-      // size section has to be scrolled to before it can be read.
-      await _reveal(tester, find.text(l.requestSizeSmall));
+      await formNext(tester);
       expect(_showsError(tester, l.requestDimensionsPartialFix), isTrue);
 
       // Clearing it is one of the two ways out, and it works — leaving no
@@ -537,7 +540,6 @@ void main() {
       await _reveal(tester, find.text(l.requestLength));
       await tester.enterText(_input(l.requestLength), '');
       await tester.pumpAndSettle();
-      await _reveal(tester, find.text(l.requestSizeSmall));
       expect(_showsError(tester, l.requestDimensionsPartialFix), isFalse);
       expect(_showsError(tester, l.requestSizeRequired), isTrue);
     });
@@ -546,36 +548,20 @@ void main() {
       tester,
     ) async {
       final harness = _FormHarness(FakeBackend());
-      await harness.pump(tester);
-      await _completeRouteStep(tester, harness);
+      await harness.pump(tester, sizeOf: _phone);
       final l = harness.l(tester);
 
-      await tester.tap(
-        find.widgetWithText(ChoiceChip, l.requestCategorySmallBox),
-      );
-      await tester.pumpAndSettle();
-
-      // Nothing chosen: no measurement is asked for yet.
-      expect(find.text(l.requestLength), findsNothing);
-
-      await _reveal(tester, find.text(l.requestSizeSmall));
-      await tester.tap(find.text(l.requestSizeSmall));
-      await tester.pumpAndSettle();
-
-      // The preset states its own dimensions, and the three fields are gone:
-      // the numbers are already what the preset means.
+      // Each answer says what it means, and nothing is measured yet.
       expect(find.text(l.requestSizeSmallHelp), findsOneWidget);
+      expect(find.text(l.requestSizeMediumHelp), findsOneWidget);
       expect(find.text(l.requestLength), findsNothing);
 
-      await tester.tap(find.text(l.requestSizeMedium));
-      await tester.pumpAndSettle();
-      expect(find.text(l.requestSizeMediumHelp), findsOneWidget);
-      expect(find.text(l.requestSizeSmallHelp), findsNothing);
+      await tapInForm(tester, find.text(l.requestSizeMedium));
+      expect(find.text(l.requestLength), findsNothing);
 
       // The preset wrote its three sides into the ordinary fields: switching
       // to the exact answer shows the numbers it stood for.
-      await tester.tap(find.text(l.requestSizeExact));
-      await tester.pumpAndSettle();
+      await tapInForm(tester, find.text(l.requestSizeExact));
       await _reveal(tester, find.text(l.requestLength));
       String value(String label) =>
           tester.widget<TextField>(_input(label)).controller!.text;
@@ -584,58 +570,71 @@ void main() {
       expect(value(l.requestHeight), '20');
     });
 
-    testWidgets('clothing and "something else" ask for a size only when the '
-        'box tick says so', (tester) async {
+    testWidgets('clothing asks for a size only as an option, never as a '
+        'requirement', (tester) async {
       final harness = _FormHarness(FakeBackend());
-      await harness.pump(tester);
-      await _completeRouteStep(tester, harness);
+      await harness.pump(
+        tester,
+        sizeOf: const [
+          ProductDraft(
+            category: 'clothing',
+            subcategory: 'clothes',
+            weight: '1.2',
+            value: '35',
+          ),
+        ],
+      );
       final l = harness.l(tester);
 
-      await tester.tap(
-        find.widgetWithText(ChoiceChip, l.requestCategoryClothing),
-      );
-      await tester.pumpAndSettle();
-
-      await _reveal(tester, find.text(l.requestPackedInBox));
-      expect(find.text(l.requestDimensions), findsNothing);
-
-      await tester.tap(find.text(l.requestPackedInBox));
-      await tester.pumpAndSettle();
-      await _reveal(tester, find.text(l.requestDimensions));
-      expect(find.text(l.requestDimensions), findsOneWidget);
-
+      // The size is on offer, says it is optional, and does not hold the page.
+      expect(find.textContaining(l.fieldOptional), findsOneWidget);
       await tester.tap(_button(l.actionNext));
-      await tester.pumpAndSettle();
-      await _reveal(tester, find.text(l.requestSizeSmall));
-      expect(_showsError(tester, l.requestSizeRequired), isTrue);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text(l.requestReviewTitle), findsOneWidget);
     });
 
-    testWidgets('documents are asked for no size at all', (tester) async {
+    testWidgets('direct documents are one tap and ask for no item entry, size, '
+        'quantity, weight or value', (tester) async {
       final harness = _FormHarness(FakeBackend());
       await harness.pump(tester);
-      await _completeRouteStep(tester, harness);
+      // One tap on Documents: no sub-type to pick, and the server's envelope
+      // weight is stated in place of the typed fields.
+      await _toItemStep(tester, harness, kind: ['Documents']);
       final l = harness.l(tester);
-
-      await tester.tap(
-        find.widgetWithText(ChoiceChip, l.requestCategoryDocuments),
-      );
-      await tester.pumpAndSettle();
-
+      expect(find.text(l.parcelEnvelopeWeight('0.5 kg')), findsOneWidget);
+      expect(find.text(l.requestTitle), findsNothing);
       expect(find.text(l.requestDimensions), findsNothing);
-      expect(find.text(l.requestPackedInBox), findsNothing);
-      expect(find.text(l.requestWeight), findsNothing);
+      expect(find.text(l.parcelQuantity), findsNothing);
+      expect(find.text(l.parcelLineWeight), findsNothing);
+      expect(find.text(l.parcelLineValue), findsNothing);
+      expect(find.byType(AppAmountField), findsNothing);
+
+      // The shared photo and note still apply to direct documents.
+      expect(find.text(l.requestItemPhotoAdd), findsOneWidget);
+      expect(find.text(l.requestItemPhotoHelpDocuments), findsOneWidget);
+      expect(_button(l.requestItemPhotoFromGallery), findsOneWidget);
+      await tapInForm(tester, _button(l.requestAddNote));
+      expect(
+        find.text('${l.requestHandlingNotes} · ${l.fieldOptional}'),
+        findsOneWidget,
+      );
+      // There is no size page for them: four pages, not five.
+      expect(find.byKey(const ValueKey('step-3')), findsOneWidget);
+      expect(find.byKey(const ValueKey('step-4')), findsNothing);
     });
 
     testWidgets('the title asks what is inside and there is no description '
         'field', (tester) async {
       final harness = _FormHarness(FakeBackend());
       await harness.pump(tester);
-      await _completeRouteStep(tester, harness);
+      await _toItemStep(tester, harness);
       final l = harness.l(tester);
 
       await _reveal(tester, find.text(l.requestTitle));
-      expect(find.text("What's inside?"), findsOneWidget);
+      expect(find.text('What are you sending?'), findsOneWidget);
       expect(find.text('Description'), findsNothing);
+      // The note is one quiet line until it is asked for.
+      await tapInForm(tester, _button(l.requestAddNote));
       final notes = find.text('${l.requestHandlingNotes} · ${l.fieldOptional}');
       await _reveal(tester, notes);
       expect(notes, findsOneWidget);
@@ -644,7 +643,7 @@ void main() {
     testWidgets('the weight unit is still kg, in its own slot', (tester) async {
       final harness = _FormHarness(FakeBackend());
       await harness.pump(tester);
-      await _completeRouteStep(tester, harness);
+      await _toItemStep(tester, harness);
       final l = harness.l(tester);
 
       // 8F-A moved `kg` and `€` off the top edge of a 48-point icon slot.
@@ -678,7 +677,7 @@ void main() {
           imagePicker: FakeImagePicker()..onPick = (_) async => XFile(idFile),
         );
         await harness.pump(tester);
-        await _completeRouteStep(tester, harness);
+        await _toItemStep(tester, harness);
         final l = harness.l(tester);
 
         await _tapPhotoAction(
@@ -688,7 +687,7 @@ void main() {
         );
 
         expect(backend.to('POST', _stagePath), isEmpty, reason: 'no upload');
-        expect(find.text(l.requestItemPhotoReady), findsNothing);
+        expect(_photoSays(l.requestItemPhotoReady, l), findsNothing);
         expect(File(idFile).existsSync(), isFalse, reason: 'thrown away');
       },
     );
@@ -704,21 +703,23 @@ void main() {
         picker: _pickerReturning(_photoFile(), calls: calls),
       );
       await harness.pump(tester);
-      await _completeRouteStep(tester, harness);
+      await _toItemStep(tester, harness);
       final l = harness.l(tester);
 
       await _tapPhotoAction(
         tester,
         _button(l.requestItemPhotoFromGallery),
-        until: () => _present(find.text(l.requestItemPhotoReady)),
+        until: () => _present(_photoSays(l.requestItemPhotoReady, l)),
       );
 
       expect(calls, [ImageSource.gallery]);
       expect(backend.to('POST', _stagePath), hasLength(1));
-      expect(find.text(l.requestItemPhotoReady), findsWidgets);
-      // Replace and Remove appear only once there is something to act on.
-      expect(_button(l.requestItemPhotoReplace), findsOneWidget);
-      expect(_button(l.requestItemPhotoRemove), findsOneWidget);
+      expect(_photoSays(l.requestItemPhotoReady, l), findsOneWidget);
+      // Changing and removing it are offered once there is one, on the photo.
+      await tapInForm(tester, find.text(l.requestItemPhotoReplace));
+      expect(formRow(l.requestItemPhotoTakePhoto), findsOneWidget);
+      expect(formRow(l.requestItemPhotoFromGallery), findsOneWidget);
+      expect(formRow(l.requestItemPhotoRemove), findsOneWidget);
     });
 
     testWidgets('the preview decodes at its drawn width, not the file size', (
@@ -731,13 +732,13 @@ void main() {
         picker: _pickerReturning(_photoFile()),
       );
       await harness.pump(tester);
-      await _completeRouteStep(tester, harness);
+      await _toItemStep(tester, harness);
       final l = harness.l(tester);
 
       await _tapPhotoAction(
         tester,
         _button(l.requestItemPhotoFromGallery),
-        until: () => _present(find.text(l.requestItemPhotoReady)),
+        until: () => _present(_photoSays(l.requestItemPhotoReady, l)),
       );
 
       // K5: a 2048 px pick is ~12 MB decoded; the 180 dp preview needs a
@@ -766,17 +767,17 @@ void main() {
         picker: _pickerReturning(_photoFile(), calls: calls),
       );
       await harness.pump(tester);
-      await _completeRouteStep(tester, harness);
+      await _toItemStep(tester, harness);
       final l = harness.l(tester);
 
       await _tapPhotoAction(
         tester,
         _button(l.requestItemPhotoTakePhoto),
-        until: () => _present(find.text(l.requestItemPhotoReady)),
+        until: () => _present(_photoSays(l.requestItemPhotoReady, l)),
       );
 
       expect(calls, [ImageSource.camera]);
-      expect(find.text(l.requestItemPhotoReady), findsWidgets);
+      expect(_photoSays(l.requestItemPhotoReady, l), findsOneWidget);
     });
 
     testWidgets('a file this device will not send is refused on the spot', (
@@ -788,7 +789,7 @@ void main() {
         picker: _pickerReturning(_oversizedFile()),
       );
       await harness.pump(tester);
-      await _completeRouteStep(tester, harness);
+      await _toItemStep(tester, harness);
       final l = harness.l(tester);
 
       // Answered immediately, not held back until Next is pressed. A sender
@@ -822,7 +823,7 @@ void main() {
         ),
       );
       await harness.pump(tester);
-      await _completeRouteStep(tester, harness);
+      await _toItemStep(tester, harness);
       final l = harness.l(tester);
 
       await _tapPhotoAction(
@@ -843,18 +844,18 @@ void main() {
         picker: _pickerReturning(_photoFile()),
       );
       await harness.pump(tester);
-      await _completeRouteStep(tester, harness);
+      await _toItemStep(tester, harness);
       final l = harness.l(tester);
 
       await _tapPhotoAction(
         tester,
         _button(l.requestItemPhotoFromGallery),
-        until: () => _present(find.text(l.requestItemPhotoReady)),
+        until: () => _present(_photoSays(l.requestItemPhotoReady, l)),
       );
-      expect(find.text(l.requestItemPhotoReady), findsWidgets);
+      expect(_photoSays(l.requestItemPhotoReady, l), findsOneWidget);
 
-      await tester.tap(_button(l.requestItemPhotoRemove));
-      await tester.pumpAndSettle();
+      await tapInForm(tester, find.text(l.requestItemPhotoReplace));
+      await tapInForm(tester, formRow(l.requestItemPhotoRemove));
 
       expect(_button(l.requestItemPhotoFromGallery), findsOneWidget);
       await tester.tap(_button(l.actionNext));
@@ -881,7 +882,7 @@ void main() {
         picker: _pickerReturning(_photoFile()),
       );
       await harness.pump(tester);
-      await _completeRouteStep(tester, harness);
+      await _toItemStep(tester, harness);
       final l = harness.l(tester);
 
       await _tapPhotoAction(
@@ -892,7 +893,7 @@ void main() {
 
       // The photo is still selected — nobody is being sent back to the gallery
       // for a picture they already took.
-      expect(_button(l.requestItemPhotoReplace), findsOneWidget);
+      expect(find.text(l.requestItemPhotoReplace), findsOneWidget);
       // A retryable failure is shown in the waiting tone rather than the error
       // one: nothing is wrong with the photo, and telling the sender otherwise
       // would send them looking for a different picture.
@@ -924,7 +925,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text(l.requestItemPhotoReady), findsWidgets);
+      expect(_photoSays(l.requestItemPhotoReady, l), findsOneWidget);
       // Both attempts carried one key, so the server has one row, not two.
       final sends = backend.to('POST', _stagePath);
       expect(sends, hasLength(2));
@@ -943,7 +944,7 @@ void main() {
           picker: _pickerReturning(_photoFile(), calls: calls),
         );
         await harness.pump(tester);
-        await _completeRouteStep(tester, harness);
+        await _toItemStep(tester, harness);
         harness.storage.writeError = StateError('keystore unavailable');
         final l = harness.l(tester);
         await _tapPhotoAction(
@@ -973,7 +974,7 @@ void main() {
           },
         );
         await harness.pump(tester);
-        await _completeRouteStep(tester, harness);
+        await _toItemStep(tester, harness);
         final l = harness.l(tester);
         await _tapPhotoAction(
           tester,
@@ -1001,15 +1002,15 @@ void main() {
           );
         final first = _FormHarness(backend, picker: _pickerReturning(path));
         await first.pump(tester);
-        await _completeRouteStep(tester, first);
+        await _toItemStep(tester, first);
         final l = first.l(tester);
         await _tapPhotoAction(
           tester,
           _button(l.requestItemPhotoFromGallery),
           until: () => _present(
-            find.text(
-              state == 'staged' ? l.requestItemPhotoReady : l.actionRetry,
-            ),
+            state == 'staged'
+                ? _photoSays(l.requestItemPhotoReady, l)
+                : find.text(l.actionRetry),
           ),
         );
         await tester.pumpWidget(const SizedBox());
@@ -1026,14 +1027,14 @@ void main() {
         await next.pump(tester, restoringPhoto: true);
         expect(find.text(l.requestDraftKept), findsOneWidget);
         if (state == 'staged') {
-          expect(find.text(l.requestItemPhotoReady), findsWidgets);
+          expect(_photoSays(l.requestItemPhotoReady, l), findsOneWidget);
         } else if (state == 'pending') {
           backend.on('POST', _stagePath, FakeResponse(201, _stagedMedia()));
           await tester.ensureVisible(find.text(l.actionRetry));
           await _tapPhotoAction(
             tester,
             find.text(l.actionRetry),
-            until: () => _present(find.text(l.requestItemPhotoReady)),
+            until: () => _present(_photoSays(l.requestItemPhotoReady, l)),
           );
           final requests = backend.to('POST', _stagePath);
           expect(requests, hasLength(2));
@@ -1058,13 +1059,13 @@ void main() {
         picker: _pickerReturning(_photoFile()),
       );
       await harness.pump(tester);
-      await _completeRouteStep(tester, harness);
+      await _toItemStep(tester, harness);
       final l = harness.l(tester);
 
       await _tapPhotoAction(
         tester,
         _button(l.requestItemPhotoFromGallery),
-        until: () => _present(find.text(l.requestItemPhotoReady)),
+        until: () => _present(_photoSays(l.requestItemPhotoReady, l)),
       );
 
       final sent = backend.lastTo('POST', _stagePath)!;
@@ -1124,29 +1125,29 @@ void main() {
       await harness.pump(tester);
       final l = harness.l(tester);
 
-      await tester.tap(find.text(l.requestStepReview));
+      await tester.tap(find.byKey(const ValueKey('step-4')));
       await tester.pumpAndSettle();
 
       expect(find.text(l.requestPickupLocation), findsOneWidget);
-      expect(find.text(l.pricingFixedPriceTitle), findsNothing);
+      expect(find.text(l.requestReviewTitle), findsNothing);
     });
 
     testWidgets('going back preserves what was typed', (tester) async {
       final harness = _FormHarness(FakeBackend());
       await harness.pump(tester);
-      await _completeRouteStep(tester, harness);
+      await _toItemStep(tester, harness);
       final l = harness.l(tester);
 
       await _reveal(tester, find.text(l.requestTitle));
       await tester.enterText(_input(l.requestTitle), 'Wedding photographs');
       await tester.pumpAndSettle();
 
-      await tester.tap(_button(l.actionBack));
-      await tester.pumpAndSettle();
-      expect(find.text(l.requestPickupLocation), findsOneWidget);
+      await formBack(tester);
+      await formBack(tester);
+      expect(find.text(l.requestWhereWhenTitle), findsOneWidget);
 
-      await tester.tap(_button(l.actionNext));
-      await tester.pumpAndSettle();
+      await formNext(tester);
+      await formNext(tester);
 
       await _reveal(tester, find.text(l.requestTitle));
       expect(find.text('Wedding photographs'), findsOneWidget);
@@ -1157,13 +1158,13 @@ void main() {
     ) async {
       final harness = _FormHarness(FakeBackend());
       await harness.pump(tester);
-      await _completeRouteStep(tester, harness);
+      await _toItemStep(tester, harness);
       final l = harness.l(tester);
 
-      await tester.tap(find.text(l.requestStepRoute));
+      await tester.tap(find.byKey(const ValueKey('step-0')));
       await tester.pumpAndSettle();
 
-      expect(find.text(l.requestPickupLocation), findsOneWidget);
+      expect(find.text(l.requestWhereWhenTitle), findsOneWidget);
     });
 
     testWidgets('Post never submits data the device knows is incomplete', (
@@ -1199,7 +1200,7 @@ void main() {
         .position
         .pixels;
 
-    Finder categoryChips() => find.byType(ChoiceChip);
+    Finder kinds() => find.byType(ParcelKindTile);
 
     testWidgets('Next shows the parcel step from its first question', (
       tester,
@@ -1210,6 +1211,7 @@ void main() {
 
       await _choosePlace(tester, l.requestPickupLocation);
       await _choosePlace(tester, l.requestDeliveryLocation);
+      await chooseFormDates(tester);
       // Scrolling the step being left is what used to carry its offset over.
       await tester.drag(
         find.byType(SingleChildScrollView).first,
@@ -1221,8 +1223,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(offsetOf(tester), 0);
-      expect(find.text(l.requestCategory), findsOneWidget);
-      expect(categoryChips().first.hitTestable(), findsOneWidget);
+      expect(find.text(l.requestTypesTitle), findsOneWidget);
+      expect(kinds().first.hitTestable(), findsOneWidget);
     });
 
     testWidgets('Back keeps the answers and opens the route step at its top', (
@@ -1230,7 +1232,7 @@ void main() {
     ) async {
       final harness = _FormHarness(FakeBackend());
       await harness.pump(tester);
-      await _completeRouteStep(tester, harness);
+      await _toItemStep(tester, harness);
       final l = harness.l(tester);
 
       await _reveal(tester, find.text(l.requestTitle));
@@ -1244,22 +1246,50 @@ void main() {
       await tester.pumpAndSettle();
       expect(offsetOf(tester), greaterThan(0));
 
-      await tester.tap(_button(l.actionBack));
-      await tester.pumpAndSettle();
-
+      await formBack(tester);
+      expect(offsetOf(tester), 0);
+      await formBack(tester);
       expect(offsetOf(tester), 0);
       // The places chosen before are still the places shown.
       expect(find.text('Paris'), findsWidgets);
       expect(find.text('Algiers'), findsWidgets);
 
-      // And the title typed on the parcel step survives the return.
-      await tester.tap(_button(l.actionNext));
-      await tester.pumpAndSettle();
+      // And the title typed on the parcel's page survives the return.
+      await formNext(tester);
+      await formNext(tester);
       await _reveal(tester, find.text(l.requestTitle));
       expect(find.text('Wedding photographs'), findsOneWidget);
     });
 
-    testWidgets('a refused Next brings the missing category into view', (
+    for (final locale in const [Locale('en'), Locale('ar')]) {
+      testWidgets('a refused Next brings the missing photo into view '
+          '(${locale.languageCode})', (tester) async {
+        final harness = _FormHarness(FakeBackend());
+        await harness.pump(tester, locale: locale);
+        await _toItemStep(tester, harness);
+        final l = harness.l(tester);
+        final photo = find.text(l.requestItemPhotoAdd);
+
+        // Far enough down the page that the photo is above the fold, not
+        // merely out of reach.
+        await tester.drag(
+          find.byType(SingleChildScrollView).first,
+          const Offset(0, -900),
+        );
+        await tester.pumpAndSettle();
+        expect(offsetOf(tester), greaterThan(0));
+        expect(photo.hitTestable(), findsNothing);
+
+        await formNext(tester);
+
+        // Still on the parcel's page, with its first missing answer brought
+        // back on screen rather than left above the fold.
+        expect(find.text(l.requestTitle), findsOneWidget);
+        expect(photo.hitTestable(), findsOneWidget);
+      });
+    }
+
+    testWidgets('a refused Next on the kinds says to choose one', (
       tester,
     ) async {
       final harness = _FormHarness(FakeBackend());
@@ -1267,42 +1297,15 @@ void main() {
       await _completeRouteStep(tester, harness);
       final l = harness.l(tester);
 
-      // Far enough down the parcel step that the category chips are above the
-      // fold, not merely out of reach.
-      await tester.drag(
-        find.byType(SingleChildScrollView).first,
-        const Offset(0, -900),
-      );
-      await tester.pumpAndSettle();
-      expect(offsetOf(tester), greaterThan(0));
-      expect(categoryChips().first.hitTestable(), findsNothing);
+      expect(_visibleErrors(tester), isEmpty);
+      await formNext(tester);
+      expect(find.text(l.requestTypesTitle), findsOneWidget);
+      expect(_showsError(tester, l.validationSelectOne), isTrue);
 
-      await tester.tap(_button(l.actionNext));
-      await tester.pumpAndSettle();
-
-      // Still on the parcel step, with its first missing answer brought back
-      // on screen rather than left above the fold.
-      expect(find.text(l.requestTitle), findsOneWidget);
-      expect(categoryChips().first.hitTestable(), findsOneWidget);
-    });
-
-    testWidgets('the refused Next does the same in Arabic', (tester) async {
-      final harness = _FormHarness(FakeBackend());
-      await harness.pump(tester, locale: const Locale('ar'));
-      await _completeRouteStep(tester, harness);
-      final l = harness.l(tester);
-
-      await tester.drag(
-        find.byType(SingleChildScrollView).first,
-        const Offset(0, -900),
-      );
-      await tester.pumpAndSettle();
-      expect(categoryChips().first.hitTestable(), findsNothing);
-
-      await tester.tap(_button(l.actionNext));
-      await tester.pumpAndSettle();
-
-      expect(categoryChips().first.hitTestable(), findsOneWidget);
+      // A kind that only groups others still asks for one of them.
+      await tapInForm(tester, formKind('Clothing'));
+      await formNext(tester);
+      expect(find.text(l.requestTypesTitle), findsOneWidget);
     });
   });
 
@@ -1315,11 +1318,16 @@ void main() {
         readyWindowStart: DateTime.utc(2026, 9, 5, 10),
         readyWindowEnd: DateTime.utc(2026, 9, 5, 12),
         deadlineAt: DateTime.utc(2026, 9, 8),
-        actualWeightKg: 2.5,
-        declaredValueEurCents: 12500,
+        products: const [
+          ParcelProduct(
+            category: 'clothing',
+            subcategory: 'clothes',
+            quantity: 1,
+            totalWeightKg: 2.5,
+            totalValueEurCents: 12500,
+          ),
+        ],
         title: 'Small box',
-        // A small box: documents carry no weight at all now.
-        category: ItemCategory.smallBox,
         itemPhotoMediaId: 501,
         acknowledgements: const SafetyAcknowledgements(
           descriptionIsAccurate: true,
@@ -1339,7 +1347,49 @@ void main() {
       expect(json.containsKey('length_cm'), isFalse);
       expect(json.containsKey('width_cm'), isFalse);
       expect(json.containsKey('height_cm'), isFalse);
-      expect(json['actual_weight_kg'], '2.50');
+      // Weight and value travel per product line, never as parcel totals.
+      expect(json.containsKey('actual_weight_kg'), isFalse);
+      expect(json.containsKey('declared_value_eur_cents'), isFalse);
+      expect(json['products'], [
+        {
+          'category': 'clothing',
+          'subcategory': 'clothes',
+          'quantity': 1,
+          'total_weight_kg': '2.50',
+          'total_value_eur_cents': 12500,
+        },
+      ]);
+    });
+
+    test('a documents envelope becomes value zero with no weight or quantity '
+        'on the wire', () {
+      final categories = [
+        for (final raw in testParcelCategories['categories']! as List)
+          ParcelCategory.fromJson(raw as Map<String, dynamic>),
+      ];
+      final products = parsedProducts(const [
+        ProductDraft(category: 'documents'),
+      ], categories);
+      expect(products, isNotNull);
+
+      final draft = DeliveryRequestDraft(
+        pickupPlaceId: 101,
+        deliveryPlaceId: 202,
+        readyWindowStart: DateTime.utc(2026, 9, 5, 10),
+        readyWindowEnd: DateTime.utc(2026, 9, 5, 12),
+        deadlineAt: DateTime.utc(2026, 9, 8),
+        products: products!,
+        // What the screen defaults to for a direct-documents parcel.
+        title: 'Documents',
+        itemPhotoMediaId: 501,
+        acknowledgements: const SafetyAcknowledgements.none(),
+      );
+
+      final json = draft.toJson();
+      expect(json['title'], 'Documents');
+      expect(json['products'], [
+        {'category': 'documents', 'total_value_eur_cents': 0},
+      ]);
     });
 
     test('all three dimensions travel together when they are given', () {
@@ -1349,14 +1399,19 @@ void main() {
         readyWindowStart: DateTime.utc(2026, 9, 5, 10),
         readyWindowEnd: DateTime.utc(2026, 9, 5, 12),
         deadlineAt: DateTime.utc(2026, 9, 8),
-        actualWeightKg: 2.5,
+        products: const [
+          ParcelProduct(
+            category: 'clothing',
+            subcategory: 'clothes',
+            quantity: 1,
+            totalWeightKg: 2.5,
+            totalValueEurCents: 12500,
+          ),
+        ],
         lengthCm: 30,
         widthCm: 20,
         heightCm: 10,
-        declaredValueEurCents: 12500,
         title: 'Small box',
-        // A small box: documents carry no dimensions at all now.
-        category: ItemCategory.smallBox,
         itemPhotoMediaId: 501,
         acknowledgements: const SafetyAcknowledgements(
           descriptionIsAccurate: true,
@@ -1556,11 +1611,12 @@ void main() {
         picker: _pickerReturning(_photoFile()),
       );
       await harness.pump(tester);
-      await _completeRouteStep(tester, harness);
+      await _toItemStep(tester, harness);
       final l = harness.l(tester);
 
       // Announced *and* operable. A control a screen reader names but cannot
       // press is the defect Phase 8E went through the app to remove.
+      await _reveal(tester, _button(l.requestItemPhotoFromGallery));
       final gallery = find.bySemanticsLabel(l.requestItemPhotoFromGallery);
       expect(gallery, findsWidgets);
       expect(
@@ -1589,7 +1645,7 @@ void main() {
       // button that declines to advance.
       expect(find.byType(InfoNotice), findsWidgets);
       expect(
-        find.bySemanticsLabel(l.formFixCountBeforeContinuing(2)),
+        find.bySemanticsLabel(l.formFixCountBeforeContinuing(5)),
         findsWidgets,
       );
       handle.dispose();

@@ -34,13 +34,12 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from apps.boosts.services import set_boost_intent
+from apps.finance.tests.factories import pay_boost
 from apps.boosts.tests.test_j2_boost import set_boost_commission
 from apps.deals.models import Deal
 from apps.deals.tests.phase4_factories import enable_mock_rail
 from apps.finance.tests.factories import (
     build_scenario,
-    pay_order_with_mock,
     pay_posting_in_full,
 )
 from apps.matching.models import Match, Offer
@@ -66,7 +65,7 @@ def client_for(user) -> APIClient:
 
 
 def set_boost(scenario, amount: int) -> None:
-    set_boost_intent(
+    pay_boost(
         delivery_request_id=scenario.delivery_request.pk,
         actor_id=scenario.sender.pk,
         amount_eur_cents=amount,
@@ -195,20 +194,20 @@ class OfferProjectionLifecycleTests(TestCase):
         assert latest_offer(scenario.traveler, match_id)["traveler_total_minor"] == 2_800
 
         # Provisional means exactly this: the sender's Boost is still theirs.
-        set_boost(scenario, 500)
+        set_boost(scenario, 1_000)
         shown = latest_offer(scenario.traveler, match_id)
         assert shown["boost_terms_status"] == "provisional"
-        assert shown["traveler_total_minor"] == 2_500
-        assert shown["sender_total_with_boost_minor"] == 3_125
+        assert shown["traveler_total_minor"] == 3_000
+        assert shown["sender_total_with_boost_minor"] == 3_750
 
         response = accept(scenario.traveler, shown["id"], **confirmed(shown))
         assert response.status_code == 201, response.data
         deal = Deal.objects.get(pk=response.data["id"])
         terms = deal.terms
-        assert terms.boost_amount_minor == 500
-        assert terms.traveler_total_minor == 2_500
-        assert terms.sender_total_with_boost_minor == 3_125
-        assert scenario_balance(deal) == 3_125
+        assert terms.boost_amount_minor == 1_000
+        assert terms.traveler_total_minor == 3_000
+        assert terms.sender_total_with_boost_minor == 3_750
+        assert scenario_balance(deal) == 3_750
 
         frozen = latest_offer(scenario.traveler, match_id)
         assert frozen["boost_terms_status"] == "frozen"
@@ -221,14 +220,14 @@ class OfferProjectionLifecycleTests(TestCase):
 
         # Funding clears the request's Boost column. The accepted offer still
         # reads its Deal, never the request.
-        pay_order_with_mock(self.client, deal_balance_order(deal))
+        assert deal_balance_order(deal).outstanding_eur_cents == 0
         scenario.delivery_request.refresh_from_db()
         assert scenario.delivery_request.boost_eur_cents == 0
         after_funding = latest_offer(scenario.traveler, match_id)
-        assert after_funding["boost_amount_minor"] == 500
-        assert after_funding["traveler_total_minor"] == 2_500
+        assert after_funding["boost_amount_minor"] == 1_000
+        assert after_funding["traveler_total_minor"] == 3_000
 
-    def test_a_boost_cut_after_the_read_refuses_and_commits_nothing(self):
+    def test_a_paid_increase_after_the_read_refuses_and_commits_nothing(self):
         enable_mock_rail()
         scenario = build_scenario(prefix="j61r")
         set_boost(scenario, 800)
@@ -236,24 +235,24 @@ class OfferProjectionLifecycleTests(TestCase):
         shown = latest_offer(scenario.traveler, match_id)
         assert shown["traveler_total_minor"] == 2_800
 
-        set_boost(scenario, 0)
+        set_boost(scenario, 1_000)
         refused = accept(scenario.traveler, shown["id"], **confirmed(shown))
         assert refused.status_code == 409, refused.data
         assert refused.data["code"] == "offer_economics_changed"
-        assert refused.data["current_economics"]["traveler_total_minor"] == 2_000
+        assert refused.data["current_economics"]["traveler_total_minor"] == 3_000
 
         # Nothing committed: no Deal, request still open, Boost still editable.
         assert not Deal.objects.exists()
         scenario.delivery_request.refresh_from_db()
         assert scenario.delivery_request.status == ParcelRequest.Status.OPEN
         assert Offer.objects.get(pk=shown["id"]).status == Offer.Status.PENDING
-        set_boost(scenario, 0)
+        set_boost(scenario, 1_100)
 
         reread = latest_offer(scenario.traveler, match_id)
-        assert reread["traveler_total_minor"] == 2_000
+        assert reread["traveler_total_minor"] == 3_100
         response = accept(scenario.traveler, reread["id"], **confirmed(reread))
         assert response.status_code == 201, response.data
-        assert Deal.objects.get().terms.traveler_total_minor == 2_000
+        assert Deal.objects.get().terms.traveler_total_minor == 3_100
 
     def test_a_boost_added_after_the_read_refuses_the_other_way_too(self):
         enable_mock_rail()
@@ -268,7 +267,7 @@ class OfferProjectionLifecycleTests(TestCase):
         assert refused.data["code"] == "offer_economics_changed"
         assert not Deal.objects.exists()
 
-    def test_a_commission_change_is_caught_on_the_sender_total(self):
+    def test_confirmation_rejects_a_repriced_sender_total_after_a_rate_change(self):
         enable_mock_rail()
         scenario = build_scenario(prefix="j61c")
         set_boost(scenario, 800)
@@ -277,17 +276,18 @@ class OfferProjectionLifecycleTests(TestCase):
         assert shown["sender_total_with_boost_minor"] == 3_500
 
         set_boost_commission(1_000)
+        shown["sender_total_with_boost_minor"] = 3_380
         refused = accept(scenario.traveler, shown["id"], **confirmed(shown))
         assert refused.status_code == 409
         assert refused.data["code"] == "offer_economics_changed"
         assert refused.data["current_economics"]["sender_total_with_boost_minor"] == (
-            3_380
+            3_500
         )
 
         reread = latest_offer(scenario.traveler, match_id)
         response = accept(scenario.traveler, reread["id"], **confirmed(reread))
         assert response.status_code == 201, response.data
-        assert response.data["terms"]["sender_total_with_boost_minor"] == 3_380
+        assert response.data["terms"]["sender_total_with_boost_minor"] == 3_500
 
     def test_an_unconfirmed_accept_works_without_a_boost_but_not_with_one(self):
         enable_mock_rail()
@@ -368,7 +368,7 @@ class OfferProjectionQueryCostTests(TestCase):
 
         for index in range(3):
             request = copy_request(scenario.delivery_request)
-            set_boost_intent(
+            pay_boost(
                 delivery_request_id=request.pk,
                 actor_id=scenario.sender.pk,
                 amount_eur_cents=500 + index,

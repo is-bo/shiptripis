@@ -199,7 +199,7 @@ class MarketplaceAcceptanceTests(AcceptanceWorld, TestCase):
             page = reverse("admin_console:deal-no-show", args=(deal.pk,))
             assert self.client.get(page, {"party": "traveler"}).status_code == 200
             recorded = self.client.post(
-                page, {"party": "traveler", "note": "Confirmed by phone"}
+                page, {"party": "traveler", "note": "Confirmed by phone", "confirm": "on"}
             )
         assert recorded.status_code == 302, recorded.content[:500]
         deal.refresh_from_db()

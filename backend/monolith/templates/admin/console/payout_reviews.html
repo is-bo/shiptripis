@@ -50,8 +50,8 @@
       {% for row in rows %}
       <li class="st-review-row" data-row-link>
         <span class="st-review-who">
-          <strong>{% if row.traveler.href %}<a href="{{ row.traveler.href }}" class="st-person-link">{{ row.traveler.name }}</a>{% else %}{{ row.traveler.name }}{% endif %}</strong>
-          <small>{{ row.traveler.email }}</small>
+          <strong>{% if row.traveler.href %}<a href="{{ row.traveler.href }}" class="st-person-link"><bdi dir="auto">{{ row.traveler.name }}</bdi></a>{% else %}<bdi dir="auto">{{ row.traveler.name }}</bdi>{% endif %}</strong>
+          <small><bdi dir="auto">{{ row.traveler.email }}</bdi></small>
         </span>
         <span class="st-review-when">
           <time datetime="{{ row.submitted_at|date:'c' }}">{{ row.submitted_at|date:"d M Y" }}</time>

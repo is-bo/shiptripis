@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import logging
 
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -92,6 +93,7 @@ from .serializers import (
     MatchesQuerySerializer,
     PeopleQuerySerializer,
     ProfileUpdateSerializer,
+    RequestListingQuerySerializer,
     ReviewsQuerySerializer,
 )
 
@@ -248,7 +250,7 @@ class RequestsView(_PublicDiscoveryView):
     """`GET /api/discovery/requests`: open requests, newest first."""
 
     def get(self, request: Request) -> Response:
-        query = ListingQuerySerializer(data=request.query_params)
+        query = RequestListingQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
         values = query.validated_data
         at = timezone.now()
@@ -262,15 +264,29 @@ class RequestsView(_PublicDiscoveryView):
             return _refusal(exc)
         queryset = listable_requests(at=at)
         if (viewer_id := _viewer_id(request)) is not None:
-            queryset = queryset.exclude(sender_id=viewer_id).filter(
-                not_blocked_with(viewer_id, "sender_id")
+            queryset = (
+                queryset.exclude(sender_id=viewer_id)
+                .filter(not_blocked_with(viewer_id, "sender_id"))
+                .prefetch_related("media")
             )
         queryset = queryset.filter(request_route_q(route)).order_by("-created_at", "-pk")
+        if category := values.get("category"):
+            # Product snapshots carry parent keys only; rows without snapshots
+            # fall back to their summary category, like the card's keys.
+            queryset = queryset.filter(
+                Q(products__contains=[{"category": category}])
+                | (Q(products=[]) & Q(category=category))
+            )
         if departing_after := values.get("departing_after"):
             # "Ready to leave on or after": the parcel can still be handed over then.
             queryset = queryset.filter(ready_window_end__gte=departing_after)
         rows, next_offset = window(queryset, limit=values["limit"], offset=values["offset"])
-        return Response(_page([request_card(row) for row in rows], next_offset))
+        return Response(
+            _page(
+                [request_card(row, include_photo_id=viewer_id is not None) for row in rows],
+                next_offset,
+            )
+        )
 
 
 class InterestView(_MemberDiscoveryView):
@@ -402,11 +418,16 @@ class PersonView(_PublicDiscoveryView):
                 .order_by("next_departure", "pk")[:PERSON_ITEMS_LIMIT]
             )
             trips = _trip_cards(journeys, at=at)
-            requests = [
-                request_card(row)
-                for row in listable_requests(at=at)
+            listed = (
+                listable_requests(at=at)
                 .filter(sender_id=profile.user_id)
-                .order_by("-created_at", "-pk")[:PERSON_ITEMS_LIMIT]
+                .order_by("-created_at", "-pk")
+            )
+            if viewer_id is not None:
+                listed = listed.prefetch_related("media")
+            requests = [
+                request_card(row, include_photo_id=viewer_id is not None)
+                for row in listed[:PERSON_ITEMS_LIMIT]
             ]
         return Response(
             {

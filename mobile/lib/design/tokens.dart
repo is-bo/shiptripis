@@ -6,12 +6,11 @@
 /// resolves the active [ThemeData], so a widget cannot accidentally hard-code
 /// a light-mode colour into a dark-mode build.
 ///
-/// The palette keeps the Mediterranean/heritage character the product started
-/// with — warm neutral ground and Saharan terracotta — with Wassla navy
-/// replacing the former emerald brand. Functional green is preserved. The palette is
-/// tuned for a money-and-trust product: the ground is lifted so text
-/// contrast clears WCAG AA, and terracotta/amber are reserved for states that
-/// genuinely need attention rather than used as decoration.
+/// The palette is ivory, navy and white: an ivory page, white cards with a
+/// hairline, navy buttons and headings. Yellow is kept for the route and one
+/// accent per screen, green for what is done, terracotta for what is late or
+/// needs the person, blue for links and what is under way. Every text pair
+/// clears WCAG AA, which `shared_theme_test` holds.
 library;
 
 // The ramps below are complete scales on purpose: a new semantic token should
@@ -27,14 +26,6 @@ import 'package:flutter/material.dart';
 
 class _Ramp {
   const _Ramp._();
-
-  // Warm neutral ground. Differentiates from the blue-white every fintech app
-  // ships, while staying desaturated enough that money reads calmly on it.
-  static const sand0 = Color(0xFFFDFBF7);
-  static const sand1 = Color(0xFFF8F5EF);
-  static const sand2 = Color(0xFFF1ECE2);
-  static const sand3 = Color(0xFFE6DFD1);
-  static const sand4 = Color(0xFFD5CCB9);
 
   // Ink — the text and structure ramp, anchored on the original ShipTrip
   // values rather than re-derived. `ink0`, `ink2` and `ink4` are literally the
@@ -61,16 +52,16 @@ class _Ramp {
   // Emerald — success and transport states, independent of the brand.
   static const emerald0 = Color(0xFF042F28);
   static const emerald1 = Color(0xFF0A4A40);
-  static const emerald2 = Color(0xFF0E5A4F);
+  static const emerald2 = Color(0xFF0B5D4B);
   static const emerald3 = Color(0xFF1C7A6B);
-  static const emerald4 = Color(0xFF4FA697);
+  static const emerald4 = Color(0xFF68CDB2);
   static const emerald5 = Color(0xFFBFE0D9);
-  static const emerald6 = Color(0xFFE6F2EF);
+  static const emerald6 = Color(0xFFE2F1EB);
 
   // Terracotta. The original used two of these deliberately and so do we:
   // `clay3` is the bright Saharan orange that fills wax seals, stamps and the
   // halo behind the flying parcel, and `clay2` is the deeper one it printed
-  // *words* in. That split is not fussiness — `clay3` on parchment is 2.6:1,
+  // *words* in. That split is not fussiness — `clay3` on ivory is 2.7:1,
   // which is fine for a shape and unreadable as a sentence.
   static const clay0 = Color(0xFF6E2C0E);
   static const clay1 = Color(0xFF9B4318);
@@ -97,7 +88,7 @@ class _Ramp {
 
   // Lapis — informational, and the "flight" transport mode.
   static const lapis0 = Color(0xFF102A4C);
-  static const lapis1 = Color(0xFF1B4477);
+  static const lapis1 = Color(0xFF1D5086);
   static const lapis2 = Color(0xFF2A62A6);
   static const lapis3 = Color(0xFF5A8FCC);
   static const lapis4 = Color(0xFFB6D0EB);
@@ -115,24 +106,13 @@ class _Ramp {
   // used as a status.
   static const sun0 = Color(0xFFA87A00);
   static const sun1 = Color(0xFFD89E00);
-  static const sun2 = Color(0xFFFBBC04);
+  static const sun2 = Color(0xFFFFCD28);
   static const sun3 = Color(0xFFFFD766);
   static const sun4 = Color(0xFFFFF0C2);
 
-  // Gold — the seal/stamp metal. Borders on postage marks, wax-seal rims,
-  // the certification flourish. Decorative by design.
-  static const gold0 = Color(0xFF6B5320);
-  static const gold1 = Color(0xFFA88842);
-  static const gold2 = Color(0xFFC9A961);
-  static const gold3 = Color(0xFFE0CB9B);
-
-  // Parchment — the original ShipTrip ground. Warmer and more pigmented than
-  // a neutral off-white; it is what makes a card read as paper rather than as
-  // a browser panel, and it is the single biggest carrier of the identity.
-  static const parchment = Color(0xFFF4EFE6);
-  static const parchmentSoft = Color(0xFFFAF6EE);
-  static const parchmentLift = Color(0xFFFFFCF5);
-  static const parchmentDeep = Color(0xFFEAE3D2);
+  // Ivory — the ground. White cards with a hairline sit on it.
+  static const ivoryDeep = Color(0xFFECE7DC);
+  static const ivoryLine = Color(0xFFE9E3D6);
 
   static const white = Color(0xFFFFFFFF);
   static const black = Color(0xFF000000);
@@ -181,14 +161,9 @@ class AppColorScheme {
     required this.onInfoSoft,
     required this.neutralSoft,
     required this.onNeutralSoft,
-    required this.attentionVivid,
     required this.accent,
-    required this.accentStrong,
     required this.accentSoft,
     required this.onAccent,
-    required this.seal,
-    required this.sealSoft,
-    required this.grain,
     required this.focus,
     required this.scrim,
     required this.skeleton,
@@ -200,6 +175,9 @@ class AppColorScheme {
     required this.onSending,
     required this.carrying,
     required this.onCarrying,
+    required this.ocean,
+    required this.star,
+    required this.route,
   });
 
   final Brightness brightness;
@@ -237,6 +215,33 @@ class AppColorScheme {
   /// indicators legible; filled brand surfaces remain the supplied navy.
   Color get brandInk => brightness == Brightness.dark ? _Ramp.ivory : brand;
 
+  /// The fill of a chosen chip or tile. White words sit on it.
+  Color get choice => brightness == Brightness.dark ? ocean : brand;
+
+  /// A switch, on and off. White thumb in both themes.
+  Color get successFill => _Ramp.emerald3;
+  Color get switchOff =>
+      brightness == Brightness.dark ? surfaceRaised : hairlineStrong;
+
+  /// The card a sum of money sits on.
+  Color get moneyCard =>
+      brightness == Brightness.dark ? const Color(0xFF17405F) : brand;
+
+  /// The quiet grounds behind a person's initials.
+  List<Color> get people => brightness == Brightness.dark
+      ? const [
+          Color(0xFF5A4420),
+          Color(0xFF1F4A40),
+          Color(0xFF413761),
+          Color(0xFF5E3423),
+        ]
+      : const [
+          Color(0xFFF6E3C5),
+          Color(0xFFD6E8E2),
+          Color(0xFFE3DDF0),
+          Color(0xFFF7D9CC),
+        ];
+
   /// Terminal-good states: delivered, paid, approved, completed.
   final Color success;
   final Color successSoft;
@@ -266,29 +271,15 @@ class AppColorScheme {
   final Color neutralSoft;
   final Color onNeutralSoft;
 
-  /// The bright Saharan terracotta, for *shapes only* — a wax seal, the halo
-  /// trailing the parcel, an airmail stripe. Never text, never an icon that
-  /// carries meaning on its own: it does not clear a text contrast floor on
-  /// parchment and it is not supposed to.
-  final Color attentionVivid;
-
   /// The ShipTrip sun. One marquee action per screen, and the selected
   /// navigation destination. Never a status colour — [waiting] is amber and
   /// they must stay tellable apart.
   final Color accent;
-  final Color accentStrong;
   final Color accentSoft;
 
   /// Text and icons drawn on [accent]. Ink, not white: sun is far too light
   /// to carry white type at any size.
   final Color onAccent;
-
-  /// Stamp and seal metal. Decorative only.
-  final Color seal;
-  final Color sealSoft;
-
-  /// The paper-grain speckle drawn over the canvas. Alpha is baked in.
-  final Color grain;
 
   final Color focus;
   final Color scrim;
@@ -307,59 +298,57 @@ class AppColorScheme {
   final Color carrying;
   final Color onCarrying;
 
+  /// The traveling tile and other large blue fills. White words sit on it.
+  final Color ocean;
+
+  /// A rating star, readable beside text.
+  final Color star;
+
+  /// The traveled part of a route line drawn on the page or a card.
+  final Color route;
+
   static const light = AppColorScheme(
     brightness: Brightness.light,
-    canvas: _Ramp.parchment,
-    // Cards a clear step lighter than the ground, so they lift off it instead
-    // of reading as cream on cream.
-    surface: _Ramp.parchmentLift,
+    canvas: _Ramp.ivory,
+    surface: _Ramp.white,
     surfaceRaised: _Ramp.white,
-    surfaceSunken: _Ramp.parchmentDeep,
-    surfaceInverse: _Ramp.ink0,
-    hairline: Color(0x1A0E1F2C),
-    hairlineStrong: Color(0x380E1F2C),
+    surfaceSunken: _Ramp.ivoryDeep,
+    surfaceInverse: _Ramp.navy,
+    hairline: _Ramp.ivoryLine,
+    hairlineStrong: Color(0xFFC2C8CC),
     textPrimary: _Ramp.ink0,
-    textSecondary: _Ramp.ink2,
-    // `ink3`, not the original's `ink4` mute. The original tertiary grey is
-    // 4.0:1 on parchment, which fails AA for small text — and tertiary is
-    // exactly where the eyebrows and captions live. `ink3` is the nearest
-    // step in the same warm-grey family that clears 4.5:1. It is the one
-    // colour here deliberately not identical to the original.
+    textSecondary: Color(0xFF4B5B68),
+    // The lightest ink that still clears 4.5:1 on ivory.
     textTertiary: _Ramp.ink3,
-    textOnInverse: _Ramp.parchmentSoft,
+    textOnInverse: _Ramp.white,
     brand: _Ramp.navy,
     brandStrong: _Ramp.midnight,
     brandSoft: _Ramp.navySoft,
     onBrand: _Ramp.white,
     success: _Ramp.emerald2,
     successSoft: _Ramp.emerald6,
-    onSuccessSoft: _Ramp.emerald0,
+    onSuccessSoft: _Ramp.emerald2,
     attention: _Ramp.clay1,
     attentionSoft: _Ramp.clay5,
-    onAttentionSoft: _Ramp.clay0,
-    waiting: _Ramp.amber0,
-    waitingSoft: _Ramp.amber5,
-    onWaitingSoft: _Ramp.amber0,
-    danger: _Ramp.rust2,
+    onAttentionSoft: _Ramp.clay1,
+    waiting: _Ramp.lapis2,
+    waitingSoft: _Ramp.lapis5,
+    onWaitingSoft: _Ramp.lapis2,
+    danger: Color(0xFFB3261E),
     dangerSoft: _Ramp.rust5,
     onDangerSoft: _Ramp.rust0,
     info: _Ramp.lapis2,
     infoSoft: _Ramp.lapis5,
-    onInfoSoft: _Ramp.lapis0,
-    neutralSoft: _Ramp.parchmentDeep,
-    onNeutralSoft: _Ramp.ink2,
-    attentionVivid: _Ramp.clay3,
+    onInfoSoft: _Ramp.lapis2,
+    neutralSoft: _Ramp.ivoryDeep,
+    onNeutralSoft: Color(0xFF4B5B68),
     accent: _Ramp.sun2,
-    accentStrong: _Ramp.sun1,
     accentSoft: _Ramp.sun4,
     onAccent: _Ramp.ink0,
-    seal: _Ramp.gold2,
-    sealSoft: _Ramp.gold3,
-    grain: Color(0x0A0E1F2C),
     focus: _Ramp.lapis2,
     scrim: Color(0x800B1A24),
-    skeleton: _Ramp.parchmentDeep,
-    skeletonSheen: _Ramp.parchmentSoft,
+    skeleton: _Ramp.ivoryDeep,
+    skeletonSheen: _Ramp.ivory,
     modeFlight: _Ramp.lapis2,
     modeDrive: _Ramp.emerald3,
     modeSea: _Ramp.plum2,
@@ -367,22 +356,25 @@ class AppColorScheme {
     onSending: _Ramp.ink0,
     carrying: _Ramp.navy,
     onCarrying: _Ramp.white,
+    ocean: _Ramp.lapis1,
+    star: Color(0xFFA86400),
+    route: Color(0xFFF2B600),
   );
 
   static const dark = AppColorScheme(
     brightness: Brightness.dark,
     canvas: Color(0xFF091620),
-    surface: Color(0xFF11212C),
-    surfaceRaised: Color(0xFF172A37),
-    surfaceSunken: Color(0xFF0D1B25),
-    surfaceInverse: _Ramp.sand1,
-    hairline: Color(0x1FFFFFFF),
-    hairlineStrong: Color(0x3DFFFFFF),
+    surface: Color(0xFF142734),
+    surfaceRaised: Color(0xFF27414F),
+    surfaceSunken: Color(0xFF0F1F2B),
+    surfaceInverse: Color(0xFFF2EEE6),
+    hairline: Color(0xFF23394A),
+    hairlineStrong: Color(0xFF3D5A70),
     textPrimary: Color(0xFFF2EEE6),
-    textSecondary: Color(0xFFC2CDD5),
+    textSecondary: Color(0xFFA9B7C2),
     // Named rather than taken off the ink ramp: the ramp is anchored for a
     // light ground, and its mute step is far too dark to read on this one.
-    textTertiary: Color(0xFF93A0AB),
+    textTertiary: Color(0xFF9FACB6),
     textOnInverse: _Ramp.ink0,
     brand: _Ramp.navy,
     brandStrong: _Ramp.ivory,
@@ -391,34 +383,27 @@ class AppColorScheme {
     brandSoft: Color(0xFF1C3850),
     onBrand: _Ramp.white,
     success: _Ramp.emerald4,
-    successSoft: Color(0xFF0E332C),
-    onSuccessSoft: Color(0xFFA9DACF),
-    attention: _Ramp.clay3,
-    attentionSoft: Color(0xFF3A1E0E),
-    onAttentionSoft: _Ramp.clay4,
-    waiting: _Ramp.amber3,
-    waitingSoft: Color(0xFF352706),
-    onWaitingSoft: _Ramp.amber4,
-    danger: Color(0xFFFF9186),
+    successSoft: Color(0xFF12382F),
+    onSuccessSoft: _Ramp.emerald4,
+    attention: Color(0xFFF5A06E),
+    attentionSoft: Color(0xFF42230F),
+    onAttentionSoft: Color(0xFFF5A06E),
+    waiting: Color(0xFF8FBDF0),
+    waitingSoft: Color(0xFF17324A),
+    onWaitingSoft: Color(0xFF8FBDF0),
+    danger: Color(0xFFFF9B90),
     dangerSoft: Color(0xFF361310),
     onDangerSoft: _Ramp.rust4,
-    info: Color(0xFF89B9EF),
-    infoSoft: Color(0xFF10243B),
-    onInfoSoft: _Ramp.lapis4,
+    info: Color(0xFF8FBDF0),
+    infoSoft: Color(0xFF17324A),
+    onInfoSoft: Color(0xFF8FBDF0),
     neutralSoft: Color(0xFF1B2C38),
     onNeutralSoft: Color(0xFFC2CDD5),
-    attentionVivid: _Ramp.clay3,
     // Sun survives the dark theme unchanged: it is the brand mark, and
     // desaturating it here would make the two themes feel like two apps.
     accent: _Ramp.sun2,
-    accentStrong: _Ramp.sun3,
     accentSoft: Color(0xFF3A2C05),
     onAccent: _Ramp.ink0,
-    seal: _Ramp.gold2,
-    sealSoft: _Ramp.gold1,
-    // Lighter than the light-mode speckle, because grain on a dark ground
-    // has to add light rather than subtract it to read as texture at all.
-    grain: Color(0x0DF2EEE6),
     focus: _Ramp.lapis3,
     scrim: Color(0xB3000000),
     skeleton: Color(0xFF1A2A36),
@@ -431,6 +416,9 @@ class AppColorScheme {
     // Navy disappears on this ground; lapis keeps the same side readable.
     carrying: _Ramp.lapis1,
     onCarrying: _Ramp.white,
+    ocean: Color(0xFF1B4B75),
+    star: _Ramp.sun2,
+    route: _Ramp.sun2,
   );
 
   AppColorScheme lerpTo(AppColorScheme other, double t) {
@@ -469,14 +457,9 @@ class AppColorScheme {
       onInfoSoft: c(onInfoSoft, other.onInfoSoft),
       neutralSoft: c(neutralSoft, other.neutralSoft),
       onNeutralSoft: c(onNeutralSoft, other.onNeutralSoft),
-      attentionVivid: c(attentionVivid, other.attentionVivid),
       accent: c(accent, other.accent),
-      accentStrong: c(accentStrong, other.accentStrong),
       accentSoft: c(accentSoft, other.accentSoft),
       onAccent: c(onAccent, other.onAccent),
-      seal: c(seal, other.seal),
-      sealSoft: c(sealSoft, other.sealSoft),
-      grain: c(grain, other.grain),
       focus: c(focus, other.focus),
       scrim: c(scrim, other.scrim),
       skeleton: c(skeleton, other.skeleton),
@@ -488,6 +471,9 @@ class AppColorScheme {
       onSending: c(onSending, other.onSending),
       carrying: c(carrying, other.carrying),
       onCarrying: c(onCarrying, other.onCarrying),
+      ocean: c(ocean, other.ocean),
+      star: c(star, other.star),
+      route: c(route, other.route),
     );
   }
 }
@@ -508,7 +494,7 @@ abstract final class AppSpace {
 
   /// Horizontal page gutter. One value, used by every screen, so nothing
   /// drifts a few pixels out of alignment with the screen next to it.
-  static const gutter = lg;
+  static const gutter = 20.0;
   static const cardPadding = EdgeInsets.all(lg);
   static const cardMargin = EdgeInsets.zero;
   static const iconGap = sm;
@@ -549,79 +535,20 @@ abstract final class AppRadius {
 /// lightness, not with black shadow, so the dark set is deliberately flatter.
 @immutable
 class AppElevation {
-  const AppElevation({
-    required this.card,
-    required this.raised,
-    required this.overlay,
-    required this.navBar,
-    required this.stamped,
-  });
+  const AppElevation({required this.card});
 
   final List<BoxShadow> card;
-  final List<BoxShadow> raised;
-  final List<BoxShadow> overlay;
-  final List<BoxShadow> navBar;
-
-  /// A hard, un-blurred offset — the look of ink pressed into paper rather
-  /// than of a surface floating above it. Used by stamps, seals and code
-  /// tiles, and by nothing that is meant to read as elevated.
-  final List<BoxShadow> stamped;
 
   static const light = AppElevation(
     card: [
-      BoxShadow(color: Color(0x170B1A24), blurRadius: 18, offset: Offset(0, 6)),
-      BoxShadow(color: Color(0x0F0B1A24), blurRadius: 3, offset: Offset(0, 1)),
-    ],
-    raised: [
-      BoxShadow(
-        color: Color(0x140B1A24),
-        blurRadius: 28,
-        offset: Offset(0, 10),
-      ),
-      BoxShadow(color: Color(0x0A0B1A24), blurRadius: 6, offset: Offset(0, 2)),
-    ],
-    overlay: [
-      BoxShadow(
-        color: Color(0x260B1A24),
-        blurRadius: 48,
-        offset: Offset(0, 20),
-      ),
-    ],
-    navBar: [
-      BoxShadow(
-        color: Color(0x0F0B1A24),
-        blurRadius: 20,
-        offset: Offset(0, -6),
-      ),
-    ],
-    stamped: [
-      BoxShadow(color: Color(0x1AB23A2E), blurRadius: 0, offset: Offset(2, 2)),
+      BoxShadow(color: Color(0x14042D49), blurRadius: 14, offset: Offset(0, 4)),
+      BoxShadow(color: Color(0x0A042D49), blurRadius: 2, offset: Offset(0, 1)),
     ],
   );
 
   static const dark = AppElevation(
     card: [
-      BoxShadow(color: Color(0x40000000), blurRadius: 14, offset: Offset(0, 3)),
-    ],
-    raised: [
-      BoxShadow(color: Color(0x59000000), blurRadius: 24, offset: Offset(0, 8)),
-    ],
-    overlay: [
-      BoxShadow(
-        color: Color(0x80000000),
-        blurRadius: 44,
-        offset: Offset(0, 18),
-      ),
-    ],
-    navBar: [
-      BoxShadow(
-        color: Color(0x4D000000),
-        blurRadius: 18,
-        offset: Offset(0, -6),
-      ),
-    ],
-    stamped: [
-      BoxShadow(color: Color(0x33000000), blurRadius: 0, offset: Offset(2, 2)),
+      BoxShadow(color: Color(0x40000000), blurRadius: 10, offset: Offset(0, 3)),
     ],
   );
 }
@@ -634,10 +561,12 @@ abstract final class AppMotion {
   static const normal = Duration(milliseconds: 260);
   static const slow = Duration(milliseconds: 420);
 
-  /// Long-form identity motion — the looping route tracer, a wax seal
-  /// landing, a code reveal. Longer than anything functional on purpose:
+  /// A moment settling in: a tick, a code reveal. Longer than anything functional on purpose:
   /// these are the moments the app is allowed to be enjoyed rather than used.
   static const expressive = Duration(milliseconds: 620);
+
+  /// The plane going, once, to where the trip stands.
+  static const journey = Duration(milliseconds: 1200);
 
   /// Expressive ease-out. Everything that enters uses this.
   static const enter = Cubic(0.16, 1, 0.3, 1);

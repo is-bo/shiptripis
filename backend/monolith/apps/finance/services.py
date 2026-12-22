@@ -198,12 +198,16 @@ class NotAuthorized(FinanceError):
 class OrderNotCollectable(FinanceError):
     code = "order_not_collectable"
 
-    def __init__(self, message: str, *, order_status: str = ""):
+    def __init__(self, message: str, *, order_status: str = "", reason: str = ""):
         super().__init__(message)
         self.order_status = order_status
+        self.reason = reason
 
     def details(self) -> dict:
-        return {"order_status": self.order_status} if self.order_status else {}
+        details = {"order_status": self.order_status} if self.order_status else {}
+        if self.reason:
+            details["reason"] = self.reason
+        return details
 
 
 class NothingOutstanding(FinanceError):
@@ -647,51 +651,84 @@ def posting_payment_economics(delivery_request: DeliveryRequest) -> dict:
     return economics
 
 
-def _publish_request_after_deposit(order: PaymentOrder, *, at: datetime) -> None:
-    """Move a paid request from awaiting_deposit to open, once.
+def publish_paid_request(request: ParcelRequest, order: PaymentOrder) -> bool:
+    """Open a fully paid request, alert travelers and announce it once.
 
-    Publication is the *effect* of a paid posting payment, never a client
-    assertion. The deadline job is armed in the same transaction, so a request
-    can never become publicly discoverable without its expiry obligation (the
-    sender's extend-or-refund choice, then the automatic full refund) also
-    existing in the database.
+    Called by the ordinary capture path for an unflagged request and by an
+    approval decision for a flagged request, with the paid posting order that
+    opens it. A request still pending approval, already moved on, or rejected
+    is never published.
     """
 
-    request_row = (
-        ParcelRequest.objects.select_for_update(no_key=True)
-        .filter(pk=order.delivery_request_id)
-        .first()
-    )
-    if request_row is None:
-        return
-    if request_row.status != ParcelRequest.Status.AWAITING_DEPOSIT:
-        return
-    request_row.status = ParcelRequest.Status.OPEN
-    request_row.save(update_fields=["status", "updated_at"])
+    base = getattr(request, "parcelrequest_ptr", request)
+    if request.status == ParcelRequest.Status.AWAITING_DEPOSIT:
+        if request.requires_approval:
+            return False
+    elif request.status == ParcelRequest.Status.PENDING_APPROVAL:
+        if not request.requires_approval:
+            return False
+    else:
+        return False
+    if (
+        order.purpose != PaymentOrder.Purpose.POSTING_DEPOSIT
+        or order.delivery_request_id != base.pk
+        or order.owner_id != base.sender_id
+        or order.status != PaymentOrder.Status.PAID
+        or order.outstanding_eur_cents != 0
+    ):
+        return False
+    base.status = ParcelRequest.Status.OPEN
+    base.save(update_fields=["status", "updated_at"])
+    if request is not base:
+        request.status = ParcelRequest.Status.OPEN
     from apps.discovery.alerts import schedule_route_alerts
 
-    schedule_route_alerts(request_id=request_row.pk)
-
-    delivery = DeliveryRequest.objects.filter(pk=order.delivery_request_id).first()
-    deadline = getattr(delivery, "deadline_at", None)
-    if deadline is not None:
-        schedule_job(
-            kind=ScheduledJob.Kind.DEPOSIT_EXPIRY_REFUND,
-            key=f"deposit_expiry_refund:request:{order.delivery_request_id}",
-            run_at=deadline,
-            payload={"delivery_request_id": order.delivery_request_id},
-        )
-
+    schedule_route_alerts(request_id=base.pk)
     _publish(
         channels.PARCEL_CREATED,
         {
-            "parcel_id": order.delivery_request_id,
-            "sender_id": order.owner_id,
+            "parcel_id": base.pk,
+            "sender_id": base.sender_id,
             "status": ParcelRequest.Status.OPEN,
             "reason": "posting_deposit_paid",
         },
-        targets=[order.owner_id],
+        targets=[base.sender_id],
     )
+    return True
+
+
+def _publish_request_after_deposit(
+    request_row: DeliveryRequest, order: PaymentOrder
+) -> None:
+    """After a paid posting payment: arm expiry, then publish or await approval.
+
+    Publication is the *effect* of a paid posting payment, never a client
+    assertion. The deadline job is armed in the same transaction for either
+    outcome, so a request can never wait for a traveler or for staff approval
+    without its expiry obligation (the sender's extend-or-refund choice, then
+    the automatic full refund) also existing in the database. A flagged
+    request waits in pending_approval instead of opening.
+    """
+
+    if request_row.status != ParcelRequest.Status.AWAITING_DEPOSIT:
+        return
+    from apps.parcels.approval import pin_approval
+
+    pin_approval(request_row)
+    base = request_row.parcelrequest_ptr
+    if request_row.deadline_at is not None:
+        schedule_job(
+            kind=ScheduledJob.Kind.DEPOSIT_EXPIRY_REFUND,
+            key=f"deposit_expiry_refund:request:{base.pk}",
+            run_at=request_row.deadline_at,
+            payload={"delivery_request_id": base.pk},
+        )
+    if request_row.requires_approval:
+        base.status = ParcelRequest.Status.PENDING_APPROVAL
+        base.save(update_fields=["status", "updated_at"])
+        request_row.status = ParcelRequest.Status.PENDING_APPROVAL
+        return
+    publish_paid_request(request_row, order)
 
 
 # --- deal balance ------------------------------------------------------------
@@ -712,9 +749,8 @@ def create_deal_balance_order(
     attempt to spend the same deposit fails on the unique index rather than
     discounting the balance twice.
 
-    Only the sender's deposit on this request can contribute. Money already
-    promised back is unavailable. A deposit in a currency the traveler does
-    not accept covers fees only. Funding returns any unused remainder.
+    The posting payment and verified increases are credited once. Any staff
+    refund of the posting payment can leave a shortfall.
     """
 
     sender_total_eur_cents = require_positive_cents(
@@ -729,7 +765,12 @@ def create_deal_balance_order(
         business_settings_version=policy.settings_version,
         terms_snapshot=policy.snapshot(),
     )
-    apply_posting_deposit_credit(order=order, deal=deal)
+    credited = apply_posting_deposit_credit(order=order, deal=deal)
+    if not credited and deal.terms.boost_amount_minor:
+        raise FundingRefused("funding_route_unavailable", "Paid Boost credit is required.")
+    from apps.boosts.services import close_pending_boost
+
+    close_pending_boost(deal.delivery_request)
     return order
 
 
@@ -774,7 +815,26 @@ def apply_posting_deposit_credit(*, order: PaymentOrder, deal: Deal) -> int:
     available = uncredited_deposit_cents(deposit, 0)
     if available <= 0:
         return 0
-    sources = applied_sources(order, deposit=deposit)
+    # Bind only the sender's unclaimed, paid increases. A missing or
+    # inconsistent payment must never be charged again as a balance.
+    boosts = list(PaymentOrder.objects.select_for_update(no_key=True).filter(
+        owner_id=order.owner_id, delivery_request_id=order.delivery_request_id,
+        purpose=PaymentOrder.Purpose.BOOST, status=PaymentOrder.Status.PAID,
+        deal_id__isnull=True, cancelled_at__isnull=True,
+    ).order_by("pk"))
+    boost_credit = sum(b.paid_eur_cents for b in boosts)
+    terms = deal.terms
+    if (
+        boost_credit != terms.boost_amount_minor + terms.boost_platform_fee_minor
+        or any(b.paid_eur_cents != b.amount_eur_cents for b in boosts)
+    ):
+        raise FundingRefused("funding_route_unavailable", "The Boost payment does not cover the bonus.")
+    if boosts:
+        order.terms_snapshot["boost_order_ids"] = [b.pk for b in boosts]
+    credit = min(available, int(order.amount_eur_cents) - boost_credit) + boost_credit
+    order.credit_source = deposit
+    order.credited_eur_cents = credit
+    sources = applied_sources(order)
     deposit_attempt = next(
         (attempt for attempt in sources if attempt.order_id == deposit.pk), None
     )
@@ -782,9 +842,6 @@ def apply_posting_deposit_credit(*, order: PaymentOrder, deal: Deal) -> int:
         raise FundingRefused("funding_route_unavailable", "The posting payment has no verified payment source.")
 
     methods = order_methods(order, lock=True)
-    credit = min(available, int(order.amount_eur_cents))
-    order.credit_source = deposit
-    order.credited_eur_cents = credit
     try:
         # FP: the posting payment pays the traveler, so the traveler must be
         # paid in its currency (`payment_currency_not_accepted` otherwise).
@@ -798,7 +855,7 @@ def apply_posting_deposit_credit(*, order: PaymentOrder, deal: Deal) -> int:
     try:
         with transaction.atomic():
             order.save(
-                update_fields=["credit_source", "credited_eur_cents", "updated_at"]
+                update_fields=["credit_source", "credited_eur_cents", "terms_snapshot", "updated_at"]
             )
     except IntegrityError:
         # Another acceptance claimed the same deposit first. Re-read and take
@@ -806,6 +863,8 @@ def apply_posting_deposit_credit(*, order: PaymentOrder, deal: Deal) -> int:
         order.refresh_from_db()
         return int(order.credited_eur_cents)
 
+    if boosts:
+        PaymentOrder.objects.filter(pk__in=[b.pk for b in boosts]).update(deal_id=deal.pk)
     # A zero fee still needs the source link to return the deposit at funding.
     if not credit:
         return 0
@@ -814,6 +873,7 @@ def apply_posting_deposit_credit(*, order: PaymentOrder, deal: Deal) -> int:
         balance_order_id=order.pk,
         owner_id=order.owner_id,
         amount_eur_cents=credit,
+        boosts=boosts,
         deal_id=deal.pk,
     )
     _recompute_order_money(order)
@@ -842,11 +902,7 @@ def _fund_deal_if_covered(order: PaymentOrder, *, route: FundingRoute | None = N
             traveler_reward_eur_cents=int(terms["traveler_reward_minor"]),
             platform_fee_eur_cents=int(terms["platform_fee_minor"]),
         )
-        # The Boost and its commission arrived inside this very order, so
-        # the held deal funds already contain them. Recognising them as a
-        # separate transaction rather than folding them into `deal_funding` is
-        # what lets H5 tell base delivery commission and Boost commission apart
-        # without either one going missing from the platform total.
+        # Separate recognition keeps Boost commission visible in finance.
         if int(terms.get("boost_amount_minor") or 0) > 0 and terms.get(
             "boost_economics_version"
         ) == "additive_commission_v2":
@@ -890,7 +946,8 @@ def _refund_unused_deposit(order: PaymentOrder) -> None:
         return
     from .payout_domain import source_refunded_cents
 
-    unused = uncredited_deposit_cents(deposit, order.credited_eur_cents)
+    boost_credit = order.deal.terms.boost_amount_minor + order.deal.terms.boost_platform_fee_minor
+    unused = uncredited_deposit_cents(deposit, order.credited_eur_cents - boost_credit)
     if unused <= 0:
         return
     for source in applied_sources(deposit):
@@ -1026,6 +1083,18 @@ def _matches_resume(attempt, *, mode, route):
     )
 
 
+def _boost_source(order, request, *, incoming=None):
+    from apps.boosts.services import BoostError, boost_payment_source
+    from apps.core.phase4_policy import InvalidPhase4Policy
+
+    try:
+        return boost_payment_source(order, request, incoming=incoming)
+    except BoostError as exc:
+        raise FundingRefused(exc.code, str(exc)) from exc
+    except (NoActiveBusinessSettings, InvalidPhase4Policy) as exc:
+        raise FundingRefused("payment_unavailable", "Boosts are currently unavailable.") from exc
+
+
 def order_payment_options(order, *, guest_only=False, policy=None, lock=False, resume=None):
     """Selectable rails for this order and a safe reason when none qualify."""
     from .mode_safety import require_order_mode
@@ -1043,6 +1112,12 @@ def order_payment_options(order, *, guest_only=False, policy=None, lock=False, r
     except ProviderConfigurationInvalid as exc:
         return PaymentOptions([], exc.code)
 
+    boost_source = None
+    if order.purpose == PaymentOrder.Purpose.BOOST:
+        try:
+            boost_source = _boost_source(order, order.delivery_request)
+        except FundingRefused as exc:
+            return PaymentOptions([], exc.code)
     deal_balance = order.purpose == PaymentOrder.Purpose.DEAL_BALANCE
     if deal_balance:
         if not settings.PAYOUT_PROFILES_ENABLED:
@@ -1059,6 +1134,11 @@ def order_payment_options(order, *, guest_only=False, policy=None, lock=False, r
             continue
         fx_source = None
         resumable = resume is not None and item.provider == resume.provider and item.credential_mode == resume.provider_mode
+        if boost_source:
+            if (item.provider != boost_source.provider or item.credential_mode != boost_source.provider_mode):
+                refusals.add("payment_currency_not_accepted")
+                continue
+            fx_source = boost_source
         if deal_balance:
             try:
                 route = preflight(
@@ -1309,7 +1389,8 @@ def start_checkout(
 
     route_refusal = None
     with transaction.atomic():
-        order = lock_payment_order_aggregate(order_id).order
+        locked = lock_payment_order_aggregate(order_id)
+        order = locked.order
         stored = PaymentAttempt.objects.select_for_update(no_key=True).get(
             pk=attempt.pk
         )
@@ -1333,6 +1414,12 @@ def start_checkout(
                 stored.pk,
             )
             raise CheckoutInProgress("This checkout was replaced while opening.")
+        if order.purpose == PaymentOrder.Purpose.BOOST:
+            try:
+                _boost_source(order, locked.request_graph.request, incoming=stored)
+            except FundingRefused as exc:
+                _record_close_intent(stored, at=timezone.now())
+                route_refusal = exc
         if order.purpose == PaymentOrder.Purpose.DEAL_BALANCE:
             sources = applied_sources(order)
             try:
@@ -1454,6 +1541,14 @@ def _checkout_step(
             raise OrderNotCollectable(
                 "This parcel no longer takes a deposit.", order_status=order.status
             )
+        if (
+            order.purpose == PaymentOrder.Purpose.POSTING_DEPOSIT
+            and order.is_collectable
+            and locked.request_graph is not None
+        ):
+            from apps.parcels.approval import pin_approval  # noqa: WPS433 (late import)
+
+            pin_approval(locked.request_graph.request, checkout=True)
         if order.purpose == PaymentOrder.Purpose.DEAL_BALANCE and order.is_collectable:
             from apps.deals.services import funding_refusal  # noqa: WPS433 (late import)
 
@@ -1481,6 +1576,10 @@ def _checkout_step(
         fx_source = None
         mode = gateway.credential_mode()
         resume_allowed = decision.action != "reuse" or decision.attempt.provider_mode == mode
+        if order.purpose == PaymentOrder.Purpose.BOOST:
+            fx_source = _boost_source(order, locked.request_graph.request)
+            if provider != fx_source.provider or mode != fx_source.provider_mode:
+                raise FundingRefused("payment_currency_not_accepted", "Use the posting payment method.")
         if order.purpose == PaymentOrder.Purpose.DEAL_BALANCE:
             sources = applied_sources(order)
             methods = order_methods(order, lock=True)
@@ -2213,6 +2312,7 @@ def _checkout_description(order: PaymentOrder) -> str:
     labels = {
         PaymentOrder.Purpose.POSTING_DEPOSIT: "Waçla posting deposit",
         PaymentOrder.Purpose.DEAL_BALANCE: "Waçla delivery payment",
+        PaymentOrder.Purpose.BOOST: "Wassla delivery reward increase",
     }
     return labels.get(order.purpose, "Waçla payment")
 
@@ -2778,6 +2878,11 @@ def reconcile_attempt(
         != ParcelRequest.Status.AWAITING_DEPOSIT
     ):
         refusal = "order_closed"
+    elif order.purpose == PaymentOrder.Purpose.BOOST:
+        try:
+            _boost_source(order, locked.request_graph.request, incoming=attempt)
+        except FundingRefused as exc:
+            refusal = exc.code
     absorbable = (
         order.cancelled_at is None
         and order.outstanding_eur_cents >= attempt.amount_eur_cents
@@ -2847,22 +2952,25 @@ def reconcile_attempt(
 
     if order.purpose == PaymentOrder.Purpose.POSTING_DEPOSIT:
         if order.status == PaymentOrder.Status.PAID:
-            _publish_request_after_deposit(order, at=now)
+            _publish_request_after_deposit(locked.request_graph.request, order)
+    elif order.purpose == PaymentOrder.Purpose.BOOST:
+        from apps.boosts.services import activate_boost
+
+        activate_boost(order, locked.request_graph.request)
     elif order.purpose == PaymentOrder.Purpose.DEAL_BALANCE:
         _fund_deal_if_covered(order, route=route)
 
-    _publish(
-        channels.PAYMENT_CAPTURED,
-        {
-            **payment_resources(order),
-            "order_reference": str(order.public_reference),
-            "attempt_id": attempt.pk,
-            "purpose": order.purpose,
-            "amount_eur_cents": int(attempt.amount_eur_cents),
-            "currency": "EUR",
-        },
-        targets=[order.owner_id],
-    )
+    captured = {
+        **payment_resources(order),
+        "order_reference": str(order.public_reference),
+        "attempt_id": attempt.pk,
+        "purpose": order.purpose,
+        "amount_eur_cents": int(attempt.amount_eur_cents),
+        "currency": "EUR",
+    }
+    if order.purpose == PaymentOrder.Purpose.POSTING_DEPOSIT:
+        captured["request_status"] = locked.request_graph.request.status
+    _publish(channels.PAYMENT_CAPTURED, captured, targets=[order.owner_id])
     _enqueue_guest_payment_receipt(attempt=attempt, order=order)
     return "applied"
 
@@ -2933,6 +3041,8 @@ def deal_backing_refusal(attempt, amount_eur_cents):
     if attempt.is_unapplied:
         return None
     order = attempt.order
+    if order.purpose == PaymentOrder.Purpose.BOOST:
+        return RefundAppliedToDeal("A paid Boost can only be refunded with its delivery.")
     if order.purpose == PaymentOrder.Purpose.DEAL_BALANCE:
         if not order.deal_id or not order.deal.funded_at:
             return None
@@ -3038,6 +3148,19 @@ def request_refund(
         attempt.order = order
         if standalone:
             refuse_own_payment(requested_by_id, attempt)
+        if (
+            standalone
+            and order.purpose == PaymentOrder.Purpose.POSTING_DEPOSIT
+            and not attempt.is_unapplied
+            and order.delivery_request_id is not None
+            and ParcelRequest.objects.filter(
+                pk=order.delivery_request_id,
+                status=ParcelRequest.Status.PENDING_APPROVAL,
+            ).exists()
+        ):
+            raise RefundNotPermitted(
+                "A posting payment awaiting approval cannot be refunded by staff."
+            )
         existing = PaymentRefund.objects.select_for_update(no_key=True).filter(
             idempotency_key=key
         ).first()
@@ -3820,9 +3943,10 @@ def _release_deposit_credit(order: PaymentOrder) -> int:
     original = LedgerTransaction.objects.filter(
         key=f"deposit_credit:order:{order.pk}"
     ).first()
+    boosts = PaymentOrder.objects.filter(deal_id=order.deal_id, purpose=PaymentOrder.Purpose.BOOST)
     ledger.record_correction(
         key=f"deposit_credit_release:order:{order.pk}",
-        note=f"Deposit #{deposit_id} released from cancelled balance #{order.pk}",
+        note=f"Request payments released from cancelled balance #{order.pk}",
         reverses_id=original.pk if original is not None else None,
         legs=[
             ledger.Leg(
@@ -3833,16 +3957,12 @@ def _release_deposit_credit(order: PaymentOrder) -> int:
                 deal_id=order.deal_id,
                 note="Deal funds released on cancellation",
             ),
-            ledger.Leg(
-                account=LedgerAccount.SENDER_DEPOSIT,
-                amount_eur_cents=-credited,
-                user_id=order.owner_id,
-                order_id=deposit_id,
-                deal_id=order.deal_id,
-                note="Deposit liability restored",
+            *ledger.request_credit_legs(
+                deposit_id, list(boosts), credited, order.owner_id, order.deal_id, release=True,
             ),
         ],
     )
+    boosts.update(deal_id=None)
     order.credit_source = None
     order.credited_eur_cents = 0
     order.save(update_fields=["credit_source", "credited_eur_cents", "updated_at"])

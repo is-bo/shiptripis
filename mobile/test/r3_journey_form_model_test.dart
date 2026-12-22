@@ -75,6 +75,17 @@ void _buildCatalogue() {
   cdg = _airport('Charles de Gaulle', 'CDG', paris);
 }
 
+/// The active server parent keys offered to a traveller.
+const _activeRoots = [
+  'documents',
+  'clothing',
+  'electronics',
+  'beauty_care',
+  'food',
+  'medicine',
+  'other',
+];
+
 const RouteCopy _copy = (
   departRequired: 'depart-required',
   departNotAfterPrevious: 'depart-order',
@@ -430,20 +441,35 @@ void main() {
     ({DateTime start, DateTime end})? windowOf(JourneyRouteDraft draft) =>
         draft.effectiveWindow(1);
 
-    test('quick choices at the first stop run before leaving', () {
+    test('before a flight the quick choices end an hour before it leaves', () {
       final draft = _timedThreeStops();
       addTearDown(draft.dispose);
       final leaves = draft.segments[0].departAt!;
+      final gate = leaves.subtract(const Duration(hours: 1));
 
+      expect(draft.quickHoursFor(0), [2, 3]);
+      for (final hours in [2, 3]) {
+        draft.setStopWindowHours(0, hours);
+        expect(draft.effectiveWindow(0), (
+          start: leaves.subtract(Duration(hours: hours)),
+          end: gate,
+        ));
+      }
+
+      // One hour before is when the traveler is at the gate: not a choice.
+      draft.setStopWindowHours(0, 1);
+      expect(draft.stops[0].windowHours, 3);
+    });
+
+    test('before a drive the quick choices run until leaving', () {
+      final draft = _naiveThreeStops();
+      addTearDown(draft.dispose);
+      final leaves = draft.segments[0].departAt!;
+
+      expect(draft.quickHoursFor(0), [1, 2]);
       draft.setStopWindowHours(0, 1);
       expect(draft.effectiveWindow(0), (
         start: leaves.subtract(const Duration(hours: 1)),
-        end: leaves,
-      ));
-
-      draft.setStopWindowHours(0, 2);
-      expect(draft.effectiveWindow(0), (
-        start: leaves.subtract(const Duration(hours: 2)),
         end: leaves,
       ));
     });
@@ -511,7 +537,7 @@ void main() {
         ..setDestination(lyon);
       addTearDown(draft.dispose);
 
-      draft.setStopWindowHours(0, 1);
+      draft.setStopWindowHours(0, 2);
 
       expect(draft.effectiveWindow(0), isNull);
       expect(draft.stopIssuesFor(0, _copy).window, isNull);
@@ -553,11 +579,12 @@ void main() {
           end: DateTime(2026, 10, 1, 13, 30),
         );
 
-        draft.setStopWindowHours(1, 1);
+        final hours = draft.quickHoursFor(1).first;
+        draft.setStopWindowHours(1, hours);
 
         expect(draft.stops[1].windowStart, isNull);
         expect(draft.stops[1].windowEnd, isNull);
-        expect(draft.stops[1].windowHours, 1);
+        expect(draft.stops[1].windowHours, hours);
 
         draft.clearStopWindow(1);
 
@@ -638,6 +665,21 @@ void main() {
 
   // -------------------------------------------------------------------------
   group('validation per step', () {
+    test('the two ends swap only while there is nothing between them', () {
+      final draft = JourneyRouteDraft()
+        ..setOrigin(jijel)
+        ..setDestination(algiers);
+      addTearDown(draft.dispose);
+      draft.swapEnds();
+      expect(draft.stops.map((stop) => stop.place), [algiers, jijel]);
+
+      final three = _naiveThreeStops();
+      addTearDown(three.dispose);
+      final before = [for (final stop in three.stops) stop.place];
+      three.swapEnds();
+      expect(three.stops.map((stop) => stop.place), before);
+    });
+
     test('route: both ends, and no stop equal to its neighbour', () {
       final empty = JourneyRouteDraft();
       addTearDown(empty.dispose);
@@ -725,9 +767,13 @@ void main() {
     test('carry is always complete', () {
       final draft = JourneyRouteDraft();
       addTearDown(draft.dispose);
-      expect(draft.stepIsValid(JourneyFormStep.carry, _copy), isTrue);
-      draft.setCarries(carryableCategories.first, carries: false);
-      expect(draft.stepIsValid(JourneyFormStep.carry, _copy), isTrue);
+      expect(draft.stepIsValid(JourneyFormStep.kinds, _copy), isTrue);
+      draft.setCarries(
+        _activeRoots.first,
+        carries: false,
+        available: _activeRoots,
+      );
+      expect(draft.stepIsValid(JourneyFormStep.kinds, _copy), isTrue);
     });
 
     test('capacity: the shared field, or every leg', () {
@@ -736,16 +782,16 @@ void main() {
         ..setDestination(algiers);
       addTearDown(draft.dispose);
 
-      expect(draft.stepIsValid(JourneyFormStep.capacity, _copy), isFalse);
+      expect(draft.stepIsValid(JourneyFormStep.space, _copy), isFalse);
 
       draft.sharedCapacity.text = '10.00';
-      expect(draft.stepIsValid(JourneyFormStep.capacity, _copy), isTrue);
+      expect(draft.stepIsValid(JourneyFormStep.space, _copy), isTrue);
 
       draft.setPerLegCapacity(true);
-      expect(draft.stepIsValid(JourneyFormStep.capacity, _copy), isTrue);
+      expect(draft.stepIsValid(JourneyFormStep.space, _copy), isTrue);
 
       draft.segments.first.capacity.text = '0';
-      expect(draft.stepIsValid(JourneyFormStep.capacity, _copy), isFalse);
+      expect(draft.stepIsValid(JourneyFormStep.space, _copy), isFalse);
     });
 
     test('pickup: only a broken window blocks it', () {
@@ -781,7 +827,7 @@ void main() {
       for (final step in JourneyFormStep.values) {
         expect(
           draft.stepIsValid(step, _copy),
-          step != JourneyFormStep.capacity,
+          step != JourneyFormStep.space,
           reason: '$step',
         );
       }

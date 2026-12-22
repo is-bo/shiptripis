@@ -6,7 +6,7 @@ Related files: pricing.md, money.md (payments, refunds, payouts), deliveries.md 
 ## What is Wassla?
 
 - Wassla (older code and docs say "ShipTrip") is a peer-to-peer parcel delivery marketplace.
-- A sender posts a parcel (a "delivery request"). A traveler who is already making a trip (a flight, or a drive) offers to carry it. Wassla handles matching, the fixed price, payment, a handover code, a protection period and the traveler's payout.
+- A sender posts a Parcel. A traveler is already making a Trip (a flight or a drive). The sender sends a Request to carry and the traveler accepts or declines. An accepted arrangement is a Delivery. Wassla handles matching, the fixed price, payment, a handover code, a protection period and the traveler's payout.
 - The aim is fast, even same-day, delivery. "Same day" is a goal, not a rule: nothing in the app promises or enforces it. The sender sets a deadline and the app checks the traveler's arrival against it.
 - V1 is delivery only. The market is EU to Algeria (and within each side). Platform entity is in France.
 <!-- src: docs/SHIPTRIP_V1_SPEC.md header (hint only), backend/monolith/apps/trips/transport_rules.py -->
@@ -15,8 +15,8 @@ Related files: pricing.md, money.md (payments, refunds, payouts), deliveries.md 
 
 | Actor | Who | Notes |
 |---|---|---|
-| Sender | A user who posts a parcel and pays | Needs an account. Email verification exists, but the code does not require a verified email before posting or paying. |
-| Traveler | A user who posts a journey and carries parcels | Gets paid out. Can be asked for KYC (ID check) and flight proof. |
+| Sender | A user who posts a parcel and pays | Needs an account and a confirmed email before posting a request. |
+| Traveler | A user who posts a journey and carries parcels | Gets paid out. Must pass the Identity check before publishing a Trip and provide an approved ticket for each flight or ferry leg. |
 | Recipient | The person who receives the parcel | Needs NO account. Reached by email. Gives the delivery code to the traveler. |
 | Guest payer | Someone other than the sender who pays through a shared link | No account. The link works for 3 days (259,200 s, a Settings value). The page speaks the reader's language. |
 | Staff | Admins using the admin console | Five roles, below. |
@@ -42,7 +42,7 @@ Staff roles (slugs in brackets):
 
 1. EUR is the canonical currency (cents). DZD is only a display conversion at Chargily.
 2. The sender proposes first, at one fixed price computed by the server. A traveler cannot start a deal or name a price; the traveler accepts or declines, and a decline closes that parcel for that trip.
-3. Boost cannot bypass compatibility. A boost is only extra reward; it never makes an incompatible parcel/journey pair match.
+3. Boost raises the reward and ranking only for compatible matches after payment.
 4. Exact locations stay hidden until the deal is funded. Before that, parties see only coarse places and distance bands.
 5. The delivery code belongs to the recipient. The traveler cannot retrieve it. After pickup the code is created "buffered" and nobody can see it for 30 minutes (1,800 s, a Settings value, frozen on the deal at funding). Then it is released and the recipient is emailed.
 6. Payout protection window is 48 hours (172,800 s, Settings: Payments > Payout) after delivery is confirmed.
@@ -57,9 +57,9 @@ A worked example. Sender in Paris wants a parcel carried to Algiers. A traveler 
 
 1. Traveler publishes a journey (legs, dates, optional stops). Publishing needs an approved identity check (KYC) and an approved ticket for every flight and ferry leg, so staff review those first (Verification pages). A published journey goes straight from `draft` to `active`.
 2. Sender posts a delivery request. The server fixes one price: a traveler reward (say 16.50 EUR) plus Wassla's commission on top (25%, 2,500 bps, rounded up to a cent = 4.13 EUR), sender total 20.63 EUR. The sender sees price, fee and total before posting and cannot change them. The request starts `awaiting_deposit` ("Payment needed") and is not visible until the whole amount is paid.
-3. Sender pays the full posting payment by Stripe (EUR) or Chargily (DZD shown, converted from EUR at a frozen rate). When the provider confirms it, the request becomes `open` and is published. The price is frozen on that payment.
+3. Sender pays the full posting payment by Stripe (EUR) or Chargily (DZD shown, converted from EUR at a frozen rate). The request becomes `open` after provider confirmation and any required staff approval. The price is frozen on that payment.
 4. Match and offer. Sender asks a traveler to carry the parcel at the fixed price. Offers wait for an answer for 6 hours by default (or until pickup time if sooner). The traveler accepts or declines; there is no counter-offer, and a decline closes that parcel for that trip.
-5. Traveler accepts. A deal is created with the frozen terms (reward, fee, Boost, rates). The posting payment is credited to the deal; without a Boost the deal is funded at once. A Boost added after publishing is paid with its commission at acceptance, and the space is held for 1 hour by default (3,600 s, Settings: reservation payment grace). Exact locations unlock at funding.
+5. Acceptance freezes the reward, fees, Boost and rates. The posting payment and paid Boosts normally fund the deal at once. Exact locations unlock at funding.
 6. Recipient details are set; deal becomes `pickup_ready`. Pickup cannot be confirmed before that. Sender gives the parcel to the traveler, who confirms pickup with the pickup code: `picked_up`, then at once `in_transit`. The delivery code is created `buffered`.
 7. Travel: `in_transit`. The traveler can report leg progress (at the port, departed, arrived).
 8. After the 30-minute buffer the delivery code is released; deal is `delivery_ready`. Recipient gives the code, traveler enters it: `delivery_confirmed`, then `protection_window`.
@@ -75,7 +75,7 @@ A worked example. Sender in Paris wants a parcel carried to Algiers. A traveler 
 | Code | Meaning |
 |---|---|
 | `offer_accepted` | Exists in the status list, but a new deal is created straight in `payment_required`. |
-| `payment_required` | Waiting for the sender (or guest) to pay the balance. With the fixed price, only a Boost and its commission can be owed here. |
+| `payment_required` | A balance remains, for instance after a partial posting refund. |
 | `funded` | Provider confirmed the money. Exact locations unlocked. |
 | `pickup_ready` | Recipient details are on file; ready for pickup. |
 | `picked_up` | Traveler confirmed pickup with the pickup code. |
@@ -95,8 +95,8 @@ Other statuses:
 - Match: `pending`, `accepted`, `in_transit`, `delivered`, `completed`, `cancelled`, `expired`.
 - Offer: `pending`, `accepted`, `declined`, `withdrawn`, `expired`.
 - Deal leg allocation (one slice of a deal per leg): `pending_payment`, `funded`, `in_transit`, `released`, `completed`, `cancelled`.
-- Boost today is a plain extra reward amount on the request (smallest non-zero Boost 1.00 EUR, Settings: boost). It has no status, timer or expiry of its own; it is frozen into the deal when an offer is accepted.
-- There is no paid boost and no visibility package to buy.
+- The sender pays extra reward after publishing. The smallest initial Boost is EUR 1. It ranks only after payment and lasts until the request deadline.
+- A paid Boost can only increase. A deadline extension carries it forward for free. An unmatched refund includes it and its fee.
 <!-- src: apps/deals/models.py, apps/parcels/models.py, apps/matching/models.py, apps/boosts/models.py (module docstring), apps/core/migrations/0010_seed_j2_boost_commission.py -->
 
 ## Glossary: journeys and legs
@@ -113,7 +113,7 @@ Other statuses:
 
 | Term | Meaning |
 |---|---|
-| Payment order | One amount to collect. Purpose: `posting_deposit` (shown "Posting payment"; the whole fixed price paid before publishing), `deal_balance` (`boost` exists but is not used). Status: `pending`, `partially_paid`, `paid`, `refund_pending`, `partially_refunded`, `refunded`, `cancelled`. |
+| Payment order | One amount to collect. Purpose: `posting_deposit` (shown "Posting payment"; the whole fixed price paid before publishing), `boost` (increase and fee), `deal_balance` (deal total after credits). Status: `pending`, `partially_paid`, `paid`, `refund_pending`, `partially_refunded`, `refunded`, `cancelled`. |
 | Payment attempt | One try to pay an order at a provider. `created`, `checkout_pending`, `processing`, `succeeded`, `failed`, `expired`, `cancelled`. Checkout attempt lives 3600 s (Settings: Payments > Checkout). |
 | Provider | Stripe (EUR cards), Chargily (Algerian cards / Edahabia, DZD). A mock provider exists for tests only and is forbidden in production. |
 | Refund | Money back. Status `pending`, `processing`, `succeeded`, `failed`. Reasons: request expired unmatched, sender cancelled before acceptance, payment could not be applied, unused part of a posting payment returned, deal cancelled before funding, administrative, deal cancelled after funding, dispute resolution, verified no-show. |
@@ -181,7 +181,7 @@ Stripe disbursement (the bank leg of a Stripe payout): `planned`, `committed`, `
 - Go services: three small helpers (notifications, chat, KYC), plus an email worker. They listen to events Django publishes through Redis; if they are down, Django still works.
 - Flutter app: iOS and Android, three languages. Main tabs: Home, Deliveries, Chat, Profile. Notifications live in the header bell. Travelers see My Trips and Carrying inside Deliveries.
 - Landing site: static pages (home, terms, privacy, prohibited items, support) in en, fr, ar.
-- Admin console: Django pages (overview, AI helper, users, verification (KYC, flight proofs), trust > reviews, requests, journeys, deals, disputes, problem reports, payments, refunds, payouts, ledger, finance dashboard, payouts hub, manual DZD, exceptions, exports, staff, settings, system (jobs, email, geography), audit log, two-step login).
+- Admin console: Django pages organized into Overview, Operations, Support, Trust & safety, People, Finance and Administration. Staff see destinations and search results allowed by their role. See admin-console.md for tabs, return links and access boundaries.
 <!-- src: ARCHITECTURE.md, apps/trips/transport_rules.py, apps/matching/pricing.py, backend/services/HANDOVER.md, backend/monolith/config/urls.py, apps/admin_panel/console_urls.py, mobile/lib/features, CLAUDE.md -->
 
 ## Not covered here

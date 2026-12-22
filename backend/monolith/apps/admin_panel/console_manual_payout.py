@@ -22,7 +22,11 @@ from apps.finance.payout_manual_profiles import reveal_profile, review_profile
 from apps.finance.payout_evidence import upload_evidence, read_evidence
 from apps.finance.payout_evidence_retention import EvidenceExpired
 from .console_manual_presenter import manual_payout_for_view, manual_view
-from .utils import admin_redirect, admin_url
+from .console_two_step import fresh_code_url, require_fresh_two_step, take_kept_form
+from .people_links import may_open_people, person_href
+from .permissions import has_admin_permission
+from .two_step import fresh_two_step
+from .utils import admin_redirect, admin_url, bounded_query_text, positive_page
 
 
 ACTION_FRAGMENTS = {
@@ -33,6 +37,7 @@ ACTION_FRAGMENTS = {
     "receipt": "st-receipts-head",
     "hold": "st-holds-head",
     "clear_hold": "st-holds-head",
+    "cancel_unsent": "st-timeline-head",
 }
 
 ACTION_SUCCESS = {
@@ -43,35 +48,48 @@ ACTION_SUCCESS = {
     "receipt": "Transfer evidence recorded. Review the append-only Receipts section.",
     "hold": "Financial hold placed. Review the Holds section before continuing.",
     "clear_hold": "Financial hold released. Review the Holds section before continuing.",
+    "cancel_unsent": (
+        "Unsent payout cancelled. The attempt was cancelled and the funding "
+        "released. The payout is back in the queue. The traveler is still owed "
+        "this money, and paying it later needs a new instruction."
+    ),
 }
 
 
 def _cohort_rules():
     from .finance_operations import DZD_COHORTS
+    from .finance_dashboard_labels import MODES
 
-    return {"cohort": frozenset(key for key, *_ in DZD_COHORTS)}
+    return {"cohort": frozenset(key for key, *_ in DZD_COHORTS), "mode": frozenset(MODES)}
+
+
+def _return_rules():
+    from apps.finance.models import Payout
+
+    return {
+        **_cohort_rules(),
+        "q": bounded_query_text,
+        "status": frozenset(Payout.Status.values),
+        "page": positive_page,
+        "attention": {"1"},
+        "unresolved": {"1"},
+    }
 
 
 def _queue_return(request):
-    """Where "back" goes, when the operator arrived from the H5.2 dinar queue.
-
-    H5.2 asks that finishing one payout leaves an operator able to carry on
-    rather than re-navigating from the top. The cohort travels as a query
-    parameter and is validated against the queue's own four keys before it is
-    turned into a URL — an arbitrary `?next=` echoed back as a link would be an
-    open redirect on the one screen in this product that must not have one.
-
-    There is deliberately no "next waiting payout" control. Chaining straight
-    into the following transfer is exactly how a person sends the right amount
-    to the wrong Traveler, and H4.1's guarantee is that each payout is selected,
-    reviewed and attested on its own.
-    """
+    """Return to the validated DZD cohort or filtered payout register."""
 
     from .finance_operations import DZD_COHORTS
 
     cohort = request.GET.get("cohort", "")
     if cohort not in {key for key, *_ in DZD_COHORTS}:
-        return None
+        return {
+            "url": admin_url(
+                request, "admin_console:payouts", preserve_query=_return_rules()
+            ),
+            "label": "Payouts",
+            "is_register": True,
+        }
     label = next(row[1] for row in DZD_COHORTS if row[0] == cohort)
     return {
         "url": admin_url(
@@ -81,6 +99,16 @@ def _queue_return(request):
         ),
         "label": label,
     }
+
+
+def _cancel_section_url(request, payout):
+    return admin_url(
+        request,
+        "admin_console:payout-detail",
+        route_kwargs={"pk": payout.pk},
+        preserve_query=_return_rules(),
+        fragment="st-cancel-head",
+    )
 
 
 #: What each command is called when it is refused. The domain's own sentence is
@@ -96,6 +124,7 @@ ACTION_LABELS = {
     "receipt": "Recording the transfer receipt",
     "hold": "Opening a hold",
     "clear_hold": "Releasing the hold",
+    "cancel_unsent": "Cancelling the unsent payout",
 }
 
 #: The console never renders a raw exception. Where a refusal is one of these
@@ -116,8 +145,9 @@ REFUSALS = {
         "act on it."
     ),
     "Committed instructions require recovery review.": (
-        "The transfer is already committed and cannot be released. Open a hold "
-        "for recovery review instead."
+        "The transfer is already committed and cannot be released. If no money "
+        "left Wassla’s account, use Cancel unsent payout instead; opening a hold "
+        "blocks cancellation."
     ),
     "Delivery, protection or hold gate prevents progression.": (
         "A hold, an active dispute or the protection period is stopping this "
@@ -130,6 +160,10 @@ REFUSALS = {
     "Reviewed profile and bank document are required.": (
         "The frozen payout profile has no current approval. Review the bank "
         "document first."
+    ),
+    "This submission has been replaced by a newer profile revision.": (
+        "This payout profile revision has been replaced by a newer submission. "
+        "Review the current submission instead."
     ),
     "A valid JPEG, PNG or WebP image or PDF document is required.": (
         "That file was not accepted. Upload a JPEG, PNG or WebP image, or a PDF "
@@ -157,6 +191,37 @@ REFUSALS = {
     "Manual DZD execution is disabled.": (
         "Manual DZD execution is switched off in this environment. No transfer "
         "can be prepared or recorded."
+    ),
+    "Explicit attestation that no money left the bank is required.": (
+        "Tick the attestation that you verified no money left Wassla’s account."
+    ),
+    "You cannot decide a case about your own account.": (
+        "This payout is on your own account. A different Finance operator must "
+        "handle it."
+    ),
+    "A finance hold prevents cancellation.": (
+        "A Finance hold is stopping this payout. Release the hold before "
+        "cancelling."
+    ),
+    "A dispute or hold prevents cancellation.": (
+        "An active dispute is stopping this payout. It cannot be cancelled "
+        "until the dispute is resolved."
+    ),
+    "Payout state prevents cancellation.": (
+        "This payout's current state does not allow cancellation. Reload the "
+        "page to see its state."
+    ),
+    "Cancellation replay conflicts with the recorded reason.": (
+        "This payout was already cancelled with a different reason. Nothing was "
+        "changed."
+    ),
+    "Payout settlement ledger is missing or inconsistent.": (
+        "The recorded settlement ledger does not match this payout, so it cannot "
+        "be cancelled safely. Nothing was changed."
+    ),
+    "A versioned manual payout in this payment environment is required.": (
+        "This payout does not belong to the active payment environment. Nothing "
+        "was changed."
     ),
 }
 
@@ -274,7 +339,7 @@ def manual_evidence(request, payout, reference):
 @sensitive_post_parameters("__ALL__")
 @sensitive_variables()
 def manual_detail(request, payout):
-    from .console_views import _render
+    from .console_views import _finance_can_act, _render, _require_finance_mode
     from apps.core.storage import StorageNotConfigured
     from botocore.exceptions import BotoCoreError, ClientError
 
@@ -282,6 +347,8 @@ def manual_detail(request, payout):
         request.user, "view_payouts", "view_payout_sensitive", "view_payout_evidence"
     )
     payout_id = payout.pk
+    if request.method == "POST":
+        _require_finance_mode(request, payout.provider_mode)
     payout = manual_payout_for_view(payout_id)
     profile = (
         payout.active_instruction_version.dzd_profile_revision
@@ -292,10 +359,20 @@ def manual_detail(request, payout):
     action = ""
     if request.method == "POST":
         action = request.POST.get("action")
+        if action == "cancel_unsent":
+            if not has_admin_permission(request.user, "cancel_manual_payouts"):
+                raise PermissionDenied("Payout capability required.")
+            back = _cancel_section_url(request, payout)
+            # Only the reason: the attestation has to be ticked again.
+            if (
+                refused := require_fresh_two_step(request, back, keep=("reason",))
+            ) is not None:
+                return refused
         try:
             if action == "reveal" and profile:
                 revealed = reveal_profile(
-                    actor=request.user, reference=profile.public_reference,
+                    actor=request.user,
+                    reference=profile.public_reference,
                     reason=request.POST.get("reason", ""),
                 )
             elif action == "proof" and profile and profile.evidence_id:
@@ -366,6 +443,15 @@ def manual_detail(request, payout):
                 )
             elif action == "clear_hold":
                 release_hold(request, payout)
+            elif action == "cancel_unsent":
+                payout_manual.cancel_unsent(
+                    request=request,
+                    payout_id=payout.pk,
+                    expected_state_version=int(request.POST.get("state_version", "-1")),
+                    sequence=int(request.POST.get("sequence", "-1")),
+                    reason=request.POST.get("reason", ""),
+                    unsent=request.POST.get("unsent") == "on",
+                )
             else:
                 raise ValidationError("Unknown manual payout action.")
             if action != "reveal":
@@ -375,7 +461,7 @@ def manual_detail(request, payout):
                     "admin_console:payout-detail",
                     route_kwargs={"pk": payout.pk},
                     fragment=ACTION_FRAGMENTS[action],
-                    preserve_query=_cohort_rules(),
+                    preserve_query=_return_rules(),
                 )
         except (StorageNotConfigured, BotoCoreError, ClientError):
             messages.error(
@@ -396,15 +482,45 @@ def manual_detail(request, payout):
         # stale attempts, events, holds, reviews, or payout state.
         payout = manual_payout_for_view(payout_id)
     view = manual_view(payout, user=request.user, revealed=revealed)
+    read_only = not _finance_can_act(request, payout.provider_mode)
+    if read_only:
+        view["may"] = {key: False for key in view["may"]}
+        view["cancel"]["may"] = False
+        for hold in view["holds"]:
+            hold["releasable"] = False
+    cancel_code_url = cancel_kept = None
+    if view["cancel"]["may"]:
+        # Reading the page never asks for a code; only the cancel form needs one.
+        if fresh_two_step(request):
+            cancel_kept = take_kept_form(request)
+        else:
+            cancel_code_url = fresh_code_url(_cancel_section_url(request, payout))
     response = _render(
         request,
         "admin/console/manual_payout.html",
         {
             "title": f"Manual {payout.payout_currency or 'DZD'} payout {payout.pk}",
             "manual": view,
+            "traveler_url": (
+                person_href(payout.traveler_id, source="payouts")
+                if may_open_people(request.user)
+                else None
+            ),
+            "delivery_url": (
+                admin_url(
+                    request,
+                    "admin_console:deal-detail",
+                    route_kwargs={"pk": payout.deal_id},
+                )
+                if has_admin_permission(request.user, "view_deals")
+                else None
+            ),
             "payment_environment": payout.provider_mode,
+            "read_only": read_only,
             "revealed": revealed,
             "queue": _queue_return(request),
+            "cancel_code_url": cancel_code_url,
+            "cancel_kept": cancel_kept,
         },
     )
     response["Cache-Control"] = "no-store, private"

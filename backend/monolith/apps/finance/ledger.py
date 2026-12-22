@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 
@@ -190,7 +191,7 @@ def record_customer_payment(
 
     holding_account = (
         LedgerAccount.SENDER_DEPOSIT
-        if purpose == "posting_deposit"
+        if purpose in ("posting_deposit", "boost")
         else LedgerAccount.DEAL_FUNDS
     )
     return post(
@@ -219,6 +220,22 @@ def record_customer_payment(
     )
 
 
+def request_credit_legs(deposit_id, boosts, credited, owner_id, deal_id, *, release=False):
+    amounts = {b.pk: b.paid_eur_cents for b in boosts}
+    amounts[deposit_id] = credited - sum(amounts.values())
+    return [
+        Leg(
+            account=LedgerAccount.SENDER_DEPOSIT,
+            amount_eur_cents=-amount if release else amount,
+            user_id=owner_id,
+            order_id=order_id,
+            deal_id=deal_id,
+            note="Request credit released" if release else "Request payment credited",
+        )
+        for order_id, amount in amounts.items() if amount
+    ]
+
+
 def record_deposit_credit(
     *,
     deposit_order_id: int,
@@ -226,6 +243,7 @@ def record_deposit_credit(
     owner_id: int,
     amount_eur_cents: int,
     deal_id: int,
+    boosts=(),
 ) -> PostResult:
     """A paid posting deposit is applied to the accepted Deal's balance.
 
@@ -239,14 +257,7 @@ def record_deposit_credit(
         kind=LedgerTransaction.Kind.DEPOSIT_CREDIT,
         note=f"Deposit #{deposit_order_id} credited to balance #{balance_order_id}",
         legs=[
-            Leg(
-                account=LedgerAccount.SENDER_DEPOSIT,
-                amount_eur_cents=amount_eur_cents,
-                user_id=owner_id,
-                order_id=deposit_order_id,
-                deal_id=deal_id,
-                note="Deposit discharged",
-            ),
+            *request_credit_legs(deposit_order_id, boosts, amount_eur_cents, owner_id, deal_id),
             Leg(
                 account=LedgerAccount.DEAL_FUNDS,
                 amount_eur_cents=-amount_eur_cents,
@@ -320,8 +331,7 @@ def record_deal_boost_allocation(
 ) -> PostResult:
     """Recognise a J2 Boost and its commission out of the funded deal balance.
 
-    The Boost arrived inside the Deal's own balance order, so the held deal
-    funds already contain it. This releases exactly that portion and splits it
+    The paid Boost has been credited to the Deal. This releases exactly that portion and splits it
     the way J2 defines: the Traveler receives the whole Boost as a bonus, and
     ShipTrip's Boost commission -- a separately configured rate, charged on top
     -- is recognised as platform revenue.
@@ -387,7 +397,7 @@ def record_refund(
 
     holding_account = (
         LedgerAccount.SENDER_DEPOSIT
-        if purpose == "posting_deposit"
+        if purpose in ("posting_deposit", "boost")
         else LedgerAccount.DEAL_FUNDS
     )
     key = f"refund:{refund_id}" if sequence == 0 else f"refund:{refund_id}:{sequence}"
@@ -434,7 +444,7 @@ def record_refund_reversal(
 
     holding_account = (
         LedgerAccount.SENDER_DEPOSIT
-        if purpose == "posting_deposit"
+        if purpose in ("posting_deposit", "boost")
         else LedgerAccount.DEAL_FUNDS
     )
     earlier = LedgerTransaction.objects.filter(
@@ -466,6 +476,75 @@ def record_refund_reversal(
     )
 
 
+def _proven_manual_cancellation(payout_id, original, reversals):
+    """True when `original` was reversed by an attested unsent manual cancel."""
+
+    from .models import PayoutAttempt, PayoutEvent
+
+    if len(reversals) != 1:
+        return False
+    reversal = reversals[0]
+    prefix = f"payout_reversal:{payout_id}:"
+    if (
+        reversal.kind != LedgerTransaction.Kind.CORRECTION
+        or reversal.reverses_id != original.pk
+        or reversal.provider_mode != original.provider_mode
+        or not reversal.key.startswith(prefix)
+        or not reversal.key[len(prefix) :].isascii()
+        or not reversal.key[len(prefix) :].isdigit()
+        or PayoutAttempt.objects.filter(
+            pk=int(reversal.key[len(prefix) :]),
+            payout_id=payout_id,
+            rail="manual",
+            status="cancelled",
+        ).first()
+        is None
+    ):
+        return False
+
+    def shape(entry):
+        return (
+            entry.account,
+            entry.amount_eur_cents,
+            entry.user_id,
+            entry.order_id,
+            entry.attempt_id,
+            entry.refund_id,
+            entry.payout_id,
+            entry.deal_id,
+        )
+
+    original_entries = list(original.entries.all())
+    reversal_entries = list(reversal.entries.all())
+    if sorted(
+        (account, -amount, user, order, attempt, refund, payout, deal)
+        for account, amount, user, order, attempt, refund, payout, deal in map(
+            shape, original_entries
+        )
+    ) != sorted(shape(entry) for entry in reversal_entries):
+        return False
+    return (
+        PayoutEvent.objects.filter(
+            payout_id=payout_id,
+            payout__method="manual",
+            payout__provider_mode=original.provider_mode,
+            reason_code="manual_transfer_settled",
+            previous_state="sent",
+            new_state="paid",
+            ledger_transaction_id=original.pk,
+        ).exists()
+        and PayoutEvent.objects.filter(
+            payout_id=payout_id,
+            payout__method="manual",
+            payout__provider_mode=original.provider_mode,
+            reason_code="manual_transfer_cancelled",
+            previous_state="paid",
+            new_state="failed",
+            ledger_transaction_id=reversal.pk,
+        ).exists()
+    )
+
+
 def record_payout(
     *,
     payout_id: int,
@@ -473,30 +552,86 @@ def record_payout(
     traveler_id: int,
     amount_eur_cents: int,
 ) -> PostResult:
-    """Traveler earnings actually sent. Phase 4 owns when this may happen."""
+    """Traveler earnings actually sent. Phase 4 owns when this may happen.
 
-    return post(
-        key=f"payout:{payout_id}",
-        kind=LedgerTransaction.Kind.PAYOUT,
-        note=f"Payout #{payout_id} for deal #{deal_id}",
-        legs=[
-            Leg(
-                account=LedgerAccount.TRAVELER_PAYABLE,
-                amount_eur_cents=amount_eur_cents,
-                user_id=traveler_id,
-                payout_id=payout_id,
-                deal_id=deal_id,
-                note="Payable discharged",
-            ),
-            Leg(
-                account=LedgerAccount.PROVIDER_CLEARING,
-                amount_eur_cents=-amount_eur_cents,
-                payout_id=payout_id,
-                deal_id=deal_id,
-                note="Funds sent",
-            ),
-        ],
+    An existing unreversed settlement is returned. A later key is posted only
+    after a proven manual cancellation reversal and a fresh committed
+    settlement; any other reversal keeps the ordinary `payout:{id}` key.
+    """
+
+    from .models import ManualPayoutReceipt, Payout, PayoutAttempt
+
+    def write(key):
+        return post(
+            key=key,
+            kind=LedgerTransaction.Kind.PAYOUT,
+            note=f"Payout #{payout_id} for deal #{deal_id}",
+            legs=[
+                Leg(
+                    account=LedgerAccount.TRAVELER_PAYABLE,
+                    amount_eur_cents=amount_eur_cents,
+                    user_id=traveler_id,
+                    payout_id=payout_id,
+                    deal_id=deal_id,
+                    note="Payable discharged",
+                ),
+                Leg(
+                    account=LedgerAccount.PROVIDER_CLEARING,
+                    amount_eur_cents=-amount_eur_cents,
+                    payout_id=payout_id,
+                    deal_id=deal_id,
+                    note="Funds sent",
+                ),
+            ],
+        )
+
+    prior = list(
+        LedgerTransaction.objects.filter(
+            kind=LedgerTransaction.Kind.PAYOUT,
+            entries__payout_id=payout_id,
+        )
+        .distinct()
+        .order_by("pk")
     )
+    if not prior:
+        return write(f"payout:{payout_id}")
+    reversed_by = {}
+    for row in LedgerTransaction.objects.filter(
+        reverses_id__in=[item.pk for item in prior]
+    ).order_by("pk"):
+        reversed_by.setdefault(row.reverses_id, []).append(row)
+    unreversed = [row for row in prior if row.pk not in reversed_by]
+    if len(unreversed) > 1:
+        raise ValidationError("Multiple unreversed payout settlements exist.")
+    if unreversed:
+        return PostResult(transaction_id=unreversed[0].pk, created=False)
+    if not all(
+        _proven_manual_cancellation(payout_id, row, reversed_by[row.pk])
+        for row in prior
+    ):
+        return write(f"payout:{payout_id}")
+    payout = Payout.objects.filter(pk=payout_id).first()
+    latest = (
+        PayoutAttempt.objects.filter(payout_id=payout_id)
+        .order_by("-sequence")
+        .first()
+    )
+    if (
+        payout is None
+        or payout.status != "paid"
+        or payout.deal_id != deal_id
+        or payout.traveler_id != traveler_id
+        or latest is None
+        or latest.rail != "manual"
+        or latest.status != "succeeded"
+        or latest.committed_at is None
+        or latest.amount_eur_cents != amount_eur_cents
+        or not ManualPayoutReceipt.objects.filter(
+            attempt=latest, completed_attested=True
+        ).exists()
+    ):
+        raise ValidationError("No committed settlement to record for this payout.")
+    return write(f"payout:{payout_id}:{len(prior) + 1}")
 
 
 def record_correction(

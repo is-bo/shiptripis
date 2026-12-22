@@ -12,6 +12,9 @@
     </div>
   </header>
 
+  {% if next_url %}
+  <div class="st-split-actions"><a class="button" href="{{ next_url }}">Next waiting item</a></div>
+  {% endif %}
   <nav class="st-review-tabs" aria-label="Identity checks">
     <a href="?scope=mine" class="st-review-tab is-primary{% if scope == 'mine' %} is-current{% endif %}{% if mine_count %} has-work{% endif %}"{% if scope == 'mine' %} aria-current="page"{% endif %}><span>Assigned to you</span><b>{{ mine_count }}</b></a>
     <a href="?scope=all" class="st-review-tab{% if scope == 'all' %} is-current{% endif %}"{% if scope == 'all' %} aria-current="page"{% endif %}><span>All open checks</span></a>

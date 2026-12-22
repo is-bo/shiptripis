@@ -91,7 +91,7 @@ class ScheduledJobTests(TestCase):
     def setUp(self):
         _enable_mock()
         self.scenario = build_scenario(prefix="jobs", reward_eur_cents=3_200)
-        self.scenario.accept_with_balance_due(boost_eur_cents=500)
+        self.scenario.accept_with_balance_due()
         self.order = self.scenario.balance_order()
 
     def test_acceptance_records_the_grace_release_obligation_in_the_database(self):
@@ -350,7 +350,7 @@ class PayoutCapabilityTests(TestCase):
     def setUp(self):
         _enable_mock()
         self.scenario = build_scenario(prefix="payout-cap", reward_eur_cents=3_200)
-        self.scenario.accept_with_balance_due(boost_eur_cents=500)
+        self.scenario.accept_with_balance_due()
 
     def test_no_country_implies_a_payout_capability(self):
         from apps.finance.payout_accounts import CountryUnsupported
@@ -611,7 +611,7 @@ class ManualRefundSettlementTests(TestCase):
         posting_capture = pending_test_capture(posting, provider="chargily")
         assert reconcile_test_capture(posting_capture) == "applied"
         self.scenario.delivery_request.refresh_from_db()
-        self.scenario.accept_with_balance_due(boost_eur_cents=500)
+        self.scenario.accept_with_balance_due()
         self.order = self.scenario.balance_order()
         self.attempt = pending_test_capture(self.order, provider="chargily")
         assert reconcile_test_capture(self.attempt) == "applied"

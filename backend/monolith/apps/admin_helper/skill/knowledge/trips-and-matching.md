@@ -96,7 +96,7 @@ Journey statuses (field `status`):
 ## How does pausing a journey work?
 - Pausing hides the journey from discovery and refuses new offers. Offers already pending cannot be accepted while paused. Funded deals continue untouched.
 - Traveler: pause/resume own journey (statuses `active`, `in_progress` only; else `journey_not_pausable`). No reason needed. Idempotent.
-- Staff: console, Marketplace, Journeys, journey page, "Pause journey" / "Resume journey" ("Take over the pause" if the traveler already paused). Needs `manage_journeys` and a reason (max 500 characters, audited, never shown to the traveler). Staff may also pause drafts.
+- Staff: console, Operations, Trips, trip page, "Pause trip" / "Resume trip" ("Take over the pause" if the traveler already paused). Needs `manage_journeys` and a reason (max 500 characters, audited, never shown to the traveler). Staff may also pause drafts.
 - A staff pause can only be lifted by staff. The traveler sees: "Wassla staff paused this journey; contact support to resume it." (`journey_paused_by_staff`). Staff cannot lift a traveler's own pause: "The traveler paused this journey; only they can resume it."
 - The AI helper can prepare `journey.pause` / `journey.resume` (an admin with `manage_journeys` confirms it on the console; a reason is required).
 <!-- src: trips/services.py, admin_panel/console_journey_pause.py, admin_helper/actions.py -->
@@ -185,7 +185,7 @@ Check in order:
 <!-- src: matching/ranking.py, matching/find_travelers.py -->
 
 ## What can boost do, and what can it not do?
-- A boost adds ranking points to a request only while the boost is active (weight above 0 and not expired). Points = boost weight x 25, capped at 200 (settings `boost_points_per_weight`, `max_boost_points`), added to the score of about 0 to 1000.
+- A confirmed paid boost adds ranking points to a request only while the boost is active (weight above 0 and not expired). Points = boost weight x 25, capped at 200 (settings `boost_points_per_weight`, `max_boost_points`), added to the score of about 0 to 1000.
 - Boost never bypasses compatibility: ranking only happens after every check passes (`compatibility_override` is always false). A boosted request that does not fit a trip still does not show. Boost also adds extra reward money, see pricing.md.
 - The sender always proposes first.
 <!-- src: matching/ranking.py, parcels/models.py -->
@@ -248,7 +248,7 @@ Settings (console Business settings, "Marketplace features" card; stored under `
 
 ## Which places can a traveler's Home "route" search find, and what can staff see?
 - A city filter matches the city and every airport serving it.
-- Console Marketplace, Journeys list (needs `view_journeys`): columns Journey, Traveler, Ordered route, Capacity (smallest leg), Departs, Tickets, State; filter by stored journey status; search by traveler. Each journey page shows stops, pause state and status. Ticket proofs are decided on Verification, Tickets.
+- Console Operations, Trips list (needs `view_journeys`): columns Journey, Traveler, Ordered route, Capacity (smallest leg), Departs, Tickets, State; filter by stored journey status; search by traveler. Each trip page shows stops, pause state and status. Ticket proofs are decided on Trust & safety, Verification (Tickets tab).
 <!-- src: admin_panel/console_views.py -->
 
 ## Not covered here

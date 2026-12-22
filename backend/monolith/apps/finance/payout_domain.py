@@ -551,6 +551,21 @@ def active_holds(payout):
     )
 
 
+def wake_held_payouts() -> None:
+    """Ask the release gate again now for every payout put off by a hold.
+
+    Called when any hold clears. A payout still held is simply put off again.
+    """
+
+    from .models import ScheduledJob
+
+    now = timezone.now()
+    ScheduledJob.objects.filter(
+        status=ScheduledJob.Status.PENDING,
+        last_result="deferred:finance_hold_active",
+    ).update(run_at=now, updated_at=now)
+
+
 @transaction.atomic
 def open_hold(*, actor, payout_id, kind, reason_code, source_reference):
     require_capabilities(actor, "manage_payout_holds", "view_payouts")
@@ -631,4 +646,5 @@ def clear_hold(*, actor, payout_id, hold_id, expected_generation, reason):
         after={"cleared_at": hold.cleared_at, "generation": hold.generation},
         reason=reason,
     )
+    wake_held_payouts()
     return hold

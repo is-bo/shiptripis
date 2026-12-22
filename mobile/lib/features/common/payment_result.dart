@@ -5,26 +5,11 @@
 /// payment someone else made, a return from the provider that has not been
 /// confirmed yet, a declined card, an abandoned checkout, a payment opened long
 /// after it was settled — each used to be a generic receipt or a one-line
-/// notice. They are now one layout with different words:
+/// notice. They are now one layout with different words: a mark,
 ///
-/// ```
-///            (seal ✓)                ← mark: seal / checking / failed / cancelled
-///   REMAINING DELIVERY PAYMENT       ← purpose, terracotta eyebrow
-///        Payment received            ← one heading
-///            €30.00                  ← what was just paid
-///         Jijel → Paris              ← only from the request's own route
-///  Someone else paid €30.00 for …    ← only when they did
-///  ┌──────────────────────────────┐
-///  │ ✓ Payment protected           │ ← the outcome, in words
-///  │ Paid now              €30.00  │
-///  │ Posting payment paid  −€12.00 │
-///  │ Delivery total        €42.00  │
-///  │ [PAID IN FULL]                │ ← a stamp, never "Remaining €0.00"
-///  └──────────────────────────────┘
-///  WHAT HAPPENS NEXT
-///  Funds are held pending delivery…
-///  [ View delivery ]                  ← where the server's state says to go
-/// ```
+/// what was paid for, one heading, the sum, the route, then a card with the
+/// outcome and the figures, and what happens next. "Paid in full" is a pill,
+/// never "Remaining €0.00".
 ///
 /// **Nothing here is a claim the server has not made.** A settled result is
 /// only ever built from an order whose status is `paid`; every figure is a
@@ -38,6 +23,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/money/money.dart';
 import '../../design/components/primitives.dart';
+import '../../design/components/status.dart';
 import '../../design/components/route.dart';
 import '../../design/identity.dart';
 import '../../design/tokens.dart';
@@ -140,7 +126,7 @@ class PaymentResultContent {
 
   final List<PaymentResultLine> lines;
 
-  /// The server's remaining balance is zero. Rendered as a stamp.
+  /// The server's remaining balance is zero. Rendered as a pill.
   final bool paidInFull;
 
   final String? ledgerNote;
@@ -244,8 +230,6 @@ PaymentResultContent settledPaymentResult({
       : null;
 
   if (isPostingPayment) {
-    // Paid in full before posting: the whole price is covered. A Boost added
-    // later is paid with the delivery when a traveler accepts.
     return PaymentResultContent(
       kind: kind,
       title: justPaid ? l.guestPaidTitle : l.payResultAlreadyCompleteTitle,
@@ -257,6 +241,26 @@ PaymentResultContent settledPaymentResult({
       paidInFull: true,
       ledgerNote: l.payResultPaymentCoversTotal,
       nextStep: requestPublished ? l.payResultPaymentNext : null,
+    );
+  }
+
+  if (order.purpose == PaymentPurpose.boost) {
+    return PaymentResultContent(
+      kind: kind,
+      title: justPaid ? l.guestPaidTitle : l.payResultAlreadyCompleteTitle,
+      eyebrow: l.guestPurposeBoost,
+      amount: paidNow,
+      amountLabel: l.paymentSuccessAmountPaid,
+      lead: lead,
+      paidInFull: order.status.isSettled && !hasRemaining,
+      lines: [
+        if (hasRemaining)
+          PaymentResultLine(
+            label: l.payResultRemaining,
+            amount: remaining,
+            isEmphasised: true,
+          ),
+      ],
     );
   }
 
@@ -306,8 +310,7 @@ PaymentResultContent settledPaymentResult({
 
 /// The one graphic on a result. Decorative: the heading carries the outcome.
 ///
-/// A settled result is pressed into the app's wax seal with a check *icon* —
-/// the bundled faces have no check glyph (J7C). Checking gets a quiet ring and
+/// A settled result is a green tick. Checking gets a quiet ring and
 /// never a tick; failed and cancelled get a plain disc, not a red alarm.
 class PaymentResultMark extends StatelessWidget {
   const PaymentResultMark({required this.kind, this.size = 64, super.key});
@@ -329,13 +332,8 @@ class PaymentResultMark extends StatelessWidget {
     );
 
     final mark = switch (kind) {
-      PaymentResultKind.received || PaymentResultKind.alreadyComplete => Stack(
-        alignment: Alignment.center,
-        children: [
-          WaxSeal(glyph: '', diameter: size),
-          Icon(Icons.check_rounded, size: size * 0.48, color: c.surface),
-        ],
-      ),
+      PaymentResultKind.received ||
+      PaymentResultKind.alreadyComplete => DoneMark(size: size),
       PaymentResultKind.checking => SizedBox(
         width: size,
         height: size,
@@ -357,7 +355,7 @@ class PaymentResultMark extends StatelessWidget {
                 // A still arc when the system asks for less motion.
                 value: reduceMotion ? 0.25 : null,
                 strokeWidth: 2.5,
-                valueColor: AlwaysStoppedAnimation(c.attentionVivid),
+                valueColor: AlwaysStoppedAnimation(c.brandInk),
                 backgroundColor: c.hairline,
               ),
             ),
@@ -421,7 +419,6 @@ class PaymentResultView extends StatelessWidget {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
     final locale = Localizations.localeOf(context);
-    final isArabic = Directionality.of(context) == TextDirection.rtl;
     final item = content;
     final amount = item.amount;
     final hasLedger =
@@ -452,12 +449,9 @@ class PaymentResultView extends StatelessWidget {
             if (item.eyebrow != null) ...[
               ExcludeSemantics(
                 child: Text(
-                  isArabic ? item.eyebrow! : item.eyebrow!.toUpperCase(),
+                  item.eyebrow!,
                   textAlign: TextAlign.center,
-                  style: AppTypography.eyebrow(
-                    context,
-                    color: c.onAttentionSoft,
-                  ),
+                  style: text.titleSmall?.copyWith(color: c.textSecondary),
                 ),
               ),
               const SizedBox(height: AppSpace.xs),
@@ -531,15 +525,7 @@ class PaymentResultView extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      isArabic
-                          ? l.payResultNextTitle
-                          : l.payResultNextTitle.toUpperCase(),
-                      style: AppTypography.eyebrow(
-                        context,
-                        color: c.textTertiary,
-                      ),
-                    ),
+                    Text(l.payResultNextTitle, style: text.titleSmall),
                     const SizedBox(height: AppSpace.xs),
                     Text(
                       item.nextStep!,
@@ -577,7 +563,7 @@ class PaymentResultView extends StatelessWidget {
   }
 }
 
-/// The sunken panel under the heading: the outcome, the figures, the stamp.
+/// The card under the heading: the outcome, the figures, the pill.
 class _Ledger extends StatelessWidget {
   const _Ledger({required this.content});
 
@@ -590,8 +576,7 @@ class _Ledger extends StatelessWidget {
     final locale = Localizations.localeOf(context);
     final l = L.of(context);
 
-    return AppInsetGroup(
-      padding: const EdgeInsets.all(AppSpace.lg),
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -602,7 +587,7 @@ class _Ledger extends StatelessWidget {
                   child: Icon(
                     Icons.verified_outlined,
                     size: AppIconSize.medium,
-                    color: c.onAttentionSoft,
+                    color: c.success,
                   ),
                 ),
                 const SizedBox(width: AppSpace.sm),
@@ -653,14 +638,14 @@ class _Ledger extends StatelessWidget {
             if (content.lines.isNotEmpty) const SizedBox(height: AppSpace.md),
             Align(
               alignment: AlignmentDirectional.centerStart,
+              // Its own node, not run together with the figures above.
               child: Semantics(
                 container: true,
-                label: l.payResultPaidInFull,
-                excludeSemantics: true,
-                child: StampChip(
+                child: StatusPill(
                   label: l.payResultPaidInFull,
-                  color: c.onAttentionSoft,
+                  tone: StatusTone.good,
                   icon: Icons.check_rounded,
+                  compact: true,
                 ),
               ),
             ),

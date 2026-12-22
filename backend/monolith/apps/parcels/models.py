@@ -1,6 +1,7 @@
 """Parcels schema.
 
 Per ARCHITECTURE.md §11:
+- `ParcelCategory` — the admin-editable category catalogue (one level deep).
 - `ParcelRequest` — base row via Django multi-table inheritance.
 - `DeliveryRequest(ParcelRequest)` — sender ships an item they already own.
 - `ParcelMedia` — photos referencing object storage (bucket + object_key).
@@ -16,15 +17,199 @@ the request opens (FP); `awaiting_deposit` is that full posting payment.
 
 from __future__ import annotations
 
+import re
+from copy import deepcopy
 from decimal import Decimal
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.utils import timezone
 
 from . import tracking
+
+
+category_key_validator = RegexValidator(
+    regex=r"^[a-z0-9_]+$",
+    message="Use lowercase letters, digits and underscores only.",
+)
+
+
+class ParcelCategory(models.Model):
+    """An admin-editable category option, globally keyed and one level deep.
+
+    The key is the stable identifier the parcel rows and product snapshots
+    carry. A root without children is selectable itself; a root with children
+    is only a grouping. `apps.parcels.catalogue` decides what a destination
+    may select.
+    """
+
+    key = models.CharField(
+        max_length=32,
+        unique=True,
+        validators=[category_key_validator],
+    )
+    parent = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="children",
+    )
+    active = models.BooleanField(default=True)
+    label_en = models.CharField(max_length=120)
+    label_fr = models.CharField(max_length=120)
+    label_ar = models.CharField(max_length=120)
+    icon = models.CharField(max_length=64, blank=True, default="")
+    sort_order = models.IntegerField(default=0)
+    #: Uppercase ISO 3166-1 alpha-2 codes this category may not be delivered to.
+    blocked_destination_countries = models.JSONField(default=list, blank=True)
+    #: None on a child inherits its root; roots normalise None to False in `clean`.
+    requires_approval = models.BooleanField(null=True, blank=True, default=None)
+
+    class WeightMode(models.TextChoices):
+        #: A child inherits its root; a root resolves inherit to actual.
+        INHERIT = "inherit", "Inherit"
+        ACTUAL = "actual", "Actual weight"
+        ENVELOPE = "envelope", "Envelope"
+
+    class ProofMode(models.TextChoices):
+        #: A child inherits its root; a root resolves inherit to off.
+        INHERIT = "inherit", "Inherit"
+        OFF = "off", "Off"
+        REQUIRED = "required", "Required"
+
+    weight_mode = models.CharField(
+        max_length=16,
+        choices=WeightMode.choices,
+        default=WeightMode.INHERIT,
+    )
+    #: Only allowed on a row whose own weight_mode is envelope.
+    default_weight_kg = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[
+            MinValueValidator(Decimal("0.01")),
+            MaxValueValidator(Decimal("100.00")),
+        ],
+    )
+    proof_mode = models.CharField(
+        max_length=16,
+        choices=ProofMode.choices,
+        default=ProofMode.INHERIT,
+    )
+    proof_prompt_en = models.CharField(max_length=240, blank=True, default="")
+    proof_prompt_fr = models.CharField(max_length=240, blank=True, default="")
+    proof_prompt_ar = models.CharField(max_length=240, blank=True, default="")
+
+    class Meta:
+        db_table = "parcels_category"
+        ordering = ["sort_order", "key"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(key__regex=r"^[a-z0-9_]+$"),
+                name="parcels_category_key_format",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(parent__isnull=True)
+                | ~models.Q(parent=models.F("id")),
+                name="parcels_category_parent_not_self",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.key
+
+    def clean(self):
+        super().clean()
+        if self.parent_id is None and self.requires_approval is None:
+            self.requires_approval = False
+        errors = {}
+        stored = None
+        if self.pk is not None:
+            stored = (
+                ParcelCategory.objects.filter(pk=self.pk)
+                .values("key", "parent_id")
+                .first()
+            )
+        if stored is not None:
+            if self.key != stored["key"]:
+                errors["key"] = "A category key cannot change after creation."
+            if self.parent_id != stored["parent_id"]:
+                errors["parent"] = "A category's parent cannot change after creation."
+        for field in ("label_en", "label_fr", "label_ar"):
+            if not str(getattr(self, field, "") or "").strip():
+                errors[field] = "This label is required."
+        blocked = self.blocked_destination_countries
+        if not isinstance(blocked, list):
+            errors["blocked_destination_countries"] = (
+                "Blocked destination countries must be a list of ISO codes."
+            )
+        else:
+            seen = set()
+            for code in blocked:
+                if not isinstance(code, str) or not re.fullmatch(r"[A-Z]{2}", code):
+                    errors["blocked_destination_countries"] = (
+                        "Use uppercase ISO 3166-1 alpha-2 country codes."
+                    )
+                    break
+                if code in seen:
+                    errors["blocked_destination_countries"] = (
+                        "List each blocked destination country once."
+                    )
+                    break
+                seen.add(code)
+        if self.parent_id is not None:
+            if self.pk is not None and self.parent_id == self.pk:
+                errors.setdefault("parent", "A category cannot be its own parent.")
+            else:
+                parent_of_parent = (
+                    ParcelCategory.objects.filter(pk=self.parent_id)
+                    .values_list("parent_id", flat=True)
+                    .first()
+                )
+                if parent_of_parent is not None:
+                    errors.setdefault(
+                        "parent", "A parent must itself be a top-level category."
+                    )
+                elif (
+                    self.pk is not None
+                    and ParcelCategory.objects.filter(parent_id=self.pk).exists()
+                ):
+                    errors.setdefault(
+                        "parent", "A category with children cannot have a parent."
+                    )
+        prompts = {}
+        for lang in ("en", "fr", "ar"):
+            field = f"proof_prompt_{lang}"
+            prompts[field] = str(getattr(self, field, "") or "").strip()
+            setattr(self, field, prompts[field])
+        if self.proof_mode == self.ProofMode.REQUIRED:
+            for field, value in prompts.items():
+                if not value:
+                    errors[field] = "A proof prompt is required in all three languages."
+        else:
+            for field, value in prompts.items():
+                if value:
+                    errors[field] = (
+                        "A proof prompt is only allowed when proof is required."
+                    )
+        if (
+            self.default_weight_kg is not None
+            and self.weight_mode != self.WeightMode.ENVELOPE
+        ):
+            errors["default_weight_kg"] = (
+                "A default weight is only allowed with the envelope weight mode."
+            )
+        if errors:
+            raise ValidationError(errors)
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
 
 
 class ParcelRequest(models.Model):
@@ -39,6 +224,9 @@ class ParcelRequest(models.Model):
         #: not discoverable and not proposable. Publication is the effect of a
         #: reconciled payment, never a client assertion.
         AWAITING_DEPOSIT = "awaiting_deposit", "Awaiting posting payment"
+        #: The full posting payment is paid, but a category or subcategory on
+        #: the declaration needs staff approval before the request is published.
+        PENDING_APPROVAL = "pending_approval", "Awaiting approval"
         OPEN = "open", "Open"
         MATCHED = "matched", "Matched"
         IN_TRANSIT = "in_transit", "In transit"
@@ -46,7 +234,11 @@ class ParcelRequest(models.Model):
         COMPLETED = "completed", "Completed"
         CANCELLED = "cancelled", "Cancelled"
         EXPIRED = "expired", "Expired"
+        REJECTED = "rejected", "Rejected"
 
+    #: Constants kept for modules that still read them (journeys' refused
+    #: categories, the size rules). Parcel categories are dynamic keys from
+    #: `ParcelCategory`, so neither field below carries these choices anymore.
     class ItemType(models.TextChoices):
         DOCUMENTS = "documents", "Documents"
         SMALL_BOX = "small_box", "Box"
@@ -65,9 +257,7 @@ class ParcelRequest(models.Model):
     client_operation_pricing = models.JSONField(null=True, editable=False)
     kind = models.CharField(max_length=12, choices=Kind.choices, db_index=True)
 
-    item_type = models.CharField(
-        max_length=16, choices=ItemType.choices, default=ItemType.OTHER
-    )
+    item_type = models.CharField(max_length=32, default=ItemType.OTHER)
     description = models.TextField(blank=True, default="", max_length=2000)
 
     deadline_at = models.DateTimeField(
@@ -89,6 +279,12 @@ class ParcelRequest(models.Model):
 
     status = models.CharField(
         max_length=16, choices=Status.choices, default=Status.OPEN, db_index=True
+    )
+    #: Frozen at posting from the product declaration: any valid line's chosen
+    #: category or subcategory needs staff approval before publication.
+    # The database default keeps the previous release able to insert after a rollback.
+    requires_approval = models.BooleanField(
+        default=False, db_default=False, editable=False
     )
 
     #: The parcel's number for its whole life (spec 16). Drawn when the row is
@@ -126,6 +322,9 @@ class ParcelRequest(models.Model):
     def from_db(cls, db, field_names, values):
         instance = super().from_db(db, field_names, values)
         instance._stored_tracking_number = instance.__dict__.get("tracking_number")
+        instance._stored_requires_approval = instance.__dict__.get(
+            "requires_approval"
+        )
         return instance
 
     def validate_unique(self, exclude=None):
@@ -137,6 +336,7 @@ class ParcelRequest(models.Model):
     def save(self, *args, **kwargs):
         if not self._state.adding:
             self._refuse_tracking_number_change()
+            self._refuse_requires_approval_change()
             return super().save(*args, **kwargs)
         if not tracking.is_valid(self.tracking_number):
             raise ValidationError(
@@ -146,6 +346,27 @@ class ParcelRequest(models.Model):
             self, lambda: super(ParcelRequest, self).save(*args, **kwargs)
         )
         self._stored_tracking_number = self.tracking_number
+        self._stored_requires_approval = self.requires_approval
+
+    def _refuse_requires_approval_change(self) -> None:
+        if "requires_approval" not in self.__dict__:
+            # Deferred and never assigned: nothing can have changed.
+            return
+        stored = getattr(self, "_stored_requires_approval", None)
+        if stored is None:
+            stored = (
+                ParcelRequest.objects.filter(pk=self.pk)
+                .values_list("requires_approval", flat=True)
+                .first()
+            )
+        if stored and not self.requires_approval:
+            raise ValidationError(
+                {
+                    "requires_approval": (
+                        "A parcel's approval requirement cannot change after posting."
+                    )
+                }
+            )
 
     def _refuse_tracking_number_change(self) -> None:
         if "tracking_number" not in self.__dict__:
@@ -162,14 +383,6 @@ class ParcelRequest(models.Model):
             raise ValidationError(
                 {"tracking_number": "A parcel's tracking number never changes."}
             )
-
-
-#: A box and electronics are volumetric by nature: the sender must give their
-#: size so pricing charges the space they take, not only their weight. The
-#: posting contract enforces it (one rule in `parcels.serializers`).
-CATEGORIES_NEEDING_SIZE = frozenset(
-    {ParcelRequest.ItemType.SMALL_BOX, ParcelRequest.ItemType.ELECTRONICS}
-)
 
 
 class DeliveryRequest(ParcelRequest):
@@ -265,26 +478,17 @@ class DeliveryRequest(ParcelRequest):
         ),
     )
     title = models.CharField(max_length=160, blank=True, default="")
-    category = models.CharField(
-        max_length=32,
-        choices=ParcelRequest.ItemType.choices,
-        blank=True,
-        default="",
-    )
+    category = models.CharField(max_length=32, blank=True, default="")
+    #: Immutable declaration snapshots (one JSON object per product), locked
+    #: at posting from the catalogue option through `apps.parcels.catalogue`.
+    # The database default keeps the previous release able to insert after a rollback.
+    products = models.JSONField(default=list, db_default=[], blank=True)
     handling_notes = models.TextField(blank=True, default="", max_length=2000)
     fragile = models.BooleanField(default=False)
-    #: J2 Boost: extra reward the sender is willing to add to this request, in
-    #: canonical EUR cents. Editable while the request is unmatched, frozen
-    #: into `DealTermsSnapshot` at the commitment boundary, and cleared at
-    #: funding so an amount the sender has actually paid can never revive onto
-    #: a reopened request. Unpaid on its own: it is collected as part of the
-    #: Deal balance, never as a separate obligation.
+    #: Confirmed extra reward in canonical EUR cents. Funding transfers
+    #: authority to the immutable Deal terms and clears the request amount.
     boost_eur_cents = models.PositiveBigIntegerField(default=0)
-    # Ranking hook only, and the only two columns a boost may ever write on a
-    # request. `apps.boosts` derives them from `boost_eur_cents` and from any
-    # still-active historical purchase; nothing about compatibility, capacity,
-    # KYC, timing or safety is reachable from here, which is what makes "boost
-    # never creates compatibility" structural.
+    # Ranking derives only from paid reward and the request deadline.
     ranking_boost_weight = models.PositiveSmallIntegerField(default=0)
     ranking_boost_expires_at = models.DateTimeField(null=True, blank=True)
     description_is_accurate = models.BooleanField(default=False)
@@ -454,12 +658,75 @@ class DeliveryRequest(ParcelRequest):
             and self.ready_window_end > self.deadline_at
         ):
             errors["deadline_at"] = "Deadline must not precede the ready-window end."
+        if not isinstance(self.products, list):
+            errors["products"] = "Products must be a list of declaration snapshots."
+        elif any(not isinstance(item, dict) for item in self.products):
+            errors["products"] = "Each product snapshot must be a JSON object."
         if errors:
             raise ValidationError(errors)
 
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        instance = super().from_db(db, field_names, values)
+        if "products" in instance.__dict__:
+            instance._stored_products = deepcopy(instance.products)
+        return instance
+
+    def _refuse_products_change(self) -> None:
+        if "products" not in self.__dict__:
+            # Deferred and never assigned: nothing can have changed.
+            return
+        stored = getattr(self, "_stored_products", None)
+        if stored is None:
+            stored = (
+                DeliveryRequest.objects.filter(pk=self.pk)
+                .values_list("products", flat=True)
+                .first()
+            )
+        if stored is not None and stored != self.products:
+            raise ValidationError(
+                {"products": "Product declarations cannot change after posting."}
+            )
+
     def save(self, *args, **kwargs):
+        if not self._state.adding:
+            self._refuse_products_change()
         self.full_clean()
-        return super().save(*args, **kwargs)
+        result = super().save(*args, **kwargs)
+        self._stored_products = deepcopy(self.products)
+        return result
+
+    def get_category_display(self) -> str:
+        """The English label frozen in the product snapshot; never a query."""
+        for item in self.products or ():
+            if (
+                isinstance(item, dict)
+                and item.get("category") == self.category
+                and isinstance(item.get("category_labels"), dict)
+            ):
+                label = item["category_labels"].get("en")
+                if isinstance(label, str) and label.strip():
+                    return label.strip()
+        return self.category or ""
+
+    @property
+    def is_envelope(self) -> bool:
+        """Whether the frozen product lines are one documents envelope.
+
+        Read from the immutable snapshots, never the live catalogue or the
+        summary category: an actual-weight child under an envelope root keeps
+        that root's key. Rows with no snapshots (fixtures) fall back to the
+        summary category.
+        """
+        products = self.products
+        if isinstance(products, list) and products:
+            if len(products) != 1 or not isinstance(products[0], dict):
+                return False
+            return (
+                "total_weight_kg" in products[0]
+                and products[0]["total_weight_kg"] is None
+            )
+        return self.category == ParcelRequest.ItemType.DOCUMENTS
 
     def is_ranking_boost_active(self, *, at=None) -> bool:
         at = at or timezone.now()
@@ -570,3 +837,69 @@ class ParcelMedia(models.Model):
         """Uploaded, but not yet consumed by a request."""
 
         return self.parcel_id is None
+
+
+class ParcelProof(models.Model):
+    """Private product proof, staged before the request exists and attached later.
+
+    Separate from `ParcelMedia`: a proof is evidence for one product line on a
+    request, carries the prompt snapshot it answers, and lives in the proof
+    store. A staged row has no parcel and no line; an attached row has both.
+    """
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="parcel_proofs",
+    )
+    parcel = models.ForeignKey(
+        ParcelRequest,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="product_proofs",
+    )
+    line_index = models.PositiveIntegerField(null=True, blank=True)
+    prompt = models.JSONField(default=dict, blank=True)
+    bucket = models.CharField(max_length=64)
+    object_key = models.CharField(max_length=255, unique=True)
+    mime_type = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        db_table = "parcels_proof"
+        ordering = ["created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(line_index__isnull=True)
+                | models.Q(line_index__gte=0),
+                name="parcels_proof_line_index_nonnegative",
+            ),
+            models.UniqueConstraint(
+                fields=["parcel", "line_index"],
+                condition=models.Q(parcel__isnull=False, line_index__isnull=False),
+                name="parcels_proof_unique_parcel_line",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    (models.Q(parcel__isnull=True) & models.Q(line_index__isnull=True))
+                    | (
+                        models.Q(parcel__isnull=False)
+                        & models.Q(line_index__isnull=False)
+                    )
+                ),
+                name="parcels_proof_stage_coherence",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"proof#{self.pk or 'staged'}"
+
+    def clean(self):
+        super().clean()
+        if not isinstance(self.prompt, dict):
+            raise ValidationError({"prompt": "Prompt must be a JSON object."})
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)

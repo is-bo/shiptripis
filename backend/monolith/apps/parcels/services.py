@@ -23,7 +23,11 @@ from .serializers import validate_ready_window, validate_route_places
 
 
 CANCELLABLE_STATUSES = frozenset(
-    {ParcelRequest.Status.OPEN, ParcelRequest.Status.AWAITING_DEPOSIT}
+    {
+        ParcelRequest.Status.OPEN,
+        ParcelRequest.Status.AWAITING_DEPOSIT,
+        ParcelRequest.Status.PENDING_APPROVAL,
+    }
 )
 #: The app's two size cards, longest side first (T2). They mirror `_SizePreset`
 #: in mobile/lib/features/requests/request_create_screen.dart.
@@ -57,7 +61,7 @@ def parcel_size_class(delivery_request: DeliveryRequest) -> str | None:
     dimensions for has an unknown size (None) and is never refused for it.
     """
 
-    if delivery_request.category == ParcelRequest.ItemType.DOCUMENTS:
+    if delivery_request.is_envelope:
         return "small"
     sides = (
         delivery_request.length_cm,
@@ -185,15 +189,17 @@ def cancel_delivery_request(
 
     from apps.boosts.services import close_request_boost  # noqa: WPS433
 
-    # The request itself is ending, so its unpaid Boost ends with it.
+    # End ranking and return all applied captures in this transaction.
+    delivery.status = parcel.status
     close_request_boost(delivery_request=delivery, actor_id=actor_id)
 
-    deposit_orders = tuple(
+    request_orders = tuple(
         order
         for order in locked_orders
-        if order.purpose == PaymentOrder.Purpose.POSTING_DEPOSIT
+        if order.purpose in (PaymentOrder.Purpose.POSTING_DEPOSIT, PaymentOrder.Purpose.BOOST)
+        and not order.deal_id
     )
-    for order in deposit_orders:
+    for order in request_orders:
         if int(order.paid_eur_cents) > 0:
             refund_order_in_full(
                 order_id=order.pk,
@@ -254,7 +260,10 @@ def update_delivery_request(
     # deal keeps it frozen.
     if delivery.deals.filter(status__in=ACTIVE_DEAL_STATUSES).exists():
         raise ParcelUpdateHasDeal("A request with a Deal cannot be changed.")
-    if parcel.status != ParcelRequest.Status.OPEN:
+    if parcel.status not in (
+        ParcelRequest.Status.OPEN,
+        ParcelRequest.Status.PENDING_APPROVAL,
+    ):
         raise ParcelNotUpdatable(parcel.status)
 
     changed = {
@@ -264,6 +273,17 @@ def update_delivery_request(
     }
     if not changed:
         return ParcelUpdateResult(parcel_id=parcel.pk, withdrawn_proposals=0)
+    if parcel.status == ParcelRequest.Status.PENDING_APPROVAL:
+        # Staff review the route as posted: while awaiting approval only a
+        # later deadline and the ready window may move.
+        if set(changed) - {"deadline_at", "ready_window_start", "ready_window_end"}:
+            raise ParcelNotUpdatable(parcel.status)
+        if (
+            "deadline_at" in changed
+            and delivery.deadline_at is not None
+            and changed["deadline_at"] <= delivery.deadline_at
+        ):
+            raise ParcelNotUpdatable(parcel.status)
 
     old_places = {
         "pickup_place": delivery.pickup_place,
@@ -306,9 +326,10 @@ def update_delivery_request(
         parcel.deadline_at = changed["deadline_at"]
     parcel.save(update_fields=["deadline_at", "updated_at"])
     if "deadline_at" in changed:
-        from apps.boosts.services import recompute_request_boost  # noqa: WPS433
+        from apps.boosts.services import close_pending_boost, recompute_request_boost  # noqa: WPS433
 
         # A Boost's ranking lasts exactly as long as the request's deadline.
+        close_pending_boost(delivery)
         recompute_request_boost(delivery)
         # The deadline check (notice, then full refund) follows the new deadline.
         schedule_job(

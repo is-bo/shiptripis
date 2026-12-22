@@ -55,6 +55,18 @@ BRANCHES = (
     {"status": "succeeded"},
     {"status": "failed"},
     {"event": "password_reset_completed"},
+    {"summary": True},
+    {
+        "immediate": True,
+        "summary": False,
+        "items": [
+            {
+                "title": "Open disputes",
+                "count": 1,
+                "waiting_since": "2026-12-14T06:00:00+00:00",
+            }
+        ],
+    },
 )
 
 

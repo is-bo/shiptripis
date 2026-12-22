@@ -19,7 +19,6 @@ import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
-import '../../domain/find_travelers.dart';
 import '../../domain/reviews.dart';
 import '../../l10n/app_localizations.dart';
 import '../auth/account_gate.dart';
@@ -113,10 +112,8 @@ class _Body extends ConsumerWidget {
       onLoadMore: controller.loadMore,
       header: rating == null || !rating.hasScore
           ? null
-          : Padding(
-              padding: const EdgeInsets.only(bottom: AppSpace.lg),
-              child: _Summary(rating: rating),
-            ),
+          // The server's average and count, for the same list.
+          : ReviewsScore(average: rating.average!, count: rating.count),
       itemBuilder: (context, review) => _ReviewCard(
         review: review,
         onReport: () => _report(context, ref, review),
@@ -160,52 +157,6 @@ class _Body extends ConsumerWidget {
   }
 }
 
-/// The server's average and count, for the same list.
-class _Summary extends StatelessWidget {
-  const _Summary({required this.rating});
-
-  final TravelerRating rating;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-
-    return AppInsetGroup(
-      child: Semantics(
-        container: true,
-        label: l.reviewsRatingA11y(
-          rating.average!.toStringAsFixed(1),
-          rating.count,
-        ),
-        excludeSemantics: true,
-        child: Row(
-          children: [
-            Icon(
-              Icons.star_rounded,
-              size: AppIconSize.large,
-              color: c.attention,
-            ),
-            const SizedBox(width: AppSpace.md),
-            Text(
-              rating.average!.toStringAsFixed(1),
-              style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(width: AppSpace.md),
-            Expanded(
-              child: Text(
-                l.reviewsCount(rating.count),
-                style: text.bodyMedium?.copyWith(color: c.textSecondary),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _ReviewCard extends StatelessWidget {
   const _ReviewCard({required this.review, required this.onReport});
 
@@ -224,9 +175,9 @@ class _ReviewCard extends StatelessWidget {
     return AppCard(
       padding: const EdgeInsetsDirectional.fromSTEB(
         AppSpace.lg,
-        AppSpace.md,
+        AppSpace.sm,
         AppSpace.xs,
-        AppSpace.md,
+        AppSpace.lg,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -234,20 +185,7 @@ class _ReviewCard extends StatelessWidget {
           Row(
             children: [
               ReviewStars(score: review.score),
-              const SizedBox(width: AppSpace.md),
-              Expanded(
-                child: Text(
-                  [
-                    review.writtenBySender
-                        ? l.reviewsFromSender
-                        : l.reviewsFromTraveler,
-                    if (month != null) LocaleFormats.monthYear(locale, month),
-                  ].join(' · '),
-                  style: text.bodySmall?.copyWith(color: c.textTertiary),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
+              const Spacer(),
               // A review already reported offers nothing more.
               if (reported == null)
                 PopupMenuButton<void>(
@@ -271,7 +209,7 @@ class _ReviewCard extends StatelessWidget {
                   ],
                 )
               else
-                const SizedBox(width: AppSpace.md),
+                const SizedBox(height: AppSpace.minTapTarget),
             ],
           ),
           Padding(
@@ -279,12 +217,7 @@ class _ReviewCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (review.tags.isNotEmpty) ...[
-                  const SizedBox(height: AppSpace.sm),
-                  ReviewTags(tags: review.tags),
-                ],
                 if (review.commentRemoved) ...[
-                  const SizedBox(height: AppSpace.md),
                   Row(
                     children: [
                       Icon(
@@ -305,12 +238,22 @@ class _ReviewCard extends StatelessWidget {
                     ],
                   ),
                 ] else if (review.hasComment) ...[
-                  const SizedBox(height: AppSpace.md),
-                  Text(
-                    review.comment!,
-                    style: text.bodyMedium?.copyWith(color: c.textSecondary),
-                  ),
+                  Text(review.comment!, style: text.bodyLarge),
                 ],
+                if (review.tags.isNotEmpty) ...[
+                  const SizedBox(height: AppSpace.md),
+                  ReviewTags(tags: review.tags),
+                ],
+                const SizedBox(height: AppSpace.sm),
+                Text(
+                  [
+                    review.writtenBySender
+                        ? l.reviewsFromSender
+                        : l.reviewsFromTraveler,
+                    if (month != null) LocaleFormats.monthYear(locale, month),
+                  ].join(' · '),
+                  style: text.bodyMedium?.copyWith(color: c.textSecondary),
+                ),
                 if (reported != null) ...[
                   const SizedBox(height: AppSpace.md),
                   Row(

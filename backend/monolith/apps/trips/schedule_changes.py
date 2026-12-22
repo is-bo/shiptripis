@@ -334,19 +334,24 @@ def applied_pickup_shift():
     return last - first
 
 
+def pickup_shift(deal) -> timedelta:
+    """Net shift from accepted, applied schedule changes for this deal."""
+    if hasattr(deal, "applied_pickup_shift"):
+        return deal.applied_pickup_shift or timedelta()
+    consents = getattr(deal, "applied_consents", None)
+    if consents is None:
+        consents = list(applied_consents().filter(deal=deal))
+    if not consents:
+        return timedelta()
+    return consents[-1].pickup_after - consents[0].pickup_before
+
+
 def effective_pickup_at(deal) -> datetime | None:
     """Keep the agreed lead time relative to the accepted departure."""
     original = deal.agreed_pickup_at
     if original is None:
         return None
-    if hasattr(deal, "applied_pickup_shift"):
-        return original + (deal.applied_pickup_shift or timedelta())
-    consents = getattr(deal, "applied_consents", None)
-    if consents is None:
-        consents = list(applied_consents().filter(deal=deal))
-    if not consents:
-        return original
-    return original + (consents[-1].pickup_after - consents[0].pickup_before)
+    return original + pickup_shift(deal)
 
 
 def _agreed_arrival(deal, accepted: Consent | None, *, current: datetime) -> datetime:

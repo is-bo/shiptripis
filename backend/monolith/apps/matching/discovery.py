@@ -35,6 +35,7 @@ from apps.locations.models import (
 )
 from apps.locations.serializers import PublicLocationSerializer
 from apps.parcels.models import DeliveryRequest, ParcelRequest
+from apps.parcels.projection import parcel_category_keys
 from apps.routing.providers import RouteProvider, get_route_provider
 from apps.trips.models import Journey, JourneyLeg, JourneyLegProof, JourneyStopDetail
 from apps.trips.transport_rules import sea_crossing_active_exists, sea_legs_enabled
@@ -82,6 +83,7 @@ class CandidateEvaluation:
             # The mobile card shows the category instead of a weight for
             # documents, so the two facts always travel together.
             "category": request.category,
+            "category_keys": parcel_category_keys(request),
             "actual_weight_kg": str(self.delivery_request.actual_weight_kg),
             "ready_window_start": self.delivery_request.ready_window_start,
             "ready_window_end": self.delivery_request.ready_window_end,

@@ -2,13 +2,18 @@
 /// they open.
 library;
 
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shiptrip/features/discovery/browse_screens.dart';
+import 'package:shiptrip/design/components/trip.dart';
 import 'package:shiptrip/domain/public_discovery.dart';
+import 'package:shiptrip/features/discovery/browse_screens.dart';
 
+import 'support/browse.dart';
 import 'support/discovery_harness.dart';
 import 'support/fake_api.dart';
+import 'support/parcel_catalogue_fixture.dart';
 
 List<Map<String, dynamic>> _trips(int from, int count) => [
   for (var i = from; i < from + count; i++)
@@ -17,6 +22,12 @@ List<Map<String, dynamic>> _trips(int from, int count) => [
 
 Future<void> _scrollToEnd(WidgetTester tester) async {
   await tester.drag(find.byType(ListView).first, const Offset(0, -20000));
+  await tester.pumpAndSettle();
+}
+
+/// Opens the filter whatever it already holds: its label counts what is set.
+Future<void> _openFilter(WidgetTester tester) async {
+  await tester.tap(find.byIcon(Icons.tune_rounded));
   await tester.pumpAndSettle();
 }
 
@@ -82,22 +93,33 @@ void main() {
       expect(find.text('Traveler 21'), findsOneWidget);
     });
 
-    testWidgets('a corridor from Home becomes the filter pills and the query', (
-      tester,
-    ) async {
-      final backend = discoveryBackend();
-      await pumpDiscovery(
-        tester,
-        const BrowseTripsScreen(corridor: Corridor('FR', 'DZ')),
-        backend,
-      );
+    testWidgets(
+      'a corridor in the link becomes the chip, the pills and the query',
+      (tester) async {
+        final backend = discoveryBackend();
+        await pumpDiscovery(
+          tester,
+          const BrowseTripsScreen(corridor: Corridor('FR', 'DZ')),
+          backend,
+        );
 
-      final sent = backend.lastTo('GET', '/api/discovery/trips')!;
-      expect(sent.query['origin_country'], 'FR');
-      expect(sent.query['destination_country'], 'DZ');
-      expect(find.bySemanticsLabel('From: France'), findsOneWidget);
-      expect(find.bySemanticsLabel('To: Algeria'), findsOneWidget);
-    });
+        final sent = backend.lastTo('GET', '/api/discovery/trips')!;
+        expect(sent.query['origin_country'], 'FR');
+        expect(sent.query['destination_country'], 'DZ');
+        expect(
+          tester
+              .getSemantics(find.bySemanticsLabel('From France to Algeria'))
+              .flagsCollection
+              .isSelected,
+          Tristate.isTrue,
+        );
+
+        await _openFilter(tester);
+        expect(find.bySemanticsLabel('From France to Algeria'), findsNothing);
+        expect(find.bySemanticsLabel('From: France'), findsOneWidget);
+        expect(find.bySemanticsLabel('To: Algeria'), findsOneWidget);
+      },
+    );
 
     testWidgets('clearing a pill reads again without it', (tester) async {
       final backend = discoveryBackend();
@@ -107,6 +129,7 @@ void main() {
         backend,
       );
 
+      await _openFilter(tester);
       await tester.tap(find.byTooltip('Clear From'));
       await tester.pumpAndSettle();
 
@@ -121,6 +144,7 @@ void main() {
       final backend = discoveryBackend();
       await pumpDiscovery(tester, const BrowseTripsScreen(), backend);
 
+      await openBrowseFilters(tester);
       await tester.tap(find.bySemanticsLabel('From date'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('OK'));
@@ -226,7 +250,7 @@ void main() {
       expect(trips.single.query['origin_place_id'], 1);
       expect(trips.single.query['destination_place_id'], 2);
       expect(
-        find.text('You propose first. Nothing is booked from here.'),
+        find.text('Nadia is going to Algiers'),
         findsOneWidget,
         reason: 'the trip that triggered the alert is opened',
       );
@@ -251,10 +275,7 @@ void main() {
       expect(backend.lastTo('GET', '/api/discovery/trips')!.query, {
         'limit': 20,
       });
-      expect(
-        find.text('You propose first. Nothing is booked from here.'),
-        findsNothing,
-      );
+      expect(find.text('Nadia is going to Algiers'), findsNothing);
     });
   });
 
@@ -289,8 +310,7 @@ void main() {
           reason: 'only open ones',
         );
 
-        // The itinerary now takes more room, so the parcel list sits below
-        // the fold of the sheet's scroll view.
+        // The itinerary comes first, so the parcel list sits below the fold.
         await tester.ensureVisible(find.text('Wedding dress'));
         await tester.tap(find.text('Wedding dress'));
         await tester.pumpAndSettle();
@@ -335,9 +355,11 @@ void main() {
         await tester.tap(find.text('Nadia'));
         await tester.pumpAndSettle();
 
+        expect(find.text('Nadia is going to Algiers'), findsOneWidget);
         expect(find.text('Identity verified'), findsOneWidget);
-        expect(find.text('8 kg left'), findsOneWidget, reason: 'the card');
-        expect(find.text('8 kg'), findsOneWidget, reason: 'the sheet value');
+        expect(find.byType(TripTimes), findsOneWidget);
+        expect(find.text('Times are local to each city'), findsOneWidget);
+        expect(find.text('8 kg left'), findsOneWidget);
         expect(find.textContaining('Paris'), findsWidgets);
         expect(find.textContaining('detour'), findsNothing);
         expect(find.textContaining('km'), findsNothing);
@@ -368,6 +390,7 @@ void main() {
       final backend = await carryBackend();
       await pumpDiscovery(tester, const BrowseRequestsScreen(), backend);
 
+      await openBrowseFilters(tester);
       await tester.tap(find.bySemanticsLabel('Pickup on or after'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('OK'));
@@ -481,7 +504,7 @@ void main() {
 
       await tester.tap(find.text('Passport photos'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Add a journey to carry this'));
+      await tester.tap(find.text('Post a trip to carry this'));
       await tester.pumpAndSettle();
 
       expect(find.textContaining('at journey-create'), findsOneWidget);
@@ -518,8 +541,137 @@ void main() {
       await tester.tap(find.text('Passport photos'));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining("It isn't an offer"), findsOneWidget);
+      expect(find.textContaining('Nothing is reserved yet'), findsOneWidget);
       expect(find.text('Documents'), findsWidgets);
+    });
+  });
+
+  group('Browse requests category chips', () {
+    const categoriesPath = '/api/parcels/categories';
+
+    FakeBackend requestsBackend({List<Map<String, dynamic>>? results}) {
+      return discoveryBackend()
+        ..on('GET', categoriesPath, FakeResponse(200, testParcelCategories))
+        ..on(
+          'GET',
+          '/api/discovery/requests',
+          discoveryPage(
+            results ?? [requestCardFixture(31, title: 'Passport photos')],
+          ),
+        );
+    }
+
+    testWidgets(
+      'a root chip filters requests and survives route, date and pill clears',
+      (tester) async {
+        final backend = requestsBackend();
+        await pumpDiscovery(
+          tester,
+          const BrowseRequestsScreen(),
+          backend,
+          extraRoutes: [
+            stubPlacePicker([
+              cityPlace(1, 'Paris', 'FR'),
+              cityPlace(2, 'Lyon', 'FR'),
+            ]),
+          ],
+        );
+
+        await openBrowseFilters(tester);
+        expect(find.text('All'), findsOneWidget);
+        expect(find.text('Electronics'), findsOneWidget);
+
+        await tester.ensureVisible(find.text('Electronics'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Electronics'));
+        await tester.pumpAndSettle();
+        expect(
+          backend.lastTo('GET', '/api/discovery/requests')!.query['category'],
+          'electronics',
+        );
+
+        await tester.tap(find.bySemanticsLabel('From'));
+        await tester.pumpAndSettle();
+        var sent = backend.lastTo('GET', '/api/discovery/requests')!;
+        expect(sent.query['category'], 'electronics');
+        expect(sent.query['origin_place_id'], 1);
+
+        await tester.tap(find.byTooltip('Clear From'));
+        await tester.pumpAndSettle();
+        sent = backend.lastTo('GET', '/api/discovery/requests')!;
+        expect(sent.query['category'], 'electronics');
+        expect(sent.query.containsKey('origin_place_id'), isFalse);
+
+        await tester.tap(find.bySemanticsLabel('To'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Clear To'));
+        await tester.pumpAndSettle();
+        sent = backend.lastTo('GET', '/api/discovery/requests')!;
+        expect(sent.query['category'], 'electronics');
+        expect(sent.query.containsKey('destination_place_id'), isFalse);
+
+        await tester.tap(find.bySemanticsLabel('Pickup on or after'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+        sent = backend.lastTo('GET', '/api/discovery/requests')!;
+        expect(sent.query['category'], 'electronics');
+        expect(sent.query.containsKey('departing_after'), isTrue);
+
+        await tester.ensureVisible(find.text('All'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('All'));
+        await tester.pumpAndSettle();
+        sent = backend.lastTo('GET', '/api/discovery/requests')!;
+        expect(sent.query.containsKey('category'), isFalse);
+        expect(
+          sent.query.containsKey('departing_after'),
+          isTrue,
+          reason: 'All clears the category only',
+        );
+      },
+    );
+
+    testWidgets('the full filter reset clears the category too', (
+      tester,
+    ) async {
+      final backend = requestsBackend(results: const []);
+      await pumpDiscovery(tester, const BrowseRequestsScreen(), backend);
+      await openBrowseFilters(tester);
+
+      await tester.ensureVisible(find.text('Electronics'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Electronics'));
+      await tester.pumpAndSettle();
+      expect(find.text('No results'), findsOneWidget);
+
+      await tester.tap(find.text('Clear filters'));
+      await tester.pumpAndSettle();
+
+      expect(backend.lastTo('GET', '/api/discovery/requests')!.query, {
+        'limit': 20,
+      });
+    });
+
+    testWidgets('trips have no category chips', (tester) async {
+      final backend = discoveryBackend()
+        ..on('GET', categoriesPath, FakeResponse(200, testParcelCategories));
+      await pumpDiscovery(tester, const BrowseTripsScreen(), backend);
+      await openBrowseFilters(tester);
+
+      expect(backend.to('GET', '/api/discovery/trips'), isNotEmpty);
+      expect(find.bySemanticsLabel('From date'), findsOneWidget);
+      expect(find.text('All'), findsNothing);
+      expect(find.text('Electronics'), findsNothing);
+    });
+
+    testWidgets('people have no category chips', (tester) async {
+      final backend = discoveryBackend()
+        ..on('GET', categoriesPath, FakeResponse(200, testParcelCategories));
+      await pumpDiscovery(tester, const BrowsePeopleScreen(), backend);
+
+      expect(find.text('All'), findsNothing);
+      expect(find.text('Electronics'), findsNothing);
     });
   });
 

@@ -60,7 +60,8 @@ class TravelerConsentTests(TestCase):
     def setUp(self):
         enable_mock_rail()
         self.scenario = scenario = build_scenario(prefix="r4g")
-        set_boost(scenario, 800)
+        # Paid boosts only increase: start at zero and raise the paid boost to
+        # build each lower, unchanged and higher total below the seen total.
         self.original = propose(scenario)
         self.offer = traveler_offer(scenario, self.original)
         self.offer_id = self.offer.pk
@@ -95,9 +96,9 @@ class TravelerConsentTests(TestCase):
         assert self.sender_accepts().status_code == 201
         assert Deal.objects.get().terms.traveler_total_minor == 2900
 
-    def test_only_the_latest_cut_is_actionable_and_restoring_resolves_it(self):
+    def test_only_the_latest_lower_total_is_actionable_and_a_higher_total_resolves_it(self):
         scenario = self.scenario
-        for amount in (500, 0):
+        for amount in (300, 500):
             set_boost(scenario, amount)
             assert self.sender_accepts().status_code == 409
         notices = resolved_notifications(scenario.traveler).filter(
@@ -109,17 +110,21 @@ class TravelerConsentTests(TestCase):
             payload__kind="offer_total_changed", resolved=False
         ).exists()
 
-    def test_invalid_policy_never_offers_an_unverifiable_total(self):
+    def test_invalid_policy_keeps_frozen_totals_and_confirmation_required(self):
         scenario = self.scenario
         set_boost(scenario, 500)
         assert self.sender_accepts().status_code == 409
         with patch("apps.core.phase4_policy.phase4_policy", side_effect=InvalidPhase4Policy):
-            assert resolved_notifications(scenario.traveler).get(
+            assert not resolved_notifications(scenario.traveler).get(
                 payload__kind="offer_total_changed"
             ).resolved
             shown = latest_offer(scenario.traveler, self.original["match"])
-            assert shown["traveler_total_minor"] is None
-            assert "confirm_total" not in shown["allowed_actions"]
+            assert shown["traveler_total_minor"] == 2900
+            assert shown["boost_amount_minor"] == 500
+            assert "confirm_total" in shown["allowed_actions"]
+            refused = self.sender_accepts()
+            assert refused.status_code == 409
+            assert refused.data["code"] == "traveler_confirmation_required"
         assert not resolved_notifications(scenario.traveler).get(
             payload__kind="offer_total_changed"
         ).resolved
@@ -139,21 +144,23 @@ class TravelerConsentTests(TestCase):
             )
         assert not Deal.objects.exists()
 
-    def test_a_removed_boost_needs_the_traveler_again(self):
+    def test_a_stale_confirmation_is_refused_after_an_increase(self):
         scenario = self.scenario
         set_boost(scenario, 500)
+        assert self.sender_accepts().status_code == 409
         assert confirm(scenario.traveler, self.offer_id, 2900).status_code == 200
-        set_boost(scenario, 0)
-        refused = self.sender_accepts()
-        assert refused.data["code"] == "traveler_confirmation_required"
+        set_boost(scenario, 700)
         stale = confirm(scenario.traveler, self.offer_id, 2900)
         assert stale.status_code == 409
         assert stale.data["code"] == "offer_economics_changed"
-        assert stale.data["current_economics"]["traveler_total_minor"] == 2400
+        assert stale.data["current_economics"]["traveler_total_minor"] == 3100
         assert Offer.objects.get(pk=self.offer_id).traveler_seen_total_minor == 2900
         assert not Deal.objects.exists()
+        assert self.sender_accepts().status_code == 201
+        assert Deal.objects.get().terms.traveler_total_minor == 3100
 
     def test_unchanged_total_needs_no_confirmation(self):
+        set_boost(self.scenario, 800)
         assert self.sender_accepts().status_code == 201
         assert Deal.objects.get().terms.traveler_total_minor == 3200
 
@@ -164,7 +171,6 @@ class TravelerConsentTests(TestCase):
 
     def test_only_a_traveler_can_confirm_their_own_pending_counter(self):
         scenario = self.scenario
-        set_boost(scenario, 0)
         unrelated = make_user("other@example.com", is_email_verified=True)
         assert confirm(unrelated, self.offer_id, 2400).status_code == 404
         assert confirm(scenario.sender, self.offer_id, 2400).status_code == 403
@@ -174,7 +180,7 @@ class TravelerConsentTests(TestCase):
         assert self.sender_accepts().status_code == 201
         assert confirm(scenario.traveler, self.offer_id, 2400).status_code == 409
 
-    def test_a_lower_boost_exposes_only_confirm_total_and_withdraw(self):
+    def test_a_lower_total_exposes_only_confirm_total_and_withdraw(self):
         scenario = self.scenario
         set_boost(scenario, 500)
         shown = latest_offer(scenario.traveler, self.original["match"])

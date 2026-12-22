@@ -1,8 +1,8 @@
 /// Posting a delivery request.
 ///
-/// Four steps, in the order a sender actually thinks: where it goes, what it
-/// is, when it has to happen, and only then what it costs. Put the money first
-/// and every other answer gets bent to fit it.
+/// Five short pages, in the order a sender actually thinks: where and when,
+/// what kind of thing, the parcel itself, how big, and a last look with the
+/// price. Documents have no size, so their size page is not shown.
 ///
 /// **The price is the server's fixed posting price.** The sender does not
 /// choose a reward or a payment amount: the last step shows what the traveler
@@ -49,7 +49,7 @@
 ///
 /// A Boost is what a *published* request can be given later, when the sender
 /// has watched it sit unmatched; it lives on the request detail screen and on
-/// [BoostScreen], and is paid when a traveler accepts. Creation sends no Boost
+/// [BoostScreen], and is paid separately before it takes effect. Creation sends no Boost
 /// field.
 library;
 
@@ -57,6 +57,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart' show CancelToken;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -70,6 +71,7 @@ import '../../core/media/pick_guard.dart';
 import '../../core/media/pick_blocked_message.dart';
 import '../../core/api/error_codes.dart';
 import '../../core/format/locale_formats.dart';
+import '../../core/money/money.dart';
 import '../../core/session/session.dart';
 import '../../core/session/token_store.dart' show randomUuid;
 import '../../core/time/clock.dart';
@@ -85,17 +87,26 @@ import '../../design/components/primitives.dart';
 import '../../design/components/route.dart';
 import '../../design/components/sheets.dart';
 import '../../design/components/status.dart';
+import '../../design/components/trip.dart';
+import '../../design/icons.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
+import '../../design/typography.dart';
 import '../../domain/delivery_request.dart';
 import '../../domain/canonical_place.dart';
+import '../../domain/parcel_catalogue.dart';
 import '../../domain/pricing.dart';
 import '../../domain/public_discovery.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/details_fold.dart';
 import '../common/formatters.dart';
+import '../common/legal_links.dart';
 import '../common/size_pricing_note.dart';
 import '../auth/email_gate.dart';
+import 'product_editor.dart';
+import 'product_proof.dart' show itemPhotoMaxEdge, itemPhotoQuality;
 import 'request_draft_store.dart';
+import 'request_form_parts.dart';
 import 'request_labels.dart';
 import 'request_quick_times.dart';
 
@@ -112,12 +123,6 @@ String requestPricingFailureMessage(BuildContext context, ApiException error) {
   }
   return describeFailure(context, error).body;
 }
-
-/// The smallest and largest parcel the V1 contract accepts, in kilograms.
-/// Enforced here only so an obvious typo never becomes a round trip; the
-/// server remains the authority.
-const _minWeightKg = 0.01;
-const _maxWeightKg = 100.0;
 
 const _maxTitleLength = 160;
 
@@ -145,15 +150,6 @@ const _maxPhotoBytes = 10 * 1024 * 1024;
 
 const _allowedPhotoTypes = {'image/jpeg', 'image/png', 'image/webp'};
 
-/// Long edge and JPEG quality for a picked image.
-///
-/// A modern phone camera produces something like 4000×3000 and 6 MB. None of
-/// that survives being looked at on a 400-point-wide card, and all of it has
-/// to cross a connection this corridor cannot rely on. `image_picker` does the
-/// resize in native code before the bytes ever reach Dart.
-const _photoMaxEdge = 2048.0;
-const _photoQuality = 88;
-
 /// Opens the device's photo picker.
 typedef ItemPhotoPicker = Future<XFile?> Function(ImageSource source);
 
@@ -168,9 +164,9 @@ final itemPhotoPickerProvider = Provider<ItemPhotoPicker>((ref) {
   return (source) => guard.pickImage(
     PickPurpose.itemPhoto,
     source: source,
-    maxWidth: _photoMaxEdge,
-    maxHeight: _photoMaxEdge,
-    imageQuality: _photoQuality,
+    maxWidth: itemPhotoMaxEdge,
+    maxHeight: itemPhotoMaxEdge,
+    imageQuality: itemPhotoQuality,
   );
 });
 
@@ -186,13 +182,11 @@ class RequestCreatePricingSeed {
   const RequestCreatePricingSeed({
     required this.pickup,
     required this.delivery,
-    required this.weightKg,
     required this.readyStart,
     required this.readyEnd,
     required this.deadline,
+    this.products = const [ProductDraft()],
     this.title,
-    this.category,
-    this.declaredValue,
     this.itemPhotoMediaId,
     this.lengthCm,
     this.widthCm,
@@ -201,18 +195,16 @@ class RequestCreatePricingSeed {
 
   final CanonicalPlace pickup;
   final CanonicalPlace delivery;
-  final String weightKg;
   final DateTime readyStart;
   final DateTime readyEnd;
   final DateTime deadline;
 
-  /// The parcel step's answers. Optional, and unset by default: a test that
-  /// only cares about the price leaves them out. Filling them in makes the
-  /// form *postable* — every earlier step complete — which is the only way to
-  /// see what the body of a real create call would carry (J7A).
+  /// The declared product lines, with their raw strings. Optional, and a
+  /// single blank line by default.
+  final List<ProductDraft> products;
+
+  /// The single contents title, when the form is not documents-only.
   final String? title;
-  final ItemCategory? category;
-  final String? declaredValue;
 
   /// A staged photo id, as a successful upload would have produced.
   final int? itemPhotoMediaId;
@@ -257,19 +249,58 @@ class RequestCreateScreen extends ConsumerStatefulWidget {
       RequestCreateScreenState();
 }
 
-/// The complete set sent to the draft pricing endpoint. Record equality keeps
-/// the displayed quote tied to the values used for that particular request.
-typedef RequestQuoteInputs = ({
-  int pickupPlaceId,
-  int deliveryPlaceId,
-  String? category,
-  double? weightKg,
-  double? lengthCm,
-  double? widthCm,
-  double? heightCm,
-  DateTime readyWindowEnd,
-  DateTime deadlineAt,
-});
+/// The complete set sent to the draft pricing endpoint.
+///
+/// [products] is the canonical parsed list quoted and posted: equality compares
+/// every line's data deeply, not the list identity, so a rebuilt but identical
+/// declaration keeps the displayed quote tied to the values it was priced for.
+@immutable
+class RequestQuoteInputs {
+  const RequestQuoteInputs({
+    required this.pickupPlaceId,
+    required this.deliveryPlaceId,
+    required this.products,
+    required this.lengthCm,
+    required this.widthCm,
+    required this.heightCm,
+    required this.readyWindowEnd,
+    required this.deadlineAt,
+  });
+
+  final int pickupPlaceId;
+  final int deliveryPlaceId;
+  final List<ParcelProduct> products;
+  final double? lengthCm;
+  final double? widthCm;
+  final double? heightCm;
+  final DateTime readyWindowEnd;
+  final DateTime deadlineAt;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RequestQuoteInputs &&
+          other.pickupPlaceId == pickupPlaceId &&
+          other.deliveryPlaceId == deliveryPlaceId &&
+          listEquals(other.products, products) &&
+          other.lengthCm == lengthCm &&
+          other.widthCm == widthCm &&
+          other.heightCm == heightCm &&
+          other.readyWindowEnd == readyWindowEnd &&
+          other.deadlineAt == deadlineAt;
+
+  @override
+  int get hashCode => Object.hash(
+    pickupPlaceId,
+    deliveryPlaceId,
+    Object.hashAll(products),
+    lengthCm,
+    widthCm,
+    heightCm,
+    readyWindowEnd,
+    deadlineAt,
+  );
+}
 
 bool requestQuoteIsCurrent(
   RequestQuoteInputs? quoted,
@@ -285,9 +316,6 @@ bool requestQuoteResponseMayApply({
     responseSequence == latestSequence &&
     requestQuoteIsCurrent(requested, current);
 
-/// What has happened to the required item photo so far.
-enum _PhotoState { empty, uploading, ready, failed }
-
 class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   /// Every server field key this form has an input for. Anything outside it is
   /// surfaced as a form-level notice rather than silently dropped.
@@ -302,14 +330,12 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     'ready_window_start',
     'ready_window_end',
     'deadline_at',
-    'actual_weight_kg',
+    'products',
     'dimensions',
     'length_cm',
     'width_cm',
     'height_cm',
-    'declared_value_eur_cents',
     'title',
-    'category',
     'handling_notes',
     'fragile',
     'item_photo_media_id',
@@ -327,22 +353,20 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   /// decide which invalid field to scroll to first. Keeping one ordered list
   /// rather than two is what stops the two answers drifting apart.
   static const _fieldsByStep = <int, List<String>>{
-    0: ['pickup_place_id', 'delivery_place_id', 'target_traveler_id'],
-    1: [
-      'category',
-      'item_photo_media_id',
-      'title',
-      'actual_weight_kg',
-      'dimensions',
-      'length_cm',
-      'width_cm',
-      'height_cm',
-      'declared_value_eur_cents',
-      'fragile',
-      'handling_notes',
+    _placesStep: [
+      'pickup_place_id',
+      'ready_window_start',
+      'ready_window_end',
+      'delivery_place_id',
+      'deadline_at',
+      'target_traveler_id',
     ],
-    2: ['ready_window_start', 'ready_window_end', 'deadline_at'],
-    3: [
+    // The kind has no field of its own on the server: it is part of
+    // `products`, whose refusals belong to the page that shows every item.
+    _kindStep: ['kind'],
+    _itemStep: ['item_photo_media_id', 'title', 'products', 'handling_notes'],
+    _sizeStep: ['dimensions', 'length_cm', 'width_cm', 'height_cm', 'fragile'],
+    _lastStep: [
       'description_is_accurate',
       'item_is_legal',
       'no_prohibited_goods',
@@ -351,14 +375,26 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     ],
   };
 
-  static const _lastStep = 3;
+  static const _placesStep = 0;
+  static const _kindStep = 1;
+  static const _itemStep = 2;
+  static const _sizeStep = 3;
+  static const _lastStep = 4;
+
+  /// The pages this parcel goes through.
+  List<int> get _steps => [
+    for (final step in _fieldsByStep.keys)
+      if (step != _sizeStep || !_productsAreEnvelopeOnly) step,
+  ];
+
+  /// The category key that makes dimensions compulsory. It is a catalogue
+  /// key, never an offered list.
+  static const _electronicsKey = 'electronics';
 
   final _title = TextEditingController();
-  final _weight = TextEditingController();
   final _length = TextEditingController();
   final _width = TextEditingController();
   final _height = TextEditingController();
-  final _declaredValue = TextEditingController();
   final _handlingNotes = TextEditingController();
 
   /// One anchor per field that can carry an error, so an invalid field can be
@@ -372,17 +408,14 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
 
   CanonicalPlace? _pickup;
   CanonicalPlace? _delivery;
-  ItemCategory? _category;
   bool _fragile = false;
+
+  /// The declared product lines. Always at least one line.
+  List<ProductDraft> _products = const [ProductDraft()];
 
   /// Which size the sender chose, if any. Presets keep their numbers in the
   /// ordinary dimension controllers; [exact] is the three fields.
   _SizePreset? _sizePreset;
-
-  /// Clothing and "something else" may or may not be in a box; the tick is
-  /// what asks for a size at all. Not a draft field: a kept draft restores it
-  /// from the presence of a size, which is the same fact.
-  bool _packedInBox = false;
 
   DateTime? _readyStart;
   DateTime? _readyEnd;
@@ -410,7 +443,7 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   /// the photo requirement is locally satisfied.
   int? _photoMediaId;
 
-  _PhotoState _photoState = _PhotoState.empty;
+  ItemPhotoState _photoState = ItemPhotoState.empty;
   double _photoProgress = 0;
 
   /// A client-side refusal (too big, wrong type) — not a server one.
@@ -433,6 +466,11 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
 
   FieldErrorMap _errors = const FieldErrorMap.empty();
 
+  /// The server refused a product or proof input against its current
+  /// catalogue; the notice offers a reload and the catalogue refetches.
+  bool _serverProductsStale = false;
+  bool _serverProofRequired = false;
+
   /// Read once in [initState] and written in [dispose], where `ref` is gone.
   late final RequestDraftStore _draftStore;
   late final int? _accountId;
@@ -444,6 +482,9 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
 
   /// True while the restored draft is the one on screen.
   bool _restoredDraft = false;
+
+  /// The page it opened on. The notice shows there and on the first page.
+  int? _restoredStep;
 
   /// Set once the server has created the request, so its draft is not kept.
   bool _posted = false;
@@ -457,6 +498,7 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   /// put the wrong total on screen (J6.3).
   int _quoteSeq = 0;
   CancelToken? _quoteCancel;
+  bool _quoteQueued = false;
 
   RequestQuoteInputs? _quotedInputs;
 
@@ -485,20 +527,18 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       // leaves nothing to restore.
       _pickup = seed.pickup;
       _delivery = seed.delivery;
-      _weight.text = seed.weightKg;
+      _products = _normalizeProducts(seed.products);
       _readyStart = seed.readyStart;
       _readyEnd = seed.readyEnd;
       _deadline = seed.deadline;
       if (seed.title != null) _title.text = seed.title!;
-      if (seed.declaredValue != null) _declaredValue.text = seed.declaredValue!;
-      _category = seed.category;
       if (seed.lengthCm != null) _length.text = seed.lengthCm!;
       if (seed.widthCm != null) _width.text = seed.widthCm!;
       if (seed.heightCm != null) _height.text = seed.heightCm!;
       _restoreSizeChoice();
       if (seed.itemPhotoMediaId != null) {
         _photoMediaId = seed.itemPhotoMediaId;
-        _photoState = _PhotoState.ready;
+        _photoState = ItemPhotoState.ready;
       }
       _step = _lastStep;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -566,11 +606,9 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     }
     _quoteCancel?.cancel();
     _title.dispose();
-    _weight.dispose();
     _length.dispose();
     _width.dispose();
     _height.dispose();
-    _declaredValue.dispose();
     _handlingNotes.dispose();
     _scroll.dispose();
     for (final node in _focusNodes.values) {
@@ -584,13 +622,11 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     _generation = _draftStore.begin(draft.generation);
     _pickup = draft.pickup;
     _delivery = draft.delivery;
-    _category = draft.category;
+    _products = _normalizeProducts(draft.products);
     _title.text = draft.title;
-    _weight.text = draft.weight;
     _length.text = draft.length;
     _width.text = draft.width;
     _height.text = draft.height;
-    _declaredValue.text = draft.declaredValue;
     _handlingNotes.text = draft.handlingNotes;
     _fragile = draft.fragile;
     _restoreSizeChoice();
@@ -605,7 +641,7 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     _step = draft.step.clamp(0, _lastStep);
     final path = draft.photoFilePath;
     if (missing) {
-      _step = 1;
+      _step = _itemStep;
       _revealed.add(_step);
     } else if (path != null || draft.photoMediaId != null) {
       if (path != null) _photoFile = XFile(path, mimeType: draft.photoMime);
@@ -615,10 +651,11 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       // A file with no media id is an upload that never finished. It is kept
       // as a failed state so Retry sends it again under the same key.
       _photoState = draft.photoMediaId == null
-          ? _PhotoState.failed
-          : _PhotoState.ready;
+          ? ItemPhotoState.failed
+          : ItemPhotoState.ready;
     }
     _restoredDraft = true;
+    _restoredStep = _step;
     if (_step == _lastStep) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _fetchPricingQuote();
@@ -626,17 +663,20 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     }
   }
 
+  List<ProductDraft> _normalizeProducts(List<ProductDraft> incoming) =>
+      incoming.isEmpty
+      ? const [ProductDraft()]
+      : List<ProductDraft>.unmodifiable(incoming);
+
   RequestFormDraft _snapshotDraft() => RequestFormDraft(
     generation: _generation,
     pickup: _pickup,
     delivery: _delivery,
-    category: _category,
+    products: _products,
     title: _title.text,
-    weight: _weight.text,
     length: _length.text,
     width: _width.text,
     height: _height.text,
-    declaredValue: _declaredValue.text,
     handlingNotes: _handlingNotes.text,
     fragile: _fragile,
     readyStart: _readyStart,
@@ -656,7 +696,7 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
 
   /// "Start over": forget the kept draft and empty the form.
   Future<void> _startOver() async {
-    if (_busy || _picking || _photoState == _PhotoState.uploading) return;
+    if (_busy || _picking || _photoState == ItemPhotoState.uploading) return;
     setState(() => _busy = true);
     try {
       await _draftStore.clear(_accountId!);
@@ -682,17 +722,14 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       _restoredDraft = false;
       _pickup = null;
       _delivery = null;
-      _category = null;
+      _products = const [ProductDraft()];
       _title.clear();
-      _weight.clear();
       _length.clear();
       _width.clear();
       _height.clear();
-      _declaredValue.clear();
       _handlingNotes.clear();
       _fragile = false;
       _sizePreset = null;
-      _packedInBox = false;
       _readyStart = null;
       _readyEnd = null;
       _deadline = null;
@@ -702,15 +739,19 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       _ackValue = false;
       _ackCustoms = false;
       _step = 0;
+      _editingReady = false;
+      _noteOpen = false;
       _photoFile = null;
       _photoMime = null;
       _photoIdempotencyKey = null;
       _photoMediaId = null;
-      _photoState = _PhotoState.empty;
+      _photoState = ItemPhotoState.empty;
       _photoProgress = 0;
       _photoLocalError = null;
       _photoFailure = null;
       _errors = const FieldErrorMap.empty();
+      _serverProductsStale = false;
+      _serverProofRequired = false;
       _revealed.clear();
       _bouncedBySubmit = false;
       _pricingQuote = null;
@@ -748,16 +789,49 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       _width.text.trim().isEmpty &&
       _height.text.trim().isEmpty;
 
-  /// Clothing and "something else" are only in a box when the sender says so.
-  bool get _categoryCarriesBoxSize =>
-      _category == ItemCategory.clothing || _category == ItemCategory.other;
+  /// An envelope-only parcel: every line resolves to an envelope node of the
+  /// current destination catalogue. A mixed parcel keeps the physical rules.
+  bool get _productsAreEnvelopeOnly {
+    final categories = _loadedCategories();
+    if (categories == null || categories.isEmpty || _products.isEmpty) {
+      return false;
+    }
+    return _products.every(
+      (line) => catalogueNodeFor(line, categories)?.isEnvelope == true,
+    );
+  }
 
-  /// The parcels whose size the server asks for: a box or electronics always,
-  /// clothing and "something else" only once the box tick says they have one.
-  bool get _sizeIsAsked =>
-      _category == ItemCategory.smallBox ||
-      _category == ItemCategory.electronics ||
-      (_categoryCarriesBoxSize && _packedInBox);
+  /// Any electronics line makes the single parcel dimension set compulsory.
+  bool get _hasElectronicsLine =>
+      _products.any((line) => line.category == _electronicsKey);
+
+  bool get _productsUntouched =>
+      _products.length == 1 && _products.first == const ProductDraft();
+
+  /// Categories already loaded for the current destination. Null before a
+  /// destination is chosen (no lookup is made) or while it is still loading.
+  List<ParcelCategory>? _loadedCategories() {
+    final delivery = _delivery;
+    if (delivery == null) return null;
+    final async = ref.read(parcelCategoriesProvider(delivery.id));
+    return async.hasValue ? async.requireValue : null;
+  }
+
+  List<ParcelProduct>? _parsedProducts({bool requireProof = true}) {
+    final categories = _loadedCategories();
+    if (categories == null || categories.isEmpty) return null;
+    return parsedProducts(_products, categories, requireProof: requireProof);
+  }
+
+  String? _productsProblem(L l) {
+    final categories = _loadedCategories();
+    if (categories == null || categories.isEmpty) {
+      return l.parcelCategoryUnavailable;
+    }
+    return parsedProducts(_products, categories) == null
+        ? l.formFixBeforeContinuing
+        : null;
+  }
 
   /// The size choice the three typed values express.
   _SizePreset? _presetOfSize() {
@@ -779,20 +853,10 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         : _SizePreset.exact;
   }
 
-  /// A kept draft carries numbers, not a choice; this is where they become
-  /// one. A clothing parcel holding a size was therefore boxed when it was
-  /// left, which is what the tick means.
+  /// A kept draft carries numbers, not a choice; this is where they become one.
   void _restoreSizeChoice() {
     _sizePreset = _presetOfSize();
-    _packedInBox = _categoryCarriesBoxSize && _sizePreset != null;
   }
-
-  bool get _allAcknowledged =>
-      _ackDescription &&
-      _ackLegal &&
-      _ackProhibited &&
-      _ackValue &&
-      _ackCustoms;
 
   String? _requiredText(L l, TextEditingController controller, int maxLength) {
     final value = controller.text.trim();
@@ -803,23 +867,8 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     return null;
   }
 
-  String? _weightProblem(L l) {
-    final raw = _weight.text.trim();
-    if (raw.isEmpty) return l.validationRequired;
-    final kg = parseDecimalInput(raw);
-    if (kg == null) return l.validationNumberInvalid;
-    if (kg <= 0) return l.validationMustBePositive;
-    if (kg < _minWeightKg || kg > _maxWeightKg) {
-      return l.validationWeightRange(
-        _minWeightKg.toStringAsFixed(2),
-        _maxWeightKg.toStringAsFixed(0),
-      );
-    }
-    return null;
-  }
-
   /// A single dimension's *shape*. Emptiness is fine — the group rule below
-  /// decides whether an empty box is a problem.
+  /// decides whether an empty set is a problem.
   String? _dimensionShape(L l, TextEditingController controller) {
     final raw = controller.text.trim();
     if (raw.isEmpty) return null;
@@ -828,40 +877,12 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     return value > 0 ? null : l.validationMustBePositive;
   }
 
-  String? _amountProblem(L l, TextEditingController controller) {
-    if (controller.text.trim().isEmpty) return l.validationRequired;
-    final cents = AppAmountField.centsOf(controller);
-    if (cents == null) {
-      return AppAmountField.hasExcessPrecision(controller)
-          ? l.validationMoneyPrecision
-          : l.validationNumberInvalid;
-    }
-    return cents <= 0 ? l.validationMustBePositive : null;
-  }
-
-  /// Declared value. Documents may be declared at zero — an empty field is
-  /// read as zero — because the server accepts that for them; every other
-  /// category still has to state a positive amount.
-  String? _declaredValueProblem(L l) {
-    if (_category != ItemCategory.documents) {
-      return _amountProblem(l, _declaredValue);
-    }
-    if (_declaredValue.text.trim().isEmpty) return null;
-    final cents = AppAmountField.centsOf(_declaredValue);
-    if (cents == null) {
-      return AppAmountField.hasExcessPrecision(_declaredValue)
-          ? l.validationMoneyPrecision
-          : l.validationNumberInvalid;
-    }
-    return cents < 0 ? l.validationMustBePositive : null;
-  }
-
   /// True when the form holds nothing worth coming back to.
   bool get _formIsUntouched =>
       _step == 0 &&
       _pickup == null &&
       _delivery == null &&
-      _category == null &&
+      _productsUntouched &&
       _photoFile == null &&
       _photoMediaId == null &&
       _readyStart == null &&
@@ -869,7 +890,6 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       _deadline == null &&
       !_fragile &&
       _sizePreset == null &&
-      !_packedInBox &&
       !_ackDescription &&
       !_ackLegal &&
       !_ackProhibited &&
@@ -877,70 +897,27 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       !_ackCustoms &&
       [
         _title,
-        _weight,
         _length,
         _width,
         _height,
-        _declaredValue,
         _handlingNotes,
       ].every((controller) => controller.text.isEmpty);
 
   /// Everything wrong with [step] right now, keyed by server field name.
   ///
-  /// Pure: it reads controllers and state and nothing else. That is what
-  /// makes "the button works the instant the field is fixed" true rather than
-  /// hopeful — there is no cached verdict anywhere to go stale.
+  /// Reads controllers, state and the watched destination catalogue; nothing
+  /// is cached, so "the button works the instant the field is fixed" stays
+  /// true.
   Map<String, String> _localProblems(L l, int step) {
     final problems = <String, String>{};
     switch (step) {
-      case 0:
+      case _placesStep:
         if (_pickup == null) problems['pickup_place_id'] = l.validationRequired;
         if (_delivery == null) {
           problems['delivery_place_id'] = l.validationRequired;
         } else if (_pickup != null && _pickup!.id == _delivery!.id) {
           problems['delivery_place_id'] = l.validationSelectOne;
         }
-      case 1:
-        if (_photoMediaId == null) {
-          problems['item_photo_media_id'] = switch (_photoState) {
-            _PhotoState.uploading => l.requestItemPhotoUploading,
-            _PhotoState.failed => l.requestItemPhotoUploadFailed,
-            _ => _photoLocalError ?? l.requestItemPhotoRequired,
-          };
-        }
-        if (_category == null) problems['category'] = l.validationSelectOne;
-        // Documents carry no "what's inside", weight, size or fragility: the
-        // category says what they are and the server prices them by it, and
-        // whatever the sender typed earlier stays in the controllers for a
-        // switch back.
-        if (_category != ItemCategory.documents) {
-          final title = _requiredText(l, _title, _maxTitleLength);
-          if (title != null) problems['title'] = title;
-          final weight = _weightProblem(l);
-          if (weight != null) problems['actual_weight_kg'] = weight;
-
-          // A size the server requires has to be chosen, and a half-typed
-          // exact set says which way out to take. Where no size is asked for,
-          // leftover numbers are not a problem at all.
-          if (_sizeIsAsked) {
-            for (final (field, controller) in <(String, TextEditingController)>[
-              ('length_cm', _length),
-              ('width_cm', _width),
-              ('height_cm', _height),
-            ]) {
-              final shape = _dimensionShape(l, controller);
-              if (shape != null) problems[field] = shape;
-            }
-            if (_dimensionsEmpty) {
-              problems['dimensions'] = l.requestSizeRequired;
-            } else if (_dimensionsPartial) {
-              problems['dimensions'] = l.requestDimensionsPartialFix;
-            }
-          }
-        }
-        final declared = _declaredValueProblem(l);
-        if (declared != null) problems['declared_value_eur_cents'] = declared;
-      case 2:
         if (_readyStart == null) {
           problems['ready_window_start'] = l.validationRequired;
         }
@@ -956,6 +933,47 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
           problems['deadline_at'] = l.validationDateInPast;
         } else if (_readyEnd != null && deadline.isBefore(_readyEnd!)) {
           problems['deadline_at'] = l.validationDeadlineBeforeReady;
+        }
+      case _kindStep:
+        final categories = _loadedCategories();
+        if (categories == null || categories.isEmpty) {
+          problems['kind'] = l.parcelCategoryUnavailable;
+        } else if (catalogueNodeFor(_products.first, categories) == null) {
+          problems['kind'] = l.validationSelectOne;
+        }
+      case _itemStep:
+        if (_photoMediaId == null) {
+          problems['item_photo_media_id'] = switch (_photoState) {
+            ItemPhotoState.uploading => l.requestItemPhotoUploading,
+            ItemPhotoState.failed => l.requestItemPhotoUploadFailed,
+            _ => _photoLocalError ?? l.requestItemPhotoRequired,
+          };
+        }
+        // Direct documents carry no "what's inside", size or fragility: the
+        // category says what they are and the server prices them by it, and
+        // whatever the sender typed earlier stays in the controllers for a
+        // switch back.
+        if (!_productsAreEnvelopeOnly) {
+          final title = _requiredText(l, _title, _maxTitleLength);
+          if (title != null) problems['title'] = title;
+        }
+        final productsProblem = _productsProblem(l);
+        if (productsProblem != null) problems['products'] = productsProblem;
+      case _sizeStep:
+        for (final (field, controller) in <(String, TextEditingController)>[
+          ('length_cm', _length),
+          ('width_cm', _width),
+          ('height_cm', _height),
+        ]) {
+          final shape = _dimensionShape(l, controller);
+          if (shape != null) problems[field] = shape;
+        }
+        if (_dimensionsEmpty) {
+          if (_hasElectronicsLine) {
+            problems['dimensions'] = l.requestSizeRequired;
+          }
+        } else if (_dimensionsPartial) {
+          problems['dimensions'] = l.requestDimensionsPartialFix;
         }
       default:
         if (!_ackDescription) {
@@ -990,8 +1008,8 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   /// jumping ahead, and what the final Post consults so it can never submit
   /// data the device already knows is incomplete.
   List<int> _incompleteStepsBefore(L l, int step) => [
-    for (var i = 0; i < step; i++)
-      if (!_stepIsValid(l, i)) i,
+    for (final earlier in _steps)
+      if (earlier < step && !_stepIsValid(l, earlier)) earlier,
   ];
 
   /// The message to show for [field], or null.
@@ -1056,13 +1074,19 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       cancelLabel: l.requestKeepRoute,
     );
     if (!mounted || !apply || !_canReceiveRoute || _busy) return;
+    final previousDeliveryId = _delivery?.id;
+    final nextDeliveryId = incoming.delivery?.id;
     _quoteCancel?.cancel();
     _quoteSeq++;
     setState(() {
       _pickup = incoming.pickup;
       _delivery = incoming.delivery;
       _tripStops = incoming.tripStops;
-      _errors = _errors.without(const ['pickup_place_id', 'delivery_place_id']);
+      _errors = _errors.without(const [
+        'pickup_place_id',
+        'delivery_place_id',
+        'products',
+      ]);
       _step = 0;
       _bouncedBySubmit = false;
       _pricingQuote = null;
@@ -1070,6 +1094,9 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       _pricingError = null;
       _pricingLoading = false;
     });
+    if (nextDeliveryId != null && nextDeliveryId != previousDeliveryId) {
+      ref.invalidate(parcelCategoriesProvider(nextDeliveryId));
+    }
     _jumpToTop();
   }
 
@@ -1091,50 +1118,126 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
 
   /// Sets one end of the route, from the picker or from a quick chip.
   void _applyPlace({required bool isPickup, required CanonicalPlace chosen}) {
+    final deliveryChanged = !isPickup && _delivery?.id != chosen.id;
+    if (deliveryChanged) {
+      _quoteCancel?.cancel();
+      _quoteSeq++;
+    }
     setState(() {
       if (isPickup) {
         _pickup = chosen;
         _errors = _errors.without(const ['pickup_place_id']);
       } else {
         _delivery = chosen;
-        _errors = _errors.without(const ['delivery_place_id']);
+        _errors = _errors.without(const ['delivery_place_id', 'products']);
+        if (deliveryChanged) {
+          _pricingQuote = null;
+          _quotedInputs = null;
+          _pricingError = null;
+          _pricingLoading = false;
+        }
       }
     });
+    if (deliveryChanged) {
+      ref.invalidate(parcelCategoriesProvider(chosen.id));
+    }
   }
 
-  /// Picks the parcel category from the chips.
-  ///
-  /// Documents need no "what's inside", weight, size or fragility, and a
-  /// clothing parcel not in a box is asked for none either — choosing such a category drops any
-  /// refusal those hidden fields were carrying, because a verdict on a field
-  /// that is no longer asked speaks about nothing. The entered text stays in
-  /// the controllers for a switch back.
-  void _selectCategory(ItemCategory category) {
+  /// A new declaration supersedes the old refusal of it; a change that adds or
+  /// removes the electronics requirement also supersedes old size refusals.
+  void _onProductsChanged(List<ProductDraft> lines) {
+    final wasElectronics = _hasElectronicsLine;
     setState(() {
-      _category = category;
-      if (category == ItemCategory.documents) {
+      _products = _normalizeProducts(lines);
+      _serverProductsStale = false;
+      _serverProofRequired = false;
+      _errors = _errors.without(const ['products']);
+      if (_hasElectronicsLine != wasElectronics) {
         _errors = _errors.without(const [
-          'category',
-          'title',
-          'actual_weight_kg',
           'dimensions',
           'length_cm',
           'width_cm',
           'height_cm',
-          'fragile',
         ]);
-      } else {
-        _errors = _errors.without(const ['category']);
-        if (!_sizeIsAsked) {
-          _errors = _errors.without(const [
-            'dimensions',
-            'length_cm',
-            'width_cm',
-            'height_cm',
-          ]);
-        }
       }
     });
+  }
+
+  void _retryCategories() {
+    final delivery = _delivery;
+    if (delivery == null) return;
+    setState(() => _errors = _errors.without(const ['products']));
+    ref.invalidate(parcelCategoriesProvider(delivery.id));
+  }
+
+  bool _isProofRefusal(ApiException error) {
+    final code = error.code.raw.toLowerCase();
+    if (code.contains('proof') && code != 'proof_not_required') return true;
+    return _hasKeyLike(error.extras, 'proof');
+  }
+
+  bool _isStaleProductsRefusal(ApiException error) {
+    final code = error.code.raw.toLowerCase();
+    if (code.contains('product') ||
+        code.contains('catalog') ||
+        code.contains('categor') ||
+        code == 'requires_approval') {
+      return true;
+    }
+    // Nested per-line DRF errors (a list of maps) are preserved in extras;
+    // a flat "products" message is an ordinary ceiling refusal.
+    return error.extras.containsKey('products');
+  }
+
+  static bool _hasKeyLike(Object? value, String needle) {
+    if (value is Map) {
+      for (final entry in value.entries) {
+        if ('${entry.key}'.toLowerCase().contains(needle)) return true;
+        if (_hasKeyLike(entry.value, needle)) return true;
+      }
+    } else if (value is List) {
+      for (final item in value) {
+        if (_hasKeyLike(item, needle)) return true;
+      }
+    }
+    return false;
+  }
+
+  List<ProductDraft> _withoutProofs(List<ProductDraft> lines) => [
+    for (final line in lines)
+      ProductDraft(
+        category: line.category,
+        subcategory: line.subcategory,
+        description: line.description,
+        quantity: line.quantity,
+        weight: line.weight,
+        value: line.value,
+      ),
+  ];
+
+  /// Applies inside setState: records the refusal and, for a proof refusal,
+  /// drops the staged proof ids so the sender must upload a fresh proof.
+  void _applyServerProductRefusal({required bool proofRequired}) {
+    _serverProductsStale = true;
+    if (proofRequired) {
+      _serverProofRequired = true;
+      _products = _withoutProofs(_products);
+    }
+  }
+
+  void _refetchCatalogue() {
+    final delivery = _delivery;
+    if (delivery != null) ref.invalidate(parcelCategoriesProvider(delivery.id));
+  }
+
+  void _reloadProducts() {
+    setState(() {
+      _serverProductsStale = false;
+      _serverProofRequired = false;
+      _errors = _errors.without(const ['products']);
+      _pricingError = null;
+    });
+    _refetchCatalogue();
   }
 
   /// Picks a size from the segmented control.
@@ -1157,22 +1260,6 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         'width_cm',
         'height_cm',
       ]);
-    });
-  }
-
-  void _togglePackedInBox(bool value) {
-    setState(() {
-      _packedInBox = value;
-      // Unticking hides the size section and stops sending it, so a refusal on
-      // it is about a question that is no longer being asked.
-      if (!value) {
-        _errors = _errors.without(const [
-          'dimensions',
-          'length_cm',
-          'width_cm',
-          'height_cm',
-        ]);
-      }
     });
   }
 
@@ -1206,6 +1293,7 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     if (!mounted || value == null) return;
     setState(() {
       _readyEnd = value;
+      _editingReady = _readyStart == null;
       if (_deadline != null && _deadline!.isBefore(value)) {
         _deadline = null;
       }
@@ -1237,6 +1325,7 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     setState(() {
       _readyStart = window.start;
       _readyEnd = window.end;
+      _editingReady = false;
       if (_deadline != null && _deadline!.isBefore(window.end)) {
         _deadline = null;
       }
@@ -1283,7 +1372,7 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     if (bytes > _maxPhotoBytes) {
       setState(() {
         _photoLocalError = l.requestItemPhotoTooLarge;
-        _photoState = _PhotoState.empty;
+        _photoState = ItemPhotoState.empty;
       });
       return;
     }
@@ -1291,7 +1380,7 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     if (!_allowedPhotoTypes.contains(mime)) {
       setState(() {
         _photoLocalError = l.requestItemPhotoTypeNotAllowed;
-        _photoState = _PhotoState.empty;
+        _photoState = ItemPhotoState.empty;
       });
       return;
     }
@@ -1319,11 +1408,11 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   /// failure here costs a retry rather than a half-created request.
   Future<void> _uploadPhoto() async {
     final file = _photoFile;
-    if (file == null || _photoState == _PhotoState.uploading) return;
+    if (file == null || _photoState == ItemPhotoState.uploading) return;
     final generation = _generation;
 
     setState(() {
-      _photoState = _PhotoState.uploading;
+      _photoState = ItemPhotoState.uploading;
       _photoProgress = 0;
       _photoFailure = null;
     });
@@ -1333,7 +1422,7 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         L.of(context).requestItemPhotoStorageUnavailable,
       )) {
         if (mounted && _draftStore.owns(generation)) {
-          setState(() => _photoState = _PhotoState.failed);
+          setState(() => _photoState = ItemPhotoState.failed);
         }
         return;
       }
@@ -1353,21 +1442,21 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       if (!mounted || !_draftStore.owns(generation)) return;
       setState(() {
         _photoMediaId = media.id;
-        _photoState = _PhotoState.ready;
+        _photoState = ItemPhotoState.ready;
         _errors = _errors.without(const ['item_photo_media_id']);
       });
       _draftStore.save(_snapshotDraft()).ignore();
     } on FileSystemException {
       if (!mounted || !_draftStore.owns(generation)) return;
       _removePhoto();
-      setState(() => _revealed.add(1));
+      setState(() => _revealed.add(_itemStep));
     } on ApiException catch (error) {
       if (!mounted || !_draftStore.owns(generation)) return;
       // The file stays selected. A dropped connection is not a reason to make
       // someone photograph their parcel again.
       setState(() {
         _photoFailure = error;
-        _photoState = _PhotoState.failed;
+        _photoState = ItemPhotoState.failed;
       });
     }
   }
@@ -1378,7 +1467,7 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       _photoMime = null;
       _photoMediaId = null;
       _photoIdempotencyKey = null;
-      _photoState = _PhotoState.empty;
+      _photoState = ItemPhotoState.empty;
       _photoLocalError = null;
       _photoFailure = null;
     });
@@ -1439,7 +1528,7 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   }
 
   void _next() {
-    if (_busy) return;
+    if (_busy || _posted) return;
     final l = L.of(context);
     setState(() {
       _revealed.add(_step);
@@ -1451,7 +1540,10 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       return;
     }
     if (_step < _lastStep) {
-      setState(() => _step++);
+      setState(() {
+        _step = _steps.firstWhere((step) => step > _step);
+        _editingReady = false;
+      });
       _jumpToTop();
       if (_step == _lastStep) {
         _fetchPricingQuote();
@@ -1472,11 +1564,34 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       _announceAndFocusFirstProblem(l, first);
       return;
     }
-    if (!_quoteIsCurrent) {
+    final inputs = _currentQuoteInputs();
+    if (inputs == null || !requestQuoteIsCurrent(_quotedInputs, inputs)) {
       if (!_pricingLoading) unawaited(_fetchPricingQuote());
       return;
     }
-    _submit();
+    _submit(inputs);
+  }
+
+  /// Fetches the quote once the destination catalogue is available on the
+  /// review step: a seeded or restored open, and a catalogue retry resuming.
+  void _queueQuoteIfNeeded() {
+    if (_quoteQueued ||
+        _step != _lastStep ||
+        _busy ||
+        _posted ||
+        _pricingLoading ||
+        _pricingError != null) {
+      return;
+    }
+    if (_quoteIsCurrent || _currentQuoteInputs() == null) return;
+    _quoteQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _quoteQueued = false;
+      if (!mounted || _step != _lastStep || _busy || _posted) return;
+      if (_pricingLoading || _pricingError != null || _quoteIsCurrent) return;
+      if (_currentQuoteInputs() == null) return;
+      unawaited(_fetchPricingQuote());
+    });
   }
 
   Future<void> _fetchPricingQuote() async {
@@ -1498,8 +1613,7 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
           .quotePricingDraft(
             pickupPlaceId: inputs.pickupPlaceId,
             deliveryPlaceId: inputs.deliveryPlaceId,
-            actualWeightKg: inputs.weightKg,
-            category: inputs.category,
+            products: inputs.products,
             lengthCm: inputs.lengthCm,
             widthCm: inputs.widthCm,
             heightCm: inputs.heightCm,
@@ -1525,10 +1639,18 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       });
     } on ApiException catch (e) {
       if (!mounted || seq != _quoteSeq) return;
+      final proofRefusal = _isProofRefusal(e);
+      final staleRefusal = proofRefusal || _isStaleProductsRefusal(e);
       setState(() {
         _pricingLoading = false;
-        _pricingError = requestPricingFailureMessage(context, e);
+        if (staleRefusal) {
+          _applyServerProductRefusal(proofRequired: proofRefusal);
+        }
+        _pricingError = staleRefusal
+            ? L.of(context).staleTryAgain
+            : requestPricingFailureMessage(context, e);
       });
+      if (staleRefusal) _refetchCatalogue();
     } catch (_) {
       if (!mounted || seq != _quoteSeq) return;
       setState(() {
@@ -1541,34 +1663,45 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   RequestQuoteInputs? _currentQuoteInputs() {
     final pickup = _pickup;
     final delivery = _delivery;
-    final category = _category;
-    final documents = category == ItemCategory.documents;
-    // Documents are weighed by the server's pricing step, and a size is sent
-    // only for the parcels that are asked for one — a clothing parcel not in
-    // a box keeps whatever numbers an earlier choice left in the fields, and
-    // sends none of them.
-    final weight = documents ? null : parseDecimalInput(_weight.text);
-    final sized = _sizeIsAsked;
-    final length = sized ? parseDecimalInput(_length.text) : null;
-    final width = sized ? parseDecimalInput(_width.text) : null;
-    final height = sized ? parseDecimalInput(_height.text) : null;
     final readyEnd = _readyEnd;
     final deadline = _deadline;
     if (pickup == null ||
         delivery == null ||
-        (!documents && (weight == null || weight <= 0)) ||
         readyEnd == null ||
-        deadline == null ||
-        (sized && _length.text.trim().isNotEmpty && length == null) ||
-        (sized && _width.text.trim().isNotEmpty && width == null) ||
-        (sized && _height.text.trim().isNotEmpty && height == null)) {
+        deadline == null) {
       return null;
     }
-    return (
+    final products = _parsedProducts(requireProof: false);
+    if (products == null) return null;
+
+    // Documents-only parcels have no dimensions; a partial set is not a
+    // volume, and any electronics line needs the three sides.
+    double? length;
+    double? width;
+    double? height;
+    if (!_productsAreEnvelopeOnly) {
+      if (_dimensionsPartial) return null;
+      if (_dimensionsEmpty) {
+        if (_hasElectronicsLine) return null;
+      } else {
+        length = parseDecimalInput(_length.text);
+        width = parseDecimalInput(_width.text);
+        height = parseDecimalInput(_height.text);
+        if (length == null ||
+            width == null ||
+            height == null ||
+            length <= 0 ||
+            width <= 0 ||
+            height <= 0) {
+          return null;
+        }
+      }
+    }
+
+    return RequestQuoteInputs(
       pickupPlaceId: pickup.id,
       deliveryPlaceId: delivery.id,
-      category: category == null ? null : itemCategoryWire(category),
-      weightKg: weight,
+      products: products,
       lengthCm: length,
       widthCm: width,
       heightCm: height,
@@ -1638,8 +1771,11 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     });
   }
 
-  Future<void> _submit() async {
-    if (_busy) return;
+  Future<void> _submit(RequestQuoteInputs inputs) async {
+    if (_busy || _posted) return;
+    // Create keeps the proof requirement; the quote never sends a proof id.
+    final products = _parsedProducts();
+    if (products == null) return;
     setState(() {
       _busy = true;
       _errors = const FieldErrorMap.empty();
@@ -1647,27 +1783,25 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     });
 
     try {
-      final documents = _category == ItemCategory.documents;
+      final documents = _productsAreEnvelopeOnly;
       final draft = DeliveryRequestDraft(
-        pickupPlaceId: _pickup!.id,
-        deliveryPlaceId: _delivery!.id,
+        pickupPlaceId: inputs.pickupPlaceId,
+        deliveryPlaceId: inputs.deliveryPlaceId,
         readyWindowStart: _readyStart!,
         readyWindowEnd: _readyEnd!,
         deadlineAt: _deadline!,
-        actualWeightKg: documents ? null : parseDecimalInput(_weight.text),
-        lengthCm: _sizeIsAsked ? parseDecimalInput(_length.text) : null,
-        widthCm: _sizeIsAsked ? parseDecimalInput(_width.text) : null,
-        heightCm: _sizeIsAsked ? parseDecimalInput(_height.text) : null,
-        declaredValueEurCents: AppAmountField.centsOf(_declaredValue) ?? 0,
+        // Exactly the canonical products the quote was priced for.
+        products: products,
+        lengthCm: inputs.lengthCm,
+        widthCm: inputs.widthCm,
+        heightCm: inputs.heightCm,
         // Documents are named by their category, never by a title the field
         // kept from another category.
         title: documents
             ? itemCategoryLabel(L.of(context), ItemCategory.documents)
             : _title.text.trim(),
-        // Documents forbid a weight the server weighs itself; nothing hidden
-        // travels, and fragile is stated false because the tile is not shown
-        // for them.
-        category: _category!,
+        // Nothing hidden travels for direct documents: fragile is stated false
+        // because the tile is not shown for them.
         handlingNotes: _handlingNotes.text.trim(),
         fragile: documents ? false : _fragile,
         itemPhotoMediaId: _photoMediaId!,
@@ -1695,14 +1829,20 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       // A request with a posting payment owed is `awaiting_deposit`: it
       // exists, but no traveller can see it. Sending the sender anywhere other
       // than the payment would leave them believing they had posted something.
+      // Only an explicitly open request is "posted"; a replay may return no
+      // order for a request pending approval or already refused.
       final id = '${created.request.id}';
-      if (created.postingDeposit != null) {
+      final status = created.request.status;
+      if (created.postingDeposit != null ||
+          status == RequestStatus.awaitingDeposit) {
         context.pushReplacementNamed(
           Routes.requestPayment,
           pathParameters: {'id': id},
         );
       } else {
-        AppSnack.success(context, L.of(context).requestCreated);
+        if (status == RequestStatus.open) {
+          AppSnack.success(context, L.of(context).requestCreated);
+        }
         context.pushReplacementNamed(
           Routes.requestDetail,
           pathParameters: {'id': id},
@@ -1751,7 +1891,16 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       return;
     }
     final l = L.of(context);
-    final errors = FieldErrorMap.from(error);
+    var errors = FieldErrorMap.from(error);
+    final proofRefusal = _isProofRefusal(error);
+    final staleRefusal = proofRefusal || _isStaleProductsRefusal(error);
+    if (staleRefusal && errors.isEmpty) {
+      errors = FieldErrorMap({
+        'products': [
+          proofRefusal ? l.parcelProofRequired : l.parcelCategoryUnavailable,
+        ],
+      });
+    }
     final owner = _stepOwning(errors);
 
     // A staged photo the server no longer recognises has to be re-taken; the
@@ -1763,11 +1912,14 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
 
     setState(() {
       _errors = errors;
+      if (staleRefusal) {
+        _applyServerProductRefusal(proofRequired: proofRefusal);
+      }
       if (photoGone) {
         _photoMediaId = null;
         _photoState = _photoFile == null
-            ? _PhotoState.empty
-            : _PhotoState.failed;
+            ? ItemPhotoState.empty
+            : ItemPhotoState.failed;
       }
       if (owner != null) {
         _revealed.add(owner);
@@ -1775,6 +1927,7 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         _step = owner;
       }
     });
+    if (staleRefusal) _refetchCatalogue();
 
     if (errors.isEmpty) {
       AppSnack.failure(context, error);
@@ -1787,7 +1940,10 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   /// question rather than on a banner about it.
   int? _stepOwning(FieldErrorMap errors) {
     for (final entry in _fieldsByStep.entries) {
-      if (entry.value.any((field) => errors[field] != null)) return entry.key;
+      if (entry.value.any((field) => errors[field] != null)) {
+        // Documents have no size page; what was refused shows on the item.
+        return _steps.contains(entry.key) ? entry.key : _itemStep;
+      }
     }
     return null;
   }
@@ -1816,8 +1972,15 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
               ),
       );
     }
+    final delivery = _delivery;
+    // No destination, no catalogue lookup. Keyed by the delivery place so a
+    // new destination reloads the catalogue for its country.
+    final categoriesAsync = delivery == null
+        ? null
+        : ref.watch(parcelCategoriesProvider(delivery.id));
     final unclaimed = _errors.unclaimed(_claimedFields);
     final stepValid = _stepIsValid(l, _step);
+    _queueQuoteIfNeeded();
 
     // There is deliberately no `Form` here. Its `validate()` was the vehicle
     // for the stale-error deadlock: `AppTextField` feeds its server
@@ -1825,126 +1988,145 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     // `validate()` false forever while the only code that cleared server
     // errors sat behind that same gate. Validation is this screen's, computed
     // fresh in `_localProblems` and handed down as `errorText`.
-    return DismissKeyboardOnTap(
-      child: AppScaffold(
-        topBar: AppTopBar(title: l.requestCreateTitle, showBack: true),
-        // One scroll view that lays out every child, step or not. A lazy one
-        // forgets the fields a step has scrolled past, and an error on one of
-        // them then has nothing to scroll back to.
-        body: SingleChildScrollView(
-          controller: _scroll,
-          padding: AppScrollPadding.pageWithFooter(context),
-          child: Column(
+    final steps = _steps;
+    final previous = steps.where((step) => step < _step).lastOrNull;
+    final ticksLeft = _ticksLeft;
+    return PopScope(
+      // The arrow and the phone's own back both go one page back; only the
+      // first page leaves the form.
+      canPop: previous == null,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped && previous != null && !_busy) _goBackToStep(previous);
+      },
+      child: DismissKeyboardOnTap(
+        child: AppScaffold(
+          topBar: AppTopBar(
+            title: _stepTitle(l, _step),
+            subtitle: _step != _sizeStep
+                ? null
+                : _hasElectronicsLine
+                ? l.requestSizeSubtitle
+                : '${l.requestSizeSubtitle} ${l.fieldOptional}.',
+            showBack: true,
+            middle: AppStepIndicator(
+              currentIndex: steps.indexOf(_step),
+              steps: [for (final step in steps) _stepTitle(l, step)],
+              onStepTapped: (index) => _goBackToStep(steps[index]),
+            ),
+          ),
+          // One scroll view that lays out every child, step or not. A lazy one
+          // forgets the fields a step has scrolled past, and an error on one of
+          // them then has nothing to scroll back to.
+          body: SingleChildScrollView(
+            controller: _scroll,
+            padding: AppScrollPadding.pageWithFooter(context, top: AppSpace.xs),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // What the form kept from the last visit. Start over is the
+                // only way to decline it: carrying on from the restored answers
+                // is what the notice is for.
+                if (_restoredDraft &&
+                    (_step == _restoredStep || _step == _placesStep)) ...[
+                  InfoNotice(
+                    message: l.requestDraftKept,
+                    icon: Icons.history_rounded,
+                    actionLabel: l.actionStartOver,
+                    onAction:
+                        _busy ||
+                            _picking ||
+                            _photoState == ItemPhotoState.uploading
+                        ? null
+                        : _startOver,
+                  ),
+                  const SizedBox(height: AppSpace.lg),
+                ],
+
+                if (unclaimed.isNotEmpty) ...[
+                  InfoNotice(
+                    message: unclaimed.join('\n'),
+                    tone: StatusTone.bad,
+                    icon: Icons.error_outline_rounded,
+                  ),
+                  const SizedBox(height: AppSpace.lg),
+                ],
+
+                // The explanation for a jump the user did not ask for. Without
+                // it a rejected Post simply teleports them backwards.
+                if (_bouncedBySubmit) ...[
+                  InfoNotice(
+                    message: l.formServerRefusedOnStep,
+                    tone: StatusTone.bad,
+                    icon: Icons.report_problem_outlined,
+                  ),
+                  const SizedBox(height: AppSpace.lg),
+                ],
+
+                ...switch (_step) {
+                  _placesStep => _whereAndWhenStep(l),
+                  _kindStep => _kindPage(l, categoriesAsync),
+                  _itemStep => _itemPage(l, categoriesAsync),
+                  _sizeStep => _sizePage(l),
+                  _ => _reviewStep(l),
+                },
+              ],
+            ),
+          ),
+          footer: Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              AppStepIndicator(
-                currentIndex: _step,
-                steps: [
-                  l.requestStepRoute,
-                  l.requestStepParcel,
-                  l.requestStepTiming,
-                  l.requestStepReview,
-                ],
-                onStepTapped: _goBackToStep,
-              ),
-              const SizedBox(height: AppSpace.lg),
-
-              // What the form kept from the last visit. Start over is the
-              // only way to decline it: carrying on from the restored answers
-              // is what the notice is for.
-              if (_restoredDraft) ...[
+              // Next stays enabled on purpose. A disabled primary action with
+              // nothing to explain it is the most common dead end in a form
+              // like this; pressing it reveals exactly which fields are missing
+              // and takes the user to the first one. What it will never do is
+              // submit data the device already knows is incomplete.
+              if (_revealed.contains(_step) &&
+                  !stepValid &&
+                  ticksLeft == 0) ...[
                 InfoNotice(
-                  message: l.requestDraftKept,
-                  icon: Icons.history_rounded,
-                  actionLabel: l.actionStartOver,
-                  onAction:
-                      _busy || _picking || _photoState == _PhotoState.uploading
-                      ? null
-                      : _startOver,
-                ),
-                const SizedBox(height: AppSpace.lg),
-              ],
-
-              if (unclaimed.isNotEmpty) ...[
-                InfoNotice(
-                  message: unclaimed.join('\n'),
+                  message: _footerProblemMessage(l),
                   tone: StatusTone.bad,
                   icon: Icons.error_outline_rounded,
                 ),
-                const SizedBox(height: AppSpace.lg),
+                const SizedBox(height: AppSpace.md),
               ],
-
-              // The explanation for a jump the user did not ask for. Without
-              // it a rejected Post simply teleports them backwards.
-              if (_bouncedBySubmit) ...[
-                InfoNotice(
-                  message: l.formServerRefusedOnStep,
-                  tone: StatusTone.bad,
-                  icon: Icons.report_problem_outlined,
-                ),
-                const SizedBox(height: AppSpace.lg),
-              ],
-
-              ...switch (_step) {
-                0 => _routeStep(l),
-                1 => _parcelStep(l),
-                2 => _timingStep(l),
-                _ => _reviewStep(l),
-              },
+              // The last page says how many boxes are left instead: the boxes
+              // are all it asks for.
+              AppButton(
+                label: _step != _lastStep
+                    ? l.actionNext
+                    : ticksLeft > 0
+                    ? l.requestTicksLeft(ticksLeft)
+                    : l.requestPostAction,
+                isLoading: _busy,
+                onPressed: _busy || ticksLeft > 0 ? null : _next,
+              ),
             ],
           ),
-        ),
-        footer: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // The button stays enabled on purpose. A disabled primary action
-            // with nothing to explain it is the most common dead end in a form
-            // like this; pressing it reveals exactly which fields are missing
-            // and takes the user to the first one. What it will never do is
-            // submit data the device already knows is incomplete.
-            if (_revealed.contains(_step) && !stepValid) ...[
-              InfoNotice(
-                message: _footerProblemMessage(l),
-                tone: StatusTone.bad,
-                icon: Icons.error_outline_rounded,
-              ),
-              const SizedBox(height: AppSpace.md),
-            ],
-            Row(
-              children: [
-                // Back takes the width of the word "Back" and no more.
-                // A fixed one-third share broke "Retour" across two lines in
-                // French and "Back" itself at 1.6× text, and there is no
-                // reason for a secondary action to claim a share of the bar
-                // it cannot use.
-                if (_step > 0) ...[
-                  Flexible(
-                    child: AppButton(
-                      label: l.actionBack,
-                      variant: AppButtonVariant.secondary,
-                      expand: false,
-                      onPressed: _busy ? null : () => _goBackToStep(_step - 1),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpace.md),
-                ],
-                Expanded(
-                  child: AppButton(
-                    label: _step == _lastStep
-                        ? l.requestPostAction
-                        : l.actionNext,
-                    isLoading: _busy,
-                    onPressed: _busy ? null : _next,
-                  ),
-                ),
-              ],
-            ),
-          ],
         ),
       ),
     );
   }
+
+  String _stepTitle(L l, int step) => switch (step) {
+    _placesStep => l.requestWhereWhenTitle,
+    _kindStep => l.requestTypesTitle,
+    _itemStep => l.requestItemTitle,
+    _sizeStep => l.requestSizeTitle,
+    _ => l.requestReviewTitle,
+  };
+
+  /// How many statements on the last page still wait for a tick.
+  int get _ticksLeft => _step != _lastStep
+      ? 0
+      : [
+          _ackDescription,
+          _ackLegal,
+          _ackProhibited,
+          _ackValue,
+          _ackCustoms,
+        ].where((ticked) => !ticked).length;
 
   String _footerProblemMessage(L l) {
     final count =
@@ -1954,23 +2136,24 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         : l.formFixCountBeforeContinuing(count);
   }
 
-  // ---- Step 1: route -------------------------------------------------------
+  // ---- Step 1: where and when ----------------------------------------------
 
   /// The trip's stops, when the form was opened from one.
   late List<CanonicalPlace> _tripStops = widget.prefill?.tripStops ?? const [];
 
   /// One-tap pickup choices: the trip's stops except its last (a pickup there
-  /// would leave nowhere to deliver), or the sender's recent cities.
+  /// would leave nowhere to deliver), or the sender's recent cities until one
+  /// is chosen.
   List<CanonicalPlace> get _pickupQuickPlaces {
     final stops = _tripStops;
     if (stops.isNotEmpty) {
       return stops.length < 2 ? const [] : stops.sublist(0, stops.length - 1);
     }
-    return _recentCities(excludeId: _pickup?.id);
+    return _pickup == null ? _recentCities(excludeId: _delivery?.id) : const [];
   }
 
   /// One-tap delivery choices: only the trip stops after the chosen pickup,
-  /// or the sender's recent cities.
+  /// or the sender's recent cities until one is chosen.
   List<CanonicalPlace> get _deliveryQuickPlaces {
     final stops = _tripStops;
     if (stops.isNotEmpty) {
@@ -1978,7 +2161,7 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       if (index < 0 || index + 1 >= stops.length) return const [];
       return stops.sublist(index + 1);
     }
-    return _recentCities(excludeId: _delivery?.id);
+    return _delivery == null ? _recentCities(excludeId: _pickup?.id) : const [];
   }
 
   /// The sender's own recent cities, newest first and never repeated: the
@@ -2025,627 +2208,1064 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     ),
   );
 
-  List<Widget> _routeStep(L l) {
-    final sameProblem =
-        _pickup != null && _delivery != null && _pickup!.id == _delivery!.id;
-    final pickupQuick = _pickupQuickPlaces;
-    final deliveryQuick = _deliveryQuickPlaces;
+  /// True while the pickup window's own two fields are open for a change.
+  bool _editingReady = false;
 
+  Widget _fieldError(String message) => Padding(
+    padding: const EdgeInsets.only(bottom: AppSpace.sm),
+    child: Semantics(
+      liveRegion: true,
+      child: Text(
+        message,
+        style: Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(color: context.colors.danger),
+      ),
+    ),
+  );
+
+  Widget _question(String words) => Padding(
+    padding: const EdgeInsets.only(top: AppSpace.sm, bottom: AppSpace.sm),
+    child: Text(
+      words,
+      style: Theme.of(
+        context,
+      ).textTheme.titleSmall?.copyWith(color: context.colors.textSecondary),
+    ),
+  );
+
+  /// One end of the route: the city, or what to choose.
+  List<Widget> _placeRow(
+    L l, {
+    required bool isPickup,
+    required List<CanonicalPlace> quick,
+  }) {
+    final place = isPickup ? _pickup : _delivery;
+    final field = isPickup ? 'pickup_place_id' : 'delivery_place_id';
+    final error = _errorFor(l, field);
     return [
-      AppSelectField(
-        key: _anchor('pickup_place_id'),
-        label: l.requestPickupLocation,
-        isRequired: true,
-        placeholder: l.actionSelect,
-        value: _pickup == null ? null : placeLabel(_pickup!),
-        secondary: _pickup == null ? null : placeContext(context, _pickup!),
-        helper: l.requestPickupHint,
-        errorText: _errorFor(l, 'pickup_place_id'),
-        icon: Icons.outbox_rounded,
-        onTap: () => _pickPlace(isPickup: true),
+      AppRow(
+        key: _anchor(field),
+        title: place == null
+            ? (isPickup ? l.requestPickupLocation : l.requestDeliveryLocation)
+            : placeLabel(place),
+        subtitle: place == null
+            ? (isPickup ? l.requestPickupHint : l.requestDeliveryHint)
+            : isPickup
+            ? l.requestFromLabel
+            : l.requestToLabel,
+        leading: place != null && CountryMark.has(place.countryCode)
+            ? CountryMark(place.countryCode, width: 30)
+            : Icon(
+                Icons.place_outlined,
+                size: AppIconSize.large,
+                color: context.colors.textPrimary,
+              ),
+        onTap: () => _pickPlace(isPickup: isPickup),
       ),
-      if (pickupQuick.isNotEmpty)
+      if (error != null) _fieldError(error),
+      if (quick.isNotEmpty)
         _placeChips(
-          places: pickupQuick,
-          selected: _pickup,
-          onPicked: (place) => _applyPlace(isPickup: true, chosen: place),
+          places: quick,
+          selected: place,
+          onPicked: (chosen) => _applyPlace(isPickup: isPickup, chosen: chosen),
         ),
-      AppSelectField(
-        key: _anchor('delivery_place_id'),
-        label: l.requestDeliveryLocation,
-        isRequired: true,
-        placeholder: l.actionSelect,
-        value: _delivery == null ? null : placeLabel(_delivery!),
-        secondary: _delivery == null ? null : placeContext(context, _delivery!),
-        helper: l.requestDeliveryHint,
-        errorText: _errorFor(l, 'delivery_place_id'),
-        icon: Icons.place_outlined,
-        onTap: () => _pickPlace(isPickup: false),
-      ),
-      if (deliveryQuick.isNotEmpty)
-        _placeChips(
-          places: deliveryQuick,
-          selected: _delivery,
-          onPicked: (place) => _applyPlace(isPickup: false, chosen: place),
-        ),
-      if (sameProblem) ...[
-        const SizedBox(height: AppSpace.sm),
-        InfoNotice(
-          message: l.validationSelectOne,
-          tone: StatusTone.bad,
-          icon: Icons.error_outline_rounded,
-        ),
-      ],
-      const SizedBox(height: AppSpace.lg),
-      InfoNotice(
-        message: l.locationPrivacyBeforeFunding,
-        icon: Icons.lock_outline_rounded,
-      ),
     ];
   }
 
-  // ---- Step 2: parcel ------------------------------------------------------
-  //
-  // Order is deliberate: the category first, because it decides which
-  // questions follow at all; then the photo, the thing the sender is holding
-  // and a traveller will look at; then what it is called and what it is; then
-  // the physical facts; then value and handling. Required fields carry the
-  // asterisk and the screen-reader word; optional ones say "Optional" in the
-  // label rather than leaving the user to find out by pressing Next.
-  //
-  // Documents are named by their category and weighed by the server's
-  // pricing step, so "what's inside", weight, size and fragility are not
-  // asked for them — and whatever was typed before a switch
-  // stays in the controllers for a switch back.
-
-  List<Widget> _parcelStep(L l) {
-    final documents = _category == ItemCategory.documents;
-
-    return [
-      SectionHeader(title: l.requestCategory),
-      Wrap(
-        key: _anchor('category'),
-        spacing: AppSpace.sm,
-        runSpacing: AppSpace.xs,
+  List<Widget> _whereAndWhenStep(L l) => [
+    AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final category in _offeredCategories)
-            ChoiceChip(
-              label: Text(itemCategoryLabel(l, category)),
-              selected: _category == category,
-              onSelected: (value) {
-                if (value) _selectCategory(category);
-              },
+          ..._placeRow(l, isPickup: true, quick: _pickupQuickPlaces),
+          const Divider(),
+          ..._readySection(l),
+        ],
+      ),
+    ),
+    const SizedBox(height: AppSpace.md),
+    AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ..._placeRow(l, isPickup: false, quick: _deliveryQuickPlaces),
+          ..._deadlineSection(l),
+        ],
+      ),
+    ),
+    const SizedBox(height: AppSpace.lg),
+    HintLine(text: l.requestCityOnlyNote, icon: Icons.lock_outline_rounded),
+  ];
+
+  // ---- Step 2: what kind of thing ------------------------------------------
+
+  /// Why there is nothing to choose from yet: no destination, still loading,
+  /// failed or empty. Null once the destination's catalogue is here.
+  Widget? _catalogueGap(L l, AsyncValue<List<ParcelCategory>>? async) {
+    if (async == null) {
+      return InfoNotice(
+        message: l.parcelCategoryUnavailable,
+        tone: StatusTone.bad,
+        icon: Icons.error_outline_rounded,
+      );
+    }
+    if (!async.hasValue && async.hasError) {
+      final copy = describeFailure(context, async.error);
+      return InfoNotice(
+        title: copy.title,
+        message: copy.body,
+        tone: copy.tone,
+        icon: copy.icon,
+        actionLabel: l.actionRetry,
+        onAction: _retryCategories,
+      );
+    }
+    if (!async.hasValue) {
+      return Semantics(
+        label: l.a11yLoadingContent,
+        liveRegion: true,
+        child: const Padding(
+          padding: EdgeInsets.symmetric(vertical: AppSpace.lg),
+          child: Center(child: CircularProgressIndicator.adaptive()),
+        ),
+      );
+    }
+    if (async.requireValue.isEmpty) {
+      return AppEmptyState(
+        title: l.stateUnexpectedTitle,
+        body: l.stateUnexpectedBody,
+        icon: Icons.error_outline_rounded,
+        actionLabel: l.actionRetry,
+        onAction: _retryCategories,
+        compact: true,
+      );
+    }
+    return null;
+  }
+
+  /// Sets the kind of the first item. A new kind keeps what was typed and
+  /// drops the proof, which answered the old one.
+  void _chooseKind(ParcelCategory root, [ParcelCategory? child]) {
+    final line = _products.first;
+    if (line.category == root.key &&
+        (child == null || child.key == line.subcategory)) {
+      return;
+    }
+    _onProductsChanged([
+      ProductDraft(
+        category: root.key,
+        subcategory: child?.key,
+        description: line.description,
+        quantity: line.quantity,
+        weight: line.weight,
+        value: line.value,
+      ),
+      ..._products.skip(1),
+    ]);
+    // A root that only groups others asks for one of them, right below.
+    if (child == null && !root.selectable) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final below = _anchors['kind-children']?.currentContext;
+        if (!mounted || below == null) return;
+        unawaited(
+          Scrollable.ensureVisible(
+            below,
+            duration: AppMotion.respecting(context, AppMotion.normal),
+            curve: AppMotion.enter,
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+          ),
+        );
+      });
+    }
+  }
+
+  List<Widget> _kindPage(L l, AsyncValue<List<ParcelCategory>>? async) {
+    final gap = _catalogueGap(l, async);
+    if (gap != null) return [KeyedSubtree(key: _anchor('kind'), child: gap)];
+    final categories = async!.requireValue;
+    final line = _products.first;
+    final locale = Localizations.localeOf(context);
+    final root = categories
+        .where((category) => category.key == line.category)
+        .firstOrNull;
+    final children = root == null || root.selectable
+        ? const <ParcelCategory>[]
+        : [
+            for (final child in root.children)
+              if (child.selectable) child,
+          ];
+    // A kept draft can name a kind this destination no longer offers.
+    final gone =
+        line.category != null &&
+        (root == null ||
+            line.subcategory != null &&
+                catalogueNodeFor(line, categories) == null);
+    final error = _errorFor(l, 'kind');
+    return [
+      if (async.hasError) ...[
+        InlineFailure(error: async.error, onRetry: _retryCategories),
+        const SizedBox(height: AppSpace.md),
+      ],
+      PairedRows(
+        key: _anchor('kind'),
+        fillLast: false,
+        roomFor: 190,
+        gap: AppSpace.md,
+        children: [
+          for (final category in categories)
+            ParcelKindTile(
+              category: category,
+              selected: category.key == line.category,
+              onTap: !_busy && (category.selectable || category.hasChildren)
+                  ? () => _chooseKind(category)
+                  : null,
             ),
         ],
       ),
-      if (_errorFor(l, 'category') != null) ...[
-        const SizedBox(height: AppSpace.sm),
+      if (children.isNotEmpty)
+        Padding(
+          key: _anchor('kind-children'),
+          padding: const EdgeInsets.only(top: AppSpace.sm),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _question(l.parcelChooseSubcategory),
+              PairedRows(
+                fillLast: false,
+                children: [
+                  for (final child in children)
+                    RequestChoice(
+                      label: child.localizedLabel(locale),
+                      selected: child.key == line.subcategory,
+                      onTap: () => _chooseKind(root!, child),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      if (gone || error != null) ...[
+        const SizedBox(height: AppSpace.md),
         InfoNotice(
-          message: _errorFor(l, 'category')!,
+          message: gone ? l.parcelCategoryUnavailable : error!,
           tone: StatusTone.bad,
           icon: Icons.error_outline_rounded,
         ),
       ],
-      const SizedBox(height: AppSpace.lg),
-
-      _ItemPhotoSection(
-        anchorKey: _anchor('item_photo_media_id'),
-        help: documents ? l.requestItemPhotoHelpDocuments : null,
-        state: _photoState,
-        file: _photoFile,
-        progress: _photoProgress,
-        // Shown the instant it happens, not held back until the step is
-        // revealed. A sender who picks a 12 MB original and sees the sheet
-        // close with nothing on screen has been told their phone is broken.
-        localError: _photoLocalError,
-        errorText: _errorFor(l, 'item_photo_media_id'),
-        failureCopy: _photoFailure == null
-            ? null
-            : _photoFailureCopy(l, _photoFailure!),
-        // A restored file with no media id is an upload that never finished;
-        // Retry is exactly what it needs.
-        canRetry: _photoFailure?.isRetryable ?? _photoFile != null,
-        busy: _busy || _picking,
-        onGallery: () => _pickPhoto(ImageSource.gallery),
-        onCamera: () => _pickPhoto(ImageSource.camera),
-        onRetry: _uploadPhoto,
-        onRemove: _removePhoto,
-      ),
-      const SizedBox(height: AppSpace.lg),
-
-      if (!documents) ...[
-        AppTextField(
-          key: _anchor('title'),
-          focusNode: _focus('title'),
-          label: l.requestTitle,
-          controller: _title,
-          hint: l.requestTitleHint,
-          isRequired: true,
-          maxLength: _maxTitleLength,
-          errorText: _errorFor(l, 'title'),
-          textCapitalization: TextCapitalization.sentences,
-          textInputAction: TextInputAction.next,
-          onChanged: _onEdit(const ['title']),
-        ),
-        AppTextField(
-          key: _anchor('actual_weight_kg'),
-          focusNode: _focus('actual_weight_kg'),
-          label: l.requestWeight,
-          controller: _weight,
-          isRequired: true,
-          helper: l.requestWeightHelp,
-          errorText: _errorFor(l, 'actual_weight_kg'),
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          textInputAction: TextInputAction.next,
-          unit: l.requestWeightUnit,
-          onChanged: _onEdit(const ['actual_weight_kg']),
-        ),
-
-        // Clothing and "something else" are in a box only when the sender
-        // says so, and only then is a size asked for.
-        if (_categoryCarriesBoxSize)
-          AppCheckTile(
-            value: _packedInBox,
-            onChanged: _togglePackedInBox,
-            title: l.requestPackedInBox,
-          ),
-        if (_sizeIsAsked) ...[
-          AppSegmentedChoice<_SizePreset>(
-            key: _anchor('dimensions'),
-            label: l.requestDimensions,
-            isRequired: true,
-            options: [
-              AppChoice(value: _SizePreset.small, label: l.requestSizeSmall),
-              AppChoice(value: _SizePreset.medium, label: l.requestSizeMedium),
-              AppChoice(value: _SizePreset.exact, label: l.requestSizeExact),
-            ],
-            selected: _sizePreset,
-            onSelect: _selectSize,
-            helper: switch (_sizePreset) {
-              _SizePreset.small => l.requestSizeSmallHelp,
-              _SizePreset.medium => l.requestSizeMediumHelp,
-              _SizePreset.exact => l.requestSizeExactHelp,
-              null => null,
-            },
-            // The group's own refusal — "Choose a size", or the server's
-            // dimensions error — sits with the choice it is about.
-            errorText: _errorFor(l, 'dimensions'),
-          ),
-          if (_sizePreset == _SizePreset.exact)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: _DimensionField(
-                    anchorKey: _anchor('length_cm'),
-                    focusNode: _focus('length_cm'),
-                    label: l.requestLength,
-                    controller: _length,
-                    unit: l.requestDimensionUnit,
-                    errorText: _errorFor(l, 'length_cm'),
-                    onChanged: _onEdit(const ['length_cm', 'dimensions']),
-                  ),
-                ),
-                const SizedBox(width: AppSpace.md),
-                Expanded(
-                  child: _DimensionField(
-                    anchorKey: _anchor('width_cm'),
-                    focusNode: _focus('width_cm'),
-                    label: l.requestWidth,
-                    controller: _width,
-                    unit: l.requestDimensionUnit,
-                    errorText: _errorFor(l, 'width_cm'),
-                    onChanged: _onEdit(const ['width_cm', 'dimensions']),
-                  ),
-                ),
-                const SizedBox(width: AppSpace.md),
-                Expanded(
-                  child: _DimensionField(
-                    anchorKey: _anchor('height_cm'),
-                    focusNode: _focus('height_cm'),
-                    label: l.requestHeight,
-                    controller: _height,
-                    unit: l.requestDimensionUnit,
-                    errorText: _errorFor(l, 'height_cm'),
-                    onChanged: _onEdit(const ['height_cm', 'dimensions']),
-                  ),
-                ),
-              ],
-            ),
-          const SizedBox(height: AppSpace.sm),
-          Text(
-            l.requestSizeExplainer,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: context.colors.textTertiary),
-          ),
-          const SizedBox(height: AppSpace.lg),
-        ],
-      ],
-
-      AppAmountField(
-        key: _anchor('declared_value_eur_cents'),
-        focusNode: _focus('declared_value_eur_cents'),
-        label: l.requestDeclaredValue,
-        controller: _declaredValue,
-        isRequired: !documents,
-        helper: l.requestDeclaredValueHelp,
-        errorText: _errorFor(l, 'declared_value_eur_cents'),
-        onChanged: _onEdit(const ['declared_value_eur_cents']),
-      ),
-      if (!documents) ...[
-        const SizedBox(height: AppSpace.sm),
-        AppCheckTile(
-          value: _fragile,
-          onChanged: (value) => setState(() {
-            _fragile = value;
-            _errors = _errors.without(const ['fragile']);
-          }),
-          title: l.requestFragile,
-          errorText: _errors['fragile'],
-        ),
-      ],
-      const SizedBox(height: AppSpace.lg),
-      AppTextField(
-        key: _anchor('handling_notes'),
-        label: '${l.requestHandlingNotes} · ${l.fieldOptional}',
-        controller: _handlingNotes,
-        hint: documents
-            ? l.requestHandlingNotesHintDocuments
-            : l.requestHandlingNotesHint,
-        maxLines: 3,
-        minLines: 2,
-        errorText: _errors['handling_notes'],
-        textCapitalization: TextCapitalization.sentences,
-        onChanged: _onEdit(const ['handling_notes']),
+      const SizedBox(height: AppSpace.sm),
+      AppButton(
+        label: l.requestProhibitedItemsLink,
+        variant: AppButtonVariant.tertiary,
+        onPressed: () => openLegalUrl(context, '/prohibited-items'),
       ),
     ];
   }
 
-  // ---- Step 3: timing ------------------------------------------------------
+  // ---- Step 3: the parcel itself -------------------------------------------
+  //
+  // The photo, the name and the first item's figures share one card; every
+  // other item has its own. A documents-only parcel is named by its category
+  // and has no name, figures or size; what was typed stays in the controllers
+  // for a switch back.
+
+  List<Widget> _itemPage(L l, AsyncValue<List<ParcelCategory>>? async) {
+    final documents = _productsAreEnvelopeOnly;
+    final photo = ItemPhoto(
+      key: _anchor('item_photo_media_id'),
+      help: documents
+          ? l.requestItemPhotoHelpDocuments
+          : l.requestItemPhotoHelp,
+      state: _photoState,
+      file: _photoFile,
+      progress: _photoProgress,
+      // Shown the instant it happens, not held back until the step is
+      // revealed. A sender who picks a 12 MB original and sees the sheet
+      // close with nothing on screen has been told their phone is broken.
+      localError: _photoLocalError,
+      errorText: _errorFor(l, 'item_photo_media_id'),
+      failureCopy: _photoFailure == null
+          ? null
+          : _photoFailureCopy(l, _photoFailure!),
+      // A restored file with no media id is an upload that never finished;
+      // Retry is exactly what it needs.
+      canRetry: _photoFailure?.isRetryable ?? _photoFile != null,
+      busy: _busy || _picking,
+      onGallery: () => _pickPhoto(ImageSource.gallery),
+      onCamera: () => _pickPhoto(ImageSource.camera),
+      onRetry: _uploadPhoto,
+      onReplace: _changePhoto,
+    );
+    final gap = _catalogueGap(l, async);
+    final serverError = _errors['products'];
+    final noteError = _errors['handling_notes'];
+    return [
+      if (gap != null) ...[
+        KeyedSubtree(key: _anchor('products'), child: gap),
+        const SizedBox(height: AppSpace.md),
+        AppCard(child: photo),
+      ] else ...[
+        if (async!.hasError) ...[
+          InlineFailure(error: async.error, onRetry: _retryCategories),
+          const SizedBox(height: AppSpace.md),
+        ],
+        if (_serverProductsStale) ...[
+          InfoNotice(
+            title: l.staleTitle,
+            message: _serverProofRequired
+                ? l.parcelProofRequired
+                : l.staleTryAgain,
+            tone: StatusTone.bad,
+            icon: Icons.refresh_rounded,
+            actionLabel: l.actionRefresh,
+            onAction: _reloadProducts,
+          ),
+          const SizedBox(height: AppSpace.md),
+        ] else if (serverError != null) ...[
+          InfoNotice(
+            message: serverError,
+            tone: StatusTone.bad,
+            icon: Icons.error_outline_rounded,
+          ),
+          const SizedBox(height: AppSpace.md),
+        ],
+        ProductEditor(
+          key: _anchor('products'),
+          lines: _products,
+          categories: async.requireValue,
+          onChanged: _onProductsChanged,
+          showErrors: _revealed.contains(_itemStep),
+          enabled: !_busy,
+          onBeforePick: () => _checkpoint(L.of(context).photoPickBlocked),
+          startOpen:
+              !documents &&
+              (_title.text.trim().isEmpty || _errorFor(l, 'title') != null),
+          head: (context, edit) => [
+            photo,
+            const SizedBox(height: AppSpace.md),
+            if (documents)
+              Text(
+                _documentsLabel(l),
+                style: Theme.of(context).textTheme.titleMedium,
+              )
+            else if (edit != null)
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _title.text.trim(),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  AppIconButton(
+                    icon: Icons.edit_outlined,
+                    label: l.requestEditItem,
+                    tone: context.colors.info,
+                    onPressed: _busy ? null : edit,
+                  ),
+                ],
+              )
+            else
+              AppTextField(
+                key: _anchor('title'),
+                focusNode: _focus('title'),
+                label: l.requestTitle,
+                controller: _title,
+                hint: l.requestTitleHint,
+                isRequired: true,
+                maxLength: _maxTitleLength,
+                errorText: _errorFor(l, 'title'),
+                textCapitalization: TextCapitalization.sentences,
+                textInputAction: TextInputAction.next,
+                onChanged: _onEdit(const ['title']),
+              ),
+          ],
+        ),
+      ],
+      const SizedBox(height: AppSpace.sm),
+      if (_noteOpen || _handlingNotes.text.isNotEmpty || noteError != null) ...[
+        const SizedBox(height: AppSpace.sm),
+        AppTextField(
+          key: _anchor('handling_notes'),
+          label: '${l.requestHandlingNotes} · ${l.fieldOptional}',
+          controller: _handlingNotes,
+          hint: documents
+              ? l.requestHandlingNotesHintDocuments
+              : l.requestHandlingNotesHint,
+          maxLines: 3,
+          minLines: 2,
+          errorText: noteError,
+          textCapitalization: TextCapitalization.sentences,
+          onChanged: _onEdit(const ['handling_notes']),
+        ),
+      ] else
+        AppButton(
+          label: l.requestAddNote,
+          variant: AppButtonVariant.tertiary,
+          onPressed: () => setState(() => _noteOpen = true),
+        ),
+    ];
+  }
+
+  bool _noteOpen = false;
+
+  /// The ways to change the photo, and to take it off.
+  Future<void> _changePhoto() async {
+    final l = L.of(context);
+    final change = await showAppSheet<VoidCallback>(
+      context,
+      builder: (sheet) => AppSheet(
+        title: l.requestItemPhoto,
+        child: AppRowCard(
+          children: [
+            for (final (icon, label, act) in <(IconData, String, VoidCallback)>[
+              (
+                Icons.photo_camera_outlined,
+                l.requestItemPhotoTakePhoto,
+                () => _pickPhoto(ImageSource.camera),
+              ),
+              (
+                Icons.photo_library_outlined,
+                l.requestItemPhotoFromGallery,
+                () => _pickPhoto(ImageSource.gallery),
+              ),
+              (
+                Icons.delete_outline_rounded,
+                l.requestItemPhotoRemove,
+                _removePhoto,
+              ),
+            ])
+              AppRow(
+                icon: icon,
+                title: label,
+                onTap: () => Navigator.of(sheet).pop(act),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (mounted && !_busy) change?.call();
+  }
+
+  // ---- Step 4: size --------------------------------------------------------
+
+  List<Widget> _sizePage(L l) {
+    final error = _errorFor(l, 'dimensions');
+    final options = [
+      (
+        _SizePreset.small,
+        l.requestSizeSmall,
+        l.requestSizeSmallHelp,
+        const WasslaIcon(WasslaGlyph.parcel),
+      ),
+      (
+        _SizePreset.medium,
+        l.requestSizeMedium,
+        l.requestSizeMediumHelp,
+        const WasslaIcon(WasslaGlyph.parcel, size: 36),
+      ),
+      (
+        _SizePreset.exact,
+        l.requestSizeExact,
+        l.requestSizeExactHelp,
+        Icon(
+          Icons.straighten_rounded,
+          size: 28,
+          color: context.colors.textPrimary,
+        ),
+      ),
+    ];
+    return [
+      Column(
+        key: _anchor('dimensions'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (preset, title, help, icon) in options) ...[
+            AppOptionCard(
+              title: title,
+              subtitle: help,
+              leading: icon,
+              selected: _sizePreset == preset,
+              onTap: () => _selectSize(preset),
+            ),
+            const SizedBox(height: AppSpace.md),
+          ],
+          // The group's own refusal, "Choose a size" or the server's
+          // dimensions error, sits with the choice it is about.
+          if (error != null) _fieldError(error),
+        ],
+      ),
+      if (_sizePreset == _SizePreset.exact)
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final (i, (field, label, controller)) in [
+              ('length_cm', l.requestLength, _length),
+              ('width_cm', l.requestWidth, _width),
+              ('height_cm', l.requestHeight, _height),
+            ].indexed) ...[
+              if (i > 0) const SizedBox(width: AppSpace.md),
+              Expanded(
+                child: AppTextField(
+                  key: _anchor(field),
+                  focusNode: _focus(field),
+                  label: label,
+                  controller: controller,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  textInputAction: TextInputAction.next,
+                  onChanged: _onEdit([field, 'dimensions']),
+                  unit: l.requestDimensionUnit,
+                  errorText: _errorFor(l, field),
+                ),
+              ),
+            ],
+          ],
+        ),
+      const SizedBox(height: AppSpace.xs),
+      AppCard(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+        child: Material(
+          type: MaterialType.transparency,
+          child: SwitchListTile.adaptive(
+            key: _anchor('fragile'),
+            contentPadding: EdgeInsets.zero,
+            value: _fragile,
+            onChanged: (value) => setState(() {
+              _fragile = value;
+              _errors = _errors.without(const ['fragile']);
+            }),
+            title: Text(
+              l.requestFragile,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            subtitle: Text(
+              _errors['fragile'] ?? l.requestFragileHelp,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: _errors['fragile'] == null
+                    ? context.colors.textSecondary
+                    : context.colors.danger,
+              ),
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(height: AppSpace.lg),
+      HintLine(text: l.requestSizeExplainer),
+    ];
+  }
+
+  // ---- Step 1, its two moments ---------------------------------------------
 
   /// True when both pickup fields already hold exactly [window].
   bool _isPickupWindow(PickupWindow window) =>
       _readyStart == window.start && _readyEnd == window.end;
 
-  List<Widget> _timingStep(L l) {
+  /// When it can be collected: four one-tap answers, then one line that says
+  /// what was chosen.
+  List<Widget> _readySection(L l) {
     final locale = Localizations.localeOf(context);
-    final pickupZone = _pickup?.timeZone;
-    final deliveryZone = _delivery?.timeZone;
+    final zone = _pickup?.timeZone;
+    final start = _readyStart;
+    final end = _readyEnd;
+    final startError = _errorFor(l, 'ready_window_start');
+    final endError = _errorFor(l, 'ready_window_end');
+    final elsewhere =
+        zone != null &&
+        PlaceClock.differsFromDevice(zone, start ?? DateTime.now());
+    if (start != null &&
+        end != null &&
+        !_editingReady &&
+        startError == null &&
+        endError == null) {
+      return [
+        AppRow(
+          key: _anchor('ready_window_start'),
+          icon: Icons.schedule_rounded,
+          title: _readyTitle(l, locale, zone, start),
+          subtitle: [
+            PlaceClock.today(zone, start) == PlaceClock.today(zone, end)
+                ? l.requestTimeSpan(
+                    LocaleFormats.time(locale, start, zone: zone),
+                    LocaleFormats.time(locale, end, zone: zone),
+                  )
+                : l.requestReadyUntilShort(
+                    LocaleFormats.dateTime(locale, end, zone: zone),
+                  ),
+            if (elsewhere) l.journeyLocalTime(placeLabel(_pickup!)),
+          ].join('\n'),
+          trailing: Icon(
+            Icons.edit_outlined,
+            size: AppIconSize.medium,
+            color: context.colors.info,
+          ),
+          onTap: () => setState(() => _editingReady = true),
+        ),
+      ];
+    }
     // The chips are read against the app's clock, so a test can pin "now", and
     // on the clock of the city each moment happens in.
-    final windows = pickupQuickWindowsIn(pickupZone, ref.read(clockProvider)());
-    final until = _readyEnd;
-    final deadlineChips = until == null
-        ? const <(String, DateTime)>[]
-        : <(String, DateTime)>[
-            (
-              l.requestDeadlineSameDay,
-              deadlineEndOfDayIn(deliveryZone, until, 0),
-            ),
-            (
-              l.requestDeadlineNextDay,
-              deadlineEndOfDayIn(deliveryZone, until, 1),
-            ),
-            (
-              l.requestDeadlineThreeDays,
-              deadlineEndOfDayIn(deliveryZone, until, 3),
-            ),
-          ];
-    final pickupDiffers =
-        pickupZone != null &&
-        PlaceClock.differsFromDevice(pickupZone, _readyStart ?? DateTime.now());
-    final deliveryDiffers =
-        deliveryZone != null &&
-        PlaceClock.differsFromDevice(deliveryZone, _deadline ?? DateTime.now());
-    final pickupCity = _pickup == null ? '' : placeLabel(_pickup!);
-    final deliveryCity = _delivery == null ? '' : placeLabel(_delivery!);
-
+    final windows = pickupQuickWindowsIn(zone, ref.read(clockProvider)());
     return [
-      Wrap(
-        spacing: AppSpace.sm,
-        runSpacing: AppSpace.xs,
-        children: [
-          if (windows.today case final today?)
-            ChoiceChip(
-              label: Text(l.requestPickupToday),
-              selected: _isPickupWindow(today),
-              onSelected: (value) {
-                if (value) _applyPickupWindow(today);
-              },
-            ),
-          ChoiceChip(
-            label: Text(l.requestPickupTomorrow),
-            selected: _isPickupWindow(windows.tomorrow),
-            onSelected: (value) {
-              if (value) _applyPickupWindow(windows.tomorrow);
-            },
-          ),
-          ChoiceChip(
-            label: Text(l.requestPickupNext7),
-            selected: _isPickupWindow(windows.next7),
-            onSelected: (value) {
-              if (value) _applyPickupWindow(windows.next7);
-            },
-          ),
-          ChoiceChip(
-            label: Text(l.requestPickupChooseDates),
-            selected: false,
-            onSelected: (value) {
-              if (value) unawaited(_pickReadyStart());
-            },
-          ),
-        ],
-      ),
-      const SizedBox(height: AppSpace.md),
-      AppSelectField(
+      Column(
         key: _anchor('ready_window_start'),
-        label: l.requestReadyFrom,
-        isRequired: true,
-        placeholder: l.actionSelect,
-        value: _readyStart == null
-            ? null
-            : LocaleFormats.dateTime(locale, _readyStart!, zone: pickupZone),
-        helper: l.requestReadyWindowHelp,
-        errorText: _errorFor(l, 'ready_window_start'),
-        icon: Icons.event_available_rounded,
-        onTap: _pickReadyStart,
-      ),
-      AppSelectField(
-        key: _anchor('ready_window_end'),
-        label: l.requestReadyUntil,
-        isRequired: true,
-        placeholder: l.actionSelect,
-        value: _readyEnd == null
-            ? null
-            : LocaleFormats.dateTime(locale, _readyEnd!, zone: pickupZone),
-        helper: pickupDiffers ? l.journeyLocalTime(pickupCity) : null,
-        errorText: _errorFor(l, 'ready_window_end'),
-        icon: Icons.event_busy_rounded,
-        onTap: _pickReadyEnd,
-      ),
-      // Offered only once there is an "until" to count from.
-      if (deadlineChips.isNotEmpty) ...[
-        Wrap(
-          spacing: AppSpace.sm,
-          runSpacing: AppSpace.xs,
-          children: [
-            for (final (label, value) in deadlineChips)
-              ChoiceChip(
-                label: Text(label),
-                selected: _deadline == value,
-                onSelected: (selected) {
-                  if (selected) _applyDeadline(value);
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _question(l.requestReadyQuestion),
+          PairedRows(
+            children: [
+              if (windows.today case final today?)
+                RequestChoice(
+                  label: l.requestPickupToday,
+                  selected: _isPickupWindow(today),
+                  onTap: () => _applyPickupWindow(today),
+                ),
+              RequestChoice(
+                label: l.requestPickupTomorrow,
+                selected: _isPickupWindow(windows.tomorrow),
+                onTap: () => _applyPickupWindow(windows.tomorrow),
+              ),
+              RequestChoice(
+                label: l.requestPickupNext7,
+                selected: _isPickupWindow(windows.next7),
+                onTap: () => _applyPickupWindow(windows.next7),
+              ),
+              RequestChoice(
+                label: l.requestPickupChooseDates,
+                icon: Icons.calendar_month_outlined,
+                selected: false,
+                onTap: () {
+                  setState(() => _editingReady = true);
+                  unawaited(_pickReadyStart());
                 },
               ),
-            ChoiceChip(
-              label: Text(l.requestDeadlineChoose),
-              selected: false,
-              onSelected: (value) {
-                if (value) unawaited(_pickDeadline());
-              },
+            ],
+          ),
+          if (startError != null && !_editingReady) ...[
+            const SizedBox(height: AppSpace.sm),
+            _fieldError(startError),
+          ],
+        ],
+      ),
+      if (_editingReady || start != null || end != null) ...[
+        const SizedBox(height: AppSpace.md),
+        AppSelectField(
+          label: l.requestReadyFrom,
+          isRequired: true,
+          placeholder: l.actionSelect,
+          value: start == null
+              ? null
+              : LocaleFormats.dateTime(locale, start, zone: zone),
+          helper: l.requestReadyWindowHelp,
+          errorText: startError,
+          icon: Icons.event_available_rounded,
+          onTap: _pickReadyStart,
+        ),
+        AppSelectField(
+          key: _anchor('ready_window_end'),
+          label: l.requestReadyUntil,
+          isRequired: true,
+          placeholder: l.actionSelect,
+          value: end == null
+              ? null
+              : LocaleFormats.dateTime(locale, end, zone: zone),
+          helper: elsewhere ? l.journeyLocalTime(placeLabel(_pickup!)) : null,
+          errorText: endError,
+          icon: Icons.event_busy_rounded,
+          onTap: _pickReadyEnd,
+        ),
+      ],
+    ];
+  }
+
+  String _readyTitle(L l, Locale locale, String? zone, DateTime start) {
+    final day = PlaceClock.today(zone, start);
+    final today = PlaceClock.today(zone, ref.read(clockProvider)());
+    if (day == today) return l.requestReadyToday;
+    if (day == DateTime(today.year, today.month, today.day + 1)) {
+      return l.requestReadyTomorrow;
+    }
+    return l.requestReadyOn(LocaleFormats.dayMonth(locale, start, zone: zone));
+  }
+
+  /// When it must be there. The day answers count from the end of the pickup
+  /// window, so they are offered once there is one.
+  List<Widget> _deadlineSection(L l) {
+    final locale = Localizations.localeOf(context);
+    final zone = _delivery?.timeZone;
+    final deadline = _deadline;
+    final until = _readyEnd;
+    final days = until == null
+        ? const <(String, DateTime)>[]
+        : <(String, DateTime)>[
+            (l.requestDeadlineSameDay, deadlineEndOfDayIn(zone, until, 0)),
+            (l.requestDeadlineNextDay, deadlineEndOfDayIn(zone, until, 1)),
+            (l.requestDeadlineThreeDays, deadlineEndOfDayIn(zone, until, 3)),
+          ];
+    final error = _errorFor(l, 'deadline_at');
+    return [
+      Column(
+        key: _anchor('deadline_at'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _question(l.requestMustArrive),
+          PairedRows(
+            children: [
+              for (final (label, value) in days)
+                RequestChoice(
+                  label: label,
+                  selected: deadline == value,
+                  onTap: () => _applyDeadline(value),
+                ),
+              RequestChoice(
+                label: l.requestDeadlineChoose,
+                icon: Icons.calendar_month_outlined,
+                selected:
+                    deadline != null && days.every((day) => day.$2 != deadline),
+                onTap: _pickDeadline,
+              ),
+            ],
+          ),
+          if (deadline != null) ...[
+            const SizedBox(height: AppSpace.md),
+            HintLine(
+              icon: Icons.flag_outlined,
+              color: context.colors.textPrimary,
+              text: [
+                l.requestArriveBy(
+                  LocaleFormats.dateTime(locale, deadline, zone: zone),
+                ),
+                if (zone != null &&
+                    PlaceClock.differsFromDevice(zone, deadline))
+                  l.journeyLocalTime(placeLabel(_delivery!)),
+              ].join('\n'),
             ),
           ],
-        ),
-        const SizedBox(height: AppSpace.md),
-      ],
-      AppSelectField(
-        key: _anchor('deadline_at'),
-        label: l.requestDeadline,
-        isRequired: true,
-        placeholder: l.actionSelect,
-        value: _deadline == null
-            ? null
-            : LocaleFormats.dateTime(locale, _deadline!, zone: deliveryZone),
-        helper: deliveryDiffers
-            ? l.journeyLocalTime(deliveryCity)
-            : l.requestDeadlineHelp,
-        errorText: _errorFor(l, 'deadline_at'),
-        icon: Icons.flag_outlined,
-        onTap: _pickDeadline,
+          if (error != null) ...[
+            const SizedBox(height: AppSpace.sm),
+            _fieldError(error),
+          ],
+        ],
       ),
     ];
   }
 
-  // ---- Step 4: review ------------------------------------------------------
+  // ---- Step 5: review ------------------------------------------------------
+
+  /// The catalogue node pair behind one declared line, or null when the
+  /// destination catalogue does not offer it.
+  ({ParcelCategory root, ParcelCategory? child})? _catalogueEntry(
+    List<ParcelCategory>? categories,
+    ProductDraft line,
+  ) {
+    if (categories == null) return null;
+    for (final root in categories) {
+      if (root.key != line.category) continue;
+      ParcelCategory? child;
+      for (final candidate in root.children) {
+        if (candidate.key == line.subcategory) {
+          child = candidate;
+          break;
+        }
+      }
+      return (root: root, child: child);
+    }
+    return null;
+  }
+
+  /// The name of a documents-only parcel. One-tap Documents keeps the app's
+  /// title; any other envelope takes the catalogue's stored label, including
+  /// its optional child.
+  String _documentsLabel(L l) {
+    final locale = Localizations.localeOf(context);
+    final line = _products.first;
+    if (line.category == 'documents' && line.subcategory == null) {
+      return itemCategoryLabel(l, ItemCategory.documents);
+    }
+    final entry = _catalogueEntry(_loadedCategories(), line);
+    return [
+      entry?.root.localizedLabel(locale) ?? line.category ?? '',
+      if (line.subcategory != null)
+        entry?.child?.localizedLabel(locale) ?? line.subcategory!,
+    ].where((part) => part.isNotEmpty).join(' · ');
+  }
+
+  /// Every declared line for the review summary. A direct-documents parcel
+  /// keeps its single named category row and no count, weight or per-line
+  /// detail.
+  List<Widget> _reviewProductRows(L l) {
+    final locale = Localizations.localeOf(context);
+    final categories = _loadedCategories();
+    if (_productsAreEnvelopeOnly) {
+      return [
+        DetailRow(label: l.requestCategory, value: Text(_documentsLabel(l))),
+      ];
+    }
+    final parsed = _parsedProducts();
+    final rows = <Widget>[];
+    for (var i = 0; i < _products.length; i++) {
+      final line = _products[i];
+      final entry = _catalogueEntry(categories, line);
+      final node = categories == null
+          ? null
+          : catalogueNodeFor(line, categories);
+      final envelope = node?.isEnvelope == true;
+      final envelopeWeight = node?.defaultWeightKg;
+      final rootLabel = entry?.root.localizedLabel(locale) ?? line.category;
+      final childLabel =
+          entry?.child?.localizedLabel(locale) ?? line.subcategory;
+      final product = parsed != null && parsed.length == _products.length
+          ? parsed[i]
+          : null;
+      final quantity = product?.quantity.toString() ?? line.quantity.trim();
+      final weight = product?.totalWeightKg ?? parseDecimalInput(line.weight);
+      final valueCents = product?.totalValueEurCents;
+      rows.add(
+        DetailRow(
+          label: envelope
+              ? l.requestCategory
+              : rootLabel == null || rootLabel.isEmpty
+              ? l.parcelCategoryUnavailable
+              : rootLabel,
+          value: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisSize: MainAxisSize.min,
+            children: envelope
+                ? [
+                    if (rootLabel != null && rootLabel.isNotEmpty)
+                      Text(rootLabel, textAlign: TextAlign.end),
+                    if (childLabel != null && childLabel.isNotEmpty)
+                      Text(childLabel, textAlign: TextAlign.end),
+                    // Only a weight the catalogue configures, never invented.
+                    if (envelopeWeight != null)
+                      Text(
+                        l.parcelEnvelopeWeight(
+                          formatWeight(context, envelopeWeight),
+                        ),
+                        textAlign: TextAlign.end,
+                      ),
+                  ]
+                : [
+                    if (childLabel != null && childLabel.isNotEmpty)
+                      Text(childLabel),
+                    if (line.description.trim().isNotEmpty)
+                      Text(
+                        line.description.trim(),
+                        textAlign: TextAlign.end,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    if (quantity.isNotEmpty)
+                      Text(
+                        '${l.parcelQuantity} $quantity',
+                        textAlign: TextAlign.end,
+                      ),
+                    if (weight != null)
+                      Text(
+                        '${l.parcelLineWeight} ${formatWeight(context, weight)}',
+                        textAlign: TextAlign.end,
+                      ),
+                    if (valueCents != null)
+                      Text(
+                        '${l.parcelLineValue} '
+                        '${Money.eurCents(valueCents).format(locale)}',
+                        textAlign: TextAlign.end,
+                      ),
+                  ],
+          ),
+        ),
+      );
+    }
+    return rows;
+  }
 
   List<Widget> _reviewStep(L l) {
     final locale = Localizations.localeOf(context);
     final pickup = _pickup;
     final delivery = _delivery;
+    final documents = _productsAreEnvelopeOnly;
+    final length = parseDecimalInput(_length.text);
+    final width = parseDecimalInput(_width.text);
+    final height = parseDecimalInput(_height.text);
+    final dimensionsReady =
+        !documents &&
+        !_dimensionsEmpty &&
+        !_dimensionsPartial &&
+        length != null &&
+        width != null &&
+        height != null;
 
+    final quote = _pricingQuote;
+    final photo = _photoFile;
     return [
-      SectionHeader(title: l.requestReviewTitle),
-      AppCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (pickup != null && delivery != null)
-              RouteSummary(from: placeLabel(pickup), to: placeLabel(delivery)),
-            const SizedBox(height: AppSpace.md),
-            if (_category != ItemCategory.documents)
-              DetailRow(label: l.requestTitle, value: Text(_title.text.trim())),
-            if (_category != null)
-              DetailRow(
-                label: l.requestCategory,
-                value: Text(itemCategoryLabel(l, _category!)),
+      _ReviewCard(
+        photo: photo,
+        title: documents ? _documentsLabel(l) : _title.text.trim(),
+        route: pickup == null || delivery == null
+            ? null
+            : RouteSummary(
+                from: placeLabel(pickup),
+                to: placeLabel(delivery),
+                style: Theme.of(context).textTheme.bodyMedium,
               ),
-            // Documents have no weight or dimensions to review; the category
-            // row above already says what they are.
-            if (_category != ItemCategory.documents)
-              DetailRow(
-                label: l.requestWeight,
-                value: Text(
-                  formatWeight(context, parseDecimalInput(_weight.text)),
+        dates: _readyStart == null || _deadline == null
+            ? null
+            : l.requestDateSpan(
+                LocaleFormats.dayMonth(
+                  locale,
+                  _readyStart!,
+                  zone: pickup?.timeZone,
+                ),
+                LocaleFormats.dayMonth(
+                  locale,
+                  _deadline!,
+                  zone: delivery?.timeZone,
                 ),
               ),
-            if (_sizeIsAsked &&
-                !_dimensionsPartial &&
-                _length.text.trim().isNotEmpty)
-              DetailRow(
-                label: l.requestDimensions,
-                value: Text(
-                  formatDimensions(
-                    context,
-                    parseDecimalInput(_length.text),
-                    parseDecimalInput(_width.text),
-                    parseDecimalInput(_height.text),
-                  ),
-                ),
-              ),
-            DetailRow(
-              label: l.requestItemPhoto,
-              value: Text(
-                _photoMediaId != null
-                    ? l.requestItemPhotoReady
-                    : l.requestItemPhotoRequired,
-                textAlign: TextAlign.end,
-              ),
-            ),
-            if (_readyStart != null && _readyEnd != null)
-              DetailRow(
-                label: l.requestReadyWindow,
-                value: Text(
-                  LocaleFormats.range(
-                    locale,
-                    _readyStart!,
-                    _readyEnd!,
-                    zone: pickup?.timeZone,
-                  ),
-                ),
-              ),
-            if (_deadline != null)
-              DetailRow(
-                label: l.requestDeadline,
-                value: Text(
-                  LocaleFormats.dateTime(
-                    locale,
-                    _deadline!,
-                    zone: delivery?.timeZone,
-                  ),
-                ),
-              ),
-          ],
-        ),
+        price: quote?.senderTotal,
+        priceIsCurrent: _quoteIsCurrent,
+        loading: _pricingLoading,
       ),
-      const SizedBox(height: AppSpace.lg),
+      if (_pricingError != null) ...[
+        const SizedBox(height: AppSpace.md),
+        InfoNotice(
+          message: _pricingError!,
+          tone: StatusTone.bad,
+          icon: _serverProductsStale
+              ? Icons.refresh_rounded
+              : Icons.error_outline_rounded,
+          actionLabel: _serverProductsStale ? l.actionRefresh : l.actionRetry,
+          onAction: _serverProductsStale ? _reloadProducts : _fetchPricingQuote,
+        ),
+      ],
+      if (quote != null && _quoteIsCurrent && quote.requiresApproval) ...[
+        const SizedBox(height: AppSpace.md),
+        InfoNotice(
+          message: l.parcelApprovalNotice,
+          tone: StatusTone.progress,
+          icon: Icons.fact_check_outlined,
+        ),
+      ],
+      if (quote != null && quote.isPricedBySize) ...[
+        const SizedBox(height: AppSpace.md),
+        SizePricingNote(
+          chargeableKg: quote.chargeableWeightKg,
+          actualKg: quote.actualWeightKg,
+        ),
+      ],
+      const SizedBox(height: AppSpace.sm),
 
-      SectionHeader(title: l.requestAcknowledgementsTitle),
+      _question(l.requestAcknowledgementsTitle),
       // Five separate statements, not one blanket agreement: each is a
       // distinct claim about a physical object crossing a border, and a
       // dispute can turn on exactly one of them.
-      AppCheckTile(
-        key: _anchor('description_is_accurate'),
-        value: _ackDescription,
-        onChanged: (v) => setState(() {
-          _ackDescription = v;
-          _errors = _errors.without(const ['description_is_accurate']);
-        }),
-        title: l.requestAckDescriptionAccurate,
-        errorText: _errors['description_is_accurate'],
-      ),
-      AppCheckTile(
-        key: _anchor('item_is_legal'),
-        value: _ackLegal,
-        onChanged: (v) => setState(() {
-          _ackLegal = v;
-          _errors = _errors.without(const ['item_is_legal']);
-        }),
-        title: l.requestAckItemLegal,
-        errorText: _errors['item_is_legal'],
-      ),
-      AppCheckTile(
-        key: _anchor('no_prohibited_goods'),
-        value: _ackProhibited,
-        onChanged: (v) => setState(() {
-          _ackProhibited = v;
-          _errors = _errors.without(const ['no_prohibited_goods']);
-        }),
-        title: l.requestAckNoProhibited,
-        errorText: _errors['no_prohibited_goods'],
-        linkLabel: l.requestProhibitedItemsLink,
-        onLink: _showProhibited,
-      ),
-      AppCheckTile(
-        key: _anchor('declared_value_is_accurate'),
-        value: _ackValue,
-        onChanged: (v) => setState(() {
-          _ackValue = v;
-          _errors = _errors.without(const ['declared_value_is_accurate']);
-        }),
-        title: l.requestAckValueAccurate,
-        errorText: _errors['declared_value_is_accurate'],
-      ),
-      AppCheckTile(
-        key: _anchor('customs_responsibilities_understood'),
-        value: _ackCustoms,
-        onChanged: (v) => setState(() {
-          _ackCustoms = v;
-          _errors = _errors.without(const [
-            'customs_responsibilities_understood',
-          ]);
-        }),
-        title: l.requestAckCustoms,
-        errorText: _errors['customs_responsibilities_understood'],
-      ),
-      if (_revealed.contains(_lastStep) && !_allAcknowledged) ...[
-        const SizedBox(height: AppSpace.md),
-        InfoNotice(
-          message: l.requestAckAllRequired,
-          tone: StatusTone.bad,
-          icon: Icons.error_outline_rounded,
+      AppCard(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.xs,
+          vertical: AppSpace.sm,
         ),
-      ],
-      SectionHeader(
-        title: l.pricingFixedPriceTitle,
-        subtitle: l.pricingFixedPriceHelp,
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(
+            children: [
+              for (final (field, title, value, set) in [
+                (
+                  'description_is_accurate',
+                  l.requestAckDescriptionAccurate,
+                  _ackDescription,
+                  (bool v) => _ackDescription = v,
+                ),
+                (
+                  'item_is_legal',
+                  l.requestAckItemLegal,
+                  _ackLegal,
+                  (bool v) => _ackLegal = v,
+                ),
+                (
+                  'no_prohibited_goods',
+                  l.requestAckNoProhibited,
+                  _ackProhibited,
+                  (bool v) => _ackProhibited = v,
+                ),
+                (
+                  'declared_value_is_accurate',
+                  l.requestAckValueAccurate,
+                  _ackValue,
+                  (bool v) => _ackValue = v,
+                ),
+                (
+                  'customs_responsibilities_understood',
+                  l.requestAckCustoms,
+                  _ackCustoms,
+                  (bool v) => _ackCustoms = v,
+                ),
+              ])
+                AppCheckTile(
+                  key: _anchor(field),
+                  value: value,
+                  onChanged: (v) => setState(() {
+                    set(v);
+                    _errors = _errors.without([field]);
+                  }),
+                  title: title,
+                  errorText: _errors[field],
+                ),
+            ],
+          ),
+        ),
       ),
-      if (_pricingLoading && _pricingQuote == null)
-        const Center(
-          child: Padding(
-            padding: EdgeInsets.symmetric(vertical: AppSpace.lg),
-            child: CircularProgressIndicator(),
-          ),
-        )
-      else ...[
-        if (_pricingQuote != null) ...[
-          if (_pricingQuote!.isPricedBySize) ...[
-            SizePricingNote(
-              chargeableKg: _pricingQuote!.chargeableWeightKg,
-              actualKg: _pricingQuote!.actualWeightKg,
+      const SizedBox(height: AppSpace.md),
+      DetailsFold(
+        children: [
+          ..._reviewProductRows(l),
+          // Direct documents have no dimensions to review; the category
+          // row above already says what they are.
+          if (dimensionsReady)
+            DetailRow(
+              label: l.requestDimensions,
+              value: Text(formatDimensions(context, length, width, height)),
             ),
-            const SizedBox(height: AppSpace.md),
+          if (_fragile && !documents)
+            DetailRow(
+              label: l.requestFragile,
+              value: const Icon(Icons.check_rounded, size: AppIconSize.medium),
+            ),
+          if (_handlingNotes.text.trim().isNotEmpty)
+            DetailRow(
+              label: l.requestNoteLabel,
+              value: Text(_handlingNotes.text.trim()),
+            ),
+          if (_readyStart != null && _readyEnd != null)
+            DetailRow(
+              label: l.requestReadyWindow,
+              value: Text(
+                LocaleFormats.range(
+                  locale,
+                  _readyStart!,
+                  _readyEnd!,
+                  zone: pickup?.timeZone,
+                ),
+              ),
+            ),
+          if (_deadline != null)
+            DetailRow(
+              label: l.requestDeadline,
+              value: Text(
+                LocaleFormats.dateTime(
+                  locale,
+                  _deadline!,
+                  zone: delivery?.timeZone,
+                ),
+              ),
+            ),
+          if (quote != null) ...[
+            const SizedBox(height: AppSpace.sm),
+            _PricingTotalsCard(quote: quote, isCurrent: _quoteIsCurrent),
           ],
-          _PricingTotalsCard(quote: _pricingQuote!, isCurrent: _quoteIsCurrent),
         ],
-        if (_pricingError != null) ...[
-          const SizedBox(height: AppSpace.sm),
-          InfoNotice(
-            message: _pricingError!,
-            tone: StatusTone.bad,
-            icon: Icons.error_outline_rounded,
-            actionLabel: l.actionRetry,
-            onAction: _fetchPricingQuote,
-          ),
-        ],
-      ],
+      ),
     ];
-  }
-
-  void _showProhibited() {
-    showAppSheet<void>(
-      context,
-      builder: (sheetContext) {
-        final sheetL = L.of(sheetContext);
-        return AppSheet(
-          title: sheetL.requestProhibitedItemsLink,
-          child: Text(
-            sheetL.requestAckNoProhibited,
-            style: Theme.of(sheetContext).textTheme.bodyMedium,
-          ),
-        );
-      },
-    );
   }
 }
 
@@ -2653,366 +3273,106 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
 // Pieces
 // ---------------------------------------------------------------------------
 
-/// The required photograph of the item.
-///
-/// Sits at the head of the parcel step because it is the first thing a
-/// traveller looks at and the first thing the sender has to hand. One image,
-/// not a gallery: V1 needs evidence of what is being carried, and a
-/// multi-image manager would be a bigger surface with no more truth in it.
-class _ItemPhotoSection extends StatelessWidget {
-  const _ItemPhotoSection({
-    required this.anchorKey,
-    required this.help,
-    required this.state,
-    required this.file,
-    required this.progress,
-    required this.localError,
-    required this.errorText,
-    required this.failureCopy,
-    required this.canRetry,
-    required this.busy,
-    required this.onGallery,
-    required this.onCamera,
-    required this.onRetry,
-    required this.onRemove,
+/// The parcel in one card, with its price.
+class _ReviewCard extends StatelessWidget {
+  const _ReviewCard({
+    required this.photo,
+    required this.title,
+    required this.route,
+    required this.dates,
+    required this.price,
+    required this.priceIsCurrent,
+    required this.loading,
   });
 
-  final GlobalKey anchorKey;
+  final XFile? photo;
+  final String title;
+  final Widget? route;
+  final String? dates;
+  final Money? price;
 
-  /// The line under the heading; null keeps the general one.
-  final String? help;
-  final _PhotoState state;
-  final XFile? file;
-  final double progress;
-
-  /// A refusal this device made — too large, wrong type. Always shown,
-  /// because it is the answer to a tap the user just made.
-  final String? localError;
-
-  final String? errorText;
-  final String? failureCopy;
-  final bool canRetry;
-  final bool busy;
-  final VoidCallback onGallery;
-  final VoidCallback onCamera;
-  final VoidCallback onRetry;
-  final VoidCallback onRemove;
+  /// False while the shown price was worked out for earlier answers.
+  final bool priceIsCurrent;
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
     final c = context.colors;
-    final uploading = state == _PhotoState.uploading;
-    return Column(
-      key: anchorKey,
+    final text = Theme.of(context).textTheme;
+    final quiet = text.bodyMedium?.copyWith(color: c.textSecondary);
+    final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SectionHeader(
-          title: l.requestItemPhoto,
-          subtitle: help ?? l.requestItemPhotoHelp,
-        ),
-        if (file != null || state == _PhotoState.ready) ...[
-          if (file != null)
-            _PhotoPreview(file: file!, state: state, progress: progress)
-          else
-            Text(l.requestItemPhotoReady),
-          const SizedBox(height: AppSpace.md),
-          Row(
-            children: [
-              Expanded(
-                child: AppButton(
-                  label: l.requestItemPhotoReplace,
-                  variant: AppButtonVariant.secondary,
-                  icon: Icons.photo_library_outlined,
-                  onPressed: busy || uploading ? null : onGallery,
-                ),
-              ),
-              const SizedBox(width: AppSpace.md),
-              Expanded(
-                child: AppButton(
-                  label: l.requestItemPhotoRemove,
-                  variant: AppButtonVariant.tertiary,
-                  icon: Icons.delete_outline_rounded,
-                  onPressed: busy || uploading ? null : onRemove,
-                ),
-              ),
-            ],
-          ),
-        ] else ...[
-          Row(
-            children: [
-              Expanded(
-                child: AppButton(
-                  label: l.requestItemPhotoFromGallery,
-                  variant: AppButtonVariant.secondary,
-                  icon: Icons.photo_library_outlined,
-                  onPressed: busy ? null : onGallery,
-                ),
-              ),
-              const SizedBox(width: AppSpace.md),
-              Expanded(
-                child: AppButton(
-                  label: l.requestItemPhotoTakePhoto,
-                  variant: AppButtonVariant.secondary,
-                  icon: Icons.photo_camera_outlined,
-                  onPressed: busy ? null : onCamera,
-                ),
-              ),
-            ],
-          ),
-        ],
-        const SizedBox(height: AppSpace.sm),
-        Text(
-          l.requestItemPhotoFormatRule,
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: c.textTertiary),
-        ),
-
-        if (uploading) ...[
-          const SizedBox(height: AppSpace.md),
-          Semantics(
-            liveRegion: true,
-            label: l.requestItemPhotoUploading,
-            child: LinearProgressIndicator(
-              value: progress == 0 ? null : progress,
-            ),
-          ),
-        ],
-
-        // A failed upload keeps the file and offers Retry beside it. The retry
-        // carries the same idempotency key, so an attempt that actually
-        // reached the server before the connection died re-attaches to that
-        // row instead of creating a second one.
-        if (state == _PhotoState.failed) ...[
-          const SizedBox(height: AppSpace.md),
-          InfoNotice(
-            // A restored draft kept the file, not the server's last sentence.
-            message: failureCopy ?? l.requestItemPhotoUploadFailed,
-            tone: canRetry ? StatusTone.waiting : StatusTone.bad,
-            icon: Icons.refresh_rounded,
-            actionLabel: canRetry ? l.actionRetry : null,
-            onAction: canRetry && !busy ? onRetry : null,
-          ),
-        ],
-
-        if (localError != null) ...[
-          const SizedBox(height: AppSpace.md),
-          InfoNotice(
-            message: localError!,
-            tone: StatusTone.bad,
-            icon: Icons.error_outline_rounded,
-          ),
-        ],
-
-        if (localError == null &&
-            errorText != null &&
-            state != _PhotoState.failed) ...[
-          const SizedBox(height: AppSpace.md),
-          InfoNotice(
-            message: errorText!,
-            // An upload still in flight blocks the step but is nobody's
-            // mistake, and colouring it as one sends the sender looking for a
-            // different photograph.
-            tone: uploading ? StatusTone.waiting : StatusTone.bad,
-            icon: uploading
-                ? Icons.hourglass_top_rounded
-                : Icons.error_outline_rounded,
-          ),
-        ],
-
-        const SizedBox(height: AppSpace.sm),
-        Text(
-          l.requestItemPhotoPrivacy,
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: c.textTertiary),
-        ),
+        Text(title, style: text.titleMedium),
+        ?route,
+        if (dates != null) Text(dates!, style: quiet),
       ],
     );
-  }
-}
-
-/// The chosen image, at a size worth looking at.
-///
-/// Reads from the local file rather than from the server: the bytes are on the
-/// device already, and asking the API for a signed URL to show the user their
-/// own photograph would be a round trip for nothing.
-class _PhotoPreview extends StatelessWidget {
-  const _PhotoPreview({
-    required this.file,
-    required this.state,
-    required this.progress,
-  });
-
-  final XFile file;
-  final _PhotoState state;
-  final double progress;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final c = context.colors;
-
-    final (label, tone, icon) = switch (state) {
-      _PhotoState.ready => (
-        l.requestItemPhotoReady,
-        StatusTone.good,
-        Icons.check_circle_rounded,
-      ),
-      _PhotoState.uploading => (
-        l.requestItemPhotoUploading,
-        StatusTone.waiting,
-        Icons.cloud_upload_outlined,
-      ),
-      _PhotoState.failed => (
-        l.requestItemPhotoUploadFailed,
-        StatusTone.bad,
-        Icons.error_outline_rounded,
-      ),
-      _PhotoState.empty => (
-        l.requestItemPhotoChoose,
-        StatusTone.neutral,
-        Icons.image_outlined,
-      ),
-    };
-    final style = StatusStyle.of(context, tone);
-
-    return Semantics(
-      image: true,
-      label: '${l.requestItemPhoto}. $label',
-      child: ExcludeSemantics(
-        child: Container(
-          decoration: BoxDecoration(
-            color: c.surfaceSunken,
-            borderRadius: AppRadius.rMd,
-            border: Border.all(color: c.hairlineStrong),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
+    final figure = price == null
+        ? (loading
+              ? const SizedBox.square(
+                  dimension: AppIconSize.large,
+                  child: CircularProgressIndicator(strokeWidth: 2.2),
+                )
+              : null)
+        : Semantics(
+            liveRegion: !priceIsCurrent,
+            label: priceIsCurrent ? null : l.pricingUpdating,
+            excludeSemantics: !priceIsCurrent,
+            child: Opacity(
+              opacity: priceIsCurrent ? 1 : 0.4,
+              child: MoneyText(
+                price!,
+                size: AppTypography.page,
+                weight: 700,
+                semanticPrefix: l.moneyYouPay,
+              ),
+            ),
+          );
+    return AppCard(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // The price goes under when the words would have to break for it.
+          final large =
+              constraints.maxWidth <
+              280 * MediaQuery.textScalerOf(context).scale(1);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                height: 180,
-                width: double.infinity,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    // Decoded at the preview's width, not the photo's 2048 px;
-                    // the upload still sends the file itself.
-                    LayoutBuilder(
-                      builder: (context, constraints) => Image.file(
-                        File(file.path),
+              Row(
+                children: [
+                  if (photo != null) ...[
+                    ClipRRect(
+                      borderRadius: AppRadius.rMd,
+                      child: Image.file(
+                        File(photo!.path),
+                        width: 72,
+                        height: 72,
                         fit: BoxFit.cover,
-                        cacheWidth: decodeWidthFor(
-                          context,
-                          constraints.maxWidth,
-                        ),
-                        // A picked file can be gone by the time it is drawn —
-                        // a share-sheet temporary, a revoked permission. A
-                        // grey placeholder is a far better answer than a red
-                        // box of framework text.
-                        errorBuilder: (_, _, _) => ColoredBox(
-                          color: c.surfaceSunken,
-                          child: Icon(
-                            Icons.image_not_supported_outlined,
-                            color: c.textTertiary,
-                          ),
-                        ),
+                        cacheWidth: decodeWidthFor(context, 72),
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
                       ),
                     ),
-                    if (state == _PhotoState.uploading)
-                      ColoredBox(
-                        color: c.surface.withValues(alpha: 0.55),
-                        child: Center(
-                          child: SizedBox(
-                            width: 42,
-                            height: 42,
-                            child: CircularProgressIndicator(
-                              value: progress == 0 ? null : progress,
-                              strokeWidth: 3,
-                            ),
-                          ),
-                        ),
-                      ),
+                    const SizedBox(width: AppSpace.md),
                   ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpace.lg,
-                  vertical: AppSpace.md,
-                ),
-                child: Row(
-                  children: [
-                    Icon(icon, size: AppIconSize.medium, color: style.accent),
+                  Expanded(child: words),
+                  if (!large && figure != null) ...[
                     const SizedBox(width: AppSpace.sm),
-                    Expanded(
-                      child: Text(
-                        label,
-                        style: Theme.of(
-                          context,
-                        ).textTheme.bodySmall?.copyWith(color: c.textSecondary),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
+                    figure,
                   ],
-                ),
+                ],
               ),
+              if (large && figure != null) ...[
+                const SizedBox(height: AppSpace.sm),
+                figure,
+              ],
             ],
-          ),
-        ),
+          );
+        },
       ),
     );
   }
-}
-
-/// The categories a sender may choose. `unknown` is a parse fallback for rows
-/// this build does not recognise, never an option.
-const _offeredCategories = <ItemCategory>[
-  ItemCategory.documents,
-  ItemCategory.smallBox,
-  ItemCategory.electronics,
-  ItemCategory.clothing,
-  ItemCategory.other,
-];
-
-class _DimensionField extends StatelessWidget {
-  const _DimensionField({
-    required this.anchorKey,
-    required this.focusNode,
-    required this.label,
-    required this.controller,
-    required this.unit,
-    required this.errorText,
-    required this.onChanged,
-  });
-
-  final GlobalKey anchorKey;
-  final FocusNode focusNode;
-  final String label;
-  final TextEditingController controller;
-  final String unit;
-
-  /// Bound at last. The server answers a bad measurement with `length_cm`,
-  /// and until 8F-B nothing on this screen rendered that key — which is how a
-  /// refusal became a silent jump back to this step.
-  final String? errorText;
-
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context) => AppTextField(
-    key: anchorKey,
-    focusNode: focusNode,
-    label: label,
-    controller: controller,
-    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-    textInputAction: TextInputAction.next,
-    onChanged: onChanged,
-    unit: unit,
-    errorText: errorText,
-  );
 }
 
 /// The fixed price the sender pays, as the server states it.

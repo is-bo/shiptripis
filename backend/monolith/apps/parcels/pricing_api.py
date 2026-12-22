@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from django.db.models import Sum
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.permissions import IsAuthenticated
@@ -24,8 +25,8 @@ from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 
 from apps.core.business_settings import NoActiveBusinessSettings
-from apps.core.phase4_policy import InvalidPhase4Policy, phase4_policy
-from apps.finance.models import PaymentOrder
+from apps.core.phase4_policy import InvalidPhase4Policy
+from apps.finance.models import PaymentAttempt, PaymentOrder, PaymentRefund
 from apps.finance.policy import InvalidPaymentPolicy
 from apps.finance.services import FinanceError, posting_price_payload
 from apps.locations.models import Place
@@ -34,9 +35,9 @@ from apps.matching.posting_pricing import draft_request, quote_posting_price
 from apps.matching.pricing import PricingError
 from apps.matching.request_economics import saved_request_terms
 
+from .approval import selected_flag
 from .models import DeliveryRequest
-from .serializers import validate_category_facts
-from .services import effective_weight_kg
+from .products import ProductsField, declare_products
 
 PRICING_FAILURES = (
     PricingError,
@@ -87,20 +88,7 @@ class PricingQuoteDraftSerializer(serializers.Serializer):
     delivery_place_id = serializers.PrimaryKeyRelatedField(
         queryset=Place.objects.filter(active=True)
     )
-    #: Optional so a documents draft can be priced without one; required for
-    #: every other category in `validate`.
-    category = serializers.ChoiceField(
-        choices=DeliveryRequest.ItemType.choices,
-        required=False,
-    )
-    actual_weight_kg = serializers.DecimalField(
-        max_digits=6,
-        decimal_places=2,
-        min_value=Decimal("0.01"),
-        max_value=Decimal("100.00"),
-        required=False,
-        allow_null=True,
-    )
+    products = ProductsField()
     length_cm = serializers.DecimalField(
         max_digits=6,
         decimal_places=2,
@@ -127,12 +115,23 @@ class PricingQuoteDraftSerializer(serializers.Serializer):
     )
     ready_window_end = serializers.DateTimeField()
     deadline_at = serializers.DateTimeField()
+    declaration = None
 
     def validate(self, attrs: dict) -> dict:
-        # The create contract's category rules, applied before a draft is
-        # priced. `category` may be absent here: documents can be priced
-        # without one, and any other draft is still held to the weight rule.
-        validate_category_facts(attrs.get("category"), attrs)
+        unexpected = set(self.initial_data) - set(self.fields)
+        if unexpected:
+            raise serializers.ValidationError(
+                {
+                    field: "This field is not accepted by the V1 delivery contract."
+                    for field in sorted(unexpected)
+                }
+            )
+        self.declaration = declare_products(
+            products=attrs["products"],
+            attrs=attrs,
+            delivery_place=attrs["delivery_place_id"],
+            lock=False,
+        )
         if attrs["ready_window_end"] > attrs["deadline_at"]:
             raise serializers.ValidationError(
                 {"deadline_at": "Deadline must be at or after the ready window end."}
@@ -140,7 +139,7 @@ class PricingQuoteDraftSerializer(serializers.Serializer):
         return attrs
 
 
-def _boost_block(*, amount_eur_cents: int, base_reward_eur_cents: int | None) -> dict:
+def _boost_block(delivery_request) -> dict:
     """The Boost, its commission, and the reward a traveler is actually offered.
 
     `total_offered_reward_eur_cents` is the number a traveler should see: the
@@ -149,9 +148,11 @@ def _boost_block(*, amount_eur_cents: int, base_reward_eur_cents: int | None) ->
     Computing it here rather than in the client is the point of the field.
     """
 
-    from apps.boosts.services import boost_policy_payload, calculate_boost_reward
+    from apps.boosts.services import _request_policy, boost_policy_payload, calculate_boost_reward
 
-    policy = phase4_policy()
+    policy = _request_policy(delivery_request)
+    amount_eur_cents = delivery_request.boost_eur_cents
+    base_reward_eur_cents = delivery_request.traveler_reward_eur_cents
     reward = calculate_boost_reward(
         amount_eur_cents=int(amount_eur_cents or 0), policy=policy
     )
@@ -179,10 +180,7 @@ class PricingQuoteDraftView(APIView):
             draft = draft_request(
                 pickup_place=data["pickup_place_id"],
                 delivery_place=data["delivery_place_id"],
-                actual_weight_kg=effective_weight_kg(
-                    category=data.get("category", ""),
-                    actual_weight_kg=data.get("actual_weight_kg"),
-                ),
+                actual_weight_kg=serializer.declaration.facts.weight_kg,
                 length_cm=data.get("length_cm"),
                 width_cm=data.get("width_cm"),
                 height_cm=data.get("height_cm"),
@@ -192,6 +190,7 @@ class PricingQuoteDraftView(APIView):
             payload = quote_posting_price(delivery_request=draft).as_dict()
         except PRICING_FAILURES as exc:
             return _pricing_error_response(exc)
+        payload["requires_approval"] = serializer.declaration.requires_approval
         return Response(payload)
 
 
@@ -231,10 +230,7 @@ class RequestPricingView(APIView):
         try:
             payload = {
                 "price": price,
-                "boost": _boost_block(
-                    amount_eur_cents=int(delivery_request.boost_eur_cents or 0),
-                    base_reward_eur_cents=delivery_request.traveler_reward_eur_cents,
-                ),
+                "boost": _boost_block(delivery_request),
                 "chosen_terms": saved_request_terms(
                     delivery_request, chosen_economics=price.get("economics")
                 ),
@@ -242,9 +238,14 @@ class RequestPricingView(APIView):
         except PRICING_FAILURES as exc:
             return _pricing_error_response(exc)
         deadline_passed = _deadline_passed(delivery_request)
-        payload["payment"] = _payment_block(order)
+        payload["payment"] = _payment_block(order, delivery_request)
         payload["delivery_request_id"] = delivery_request.pk
         payload["request_status"] = delivery_request.status
+        payload["requires_approval"] = (
+            selected_flag(delivery_request)
+            if delivery_request.status == DeliveryRequest.Status.AWAITING_DEPOSIT
+            else delivery_request.requires_approval
+        )
         payload["deadline_passed"] = deadline_passed
         payload["auto_refund_at"] = (
             _auto_refund_at(delivery_request) if deadline_passed else None
@@ -255,28 +256,56 @@ class RequestPricingView(APIView):
         return Response(payload)
 
 
-def _payment_block(order: PaymentOrder | None) -> dict | None:
-    """The posting payment: the full price, paid before publication."""
+def _payment_block(order: PaymentOrder | None, delivery_request: DeliveryRequest) -> dict | None:
+    """Gross captures and, while unmatched, what would actually go back."""
 
     if order is None:
         return None
+    captures = PaymentAttempt.objects.filter(
+        order__delivery_request_id=delivery_request.pk, order__owner_id=delivery_request.sender_id,
+        order__purpose__in=(PaymentOrder.Purpose.POSTING_DEPOSIT, PaymentOrder.Purpose.BOOST),
+        status=PaymentAttempt.Status.SUCCEEDED, is_unapplied=False,
+    )
+    boosts = captures.filter(order__purpose=PaymentOrder.Purpose.BOOST).aggregate(
+        total=Sum("amount_eur_cents")
+    )["total"] or 0
+    refundable = {}
+    if delivery_request.status in (
+        delivery_request.Status.OPEN,
+        delivery_request.Status.PENDING_APPROVAL,
+    ):
+        totals = captures.values("payment_currency").order_by().annotate(
+            cents=Sum("amount_eur_cents"), minor=Sum("provider_amount_minor")
+        )
+        if len(totals) == 1:
+            paid = totals[0]
+            returned = PaymentRefund.objects.filter(attempt__in=captures).exclude(
+                status=PaymentRefund.Status.FAILED
+            ).aggregate(cents=Sum("amount_eur_cents"), minor=Sum("provider_amount_minor"))
+            refundable = {
+                "refundable_eur_cents": paid["cents"] - (returned["cents"] or 0),
+                "refundable_amount_minor": paid["minor"] - (returned["minor"] or 0),
+                "refundable_currency": paid["payment_currency"],
+            }
     return {
+        **refundable,
         "public_reference": str(order.public_reference),
         "currency": "EUR",
-        "amount_eur_cents": int(order.amount_eur_cents),
-        "paid_eur_cents": int(order.paid_eur_cents),
+        "amount_eur_cents": int(order.amount_eur_cents) + boosts,
+        "paid_eur_cents": int(order.paid_eur_cents) + boosts,
         "outstanding_eur_cents": order.outstanding_eur_cents,
         "order_status": order.status,
     }
 
 
 def _deadline_passed(delivery_request: DeliveryRequest) -> bool:
-    """An open request nobody took by its deadline: the sender's choice is due."""
+    """An open or awaiting-approval request past its deadline: choice is due."""
 
     from django.utils import timezone
 
     return (
-        delivery_request.status == DeliveryRequest.Status.OPEN
+        delivery_request.status
+        in (DeliveryRequest.Status.OPEN, DeliveryRequest.Status.PENDING_APPROVAL)
         and delivery_request.deadline_at is not None
         and delivery_request.deadline_at <= timezone.now()
     )
@@ -295,10 +324,17 @@ def _permitted_actions(delivery_request: DeliveryRequest, *, deadline_passed: bo
 
     from apps.boosts.services import PRE_COMMITMENT_STATUSES
 
-    is_open = delivery_request.status == delivery_request.Status.OPEN
+    status = delivery_request.status
     return {
-        "can_pay": delivery_request.status == delivery_request.Status.AWAITING_DEPOSIT,
-        "can_edit_boost": is_open and not deadline_passed,
+        "can_pay": status == DeliveryRequest.Status.AWAITING_DEPOSIT,
+        "can_edit_boost": (
+            status == DeliveryRequest.Status.OPEN
+            and not deadline_passed
+            and delivery_request.hidden_at is None
+        ),
         "can_extend_deadline": deadline_passed,
-        "can_cancel": delivery_request.status in PRE_COMMITMENT_STATUSES,
+        "can_cancel": (
+            status in PRE_COMMITMENT_STATUSES
+            or status == DeliveryRequest.Status.PENDING_APPROVAL
+        ),
     }

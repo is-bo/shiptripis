@@ -1,7 +1,7 @@
 {% extends "admin/base_site.html" %}
 {% load shiptrip_admin %}
 
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a> &rsaquo; {% if kind == 'refund' %}<a href="{% url 'admin_console:refunds' %}">Refunds</a>{% else %}<a href="{% url 'admin_console:payouts' %}">Payouts</a>{% endif %} &rsaquo; {{ title }}</div>{% endblock %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Overview</a> &rsaquo; <a href="{{ back_url }}">{% if kind == 'refund' %}Refunds{% else %}Payouts{% endif %}</a> &rsaquo; {{ title }}</div>{% endblock %}
 
 {% block content %}
 <main class="st-console st-narrow">
@@ -10,6 +10,7 @@
       <p class="st-eyebrow">{% if kind == 'refund' %}Money going back to a Sender{% else %}Money going to a Traveler{% endif %}</p>
       <h1>{{ record.amount_eur_cents|eur }}</h1>
       <p><strong>{{ record.provider_mode|upper }}</strong> financial record. Confirm this environment before any action.</p>
+      {% if read_only %}<p>This financial environment is read-only in the console.</p>{% endif %}
       <p>{% if kind == 'refund' %}Refund for parcel {{ tracking_number }}, against order {{ record.order.public_reference }}{% else %}Reward for parcel {{ tracking_number }}, owed to {{ record.traveler.email }}{% endif %}</p>
     </div>
     <div class="st-page-aside">
@@ -17,18 +18,36 @@
     </div>
   </header>
 
+  {% if related_links or payment_url %}
+  <nav class="st-card" aria-label="Related records">
+    <h2>Related records</h2>
+    <div class="st-page-actions">
+      {% if payment_url %}<a class="button st-button-quiet" href="{{ payment_url }}">Original payment</a>{% endif %}
+      {% for label, url in related_links %}<a class="button st-button-quiet" href="{{ url }}">{{ label }}</a>{% endfor %}
+    </div>
+  </nav>
+  {% endif %}
   <section class="st-card">
     <p class="st-eyebrow">Financial fact</p>
     <h2>{% if kind == 'refund' %}Why this refund exists{% else %}Whether this payout can move{% endif %}</h2>
     <dl class="st-facts">
       {% if kind == 'refund' %}
+        <div><dt>Payer</dt><dd>{{ payer_label }}</dd></div>
         <div><dt>Reason</dt><dd>{{ record.get_reason_display }}</dd></div>
         <div><dt>Provider</dt><dd>{{ record.get_provider_display }}</dd></div>
-        <div><dt>Settlement</dt><dd>{% if record.requires_manual_action %}<span class="st-chip st-attn">A person has to send this</span>{% else %}<span class="st-chip st-ok">Automatic</span>{% endif %}</dd></div>
-        <div><dt>Payment currency</dt><dd>{% if may_act %}Send {% endif %}{{ refund_amount }}</dd></div>
-        <div><dt>Provider reference</dt><dd>{{ record.provider_refund_id|default:"Not assigned" }}</dd></div>
+        <div><dt>Settlement</dt><dd>{% if record.status == 'succeeded' %}Returned{% elif record.status == 'failed' %}Failed{% elif record.requires_manual_action %}<span class="st-chip st-attn">Manual settlement required</span>{% else %}Automatic{% endif %}</dd></div>
+        <div><dt>Provider amount</dt><dd>{{ refund_amount }}</dd></div>
+        <div><dt>Settlement state</dt><dd>{% if record.status == 'succeeded' %}Returned{% else %}Return not confirmed{% endif %}</dd></div>
+        {% if may_view_settlement %}
+          {% if record.settlement_reference %}<div><dt>Settlement reference</dt><dd>{{ record.settlement_reference }}</dd></div>{% endif %}
+          {% if record.settled_by_id %}<div><dt>Recorded by</dt><dd>{{ record.settled_by }}</dd></div>{% endif %}
+          {% if record.settlement_note %}<div><dt>Settlement note</dt><dd>{{ record.settlement_note }}</dd></div>{% endif %}
+        {% endif %}
+        {% if record.succeeded_at %}<div><dt>Returned at</dt><dd>{{ record.succeeded_at|date:"d M Y, H:i" }}</dd></div>{% endif %}
         {% if record.failure_message %}<div class="st-fact-wide"><dt>What went wrong</dt><dd>{{ record.failure_message }}</dd></div>{% endif %}
       {% else %}
+        <div><dt>Payout reference</dt><dd>{{ record.public_reference }}</dd></div>
+        {% if payout_provider_amount %}<div><dt>Provider amount</dt><dd>{{ payout_provider_amount }}</dd></div>{% endif %}
         <div><dt>Traveler</dt><dd>{% person_link record.traveler "payouts" %}<small>{{ record.traveler.email }}</small></dd></div>
         <div><dt>Method</dt><dd>{{ record.get_method_display }}</dd></div>
         <div><dt>Eligible from</dt><dd>{{ record.eligible_at|date:"d M Y, H:i"|default:"Not yet" }}</dd></div>
@@ -37,6 +56,23 @@
       {% endif %}
     </dl>
   </section>
+
+  {% if kind == 'refund' %}
+  <details class="st-card">
+    <summary>Provider details</summary>
+    <dl class="st-facts">
+      <div><dt>Provider reference</dt><dd>{{ record.provider_refund_id|default:"Not assigned" }}</dd></div>
+      <div><dt>Provider state</dt><dd>{{ record.provider_status|default:"No response recorded" }}</dd></div>
+    </dl>
+  </details>
+  {% endif %}
+
+  {% if history %}
+  <section class="st-card">
+    <h2>Payout history</h2>
+    <ul>{% for event in history %}<li>{{ event.previous_state|default:"—" }} &rarr; {{ event.new_state }} · {{ event.reason_code }} · {{ event.occurred_at|date:"d M Y, H:i" }}</li>{% endfor %}</ul>
+  </section>
+  {% endif %}
 
   {% if destination %}
   <section class="st-card">
@@ -195,7 +231,7 @@
     <form method="post" class="st-form">{% csrf_token %}
       {{ form.as_p }}
       <div class="st-split-actions">
-        <a class="button st-button-quiet" href="{% if kind == 'refund' %}{% url 'admin_console:refunds' %}{% else %}{% url 'admin_console:payouts' %}{% endif %}">Cancel</a>
+        <a class="button st-button-quiet" href="{{ back_url }}">Cancel</a>
         <span class="st-spacer"></span>
         <button class="button st-button-confirm" type="submit">{% if kind == 'refund' %}Mark refund settled{% else %}Mark payout paid{% endif %}</button>
       </div>
@@ -204,5 +240,6 @@
   {% elif not stripe %}
   <div class="st-readonly-note"><span>No manual action is available in this state, or your role cannot take it.</span></div>
   {% endif %}
+  <p><a href="{{ back_url }}">Back to {% if kind == 'refund' %}refunds{% else %}payouts{% endif %}</a></p>
 </main>
 {% endblock %}

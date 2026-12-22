@@ -12,9 +12,11 @@ import '../core/money/money.dart';
 import 'json.dart';
 import 'location.dart';
 import 'canonical_place.dart';
+import 'parcel_catalogue.dart';
 
 enum RequestStatus {
   awaitingDeposit,
+  pendingApproval,
   open,
   matched,
   inTransit,
@@ -22,10 +24,14 @@ enum RequestStatus {
   completed,
   cancelled,
   expired,
+  rejected,
   unknown;
 
   bool get isFinished =>
-      this == completed || this == cancelled || this == expired;
+      this == completed ||
+      this == cancelled ||
+      this == expired ||
+      this == rejected;
 
   /// No longer a live shipment: finished, or delivered and inside protection.
   ///
@@ -37,18 +43,30 @@ enum RequestStatus {
   /// Deal list, which only ever held its first page (K5).
   bool get isSettled => isFinished || this == delivered;
 
-  /// Only these two can be cancelled through the parcel endpoint; anything
-  /// later belongs to the Deal cancellation workflow.
-  bool get isCancellableAsRequest => this == open || this == awaitingDeposit;
+  /// Pending approval, open and awaiting deposit can be cancelled through the
+  /// parcel endpoint; anything later belongs to the Deal cancellation workflow.
+  bool get isCancellableAsRequest =>
+      this == open || this == awaitingDeposit || this == pendingApproval;
 }
 
-enum ItemCategory { documents, smallBox, electronics, clothing, other, unknown }
+enum ItemCategory {
+  documents,
+  smallBox,
+  electronics,
+  clothing,
+  medicine,
+  food,
+  beautyCare,
+  other,
+  unknown,
+}
 
 /// The category as the API names it. One home: the create body and the draft
 /// quote must classify a parcel the same way, or the quote is priced for a
 /// different parcel than the one posted.
 String itemCategoryWire(ItemCategory category) => switch (category) {
   ItemCategory.smallBox => 'small_box',
+  ItemCategory.beautyCare => 'beauty_care',
   ItemCategory.unknown => 'other',
   _ => category.name,
 };
@@ -100,6 +118,9 @@ class DeliveryRequest {
     required this.title,
     required this.handlingNotes,
     required this.category,
+    required this.categoryKey,
+    this.products = const [],
+    this.requiresApproval = false,
     required this.fragile,
     required this.media,
     required this.acknowledgements,
@@ -161,6 +182,11 @@ class DeliveryRequest {
           ItemCategory.values,
           fallback: ItemCategory.unknown,
         ),
+        categoryKey: readText(json['category']),
+        products: readObjectList(
+          json['products'],
+        ).map(ParcelProduct.fromJson).toList(growable: false),
+        requiresApproval: readBool(json['requires_approval']),
         fragile: readBool(json['fragile']),
         media: readObjectList(
           json['media'],
@@ -220,7 +246,18 @@ class DeliveryRequest {
 
   final String title;
   final String handlingNotes;
+
+  /// The legacy summary enum, kept for summary cards.
   final ItemCategory category;
+
+  /// The raw summary category key the server sent, paired with [category].
+  final String categoryKey;
+
+  /// The declared product lines, sent to a signed-in viewer. Only the sender's
+  /// copy carries their value.
+  final List<ParcelProduct> products;
+
+  final bool requiresApproval;
   final bool fragile;
   final List<ParcelMedia> media;
 

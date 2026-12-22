@@ -79,7 +79,6 @@ class _TermsScreenState extends ConsumerState<TermsScreen> {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final c = context.colors;
 
     return PopScope(
       canPop: false,
@@ -88,10 +87,8 @@ class _TermsScreenState extends ConsumerState<TermsScreen> {
           padding: AppScrollPadding.pageWithFooter(context, top: AppSpace.md),
           children: [
             AuthHeader(
-              stamp: l.authTermsStamp,
               headline: l.authTermsHeadline,
               subhead: l.authTermsBody,
-              stampColor: c.brandInk,
               showBack: false,
             ),
             if (_error != null) ...[

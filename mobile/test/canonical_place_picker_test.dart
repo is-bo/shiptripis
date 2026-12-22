@@ -11,6 +11,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shiptrip/app/app_settings.dart';
 import 'package:shiptrip/design/components/feedback.dart';
 import 'package:shiptrip/design/components/place.dart';
 import 'package:shiptrip/domain/canonical_place.dart';
@@ -434,7 +435,7 @@ void main() {
     await tester.pumpAndSettle();
     await _selectAndSearch(tester, country: 'Algérie', query: 'jijel');
 
-    expect(find.text('Aéroport à proximité · 14 km'), findsOneWidget);
+    expect(find.text('Aéroport à proximité · 14 km'), findsOneWidget);
     expect(find.text('Dessert Jijel'), findsNothing);
   });
 
@@ -690,6 +691,85 @@ void main() {
 
     expect(find.text('Newest result'), findsOneWidget);
     expect(find.text('Old result'), findsNothing);
+  });
+
+  testWidgets('a language switch refreshes active results in place', (
+    tester,
+  ) async {
+    String language(RecordedRequest request) =>
+        (request.headers['Accept-Language'] as String?) ?? '';
+    final backend = FakeBackend()
+      ..on(
+        'GET',
+        '/api/geography/countries',
+        const FakeResponse(200, _countries),
+      )
+      ..handle('GET', '/api/geography/places', (request) {
+        final arabic = language(request) == 'ar';
+        return FakeResponse(200, {
+          'count': 1,
+          'results': [
+            _place(
+              name: arabic ? 'جيجل' : 'Jijel',
+              parent: arabic ? 'ولاية جيجل' : 'Jijel Wilaya',
+            ),
+          ],
+        });
+      });
+    final container = containerFor(backend);
+    container.read(localeProvider.notifier).set(const Locale('en'));
+    await pumpApp(
+      tester,
+      const CanonicalPlacePickerScreen(),
+      container: container,
+    );
+    await tester.pumpAndSettle();
+    await _selectAndSearch(tester, country: 'Algeria', query: 'Jijel');
+
+    final first = backend.lastTo('GET', '/api/geography/places')!;
+    expect(language(first), 'en');
+    expect(first.query['country'], 'DZ');
+    expect(
+      find.descendant(
+        of: find.byType(PlaceResultRow),
+        matching: find.text('Jijel'),
+      ),
+      findsOneWidget,
+    );
+    final firstRow = tester.widget<PlaceResultRow>(find.byType(PlaceResultRow));
+    expect(firstRow.place.id, 1801);
+
+    container.read(localeProvider.notifier).set(const Locale('ar'));
+    await tester.pumpAndSettle();
+
+    final refreshed = backend.lastTo('GET', '/api/geography/places')!;
+    expect(language(refreshed), 'ar');
+    expect(refreshed.query, first.query);
+    expect(
+      find.descendant(
+        of: find.byType(PlaceResultRow),
+        matching: find.text('Jijel'),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(PlaceResultRow),
+        matching: find.text('جيجل'),
+      ),
+      findsOneWidget,
+    );
+    final refreshedRow = tester.widget<PlaceResultRow>(
+      find.byType(PlaceResultRow),
+    );
+    expect(refreshedRow.place.id, firstRow.place.id);
+    // The chosen country and the typed text survive the refresh.
+    expect(find.text('Algeria'), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller?.text,
+      'Jijel',
+    );
+    expect(backend.to('GET', '/api/geography/countries'), hasLength(1));
   });
 
   testWidgets('changing country is a visible reset, not a silent one', (

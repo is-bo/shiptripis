@@ -412,7 +412,8 @@ void main() {
       });
       await phone.boot(tester);
       await _open(tester, '/profile/payouts');
-      expect(find.text('€45.00'), findsOneWidget);
+      // A's row settles in dinars.
+      expect(find.textContaining('11,700'), findsOneWidget);
       await tester.tap(find.text(_en.payoutHistoryLoadMore));
       await _settle(tester, 5);
       final aPageTwo = phone.sentAs('sid-a', 'GET', '/api/payouts').last;
@@ -421,18 +422,18 @@ void main() {
       await phone.signInB();
       await _settle(tester);
       await _open(tester, '/profile/payouts');
-      // B's complete history shows the protection amount in the overview and
-      // on its row; A's paid amount appears nowhere.
-      expect(find.text('€30.00'), findsNWidgets(2));
-      expect(find.text('€45.00'), findsNothing);
+      // B's complete history shows the protected amount as what is coming
+      // and on its row; A's paid amount appears nowhere.
+      expect(find.text('€30'), findsNWidgets(2));
+      expect(find.textContaining('11,700'), findsNothing);
       lateA.complete(
         FakeResponse(200, {
           'results': [rows.first],
         }),
       );
       await _settle(tester);
-      expect(find.text('€30.00'), findsNWidgets(2));
-      expect(find.text('€45.00'), findsNothing);
+      expect(find.text('€30'), findsNWidgets(2));
+      expect(find.textContaining('11,700'), findsNothing);
       expect(aPageTwo.cancelled, true);
     });
   });
@@ -453,8 +454,7 @@ void main() {
       await phone.boot(tester);
       await _open(tester, '/kyc');
       expect(find.byType(KycScreen), findsOneWidget);
-      await tester.ensureVisible(find.text(_en.kycAddPhoto).first);
-      await tester.tap(find.text(_en.kycAddPhoto).first);
+      await tester.tap(find.text(_en.kycTakeFront));
       await _settle(tester, 5);
       expect(picker.pending, hasLength(1));
 

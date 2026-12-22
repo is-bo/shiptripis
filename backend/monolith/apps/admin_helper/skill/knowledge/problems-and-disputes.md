@@ -135,6 +135,7 @@ Related files: money.md (payout protection, how payouts are released, refunds), 
 - `view_disputes`: see (ops, support, finance, trust, super admin).
 - `manage_disputes`: change review state (ops, trust, super admin).
 - `resolve_disputes`: decide and move money (finance, super admin). Ops and trust cannot resolve.
+- Product proof: while the dispute is active, staff with `manage_disputes` or `resolve_disputes` can use **Open proof** on the dispute page (ops, trust, finance, super admin; not support). Never on their own case. Every opening is audited as `dispute.proof_viewed`. Opening a proof does not change when the file is deleted.
 - Changing the review state has an optional note (up to 4,000 characters). Staff notes stay internal and are removed from what parties see.
 - Staff API: `GET /api/admin/disputes`, `POST .../status`, `POST .../resolve`.
 <!-- src: backend/monolith/apps/admin_panel/console_views.py, backend/monolith/apps/admin_panel/permissions.py, backend/monolith/apps/disputes/views.py -->
@@ -198,7 +199,7 @@ Three outcomes. All amounts are in EUR cents; every cent collected is refunded, 
 <!-- src: backend/monolith/apps/deals/cancellation.py, backend/monolith/apps/trips/schedule_changes.py -->
 
 ## What are the cancellation consequences?
-- Before payment (`payment_required`, which with the fixed price is a Boost balance waiting): free, nothing to refund; the request reopens with its posting payment still paid. New deals start in `payment_required` only when a Boost is owed, otherwise they are funded at acceptance; the current code never puts a deal in `offer_accepted`. A deal left in `offer_accepted` from old data is refused with "This delivery can no longer be cancelled."
+- Before full funding (`payment_required`, for example after a partial posting refund), cancellation releases the reservation. The request reopens with its remaining posting payment and paid Boosts.
 - After funding and before pickup (`funded`, `pickup_ready`): the quote is computed by the server (`GET /api/deals/<id>/cancellation`) and the app only shows it.
   - Traveler cancels: sender refunded in full, no compensation.
   - Sender cancels early (more than 24 hours before the agreed pickup): full refund. The cutoff is a stored business setting, shown read-only as "Sender free-cancellation cutoff" in the Business settings "Lifecycle guardrails" table; default 86,400 seconds (24 hours). Exactly 24 hours before or later counts as late.

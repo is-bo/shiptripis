@@ -262,7 +262,10 @@ void main() {
       );
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(PickupScreen)));
+      await tester.tap(find.text(l.collectYes));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'ABCD1234');
+      await tester.pumpAndSettle();
       await tester.tap(find.text(l.pickupConfirmAction).last);
       await tester.pumpAndSettle();
 
@@ -296,7 +299,8 @@ void main() {
     await pumpApp(tester, const DealScreen(dealId: 7), container: container);
     await tester.pumpAndSettle();
     final l = L.of(tester.element(find.byType(DealScreen)));
-    expect(find.text(l.dealStatusFunded), findsOneWidget);
+    final title = l.wayHasParcel(l.dealTheTraveler);
+    expect(find.textContaining(title.substring(1)), findsNothing);
 
     pickedUp = true;
     await _emit(
@@ -307,7 +311,7 @@ void main() {
       data: {'deal_id': 7},
     );
 
-    expect(find.text(l.dealStatusPickedUp), findsOneWidget);
+    expect(find.textContaining(title.substring(1)), findsWidgets);
     expect(backend.to('GET', '/api/deals/7').length, greaterThanOrEqualTo(2));
   });
 
@@ -348,7 +352,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     final l = L.of(tester.element(find.byType(NegotiationScreen)));
-    expect(find.widgetWithText(AppButton, l.offerAccept), findsOneWidget);
+    expect(find.widgetWithText(AppButton, l.offerYes), findsOneWidget);
 
     accepted = true;
     await _emit(
@@ -359,12 +363,108 @@ void main() {
       data: {'match_id': 77, 'deal_id': 7},
     );
 
-    expect(find.text(l.offerStatusAccepted), findsWidgets);
-    expect(find.widgetWithText(AppButton, l.offerAccept), findsNothing);
+    expect(find.text(l.offerSaidYes('Karim')), findsOneWidget);
+    expect(find.widgetWithText(AppButton, l.offerYes), findsNothing);
     expect(
       backend.to('GET', '/api/matches/77').length,
       greaterThanOrEqualTo(2),
     );
+  });
+
+  testWidgets('accepted request uses updated leg times from tracking', (
+    tester,
+  ) async {
+    final offer = {
+      'id': 901,
+      'match': 77,
+      'status': 'accepted',
+      'currency': 'EUR',
+      'traveler_reward_minor': 3000,
+      'traveler_total_minor': 3000,
+      'sender_total_minor': 3500,
+      'sender_total_with_boost_minor': 3500,
+      'platform_fee_minor': 500,
+      'awaiting_party': null,
+      'awaiting_user_id': null,
+      'allowed_actions': const <String>[],
+    };
+    final deal = dealFixture(id: 7, status: 'pickup_ready')
+      ..['route'] = {
+        'basis': 'funded_snapshot',
+        'journey_id': 9,
+        'legs': [
+          {
+            'leg_id': 101,
+            'position': 0,
+            'mode': 'FLIGHT',
+            'depart_at': '2026-12-22T10:00:00Z',
+            'arrive_at': '2026-12-22T13:00:00Z',
+            'carries_parcel': true,
+            'origin': {
+              'kind': 'locality',
+              'id': 1,
+              'name': 'Paris',
+              'display_label': 'Paris',
+              'time_zone': 'Europe/Paris',
+            },
+            'destination': {
+              'kind': 'locality',
+              'id': 2,
+              'name': 'Algiers',
+              'display_label': 'Algiers',
+              'time_zone': 'Africa/Algiers',
+            },
+          },
+        ],
+        'handover_stops': <Object>[],
+      }
+      ..['tracking'] = [
+        {
+          'leg_id': 101,
+          'position': 0,
+          'mode': 'FLIGHT',
+          'events': [
+            {
+              'kind': 'departed',
+              'state': 'pending',
+              'scheduled_at': '2026-12-22T17:00:00Z',
+              'expected_at': null,
+              'confirmed_at': null,
+            },
+            {
+              'kind': 'arrived',
+              'state': 'pending',
+              'scheduled_at': '2026-12-22T20:00:00Z',
+              'expected_at': null,
+              'confirmed_at': null,
+            },
+          ],
+        },
+      ];
+    final backend = FakeBackend()
+      ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+      ..on(
+        'GET',
+        '/api/matches/77',
+        FakeResponse(200, {
+          ..._matchWithOffer(offer),
+          'deal_id': 7,
+          'status': 'accepted',
+        }),
+      )
+      ..on('GET', '/api/matches/77/offers', FakeResponse(200, [offer]))
+      ..on('GET', '/api/deals/7', FakeResponse(200, deal));
+    await pumpApp(
+      tester,
+      const NegotiationScreen(matchId: 77),
+      container: containerFor(backend),
+    );
+    await tester.pumpAndSettle();
+
+    // 17:00Z in Paris is 18:00; 20:00Z in Algiers is 21:00.
+    expect(find.textContaining('18:00'), findsWidgets);
+    expect(find.text('21:00'), findsOneWidget);
+    expect(find.textContaining('11:00'), findsNothing);
   });
 
   testWidgets('payment screen refreshes from captured and failed events', (
@@ -438,7 +538,7 @@ void main() {
     // G1: the Sender's own payment is settling, so the screen waits for it
     // instead of offering a rail the server would refuse.
     expect(find.text(l.payResultStillCheckingTitle), findsOneWidget);
-    expect(find.text(l.paymentChooseProvider), findsNothing);
+    expect(find.bySemanticsLabel(l.paymentChooseProvider), findsNothing);
 
     paymentStatus = 'paid';
     attemptStatus = 'succeeded';
@@ -537,9 +637,16 @@ void main() {
         );
         await tester.pumpAndSettle();
         final l = L.of(tester.element(find.byType(DisputeDetailScreen)));
-        await tester.scrollUntilVisible(find.text(l.disputeAddPhoto), 180);
+        expect(
+          find.widgetWithText(AppButton, l.disputeAddPhoto),
+          findsOneWidget,
+        );
+        await tester.scrollUntilVisible(
+          find.text(l.disputeEvidenceKindVideo),
+          180,
+          scrollable: find.byType(Scrollable).first,
+        );
         await tester.pumpAndSettle();
-        expect(find.text(l.disputeAddPhoto), findsOneWidget);
         expect(find.text(l.disputeAddNote), findsOneWidget);
         expect(find.text(l.disputeEvidenceKindVideo), findsOneWidget);
         expect(find.text(l.disputeEvidenceView), findsOneWidget);
@@ -628,7 +735,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     final l = L.of(tester.element(find.byType(DeliveryScreen)));
-    expect(find.text(l.deliveryCodeReadyTitle), findsNothing);
+    expect(find.text(l.deliveryCodeReveal), findsNothing);
     available = true;
     await _emit(
       tester,
@@ -637,7 +744,7 @@ void main() {
       eventId: 'code-ready-7',
       data: {'deal_id': 7, 'match_id': 77},
     );
-    expect(find.text(l.deliveryCodeReadyTitle), findsOneWidget);
+    expect(find.text(l.deliverySafetyWaitingSenderBody), findsNothing);
     expect(find.text(l.deliveryCodeReveal), findsOneWidget);
   });
 }

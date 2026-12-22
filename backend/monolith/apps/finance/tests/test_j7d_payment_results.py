@@ -71,15 +71,15 @@ def _enable_mock() -> None:
 
 
 class _BalanceCase(TestCase):
-    """A Deal balance of EUR 25.00, of which EUR 25.00 is still due (a Boost)."""
+    """A Deal balance of EUR 25.00, with EUR 25.00 still due after a partial refund."""
 
     prefix = "j7d"
 
     def setUp(self):
         cache.clear()
         _enable_mock()
-        self.scenario = build_scenario(prefix=self.prefix, reward_eur_cents=1_500)
-        self.scenario.accept_with_balance_due(boost_eur_cents=2_000)
+        self.scenario = build_scenario(prefix=self.prefix, reward_eur_cents=3_500)
+        self.scenario.accept_with_balance_due(shortfall=2_500)
         self.order = self.scenario.balance_order()
         self.url = f"/pay/{self.order.public_reference}/return"
 

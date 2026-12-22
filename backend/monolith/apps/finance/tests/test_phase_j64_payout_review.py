@@ -77,7 +77,7 @@ def method_of(profile):
     return TravelerPayoutMethod.objects.get(pk=profile.method_id)
 
 
-def finance_attention():
+def finance_attention(user):
     """The Finance Overview's Needs attention rows over an empty H5 snapshot.
 
     The page itself needs a standalone REPEATABLE READ snapshot, which a
@@ -95,7 +95,7 @@ def finance_attention():
         "metrics": {},
     }
     with patch("apps.admin_panel.finance_operations._activity", return_value=[]):
-        return build_overview(snapshot, {"mode": "test"}, None, user=None)["attention"]
+        return build_overview(snapshot, {"mode": "test"}, None, user=user)["attention"]
 
 
 # ---------------------------------------------------------------------------
@@ -120,7 +120,7 @@ def test_the_pending_method_is_on_both_overviews_and_clears_when_approved(
     assert "Travelers submitted DZD payout details that need review." in body
 
     finance_row = next(
-        row for row in finance_attention()
+        row for row in finance_attention(scenario.admin)
         if row.get("label") == "Payout methods awaiting approval"
     )
     assert finance_row["count"] == item["count"]
@@ -136,7 +136,7 @@ def test_the_pending_method_is_on_both_overviews_and_clears_when_approved(
         row["title"] for row in after.context["raised_items"]
     }
     assert "Payout methods awaiting approval" not in [
-        row.get("label") for row in finance_attention()
+        row.get("label") for row in finance_attention(scenario.admin)
     ]
 
 
@@ -153,6 +153,9 @@ def test_roles_without_review_access_do_not_see_the_payout_item(
         .context["attention"]
     }
     assert "Payout methods awaiting approval" not in titles
+    assert "Payout methods awaiting approval" not in [
+        row.get("label") for row in finance_attention(scenario.outsider)
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -508,3 +511,67 @@ def test_the_review_page_cost_does_not_grow_with_its_history(configured_h4):  # 
     with CaptureQueriesContext(connection) as five:
         assert client.get(url).status_code == 200
     assert len(five.captured_queries) == len(one.captured_queries)
+
+
+@pytest.mark.django_db
+def test_identity_assignment_navigation_and_private_boundaries(configured_h4):  # noqa: F811
+    from uuid import uuid4
+    from django.utils import timezone
+    from apps.kyc.models import KycSubmission
+
+    scenario, _profile = build_profile("j64-navigation", attested=False)
+    assign_admin_roles(scenario.outsider, ["trust_verification"])
+    reviewer = client_for(scenario.outsider)
+    first = assign_identity_review(
+        actor=scenario.admin, traveler_id=scenario.traveler.pk, reviewer_id=scenario.outsider.pk
+    )
+    second_kyc = KycSubmission.objects.create(
+        user=scenario.sender, document_type="passport", status="approved",
+        idempotency_key=uuid4().hex, front_image_key="synthetic/second.jpg",
+    )
+    second = assign_identity_review(
+        actor=scenario.admin, traveler_id=scenario.sender.pk, reviewer_id=scenario.outsider.pk
+    )
+    url = reverse("admin_console:identity-check-detail", args=(first.public_reference,))
+    query = "?scope=all&page=2&next=https://example.org"
+    with patch("apps.admin_panel.console_views.kyc_evidence_slots") as docs:
+        # The detail imports the function at request time.
+        docs.return_value = ([], False)
+        other = client_for(scenario.admin)
+        assign_admin_roles(scenario.admin, ["finance", "trust_verification"])
+        assert other.get(url).status_code == 200
+        docs.assert_not_called()
+        assert other.post(url, {"given_name": "QA", "family_name": "Synthetic",
+                                "confirm_checked": "on"}).status_code == 403
+    submission = first.kyc_submission
+    submission.expires_at = timezone.now()
+    submission.save(update_fields=["expires_at"])
+    with patch("apps.admin_panel.console_views.kyc_evidence_slots") as docs:
+        page = reviewer.get(url)
+        assert "no longer approved" in page.content.decode()
+        docs.assert_not_called()
+        assert reviewer.post(url, {"given_name": "QA", "family_name": "Synthetic",
+                                   "confirm_checked": "on"}).status_code == 403
+    submission.expires_at = None
+    submission.save(update_fields=["expires_at"])
+    response = reviewer.post(url + query, {
+        "given_name": "QA", "family_name": "Synthetic", "confirm_checked": "on",
+    })
+    assert response.status_code == 302
+    assert "scope=all" in response.url and "page=2" in response.url and "next=" not in response.url
+    queue = reviewer.get(response.url)
+    next_url = queue.context["next_url"]
+    assert next_url.startswith(reverse("admin_console:identity-check-detail", args=(second.public_reference,)))
+    assert "scope=all" in next_url and "page=2" in next_url
+    second.refresh_from_db()
+    assert second.closed_at is None
+    assert second_kyc.pk == second.kyc_submission_id
+    assign_admin_roles(scenario.sender, ["trust_verification"])
+    second.reviewer = scenario.sender
+    second.save(update_fields=["reviewer"])
+    own = client_for(scenario.sender)
+    with patch("apps.admin_panel.console_views.kyc_evidence_slots") as docs:
+        assert own.get(next_url).status_code == 200
+        docs.assert_not_called()
+        assert own.post(next_url, {"given_name": "QA", "family_name": "Synthetic",
+                                  "confirm_checked": "on"}).status_code == 403

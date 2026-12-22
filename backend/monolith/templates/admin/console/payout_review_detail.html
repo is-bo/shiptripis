@@ -20,19 +20,19 @@
   <script src="{% static 'shiptrip/payout.js' %}" defer></script>
 {% endblock %}
 
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a> &rsaquo; {% if from_person and review.traveler.href %}<a href="{{ review.traveler.href }}">{{ review.traveler.name }}</a> &rsaquo; Payout method{% else %}<a href="{% url 'admin_console:finance-dashboard' %}">Finance</a> &rsaquo; <a href="{% url 'admin_console:payout-reviews' %}">Payout method reviews</a> &rsaquo; {{ review.traveler.name }}{% endif %}</div>{% endblock %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Overview</a> &rsaquo; {% if from_person and review.traveler.href %}<a href="{{ review.traveler.href }}"><bdi dir="auto">{{ review.traveler.name }}</bdi></a> &rsaquo; Payout method{% else %}<a href="{% url 'admin_console:finance-dashboard' %}">Finance</a> &rsaquo; <a href="{{ queue_url }}">Payout method reviews</a> &rsaquo; <bdi dir="auto">{{ review.traveler.name }}</bdi>{% endif %}</div>{% endblock %}
 
 {% block content %}
 <main class="st-console st-review">
   <header class="st-page-head st-review-head">
     <div>
       <p class="st-eyebrow">Payout method review &middot; {% if review.is_eur %}Manual EUR{% else %}Algerian CCP{% endif %}</p>
-      <h1>{{ review.traveler.name }}</h1>
+      <h1><bdi dir="auto">{{ review.traveler.name }}</bdi></h1>
       <p>Submitted {{ review.submitted_at|date:"d M Y, H:i" }}</p>
     </div>
     <div class="st-page-aside">
       <span class="st-chip st-{{ review.bucket_tone }}">{{ review.bucket_label }}</span>
-      {% if from_person and review.traveler.href %}<a class="button st-button-quiet" href="{{ review.traveler.href }}">Back to profile</a>{% else %}<a class="button st-button-quiet" href="{% url 'admin_console:payout-reviews' %}">Back to queue</a>{% endif %}
+      {% if from_person and review.traveler.href %}<a class="button st-button-quiet" href="{{ review.traveler.href }}">Back to profile</a>{% else %}<a class="button st-button-quiet" href="{{ queue_url }}">Back to queue</a>{% endif %}
     </div>
   </header>
 
@@ -51,8 +51,8 @@
       <div class="st-identity">
         <span class="st-avatar" aria-hidden="true">{{ review.traveler.initials }}</span>
         <div class="st-identity-body">
-          <strong>{% if review.traveler.href %}<a href="{{ review.traveler.href }}">{{ review.traveler.name }}</a>{% else %}{{ review.traveler.name }}{% endif %}</strong>
-          <span>{{ review.traveler.email }}</span>
+          <strong>{% if review.traveler.href %}<a href="{{ review.traveler.href }}"><bdi dir="auto">{{ review.traveler.name }}</bdi></a>{% else %}<bdi dir="auto">{{ review.traveler.name }}</bdi>{% endif %}</strong>
+          <span><bdi dir="auto">{{ review.traveler.email }}</bdi></span>
         </div>
       </div>
       <dl class="st-review-facts">
@@ -68,42 +68,42 @@
       {% if review.revealed %}
       <div class="st-reveal is-open" data-reveal-panel data-hide-after="300">
         <dl class="st-secret-list st-review-values">
-          <div><dt>Account holder</dt><dd><span id="st-secret-name">{{ review.revealed.first_name }} {{ review.revealed.last_name }}</span>
+          <div><dt>Account holder</dt><dd><span id="st-secret-name"><bdi dir="auto">{{ review.revealed.first_name }}</bdi> <bdi dir="auto">{{ review.revealed.last_name }}</bdi></span>
             <button type="button" class="st-copy" data-copy="st-secret-name" data-copy-label="account holder name" aria-label="Copy the account holder name">Copy</button></dd></div>
           {% if review.is_eur %}
-          <div><dt>IBAN / account number</dt><dd><span id="st-secret-iban" class="st-secret-value">{{ review.revealed.iban }}</span>
+          <div><dt>IBAN / account number</dt><dd><span id="st-secret-iban" class="st-secret-value"><bdi dir="auto">{{ review.revealed.iban }}</bdi></span>
             <button type="button" class="st-copy" data-copy="st-secret-iban" data-copy-label="IBAN or account number" aria-label="Copy the IBAN or account number">Copy</button></dd></div>
-          <div><dt>SWIFT/BIC</dt><dd><span id="st-secret-bic" class="st-secret-value">{{ review.revealed.bic }}</span>
+          <div><dt>SWIFT/BIC</dt><dd><span id="st-secret-bic" class="st-secret-value"><bdi dir="auto">{{ review.revealed.bic }}</bdi></span>
             <button type="button" class="st-copy" data-copy="st-secret-bic" data-copy-label="SWIFT/BIC" aria-label="Copy the SWIFT/BIC">Copy</button></dd></div>
-          <div><dt>Bank name</dt><dd><span id="st-secret-bank-name" class="st-secret-value">{{ review.revealed.bank_name }}</span>
+          <div><dt>Bank name</dt><dd><span id="st-secret-bank-name" class="st-secret-value"><bdi dir="auto">{{ review.revealed.bank_name }}</bdi></span>
             <button type="button" class="st-copy" data-copy="st-secret-bank-name" data-copy-label="bank name" aria-label="Copy the bank name">Copy</button></dd></div>
-          <div><dt>Bank country</dt><dd><span id="st-secret-bank-country">{{ review.revealed.bank_country }}</span></dd></div>
+          <div><dt>Bank country</dt><dd><span id="st-secret-bank-country"><bdi dir="auto">{{ review.revealed.bank_country }}</bdi></span></dd></div>
           {% else %}
-          <div><dt>CCP account</dt><dd><span id="st-secret-ccp" class="st-secret-value">{{ review.revealed.ccp_number }}</span>
+          <div><dt>CCP account</dt><dd><span id="st-secret-ccp" class="st-secret-value"><bdi dir="auto">{{ review.revealed.ccp_number }}</bdi></span>
             <button type="button" class="st-copy" data-copy="st-secret-ccp" data-copy-label="CCP account number" aria-label="Copy the CCP account number">Copy</button></dd></div>
-          <div><dt>CCP key</dt><dd><span id="st-secret-key" class="st-secret-value">{{ review.revealed.ccp_key }}</span>
+          <div><dt>CCP key</dt><dd><span id="st-secret-key" class="st-secret-value"><bdi dir="auto">{{ review.revealed.ccp_key }}</bdi></span>
             <button type="button" class="st-copy" data-copy="st-secret-key" data-copy-label="CCP key" aria-label="Copy the CCP key">Copy</button></dd></div>
-          <div><dt>RIP</dt><dd><span id="st-secret-rip" class="st-secret-value">{{ review.revealed.rip }}</span>
+          <div><dt>RIP</dt><dd><span id="st-secret-rip" class="st-secret-value"><bdi dir="auto">{{ review.revealed.rip }}</bdi></span>
             <button type="button" class="st-copy" data-copy="st-secret-rip" data-copy-label="RIP" aria-label="Copy the RIP">Copy</button></dd></div>
           {% endif %}
         </dl>
         <div class="st-review-reveal-foot">
           <p class="st-muted" data-reveal-countdown>Shown because you asked — this open was audited. Hidden again after five minutes.</p>
-          <form method="get" class="st-reveal-hide">{% if from_person %}<input type="hidden" name="from" value="person">{% endif %}<button class="button st-button-quiet" type="submit">Hide</button></form>
+          <a class="button st-button-quiet" href="{{ detail_url }}">Hide</a>
         </div>
       </div>
       <p id="st-copy-status" class="st-visually-hidden" role="status" aria-live="polite"></p>
       {% else %}
       <dl class="st-review-values">
         {% if review.is_eur %}
-        <div><dt>Bank country</dt><dd>{{ review.masked.bank_country }}</dd></div>
-        <div><dt>IBAN / account</dt><dd class="st-masked">{{ review.masked.iban }}</dd></div>
+        <div><dt>Bank country</dt><dd><bdi dir="auto">{{ review.masked.bank_country }}</bdi></dd></div>
+        <div><dt>IBAN / account</dt><dd class="st-masked"><bdi dir="auto">{{ review.masked.iban }}</bdi></dd></div>
         <div><dt>SWIFT/BIC</dt><dd class="st-review-hidden">Hidden until shown</dd></div>
         <div><dt>Bank name</dt><dd class="st-review-hidden">Hidden until shown</dd></div>
         {% else %}
-        <div><dt>CCP account</dt><dd class="st-masked">{{ review.masked.ccp }}</dd></div>
-        <div><dt>CCP key</dt><dd class="st-masked">{{ review.masked.key }}</dd></div>
-        <div><dt>RIP</dt><dd class="st-masked">{{ review.masked.rip }}</dd></div>
+        <div><dt>CCP account</dt><dd class="st-masked"><bdi dir="auto">{{ review.masked.ccp }}</bdi></dd></div>
+        <div><dt>CCP key</dt><dd class="st-masked"><bdi dir="auto">{{ review.masked.key }}</bdi></dd></div>
+        <div><dt>RIP</dt><dd class="st-masked"><bdi dir="auto">{{ review.masked.rip }}</bdi></dd></div>
         {% endif %}
         <div><dt>Account holder</dt><dd class="st-review-hidden">Hidden until shown</dd></div>
       </dl>
@@ -121,11 +121,11 @@
     <section class="st-card st-review-cheque" aria-labelledby="st-cheque-head">
       <div class="st-card-head">
         <p class="st-eyebrow" id="st-cheque-head">{% if review.is_eur %}Bank account document{% else %}Crossed cheque{% endif %}</p>
-        {% if review.evidence.present and review.may.evidence %}<a href="{% url 'admin_console:payout-review-evidence' review.reference %}" target="_blank" rel="noreferrer">Open full size</a>{% endif %}
+        {% if review.evidence.present and review.may.evidence %}<a href="{% url 'admin_console:payout-review-evidence' review.reference %}" target="_blank" rel="noreferrer">{% if review.evidence.mime == "application/pdf" %}Open PDF document{% else %}Open full size image{% endif %}</a>{% endif %}
       </div>
       {% if review.evidence.present and review.may.evidence %}
       {% if review.evidence.mime == "application/pdf" %}
-      <p class="st-muted">The Traveler uploaded a PDF bank document. <a href="{% url 'admin_console:payout-review-evidence' review.reference %}" target="_blank" rel="noreferrer">Open the bank document</a>. Each view is audited.</p>
+      <p class="st-muted">The Traveler uploaded a PDF bank document. Each view is audited.</p>
       {% else %}
       <figure class="st-cheque-frame">
         <img src="{% url 'admin_console:payout-review-evidence' review.reference %}" alt="{% if review.is_eur %}Bank account document submitted by{% else %}Photo of the crossed cheque submitted by{% endif %} {{ review.traveler.name }}" referrerpolicy="no-referrer" decoding="async">
@@ -149,7 +149,7 @@
         <p class="st-eyebrow">Decision</p>
         <h2 id="st-decision-head">{% if review.latest %}{{ review.latest.label }}{% else %}Approve this payout method?{% endif %}</h2>
         {% if review.latest %}
-        <p class="st-review-latest">{{ review.latest.reviewer }} &middot; {{ review.latest.at|date:"d M Y, H:i" }}{% if waiting_count %} &middot; <a href="{% url 'admin_console:payout-reviews' %}">{{ waiting_count }} more waiting</a>{% endif %}</p>
+        <p class="st-review-latest">{{ review.latest.reviewer }} &middot; {{ review.latest.at|date:"d M Y, H:i" }}{% if waiting_count %} &middot; <a href="{{ queue_url }}">{{ waiting_count }} more waiting</a>{% endif %}</p>
         {% else %}
         <p>{% if review.is_eur %}Approve if the bank document shows this Traveler's name and the same bank account. Reject if it does not.{% else %}Approve if the cheque shows this Traveler's name and the same CCP account. Reject if it does not.{% endif %}</p>
         {% endif %}
@@ -157,6 +157,7 @@
         {% if review.needs_name_acceptance %}
         <p class="st-review-note st-tone-attn"><strong>Name check:</strong> the name on the account is {{ review.identity.comparison_label|lower }}. {% if review.is_eur %}Look at the bank document before approving.{% else %}Look at the cheque before approving.{% endif %}</p>
         {% endif %}
+        <p class="st-muted">Approval makes this method available for future payouts. Existing funded payouts keep their recorded destination.</p>
 
         {% if review.latest %}
         <details class="st-review-change">
@@ -164,27 +165,27 @@
           <div class="st-review-actions">
             {% if review.latest.status != "approved" %}
               {% if review.needs_name_acceptance %}
-              <a class="button st-button-ok" href="?confirm=approve{% if from_person %}&amp;from=person{% endif %}#decision" data-dialog-open="st-dialog-approve">Approve</a>
+              <a class="button st-button-ok" href="{{ confirm_prefix }}confirm=approve#decision" data-dialog-open="st-dialog-approve">Approve</a>
               {% else %}
               <form method="post" data-once>{% csrf_token %}<input type="hidden" name="action" value="decide"><button name="decision" value="approved" type="submit" class="st-button-ok">Approve</button></form>
               {% endif %}
             {% endif %}
-            {% if review.latest.status != "rejected" %}<a class="button st-button-danger" href="?confirm=reject{% if from_person %}&amp;from=person{% endif %}#decision" data-dialog-open="st-dialog-reject">Reject</a>{% endif %}
-            {% if review.latest.status != "needs_attention" %}<a class="button st-button-quiet" href="?confirm=correction{% if from_person %}&amp;from=person{% endif %}#decision" data-dialog-open="st-dialog-correction">Ask for a correction</a>{% endif %}
+            {% if review.latest.status != "rejected" %}<a class="button st-button-danger" href="{{ confirm_prefix }}confirm=reject#decision" data-dialog-open="st-dialog-reject">Reject</a>{% endif %}
+            {% if review.latest.status != "needs_attention" %}<a class="button st-button-quiet" href="{{ confirm_prefix }}confirm=correction#decision" data-dialog-open="st-dialog-correction">Ask for a correction</a>{% endif %}
           </div>
         </details>
         {% else %}
         <div class="st-review-actions">
           {% if review.needs_name_acceptance %}
-          <a class="button st-button-ok st-button-large" href="?confirm=approve{% if from_person %}&amp;from=person{% endif %}#decision" data-dialog-open="st-dialog-approve">Approve</a>
+          <a class="button st-button-ok st-button-large" href="{{ confirm_prefix }}confirm=approve#decision" data-dialog-open="st-dialog-approve">Approve</a>
           {% else %}
           <form method="post" data-once>{% csrf_token %}<input type="hidden" name="action" value="decide"><button name="decision" value="approved" type="submit" class="st-button-ok st-button-large">Approve</button></form>
           {% endif %}
-          <a class="button st-button-danger st-button-large" href="?confirm=reject{% if from_person %}&amp;from=person{% endif %}#decision" data-dialog-open="st-dialog-reject">Reject</a>
+          <a class="button st-button-danger st-button-large" href="{{ confirm_prefix }}confirm=reject#decision" data-dialog-open="st-dialog-reject">Reject</a>
           <details class="st-review-more">
             <summary>More</summary>
             <div class="st-review-menu">
-              <a href="?confirm=correction{% if from_person %}&amp;from=person{% endif %}#decision" data-dialog-open="st-dialog-correction">Ask the Traveler for a correction</a>
+              <a href="{{ confirm_prefix }}confirm=correction#decision" data-dialog-open="st-dialog-correction">Ask the Traveler for a correction</a>
             </div>
           </details>
         </div>
@@ -195,10 +196,10 @@
           <form method="post" data-once>{% csrf_token %}
             <input type="hidden" name="action" value="decide">
             <h2 id="st-dialog-reject-title">Reject this payout method?</h2>
-            <p>{{ review.traveler.name }} is told this {% if review.is_eur %}bank account was{% else %}CCP account was{% endif %} refused and asked to add a different one. They are not told why.</p>
+            <p><bdi dir="auto">{{ review.traveler.name }}</bdi> is told this {% if review.is_eur %}bank account was{% else %}CCP account was{% endif %} refused and asked to add a different one. They are not told why.</p>
             <div class="st-review-actions">
               <button name="decision" value="rejected" type="submit" class="st-button-danger">Reject</button>
-              <a class="button st-button-quiet" href="?{% if from_person %}from=person{% endif %}#decision" data-dialog-close>Cancel</a>
+              <a class="button st-button-quiet" href="{{ detail_url }}#decision" data-dialog-close>Cancel</a>
             </div>
           </form>
         </dialog>
@@ -206,10 +207,10 @@
           <form method="post" data-once>{% csrf_token %}
             <input type="hidden" name="action" value="decide">
             <h2 id="st-dialog-correction-title">Ask for a correction?</h2>
-            <p>Use this when the account is probably right but something is fixable — an unreadable photo or a wrong digit. {{ review.traveler.name }} is asked to submit their payout details again.</p>
+            <p>Use this when the account is probably right but something is fixable — an unreadable photo or a wrong digit. <bdi dir="auto">{{ review.traveler.name }}</bdi> is asked to submit their payout details again.</p>
             <div class="st-review-actions">
               <button name="decision" value="needs_attention" type="submit">Ask for a correction</button>
-              <a class="button st-button-quiet" href="?{% if from_person %}from=person{% endif %}#decision" data-dialog-close>Cancel</a>
+              <a class="button st-button-quiet" href="{{ detail_url }}#decision" data-dialog-close>Cancel</a>
             </div>
           </form>
         </dialog>
@@ -222,7 +223,7 @@
             <div class="st-check"><input type="checkbox" id="st-accept-name" name="accept_name_difference" required><label for="st-accept-name">I checked the {% if review.is_eur %}bank document{% else %}cheque{% endif %} and accept the name difference.</label></div>
             <div class="st-review-actions">
               <button name="decision" value="approved" type="submit" class="st-button-ok">Approve</button>
-              <a class="button st-button-quiet" href="?{% if from_person %}from=person{% endif %}#decision" data-dialog-close>Cancel</a>
+              <a class="button st-button-quiet" href="{{ detail_url }}#decision" data-dialog-close>Cancel</a>
             </div>
           </form>
         </dialog>
@@ -267,6 +268,14 @@
         <h2 id="st-decision-head">Nothing to decide yet</h2>
         <p>No complete {% if review.is_eur %}bank document{% else %}crossed-cheque photo{% endif %} is attached, so this payout method cannot be approved or rejected. The Traveler has to submit their details again.</p>
 
+      {% elif review.stage == "own" %}
+        <p class="st-eyebrow">Decision</p>
+        <h2 id="st-decision-head">Your own payout method</h2>
+        <p>You cannot review or access evidence for your own account.</p>
+      {% elif review.stage == "historical" %}
+        <p class="st-eyebrow">Decision</p>
+        <h2 id="st-decision-head">{% if review.latest %}{{ review.latest.label }}{% else %}Older submission{% endif %}</h2>
+        <p>This submission was replaced. Review the current payout method to make a decision.</p>
       {% else %}
         <p class="st-eyebrow">Decision</p>
         <h2 id="st-decision-head">{% if review.latest %}{{ review.latest.label }}{% else %}Waiting for review{% endif %}</h2>

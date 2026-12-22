@@ -218,6 +218,22 @@ class Phase2BDerivedGeometryPrivacyTests(TestCase):
         client.force_authenticate(user=user)
         return client
 
+    @staticmethod
+    def _without_catalogue_positions(payload) -> dict:
+        """A funded Deal without the one position it may carry.
+
+        Each end of its route may say where the catalogue city is. Taking away
+        exactly those two keys, there and nowhere else, keeps every other
+        coordinate in the payload forbidden.
+        """
+
+        payload = json.loads(json.dumps(payload, default=str))
+        for leg in payload["route"]["legs"]:
+            for end in (leg["origin"], leg["destination"]):
+                if end["kind"] == "place":
+                    del end["latitude"], end["longitude"]
+        return payload
+
     def _assert_no_forbidden_keys(self, payload, surface: str) -> None:
         found = []
 
@@ -373,7 +389,10 @@ class Phase2BDerivedGeometryPrivacyTests(TestCase):
         }
         for name, response in surfaces.items():
             assert response.status_code == 200, (name, response.data)
-            self._assert_no_forbidden_keys(response.data, name)
+            payload = response.data
+            if name == "deals-detail":
+                payload = self._without_catalogue_positions(payload)
+            self._assert_no_forbidden_keys(payload, name)
 
         [deal_row] = surfaces["deals-list"].data["results"]
         assert "pickup_city" in deal_row and "delivery_city" in deal_row

@@ -53,6 +53,7 @@ from apps.finance.control_plane.snapshot import build_snapshot
 from apps.finance.models import Payout
 from apps.notifications.models import PushDevice
 from apps.notifications.push import enqueue_fcm_for_event
+from apps.parcels.tests.catalogue_seed import seed_parcel_categories
 
 from .l10_world import DRIVE, AcceptanceWorld
 
@@ -211,6 +212,7 @@ class ExportsReconcileTests(AcceptanceWorld, TransactionTestCase):
     def setUp(self):
         cache.clear()
         seed_business_settings()
+        seed_parcel_categories()
         seed_admin_roles()
         self.build_acceptance_world()
 
@@ -277,7 +279,7 @@ class ExportsReconcileTests(AcceptanceWorld, TransactionTestCase):
             staff_login(self.client, self.trust)
             recorded = self.client.post(
                 reverse("admin_console:deal-no-show", args=(refunded.pk,)),
-                {"party": "traveler", "note": "Checked"},
+                {"party": "traveler", "note": "Checked", "confirm": "on"},
             )
         assert recorded.status_code == 302
         delivered = self.carry(journey, parcels[0][0], first, first)

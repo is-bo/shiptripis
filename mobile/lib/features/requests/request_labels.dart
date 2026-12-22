@@ -24,6 +24,7 @@ import 'package:flutter/widgets.dart';
 import '../../domain/canonical_place.dart';
 import '../../domain/delivery_request.dart';
 import '../../domain/location.dart';
+import '../../domain/parcel_catalogue.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/formatters.dart';
 import '../journeys/journey_labels.dart';
@@ -77,5 +78,38 @@ String itemCategoryLabel(L l, ItemCategory category) => switch (category) {
   ItemCategory.smallBox => l.requestCategorySmallBox,
   ItemCategory.electronics => l.requestCategoryElectronics,
   ItemCategory.clothing => l.requestCategoryClothing,
+  ItemCategory.medicine => l.requestCategoryMedicine,
+  ItemCategory.food => l.requestCategoryFood,
+  ItemCategory.beautyCare => l.requestCategoryBeautyCare,
   ItemCategory.other || ItemCategory.unknown => l.requestCategoryOther,
 };
+
+/// The stored parent and child labels of one product line, in the app's
+/// language. Empty labels are skipped rather than replaced by raw keys.
+String productSnapshotLabel(Locale locale, ParcelProduct product) {
+  final parent = product.categoryLabels.localizedLabel(locale).trim();
+  final child = (product.subcategoryLabels?.localizedLabel(locale) ?? '')
+      .trim();
+  return [
+    if (parent.isNotEmpty) parent,
+    if (child.isNotEmpty) child,
+  ].join(' · ');
+}
+
+/// The name a request is shown under: the sender's free text when present,
+/// otherwise the first product line's stored labels, otherwise the item
+/// category's own name.
+String requestTitleLabel(BuildContext context, L l, DeliveryRequest request) {
+  final title = request.title.trim();
+  if (title.isNotEmpty) return title;
+  if (request.products.isNotEmpty) {
+    final label = productSnapshotLabel(
+      Localizations.localeOf(context),
+      request.products.first,
+    );
+    // Stored labels only: a legacy row with an empty label must not fall
+    // back to a raw key such as "box".
+    if (label.isNotEmpty) return label;
+  }
+  return itemCategoryLabel(l, request.category);
+}

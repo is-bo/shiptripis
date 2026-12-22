@@ -73,5 +73,5 @@ def skill_zip() -> bytes:
             info = zipfile.ZipInfo(f"{SKILL_NAME}/{relative}", date_time=(2026, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o644 << 16
-            archive.writestr(info, path.read_bytes())
+            archive.writestr(info, path.read_text(encoding="utf-8"))
     return buffer.getvalue()

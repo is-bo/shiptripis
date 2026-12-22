@@ -237,8 +237,8 @@ def sea_crossing_toggle(request, pk: int, action: str):
             "description": (
                 "Travelers can use this line for sea legs again, from the next request."
                 if turning_on
-                else "New sea legs and new offers on every journey that uses this line "
-                "stop from the next request. Funded deals are never touched."
+                else "New sea legs and new requests to carry on every trip that uses this line "
+                "stop from the next request. Funded deliveries are never touched."
             ),
             "form": form,
             "submit_label": "Turn on" if turning_on else "Turn off",

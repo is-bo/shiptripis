@@ -283,6 +283,7 @@ REST_FRAMEWORK = {
         # carrier NAT, and apart from the shared `anon` rate.
         "sign_out": env.str("DRF_SIGN_OUT_THROTTLE_RATE", default="300/min"),
         "media_upload": env.str("DRF_MEDIA_UPLOAD_THROTTLE_RATE", default="20/hour"),
+        "media_read": env.str("DRF_MEDIA_READ_THROTTLE_RATE", default="120/min"),
         "chat_message": env.str("DRF_CHAT_MESSAGE_THROTTLE_RATE", default="60/min"),
         "admin_invitation": env.str(
             "DRF_ADMIN_INVITATION_THROTTLE_RATE", default="20/hour"

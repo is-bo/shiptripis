@@ -58,6 +58,7 @@ def secret_problem(message):
                 not row
                 or row.user_id != message.recipient_user_id
                 or row.user.email.casefold() != message.to_email.casefold()
+                or (prefix == "password_reset" and row.user.is_staff)
             ):
                 return "recipient_changed"
             if not row.is_active() or (
@@ -84,8 +85,13 @@ def secret_problem(message):
                 row.user_id != message.recipient_user_id
                 or row.user.email.casefold() != message.to_email.casefold()
                 or row.purpose != message.context.get("challenge")
+                or (row.purpose == "reset" and row.user.is_staff)
             ):
                 return "recipient_changed"
+        elif prefix == "staff_password_reset":
+            from apps.admin_panel.staff_recovery import staff_reset_problem
+
+            return staff_reset_problem(message, identity)
         elif prefix == "admin_invitation":
             from apps.admin_panel.models import AdminInvitation
 

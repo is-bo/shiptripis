@@ -4,7 +4,7 @@
 /// **The product rule.** The sender pays one fixed price, computed by the
 /// server, with no reward choice, no deposit choice and no Boost while the
 /// request is being written. Boost is what a *published* request can be given
-/// afterwards, and it is paid when a traveler accepts.
+/// afterwards, and it takes effect only after payment.
 library;
 
 import 'dart:async';
@@ -18,18 +18,24 @@ import 'package:shiptrip/core/money/money.dart';
 import 'package:shiptrip/data/repositories.dart';
 import 'package:shiptrip/design/components/forms.dart';
 import 'package:shiptrip/design/components/money.dart';
+import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/domain/canonical_place.dart';
 import 'package:shiptrip/domain/delivery_request.dart';
+import 'package:shiptrip/domain/parcel_catalogue.dart';
 import 'package:shiptrip/features/requests/boost_screen.dart';
+import 'package:shiptrip/features/requests/product_editor.dart';
 import 'package:shiptrip/features/requests/request_create_screen.dart';
 import 'package:shiptrip/features/requests/request_detail_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/request_form_walk.dart';
+import 'support/parcel_catalogue_fixture.dart';
 
 const _quotePath = '/api/parcels/pricing-quote';
 const _createPath = '/api/parcels/delivery/v1';
+const _categoriesPath = '/api/parcels/categories';
 
 // ---------------------------------------------------------------------------
 // Fixtures — server answers, written out literally.
@@ -51,9 +57,17 @@ Map<String, dynamic> _quote({String actual = '2.00'}) => {
   'chargeable_weight_kg': actual,
 };
 
-FakeBackend _backend() =>
-    FakeBackend()
-      ..handle('POST', _quotePath, (_) async => FakeResponse(200, _quote()));
+FakeBackend _backend({Map<String, dynamic>? quote}) => FakeBackend()
+  ..handle(
+    'GET',
+    _categoriesPath,
+    (_) async => FakeResponse(200, testParcelCategories),
+  )
+  ..handle(
+    'POST',
+    _quotePath,
+    (_) async => FakeResponse(200, quote ?? _quote()),
+  );
 
 CanonicalPlace _place(int id, String name, String country) =>
     CanonicalPlace.fromJson({
@@ -72,7 +86,15 @@ RequestCreatePricingSeed _seed() {
   return RequestCreatePricingSeed(
     pickup: _place(101, 'Paris', 'FR'),
     delivery: _place(202, 'Algiers', 'DZ'),
-    weightKg: '2.50',
+    products: const [
+      ProductDraft(
+        category: 'clothing',
+        subcategory: 'clothes',
+        quantity: '1',
+        weight: '2.50',
+        value: '60.00',
+      ),
+    ],
     readyStart: start,
     readyEnd: start.add(const Duration(hours: 2)),
     deadline: start.add(const Duration(days: 2)),
@@ -142,7 +164,10 @@ Future<L> _pumpCreate(
   return L.of(tester.element(find.byType(RequestCreateScreen)));
 }
 
+/// The lines behind the total, in the details of the last page.
 Future<List<(String, String)>> _cardLines(WidgetTester tester) async {
+  final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+  await tapInForm(tester, find.text(l.requestDetails));
   final breakdown = find.descendant(
     of: find.byKey(const ValueKey('request-pricing-totals')),
     matching: find.byType(MoneyBreakdown),
@@ -270,7 +295,7 @@ FakeBackend _publishedBackend({
   void Function(RecordedRequest)? onSetBoost,
   Future<void>? holdSetBoost,
 }) {
-  var boost = boostCents;
+  final boost = boostCents;
   return FakeBackend()
     ..on('GET', '/api/me', FakeResponse(200, meFixture()))
     ..handle(
@@ -294,9 +319,31 @@ FakeBackend _publishedBackend({
     ..handle('PUT', '/api/parcels/42/boost', (request) async {
       onSetBoost?.call(request);
       if (holdSetBoost != null) await holdSetBoost;
-      boost = request.body['boost_eur_cents'] as int;
-      return FakeResponse(200, _boostStateFixture(boostCents: boost));
+      return FakeResponse(200, {
+        ..._boostStateFixture(boostCents: boost),
+        'pending_payment': {
+          'public_reference': 'boost-ref',
+          'payment_currency': 'EUR',
+          'boost_eur_cents': request.body['boost_eur_cents'],
+          'increase_eur_cents': 500,
+          'platform_fee_eur_cents': 75,
+          'amount_eur_cents': 575,
+          'traveler_total_eur_cents': 3500,
+        },
+      });
     })
+    ..on(
+      'GET',
+      '/api/payments/orders/boost-ref',
+      const FakeResponse(200, {
+        'public_reference': 'boost-ref',
+        'amount_eur_cents': 575,
+        'purpose': 'boost',
+        'delivery_request_id': 42,
+        'outstanding_eur_cents': 575,
+        'status': 'pending',
+      }),
+    )
     ..on('GET', '/api/matches', FakeResponse(200, <Object>[]));
 }
 
@@ -316,13 +363,11 @@ RequestCreatePricingSeed _postableSeed() {
   return RequestCreatePricingSeed(
     pickup: base.pickup,
     delivery: base.delivery,
-    weightKg: base.weightKg,
+    products: const [ProductDraft(category: 'documents')],
     readyStart: base.readyStart,
     readyEnd: base.readyEnd,
     deadline: base.deadline,
     title: 'Wedding photos album',
-    category: ItemCategory.documents,
-    declaredValue: '60.00',
     itemPhotoMediaId: 9001,
   );
 }
@@ -334,8 +379,9 @@ void main() {
     final backend = _backend();
     final seed = _postableSeed();
     final l = await _pumpCreate(tester, backend, seed: seed);
-    await tester.tap(find.text(l.actionBack));
+    await tester.tap(find.byKey(const ValueKey('step-0')));
     await tester.pumpAndSettle();
+    await tapInForm(tester, find.byIcon(Icons.edit_outlined));
 
     expect(find.text(l.requestReadyWindowHelp), findsOneWidget);
     final readyUntil = find.descendant(
@@ -351,9 +397,12 @@ void main() {
     await tester.pumpAndSettle();
 
     final quotes = backend.to('POST', _quotePath).length;
+    // Kind, the envelope's photo, then the last look.
+    await formNext(tester);
+    await formNext(tester);
     await tester.tap(find.text(l.actionNext));
     await _tick(tester);
-    expect(find.text(l.requestPostAction), findsOneWidget);
+    expect(find.text(l.requestReviewTitle), findsOneWidget);
     final updatedQuote = backend.to('POST', _quotePath).skip(quotes).single;
     expect(
       updatedQuote.body['ready_window_end'],
@@ -370,13 +419,12 @@ void main() {
 
       for (final gone in [
         l.boostSectionTitle,
-        l.boostPresetNone,
+        'No Boost (€0)',
         l.boostPreset5,
         l.boostPreset10,
         l.boostPresetCustom,
         l.boostCustomAmountLabel,
         l.boostExplainer,
-        l.boostTitle,
         l.boostAddAction,
         l.moneyBoostFee,
         l.moneyBoostBonus,
@@ -413,8 +461,10 @@ void main() {
       tester,
     ) async {
       final l = await _pumpCreate(tester, _backend());
+      // The total is on the page before anything is opened.
+      expect(find.text('€37.50'), findsOneWidget);
       expect(await _cardLines(tester), [
-        (l.moneyTravelerReceives, '€30.00'),
+        (l.moneyTravelerReceives, '€30'),
         (l.moneyPlatformFee, '€7.50'),
         (l.moneyYouPay, '€37.50'),
       ]);
@@ -429,10 +479,16 @@ void main() {
         readyWindowStart: DateTime.utc(2026, 10, 1, 9),
         readyWindowEnd: DateTime.utc(2026, 10, 1, 11),
         deadlineAt: DateTime.utc(2026, 10, 3, 9),
-        actualWeightKg: 2.5,
-        declaredValueEurCents: 6000,
+        products: const [
+          ParcelProduct(
+            category: 'clothing',
+            subcategory: 'clothes',
+            quantity: 1,
+            totalWeightKg: 2.5,
+            totalValueEurCents: 6000,
+          ),
+        ],
         title: 'Album',
-        category: ItemCategory.documents,
         handlingNotes: '',
         fragile: false,
         itemPhotoMediaId: 9001,
@@ -444,10 +500,22 @@ void main() {
           customsResponsibilitiesUnderstood: true,
         ),
       ).toJson();
+      expect(body['products'], [
+        {
+          'category': 'clothing',
+          'subcategory': 'clothes',
+          'quantity': 1,
+          'total_weight_kg': '2.50',
+          'total_value_eur_cents': 6000,
+        },
+      ]);
       for (final removed in [
         'boost_eur_cents',
         'sender_proposed_reward_eur_cents',
         'posting_deposit_eur_cents',
+        'actual_weight_kg',
+        'declared_value_eur_cents',
+        'category',
       ]) {
         expect(body.containsKey(removed), isFalse, reason: removed);
       }
@@ -492,6 +560,37 @@ void main() {
       ]) {
         expect(created!.body.containsKey(removed), isFalse, reason: removed);
       }
+    });
+
+    testWidgets('the button counts the boxes left and opens with the last', (
+      tester,
+    ) async {
+      final backend = _backend();
+      final l = await _pumpCreate(tester, backend, seed: _postableSeed());
+      final acks = [
+        l.requestAckDescriptionAccurate,
+        l.requestAckItemLegal,
+        l.requestAckNoProhibited,
+        l.requestAckValueAccurate,
+        l.requestAckCustoms,
+      ];
+      for (final (i, ack) in acks.indexed) {
+        final waiting = find.widgetWithText(
+          AppButton,
+          l.requestTicksLeft(acks.length - i),
+        );
+        expect(tester.widget<AppButton>(waiting).onPressed, isNull);
+        await tapInForm(tester, find.text(ack));
+      }
+      expect(
+        tester
+            .widget<AppButton>(
+              find.widgetWithText(AppButton, l.requestPostAction),
+            )
+            .onPressed,
+        isNotNull,
+      );
+      expect(backend.to('POST', _createPath), isEmpty);
     });
 
     testWidgets('rapid Post taps create one request', (tester) async {
@@ -541,8 +640,7 @@ void main() {
       tester,
     ) async {
       final l = await _pumpCreate(tester, _backend());
-      await _scrollTo(tester, find.text(l.pricingFixedPriceTitle));
-      expect(find.text(l.pricingFixedPriceTitle), findsOneWidget);
+      await tapInForm(tester, find.text(l.requestDetails));
       expect(find.byType(AppAmountStepper), findsNothing);
       expect(find.byType(AppAmountField), findsNothing);
       expect(find.byType(ChoiceChip), findsNothing);
@@ -554,17 +652,14 @@ void main() {
     testWidgets('a quote priced by size says so under the price', (
       tester,
     ) async {
-      final backend = FakeBackend()
-        ..handle(
-          'POST',
-          _quotePath,
-          (_) async => FakeResponse(200, {
-            ..._quote(),
-            'actual_weight_kg': '2.00',
-            'volumetric_weight_kg': '5.000',
-            'chargeable_weight_kg': '5.000',
-          }),
-        );
+      final backend = _backend(
+        quote: {
+          ..._quote(),
+          'actual_weight_kg': '2.00',
+          'volumetric_weight_kg': '5.000',
+          'chargeable_weight_kg': '5.000',
+        },
+      );
       final l = await _pumpCreate(tester, backend);
 
       await _scrollTo(tester, find.text(l.sizePricingWhy));
@@ -594,7 +689,15 @@ void main() {
             .quotePricingDraft(
               pickupPlaceId: 101,
               deliveryPlaceId: 202,
-              actualWeightKg: 2.5,
+              products: const [
+                ParcelProduct(
+                  category: 'clothing',
+                  subcategory: 'clothes',
+                  quantity: 1,
+                  totalWeightKg: 2.5,
+                  totalValueEurCents: 6000,
+                ),
+              ],
               readyWindowEnd: readyEnd,
               deadlineAt: deadline,
             );
@@ -604,6 +707,25 @@ void main() {
         final sent = backend.to('POST', _quotePath).single;
         expect(sent.body['ready_window_end'], '2027-01-02T09:00:00.000Z');
         expect(sent.body['deadline_at'], '2027-01-02T18:00:00.000Z');
+        // The quote carries the product lines, not the retired singleton
+        // parcel fields.
+        expect(sent.body['products'], [
+          {
+            'category': 'clothing',
+            'subcategory': 'clothes',
+            'quantity': 1,
+            'total_weight_kg': '2.50',
+            'total_value_eur_cents': 6000,
+          },
+        ]);
+        for (final retired in [
+          'category',
+          'weight_kg',
+          'actual_weight_kg',
+          'declared_value_eur_cents',
+        ]) {
+          expect(sent.body.containsKey(retired), isFalse, reason: retired);
+        }
       },
     );
   });
@@ -619,33 +741,25 @@ void main() {
       );
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(RequestDetailScreen)));
-      final priceHeader = find.text(l.requestPriceSection);
-      await _scrollTo(tester, priceHeader);
-      await tester.tap(priceHeader);
-      await tester.pumpAndSettle();
-      await _scrollTo(tester, find.text(l.boostExplainer));
-      await tester.pumpAndSettle();
       return l;
     }
 
-    testWidgets('an open request with no Boost offers Add Boost', (
-      tester,
-    ) async {
+    testWidgets('an open request with no Boost offers a bonus', (tester) async {
       final l = await pumpDetail(tester, _publishedBackend());
 
       expect(find.text(l.boostAddAction), findsWidgets);
-      expect(find.text(l.boostPostPublicationOnly), findsOneWidget);
-      expect(find.text(l.boostPaidWhenAccepted), findsOneWidget);
-      expect(find.text(l.boostEditAction), findsNothing);
+      expect(find.text(l.boostSeenFirst), findsOneWidget);
+      expect(find.text(l.boostSeenFirstNow), findsNothing);
     });
 
-    testWidgets('a boosted request offers Change Boost and states it', (
+    testWidgets('a boosted request states its bonus and offers to raise it', (
       tester,
     ) async {
       final l = await pumpDetail(tester, _publishedBackend(boostCents: 500));
 
-      expect(find.text(l.boostCurrentActive('€5.00')), findsOneWidget);
-      expect(find.text(l.boostEditAction), findsWidgets);
+      expect(find.text(l.boostCurrentActive('€5')), findsOneWidget);
+      final row = find.widgetWithText(AppRow, l.boostSeenFirstNow);
+      expect(tester.widget<AppRow>(row).onTap, isNotNull);
       expect(find.text(l.boostAddAction), findsNothing);
     });
 
@@ -656,7 +770,9 @@ void main() {
         tester,
         _publishedBackend(boostCents: 500, canEditBoost: false),
       );
-      expect(find.text(l.boostNotEditable), findsOneWidget);
+      expect(find.textContaining(l.boostNotEditable), findsOneWidget);
+      final row = find.widgetWithText(AppRow, l.boostSeenFirstNow);
+      expect(tester.widget<AppRow>(row).onTap, isNull);
     });
 
     testWidgets('setting a Boost afterwards still works, at server prices', (
@@ -673,20 +789,21 @@ void main() {
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(BoostScreen)));
 
-      expect(find.text(l.boostPaidWhenAccepted), findsOneWidget);
+      expect(find.text(l.boostOnlyUp), findsOneWidget);
       await tester.tap(find.text(l.boostPreset5));
       await tester.pumpAndSettle();
-      expect(find.text('€0.75'), findsOneWidget);
-      expect(find.text('€5.75'), findsOneWidget);
-
-      await tester.tap(find.text(l.actionSave));
+      expect(find.text('€0.75'), findsNothing);
+      await tester.tap(find.text(l.boostReview));
       await tester.pumpAndSettle();
+      expect(find.text(l.boostSplit('€5', '€0.75')), findsOneWidget);
+      expect(find.text('€5.75'), findsOneWidget);
+      expect(find.text(l.boostCurrentActive('€5')), findsNothing);
 
       expect(sent, isNotNull);
       expect(sent!.body['boost_eur_cents'], 500);
     });
 
-    testWidgets('Boost save locks selection and shows the server result', (
+    testWidgets('Boost review locks selection and shows the server result', (
       tester,
     ) async {
       final release = Completer<void>();
@@ -702,7 +819,7 @@ void main() {
       await tester.tap(find.text(l.boostPreset5));
       await tester.pump();
 
-      final save = find.text(l.actionSave);
+      final save = find.text(l.boostReview);
       tester
           .widget<FilledButton>(
             find.ancestor(of: save, matching: find.byType(FilledButton)),
@@ -716,25 +833,25 @@ void main() {
         await tester.pump(const Duration(milliseconds: 10));
       }
       expect(backend.to('PUT', '/api/parcels/42/boost'), hasLength(1));
-      final ten = tester.widget<ChoiceChip>(
-        find.widgetWithText(ChoiceChip, l.boostPreset10),
-      );
-      expect(ten.onSelected, isNull);
-      expect(
-        tester.widget<AppAmountField>(find.byType(AppAmountField)).enabled,
-        isFalse,
-      );
+      for (final label in [
+        l.boostPreset5,
+        l.boostPreset10,
+        l.boostPresetCustom,
+      ]) {
+        expect(
+          tester.widget<InkWell>(find.widgetWithText(InkWell, label)).onTap,
+          isNull,
+          reason: label,
+        );
+      }
 
       release.complete();
       await tester.pumpAndSettle();
       expect(backend.to('PUT', '/api/parcels/42/boost'), hasLength(1));
-      expect(
-        tester
-            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, l.boostPreset5))
-            .selected,
-        isTrue,
-      );
+      expect(find.text(l.boostTravelerWillGet), findsOneWidget);
+      expect(find.text(l.boostSplit('€5', '€0.75')), findsOneWidget);
       expect(find.text('€5.75'), findsOneWidget);
+      expect(find.text(l.boostCurrentActive('€5')), findsNothing);
     });
   });
 }

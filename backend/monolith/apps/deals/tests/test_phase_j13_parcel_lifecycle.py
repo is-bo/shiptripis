@@ -136,17 +136,13 @@ class ParcelLifecycleTests(TestCase):
         self.assertEqual(sync_request_status(stale), 0)
 
     def test_acceptance_release_and_rematch(self):
-        from apps.boosts.services import set_boost_intent
+        from apps.finance.tests.factories import refund_posting_share
 
         scenario = build_scenario(prefix="j13-rematch")
         self.assertEqual(scenario.delivery_request.status, "open")
-        # A Boost leaves the Deal payment-required, the state that can be
+        # A partial posting refund leaves the Deal payment-required, the state that can be
         # released before funding and then matched again.
-        set_boost_intent(
-            delivery_request_id=scenario.delivery_request.pk,
-            actor_id=scenario.sender.pk,
-            amount_eur_cents=500,
-        )
+        refund_posting_share(scenario.delivery_request)
         old = scenario.accept()
         self.assertEqual(scenario.delivery_request.status, "matched")
         cancel_pending_deal(deal_id=old.pk, actor_id=scenario.sender.pk)

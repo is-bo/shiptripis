@@ -54,7 +54,6 @@ import '../../design/components/feedback.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/sheets.dart';
 import '../../design/components/status.dart';
-import '../../design/identity.dart';
 import '../../design/tokens.dart';
 import '../../design/typography.dart';
 import '../../domain/payment.dart';
@@ -855,7 +854,7 @@ class _LinkPreview extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          DashedDivider(color: c.hairlineStrong),
+          const Divider(),
           const SizedBox(height: AppSpace.sm),
           // A URL is a machine token: always left-to-right, even in Arabic.
           Directionality(

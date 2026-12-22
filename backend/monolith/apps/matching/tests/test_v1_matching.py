@@ -383,7 +383,9 @@ class V1OfferDealTests(APITestCase):
             deal_list.data["results"][0]["terms"]["business_settings_version"]
             == BusinessSettingsVersion.objects.get(status="active").version
         )
-        assert len(queries) <= 4
+        # The list budget of 8, plus the stops this older kind of trip stores as
+        # locations: a row also carries its legs, item photo, rating and deliveries.
+        assert len(queries) <= 9
         self.request.refresh_from_db()
         assert self.request.status == ParcelRequest.Status.MATCHED
 

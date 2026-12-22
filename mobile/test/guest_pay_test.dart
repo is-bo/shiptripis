@@ -96,18 +96,18 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField), 'payer@example.eu');
-    await tester.tap(find.text('Stripe'));
+    await tester.tap(find.text('Card, in euros'));
     await tester.pump();
     await _acceptTerms(tester);
-    await tester.tap(find.text('Pay €42.00'));
+    await tester.tap(find.text('Pay €42'));
     await tester.pumpAndSettle();
     expect(
       find.text('No payment methods are available for this link right now.'),
       findsOneWidget,
     );
     expect(find.textContaining('private fixture refusal'), findsNothing);
-    expect(find.text('Stripe'), findsNothing);
-    expect(find.text('Pay €42.00'), findsNothing);
+    expect(find.text('Card, in euros'), findsNothing);
+    expect(find.text('Pay €42'), findsNothing);
     expect(backend.to('GET', '/api/payments/providers'), isEmpty);
     expect(
       backend.requests.where(
@@ -129,10 +129,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField), 'payer@example.eu');
-    await tester.tap(find.text('Stripe'));
+    await tester.tap(find.text('Card, in euros'));
     await tester.pump();
 
-    final pay = find.text('Pay €42.00');
+    final pay = find.text('Pay €42');
     FilledButton button() => tester.widget<FilledButton>(
       find.ancestor(of: pay, matching: find.byType(FilledButton)),
     );
@@ -169,11 +169,11 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField), 'payer@example.eu');
-    await tester.tap(find.text('Stripe'));
+    await tester.tap(find.text('Card, in euros'));
     await tester.pump();
     await _acceptTerms(tester);
 
-    final pay = find.text('Pay €42.00');
+    final pay = find.text('Pay €42');
     final action = tester
         .widget<FilledButton>(
           find.ancestor(of: pay, matching: find.byType(FilledButton)),
@@ -222,27 +222,27 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField), 'payer@example.eu');
-    await tester.tap(find.text('Stripe'));
+    await tester.tap(find.text('Card, in euros'));
     await tester.pump();
     await _acceptTerms(tester);
 
-    await tester.tap(find.text('Pay €42.00'));
+    await tester.tap(find.text('Pay €42'));
     await tester.pumpAndSettle();
 
     expect(find.text(l.paymentInProgressTitle), findsOneWidget);
     expect(find.text(l.paymentUnderReviewBody), findsOneWidget);
     // Pay gives way to checking again: the server would refuse it.
-    expect(find.text('Pay €42.00'), findsNothing);
+    expect(find.text('Pay €42'), findsNothing);
     await tester.tap(find.text(l.paymentCheckAgain));
     await tester.pumpAndSettle();
     expect(find.text(l.paymentInProgressTitle), findsOneWidget);
-    expect(find.text('Pay €42.00'), findsNothing);
+    expect(find.text('Pay €42'), findsNothing);
 
     underWay = false;
     await tester.tap(find.text(l.paymentCheckAgain));
     await tester.pumpAndSettle();
     expect(find.text(l.paymentInProgressTitle), findsNothing);
-    expect(find.text('Pay €42.00'), findsOneWidget);
+    expect(find.text('Pay €42'), findsOneWidget);
     expect(
       backend.to('POST', '/api/payments/guest/opaque/checkout'),
       hasLength(1),
@@ -263,8 +263,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text(l.paymentInProgressTitle), findsOneWidget);
-    expect(find.text('Stripe'), findsNothing);
-    expect(find.text('Pay €42.00'), findsNothing);
+    expect(find.text('Card, in euros'), findsNothing);
+    expect(find.text('Pay €42'), findsNothing);
     expect(find.text(l.paymentCheckAgain), findsOneWidget);
     expect(backend.to('POST', '/api/payments/guest/opaque/checkout'), isEmpty);
   });
@@ -287,15 +287,15 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField), 'payer@example.eu');
-    await tester.tap(find.text('Stripe'));
+    await tester.tap(find.text('Card, in euros'));
     await tester.pump();
     await _acceptTerms(tester);
-    await tester.tap(find.text('Pay €42.00'));
+    await tester.tap(find.text('Pay €42'));
     await tester.pumpAndSettle();
 
     final l = lookupL(const Locale('en'));
     expect(find.text(l.paymentInProgressTitle), findsOneWidget);
-    expect(find.text('Pay €42.00'), findsNothing);
+    expect(find.text('Pay €42'), findsNothing);
     expect(backend.to('GET', '/pay/guest/opaque'), hasLength(2));
   });
 
@@ -327,10 +327,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField), 'payer@example.eu');
-    await tester.tap(find.text('Stripe'));
+    await tester.tap(find.text('Card, in euros'));
     await tester.pump();
     await _acceptTerms(tester);
-    await tester.tap(find.text('Pay €42.00'));
+    await tester.tap(find.text('Pay €42'));
     await tester.pump(const Duration(milliseconds: 50));
     container.invalidate(guestPaymentViewProvider('opaque'));
     await tester.pump();
@@ -348,13 +348,13 @@ void main() {
     misplaced.complete(_quote());
     await tester.pumpAndSettle();
     expect(find.text(l.paymentUnderReviewBody), findsOneWidget);
-    expect(find.text('Pay €42.00'), findsNothing);
+    expect(find.text('Pay €42'), findsNothing);
 
     await tester.tap(find.text(l.paymentCheckAgain));
     await tester.pumpAndSettle();
     expect(find.text(l.paymentUnderReviewBody), findsOneWidget);
     expect(find.text(l.paymentStatusRefreshFailed), findsOneWidget);
-    expect(find.text('Pay €42.00'), findsNothing);
+    expect(find.text('Pay €42'), findsNothing);
   });
 
   for (final (state, status) in [('paid', 200), ('inactive', 404)]) {
@@ -379,7 +379,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.byType(TextFormField), findsNothing);
-      expect(find.text('Stripe'), findsNothing);
+      expect(find.text('Card, in euros'), findsNothing);
     });
   }
 
@@ -451,11 +451,11 @@ void main() {
       expect(find.textContaining('send your receipt here'), findsOneWidget);
 
       await tester.enterText(find.byType(TextFormField), 'not-an-email');
-      await tester.tap(find.text('Stripe'));
+      await tester.tap(find.text('Card, in euros'));
       await tester.pump();
       await _acceptTerms(tester);
       await tester.enterText(find.byType(TextFormField), 'not-an-email');
-      await tester.tap(find.text('Pay €42.00'));
+      await tester.tap(find.text('Pay €42'));
       await tester.pump();
 
       expect(find.text('Enter a valid email address'), findsOneWidget);

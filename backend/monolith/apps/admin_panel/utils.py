@@ -27,6 +27,18 @@ def bounded_query_text(value: str) -> bool:
     return 0 < len(value) <= 200 and value.isprintable()
 
 
+_MAX_BIGINT = (1 << 63) - 1
+
+
+def parse_positive_id(value: str) -> int | None:
+    """Parse one ASCII positive 64-bit integer id, or return ``None``."""
+
+    if not value or not value.isascii() or not value.isdigit() or len(value) > 19:
+        return None
+    parsed = int(value)
+    return parsed if 0 < parsed <= _MAX_BIGINT else None
+
+
 def positive_page(value: str) -> bool:
     """Accept Django paginator page numbers, not signs or alternate syntax."""
 

@@ -27,6 +27,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/format/sentences.dart';
 import '../../app/app_state.dart';
 import '../../app/router.dart';
 import '../../core/api/api_exception.dart';
@@ -40,19 +41,20 @@ import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/sheets.dart';
 import '../../design/components/status.dart';
+import '../../design/identity.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/deal.dart';
-import '../../domain/delivery_request.dart' show ItemCategory;
 import '../../domain/handover.dart';
+import '../../domain/parcel_catalogue.dart';
 import '../../l10n/app_localizations.dart';
-import '../common/next_step.dart';
-import '../common/parcel_context.dart';
+import '../common/formatters.dart';
+import '../common/parcel_photo.dart';
 import '../problems/problem_widgets.dart';
-
-/// Handover codes are eight alphanumeric characters (`3F7KQP9M`). Declared
-/// here so the entry field and the length check cannot drift apart.
-const _pickupCodeLength = 8;
+import '../requests/product_lines.dart';
+import '../requests/request_labels.dart';
+import 'code_page.dart';
+import 'deal_parts.dart';
 
 class PickupScreen extends ConsumerStatefulWidget {
   const PickupScreen({required this.dealId, super.key});
@@ -65,6 +67,9 @@ class PickupScreen extends ConsumerStatefulWidget {
 
 class _PickupScreenState extends ConsumerState<PickupScreen> {
   final _code = TextEditingController();
+
+  /// The traveler has looked at the parcel and says it is the one described.
+  bool _checked = false;
 
   /// Sender-only plaintext, for as long as this screen is on screen.
   RevealedCode? _revealed;
@@ -163,12 +168,9 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
 
   Future<void> _submit() async {
     if (_busy || _isLockedOut) return;
-    final l = L.of(context);
     final code = _code.text.trim();
-    if (code.isEmpty) {
-      setState(() => _codeError = l.validationRequired);
-      return;
-    }
+    // The button says how many are missing.
+    if (code.length < handoverCodeLength) return;
 
     setState(() {
       _busy = true;
@@ -187,7 +189,6 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
         _codeError = null;
         _blocking = null;
       });
-      AppSnack.success(context, l.pickupCollectedTitle);
     } on ApiException catch (error) {
       if (!mounted) return;
       _applyFailure(error);
@@ -289,39 +290,13 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final account = ref.watch(accountProvider);
+    final viewerId = ref.watch(accountProvider.select((a) => a?.id));
     final value = ref.watch(dealDetailProvider(widget.dealId));
-
     final deal = value.value;
-    final viewerId = account?.id;
-    final isSender =
-        deal != null && viewerId != null && deal.isSender(viewerId);
-    final handover = deal?.handover;
-    final isConfirmed = deal != null && _isConfirmed(deal);
 
-    // The reveal is gated on both facts, and the same expression feeds the
-    // button and the action it calls.
-    final canReveal =
-        isSender && !isConfirmed && (handover?.canRevealPickupCode ?? false);
-    final canSubmit =
-        deal != null &&
-        viewerId != null &&
-        !isSender &&
-        !isConfirmed &&
-        (handover?.canSubmitPickupCode ?? false);
-
-    final footer = _footer(
-      deal,
-      isSender: isSender,
-      isConfirmed: isConfirmed,
-      canReveal: canReveal,
-      canSubmit: canSubmit,
-    );
-
-    return DismissKeyboardOnTap(
-      child: AppScaffold(
+    if (deal == null || viewerId == null) {
+      return AppScaffold(
         topBar: AppTopBar(title: l.pickupTitle, showBack: true),
-        footer: footer,
         body: AsyncView<Deal>(
           value: value,
           onRetry: () => ref.invalidate(dealDetailProvider(widget.dealId)),
@@ -329,391 +304,479 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
             padding: EdgeInsets.all(AppSpace.gutter),
             child: SkeletonDetail(),
           ),
-          data: (loaded) {
-            if (viewerId == null) return const SkeletonDetail();
-            return ListView(
-              padding: footer == null
-                  ? AppScrollPadding.page(context)
-                  : AppScrollPadding.pageWithFooter(context),
-              children: _sections(
-                loaded,
-                viewerId: viewerId,
-                canReveal: loaded.isSender(viewerId) ? canReveal : false,
-                canSubmit: loaded.isSender(viewerId) ? false : canSubmit,
-              ),
-            );
-          },
+          data: (_) => const SkeletonDetail(),
         ),
-      ),
-    );
-  }
+      );
+    }
 
-  Widget? _footer(
-    Deal? deal, {
-    required bool isSender,
-    required bool isConfirmed,
-    required bool canReveal,
-    required bool canSubmit,
-  }) {
-    if (deal == null) return null;
-    final l = L.of(context);
-    if (isConfirmed) {
-      if (isSender) {
-        return AppButton(
-          label: l.handoverViewDeliveryAction,
-          icon: Icons.arrow_forward_rounded,
-          onPressed: () => _viewDelivery(deal),
-        );
-      }
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AppButton(
-            label: l.handoverBackToTripAction,
-            icon: Icons.luggage_rounded,
-            onPressed: () => _backToTrip(deal),
-          ),
-          const SizedBox(height: AppSpace.sm),
-          AppButton(
-            label: l.handoverViewDeliveryAction,
-            variant: AppButtonVariant.secondary,
-            onPressed: () => _viewDelivery(deal),
-          ),
-        ],
-      );
-    }
-    if (isSender && canReveal && _revealed == null) {
-      return AppButton(
-        label: l.pickupSenderReveal,
-        icon: Icons.visibility_rounded,
-        isLoading: _busy,
-        onPressed: () => _reveal(allowed: canReveal),
-      );
-    }
-    if (!isSender && canSubmit) {
-      return AppButton(
-        label: l.pickupConfirmAction,
-        isLoading: _busy,
-        onPressed: _isLockedOut ? null : _submit,
-      );
-    }
-    return null;
-  }
-
-  List<Widget> _sections(
-    Deal deal, {
-    required int viewerId,
-    required bool canReveal,
-    required bool canSubmit,
-  }) {
-    final l = L.of(context);
-    final isSender = deal.isSender(viewerId);
     final confirmed = _isConfirmed(deal);
+    final handover = deal.handover;
+    if (deal.isSender(viewerId)) {
+      if (confirmed) return _handedOver(deal);
+      // The reveal is gated on both facts, and the same expression feeds the
+      // button and the action it calls.
+      final canReveal = handover?.canRevealPickupCode ?? false;
+      return canReveal || _revealed != null
+          ? _showCode(deal, canReveal: canReveal)
+          : _notYet(deal, isSender: true);
+    }
+    if (confirmed) return _collected(deal);
+    if (!(handover?.canSubmitPickupCode ?? false)) {
+      return _notYet(deal, isSender: false);
+    }
+    return _checked ? _typeCode(deal) : _check(deal);
+  }
 
-    return [
-      _contextHeader(deal, isSender: isSender),
-      const SizedBox(height: AppSpace.lg),
-
-      if (_blocking != null) ...[
-        InfoNotice(
-          title: l.staleTitle,
+  /// Why the server would not go on, when the deal moved under the screen.
+  Widget? _blockingNotice() => _blocking == null
+      ? null
+      : InfoNotice(
+          title: L.of(context).staleTitle,
           message: _blocking!,
           tone: StatusTone.waiting,
           icon: Icons.sync_problem_rounded,
-        ),
-        const SizedBox(height: AppSpace.lg),
-      ],
+        );
 
-      if (confirmed)
-        ..._confirmed(deal, isSender: isSender)
-      else if (isSender)
-        ..._senderSections(deal: deal, canReveal: canReveal)
-      else
-        ..._travelerSections(deal: deal, canSubmit: canSubmit),
-      if (!_busy) ...[
-        const SizedBox(height: AppSpace.lg),
-        DeliveryHelpButton(deal: deal, variant: AppButtonVariant.tertiary),
-      ],
-    ];
-  }
-
-  Widget _contextHeader(Deal deal, {required bool isSender}) {
+  Widget _notYet(Deal deal, {required bool isSender}) {
     final l = L.of(context);
-    final (from, to) = dealRouteLabels(deal);
-    final parcel = deal.parcel;
-    return ParcelContextHeader(
-      perspective: isSender ? Perspective.sending : Perspective.carrying,
-      title: dealParcelName(l, deal),
-      category: parcel?.category ?? ItemCategory.unknown,
-      fromLabel: from,
-      toLabel: to,
-      weightKg: parcel?.weightKg,
-      counterpartyName: deal.counterparty?.name,
-      trackingNumber: deal.trackingNumber,
-      compact: true,
-    );
-  }
-
-  Widget _headingAndInstruction(String title, String instruction) {
-    final text = Theme.of(context).textTheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(
-            title,
-            style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+    final recorded = deal.recipient?.recorded ?? false;
+    final needsRecipient =
+        isSender && deal.status == DealStatus.funded && !recorded;
+    final notice = _blockingNotice();
+    return AppScaffold(
+      topBar: AppTopBar(
+        title: l.pickupTitle,
+        showBack: true,
+        actions: [DeliveryHelpLink(deal: deal)],
+      ),
+      body: ListView(
+        padding: AppScrollPadding.page(context, top: AppSpace.xs),
+        children: [
+          AppRowCard(children: [ParcelRow(deal: deal)]),
+          if (notice != null) ...[const SizedBox(height: AppSpace.lg), notice],
+          AppEmptyState(
+            title: l.pickupAwaitingTitle,
+            body: needsRecipient
+                ? l.recipientRequiredBody
+                : isSender
+                ? l.pickupAwaitingSenderBody
+                : recorded
+                ? l.pickupAwaitingTravelerBody
+                : l.recipientRequiredTravelerBody,
+            icon: needsRecipient
+                ? Icons.person_add_alt_rounded
+                : Icons.inventory_2_outlined,
+            actionLabel: needsRecipient ? l.dealActionRecipient : null,
+            onAction: needsRecipient
+                ? () => context.openRecipient(deal.id)
+                : null,
           ),
-        ),
-        const SizedBox(height: AppSpace.sm),
-        Text(
-          instruction,
-          style: text.bodyMedium?.copyWith(color: context.colors.textSecondary),
-        ),
-      ],
+        ],
+      ),
     );
-  }
-
-  String _firstName(String? name) {
-    final trimmed = (name ?? '').trim();
-    if (trimmed.isEmpty) return '';
-    return trimmed.split(RegExp(r'\s+')).first;
   }
 
   // -------------------------------------------------------------------------
   // Sender
   // -------------------------------------------------------------------------
 
-  List<Widget> _senderSections({required Deal deal, required bool canReveal}) {
+  Widget _showCode(Deal deal, {required bool canReveal}) {
     final l = L.of(context);
+    final name = otherPerson(l, deal, isSender: true);
     final revealed = _revealed;
-    final recipientRecorded = deal.recipient?.recorded ?? false;
-    final traveler = _firstName(deal.counterparty?.name);
-    final instruction = traveler.isEmpty
-        ? l.pickupSenderExplainer
-        : l.pickupSenderInstruction(traveler);
-
-    return [
-      _headingAndInstruction(l.pickupSenderTitle, instruction),
-      const SizedBox(height: AppSpace.lg),
-
-      if (revealed != null) ...[
-        // The single most important sentence on this screen: a code sent by
-        // message is a code that confirms a pickup that never happened.
-        InfoNotice(
-          message: l.pickupSenderWarning,
-          tone: StatusTone.action,
-          icon: Icons.record_voice_over_rounded,
-        ),
-        const SizedBox(height: AppSpace.lg),
-        CodeDisplay(
-          // `code` is the plaintext that gets copied and spelled out;
-          // `formatted` is the server's own grouping for reading aloud.
-          code: revealed.code,
-          formatted: revealed.formatted,
-          label: l.pickupCodeLabel,
-          caption: l.codeCopyForReading,
-          onCopy: () => AppSnack.info(context, l.actionCopied),
-        ),
-      ],
-
-      if (canReveal) ...[
-        const SizedBox(height: AppSpace.lg),
-        AppButton(
-          label: l.codeRotate,
-          icon: Icons.autorenew_rounded,
-          variant: AppButtonVariant.secondary,
-          onPressed: _busy ? null : () => _rotate(allowed: canReveal),
-        ),
-      ] else if (revealed == null) ...[
-        const SizedBox(height: AppSpace.lg),
-        if (deal.status == DealStatus.funded && !recipientRecorded)
-          AppEmptyState(
-            title: l.pickupAwaitingTitle,
-            body: l.recipientRequiredBody,
-            icon: Icons.person_add_alt_rounded,
-            actionLabel: l.dealActionRecipient,
-            onAction: () => context.openRecipient(deal.id),
-            compact: true,
+    return CodePage(
+      deal: deal,
+      pageTitle: l.pickupTitle,
+      title: personSentence(l.pickupShowTo(name)),
+      subtitle: l.pickupSenderInstruction(name),
+      codeLabel: l.pickupCodeLabel,
+      code: revealed,
+      notice: _blockingNotice(),
+      caption: revealed == null ? null : asSentence(l.pickupTurnsGreen(name)),
+      footer: [
+        if (revealed == null)
+          AppButton(
+            label: l.pickupSenderReveal,
+            variant: AppButtonVariant.hero,
+            isLoading: _busy,
+            onPressed: () => _reveal(allowed: canReveal),
           )
         else
-          AppEmptyState(
-            title: l.pickupAwaitingTitle,
-            body: l.pickupAwaitingSenderBody,
-            icon: Icons.inventory_2_outlined,
-            compact: true,
+          // A code sent by message is a code that confirms a pickup that
+          // never happened.
+          CodePageWarning(
+            message: l.pickupSenderWarning,
+            onRotate: _busy || !canReveal
+                ? null
+                : () => _rotate(allowed: canReveal),
           ),
       ],
-    ];
+    );
+  }
+
+  Widget _handedOver(Deal deal) {
+    final l = L.of(context);
+    final locale = Localizations.localeOf(context);
+    final name = otherPerson(l, deal, isSender: true);
+    final at = deal.handover?.pickupConfirmedAt ?? deal.pickupConfirmedAt;
+    final now = deal.serverTime ?? DateTime.now();
+    final time = at == null ? '' : LocaleFormats.time(locale, at);
+    return CodePage(
+      deal: deal,
+      pageTitle: l.pickupTitle,
+      title: asSentence(l.wayHasParcel(name)),
+      subtitle: at == null
+          ? l.pickupConfirmedTitle
+          : isSameDay(at, now)
+          ? l.pickupDoneToday(time)
+          : l.pickupDoneOn(LocaleFormats.dayMonth(locale, at), time),
+      codeLabel: l.pickupCodeLabel,
+      code: _revealed,
+      accepted: true,
+      caption: l.pickupCollectedSenderBody,
+      footer: [
+        AppButton(
+          label: l.pickupFollowTrip,
+          variant: AppButtonVariant.hero,
+          onPressed: () => _viewDelivery(deal),
+        ),
+      ],
+    );
   }
 
   // -------------------------------------------------------------------------
   // Traveller
   // -------------------------------------------------------------------------
 
-  List<Widget> _travelerSections({
-    required Deal deal,
-    required bool canSubmit,
-  }) {
-    final l = L.of(context);
-    final locale = Localizations.localeOf(context);
-    final lockedUntil = _attempt?.lockedUntil;
-    final sender = _firstName(deal.counterparty?.name);
-    final instruction = sender.isEmpty
-        ? l.pickupTravelerExplainer
-        : l.pickupTravelerInstruction(sender);
-
-    final heading = _headingAndInstruction(l.pickupTravelerTitle, instruction);
-
-    if (!canSubmit) {
-      return [
-        heading,
-        const SizedBox(height: AppSpace.lg),
-        AppEmptyState(
-          title: l.pickupAwaitingTitle,
-          body: (deal.recipient?.recorded ?? false)
-              ? l.pickupAwaitingTravelerBody
-              : l.recipientRequiredTravelerBody,
-          icon: Icons.inventory_2_outlined,
-        ),
-      ];
-    }
-
-    return [
-      heading,
-      const SizedBox(height: AppSpace.lg),
-      CodeEntryField(
-        controller: _code,
-        label: l.pickupCodeLabel,
-        length: _pickupCodeLength,
-        allowLetters: true,
-        errorText: _codeError,
-        attemptsRemaining: _attempt?.attemptsRemaining,
-        enabled: !_busy && !_isLockedOut,
-        onSubmitted: (_) => _submit(),
-      ),
-
-      if (lockedUntil != null && _isLockedOut) ...[
-        const SizedBox(height: AppSpace.lg),
-        InfoNotice(
-          title: l.codeLockedTitle,
-          message: l.codeLockedBody(LocaleFormats.time(locale, lockedUntil)),
-          tone: StatusTone.bad,
-          icon: Icons.lock_clock_rounded,
-        ),
-        const SizedBox(height: AppSpace.md),
-        CodeCountdown(
-          target: lockedUntil,
-          // The lockout expiring only re-enables the field. Whether the code
-          // works remains entirely the server's answer.
-          onElapsed: () {
-            if (mounted) setState(() => _codeError = null);
-          },
-        ),
-      ],
-    ];
-  }
-
-  // -------------------------------------------------------------------------
-  // Confirmed
-  // -------------------------------------------------------------------------
-
-  List<Widget> _confirmed(Deal deal, {required bool isSender}) {
+  /// Look first, then the code: once it is typed the parcel is theirs to
+  /// answer for.
+  Widget _check(Deal deal) {
     final l = L.of(context);
     final locale = Localizations.localeOf(context);
     final text = Theme.of(context).textTheme;
-    final success = StatusStyle.of(context, StatusTone.good);
-
-    if (isSender) {
-      return [
-        AppCard(
-          accent: StatusTone.good,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final c = context.colors;
+    final parcel = deal.parcel;
+    final products = parcel?.products ?? const <ParcelProduct>[];
+    final notice = _blockingNotice();
+    var items = 0;
+    for (final product in products) {
+      items += product.quantity;
+    }
+    final facts = [
+      if (items > 0) ('$items', l.collectItems(items)),
+      if (parcel?.weightKg case final kg?)
+        (formatWeight(context, kg), l.collectWeight),
+    ];
+    final about = l.collectBody(otherPerson(l, deal, isSender: false));
+    final footer = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AppButton(
+          label: l.collectYes,
+          onPressed: () => setState(() => _checked = true),
+        ),
+        const SizedBox(height: AppSpace.md),
+        RefuseParcelAction(deal: deal),
+      ],
+    );
+    final figures = facts.isEmpty
+        ? null
+        : Row(
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    Icons.check_circle_rounded,
-                    size: AppIconSize.large,
-                    color: success.accent,
-                  ),
-                  const SizedBox(width: AppSpace.md),
-                  Expanded(
-                    child: Text(
-                      l.pickupCollectedSenderTitle,
-                      style: text.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+              for (final (value, label) in facts)
+                Expanded(
+                  child: MergeSemantics(
+                    child: Column(
+                      children: [
+                        Text(value, style: text.titleMedium),
+                        Text(
+                          label,
+                          style: text.bodySmall?.copyWith(
+                            color: c.textSecondary,
+                          ),
+                        ),
+                      ],
                     ),
+                  ),
+                ),
+            ],
+          );
+    final description = products.length != 1
+        ? null
+        : Text(
+            [
+              productSnapshotLabel(locale, products.single),
+              products.single.description ?? '',
+            ].where((words) => words.isNotEmpty).join('. '),
+            style: text.bodyMedium,
+          );
+    final several = products.length < 2
+        ? null
+        : AppCard(child: ProductLines(products: products));
+
+    // The photo the sender posted is what the parcel is compared with. The
+    // delivery does not name it, so it comes from the request.
+    final requestId = deal.deliveryRequestId;
+    final request = requestId == null
+        ? null
+        : ref.watch(requestDetailProvider(requestId));
+    final photoId = request?.value?.itemPhotoMediaId;
+    if (requestId != null &&
+        (photoId != null ||
+            (request!.isLoading && !request.hasValue && !request.hasError))) {
+      final screen = MediaQuery.sizeOf(context).height;
+      return AppScaffold(
+        fullBleed: true,
+        extendBodyBehindTopBar: true,
+        topBar: AppTopBar(
+          title: l.collectTitle,
+          showBack: true,
+          showTitle: false,
+          foreground: c.onBrand,
+          leading: const PhotoBackButton(),
+          actions: [
+            OnPhoto(
+              ground: c.surface,
+              child: AppIconButton(
+                icon: Icons.support_agent_rounded,
+                label: l.dealHavingProblem,
+                tone: c.info,
+                onPressed: () => showDeliveryHelp(context, deal),
+              ),
+            ),
+          ],
+        ),
+        footer: footer,
+        body: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            ParcelPhotoHead(
+              requestId: requestId,
+              mediaId: photoId,
+              height: (screen * 0.4).clamp(140, 320),
+              showFailure: true,
+              overlay: PositionedDirectional(
+                start: AppSpace.gutter,
+                end: AppSpace.gutter,
+                bottom: AppSpace.md,
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: StatusPill(
+                    label: asSentence(
+                      l.collectPhotoFrom(otherPerson(l, deal, isSender: false)),
+                    ),
+                    tone: StatusTone.good,
+                    icon: Icons.photo_camera_outlined,
+                    compact: true,
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: AppScrollPadding.pageWithFooter(context),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (notice != null) ...[
+                    notice,
+                    const SizedBox(height: AppSpace.lg),
+                  ],
+                  Semantics(
+                    header: true,
+                    child: Text(l.collectTitle, style: text.headlineLarge),
+                  ),
+                  const SizedBox(height: AppSpace.xs),
+                  Text(
+                    about,
+                    style: text.bodyLarge?.copyWith(color: c.textSecondary),
+                  ),
+                  if (figures != null) ...[
+                    const SizedBox(height: AppSpace.lg),
+                    figures,
+                  ],
+                  if (description != null) ...[
+                    const SizedBox(height: AppSpace.lg),
+                    description,
+                  ],
+                  if (several != null) ...[
+                    const SizedBox(height: AppSpace.lg),
+                    several,
+                  ],
+                  const SizedBox(height: AppSpace.lg),
+                  HintLine(
+                    text: l.collectPhotoProtects,
+                    icon: Icons.shield_outlined,
+                    color: c.success,
                   ),
                 ],
               ),
-              const SizedBox(height: AppSpace.md),
-              Text(
-                l.pickupCollectedSenderBody,
-                style: text.bodyMedium?.copyWith(
-                  color: context.colors.textSecondary,
+            ),
+          ],
+        ),
+      );
+    }
+    return AppScaffold(
+      topBar: AppTopBar(
+        title: l.collectTitle,
+        subtitle: about,
+        showBack: true,
+        actions: [DeliveryHelpLink(deal: deal)],
+      ),
+      footer: footer,
+      body: ListView(
+        padding: AppScrollPadding.pageWithFooter(context, top: AppSpace.xs),
+        children: [
+          if (notice != null) ...[notice, const SizedBox(height: AppSpace.lg)],
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ParcelRow(deal: deal),
+                if (description != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpace.md),
+                    child: description,
+                  ),
+                if (figures != null) ...[
+                  const Divider(),
+                  const SizedBox(height: AppSpace.md),
+                  figures,
+                ],
+              ],
+            ),
+          ),
+          if (several != null) ...[
+            const SizedBox(height: AppSpace.lg),
+            several,
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _typeCode(Deal deal) {
+    final l = L.of(context);
+    final locale = Localizations.localeOf(context);
+    final name = otherPerson(l, deal, isSender: false);
+    final notice = _blockingNotice();
+    final lockedUntil = _attempt?.lockedUntil;
+    // Back is one step: to the parcel, not out of the pickup.
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _checked = false);
+      },
+      child: DismissKeyboardOnTap(
+        child: AppScaffold(
+          topBar: AppTopBar(
+            title: personSentence(l.codeAskFor(name)),
+            subtitle: asSentence(l.pickupTravelerInstruction(name)),
+            showBack: true,
+            actions: [DeliveryHelpLink(deal: deal)],
+          ),
+          footer: CodeSubmitButton(
+            controller: _code,
+            label: l.pickupConfirmAction,
+            isLoading: _busy,
+            onPressed: _isLockedOut ? null : _submit,
+          ),
+          body: ListView(
+            padding: AppScrollPadding.pageWithFooter(context),
+            children: [
+              if (notice != null) ...[
+                notice,
+                const SizedBox(height: AppSpace.lg),
+              ],
+              // Above the tiles, where a small phone still shows it.
+              if (lockedUntil != null && _isLockedOut) ...[
+                CodeLockout(
+                  until: lockedUntil,
+                  message: l.codeLockedBody(
+                    LocaleFormats.time(locale, lockedUntil),
+                  ),
+                  onElapsed: () {
+                    if (mounted) setState(() => _codeError = null);
+                  },
                 ),
+                const SizedBox(height: AppSpace.lg),
+              ],
+              CodeEntryField(
+                controller: _code,
+                label: l.pickupCodeLabel,
+                length: handoverCodeLength,
+                allowLetters: true,
+                errorText: _codeError,
+                attemptsRemaining: _attempt?.attemptsRemaining,
+                enabled: !_busy && !_isLockedOut,
+                onSubmitted: (_) => _submit(),
               ),
+              const SizedBox(height: AppSpace.xxl),
+              AppRowCard(children: [ParcelRow(deal: deal)]),
             ],
           ),
         ),
-      ];
-    }
-
-    final handover = deal.handover;
-    final availableAt =
-        handover?.deliveryCodeAvailableAt ?? deal.deliveryCodeAvailableAt;
-    return [
-      AppCard(
-        accent: StatusTone.good,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.check_circle_rounded,
-                  size: AppIconSize.large,
-                  color: success.accent,
-                ),
-                const SizedBox(width: AppSpace.md),
-                Expanded(
-                  child: Text(
-                    l.pickupCollectedTitle,
-                    style: text.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpace.md),
-            Text(
-              l.pickupCollectedTravelerBody,
-              style: text.bodyMedium?.copyWith(
-                color: context.colors.textSecondary,
-              ),
-            ),
-            if (availableAt != null) ...[
-              const SizedBox(height: AppSpace.md),
-              Text(
-                l.pickupCollectedDeliveryFrom(
-                  LocaleFormats.time(locale, availableAt),
-                ),
-                style: text.bodyMedium?.copyWith(
-                  color: context.colors.textSecondary,
-                ),
-              ),
-            ],
-          ],
-        ),
       ),
-    ];
+    );
+  }
+
+  Widget _collected(Deal deal) {
+    final l = L.of(context);
+    final locale = Localizations.localeOf(context);
+    final text = Theme.of(context).textTheme;
+    final quiet = text.bodyLarge?.copyWith(color: context.colors.textSecondary);
+    final opensAt =
+        deal.handover?.deliveryCodeAvailableAt ?? deal.deliveryCodeAvailableAt;
+    return AppScaffold(
+      topBar: AppTopBar(title: l.pickupTitle, showBack: true, showTitle: false),
+      footer: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppButton(
+            label: l.handoverBackToTripAction,
+            onPressed: () => _backToTrip(deal),
+          ),
+          const SizedBox(height: AppSpace.xs),
+          AppButton(
+            label: l.handoverViewDeliveryAction,
+            variant: AppButtonVariant.tertiary,
+            onPressed: () => _viewDelivery(deal),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: AppScrollPadding.pageWithFooter(context),
+        children: [
+          const Center(child: DoneMark()),
+          const SizedBox(height: AppSpace.xxl),
+          Semantics(
+            header: true,
+            liveRegion: true,
+            child: Text(
+              l.pickupCollectedTitle,
+              textAlign: TextAlign.center,
+              style: text.displaySmall,
+            ),
+          ),
+          const SizedBox(height: AppSpace.sm),
+          Text(
+            l.pickupCollectedTravelerBody,
+            textAlign: TextAlign.center,
+            style: quiet,
+          ),
+          if (opensAt != null) ...[
+            const SizedBox(height: AppSpace.sm),
+            Text(
+              l.pickupCollectedDeliveryFrom(
+                LocaleFormats.time(locale, opensAt),
+              ),
+              textAlign: TextAlign.center,
+              style: quiet,
+            ),
+          ],
+          const SizedBox(height: AppSpace.xxl),
+          AppRowCard(children: [ParcelRow(deal: deal)]),
+        ],
+      ),
+    );
   }
 }

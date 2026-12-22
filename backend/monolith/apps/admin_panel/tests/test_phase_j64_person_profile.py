@@ -18,6 +18,8 @@ Four things are pinned here.
 
 from datetime import timedelta
 from decimal import Decimal
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from django.db import connection
@@ -85,6 +87,65 @@ def profile_url(user, **params):
     return url
 
 
+@pytest.mark.django_db
+def test_directory_return_and_ban_obligations(world):
+    client = client_for(staff("j64-directory-owner@example.com", "super_admin"))
+    directory = client.get(reverse("admin_console:users"), {
+        "q": world.traveler.email, "status": "active", "page": "1",
+    })
+    row = directory.context["page_obj"].object_list[0]
+    assert row.pk == world.traveler.pk
+    url = profile_url(world.traveler, **{
+        "from": "users", "uq": world.traveler.email, "us": "active", "up": "1",
+        "next": "https://example.org",
+    })
+    page = client.get(url)
+    expected = {"q": [world.traveler.email], "status": ["active"], "page": ["1"]}
+    back = urlsplit(page.context["directory_url"])
+    assert back.path == reverse("admin_console:users") and parse_qs(back.query) == expected
+    for tab in page.context["tabs"]:
+        params = parse_qs(urlsplit(tab["url"]).query)
+        assert params["uq"] == [world.traveler.email]
+        assert params["us"] == ["active"] and params["up"] == ["1"]
+        assert "next" not in params
+    forged = client.get(profile_url(world.traveler, **{"from": "https://example.org"}))
+    assert not forged.context["directory_url"]
+    action = next(a for a in page.context["header"]["actions"] if a["label"] == "Ban account")
+    ban = client.get(action["url"])
+    assert ban.status_code == 200
+    assert "open disputes" in ban.context["description"]
+    assert "https://example.org" not in ban.context["back_url"]
+
+
+@pytest.mark.django_db
+def test_profile_return_context_and_deletion_follow_permissions(world):
+    from apps.accounts.models import AccountDeletionRequest
+
+    record = AccountDeletionRequest.objects.create(user=world.traveler)
+    for role, allowed in (("ops", False), ("finance", False), ("support", True)):
+        client = client_for(staff(f"j64-crumb-{role}@example.com", role))
+        page = client.get(profile_url(world.traveler, **{"from": "users"}))
+        assert page.status_code == 200
+        assert bool(page.context["body"]["deletion"]) is allowed
+        assert (record.reference in page.content.decode()) is allowed
+        assert bool(page.context["header"]["crumbs"]) is allowed
+        assert page.context["directory_url"] == (reverse("admin_console:users") if allowed else "")
+    ops = client_for(staff("j64-crumb-forged@example.com", "ops"))
+    forged = ops.get(profile_url(world.traveler, **{"from": "payout-reviews"}))
+    assert not forged.context["header"]["crumbs"]
+    delivery = ops.get(profile_url(world.traveler, **{"from": "deals"}))
+    assert [c["label"] for c in delivery.context["header"]["crumbs"]] == ["Deliveries"]
+
+    from apps.admin_panel.people_links import return_crumbs
+
+    with patch("apps.admin_panel.people_links.has_admin_permission", side_effect=lambda _, cap: cap == "view_finance_summary"):
+        crumbs = return_crumbs("payouts", world.admin)
+    assert all(c["url"] != reverse("admin_console:payouts") for c in crumbs)
+    with patch("apps.admin_panel.people_links.has_admin_permission", side_effect=lambda _, cap: cap == "view_payouts"):
+        crumbs = return_crumbs("payouts", world.admin)
+    assert [c["url"] for c in crumbs] == [reverse("admin_console:payouts")]
+
+
 @pytest.fixture
 def world(client):
     """A delivered Deal with both ratings, an open dispute and an audit trail."""
@@ -131,7 +192,7 @@ def test_a_super_admin_sees_the_whole_person_from_one_page(world):
 
     overview = page.context["body"]
     facts = {fact["label"]: fact for fact in overview["facts"]}
-    assert facts["Journeys"]["detail"] == "1 in total"
+    assert facts["Trips"]["detail"] == "1 in total"
     assert facts["Disputes"]["value"] == 1
     assert facts["Rating received"]["value"] == "5.0"
     assert overview["deals"]["traveler"] == 1 and overview["deals"]["sender"] == 0
@@ -150,7 +211,7 @@ def test_a_super_admin_sees_the_whole_person_from_one_page(world):
     # Parcels are named by their tracking number (L11A), not a record id.
     assert world.delivery_request.tracking_number in requests.content.decode()
     journeys = tab(traveler, "activity", view="journeys")
-    assert f"Journey {world.base.journey.pk}" in journeys.content.decode()
+    assert f"Trip {world.base.journey.pk}" in journeys.content.decode()
     offers = tab(sender, "activity", view="offers")
     offer_row = offers.context["body"]["list"]["rows"][0]
     labels = [cell["label"] for cell in offer_row["cells"]]
@@ -161,9 +222,22 @@ def test_a_super_admin_sees_the_whole_person_from_one_page(world):
     assert deal.delivery_request.tracking_number in deliveries
     # The counterparty is a link to their own profile.
     assert reverse("admin_console:user-detail", args=(traveler.pk,)) in deliveries
+    sending = tab(sender, "deliveries", role="sending", state="completed").context["body"]
+    carrying = tab(sender, "deliveries", role="carrying").context["body"]
+    assert sending["segments"][0]["url"].endswith("role=sending")
+    assert all(row["cells"][6]["primary"] == "—" for row in sending["list"]["rows"])
+    assert not carrying["list"]["rows"]
+    payout = deal.payout
+    with patch("apps.admin_panel.console_people.default_mode", return_value=payout.provider_mode):
+        rows = tab(traveler, "deliveries", role="carrying").context["body"]["list"]["rows"]
+        assert rows[0]["cells"][6]["primary"].startswith(payout.provider_mode.upper())
+    other_mode = "live" if payout.provider_mode == "test" else "test"
+    with patch("apps.admin_panel.console_people.default_mode", return_value=other_mode):
+        rows = tab(traveler, "deliveries", role="carrying").context["body"]["list"]["rows"]
+        assert rows[0]["cells"][6]["primary"] == "—"
 
     payments = tab(sender, "payments").context["body"]["list"]["rows"]
-    assert any(row["cells"][0]["primary"] == "Deal balance" for row in payments)
+    assert any(row["cells"][0]["primary"] == "Delivery payment" for row in payments)
     tab(traveler, "payouts")
 
     disputes = tab(traveler, "trust", view="disputes").context["body"]["list"]["rows"]
@@ -220,6 +294,9 @@ def test_every_role_sees_only_the_tabs_its_capabilities_own(world):
     support = client_for(staff("j64-support2@example.com", "support"))
     overview = support.get(profile_url(traveler)).context["body"]
     assert overview["payout"] is None and overview["issues"] is None
+    deliveries = support.get(profile_url(traveler, tab="deliveries")).context["body"]["list"]["rows"]
+    assert deliveries
+    assert all(cell["primary"] == "—" for cell in deliveries[0]["cells"][-3:])
 
     # A signed-in non-staff user is not an operator.
     assert client_for(world.sender).get(profile_url(traveler)).status_code == 302

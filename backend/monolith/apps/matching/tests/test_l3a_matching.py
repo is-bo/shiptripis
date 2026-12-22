@@ -48,7 +48,7 @@ from apps.matching.v1_services import (
     accept_offer,
     create_sender_offer,
 )
-from apps.parcels.models import ParcelRequest
+from apps.parcels.models import DeliveryRequest, ParcelRequest
 from apps.trips.models import Journey, JourneyLegProof
 from apps.trips.services import pause_own_journey, resume_own_journey
 from apps.trips.tests.sea_world import DRIVE, MARSEILLE_ALGIERS_METERS, SEA, SeaWorld
@@ -446,6 +446,8 @@ class SeaAvailabilityTests(MatchingWorld, APITestCase):
         )
         request_row = row["delivery_request"]
         assert request_row["category"] == ParcelRequest.ItemType.DOCUMENTS
+        assert request_row["category_keys"] == ["documents"]
+        assert "products" not in request_row
         assert request_row["actual_weight_kg"] == "2.00"
 
 
@@ -471,6 +473,19 @@ class StopAndItemRuleTests(MatchingWorld, TestCase):
     def assert_matches(self, delivery_request) -> None:
         assert self.candidate(delivery_request, self.journey).compatibility.compatible
         assert self.evaluate(delivery_request, self.journey).compatible
+
+    @staticmethod
+    def _product(category: str, subcategory: str | None = None) -> dict:
+        """The two product snapshot keys matching judges; other fields are ignored."""
+
+        return {"category": category, "subcategory": subcategory}
+
+    def _set_products(self, delivery_request, *products: dict) -> DeliveryRequest:
+        DeliveryRequest.objects.filter(pk=delivery_request.pk).update(
+            products=list(products)
+        )
+        delivery_request.products = list(products)
+        return delivery_request
 
     def test_a_stop_that_takes_no_pickup_boards_no_parcel(self):
         self.stop(self.journey, 1, accepts_pickup=False)
@@ -506,6 +521,243 @@ class StopAndItemRuleTests(MatchingWorld, TestCase):
             "size_accepted": True,
         }
         self.assert_matches(self.request_over(self.sender, self.journey, 0, 1))
+
+    def test_a_refused_category_on_the_second_product_refuses_the_parcel(self):
+        Journey.objects.filter(pk=self.journey.pk).update(refused_categories=["electronics"])
+        delivery_request = self.request_over(
+            self.sender, self.journey, 0, 1, category="clothing"
+        )
+        products = [
+            {
+                "category": "clothing",
+                "subcategory": "clothes",
+                "category_labels": {
+                    "en": "Clothing",
+                    "fr": "Habillement",
+                    "ar": "الملابس",
+                },
+                "subcategory_labels": {
+                    "en": "Clothes",
+                    "fr": "Vêtements",
+                    "ar": "ملابس",
+                },
+                "quantity": 1,
+                "total_weight_kg": "1.00",
+                "total_value_eur_cents": 1_000,
+            },
+            {
+                "category": "electronics",
+                "subcategory": "phones",
+                "category_labels": {
+                    "en": "Electronics",
+                    "fr": "Électronique",
+                    "ar": "إلكترونيات",
+                },
+                "subcategory_labels": {
+                    "en": "Phones",
+                    "fr": "Téléphones",
+                    "ar": "هواتف",
+                },
+                "quantity": 1,
+                "total_weight_kg": "1.00",
+                "total_value_eur_cents": 50_000,
+            },
+        ]
+        DeliveryRequest.objects.filter(pk=delivery_request.pk).update(products=products)
+        delivery_request.products = products
+
+        check = self.assert_refused(delivery_request, "item_accepted_by_traveler")
+        assert check["details"]["category_accepted"] is False
+
+        # Without the refused second product the same summary category matches.
+        DeliveryRequest.objects.filter(pk=delivery_request.pk).update(
+            products=products[:1]
+        )
+        delivery_request.products = products[:1]
+        self.assert_matches(delivery_request)
+
+    def test_a_declined_child_blocks_a_mixed_parcel_and_its_acceptance(self):
+        delivery_request = self._set_products(
+            self.request_over(self.sender, self.journey, 0, 1, category="beauty_care"),
+            self._product("beauty_care", "cosmetics"),
+            self._product("beauty_care", "perfumes"),
+        )
+        offer = self.propose(delivery_request, self.journey, first=0, last=1)
+
+        Journey.objects.filter(pk=self.journey.pk).update(
+            category_exceptions={"perfumes": False}
+        )
+
+        check = self.assert_refused(delivery_request, "item_accepted_by_traveler")
+        assert check["details"]["category_accepted"] is False
+        with self.assertRaises(IncompatibleCandidate) as caught:
+            self.accept(offer)
+        assert caught.exception.code == "incompatible_candidate"
+        assert caught.exception.rejection_codes == ("item_accepted_by_traveler",)
+
+        self.assert_refused(
+            self._set_products(
+                self.request_over(self.sender, self.journey, 0, 1, category="beauty_care"),
+                self._product("beauty_care", "perfumes"),
+            ),
+            "item_accepted_by_traveler",
+        )
+        self.assert_matches(
+            self._set_products(
+                self.request_over(self.sender, self.journey, 0, 1, category="beauty_care"),
+                self._product("beauty_care", "cosmetics"),
+            )
+        )
+
+    def test_an_accepted_child_matches_under_a_declined_root(self):
+        Journey.objects.filter(pk=self.journey.pk).update(
+            refused_categories=["beauty_care"],
+            category_exceptions={"perfumes": True},
+        )
+
+        self.assert_matches(
+            self._set_products(
+                self.request_over(self.sender, self.journey, 0, 1, category="beauty_care"),
+                self._product("beauty_care", "perfumes"),
+            )
+        )
+        check = self.assert_refused(
+            self._set_products(
+                self.request_over(self.sender, self.journey, 0, 1, category="beauty_care"),
+                self._product("beauty_care", "cosmetics"),
+            ),
+            "item_accepted_by_traveler",
+        )
+        assert check["details"]["category_accepted"] is False
+        self.assert_refused(
+            self._set_products(
+                self.request_over(self.sender, self.journey, 0, 1, category="beauty_care"),
+                self._product("beauty_care", "perfumes"),
+                self._product("beauty_care", "cosmetics"),
+            ),
+            "item_accepted_by_traveler",
+        )
+
+        Journey.objects.filter(pk=self.journey.pk).update(
+            refused_categories=["documents"],
+            category_exceptions={"books": True},
+        )
+
+        self.assert_matches(
+            self._set_products(
+                self.request_over(self.sender, self.journey, 0, 1, category="documents"),
+                self._product("documents", "books"),
+            )
+        )
+        check = self.assert_refused(
+            self._set_products(
+                self.request_over(self.sender, self.journey, 0, 1, category="documents"),
+                self._product("documents"),
+            ),
+            "item_accepted_by_traveler",
+        )
+        assert check["details"]["category_accepted"] is False
+        # Rows written before product snapshots follow their summary root.
+        self.assert_refused(
+            self.request_over(self.sender, self.journey, 0, 1, category="documents"),
+            "item_accepted_by_traveler",
+        )
+
+    def test_an_envelope_line_follows_its_root_not_a_child_exception(self):
+        Journey.objects.filter(pk=self.journey.pk).update(
+            category_exceptions={"books": False}
+        )
+
+        self.assert_matches(
+            self._set_products(
+                self.request_over(self.sender, self.journey, 0, 1, category="documents"),
+                self._product("documents"),
+            )
+        )
+        self.assert_matches(
+            self.request_over(self.sender, self.journey, 0, 1, category="documents")
+        )
+        self.assert_refused(
+            self._set_products(
+                self.request_over(self.sender, self.journey, 0, 1, category="documents"),
+                self._product("documents", "books"),
+            ),
+            "item_accepted_by_traveler",
+        )
+
+    def test_match_detail_shows_allowlisted_product_lines_without_values(self):
+        products = [
+            {
+                "category": "clothing",
+                "subcategory": "clothes",
+                "category_labels": {
+                    "en": "Clothing",
+                    "fr": "Habillement",
+                    "ar": "الملابس",
+                },
+                "subcategory_labels": {
+                    "en": "Clothes",
+                    "fr": "Vêtements",
+                    "ar": "ملابس",
+                },
+                "description": "Two winter coats",
+                "quantity": 2,
+                "total_weight_kg": "1.50",
+                "total_value_eur_cents": 12_345,
+            },
+            {
+                "category": "electronics",
+                "subcategory": "phones",
+                "category_labels": {
+                    "en": "Electronics",
+                    "fr": "Électronique",
+                    "ar": "إلكترونيات",
+                },
+                "subcategory_labels": {
+                    "en": "Phones",
+                    "fr": "Téléphones",
+                    "ar": "هواتف",
+                },
+                "quantity": 1,
+                "total_weight_kg": "2.00",
+                "total_value_eur_cents": 98_765,
+            },
+        ]
+        delivery_request = self.request_over(
+            self.sender, self.journey, 0, 1, category="clothing"
+        )
+        DeliveryRequest.objects.filter(pk=delivery_request.pk).update(products=products)
+        delivery_request.products = products
+        offer = self.propose(delivery_request, self.journey, first=0, last=1)
+
+        response = client_for(self.sender).get(
+            reverse("matches-detail", args=(offer.match_id,))
+        )
+
+        assert response.status_code == 200, response.data
+        parcel = response.data["parcel"]
+        assert parcel["category"] == "clothing"
+        assert parcel["products"] == [
+            {
+                "category": "clothing",
+                "category_labels": products[0]["category_labels"],
+                "subcategory": "clothes",
+                "subcategory_labels": products[0]["subcategory_labels"],
+                "description": "Two winter coats",
+                "quantity": 2,
+                "total_weight_kg": "1.50",
+            },
+            {
+                "category": "electronics",
+                "category_labels": products[1]["category_labels"],
+                "subcategory": "phones",
+                "subcategory_labels": products[1]["subcategory_labels"],
+                "description": "",
+                "quantity": 1,
+                "total_weight_kg": "2.00",
+            },
+        ]
+        assert "total_value_eur_cents" not in json.dumps(parcel)
 
     def test_a_fragile_parcel_needs_a_traveler_who_takes_one(self):
         fragile = self.request_over(self.sender, self.journey, 0, 1, fragile=True)

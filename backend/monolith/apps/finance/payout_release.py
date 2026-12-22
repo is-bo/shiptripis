@@ -58,12 +58,6 @@ from .payout_setup_reconciliation import SETTLEMENT_BASES
 logger = logging.getLogger(__name__)
 
 
-class PayoutReleaseRefused(RuntimeError):
-    """Release was refused. The message names which condition failed."""
-
-    code = "payout_release_refused"
-
-
 def _financial_state_is_clean(deal_id: int) -> tuple[bool, str]:
     """Is the Deal's money in a state that can support a payout?
 
@@ -84,7 +78,7 @@ def _financial_state_is_clean(deal_id: int) -> tuple[bool, str]:
     if int(balance.refunded_eur_cents) > 0:
         return False, "balance_refunded"
     pending_refund = PaymentRefund.objects.filter(
-        order_id=balance.pk,
+        order_id__in=[balance.pk, *balance.terms_snapshot.get("boost_order_ids", ())],
         status__in=(PaymentRefund.Status.PENDING, PaymentRefund.Status.PROCESSING),
     ).exists()
     if pending_refund:

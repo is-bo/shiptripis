@@ -84,3 +84,63 @@
     window.open(link.href, "_blank", "noopener");
   });
 })();
+
+// Make horizontally scrolling tables reachable by keyboard only while needed.
+(function () {
+  var regions = Array.from(document.querySelectorAll(".st-table-scroll:not([tabindex])"));
+  if (!regions.length) return;
+  var owned = new WeakMap();
+  function sync(region) {
+    var overflow = /^(auto|scroll)$/.test(window.getComputedStyle(region).overflowX) &&
+      region.scrollWidth > region.clientWidth + 1;
+    if (overflow && !owned.has(region)) {
+      var added = [];
+      function add(name, value) {
+        if (!region.hasAttribute(name)) {
+          region.setAttribute(name, value);
+          added.push(name);
+        }
+      }
+      var context = region.closest("section, form");
+      var heading = context && context.querySelector("h2, h3");
+      var column = region.querySelector("thead th");
+      var page = region.closest("main");
+      var title = page && page.querySelector("h1");
+      add("tabindex", "0");
+      add("role", "region");
+      if (!region.hasAttribute("aria-labelledby")) {
+        add("aria-label", (context && context.getAttribute("aria-label")) ||
+          (heading && heading.textContent.trim()) ||
+          (column && column.textContent.trim() + " results") ||
+          (title && title.textContent.trim()) || "Results");
+      }
+      owned.set(region, added);
+    } else if (!overflow && owned.has(region)) {
+      owned.get(region).forEach(function (name) { region.removeAttribute(name); });
+      owned.delete(region);
+    }
+  }
+  function refresh() { regions.forEach(sync); }
+  refresh();
+  if (window.ResizeObserver) {
+    var observer = new ResizeObserver(refresh);
+    regions.forEach(function (region) {
+      observer.observe(region);
+      var table = region.querySelector("table");
+      if (table) observer.observe(table);
+    });
+  } else {
+    window.addEventListener("resize", refresh);
+    document.addEventListener("toggle", refresh, true);
+  }
+})();
+
+// Keep the desktop sidebar open and the mobile menu collapsed on entry.
+(function () {
+  var menu = document.querySelector(".st-menu");
+  if (!menu) return;
+  var desktop = window.matchMedia("(min-width: 1025px)");
+  function sync() { menu.open = desktop.matches; }
+  sync();
+  desktop.addEventListener("change", sync);
+})();

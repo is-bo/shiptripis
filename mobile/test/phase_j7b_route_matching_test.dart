@@ -32,6 +32,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/request_detail.dart';
 
 // ---------------------------------------------------------------------------
 // Fixtures — the server's own shape (`ParcelRequestSerializer._place_summary`)
@@ -160,9 +161,12 @@ Future<L> _pumpDetail(
     locale: locale,
   );
   await tester.pumpAndSettle();
+  await openParcelDetails(tester);
   return L.of(tester.element(find.byType(RequestDetailScreen)));
 }
 
+/// The route on the details sheet, which [_pumpDetail] opened: it is there
+/// whatever the parcel's status.
 RouteSummary _routeSummary(WidgetTester tester) =>
     tester.widget<RouteSummary>(find.byType(RouteSummary));
 
@@ -289,8 +293,8 @@ void main() {
         final route = _routeSummary(tester);
         expect(route.from, 'Algiers');
         expect(route.to, 'Paris');
-        expect(find.text('Algiers'), findsOneWidget);
-        expect(find.text('Paris'), findsOneWidget);
+        expect(find.text('Algiers'), findsWidgets);
+        expect(find.text('Paris'), findsWidgets);
         expect(find.text(l.requestRouteNotRecorded), findsNothing);
         expect(tester.takeException(), isNull);
       });
@@ -338,18 +342,10 @@ void main() {
         ),
       );
       expect(_routeSummary(tester).from, 'Algiers');
-      final details = find.text(l.dealParcelDetails);
-      await tester.scrollUntilVisible(
-        details,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(details);
-      await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.text(l.requestPickupLocation),
         200,
-        scrollable: find.byType(Scrollable).first,
+        scrollable: find.byType(Scrollable).last,
       );
       expect(find.text(l.requestPickupLocation), findsOneWidget);
       expect(find.text('12 Rue Didouche Mourad'), findsOneWidget);

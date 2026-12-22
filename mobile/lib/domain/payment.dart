@@ -420,6 +420,7 @@ enum PaymentSettlementNextStep {
   payPostingDeposit,
   awaitPickup,
   payDealBalance,
+  payBoost,
   unknown;
 
   static PaymentSettlementNextStep parse(String? raw) {
@@ -428,6 +429,7 @@ enum PaymentSettlementNextStep {
       'pay_posting_deposit' => PaymentSettlementNextStep.payPostingDeposit,
       'await_pickup' => PaymentSettlementNextStep.awaitPickup,
       'pay_deal_balance' => PaymentSettlementNextStep.payDealBalance,
+      'pay_boost' => PaymentSettlementNextStep.payBoost,
       _ => PaymentSettlementNextStep.unknown,
     };
   }
@@ -526,6 +528,7 @@ class PaymentOrder {
     this.resumeProvider,
     this.paymentOptionsReason,
     this.isReducedProjection = false,
+    this.requiresApproval = false,
   });
 
   factory PaymentOrder.fromJson(
@@ -580,6 +583,7 @@ class PaymentOrder {
             fallback: PaymentProviderId.unknown,
           ),
     isReducedProjection: isReducedProjection,
+    requiresApproval: readBool(json['requires_approval']),
   );
 
   final String publicReference;
@@ -632,6 +636,10 @@ class PaymentOrder {
   /// True for the traveller's cut-down view of a Deal's balance order: status
   /// and outstanding only, no attempts and no payer detail.
   final bool isReducedProjection;
+
+  /// True when the parcel behind this order needs staff approval before it can
+  /// be posted.
+  final bool requiresApproval;
 
   PaymentAttempt? get latestAttempt => attempts.isEmpty ? null : attempts.first;
 

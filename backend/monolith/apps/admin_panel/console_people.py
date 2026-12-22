@@ -85,6 +85,7 @@ from apps.ratings.public import countable
 from apps.trips.models import Journey, JourneyLeg
 
 from .console_account import preservation_panel
+from .finance_dashboard import default_mode
 from .console_presenters import (
     datetime_cell,
     format_minor_amount,
@@ -110,6 +111,7 @@ from .people_links import (
     return_crumbs,
 )
 from .permissions import ROLE_GROUP_NAMES, has_admin_permission, user_admin_roles
+from .utils import bounded_query_text, parse_positive_id, positive_page
 
 User = get_user_model()
 
@@ -134,9 +136,9 @@ TABS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
 )
 
 ACTIVITY_VIEWS = (
-    ("requests", "Parcel requests", ("view_requests",)),
-    ("journeys", "Journeys", ("view_journeys",)),
-    ("offers", "Offers", ("view_deals", "view_matches")),
+    ("requests", "Sending · Parcels", ("view_requests",)),
+    ("journeys", "Carrying · Trips", ("view_journeys",)),
+    ("offers", "Requests to carry", ("view_deals", "view_matches")),
 )
 
 TRUST_VIEWS = (
@@ -151,6 +153,7 @@ FINANCE_ISSUE_CAPS = ("view_payment_attempts", "view_payouts")
 
 ACTIVE_REQUEST_STATES = (
     ParcelRequest.Status.AWAITING_DEPOSIT,
+    ParcelRequest.Status.PENDING_APPROVAL,
     ParcelRequest.Status.OPEN,
     ParcelRequest.Status.MATCHED,
     ParcelRequest.Status.IN_TRANSIT,
@@ -193,10 +196,33 @@ def _source(request) -> str:
     return source if source in RETURN_CONTEXTS else ""
 
 
+def directory_params(request):
+    if request.GET.get("from") != "users" or not has_admin_permission(request.user, "view_users"):
+        return {}
+    params = {"from": "users"}
+    for key, valid in (("uq", bounded_query_text), ("us", {"active", "restricted", "deletion"}),
+                       ("up", positive_page)):
+        value = request.GET.get(key, "")
+        if (valid(value) if callable(valid) else value in valid):
+            params[key] = value
+    return params
+
+
+def directory_url(params):
+    from urllib.parse import urlencode
+
+    query = {key: params[alias] for key, alias in (("q", "uq"), ("status", "us"), ("page", "up"))
+             if alias in params}
+    return reverse("admin_console:users") + ("?" + urlencode(query) if query else "")
+
+
 def _tab_url(person, tab, *, source="", **params) -> str:
     query = [("tab", tab)]
     if source:
         query.append(("from", source))
+    if source == "users":
+        query.extend((key, value) for key, value in getattr(person, "_directory_params", {}).items()
+                     if key != "from")
     query.extend((key, value) for key, value in params.items() if value)
     from urllib.parse import urlencode
 
@@ -333,6 +359,10 @@ def _header(request, person, caps, *, source):
     if photo.get("remove_url"):
         actions.append({"label": "Remove photo", "url": photo["remove_url"], "primary": False})
     if (access := header_action(request, person)) is not None:
+        if getattr(person, "_directory_params", {}):
+            from urllib.parse import urlencode
+
+            access["url"] += "?" + urlencode(person._directory_params)
         actions.append(access)
 
     return {
@@ -357,7 +387,7 @@ def _header(request, person, caps, *, source):
         "kyc": kyc,
         "payout_review": payout_review,
         "actions": actions,
-        "crumbs": return_crumbs(source),
+        "crumbs": return_crumbs(source, request.user),
     }
 
 
@@ -506,7 +536,8 @@ def _deletion_request(person):
         "tone": "bad" if record.status == AccountDeletionRequest.Status.OPEN else "mute",
         "requested_at": record.created_at,
         "completed_at": record.completed_at,
-        "blockers": [code.replace("_", " ") for code in blockers_for(person)],
+        "blockers": [code.replace("_", " ") for code in blockers_for(person)]
+        if record.status == AccountDeletionRequest.Status.OPEN else [],
     }
 
 
@@ -516,7 +547,7 @@ def build_overview(request, person, caps, header, source):
     if caps("view_requests"):
         requests = _request_counts(person)
         facts.append({
-            "label": "Parcel requests", "value": requests["active"], "unit": "active",
+            "label": "Sending · Parcels", "value": requests["active"], "unit": "active",
             "detail": f"{requests['total']} in total",
             "url": _tab_url(person, "activity", source=source, view="requests"),
         })
@@ -525,7 +556,7 @@ def build_overview(request, person, caps, header, source):
     if caps("view_journeys"):
         journeys = _journey_counts(person)
         facts.append({
-            "label": "Journeys", "value": journeys["active"], "unit": "active",
+            "label": "Trips", "value": journeys["active"], "unit": "active",
             "detail": f"{journeys['total']} in total",
             "url": _tab_url(person, "activity", source=source, view="journeys"),
         })
@@ -578,7 +609,7 @@ def build_overview(request, person, caps, header, source):
     if header["kyc"]["state"] == "pending" and caps("view_kyc"):
         attention.append({
             "label": "ID waiting for review",
-            "detail": "The Traveler cannot publish journeys until it is decided.",
+            "detail": "The Traveler cannot publish trips until it is decided.",
             "url": reverse("admin_console:kyc-detail", args=(header["kyc"]["record"].pk,)),
             "tone": "attn",
         })
@@ -588,7 +619,7 @@ def build_overview(request, person, caps, header, source):
         issues = {"payments": 0, "payouts": 0}
         if caps("view_payment_attempts"):
             issues["payments"] = payment_attention_queryset(
-                PaymentAttempt.objects.filter(order__owner=person)
+                PaymentAttempt.objects.filter(order__owner=person, provider_mode=default_mode())
             ).count()
             if issues["payments"]:
                 attention.append({
@@ -598,7 +629,8 @@ def build_overview(request, person, caps, header, source):
                 })
         if caps("view_payouts"):
             issues["payouts"] = Payout.objects.filter(
-                traveler=person, status__in=(Payout.Status.FAILED, Payout.Status.BLOCKED)
+                traveler=person, provider_mode=default_mode(),
+                status__in=(Payout.Status.FAILED, Payout.Status.BLOCKED)
             ).count()
             if issues["payouts"]:
                 attention.append({
@@ -620,7 +652,7 @@ def build_overview(request, person, caps, header, source):
         "issues": issues,
         "deals": deals,
         "uses": uses,
-        "deletion": _deletion_request(person),
+        "deletion": _deletion_request(person) if caps("view_users") else None,
     }
 
 
@@ -753,15 +785,15 @@ def _requests_list(request, person, caps, source):
                 money_cell(item.traveler_reward_eur_cents) if item.traveler_reward_eur_cents else text_cell("—"),
                 (money_cell(boost) if boost else text_cell("No Boost" if boost == 0 else "—")),
                 {**status_cell(item.lifecycle_status, REQUEST_STATUS_LABELS.get(item.lifecycle_status)),
-                 "secondary": "Deal agreed" if item.latest_deal_id else ""},
+                 "secondary": "Delivery agreed" if item.latest_deal_id else ""},
                 datetime_cell(item.created_at),
             )
         })
     return _list(
         ("Tracking number", "Route", "Dates", "Reward", "Boost", "State", "Created"),
         rows, page_obj=page, layout="requests",
-        empty="This person has not posted a parcel request.",
-        note="State follows the delivery lifecycle. A request opens its Deal once it has one.",
+        empty="This person has not posted a parcel.",
+        note="State follows the delivery lifecycle. An agreed parcel opens its delivery.",
     )
 
 
@@ -796,7 +828,7 @@ def _journeys_list(request, person, caps, source):
         capacity = min((leg.capacity_kg for leg in journey_legs), default=None)
         rows.append({
             "cells": (
-                text_cell(f"Journey {journey.pk}", modes, href=href, opens_row=bool(href), kind="strong"),
+                text_cell(f"Trip {journey.pk}", modes, href=href, opens_row=bool(href), kind="strong"),
                 route_cell(journey_route_nodes(journey)),
                 text_cell(
                     _date_text(journey_legs[0].depart_at, "%d %b %Y, %H:%M") if journey_legs else "—",
@@ -809,9 +841,9 @@ def _journeys_list(request, person, caps, source):
             )
         })
     return _list(
-        ("Journey", "Route", "Dates", "Capacity", "Deliveries", "State"),
+        ("Trip", "Route", "Dates", "Capacity", "Deliveries", "State"),
         rows, page_obj=page, layout="journeys",
-        empty="This person has not published a journey.",
+        empty="This person has not published a trip.",
     )
 
 
@@ -844,12 +876,12 @@ def _offers_list(request, person, caps, source):
         )
         rows.append({
             "cells": (
-                text_cell(f"Offer {offer.pk}", f"Request {match.parcel_id}", kind="strong",
+                text_cell(f"Request to carry {offer.pk}", tracking.for_request(match.parcel), kind="strong",
                           href=deal_href, opens_row=bool(deal_href)),
-                text_cell(f"Journey {match.journey_id}" if match.journey_id else "—", href=journey_href),
+                text_cell(f"Trip {match.journey_id}" if match.journey_id else "—", href=journey_href),
                 text_cell(f"As {person_side}", "sent by this person" if sent_by_person else f"sent by the {offer.get_proposed_by_display().lower()}"),
                 status_cell(offer.status, offer.get_status_display()),
-                (text_cell("Legacy DZD offer") if legacy else money_cell(offer.traveler_reward_minor)),
+                (text_cell("Legacy DZD request") if legacy else money_cell(offer.traveler_reward_minor)),
                 (money_cell(projection["boost_amount_minor"]) if projection["boost_amount_minor"]
                  else text_cell("No Boost" if projection["boost_amount_minor"] == 0 else "—")),
                 (money_cell(projection["traveler_total_minor"], emphasis=True)
@@ -859,11 +891,11 @@ def _offers_list(request, person, caps, source):
             )
         })
     return _list(
-        ("Offer", "Journey", "Side", "State", "Base reward", "Boost", "Traveler total", "Created"),
+        ("Request to carry", "Trip", "Side", "State", "Base reward", "Boost", "Traveler total", "Created"),
         rows, page_obj=page, layout="offers",
-        empty="No offers were sent or received by this person.",
-        note=("Totals use the offer's own economics: frozen at acceptance, provisional while "
-              "pending, and not shown for offers that can no longer be accepted."),
+        empty="No requests to carry were sent or received by this person.",
+        note=("Totals use the request's own economics: frozen at acceptance, provisional while "
+              "pending, and not shown for requests that can no longer be accepted."),
     )
 
 
@@ -899,6 +931,13 @@ def build_activity(request, person, caps, header, source):
 
 def build_deliveries(request, person, caps, header, source):
     base = Deal.objects.filter(Q(sender=person) | Q(traveler=person))
+    role = request.GET.get("role", "")
+    if role == "sending":
+        base = base.filter(sender=person)
+    elif role == "carrying":
+        base = base.filter(traveler=person)
+    else:
+        role = "all"
     counts = base.aggregate(
         all=Count("pk"),
         active=Count("pk", filter=activity_q(ACTIVE)),
@@ -909,29 +948,39 @@ def build_deliveries(request, person, caps, header, source):
     if state not in ACTIVITY_STATES:
         state = "all"
     queryset = base if state == "all" else base.filter(activity_q(state))
+    finance = caps("view_payment_attempts", "view_payment_orders", "view_finance_summary")
+    summary = caps("view_finance_summary")
+    payout_access = caps("view_payouts")
     queryset = (
         queryset.select_related(
-            "sender", "traveler", "terms", "payout",
+            "sender", "traveler",
             "delivery_request__pickup_place__parent", "delivery_request__pickup_place__country",
             "delivery_request__delivery_place__parent", "delivery_request__delivery_place__country",
             "delivery_request__pickup_location", "delivery_request__delivery_location",
         )
-        .prefetch_related(Prefetch(
+        .order_by("-created_at", "-pk")
+    )
+    if summary:
+        queryset = queryset.select_related("terms")
+    if payout_access:
+        queryset = queryset.select_related("payout")
+    if finance:
+        queryset = queryset.prefetch_related(Prefetch(
             "payment_orders",
             queryset=PaymentOrder.objects.filter(purpose=PaymentOrder.Purpose.DEAL_BALANCE).exclude(
                 status=PaymentOrder.Status.CANCELLED
             ),
             to_attr="balance_orders",
         ))
-        .order_by("-created_at", "-pk")
-    )
     page = _page(request, queryset)
     rows = []
     for deal in page.object_list:
         is_sender = deal.sender_id == person.pk
         other = deal.traveler if is_sender else deal.sender
-        order = deal.balance_orders[0] if deal.balance_orders else None
-        payout = getattr(deal, "payout", None) if _has_payout(deal) else None
+        order = deal.balance_orders[0] if finance and deal.balance_orders else None
+        payout = getattr(deal, "payout", None) if payout_access and not is_sender else None
+        if payout and payout.provider_mode != default_mode():
+            payout = None
         rows.append({
             "cells": (
                 ref_cell(tracking.for_deal(deal), _date_text(deal.created_at),
@@ -942,36 +991,35 @@ def build_deliveries(request, person, caps, header, source):
                 route_cell(request_route_nodes(deal.delivery_request)),
                 status_cell(deal.status, deal.get_status_display()),
                 (status_cell(order.status, order.get_status_display()) if order
-                 else text_cell("Legacy" if deal.is_legacy else "No balance order")),
-                (status_cell(payout.status, payout.get_status_display()) if payout and not is_sender
+                 else text_cell("Legacy" if deal.is_legacy else "No balance order") if finance else text_cell("—")),
+                (status_cell(payout.status, f"{payout.provider_mode.upper()} · {payout.get_status_display()}") if payout
                  else text_cell("—")),
                 (money_cell(deal.terms.sender_total_with_boost_minor if is_sender else deal.terms.traveler_total_minor)
-                 if _has_terms(deal) else text_cell("—")),
+                 if summary and _has_terms(deal) else text_cell("—")),
             )
         })
     segments = [
         {"key": key, "label": label, "count": counts[key], "current": key == state,
-         "url": _tab_url(person, "deliveries", source=source, state=key if key != "all" else "")}
+         "url": _tab_url(person, "deliveries", source=source, state=key if key != "all" else "",
+                         role=role if role != "all" else "")}
         for key, label in (("all", "All"), ("active", "Active"), ("completed", "Completed"), ("cancelled", "Cancelled"))
     ]
     return {
         "segments": segments,
+        "roles": [
+            {"label": label, "current": key == role,
+             "url": _tab_url(person, "deliveries", source=source,
+                             state=state if state != "all" else "", role=key if key != "all" else "")}
+            for key, label in (("all", "All roles"), ("sending", "Sending"), ("carrying", "Carrying"))
+        ],
         "list": _list(
             ("Tracking number", "Role", "Counterparty", "Route", "Lifecycle", "Payment", "Payout", "Amount"),
             rows, page_obj=page, layout="deals",
-            empty="No Deals in this state.",
+            empty="No deliveries in this state.",
             note=("Delivery completion and payout completion are separate: a completed delivery "
                   "can still have a payout waiting for its protection window."),
         ),
     }
-
-
-def _has_payout(deal):
-    try:
-        deal.payout  # noqa: B018
-    except Payout.DoesNotExist:
-        return False
-    return True
 
 
 def _has_terms(deal):
@@ -993,7 +1041,7 @@ def build_payments(request, person, caps, header, source):
         .select_related("delivery_request", "deal__delivery_request")
         .prefetch_related(Prefetch(
             "attempts",
-            queryset=PaymentAttempt.objects.order_by("-created_at", "-pk"),
+            queryset=PaymentAttempt.objects.filter(provider_mode=default_mode()).order_by("-created_at", "-pk"),
         ))
         .order_by("-created_at", "-pk")
     )
@@ -1004,10 +1052,10 @@ def build_payments(request, person, caps, header, source):
         attempts = list(order.attempts.all())
         latest = attempts[0] if attempts else None
         subject = order.tracking_number
-        provider = "No attempt yet"
+        provider = f"{default_mode().upper()} · No attempt yet"
         provider_detail = ""
         if latest is not None:
-            provider = latest.get_provider_display()
+            provider = f"{latest.provider_mode.upper()} · {latest.get_provider_display()}"
             provider_detail = (
                 f"{latest.get_status_display()} · "
                 f"{format_minor_amount(latest.provider_amount_minor, latest.provider_amount_exponent, latest.payment_currency)}"
@@ -1018,7 +1066,8 @@ def build_payments(request, person, caps, header, source):
         )
         row = {
             "cells": (
-                text_cell(order.get_purpose_display(), subject, kind="strong", href=href, opens_row=bool(href)),
+                text_cell("Delivery payment" if order.purpose == PaymentOrder.Purpose.DEAL_BALANCE
+                          else order.get_purpose_display(), subject, kind="strong", href=href, opens_row=bool(href)),
                 money_cell(order.amount_eur_cents, emphasis=True),
                 text_cell(f"Paid {format_eur(order.paid_eur_cents)}",
                           f"Refunded {format_eur(order.refunded_eur_cents)}" if order.refunded_eur_cents else
@@ -1047,7 +1096,7 @@ def build_payments(request, person, caps, header, source):
             ("Purpose", "Amount", "Collected", "Provider", "State", "Created"),
             rows, page_obj=page, layout="payments",
             empty="This person owes no payment obligations.",
-            note="Amounts are the canonical EUR obligation. A DZD payment shows what Chargily charged beside it.",
+            note="Amounts are the canonical EUR obligation. The provider column shows the current environment and amount charged.",
         ),
     }
 
@@ -1087,7 +1136,7 @@ def build_payouts(request, person, caps, header, source):
     stripe = None
     if caps("view_finance_summary", "view_payouts"):
         account = (
-            StripePayoutAccount.objects.filter(traveler=person, active=True)
+            StripePayoutAccount.objects.filter(traveler=person, active=True, provider_mode=default_mode())
             .order_by("-created_at").first()
         )
         if account is not None:
@@ -1097,6 +1146,7 @@ def build_payouts(request, person, caps, header, source):
                 "bank": account.eur_bank_present,
                 "checked_at": account.readiness_checked_at,
                 "country": account.verified_country or account.declared_country,
+                "mode": account.provider_mode,
                 "retire_url": reverse("admin_console:payout-account-retire", args=(account.pk,))
                 if caps("retry_payouts") else None,
             }
@@ -1104,7 +1154,7 @@ def build_payouts(request, person, caps, header, source):
     history = None
     if caps("view_payouts"):
         queryset = (
-            Payout.objects.filter(traveler=person)
+            Payout.objects.filter(traveler=person, provider_mode=default_mode())
             .select_related("deal__delivery_request")
             .annotate(
                 receipts=Count("attempts__manual_receipts", distinct=True),
@@ -1140,7 +1190,7 @@ def build_payouts(request, person, caps, header, source):
                              href=reverse("admin_console:payout-detail", args=(payout.pk,)),
                              opens_row=True),
                     money_pair_cell(payout.amount_eur_cents, settlement),
-                    text_cell(rail),
+                    text_cell(rail, payout.provider_mode.upper()),
                     status_cell(payout.status, payout.get_status_display()),
                     text_cell(_date_text(payout.paid_at, "%d %b %Y, %H:%M") or "Not paid",
                               f"eligible {_date_text(payout.eligible_at)}" if payout.eligible_at else ""),
@@ -1256,7 +1306,9 @@ def _notifications_list(request, person, caps, source):
     )
     page = _page(request, queryset)
     deal_ids = {
-        int(item.deal_ref) for item in page.object_list if str(item.deal_ref or "").isdigit()
+        deal_id
+        for item in page.object_list
+        if (deal_id := parse_positive_id(str(item.deal_ref or ""))) is not None
     }
     # One query for the page: the parcel each notification is about.
     numbers = {
@@ -1265,8 +1317,7 @@ def _notifications_list(request, person, caps, source):
     } if deal_ids else {}
     rows = []
     for item in page.object_list:
-        deal_ref = str(item.deal_ref or "")
-        deal_id = int(deal_ref) if deal_ref.isdigit() else None
+        deal_id = parse_positive_id(str(item.deal_ref or ""))
         rows.append({
             "cells": (
                 text_cell(humanize_action(item.channel), kind="strong"),
@@ -1371,7 +1422,7 @@ AUDIT_RECORDS = {
     "finance.financehold": "Finance hold",
     "finance.paymentattempt": "Payment",
     "finance.paymentrefund": "Refund",
-    "deals.deal": "Deal",
+    "deals.deal": "Delivery",
     "disputes.dispute": "Dispute",
     "disputes.disputeevidence": "Dispute evidence",
     "discovery.publicprofile": "Public profile",
@@ -1421,7 +1472,7 @@ def build_audit(request, person, caps, header, source):
             ("When", "What happened", "By", "Record"),
             rows, page_obj=page, layout="audit",
             empty="No audited administrative action concerns this person.",
-            note=("Account, identity, public profile, payout, payment, Deal and dispute actions. Values are never "
+            note=("Account, identity, public profile, payout, payment, delivery and dispute actions. Values are never "
                   "recorded, only that an action happened. Automatic name checks are in the full audit log."),
         ),
     }
@@ -1454,6 +1505,7 @@ BUILDERS = {
 @capability_required(*PROFILE_CAPABILITIES)
 def person_profile(request, pk: int):
     person = get_object_or_404(User, pk=pk)
+    person._directory_params = directory_params(request)
     caps = Capabilities(request.user)
     source = _source(request)
     tabs = [(key, label) for key, label, codes in TABS if not codes or caps(*codes)]
@@ -1483,6 +1535,7 @@ def person_profile(request, pk: int):
             if tab == "overview"
             else None,
             "source": source,
+            "directory_url": directory_url(person._directory_params) if person._directory_params else "",
             "page_query": _query_without_page(request),
             "caps": {
                 "payouts": caps(*PAYOUT_CAPS),

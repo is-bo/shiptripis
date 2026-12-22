@@ -87,6 +87,11 @@ class Journey(models.Model):
     #: items. Written only through the route write serializer and enforced by
     #: `item_accepted_by_traveler` in matching.
     refused_categories = models.JSONField(default=list, blank=True)
+    #: Per-child overrides of the root defaults above: active child keys
+    #: mapped to True (accept) or False (decline), sorted by key. Written only
+    #: through the route write serializer.
+    # The database default keeps the previous release able to insert after a rollback.
+    category_exceptions = models.JSONField(default=dict, db_default={}, blank=True)
     accepts_fragile = models.BooleanField(default=True)
 
     class ParcelSize(models.TextChoices):

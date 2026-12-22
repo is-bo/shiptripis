@@ -1,5 +1,92 @@
 # Waçla V1 Implementation Status
 
+## Audit and design review fixes (2026-12-22)
+
+Fixes from the audit of `codex/wassla-next` and the review of the new design. Payouts resume after a
+hold or a refund, staff cannot pay out their own deliveries, a payout with never-approved bank details
+moves to the corrected account once Finance approves it, a finished dispute cannot get a second,
+different decision, and one PDF check serves proofs and bank documents. The server sends the data the
+new screens lacked. Two small migrations (`admin_helper` 0004, `boosts` 0004) change choices only.
+No deployment or build. See the [phase record](PHASE_AUDIT_FIXES.md).
+
+## New look (2026-12-22)
+
+The app's screens follow the design Ismail approved on 2026-12-22: ivory and navy, one plain next
+step a page, one dotted Earth for a parcel on its way. Home leads to Find travelers and Find
+parcels. The French and Arabic wording was corrected throughout. App only: no server change,
+migration, deployment or build. What the server should add is listed in the
+[phase record](PHASE_NEW_LOOK.md).
+
+## Review fixes (2026-12-21)
+
+Fixes from the independent review of `codex/wassla-next`. Products need a declared value above zero
+(envelopes and documents excepted) and a quantity from 1 to 999. Trip screens never show category
+codes. Staff keep what they typed when a new two-step code is needed. Signed-in travelers read each
+product's description, which replaces the sender-and-staff-only rule of 2026-12-19. Staff handling
+an active dispute can open the parcel's product proof. The branch's 834 images are removed. No
+migration, deployment or live change. See the [phase record](PHASE_REVIEW_FIXES.md).
+
+## Staff console redesign (2026-12-21)
+
+PRs #247–#254 merged into `codex/wassla-next`. Staff now have a role-based Overview, direct
+queue links, responsive case pages, authorized search and grouped settings. Private recovery,
+two-step verification and manual payout safeguards remain in place. All 98 existing routes and
+the new search resolved. The redesign adds no migration. Deployment and device verification
+are still pending. See the [final handoff and release dependencies](handoff/ADMIN_CONSOLE_REDESIGN_COMPLETE.md)
+and the [33 scenarios and screenshots](PHASE_ADMIN_CONSOLE_8_QUALITY.md).
+
+## Staff recovery, payout corrections and mobile updates (2026-12-20)
+
+PRs #240–#245 merged into `codex/wassla-next`. Staff can recover passwords through the private
+console and still need their authenticator to sign in. Finance and Super Admin can correct an
+unsent manual payout while preserving the amount owed. The app refreshes place names on language
+changes, accepts a PDF for manual euro bank details and offers route alerts after publication
+or an empty search. Cleanup removed five unused backend definitions. No deployment, live change
+or app build was made. See the
+[final pre-redesign handoff](handoff/FINAL_PRE_REDESIGN_2026-12-20.md).
+
+## Product descriptions and trip product preferences (2026-12-19)
+
+PRs #237 and #238 merged into `codex/wassla-next`. Senders can add an optional description per
+counted parcel line, visible only to the sender and authorized staff reviewing a pending parcel. Quantity is
+editable with a default of one, totals cover the whole line and the one-tap envelope flow is
+unchanged. Travelers set category defaults and per-type exceptions on trip forms, and every
+product is checked at matching and final acceptance. No deployment, live change or app build was
+made. Existing release needs still apply. See the
+[product descriptions handoff](handoff/PRODUCT_DESCRIPTIONS.md) and the
+[trip preferences handoff](handoff/TRIP_PRODUCT_PREFERENCES.md).
+
+## Parcel catalogue, paid Boosts and staff alerts (2026-12-19)
+
+PRs #226–#235 merged into `codex/wassla-next`. Senders can declare several products, upload
+private proof when required and pay for a Boost before it affects ranking. Flagged parcels stay
+hidden after payment until staff approve them. Rejection starts a full refund, including fees.
+
+Staff can edit catalogue rules and get email when new work arrives. Public password reset
+excludes staff. The app also offers optional suggestions for usual routes, alerts and traveler
+ID. Deployment and an app build are pending. See the [release handoff](handoff/PRE_REDESIGN_2026-12-19.md).
+
+## Pay for a Boost or its increase in the app (2026-12-18)
+
+The sender reviews the server's quote (the increase plus its fee) and pays before a Boost applies.
+Only increases are possible, at the delta plus fee. Extending the deadline keeps the paid Boost
+free, and an unmatched request refunds fees and Boost in full. No Boost charge at acceptance.
+API confirmed with backend PR #228 and Flutter PR #227. See the [phase record](PHASE_BOOST_APP.md)
+and [handoff](handoff/BOOST_APP_2026-12-18.md).
+
+## Paid Boost before ranking (server, 2026-12-18)
+
+The sender prepays each increase and its fee. Only confirmation changes the traveler reward,
+the ranking and open offers. The posting payment and paid increases fund the deal together.
+A deadline extension carries them forward for free. Unmatched refunds cover every payment
+and fee. See [Paid Boost](PHASE_PAID_BOOST.md) and the companion app change in PR #227.
+
+## Member password reset excludes staff (2026-12-18)
+
+Staff addresses receive the same responses as unknown addresses. The app sends no reset email
+and refuses codes issued before promotion, including the extra mailbox challenge. See the
+[phase record](PHASE_MEMBER_PASSWORD_RESET.md).
+
 ## Belgium, the Netherlands, Italy and Switzerland (2026-12-17)
 
 The catalogue and the app add Belgium, the Netherlands, Italy and Switzerland: 14,735 towns, 61

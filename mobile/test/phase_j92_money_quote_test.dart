@@ -1,23 +1,38 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/design/components/forms.dart';
+import 'package:shiptrip/domain/parcel_catalogue.dart';
 import 'package:shiptrip/features/requests/request_create_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/harness.dart';
 
+ParcelProduct _line({
+  String category = 'clothing',
+  String? subcategory = 'clothes',
+  int quantity = 1,
+  double weight = 2,
+  int value = 6000,
+  bool envelope = false,
+}) => ParcelProduct(
+  category: category,
+  subcategory: subcategory,
+  quantity: quantity,
+  totalWeightKg: weight,
+  totalValueEurCents: value,
+  isEnvelope: envelope,
+);
+
 RequestQuoteInputs _inputs({
   int origin = 1,
   int destination = 2,
-  String? category,
-  double? weight = 2,
+  List<ParcelProduct>? products,
   double? length,
   DateTime? deadline,
-}) => (
+}) => RequestQuoteInputs(
   pickupPlaceId: origin,
   deliveryPlaceId: destination,
-  category: category,
-  weightKg: weight,
+  products: products ?? [_line()],
   lengthCm: length,
   widthCm: null,
   heightCm: null,
@@ -29,22 +44,76 @@ void main() {
   test('a quote is current only for every input sent to pricing', () {
     final quoted = _inputs();
     expect(requestQuoteIsCurrent(quoted, quoted), isTrue);
-    expect(requestQuoteIsCurrent(quoted, _inputs(weight: 3)), isFalse);
-    expect(requestQuoteIsCurrent(quoted, _inputs(origin: 4)), isFalse);
-    expect(requestQuoteIsCurrent(quoted, _inputs(destination: 5)), isFalse);
-    expect(requestQuoteIsCurrent(quoted, _inputs(length: 10)), isFalse);
-    // Documents are weighed by the server; a category change is a different
-    // parcel even when every other field is the same.
     expect(
-      requestQuoteIsCurrent(quoted, _inputs(category: 'documents')),
+      requestQuoteIsCurrent(quoted, _inputs(products: [_line(weight: 3)])),
+      isFalse,
+    );
+    expect(
+      requestQuoteIsCurrent(quoted, _inputs(products: [_line(quantity: 2)])),
+      isFalse,
+    );
+    expect(
+      requestQuoteIsCurrent(quoted, _inputs(products: [_line(value: 7000)])),
+      isFalse,
+    );
+    // A category or child-category change is a different parcel even when
+    // every other field is the same.
+    expect(
+      requestQuoteIsCurrent(
+        quoted,
+        _inputs(products: [_line(subcategory: 'shoes')]),
+      ),
       isFalse,
     );
     expect(
       requestQuoteIsCurrent(
-        _inputs(category: 'documents', weight: null),
-        _inputs(category: 'documents', weight: null),
+        quoted,
+        _inputs(
+          products: [_line(category: 'electronics', subcategory: 'phones')],
+        ),
+      ),
+      isFalse,
+    );
+    expect(requestQuoteIsCurrent(quoted, _inputs(origin: 4)), isFalse);
+    expect(requestQuoteIsCurrent(quoted, _inputs(destination: 5)), isFalse);
+    expect(requestQuoteIsCurrent(quoted, _inputs(length: 10)), isFalse);
+    // Documents are an envelope priced at the catalogue's default weight: the
+    // declaration carries that weight, zero value and isEnvelope, and is
+    // still equal to itself. An envelope is a different parcel from the same
+    // category read as a physical line.
+    final envelope = _line(
+      category: 'documents',
+      subcategory: null,
+      weight: 0.5,
+      value: 0,
+      envelope: true,
+    );
+    expect(
+      requestQuoteIsCurrent(quoted, _inputs(products: [envelope])),
+      isFalse,
+    );
+    expect(
+      requestQuoteIsCurrent(
+        _inputs(products: [envelope]),
+        _inputs(products: [envelope]),
       ),
       isTrue,
+    );
+    expect(
+      requestQuoteIsCurrent(
+        _inputs(products: [envelope]),
+        _inputs(
+          products: [
+            _line(
+              category: 'documents',
+              subcategory: null,
+              weight: 0.5,
+              value: 0,
+            ),
+          ],
+        ),
+      ),
+      isFalse,
     );
     expect(
       requestQuoteIsCurrent(
@@ -57,8 +126,8 @@ void main() {
   });
 
   test('only the newest response for the current inputs may apply', () {
-    final a = _inputs(weight: 2);
-    final b = _inputs(weight: 3);
+    final a = _inputs(products: [_line(weight: 2)]);
+    final b = _inputs(products: [_line(weight: 3)]);
     expect(
       requestQuoteResponseMayApply(
         responseSequence: 2,
@@ -82,7 +151,7 @@ void main() {
         responseSequence: 2,
         latestSequence: 2,
         requested: b,
-        current: _inputs(weight: 4),
+        current: _inputs(products: [_line(weight: 4)]),
       ),
       isFalse,
     );

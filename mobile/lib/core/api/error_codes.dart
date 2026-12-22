@@ -422,6 +422,10 @@ class ApiErrorCode {
   static const payoutEvidenceUnavailable = ApiErrorCode(
     'payout_evidence_unavailable',
   );
+  static const payoutDocumentRefused = ApiErrorCode('payout_document_refused');
+  static const payoutDocumentTooLarge = ApiErrorCode(
+    'payout_document_too_large',
+  );
 
   // ---------------------------------------------------------------------------
   // Disputes
@@ -476,6 +480,7 @@ class ApiErrorCode {
   static const ratingScoreInvalid = ApiErrorCode('rating_score_invalid');
   static const ratingTagInvalid = ApiErrorCode('rating_tag_invalid');
   static const boostDisabled = ApiErrorCode('boost_disabled');
+  static const boostIncreaseRequired = ApiErrorCode('boost_increase_required');
   static const boostLimitReached = ApiErrorCode('boost_limit_reached');
   static const boostPackageUnknown = ApiErrorCode('boost_package_unknown');
   static const boostRequestExpired = ApiErrorCode('boost_request_expired');

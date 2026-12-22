@@ -154,6 +154,7 @@ def decide(*, message_id: int, actor, action: str, reason: str) -> Decision:
     """Apply one staff decision to one message. Audited; refuses a no-op."""
 
     from apps.admin_panel.services import record_admin_action
+    from apps.admin_panel.permissions import refuse_own_subject
 
     if action not in ACTIONS:
         raise ChatModerationError("moderation_action_invalid", "Unknown decision.", status=400)
@@ -169,6 +170,11 @@ def decide(*, message_id: int, actor, action: str, reason: str) -> Decision:
         )
         if message is None:
             raise ChatModerationError("message_not_found", "No such message.", status=404)
+        own_report = ChatMessageReport.objects.filter(message=message, reporter_id=actor.pk).exists()
+        refuse_own_subject(
+            actor.pk, message.sender_id, message.match.sender_id,
+            message.match.traveler_id, actor.pk if own_report else None,
+        )
         # Read once under the lock: a report filed while the decision runs stays
         # open for the next decision instead of being closed unseen.
         open_ids = list(

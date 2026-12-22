@@ -373,13 +373,13 @@ void main() {
     await tester.tap(find.text('Nadia'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Trip details'), findsOneWidget);
+    expect(find.text('Nadia is going to Algiers'), findsOneWidget);
     expect(find.text('Post a parcel for this route'), findsOneWidget);
 
     await tester.tap(find.text('Post a parcel for this route'));
     await tester.pumpAndSettle();
 
-    // The sheet answered PostForRoute, which opens the request form on the
+    // The page answered PostForRoute, which opens the request form on the
     // trip's own route.
     expect(find.textContaining('at request-create'), findsOneWidget);
   });

@@ -283,8 +283,10 @@ class ClassificationTests(ScheduleWorld, TestCase):
         assert deal.agreed_pickup_at == original
         assert deal.effective_pickup_at == new_time
         assert self._listed_pickup() == new_time
-        pickup = DealSummarySerializer(deal).data["agreed_pickup_at"]
-        assert datetime.fromisoformat(pickup) == new_time
+        # The list view's query sets these two.
+        deal.sender_verified = deal.traveler_verified = False
+        [summary] = DealSummarySerializer([deal], many=True).data
+        assert datetime.fromisoformat(summary["agreed_pickup_at"]) == new_time
         assert no_show_window(deal, now=new_time - timedelta(seconds=1)).available_at == new_time
         assert no_show_window(deal, now=new_time).allowed
         cutoff = new_time - timedelta(hours=24)
@@ -971,3 +973,69 @@ class ReadingTests(ScheduleWorld, TestCase):
         assert row["payload"]["schedule_change_id"] == self.change.pk
         assert row["payload"]["material_reasons"] == ["shift"]
         assert row["payload"]["consent_state"] == "pending"
+
+
+class RouteWindowAfterChangeTests(ScheduleWorld, TestCase):
+    def setUp(self):
+        self.build_schedule_world()
+
+    def test_accepted_change_shifts_pickup_window_without_touching_snapshot_or_dropoff(
+        self,
+    ):
+        from datetime import datetime
+
+        deal = self.deal_b
+        pickup_start = self.second.depart_at - timedelta(hours=3)
+        pickup_end = self.second.depart_at - timedelta(hours=1)
+        dropoff_start = self.second.arrive_at + timedelta(minutes=30)
+        dropoff_end = self.second.arrive_at + timedelta(hours=2)
+        snapshot = dict(deal.arrival_snapshot)
+        snapshot["handover_stops"] = [
+            {
+                "role": "pickup",
+                "position": self.second.position,
+                "handover_note": "Gate A",
+                "window_start": pickup_start.isoformat(),
+                "window_end": pickup_end.isoformat(),
+            },
+            {
+                "role": "dropoff",
+                "position": self.second.position + 1,
+                "handover_note": "Gate B",
+                "window_start": dropoff_start.isoformat(),
+                "window_end": dropoff_end.isoformat(),
+            },
+        ]
+        Deal.objects.filter(pk=deal.pk).update(arrival_snapshot=snapshot)
+        deal.refresh_from_db()
+        stored_snapshot_before = deal.arrival_snapshot
+        floor_before = deal.funded_scheduled_arrival_floor_at
+
+        url = reverse("deals-detail", args=(deal.pk,))
+        before = self.other_client.get(url).json()
+        response = self.propose(self.later(420, self.first, self.second))
+        assert response.status_code == 201, response.data
+        self.answer(self.other_client, deal, "accept")
+        self.answer(self.sender_client, self.deal_a, "accept")
+        after = self.other_client.get(url).json()
+        deal.refresh_from_db()
+
+        shift = timedelta(minutes=420)
+        pickup_stop = next(
+            s for s in after["route"]["handover_stops"] if s["role"] == "pickup"
+        )
+        dropoff_stop = next(
+            s for s in after["route"]["handover_stops"] if s["role"] == "dropoff"
+        )
+        assert datetime.fromisoformat(pickup_stop["window_start"]) == pickup_start + shift
+        assert datetime.fromisoformat(pickup_stop["window_end"]) == pickup_end + shift
+        assert datetime.fromisoformat(dropoff_stop["window_start"]) == dropoff_start
+        assert datetime.fromisoformat(dropoff_stop["window_end"]) == dropoff_end
+        assert after["route"]["legs"][0]["depart_at"] == before["route"]["legs"][0]["depart_at"]
+        assert deal.arrival_snapshot == stored_snapshot_before
+        assert deal.funded_scheduled_arrival_floor_at == floor_before
+        assert (
+            datetime.fromisoformat(after["agreed_pickup_at"])
+            - datetime.fromisoformat(before["agreed_pickup_at"])
+            == shift
+        )

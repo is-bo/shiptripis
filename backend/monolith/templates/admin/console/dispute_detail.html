@@ -4,7 +4,7 @@
 {% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a> &rsaquo; <a href="{{ queue_url }}">Disputes</a> &rsaquo; {{ dispute.get_category_display }}</div>{% endblock %}
 
 {% block content %}
-<main class="st-console">
+<main class="st-console st-dispute-detail">
   <header class="st-page-head">
     <div>
       <p class="st-eyebrow">Protected case &middot; parcel {{ tracking_number }}</p>
@@ -19,7 +19,7 @@
   {% include "admin/console/_preservation.html" %}
 
   <nav class="st-anchor-nav" aria-label="Dispute sections">
-    <span><strong>{{ dispute.public_reference|stringformat:"s"|slice:":8" }}</strong> &middot; {{ dispute.get_status_display }} &middot; {{ terms.sender_total_minor|eur }}</span>
+    <span><strong>{{ dispute.public_reference|stringformat:"s"|slice:":8" }}</strong> &middot; {{ dispute.get_status_display }} &middot; {{ terms.sender_total_with_boost_minor|eur }}</span>
     <div>
       <a href="#st-dispute-evidence">Evidence</a>
       <a href="#st-dispute-timeline">Timeline</a>
@@ -28,28 +28,14 @@
     </div>
   </nav>
 
-  <div class="st-alert {% if dispute.payout_frozen %}st-alert-bad{% else %}st-alert-info{% endif %}">
-    <strong>{% if dispute.payout_frozen %}Payout frozen{% elif dispute.payout_already_settled %}Payout already settled{% else %}Payout state recorded{% endif %}</strong>
-    <span>{% if dispute.payout_frozen %}No money can reach the Traveler while this case is open.{% elif dispute.payout_already_settled %}The money left before this dispute was opened; settlement safeguards still apply.{% else %}The settlement service re-checks the current payout state before any decision.{% endif %}</span>
+  {% if dispute.is_active %}
+  <div class="st-alert {% if payout.status == 'frozen' %}st-alert-bad{% else %}st-alert-info{% endif %}">
+    <strong>{% if payout.status == 'frozen' %}Payout frozen{% else %}Dispute open{% endif %}</strong>
+    <span>The settlement service re-checks the current payout state before a decision.</span>
   </div>
-
+  {% endif %}
   <div class="st-grid st-grid-main">
     <div>
-      <section class="st-card">
-        <p class="st-eyebrow">Canonical EUR</p>
-        <h2>Money at stake</h2>
-        <div class="st-money-strip">
-          <div class="is-total"><span>Sender total</span><strong>{{ terms.sender_total_minor|eur }}</strong></div>
-          <div><span>Traveler reward</span><strong>{{ terms.traveler_reward_minor|eur }}</strong></div>
-          <div><span>Wassla fee</span><strong>{{ terms.platform_fee_minor|eur }}</strong></div>
-        </div>
-        <dl class="st-facts">
-          <div><dt>Net collected, after committed refunds</dt><dd><span class="st-money">{{ money.collected_eur_cents|eur }}</span></dd></div>
-          <div><dt>Posting payment credited</dt><dd><span class="st-money">{{ money.credited_eur_cents|eur }}</span></dd></div>
-          <div><dt>Already paid to Traveler</dt><dd><span class="st-money">{{ money.paid_out_eur_cents|eur }}</span></dd></div>
-        </dl>
-      </section>
-
       <section class="st-card">
         <p class="st-eyebrow">The claim</p>
         <h2>What the {{ dispute.get_opened_by_role_display|lower }} says</h2>
@@ -61,18 +47,22 @@
         <dl class="st-facts">
           <div><dt>Sender</dt><dd>{% person_link dispute.deal.sender "disputes" %}<small>{{ dispute.deal.sender.email }}</small></dd></div>
           <div><dt>Traveler</dt><dd>{% person_link dispute.deal.traveler "disputes" %}<small>{{ dispute.deal.traveler.email }}</small></dd></div>
-          <div><dt>Deal state</dt><dd>{{ dispute.deal.get_status_display }}</dd></div>
+          <div><dt>Delivery state</dt><dd>{{ dispute.deal.get_status_display }}</dd></div>
           <div><dt>Pickup confirmed</dt><dd>{{ dispute.deal.pickup_confirmed_at|date:"d M Y, H:i"|default:"Not confirmed" }}</dd></div>
           <div><dt>Delivery confirmed</dt><dd>{{ dispute.deal.delivery_confirmed_at|date:"d M Y, H:i"|default:"Not confirmed" }}</dd></div>
           <div><dt>Protection deadline</dt><dd>{{ dispute.protection_ends_at|date:"d M Y, H:i"|default:"Not recorded" }}</dd></div>
         </dl>
-        <div class="st-split-actions"><a class="button st-button-quiet" href="{% url 'admin_console:deal-detail' dispute.deal_id %}">Open the full Deal</a></div>
+        <div class="st-split-actions">
+          {% if may_link_deal %}<a class="button st-button-quiet" href="{% url 'admin_console:deal-detail' dispute.deal_id %}">Open delivery</a>{% endif %}
+          {% if may_link_trip %}<a class="button st-button-quiet" href="{% url 'admin_console:journey-detail' dispute.deal.journey_id %}">Open trip</a>{% endif %}
+          {% if may_link_parcel %}<a class="button st-button-quiet" href="{% url 'admin_console:request-detail' dispute.deal.delivery_request_id %}">Open parcel</a>{% endif %}
+        </div>
       </section>
 
       <section class="st-card" id="st-dispute-evidence">
         <div class="st-card-head">
           <div><p class="st-eyebrow">Evidence</p><h2>{{ dispute.evidence.all|length }} submitted item{{ dispute.evidence.all|length|pluralize }}</h2></div>
-          {% if may_view_evidence %}<span class="st-chip st-info">Every open is audited</span>{% endif %}
+          {% if may_view_evidence or proof_lines %}<span class="st-chip st-info">Every open is audited</span>{% endif %}
         </div>
         {% if may_view_evidence %}
           {% for evidence in dispute.evidence.all %}
@@ -82,14 +72,46 @@
               <small>{{ evidence.submitted_by.email }} &middot; {{ evidence.created_at|date:"d M Y, H:i" }}</small>
               {% if evidence.text %}<p>{{ evidence.text }}</p>{% endif %}
             </div>
-            {% if evidence.storage_key %}<a class="button st-button-quiet" target="_blank" rel="noreferrer" href="{% url 'admin_console:dispute-evidence' dispute.pk evidence.pk %}">Open file</a>{% endif %}
+            {% if evidence.storage_key %}
+              {% if evidence.media_deleted_at %}<small>File deleted after retention</small>
+              {% elif media_expired %}<small>File unavailable after retention</small>
+              {% else %}<a class="button st-button-quiet" target="_blank" rel="noreferrer" href="{% url 'admin_console:dispute-evidence' dispute.pk evidence.pk %}">Open file</a>{% endif %}
+            {% endif %}
           </article>
           {% empty %}
           <p class="st-muted">Neither side has submitted evidence yet.</p>
           {% endfor %}
         {% else %}
-          <p class="st-privacy-note">Your role cannot view private evidence or statements.</p>
+          <p class="st-privacy-note">Your role cannot view the participants' evidence or statements.</p>
         {% endif %}
+        {% if proof_lines %}
+          <h3>Product proof</h3>
+          {% for line in proof_lines %}
+          <article class="st-evidence-row">
+            <div><strong>{{ line.category }}{% if line.subcategory %} · {{ line.subcategory }}{% endif %}</strong></div>
+            <form method="post" action="{% url 'admin_console:dispute-proof' dispute.pk line.index %}" target="_blank" rel="noopener">{% csrf_token %}
+              <button type="submit" class="button st-button-quiet">Open proof</button>
+            </form>
+          </article>
+          {% endfor %}
+        {% endif %}
+      </section>
+
+      <section class="st-card">
+        <p class="st-eyebrow">Canonical EUR</p>
+        <h2>Money at stake</h2>
+        {% if terms %}
+        <div class="st-money-strip">
+          <div class="is-total"><span>Sender total</span><strong>{{ terms.sender_total_with_boost_minor|eur }}</strong></div>
+          <div><span>Traveler reward</span><strong>{{ terms.traveler_total_minor|eur }}</strong></div>
+          <div><span>Wassla fee</span><strong>{{ terms.platform_total_minor|eur }}</strong></div>
+        </div>
+        <dl class="st-facts">
+          <div><dt>Net collected</dt><dd>{{ money.collected_eur_cents|eur }}</dd></div>
+          <div><dt>Posting payment credited</dt><dd>{{ money.credited_eur_cents|eur }}</dd></div>
+          <div><dt>Paid or committed to Traveler</dt><dd>{{ money.paid_out_eur_cents|eur }}</dd></div>
+        </dl>
+        {% else %}<p>No terms snapshot recorded.</p>{% endif %}
       </section>
 
       <section class="st-card" id="st-dispute-timeline">
@@ -115,6 +137,7 @@
         <li class="{% if dispute.status == 'resolved' or dispute.status == 'closed' %}is-done{% elif resolution_preview %}is-current{% endif %}">Confirm decision</li>
         <li class="{% if dispute.status == 'resolved' or dispute.status == 'closed' %}is-done{% endif %}">Resolution recorded</li>
       </ol>{% endif %}
+      {% if own_case %}<p class="st-privacy-note">You cannot decide or open private evidence for a case about your own account.</p>{% endif %}
       {% if may_manage and dispute.status != 'resolved' and dispute.status != 'closed' %}
       <section class="st-card">
         <p class="st-eyebrow">Workflow</p>
@@ -165,9 +188,9 @@
         <p class="st-eyebrow">Resolution</p>
         <h2>{{ dispute.get_resolution_display|default:"Closed" }}</h2>
         <div class="st-money-strip st-money-stack">
-          <div><span>Returned to Sender</span><strong>{{ dispute.sender_refund_eur_cents|eur }}</strong></div>
-          <div><span>Paid to Traveler</span><strong>{{ dispute.traveler_payout_eur_cents|eur }}</strong></div>
-          <div><span>Wassla kept</span><strong>{{ dispute.platform_fee_eur_cents|eur }}</strong></div>
+          <div><span>Recorded sender refund</span><strong>{{ dispute.sender_refund_eur_cents|eur }}</strong></div>
+          <div><span>Recorded traveler payout</span><strong>{{ dispute.traveler_payout_eur_cents|eur }}</strong></div>
+          <div><span>Recorded Wassla fee</span><strong>{{ dispute.platform_fee_eur_cents|eur }}</strong></div>
         </div>
         {% if dispute.resolution_note %}<p>{{ dispute.resolution_note }}</p>{% endif %}
       </section>
@@ -178,19 +201,29 @@
       <section class="st-card" id="st-dispute-ledger">
         <p class="st-eyebrow">Payments and refunds</p>
         <h2>What has moved so far</h2>
+        {% if payout %}
+        <p>Actual payout · <a href="{% url 'admin_console:payout-detail' payout.pk %}">{{ payout.get_status_display }}</a> · {{ payout.amount_eur_cents|eur }}</p>
+        {% endif %}
+        {% if orders %}
         <ul class="st-reading-list">
-          {% for order in dispute.deal.payment_orders.all %}
-          <li>
-            <div>
-              <strong>{{ order.get_purpose_display }} &middot; {{ order.amount_eur_cents|eur }}</strong>
-              <small>{% for attempt in order.attempts.all %}{{ attempt.get_provider_display }}: {{ attempt.get_status_display|lower }} &middot; {{ attempt.amount_eur_cents|eur }}{% if not forloop.last %}<br>{% endif %}{% endfor %}{% for refund in order.refunds.all %}<br>Refund {{ refund.amount_eur_cents|eur }} &middot; {{ refund.get_status_display|lower }}{% endfor %}</small>
-            </div>
-            <span class="st-chip st-{{ order.status|status_tone }}">{{ order.get_status_display }}</span>
-          </li>
-          {% empty %}
-          <li><div><strong>No payment orders recorded.</strong></div></li>
+          {% for order in orders %}
+          <li><div><strong>{% if order.purpose == 'deal_balance' %}Delivery payment{% else %}{{ order.get_purpose_display }}{% endif %} · {{ order.amount_eur_cents|eur }}</strong>
+            {% for attempt in order.attempts.all %}<small>
+              <a href="{% url 'admin_console:payment-detail' attempt.pk %}">{{ attempt.get_provider_display }} · {{ attempt.amount_eur_cents|eur }} · {{ attempt.get_status_display }}</a>
+            </small>{% endfor %}
+          </div><span class="st-chip st-{{ order.status|status_tone }}">{{ order.get_status_display }}</span></li>
           {% endfor %}
         </ul>
+        {% endif %}
+        {% if may_view_refunds %}
+        <ul class="st-reading-list">
+          {% for refund in refunds %}
+          <li><div><strong>Refund · {{ refund.amount_eur_cents|eur }}</strong></div>
+            <a href="{% url 'admin_console:refund-detail' refund.pk %}">{{ refund.get_status_display }}</a></li>
+          {% empty %}<li><div>No dispute refund recorded.</div></li>{% endfor %}
+        </ul>
+        {% endif %}
+        {% if not payout and not may_view_refunds and not orders %}<p class="st-privacy-note">Financial execution details are restricted to authorized staff.</p>{% endif %}
       </section>
     </aside>
   </div>

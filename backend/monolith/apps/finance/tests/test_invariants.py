@@ -74,7 +74,7 @@ class FinanceStateAttackTests(TestCase):
     def setUp(self):
         _enable_mock()
         self.scenario = build_scenario(prefix="attack", reward_eur_cents=3_200)
-        self.scenario.accept_with_balance_due(boost_eur_cents=500)
+        self.scenario.accept_with_balance_due()
         self.order = self.scenario.balance_order()
 
     # --- free / double funding -------------------------------------------
@@ -485,7 +485,8 @@ class LedgerIntegrityTests(TestCase):
     def setUp(self):
         _enable_mock()
         self.scenario = build_scenario(prefix="ledger", reward_eur_cents=3_200)
-        self.scenario.accept_with_balance_due(boost_eur_cents=500)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.scenario.accept_with_balance_due()
         self.order = self.scenario.balance_order()
 
     def test_every_transaction_balances_to_zero(self):
@@ -725,7 +726,7 @@ class TrappedDepositRegressionTests(TestCase):
         )
 
     def test_an_expired_deal_returns_the_deposit_credit(self):
-        self.scenario.accept_with_balance_due(boost_eur_cents=500)
+        self.scenario.accept_with_balance_due()
         balance = self.scenario.balance_order()
         assert balance.credit_source_id == self.deposit.pk
 
@@ -742,7 +743,7 @@ class TrappedDepositRegressionTests(TestCase):
         ) == -int(self.deposit.paid_eur_cents)
 
     def test_the_release_is_a_compensating_entry_not_an_edit(self):
-        self.scenario.accept_with_balance_due(boost_eur_cents=500)
+        self.scenario.accept_with_balance_due()
         balance = self.scenario.balance_order()
         original = LedgerTransaction.objects.get(
             key=f"deposit_credit:order:{balance.pk}"
@@ -773,7 +774,7 @@ class TrappedDepositRegressionTests(TestCase):
         from apps.finance.models import ScheduledJob
         from apps.parcels.models import DeliveryRequest
 
-        self.scenario.accept_with_balance_due(boost_eur_cents=500)
+        self.scenario.accept_with_balance_due()
         self._expire_the_grace()
 
         DeliveryRequest.objects.filter(pk=self.scenario.delivery_request.pk).update(
@@ -793,12 +794,13 @@ class TrappedDepositRegressionTests(TestCase):
         self.deposit.refresh_from_db()
         assert self.deposit.status == PaymentOrder.Status.REFUNDED
         assert self.deposit.refunded_eur_cents == self.deposit.paid_eur_cents
-        assert PaymentRefund.objects.filter(order=self.deposit).count() == 1
+        assert PaymentRefund.objects.filter(order=self.deposit).count() == 2
+        assert self.deposit.refunds.get(reason="deposit_expiry").amount_eur_cents == self.deposit.paid_eur_cents - 625
 
     def test_the_released_deposit_can_credit_a_second_acceptance(self):
         """The request returns to open, so the next deal gets the credit."""
 
-        self.scenario.accept_with_balance_due(boost_eur_cents=500)
+        self.scenario.accept_with_balance_due()
         self._expire_the_grace()
         self.scenario.delivery_request.refresh_from_db()
         assert self.scenario.delivery_request.status == "open"
@@ -813,7 +815,7 @@ class TrappedDepositRegressionTests(TestCase):
             deal=deal, purpose=PaymentOrder.Purpose.DEAL_BALANCE
         )
         assert balance.credit_source_id == self.deposit.pk
-        assert balance.credited_eur_cents == int(self.deposit.paid_eur_cents)
+        assert balance.credited_eur_cents == int(self.deposit.paid_eur_cents) - 625
         assert second is not None
 
     def test_a_cancelled_order_with_no_credit_is_unaffected(self):
@@ -821,7 +823,7 @@ class TrappedDepositRegressionTests(TestCase):
         from apps.finance.services import cancel_order
 
         scenario = build_scenario(prefix="trap-nocredit")
-        scenario.accept_with_balance_due(boost_eur_cents=500)
+        scenario.accept_with_balance_due()
         # Retire the credited obligation, then cancel a bare one with no credit.
         release_pending_deal_reservation(
             deal_id=scenario.deal.pk, reason="payment_grace_expired"

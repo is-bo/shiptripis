@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import timedelta
 from decimal import Decimal
 
@@ -11,7 +12,7 @@ from rest_framework.test import APIClient
 
 from apps.kyc.models import KycSubmission
 from apps.matching.v1_services import accept_offer
-from apps.parcels.models import ParcelRequest
+from apps.parcels.models import DeliveryRequest, ParcelRequest
 from apps.trips.models import Journey, JourneyLeg
 
 from .support import DiscoveryWorld, activate_marketplace, client_for
@@ -206,9 +207,93 @@ class RequestsListingTests(DiscoveryWorld, TestCase):
         self.assertEqual(card["weight_kg"], "2.00")
         self.assertEqual(card["title"], "Canonical request")
         self.assertEqual(card["category"], ParcelRequest.ItemType.DOCUMENTS)
+        self.assertEqual(card["category_keys"], ["documents"])
         self.assertFalse(card["fragile"])
         self.assertEqual(card["total_offered_reward_eur_cents"], 3_000)
         self.assertEqual(card["currency"], "EUR")
+
+    def test_request_card_exposes_category_keys_without_product_details(self):
+        products = [
+            {
+                "category": "clothing",
+                "subcategory": "shoes",
+                "category_labels": {
+                    "en": "Clothing",
+                    "fr": "Habillement",
+                    "ar": "الملابس",
+                },
+                "subcategory_labels": {
+                    "en": "Shoes",
+                    "fr": "Chaussures",
+                    "ar": "أحذية",
+                },
+                "quantity": 2,
+                "total_weight_kg": "1.75",
+                "total_value_eur_cents": 123_456,
+            },
+            {
+                "category": "electronics",
+                "subcategory": "phones",
+                "category_labels": {
+                    "en": "Electronics",
+                    "fr": "Électronique",
+                    "ar": "إلكترونيات",
+                },
+                "subcategory_labels": {
+                    "en": "Phones",
+                    "fr": "Téléphones",
+                    "ar": "هواتف",
+                },
+                "quantity": 1,
+                "total_weight_kg": "3.25",
+                "total_value_eur_cents": 999_999,
+            },
+            {
+                "category": "clothing",
+                "subcategory": "clothes",
+                "category_labels": {
+                    "en": "Clothing",
+                    "fr": "Habillement",
+                    "ar": "الملابس",
+                },
+                "subcategory_labels": {
+                    "en": "Clothes",
+                    "fr": "Vêtements",
+                    "ar": "ملابس",
+                },
+                "quantity": 1,
+                "total_weight_kg": "0.50",
+                "total_value_eur_cents": 5_000,
+            },
+        ]
+        # Whole-second times keep fractions from matching forbidden product values.
+        DeliveryRequest.objects.filter(pk=self.request.pk).update(
+            category="clothing",
+            products=products,
+            ready_window_start=self.request.ready_window_start.replace(microsecond=0),
+            ready_window_end=self.request.ready_window_end.replace(microsecond=0),
+            deadline_at=self.request.deadline_at.replace(microsecond=0),
+        )
+
+        card = self.requests()["results"][0]
+
+        self.assertEqual(card["category"], "clothing")
+        self.assertEqual(card["category_keys"], ["clothing", "electronics"])
+        self.assertNotIn("products", card)
+        body = json.dumps(card)
+        for forbidden in (
+            "subcategory",
+            "quantity",
+            "total_weight_kg",
+            "total_value_eur_cents",
+            "123456",
+            "999999",
+            "1.75",
+            "3.25",
+            "shoes",
+            "phones",
+        ):
+            self.assertNotIn(forbidden, body)
 
     def test_the_sender_never_sees_their_own_request(self):
         self.assertEqual(self.ids(self.sender), [])
@@ -265,6 +350,53 @@ class RequestsListingTests(DiscoveryWorld, TestCase):
     def test_newest_first(self):
         newer = self._request(self.algiers, self.jijel, title="Newer")
         self.assertEqual(self.ids(), [newer.pk, self.request.pk])
+
+    def test_category_filter_matches_any_product_line_only(self):
+        DeliveryRequest.objects.filter(pk=self.request.pk).update(
+            category="clothing",
+            products=[
+                {"category": "clothing", "subcategory": "clothes"},
+                {"category": "electronics", "subcategory": "phones"},
+            ],
+        )
+
+        self.assertEqual(self.ids(category="electronics"), [self.request.pk])
+        self.assertEqual(self.ids(category="clothing"), [self.request.pk])
+        self.assertEqual(self.ids(category="documents"), [])
+        # A child key and an unknown parent key never match.
+        self.assertEqual(self.ids(category="phones"), [])
+        self.assertEqual(self.ids(category="unknown_cat"), [])
+        invalid = client_for(self.traveler).get(
+            reverse(REQUESTS), {"category": "Not A Key"}
+        )
+        self.assertEqual(invalid.status_code, 400)
+        card_body = json.dumps(self.requests(category="electronics")["results"][0])
+        self.assertNotIn("subcategory", card_body)
+        self.assertNotIn("phones", card_body)
+
+    def test_category_filter_applies_before_paging_and_matches_legacy_rows(self):
+        newer = self._request(self.algiers, self.jijel, title="Newer")
+        with_products = self._request(self.algiers, self.jijel, title="Electronics")
+        DeliveryRequest.objects.filter(pk=with_products.pk).update(
+            category="clothing",
+            products=[
+                {"category": "clothing", "subcategory": "clothes"},
+                {"category": "electronics", "subcategory": "phones"},
+            ],
+        )
+
+        filtered = self.requests(category="electronics", limit=1)
+        self.assertEqual(
+            [row["request_id"] for row in filtered["results"]], [with_products.pk]
+        )
+        self.assertIsNone(filtered["next_offset"])
+
+        first = self.requests(category="documents", limit=1)
+        self.assertEqual([row["request_id"] for row in first["results"]], [newer.pk])
+        self.assertEqual(first["next_offset"], 1)
+        second = self.requests(category="documents", limit=1, offset=1)
+        self.assertEqual([row["request_id"] for row in second["results"]], [self.request.pk])
+        self.assertIsNone(second["next_offset"])
 
     def test_switching_listings_off_answers_disabled(self):
         activate_marketplace({"discovery": {"listings_enabled": False}})

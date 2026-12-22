@@ -45,7 +45,7 @@ from .models import (
     StripeDisbursementAllocation,
 )
 from .payout_accounts import in_this_environment
-from .payout_domain import active_holds, append_event_locked
+from .payout_domain import append_event_locked
 from .providers.base import ProviderError, ProviderUnavailable
 from .providers.stripe_connect import get_connect_gateway
 
@@ -992,12 +992,3 @@ def reconcile_payout(payout_id: int, *, gateway=None) -> str:
             continue
         notes.append(apply_bank_payout_observation(disbursement, snapshot, gateway=gateway))
     return ",".join(notes) or "nothing_to_reconcile"
-
-
-def freeze_reason_for(payout) -> str:
-    """A safe machine reason for why this payout is not progressing."""
-
-    hold = active_holds(payout).order_by("pk").first()
-    if hold is not None:
-        return f"hold_{hold.kind}"
-    return payout.block_reason or ""

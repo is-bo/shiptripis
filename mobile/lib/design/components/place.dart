@@ -403,13 +403,16 @@ class PlaceResultRow extends StatelessWidget {
                     Row(
                       children: [
                         if (place.isAirport) ...[
-                          Text(
-                            l.locationTypeAirport.toUpperCase(),
-                            style: AppTypography.dataLabel(
-                              context,
-                              color: c.modeFlight,
+                          MediaQuery.withClampedTextScaling(
+                            maxScaleFactor: 1.3,
+                            child: Text(
+                              l.locationTypeAirport.toUpperCase(),
+                              style: AppTypography.dataLabel(
+                                context,
+                                color: c.modeFlight,
+                              ),
+                              maxLines: 1,
                             ),
-                            maxLines: 1,
                           ),
                           const SizedBox(width: AppSpace.sm),
                         ],

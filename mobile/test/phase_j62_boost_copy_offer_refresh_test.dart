@@ -27,11 +27,13 @@ import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/design/components/money.dart';
 import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/domain/notification.dart';
-import 'package:shiptrip/features/deals/deal_screen.dart';
+import 'package:shiptrip/features/deals/deal_details_screen.dart';
 import 'package:shiptrip/features/deals/payment_screen.dart';
 import 'package:shiptrip/features/offers/negotiation_screen.dart';
 import 'package:shiptrip/features/requests/boost_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
+import 'package:shiptrip/features/common/parcel_photo.dart';
+import 'package:shiptrip/features/offers/offer_deadline.dart';
 
 import 'phase_j6_ux_acceptance_test.dart' show j6BoostBackend;
 import 'support/fake_api.dart';
@@ -44,7 +46,7 @@ const _en = Locale('en');
 
 String _eur(int cents) => Money.eurCents(cents).format(_en);
 
-/// A pending V1 offer as the J6.1 server publishes it: base €30.00 with a 25%
+/// A pending V1 offer as the J6.1 server publishes it: base €30 with a 25%
 /// commission, and [boost] on top with its own 25% fee. Fixture data standing
 /// in for the server; the app under test never computes these totals.
 Map<String, dynamic> _offer({
@@ -225,7 +227,7 @@ int _detailReads(FakeBackend backend) =>
     backend.to('GET', '/api/matches/$_matchId').length;
 
 Money _hero(WidgetTester tester) =>
-    tester.widget<MoneyHero>(find.byType(MoneyHero)).amount;
+    tester.widget<OfferFigure>(find.byType(OfferFigure)).amount;
 
 Map<String, dynamic> _senderDeal() => {
   'id': 7,
@@ -291,7 +293,7 @@ void main() {
         );
         final l = screen.l;
         final shown = Money.eurCents(3500).format(locale);
-        final acceptLabel = l.offerAcceptEarn(shown);
+        final acceptLabel = l.offerYes;
         expect(find.text(l.offerLoweredBoost(shown)), findsOneWidget);
         expect(find.text(acceptLabel), findsNothing);
         const path = '/api/offers/1/confirm-total';
@@ -305,7 +307,7 @@ void main() {
         expect(screen.backend.to('POST', path), hasLength(1));
         expect(find.text(l.actionConfirm), findsNothing);
         expect(find.widgetWithText(AppButton, acceptLabel), findsOneWidget);
-        expect(find.widgetWithText(AppButton, l.offerDecline), findsOneWidget);
+        expect(find.widgetWithText(AppButton, l.offerNo), findsOneWidget);
         expect(find.text(l.offerWithdraw), findsNothing);
       });
     }
@@ -341,17 +343,12 @@ void main() {
         const FakeResponse(409, {'code': 'traveler_confirmation_required'}),
       );
       expect(find.text(l.actionConfirm), findsNothing);
-      await tester.tap(
-        find.widgetWithText(AppButton, l.offerAcceptEarn(_eur(3500))),
-      );
+      await tester.tap(find.widgetWithText(AppButton, l.offerYes));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(TextButton, l.offerAccept));
       await tester.pumpAndSettle();
       expect(find.text(l.offerTravelerMustConfirm), findsOneWidget);
-      final accept = find.widgetWithText(
-        AppButton,
-        l.offerAcceptEarn(_eur(3500)),
-      );
+      final accept = find.widgetWithText(AppButton, l.offerYes);
       expect(tester.widget<AppButton>(accept).onPressed, isNull);
       negotiation.seenTotal = 3500;
       await _deliver(tester, screen.container, [_signal('confirmed')]);
@@ -381,7 +378,7 @@ void main() {
       // French had two names for one product on the same flow: the request's
       // button said "Mettre en avant" and the screen it opens said "Booster".
       final fr = lookupL(const Locale('fr'));
-      expect(fr.boostTitle, fr.boostSectionTitle);
+      expect(fr.boostSectionTitle, startsWith('Booster'));
       expect(fr.boostCompatibilityNote, isNot(contains('mise en avant')));
 
       // Nothing the app can render still says "share" about Boost money —
@@ -405,7 +402,7 @@ void main() {
       final l = screen.l;
 
       expect(find.text('Wassla boost share'), findsNothing);
-      await tester.tap(find.text(l.moneyBreakdownTitle));
+      await tester.tap(find.text(l.requestDetails));
       await tester.pumpAndSettle();
       expect(find.text('Boost fee'), findsOneWidget);
       // Base reward, Boost, Traveler receives, Wassla fee, Boost fee, total.
@@ -420,7 +417,7 @@ void main() {
         l.moneyTravelerReceives,
         l.moneyPlatformFee,
         l.moneyBoostFee,
-        l.moneyYouPay,
+        l.offerYouPaid,
       ]);
       expect(find.textContaining(_eur(125)), findsOneWidget);
     });
@@ -431,11 +428,11 @@ void main() {
         ..on('GET', '/api/deals/7', FakeResponse(200, _senderDeal()));
       await pumpApp(
         tester,
-        const DealScreen(dealId: 7),
+        const DealDetailsScreen(dealId: 7),
         container: containerFor(backend),
       );
       await tester.pumpAndSettle();
-      final l = L.of(tester.element(find.byType(DealScreen)));
+      final l = L.of(tester.element(find.byType(DealDetailsScreen)));
       final moneyHeader = find.text(l.dealMoneySection);
       await tester.scrollUntilVisible(
         moneyHeader,
@@ -514,12 +511,47 @@ void main() {
       );
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(BoostScreen)));
+      await tester.scrollUntilVisible(
+        find.text(l.boostHistoryTitle),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text(l.boostHistoryTitle));
+      await tester.pumpAndSettle();
 
       // A card titled "What the Boost costs" used to list "Wassla fee", the
       // same words the delivery's own commission goes by everywhere else.
       expect(find.text(l.moneyBoostFee), findsOneWidget);
       expect(find.text(l.moneyPlatformFee), findsNothing);
       expect(find.text('€1.25'), findsOneWidget);
+    });
+
+    testWidgets('a traveler says yes to days and a photo, not only cities', (
+      tester,
+    ) async {
+      final negotiation = _Negotiation();
+      final match = _match(negotiation.offer());
+      match['parcel'] = {
+        ...(match['parcel'] as Map<String, Object>),
+        'ready_window_start': '2026-12-21T07:00:00Z',
+        'ready_window_end': '2026-12-21T19:00:00Z',
+        'deadline_at': '2026-12-24T17:00:00Z',
+        'item_photo_media_id': 5,
+      };
+      final backend = negotiation.backend()
+        ..on('GET', '/api/matches/$_matchId', FakeResponse(200, match));
+      await pumpApp(
+        tester,
+        const NegotiationScreen(matchId: _matchId),
+        container: containerFor(backend),
+        locale: _en,
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Collect Dec 21'), findsOneWidget);
+      expect(find.textContaining('Deliver by Dec 24'), findsOneWidget);
+      expect(find.byType(ParcelPhotoHead), findsOneWidget);
+      expect(find.byType(OfferDeadline), findsOneWidget);
+      expect(backend.to('GET', '/api/parcels/12'), isEmpty);
     });
 
     for (final (locale, fee) in [
@@ -536,13 +568,19 @@ void main() {
             device: DeviceProfile.smallAndroid,
           );
           await tester.scrollUntilVisible(
-            find.text(screen.l.moneyBreakdownTitle),
+            find.text(screen.l.requestDetails),
             120,
             scrollable: find.byType(Scrollable).first,
           );
-          await tester.tap(find.text(screen.l.moneyBreakdownTitle));
+          await tester.ensureVisible(find.text(screen.l.requestDetails));
           await tester.pumpAndSettle();
-          expect(find.text(fee), findsOneWidget);
+          await tester.tap(find.text(screen.l.requestDetails));
+          await tester.pumpAndSettle();
+          await tester.scrollUntilVisible(
+            find.text(fee),
+            120,
+            scrollable: find.byType(Scrollable).first,
+          );
           expect(tester.takeException(), isNull);
           expect(
             Directionality.of(tester.element(find.byType(NegotiationScreen))),
@@ -715,24 +753,22 @@ void main() {
     ) async {
       final negotiation = _Negotiation(viewerIsSender: true);
       final screen = await _open(tester, negotiation);
-      expect(find.textContaining(_eur(4375)), findsOneWidget);
 
       negotiation.boost = 800;
       await _deliver(tester, screen.container, [_signal('sender')]);
 
-      // €30.00 + €7.50 + €8.00 + €2.00, as the server published it.
-      expect(find.textContaining(_eur(4750)), findsOneWidget);
+      // €30 + €7.50 + €8 + €2, as the server published it.
+      expect(find.text(screen.l.offerEconomicsUpdated), findsOneWidget);
       await tester.scrollUntilVisible(
-        find.text(screen.l.moneyBreakdownTitle),
+        find.text(screen.l.requestDetails),
         120,
         scrollable: find.byType(Scrollable).first,
       );
-      await tester.tap(find.text(screen.l.moneyBreakdownTitle));
+      await tester.tap(find.text(screen.l.requestDetails));
       await tester.pumpAndSettle();
       expect(find.textContaining(_eur(4750)), findsWidgets);
       expect(find.textContaining(_eur(200)), findsOneWidget);
       expect(find.text(screen.l.moneyBoostFee), findsOneWidget);
-      expect(find.text(screen.l.offerEconomicsUpdated), findsOneWidget);
     });
 
     testWidgets('a re-read that changes nothing says nothing', (tester) async {
@@ -822,7 +858,9 @@ void main() {
       await _deliver(tester, screen.container, [_signal('frozen')]);
 
       expect(_detailReads(screen.backend), before);
-      expect(_hero(tester), Money.eurCents(3500));
+      await tester.tap(find.text(screen.l.requestDetails));
+      await tester.pumpAndSettle();
+      expect(find.text(_eur(3500)), findsOneWidget);
     });
 
     testWidgets('an offer that closes while open stops listening', (
@@ -890,10 +928,8 @@ void main() {
           return FakeResponse(201, _senderDeal());
         });
 
-        // The Traveler opens the confirmation at €35.00...
-        await tester.tap(
-          find.widgetWithText(AppButton, l.offerAcceptEarn(_eur(3500))),
-        );
+        // The Traveler opens the confirmation at €35...
+        await tester.tap(find.widgetWithText(AppButton, l.offerYes));
         await tester.pumpAndSettle();
         expect(
           find.text(l.offerAcceptTravelerConfirmTitle(_eur(3500))),
@@ -904,7 +940,7 @@ void main() {
         await tester.tap(find.widgetWithText(TextButton, l.offerAccept));
         await tester.pumpAndSettle();
 
-        // ...and the server, not the socket, is what stops a €35.00 Deal.
+        // ...and the server, not the socket, is what stops a €35 Deal.
         expect(bodies, [
           {'traveler_total_minor': 3500, 'sender_total_with_boost_minor': 4375},
         ]);
@@ -919,9 +955,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Accepting now is an explicit choice of the new figures.
-        await tester.tap(
-          find.widgetWithText(AppButton, l.offerAcceptEarn(_eur(3800))),
-        );
+        await tester.tap(find.widgetWithText(AppButton, l.offerYes));
         await tester.pumpAndSettle();
         expect(
           find.text(l.offerAcceptTravelerConfirmTitle(_eur(3800))),

@@ -12,9 +12,6 @@ class LEn extends L {
   String get payoutLegalCountryTitle => 'Payout account country';
 
   @override
-  String get payoutLegalCountryLabel => 'Country';
-
-  @override
   String get payoutLegalCountryBody =>
       'Select the country where your Stripe account is legally based.';
 
@@ -58,9 +55,6 @@ class LEn extends L {
   String get actionRefresh => 'Refresh';
 
   @override
-  String get actionSeeAll => 'See all';
-
-  @override
   String get actionGoBack => 'Go back';
 
   @override
@@ -96,16 +90,10 @@ class LEn extends L {
   }
 
   @override
-  String get roleSender => 'Sending';
-
-  @override
-  String get roleTraveler => 'Traveling';
-
-  @override
   String get authSignIn => 'Sign in';
 
   @override
-  String get authSignUp => 'Create account';
+  String get authSignUp => 'Create my account';
 
   @override
   String get authSignOut => 'Sign out';
@@ -123,18 +111,10 @@ class LEn extends L {
   String get authForgotPassword => 'Forgot your password?';
 
   @override
-  String get authNoAccount => 'New to Wassla?';
-
-  @override
-  String get authHaveAccount => 'Already have an account?';
+  String get authHaveAccount => 'I already have one';
 
   @override
   String get authVerifyEmailTitle => 'Confirm your email';
-
-  @override
-  String authVerifyEmailBody(String email) {
-    return 'We sent a link to $email. Confirm it to keep your account secure.';
-  }
 
   @override
   String get authSignOutConfirmTitle => 'Sign out?';
@@ -331,6 +311,14 @@ class LEn extends L {
       'The uploaded document is no longer available. Please upload the crossed cheque again.';
 
   @override
+  String get stalePayoutDocumentRefused =>
+      'We couldn\'t accept this document. Upload a clear photo or a plain PDF without a password.';
+
+  @override
+  String get stalePayoutDocumentTooLarge =>
+      'That file is over 8 MB. Choose a smaller one.';
+
+  @override
   String get staleOfferExpired => 'This offer is no longer available.';
 
   @override
@@ -358,7 +346,7 @@ class LEn extends L {
   String get moneyTotal => 'Total';
 
   @override
-  String get moneyDepositPaid => 'Posting payment already paid';
+  String get moneyDepositPaid => 'Payments already applied';
 
   @override
   String get moneyRemainingToPay => 'Remaining to pay';
@@ -409,13 +397,7 @@ class LEn extends L {
       'This delivery is not available for this account. It may have changed, or the link may be out of date.';
 
   @override
-  String get deliveriesFilterActive => 'Active';
-
-  @override
   String get deliveriesFilterHistory => 'History';
-
-  @override
-  String get deliveriesSenderSection => 'Sending';
 
   @override
   String get deliveriesJourneysSection => 'My journeys';
@@ -448,7 +430,7 @@ class LEn extends L {
   String get dealStatusOfferAccepted => 'Offer accepted';
 
   @override
-  String get dealStatusPaymentRequired => 'Boost to pay';
+  String get dealStatusPaymentRequired => 'Payment due';
 
   @override
   String get dealStatusFunded => 'Paid and protected';
@@ -509,18 +491,6 @@ class LEn extends L {
   String get requestKeepRoute => 'Keep current route';
 
   @override
-  String get requestStepRoute => 'Route';
-
-  @override
-  String get requestStepParcel => 'Parcel';
-
-  @override
-  String get requestStepTiming => 'Timing';
-
-  @override
-  String get requestStepReview => 'Review';
-
-  @override
   String get requestPickupLocation => 'Pickup from';
 
   @override
@@ -540,7 +510,7 @@ class LEn extends L {
   String get requestDeadline => 'Must arrive by';
 
   @override
-  String get requestTitle => 'What\'s inside?';
+  String get requestTitle => 'What are you sending?';
 
   @override
   String get requestTitleHint => 'For example: 2 jeans and a jacket';
@@ -579,24 +549,16 @@ class LEn extends L {
   String get requestSizeExact => 'Exact size';
 
   @override
-  String get requestSizeSmallHelp => 'About a shoebox: 30 × 20 × 15 cm';
+  String get requestSizeSmallHelp => 'Fits in a shoe box';
 
   @override
-  String get requestSizeMediumHelp => 'About 40 × 30 × 20 cm';
+  String get requestSizeMediumHelp => 'Up to 40 × 30 × 20 cm';
 
   @override
-  String get requestSizeExactHelp =>
-      'For anything bigger, enter the length, width and height.';
-
-  @override
-  String get requestPackedInBox => 'It\'s packed in a box';
+  String get requestSizeExactHelp => 'I’ll measure it';
 
   @override
   String get requestDeclaredValue => 'Declared value';
-
-  @override
-  String get requestDeclaredValueHelp =>
-      'What it would cost to replace. Used if something goes wrong.';
 
   @override
   String get requestPhotos => 'Photos';
@@ -618,27 +580,25 @@ class LEn extends L {
   String get requestFragile => 'Fragile';
 
   @override
-  String get requestAcknowledgementsTitle => 'Before you post this';
+  String get requestAcknowledgementsTitle => 'Tick each one if it’s true';
 
   @override
-  String get requestAckDescriptionAccurate =>
-      'My description of this parcel is accurate';
+  String get requestAckDescriptionAccurate => 'My description is accurate';
 
   @override
-  String get requestAckItemLegal => 'This item is legal to send and to receive';
+  String get requestAckItemLegal => 'It’s legal to send and receive';
 
   @override
-  String get requestAckNoProhibited => 'It contains no prohibited goods';
+  String get requestAckNoProhibited => 'Nothing prohibited is inside';
 
   @override
-  String get requestAckValueAccurate => 'The declared value is accurate';
+  String get requestAckValueAccurate => 'The value is accurate';
 
   @override
-  String get requestAckCustoms =>
-      'I understand I\'m responsible for any customs or import rules that apply';
+  String get requestAckCustoms => 'Customs rules are on me';
 
   @override
-  String get requestProhibitedItemsLink => 'See what can\'t be sent';
+  String get requestProhibitedItemsLink => 'What can’t I send?';
 
   @override
   String get requestSizeExplainer =>
@@ -670,16 +630,10 @@ class LEn extends L {
   String get journeyTitle => 'Journey';
 
   @override
-  String get journeyCreateTitle => 'Add a journey';
-
-  @override
   String get journeyFrom => 'From';
 
   @override
   String get journeyTo => 'To';
-
-  @override
-  String get journeyLegs => 'Legs';
 
   @override
   String get journeyModeFlight => 'Flight';
@@ -746,10 +700,6 @@ class LEn extends L {
   String get journeyChooseDateTime => 'Choose date and time';
 
   @override
-  String get journeyArriveHelp =>
-      'Needed to match you with senders: their deadline is checked against this time.';
-
-  @override
   String get journeyMaxLegsReached => 'A journey can hold at most 20 legs.';
 
   @override
@@ -782,18 +732,11 @@ class LEn extends L {
       'No liquids, small parcels only, meeting near the terminal…';
 
   @override
-  String get journeySaveDraft => 'Save journey';
-
-  @override
-  String get journeyCreatedDraft =>
-      'Saved as a draft. Add flight proof, then publish it.';
+  String get journeySaveDraft => 'Yes, save it';
 
   @override
   String get journeyDraftNextSteps =>
       'Nothing is visible to senders yet. Publish it when your flight proof is approved.';
-
-  @override
-  String get journeyLegsNeedProofTitle => 'Tickets to check';
 
   @override
   String get journeyPublishBlockedProof =>
@@ -875,17 +818,10 @@ class LEn extends L {
 
   @override
   String get journeyMatchesInfoBody =>
-      'You can\'t offer on these. If one of these senders picks you, their offer arrives in Offers.';
-
-  @override
-  String get routeStopsHelp =>
-      'Add where you start, where you end, and anywhere you stop on the way. We work out the legs between them.';
+      'You can\'t offer on these. If one of these senders picks you, their request arrives here.';
 
   @override
   String get routeStopLabel => 'Stop';
-
-  @override
-  String get routeAddStopHere => 'Add a stop here';
 
   @override
   String get routeAddStopTitle => 'Where do you stop?';
@@ -912,10 +848,6 @@ class LEn extends L {
   }
 
   @override
-  String get routeFlightOnlyExplainer =>
-      'There\'s no road between these two countries, so this part has to be a flight.';
-
-  @override
   String get routeFlightAirportsRequired =>
       'A flight starts and ends at an airport. Choose the airport for each end of this part.';
 
@@ -935,11 +867,6 @@ class LEn extends L {
 
   @override
   String get routeChangeAirport => 'Change';
-
-  @override
-  String routeAirportChosen(String airport) {
-    return 'Flying via $airport';
-  }
 
   @override
   String get routeErrorModeUnavailable =>
@@ -1011,17 +938,18 @@ class LEn extends L {
   String get proofRetry => 'Try again';
 
   @override
-  String get proofTitle => 'Ticket proof';
+  String get proofTitle => 'Show us your ticket';
 
   @override
   String get proofExplainerFlight =>
-      'Upload your boarding pass or booking confirmation. We check it before your journey can match parcels.';
+      'Boarding pass or booking. We check it, then you can publish your trip.';
 
   @override
-  String get proofDriveNotRequired => 'Driving legs don\'t need any proof.';
+  String get proofDriveNotRequired =>
+      'You drive this part, so there is nothing to send.';
 
   @override
-  String get proofUpload => 'Upload proof';
+  String get proofUpload => 'Send my ticket';
 
   @override
   String get proofStatusMissing => 'Not uploaded';
@@ -1041,7 +969,7 @@ class LEn extends L {
   }
 
   @override
-  String get proofKindLabel => 'What are you uploading?';
+  String get proofKindLabel => 'What is it?';
 
   @override
   String get proofKindTicket => 'Ticket';
@@ -1053,10 +981,6 @@ class LEn extends L {
   String get proofKindBookingConfirmation => 'Booking';
 
   @override
-  String get proofFormatRule =>
-      'JPEG, PNG or WebP, up to 10 MB. We check the file itself, so renaming one won\'t get it through.';
-
-  @override
   String get proofFileTooLarge =>
       'That image is over 10 MB. Pick a smaller one.';
 
@@ -1065,13 +989,7 @@ class LEn extends L {
       'Only JPEG, PNG and WebP images are accepted.';
 
   @override
-  String get proofChooseImage => 'Choose an image';
-
-  @override
   String get proofTakePhoto => 'Take a photo';
-
-  @override
-  String get proofSelectedFile => 'Ready to upload';
 
   @override
   String get proofUploading => 'Uploading your proof…';
@@ -1093,13 +1011,6 @@ class LEn extends L {
 
   @override
   String get kycTitle => 'Identity check';
-
-  @override
-  String get kycWhyTitle => 'Why we ask';
-
-  @override
-  String get kycWhyBody =>
-      'Senders are handing a stranger something that matters to them. Verifying travelers is what makes that reasonable.';
 
   @override
   String get kycStatusNotStarted => 'Not started';
@@ -1136,23 +1047,7 @@ class LEn extends L {
       'You need to be verified before you can publish a journey.';
 
   @override
-  String get kycDocumentType => 'Document type';
-
-  @override
-  String get kycFrontImage => 'Front of document';
-
-  @override
-  String get kycBackImage => 'Back of document';
-
-  @override
-  String get kycSelfie => 'Selfie';
-
-  @override
   String get discoveryTravelersTitle => 'Travelers for this parcel';
-
-  @override
-  String get discoveryEmptyTravelersBody =>
-      'Nobody is going your way right now. We\'ll notify you when someone is.';
 
   @override
   String get discoveryEmptyRequestsTitle => 'No parcels yet';
@@ -1178,9 +1073,6 @@ class LEn extends L {
 
   @override
   String get findTravelersNewTraveller => 'New';
-
-  @override
-  String get findTravelersViewTrip => 'View trip';
 
   @override
   String get findTravelersWhyThisFits => 'Why this trip fits';
@@ -1286,11 +1178,6 @@ class LEn extends L {
   String get discoveryDetourLarge => 'Noticeable detour';
 
   @override
-  String discoveryRatingCount(String rating, int count) {
-    return '$rating ($count)';
-  }
-
-  @override
   String get offerProposeTitle => 'Request to carry';
 
   @override
@@ -1341,7 +1228,7 @@ class LEn extends L {
 
   @override
   String get offerAcceptTravelerBody =>
-      'The parcel is paid. You will meet the sender to collect it.';
+      'You’re paid 48 hours after delivery. You can chat once you say yes.';
 
   @override
   String offerAcceptTravelerConfirmTitle(String amount) {
@@ -1386,14 +1273,14 @@ class LEn extends L {
   String get paymentChooseProvider => 'How would you like to pay?';
 
   @override
-  String get paymentProviderStripe => 'Stripe';
+  String get paymentProviderStripe => 'Card, in euros';
 
   @override
   String get paymentProviderStripeSubtitle =>
       'Visa, Mastercard and other cards';
 
   @override
-  String get paymentProviderChargily => 'Chargily';
+  String get paymentProviderChargily => 'CIB or Edahabia card, in dinars';
 
   @override
   String get paymentProviderChargilySubtitle =>
@@ -1436,11 +1323,6 @@ class LEn extends L {
       'The rate is locked when you start the payment. The delivery price stays in euros.';
 
   @override
-  String paymentPayWith(String amount, String provider) {
-    return 'Pay $amount with $provider';
-  }
-
-  @override
   String a11yPaymentRailCharge(String provider, String amount) {
     return '$provider, charges $amount';
   }
@@ -1464,8 +1346,7 @@ class LEn extends L {
   String get paymentFailedTitle => 'Payment didn\'t go through';
 
   @override
-  String get paymentFailedBody =>
-      'Nothing was charged. You can try again or use a different method.';
+  String get paymentFailedBody => 'Nothing was charged. You can try again.';
 
   @override
   String get paymentStatusRequired => 'Payment needed';
@@ -1517,17 +1398,16 @@ class LEn extends L {
       'It may have expired, been cancelled, or already been paid.';
 
   @override
-  String get recipientTitle => 'Who receives the parcel?';
+  String get recipientTitle => 'Who receives it?';
 
   @override
-  String get recipientExplainer =>
-      'Wassla emails this person the delivery code, so they can confirm the parcel arrived.';
+  String get recipientExplainer => 'We email them the secret code.';
 
   @override
-  String get recipientName => 'Recipient\'s name';
+  String get recipientName => 'Name';
 
   @override
-  String get recipientEmail => 'Recipient\'s email';
+  String get recipientEmail => 'Email';
 
   @override
   String get recipientEmailUnavailable =>
@@ -1539,14 +1419,10 @@ class LEn extends L {
 
   @override
   String get recipientEmailHelp =>
-      'The delivery code is sent here. Make sure it\'s right.';
+      'Check the email twice. Whoever has the code can take the parcel.';
 
   @override
-  String get recipientLanguage => 'Recipient\'s language';
-
-  @override
-  String get recipientLanguageHelp =>
-      'This is the language we\'ll use for the recipient\'s delivery email.';
+  String get recipientLanguage => 'Language';
 
   @override
   String get recipientPhone => 'Phone (optional)';
@@ -1555,7 +1431,7 @@ class LEn extends L {
   String get recipientNote => 'Note for the recipient (optional)';
 
   @override
-  String get recipientSave => 'Save recipient';
+  String get recipientSave => 'Save';
 
   @override
   String get recipientSaved => 'Recipient saved';
@@ -1569,21 +1445,10 @@ class LEn extends L {
       'The sender has provided the recipient\'s details.';
 
   @override
-  String get pickupSenderTitle => 'Hand over your parcel';
+  String get pickupSenderReveal => 'Show my code';
 
   @override
-  String get pickupSenderExplainer =>
-      'Give this code to the traveler only when you\'re physically handing over the parcel. It\'s how they confirm they have it.';
-
-  @override
-  String get pickupSenderReveal => 'Show pickup code';
-
-  @override
-  String get pickupSenderWarning =>
-      'Don\'t send this code in a message. Say it in person, at handover.';
-
-  @override
-  String get pickupTravelerTitle => 'Confirm collection';
+  String get pickupSenderWarning => 'Never send this code in a message';
 
   @override
   String get pickupTravelerExplainer =>
@@ -1613,11 +1478,8 @@ class LEn extends L {
       'Meet the sender and ask for their pickup code.';
 
   @override
-  String get deliveryTravelerTitle => 'Confirm delivery';
-
-  @override
   String get deliveryTravelerExplainer =>
-      'Hand the parcel to the recipient, then ask them for their delivery code.';
+      'Give the parcel first. Then type the code.';
 
   @override
   String get deliveryCodeLabel => 'Delivery code';
@@ -1651,9 +1513,6 @@ class LEn extends L {
       'The pause means a code can\'t be handed over at the same moment as the parcel. It\'s what stops a delivery being marked complete before it happens.';
 
   @override
-  String get deliveryCodeReadyTitle => 'Delivery code ready';
-
-  @override
   String deliveryCodeSentToRecipient(String recipient) {
     return 'We\'ve emailed the code to $recipient.';
   }
@@ -1663,11 +1522,11 @@ class LEn extends L {
 
   @override
   String get deliveryCodeSenderWarning =>
-      'Never give this code to the traveler before the parcel is in the recipient\'s hands. The recipient gives it to them at the door.';
+      'Give it only to your recipient, never to the traveler.';
 
   @override
   String get deliveryCodeTravelerNever =>
-      'Only the recipient has this code. Ask them for it when you arrive.';
+      'Only the recipient has this code. Take it from them, face to face.';
 
   @override
   String codeAttemptsRemaining(int count) {
@@ -1688,7 +1547,7 @@ class LEn extends L {
 
   @override
   String codeLockedBody(String when) {
-    return 'Try again $when. If you\'re stuck, ask the sender to issue a new code.';
+    return 'Try again at $when. If you\'re stuck, ask the sender to issue a new code.';
   }
 
   @override
@@ -1709,10 +1568,6 @@ class LEn extends L {
       'This code isn\'t available yet. Wait for the safety period to end, then try again.';
 
   @override
-  String get codeCopyForReading =>
-      'Read the code out loud rather than sending it.';
-
-  @override
   String get protectionTitle => 'Payment protected';
 
   @override
@@ -1727,9 +1582,6 @@ class LEn extends L {
 
   @override
   String get protectionEnded => 'Protection window closed';
-
-  @override
-  String get protectionExplainerTitle => 'What this means';
 
   @override
   String get protectionExplainerBody =>
@@ -1774,28 +1626,17 @@ class LEn extends L {
       'Complete a delivery and your earnings appear here.';
 
   @override
-  String get disputeOpenTitle => 'Open a dispute';
+  String get disputeOpenTitle => 'What went wrong?';
 
   @override
-  String get disputeOpenExplainer =>
-      'Tell us what went wrong. Opening a dispute puts the traveler\'s payout on hold while we look into it.';
-
-  @override
-  String get disputeOpenExplainerTraveler =>
-      'Tell us what went wrong. Your payout stays on hold while we look into this.';
-
-  @override
-  String get disputeCategory => 'What happened?';
-
-  @override
-  String get disputeDescription => 'Describe the problem';
+  String get disputeDescription => 'What happened?';
 
   @override
   String get disputeDescriptionHint =>
       'What you expected, and what actually happened';
 
   @override
-  String get disputeSubmit => 'Open dispute';
+  String get disputeSubmit => 'Next: add photos';
 
   @override
   String get disputeStatusOpen => 'Open';
@@ -1816,11 +1657,7 @@ class LEn extends L {
   String get disputeEvidenceTitle => 'Evidence';
 
   @override
-  String get disputeEvidenceExplainer =>
-      'Photos and notes help us understand what happened.';
-
-  @override
-  String get disputeAddPhoto => 'Add photo';
+  String get disputeAddPhoto => 'Add a photo';
 
   @override
   String get disputeAddNote => 'Add a note';
@@ -1917,9 +1754,6 @@ class LEn extends L {
   String get ratingSubmit => 'Submit review';
 
   @override
-  String get ratingSubmitted => 'Thanks for the rating';
-
-  @override
   String get ratingWaitingForOther =>
       'Your rating is saved. You\'ll see theirs once they\'ve rated you too.';
 
@@ -1936,11 +1770,8 @@ class LEn extends L {
   String get ratingEmptyBody => 'Ratings appear after a delivery is completed.';
 
   @override
-  String get boostTitle => 'Boost this request';
-
-  @override
   String get boostExplainer =>
-      'Travelers receive 100% of the Boost bonus. Boosted requests appear higher in traveler search.';
+      'Travelers see your parcel first, and get the full bonus.';
 
   @override
   String boostDurationDays(int days) {
@@ -1995,8 +1826,7 @@ class LEn extends L {
       'Chat opens for this delivery once payment is confirmed.';
 
   @override
-  String get chatNeverShareCodes =>
-      'Never send a pickup or delivery code in chat.';
+  String get chatNeverShareCodes => 'Never send a secret code here.';
 
   @override
   String get notificationsTitle => 'Notifications';
@@ -2013,9 +1843,6 @@ class LEn extends L {
 
   @override
   String get profileTitle => 'Profile';
-
-  @override
-  String get profileAccount => 'Account';
 
   @override
   String get profilePhotoTitle => 'Profile photo';
@@ -2123,16 +1950,7 @@ class LEn extends L {
   String get profilePhotoDiscard => 'Discard this photo';
 
   @override
-  String get profilePassportStamp => 'Wassla · MEMBER';
-
-  @override
-  String get profileCompletedDeliveries => 'Completed deliveries';
-
-  @override
   String get profileVerification => 'Identity verification';
-
-  @override
-  String get profileRatings => 'Ratings';
 
   @override
   String get profileNotificationSettings => 'Notifications';
@@ -2155,13 +1973,10 @@ class LEn extends L {
 
   @override
   String get profileEmailLanguageHelp =>
-      'What we write to you in — payments, verification, deliveries, disputes and account security. Saved to your account.';
+      'What we write to you in: payments, verification, deliveries, disputes and account security. Saved to your account.';
 
   @override
   String get profileEmailLanguageSaved => 'Email language updated';
-
-  @override
-  String get profileSupport => 'Help and support';
 
   @override
   String get profileTerms => 'Terms of service';
@@ -2174,7 +1989,7 @@ class LEn extends L {
       'We couldn\'t open that page. Check that you have a browser installed.';
 
   @override
-  String get profileAppearance => 'Appearance';
+  String get profileAppearance => 'Light or dark';
 
   @override
   String get profileAppearanceSystem => 'Match device';
@@ -2263,10 +2078,6 @@ class LEn extends L {
   String locationAirportNearbyDistance(String distance) {
     return 'Nearby airport · $distance km';
   }
-
-  @override
-  String get locationPrivacyBeforeFunding =>
-      'Only the city is shared until the delivery is paid for.';
 
   @override
   String get locationHiddenUntilFunded =>
@@ -2501,17 +2312,6 @@ class LEn extends L {
       'An offer is waiting for your answer';
 
   @override
-  String get deliveryCardSending => 'Sending';
-
-  @override
-  String get deliveryCardCarrying => 'Carrying';
-
-  @override
-  String deliveryCardWith(String name) {
-    return 'with $name';
-  }
-
-  @override
   String journeyLegCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2551,7 +2351,7 @@ class LEn extends L {
   String get authHidePassword => 'Hide password';
 
   @override
-  String get authPhone => 'Phone number';
+  String get authPhone => 'Phone';
 
   @override
   String get authResetCodeSent =>
@@ -2599,10 +2399,7 @@ class LEn extends L {
   String get authVerifyDone => 'Email verified';
 
   @override
-  String get authTermsStamp => 'The fine print';
-
-  @override
-  String get authTermsHeadline => 'One last\nstep.';
+  String get authTermsHeadline => 'One last step';
 
   @override
   String get authTermsBody =>
@@ -2628,21 +2425,6 @@ class LEn extends L {
       'Nothing arrived? Check your spam folder, then ask for a new code. Only the code in the newest email works.';
 
   @override
-  String get kycDocIdCard => 'National ID card';
-
-  @override
-  String get kycDocPassport => 'Passport';
-
-  @override
-  String get kycDocDrivingLicense => 'Driving licence';
-
-  @override
-  String get kycAddPhoto => 'Add photo';
-
-  @override
-  String get kycReplacePhoto => 'Replace';
-
-  @override
   String get kycFileTooLarge =>
       'That image is too large. Each photo must be under 8 MB.';
 
@@ -2653,17 +2435,14 @@ class LEn extends L {
   String get kycUploading => 'Sending your documents…';
 
   @override
-  String get kycSubmitAction => 'Submit for review';
+  String get kycSubmitAction => 'Send my photos';
 
   @override
   String get kycSubmitted => 'Documents received. We\'ll review them shortly.';
 
   @override
-  String get kycBackNotNeeded => 'A passport only needs its photo page.';
-
-  @override
   String get kycSelfieHelp =>
-      'A clear photo of your face, taken now — it\'s checked against your document.';
+      'A clear photo of your face, taken now. We compare it with your document.';
 
   @override
   String get kycUnavailable =>
@@ -2728,6 +2507,13 @@ class LEn extends L {
       'This payment was closed or refunded, so no new checkout can be opened.';
 
   @override
+  String get paymentProofRequiredTitle => 'Proof is now required';
+
+  @override
+  String get paymentProofRequiredBody =>
+      'The proof needed for this parcel changed after you posted it. Cancel this unpaid parcel and post it again with the required proof.';
+
+  @override
   String get requestReadyUntil => 'Available for pickup until';
 
   @override
@@ -2760,13 +2546,10 @@ class LEn extends L {
   String get requestDeadlineNextDay => 'Next day';
 
   @override
-  String get requestDeadlineThreeDays => 'Within 3 days';
+  String get requestDeadlineThreeDays => 'In 3 days';
 
   @override
-  String get requestDeadlineChoose => 'Choose';
-
-  @override
-  String get requestWeightHelp => 'Between 0.01 and 100 kg.';
+  String get requestDeadlineChoose => 'Pick a date';
 
   @override
   String get requestCategoryDocuments => 'Documents';
@@ -2781,19 +2564,25 @@ class LEn extends L {
   String get requestCategoryClothing => 'Clothing';
 
   @override
+  String get requestCategoryMedicine => 'Medicine';
+
+  @override
+  String get requestCategoryFood => 'Food';
+
+  @override
+  String get requestCategoryBeautyCare => 'Beauty & care';
+
+  @override
   String get requestCategoryOther => 'Something else';
 
   @override
-  String get requestReviewTitle => 'Check this over';
-
-  @override
-  String get requestAckAllRequired => 'Confirm all five before you post.';
+  String get requestReviewTitle => 'Is this right?';
 
   @override
   String get requestDraftKept => 'We kept what you entered last time.';
 
   @override
-  String get requestPostAction => 'Post this request';
+  String get requestPostAction => 'Continue';
 
   @override
   String get requestDetailTitle => 'Your request';
@@ -2802,30 +2591,26 @@ class LEn extends L {
   String get requestRouteNotRecorded => 'Route not recorded';
 
   @override
-  String get requestMatchesSection => 'Travelers you\'ve approached';
+  String get requestMatchesSection => 'Asked';
 
   @override
-  String get requestNoMatchesYet => 'You haven\'t proposed to anyone yet.';
+  String get requestNotPublishedTitle => 'Not posted yet';
 
   @override
-  String get requestNotPublishedTitle => 'Not published yet: pay to publish';
-
-  @override
-  String get requestAwaitingDepositNotice =>
-      'Travelers can\'t see this request until the full payment is made.';
+  String get requestAwaitingDepositNotice => 'Travelers see it once you pay.';
 
   @override
   String get requestFindTravelers => 'Find travelers';
 
   @override
-  String get requestCancelAction => 'Cancel request';
+  String get requestCancelAction => 'Cancel this parcel';
 
   @override
   String get requestCancelConfirmTitle => 'Cancel this request?';
 
   @override
   String get requestCancelConfirmBody =>
-      'It stops being visible to travelers. Your full payment, Wassla\'s fee included, comes back to you.';
+      'Travelers will stop seeing your parcel. You’ll get a full refund, including any paid Boost and all fees.';
 
   @override
   String get requestCancelled => 'Request cancelled';
@@ -2851,7 +2636,7 @@ class LEn extends L {
   }
 
   @override
-  String get requestNotFragile => 'Standard handling';
+  String get requestNotFragile => 'No';
 
   @override
   String get requestFragileYes => 'Handle with care';
@@ -2892,7 +2677,7 @@ class LEn extends L {
 
   @override
   String get boostCompatibilityNote =>
-      'Only travelers who already match your parcel ever see it. A boost doesn\'t change who those travelers are.';
+      'Only travelers who can take your parcel see it. A bonus doesn’t change that.';
 
   @override
   String get moneyBaseReward => 'Base delivery reward';
@@ -2967,7 +2752,7 @@ class LEn extends L {
 
   @override
   String get dealTravelerAwaitingPayment =>
-      'The delivery is paid. Waiting for the sender to pay the Boost they added.';
+      'Waiting for the sender to pay the remaining balance.';
 
   @override
   String get dealTravelerPaymentFunded =>
@@ -3040,7 +2825,7 @@ class LEn extends L {
 
   @override
   String get deliverySenderExplainer =>
-      'The recipient receives this code by email. They read it to the traveler at the door, and that is what confirms the delivery.';
+      'Your recipient reads it to the traveler once the parcel is in their hands.';
 
   @override
   String get deliveryCodeSentToRecipientUnknown =>
@@ -3085,14 +2870,8 @@ class LEn extends L {
       'You already have a dispute open on this delivery. We\'ve taken you to it.';
 
   @override
-  String get disputeFreezesPayoutTitle => 'The traveler\'s payout goes on hold';
-
-  @override
-  String get disputeFreezesPayoutTravelerTitle => 'Your payout stays on hold';
-
-  @override
   String get disputeFreezesPayoutBody =>
-      'Nothing is paid out while we look into this. Both sides can add evidence.';
+      'We hear both sides, then decide. A refund isn’t guaranteed.';
 
   @override
   String get disputeNotAvailableTitle => 'You can\'t open a dispute yet';
@@ -3127,10 +2906,10 @@ class LEn extends L {
   String get disputeProtectionEndsLabel => 'Protection window ends';
 
   @override
-  String get disputePayoutFrozenTitle => 'Payout on hold';
+  String get disputePayoutFrozenTitle => 'The money is on pause';
 
   @override
-  String get disputePayoutFrozenTravelerTitle => 'Your payout is on hold';
+  String get disputePayoutFrozenTravelerTitle => 'Your payment is on pause';
 
   @override
   String get disputePayoutSettledBody =>
@@ -3244,10 +3023,6 @@ class LEn extends L {
       'That file isn\'t what it claims to be. Try a different one.';
 
   @override
-  String get disputeEvidenceLinkNote =>
-      'Evidence links expire after a few minutes, so we fetch a fresh one each time you open something.';
-
-  @override
   String get disputeEvidenceTextRequiredBody =>
       'Write something before adding a note.';
 
@@ -3255,95 +3030,37 @@ class LEn extends L {
   String get disputeEvidenceFileRequiredBody => 'Choose a file first.';
 
   @override
-  String get onboardingStamp => 'EST. 2026 · ALG ↔ FR';
-
-  @override
-  String benefitsIndex(int current, int total) {
-    return '$current / $total';
-  }
-
-  @override
-  String get benefitsChapterOneEyebrow => 'Chapter I · The post';
-
-  @override
-  String get benefitsChapterOneTitle => 'Send anywhere,\nfor a fraction.';
-
-  @override
-  String get benefitsChapterOneAccent =>
-      'Envoyez vers la France, l’Algérie, et plus loin.';
+  String get benefitsChapterOneTitle => 'Send it with someone already going';
 
   @override
   String get benefitsChapterOneBody =>
-      'Travelers carry your parcel as part of their luggage. You pay a sliver of express shipping.';
+      'A verified traveler carries your parcel in their luggage.';
 
   @override
-  String get benefitsChapterOneStamp => 'Par avion';
-
-  @override
-  String get benefitsChapterTwoEyebrow => 'Chapter II · The suitcase';
-
-  @override
-  String get benefitsChapterTwoTitle => 'Earn while\nyou travel.';
-
-  @override
-  String get benefitsChapterTwoAccent => 'Voyagez. Gagnez.';
+  String get benefitsChapterTwoTitle => 'Earn on trips you already make';
 
   @override
   String get benefitsChapterTwoBody =>
-      'Going to Algiers, Paris or Oran already? Fill the unused kilos in your luggage.';
+      'Fill the kilos you don’t use. You choose what you carry.';
 
   @override
-  String get benefitsChapterTwoStamp => 'Boarding';
-
-  @override
-  String get benefitsChapterThreeEyebrow => 'Chapter III · The seal';
-
-  @override
-  String get benefitsChapterThreeTitle => 'Built for\ntrust.';
-
-  @override
-  String get benefitsChapterThreeAccent => 'Conçu pour la confiance.';
+  String get benefitsChapterThreeTitle => 'Protected from hand to hand';
 
   @override
   String get benefitsChapterThreeBody =>
-      'Verified identities, payment held until delivery, a code at every handover. Nothing moves on trust alone.';
+      'Your payment is held until 48 hours after delivery. A code confirms each handover.';
 
   @override
-  String get benefitsChapterThreeStamp => 'Verified';
+  String get authSignInHeadline => 'Welcome back';
 
   @override
-  String get benefitsHandoverCaption => 'HANDOVER CODE';
+  String get authSignInSubhead => 'Sign in to follow your deliveries.';
 
   @override
-  String get benefitsKilosFree => 'KG\nFREE';
+  String get authSignUpHeadline => 'Nice to meet you';
 
   @override
-  String get authWelcomeBackStamp => 'Welcome back';
-
-  @override
-  String get authSignInHeadline => 'Good to see\nyou again.';
-
-  @override
-  String get authSignInSubhead =>
-      'Sign in to pick up where your deliveries left off.';
-
-  @override
-  String get authJoinStamp => 'Join the corridor';
-
-  @override
-  String get authSignUpHeadline => 'Create your\npassport.';
-
-  @override
-  String get authSignUpSubhead => 'Two minutes — then you can send or travel.';
-
-  @override
-  String get authForgotStamp => 'Locked out';
-
-  @override
-  String get authForgotHeadline => 'Let\'s get you\nback in.';
-
-  @override
-  String get authVerifyStamp => 'One more stamp';
+  String get authForgotHeadline => 'Let’s get you back in';
 
   @override
   String stateRateLimitedWait(int seconds) {
@@ -3353,10 +3070,6 @@ class LEn extends L {
   @override
   String get authForgotSubhead =>
       'Tell us the address on your account and we\'ll send a six-digit code to it.';
-
-  @override
-  String get authVerifySubhead =>
-      'Enter the six-digit code we emailed you. It\'s the last step.';
 
   @override
   String get requestItemPhoto => 'Photo of the item';
@@ -3379,7 +3092,7 @@ class LEn extends L {
   String get requestItemPhotoTakePhoto => 'Take a photo';
 
   @override
-  String get requestItemPhotoReplace => 'Replace';
+  String get requestItemPhotoReplace => 'Retake';
 
   @override
   String get requestItemPhotoRemove => 'Remove photo';
@@ -3394,9 +3107,6 @@ class LEn extends L {
   String get requestItemPhotoRequired => 'A photo of the item is required.';
 
   @override
-  String get requestItemPhotoFormatRule => 'JPEG, PNG or WebP, up to 10 MB.';
-
-  @override
   String get requestItemPhotoTooLarge =>
       'That image is too large. Choose one under 10 MB.';
 
@@ -3407,6 +3117,9 @@ class LEn extends L {
   @override
   String get requestItemPhotoUploadFailed =>
       'The photo didn\'t upload. It\'s still selected — try again.';
+
+  @override
+  String get photoLoadFailed => 'Couldn’t load the photo';
 
   @override
   String get requestItemPhotoStorageUnavailable =>
@@ -3535,33 +3248,29 @@ class LEn extends L {
   String get pushMarketplaceBody => 'Offers, matches, journeys and requests.';
 
   @override
-  String get payoutMethodsTitle => 'Payout methods';
+  String get payoutMethodsTitle => 'How you get paid';
 
   @override
   String get profilePayoutMethods => 'Payout methods';
 
   @override
-  String get payoutPreferenceTitle => 'Payout preference';
+  String get payoutPreferenceTitle => 'What senders can pay you in';
 
   @override
-  String get payoutPreferenceEurOnly => 'EUR only';
+  String get payoutPreferenceEurOnly => 'Euros';
 
   @override
-  String get payoutPreferenceDzdOnly => 'DZD only';
+  String get payoutPreferenceDzdOnly => 'Dinars';
 
   @override
   String get payoutPreferenceBoth => 'Both';
 
   @override
   String get payoutPreferenceBothExplainer =>
-      'Stripe-funded deliveries are paid in EUR; Chargily-funded deliveries are paid in DZD.';
+      'Paid by card in euros, you get euros. Paid in dinars, you get dinars.';
 
   @override
-  String get payoutPreferenceScopeNote =>
-      'Choose the currencies senders can use to pay you on future deliveries.';
-
-  @override
-  String get payoutEurTitle => 'EUR payouts (Stripe)';
+  String get payoutPreferenceScopeNote => 'For your next deliveries.';
 
   @override
   String get payoutEurNotConfiguredBody =>
@@ -3584,7 +3293,7 @@ class LEn extends L {
       'Your Stripe account requires attention before payouts can proceed.';
 
   @override
-  String get payoutActionSetupEur => 'Set up EUR payouts';
+  String get payoutActionSetupEur => 'Set up my euro account';
 
   @override
   String get payoutActionResumeEur => 'Resume setup';
@@ -3660,13 +3369,28 @@ class LEn extends L {
 
   @override
   String get payoutEurManualDocumentHelper =>
-      'Upload a clear photo of a bank statement or account confirmation showing the account holder and IBAN or account number.';
+      'Upload a clear photo or PDF of a bank statement or account confirmation showing the account holder and IBAN or account number. PDF files up to 8 MB.';
 
   @override
   String get payoutEurManualDocumentAdd => 'Upload document';
 
   @override
   String get payoutEurManualDocumentReplace => 'Replace document';
+
+  @override
+  String get payoutEurManualPickPdf => 'Choose a PDF';
+
+  @override
+  String get payoutEurManualPdfSelected => 'PDF selected';
+
+  @override
+  String get payoutEurManualPdfInvalid => 'Choose a valid PDF document.';
+
+  @override
+  String get payoutEurManualPdfTooLarge => 'Choose a PDF no larger than 8 MB.';
+
+  @override
+  String get payoutEurManualPdfFailed => 'Couldn\'t open the file. Try again.';
 
   @override
   String get payoutEurManualFeeNotice =>
@@ -3741,7 +3465,7 @@ class LEn extends L {
       'DZD payouts are currently inactive for your account.';
 
   @override
-  String get payoutActionSetupDzd => 'Set up DZD payouts';
+  String get payoutActionSetupDzd => 'Add my CCP account';
 
   @override
   String get payoutActionReplaceDzd => 'Update payout information';
@@ -3872,7 +3596,7 @@ class LEn extends L {
   String get payoutViewAction => 'View payout';
 
   @override
-  String get payoutViewHistoryAction => 'View payout history';
+  String get payoutViewHistoryAction => 'See past payments';
 
   @override
   String get payoutOpenStripeError =>
@@ -3895,12 +3619,6 @@ class LEn extends L {
 
   @override
   String get payoutStatusNeedsAttention => 'Needs attention';
-
-  @override
-  String get payoutProfileReady => 'Payout method ready';
-
-  @override
-  String get payoutProfileNeedsAttention => 'Method needs attention';
 
   @override
   String get payoutFloorScheduledArrivalLabel =>
@@ -3940,47 +3658,56 @@ class LEn extends L {
   String get boostSectionTitle => 'Boost this request';
 
   @override
-  String get boostPresetNone => 'No Boost (€0)';
+  String get boostPreset5 => '€5';
 
   @override
-  String get boostPreset5 => '+€5';
+  String get boostPreset10 => '€10';
 
   @override
-  String get boostPreset10 => '+€10';
+  String get boostPresetCustom => 'Other';
 
   @override
-  String get boostPresetCustom => 'Custom';
-
-  @override
-  String get boostCustomAmountLabel => 'Custom Boost amount';
+  String get boostCustomAmountLabel => 'Total bonus';
 
   @override
   String boostCurrentActive(String amount) {
-    return 'Active Boost: $amount';
+    return 'Your bonus now: $amount';
   }
 
   @override
-  String get boostEditAction => 'Change Boost';
+  String get boostAddAction => 'Add a bonus';
 
   @override
-  String get boostAddAction => 'Add Boost';
+  String get boostReview => 'See the price';
 
   @override
-  String get boostPostPublicationOnly =>
-      'You can add a Boost now that this request is live. Travelers receive all of it.';
+  String get boostHigherRequired =>
+      'Enter a total higher than the bonus you paid.';
 
   @override
-  String get boostRemoveAction => 'Remove Boost';
+  String boostAmountBelowMinimum(String amount) {
+    return 'Enter at least $amount';
+  }
 
   @override
-  String get boostHistoryTitle => 'Boost history';
+  String get boostChangeQuote => 'Change the bonus';
+
+  @override
+  String get boostRefresh =>
+      'Check your bonus and payment again before continuing.';
+
+  @override
+  String get situationBalancePaymentNeeded => 'Balance due';
+
+  @override
+  String get boostHistoryTitle => 'Bonus details';
 
   @override
   String get boostNotEditable =>
-      'Boost cannot be edited once an offer has been accepted or the request has expired.';
+      'You can’t add or raise a bonus on this parcel right now.';
 
   @override
-  String get guestPaymentTitle => 'Someone else can pay';
+  String get guestPaymentTitle => 'Someone else pays';
 
   @override
   String get guestCreateAction => 'Create payment link';
@@ -4162,25 +3889,21 @@ class LEn extends L {
   String get paymentSuccessViewDeliveryAction => 'View delivery';
 
   @override
-  String get boostBreakdownTitle => 'What the Boost costs';
+  String get boostBreakdownTitle => 'Paid Boost';
 
   @override
-  String get boostTravelerBonusLabel => 'Added to the Traveler reward';
+  String get boostTravelerBonusLabel => 'Traveler bonus';
 
   @override
-  String get boostYourCostLabel => 'You pay for the Boost';
+  String get boostYourCostLabel => 'Paid for the Boost';
 
   @override
   String get boostAddsOnTop =>
-      'The Boost is added on top of the fixed delivery price. The traveler receives the reward plus the Boost.';
-
-  @override
-  String get boostEstimateNotice =>
-      'An estimate until you save. Wassla confirms the final amounts.';
+      'You only pay for the increase and its fee. Extending your deadline keeps your paid Boost at no extra cost.';
 
   @override
   String boostAmountAboveMaximum(String amount) {
-    return 'The most you can Boost is $amount';
+    return 'The most you can add is $amount';
   }
 
   @override
@@ -4190,10 +3913,12 @@ class LEn extends L {
   String get boostHistoryReasonSenderIncreased => 'You raised the Boost';
 
   @override
-  String get boostHistoryReasonSenderDecreased => 'You lowered the Boost';
+  String get boostLateRefundPending =>
+      'This payment arrived too late to boost your parcel. Your refund has started.';
 
   @override
-  String get boostHistoryReasonSenderRemoved => 'You removed the Boost';
+  String get boostLateRefunded =>
+      'This payment arrived too late to boost your parcel and has been refunded.';
 
   @override
   String get boostHistoryReasonFrozen =>
@@ -4238,9 +3963,6 @@ class LEn extends L {
   String get findTravelersTrustTitle => 'Checks Wassla has done';
 
   @override
-  String get deliveriesOpenOffersSection => 'Open offers';
-
-  @override
   String get journeyPostNew => 'Post a trip';
 
   @override
@@ -4250,7 +3972,7 @@ class LEn extends L {
 
   @override
   String offerBoostIncludedSender(String amount) {
-    return 'Includes your Boost of $amount, locked in when this offer is accepted. Changing your Boost before then updates this offer.';
+    return 'Includes your paid Boost of $amount. Paying for an increase updates this request.';
   }
 
   @override
@@ -4346,11 +4068,10 @@ class LEn extends L {
       'Complete the payment on our payment provider\'s secure page. That page will show you the result, and the person who asked you will see it in Wassla.';
 
   @override
-  String get alertsTitle => 'Route alerts';
+  String get alertsTitle => 'Alerts';
 
   @override
-  String get alertsIntro =>
-      'We send at most one notification per alert every few hours.';
+  String get alertsIntro => 'At most one message per trip every few hours.';
 
   @override
   String get alertsEmptyTitle => 'No route alerts yet';
@@ -4367,7 +4088,7 @@ class LEn extends L {
 
   @override
   String get alertAddSubtitle =>
-      'We\'ll notify you when something new appears on this route.';
+      'Get an alert for new listings between these cities, on any date.';
 
   @override
   String get alertCreate => 'Create alert';
@@ -4398,6 +4119,9 @@ class LEn extends L {
   String get alertRemoved => 'Alert removed';
 
   @override
+  String get alertSaved => 'Route alert saved';
+
+  @override
   String get alertSwitchLabel => 'Alert me about this route';
 
   @override
@@ -4417,10 +4141,47 @@ class LEn extends L {
   String get alertSelf => 'You can\'t follow yourself.';
 
   @override
-  String get browseTripsTitle => 'Trips leaving soon';
+  String get setupUsualRoutesTitle => 'Where do you usually travel?';
 
   @override
-  String get browseRequestsTitle => 'Parcels looking for a traveler';
+  String get setupUsualRoutesBody =>
+      'Add the routes you take often to your public profile.';
+
+  @override
+  String get setupAddRoutes => 'Edit profile';
+
+  @override
+  String get setupTripsTitle => 'Watch this route?';
+
+  @override
+  String get setupTripsBody =>
+      'Get an alert when someone posts a new trip between these cities, on any date.';
+
+  @override
+  String get setupRequestsTitle => 'Watch this route?';
+
+  @override
+  String get setupRequestsBody =>
+      'Get an alert for new parcels between these cities, on any date.';
+
+  @override
+  String get setupReviewAlert => 'Set up an alert';
+
+  @override
+  String get setupTravelerTitle => 'Planning to carry parcels?';
+
+  @override
+  String get setupTravelerBody =>
+      'Verify your identity before publishing a trip.';
+
+  @override
+  String get setupVerifyIdentity => 'Verify my identity';
+
+  @override
+  String get browseTripsTitle => 'Travelers leaving soon';
+
+  @override
+  String get browseRequestsTitle => 'Parcels to carry';
 
   @override
   String get browseTripsEmptyTitle => 'No trips right now';
@@ -4433,14 +4194,14 @@ class LEn extends L {
   String get browseTripsEmptyAction => 'Send a parcel';
 
   @override
-  String get browseRequestsEmptyTitle => 'No open parcels right now';
+  String get browseRequestsEmptyTitle => 'No parcels to carry right now';
 
   @override
   String get browseRequestsEmptyBody =>
       'Parcels appear here as soon as senders post them.';
 
   @override
-  String get browseRequestsEmptyAction => 'Add a journey';
+  String get browseRequestsEmptyAction => 'Post a trip';
 
   @override
   String get browseNoMatchTitle => 'No results';
@@ -4502,7 +4263,7 @@ class LEn extends L {
 
   @override
   String get carryExplain =>
-      'Tell the sender you could carry this. It isn\'t an offer: there is no price, nothing is reserved, and the sender decides what happens next.';
+      'We\'ll let the sender know you can carry it, and they decide. Nothing is reserved yet.';
 
   @override
   String get carryChooseTrip => 'Which trip?';
@@ -4511,7 +4272,7 @@ class LEn extends L {
   String get carryChooseTripHint => 'Pick the journey you would carry this on.';
 
   @override
-  String get carryPublishTrip => 'Add a journey to carry this';
+  String get carryPublishTrip => 'Post a trip to carry this';
 
   @override
   String get carrySentTitle => 'Sender notified';
@@ -4653,16 +4414,8 @@ class LEn extends L {
   String get tripSpaceLeftUnderOne => 'Less than 1 kg left';
 
   @override
-  String tripSpaceKg(String kg) {
-    return '$kg kg';
-  }
-
-  @override
-  String get tripSpaceKgUnderOne => 'Less than 1 kg';
-
-  @override
   String get tripPreviewSubtitle =>
-      'You propose first. Nothing is booked from here.';
+      'Nothing is booked until the traveler says yes.';
 
   @override
   String get tripChooseParcel => 'Choose one of your parcels';
@@ -4676,11 +4429,6 @@ class LEn extends L {
   }
 
   @override
-  String requestCardFrom(String name) {
-    return 'From $name';
-  }
-
-  @override
   String get requestOfferedReward => 'Offered reward';
 
   @override
@@ -4690,37 +4438,6 @@ class LEn extends L {
 
   @override
   String get profileNoUsualRoutes => 'No usual routes shown';
-
-  @override
-  String get homeMatchesTitle => 'Matches for you';
-
-  @override
-  String get homeMatchesSenderWaiting =>
-      'No traveler fits your open parcels yet. We\'ll show them here as soon as one does.';
-
-  @override
-  String get homeMatchesTravelerWaiting =>
-      'No parcel fits your journeys yet. We\'ll show them here as soon as one does.';
-
-  @override
-  String get homeTripsTitle => 'Trips leaving soon';
-
-  @override
-  String get homeTripsEmptyBody =>
-      'Trips that are about to leave will show up here.';
-
-  @override
-  String get homeRequestsTitle => 'Parcels looking for a traveler';
-
-  @override
-  String get homeRequestsEmptyBody =>
-      'Parcels that need a traveler will show up here.';
-
-  @override
-  String get homeListingsEmptyTitle => 'Nothing listed yet';
-
-  @override
-  String get homeListingsEmptyRouteTitle => 'Nothing on this route yet';
 
   @override
   String get homePeopleSenderTitle => 'Travelers on Wassla';
@@ -4768,11 +4485,6 @@ class LEn extends L {
   }
 
   @override
-  String personTrips(String name) {
-    return '$name\'s trips';
-  }
-
-  @override
   String personRequests(String name) {
     return '$name\'s parcels';
   }
@@ -4783,45 +4495,13 @@ class LEn extends L {
   }
 
   @override
-  String get publicProfileTitle => 'Public profile';
-
-  @override
-  String get publicProfileIntro =>
-      'A public profile lets senders and travelers find you and follow your routes. It is off unless you turn it on, and you can turn it off at any time.';
-
-  @override
   String get publicShownTitle => 'What others see';
 
   @override
-  String get publicShownFirstName => 'Your first name';
+  String get publicNeverTitle => 'Always private';
 
   @override
-  String get publicShownTrust =>
-      'Whether your identity is verified, your rating and your completed deliveries';
-
-  @override
-  String get publicShownMemberSince => 'The month and year you joined';
-
-  @override
-  String get publicShownRoutes => 'The usual routes you choose';
-
-  @override
-  String get publicNeverTitle => 'Never shown';
-
-  @override
-  String get publicNeverContact => 'Your last name, email or phone number';
-
-  @override
-  String get publicNeverPlaces => 'An exact address or position';
-
-  @override
-  String get publicShowSwitch => 'Show my public profile';
-
-  @override
-  String get publicSwitchOn => 'Others can find you.';
-
-  @override
-  String get publicSwitchOff => 'Others can\'t find you.';
+  String get publicShowSwitch => 'Show my profile';
 
   @override
   String get publicProfileOn => 'Your public profile is on';
@@ -4831,23 +4511,19 @@ class LEn extends L {
       'Your profile is not currently visible to others.';
 
   @override
-  String get publicRoutesTitle => 'Usual routes';
+  String get publicRoutesTitle => 'Trips you often make';
 
   @override
-  String get publicRoutesHint =>
-      'Up to three routes you often travel or send on.';
+  String get publicRoutesLimit => 'Three trips is the most you can show.';
 
   @override
-  String get publicRoutesLimit => 'You\'ve added the maximum of three routes.';
+  String get publicRouteAdd => 'Add a trip';
 
   @override
-  String get publicRouteAdd => 'Add a usual route';
+  String get publicRouteFrom => 'Trip you often make: from';
 
   @override
-  String get publicRouteFrom => 'Usual route: from';
-
-  @override
-  String get publicRouteTo => 'Usual route: to';
+  String get publicRouteTo => 'Trip you often make: to';
 
   @override
   String publicRouteRemove(String route) {
@@ -4856,9 +4532,6 @@ class LEn extends L {
 
   @override
   String get publicRouteDuplicate => 'That route is already on your profile.';
-
-  @override
-  String get publicPreviewTitle => 'Your public card';
 
   @override
   String get publicPreviewVisible => 'This is what others see right now.';
@@ -4920,10 +4593,6 @@ class LEn extends L {
 
   @override
   String get routeOfferedTitle => 'Where can you carry parcels?';
-
-  @override
-  String get routeOfferedHelp =>
-      'Choose which pickup and delivery routes you offer.';
 
   @override
   String get routePresetAll => 'All routes';
@@ -5004,13 +4673,15 @@ class LEn extends L {
 
   @override
   String get routeCarryHelp =>
-      'Switch off anything you won\'t take. Senders only find you for parcels you accept.';
-
-  @override
-  String get routeCarryFragile => 'Fragile items';
+      'Switch off anything you won\'t take. Expand a group to pick items. Senders only find you for parcels you accept.';
 
   @override
   String get routeCarryLastOne => 'At least one kind of item has to stay on.';
+
+  @override
+  String routeCarryAcceptedCount(int accepted, int total) {
+    return '$accepted of $total accepted';
+  }
 
   @override
   String get routeMaxParcelLabel => 'Biggest parcel I accept';
@@ -5028,53 +4699,16 @@ class LEn extends L {
   String get journeyStepLegs => 'Transport and times';
 
   @override
-  String get journeyStepCarry => 'What you carry';
-
-  @override
   String get journeyStepCapacity => 'Capacity';
-
-  @override
-  String get journeyStepPickup => 'Pickup times';
 
   @override
   String get journeyStepReview => 'Review';
 
   @override
-  String journeyStepProgress(int step, int total, String title) {
-    return 'Step $step of $total · $title';
-  }
-
-  @override
   String get journeyRouteWhere => 'Where are you going?';
 
   @override
-  String get journeyRouteQuestion => 'How do you get there?';
-
-  @override
-  String get journeyRouteDirect => 'Direct';
-
-  @override
-  String get journeyRouteWithStops => 'With stops on the way';
-
-  @override
-  String get journeyRouteDirectTitle => 'Go direct?';
-
-  @override
-  String journeyRouteRemoveStops(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count stops',
-      one: 'stop',
-    );
-    return 'Remove the $_temp0 on the way?';
-  }
-
-  @override
-  String get journeyRouteRemoveStopsAction => 'Remove';
-
-  @override
-  String get journeyCapacityTitle => 'How much can you carry?';
+  String get journeyCapacityTitle => 'How much can you take?';
 
   @override
   String get journeyCapacityHelp =>
@@ -5084,13 +4718,6 @@ class LEn extends L {
   String get journeyCapacityPerLeg => 'My capacity is different on some legs';
 
   @override
-  String get journeyCapacityPerLegHelp => 'Set a weight for each leg.';
-
-  @override
-  String get journeyPickupIntro =>
-      'Optional. Without a time here, the sender and you agree on one in the chat.';
-
-  @override
   String get journeyPickupRolePickup => 'Pickup';
 
   @override
@@ -5098,18 +4725,6 @@ class LEn extends L {
 
   @override
   String get journeyPickupRoleBoth => 'Pickup and drop-off';
-
-  @override
-  String get journeyPickupOneHourBefore => '1 h before I leave';
-
-  @override
-  String get journeyPickupTwoHoursBefore => '2 h before I leave';
-
-  @override
-  String get journeyPickupOneHourAfter => '1 h after I arrive';
-
-  @override
-  String get journeyPickupTwoHoursAfter => '2 h after I arrive';
 
   @override
   String get journeyPickupOtherTimes => 'Other times';
@@ -5137,12 +4752,7 @@ class LEn extends L {
   }
 
   @override
-  String get journeyReviewTitle => 'Check your journey';
-
-  @override
-  String journeyReviewLegTimes(String departs, String arrives) {
-    return '$departs → $arrives';
-  }
+  String get journeyReviewTitle => 'Is this your trip?';
 
   @override
   String get journeyPauseAction => 'Pause journey';
@@ -5227,18 +4837,18 @@ class LEn extends L {
 
   @override
   String get proofExplainerSea =>
-      'Upload your ferry ticket or booking confirmation. We check it before your journey can match parcels.';
+      'Ferry ticket or booking. We check it, then you can publish your trip.';
 
   @override
-  String get proofChecklistTitle => 'A good photo shows';
+  String get proofChecklistTitle => 'Can you read it all?';
 
   @override
   String get proofChecklistFlight =>
-      'Your name, the flight number, the date and both airports.';
+      'Your name, the flight, the date and both airports.';
 
   @override
   String get proofChecklistSea =>
-      'Your name, the ferry company, the date and both ports.';
+      'Your name, the ferry, the date and both ports.';
 
   @override
   String get rejectSea =>
@@ -5332,7 +4942,7 @@ class LEn extends L {
 
   @override
   String progressAvailableFrom(String time) {
-    return 'You can report this from $time.';
+    return 'You can press it after $time.';
   }
 
   @override
@@ -5404,8 +5014,7 @@ class LEn extends L {
   }
 
   @override
-  String get progressQuestionFlightDepartedBare =>
-      'Have you boarded your flight?';
+  String get progressQuestionFlightDepartedBare => 'Are you on the plane?';
 
   @override
   String progressQuestionFlightArrived(String place) {
@@ -5457,10 +5066,10 @@ class LEn extends L {
   String get progressYesAtPort => 'Yes, I\'m here';
 
   @override
-  String get progressYesFlightDeparted => 'Yes, boarded';
+  String get progressYesFlightDeparted => 'Yes, I’m on board';
 
   @override
-  String get progressYesFlightArrived => 'Yes, landed';
+  String get progressYesFlightArrived => 'I’ve landed';
 
   @override
   String get progressYesDriveDeparted => 'Yes, I\'ve set off';
@@ -5973,74 +5582,63 @@ class LEn extends L {
 
   @override
   String get scheduleChangeIntro =>
-      'Pick the new departure and arrival for the legs that changed. You will see who is affected before anything is sent.';
+      'Pick the new times. You will see who is affected before anything is sent.';
 
   @override
   String get scheduleStopsNote =>
       'Only times can change on a live trip. To add or remove a stop, cancel the trip and create a new one.';
 
   @override
-  String get scheduleReviewAction => 'Review the changes';
+  String get scheduleReviewAction => 'Next';
 
   @override
-  String get scheduleReviewTitle => 'Review new times';
+  String get scheduleReviewTitle => 'Your new times';
 
   @override
-  String get scheduleEditTimes => 'Edit times';
+  String get scheduleEditTimes => 'Change the times';
 
   @override
-  String get scheduleSendAction => 'Send new times';
+  String get scheduleSendAction => 'Ask the senders';
 
   @override
-  String get scheduleApplyAction => 'Apply new times';
+  String get scheduleApplyAction => 'Save the new times';
 
   @override
-  String get scheduleAppliesAtOnceTitle => 'No sender needs to agree';
+  String get scheduleAppliesAtOnceTitle => 'No one has to say yes';
 
   @override
   String get scheduleAppliesAtOnceBody =>
-      'These times apply as soon as you send them. Affected senders are told.';
+      'The new times start when you save them. We tell the senders they affect.';
 
   @override
   String scheduleWaitsTitle(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count senders must agree first',
-      one: '1 sender must agree first',
+      other: '$count senders must say yes',
+      one: 'The sender must say yes',
     );
     return '$_temp0';
   }
 
   @override
-  String get scheduleWaitsBody =>
-      'The new times apply once they all agree. Until then your trip keeps its current times. A sender who declines can cancel, and that cancellation is counted as yours.';
-
-  @override
-  String get scheduleNewTimesTitle => 'New times';
-
-  @override
-  String get scheduleAffectedTitle => 'Parcels affected';
+  String get scheduleWaitsBody => 'Until then, nothing changes.';
 
   @override
   String get scheduleNoParcelsAffected =>
       'No parcel is affected by these times.';
 
   @override
-  String get scheduleMustAgreeTitle => 'Senders who must agree';
+  String get scheduleMustAgreeTitle => 'Who must say yes';
 
   @override
-  String get scheduleToldTitle => 'Senders who will be told';
+  String get scheduleToldTitle => 'Who we will tell';
 
   @override
-  String get scheduleReasonLabel => 'Note to senders (optional)';
+  String get scheduleReasonLabel => 'Tell them why (optional)';
 
   @override
-  String get scheduleReasonHint =>
-      'For example: the flight was moved by the airline.';
-
-  @override
-  String get scheduleReasonHelper => 'Senders who are asked will read this.';
+  String get scheduleReasonHint => 'My flight is delayed.';
 
   @override
   String scheduleSentToSenders(int count) {
@@ -6103,10 +5701,6 @@ class LEn extends L {
   String get scheduleAskedHeadline => 'The traveler changed the times';
 
   @override
-  String get scheduleAskedBody =>
-      'Your delivery is affected. Check the new times and tell us if they work for you.';
-
-  @override
   String get scheduleYouAcceptedHeadline => 'You agreed to the new times';
 
   @override
@@ -6134,30 +5728,16 @@ class LEn extends L {
       'Your parcel has already been collected, so you are not asked to agree. The arrival you agreed to when you paid still protects you. If something is wrong, you can report a problem or open a dispute.';
 
   @override
-  String get scheduleCompareTitle => 'Old and new times';
-
-  @override
-  String scheduleYourDeadline(String date) {
-    return 'Your deadline: $date';
-  }
-
-  @override
-  String get scheduleWhyTitle => 'Why we are asking';
-
-  @override
-  String get scheduleTravelerNote => 'Note from the traveler';
-
-  @override
   String get scheduleLegsTitle => 'Changed legs';
 
   @override
-  String get scheduleAcceptAction => 'Accept the new times';
+  String get scheduleAcceptAction => 'Yes, that’s fine';
 
   @override
   String get scheduleAcceptInstead => 'Accept the new times instead';
 
   @override
-  String get scheduleDeclineAction => 'Decline';
+  String get scheduleDeclineAction => 'No';
 
   @override
   String get scheduleDeclineInstead => 'Decline instead';
@@ -6441,12 +6021,6 @@ class LEn extends L {
   String get profileVerifyEmail => 'Verify email';
 
   @override
-  String get profileRating => 'Rating';
-
-  @override
-  String get accountGateStamp => 'Your Wassla account';
-
-  @override
   String get accountGateEmail => 'Continue with email';
 
   @override
@@ -6549,9 +6123,6 @@ class LEn extends L {
       'Create an account to send a parcel or to carry one. It takes two minutes.';
 
   @override
-  String get guestSettings => 'Settings';
-
-  @override
   String get socialContinueWithApple => 'Continue with Apple';
 
   @override
@@ -6584,9 +6155,6 @@ class LEn extends L {
   @override
   String get socialAccountDisabled =>
       'This account is disabled. Contact support if you think this is a mistake.';
-
-  @override
-  String get accountNameStamp => 'Almost there';
 
   @override
   String get accountNameTitle => 'What should we call you?';
@@ -7105,16 +6673,6 @@ class LEn extends L {
   String get routeJourneyTime => 'Journey time';
 
   @override
-  String routeCalculatedFrom(String duration) {
-    return 'Calculated from a $duration journey';
-  }
-
-  @override
-  String routeEnteredByYou(String duration) {
-    return 'Entered by you · $duration';
-  }
-
-  @override
   String get routeRecalculateAction => 'Recalculate from the arrival';
 
   @override
@@ -7209,13 +6767,6 @@ class LEn extends L {
   String get postingPaymentPayActionGeneric => 'Pay to post';
 
   @override
-  String get pricingFixedPriceTitle => 'Your fixed price';
-
-  @override
-  String get pricingFixedPriceHelp =>
-      'Wassla calculates this price from your route and parcel. It is fixed when you pay.';
-
-  @override
   String get requestTravelerReward => 'Traveler\'s reward';
 
   @override
@@ -7223,16 +6774,15 @@ class LEn extends L {
       'This is the fixed price you paid when you posted. Your traveler receives it in full.';
 
   @override
-  String get requestDeadlinePassedTitle =>
-      'No traveler took your parcel by its deadline';
+  String get requestDeadlinePassedTitle => 'No one took it in time';
 
   @override
   String requestDeadlineAutoRefund(String date) {
-    return 'If you don\'t choose, we refund you in full on $date';
+    return 'If you do nothing, we refund you on $date.';
   }
 
   @override
-  String get requestExtendDeadlineAction => 'Extend the deadline';
+  String get requestExtendDeadlineAction => 'Keep looking';
 
   @override
   String get requestFullRefundAction => 'Get a full refund';
@@ -7242,12 +6792,12 @@ class LEn extends L {
 
   @override
   String requestRefundConfirmBody(String amount) {
-    return 'The whole amount, $amount including Wassla\'s fee, comes back to you. Card refunds are automatic; dinar refunds are sent by the Wassla team.';
+    return 'You’ll get $amount back, including any paid Boost and all fees. Card refunds are automatic. Wassla handles dinar refunds.';
   }
 
   @override
   String get payResultPaymentCoversTotal =>
-      'This covers your delivery price in full. A Boost added later is paid when a traveler accepts.';
+      'You’ve paid the full delivery price. You can pay separately for an optional Boost.';
 
   @override
   String get payResultPaymentNext =>
@@ -7256,9 +6806,6 @@ class LEn extends L {
   @override
   String get notificationParcelDeadlinePassed =>
       'No traveler by your deadline. Extend it or get a full refund.';
-
-  @override
-  String get boostPaidWhenAccepted => 'Paid when a traveler accepts';
 
   @override
   String get offerPaymentCurrencyTitle =>
@@ -7291,14 +6838,11 @@ class LEn extends L {
   String get situationPaymentNeeded => 'Payment needed';
 
   @override
-  String get situationBoostPaymentNeeded => 'Boost still to pay';
-
-  @override
   String get situationRecipientNeeded => 'Add who receives the parcel';
 
   @override
   String get situationWaitingSenderPayment =>
-      'Waiting for the sender\'s Boost payment';
+      'Waiting for the sender’s payment';
 
   @override
   String get situationWaitingRecipient =>
@@ -7341,19 +6885,19 @@ class LEn extends L {
       'Delivered · paid out after the protection period';
 
   @override
-  String get situationProblemReported => 'A problem is open';
+  String get situationProblemReported => 'Under review';
 
   @override
   String get situationClosed => 'Closed';
 
   @override
-  String get nextActionPay => 'Pay for the Boost';
+  String get nextActionPay => 'Pay the balance';
 
   @override
   String get nextActionAddRecipient => 'Add recipient';
 
   @override
-  String get nextActionShowPickupCode => 'Show pickup code';
+  String get nextActionShowPickupCode => 'Pickup code';
 
   @override
   String get nextActionConfirmCollection => 'Confirm collection';
@@ -7374,10 +6918,10 @@ class LEn extends L {
   String get parcelFallbackName => 'Parcel';
 
   @override
-  String get perspectiveSending => 'You\'re sending';
+  String get perspectiveSending => 'Sending';
 
   @override
-  String get perspectiveCarrying => 'You\'re carrying';
+  String get perspectiveCarrying => 'Carrying';
 
   @override
   String get profileButtonLabel => 'Profile';
@@ -7398,12 +6942,6 @@ class LEn extends L {
 
   @override
   String get homeTravelHint => 'Earn on your next trip';
-
-  @override
-  String get homeExploreTitle => 'Explore Wassla';
-
-  @override
-  String get homeFindParcels => 'Find parcels to carry';
 
   @override
   String get homePayToPublish => 'Pay to publish';
@@ -7477,9 +7015,6 @@ class LEn extends L {
   String get parcelStatusDeadlinePassed => 'Deadline passed';
 
   @override
-  String get parcelStatusLookingForTraveler => 'Looking for a traveler';
-
-  @override
   String parcelStatusWaitingForAnswer(String name) {
     return 'Waiting for $name to answer';
   }
@@ -7504,17 +7039,6 @@ class LEn extends L {
   }
 
   @override
-  String tripCardToCollect(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count to collect',
-      one: '1 to collect',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String tripCardInCare(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -7530,14 +7054,11 @@ class LEn extends L {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count asks waiting for you',
-      one: '1 ask waiting for you',
+      other: '$count replies waiting',
+      one: '1 reply waiting',
     );
     return '$_temp0';
   }
-
-  @override
-  String get tripManageAction => 'Manage trip';
 
   @override
   String get tripNeedsIdentityCheck => 'Identity check needed';
@@ -7552,10 +7073,7 @@ class LEn extends L {
   String get tripsUnlinkedParcelsTitle => 'Parcels you carry without a trip';
 
   @override
-  String get tripTabDeliveries => 'Deliveries';
-
-  @override
-  String get tripTabOffers => 'Offers';
+  String get tripTabOffers => 'Requests';
 
   @override
   String get tripTabDetails => 'Trip details';
@@ -7573,15 +7091,6 @@ class LEn extends L {
   String get tripFigureExpected => 'Expected earnings';
 
   @override
-  String get tripGroupIssues => 'Issues';
-
-  @override
-  String get tripGroupToCollect => 'To collect';
-
-  @override
-  String get tripGroupInCare => 'In my care';
-
-  @override
   String get tripGroupAwaitingConfirmation => 'Awaiting confirmation';
 
   @override
@@ -7593,17 +7102,7 @@ class LEn extends L {
   }
 
   @override
-  String get tripDeliveriesEmptyTitle => 'No deliveries yet';
-
-  @override
-  String get tripDeliveriesEmptyBody =>
-      'Offers from senders on this trip appear in Offers. You can also find parcels to carry.';
-
-  @override
   String get tripDeliveriesStopEmpty => 'No deliveries at this stop.';
-
-  @override
-  String get tripViewOffersAction => 'View offers';
 
   @override
   String get tripStopAll => 'All';
@@ -7612,9 +7111,6 @@ class LEn extends L {
   String tripDeliveryFrom(String name) {
     return 'From $name';
   }
-
-  @override
-  String get tripOffersSection => 'Asks for this trip';
 
   @override
   String get tripOffersCompatibleTitle => 'Parcels you could carry';
@@ -7646,9 +7142,6 @@ class LEn extends L {
   String get dealViewTrip => 'View trip';
 
   @override
-  String get dealViewProfile => 'View profile';
-
-  @override
   String dealDeliveryConfirmationOpensAt(String time) {
     return 'Delivery confirmation opens at $time';
   }
@@ -7659,7 +7152,7 @@ class LEn extends L {
 
   @override
   String get dealExplainPay =>
-      'Your parcel is paid. Pay the Boost you added to confirm this delivery.';
+      'Pay the remaining balance to confirm this delivery.';
 
   @override
   String get dealExplainMeetTraveler =>
@@ -7687,7 +7180,7 @@ class LEn extends L {
       'A problem has been reported on this delivery. Follow it below.';
 
   @override
-  String get dealHavingProblem => 'Having a problem?';
+  String get dealHavingProblem => 'Something wrong?';
 
   @override
   String get dealParcelDetails => 'Parcel details';
@@ -7701,8 +7194,7 @@ class LEn extends L {
   }
 
   @override
-  String get requestOpenExplain =>
-      'Your parcel is visible to travelers who fit this route.';
+  String get requestOpenExplain => 'Your parcel is posted.';
 
   @override
   String get requestBookedExplain =>
@@ -7715,7 +7207,7 @@ class LEn extends L {
   String get requestDatesSection => 'Dates';
 
   @override
-  String get requestOpenTitle => 'Your parcel is live';
+  String get requestOpenTitle => 'Looking for a traveler';
 
   @override
   String get offerSenderTitle => 'Your request';
@@ -7732,15 +7224,10 @@ class LEn extends L {
   String get offerYouPaid => 'You paid';
 
   @override
-  String offerAcceptEarn(String amount) {
-    return 'Accept · Earn $amount';
-  }
-
-  @override
   String get offerAcceptedTitle => 'Booked.';
 
   @override
-  String get offerAcceptedOpenAction => 'Open the delivery';
+  String get offerAcceptedOpenAction => 'See when to meet';
 
   @override
   String get offerIdentityTitle => 'Complete your identity check';
@@ -7786,16 +7273,13 @@ class LEn extends L {
       'Waiting for the sender to add the recipient';
 
   @override
-  String get offerYouWillPay => 'You\'ll pay';
-
-  @override
   String pickupSenderInstruction(String name) {
-    return 'Show this code only when you physically hand the parcel to $name.';
+    return 'Only when $name is holding the parcel.';
   }
 
   @override
   String pickupTravelerInstruction(String name) {
-    return 'Ask $name for the pickup code after you receive and check the parcel.';
+    return '$name has it on the phone. Type it here.';
   }
 
   @override
@@ -7808,9 +7292,6 @@ class LEn extends L {
   String pickupCollectedDeliveryFrom(String time) {
     return 'You can confirm delivery from $time';
   }
-
-  @override
-  String get pickupCollectedSenderTitle => 'Your parcel has been collected';
 
   @override
   String get pickupCollectedSenderBody =>
@@ -7827,12 +7308,12 @@ class LEn extends L {
 
   @override
   String deliveryPayoutAfterProtection(String when) {
-    return 'Paid out after the 48-hour protection period, if no dispute is opened. Protection ends $when.';
+    return 'Yours on $when, after 48 hours of protection, if no problem is reported.';
   }
 
   @override
   String get deliveryPayoutAfterProtectionPending =>
-      'Paid out after the 48-hour protection period, if no dispute is opened.';
+      'Yours after 48 hours of protection, if no problem is reported.';
 
   @override
   String get chatMenuTitle => 'Conversation options';
@@ -7851,12 +7332,6 @@ class LEn extends L {
 
   @override
   String get chatGetHelp => 'Get help with this delivery';
-
-  @override
-  String get chatContextCollapse => 'Hide delivery details';
-
-  @override
-  String get chatContextExpand => 'Show delivery details';
 
   @override
   String get chatNoPublicProfile =>
@@ -8030,31 +7505,16 @@ class LEn extends L {
   String get notificationTicketUpdated => 'Ticket updated';
 
   @override
-  String get profileTrustIdentity => 'Trust and identity';
-
-  @override
-  String get profileMoney => 'Money';
-
-  @override
-  String get profilePreferences => 'Preferences';
-
-  @override
-  String get profileHelpAccount => 'Help and account';
-
-  @override
-  String get profileViewPublicProfile => 'View my public profile';
-
-  @override
   String get profileNoReviewsYet => 'No reviews yet';
 
   @override
-  String get profileRatingsAndReviews => 'My ratings and reviews';
+  String get profileRatingsAndReviews => 'My reviews';
 
   @override
-  String get profileEarnings => 'Earnings and payouts';
+  String get profileEarnings => 'My earnings';
 
   @override
-  String get profilePublicAndRoutes => 'Public profile and usual routes';
+  String get profilePublicAndRoutes => 'What others see';
 
   @override
   String get identityNotVerified => 'Identity not verified';
@@ -8069,28 +7529,13 @@ class LEn extends L {
       'While your profile is off, people cannot find you in discovery, open your public profile, or follow your routes. Deliveries you are part of are not affected.';
 
   @override
-  String get earningsTitle => 'Earnings';
+  String get earningsTitle => 'Your money';
 
   @override
-  String get earningsOverviewTitle => 'Earnings overview';
+  String get earningsExpected => 'For parcels you carry now';
 
   @override
-  String get earningsPaidOut => 'Paid out';
-
-  @override
-  String get earningsInProtection => 'In protection';
-
-  @override
-  String get earningsAwaitingPayout => 'Awaiting payout';
-
-  @override
-  String get earningsHeld => 'Held';
-
-  @override
-  String get earningsExpected => 'Expected';
-
-  @override
-  String get earningsExpectedNote => 'Not yet earned';
+  String get earningsExpectedNote => 'Not earned yet';
 
   @override
   String get ratingScreenTitle => 'Review';
@@ -8193,20 +7638,7 @@ class LEn extends L {
 
   @override
   String get disputeOpenWhy =>
-      'Use a dispute for a formal review of a delivery problem: a missing, damaged or wrong parcel, a late delivery, a no-show, or a payment issue.';
-
-  @override
-  String get disputeOpenRequired =>
-      'You need to choose what happened and describe it. You can add photos or notes as evidence once the case is open.';
-
-  @override
-  String get disputeOpenNoGuarantee =>
-      'Opening a dispute does not guarantee a refund. Wassla decides after reviewing both sides.';
-
-  @override
-  String disputeOpenDeadlineHint(String deadline) {
-    return 'You can open a dispute until $deadline.';
-  }
+      'For a missing, damaged or wrong parcel, a late delivery, a missed meeting or a payment problem.';
 
   @override
   String get disputeCaseReference => 'Case reference';
@@ -8263,4 +7695,1869 @@ class LEn extends L {
   @override
   String get disputeExistingBody =>
       'You already have a dispute on this delivery.';
+
+  @override
+  String get parcelProducts => 'Products';
+
+  @override
+  String get parcelQuantity => 'Quantity';
+
+  @override
+  String get parcelLineWeight => 'Total weight';
+
+  @override
+  String get parcelLineValue => 'Total value';
+
+  @override
+  String get parcelLineTotalsHelp =>
+      'Weight and value cover all units in this line.';
+
+  @override
+  String get parcelProductDescription => 'Product description (optional)';
+
+  @override
+  String get parcelProductDescriptionHint => 'e.g. Blue cotton shirt';
+
+  @override
+  String get parcelChooseCategory => 'Choose a category';
+
+  @override
+  String get parcelChooseSubcategory => 'Choose a type';
+
+  @override
+  String get parcelAddProduct => 'Add another item';
+
+  @override
+  String get parcelRemoveProduct => 'Remove product';
+
+  @override
+  String get parcelChangeProduct => 'Change product';
+
+  @override
+  String get parcelCategoryUnavailable =>
+      'This category is no longer available. Choose another.';
+
+  @override
+  String get parcelMedicineWarning =>
+      'Medicine: check the original packaging, prescription and destination restrictions.';
+
+  @override
+  String get parcelPerfumesWarning =>
+      'Perfumes are flammable liquids. Check the carrier\'s restrictions.';
+
+  @override
+  String get parcelApprovalNotice =>
+      'Wassla reviews this parcel after payment and before it is published. If it is rejected, you get a full refund.';
+
+  @override
+  String get parcelApprovalPostPaymentBody =>
+      'Wassla checks this parcel before publishing it. If it is declined, you get a full refund.';
+
+  @override
+  String get parcelAwaitingApproval => 'Awaiting approval';
+
+  @override
+  String get parcelRejected => 'Rejected';
+
+  @override
+  String get parcelRejectedTitle => 'This parcel was declined';
+
+  @override
+  String get parcelRejectedBody =>
+      'Wassla couldn\'t approve it, so it wasn\'t published and travelers can\'t see it.';
+
+  @override
+  String get parcelRefundPending => 'Refund pending';
+
+  @override
+  String get parcelRefunded => 'Refunded';
+
+  @override
+  String get parcelQuantityRange => 'Enter a whole number from 1 to 999';
+
+  @override
+  String get parcelLineValueRange => 'Enter an amount up to €1,000,000';
+
+  @override
+  String get parcelTotalWeightExceeded =>
+      'The total weight of all products cannot exceed 100 kg.';
+
+  @override
+  String get parcelTotalValueExceeded =>
+      'The total value of all products cannot exceed €1,000,000.';
+
+  @override
+  String get parcelEnvelopeOnce =>
+      'Only one envelope can be declared per parcel.';
+
+  @override
+  String parcelEnvelopeWeight(String weight) {
+    return 'Envelope weight: $weight';
+  }
+
+  @override
+  String get parcelProofRequired =>
+      'Upload the required proof for this product.';
+
+  @override
+  String get parcelOptionalType => 'Optional: choose a type';
+
+  @override
+  String get parcelProofPrivacy => 'Visible to Wassla reviewers only';
+
+  @override
+  String get parcelProofFormatRule => 'JPEG, PNG or PDF, up to 10 MB.';
+
+  @override
+  String get parcelProofChooseFile => 'Choose file';
+
+  @override
+  String get parcelProofReplace => 'Replace';
+
+  @override
+  String get parcelProofTakePhoto => 'Take a photo';
+
+  @override
+  String get parcelProofUploading => 'Uploading your proof…';
+
+  @override
+  String get parcelProofReady => 'Proof added';
+
+  @override
+  String get parcelProofUploadFailed => 'The proof didn’t upload. Try again.';
+
+  @override
+  String get parcelProofTooLarge =>
+      'That file is over 10 MB. Choose a smaller one.';
+
+  @override
+  String get parcelProofTypeNotAllowed =>
+      'Choose a JPEG or PNG photo, or a plain PDF, then upload it again.';
+
+  @override
+  String get parcelProofOneFile => 'Send one file at a time.';
+
+  @override
+  String get parcelProofPickFailed => 'We couldn’t open that. Try again.';
+
+  @override
+  String get splashTagline => 'Someone is already going there.';
+
+  @override
+  String get benefitsExampleParcel => 'Two T-shirts';
+
+  @override
+  String get benefitsExampleFrom => 'Jijel';
+
+  @override
+  String get benefitsExampleTo => 'Paris';
+
+  @override
+  String benefitsExampleEarn(String amount) {
+    return 'Earn $amount';
+  }
+
+  @override
+  String get actionSkip => 'Skip';
+
+  @override
+  String get parcelRailPosted => 'Posted';
+
+  @override
+  String get parcelRailTravelerFound => 'Traveler found';
+
+  @override
+  String get parcelRailSearching => 'Searching';
+
+  @override
+  String get parcelRailOnTheWay => 'On the way';
+
+  @override
+  String get parcelRailDelivered => 'Delivered';
+
+  @override
+  String get parcelNoTravelerYet => 'No traveler yet';
+
+  @override
+  String get parcelActionFollow => 'Follow';
+
+  @override
+  String get homeQuestion => 'Where is your parcel going?';
+
+  @override
+  String get homeHowPostTitle => 'Post and pay';
+
+  @override
+  String get homeHowPostBody => 'Your money is held, not sent to the traveler.';
+
+  @override
+  String get homeHowCarryTitle => 'A verified traveler carries it';
+
+  @override
+  String get homeHowCarryBody => 'You see each step of the trip.';
+
+  @override
+  String get homeHowCodeTitle => 'A code confirms delivery';
+
+  @override
+  String get homeHowCodeBody => 'The traveler is paid 48 hours later.';
+
+  @override
+  String get homeParcelOnItsWay => 'Your parcel is on its way';
+
+  @override
+  String homeParcelNamedOnItsWay(String name) {
+    return '$name, on its way';
+  }
+
+  @override
+  String homeTripLeaves(String name, String time) {
+    return '$name leaves at $time';
+  }
+
+  @override
+  String homeTripLeavesOn(String name, String day, String time) {
+    return '$name leaves on $day at $time';
+  }
+
+  @override
+  String homeTripArrives(String mode, String name, String time) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': '$name lands about $time',
+      'other': '$name arrives about $time',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String homeTripArrivesOn(String mode, String name, String day, String time) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': '$name lands on $day, about $time',
+      'other': '$name arrives on $day, about $time',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String homeTripDue(String time) {
+    return 'Arrival was planned for $time';
+  }
+
+  @override
+  String homeTripThere(String name, String city) {
+    return '$name is in $city';
+  }
+
+  @override
+  String homeYouTravel(String mode, String city) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': 'You’re flying to $city',
+      'other': 'You’re on your way to $city',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String homeYourTrip(String city) {
+    return 'Your trip to $city';
+  }
+
+  @override
+  String homeYouAreIn(String city) {
+    return 'You’re in $city';
+  }
+
+  @override
+  String homeYouLeave(String time) {
+    return 'Leaving at $time';
+  }
+
+  @override
+  String homeYouLeaveOn(String day, String time) {
+    return 'Leaving on $day at $time';
+  }
+
+  @override
+  String homeYouArrive(String mode, String time) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': 'Landing about $time',
+      'other': 'Arriving about $time',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String homeYouArriveOn(String mode, String day, String time) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': 'Landing on $day, about $time',
+      'other': 'Arriving on $day, about $time',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWhatsNext => 'What’s next';
+
+  @override
+  String get homePressWhenLanded => 'Press when you land';
+
+  @override
+  String get homePressWhenArrived => 'Press when you arrive';
+
+  @override
+  String get homePressWhenBoarded => 'Press when you’re on board';
+
+  @override
+  String get homePressWhenLeft => 'Press when you leave';
+
+  @override
+  String get homePressWhenAtPort => 'Press when you’re at the port';
+
+  @override
+  String homeWeTellSenders(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'We tell your $count senders',
+      one: 'We tell your sender',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeParcelsToGive(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count parcels to give',
+      one: '1 parcel to give',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeParcelsToGiveIn(String city) {
+    return 'In $city';
+  }
+
+  @override
+  String get homeIveLanded => 'I’ve landed';
+
+  @override
+  String get homeIveArrived => 'I’ve arrived';
+
+  @override
+  String get homeImOnBoard => 'I’m on board';
+
+  @override
+  String get homeIveLeft => 'I’ve left';
+
+  @override
+  String get homeImAtPort => 'I’m at the port';
+
+  @override
+  String get authSignUpTitle => 'Create an account';
+
+  @override
+  String authVerifySent(String email) {
+    return 'We sent a six-digit code to $email.';
+  }
+
+  @override
+  String get notificationsEarlier => 'Earlier';
+
+  @override
+  String get notificationSeeAndReply => 'See and reply';
+
+  @override
+  String get notificationSeeIt => 'See it';
+
+  @override
+  String notificationYouEarn(String amount) {
+    return 'You earn $amount';
+  }
+
+  @override
+  String notificationToday(String time) {
+    return 'Today, $time';
+  }
+
+  @override
+  String personAsk(Object name) {
+    return 'Ask $name';
+  }
+
+  @override
+  String personSeeAllReviews(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'See all $count reviews',
+      one: 'See the review',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get publicTitleOn => 'People can find you';
+
+  @override
+  String get publicTitleOff => 'People can’t find you';
+
+  @override
+  String get publicShownBody =>
+      'Others see your first name, photo, reviews and deliveries, whether your identity is verified, the month you joined and these trips.';
+
+  @override
+  String get publicNeverBody =>
+      'Your last name, contact details and exact place.';
+
+  @override
+  String get publicPreviewAction => 'See what others see';
+
+  @override
+  String alertsWatchingTitle(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'We’re watching $count routes',
+      one: 'We’re watching 1 route',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get alertWatchAnother => 'Watch another trip';
+
+  @override
+  String get requestWhereWhenTitle => 'Where and when?';
+
+  @override
+  String get requestFromLabel => 'From';
+
+  @override
+  String get requestToLabel => 'To';
+
+  @override
+  String get requestReadyQuestion => 'When is it ready?';
+
+  @override
+  String get requestReadyToday => 'Ready today';
+
+  @override
+  String get requestReadyTomorrow => 'Ready tomorrow';
+
+  @override
+  String requestReadyOn(String date) {
+    return 'Ready $date';
+  }
+
+  @override
+  String requestTimeSpan(String from, String to) {
+    return '$from to $to';
+  }
+
+  @override
+  String requestDateSpan(String from, String to) {
+    return '$from to $to';
+  }
+
+  @override
+  String requestReadyUntilShort(String when) {
+    return 'Until $when';
+  }
+
+  @override
+  String get requestMustArrive => 'It must arrive';
+
+  @override
+  String requestArriveBy(String when) {
+    return 'By $when';
+  }
+
+  @override
+  String get requestCityOnlyNote =>
+      'Until a traveler says yes, others only see the city.';
+
+  @override
+  String get requestTypesTitle => 'What’s inside?';
+
+  @override
+  String get requestItemTitle => 'Your parcel';
+
+  @override
+  String get requestItemPhotoAdd => 'Add a photo';
+
+  @override
+  String get requestFactWeight => 'weight';
+
+  @override
+  String get requestFactWorth => 'worth';
+
+  @override
+  String get requestFactItems => 'items';
+
+  @override
+  String get requestEditItem => 'Edit this item';
+
+  @override
+  String get requestAddNote => 'Add a note for the traveler';
+
+  @override
+  String get requestSizeTitle => 'How big is it?';
+
+  @override
+  String get requestSizeSubtitle => 'Once it’s packed.';
+
+  @override
+  String get requestFragileHelp => 'Travelers will see this';
+
+  @override
+  String requestTicksLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more to tick',
+      one: '1 more to tick',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get requestDetails => 'Details';
+
+  @override
+  String moneySplit(String reward, String fee) {
+    return '$reward traveler + $fee Wassla';
+  }
+
+  @override
+  String get payStoryYouPay => 'You pay';
+
+  @override
+  String get payStoryWeHold => 'We hold it';
+
+  @override
+  String get payStoryDelivered => 'It’s delivered';
+
+  @override
+  String get payStoryPaidLater => 'Traveler paid 48 h after delivery.';
+
+  @override
+  String get payStoryRefund => 'No traveler? You get it all back.';
+
+  @override
+  String get guestPaymentHint => 'By link, no account needed';
+
+  @override
+  String get boostAddTitle => 'Add a bonus?';
+
+  @override
+  String get boostRaiseTitle => 'Raise your bonus?';
+
+  @override
+  String get boostOnlyUp =>
+      'Once paid, it can only go up. If no one takes your parcel, you get it back.';
+
+  @override
+  String boostSplit(String bonus, String fee) {
+    return '$bonus bonus + $fee fee';
+  }
+
+  @override
+  String get boostTravelerWillGet => 'The traveler will get';
+
+  @override
+  String get boostAsSoonAsYouPay => 'As soon as you pay.';
+
+  @override
+  String boostGoesUp(String from, String to) {
+    return 'Your bonus goes from $from to $to.';
+  }
+
+  @override
+  String get boostPaidTitle => 'Your parcel is first';
+
+  @override
+  String get boostPaidBody => 'Travelers see your parcel before other parcels.';
+
+  @override
+  String get boostTravelerGets => 'The traveler gets';
+
+  @override
+  String get boostIfNoOne => 'If no one takes it';
+
+  @override
+  String get boostYouGetItBack => 'You get it back';
+
+  @override
+  String get boostSeeParcel => 'See my parcel';
+
+  @override
+  String get requestFindTraveler => 'Find a traveler';
+
+  @override
+  String requestFromDay(String day) {
+    return 'From $day';
+  }
+
+  @override
+  String requestByDay(String day) {
+    return 'By $day';
+  }
+
+  @override
+  String requestHeld(String amount) {
+    return '$amount held by Wassla';
+  }
+
+  @override
+  String get boostSeenFirst => 'Be seen first';
+
+  @override
+  String get boostSeenFirstNow => 'Seen first';
+
+  @override
+  String requestIfNoOne(String day, String amount) {
+    return 'No one by $day? Extend it or get $amount back. If you do nothing, we refund you.';
+  }
+
+  @override
+  String requestIfNoOnePlain(String day) {
+    return 'No one by $day? Extend it or get your money back.';
+  }
+
+  @override
+  String get parcelApprovalTitle => 'Wassla is checking';
+
+  @override
+  String requestHadToArriveBy(String day) {
+    return 'It had to arrive by $day. What now?';
+  }
+
+  @override
+  String requestGetAmountBack(String amount) {
+    return 'Get my $amount back';
+  }
+
+  @override
+  String get requestAllOfIt => 'All of it';
+
+  @override
+  String get requestKeepLookingHint => 'New date, same price';
+
+  @override
+  String get boostKeptOrRefunded =>
+      'Your bonus stays if you keep looking, and comes back with a refund.';
+
+  @override
+  String offerSaidYes(String name) {
+    return '$name said yes';
+  }
+
+  @override
+  String offerParcelFlies(String day, String time) {
+    return 'Your parcel flies $day at $time.';
+  }
+
+  @override
+  String offerParcelLeaves(String day, String time) {
+    return 'Your parcel leaves $day at $time.';
+  }
+
+  @override
+  String get offerYes => 'Yes, I’ll take it';
+
+  @override
+  String get offerNo => 'No';
+
+  @override
+  String offerCollectIn(String place) {
+    return 'Collect in $place';
+  }
+
+  @override
+  String offerDeliverIn(String place) {
+    return 'Deliver in $place';
+  }
+
+  @override
+  String get offerAlreadyPaid => 'Already paid';
+
+  @override
+  String findTravelersCanTakeIt(String name) {
+    return '$name can take it';
+  }
+
+  @override
+  String findTravelersAsk(String name) {
+    return 'Ask $name';
+  }
+
+  @override
+  String get findTravelersAlso => 'Also possible';
+
+  @override
+  String get findTravelersSort => 'Sort';
+
+  @override
+  String findTravelersYouNeed(String weight) {
+    return 'You need $weight kg';
+  }
+
+  @override
+  String get findTravelersRoomTitle => 'Room for your parcel';
+
+  @override
+  String get parcelsNow => 'Now';
+
+  @override
+  String get parcelsFinished => 'Finished';
+
+  @override
+  String get parcelsSeeAllTravelers => 'See all travelers';
+
+  @override
+  String get parcelNotPaidYet => 'Not paid yet, so no one sees it';
+
+  @override
+  String get parcelPayToPost => 'Pay to post it';
+
+  @override
+  String parcelDeliverBy(String day) {
+    return 'Deliver by $day';
+  }
+
+  @override
+  String parcelMeetBy(String time) {
+    return 'Meet by $time';
+  }
+
+  @override
+  String get parcelActionFindTravelers => 'Find travelers';
+
+  @override
+  String get dealTheTraveler => 'the traveler';
+
+  @override
+  String get dealTheSender => 'the sender';
+
+  @override
+  String get dealTheRecipient => 'the recipient';
+
+  @override
+  String get dealYourTraveler => 'Your traveler';
+
+  @override
+  String get dealYourSender => 'Sender';
+
+  @override
+  String get dealDetails => 'Details';
+
+  @override
+  String get wayMapOpen => 'See the route on the map';
+
+  @override
+  String wayMapHow(String name) {
+    return 'We work this out from what $name tells us. It isn’t GPS.';
+  }
+
+  @override
+  String get wayMapHowYou =>
+      'We work this out from what you confirm. It isn’t GPS.';
+
+  @override
+  String wayWhenTime(String time) {
+    return 'at $time';
+  }
+
+  @override
+  String wayWhenDate(String date, String time) {
+    return 'on $date at $time';
+  }
+
+  @override
+  String wayHasParcel(String name) {
+    return '$name has your parcel';
+  }
+
+  @override
+  String wayBoarded(String name) {
+    return '$name is on the plane';
+  }
+
+  @override
+  String wayLate(String name) {
+    return '$name is running late';
+  }
+
+  @override
+  String wayAskLeft(String mode, String name) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': 'Has $name left?',
+      'drive': 'Has $name left?',
+      'sea': 'Has $name left?',
+      'other': 'Has $name left?',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String wayAskArrived(String mode, String name) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': 'Has $name landed?',
+      'drive': 'Has $name arrived?',
+      'sea': 'Has $name arrived?',
+      'other': 'Has $name arrived?',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String wayWaitingConfirm(String name) {
+    return 'Waiting for $name to confirm';
+  }
+
+  @override
+  String wayArrived(String name, String city) {
+    return '$name is in $city';
+  }
+
+  @override
+  String wayNext(String name, String recipient) {
+    return 'Next: $name meets $recipient';
+  }
+
+  @override
+  String wayLeaves(String mode, String when) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': 'Nothing to do. The flight leaves $when.',
+      'drive': 'Nothing to do. The drive starts $when.',
+      'sea': 'Nothing to do. The ferry leaves $when.',
+      'other': 'Nothing to do. The drive starts $when.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String wayMoving(String mode, String city) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': 'Flying to $city',
+      'drive': 'On the road to $city',
+      'sea': 'Sailing to $city',
+      'other': 'On the road to $city',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String wayUntil(String time) {
+    return 'Nothing to do until about $time.';
+  }
+
+  @override
+  String wayLeg(String city, int part, int total) {
+    return 'Part $part of $total, then on to $city';
+  }
+
+  @override
+  String get wayYouHaveParcel => 'You have the parcel';
+
+  @override
+  String get wayYouBoarded => 'You’re on the plane';
+
+  @override
+  String get wayYouLate => 'You’re running late';
+
+  @override
+  String get wayYouAskLeft => 'Have you left?';
+
+  @override
+  String wayYouAskArrived(String mode) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': 'Have you landed?',
+      'drive': 'Have you arrived?',
+      'sea': 'Have you arrived?',
+      'other': 'Have you arrived?',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get wayYouConfirm => 'Confirm it on your trip';
+
+  @override
+  String wayYouArrived(String city) {
+    return 'You’re in $city';
+  }
+
+  @override
+  String wayYouNext(String recipient) {
+    return 'Next: meet $recipient';
+  }
+
+  @override
+  String get wayChipPicked => 'Picked up';
+
+  @override
+  String get wayChipBoarded => 'On board';
+
+  @override
+  String wayChipMoving(String mode) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': 'In the air',
+      'drive': 'On the road',
+      'sea': 'At sea',
+      'other': 'On the road',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get wayChipLate => 'Late';
+
+  @override
+  String get wayChipWaiting => 'Waiting for news';
+
+  @override
+  String wayChipArrived(String mode) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': 'Landed',
+      'drive': 'Arrived',
+      'sea': 'Arrived',
+      'other': 'Arrived',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String wayCodeOf(String name) {
+    return '$name’s secret code';
+  }
+
+  @override
+  String get wayCodeOfRecipient => 'The recipient’s secret code';
+
+  @override
+  String get wayCodeAtDelivery => 'Shown at delivery';
+
+  @override
+  String get wayCodeAsk => 'Ask for it at delivery';
+
+  @override
+  String wayCodeOpens(String time) {
+    return 'Opens at $time, for safety';
+  }
+
+  @override
+  String readyGive(String name) {
+    return 'Give it to $name';
+  }
+
+  @override
+  String readyWindow(String date, String from, String to) {
+    return '$date, $from to $to';
+  }
+
+  @override
+  String get readyToday => 'Today';
+
+  @override
+  String get readyAgreeTime => 'Agree the time in chat';
+
+  @override
+  String get readyAgreePlace => 'Agree the exact spot in chat';
+
+  @override
+  String readyLeaves(String mode, String name, String when) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': '$name flies $when',
+      'drive': '$name leaves $when',
+      'sea': 'The ferry leaves $when',
+      'other': '$name leaves $when',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String readyYouLeave(String mode, String when) {
+    String _temp0 = intl.Intl.selectLogic(mode, {
+      'flight': 'You fly $when',
+      'drive': 'You leave $when',
+      'sea': 'Your ferry leaves $when',
+      'other': 'You leave $when',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String readyMoney(String amount) {
+    return 'Your $amount stays with us until 48 hours after delivery.';
+  }
+
+  @override
+  String readyEarn(String amount) {
+    return '$amount for you, 48 hours after delivery.';
+  }
+
+  @override
+  String readyWith(String name) {
+    return 'I’m with $name';
+  }
+
+  @override
+  String get readyCodeNext => 'Your secret code comes next.';
+
+  @override
+  String get readyCheckNext => 'Next: look at the parcel together.';
+
+  @override
+  String pickupShowTo(String name) {
+    return 'Show this to $name';
+  }
+
+  @override
+  String pickupTurnsGreen(String name) {
+    return '$name types it in. Then this page turns green.';
+  }
+
+  @override
+  String pickupDoneToday(String time) {
+    return 'Done today at $time';
+  }
+
+  @override
+  String pickupDoneOn(String date, String time) {
+    return 'Done on $date at $time';
+  }
+
+  @override
+  String get pickupFollowTrip => 'Follow the trip';
+
+  @override
+  String get collectTitle => 'Is it the same?';
+
+  @override
+  String collectBody(String name) {
+    return 'Open the parcel with $name and look.';
+  }
+
+  @override
+  String get collectYes => 'Yes, enter the code';
+
+  @override
+  String get collectNo => 'No, it’s different';
+
+  @override
+  String collectItems(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'items',
+      one: 'item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get collectWeight => 'weight';
+
+  @override
+  String codeAskFor(String name) {
+    return 'Ask $name for the code';
+  }
+
+  @override
+  String codeMoreToType(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more to type',
+      one: '1 more to type',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get arrivedTitle => 'It arrived';
+
+  @override
+  String arrivedGiven(String name, String recipient, String date, String time) {
+    return '$name gave it to $recipient on $date at $time.';
+  }
+
+  @override
+  String arrivedGivenTo(String recipient) {
+    return 'Given to $recipient';
+  }
+
+  @override
+  String arrivedHow(String name) {
+    return 'How was $name?';
+  }
+
+  @override
+  String arrivedWellDone(String name) {
+    return 'Well done, $name';
+  }
+
+  @override
+  String get arrivedWellDoneNoName => 'Well done';
+
+  @override
+  String arrivedHasIt(String recipient) {
+    return '$recipient has the parcel.';
+  }
+
+  @override
+  String get recipientMore => 'Phone or note, if you like';
+
+  @override
+  String scheduleNeedsNewTime(String name) {
+    return '$name needs a new time';
+  }
+
+  @override
+  String scheduleQuote(String words) {
+    return '“$words”';
+  }
+
+  @override
+  String scheduleLeaves(String name) {
+    return '$name leaves';
+  }
+
+  @override
+  String get scheduleArrives => 'It arrives';
+
+  @override
+  String get scheduleStillOnTime => 'Still on time for you';
+
+  @override
+  String get scheduleTooLate => 'It would arrive after your date';
+
+  @override
+  String scheduleYouNeedIt(String when) {
+    return 'You need it by $when.';
+  }
+
+  @override
+  String get scheduleIfYouSayNo =>
+      'If you say no, the delivery stays booked. You can change your mind.';
+
+  @override
+  String disputeAbout(String parcel, String name) {
+    return '$parcel, with $name';
+  }
+
+  @override
+  String get disputeChooseAnother => 'Choose something else';
+
+  @override
+  String disputePauses(String name) {
+    return 'This pauses $name’s payment while we check. A refund isn’t guaranteed.';
+  }
+
+  @override
+  String get disputePausesYours =>
+      'Your payment stays on pause while we check both sides.';
+
+  @override
+  String disputePossibleUntil(String deadline) {
+    return 'Possible until $deadline';
+  }
+
+  @override
+  String get disputeShowTitle => 'Show us what happened';
+
+  @override
+  String get disputeShowBody => 'Photos and a few words help us decide.';
+
+  @override
+  String get disputeSent => 'Sent';
+
+  @override
+  String get disputeDone => 'I’m done';
+
+  @override
+  String get scheduleDeclineConfirmAction => 'Say no';
+
+  @override
+  String get routeAddStop => 'Add a stop';
+
+  @override
+  String get journeyChooseCity => 'Choose a city';
+
+  @override
+  String get journeyChooseStart => 'Choose where you start';
+
+  @override
+  String get journeyChooseEnd => 'Choose where you land';
+
+  @override
+  String get journeySwapEnds => 'Swap the two cities';
+
+  @override
+  String get journeyEarlierRoutes => 'You went here before';
+
+  @override
+  String get journeyWhenFly => 'When do you fly?';
+
+  @override
+  String get journeyWhenLeave => 'When do you leave?';
+
+  @override
+  String journeyLeaves(String city) {
+    return 'Leaves $city';
+  }
+
+  @override
+  String journeyLands(String city) {
+    return 'Lands in $city';
+  }
+
+  @override
+  String journeyArrivesIn(String city) {
+    return 'Arrives in $city';
+  }
+
+  @override
+  String get journeyHowLongFlight => 'How long is the flight?';
+
+  @override
+  String get journeyHowLongDrive => 'How long is the drive?';
+
+  @override
+  String get journeyHowLongSea => 'How long is the crossing?';
+
+  @override
+  String get journeyChooseDuration => 'Choose';
+
+  @override
+  String get journeyShorter => 'Half an hour less';
+
+  @override
+  String get journeyLonger => 'Half an hour more';
+
+  @override
+  String journeyHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hours',
+      one: '1 hour',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get journeyLocalTimes => 'Local time in each city.';
+
+  @override
+  String get journeyTakeAnything => 'I take anything';
+
+  @override
+  String get journeyAnyKindAnySize => 'Any kind, any size';
+
+  @override
+  String get journeyFragileToo => 'Fragile things too';
+
+  @override
+  String get journeyWeightLess => 'One kilo less';
+
+  @override
+  String get journeyWeightMore => 'One kilo more';
+
+  @override
+  String get journeyMeetInChat => 'Agree times in chat';
+
+  @override
+  String get journeyMeetTimesSet => 'Times to meet you';
+
+  @override
+  String get journeyMeetTitle => 'When can people meet you?';
+
+  @override
+  String get journeyMeetBeforeFlight => 'Before the flight';
+
+  @override
+  String get journeyMeetAfterLanding => 'After landing';
+
+  @override
+  String journeyMeetBeforeLeaving(String city) {
+    return 'Before you leave $city';
+  }
+
+  @override
+  String journeyMeetAfterArriving(String city) {
+    return 'After you arrive in $city';
+  }
+
+  @override
+  String journeyMeetHoursBefore(int count) {
+    return '$count h before';
+  }
+
+  @override
+  String journeyMeetForHours(int count) {
+    return 'For $count h';
+  }
+
+  @override
+  String journeyMeetSpan(String from, String to) {
+    return '$from – $to';
+  }
+
+  @override
+  String get journeyMeetEndsHourBefore => 'Ends 1 h before';
+
+  @override
+  String get journeyMeetEndsNextDay => 'Ends the next day';
+
+  @override
+  String get journeyAddNote => 'Add a note';
+
+  @override
+  String get journeyNextTicket => 'Next: a photo of your ticket';
+
+  @override
+  String get tripFindParcels => 'Find parcels';
+
+  @override
+  String get tripToday => 'Today';
+
+  @override
+  String get tripBoarding => 'Boarding';
+
+  @override
+  String get tripInTheAir => 'In the air';
+
+  @override
+  String get tripOnTheRoad => 'On the road';
+
+  @override
+  String get tripAtSea => 'At sea';
+
+  @override
+  String tripWeTellSenders(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'We tell your $count senders.',
+      one: 'We tell your sender.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get tripFinishedTitle => 'Trip finished';
+
+  @override
+  String tripToCollectTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count parcels to collect',
+      one: '1 parcel to collect',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tripToGiveTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count parcels to give',
+      one: '1 parcel to give',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tripYouHaveTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'You have $count parcels',
+      one: 'You have 1 parcel',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get tripGoodFlight => 'Have a good flight';
+
+  @override
+  String get tripGoodTrip => 'Have a good trip';
+
+  @override
+  String tripNothingUntilLanding(String time) {
+    return 'Nothing to do until you land, about $time.';
+  }
+
+  @override
+  String tripNothingUntilArrival(String time) {
+    return 'Nothing to do until you arrive, about $time.';
+  }
+
+  @override
+  String get tripAllDelivered => 'All delivered';
+
+  @override
+  String get tripNoParcelsTitle => 'No parcels yet';
+
+  @override
+  String get tripNoParcelsBody =>
+      'Senders on your way can ask you. You can also look for parcels.';
+
+  @override
+  String get tripNothingToDo => 'Nothing to do yet';
+
+  @override
+  String get tripNothingToDoBody =>
+      'We tell you when a parcel is ready to collect.';
+
+  @override
+  String tripLegOf(int index, int total) {
+    return 'Leg $index of $total';
+  }
+
+  @override
+  String tripYouEarn(String amount) {
+    return 'You earn $amount';
+  }
+
+  @override
+  String tripWithPerson(String name) {
+    return 'I’m with $name';
+  }
+
+  @override
+  String tripGiveParcel(String parcel) {
+    return 'Give $parcel';
+  }
+
+  @override
+  String get tripYouHaveIt => 'You have it';
+
+  @override
+  String tripTimeAndPlace(String time, String place) {
+    return '$time, $place';
+  }
+
+  @override
+  String get tripPublishTicket => 'Your ticket';
+
+  @override
+  String get tripsSeeAllParcels => 'See all parcels';
+
+  @override
+  String tripHours(String from, String to) {
+    return '$from to $to';
+  }
+
+  @override
+  String get tripCardEmpty => 'No parcels yet';
+
+  @override
+  String get tripCardFindParcels => 'Find parcels';
+
+  @override
+  String get proofThreeThings => 'Your photo must show these 3 things.';
+
+  @override
+  String get proofShowsName => 'Your name';
+
+  @override
+  String get proofShowsFlight => 'Flight and date';
+
+  @override
+  String get proofShowsCrossing => 'Ferry and date';
+
+  @override
+  String get proofShowsAirports => 'Both airports';
+
+  @override
+  String get proofShowsPorts => 'Both ports';
+
+  @override
+  String get proofAnother => 'Take another photo';
+
+  @override
+  String get photoFromLibrary => 'Choose from my photos';
+
+  @override
+  String get proofPhotoLabel => 'The photo of your ticket';
+
+  @override
+  String kycPhotosLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Three photos to go',
+      two: 'Two photos to go',
+      one: 'One photo to go',
+      zero: 'Your photos are ready',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get kycWhyShort => 'People trust a verified traveler.';
+
+  @override
+  String get kycSlotIdFront => 'ID card, front';
+
+  @override
+  String get kycSlotIdBack => 'ID card, back';
+
+  @override
+  String get kycSlotLicenceFront => 'Driving licence, front';
+
+  @override
+  String get kycSlotLicenceBack => 'Driving licence, back';
+
+  @override
+  String get kycSlotPassport => 'Passport, photo page';
+
+  @override
+  String get kycSlotFace => 'Your face';
+
+  @override
+  String get kycSlotDone => 'Done';
+
+  @override
+  String get kycSlotNow => 'Now';
+
+  @override
+  String get kycSlotNext => 'Then this one';
+
+  @override
+  String get kycTakeFront => 'Take a photo of the front';
+
+  @override
+  String get kycTakeBack => 'Take a photo of the back';
+
+  @override
+  String get kycTakePassport => 'Take a photo of the page';
+
+  @override
+  String get kycTakeFace => 'Take a photo of my face';
+
+  @override
+  String get kycUseIdCard => 'Use an ID card instead';
+
+  @override
+  String get kycUsePassport => 'Use a passport instead';
+
+  @override
+  String get kycUseLicence => 'Use a driving licence instead';
+
+  @override
+  String get kycPendingTitle => 'We’re checking your photos';
+
+  @override
+  String get kycApprovedTitle => 'You’re verified';
+
+  @override
+  String get kycRejectedTitle => 'We couldn’t check you';
+
+  @override
+  String get proofNoneTitle => 'No ticket needed';
+
+  @override
+  String browseParcelsOnWay(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count parcels on your way',
+      one: '1 parcel on your way',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get browseFilter => 'Filter';
+
+  @override
+  String browseFilterCount(int count) {
+    return 'Filter ($count)';
+  }
+
+  @override
+  String get browseNoParcelsHere => 'No parcels here yet';
+
+  @override
+  String get browseNoTripsHere => 'No trips here yet';
+
+  @override
+  String get browseCanTell => 'We can tell you when someone posts one.';
+
+  @override
+  String get browseWillTell => 'We’ll tell you when someone posts one.';
+
+  @override
+  String get browseTellMe => 'Tell me';
+
+  @override
+  String get browseLookEverywhere => 'Look everywhere';
+
+  @override
+  String get previewYouEarn => 'You earn';
+
+  @override
+  String previewCollectOn(String day) {
+    return 'Collect $day';
+  }
+
+  @override
+  String get previewCollect => 'Collect';
+
+  @override
+  String previewDeliverBy(String day) {
+    return 'Deliver by $day';
+  }
+
+  @override
+  String get previewDeliver => 'Deliver';
+
+  @override
+  String previewCityWhen(String city, String when) {
+    return '$city, $when';
+  }
+
+  @override
+  String get previewSender => 'The sender';
+
+  @override
+  String browseByDay(String date) {
+    return 'by $date';
+  }
+
+  @override
+  String get scheduleYouLeave => 'You leave';
+
+  @override
+  String get scheduleYouArrive => 'You arrive';
+
+  @override
+  String scheduleOneMustAgree(String name) {
+    return '$name must say yes';
+  }
+
+  @override
+  String scheduleCancelCounts(String name) {
+    return 'If $name cancels, it counts against you';
+  }
+
+  @override
+  String get scheduleCancelCountsAny =>
+      'If a sender cancels, it counts against you';
+
+  @override
+  String scheduleTellWhy(String name) {
+    return 'Tell $name why (optional)';
+  }
+
+  @override
+  String scheduleAskName(String name) {
+    return 'Ask $name';
+  }
+
+  @override
+  String scheduleNewArrival(String time) {
+    return 'New arrival $time';
+  }
+
+  @override
+  String get earningsOnTheWay => 'On its way to you';
+
+  @override
+  String get earningsPaidSoFar => 'Paid to you so far';
+
+  @override
+  String earningsLineComing(String amount) {
+    return '$amount being sent';
+  }
+
+  @override
+  String earningsLineProtected(String amount) {
+    return '$amount after the 48 hours';
+  }
+
+  @override
+  String get earningsDeliveries => 'Your deliveries';
+
+  @override
+  String get earningsHowPaid => 'How I get paid';
+
+  @override
+  String earningsHeldUntil(String day) {
+    return 'Held until $day';
+  }
+
+  @override
+  String earningsPaidOn(String day) {
+    return 'Paid $day';
+  }
+
+  @override
+  String earningsSentOn(String day) {
+    return 'Sent $day';
+  }
+
+  @override
+  String get earningsNeedsCcp => 'Needs a CCP account';
+
+  @override
+  String get payoutCurrencyEur => 'Euros';
+
+  @override
+  String get payoutCurrencyDzd => 'Dinars';
+
+  @override
+  String get payoutEurViaStripe => 'Stripe';
+
+  @override
+  String get payoutEurViaBank => 'Bank transfer';
+
+  @override
+  String payoutAccountIn(String way, String country) {
+    return '$way, account in $country';
+  }
+
+  @override
+  String get payoutDzdVia => 'CCP, for an account in Algeria';
+
+  @override
+  String get payoutMethodReady => 'Ready';
+
+  @override
+  String get payoutMethodNotSetUp => 'Not set up';
+
+  @override
+  String get payoutMethodChecking => 'Being checked';
+
+  @override
+  String get payoutMethodAttention => 'Needs a fix';
+
+  @override
+  String get payoutMethodOff => 'Off';
+
+  @override
+  String payoutMoneyWaiting(String amount) {
+    return '$amount is waiting for you';
+  }
+
+  @override
+  String get payoutMoneyWaitingCcp => 'Add your CCP account to get it.';
+
+  @override
+  String get payoutMoneyWaitingEur => 'Set up your account to get it.';
+
+  @override
+  String get payoutMethodMore => 'Show account details';
+
+  @override
+  String collectPhotoFrom(String name) {
+    return '$name’s photo';
+  }
+
+  @override
+  String get collectPhotoProtects =>
+      'This photo protects you at customs and in a dispute.';
+
+  @override
+  String get homeLookTravelers => 'Find travelers';
+
+  @override
+  String get homeLookTravelersHint => 'See who is leaving soon';
+
+  @override
+  String get homeLookTravelersFits => 'Some fit your parcel';
+
+  @override
+  String get homeLookParcels => 'Find parcels';
+
+  @override
+  String get homeLookParcelsHint => 'See what you could carry';
+
+  @override
+  String get homeLookParcelsFits => 'Some fit your trip';
+
+  @override
+  String get browseForParcels => 'For your parcels';
+
+  @override
+  String get browseForTrips => 'For your trips';
+
+  @override
+  String get browseAllTravelers => 'All travelers';
+
+  @override
+  String get browseAllParcels => 'All parcels';
+
+  @override
+  String browseTravelersFit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count travelers can take it',
+      one: '1 traveler can take it',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browseParcelsFit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count parcels fit',
+      one: '1 parcel fits',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tripPersonGoing(String name, String city) {
+    return '$name is going to $city';
+  }
+
+  @override
+  String get browseTravelersFitMany => 'Several travelers can take it';
+
+  @override
+  String get browseParcelsFitMany => 'Several parcels fit';
+
+  @override
+  String get pushAskTitle => 'Know when it moves';
+
+  @override
+  String get pushAskBody => 'This phone is silent right now.';
+
+  @override
+  String get pushAskSampleTitle => 'Karim is in Paris';
+
+  @override
+  String get pushAskSampleBody => 'Next, Nadia collects your T-shirts.';
+
+  @override
+  String get pushAskParcel => 'Your parcel';
+
+  @override
+  String get pushAskParcelBody => 'Picked up, landed, delivered';
+
+  @override
+  String get pushAskMessagesBody => 'When someone writes to you';
+
+  @override
+  String get pushAskMoney => 'Money and safety';
+
+  @override
+  String get pushAskMoneyBody => 'Always on';
+
+  @override
+  String get pushAskOn => 'Turn on';
 }

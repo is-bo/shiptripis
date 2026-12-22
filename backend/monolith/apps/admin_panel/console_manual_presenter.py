@@ -47,7 +47,11 @@ from apps.finance.payout_evidence import (
     RECEIPT_LABELS,
 )
 from apps.finance.payout_manual_profiles import approved_profile
-from apps.finance.payout_setup_reconciliation import SETTLEMENT_BASES
+from apps.finance.payout_setup_reconciliation import (
+    INITIAL_SETUP_REASON,
+    SETTLEMENT_BASES,
+    UNAPPROVED_CORRECTION_REASON,
+)
 from apps.core.admin_display import format_eur
 from apps.parcels import tracking
 from .permissions import has_admin_permission
@@ -223,6 +227,16 @@ EVENT_LABELS: dict[str, tuple[str, str]] = {
         "The receipt was attested complete and the EUR obligation was "
         "discharged in the ledger.",
     ),
+    "manual_transfer_cancelled": (
+        "Transfer cancelled",
+        "Finance attested the transfer never left Wassla's bank account and "
+        "cancelled this attempt.",
+    ),
+    "manual_payout_requeued": (
+        "Payout returned to the queue",
+        "The traveler is still owed this money. A later payment needs a new "
+        "instruction.",
+    ),
     "hold_opened": ("Hold opened", "Progression is stopped until it is released."),
     "hold_cleared": ("Hold released", "The hold no longer stops this payout."),
     "instruction_amended": (
@@ -232,6 +246,10 @@ EVENT_LABELS: dict[str, tuple[str, str]] = {
     "initial_payout_setup_completed": (
         "Initial payout setup reconciled",
         "The Traveler's first approved payout setup was bound through an audited amendment.",
+    ),
+    "unapproved_profile_replaced": (
+        "Replaced unapproved destination",
+        "The never-approved destination was replaced with the Traveler's approved corrected account through an audited amendment.",
     ),
     "dispute_active_at_protection_expiry": (
         "Dispute froze the payout",
@@ -397,13 +415,34 @@ def _latest_review(profile):
     return max(profile.reviews.all(), key=lambda row: row.pk, default=None)
 
 
-def destination_of(payout, profile, version) -> dict:
-    """The frozen destination, masked, with the version it is bound to.
+def _setup_followup(current, version):
+    if not (current and current.pk != version.pk and current.dzd_profile_revision_id):
+        return None
+    current_profile = current.dzd_profile_revision
+    latest = _latest_review(current_profile)
+    return {
+        "sequence": current.sequence,
+        "status": (
+            "Approved; reconciliation required"
+            if approved_profile(current_profile)
+            else "Awaiting approval"
+            if latest is None
+            else "Correction required"
+            if latest.status == "needs_attention"
+            else "Rejected"
+            if latest.status == "rejected"
+            else "Approval no longer valid"
+        ),
+    }
 
-    The Traveler may have replaced their CCP details since this Deal was
-    funded. The payout is bound to the version that existed at funding, and
-    nothing on this screen may nudge an operator toward the newer one — so a
-    newer revision is reported as context, never as an alternative destination.
+
+def destination_of(payout, profile, version) -> dict:
+    """The active destination, masked, with the version it is bound to.
+
+    The Traveler may have replaced their details since this Deal was funded.
+    A destination that was ever approved stays bound to that version, so a
+    newer revision is reported as context only. A never-approved destination
+    moves to the approved newer revision once Finance approves it.
     """
 
     review = _latest_review(profile)
@@ -412,34 +451,35 @@ def destination_of(payout, profile, version) -> dict:
     )
     newer = None
     setup_followup = None
+    replaced = False
     if profile is not None:
         current = profile.method.current_version
-        if current and current.dzd_profile_revision_id != profile.pk:
-            newer = {
-                "sequence": current.sequence,
-                "submitted_at": getattr(
-                    current.dzd_profile_revision, "submitted_at", None
-                ),
-            }
+        replaced = bool(current and current.dzd_profile_revision_id != profile.pk)
+        if replaced:
+            never_approved = not any(
+                row.status == "approved" for row in profile.reviews.all()
+            )
+            attempts = getattr(payout, "_view_attempts", None)
+            has_attempts = (
+                bool(attempts) if attempts is not None else payout.attempts.exists()
+            )
+            if (
+                never_approved
+                and not has_attempts
+                and payout.block_reason == "payout_setup_required"
+                and payout.status in ("blocked", "not_eligible")
+                and payout.method_version_id == version.pk
+            ):
+                setup_followup = _setup_followup(current, version)
+            else:
+                newer = {
+                    "sequence": current.sequence,
+                    "submitted_at": getattr(
+                        current.dzd_profile_revision, "submitted_at", None
+                    ),
+                }
     elif version and payout.block_reason == "payout_setup_required":
-        current = version.method.current_version
-        if current and current.pk != version.pk and current.dzd_profile_revision_id:
-            current_profile = current.dzd_profile_revision
-            latest = _latest_review(current_profile)
-            setup_followup = {
-                "sequence": current.sequence,
-                "status": (
-                    "Approved; reconciliation required"
-                    if approved_profile(current_profile)
-                    else "Awaiting approval"
-                    if latest is None
-                    else "Correction required"
-                    if latest.status == "needs_attention"
-                    else "Rejected"
-                    if latest.status == "rejected"
-                    else "Approval no longer valid"
-                ),
-            }
+        setup_followup = _setup_followup(version.method.current_version, version)
     is_eur = (
         profile.currency == "EUR" if profile is not None
         else payout.payout_currency == "EUR"
@@ -474,8 +514,17 @@ def destination_of(payout, profile, version) -> dict:
         },
         "newer_version": newer,
         "setup_followup": setup_followup,
+        "replaced": replaced,
         "initial_setup_reconciled": any(
-            row.reason_code == "initial_payout_setup_completed"
+            row.reason_code == INITIAL_SETUP_REASON
+            for row in getattr(
+                payout,
+                "_view_amendments",
+                payout.instruction_amendments.all(),
+            )
+        ),
+        "unapproved_profile_replaced": any(
+            row.reason_code == UNAPPROVED_CORRECTION_REASON
             for row in getattr(
                 payout,
                 "_view_amendments",
@@ -869,6 +918,30 @@ def releasable_hold_ids(user, payout) -> set[int]:
     return set(active_holds(payout).filter(releasable).values_list("pk", flat=True))
 
 
+def _cancel_eligible(payout, attempt, *, user, holds, blockers) -> bool:
+    """Mirror `payout_manual.cancel_unsent` for the Cancel unsent payout form.
+
+    Presentation only: the service re-checks every condition under row locks.
+    """
+
+    from config.settings.payments import payment_mode
+
+    from apps.finance import payout_manual
+
+    return bool(
+        has_admin_permission(user, "cancel_manual_payouts")
+        and user.pk not in (payout.traveler_id, payout.deal.sender_id)
+        and payout.method == "manual"
+        and payout.snapshot_version
+        and payout.active_instruction_version_id
+        and payout.payout_currency in ("DZD", "EUR")
+        and payout.provider_mode == payment_mode(settings)
+        and not holds
+        and not any(blocker["code"] == "dispute_active" for blocker in blockers)
+        and payout_manual.cancel_attempt_matches(payout, attempt)
+    )
+
+
 def manual_view(payout, *, user, revealed=None) -> dict:
     """Everything the manual DZD payout screen renders, and nothing else."""
 
@@ -903,6 +976,10 @@ def manual_view(payout, *, user, revealed=None) -> dict:
         "view_payouts", "retry_payouts", "view_payout_sensitive", "view_payout_evidence"
     )
     unblocked = not blockers
+    own_case = user.pk in (payout.traveler_id, payout.deal.sender_id)
+    cancel_unsent = _cancel_eligible(
+        payout, attempt, user=user, holds=holds, blockers=blockers
+    )
 
     return {
         "payout": payout,
@@ -965,6 +1042,10 @@ def manual_view(payout, *, user, revealed=None) -> dict:
         ),
         "state_version": payout.state_version,
         "revealed": revealed,
+        "cancel": {
+            "may": cancel_unsent,
+            "sequence": attempt.sequence if cancel_unsent else None,
+        },
         # Each control is offered only where the backend would accept it. The
         # server re-checks every one of these; this only keeps the operator from
         # discovering a refusal by clicking.
@@ -978,12 +1059,16 @@ def manual_view(payout, *, user, revealed=None) -> dict:
                 "view_payout_evidence",
             )
             and destination["present"]
-            and not destination["review"]["approved"],
+            and not destination["review"]["approved"]
+            and not destination["replaced"]
+            and not own_case,
             "prepare": may_execute
+            and not own_case
             and unblocked
             and payout.status == "eligible"
             and not live_claim,
             "begin": may_execute
+            and not own_case
             and unblocked
             and payout.status == "scheduled"
             and claimed_by_me,
@@ -992,10 +1077,12 @@ def manual_view(payout, *, user, revealed=None) -> dict:
             and claimed_by_me
             and not (attempt and attempt.committed_at),
             "receipt": may_execute
+            and not own_case
             and unblocked
             and payout.status in ("processing", "sent")
             and claimed_by_me,
             "settle": may_execute
+            and not own_case
             and unblocked
             and payout.status in ("processing", "sent")
             and claimed_by_me,

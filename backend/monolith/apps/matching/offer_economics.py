@@ -162,29 +162,17 @@ def unavailable_projection() -> dict:
     }
 
 
-def _request_boost_intent(match: Match) -> int:
-    parcel = match.parcel
-    delivery = getattr(parcel, "deliveryrequest", None)
-    return int(getattr(delivery, "boost_eur_cents", 0) or 0)
-
-
 class OfferEconomicsReader:
-    """Projects Offers for one response at a constant query cost.
+    """Fetch frozen Boost rates for a whole page in one query."""
 
-    One reader lives in a serializer context for the whole response. The Phase 4
-    policy is read at most once, and only if some pending offer has a Boost to
-    price.
-    """
+    def __init__(self, matches=()) -> None:
+        from apps.boosts.models import BoostIntentEvent
 
-    def __init__(self) -> None:
-        self._policy = None
-
-    def _load_policy(self):
-        if self._policy is None:
-            from apps.core.phase4_policy import phase4_policy  # noqa: WPS433
-
-            self._policy = phase4_policy()
-        return self._policy
+        ids = [m.parcel_id for m in matches if getattr(m.parcel, "deliveryrequest", None)
+               and m.parcel.deliveryrequest.boost_eur_cents]
+        self._rates = dict(BoostIntentEvent.objects.filter(
+            delivery_request_id__in=ids, reason=BoostIntentEvent.Reason.SENDER_SET,
+        ).values_list("delivery_request_id", "commission_rate_bps"))
 
     def project(self, offer: Offer, match: Match) -> dict:
         if (
@@ -205,21 +193,11 @@ class OfferEconomicsReader:
         if offer.status != Offer.Status.PENDING or match.status != Match.Status.PENDING:
             return unavailable_projection()
 
-        from apps.boosts.services import resolve_committed_boost  # noqa: WPS433
-        from apps.core.business_settings import (  # noqa: WPS433
-            NoActiveBusinessSettings,
-        )
-        from apps.core.phase4_policy import InvalidPhase4Policy  # noqa: WPS433
+        from apps.boosts.services import resolve_committed_boost
 
-        try:
-            boost = resolve_committed_boost(
-                boost_intent_eur_cents=_request_boost_intent(match),
-                policy_loader=self._load_policy,
-            )
-        except (NoActiveBusinessSettings, InvalidPhase4Policy):
-            # Acceptance would refuse on the same policy, so there is no figure
-            # to promise. Saying nothing beats a number that cannot bind.
-            return unavailable_projection()
+        boost = resolve_committed_boost(
+            getattr(match.parcel, "deliveryrequest", None), rate=self._rates.get(match.parcel_id)
+        )
         return terms_projection(
             commitment_terms(offer, boost), status=BOOST_TERMS_PROVISIONAL
         )

@@ -2,11 +2,11 @@
 ///
 /// One question, asked well: **is anything waiting on me?**
 ///
-/// Top to bottom: the two things anyone can always do (send a parcel, travel
-/// with one), what needs the person now, what is moving without them, and the
-/// way into discovery. Sending and carrying are two activities of one account;
-/// each parcel, trip or delivery decides which side the viewer is on. There is
-/// no global role to switch.
+/// Top to bottom: the parcel on its way or the trip being made, the two things
+/// anyone can always do (send a parcel, travel with one), what needs the
+/// person now and what is moving without them. Sending and carrying are two
+/// activities of one account; each parcel, trip or delivery decides which side
+/// the viewer is on. There is no global role to switch.
 ///
 /// "Needs your attention" is assembled from server booleans — `awaiting_user_id`,
 /// `can_submit_*`, `can_rate`, a deal status that needs funding, a request's
@@ -15,12 +15,9 @@
 ///
 /// The page is not a lazy list: every section stays mounted while Home is
 /// open, so scrolling back to one never rebuilds it and never re-reads its
-/// provider. Pull to refresh re-reads discovery. A member with an empty account
-/// gets the two actions, How Wassla works and Explore, with no empty dashboard
-/// sections.
-///
-/// Without an account Home is the front page: the same actions (which ask for
-/// an account first), the public listings and How Wassla works.
+/// provider. Pull to refresh re-reads discovery. Someone new, with an account
+/// or without one, gets the two actions and How Wassla works. What other
+/// people posted is one quiet row away: the travelers, and the parcels.
 library;
 
 import 'package:flutter/material.dart';
@@ -30,30 +27,67 @@ import '../../app/app_state.dart';
 import '../../app/discovery_state.dart';
 import '../../app/router.dart';
 import '../../core/session/session.dart';
+import '../../core/time/clock.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/route.dart';
-import '../../design/components/status.dart';
+import '../../design/icons.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
+import '../../design/typography.dart';
 import '../../domain/account.dart';
 import '../../domain/deal.dart';
 import '../../domain/delivery_request.dart';
 import '../../domain/journey.dart';
+import '../../domain/progress.dart';
+import '../../domain/public_discovery.dart' show MatchGroup, MatchesForYou;
 import '../../l10n/app_localizations.dart';
 import '../auth/account_gate.dart';
 import '../auth/account_name_screen.dart';
 import '../auth/guest_states.dart';
+import '../common/delivery_card.dart';
 import '../common/next_step.dart';
-import '../common/parcel_context.dart';
 import '../common/status_copy.dart';
-import '../discovery/discovery_widgets.dart' show PageGutter;
 import '../journeys/progress_widgets.dart';
 import '../requests/request_labels.dart';
 import '../shell/app_shell.dart';
 import '../shell/profile_button.dart';
 import 'discovery_sections.dart';
+import 'home_trip.dart';
+import 'setup_prompt.dart';
+
+/// What Home puts first: the trip being made, or the parcel on its way. Only
+/// one of the two, so the page keeps one story.
+typedef _Lead = ({Journey? trip, Deal? parcel, bool alone});
+
+final _leadProvider = Provider.autoDispose<_Lead>((ref) {
+  final accountId = ref.watch(accountProvider.select((a) => a?.id));
+  final now = ref.watch(clockProvider)();
+  final journeys = ref.watch(myJourneysProvider).value ?? const <Journey>[];
+  final trip = journeys.where((j) => isUnderWay(j, now)).firstOrNull;
+  if (trip != null || accountId == null) {
+    return (trip: trip, parcel: null, alone: true);
+  }
+  final sent = [
+    for (final deal in ref.watch(activeDealsProvider).value ?? const <Deal>[])
+      if (dealNextStep(deal, accountId) case final step
+          when step.isSending && step.stage == DeliveryStage.inPossession)
+        deal,
+  ];
+  return (trip: null, parcel: sent.firstOrNull, alone: sent.length < 2);
+});
+
+/// Whether the member has nothing going on. Null while that is being read.
+final _isNewProvider = Provider.autoDispose<bool?>((ref) {
+  final deals = ref.watch(currentDealsProvider).value;
+  final requests = ref.watch(myRequestsProvider).value;
+  final journeys = ref.watch(myJourneysProvider).value;
+  if (deals == null || requests == null || journeys == null) return null;
+  return deals.isEmpty &&
+      requests.every((r) => r.status.isSettled) &&
+      journeys.every((j) => j.status.isFinished);
+});
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -90,19 +124,18 @@ class HomeScreen extends ConsumerWidget {
           // refresh also re-reads every discovery section.
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            // No side gutter here: a horizontal carousel spans the whole width
-            // (its own content keeps the gutter), so the page can never clip
-            // it at the gutter line. Every other child takes [PageGutter].
-            padding: AppScrollPadding.page(context).copyWith(left: 0, right: 0),
+            padding: AppScrollPadding.page(context),
             child: const Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                PageGutter(child: _PrimaryActions()),
-                _EmptyAccountHint(),
+                _LeadSection(),
+                _PrimaryActions(),
                 _AttentionSection(),
                 _InProgressSection(),
-                _ExploreSection(),
-                PageGutter(child: ProfileOptInCard()),
+                _LookAround(),
+                _NewHereSection(),
+                HomeSetupPrompt(),
+                ProfileOptInCard(),
               ],
             ),
           ),
@@ -110,6 +143,65 @@ class HomeScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+// ---------------------------------------------------------------------------
+// On its way
+// ---------------------------------------------------------------------------
+
+class _LeadSection extends ConsumerWidget {
+  const _LeadSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final (:trip, :parcel, :alone) = ref.watch(_leadProvider);
+    if (trip == null && parcel == null) {
+      return ref.watch(_isNewProvider) ?? false
+          ? const _Question()
+          : const SizedBox.shrink();
+    }
+    final question = trip == null
+        ? null
+        : ref
+              .watch(pendingProgressProvider)
+              .where((question) => question.journeyId == trip.id)
+              .firstOrNull;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.gutter),
+      child: trip != null
+          ? HomeJourneyTrip(
+              journey: trip,
+              question: question,
+              deals: [
+                for (final deal
+                    in ref.watch(activeDealsProvider).value ?? const <Deal>[])
+                  if (deal.journeyId == trip.id) deal,
+              ],
+            )
+          : HomeParcelTrip(
+              key: ValueKey('home-parcel-${parcel!.id}'),
+              deal: parcel,
+              alone: alone,
+            ),
+    );
+  }
+}
+
+/// "Where is your parcel going?", for someone new.
+class _Question extends StatelessWidget {
+  const _Question();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: AppSpace.lg),
+    child: Semantics(
+      header: true,
+      child: Text(
+        L.of(context).homeQuestion,
+        style: Theme.of(context).textTheme.headlineLarge,
+      ),
+    ),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -124,22 +216,22 @@ class _PrimaryActions extends StatelessWidget {
     final l = L.of(context);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final stack =
-            constraints.maxWidth < 300 ||
-            MediaQuery.textScalerOf(context).scale(1) > 1.25;
+        final stack = MediaQuery.textScalerOf(context).scale(1) > 1.25;
         final send = _ActionTile(
           key: const ValueKey('home-send-action'),
-          icon: Icons.outbox_rounded,
+          glyph: WasslaGlyph.send,
           title: l.homeCreateRequest,
           hint: l.homeSendParcelHint,
           sending: true,
+          wide: stack,
           onTap: () => context.openRequestCreate(),
         );
         final travel = _ActionTile(
           key: const ValueKey('home-travel-action'),
-          icon: Icons.luggage_rounded,
+          glyph: WasslaGlyph.travel,
           title: l.homeTravelAction,
           hint: l.homeTravelHint,
+          wide: stack,
           onTap: () => context.openJourneyCreate(),
         );
         if (stack) {
@@ -169,94 +261,68 @@ class _PrimaryActions extends StatelessWidget {
 
 class _ActionTile extends StatelessWidget {
   const _ActionTile({
-    required this.icon,
+    required this.glyph,
     required this.title,
     required this.hint,
     required this.onTap,
+    required this.wide,
     this.sending = false,
     super.key,
   });
 
-  final IconData icon;
+  final WasslaGlyph glyph;
   final String title;
+
+  /// Said to a screen reader; the picture and the title say it to the eye.
   final String hint;
   final VoidCallback onTap;
 
-  /// Sending wears the sun, traveling the carrying navy: the two front doors
-  /// of the app, told apart at a glance.
+  /// The whole width, icon beside the words, when the text is enlarged.
+  final bool wide;
+
+  /// Sending wears the sun, traveling the blue: the two front doors of the
+  /// app, told apart at a glance.
   final bool sending;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final fill = sending ? c.sending : c.carrying;
-    final ink = sending ? c.onSending : c.onCarrying;
-    return AppCard(
-      onTap: onTap,
-      color: fill,
-      semanticLabel: '$title. $hint',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: ink.withValues(alpha: 0.12),
-              shape: BoxShape.circle,
-            ),
-            alignment: Alignment.center,
-            child: Icon(icon, size: AppIconSize.large, color: ink),
-          ),
-          const SizedBox(height: AppSpace.md),
-          Text(
-            title,
-            style: text.titleMedium?.copyWith(
-              color: ink,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: AppSpace.xs),
-          Text(
-            hint,
-            style: text.bodySmall?.copyWith(color: ink.withValues(alpha: 0.82)),
-          ),
-        ],
+    final ink = sending ? c.onSending : c.onBrand;
+    final icon = WasslaIcon(
+      glyph,
+      size: 30,
+      color: ink,
+      corner: sending ? c.onBrand : c.accent,
+    );
+    final words = Text(
+      title,
+      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+        color: ink,
+        fontWeight: FontWeight.w700,
       ),
     );
-  }
-}
-
-/// How Wassla works, shown when a member has nothing live yet.
-class _EmptyAccountHint extends ConsumerWidget {
-  const _EmptyAccountHint();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = L.of(context);
-    final deals = ref.watch(currentDealsProvider);
-    final requests = ref.watch(myRequestsProvider);
-    final journeys = ref.watch(myJourneysProvider);
-    final loaded = deals.hasValue && requests.hasValue && journeys.hasValue;
-    if (!loaded) return const SizedBox.shrink();
-    final hasActivity =
-        deals.requireValue.isNotEmpty ||
-        requests.requireValue.any((r) => !r.status.isSettled) ||
-        journeys.requireValue.any((j) => !j.status.isFinished);
-    if (hasActivity) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpace.sm),
-      child: PageGutter(
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: AppButton(
-            label: l.guestHowItWorks,
-            variant: AppButtonVariant.tertiary,
-            expand: false,
-            onPressed: () => context.openHowItWorks(),
-          ),
-        ),
+    return AppCard(
+      onTap: onTap,
+      color: sending ? c.sending : c.ocean,
+      semanticLabel: '$title. $hint',
+      child: ExcludeSemantics(
+        child: wide
+            ? Row(
+                children: [
+                  icon,
+                  const SizedBox(width: AppSpace.md),
+                  Expanded(child: words),
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  icon,
+                  const SizedBox(height: AppSpace.md),
+                  words,
+                ],
+              ),
       ),
     );
   }
@@ -274,400 +340,225 @@ class _AttentionSection extends ConsumerStatefulWidget {
 }
 
 class _AttentionSectionState extends ConsumerState<_AttentionSection> {
+  static const _shown = 3;
   bool _expanded = false;
 
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final items = ref.watch(attentionProvider);
+    final trip = ref.watch(_leadProvider.select((lead) => lead.trip?.id));
+    // The step of the trip on top is asked there.
+    final items = [
+      for (final item in ref.watch(attentionProvider))
+        if (item.question == null || item.question!.journeyId != trip) item,
+    ];
     if (items.isEmpty) return const SizedBox.shrink();
 
     final account = ref.watch(accountProvider);
-    final accountId = account?.id;
     final deals = {
-      for (final deal in ref.watch(currentDealsProvider).value ?? const [])
+      for (final deal
+          in ref.watch(currentDealsProvider).value ?? const <Deal>[])
         deal.id: deal,
     };
     final requests = {
-      for (final request in ref.watch(myRequestsProvider).value ?? const [])
+      for (final request
+          in ref.watch(myRequestsProvider).value ?? const <DeliveryRequest>[])
         request.id: request,
     };
-    final visible = _expanded || items.length <= 3
-        ? items
-        : items.take(3).toList(growable: false);
+    final visible = _expanded ? items : items.take(_shown);
+    final questions = <PendingProgressQuestion>[];
+    final rows = <Widget>[];
+    for (final item in visible) {
+      if (item.question case final question?) {
+        questions.add(question);
+      } else if (_row(context, l, item, account, deals, requests)
+          case final row?) {
+        rows.add(row);
+      }
+    }
 
-    return PageGutter(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SectionHeader(title: l.homeNeedsAttention),
-          for (final (index, item) in visible.indexed) ...[
-            _AttentionCard(
-              item: item,
-              lead: index == 0,
-              account: account,
-              accountId: accountId,
-              deal: item.dealId == null ? null : deals[item.dealId],
-              request: item.requestId == null ? null : requests[item.requestId],
-            ),
-            const SizedBox(height: AppSpace.md),
-          ],
-          if (items.length > 3 && !_expanded)
-            AppButton(
-              label: l.homeViewAllAttention(items.length),
-              variant: AppButtonVariant.tertiary,
-              onPressed: () => setState(() => _expanded = true),
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(title: l.homeNeedsAttention),
+        if (rows.isNotEmpty) AppRowCard(children: rows),
+        for (final (index, question) in questions.indexed) ...[
+          if (rows.isNotEmpty || index > 0) const SizedBox(height: AppSpace.md),
+          ProgressQuestionCard(
+            key: ValueKey('progress-${question.legId}-${question.kind.name}'),
+            question: question,
+          ),
         ],
-      ),
+        if (items.length > _shown && !_expanded)
+          AppButton(
+            label: l.homeViewAllAttention(items.length),
+            variant: AppButtonVariant.tertiary,
+            onPressed: () => setState(() => _expanded = true),
+          ),
+      ],
     );
+  }
+
+  Widget? _row(
+    BuildContext context,
+    L l,
+    AttentionItem item,
+    Account? account,
+    Map<int, Deal> deals,
+    Map<int, DeliveryRequest> requests,
+  ) {
+    switch (item.reason) {
+      case AttentionReason.progressQuestion:
+        return null;
+      case AttentionReason.offerAwaitingYou:
+        final matchId = item.matchId;
+        final dealId = item.dealId;
+        return _NeedRow(
+          title: l.homeAttentionOfferAwaiting,
+          actionLabel: l.discoveryViewOffer,
+          onAction: matchId != null
+              ? () => context.openNegotiation(matchId)
+              : dealId != null
+              ? () => context.openDeal(dealId)
+              : null,
+        );
+      case AttentionReason.kycRequired:
+        if (account == null) return null;
+        final pending = account.kycStatus == KycStatus.pending;
+        return _NeedRow(
+          title: l.homeVerifyIdentityTitle,
+          detail: pending ? l.kycPendingBody : l.homeVerifyIdentityBody,
+          actionLabel: pending ? null : l.kycStartAction,
+          onAction: () => context.openKyc(),
+        );
+      case AttentionReason.postingPayment || AttentionReason.deadlinePassed:
+        final request = requests[item.requestId];
+        if (request == null) return null;
+        final unpaid = item.reason == AttentionReason.postingPayment;
+        return _NeedRow(
+          title: unpaid
+              ? l.situationPaymentNeeded
+              : l.homeDeadlinePassedSituation,
+          detail: request.title.trim().isNotEmpty
+              ? request.title.trim()
+              : itemCategoryLabel(l, request.category),
+          from: requestHasRoute(request)
+              ? requestPickupLabel(l, request)
+              : null,
+          to: requestHasRoute(request)
+              ? requestDeliveryLabel(l, request)
+              : null,
+          actionLabel: unpaid ? l.homePayToPublish : l.homeDeadlinePassedAction,
+          onAction: () => unpaid
+              ? context.openPostingPayment(request.id)
+              : context.openRequest(request.id),
+        );
+      case _:
+        final deal = deals[item.dealId];
+        if (deal == null || account == null) return null;
+        final step = dealNextStep(deal, account.id);
+        final action = step.action;
+        return _NeedRow(
+          title: dealSituation(l, deal, step),
+          detail: dealParcelName(l, deal),
+          from: deal.pickupCity,
+          to: deal.deliveryCity,
+          // The title already says what: the button stays short, beside it.
+          actionLabel: switch (action) {
+            null => null,
+            NextAction.confirmCollection ||
+            NextAction.confirmDelivery => l.actionConfirm,
+            _ => nextActionLabel(l, action),
+          },
+          onAction: action == null
+              ? () => context.openDeal(deal.id)
+              : () => openNextAction(context, deal, action),
+        );
+    }
   }
 }
 
-class _AttentionCard extends StatelessWidget {
-  const _AttentionCard({
-    required this.item,
-    required this.lead,
-    required this.account,
-    required this.accountId,
-    required this.deal,
-    required this.request,
+/// One thing to do: what, for which parcel, and its button. The button sits
+/// beside the words when it is short enough, under them otherwise.
+class _NeedRow extends StatelessWidget {
+  const _NeedRow({
+    required this.title,
+    required this.onAction,
+    this.detail,
+    this.from,
+    this.to,
+    this.actionLabel,
   });
 
-  final AttentionItem item;
+  final String title;
+  final String? detail;
+  final String? from;
+  final String? to;
 
-  /// The most urgent card keeps the one ink button on the page.
-  final bool lead;
-  final Account? account;
-  final int? accountId;
-  final Deal? deal;
-  final DeliveryRequest? request;
+  /// Null opens the row itself.
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
-    final l = L.of(context);
-    if (item.reason == AttentionReason.progressQuestion) {
-      final question = item.question;
-      if (question == null) return const SizedBox.shrink();
-      return ProgressQuestionCard(
-        key: ValueKey('progress-${question.legId}-${question.kind.name}'),
-        question: question,
-      );
+    final label = actionLabel;
+    if (label == null) {
+      return AppRow(title: title, subtitle: detail, onTap: onAction);
     }
-    if (item.reason == AttentionReason.offerAwaitingYou) {
-      return _OfferAttentionCard(item: item, lead: lead);
-    }
-    if (item.reason == AttentionReason.kycRequired) {
-      final current = account;
-      if (current == null) return const SizedBox.shrink();
-      return _KycAttentionCard(account: current, lead: lead);
-    }
-    if (item.reason == AttentionReason.postingPayment ||
-        item.reason == AttentionReason.deadlinePassed) {
-      final parcel = request;
-      if (parcel == null) return const SizedBox.shrink();
-      return _RequestAttentionCard(
-        request: parcel,
-        lead: lead,
-        situation: item.reason == AttentionReason.postingPayment
-            ? l.situationPaymentNeeded
-            : l.homeDeadlinePassedSituation,
-        actionLabel: item.reason == AttentionReason.postingPayment
-            ? l.homePayToPublish
-            : l.homeDeadlinePassedAction,
-        onOpen: () => item.reason == AttentionReason.postingPayment
-            ? context.openPostingPayment(parcel.id)
-            : context.openRequest(parcel.id),
-      );
-    }
-    final currentDeal = deal;
-    if (currentDeal == null || accountId == null) {
-      return const SizedBox.shrink();
-    }
-    return _DealAttentionCard(
-      deal: currentDeal,
-      viewerId: accountId!,
-      lead: lead,
+    final from = this.from?.trim() ?? '';
+    final to = this.to?.trim() ?? '';
+    Widget row([Widget? trailing]) => AppRow(
+      title: title,
+      subtitle: detail,
+      detail: from.isEmpty || to.isEmpty
+          ? null
+          : InlineRoute(
+              stops: [
+                InlineRouteStop(label: from),
+                InlineRouteStop(label: to),
+              ],
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: context.colors.textSecondary,
+              ),
+            ),
+      trailing: trailing,
     );
-  }
-}
-
-/// The route of a deal or request, with the arrow mirroring in Arabic.
-Widget? _inlineRoute(
-  BuildContext context,
-  String from,
-  String to, {
-  TextStyle? style,
-}) {
-  final stops = [
-    if (from.trim().isNotEmpty) InlineRouteStop(label: from.trim()),
-    if (to.trim().isNotEmpty) InlineRouteStop(label: to.trim()),
-  ];
-  if (stops.length < 2) return null;
-  return InlineRoute(
-    stops: stops,
-    style:
-        style ??
-        Theme.of(
-          context,
-        ).textTheme.bodySmall?.copyWith(color: context.colors.textSecondary),
-  );
-}
-
-class _DealAttentionCard extends StatelessWidget {
-  const _DealAttentionCard({
-    required this.deal,
-    required this.viewerId,
-    required this.lead,
-  });
-
-  final Deal deal;
-  final int viewerId;
-  final bool lead;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final step = dealNextStep(deal, viewerId);
-    final route = _inlineRoute(
+    final style = Theme.of(
       context,
-      deal.pickupCity ?? '',
-      deal.deliveryCity ?? '',
-    );
-    final counterparty = deal.counterparty?.name.trim() ?? '';
-
-    final situation = dealSituationCopy(l, deal, step);
-    return AppCard(
-      rail: step.isSending ? c.sending : c.carrying,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          PerspectiveTag(sending: step.isSending),
-          const SizedBox(height: AppSpace.sm),
-          Text(
-            dealParcelName(l, deal),
-            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          if (route != null) ...[const SizedBox(height: AppSpace.xs), route],
-          if (counterparty.isNotEmpty) ...[
-            const SizedBox(height: AppSpace.xs),
-            Text(
-              l.homeCounterparty(counterparty),
-              style: text.bodySmall?.copyWith(color: c.textSecondary),
-            ),
-          ],
-          const SizedBox(height: AppSpace.md),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: StatusPill(
-              label: situation.label,
-              tone: situation.tone,
-              icon: situation.icon,
-              compact: true,
-            ),
-          ),
-          if (step.action != null) ...[
-            const SizedBox(height: AppSpace.md),
-            AppButton(
-              label: nextActionLabel(l, step.action!),
-              variant: lead
-                  ? AppButtonVariant.primary
-                  : AppButtonVariant.secondary,
-              onPressed: () => openNextAction(context, deal, step.action!),
-            ),
-          ],
-        ],
+    ).filledButtonTheme.style?.textStyle?.resolve(const {});
+    final painter = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: style?.copyWith(fontSize: AppTypography.body),
       ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final width = painter.width + AppSpace.x3l;
+    painter.dispose();
+    final button = AppButton(
+      label: label,
+      variant: AppButtonVariant.secondary,
+      expand: false,
+      onPressed: onAction,
     );
-  }
-}
-
-class _RequestAttentionCard extends StatelessWidget {
-  const _RequestAttentionCard({
-    required this.request,
-    required this.lead,
-    required this.situation,
-    required this.actionLabel,
-    required this.onOpen,
-  });
-
-  final DeliveryRequest request;
-  final bool lead;
-  final String situation;
-  final String actionLabel;
-  final VoidCallback onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final title = request.title.trim().isNotEmpty
-        ? request.title.trim()
-        : itemCategoryLabel(l, request.category);
-    final route = requestHasRoute(request)
-        ? _inlineRoute(
-            context,
-            requestPickupLabel(l, request),
-            requestDeliveryLabel(l, request),
-          )
-        : null;
-
-    return AppCard(
-      rail: c.sending,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const PerspectiveTag(sending: true),
-          const SizedBox(height: AppSpace.sm),
-          Text(
-            title,
-            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          if (route != null) ...[
-            const SizedBox(height: AppSpace.xs),
-            route,
-          ] else ...[
-            const SizedBox(height: AppSpace.xs),
-            Text(
-              l.requestRouteNotRecorded,
-              style: text.bodySmall?.copyWith(color: c.textSecondary),
-            ),
-          ],
-          const SizedBox(height: AppSpace.md),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: StatusPill(
-              label: situation,
-              tone: StatusTone.action,
-              icon: Icons.priority_high_rounded,
-              compact: true,
-            ),
-          ),
-          const SizedBox(height: AppSpace.md),
-          AppButton(
-            label: actionLabel,
-            variant: lead
-                ? AppButtonVariant.primary
-                : AppButtonVariant.secondary,
-            onPressed: onOpen,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _OfferAttentionCard extends StatelessWidget {
-  const _OfferAttentionCard({required this.item, required this.lead});
-
-  final AttentionItem item;
-  final bool lead;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final c = context.colors;
-    void open() {
-      final matchId = item.matchId;
-      final dealId = item.dealId;
-      if (matchId != null) {
-        context.openNegotiation(matchId);
-        return;
-      }
-      if (dealId != null) {
-        context.openDeal(dealId);
-      }
-    }
-
-    return AppCard(
-      accent: StatusTone.action,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.swap_horiz_rounded,
-                size: AppIconSize.medium,
-                color: c.attention,
-              ),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(child: Text(l.homeAttentionOfferAwaiting)),
-            ],
-          ),
-          const SizedBox(height: AppSpace.md),
-          AppButton(
-            label: l.discoveryViewOffer,
-            variant: lead
-                ? AppButtonVariant.primary
-                : AppButtonVariant.secondary,
-            onPressed: (item.matchId != null || item.dealId != null)
-                ? open
-                : null,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _KycAttentionCard extends StatelessWidget {
-  const _KycAttentionCard({required this.account, required this.lead});
-
-  final Account account;
-  final bool lead;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final pending = account.kycStatus == KycStatus.pending;
-
-    return AppCard(
-      accent: pending ? StatusTone.waiting : StatusTone.action,
-      onTap: pending ? () => context.openKyc() : null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.verified_user_outlined,
-                size: AppIconSize.medium,
-                color: pending ? c.waiting : c.attention,
-              ),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(
-                child: Text(
-                  l.homeVerifyIdentityTitle,
-                  style: text.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+    return LayoutBuilder(
+      builder: (context, constraints) => width <= constraints.maxWidth * 0.46
+          ? row(button)
+          : Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  row(),
+                  AppButton(
+                    label: label,
+                    variant: AppButtonVariant.secondary,
+                    onPressed: onAction,
                   ),
-                ),
+                ],
               ),
-            ],
-          ),
-          const SizedBox(height: AppSpace.sm),
-          Text(
-            pending ? l.kycPendingBody : l.homeVerifyIdentityBody,
-            style: text.bodyMedium,
-          ),
-          if (!pending) ...[
-            const SizedBox(height: AppSpace.md),
-            AppButton(
-              label: l.kycStartAction,
-              variant: lead
-                  ? AppButtonVariant.primary
-                  : AppButtonVariant.secondary,
-              onPressed: () => context.openKyc(),
             ),
-          ],
-        ],
-      ),
     );
   }
 }
@@ -691,37 +582,50 @@ class _InProgressSection extends ConsumerWidget {
     final dealsAsync = ref.watch(activeDealsProvider);
     final journeysAsync = ref.watch(myJourneysProvider);
     final attention = ref.watch(attentionProvider);
+    final lead = ref.watch(_leadProvider);
     final allDeals = {
-      for (final deal in ref.watch(currentDealsProvider).value ?? const [])
+      for (final deal
+          in ref.watch(currentDealsProvider).value ?? const <Deal>[])
         deal.id: deal,
     };
-    final attentionDealIds = attention
-        .map((item) => item.dealId)
-        .whereType<int>()
-        .toSet();
-    final attentionJourneyIds = {
+    final shownDealIds = {
+      ?lead.parcel?.id,
+      ...attention.map((item) => item.dealId).whereType<int>(),
+    };
+    final shownJourneyIds = {
+      ?lead.trip?.id,
       for (final item in attention)
         if (item.question != null) item.question!.journeyId,
-      for (final dealId in attentionDealIds)
-        if (allDeals[dealId]?.journeyId != null) allDeals[dealId]!.journeyId!,
+      for (final dealId in shownDealIds)
+        if (allDeals[dealId]?.isSender(accountId) == false)
+          ?allDeals[dealId]?.journeyId,
     };
 
     final deals = dealsAsync.value ?? const <Deal>[];
     final rows = <Widget>[];
     for (final deal in deals) {
-      if (attentionDealIds.contains(deal.id)) continue;
+      if (shownDealIds.contains(deal.id)) continue;
+      // The trip on top already counts its parcels.
+      if (lead.trip != null && deal.journeyId == lead.trip!.id) continue;
       final step = dealNextStep(deal, accountId);
       if (step.action != null ||
           step.stage == DeliveryStage.issue ||
           step.stage == DeliveryStage.closed) {
         continue;
       }
-      rows.add(_InProgressDealRow(deal: deal, step: step));
+      rows.add(
+        AppRow(
+          leading: CategoryIcon(deal.parcel?.category ?? ItemCategory.unknown),
+          title: dealParcelName(l, deal),
+          subtitle: dealSituation(l, deal, step),
+          onTap: () => context.openDeal(deal.id),
+        ),
+      );
     }
     final journeys = journeysAsync.value ?? const <Journey>[];
     for (final journey in journeys) {
       if (!journey.status.isLive) continue;
-      if (attentionJourneyIds.contains(journey.id)) continue;
+      if (shownJourneyIds.contains(journey.id)) continue;
       final toCollect = deals
           .where(
             (deal) =>
@@ -729,220 +633,144 @@ class _InProgressSection extends ConsumerWidget {
                 dealNextStep(deal, accountId).stage == DeliveryStage.toCollect,
           )
           .length;
+      final city = journeyDestination(journey);
       rows.add(
-        _InProgressJourneyRow(journey: journey, parcelsToCollect: toCollect),
+        AppRow(
+          leading: const WasslaIcon(WasslaGlyph.travel),
+          title: city.isEmpty
+              ? l.deliveriesJourneysSection
+              : l.homeYourTrip(city),
+          subtitle: toCollect > 0
+              ? l.homeTripParcelsToCollect(toCollect)
+              : journeyStatusCopy(context, journey.status).label,
+          onTap: () => context.openJourney(journey.id),
+        ),
       );
     }
 
     if (rows.isEmpty) {
       if (dealsAsync.hasError && !dealsAsync.hasValue) {
-        return PageGutter(
-          child: InlineFailure(
-            error: dealsAsync.error!,
-            onRetry: () => ref.invalidate(activeDealsProvider),
-          ),
+        return InlineFailure(
+          error: dealsAsync.error!,
+          onRetry: () => ref.invalidate(activeDealsProvider),
         );
       }
       if (journeysAsync.hasError && !journeysAsync.hasValue) {
-        return PageGutter(
-          child: InlineFailure(
-            error: journeysAsync.error!,
-            onRetry: () => ref.invalidate(myJourneysProvider),
-          ),
+        return InlineFailure(
+          error: journeysAsync.error!,
+          onRetry: () => ref.invalidate(myJourneysProvider),
         );
       }
       return const SizedBox.shrink();
     }
 
-    return PageGutter(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SectionHeader(title: l.homeInProgress),
-          for (final row in rows.take(3)) ...[
-            row,
-            const SizedBox(height: AppSpace.md),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _InProgressDealRow extends StatelessWidget {
-  const _InProgressDealRow({required this.deal, required this.step});
-
-  final Deal deal;
-  final DealNextStep step;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final route = _inlineRoute(
-      context,
-      deal.pickupCity ?? '',
-      deal.deliveryCity ?? '',
-    );
-    return AppCard(
-      padding: const EdgeInsets.all(AppSpace.md),
-      onTap: () => context.openDeal(deal.id),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          PerspectiveTag(sending: step.isSending),
-          const SizedBox(height: AppSpace.xs),
-          Text(
-            dealParcelName(l, deal),
-            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          if (route != null) ...[const SizedBox(height: AppSpace.xs), route],
-          const SizedBox(height: AppSpace.xs),
-          Text(
-            dealSituation(l, deal, step),
-            style: text.bodySmall?.copyWith(color: c.textSecondary),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _InProgressJourneyRow extends StatelessWidget {
-  const _InProgressJourneyRow({
-    required this.journey,
-    required this.parcelsToCollect,
-  });
-
-  final Journey journey;
-  final int parcelsToCollect;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final fromPlace = journey.startPlace?.matchingLocalityName ?? '';
-    final from = fromPlace.isNotEmpty
-        ? fromPlace
-        : journey.startLocation?.coarseLabel ?? '';
-    final toPlace = journey.destinationPlace?.matchingLocalityName ?? '';
-    final to = toPlace.isNotEmpty
-        ? toPlace
-        : journey.destinationLocation?.coarseLabel ?? '';
-    final route = _inlineRoute(
-      context,
-      from,
-      to,
-      style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-    );
-    final situation = parcelsToCollect > 0
-        ? l.homeTripParcelsToCollect(parcelsToCollect)
-        : journeyStatusCopy(context, journey.status).label;
-
-    return AppCard(
-      padding: const EdgeInsets.all(AppSpace.md),
-      onTap: () => context.openJourney(journey.id),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const PerspectiveTag(sending: false),
-          const SizedBox(height: AppSpace.xs),
-          if (route != null)
-            route
-          else
-            Text(
-              l.deliveriesJourneysSection,
-              style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-            ),
-          const SizedBox(height: AppSpace.xs),
-          Text(
-            situation,
-            style: text.bodySmall?.copyWith(color: c.textSecondary),
-          ),
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(title: l.homeInProgress),
+        AppRowCard(children: rows.take(3).toList()),
+      ],
     );
   }
 }
 
 // ---------------------------------------------------------------------------
-// Explore
+// Someone new, and what others posted
 // ---------------------------------------------------------------------------
 
-class _ExploreSection extends StatelessWidget {
-  const _ExploreSection();
+class _NewHereSection extends ConsumerWidget {
+  const _NewHereSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) =>
+      ref.watch(_isNewProvider) ?? false
+      ? const _HowItWorks()
+      : const SizedBox.shrink();
+}
+
+/// The three things to know, which open the whole story.
+class _HowItWorks extends StatelessWidget {
+  const _HowItWorks();
 
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    return PageGutter(
+    Widget step(WasslaGlyph glyph, String title, String body) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+      child: AppRow(
+        leading: WasslaIcon(glyph, size: 29),
+        title: title,
+        subtitle: body,
+      ),
+    );
+    return InkWell(
+      onTap: () => context.openHowItWorks(),
+      borderRadius: AppRadius.card,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SectionHeader(title: l.homeExploreTitle),
-          _ExploreRow(
+          SectionHeader(title: l.guestHowItWorks),
+          AppRowCard(
+            children: [
+              step(WasslaGlyph.parcel, l.homeHowPostTitle, l.homeHowPostBody),
+              step(
+                WasslaGlyph.handover,
+                l.homeHowCarryTitle,
+                l.homeHowCarryBody,
+              ),
+              step(
+                WasslaGlyph.delivered,
+                l.homeHowCodeTitle,
+                l.homeHowCodeBody,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What other people posted: the travelers, and the parcels. Each says so when
+/// some of it fits the member's own parcels or trips.
+class _LookAround extends ConsumerWidget {
+  const _LookAround();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = L.of(context);
+    // A guest has nothing for others to fit.
+    final guest = ref.watch(isGuestProvider);
+    bool fits(MatchesForYou<MatchGroup>? matches) =>
+        matches?.withResults.isNotEmpty ?? false;
+    final travelersFit =
+        !guest && fits(ref.watch(senderMatchesProvider).ofCurrentAccount.value);
+    final parcelsFit =
+        !guest &&
+        fits(ref.watch(travelerMatchesProvider).ofCurrentAccount.value);
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.lg),
+      child: AppRowCard(
+        children: [
+          AppRow(
             icon: Icons.flight_takeoff_rounded,
-            title: l.requestFindTravelers,
+            title: l.homeLookTravelers,
+            subtitle: travelersFit
+                ? l.homeLookTravelersFits
+                : l.homeLookTravelersHint,
+            subtitleColor: travelersFit ? context.colors.success : null,
             onTap: () => context.openBrowseTrips(),
           ),
-          const SizedBox(height: AppSpace.md),
-          _ExploreRow(
+          AppRow(
             icon: Icons.inventory_2_outlined,
-            title: l.homeFindParcels,
+            title: l.homeLookParcels,
+            subtitle: parcelsFit
+                ? l.homeLookParcelsFits
+                : l.homeLookParcelsHint,
+            subtitleColor: parcelsFit ? context.colors.success : null,
             onTap: () => context.openBrowseRequests(),
           ),
-          const MatchesSection(),
         ],
-      ),
-    );
-  }
-}
-
-class _ExploreRow extends StatelessWidget {
-  const _ExploreRow({
-    required this.icon,
-    required this.title,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: AppSpace.minTapTarget),
-      child: AppCard(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpace.lg,
-          vertical: AppSpace.md,
-        ),
-        onTap: onTap,
-        child: Row(
-          children: [
-            Icon(icon, size: AppIconSize.medium, color: c.brandStrong),
-            const SizedBox(width: AppSpace.md),
-            Expanded(
-              child: Text(
-                title,
-                style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-              ),
-            ),
-            const SizedBox(width: AppSpace.sm),
-            Icon(
-              Icons.chevron_right_rounded,
-              size: AppIconSize.medium,
-              color: c.textTertiary,
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -976,54 +804,19 @@ class _GuestHome extends ConsumerWidget {
           const ProfileAvatarButton(),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: () async => refreshDiscovery(ref),
-        // As on the member's Home: every section stays mounted, so scrolling
-        // back to one never reloads it.
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: AppScrollPadding.page(context).copyWith(left: 0, right: 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const PageGutter(child: SignedOutNotice()),
-              const PageGutter(child: _PrimaryActions()),
-              PageGutter(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: AppSpace.sm),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: AppButton(
-                      label: l.guestHowItWorks,
-                      variant: AppButtonVariant.tertiary,
-                      expand: false,
-                      onPressed: () => context.openHowItWorks(),
-                    ),
-                  ),
-                ),
-              ),
-              const _GuestExploreSection(),
-            ],
-          ),
+      body: SingleChildScrollView(
+        padding: AppScrollPadding.page(context),
+        child: const Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SignedOutNotice(),
+            _Question(),
+            _PrimaryActions(),
+            _LookAround(),
+            _HowItWorks(),
+          ],
         ),
       ),
-    );
-  }
-}
-
-class _GuestExploreSection extends StatelessWidget {
-  const _GuestExploreSection();
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        PageGutter(child: SectionHeader(title: l.homeExploreTitle)),
-        const ListingsSection(isSender: true),
-        const ListingsSection(isSender: false),
-      ],
     );
   }
 }

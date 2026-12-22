@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/format/sentences.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/status.dart';
 import '../../design/tokens.dart';
@@ -20,7 +21,9 @@ List<String> partialMatchLines(
   return [
     if (codes.contains('pickup_city_differs'))
       switch (routeDifference?.pickup) {
-        final side? => l.partialPickupMoves(_city(side), side.distanceKm),
+        final side? => placeSentence(
+          l.partialPickupMoves(_city(side), side.distanceKm),
+        ),
         null => l.partialPickupCityDiffers,
       },
     if (codes.contains('delivery_city_differs'))

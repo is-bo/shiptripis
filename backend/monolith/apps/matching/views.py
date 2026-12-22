@@ -108,6 +108,7 @@ def _match_read_queryset():
         "traveler__profile_photo",
         "deal",
     ).prefetch_related(
+        "parcel__deliveryrequest__media",
         Prefetch(
             "offers",
             # An accepted offer's Boost economics are read from its Deal's
@@ -140,8 +141,8 @@ class MatchListView(APIView):
             qs = qs.filter(status=s)
         def serialize(page):
             matches = list(page)
-            # One reader for the whole page, so the Boost policy is read once.
-            economics = OfferEconomicsReader()
+            # Batch the paid Boost rates for the page.
+            economics = OfferEconomicsReader(matches)
             return MatchListSerializer(
                 matches,
                 many=True,

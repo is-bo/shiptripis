@@ -49,10 +49,11 @@ STATE_HIDDEN = "hidden"
 STATE_DISABLED = "disabled"
 
 
-def _current_kyc():
-    now = timezone.now()
+def current_kyc(user_ref=None, *, at: datetime | None = None):
+    now = at or timezone.now()
     return KycSubmission.objects.filter(
-        user_id=OuterRef("user_id"), status=KycSubmission.Status.APPROVED
+        user_id=OuterRef("user_id") if user_ref is None else user_ref,
+        status=KycSubmission.Status.APPROVED,
     ).filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
 
 
@@ -108,7 +109,7 @@ def visible_profiles() -> QuerySet:
             user__is_active=True,
             user__is_banned=False,
         )
-        .annotate(identity_verified=Exists(_current_kyc()))
+        .annotate(identity_verified=Exists(current_kyc()))
     )
 
 
@@ -120,11 +121,28 @@ def _recent_journeys(at: datetime) -> QuerySet:
 
 
 def _recent_requests(at: datetime) -> QuerySet:
-    return DeliveryRequest.objects.filter(
-        sender_id=OuterRef("user_id"),
-        kind=ParcelRequest.Kind.DELIVERY,
-        created_at__gte=at - ACTIVITY_WINDOW,
-    ).exclude(status=ParcelRequest.Status.AWAITING_DEPOSIT)
+    return (
+        DeliveryRequest.objects.filter(
+            sender_id=OuterRef("user_id"),
+            kind=ParcelRequest.Kind.DELIVERY,
+            created_at__gte=at - ACTIVITY_WINDOW,
+        )
+        .exclude(
+            status__in=(
+                ParcelRequest.Status.AWAITING_DEPOSIT,
+                ParcelRequest.Status.PENDING_APPROVAL,
+                ParcelRequest.Status.REJECTED,
+            )
+        )
+        # Flagged requests cancelled or expired before approval never opened.
+        .exclude(
+            status__in=(
+                ParcelRequest.Status.CANCELLED,
+                ParcelRequest.Status.EXPIRED,
+            ),
+            requires_approval=True,
+        )
+    )
 
 
 def people(
@@ -227,17 +245,13 @@ def own_profile(user) -> PublicProfile:
     profile = (
         PublicProfile.objects.select_related("user", "user__profile_photo")
         .prefetch_related(_routes_prefetch())
-        .annotate(identity_verified=Exists(_current_kyc()))
+        .annotate(identity_verified=Exists(current_kyc()))
         .filter(user=user)
         .first()
     )
     if profile is None:
         profile = PublicProfile(user=user)
-        profile.identity_verified = (
-            KycSubmission.objects.filter(user=user, status=KycSubmission.Status.APPROVED)
-            .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now()))
-            .exists()
-        )
+        profile.identity_verified = current_kyc(user.pk).exists()
     return profile
 
 

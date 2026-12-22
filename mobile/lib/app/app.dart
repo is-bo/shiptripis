@@ -57,7 +57,8 @@ class MemberBoundary extends StatefulWidget {
   State<MemberBoundary> createState() => _MemberBoundaryState();
 }
 
-class _MemberBoundaryState extends State<MemberBoundary> {
+class _MemberBoundaryState extends State<MemberBoundary>
+    with WidgetsBindingObserver {
   late ProviderContainer _container = widget.container();
   String? _sid;
   int? _accountId;
@@ -65,9 +66,19 @@ class _MemberBoundaryState extends State<MemberBoundary> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _sid = widget.session.current?.sid;
     _accountId = widget.session.current?.account.id;
     widget.session.addListener(_changed);
+  }
+
+  /// The device language changed; only a member following the device needs
+  /// the resolved locale recomputed (R3F). A chosen language is unaffected.
+  @override
+  void didChangeLocales(List<Locale>? locales) {
+    if (_container.read(localeProvider) == null) {
+      _container.invalidate(effectiveLocaleProvider);
+    }
   }
 
   void _changed() {
@@ -89,6 +100,7 @@ class _MemberBoundaryState extends State<MemberBoundary> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     widget.session.removeListener(_changed);
     _container.dispose();
     super.dispose();
