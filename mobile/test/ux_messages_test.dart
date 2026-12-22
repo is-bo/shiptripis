@@ -327,7 +327,7 @@ void main() {
 
   group('Messages inbox', () {
     testWidgets(
-      'one row per parcel: perspective, parcel, route, preview, unread and closed',
+      'one card per parcel: perspective, parcel, preview, unread and closed',
       (tester) async {
         final l = await _pumpScreen(
           tester,
@@ -340,10 +340,6 @@ void main() {
         expect(find.text(l.perspectiveCarrying), findsOneWidget);
         expect(find.text('Winter clothes'), findsOneWidget);
         expect(find.text('Documents'), findsOneWidget);
-        expect(find.text('Paris'), findsOneWidget);
-        expect(find.text('Algiers'), findsOneWidget);
-        expect(find.text('Lyon'), findsOneWidget);
-        expect(find.text('Oran'), findsOneWidget);
         expect(find.text('2'), findsOneWidget);
         expect(find.text(l.chatClosedTitle), findsOneWidget);
         expect(find.text('I will be there at 18:00.'), findsOneWidget);
@@ -353,58 +349,42 @@ void main() {
           tester.getTopLeft(find.text('Winter clothes')).dy,
           lessThan(tester.getTopLeft(find.text('Documents')).dy),
         );
-        // English reads left to right: origin then destination.
+        // One tap opens the conversation, and says so to a screen reader.
         expect(
-          tester.getCenter(find.text('Paris')).dx,
-          lessThan(tester.getCenter(find.text('Algiers')).dx),
+          find.bySemanticsLabel(
+            'Karim, 2, Winter clothes, I will be there at 18:00.',
+          ),
+          findsOneWidget,
         );
         expect(tester.takeException(), isNull);
       },
     );
 
-    testWidgets(
-      'Arabic mirrors the route arrow while both rows stay distinct',
-      (tester) async {
-        final l = await _pumpScreen(
-          tester,
-          const ChatListScreen(),
-          _inboxBackend(),
-          locale: const Locale('ar'),
-          device: _largePhone,
-        );
+    testWidgets('both rows stay distinct in Arabic', (tester) async {
+      final l = await _pumpScreen(
+        tester,
+        const ChatListScreen(),
+        _inboxBackend(),
+        locale: const Locale('ar'),
+        device: _largePhone,
+      );
 
-        expect(
-          Directionality.of(tester.element(find.byType(ChatListScreen))),
-          TextDirection.rtl,
-        );
-        expect(find.text(l.perspectiveSending), findsOneWidget);
-        expect(find.text(l.perspectiveCarrying), findsOneWidget);
-        expect(find.text('Winter clothes'), findsOneWidget);
-        expect(find.text('Documents'), findsOneWidget);
-        // In Arabic the origin is on the right and the destination on the left.
-        expect(
-          tester.getCenter(find.text('Paris')).dx,
-          greaterThan(tester.getCenter(find.text('Algiers')).dx),
-        );
-        // The route's arrow icon mirrors with the text direction.
-        final arrow = tester.widget<Icon>(
-          find.byIcon(Icons.arrow_forward_rounded).first,
-        );
-        expect(arrow.icon?.matchTextDirection, isTrue);
-        final arrowX = tester
-            .getCenter(find.byIcon(Icons.arrow_forward_rounded).first)
-            .dx;
-        expect(arrowX, lessThan(tester.getCenter(find.text('Paris')).dx));
-        expect(arrowX, greaterThan(tester.getCenter(find.text('Algiers')).dx));
-        expect(tester.takeException(), isNull);
-      },
-    );
+      expect(
+        Directionality.of(tester.element(find.byType(ChatListScreen))),
+        TextDirection.rtl,
+      );
+      expect(find.text(l.perspectiveSending), findsOneWidget);
+      expect(find.text(l.perspectiveCarrying), findsOneWidget);
+      expect(find.text('Winter clothes'), findsOneWidget);
+      expect(find.text('Documents'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('Conversation', () {
     testWidgets(
-      'the context strip shows the parcel, route, side, situation and opens '
-      'the delivery; it collapses and expands',
+      'the card shows the parcel, its route and what is next, and opens the '
+      'delivery; a keyboard takes its room',
       (tester) async {
         final l = await _pumpScreen(
           tester,
@@ -413,28 +393,58 @@ void main() {
         );
 
         expect(find.text('Winter clothes'), findsOneWidget);
-        expect(find.text('Paris'), findsOneWidget);
-        expect(find.text('Algiers'), findsOneWidget);
-        expect(find.text(l.perspectiveSending), findsOneWidget);
+        // English reads left to right: origin then destination.
+        expect(
+          tester.getCenter(find.text('Paris')).dx,
+          lessThan(tester.getCenter(find.text('Algiers')).dx),
+        );
         expect(find.text(l.situationMeetTraveler('Karim')), findsOneWidget);
-        expect(find.text(l.chatViewDelivery), findsOneWidget);
         expect(find.text(l.chatNeverShareCodes), findsOneWidget);
 
-        // Collapsible: the details hide but the parcel name stays.
-        await tester.tap(find.byTooltip(l.chatContextCollapse));
-        await tester.pumpAndSettle();
-        expect(find.text(l.situationMeetTraveler('Karim')), findsNothing);
-        expect(find.text('Winter clothes'), findsOneWidget);
-        expect(find.byTooltip(l.chatContextExpand), findsOneWidget);
-
-        await tester.tap(find.byTooltip(l.chatContextExpand));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(l.chatViewDelivery));
+        await tester.tap(find.text(l.situationMeetTraveler('Karim')));
         await tester.pumpAndSettle();
         expect(find.textContaining('at deal'), findsOneWidget);
         expect(find.textContaining('{id: 7}'), findsOneWidget);
+
+        await pumpDiscovery(
+          tester,
+          const ChatThreadScreen(matchId: 7),
+          _conversationBackend(),
+          device: const DeviceProfile(name: 'small', size: Size(320, 568)),
+          keyboardInset: 260,
+        );
+        expect(find.text('Winter clothes'), findsNothing);
+        expect(find.text('Perfect, see you then.'), findsOneWidget);
+        expect(find.byTooltip(l.chatSend), findsOneWidget);
+        expect(find.text(l.chatNeverShareCodes), findsOneWidget);
+        expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets('Arabic mirrors the route of the card', (tester) async {
+      await _pumpScreen(
+        tester,
+        const ChatThreadScreen(matchId: 7),
+        _conversationBackend(),
+        locale: const Locale('ar'),
+      );
+      // In Arabic the origin is on the right and the destination on the left.
+      expect(
+        tester.getCenter(find.text('Paris')).dx,
+        greaterThan(tester.getCenter(find.text('Algiers')).dx),
+      );
+      // The route's arrow icon mirrors with the text direction.
+      final arrow = tester.widget<Icon>(
+        find.byIcon(Icons.arrow_forward_rounded).first,
+      );
+      expect(arrow.icon?.matchTextDirection, isTrue);
+      final arrowX = tester
+          .getCenter(find.byIcon(Icons.arrow_forward_rounded).first)
+          .dx;
+      expect(arrowX, lessThan(tester.getCenter(find.text('Paris')).dx));
+      expect(arrowX, greaterThan(tester.getCenter(find.text('Algiers')).dx));
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets(
       'the header opens the public profile and the menu carries every action',
@@ -618,8 +628,8 @@ void main() {
 
   group('Notifications', () {
     testWidgets(
-      'a loaded delivery gives the row its parcel, route and first name with '
-      'an Action needed tag only while the server still asks for an action',
+      'the notice that waits for the person opens the page, with its parcel, '
+      'route and one button; the tag marks the others that wait',
       (tester) async {
         final l = await _pumpScreen(
           tester,
@@ -627,6 +637,8 @@ void main() {
           _notificationsBackend(
             rows: [
               _notification(1, 'deal.problem_reported', const {'deal_id': 7}),
+              _notification(2, 'payment.captured', const {'deal_id': 7}),
+              _notification(3, 'parcel.cancelled', const {'parcel_id': 90}),
             ],
             deals: [_deal(id: 7)],
           ),
@@ -636,11 +648,18 @@ void main() {
           find.text(l.notificationProblemReportedNamed('Karim')),
           findsOneWidget,
         );
+        expect(find.text(l.notificationsTitle), findsNothing);
         expect(find.text('Winter clothes'), findsOneWidget);
         expect(find.text('Paris'), findsOneWidget);
         expect(find.text('Algiers'), findsOneWidget);
+        expect(find.text(l.notificationsEarlier), findsOneWidget);
         expect(find.text(l.notificationActionNeeded), findsOneWidget);
+        expect(find.text(l.notificationParcelCancelled), findsOneWidget);
         expect(find.text(l.notificationProblemReported), findsNothing);
+
+        await tester.tap(find.text(l.notificationSeeIt));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('at deal {id: 7}'), findsOneWidget);
       },
     );
 
@@ -688,7 +707,8 @@ void main() {
         expect(find.text('Documents'), findsOneWidget);
         expect(find.text('Paris'), findsOneWidget);
         expect(find.text('Algiers'), findsOneWidget);
-        expect(find.text(l.notificationActionNeeded), findsOneWidget);
+        expect(find.text(l.notificationYouEarn('€30')), findsOneWidget);
+        expect(find.text(l.notificationSeeAndReply), findsOneWidget);
         expect(find.textContaining('new price'), findsNothing);
       },
     );

@@ -22,20 +22,26 @@ by nothing else, so there is no writable serializer for one anywhere.
 
 from __future__ import annotations
 
+from django.utils import timezone
 from rest_framework import serializers
 
 from apps.accounts.photos import public_photo
 from apps.core.languages import CommunicationLanguage
 from apps.discovery.profiles import is_visible, profiles_enabled_in
-from apps.locations.city_names import request_city
+from apps.locations.city_names import request_city, request_country_code
 from apps.locations.models import attach_served_mappings
-from apps.matching.find_travelers import name_seen_by
+from apps.matching.find_travelers import name_seen_by, trust_signals
 from apps.matching.public_contract import public_terms_snapshot
 from apps.parcels import tracking
-from apps.parcels.projection import parcel_summary
+from apps.parcels.projection import (
+    item_photo_media_id,
+    parcel_summary,
+    traveler_product_lines,
+)
 
 from .models import Deal, DealLegAllocation, DealTermsSnapshot
 from .recipient import recipient_projection
+from .route import funded_route, preload_route_endpoints
 from .timeline import deal_timeline
 
 
@@ -96,6 +102,27 @@ def deal_pickup_city(deal: Deal) -> str:
 
 def deal_delivery_city(deal: Deal) -> str:
     return request_city(deal.delivery_request, "delivery_place", "delivery_location")
+
+
+def _counterparty_member(deal: Deal, viewer):
+    viewer_id = getattr(viewer, "id", None)
+    return deal.traveler if viewer_id == deal.sender_id else deal.sender
+
+
+def _without_position(end: dict | None) -> dict | None:
+    """A route end for a list row: the map position stays on the detail."""
+
+    if end is None:
+        return None
+    return {k: v for k, v in end.items() if k not in ("latitude", "longitude")}
+
+
+def _member_is_public(member) -> bool:
+    return (
+        member.is_active
+        and not member.is_banned
+        and getattr(member, "deleted_at", None) is None
+    )
 
 
 class DealTermsSnapshotSerializer(serializers.ModelSerializer):
@@ -178,7 +205,7 @@ LIFECYCLE_TIMESTAMP_FIELDS = (
 
 
 class DealSummaryListSerializer(serializers.ListSerializer):
-    """The list serializer: one mapping query for all airports on the page."""
+    """The list serializer: batch airports, route endpoints and trust per page."""
 
     def to_representation(self, data):
         deals = list(data)
@@ -189,6 +216,20 @@ class DealSummaryListSerializer(serializers.ListSerializer):
                 deal.delivery_request.pickup_place,
                 deal.delivery_request.delivery_place,
             )
+        )
+        preload_route_endpoints(deals)
+        viewer = _viewer_for(self.context)
+        at = self.context.get("now") or timezone.now()
+        active_ids = list(
+            dict.fromkeys(
+                member.pk
+                for deal in deals
+                for member in (_counterparty_member(deal, viewer),)
+                if _member_is_public(member)
+            )
+        )
+        self.child.context["counterparty_trust"] = (
+            trust_signals(active_ids, at=at, side=None) if active_ids else {}
         )
         return super().to_representation(deals)
 
@@ -202,6 +243,9 @@ class DealSummarySerializer(serializers.ModelSerializer):
     tracking_number = serializers.SerializerMethodField()
     pickup_city = serializers.SerializerMethodField()
     delivery_city = serializers.SerializerMethodField()
+    pickup_country_code = serializers.SerializerMethodField()
+    delivery_country_code = serializers.SerializerMethodField()
+    legs = serializers.SerializerMethodField()
     counterparty = serializers.SerializerMethodField()
     parcel = serializers.SerializerMethodField()
     open_issue = serializers.SerializerMethodField()
@@ -220,8 +264,11 @@ class DealSummarySerializer(serializers.ModelSerializer):
             "journey_id",
             "pickup_city",
             "delivery_city",
+            "pickup_country_code",
+            "delivery_country_code",
             "counterparty",
             "parcel",
+            "legs",
             "sender_id",
             "traveler_id",
             "status",
@@ -247,11 +294,70 @@ class DealSummarySerializer(serializers.ModelSerializer):
     def get_delivery_city(self, deal: Deal) -> str:
         return deal_delivery_city(deal)
 
+    def get_pickup_country_code(self, deal: Deal) -> str:
+        return request_country_code(
+            deal.delivery_request, "pickup_place", "pickup_location"
+        )
+
+    def get_delivery_country_code(self, deal: Deal) -> str:
+        return request_country_code(
+            deal.delivery_request, "delivery_place", "delivery_location"
+        )
+
+    def get_legs(self, deal: Deal) -> list[dict] | None:
+        route = funded_route(
+            deal=deal, viewer_id=getattr(_viewer_for(self.context), "id", None)
+        )
+        if route is None:
+            return None
+        by_id = {
+            alloc.journey_leg_id: alloc.journey_leg
+            for alloc in deal.leg_allocations.all()
+            if alloc.journey_leg_id is not None
+        }
+        legs = []
+        for row in route["legs"]:
+            if not row.get("carries_parcel"):
+                continue
+            row = {
+                **row,
+                "origin": _without_position(row["origin"]),
+                "destination": _without_position(row["destination"]),
+            }
+            if (leg := by_id.get(row["leg_id"])) is not None:
+                row["depart_at"] = leg.expected_depart_at or leg.depart_at or row["depart_at"]
+                row["arrive_at"] = leg.expected_arrive_at or leg.arrive_at or row["arrive_at"]
+            legs.append(row)
+        return legs
+
     def get_counterparty(self, deal: Deal) -> dict:
-        return deal_counterparty(deal, _viewer_for(self.context))
+        viewer = _viewer_for(self.context)
+        data = deal_counterparty(deal, viewer)
+        member = _counterparty_member(deal, viewer)
+        if not _member_is_public(member):
+            return {
+                **data,
+                "rating": None,
+                "completed_deliveries": 0,
+                "identity_verified": False,
+            }
+        trust = self.context["counterparty_trust"][member.pk]
+        return {
+            **data,
+            "rating": trust["rating"],
+            "completed_deliveries": trust["completed_deliveries"],
+            "identity_verified": (
+                deal.traveler_verified
+                if member.pk == deal.traveler_id
+                else deal.sender_verified
+            ),
+        }
 
     def get_parcel(self, deal: Deal) -> dict:
-        return deal_parcel(deal)
+        return {
+            **deal_parcel(deal),
+            "item_photo_media_id": item_photo_media_id(deal.delivery_request),
+        }
 
     def get_open_issue(self, deal: Deal) -> bool:
         return deal_open_issue(deal)
@@ -342,7 +448,10 @@ class DealSerializer(serializers.ModelSerializer):
         )
 
     def get_parcel(self, deal: Deal) -> dict:
-        return deal_parcel(deal)
+        return {
+            **deal_parcel(deal),
+            "products": traveler_product_lines(deal.delivery_request),
+        }
 
     def get_open_issue(self, deal: Deal) -> bool:
         return deal_open_issue(deal)

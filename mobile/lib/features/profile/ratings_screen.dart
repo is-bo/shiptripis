@@ -31,7 +31,7 @@ class RatingsScreen extends ConsumerWidget {
     final ratings = ref.watch(receivedRatingsProvider);
 
     return AppScaffold(
-      topBar: AppTopBar(title: l.profileRatings, showBack: true),
+      topBar: AppTopBar(title: l.profileRatingsAndReviews, showBack: true),
       body: RefreshIndicator(
         onRefresh: () async => refreshOwnRatings(ref),
         child: AsyncView<List<Rating>>(
@@ -67,10 +67,7 @@ class RatingsScreen extends ConsumerWidget {
                 if (index == 0) {
                   return counted.isEmpty
                       ? const SizedBox.shrink()
-                      : Padding(
-                          padding: const EdgeInsets.only(bottom: AppSpace.lg),
-                          child: _Summary(ratings: counted),
-                        );
+                      : _summary(counted);
                 }
                 return Padding(
                   padding: const EdgeInsets.only(bottom: AppSpace.md),
@@ -91,42 +88,12 @@ class RatingsScreen extends ConsumerWidget {
 /// handed over in full; which ratings count (not the removed ones) is the
 /// server's mark on each row, and there is no server field that supplies the
 /// average here.
-class _Summary extends StatelessWidget {
-  const _Summary({required this.ratings});
-
-  final List<Rating> ratings;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-
-    var total = 0;
-    for (final rating in ratings) {
-      total += rating.score;
-    }
-    final average = total / ratings.length;
-
-    return AppInsetGroup(
-      child: Row(
-        children: [
-          Icon(Icons.star_rounded, size: AppIconSize.large, color: c.attention),
-          const SizedBox(width: AppSpace.md),
-          Expanded(
-            child: Text(
-              l.discoveryRatingCount(
-                average.toStringAsFixed(1),
-                ratings.length,
-              ),
-              style: text.titleMedium,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+Widget _summary(List<Rating> ratings) => ReviewsScore(
+  average:
+      ratings.fold<int>(0, (total, rating) => total + rating.score) /
+      ratings.length,
+  count: ratings.length,
+);
 
 class _RatingCard extends ConsumerWidget {
   const _RatingCard({required this.rating});
@@ -167,11 +134,6 @@ class _RatingCard extends ConsumerWidget {
             children: [
               ReviewStars(score: rating.score),
               const Spacer(),
-              if (when != null)
-                Text(
-                  LocaleFormats.dayMonth(locale, when),
-                  style: text.bodySmall?.copyWith(color: c.textTertiary),
-                ),
               if (canReport)
                 PopupMenuButton<void>(
                   tooltip: l.reviewsMenuLabel,
@@ -218,17 +180,24 @@ class _RatingCard extends ConsumerWidget {
                     color: c.textTertiary,
                   ),
                 ],
+                if (rating.comment != null && rating.comment!.isNotEmpty) ...[
+                  const SizedBox(height: AppSpace.xs),
+                  Text(
+                    rating.comment!,
+                    style: text.bodyLarge?.copyWith(
+                      color: removed ? c.textTertiary : null,
+                    ),
+                  ),
+                ],
                 if (rating.tags.isNotEmpty) ...[
                   const SizedBox(height: AppSpace.md),
                   ReviewTags(tags: rating.tags),
                 ],
-                if (rating.comment != null && rating.comment!.isNotEmpty) ...[
-                  const SizedBox(height: AppSpace.md),
+                if (when != null) ...[
+                  const SizedBox(height: AppSpace.sm),
                   Text(
-                    rating.comment!,
-                    style: text.bodyMedium?.copyWith(
-                      color: removed ? c.textTertiary : c.textSecondary,
-                    ),
+                    LocaleFormats.dayMonth(locale, when),
+                    style: text.bodyMedium?.copyWith(color: c.textSecondary),
                   ),
                 ],
                 if (reported != null) ...[

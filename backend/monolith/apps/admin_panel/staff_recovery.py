@@ -126,6 +126,9 @@ def reset_password(email: str, code: str, new_password: str) -> bool:
     queues the English security notice in one transaction.
     """
 
+    from apps.admin_helper.keys import stop_all_keys
+    from apps.admin_helper.models import AdminHelperKey
+
     from .two_step import end_sessions
 
     with transaction.atomic():
@@ -145,6 +148,9 @@ def reset_password(email: str, code: str, new_password: str) -> bool:
         active.save(update_fields=("used_at",))
         write_password(user, new_password)
         sessions_ended = end_sessions(user.pk)
+        keys_stopped = stop_all_keys(
+            user, reason=AdminHelperKey.StopReason.PASSWORD_RESET
+        )
         AdminAuditLog.record(
             actor=user,
             action="admin.password_reset",
@@ -152,7 +158,10 @@ def reset_password(email: str, code: str, new_password: str) -> bool:
             before={"reset": False},
             after={"reset": True},
             reason="Console self-service password reset",
-            metadata={"sessions_ended": sessions_ended},
+            metadata={
+                "sessions_ended": sessions_ended,
+                "helper_keys_stopped": keys_stopped,
+            },
         )
         enqueue_message(
             kind=OutboundMessage.Kind.SECURITY_EVENT,

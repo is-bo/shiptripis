@@ -73,12 +73,18 @@ abstract final class LocaleFormats {
   /// [zone] (an IANA name such as `Europe/Paris`) shows the time a clock at
   /// that place reads; without it, the phone's own clock. See [PlaceClock].
   static String dayMonth(Locale locale, DateTime when, {String? zone}) =>
-      DateFormat.MMMd(intlTag(locale)).format(PlaceClock.wall(zone, when));
+      _first(
+        locale,
+        DateFormat.MMMd(intlTag(locale)).format(PlaceClock.wall(zone, when)),
+      );
 
   /// `Sat, Dec 6` / `sam. 6 déc.` — a day on an itinerary, where the weekday
   /// helps and the year is noise.
   static String weekdayDayMonth(Locale locale, DateTime when, {String? zone}) =>
-      DateFormat.MMMEd(intlTag(locale)).format(PlaceClock.wall(zone, when));
+      _first(
+        locale,
+        DateFormat.MMMEd(intlTag(locale)).format(PlaceClock.wall(zone, when)),
+      );
 
   /// `November 2026` / `novembre 2026` — for "member since", where the day is
   /// deliberately not shown.
@@ -87,24 +93,39 @@ abstract final class LocaleFormats {
 
   /// `14 March 2026`
   static String fullDate(Locale locale, DateTime when, {String? zone}) =>
-      DateFormat.yMMMMd(intlTag(locale)).format(PlaceClock.wall(zone, when));
+      _first(
+        locale,
+        DateFormat.yMMMMd(intlTag(locale)).format(PlaceClock.wall(zone, when)),
+      );
 
   /// `09:40`. Always the locale's own clock convention — a French user gets
   /// 24-hour, an English one may get 12-hour.
   static String time(Locale locale, DateTime when, {String? zone}) =>
       DateFormat.Hm(intlTag(locale)).format(PlaceClock.wall(zone, when));
 
-  /// `14 Mar, 09:40` — the default for a timestamp inside a lifecycle event.
+  /// `14 Mar, 09:40` / `14 mars à 09:40` — the default for a timestamp inside
+  /// a lifecycle event.
   static String dateTime(Locale locale, DateTime when, {String? zone}) =>
-      '${dayMonth(locale, when, zone: zone)}${_comma(locale)}'
+      '${dayMonth(locale, when, zone: zone)}'
+      '${locale.languageCode == 'fr' ? ' à ' : _comma(locale)}'
       '${time(locale, when, zone: zone)}';
 
   /// `14 March 2026 at 09:40` — for a deadline the user is being asked to
   /// rely on, where an abbreviated month is not reassuring enough.
   static String preciseDateTime(Locale locale, DateTime when, {String? zone}) =>
-      DateFormat.yMMMMd(
-        intlTag(locale),
-      ).add_Hm().format(PlaceClock.wall(zone, when));
+      _first(
+        locale,
+        DateFormat.yMMMMd(
+          intlTag(locale),
+        ).add_Hm().format(PlaceClock.wall(zone, when)),
+      );
+
+  /// French says "1er janv." for the first of the month, and "2 janv." for
+  /// every other day.
+  static String _first(Locale locale, String date) =>
+      locale.languageCode == 'fr'
+      ? date.replaceFirst(RegExp(r'(?<!\d)1 (?=\p{L})', unicode: true), '1er ')
+      : date;
 
   /// Arabic writes its own comma (،) between a date and a time.
   static String _comma(Locale locale) =>

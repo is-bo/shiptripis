@@ -36,6 +36,7 @@ import '../../design/components/feedback.dart';
 import '../../design/components/forms.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
+import '../../design/components/sheets.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
@@ -70,6 +71,9 @@ class _RecipientScreenState extends ConsumerState<RecipientScreen> {
 
   bool _busy = false;
   bool _prefilled = false;
+
+  /// The phone and the note show once asked for, or when they hold something.
+  bool _more = false;
 
   /// Null until the deal has loaded and the default is known. Nothing renders
   /// the selector before then, so it can never appear with no option chosen.
@@ -110,6 +114,7 @@ class _RecipientScreenState extends ConsumerState<RecipientScreen> {
     _email.text = recipient.email ?? '';
     _phone.text = recipient.phone ?? '';
     _note.text = recipient.deliveryNote ?? '';
+    _more = _phone.text.isNotEmpty || _note.text.isNotEmpty;
     // Editing preserves what is stored. A deployment that predates the field
     // sends nothing, and English is the server's own fallback for that row —
     // the sender's preference is deliberately *not* used here, because
@@ -117,6 +122,21 @@ class _RecipientScreenState extends ConsumerState<RecipientScreen> {
     _language =
         recipient.communicationLanguage ?? CommunicationLanguage.fallback;
     _prefilled = true;
+  }
+
+  Future<void> _pickLanguage() async {
+    final chosen = await showAppSheet<CommunicationLanguage>(
+      context,
+      builder: (sheetContext) => AppChoiceSheet<CommunicationLanguage>(
+        title: L.of(sheetContext).recipientLanguage,
+        selected: _language,
+        options: [
+          for (final option in CommunicationLanguage.values)
+            AppSheetOption(value: option, label: option.nativeLabel),
+        ],
+      ),
+    );
+    if (chosen != null && mounted) setState(() => _language = chosen);
   }
 
   Future<void> _submit() async {
@@ -166,6 +186,7 @@ class _RecipientScreenState extends ConsumerState<RecipientScreen> {
                 'email': [l.recipientEmailUnavailable],
               })
             : FieldErrorMap.from(error);
+        _more = _more || _errors.touchesAny(const ['phone', 'delivery_note']);
       });
       if (_errors.isEmpty) AppSnack.failure(context, error);
       if (error.code.impliesStaleClientState) refreshVolatileState(ref);
@@ -184,7 +205,11 @@ class _RecipientScreenState extends ConsumerState<RecipientScreen> {
 
     return DismissKeyboardOnTap(
       child: AppScaffold(
-        topBar: AppTopBar(title: l.recipientTitle, showBack: true),
+        topBar: AppTopBar(
+          title: l.recipientTitle,
+          subtitle: l.recipientExplainer,
+          showBack: true,
+        ),
         body: AsyncView<Deal>(
           value: deal,
           onRetry: () => ref.invalidate(dealDetailProvider(widget.dealId)),
@@ -209,13 +234,6 @@ class _RecipientScreenState extends ConsumerState<RecipientScreen> {
               child: ListView(
                 padding: AppScrollPadding.pageWithFooter(context),
                 children: [
-                  InfoNotice(
-                    message: l.recipientExplainer,
-                    tone: StatusTone.progress,
-                    icon: Icons.mark_email_read_outlined,
-                  ),
-                  const SizedBox(height: AppSpace.lg),
-
                   if (locked) ...[
                     InfoNotice(
                       message: l.pickupConfirmedBody,
@@ -249,7 +267,6 @@ class _RecipientScreenState extends ConsumerState<RecipientScreen> {
                     isRequired: true,
                     enabled: !locked,
                     errorText: _errors['email'],
-                    helper: l.recipientEmailHelp,
                     onChanged: (_) {
                       if (_errors['email'] != null) {
                         setState(() => _errors = _errors.without(['email']));
@@ -260,43 +277,56 @@ class _RecipientScreenState extends ConsumerState<RecipientScreen> {
                     validator: validators.email,
                   ),
 
-                  const SizedBox(height: AppSpace.sm),
-
-                  // Directly under the address it governs: this row decides
-                  // what language arrives at that mailbox, not what language
-                  // the sender is reading the app in.
+                  // Directly under the address it governs: this decides what
+                  // language arrives at that mailbox, not what language the
+                  // sender is reading the app in.
                   if (language != null)
-                    AppSegmentedChoice<CommunicationLanguage>(
+                    AppSelectField(
                       label: l.recipientLanguage,
-                      helper: l.recipientLanguageHelp,
+                      placeholder: l.actionSelect,
+                      value: language.nativeLabel,
                       errorText: _errors['communication_language'],
                       enabled: !locked,
-                      selected: language,
-                      onSelect: (value) => setState(() => _language = value),
-                      options: [
-                        for (final option in CommunicationLanguage.values)
-                          AppChoice(value: option, label: option.nativeLabel),
-                      ],
+                      onTap: _pickLanguage,
                     ),
 
-                  AppTextField(
-                    label: l.recipientPhone,
-                    controller: _phone,
-                    enabled: !locked,
-                    errorText: _errors['phone'],
-                    keyboardType: TextInputType.phone,
-                    textInputAction: TextInputAction.next,
-                  ),
-                  AppTextField(
-                    label: l.recipientNote,
-                    controller: _note,
-                    enabled: !locked,
-                    errorText: _errors['delivery_note'],
-                    maxLines: 3,
-                    minLines: 2,
-                    maxLength: 1000,
-                    validator: (value) => validators.maxLength(value, 1000),
-                  ),
+                  if (_more) ...[
+                    AppTextField(
+                      label: l.recipientPhone,
+                      controller: _phone,
+                      enabled: !locked,
+                      errorText: _errors['phone'],
+                      keyboardType: TextInputType.phone,
+                      textInputAction: TextInputAction.next,
+                    ),
+                    AppTextField(
+                      label: l.recipientNote,
+                      controller: _note,
+                      enabled: !locked,
+                      errorText: _errors['delivery_note'],
+                      maxLines: 3,
+                      minLines: 2,
+                      maxLength: 1000,
+                      validator: (value) => validators.maxLength(value, 1000),
+                    ),
+                  ] else if (!locked)
+                    Center(
+                      child: AppButton(
+                        label: l.recipientMore,
+                        icon: Icons.add_rounded,
+                        variant: AppButtonVariant.tertiary,
+                        expand: false,
+                        onPressed: () => setState(() => _more = true),
+                      ),
+                    ),
+                  if (!locked) ...[
+                    const SizedBox(height: AppSpace.sm),
+                    HintLine(
+                      text: l.recipientEmailHelp,
+                      icon: Icons.shield_outlined,
+                      color: context.colors.attention,
+                    ),
+                  ],
                 ],
               ),
             );

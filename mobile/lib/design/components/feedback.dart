@@ -233,6 +233,8 @@ String staleMessage(BuildContext context, ApiErrorCode code) {
     'payout_setup_invalid' => l.stalePayoutSetupInvalid,
     'payout_setup_in_progress' => l.stalePayoutSetupInProgress,
     'payout_evidence_unavailable' => l.stalePayoutEvidenceUnavailable,
+    'payout_document_refused' => l.stalePayoutDocumentRefused,
+    'payout_document_too_large' => l.stalePayoutDocumentTooLarge,
     _ => l.staleTryAgain,
   };
 }
@@ -243,9 +245,7 @@ String staleMessage(BuildContext context, ApiErrorCode code) {
 
 /// The empty state for a whole screen or a whole tab.
 ///
-/// A soft disc behind a single glyph, not an illustration: three languages and
-/// a dark theme make bespoke artwork expensive to keep honest, and an
-/// illustration that has drifted from the copy is worse than no illustration.
+/// One plain icon and a sentence, then the way out.
 class AppEmptyState extends StatelessWidget {
   const AppEmptyState({
     required this.title,
@@ -283,21 +283,19 @@ class AppEmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: compact ? 48 : 64,
-            height: compact ? 48 : 64,
-            decoration: BoxDecoration(
-              color: c.surfaceSunken,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, size: compact ? 22 : 28, color: c.textTertiary),
+          ExcludeSemantics(
+            child: Icon(icon, size: compact ? 28 : 40, color: c.textPrimary),
           ),
           SizedBox(height: compact ? AppSpace.md : AppSpace.lg),
-          Text(title, style: text.titleMedium, textAlign: TextAlign.center),
+          Text(
+            title,
+            style: compact ? text.titleLarge : text.headlineLarge,
+            textAlign: TextAlign.center,
+          ),
           const SizedBox(height: AppSpace.sm),
           Text(
             body,
-            style: text.bodyMedium?.copyWith(color: c.textSecondary),
+            style: text.bodyLarge?.copyWith(color: c.textSecondary),
             textAlign: TextAlign.center,
           ),
           if (actionLabel != null && onAction != null) ...[
@@ -526,41 +524,46 @@ class SkeletonCardList extends StatelessWidget {
     return Semantics(
       label: l.a11yLoadingContent,
       liveRegion: true,
-      child: Column(
-        children: [
-          for (var i = 0; i < count; i++) ...[
-            if (i > 0) const SizedBox(height: AppSpace.md),
-            const AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      SkeletonBox(
-                        width: 36,
-                        height: 36,
-                        radius: AppRadius.rPill,
-                      ),
-                      SizedBox(width: AppSpace.md),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SkeletonBox(width: 140, height: 13),
-                            SizedBox(height: AppSpace.sm),
-                            SkeletonBox(width: 84, height: 11),
-                          ],
+      // Cut at the bottom of a short page, like the list it stands for.
+      child: SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        primary: false,
+        child: Column(
+          children: [
+            for (var i = 0; i < count; i++) ...[
+              if (i > 0) const SizedBox(height: AppSpace.md),
+              const AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        SkeletonBox(
+                          width: 36,
+                          height: 36,
+                          radius: AppRadius.rPill,
                         ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: AppSpace.lg),
-                  SkeletonLines(count: 2),
-                ],
+                        SizedBox(width: AppSpace.md),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SkeletonBox(width: 140, height: 13),
+                              SizedBox(height: AppSpace.sm),
+                              SkeletonBox(width: 84, height: 11),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: AppSpace.lg),
+                    SkeletonLines(count: 2),
+                  ],
+                ),
               ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

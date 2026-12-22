@@ -30,5 +30,5 @@ Focused PostgreSQL tests cover child overrides, flag changes, private reads, pay
 
 | Staff screen at 360 px | English locale | Arabic locale |
 | --- | --- | --- |
-| Queue | [Queue](screenshots/parcel-approval/queue-en.png) | [Queue](screenshots/parcel-approval/queue-ar.png) |
-| Decision | [Review](screenshots/parcel-approval/review-en.png) | [Review](screenshots/parcel-approval/review-ar.png) |
+| Queue | [Queue](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/screenshots/parcel-approval/queue-en.png) | [Queue](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/screenshots/parcel-approval/queue-ar.png) |
+| Decision | [Review](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/screenshots/parcel-approval/review-en.png) | [Review](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/screenshots/parcel-approval/review-ar.png) |

@@ -3851,7 +3851,7 @@ CREATE TABLE public.parcels_delivery (
     hidden_at timestamp with time zone,
     hidden_by_id bigint,
     hidden_reason character varying(500) NOT NULL,
-    products jsonb NOT NULL,
+    products jsonb DEFAULT '[]'::jsonb NOT NULL,
     CONSTRAINT parcels_delivery_boost_eur_cents_check CHECK ((boost_eur_cents >= 0)),
     CONSTRAINT parcels_delivery_declared_value_eur_cents_check CHECK ((declared_value_eur_cents >= 0)),
     CONSTRAINT parcels_delivery_dimensions CHECK ((((length_cm IS NULL) AND (width_cm IS NULL) AND (height_cm IS NULL)) OR ((length_cm > (0)::numeric) AND (length_cm <= (500)::numeric) AND (width_cm > (0)::numeric) AND (width_cm <= (500)::numeric) AND (height_cm > (0)::numeric) AND (height_cm <= (500)::numeric)))),
@@ -3953,7 +3953,7 @@ CREATE TABLE public.parcels_request (
     client_operation_hash character varying(64) NOT NULL,
     client_operation_key character varying(64) NOT NULL,
     client_operation_pricing jsonb,
-    requires_approval boolean NOT NULL
+    requires_approval boolean DEFAULT false NOT NULL
 );
 
 
@@ -4213,7 +4213,7 @@ CREATE TABLE public.trips_journey (
     price_per_kg_eur_cents integer,
     excluded_routes jsonb NOT NULL,
     max_parcel_size character varying(8) NOT NULL,
-    category_exceptions jsonb NOT NULL,
+    category_exceptions jsonb DEFAULT '{}'::jsonb NOT NULL,
     CONSTRAINT journey_canonical_endpoints CHECK (((destination_place_id IS NOT NULL) AND (start_place_id IS NOT NULL))),
     CONSTRAINT journey_distinct_endpoints CHECK ((((start_location_id IS NULL) OR (destination_location_id IS NULL) OR (NOT ((start_location_id = destination_location_id) AND (start_location_id IS NOT NULL) AND (destination_location_id IS NOT NULL)))) AND ((start_place_id IS NULL) OR (destination_place_id IS NULL) OR (NOT ((start_place_id = destination_place_id) AND (start_place_id IS NOT NULL) AND (destination_place_id IS NOT NULL)))))),
     CONSTRAINT journey_max_parcel_size_valid CHECK (((max_parcel_size)::text = ANY ((ARRAY[''::character varying, 'small'::character varying, 'medium'::character varying])::text[]))),

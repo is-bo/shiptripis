@@ -16,7 +16,7 @@ import 'package:shiptrip/design/components/route.dart';
 import 'package:shiptrip/design/components/status.dart';
 import 'package:shiptrip/domain/deal.dart';
 import 'package:shiptrip/domain/progress.dart';
-import 'package:shiptrip/features/deals/deal_screen.dart';
+import 'package:shiptrip/features/deals/deal_details_screen.dart';
 import 'package:shiptrip/features/home/home_screen.dart';
 import 'package:shiptrip/features/journeys/journey_detail_screen.dart';
 import 'package:shiptrip/features/journeys/progress_actions.dart';
@@ -26,6 +26,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 import 'support/discovery_harness.dart';
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/trip_page.dart';
 
 const _tall = DeviceProfile(name: 'tall (412x3000)', size: Size(412, 3000));
 
@@ -240,7 +241,7 @@ Future<void> _pumpDeal(
     ..on('GET', '/api/deals/7', FakeResponse(200, deal));
   await pumpApp(
     tester,
-    const DealScreen(dealId: 7),
+    const DealDetailsScreen(dealId: 7),
     container: containerFor(backend),
     locale: locale,
     device: device,
@@ -248,7 +249,8 @@ Future<void> _pumpDeal(
   await tester.pumpAndSettle();
 }
 
-L _dealL(WidgetTester tester) => L.of(tester.element(find.byType(DealScreen)));
+L _dealL(WidgetTester tester) =>
+    L.of(tester.element(find.byType(DealDetailsScreen)));
 
 Color _colourOf(WidgetTester tester, String text) {
   final widget = tester.widget<Text>(find.text(text));
@@ -440,7 +442,7 @@ void main() {
       expect(
         _colourOf(tester, text),
         StatusStyle.of(
-          tester.element(find.byType(DealScreen)),
+          tester.element(find.byType(DealDetailsScreen)),
           StatusTone.good,
         ).foreground,
       );
@@ -483,7 +485,7 @@ void main() {
       expect(
         _colourOf(tester, estimate),
         StatusStyle.of(
-          tester.element(find.byType(DealScreen)),
+          tester.element(find.byType(DealDetailsScreen)),
           StatusTone.action,
         ).foreground,
       );
@@ -513,7 +515,7 @@ void main() {
       expect(
         _colourOf(tester, due),
         StatusStyle.of(
-          tester.element(find.byType(DealScreen)),
+          tester.element(find.byType(DealDetailsScreen)),
           StatusTone.action,
         ).foreground,
       );
@@ -543,7 +545,7 @@ void main() {
       expect(
         _colourOf(tester, scheduled),
         StatusStyle.of(
-          tester.element(find.byType(DealScreen)),
+          tester.element(find.byType(DealDetailsScreen)),
           StatusTone.neutral,
         ).foreground,
       );
@@ -575,7 +577,7 @@ void main() {
       expect(
         _colourOf(tester, text),
         StatusStyle.of(
-          tester.element(find.byType(DealScreen)),
+          tester.element(find.byType(DealDetailsScreen)),
           StatusTone.neutral,
         ).foreground,
       );
@@ -825,17 +827,19 @@ void main() {
 
       expect(find.text(l.progressYesFlightArrived), findsOneWidget);
       expect(find.text(l.progressYesDriveDeparted), findsNothing);
-      expect(find.text(l.progressEventConfirmedByYou), findsOneWidget);
-      expect(find.text(l.progressEventDueNoteYou), findsOneWidget);
-      expect(find.text(l.progressEventConfirmedBy), findsNothing);
-      expect(find.text(l.progressEventDueNote), findsNothing);
-
       await tester.tap(find.text(l.progressYesFlightArrived));
       await tester.pumpAndSettle();
       expect(
         backend.lastTo('POST', '/api/journeys/9/legs/200/progress')?.body,
         {'kind': 'arrived'},
       );
+
+      // The steps themselves, in the traveler's own words.
+      await openTripDetails(tester);
+      expect(find.text(l.progressEventConfirmedByYou), findsOneWidget);
+      expect(find.text(l.progressEventDueNoteYou), findsOneWidget);
+      expect(find.text(l.progressEventConfirmedBy), findsNothing);
+      expect(find.text(l.progressEventDueNote), findsNothing);
     });
 
     testWidgets('without a question it answers the first step it may', (
@@ -1227,6 +1231,7 @@ void main() {
       await _pumpJourney(tester, backend);
       final l = _l(tester);
 
+      await openTripDetails(tester);
       await tester.tap(find.text(l.progressRunningLate));
       await tester.pumpAndSettle();
       expect(find.text(l.progressDelayTitle), findsOneWidget);
@@ -1324,6 +1329,7 @@ void main() {
       await _pumpJourney(tester, backend);
       final l = _l(tester);
 
+      await openTripDetails(tester);
       await tester.tap(find.text(l.progressRunningLate));
       await tester.pumpAndSettle();
 
@@ -1369,6 +1375,7 @@ void main() {
       await _pumpJourney(tester, backend);
       final l = _l(tester);
 
+      await openTripDetails(tester);
       await tester.tap(find.text(l.progressRunningLate));
       await tester.pumpAndSettle();
       expect(find.text(l.progressDelayLate30), findsNothing);
@@ -1401,6 +1408,7 @@ void main() {
       await _pumpJourney(tester, backend);
       final l = _l(tester);
 
+      await openTripDetails(tester);
       await tester.tap(find.text(l.progressRunningLate));
       await tester.pumpAndSettle();
       await tester.tap(find.text(l.progressDelayOther));
@@ -1453,6 +1461,7 @@ void main() {
       await _pumpJourney(tester, backend);
       final l = _l(tester);
 
+      await openTripDetails(tester);
       await tester.tap(find.text(l.progressRunningLate));
       await tester.pumpAndSettle();
       await tester.tap(find.text(l.progressDelayLate30));
@@ -1580,7 +1589,7 @@ void main() {
             locale: locale,
             device: _compact,
           );
-          final l = L.of(tester.element(find.byType(DealScreen)));
+          final l = L.of(tester.element(find.byType(DealDetailsScreen)));
           await tester.scrollUntilVisible(find.text(l.trackingTitle), 300);
           await tester.pumpAndSettle();
           expect(find.text(l.trackingTitle), findsOneWidget);
@@ -1634,6 +1643,8 @@ void main() {
             device: _compact,
           );
           final l = L.of(tester.element(find.byType(Scaffold).first));
+          expect(find.text(l.progressRunningLate), findsOneWidget);
+          await openTripDetails(tester);
           await tester.scrollUntilVisible(find.text(l.progressTitle), 300);
           await tester.pumpAndSettle();
           expect(find.text(l.progressRunningLate), findsOneWidget);
@@ -1677,6 +1688,7 @@ void main() {
             keyboardInset: 260,
           );
           final l = L.of(tester.element(find.byType(Scaffold).first));
+          await openTripDetails(tester);
           await tester.scrollUntilVisible(
             find.text(l.progressRunningLate),
             300,

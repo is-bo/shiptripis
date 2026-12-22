@@ -807,6 +807,10 @@ def test_queued_staff_alert_cancels_when_fresh_eligibility_is_gone():
     User.objects.filter(pk=staff_removed.pk).update(is_banned=True)
     User.objects.filter(pk=staff_email.pk).update(email="new-address@example.test")
     assign_admin_roles(staff_queue, [AdminRole.SUPPORT])
+    # Chosen again after the role change, so only the queue is gone.
+    StaffAlertSetting.objects.filter(user=staff_queue).update(
+        mode=StaffAlertSetting.Mode.IMMEDIATE_DAILY
+    )
     with (
         override_settings(TRANSACTIONAL_EMAIL_ENABLED=True),
         patch.object(outbox, "_send_email_via_provider") as send,
@@ -1065,3 +1069,56 @@ def test_the_console_saves_the_admins_own_choice():
     client.post(url, {"mode": "everything"})
     assert StaffAlertSetting.objects.get(user=staff).mode == "urgent"
     assert client.get(url).status_code == 302
+
+
+def test_one_failing_staff_member_does_not_stop_the_others_or_send_duplicates(caplog):
+    import logging
+
+    first_user = make_staff("first-fail@example.test", "super_admin")
+    second_user = make_staff("second-ok@example.test", "super_admin")
+    order = [u.pk for u in staff_alerts.users_with_admin_permission("view_dashboard")]
+    failing_id = order[0]
+    other_id = second_user.pk if failing_id == first_user.pk else first_user.pk
+    failing_email = first_user.email if failing_id == first_user.pk else second_user.email
+    state = {"fail": True}
+
+    def cases(admin, **_):
+        if state["fail"] and admin.pk == failing_id:
+            raise RuntimeError(f"private detail {failing_email}")
+        return {"disputes": [("1", None)]}
+
+    with (
+        patch.object(worklist, "alert_cases", side_effect=cases),
+        caplog.at_level(logging.WARNING, logger="apps.admin_panel.staff_alerts"),
+    ):
+        with pytest.raises(RuntimeError):
+            staff_alerts.run_due(MORNING)
+
+    assert [m.recipient_user_id for m in alerts()] == [other_id]
+    failing_setting = StaffAlertSetting.objects.get(user_id=failing_id)
+    assert failing_setting.notified == {}
+    assert failing_setting.last_checked_at is None
+    logged = " ".join(record.getMessage() for record in caplog.records)
+    assert str(failing_id) in logged
+    assert failing_email not in logged
+    assert "private detail" not in logged
+
+    state["fail"] = False
+    with patch.object(worklist, "alert_cases", side_effect=cases):
+        assert staff_alerts.run_due(MORNING + timedelta(seconds=5)) == 1
+    assert sorted(m.recipient_user_id for m in alerts()) == sorted([failing_id, other_id])
+
+
+def test_a_role_change_moves_work_emails_still_on_the_old_default():
+    modes = StaffAlertSetting.Mode
+    for old, new, before, after in (
+        ("support", "super_admin", modes.URGENT_DAILY, modes.IMMEDIATE_DAILY),
+        ("super_admin", "support", modes.IMMEDIATE_DAILY, modes.URGENT_DAILY),
+        ("support", "super_admin", modes.OFF, modes.OFF),
+        ("super_admin", "support", modes.URGENT, modes.URGENT),
+        ("support", "finance", modes.URGENT_DAILY, modes.URGENT_DAILY),
+    ):
+        user = make_staff(f"{old}-{new}-{before}@example.test", role=old)
+        previous_mode(user, before)
+        assign_admin_roles(user, [new])
+        assert StaffAlertSetting.objects.get(user=user).mode == after, (old, new, before)

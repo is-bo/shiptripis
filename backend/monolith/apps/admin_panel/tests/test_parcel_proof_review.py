@@ -302,8 +302,10 @@ def test_approval_refused_until_same_staff_member_opens_every_proof():
     store = _Store()
     with patch("apps.core.storage.store_for_bucket", return_value=store):
         refused = approve()
-        assert refused.status_code == 302
-        assert "approval_proof_not_reviewed" in _messages(refused)
+        assert refused.status_code == 200
+        assert "Declaration checked." in refused.content.decode()
+        assert "Open every product proof before approving this request." in _messages(refused)
+        assert "approval_proof_not_reviewed" not in _messages(refused)
 
         other_client = signed_in(other)
         for index in (0, 1):
@@ -315,7 +317,8 @@ def test_approval_refused_until_same_staff_member_opens_every_proof():
             )
 
         refused = approve()
-        assert "approval_proof_not_reviewed" in _messages(refused)
+        assert "Open every product proof before approving this request." in _messages(refused)
+        assert "approval_proof_not_reviewed" not in _messages(refused)
 
         assert (
             client.post(
@@ -324,7 +327,8 @@ def test_approval_refused_until_same_staff_member_opens_every_proof():
             == 200
         )
         refused = approve()
-        assert "approval_proof_not_reviewed" in _messages(refused)
+        assert "Open every product proof before approving this request." in _messages(refused)
+        assert "approval_proof_not_reviewed" not in _messages(refused)
         scenario.delivery_request.refresh_from_db()
         assert scenario.delivery_request.status == ParcelRequest.Status.PENDING_APPROVAL
         assert not AdminAuditLog.objects.filter(
@@ -364,8 +368,10 @@ def test_approval_refused_when_live_required_proof_missing_and_rejection_refunds
     decision_url = reverse("admin_console:request-approval", args=(pk,))
 
     refused = client.post(decision_url, {"decision": "approve", "reason": "Checked."})
-    assert refused.status_code == 302
-    assert "approval_proof_missing" in _messages(refused)
+    assert refused.status_code == 200
+    assert "Checked." in refused.content.decode()
+    assert "A required product proof is missing." in _messages(refused)
+    assert "approval_proof_missing" not in _messages(refused)
     scenario.delivery_request.refresh_from_db()
     assert scenario.delivery_request.status == ParcelRequest.Status.PENDING_APPROVAL
     assert not AdminAuditLog.objects.filter(
@@ -469,6 +475,45 @@ def test_helper_cannot_post_approval_or_proof_routes():
         assert actions.NEVER[code].endswith(".")
         assert code not in actions.CONSOLE_POSTS
         assert code not in actions.registry()
+
+
+@override_settings(STORAGES=TEST_STORAGES)
+def test_proof_storage_outage_returns_503_and_logs_without_private_data():
+    from botocore.exceptions import ClientError
+
+    scenario, _order = pending_request("ppr-outage")
+    pk = scenario.delivery_request.pk
+    _set_products(pk)
+    _require_proof()
+    proof = _attach_proof(scenario.delivery_request)
+    ops = make_staff("ppr-outage-ops@example.test", AdminRole.OPS)
+    client = signed_in(ops)
+    url = reverse("admin_console:request-proof", args=(pk, 0))
+
+    store = _Store(
+        on_get=lambda: (_ for _ in ()).throw(
+            RuntimeError(f"endpoint down for {proof.bucket}/{proof.object_key}")
+        )
+    )
+    with (
+        patch("apps.core.storage.store_for_bucket", return_value=store),
+        patch("apps.admin_panel.console_requests.logger.error") as logged,
+    ):
+        response = client.post(url)
+    assert response.status_code == 503
+    assert "temporarily unavailable" in response.content.decode().lower()
+    text = " ".join(str(arg) for arg in logged.call_args.args)
+    assert proof.object_key not in text
+    assert proof.bucket not in text
+    assert not AdminAuditLog.objects.filter(action="request.proof_viewed").exists()
+
+    missing = ClientError(
+        {"Error": {"Code": "NoSuchKey"}, "ResponseMetadata": {"HTTPStatusCode": 404}},
+        "GetObject",
+    )
+    store = _Store(on_get=lambda: (_ for _ in ()).throw(missing))
+    with patch("apps.core.storage.store_for_bucket", return_value=store):
+        assert client.post(url).status_code == 404
 
 
 @override_settings(STORAGES=TEST_STORAGES)

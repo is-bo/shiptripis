@@ -555,9 +555,9 @@ void main() {
       expect(backend.to('GET', '/api/matches/find-travelers').length, 2);
       expect(find.text('Parcel updated.'), findsOneWidget);
       // The re-read row can propose, so the sender lands on the confirmation,
-      // which names the traveler and the fixed €30.00 they receive.
+      // which names the traveler and the fixed €30 they receive.
       expect(find.text('Ask Karim to carry it'), findsOneWidget);
-      expect(find.text('They receive €30.00'), findsWidgets);
+      expect(find.text('They receive €30'), findsWidgets);
     },
   );
 

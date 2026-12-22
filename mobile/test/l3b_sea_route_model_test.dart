@@ -653,15 +653,17 @@ void main() {
           [label, 'smallBox'],
         );
       }
-      // Without the catalogue the saved key is still shown, never dropped.
+      // A saved key the catalogue no longer lists is never shown raw: a legacy
+      // category is named, any other key is left out.
       expect(
         refusedCategoryLabels(
-          refusedKeys: const ['fragile_goods'],
-          roots: null,
+          refusedKeys: const ['dry_food', 'clothing'],
+          roots: [root],
           locale: const Locale('fr'),
           legacyLabel: (category) => category.name,
+          exceptions: const {'baby_food': false, 'other': false},
         ),
-        ['fragile_goods'],
+        ['clothing', 'other'],
       );
     });
   });
@@ -885,7 +887,7 @@ void main() {
           body: SingleChildScrollView(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: JourneyCarryStep(draft: draft, enabled: true),
+              child: JourneyKindsStep(draft: draft, enabled: true),
             ),
           ),
         ),

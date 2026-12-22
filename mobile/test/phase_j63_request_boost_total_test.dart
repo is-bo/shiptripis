@@ -168,7 +168,7 @@ void main() {
       'nothing is recomputed: an inconsistent server answer is shown as is',
       () {
         // Deliberately not base + Boost + fee. A client that added the parts
-        // up would print €43.75 and €35.00.
+        // up would print €43.75 and €35.
         final terms = ChosenTerms.fromJson(
           _terms(
             reward: 3000,

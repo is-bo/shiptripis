@@ -12,6 +12,8 @@
 /// a late answer can never attach to the wrong state or account.
 library;
 
+import 'dart:async';
+
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:file_selector/file_selector.dart'
     show XFile, XTypeGroup, openFile;
@@ -28,6 +30,12 @@ import '../../design/components/primitives.dart';
 import '../../design/components/status.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_localizations.dart';
+import '../auth/email_gate.dart';
+
+/// Shared resize and JPEG quality policy for request photos (item photo and
+/// product-proof camera), keeping uploads well under the 20 MP server ceiling.
+const itemPhotoMaxEdge = 2048.0;
+const itemPhotoQuality = 88;
 
 /// Opens the system file chooser for a product proof.
 ///
@@ -85,6 +93,8 @@ class ProductProof extends ConsumerStatefulWidget {
     required this.proofId,
     required this.onChanged,
     required this.enabled,
+    this.onBeforePick,
+    this.showRequiredError = false,
     super.key,
   });
 
@@ -94,11 +104,20 @@ class ProductProof extends ConsumerStatefulWidget {
   /// The staged proof id the parent currently holds, or null.
   final int? proofId;
 
-  /// Called with the new proof id once a proof is staged.
+  /// Called with the new proof id once a proof is staged, or null when a
+  /// replacement starts.
   final ValueChanged<int?> onChanged;
 
   /// When false, picking and uploading are read-only.
   final bool enabled;
+
+  /// Called before opening the camera or file picker (e.g. to checkpoint the
+  /// form draft). Returning false stops the pick before the picker opens.
+  final Future<bool> Function()? onBeforePick;
+
+  /// Shows the required-proof error when no proof is attached, uploading or
+  /// failed.
+  final bool showRequiredError;
 
   @override
   ConsumerState<ProductProof> createState() => _ProductProofState();
@@ -120,6 +139,7 @@ class _ProductProofState extends ConsumerState<ProductProof> {
   bool _picking = false;
   bool _uploading = false;
   int? _stagedId;
+  int? _clearingProofId;
   _Failure? _failure;
 
   @override
@@ -133,6 +153,14 @@ class _ProductProofState extends ConsumerState<ProductProof> {
     super.didUpdateWidget(oldWidget);
     if (widget.proofId == oldWidget.proofId &&
         widget.prompt == oldWidget.prompt) {
+      return;
+    }
+    if (widget.prompt == oldWidget.prompt &&
+        widget.proofId == null &&
+        _clearingProofId != null &&
+        oldWidget.proofId == _clearingProofId) {
+      _clearingProofId = null;
+      _stagedId = null;
       return;
     }
     // The parent's truth moved (a saved draft arrived, the prompt changed, or
@@ -159,6 +187,7 @@ class _ProductProofState extends ConsumerState<ProductProof> {
     _file = null;
     _picking = false;
     _uploading = false;
+    _clearingProofId = null;
     _failure = null;
   }
 
@@ -193,6 +222,16 @@ class _ProductProofState extends ConsumerState<ProductProof> {
       _failure = null;
     });
 
+    final beforePick = widget.onBeforePick;
+    if (beforePick != null) {
+      final saved = await beforePick();
+      if (!_stillLive(attempt)) return;
+      if (!saved || !widget.enabled) {
+        setState(() => _picking = false);
+        return;
+      }
+    }
+
     XFile? picked;
     try {
       picked = camera
@@ -201,7 +240,9 @@ class _ProductProofState extends ConsumerState<ProductProof> {
                 .pickImage(
                   PickPurpose.productProof,
                   source: ImageSource.camera,
-                  imageQuality: 92,
+                  maxWidth: itemPhotoMaxEdge,
+                  maxHeight: itemPhotoMaxEdge,
+                  imageQuality: itemPhotoQuality,
                 )
           : await ref.read(productProofFilePickerProvider)();
     } on PickBlockedException catch (error) {
@@ -261,12 +302,16 @@ class _ProductProofState extends ConsumerState<ProductProof> {
     final attempt = ++_attempt;
     final token = CancelToken();
     _cancel = token;
+    final clearing = widget.proofId;
+    if (clearing != null) _clearingProofId = clearing;
     setState(() {
       _file = file;
       _picking = false;
       _uploading = true;
+      _stagedId = null;
       _failure = null;
     });
+    if (clearing != null) widget.onChanged(null);
 
     try {
       final id = await ref
@@ -298,6 +343,17 @@ class _ProductProofState extends ConsumerState<ProductProof> {
           _file = null;
           _cancel = null;
         });
+        return;
+      }
+      if (isEmailVerificationRequired(error)) {
+        setState(() {
+          _uploading = false;
+          _cancel = null;
+        });
+        if (!mounted) return;
+        unawaited(
+          handleEmailVerificationRequired(context, error, onConfirmed: _retry),
+        );
         return;
       }
       setState(() {
@@ -338,7 +394,11 @@ class _ProductProofState extends ConsumerState<ProductProof> {
       case _UploadFailed(:final error):
         final message = switch (error?.code.raw) {
           'proof_file_too_large' => l.parcelProofTooLarge,
-          'proof_media_type_unsupported' => l.parcelProofTypeNotAllowed,
+          'proof_type_unsupported' ||
+          'proof_invalid' => l.parcelProofTypeNotAllowed,
+          'proof_multiple_files' => l.parcelProofOneFile,
+          'proof_file_missing' => l.parcelProofRequired,
+          'proof_storage_unavailable' => l.proofErrorStorageUnavailable,
           _ => switch (error?.statusCode) {
             413 => l.parcelProofTooLarge,
             415 => l.parcelProofTypeNotAllowed,
@@ -487,6 +547,15 @@ class _ProductProofState extends ConsumerState<ProductProof> {
           if (!_uploading && failure != null) ...[
             const SizedBox(height: AppSpace.md),
             _failureNotice(l, failure, canAct),
+          ] else if (!_uploading && !hasProof && widget.showRequiredError) ...[
+            const SizedBox(height: AppSpace.sm),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                l.parcelProofRequired,
+                style: text.bodySmall?.copyWith(color: c.danger),
+              ),
+            ),
           ],
           const SizedBox(height: AppSpace.md),
           AppActionPair(

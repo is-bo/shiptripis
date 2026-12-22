@@ -6,11 +6,13 @@ from datetime import timedelta
 from urllib.parse import urlencode
 
 import pytest
+from django.contrib.auth.models import Group, Permission
 from django.test import Client, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.admin_panel.console_presenters import format_minor_amount
+from apps.admin_panel.console_two_step import KEPT_FORM_KEY
 from apps.admin_panel.models import AdminAuditLog
 from apps.admin_panel.permissions import assign_admin_roles
 from apps.admin_panel.tests.two_step_helpers import staff_login, verify_session
@@ -372,4 +374,136 @@ def test_hold_hides_the_control_and_refuses_the_cancel(
     body = refused.content.decode()
     assert REFUSED in body
     assert "A Finance hold is stopping this payout." in body
+    assert _state(payout) == before
+
+
+CODE_LINK = "Enter a two-step code"
+KEPT = "What you typed was kept."
+
+
+def _expire_code(client, user):
+    verify_session(client, user, at=timezone.now() - timedelta(minutes=11))
+
+
+def _code_href(back):
+    return f'href="{reverse("admin_console:two-step-verify")}?{urlencode({"next": back})}"'
+
+
+def test_reading_without_a_recent_code_offers_a_link_instead_of_the_cancel_fields(
+    configured_h4,  # noqa: F811
+):
+    s, payout, _ = build_manual(prefix="console-cancel-read")
+    payout = _drive(payout, s.admin, "processing")
+    client = Client()
+    client.force_login(s.admin)
+    _expire_code(client, s.admin)
+    url = _url(payout)
+
+    page = client.get(f"{url}?q=parcel&mode=test")
+    assert page.status_code == 200
+    assert page["Cache-Control"] == "no-store, private"
+    body = page.content.decode()
+    assert CODE_LINK in body
+    back = f"{url}?mode=test&q=parcel#st-cancel-head"
+    assert _code_href(back) in body
+    assert 'name="unsent"' not in body
+    assert 'id="st-cancel-reason"' not in body
+    assert 'value="cancel_unsent"' not in body
+    # The code pages accept that return address, query and anchor included.
+    followed = client.get(
+        f"{reverse('admin_console:two-step-verify')}?{urlencode({'next': back})}",
+        follow=True,
+    )
+    assert followed.context["next_url"] == back
+
+    verify_session(client, s.admin)
+    body = client.get(url).content.decode()
+    assert CODE_LINK not in body
+    assert 'value="cancel_unsent"' in body
+
+
+def test_code_running_out_keeps_only_the_reason_and_never_the_confirmation(
+    configured_h4,  # noqa: F811
+):
+    s, payout, _ = build_manual(prefix="console-cancel-kept")
+    payout = _drive(payout, s.admin, "processing")
+    before = _state(payout)
+    client = Client()
+    staff_login(client, s.admin)
+    url = _url(payout)
+    _expire_code(client, s.admin)
+
+    data = _payload(payout, csrfmiddlewaretoken="c" * 64, extra="not kept")
+    refused = client.post(url, data)
+    assert refused.status_code == 302
+    assert refused["Location"] == (
+        f"{reverse('admin_console:two-step-verify')}?"
+        f"{urlencode({'next': f'{url}#st-cancel-head'})}"
+    )
+    assert _state(payout) == before
+    kept = client.session[KEPT_FORM_KEY]
+    assert kept == {
+        "user": s.admin.pk,
+        "path": url,
+        "at": kept["at"],
+        "fields": {"reason": [REASON]},
+    }
+
+    # Looking at the page before entering the code loses nothing.
+    assert CODE_LINK in client.get(url).content.decode()
+    assert client.session[KEPT_FORM_KEY] == kept
+
+    verify_session(client, s.admin)
+    body = client.get(url).content.decode()
+    assert KEPT in body
+    assert f'maxlength="500" value="{REASON}"' in body
+    assert '<input type="checkbox" name="unsent" id="st-cancel-unsent" required>' in body
+    assert KEPT_FORM_KEY not in client.session
+    assert _state(payout) == before
+    again = client.get(url).content.decode()
+    assert KEPT not in again and REASON not in again
+
+    assert client.post(url, _payload(payout)).status_code == 302
+    assert _state(payout)["audits"] == 1
+
+
+def test_no_code_link_without_the_cancel_capability_or_on_an_own_case(
+    configured_h4,  # noqa: F811
+):
+    s, payout, _ = build_manual(prefix="console-cancel-nolink")
+    payout = _drive(payout, s.admin, "processing")
+    before = _state(payout)
+    url = _url(payout)
+    client = Client()
+
+    reader = make_user("console-cancel-reader@example.test", is_staff=True)
+    group = Group.objects.create(name="console-cancel-reader")
+    group.permissions.add(
+        *Permission.objects.filter(
+            content_type__app_label="admin_panel",
+            codename__in=(
+                "view_payouts",
+                "view_payout_sensitive",
+                "view_payout_evidence",
+            ),
+        )
+    )
+    reader.groups.add(group)
+    client.force_login(reader)
+    _expire_code(client, reader)
+    page = client.get(url)
+    assert page.status_code == 200
+    body = page.content.decode()
+    assert CODE_LINK not in body and "st-cancel-head" not in body
+    assert client.post(url, _payload(payout)).status_code == 403
+    assert KEPT_FORM_KEY not in client.session
+
+    for party in (s.sender, s.traveler):
+        assign_admin_roles(party, ["finance"])
+        client.force_login(party)
+        _expire_code(client, party)
+        page = client.get(url)
+        assert page.status_code == 200
+        body = page.content.decode()
+        assert CODE_LINK not in body and "st-cancel-head" not in body
     assert _state(payout) == before

@@ -39,6 +39,7 @@ SCOPES = (
     "google_signin",
     "apple_signin",
     "sign_out",
+    "media_read",
     "anon",
 )
 VARIABLES = {
@@ -51,6 +52,7 @@ VARIABLES = {
     "google_signin": "DRF_GOOGLE_SIGNIN_THROTTLE_RATE",
     "apple_signin": "DRF_APPLE_SIGNIN_THROTTLE_RATE",
     "sign_out": "DRF_SIGN_OUT_THROTTLE_RATE",
+    "media_read": "DRF_MEDIA_READ_THROTTLE_RATE",
     "anon": "DRF_ANON_THROTTLE_RATE",
 }
 
@@ -99,6 +101,7 @@ class ThrottleRateSettingsTests(SimpleTestCase):
                 "google_signin": "30/min",
                 "apple_signin": "30/min",
                 "sign_out": "300/min",
+                "media_read": "120/min",
                 # Every endpoint other than the public reads keeps it.
                 "anon": "60/min",
             },

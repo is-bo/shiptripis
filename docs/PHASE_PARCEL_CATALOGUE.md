@@ -15,8 +15,9 @@ roots drop, and a childless root is selectable. `warning_code` is `medicine`, `p
 
 `POST /api/parcels/pricing-quote` and `POST /api/parcels/delivery/v1` both take `products`: 1 to 20
 lines with exactly `category` (root key, max 32), optional `subcategory` (max 32), `quantity`
-(1..2147483647), optional/null `total_weight_kg` (0.01..100.00, 2 dp) and `total_value_eur_cents`
-(0..100000000). Unknown line fields are refused. Line totals cover every unit, never parcel totals.
+(1..999), optional/null `total_weight_kg` (0.01..100.00, 2 dp) and `total_value_eur_cents`
+(0..100000000; 0 is accepted only on an envelope line or under `documents`, any other line answers
+`min_value`). Unknown line fields are refused. Line totals cover every unit, never parcel totals.
 
 - A root with children needs an eligible child (grouping roots are not selectable directly). Bad
   keys answer `invalid_category` or `invalid_subcategory`. `requires_approval` rows are refused.
@@ -34,9 +35,11 @@ lines with exactly `category` (root key, max 32), optional `subcategory` (max 32
 - Posting needs `title` (max 160) and exactly one staged item photo (`item_photo_media_id` from
   `POST /api/parcels/media`) in the same commit. `products` cannot change after posting.
 - Owner payloads keep `products`, `tracking_number` and `declared_value_eur_cents`. Non-owner
-  payloads omit all three.
-- The traveler's proposal projection exposes `category`, `subcategory`, `quantity` and
-  `total_weight_kg` only, never declared value or labels.
+  payloads omit `tracking_number` and `declared_value_eur_cents`.
+- Changed by the owner on 2026-12-21: anyone who may open the parcel while signed in reads
+  `products` as `category`, `category_labels`, `subcategory`, `subcategory_labels`, `description`,
+  `quantity` and `total_weight_kg` (request detail, proposal and its list row, deal detail), never
+  declared value or proof. Guests, public cards and the deal list get none of it.
 - Public cards expose `category` and `category_keys` (ordered unique root keys, or the summary
   category for snapshot-less rows). Discovery `?category=` filters by either.
 - Compatibility compares `refused_categories` with `category_keys`: any refused root refuses the

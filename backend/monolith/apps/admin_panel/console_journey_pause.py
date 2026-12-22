@@ -23,6 +23,7 @@ from apps.trips.services import (
 )
 
 from .console_forms import ConsoleForm
+from .permissions import refuse_own_subject
 
 
 class JourneyPauseForm(ConsoleForm):
@@ -73,6 +74,7 @@ def journey_pause_action(request, pk: int, action: str):
     if action not in ("pause", "resume"):
         raise Http404
     journey = get_object_or_404(Journey, pk=pk)
+    refuse_own_subject(request.user.pk, journey.traveler_id)
     pausing = action == "pause"
     form = JourneyPauseForm(request.POST or None)
     back = reverse("admin_console:journey-detail", args=(journey.pk,))

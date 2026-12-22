@@ -200,7 +200,7 @@ skips any of them.
     </dl>
 
     <div class="st-readonly-note">
-      <span>{% if manual.destination.initial_setup_reconciled %}<strong>The funding snapshot had no destination; this approved initial setup was attached through an audited reconciliation.</strong>{% else %}<strong>This destination was locked when the shipment was funded{% if manual.destination.locked_at %} on {{ manual.destination.locked_at|date:"d M Y" }}{% endif %}.</strong>{% endif %}
+      <span>{% if manual.destination.initial_setup_reconciled %}<strong>The funding snapshot had no destination; this approved initial setup was attached through an audited reconciliation.</strong>{% elif manual.destination.unapproved_profile_replaced %}<strong>The funding snapshot's destination was never approved; this approved corrected account was attached through an audited reconciliation.</strong>{% else %}<strong>This destination was locked when the shipment was funded{% if manual.destination.locked_at %} on {{ manual.destination.locked_at|date:"d M Y" }}{% endif %}.</strong>{% endif %}
       Version&nbsp;#{{ manual.destination.version_sequence }} is the only account this payout may be sent to.</span>
     </div>
 
@@ -211,6 +211,11 @@ skips any of them.
     <div class="st-alert st-alert-info" role="status">
       <strong>The Traveler has since changed their payout details.</strong>
       <span>Version&nbsp;#{{ manual.destination.newer_version.sequence }} was submitted{% if manual.destination.newer_version.submitted_at %} on {{ manual.destination.newer_version.submitted_at|date:"d M Y" }}{% endif %} and applies to future payouts only. This payout remains bound to version&nbsp;#{{ manual.destination.version_sequence }}.</span>
+    </div>
+    {% elif manual.destination.setup_followup %}
+    <div class="st-alert st-alert-info" role="status">
+      <strong>Traveler's current {{ manual.amounts.currency }} method: version&nbsp;#{{ manual.destination.setup_followup.sequence }}.</strong>
+      <span>{{ manual.destination.setup_followup.status }}. Because version&nbsp;#{{ manual.destination.version_sequence }} was never approved and nothing has been sent, this payout moves to the new version once Finance approves it.</span>
     </div>
     {% endif %}
 
@@ -511,12 +516,18 @@ skips any of them.
       <span>Confirm that no money left Wassla’s account before you cancel.</span>
     </div>
     <p class="st-muted">The traveler is still owed this money. Cancelling does not pay them. Paying later requires a new instruction.</p>
+    {% if cancel_code_url %}
+    <p>Cancelling needs a recent two-step code. <a href="{{ cancel_code_url }}">Enter a two-step code</a></p>
+    {% else %}
+    {% if cancel_kept %}
+    <p class="st-alert st-alert-info" role="status">What you typed was kept. Check it, tick the confirmation again (it is never kept), then cancel the payout.</p>
+    {% endif %}
     <form method="post" action="#st-cancel-head" class="st-form" data-once>{% csrf_token %}
       <input type="hidden" name="state_version" value="{{ manual.state_version }}">
       <input type="hidden" name="sequence" value="{{ manual.cancel.sequence }}">
       <div class="st-field">
         <label for="st-cancel-reason">Reason for cancelling (1 to 500 characters)</label>
-        <input id="st-cancel-reason" name="reason" required minlength="1" maxlength="500">
+        <input id="st-cancel-reason" name="reason" required minlength="1" maxlength="500"{% if cancel_kept %} value="{{ cancel_kept.reason }}"{% endif %}>
       </div>
       <div class="st-check">
         <input type="checkbox" name="unsent" id="st-cancel-unsent" required>
@@ -524,6 +535,7 @@ skips any of them.
       </div>
       <button class="button st-button-danger" name="action" value="cancel_unsent" type="submit">Cancel unsent payout</button>
     </form>
+    {% endif %}
   </section>
   {% endif %}
 

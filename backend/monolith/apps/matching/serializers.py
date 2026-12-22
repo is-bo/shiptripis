@@ -12,7 +12,13 @@ from rest_framework import serializers
 
 from apps.accounts.photos import public_photo
 from apps.parcels.models import ParcelRequest
-from apps.parcels.projection import parcel_category, parcel_title, parcel_weight_kg
+from apps.parcels.projection import (
+    item_photo_media_id,
+    parcel_category,
+    parcel_title,
+    parcel_weight_kg,
+    traveler_product_lines,
+)
 from apps.parcels import tracking
 
 from .find_travelers import (
@@ -218,6 +224,10 @@ class _MatchParcelMini(serializers.Serializer):
     length_cm = serializers.SerializerMethodField()
     width_cm = serializers.SerializerMethodField()
     height_cm = serializers.SerializerMethodField()
+    ready_window_start = serializers.SerializerMethodField()
+    ready_window_end = serializers.SerializerMethodField()
+    deadline_at = serializers.SerializerMethodField()
+    item_photo_media_id = serializers.SerializerMethodField()
     target_traveler_id = serializers.IntegerField(allow_null=True)
     origin = serializers.SerializerMethodField()
     destination = serializers.SerializerMethodField()
@@ -251,28 +261,29 @@ class _MatchParcelMini(serializers.Serializer):
     def get_height_cm(self, obj) -> str | None:
         return self._side(obj, "height_cm")
 
+    def _iso(self, obj, field) -> str | None:
+        value = self._value(obj, field)
+        return value.isoformat() if value is not None else None
+
+    def get_ready_window_start(self, obj) -> str | None:
+        return self._iso(obj, "ready_window_start")
+
+    def get_ready_window_end(self, obj) -> str | None:
+        return self._iso(obj, "ready_window_end")
+
+    def get_deadline_at(self, obj) -> str | None:
+        return self._iso(obj, "deadline_at")
+
+    def get_item_photo_media_id(self, obj) -> int | None:
+        return item_photo_media_id(self._delivery(obj))
+
     def get_category(self, obj) -> str:
         """The ItemType value; the app shows it instead of a documents weight."""
 
         return parcel_category(self._delivery(obj))
 
     def get_products(self, obj) -> list[dict]:
-        """Allowlisted product lines; declared values never reach a party."""
-
-        delivery = self._delivery(obj)
-        products = getattr(delivery, "products", None)
-        if not isinstance(products, list):
-            return []
-        return [
-            {
-                "category": product.get("category"),
-                "subcategory": product.get("subcategory"),
-                "quantity": product.get("quantity"),
-                "total_weight_kg": product.get("total_weight_kg"),
-            }
-            for product in products
-            if isinstance(product, dict)
-        ]
+        return traveler_product_lines(self._delivery(obj))
 
     def get_origin(self, obj) -> dict:
         from apps.locations.serializers import PublicLocationSerializer
@@ -289,6 +300,7 @@ class _MatchParcelMini(serializers.Serializer):
                 "place_type": place.place_type,
                 "country_code": place.country_id,
                 "iata_code": place.iata_code or None,
+                "time_zone": place.time_zone,
             }
         return {}
 
@@ -307,6 +319,7 @@ class _MatchParcelMini(serializers.Serializer):
                 "place_type": place.place_type,
                 "country_code": place.country_id,
                 "iata_code": place.iata_code or None,
+                "time_zone": place.time_zone,
             }
         return {}
 

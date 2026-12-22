@@ -27,8 +27,10 @@ from .console_problems import deal_no_show, problem_detail, problems
 from .console_chat_reports import chat_report_detail, chat_reports
 from .console_listing_reports import listing_report_detail, listing_reports
 from .console_requests import (
+    dispute_proof,
     request_approval,
     request_detail,
+    request_photo,
     request_proof,
     request_visibility,
 )
@@ -242,6 +244,12 @@ urlpatterns = [
         capability_required("manage_requests")(request_proof),
         name="request-proof",
     ),
+    # Audited parcel item photo. POST only; pending parcels require manage_requests.
+    path(
+        "marketplace/requests/<int:pk>/photos/<int:media_id>/",
+        capability_required("view_requests")(request_photo),
+        name="request-photo",
+    ),
     # A2. Hide or show a request, the mirror of the journey pause.
     path(
         "marketplace/requests/<int:pk>/<slug:action>/",
@@ -282,6 +290,12 @@ urlpatterns = [
         "disputes/<int:pk>/evidence/<int:evidence_id>/",
         views.dispute_evidence,
         name="dispute-evidence",
+    ),
+    # Private product proof of a disputed parcel. POST only.
+    path(
+        "disputes/<int:pk>/proofs/<int:line_index>/",
+        capability_required("view_disputes")(dispute_proof),
+        name="dispute-proof",
     ),
     path("finance/payments/", views.payments, name="payments"),
     path("finance/payments/<int:pk>/", views.payment_detail, name="payment-detail"),

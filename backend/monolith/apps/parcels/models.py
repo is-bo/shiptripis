@@ -282,7 +282,10 @@ class ParcelRequest(models.Model):
     )
     #: Frozen at posting from the product declaration: any valid line's chosen
     #: category or subcategory needs staff approval before publication.
-    requires_approval = models.BooleanField(default=False, editable=False)
+    # The database default keeps the previous release able to insert after a rollback.
+    requires_approval = models.BooleanField(
+        default=False, db_default=False, editable=False
+    )
 
     #: The parcel's number for its whole life (spec 16). Drawn when the row is
     #: created, never changed and never reused. Read it through
@@ -478,7 +481,8 @@ class DeliveryRequest(ParcelRequest):
     category = models.CharField(max_length=32, blank=True, default="")
     #: Immutable declaration snapshots (one JSON object per product), locked
     #: at posting from the catalogue option through `apps.parcels.catalogue`.
-    products = models.JSONField(default=list, blank=True)
+    # The database default keeps the previous release able to insert after a rollback.
+    products = models.JSONField(default=list, db_default=[], blank=True)
     handling_notes = models.TextField(blank=True, default="", max_length=2000)
     fragile = models.BooleanField(default=False)
     #: Confirmed extra reward in canonical EUR cents. Funding transfers

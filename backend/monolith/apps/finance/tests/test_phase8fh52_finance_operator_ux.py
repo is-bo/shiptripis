@@ -627,3 +627,22 @@ def test_no_destination_leaks_a_sensitive_field_or_explodes_into_tables(
         response = client.get(OVERVIEW, {"mode": "test", "period": "decade"})
     assert response.status_code == 400
     assert "could not be used" in body(response)
+
+
+def test_recent_activity_lists_manual_payout_actions(configured_h4):  # noqa: F811
+    from apps.finance.tests.test_manual_cancel import _cancel, _drive
+
+    s, payout, _ = build_manual(prefix="h52-activity")
+    payout = _drive(payout, s.admin, "paid")
+    _cancel(payout, s.admin, expected_version=payout.state_version)
+
+    labels = [row["label"] for row in ops._activity(20, mode="test")]
+    for expected in (
+        "Manual payout claimed",
+        "Manual transfer started",
+        "Manual transfer receipt recorded",
+        "Manual transfer attested as paid",
+        "Manual transfer cancelled",
+    ):
+        assert expected in labels, (expected, labels)
+

@@ -133,7 +133,6 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final c = context.colors;
     final validators = Validators.of(context);
     final unclaimed = _errors.unclaimed(_claimedFields);
 
@@ -141,87 +140,93 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       child: AppScaffold(
         body: Form(
           key: _formKey,
-          child: ListView(
+          // Every field stays built, so every field is checked.
+          child: SingleChildScrollView(
             padding: AppScrollPadding.pageWithFooter(context, top: AppSpace.md),
-            children: [
-              AuthHeader(
-                stamp: l.authJoinStamp,
-                headline: l.authSignUpHeadline,
-                subhead: l.authSignUpSubhead,
-                stampColor: c.attention,
-              ),
-              if (unclaimed.isNotEmpty) ...[
-                InfoNotice(
-                  message: unclaimed.join('\n'),
-                  tone: StatusTone.bad,
-                  icon: Icons.error_outline_rounded,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AuthHeader(
+                  title: l.authSignUpTitle,
+                  headline: l.authSignUpHeadline,
                 ),
-                const SizedBox(height: AppSpace.lg),
+                if (unclaimed.isNotEmpty) ...[
+                  InfoNotice(
+                    message: unclaimed.join('\n'),
+                    tone: StatusTone.bad,
+                    icon: Icons.error_outline_rounded,
+                  ),
+                  const SizedBox(height: AppSpace.lg),
+                ],
+                SocialSignInButtons(
+                  flow: widget.flow,
+                  showOrDivider: true,
+                  acceptTerms: _acceptedTerms,
+                ),
+                AppTextField(
+                  label: l.authFullName,
+                  controller: _fullName,
+                  isRequired: true,
+                  starred: false,
+                  errorText: _errors['full_name'],
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.name],
+                  validator: validators.required,
+                ),
+                AppTextField(
+                  label: l.authEmail,
+                  controller: _email,
+                  isRequired: true,
+                  starred: false,
+                  errorText: _errors['email'],
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.email],
+                  validator: validators.email,
+                ),
+                AppTextField(
+                  label: l.authPassword,
+                  controller: _password,
+                  isRequired: true,
+                  starred: false,
+                  errorText: _errors['password'],
+                  obscureText: _obscure,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.newPassword],
+                  validator: validators.password,
+                  hint: l.validationPasswordTooShort,
+                  suffix: AppIconButton(
+                    icon: _obscure
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    label: _obscure ? l.authShowPassword : l.authHidePassword,
+                    onPressed: () => setState(() => _obscure = !_obscure),
+                  ),
+                ),
+                AppTextField(
+                  label: l.authPhone,
+                  controller: _phone,
+                  isRequired: true,
+                  starred: false,
+                  errorText: _errors['phone'],
+                  keyboardType: TextInputType.phone,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.telephoneNumber],
+                  validator: validators.required,
+                ),
+                const SizedBox(height: AppSpace.sm),
+                TermsCheckTile(
+                  key: _termsKey,
+                  value: _acceptedTerms,
+                  errorText: _termsError,
+                  onChanged: (accepted) => setState(() {
+                    _acceptedTerms = accepted;
+                    if (accepted) _termsError = null;
+                  }),
+                ),
               ],
-              SocialSignInButtons(
-                flow: widget.flow,
-                showOrDivider: true,
-                acceptTerms: _acceptedTerms,
-              ),
-              AppTextField(
-                label: l.authFullName,
-                controller: _fullName,
-                isRequired: true,
-                errorText: _errors['full_name'],
-                textCapitalization: TextCapitalization.words,
-                textInputAction: TextInputAction.next,
-                autofillHints: const [AutofillHints.name],
-                validator: validators.required,
-              ),
-              AppTextField(
-                label: l.authEmail,
-                controller: _email,
-                isRequired: true,
-                errorText: _errors['email'],
-                keyboardType: TextInputType.emailAddress,
-                textInputAction: TextInputAction.next,
-                autofillHints: const [AutofillHints.email],
-                validator: validators.email,
-              ),
-              AppTextField(
-                label: l.authPassword,
-                controller: _password,
-                isRequired: true,
-                errorText: _errors['password'],
-                obscureText: _obscure,
-                textInputAction: TextInputAction.next,
-                autofillHints: const [AutofillHints.newPassword],
-                validator: validators.password,
-                helper: l.validationPasswordTooShort,
-                suffix: AppIconButton(
-                  icon: _obscure
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
-                  label: _obscure ? l.authShowPassword : l.authHidePassword,
-                  onPressed: () => setState(() => _obscure = !_obscure),
-                ),
-              ),
-              AppTextField(
-                label: l.authPhone,
-                controller: _phone,
-                isRequired: true,
-                errorText: _errors['phone'],
-                keyboardType: TextInputType.phone,
-                textInputAction: TextInputAction.next,
-                autofillHints: const [AutofillHints.telephoneNumber],
-                validator: validators.required,
-              ),
-              const SizedBox(height: AppSpace.sm),
-              TermsCheckTile(
-                key: _termsKey,
-                value: _acceptedTerms,
-                errorText: _termsError,
-                onChanged: (accepted) => setState(() {
-                  _acceptedTerms = accepted;
-                  if (accepted) _termsError = null;
-                }),
-              ),
-            ],
+            ),
           ),
         ),
         footer: Column(

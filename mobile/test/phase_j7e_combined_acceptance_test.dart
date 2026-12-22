@@ -2,7 +2,7 @@
 ///
 /// Verifies J7A (Request Creation), J7B (Route & Matching), J7C (Guest Payer),
 /// and J7D (Payment Result) as one coherent product with:
-/// - Universal Arabic currency presentation ("35,00 €" / "40.500 DA")
+/// - Universal Arabic currency presentation ("35 €" / "40.500 DA")
 /// - Localized route accessibility semantics (EN: "to", FR: "vers", AR: "إلى")
 /// - Strict RTL visual travel order
 /// - Complete sender and matching lifecycle
@@ -118,7 +118,7 @@ void main() {
 
       final enStr = eur.format(en);
       expect(enStr.contains('\u2066'), isFalse);
-      expect(enStr, equals('€35.00'));
+      expect(enStr, equals('€35'));
 
       final frStr = eur.format(fr);
       expect(frStr.contains('\u2066'), isFalse);
@@ -139,7 +139,7 @@ void main() {
       },
     );
 
-    testWidgets('EUR renders naturally (35,00 €) in standalone MoneyText', (
+    testWidgets('EUR renders naturally (35 €) in standalone MoneyText', (
       tester,
     ) async {
       final eur = Money.eurCents(3500);
@@ -159,7 +159,7 @@ void main() {
         ),
       );
       final text = eur.format(ar);
-      // In Arabic, digits appear to the left of currency symbol -> 35,00 €
+      // In Arabic, digits appear to the left of currency symbol -> 35 €
       expect(xOf(p, text, '€'), greaterThan(xOf(p, text, '35')));
     });
 
@@ -210,7 +210,7 @@ void main() {
 
     testWidgets('EUR keeps natural order in Pay button copy', (tester) async {
       final eur = Money.eurCents(3500);
-      final buttonLabel = lAr.paymentPayWith(eur.format(ar), 'Stripe');
+      final buttonLabel = lAr.paymentPayAction(eur.format(ar));
 
       await pumpApp(
         tester,
@@ -336,7 +336,7 @@ void main() {
       final stepDown = Money.eurCents(base.minorUnits - 100);
       expect(stepUp.minorUnits, equals(3100));
       expect(stepDown.minorUnits, equals(2900));
-      expect(stepUp.format(const Locale('en')), equals('€31.00'));
+      expect(stepUp.format(const Locale('en')), equals('€31'));
     });
   });
 

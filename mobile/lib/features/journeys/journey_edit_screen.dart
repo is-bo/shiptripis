@@ -223,7 +223,6 @@ class _JourneyEditScreenState extends ConsumerState<JourneyEditScreen> {
             data.legsNeedingProof.isNotEmpty ||
             data.legs.any((leg) => leg.proofs.isNotEmpty);
         return JourneyForm(
-          title: l.journeyEditTitle,
           draft: _draft!,
           notes: _notes,
           busy: _busy,

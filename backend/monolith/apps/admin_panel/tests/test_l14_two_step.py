@@ -696,6 +696,29 @@ class ResetAndFreshCodeTests(TestCase):
             call_command("reset_admin_two_step", "nobody@example.test", reason="x")
 
 
+@override_settings(**PAGES)
+class KeptFormTests(TestCase):
+    def test_typed_form_survives_the_real_code_page(self):
+        owner = make_staff("owner@example.test", AdminRole.SUPER_ADMIN)
+        key = enrol(owner, now=timezone.now() - timedelta(minutes=5))
+        client = Client()
+        staff_login(client, owner)
+        url = reverse("admin_console:catalogue-new")
+        nonce = client.get(url).context["form_nonce"]
+        verify_session(client, owner, at=timezone.now() - timedelta(minutes=11))
+
+        refused = client.post(url, {"form_nonce": nonce, "label_en": "Typed name"})
+        code_page = client.get(refused["Location"])
+        assert "what you typed is kept" in code_page.content.decode()
+        # The real code page rotates the session key; the kept values go with it.
+        done = client.post(
+            reverse("admin_console:two-step-verify"),
+            {"code": two_step.totp(key, timezone.now()), "next": url},
+        )
+        assert done["Location"] == url
+        assert client.get(url).context["form"]["label_en"].value() == "Typed name"
+
+
 class ProductionSettingsTests(TestCase):
     def test_production_refuses_the_relaxed_flag(self):
         from apps.finance.tests.test_deployment_safety import (

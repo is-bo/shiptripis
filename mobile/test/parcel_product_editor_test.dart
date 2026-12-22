@@ -7,12 +7,17 @@
 /// request repository talks to [FakeBackend] and the proof picker is a fake.
 library;
 
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart' show XFile;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shiptrip/app/router.dart';
+import 'package:shiptrip/core/media/pick_guard.dart';
+import 'package:shiptrip/core/session/pending_pick_store.dart';
 import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/data/repositories.dart';
 import 'package:shiptrip/design/components/forms.dart';
@@ -25,6 +30,7 @@ import 'package:shiptrip/features/requests/product_proof.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
+import 'support/fake_image_picker.dart';
 import 'support/harness.dart';
 import 'support/parcel_catalogue_fixture.dart';
 
@@ -40,6 +46,20 @@ const _proofPrompt = <String, String>{
   'fr': 'Joignez le document',
   'ar': 'أرفق المستند',
 };
+
+const _zeroRefusal = <String, String>{
+  'en': 'Enter a number greater than zero',
+  'fr': 'Saisissez un nombre supérieur à zéro',
+  'ar': 'أدخل رقمًا أكبر من صفر',
+};
+
+const _quantityRefusal = <String, String>{
+  'en': 'Enter a whole number from 1 to 999',
+  'fr': 'Saisissez un nombre entier de 1 à 999',
+  'ar': 'أدخل عددًا صحيحًا من 1 إلى 999',
+};
+
+const _zeroes = ['0', '0.0', '0.00', '0,00', '00'];
 
 /// The smallest bytes the proof sniffer accepts as a JPEG.
 const _jpeg = <int>[0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x00];
@@ -71,7 +91,7 @@ List<ParcelCategory> _parse(List<Map<String, dynamic>> raw) => [
   for (final node in raw) ParcelCategory.fromJson(node),
 ];
 
-/// The untouched server fixture: `documents` is an envelope at 0.50 kg.
+/// The untouched server fixture: `documents` is an envelope at 0.5 kg.
 List<ParcelCategory> _fixtureCatalogue() => _parse(_rawRoots());
 
 /// The fixture with the picker flags the editor has to handle: `documents` is
@@ -146,6 +166,10 @@ Future<_EditorHostState> _pumpEditor(
   DeviceProfile device = _phone360,
   FakeBackend? backend,
   Future<XFile?> Function()? pickFile,
+  FakeImagePicker? imagePicker,
+  Future<bool> Function()? onBeforePick,
+  bool routed = false,
+  List<RouteBase> extraRoutes = const [],
 }) async {
   final fake = backend ?? FakeBackend();
   // Signed out, so the proof widget keeps one steady account for the whole
@@ -156,8 +180,11 @@ Future<_EditorHostState> _pumpEditor(
       tokenStoreProvider.overrideWithValue(FakeTokenStore()),
       sessionCoreProvider.overrideWithValue(coreFor(fake, signedIn: false)),
       fakeApiClient(fake),
+      pendingPickStoreProvider.overrideWithValue(FakePendingPickStore()),
       if (pickFile != null)
         productProofFilePickerProvider.overrideWithValue(pickFile),
+      if (imagePicker != null)
+        imagePickerProvider.overrideWithValue(imagePicker),
     ],
   );
   final key = GlobalKey<_EditorHostState>();
@@ -172,6 +199,7 @@ Future<_EditorHostState> _pumpEditor(
             categories: categories,
             initialLines: lines,
             initialShowErrors: showErrors,
+            onBeforePick: onBeforePick,
           ),
         ),
       ),
@@ -179,6 +207,8 @@ Future<_EditorHostState> _pumpEditor(
     container: container,
     locale: locale,
     device: device,
+    routed: routed,
+    extraRoutes: extraRoutes,
   );
   await tester.pumpAndSettle();
   return key.currentState!;
@@ -191,12 +221,16 @@ class _EditorHost extends StatefulWidget {
     required this.categories,
     required this.initialLines,
     required this.initialShowErrors,
+    this.onBeforePick,
+    this.head,
     super.key,
   });
 
   final List<ParcelCategory> categories;
   final List<ProductDraft> initialLines;
   final bool initialShowErrors;
+  final Future<bool> Function()? onBeforePick;
+  final List<Widget> Function(BuildContext context, VoidCallback? edit)? head;
 
   @override
   State<_EditorHost> createState() => _EditorHostState();
@@ -225,6 +259,8 @@ class _EditorHostState extends State<_EditorHost> {
     categories: widget.categories,
     onChanged: _onChanged,
     showErrors: _showErrors,
+    onBeforePick: widget.onBeforePick,
+    head: widget.head,
   );
 }
 
@@ -924,6 +960,173 @@ void main() {
     expect(find.text(l.parcelProofReady), findsNothing);
   });
 
+  for (final language in _zeroRefusal.keys) {
+    testWidgets('a zero value is refused under the value field ($language)', (
+      tester,
+    ) async {
+      final categories = _fixtureCatalogue();
+      final host = await _pumpEditor(
+        tester,
+        categories: categories,
+        showErrors: true,
+        locale: Locale(language),
+        lines: const [
+          ProductDraft(category: 'other', quantity: '1', weight: '1'),
+        ],
+      );
+      final l = _l(tester);
+      Finder under(String message) => find.descendant(
+        of: find.byType(AppAmountField),
+        matching: find.text(message),
+      );
+
+      for (final zero in _zeroes) {
+        await _enter(tester, l.parcelLineValue, zero);
+        expect(under(_zeroRefusal[language]!), findsOneWidget, reason: zero);
+        expect(parsedProducts(host.last, categories), isNull, reason: zero);
+      }
+      for (final cent in ['0.01', '0,01']) {
+        await _enter(tester, l.parcelLineValue, cent);
+        expect(find.text(_zeroRefusal[language]!), findsNothing, reason: cent);
+        expect(
+          parsedProducts(host.last, categories)!.single.totalValueEurCents,
+          1,
+          reason: cent,
+        );
+      }
+      await _enter(tester, l.parcelLineValue, '');
+      expect(under(l.validationRequired), findsOneWidget);
+      await _enter(tester, l.parcelLineValue, '1000001');
+      expect(under(l.parcelLineValueRange), findsOneWidget);
+      expect(find.text(_zeroRefusal[language]!), findsNothing);
+    });
+
+    testWidgets('quantity runs from 1 to 999 ($language)', (tester) async {
+      final categories = _fixtureCatalogue();
+      final host = await _pumpEditor(
+        tester,
+        categories: categories,
+        showErrors: true,
+        locale: Locale(language),
+        lines: const [
+          ProductDraft(category: 'other', weight: '1', value: '10'),
+        ],
+      );
+      final l = _l(tester);
+      Finder under(String message) => find.descendant(
+        of: find.widgetWithText(AppTextField, l.parcelQuantity),
+        matching: find.text(message),
+      );
+
+      for (final quantity in ['1', '999']) {
+        await _enter(tester, l.parcelQuantity, quantity);
+        expect(find.text(_quantityRefusal[language]!), findsNothing);
+        expect(
+          parsedProducts(host.last, categories)!.single.quantity,
+          int.parse(quantity),
+        );
+      }
+      for (final quantity in ['0', '1000']) {
+        await _enter(tester, l.parcelQuantity, quantity);
+        expect(
+          under(_quantityRefusal[language]!),
+          findsOneWidget,
+          reason: quantity,
+        );
+        expect(parsedProducts(host.last, categories), isNull, reason: quantity);
+      }
+    });
+  }
+
+  test('a zero value refuses every counted line outside documents', () {
+    final categories = _pickerCatalogue();
+    const valid = ProductDraft(
+      category: 'other',
+      quantity: '1',
+      weight: '1',
+      value: '10',
+    );
+    for (final zero in _zeroes) {
+      for (final line in [
+        ProductDraft(
+          category: 'other',
+          quantity: '1',
+          weight: '1',
+          value: zero,
+        ),
+        ProductDraft(
+          category: 'clothing',
+          subcategory: 'clothes',
+          quantity: '1',
+          weight: '1',
+          value: zero,
+        ),
+        // A staged proof, so the value alone is what refuses it.
+        ProductDraft(
+          category: 'medicine',
+          quantity: '1',
+          weight: '1',
+          value: zero,
+          proofId: 5,
+        ),
+      ]) {
+        for (final requireProof in [true, false]) {
+          expect(
+            parsedProducts([line], categories, requireProof: requireProof),
+            isNull,
+            reason: '${line.category} $zero $requireProof',
+          );
+          expect(
+            parsedProducts(
+              [valid, line],
+              categories,
+              requireProof: requireProof,
+            ),
+            isNull,
+            reason: 'mixed ${line.category} $zero $requireProof',
+          );
+        }
+      }
+      for (final child in [null, 'books']) {
+        final documents = parsedProducts([
+          ProductDraft(
+            category: 'documents',
+            subcategory: child,
+            quantity: '1',
+            weight: '1',
+            value: zero,
+          ),
+        ], categories);
+        expect(documents!.single.isEnvelope, isFalse);
+        expect(documents.single.totalValueEurCents, 0, reason: zero);
+      }
+    }
+
+    final envelope = parsedProducts(const [
+      ProductDraft(category: 'documents'),
+    ], _fixtureCatalogue());
+    expect(envelope!.single.isEnvelope, isTrue);
+    expect(envelope.single.totalValueEurCents, 0);
+  });
+
+  testWidgets('a zero value under documents shows no refusal', (tester) async {
+    await _pumpEditor(
+      tester,
+      categories: _pickerCatalogue(),
+      showErrors: true,
+      lines: const [
+        ProductDraft(
+          category: 'documents',
+          quantity: '1',
+          weight: '1',
+          value: '0',
+        ),
+      ],
+    );
+
+    expect(find.text(_l(tester).validationMustBePositive), findsNothing);
+  });
+
   testWidgets('Arabic RTL at 360 px lays out without exceptions', (
     tester,
   ) async {
@@ -954,4 +1157,348 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('envelope weight counts toward the 100 kg ceiling once', (
+    tester,
+  ) async {
+    final categories = _fixtureCatalogue(); // documents envelope is 0.50 kg.
+    final host = await _pumpEditor(
+      tester,
+      categories: categories,
+      showErrors: true,
+      lines: const [
+        ProductDraft(category: 'documents'),
+        ProductDraft(
+          category: 'clothing',
+          subcategory: 'clothes',
+          quantity: '1',
+          weight: '99.50',
+          value: '10',
+        ),
+      ],
+    );
+    final l = _l(tester);
+
+    expect(find.text(l.parcelTotalWeightExceeded), findsNothing);
+    expect(parsedProducts(host.last, categories), isNotNull);
+
+    await _enter(tester, l.parcelLineWeight, '99.51');
+    expect(find.text(l.parcelTotalWeightExceeded), findsOneWidget);
+    expect(parsedProducts(host.last, categories), isNull);
+
+    // Two envelopes still show both rules without double-counting weight.
+    host.setLines(const [
+      ProductDraft(category: 'documents'),
+      ProductDraft(category: 'documents'),
+      ProductDraft(
+        category: 'clothing',
+        subcategory: 'clothes',
+        quantity: '1',
+        weight: '99.50',
+        value: '10',
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text(l.parcelEnvelopeOnce), findsOneWidget);
+    expect(find.text(l.parcelTotalWeightExceeded), findsNothing);
+  });
+
+  testWidgets('server proof refusal codes map to specific messages', (
+    tester,
+  ) async {
+    final categories = _proofCatalogue();
+    final cases = <(int, String, String Function(L), bool)>[
+      (400, 'proof_invalid', (l) => l.parcelProofTypeNotAllowed, false),
+      (
+        400,
+        'proof_type_unsupported',
+        (l) => l.parcelProofTypeNotAllowed,
+        false,
+      ),
+      (400, 'proof_file_too_large', (l) => l.parcelProofTooLarge, false),
+      (400, 'proof_multiple_files', (l) => l.parcelProofOneFile, false),
+      (400, 'proof_file_missing', (l) => l.parcelProofRequired, false),
+      (
+        503,
+        'proof_storage_unavailable',
+        (l) => l.proofErrorStorageUnavailable,
+        true,
+      ),
+      (
+        400,
+        'proof_media_type_unsupported',
+        (l) => l.parcelProofUploadFailed,
+        false,
+      ),
+    ];
+
+    for (final (status, code, expected, retryable) in cases) {
+      final backend = FakeBackend()
+        ..on(
+          'POST',
+          '/api/parcels/proofs',
+          FakeResponse(status, {'code': code, 'detail': 'server detail'}),
+        );
+      await _pumpEditor(
+        tester,
+        categories: categories,
+        showErrors: true,
+        lines: const [ProductDraft(category: 'documents')],
+        backend: backend,
+        pickFile: () async => XFile.fromData(
+          Uint8List.fromList(_jpeg),
+          name: 'proof.jpg',
+          mimeType: 'image/jpeg',
+        ),
+      );
+      final l = _l(tester);
+      await _tap(tester, _button(l.parcelProofChooseFile));
+      await _waitFor(tester, find.text(expected(l)));
+      expect(
+        find.text(l.actionRetry),
+        retryable ? findsOneWidget : findsNothing,
+      );
+      if (code != 'proof_file_missing') {
+        expect(find.text(l.parcelProofRequired), findsNothing);
+      }
+      expect(find.text('server detail'), findsNothing);
+    }
+  });
+
+  testWidgets(
+    'unconfirmed email on proof upload opens verify-email and retries',
+    (tester) async {
+      var attempts = 0;
+      final backend = FakeBackend()
+        ..handle('POST', '/api/parcels/proofs', (_) {
+          attempts++;
+          return attempts == 1
+              ? const FakeResponse(403, {
+                  'code': 'email_verification_required',
+                  'detail': 'confirm email',
+                })
+              : const FakeResponse(201, {'id': 91});
+        });
+      final host = await _pumpEditor(
+        tester,
+        categories: _proofCatalogue(),
+        lines: const [ProductDraft(category: 'documents')],
+        backend: backend,
+        routed: true,
+        extraRoutes: [
+          GoRoute(
+            path: '/verify-email',
+            name: Routes.verifyEmail,
+            builder: (context, _) => Scaffold(
+              body: TextButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text('confirm email'),
+              ),
+            ),
+          ),
+        ],
+        pickFile: () async => XFile.fromData(
+          Uint8List.fromList(_jpeg),
+          name: 'proof.jpg',
+          mimeType: 'image/jpeg',
+        ),
+      );
+      final l = _l(tester);
+      await _tap(tester, _button(l.parcelProofChooseFile));
+      await _waitFor(tester, find.text('confirm email'));
+      expect(find.text(l.parcelProofUploadFailed), findsNothing);
+
+      await tester.tap(find.text('confirm email'));
+      await _waitFor(tester, find.text(l.parcelProofReady));
+      expect(attempts, 2);
+      expect(host.last.single.proofId, 91);
+    },
+  );
+
+  testWidgets(
+    'replacing a proof clears the old id until the new upload lands',
+    (tester) async {
+      final second = Completer<FakeResponse>();
+      final backend = FakeBackend()
+        ..handle('POST', '/api/parcels/proofs', (_) => second.future);
+      final host = await _pumpEditor(
+        tester,
+        categories: _proofCatalogue(),
+        showErrors: true,
+        lines: const [ProductDraft(category: 'documents', proofId: 5)],
+        backend: backend,
+        pickFile: () async => XFile.fromData(
+          Uint8List.fromList(_jpeg),
+          name: 'new.jpg',
+          mimeType: 'image/jpeg',
+        ),
+      );
+      final l = _l(tester);
+      final replace = _button(l.parcelProofReplace);
+      await tester.ensureVisible(replace);
+      await tester.pump();
+      await tester.tap(replace);
+      await _waitFor(tester, find.text(l.parcelProofUploading));
+      expect(host.last.single.proofId, isNull);
+      expect(parsedProducts(host.last, _proofCatalogue()), isNull);
+      expect(find.text(l.parcelProofRequired), findsNothing);
+
+      second.complete(const FakeResponse(201, {'id': 6}));
+      await _waitFor(tester, find.text(l.parcelProofReady));
+      expect(host.last.single.proofId, 6);
+      expect(parsedProducts(host.last, _proofCatalogue())!.single.proofId, 6);
+    },
+  );
+
+  testWidgets('proof replacement failure leaves no proof attached', (
+    tester,
+  ) async {
+    final backend = FakeBackend()
+      ..on(
+        'POST',
+        '/api/parcels/proofs',
+        const FakeResponse(400, {'code': 'proof_invalid', 'detail': 'bad'}),
+      );
+    final host = await _pumpEditor(
+      tester,
+      categories: _proofCatalogue(),
+      showErrors: true,
+      lines: const [ProductDraft(category: 'documents', proofId: 5)],
+      backend: backend,
+      pickFile: () async => XFile.fromData(
+        Uint8List.fromList(_jpeg),
+        name: 'bad.jpg',
+        mimeType: 'image/jpeg',
+      ),
+    );
+    final l = _l(tester);
+    await _tap(tester, _button(l.parcelProofReplace));
+    await _waitFor(tester, find.text(l.parcelProofTypeNotAllowed));
+    expect(host.last.single.proofId, isNull);
+    expect(parsedProducts(host.last, _proofCatalogue()), isNull);
+    expect(find.text(l.parcelProofRequired), findsNothing);
+  });
+
+  testWidgets('proof camera uses item photo limits and awaits onBeforePick', (
+    tester,
+  ) async {
+    var beforeCalls = 0;
+    final picker = FakeImagePicker(onPick: (_) async => null);
+    await _pumpEditor(
+      tester,
+      categories: _proofCatalogue(),
+      lines: const [ProductDraft(category: 'documents')],
+      imagePicker: picker,
+      onBeforePick: () async {
+        beforeCalls++;
+        return false;
+      },
+    );
+    final l = _l(tester);
+    await _tap(tester, _button(l.parcelProofTakePhoto));
+    expect(beforeCalls, 1);
+    expect(picker.picks, isEmpty);
+
+    await _pumpEditor(
+      tester,
+      categories: _proofCatalogue(),
+      lines: const [ProductDraft(category: 'documents')],
+      imagePicker: picker,
+      onBeforePick: () async {
+        beforeCalls++;
+        return true;
+      },
+    );
+    await _tap(tester, _button(l.parcelProofTakePhoto));
+    expect(beforeCalls, 2);
+    expect(picker.imageBounds, [(itemPhotoMaxEdge, itemPhotoMaxEdge)]);
+    expect(picker.imageQualities, [itemPhotoQuality]);
+  });
+
+  testWidgets(
+    'with a head and two lines, deleting the first keeps the second intact',
+    (tester) async {
+      final categories = _pickerCatalogue();
+      final key = GlobalKey<_EditorHostState>();
+      final fake = FakeBackend();
+      final container = ProviderContainer(
+        retry: (_, _) => null,
+        overrides: [
+          tokenStoreProvider.overrideWithValue(FakeTokenStore()),
+          sessionCoreProvider.overrideWithValue(coreFor(fake, signedIn: false)),
+          fakeApiClient(fake),
+          pendingPickStoreProvider.overrideWithValue(FakePendingPickStore()),
+        ],
+      );
+      await pumpApp(
+        tester,
+        Scaffold(
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: _EditorHost(
+              key: key,
+              categories: categories,
+              initialShowErrors: false,
+              head: (context, edit) => [
+                Row(
+                  children: [
+                    const Expanded(child: Text('Title head')),
+                    if (edit != null)
+                      AppIconButton(
+                        icon: Icons.edit_outlined,
+                        label: L.of(context).requestEditItem,
+                        onPressed: edit,
+                      ),
+                  ],
+                ),
+              ],
+              initialLines: const [
+                ProductDraft(
+                  category: 'clothing',
+                  subcategory: 'shoes',
+                  description: 'First item',
+                  quantity: '1',
+                  weight: '1',
+                  value: '10',
+                ),
+                ProductDraft(
+                  category: 'medicine',
+                  description: 'Second item',
+                  quantity: '2',
+                  weight: '0.5',
+                  value: '25',
+                  proofId: 77,
+                ),
+              ],
+            ),
+          ),
+        ),
+        container: container,
+        device: _phone360,
+      );
+      await tester.pumpAndSettle();
+      final host = key.currentState!;
+      final l = _l(tester);
+
+      expect(find.byTooltip(l.parcelRemoveProduct), findsNWidgets(2));
+      await _tap(tester, find.byTooltip(l.parcelRemoveProduct).first);
+
+      expect(host.last, hasLength(1));
+      expect(host.last.single.category, 'medicine');
+      expect(host.last.single.description, 'Second item');
+      expect(host.last.single.quantity, '2');
+      expect(host.last.single.proofId, 77);
+      // The surviving line stays closed (it was complete); reopening it shows
+      // its own controller text.
+      await _tap(tester, find.byTooltip(l.requestEditItem));
+      expect(
+        tester
+            .widget<TextField>(_input(l.parcelProductDescription))
+            .controller
+            ?.text,
+        'Second item',
+      );
+      expect(find.byTooltip(l.parcelRemoveProduct), findsNothing);
+    },
+  );
 }

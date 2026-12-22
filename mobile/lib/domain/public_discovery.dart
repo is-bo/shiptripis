@@ -340,6 +340,7 @@ class RequestCard {
     this.readyWindowEnd,
     this.deadlineAt,
     this.boost,
+    this.itemPhotoMediaId,
   });
 
   factory RequestCard.fromJson(Map<String, dynamic> json) {
@@ -366,6 +367,7 @@ class RequestCard {
       totalOfferedReward: Money.eurCentsOrNull(
         json['total_offered_reward_eur_cents'],
       ),
+      itemPhotoMediaId: readInt(json['item_photo_media_id']),
     );
   }
 
@@ -392,6 +394,9 @@ class RequestCard {
   /// What the sender offers a traveler in total. The server states it; this
   /// class never adds reward and boost itself.
   final Money? totalOfferedReward;
+
+  /// The request's item photo id; present only for signed-in members.
+  final int? itemPhotoMediaId;
 }
 
 List<String> _requestCategoryKeys(Object? raw, ItemCategory category) {

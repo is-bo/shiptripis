@@ -111,7 +111,7 @@ from .people_links import (
     return_crumbs,
 )
 from .permissions import ROLE_GROUP_NAMES, has_admin_permission, user_admin_roles
-from .utils import bounded_query_text, positive_page
+from .utils import bounded_query_text, parse_positive_id, positive_page
 
 User = get_user_model()
 
@@ -1306,7 +1306,9 @@ def _notifications_list(request, person, caps, source):
     )
     page = _page(request, queryset)
     deal_ids = {
-        int(item.deal_ref) for item in page.object_list if str(item.deal_ref or "").isdigit()
+        deal_id
+        for item in page.object_list
+        if (deal_id := parse_positive_id(str(item.deal_ref or ""))) is not None
     }
     # One query for the page: the parcel each notification is about.
     numbers = {
@@ -1315,8 +1317,7 @@ def _notifications_list(request, person, caps, source):
     } if deal_ids else {}
     rows = []
     for item in page.object_list:
-        deal_ref = str(item.deal_ref or "")
-        deal_id = int(deal_ref) if deal_ref.isdigit() else None
+        deal_id = parse_positive_id(str(item.deal_ref or ""))
         rows.append({
             "cells": (
                 text_cell(humanize_action(item.channel), kind="strong"),

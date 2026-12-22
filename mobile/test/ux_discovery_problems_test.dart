@@ -15,6 +15,7 @@ import 'package:shiptrip/core/format/locale_formats.dart';
 import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/domain/canonical_place.dart';
 import 'package:shiptrip/domain/transport_rules.dart' show LegMode;
+import 'package:shiptrip/features/common/traveler_candidate_card.dart';
 import 'package:shiptrip/features/deals/deal_screen.dart';
 import 'package:shiptrip/features/discovery/browse_screens.dart';
 import 'package:shiptrip/features/disputes/dispute_detail_screen.dart';
@@ -22,6 +23,7 @@ import 'package:shiptrip/features/disputes/dispute_open_screen.dart';
 import 'package:shiptrip/features/journeys/journey_create_screen.dart';
 import 'package:shiptrip/features/journeys/journey_route_draft.dart';
 import 'package:shiptrip/features/requests/discovery_screen.dart';
+import 'package:shiptrip/features/problems/problem_widgets.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/discovery_harness.dart';
@@ -419,25 +421,28 @@ Future<void> _saveJourney(
   );
   await tester.pumpAndSettle();
   final l = L.of(tester.element(find.byType(JourneyCreateScreen)));
-  await journeyWalkTo(tester, l, 4);
+  await journeyWalkTo(tester, l, 3);
   final more = find.text(l.routeCapacityMore);
   await tester.ensureVisible(more);
   await tester.pumpAndSettle();
   await tester.tap(more);
   await tester.pumpAndSettle();
   expect(find.text(l.routeParcelsLabel), findsOneWidget);
-  if (locale.languageCode == 'en') {
-    expect(l.routeParcelsLabel.toLowerCase(), contains('optional'));
-  }
   await journeyNext(tester, l);
-  if (locale.languageCode == 'en') {
-    expect(l.routeHandoverNoteLabel.toLowerCase(), contains('optional'));
-  }
+  await journeyOpenPickup(tester);
+  await journeyAddNote(tester, l);
   expect(find.text(l.routeHandoverNoteLabel), findsWidgets);
-  await journeyNext(tester, l);
+  await journeySubmit(tester, l.actionSave);
+  await journeyAddNote(tester, l);
   expect(find.text(l.journeyNotesLabel), findsOneWidget);
   if (locale.languageCode == 'en') {
-    expect(l.journeyNotesLabel.toLowerCase(), contains('optional'));
+    for (final label in [
+      l.routeParcelsLabel,
+      l.routeHandoverNoteLabel,
+      l.journeyNotesLabel,
+    ]) {
+      expect(label.toLowerCase(), contains('optional'));
+    }
   }
   await journeySubmit(tester, l.journeySaveDraft);
 }
@@ -581,7 +586,7 @@ void main() {
   loadUxScreenshotFonts();
 
   group('Find travelers', () {
-    testWidgets('shows the parcel header and the card in the new order', (
+    testWidgets('names who can take it, then the card, then the others', (
       tester,
     ) async {
       final backend = _discoveryBackend(
@@ -590,33 +595,34 @@ void main() {
       await _openDiscovery(tester, backend);
       final l = L.of(tester.element(find.byType(DiscoveryScreen)));
 
-      // Parcel identity and route on top.
-      expect(find.text('Winter clothes'), findsOneWidget);
-      expect(find.text(l.perspectiveSending), findsOneWidget);
-      expect(find.text('Paris'), findsWidgets);
-      expect(find.text('Algiers'), findsWidgets);
+      expect(find.text(l.findTravelersCanTakeIt('Karim')), findsOneWidget);
+      expect(find.text(l.findTravelersAsk('Karim')), findsOneWidget);
 
-      // Card order: traveler, route and dates, capacity, amount, explanation.
-      final name = find.text('Karim').first;
-      final route = find.text(l.findTravelersStop('Paris', 'CDG')).first;
-      final capacity = find.text(l.findTravelersHasRoomFor('2.5')).first;
-      final amount = find.text(l.discoveryTheyReceive('€35.00')).first;
-      final fit = find.text(l.findTravelersRouteFitExcellent).first;
-      expect(find.text('Karim'), findsOneWidget);
-      expect(find.text(l.findTravelersStop('Paris', 'CDG')), findsNWidgets(2));
-      expect(capacity, findsWidgets);
-      expect(amount, findsWidgets);
-      expect(fit, findsWidgets);
-
-      final nameY = tester.getTopLeft(name).dy;
-      final routeY = tester.getTopLeft(route).dy;
-      final capacityY = tester.getTopLeft(capacity).dy;
-      final amountY = tester.getTopLeft(amount).dy;
-      final fitY = tester.getTopLeft(fit).dy;
-      expect(routeY, greaterThan(nameY));
-      expect(capacityY, greaterThan(routeY));
-      expect(amountY, greaterThan(capacityY));
-      expect(fitY, greaterThan(amountY));
+      // Card order: traveler, route and dates, room.
+      final name = find.text('Karim');
+      final from = find.descendant(
+        of: find.byType(BestMatchCard),
+        matching: find.text('Paris'),
+      );
+      final room = find.text(l.findTravelersRoomTitle);
+      expect(name, findsOneWidget);
+      expect(from, findsOneWidget);
+      expect(room, findsOneWidget);
+      expect(
+        find.text(
+          '${l.findTravelersYouNeed('2.5')} · '
+          '${l.findTravelersRouteFitExcellent}',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester.getTopLeft(from).dy,
+        greaterThan(tester.getTopLeft(name).dy),
+      );
+      expect(
+        tester.getTopLeft(room).dy,
+        greaterThan(tester.getTopLeft(from).dy),
+      );
 
       // A partial trip says what does not fit, without a route-fixed label.
       await tester.scrollUntilVisible(
@@ -629,7 +635,6 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Route fixed'), findsNothing);
-      expect(find.text(l.findTravelersRouteFitExcellent), findsOneWidget);
     });
 
     testWidgets('renders in English and Arabic RTL at 360 px and 1.3 text', (
@@ -652,9 +657,12 @@ void main() {
           locale.languageCode == 'ar' ? TextDirection.rtl : TextDirection.ltr,
         );
         final l = L.of(tester.element(screen));
-        expect(find.text(l.perspectiveSending), findsOneWidget);
-        expect(find.text(l.findTravelersIdentityVerified), findsWidgets);
-        expect(find.text(l.findTravelersRouteFitExcellent), findsOneWidget);
+        expect(find.text(l.findTravelersCanTakeIt('Karim')), findsOneWidget);
+        expect(find.byIcon(Icons.verified_rounded), findsWidgets);
+        expect(
+          find.textContaining(l.findTravelersRouteFitExcellent),
+          findsOneWidget,
+        );
         await tester.pumpWidget(const SizedBox.shrink());
       }
     });
@@ -718,7 +726,7 @@ void main() {
         findsOneWidget,
       );
       expect(reads, greaterThanOrEqualTo(2));
-      expect(find.text(l.findTravelersOfferSent('€30.00')), findsOneWidget);
+      expect(find.text(l.findTravelersOfferSent('€30')), findsOneWidget);
       expect(find.textContaining('at negotiation'), findsNothing);
       final sent = backend.lastTo('POST', '/api/matches/propose')!;
       expect(sent.body, {
@@ -776,23 +784,30 @@ void main() {
       expect(find.text('Passport photos'), findsOneWidget);
       expect(find.text('Algiers'), findsWidgets);
       expect(find.text('Paris'), findsWidgets);
-      expect(find.text('Documents'), findsWidgets);
+      expect(find.text('€25'), findsOneWidget);
       final start = DateTime.parse(
         card['ready_window_start'] as String,
       ).toLocal();
       final end = DateTime.parse(card['ready_window_end'] as String).toLocal();
       final deadline = DateTime.parse(card['deadline_at'] as String).toLocal();
+      final by = LocaleFormats.dayMonth(_en, deadline);
       final range = LocaleFormats.range(_en, start, end);
-      expect(find.textContaining(l.requestReadyWindow), findsOneWidget);
-      expect(find.text('${l.requestReadyWindow}: $range'), findsOneWidget);
+      // What it is and by when; the pickup window is on the parcel's page, and
+      // read out with the card.
+      expect(find.text('Documents · ${l.browseByDay(by)}'), findsOneWidget);
       expect(
-        find.text(l.requestCardDeadline(LocaleFormats.dayMonth(_en, deadline))),
+        find.bySemanticsLabel(RegExp('${l.requestReadyWindow}: $range')),
         findsOneWidget,
       );
-      expect(find.text('€25.00'), findsOneWidget);
 
       await tester.tap(find.text('Passport photos'));
       await tester.pumpAndSettle();
+      expect(find.textContaining(l.previewDeliverBy(by)), findsOneWidget);
+      expect(
+        find.textContaining(LocaleFormats.dayMonth(_en, start)),
+        findsWidgets,
+      );
+      expect(find.textContaining(LocaleFormats.time(_en, start)), findsWidgets);
       await tester.tap(find.text(l.requestCarryAction));
       await tester.pumpAndSettle();
       expect(
@@ -828,7 +843,10 @@ void main() {
       expect(tester.widget<AppButton>(publish).onPressed, isNull);
 
       // Each open line opens its action.
-      await tester.tap(find.text(l.tripPublishTicketAction));
+      final ticket = find.text(l.tripPublishTicketAction);
+      await tester.ensureVisible(ticket);
+      await tester.pumpAndSettle();
+      await tester.tap(ticket);
       await tester.pumpAndSettle();
       expect(find.textContaining('at leg-proof'), findsOneWidget);
       expect(find.textContaining('102'), findsOneWidget);
@@ -836,7 +854,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(l.proofStatusPending), findsOneWidget);
 
-      await tester.tap(find.text(l.kycStartAction));
+      final identity = find.text(l.kycStartAction);
+      await tester.ensureVisible(identity);
+      await tester.pumpAndSettle();
+      await tester.tap(identity);
       await tester.pumpAndSettle();
       expect(find.textContaining('at kyc'), findsOneWidget);
     });
@@ -884,7 +905,7 @@ void main() {
       expect(backend.to('POST', '/api/journeys/7/publish'), hasLength(1));
       expect(find.text(l.tripPublishedTitle), findsWidgets);
       expect(find.text(l.tripPublishedBody), findsOneWidget);
-      expect(find.widgetWithText(AppButton, l.homeFindParcels), findsOneWidget);
+      expect(find.widgetWithText(AppButton, l.tripFindParcels), findsOneWidget);
       expect(
         find.widgetWithText(AppButton, l.tripPublishedManage),
         findsOneWidget,
@@ -895,7 +916,7 @@ void main() {
       expect(tester.takeException(), isNull);
       await saveUxScreenshot(tester, boundary, 'trip-published-en');
 
-      await tester.tap(find.widgetWithText(AppButton, l.homeFindParcels));
+      await tester.tap(find.widgetWithText(AppButton, l.tripFindParcels));
       await tester.pumpAndSettle();
       expect(find.textContaining('at browse-requests'), findsOneWidget);
       expect(find.textContaining('journey: 7'), findsOneWidget);
@@ -1207,15 +1228,16 @@ void main() {
 
         expect(find.text(l.disputeOpenWhy), findsOneWidget);
         expect(
-          find.text(
-            l.disputeOpenDeadlineHint(LocaleFormats.dateTime(_en, ends)),
-          ),
+          find.text(l.disputePossibleUntil(LocaleFormats.dateTime(_en, ends))),
           findsOneWidget,
         );
-        expect(find.text(l.disputeFreezesPayoutTitle), findsOneWidget);
-        expect(find.text(l.disputeOpenNoGuarantee), findsOneWidget);
-        expect(find.text(l.disputeOpenRequired), findsOneWidget);
-        expect(find.text('Winter clothes'), findsOneWidget);
+        expect(find.text(l.disputePauses('Karim')), findsOneWidget);
+        expect(l.disputePauses('Karim'), contains('isn’t guaranteed'));
+        expect(find.text(l.disputeSubmit), findsOneWidget);
+        expect(
+          find.text(l.disputeAbout('Winter clothes', 'Karim')),
+          findsOneWidget,
+        );
         expect(tester.takeException(), isNull);
         await saveUxScreenshot(tester, boundary, 'dispute-en');
       },
@@ -1397,12 +1419,8 @@ void main() {
         device: _rtlPhone,
       );
       final l = L.of(tester.element(find.byType(DealScreen)));
-      await tester.scrollUntilVisible(
-        find.text(l.dealHavingProblem),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text(l.dealHavingProblem));
+      // Large text folds the words into the icon.
+      await tester.tap(find.byTooltip(l.dealHavingProblem));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(
@@ -1443,23 +1461,7 @@ Future<void> _openHelpSheet(
     locale: locale,
     device: device,
   );
-  final trigger = find.text(lookupL(locale).dealHavingProblem);
-  final scrollable = find.byWidgetPredicate(
-    (widget) =>
-        widget is Scrollable && widget.axisDirection == AxisDirection.down,
-  );
-  if (trigger.evaluate().isEmpty) {
-    await tester.scrollUntilVisible(
-      trigger,
-      240,
-      scrollable: scrollable.first,
-      maxScrolls: 80,
-    );
-  } else {
-    await tester.ensureVisible(trigger.first);
-  }
-  await tester.pumpAndSettle();
-  await tester.tap(trigger.first);
+  await tester.tap(find.byType(DeliveryHelpLink));
   await tester.pumpAndSettle();
 }
 

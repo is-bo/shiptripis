@@ -143,17 +143,25 @@ void main() {
       await pumpApp(tester, const KycScreen(), container: rig.container);
       await tester.pumpAndSettle();
 
-      final add = find.text(_l.kycAddPhoto).first;
-      await tester.ensureVisible(add);
-      await tester.tap(add);
+      final front = find.byKey(const ValueKey('kyc-front'));
+      final done = find.descendant(
+        of: front,
+        matching: find.text(_l.kycSlotDone),
+      );
+      await tester.tap(find.text(_l.photoFromLibrary));
       await tester.pumpAndSettle();
-      expect(find.text('front.jpg'), findsOneWidget);
+      expect(done, findsOneWidget);
       expect(picker.imageBounds.single, (2560.0, 2560.0));
+
+      // Taking the front again with a photo that went missing.
       picker.onPick = (_) async => _MissingFile();
-      await tester.tap(find.text('front.jpg'));
+      await tester.tap(front);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(_l.kycTakeFront));
       await tester.pumpAndSettle();
       expect(find.text(_l.profilePhotoUnreadable), findsOneWidget);
-      expect(find.text('front.jpg'), findsOneWidget);
+      // The first photo still counts: two are left, not three.
+      expect(find.text(_l.kycPhotosLeft(2)), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();

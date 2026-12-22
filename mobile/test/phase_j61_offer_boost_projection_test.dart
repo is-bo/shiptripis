@@ -1,8 +1,8 @@
 /// Phase J6.1: an offer's money includes the Boost, and the server says so.
 ///
 /// Before J6.1 an Offer carried the base reward and nothing else, so a
-/// Traveler with a €30.00 base and a €5.00 Boost read "You receive €30.00" at
-/// the moment they decided whether to accept €35.00. The server now publishes
+/// Traveler with a €30 base and a €5 Boost read "You receive €30" at
+/// the moment they decided whether to accept €35. The server now publishes
 /// the Boost and the totals that include it, under the names a Deal's terms
 /// already use. These tests hold the client to rendering those — never adding
 /// them up — and to sending back what it showed when accepting.
@@ -35,7 +35,7 @@ const _en = Locale('en');
 
 String _eur(int cents) => Money.eurCents(cents).format(_en);
 
-/// An offer as the J6.1 server publishes it. Base €30.00 at a 25% commission;
+/// An offer as the J6.1 server publishes it. Base €30 at a 25% commission;
 /// [boost] is added on top with its own 25% commission. The totals below are
 /// fixture data standing in for the server — the app under test never
 /// computes them.
@@ -158,10 +158,7 @@ void main() {
         return const FakeResponse(409, {'code': 'offer_economics_changed'});
       });
     final l = await _pump(tester, backend);
-    final accept = find.widgetWithText(
-      AppButton,
-      l.offerAcceptEarn(_eur(3500)),
-    );
+    final accept = find.widgetWithText(AppButton, l.offerYes);
 
     final action = tester
         .widget<FilledButton>(
@@ -252,7 +249,7 @@ void main() {
       final backend = _backend(viewerIsSender: false, latest: _offer);
       final l = await _pump(tester, backend);
 
-      final hero = tester.widget<MoneyHero>(find.byType(MoneyHero));
+      final hero = tester.widget<OfferFigure>(find.byType(OfferFigure));
       expect(hero.amount, Money.eurCents(3500));
       expect(hero.label, l.offerYouEarn);
       // The base and the Boost sit under it, as a breakdown, not as the hero.
@@ -278,7 +275,7 @@ void main() {
       );
       final l = await _pump(tester, backend);
 
-      final hero = tester.widget<MoneyHero>(find.byType(MoneyHero));
+      final hero = tester.widget<OfferFigure>(find.byType(OfferFigure));
       expect(hero.amount, Money.eurCents(3000));
       expect(find.text(l.moneyBoostBonus), findsNothing);
       expect(find.text(l.moneyBaseReward), findsNothing);
@@ -298,9 +295,7 @@ void main() {
         );
       final l = await _pump(tester, backend);
 
-      await tester.tap(
-        find.widgetWithText(AppButton, l.offerAcceptEarn(_eur(3500))),
-      );
+      await tester.tap(find.widgetWithText(AppButton, l.offerYes));
       await tester.pumpAndSettle();
       expect(
         find.text(l.offerAcceptTravelerConfirmTitle(_eur(3500))),
@@ -339,13 +334,11 @@ void main() {
       });
       final l = await _pump(tester, backend);
       expect(
-        tester.widget<MoneyHero>(find.byType(MoneyHero)).amount,
+        tester.widget<OfferFigure>(find.byType(OfferFigure)).amount,
         Money.eurCents(3500),
       );
 
-      await tester.tap(
-        find.widgetWithText(AppButton, l.offerAcceptEarn(_eur(3500))),
-      );
+      await tester.tap(find.widgetWithText(AppButton, l.offerYes));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(TextButton, l.offerAccept));
       await tester.pumpAndSettle();
@@ -354,7 +347,7 @@ void main() {
       // The screen re-read the offer rather than keep a figure that no longer
       // binds.
       expect(
-        tester.widget<MoneyHero>(find.byType(MoneyHero)).amount,
+        tester.widget<OfferFigure>(find.byType(OfferFigure)).amount,
         Money.eurCents(3000),
       );
       expect(find.text(l.moneyBoostBonus), findsNothing);
@@ -375,6 +368,11 @@ void main() {
         );
 
         expect(find.text(l.offerYouEarn), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text(l.moneyBoostBonus),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
         expect(find.text(l.moneyBoostBonus), findsOneWidget);
         expect(tester.takeException(), isNull);
         if (locale.languageCode == 'ar') {
@@ -398,18 +396,15 @@ void main() {
       );
       final l = await _pump(tester, backend);
 
-      final hero = tester.widget<MoneyHero>(find.byType(MoneyHero));
-      expect(hero.amount, Money.eurCents(4375));
-      expect(hero.label, l.offerYouPaid);
-      await tester.tap(find.text(l.moneyBreakdownTitle));
+      await tester.tap(find.text(l.requestDetails));
       await tester.pumpAndSettle();
       expect(find.text(l.moneyBaseReward), findsOneWidget);
       expect(find.text(l.moneyBoostBonus), findsOneWidget);
       expect(find.text(l.moneyTravelerReceives), findsOneWidget);
       expect(find.text(l.moneyPlatformFee), findsOneWidget);
       expect(find.text(l.moneyBoostFee), findsOneWidget);
-      expect(find.text(l.moneyYouPay), findsOneWidget);
-      // €30.00 + €5.00 = €35.00 for the Traveler, exactly as their own screen
+      expect(find.text(l.offerYouPaid), findsOneWidget);
+      // €30 + €5 = €35 for the Traveler, exactly as their own screen
       // says; €43.75 is everything the sender owes.
       expect(find.textContaining(_eur(3500)), findsOneWidget);
       expect(find.textContaining(_eur(4375)), findsWidgets);
@@ -418,10 +413,7 @@ void main() {
 
       // The sender proposes and may only withdraw; there is no accept step.
       expect(find.widgetWithText(AppButton, l.offerWithdraw), findsOneWidget);
-      expect(
-        find.widgetWithText(AppButton, l.offerAcceptEarn(_eur(4375))),
-        findsNothing,
-      );
+      expect(find.widgetWithText(AppButton, l.offerYes), findsNothing);
     });
 
     testWidgets('a zero Boost keeps the original three lines', (tester) async {
@@ -436,11 +428,11 @@ void main() {
       );
       final l = await _pump(tester, backend);
 
-      await tester.tap(find.text(l.moneyBreakdownTitle));
+      await tester.tap(find.text(l.requestDetails));
       await tester.pumpAndSettle();
       expect(find.text(l.moneyTravelerReceives), findsOneWidget);
       expect(find.text(l.moneyPlatformFee), findsOneWidget);
-      expect(find.text(l.moneyYouPay), findsOneWidget);
+      expect(find.text(l.offerYouPaid), findsOneWidget);
       expect(find.text(l.moneyBaseReward), findsNothing);
       expect(find.text(l.moneyBoostBonus), findsNothing);
       expect(find.text(l.moneyBoostFee), findsNothing);
@@ -461,7 +453,7 @@ void main() {
       );
       final l = await _pump(tester, backend);
 
-      await tester.tap(find.text(l.moneyBreakdownTitle));
+      await tester.tap(find.text(l.requestDetails));
       await tester.pumpAndSettle();
       expect(find.text(l.moneyBaseReward), findsOneWidget);
       expect(find.text(l.moneyTotalExcludingBoost), findsOneWidget);
@@ -486,7 +478,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('View trip').first);
+      await tester.tap(find.text('Karim').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Request to carry').first);
       await tester.pumpAndSettle();
@@ -496,11 +488,11 @@ void main() {
     testWidgets('shows the server amounts and no price field', (tester) async {
       final l = await pumpSheet(tester);
 
-      // The request carries €30.00 and a €5.00 Boost; the server's total is
-      // €35.00. Nothing is typed and nothing is added by the client.
+      // The request carries €30 and a €5 Boost; the server's total is
+      // €35. Nothing is typed and nothing is added by the client.
       expect(find.text(l.moneyBaseReward), findsOneWidget);
       expect(find.text(l.moneyBoostBonus), findsOneWidget);
-      expect(find.text(l.discoveryTheyReceive('€35.00')), findsWidgets);
+      expect(find.text(l.discoveryTheyReceive('€35')), findsWidgets);
       expect(find.text(l.discoveryAskToCarry('Karim')), findsOneWidget);
       expect(find.byType(TextField), findsNothing);
     });

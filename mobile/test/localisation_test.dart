@@ -52,7 +52,6 @@ void main() {
         expect(find.bySemanticsLabel('Wassla'), findsOneWidget);
         final l = L.of(tester.element(find.byType(ShipTripMark)));
         expect(l.appName, 'Wassla');
-        expect(l.profilePassportStamp.toUpperCase(), contains('WASSLA'));
       } finally {
         semantics.dispose();
       }

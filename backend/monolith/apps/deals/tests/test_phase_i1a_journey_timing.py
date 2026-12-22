@@ -695,10 +695,43 @@ class SenderRouteProjectionTests(TestCase):
         }
         for leg in route["legs"]:
             assert forbidden.isdisjoint(leg)
-            for endpoint in (leg["origin"], leg["destination"]):
-                assert "latitude" not in endpoint
-                assert "longitude" not in endpoint
+            row = JourneyLeg.objects.select_related(
+                "origin_place", "destination_place"
+            ).get(pk=leg["leg_id"])
+            for endpoint, place in (
+                (leg["origin"], row.origin_place),
+                (leg["destination"], row.destination_place),
+            ):
+                # The one position on a route is the catalogue city's own, at
+                # city precision, never the traveler's point inside it.
+                assert (endpoint["kind"], endpoint["id"]) == ("place", place.pk)
+                assert endpoint["latitude"] == round(float(place.latitude), 2)
+                assert endpoint["longitude"] == round(float(place.longitude), 2)
                 assert "private_label" not in endpoint
+
+    def test_a_members_own_place_is_named_and_never_placed(self):
+        """A legacy route end is a `Location`, the traveler's own point."""
+
+        scenario = fund_scenario(self.client, prefix="i1a-route-own-place")
+        snapshot = scenario.deal.arrival_snapshot
+        for row in snapshot["route"]:
+            assert row["origin_location_id"] and row["destination_location_id"]
+            row["origin_place_id"] = row["destination_place_id"] = None
+        Deal.objects.filter(pk=scenario.deal.pk).update(arrival_snapshot=snapshot)
+
+        for viewer in (scenario.sender, scenario.traveler):
+            legs = client_for(viewer).get(
+                reverse("deals-detail", args=[scenario.deal.pk])
+            ).json()["route"]["legs"]
+            assert legs
+            for leg in legs:
+                for endpoint in (leg["origin"], leg["destination"]):
+                    assert endpoint["kind"] == "coarse_location"
+                    assert not [
+                        key
+                        for key in endpoint
+                        if "latitude" in key or "longitude" in key
+                    ]
 
     def test_the_route_covers_only_the_legs_that_carry_this_parcel(self):
         scenario = fund_scenario(self.client, prefix="i1a-route-scope")

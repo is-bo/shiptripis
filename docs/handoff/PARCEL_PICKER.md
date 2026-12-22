@@ -19,6 +19,6 @@ Branch `codex/parcel-picker` into `codex/wassla-next`. Flutter only. Contract:
 ## Before release
 
 - Server dependency: #230 merged. Staff approvals, proof endpoint/refusal and weight rules must be
-  approved and live first.
+  approved and go live together with the app.
 - The GitHub CI gate is recorded on the pull request.
 - The item photo and proof are separate uploads. No staff category management or mobile prompts.

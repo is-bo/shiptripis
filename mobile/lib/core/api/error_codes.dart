@@ -422,6 +422,10 @@ class ApiErrorCode {
   static const payoutEvidenceUnavailable = ApiErrorCode(
     'payout_evidence_unavailable',
   );
+  static const payoutDocumentRefused = ApiErrorCode('payout_document_refused');
+  static const payoutDocumentTooLarge = ApiErrorCode(
+    'payout_document_too_large',
+  );
 
   // ---------------------------------------------------------------------------
   // Disputes

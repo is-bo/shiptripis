@@ -350,3 +350,46 @@ def test_presenter_rules(configured_h4):  # noqa: F811
     destination["review"] = {**destination["review"], "approved": False}
     titles = [b["title"] for b in blockers_of(payout, destination, holds=[])]
     assert titles.count("Traveler payout profile needs review") == 1
+
+
+@pytest.mark.django_db
+def test_own_payout_hides_execution_buttons_and_refuses_posts(configured_h4):  # noqa: F811
+    s, payout, _ = build_manual(prefix="h41-own")
+    own = s.traveler
+    own.is_staff = True
+    own.save(update_fields=["is_staff"])
+    assign_admin_roles(own, ["finance"])
+    own = type(own).objects.get(pk=own.pk)
+
+    client = Client()
+    staff_login(client, own)
+    url = detail_url(payout)
+    body = client.get(url).content.decode()
+    assert 'value="prepare"' not in body
+    assert 'value="cancel_unsent"' not in body
+
+    refused = client.post(
+        url, {"action": "prepare", "state_version": payout.state_version}
+    ).content.decode()
+    assert "A different Finance operator must handle it." in refused
+    payout.refresh_from_db()
+    assert payout.status == "eligible"
+
+
+@pytest.mark.django_db
+def test_committed_release_refusal_points_to_cancel_unsent_not_hold(configured_h4):  # noqa: F811
+    s, payout, _ = build_manual(prefix="h41-c12")
+    prepare(
+        actor=s.admin, payout_id=payout.pk, expected_state_version=payout.state_version
+    )
+    payout.refresh_from_db()
+    begin(actor=s.admin, payout_id=payout.pk, sequence=1)
+
+    client = Client()
+    staff_login(client, s.admin)
+    body = client.post(
+        detail_url(payout), {"action": "release", "sequence": 1}
+    ).content.decode()
+    assert "Cancel unsent payout" in body
+    assert "opening a hold blocks cancellation" in body
+

@@ -207,7 +207,7 @@ from .services import (
     revoke_admin_invitation,
     set_admin_access,
 )
-from .utils import admin_redirect, admin_url, bounded_query_text, positive_page
+from .utils import admin_redirect, admin_url, bounded_query_text, parse_positive_id, positive_page
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
@@ -221,7 +221,7 @@ REQUEST_QUEUE_QUERY = {
     "q": bounded_query_text,
     "status": frozenset(value for value, _ in DeliveryRequest.Status.choices),
     "page": positive_page,
-    "user_id": lambda value: value.isascii() and value.isdigit() and len(value) <= 19 and int(value) > 0,
+    "user_id": lambda value: parse_positive_id(value) is not None,
 }
 PROOF_MODES = (
     (JourneyLeg.Mode.FLIGHT.value, "Flight"),
@@ -237,7 +237,7 @@ DISPUTE_QUEUE_QUERY = {
     "q": bounded_query_text,
     "status": frozenset(value for value, _ in Dispute.Status.choices),
     "attention": frozenset({"1"}),
-    "user_id": lambda value: value.isascii() and value.isdigit(),
+    "user_id": lambda value: parse_positive_id(value) is not None,
     "page": positive_page,
 }
 
@@ -1581,6 +1581,7 @@ def delivery_requests(request):
                 payment_orders__paid_at__isnull=False,
             )
             .exclude(sender=request.user)
+            .exclude(target_traveler=request.user)
             .distinct()
         )
     queryset = _filter_choice(queryset, request)
@@ -1644,7 +1645,12 @@ def delivery_requests(request):
             if approval_queue
             else "There are no requests in this state or search."
         ),
-        filter_choices=tuple(DeliveryRequest.Status.choices),
+        filter_choices=tuple(
+            choice
+            for choice in DeliveryRequest.Status.choices
+            if choice[0] != DeliveryRequest.Status.PENDING_APPROVAL
+            or has_admin_permission(request.user, "manage_requests")
+        ),
         search_placeholder="Search parcels",
     )
 
@@ -1921,7 +1927,10 @@ def journey_detail(request, pk: int):
         label = " → ".join(node["name"] for node in nodes)
         leg_links.append({"label": label, "url": base + ("&" if "?" in base else "?")
                           + f"tab=deliveries&leg={item.pk}", "selected": leg == item})
-    may_manage = has_admin_permission(request.user, "manage_journeys")
+    may_manage = (
+        has_admin_permission(request.user, "manage_journeys")
+        and journey.traveler_id != request.user.pk
+    )
     context = {
         "title": f"Trip {journey.pk}", "journey": journey, "tab": tab, "tabs": tabs,
         "back_url": admin_url(request, "admin_console:journeys", preserve_query=query),
@@ -2210,11 +2219,11 @@ def _dispute_queryset(request=None):
         queryset = queryset.filter(status__in=Dispute.ACTIVE_STATUSES)
     else:
         queryset = _filter_choice(queryset, request)
-    if request.GET.get("user_id", "").isdigit():
+    if (user_id := parse_positive_id(request.GET.get("user_id", ""))) is not None:
         queryset = queryset.filter(
-            Q(deal__sender_id=request.GET["user_id"])
-            | Q(deal__traveler_id=request.GET["user_id"])
-            | Q(opened_by_id=request.GET["user_id"])
+            Q(deal__sender_id=user_id)
+            | Q(deal__traveler_id=user_id)
+            | Q(opened_by_id=user_id)
         )
     return _search(
         queryset,
@@ -2312,6 +2321,8 @@ def _dispute_context(
     def may(cap):
         return has_admin_permission(request.user, cap)
     from apps.core.case_retention import delivery_media_expired
+
+    from .console_requests import dispute_proof_lines
     money = _dispute_money(dispute)
     payout = getattr(deal, "payout", None)
     orders = ()
@@ -2340,6 +2351,7 @@ def _dispute_context(
         "may_resolve": may("resolve_disputes") and not own_case,
         "own_case": own_case,
         "may_view_evidence": may("view_evidence") and not own_case,
+        "proof_lines": dispute_proof_lines(request.user, dispute),
         "media_expired": delivery_media_expired(deal=deal, staff_review=True),
         "audits": audits,
         "terms": getattr(deal, "terms", None),
@@ -2389,16 +2401,22 @@ def dispute_detail(request, pk: int):
             status_form = DisputeStatusForm(request.POST, auto_id="id_status_%s")
             if status_form.is_valid():
                 try:
-                    staff_actions.change_dispute_status(
+                    _, changed = staff_actions.change_dispute_status(
                         actor=request.user,
                         dispute_id=dispute.pk,
                         status=status_form.cleaned_data["status"],
-                        note=status_form.cleaned_data.get("note", ""),
+                        note=status_form.cleaned_data["note"],
                     )
-                    messages.success(
-                        request,
-                        "Dispute review state updated and audited. Continue in Resolution.",
-                    )
+                    if changed:
+                        messages.success(
+                            request,
+                            "Dispute review state updated and audited. Continue in Resolution.",
+                        )
+                    else:
+                        messages.info(
+                            request,
+                            "This dispute is already in that review state. No change was made.",
+                        )
                     return admin_redirect(
                         request,
                         "admin_console:dispute-detail",
@@ -2408,6 +2426,7 @@ def dispute_detail(request, pk: int):
                     )
                 except Exception as exc:  # domain errors are sanitized for the operator
                     _operation_error(request, "Dispute state update", exc)
+                    dispute.refresh_from_db()
         elif action in ("preview-resolution", "confirm-resolution"):
             if not has_admin_permission(request.user, "resolve_disputes"):
                 raise PermissionDenied("Dispute resolution permission is required.")
@@ -2425,13 +2444,19 @@ def dispute_detail(request, pk: int):
                             ],
                         )
                     elif request.POST.get("confirm_resolution") == "yes":
-                        staff_actions.resolve_dispute(
+                        _, changed = staff_actions.resolve_dispute(
                             actor=request.user, dispute_id=dispute.pk, **values
                         )
-                        messages.success(
-                            request,
-                            "Dispute resolved and settlement audited. Review the result and financial ledger.",
-                        )
+                        if changed:
+                            messages.success(
+                                request,
+                                "Dispute resolved and settlement audited. Review the result and financial ledger.",
+                            )
+                        else:
+                            messages.info(
+                                request,
+                                "This dispute was already resolved with the same decision. No change was made.",
+                            )
                         return admin_redirect(
                             request,
                             "admin_console:dispute-detail",
@@ -2446,6 +2471,7 @@ def dispute_detail(request, pk: int):
                         )
                 except Exception as exc:
                     _operation_error(request, "Dispute resolution", exc)
+                    dispute.refresh_from_db()
     return _render(
         request,
         "admin/console/dispute_detail.html",
@@ -5105,8 +5131,8 @@ def email_queue(request):
     query = request.GET.get("q", "").strip()[:200]
     if query:
         condition = Q(key__icontains=query) | Q(kind__icontains=query)
-        if query.isdigit():
-            condition |= Q(pk=int(query))
+        if (message_id := parse_positive_id(query)) is not None:
+            condition |= Q(pk=message_id)
         queryset = queryset.filter(condition)
     page_obj = _page(request, queryset)
     return _table(

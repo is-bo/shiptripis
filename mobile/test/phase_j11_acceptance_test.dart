@@ -12,7 +12,8 @@ import 'package:shiptrip/app/app_state.dart';
 import 'package:shiptrip/core/api/error_codes.dart';
 import 'package:shiptrip/design/components/feedback.dart';
 import 'package:shiptrip/domain/rating.dart';
-import 'package:shiptrip/features/deals/deal_screen.dart';
+import 'package:shiptrip/features/deals/deal_details_screen.dart';
+import 'package:shiptrip/features/problems/problem_widgets.dart';
 
 import 'support/fake_api.dart';
 import 'support/harness.dart';
@@ -253,7 +254,7 @@ void main() {
     });
   });
 
-  group('Deal screen', () {
+  group('Delivery details', () {
     Future<void> pumpDeal(
       WidgetTester tester, {
       required Map<String, dynamic> deal,
@@ -264,9 +265,9 @@ void main() {
       final container = containerFor(backend);
       await pumpApp(
         tester,
-        const DealScreen(dealId: 7),
+        const DealDetailsScreen(dealId: 7),
         container: container,
-        // The route, dispute and rating sections sit far down one ListView.
+        // The route and rating sections sit far down one ListView.
         // A tall viewport builds them all rather than making every assertion
         // depend on a scroll that could itself be what broke.
         device: const DeviceProfile(name: 'tall', size: Size(411, 4000)),
@@ -319,6 +320,8 @@ void main() {
           'available_actions': <String>[],
         },
       );
+      await tester.tap(find.byType(DeliveryHelpLink));
+      await tester.pumpAndSettle();
       expect(find.text('Open a dispute'), findsNothing);
     });
 
@@ -332,13 +335,7 @@ void main() {
           'available_actions': <String>['open_dispute'],
         },
       );
-      final header = find.text('Having a problem?');
-      await tester.scrollUntilVisible(
-        header,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(header);
+      await tester.tap(find.byType(DeliveryHelpLink));
       await tester.pumpAndSettle();
       expect(find.text('Open a dispute'), findsOneWidget);
     });
@@ -423,6 +420,10 @@ void main() {
         'payout_evidence_unavailable':
             'The uploaded document is no longer '
             'available. Please upload the crossed cheque again.',
+        'payout_document_refused':
+            "We couldn't accept this document. Upload a clear photo or a plain PDF without a password.",
+        'payout_document_too_large':
+            'That file is over 8 MB. Choose a smaller one.',
         'stripe_connect_provider_error':
             'Stripe could not complete the '
             'request. Nothing was changed; please try again shortly.',

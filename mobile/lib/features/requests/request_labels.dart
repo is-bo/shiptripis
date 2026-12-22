@@ -24,7 +24,6 @@ import 'package:flutter/widgets.dart';
 import '../../domain/canonical_place.dart';
 import '../../domain/delivery_request.dart';
 import '../../domain/location.dart';
-import '../../domain/offer.dart' show MatchParcelProduct;
 import '../../domain/parcel_catalogue.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/formatters.dart';
@@ -79,6 +78,9 @@ String itemCategoryLabel(L l, ItemCategory category) => switch (category) {
   ItemCategory.smallBox => l.requestCategorySmallBox,
   ItemCategory.electronics => l.requestCategoryElectronics,
   ItemCategory.clothing => l.requestCategoryClothing,
+  ItemCategory.medicine => l.requestCategoryMedicine,
+  ItemCategory.food => l.requestCategoryFood,
+  ItemCategory.beautyCare => l.requestCategoryBeautyCare,
   ItemCategory.other || ItemCategory.unknown => l.requestCategoryOther,
 };
 
@@ -110,46 +112,4 @@ String requestTitleLabel(BuildContext context, L l, DeliveryRequest request) {
     if (label.isNotEmpty) return label;
   }
   return itemCategoryLabel(l, request.category);
-}
-
-/// The localized name of one product line on a match: the current catalogue's
-/// labels for its category and, when present, its subcategory, joined by
-/// ` · `. A key the catalogue does not list (a custom or retired row) is shown
-/// as sent; a catalogue node with no stored label falls back to its key.
-String matchProductLineLabel(
-  Locale locale,
-  MatchParcelProduct product,
-  List<ParcelCategory>? categories,
-) {
-  final tree = categories ?? const <ParcelCategory>[];
-  ParcelCategory? root;
-  for (final node in tree) {
-    if (node.key == product.category) {
-      root = node;
-      break;
-    }
-  }
-  final categoryLabel = _catalogueLabel(root, product.category, locale);
-  final subcategoryKey = product.subcategory;
-  String? subcategoryLabel;
-  if (subcategoryKey != null) {
-    ParcelCategory? child;
-    for (final node in root?.children ?? const <ParcelCategory>[]) {
-      if (node.key == subcategoryKey) {
-        child = node;
-        break;
-      }
-    }
-    subcategoryLabel = _catalogueLabel(child, subcategoryKey, locale);
-  }
-  return [
-    if (categoryLabel.isNotEmpty) categoryLabel,
-    if (subcategoryLabel != null && subcategoryLabel.isNotEmpty)
-      subcategoryLabel,
-  ].join(' · ');
-}
-
-String _catalogueLabel(ParcelCategory? node, String key, Locale locale) {
-  if (node != null) return node.localizedLabel(locale);
-  return key.trim();
 }

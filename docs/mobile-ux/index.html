@@ -20,7 +20,7 @@ section .additional{grid-column:1/-1;border-top:1px solid #cbd5de;padding-top:24
 @media(max-width:590px){section.parcel{grid-template-columns:1fr}}
 </style>
 <main>
-<header><div class="logo">Wassla<b>.</b></div><div><a href="Wassla-revue-mobile-FR.pdf">French PDF</a><a href="AUDIT.md">Screen audit</a><a href="PLAN.md">Implementation plan</a></div></header>
+<header><div class="logo">Wassla<b>.</b></div><div><a href="https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/mobile-ux/Wassla-revue-mobile-FR.pdf">French PDF</a><a href="AUDIT.md">Screen audit</a><a href="PLAN.md">Implementation plan</a></div></header>
 <div class="tools">
 <div><h1>Mobile design review</h1><p>66 Flutter previews · Open a screen to compare it with the current app where available.</p></div>
 <div class="controls">
@@ -534,11 +534,12 @@ const groups=[
   ]
  ]
 ]
+const images='https://github.com/is-bo/shiptripis/raw/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/mobile-ux/'
 const get=s=>document.querySelector(s), dialog=get('dialog'), lang=get('#language'), theme=get('#theme');
 let group=0, focusIndex=0;
 function path([id,name,caption,old,preferred]){
  const scheme=theme.value==='auto'?(preferred||'light'):theme.value;
- return 'screens/'+id+'-'+lang.value+'-'+scheme+'.png';
+ return images+'screens/'+id+'-'+lang.value+'-'+scheme+'.png';
 }
 function show(){
  get('nav').innerHTML=groups.map(([name],i)=>'<button aria-pressed="'+(i===group)+'">'+name+'</button>').join('');
@@ -558,7 +559,7 @@ function zoom(i){
  const entry=entries[focusIndex], [id,title,note,old]=entry;
  const shot=(src,label)=>'<a target="_blank" rel="noopener" href="'+src+'">'+label+'<img src="'+src+'" alt="'+title+' · '+label+'"></a>';
  get('#screen-title').textContent=title;
- get('.compare').innerHTML=shot(path(entry),'Proposed · '+lang.value.toUpperCase())+(old?shot('current/'+old+'-en.png','Current · EN'):'');
+ get('.compare').innerHTML=shot(path(entry),'Proposed · '+lang.value.toUpperCase())+(old?shot(images+'current/'+old+'-en.png','Current · EN'):'');
  get('#note').textContent=note;
  get('#explain').textContent=old?'Current captures use independent test cases. Content, theme and navigation context can differ.':'Select the image to open the full resolution render.';
  if(!dialog.open)dialog.showModal();

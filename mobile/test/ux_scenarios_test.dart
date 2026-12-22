@@ -26,7 +26,6 @@ import 'package:shiptrip/design/components/navigation.dart';
 import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/domain/canonical_place.dart';
 import 'package:shiptrip/domain/transport_rules.dart' show LegMode;
-import 'package:shiptrip/features/common/delivery_card.dart';
 import 'package:shiptrip/features/common/parcel_context.dart';
 import 'package:shiptrip/features/deals/deal_screen.dart';
 import 'package:shiptrip/features/deals/delivery_screen.dart';
@@ -51,6 +50,7 @@ import 'support/discovery_harness.dart';
 import 'support/fake_api.dart';
 import 'support/harness.dart';
 import 'support/journey_form_walk.dart';
+import 'support/trip_page.dart';
 
 const _phone = DeviceProfile(name: '360x760', size: Size(360, 760));
 const _rtlPhone = DeviceProfile(
@@ -1241,20 +1241,20 @@ Future<void> _runDisputeScenario(
   final bar = find.byType(AppNavigationBar);
   expect(find.descendant(of: bar, matching: find.text('1')), findsNWidgets(2));
 
-  final winterCard = find.ancestor(
-    of: find.text('Winter clothes'),
-    matching: find.byType(AppCard),
+  // One card holds both; the first row is the parcel sent.
+  expect(
+    tester.getTopLeft(find.text('Winter clothes')).dy,
+    lessThan(tester.getTopLeft(find.text('Documents')).dy),
   );
-  final winterIssue = find.descendant(
-    of: winterCard,
-    matching: find.widgetWithText(AppButton, l.nextActionViewIssue),
-  );
+  final winterIssue = find
+      .widgetWithText(AppButton, l.nextActionViewIssue)
+      .first;
   await _reveal(tester, winterIssue, delta: 150);
   await tester.tap(winterIssue);
   await _settle(tester, 20);
   expect(find.byType(DealScreen), findsOneWidget);
   expect(find.text(l.situationProblemReported), findsOneWidget);
-  final dealIssue = find.widgetWithText(AppButton, l.nextActionViewIssue);
+  final dealIssue = find.text(l.disputeViewAction);
   await _reveal(tester, dealIssue, delta: 120);
   expect(dealIssue, findsOneWidget);
   await tester.tap(dealIssue);
@@ -1285,15 +1285,12 @@ Future<void> _runDisputeScenario(
   expect(find.byType(MyTripsScreen), findsOneWidget);
   await _reveal(tester, find.text(l.tripCardBooked(1)));
   expect(find.text(l.tripCardBooked(1)), findsOneWidget);
-  await tester.tap(find.widgetWithText(AppButton, l.tripManageAction).first);
+  await tester.tap(find.widgetWithText(AppButton, l.actionOpen).first);
   await _settle(tester, 20);
   expect(find.byType(JourneyDetailScreen), findsOneWidget);
-  await _reveal(tester, find.text(l.tripGroupHeader(l.tripGroupIssues, 1)));
-  expect(find.text(l.tripGroupHeader(l.tripGroupIssues, 1)), findsOneWidget);
   await _reveal(tester, find.text('Documents'));
   expect(find.text('Documents'), findsOneWidget);
-  expect(find.text(l.situationProblemReported), findsOneWidget);
-  expect(find.widgetWithText(AppButton, l.nextActionViewIssue), findsOneWidget);
+  expect(find.textContaining(l.situationProblemReported), findsOneWidget);
   expect(tester.takeException(), isNull);
   await _shutdownApp(tester);
 }
@@ -1328,6 +1325,7 @@ void main() {
         );
         expect(tester.takeException(), isNull);
 
+        await _reveal(tester, find.text(l.guestHowItWorks));
         await tester.tap(find.text(l.guestHowItWorks));
         await _settle(tester, 15);
         expect(find.byType(BenefitsScreen), findsOneWidget);
@@ -1401,11 +1399,10 @@ void main() {
         expect(find.byType(PostingPaymentScreen), findsOneWidget);
         expect(find.byType(ParcelContextHeader), findsOneWidget);
         expect(find.text('Winter clothes'), findsOneWidget);
-        expect(find.text(l.perspectiveSending), findsOneWidget);
 
         final payButton = find.widgetWithText(
           AppButton,
-          l.paymentPayWith(_eur(3750, _en), l.paymentProviderStripe),
+          l.paymentPayAction(_eur(3750, _en)),
         );
         await _reveal(tester, payButton, delta: 150);
         await tester.tap(payButton);
@@ -1414,7 +1411,7 @@ void main() {
         expect(find.text(l.publishedTitle), findsOneWidget);
         expect(find.text(l.publishedBody), findsOneWidget);
         expect(
-          find.widgetWithText(AppButton, l.requestFindTravelers),
+          find.widgetWithText(AppButton, l.requestFindTraveler),
           findsOneWidget,
         );
         expect(
@@ -1440,9 +1437,8 @@ void main() {
         await _openTab(tester, l.navParcels);
         expect(find.byType(MyParcelsScreen), findsOneWidget);
         expect(find.text('Winter clothes'), findsOneWidget);
-        expect(find.text(l.parcelStatusLookingForTraveler), findsOneWidget);
         expect(
-          find.widgetWithText(AppButton, l.requestFindTravelers),
+          find.widgetWithText(AppButton, l.parcelActionFindTravelers),
           findsOneWidget,
         );
         expect(tester.takeException(), isNull);
@@ -1512,12 +1508,15 @@ void main() {
             Directionality.of(tester.element(find.byType(HomeScreen))),
             language == 'ar' ? TextDirection.rtl : TextDirection.ltr,
           );
-          expect(find.text(l.perspectiveSending), findsOneWidget);
-          expect(find.text(l.perspectiveCarrying), findsOneWidget);
+          expect(find.text(l.situationRecipientNeeded), findsOneWidget);
+          expect(find.text(l.situationCollectFrom('Sarah')), findsOneWidget);
           expect(find.text('Winter clothes'), findsOneWidget);
           expect(find.text('Documents'), findsOneWidget);
           expect(find.text(l.nextActionAddRecipient), findsOneWidget);
-          expect(find.text(l.nextActionConfirmCollection), findsOneWidget);
+          expect(
+            find.widgetWithText(AppButton, l.actionConfirm),
+            findsOneWidget,
+          );
           expect(find.byType(Switch), findsNothing);
           expect(find.byType(SwitchListTile), findsNothing);
           expect(tester.takeException(), isNull);
@@ -1532,22 +1531,19 @@ void main() {
 
           await _openTab(tester, l.navTrips);
           expect(find.byType(MyTripsScreen), findsOneWidget);
-          expect(find.text(l.tripCardBooked(1)), findsOneWidget);
-          expect(find.text(l.tripCardToCollect(1)), findsOneWidget);
+          expect(find.text(l.tripToCollectTitle(1)), findsOneWidget);
           expect(find.text('Winter clothes'), findsNothing);
           expect(find.text('Documents'), findsNothing);
           expect(find.byType(Switch), findsNothing);
           expect(tester.takeException(), isNull);
 
-          await tester.tap(
-            find.widgetWithText(AppButton, l.tripManageAction).first,
-          );
+          await tester.tap(find.widgetWithText(AppButton, l.actionOpen).first);
           await _settle(tester, 20);
           expect(find.byType(JourneyDetailScreen), findsOneWidget);
-          await _reveal(tester, find.text('Documents'));
-          expect(find.text('Documents'), findsOneWidget);
-          expect(find.text(l.nextActionConfirmCollection), findsOneWidget);
-          expect(find.text('Winter clothes'), findsNothing);
+          await _reveal(tester, find.textContaining('Documents'));
+          expect(find.textContaining('Documents'), findsOneWidget);
+          expect(find.text(l.tripToCollectTitle(1)), findsOneWidget);
+          expect(find.textContaining('Winter clothes'), findsNothing);
           expect(tester.takeException(), isNull);
 
           await _shutdownApp(tester);
@@ -1559,7 +1555,7 @@ void main() {
   group('scenario 3: traveler saves a trip', () {
     testWidgets(
       'sees the publication checklist, then the published trip with Find '
-      'parcels to carry',
+      'parcels',
       (tester) async {
         final l = lookupL(_en);
         var approved = false;
@@ -1615,14 +1611,16 @@ void main() {
           ],
         );
         final pageL = L.of(tester.element(find.byType(JourneyCreateScreen)));
-        await journeyWalkTo(tester, pageL, 4);
+        await journeyWalkTo(tester, pageL, 3);
+        await tester.ensureVisible(find.text(pageL.routeCapacityMore));
         await tester.tap(find.text(pageL.routeCapacityMore));
         await tester.pumpAndSettle();
         expect(find.text(pageL.routeParcelsLabel), findsOneWidget);
         await journeyNext(tester, pageL);
+        await journeyOpenPickup(tester);
+        await journeyAddNote(tester, pageL);
         expect(find.text(pageL.routeHandoverNoteLabel), findsWidgets);
-        await journeyNext(tester, pageL);
-        expect(find.text(pageL.journeyNotesLabel), findsOneWidget);
+        await journeySubmit(tester, pageL.actionSave);
         await journeySubmit(tester, pageL.journeySaveDraft);
 
         expect(find.text(l.tripPublishChecklistTitle), findsOneWidget);
@@ -1655,7 +1653,7 @@ void main() {
         expect(find.text(l.tripPublishedTitle), findsWidgets);
         expect(find.text(l.tripPublishedBody), findsOneWidget);
         expect(
-          find.widgetWithText(AppButton, l.homeFindParcels),
+          find.widgetWithText(AppButton, l.tripFindParcels),
           findsOneWidget,
         );
         expect(tester.takeException(), isNull);
@@ -1739,7 +1737,7 @@ void main() {
           ],
         );
 
-        await tester.tap(find.text(l.tripTabOffers));
+        await openTripRequests(tester);
         await tester.pumpAndSettle();
 
         final cardA = find.byKey(const ValueKey('trip-ask-801'));
@@ -1783,10 +1781,7 @@ void main() {
         expect(find.text('Passport photos'), findsOneWidget);
         expect(find.text(l.offerYouEarn), findsOneWidget);
         expect(find.text(_eur(3000, _en)), findsOneWidget);
-        final acceptA = find.widgetWithText(
-          AppButton,
-          l.offerAcceptEarn(_eur(3000, _en)),
-        );
+        final acceptA = find.widgetWithText(AppButton, l.offerYes);
         expect(acceptA, findsOneWidget);
         await tester.tap(acceptA);
         await tester.pumpAndSettle();
@@ -1810,24 +1805,17 @@ void main() {
         expect(backend.to('POST', '/api/offers/8020/accept'), isEmpty);
         expect(backend.to('POST', '/api/offers/8010/decline'), isEmpty);
 
+        // Back lands on the asks of the same trip, where the other one waits.
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
-        expect(find.byType(JourneyDetailScreen), findsOneWidget);
-        if (find.text(l.offerTravelerHeading('Leila')).evaluate().isEmpty) {
-          await tester.tap(find.text(l.tripTabOffers));
-          await tester.pumpAndSettle();
-        }
         await tester.tap(find.text(l.offerTravelerHeading('Leila')));
         await tester.pumpAndSettle();
         expect(find.byType(NegotiationScreen), findsOneWidget);
         expect(find.text(l.offerTravelerHeading('Leila')), findsOneWidget);
         expect(find.text('Birthday gift'), findsOneWidget);
         expect(find.text(_eur(4500, _en)), findsOneWidget);
-        expect(
-          find.widgetWithText(AppButton, l.offerAcceptEarn(_eur(4500, _en))),
-          findsOneWidget,
-        );
-        await tester.tap(find.widgetWithText(AppButton, l.offerDecline));
+        expect(find.widgetWithText(AppButton, l.offerYes), findsOneWidget);
+        await tester.tap(find.widgetWithText(AppButton, l.offerNo));
         await tester.pumpAndSettle();
         expect(find.text(l.offerDeclineConfirmTitle), findsOneWidget);
         expect(l.offerDeclineConfirmBody, contains('closes for this trip'));
@@ -1843,11 +1831,8 @@ void main() {
         expect(declined, hasLength(1));
         expect(declined.single.body, isEmpty);
         expect(find.text(l.offerStatusDeclined), findsWidgets);
-        expect(
-          find.widgetWithText(AppButton, l.offerAcceptEarn(_eur(4500, _en))),
-          findsNothing,
-        );
-        expect(find.widgetWithText(AppButton, l.offerDecline), findsNothing);
+        expect(find.widgetWithText(AppButton, l.offerYes), findsNothing);
+        expect(find.widgetWithText(AppButton, l.offerNo), findsNothing);
         expect(backend.to('POST', '/api/offers/8020/accept'), isEmpty);
         expect(backend.to('POST', '/api/offers/8010/decline'), isEmpty);
         expect(tester.takeException(), isNull);
@@ -1919,7 +1904,7 @@ void main() {
         await _scrollToTop(tester);
         final findTravelers = find.widgetWithText(
           AppButton,
-          l.requestFindTravelers,
+          l.requestFindTraveler,
         );
         await _reveal(tester, findTravelers, delta: 150);
         expect(findTravelers, findsOneWidget);
@@ -2013,26 +1998,24 @@ void main() {
         device: _tall,
       );
 
-      final groups = [
-        (l.tripGroupIssues, 'Camera lens'),
-        (l.tripGroupToCollect, 'Winter clothes'),
-        (l.tripGroupInCare, 'Passport papers'),
-        (l.tripGroupAwaitingConfirmation, 'Books'),
-        (l.tripGroupDelivered, 'Gift box'),
-      ];
+      // What needs the traveler first (the problem, the one to collect, the
+      // one held), then the ones that wait, then the delivered ones.
       var previousY = -1.0;
-      for (final (label, title) in groups) {
-        final header = find.text(l.tripGroupHeader(label, 1));
-        final parcel = find.text(title);
-        expect(header, findsOneWidget, reason: label);
-        expect(parcel, findsOneWidget, reason: title);
-        final headerY = tester.getTopLeft(header).dy;
-        final parcelY = tester.getTopLeft(parcel).dy;
-        expect(headerY, greaterThan(previousY), reason: label);
-        expect(parcelY, greaterThan(headerY), reason: '$title under $label');
-        previousY = parcelY;
+      for (final item in [
+        find.textContaining('Camera lens'),
+        find.textContaining('Winter clothes'),
+        find.textContaining('Passport papers'),
+        find.text(l.tripGroupHeader(l.tripGroupAwaitingConfirmation, 1)),
+        find.textContaining('Books'),
+        find.text(l.tripGroupHeader(l.tripGroupDelivered, 1)),
+        find.textContaining('Gift box'),
+      ]) {
+        expect(item, findsOneWidget);
+        final y = tester.getTopLeft(item).dy;
+        expect(y, greaterThan(previousY), reason: '$item');
+        previousY = y;
       }
-      expect(find.text('Cancelled parcel'), findsNothing);
+      expect(find.textContaining('Cancelled parcel'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });
@@ -2147,36 +2130,21 @@ void main() {
             language == 'ar' ? TextDirection.rtl : TextDirection.ltr,
           );
 
-          await _reveal(
-            tester,
-            find.text(l.tripGroupHeader(l.tripGroupToCollect, 2)),
-          );
-          expect(
-            find.text(l.tripGroupHeader(l.tripGroupToCollect, 2)),
-            findsOneWidget,
-          );
+          expect(find.text(l.tripToCollectTitle(2)), findsOneWidget);
+          expect(find.textContaining('Winter clothes'), findsOneWidget);
+          expect(find.textContaining('Passport papers'), findsOneWidget);
 
-          Future<void> collect(String title, String code) async {
-            await _scrollToTop(tester);
-            final titleFinder = find.text(title);
-            await _reveal(tester, titleFinder);
-            final card = find.ancestor(
-              of: titleFinder,
-              matching: find.byType(ParcelCard),
+          Future<void> collect(String title, String sender, String code) async {
+            await tester.tap(
+              find.widgetWithText(AppButton, l.tripWithPerson(sender)),
             );
-            final action = find.descendant(
-              of: card,
-              matching: find.widgetWithText(
-                AppButton,
-                l.nextActionConfirmCollection,
-              ),
-            );
-            await _reveal(tester, action, delta: 120);
-            await tester.tap(action);
             await tester.pumpAndSettle();
             expect(find.byType(PickupScreen), findsOneWidget);
             expect(find.text(title), findsWidgets);
+            await tester.tap(find.widgetWithText(AppButton, l.collectYes));
+            await tester.pumpAndSettle();
             await tester.enterText(find.byType(TextField), code);
+            await tester.pumpAndSettle();
             await tester.tap(
               find.widgetWithText(AppButton, l.pickupConfirmAction),
             );
@@ -2192,35 +2160,21 @@ void main() {
             await tester.pumpAndSettle();
           }
 
-          await collect('Winter clothes', codes[11]!);
+          await collect('Winter clothes', 'Samir', codes[11]!);
           expect(tester.takeException(), isNull);
           await _scrollToTop(tester);
-          final toCollect = find.text(
-            l.tripGroupHeader(l.tripGroupToCollect, 1),
+          expect(find.text(l.tripToCollectTitle(1)), findsOneWidget);
+          // The one just taken stays on the list, marked as held.
+          expect(
+            find.textContaining('${l.tripYouHaveIt} · Winter clothes'),
+            findsOneWidget,
           );
-          await _reveal(tester, toCollect);
-          expect(toCollect, findsOneWidget);
-          final inCare = find.text(l.tripGroupHeader(l.tripGroupInCare, 1));
-          await _reveal(tester, inCare);
-          expect(inCare, findsOneWidget);
-          await _reveal(tester, find.text('Winter clothes'));
-          expect(find.text('Winter clothes'), findsOneWidget);
 
-          await collect('Passport papers', codes[12]!);
+          await collect('Passport papers', 'Nadia', codes[12]!);
           expect(tester.takeException(), isNull);
           await _scrollToTop(tester);
-          final toCollectOne = find.text(
-            l.tripGroupHeader(l.tripGroupToCollect, 1),
-          );
-          expect(toCollectOne, findsNothing);
-          final inCareTwo = find.text(l.tripGroupHeader(l.tripGroupInCare, 2));
-          for (var i = 0; i < 10 && inCareTwo.evaluate().isEmpty; i++) {
-            expect(toCollectOne, findsNothing);
-            await tester.drag(_verticalScroll.first, const Offset(0, -150));
-            await tester.pumpAndSettle();
-          }
-          expect(inCareTwo, findsOneWidget);
-          await _reveal(tester, find.text('Passport papers'));
+          expect(find.text(l.tripToCollectTitle(1)), findsNothing);
+          expect(find.text(l.tripYouHaveTitle(2)), findsOneWidget);
           expect(find.text('Passport papers'), findsOneWidget);
           expect(find.text('Winter clothes'), findsOneWidget);
           expect(tester.takeException(), isNull);
@@ -2282,15 +2236,10 @@ void main() {
         );
         final situation = find.text(l.situationRecipientNeeded);
         expect(situation, findsOneWidget);
-        final statusCard = find.ancestor(
-          of: situation,
-          matching: find.byType(AppCard),
+        final addRecipient = find.widgetWithText(
+          AppButton,
+          l.nextActionAddRecipient,
         );
-        final addRecipient = find.descendant(
-          of: statusCard,
-          matching: find.widgetWithText(AppButton, l.nextActionAddRecipient),
-        );
-        await _reveal(tester, addRecipient, delta: 120);
         expect(addRecipient, findsOneWidget);
         await tester.tap(addRecipient);
         await tester.pumpAndSettle();
@@ -2416,7 +2365,10 @@ void main() {
           device: _phone,
         );
 
+        await tester.tap(find.widgetWithText(AppButton, l.collectYes));
+        await tester.pumpAndSettle();
         await tester.enterText(find.byType(TextField), 'ZZZZZZZZ');
+        await tester.pumpAndSettle();
         await tester.tap(find.widgetWithText(AppButton, l.pickupConfirmAction));
         await tester.pumpAndSettle();
         expect(find.text(l.codeIncorrect), findsOneWidget);
@@ -2424,6 +2376,7 @@ void main() {
         expect(l.codeIncorrect, contains('try again'));
 
         await tester.enterText(find.byType(TextField), 'YYYYYYYY');
+        await tester.pumpAndSettle();
         await tester.tap(find.widgetWithText(AppButton, l.pickupConfirmAction));
         await tester.pumpAndSettle();
         expect(find.text(l.codeLockedTitle), findsWidgets);
@@ -2637,44 +2590,32 @@ void main() {
             Directionality.of(tester.element(find.byType(JourneyDetailScreen))),
             language == 'ar' ? TextDirection.rtl : TextDirection.ltr,
           );
-          await _reveal(
-            tester,
-            find.text(l.tripGroupHeader(l.tripGroupInCare, 2)),
-          );
-          expect(
-            find.text(l.tripGroupHeader(l.tripGroupInCare, 2)),
-            findsOneWidget,
-          );
+          expect(find.text(l.tripToGiveTitle(2)), findsOneWidget);
 
           Future<void> deliver(String title, String code) async {
-            await _scrollToTop(tester);
-            final titleFinder = find.text(title);
-            await _reveal(tester, titleFinder);
-            final card = find.ancestor(
-              of: titleFinder,
-              matching: find.byType(ParcelCard),
+            await tester.tap(
+              find.widgetWithText(AppButton, l.tripGiveParcel(title)),
             );
-            final action = find.descendant(
-              of: card,
-              matching: find.widgetWithText(
-                AppButton,
-                l.nextActionConfirmDelivery,
-              ),
-            );
-            await _reveal(tester, action, delta: 120);
-            await tester.tap(action);
             await tester.pumpAndSettle();
             expect(find.byType(DeliveryScreen), findsOneWidget);
             expect(find.text(title), findsWidgets);
             await tester.enterText(find.byType(TextField), code);
+            await tester.pumpAndSettle();
             await tester.tap(
               find.widgetWithText(AppButton, l.deliveryConfirmAction),
             );
             await tester.pumpAndSettle();
-            expect(find.text(l.deliveryConfirmedTitle), findsWidgets);
-            await tester.tap(
-              find.widgetWithText(AppButton, l.handoverBackToTripAction),
+            expect(
+              find.textContaining(l.arrivedWellDoneNoName),
+              findsOneWidget,
             );
+            final back = find.widgetWithText(
+              AppButton,
+              l.handoverBackToTripAction,
+            );
+            await tester.ensureVisible(back);
+            await tester.pumpAndSettle();
+            await tester.tap(back);
             await tester.pumpAndSettle();
             expect(find.byType(DeliveryScreen), findsNothing);
             expect(find.byType(JourneyDetailScreen), findsOneWidget);
@@ -2685,9 +2626,7 @@ void main() {
           await deliver('Gift box', codes[21]!);
           expect(tester.takeException(), isNull);
           await _scrollToTop(tester);
-          final inCareOne = find.text(l.tripGroupHeader(l.tripGroupInCare, 1));
-          await _reveal(tester, inCareOne);
-          expect(inCareOne, findsOneWidget);
+          expect(find.text(l.tripToGiveTitle(1)), findsOneWidget);
           final deliveredOne = find.text(
             l.tripGroupHeader(l.tripGroupDelivered, 1),
           );
@@ -2699,18 +2638,11 @@ void main() {
           await deliver('Passport papers', codes[22]!);
           expect(tester.takeException(), isNull);
           await _scrollToTop(tester);
-          final inCareOneHeader = find.text(
-            l.tripGroupHeader(l.tripGroupInCare, 1),
-          );
-          expect(inCareOneHeader, findsNothing);
+          expect(find.text(l.tripToGiveTitle(1)), findsNothing);
           final deliveredTwo = find.text(
             l.tripGroupHeader(l.tripGroupDelivered, 2),
           );
-          for (var i = 0; i < 10 && deliveredTwo.evaluate().isEmpty; i++) {
-            expect(inCareOneHeader, findsNothing);
-            await tester.drag(_verticalScroll.first, const Offset(0, -150));
-            await tester.pumpAndSettle();
-          }
+          await _reveal(tester, deliveredTwo);
           expect(deliveredTwo, findsOneWidget);
           await _reveal(tester, find.text('Passport papers'));
           expect(find.text('Passport papers'), findsOneWidget);
@@ -2726,7 +2658,6 @@ void main() {
       'the stop filter shows which parcels to collect and deliver at each '
       'stop',
       (tester) async {
-        final l = lookupL(_en);
         final journey = _journey(
           legs: [
             _leg(id: 1, position: 0, mode: 'DRIVE', from: 'Paris', to: 'Lyon'),
@@ -2806,46 +2737,22 @@ void main() {
         }
 
         await pickStop('Lyon');
-        expect(find.text('Documents'), findsOneWidget);
-        expect(find.text('Passport papers'), findsOneWidget);
-        expect(find.text('Winter clothes'), findsNothing);
-        expect(find.text('Gift box'), findsNothing);
-        expect(
-          find.text(l.tripGroupHeader(l.tripGroupToCollect, 1)),
-          findsOneWidget,
-        );
-        expect(
-          find.text(l.tripGroupHeader(l.tripGroupInCare, 1)),
-          findsOneWidget,
-        );
+        expect(find.textContaining('Documents'), findsOneWidget);
+        expect(find.textContaining('Passport papers'), findsOneWidget);
+        expect(find.textContaining('Winter clothes'), findsNothing);
+        expect(find.textContaining('Gift box'), findsNothing);
 
         await pickStop('Algiers');
-        expect(find.text('Winter clothes'), findsOneWidget);
-        expect(find.text('Documents'), findsOneWidget);
-        expect(find.text('Gift box'), findsOneWidget);
-        expect(find.text('Passport papers'), findsNothing);
-        expect(
-          find.text(l.tripGroupHeader(l.tripGroupToCollect, 2)),
-          findsOneWidget,
-        );
-        expect(
-          find.text(l.tripGroupHeader(l.tripGroupInCare, 1)),
-          findsOneWidget,
-        );
+        expect(find.textContaining('Winter clothes'), findsOneWidget);
+        expect(find.textContaining('Documents'), findsOneWidget);
+        expect(find.textContaining('Gift box'), findsOneWidget);
+        expect(find.textContaining('Passport papers'), findsNothing);
 
         await pickStop('Paris');
-        expect(find.text('Winter clothes'), findsOneWidget);
-        expect(find.text('Passport papers'), findsOneWidget);
-        expect(find.text('Gift box'), findsOneWidget);
-        expect(find.text('Documents'), findsNothing);
-        expect(
-          find.text(l.tripGroupHeader(l.tripGroupToCollect, 1)),
-          findsOneWidget,
-        );
-        expect(
-          find.text(l.tripGroupHeader(l.tripGroupInCare, 2)),
-          findsOneWidget,
-        );
+        expect(find.textContaining('Winter clothes'), findsOneWidget);
+        expect(find.textContaining('Passport papers'), findsOneWidget);
+        expect(find.textContaining('Gift box'), findsOneWidget);
+        expect(find.textContaining('Documents'), findsNothing);
 
         await pickStop('all');
         for (final title in [
@@ -2854,16 +2761,8 @@ void main() {
           'Passport papers',
           'Gift box',
         ]) {
-          expect(find.text(title), findsOneWidget, reason: title);
+          expect(find.textContaining(title), findsOneWidget, reason: title);
         }
-        expect(
-          find.text(l.tripGroupHeader(l.tripGroupToCollect, 2)),
-          findsOneWidget,
-        );
-        expect(
-          find.text(l.tripGroupHeader(l.tripGroupInCare, 2)),
-          findsOneWidget,
-        );
         expect(tester.takeException(), isNull);
       },
     );
@@ -2917,11 +2816,10 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(ParcelContextHeader), findsOneWidget);
         expect(find.text('Winter clothes'), findsOneWidget);
-        expect(find.text(l.perspectiveSending), findsOneWidget);
 
         final payButton = find.widgetWithText(
           AppButton,
-          l.paymentPayWith(_eur(3750, _en), l.paymentProviderStripe),
+          l.paymentPayAction(_eur(3750, _en)),
         );
         await _reveal(tester, payButton, delta: 150);
         await tester.tap(payButton);
@@ -2933,7 +2831,6 @@ void main() {
         expect(retry, findsOneWidget);
         expect(find.byType(ParcelContextHeader), findsOneWidget);
         expect(find.text('Winter clothes'), findsOneWidget);
-        expect(find.text(l.perspectiveSending), findsOneWidget);
         expect(find.text(l.publishedTitle), findsNothing);
 
         await tester.tap(retry);
@@ -2941,10 +2838,7 @@ void main() {
         expect(find.byType(ParcelContextHeader), findsOneWidget);
         expect(find.text('Winter clothes'), findsOneWidget);
         expect(
-          find.widgetWithText(
-            AppButton,
-            l.paymentPayWith(_eur(3750, _en), l.paymentProviderStripe),
-          ),
+          find.widgetWithText(AppButton, l.paymentPayAction(_eur(3750, _en))),
           findsOneWidget,
         );
         expect(tester.takeException(), isNull);
@@ -3015,11 +2909,10 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(ParcelContextHeader), findsOneWidget);
         expect(find.text('Winter clothes'), findsOneWidget);
-        expect(find.text(l.perspectiveSending), findsOneWidget);
 
         final payButton = find.widgetWithText(
           AppButton,
-          l.paymentPayWith(_eur(2500, _en), l.paymentProviderStripe),
+          l.paymentPayAction(_eur(2500, _en)),
         );
         await _reveal(tester, payButton, delta: 150);
         await tester.tap(payButton);
@@ -3031,17 +2924,13 @@ void main() {
         expect(retry, findsOneWidget);
         expect(find.byType(ParcelContextHeader), findsOneWidget);
         expect(find.text('Winter clothes'), findsOneWidget);
-        expect(find.text(l.perspectiveSending), findsOneWidget);
 
         await tester.tap(retry);
         await tester.pumpAndSettle();
         expect(find.byType(ParcelContextHeader), findsOneWidget);
         expect(find.text('Winter clothes'), findsOneWidget);
         expect(
-          find.widgetWithText(
-            AppButton,
-            l.paymentPayWith(_eur(2500, _en), l.paymentProviderStripe),
-          ),
+          find.widgetWithText(AppButton, l.paymentPayAction(_eur(2500, _en))),
           findsOneWidget,
         );
         expect(tester.takeException(), isNull);
@@ -3151,31 +3040,24 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(ScheduleChangeAnswerScreen), findsOneWidget);
-        expect(find.text(l.scheduleAskedHeadline), findsOneWidget);
-        expect(find.text(l.scheduleAskedBody), findsOneWidget);
-        expect(find.text(l.scheduleCompareTitle), findsOneWidget);
-        expect(find.text(l.schedulePickup), findsWidgets);
-        expect(find.text(l.scheduleArrival), findsWidgets);
+        expect(find.text(l.scheduleNeedsNewTime('Karim')), findsOneWidget);
         expect(find.text(l.scheduleReasonShift), findsOneWidget);
-        expect(find.text('The airline moved my flight.'), findsOneWidget);
-        String when(String iso, String zone) =>
-            LocaleFormats.dateTime(_en, DateTime.parse(iso), zone: zone);
         expect(
-          find.text(when('2026-12-02T10:00:00Z', 'Europe/Paris')),
-          findsWidgets,
+          find.textContaining('The airline moved my flight.'),
+          findsOneWidget,
         );
-        expect(
-          find.text(when('2026-12-02T14:00:00Z', 'Europe/Paris')),
-          findsWidgets,
-        );
-        expect(
-          find.text(when('2026-12-02T13:00:00Z', 'Africa/Algiers')),
-          findsWidgets,
-        );
-        expect(
-          find.text(when('2026-12-02T17:00:00Z', 'Africa/Algiers')),
-          findsWidgets,
-        );
+        // Old and new, each on the clock of its own city.
+        for (final (iso, zone) in const [
+          ('2026-12-02T10:00:00Z', 'Europe/Paris'),
+          ('2026-12-02T14:00:00Z', 'Europe/Paris'),
+          ('2026-12-02T13:00:00Z', 'Africa/Algiers'),
+          ('2026-12-02T17:00:00Z', 'Africa/Algiers'),
+        ]) {
+          expect(
+            find.text(LocaleFormats.time(_en, DateTime.parse(iso), zone: zone)),
+            findsOneWidget,
+          );
+        }
         expect(
           find.widgetWithText(AppButton, l.scheduleAcceptAction),
           findsOneWidget,
@@ -3266,10 +3148,7 @@ void main() {
         await _bootApp(tester, backend);
         expect(find.text('Winter clothes'), findsOneWidget);
         expect(find.text(l.situationCollectFrom('Sarah')), findsOneWidget);
-        final nextAction = find.widgetWithText(
-          AppButton,
-          l.nextActionConfirmCollection,
-        );
+        final nextAction = find.widgetWithText(AppButton, l.actionConfirm);
         expect(nextAction, findsOneWidget);
         final dealsBefore = backend.to('GET', '/api/deals').length;
         await _shutdownApp(tester);
@@ -3289,8 +3168,9 @@ void main() {
         await tester.tap(nextAction);
         await _settle(tester, 20);
         expect(find.byType(PickupScreen), findsOneWidget);
-        expect(find.text(l.pickupTravelerTitle), findsWidgets);
         expect(find.text('Winter clothes'), findsWidgets);
+        await tester.tap(find.widgetWithText(AppButton, l.collectYes));
+        await _settle(tester, 20);
         expect(find.byType(CodeEntryField), findsOneWidget);
         expect(tester.takeException(), isNull);
         await _shutdownApp(tester);

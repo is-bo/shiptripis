@@ -17,16 +17,17 @@
 /// * [ProductEditor] renders and edits the list and reports every change
 ///   through [onChanged].
 ///
-/// Bounds mirrored from the server: quantity 1 to 2,147,483,647, weight 0.01
-/// to 100 kg per line, value up to EUR 1,000,000, description up to 2,000
-/// Unicode code points after trim, summed weight at most 100 kg and summed
-/// value at most EUR 1,000,000.
+/// Bounds mirrored from the server: quantity 1 to 999, weight 0.01 to 100 kg
+/// per line, value up to EUR 1,000,000 and above zero on every counted line
+/// outside `documents`, description up to 2,000 Unicode code points after
+/// trim, summed weight at most 100 kg and summed value at most EUR 1,000,000.
 library;
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/money/money.dart';
 import '../../design/components/forms.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/status.dart';
@@ -40,7 +41,7 @@ import 'product_proof.dart';
 const int _minLines = 1;
 const int _maxLines = 20;
 const int _minQuantity = 1;
-const int _maxQuantity = 2147483647;
+const int _maxQuantity = 999;
 const double _minWeightKg = 0.01;
 const double _maxWeightKg = 100.0;
 const int _maxWeightHundredths = 10000;
@@ -245,6 +246,7 @@ List<ParcelProduct>? parsedProducts(
 
     if (node.isEnvelope) {
       if (++envelopeCount > 1) return null;
+      totalWeightHundredths += _envelopeWeightHundredths(node);
       products.add(
         ParcelProduct(
           category: root.key,
@@ -264,7 +266,7 @@ List<ParcelProduct>? parsedProducts(
     final weight = _weightHundredths(line.weight);
     if (weight == null) return null;
     final value = _valueCents(line.value);
-    if (value == null) return null;
+    if (value == null || _zeroRefused(value, root.key)) return null;
     final description = line.description.trim();
     if (description.runes.length > _maxDescriptionCodePoints) return null;
     totalWeightHundredths += weight;
@@ -298,6 +300,11 @@ int? _quantityValue(String raw) {
   return value;
 }
 
+int _envelopeWeightHundredths(ParcelCategory node) {
+  final kg = node.defaultWeightKg;
+  return kg == null ? 0 : (kg * 100).round();
+}
+
 int? _weightHundredths(String raw) {
   final kg = parseDecimalInput(raw);
   if (kg == null || !kg.isFinite) return null;
@@ -315,6 +322,10 @@ int? _valueCents(String raw) {
   if (total < 0 || total > _maxValueCents) return null;
   return total;
 }
+
+/// The server refuses a declared value of zero on every counted line outside
+/// the `documents` root.
+bool _zeroRefused(int cents, String? root) => cents == 0 && root != 'documents';
 
 String? _quantityProblem(L l, String raw) {
   final text = raw.trim();
@@ -338,12 +349,14 @@ String? _weightProblem(L l, String raw) {
   return null;
 }
 
-String? _valueProblem(L l, String raw) {
+String? _valueProblem(L l, String raw, String? root) {
   final text = raw.trim();
   if (text.isEmpty) return l.validationRequired;
   if (_excessPrecision.hasMatch(text)) return l.validationMoneyPrecision;
   if (!_centsPattern.hasMatch(text)) return l.validationNumberInvalid;
-  return _valueCents(text) == null ? l.parcelLineValueRange : null;
+  final cents = _valueCents(text);
+  if (cents == null) return l.parcelLineValueRange;
+  return _zeroRefused(cents, root) ? l.validationMustBePositive : null;
 }
 
 String? _descriptionProblem(L l, String raw) =>
@@ -379,6 +392,9 @@ class ProductEditor extends StatefulWidget {
     required this.onChanged,
     this.showErrors = false,
     this.enabled = true,
+    this.onBeforePick,
+    this.head,
+    this.startOpen = false,
     super.key,
   });
 
@@ -397,6 +413,20 @@ class ProductEditor extends StatefulWidget {
   /// When false, categories, fields and add/remove controls are read-only.
   final bool enabled;
 
+  /// Forwarded to [ProductProof.onBeforePick] to checkpoint before picking.
+  final Future<bool> Function()? onBeforePick;
+
+  /// Opens the first line's card in place of its category row: the posting
+  /// form puts the photo and the name there, the kind being chosen on the page
+  /// before. A line that is complete when the editor opens then shows as its
+  /// figures, and `edit` brings its fields back; `edit` is null while they
+  /// are on screen.
+  final List<Widget> Function(BuildContext context, VoidCallback? edit)? head;
+
+  /// Opens the first line with its fields even if they are complete, because
+  /// something in [head] is not.
+  final bool startOpen;
+
   @override
   State<ProductEditor> createState() => _ProductEditorState();
 }
@@ -410,6 +440,13 @@ class _ProductEditorState extends State<ProductEditor> {
   void initState() {
     super.initState();
     _syncFromWidget();
+    if (widget.head == null) return;
+    for (final (i, line) in _lines.indexed) {
+      line.closed =
+          !(i == 0 && widget.startOpen) &&
+          _lineNode(line)?.isEnvelope == false &&
+          parsedProducts([line.draft], widget.categories) != null;
+    }
   }
 
   @override
@@ -469,6 +506,7 @@ class _ProductEditorState extends State<ProductEditor> {
       line.subcategory = draft.subcategory;
       line.proofId = draft.proofId;
       line.picker = _Picker.closed;
+      if (line.draft != draft) line.closed = false;
       _setText(line.quantity, draft.quantity);
       _setText(line.weight, draft.weight);
       _setText(line.value, draft.value);
@@ -654,7 +692,9 @@ class _ProductEditorState extends State<ProductEditor> {
         continue;
       }
       if (node.isEnvelope) {
-        envelopeCount++;
+        if (++envelopeCount == 1) {
+          totalWeightHundredths += _envelopeWeightHundredths(node);
+        }
         continue;
       }
       totalWeightHundredths += _weightHundredths(line.weight.text) ?? 0;
@@ -689,7 +729,7 @@ class _ProductEditorState extends State<ProductEditor> {
         AppButton(
           label: l.parcelAddProduct,
           icon: Icons.add_rounded,
-          variant: AppButtonVariant.secondary,
+          variant: AppButtonVariant.tertiary,
           onPressed: widget.enabled ? _addLine : null,
         ),
       );
@@ -744,6 +784,9 @@ class _ProductEditorState extends State<ProductEditor> {
       title = l.parcelChooseCategory;
     }
 
+    final head = index == 0 ? widget.head : null;
+    final closed = line.closed && selected != null;
+    void edit() => setState(() => line.closed = false);
     final header = Row(
       children: [
         Container(
@@ -781,11 +824,15 @@ class _ProductEditorState extends State<ProductEditor> {
             ],
           ),
         ),
-        if (selected != null)
+        if (selected != null && (head == null || !closed))
           AppIconButton(
             icon: Icons.edit_outlined,
-            label: l.parcelChangeProduct,
-            onPressed: widget.enabled ? () => _openPicker(line) : null,
+            label: closed ? l.requestEditItem : l.parcelChangeProduct,
+            onPressed: !widget.enabled
+                ? null
+                : closed
+                ? edit
+                : () => _openPicker(line),
           ),
         if (root != null && showChildren)
           AppButton(
@@ -805,7 +852,24 @@ class _ProductEditorState extends State<ProductEditor> {
     );
 
     final body = <Widget>[];
-    if (selected != null) {
+    if (closed) {
+      body.add(const SizedBox(height: AppSpace.md));
+      for (final notice in _productNotices(l, root!, child, node!)) {
+        body
+          ..add(notice)
+          ..add(const SizedBox(height: AppSpace.md));
+      }
+      body.add(
+        _ItemFigures(
+          weight: formatWeight(
+            context,
+            _weightHundredths(line.weight.text)! / 100,
+          ),
+          worth: Money.eurCents(_valueCents(line.value.text)!).format(locale),
+          items: line.quantity.text.trim(),
+        ),
+      );
+    } else if (selected != null) {
       body.addAll(_productBody(context, l, line, selected));
     } else if (root != null && showChildren) {
       body.add(const SizedBox(height: AppSpace.sm));
@@ -856,12 +920,21 @@ class _ProductEditorState extends State<ProductEditor> {
       }
     }
 
+    final showHeader =
+        head == null || selected == null || _lines.length > _minLines;
     return AppCard(
       key: ValueKey<int>(line.id),
       padding: const EdgeInsets.all(AppSpace.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [header, ...body],
+        children: [
+          ...?head?.call(context, closed && widget.enabled ? edit : null),
+          if (head != null && showHeader) const SizedBox(height: AppSpace.md),
+          // The kind of the first line was chosen on the page before; it comes
+          // back when that choice no longer stands or there are several items.
+          if (showHeader) header,
+          ...body,
+        ],
       ),
     );
   }
@@ -938,10 +1011,10 @@ class _ProductEditorState extends State<ProductEditor> {
           prompt: prompt.localizedLabel(locale),
           proofId: line.proofId,
           enabled: widget.enabled,
+          onBeforePick: widget.onBeforePick,
+          showRequiredError: widget.showErrors && line.proofId == null,
           onChanged: (id) => _onProofChanged(line, root.key, child?.key, id),
         ),
-        if (widget.showErrors && line.proofId == null)
-          _inlineError(context, l.parcelProofRequired),
       ]);
     }
 
@@ -1037,8 +1110,18 @@ class _ProductEditorState extends State<ProductEditor> {
       onChanged: _onTextChanged,
     );
 
+    final value = AppAmountField(
+      label: l.parcelLineValue,
+      controller: line.value,
+      isRequired: true,
+      enabled: widget.enabled,
+      errorText: widget.showErrors
+          ? _valueProblem(l, line.value.text, line.category)
+          : null,
+      onChanged: _onTextChanged,
+    );
+
     return [
-      description,
       LayoutBuilder(
         builder: (context, constraints) {
           final stack =
@@ -1047,31 +1130,21 @@ class _ProductEditorState extends State<ProductEditor> {
           if (stack) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                quantity,
-                const SizedBox(height: AppSpace.md),
-                weight,
-              ],
+              children: [weight, value],
             );
           }
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: quantity),
-              const SizedBox(width: AppSpace.md),
               Expanded(child: weight),
+              const SizedBox(width: AppSpace.md),
+              Expanded(child: value),
             ],
           );
         },
       ),
-      AppAmountField(
-        label: l.parcelLineValue,
-        controller: line.value,
-        isRequired: true,
-        enabled: widget.enabled,
-        errorText: widget.showErrors ? _valueProblem(l, line.value.text) : null,
-        onChanged: _onTextChanged,
-      ),
+      quantity,
+      description,
     ];
   }
 
@@ -1143,6 +1216,9 @@ class _ProductLine {
   int? proofId;
   String? proofPrompt;
   _Picker picker = _Picker.closed;
+
+  /// Shown as its figures rather than its fields.
+  bool closed = false;
   final TextEditingController quantity;
   final TextEditingController weight;
   final TextEditingController value;
@@ -1163,5 +1239,67 @@ class _ProductLine {
     weight.dispose();
     value.dispose();
     description.dispose();
+  }
+}
+
+/// A complete line at a glance: weight, worth and how many.
+class _ItemFigures extends StatelessWidget {
+  const _ItemFigures({
+    required this.weight,
+    required this.worth,
+    required this.items,
+  });
+
+  final String weight;
+  final String worth;
+  final String items;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final text = Theme.of(context).textTheme;
+    final figures = [
+      (weight, l.requestFactWeight),
+      (worth, l.requestFactWorth),
+      (items, l.requestFactItems),
+    ];
+    if (MediaQuery.textScalerOf(context).scale(1) > 1.3) {
+      return Column(
+        children: [
+          for (final (figure, name) in figures)
+            DetailRow(label: name, value: Text(figure)),
+        ],
+      );
+    }
+    return IntrinsicHeight(
+      child: Row(
+        children: [
+          for (final (i, (figure, name)) in figures.indexed) ...[
+            if (i > 0) const VerticalDivider(width: 1),
+            Expanded(
+              child: MergeSemantics(
+                child: Column(
+                  children: [
+                    Text(
+                      figure,
+                      textAlign: TextAlign.center,
+                      style: text.titleMedium,
+                    ),
+                    Text(
+                      name,
+                      textAlign: TextAlign.center,
+                      style: text.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w400,
+                        color: context.colors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }

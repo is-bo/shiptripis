@@ -172,3 +172,37 @@ class StaffAccessTests(TestCase):
         audits = AdminAuditLog.objects.filter(reason="Link lost", actor=self.owner)
         assert audits.get(action="admin_invitation.revoked").target_id == str(invite.pk)
         assert audits.get(action="admin_invitation.created").target_id == str(replacement.pk)
+
+    def test_accepting_an_invitation_ends_existing_member_sessions(self):
+        from django.contrib.auth import get_user_model
+        from apps.accounts.models import SignInSession
+
+        member = get_user_model().objects.create_user(
+            username="joiner-r4@example.test",
+            email="joiner-r4@example.test",
+            password="Strong-pass-123!",
+        )
+        signed = self.client.post(
+            "/api/auth/sign-in",
+            {"email": member.email, "password": "Strong-pass-123!"},
+            content_type="application/json",
+        )
+        assert signed.status_code == 200
+        refresh = signed.json()["refresh"]
+        assert SignInSession.objects.filter(user=member, ended_at__isnull=True).count() == 1
+
+        _invite, token = create_admin_invitation(
+            actor=self.owner,
+            email=member.email,
+            role=AdminRole.FINANCE,
+            reason="Joining finance",
+        )
+        accept_admin_invitation(plaintext_token=token, authenticated_user=member)
+
+        assert SignInSession.objects.filter(user=member, ended_at__isnull=True).count() == 0
+        refreshed = self.client.post(
+            "/api/auth/refresh",
+            {"refresh": refresh},
+            content_type="application/json",
+        )
+        assert refreshed.status_code == 401

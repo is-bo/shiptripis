@@ -1,7 +1,8 @@
 /// UX redesign phase 2, part A: the owner's trip dashboard.
 ///
-/// Summary figures and per-currency expected earnings, travel progress, and
-/// the Deliveries · Offers · Trip details tabs, plus the draft checklist,
+/// The trip page says one thing and lists the parcels, what needs a hand
+/// first; the asks and the trip's details (figures, per-currency expected
+/// earnings, progress steps) are one press away. Plus the draft checklist, the
 /// multi-stop filter, Arabic RTL at 360 px and the screenshots.
 library;
 
@@ -9,10 +10,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shiptrip/app/router.dart';
+import 'package:shiptrip/core/format/locale_formats.dart';
 import 'package:shiptrip/core/money/money.dart';
 import 'package:shiptrip/domain/money_totals.dart';
 import 'package:shiptrip/design/components/primitives.dart';
-import 'package:shiptrip/features/common/delivery_card.dart';
 import 'package:shiptrip/features/journeys/journey_detail_screen.dart';
 import 'package:shiptrip/features/offers/offer_deadline.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
@@ -20,6 +21,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 import 'support/discovery_harness.dart';
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/trip_page.dart';
 import 'support/ux_matrix.dart';
 import 'support/ux_screenshots.dart';
 
@@ -440,8 +442,12 @@ Finder get _verticalScroll => find.byWidgetPredicate(
   (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
 );
 
-Finder _cardOf(String title) =>
-    find.ancestor(of: find.text(title), matching: find.byType(ParcelCard));
+Finder _rowOf(int dealId) => find.byKey(ValueKey('trip-delivery-$dealId'));
+
+Finder _inRow(int dealId, String text) => find.descendant(
+  of: _rowOf(dealId),
+  matching: find.textContaining(text, findRichText: true),
+);
 
 void main() {
   loadUxScreenshotFonts();
@@ -462,61 +468,35 @@ void main() {
 
   group('the published trip dashboard', () {
     testWidgets(
-      'groups the five deliveries once each by stage, with figures, earnings '
-      'and badges',
+      'lists the five deliveries once each, what needs a hand first, and says '
+      'who, what and where they stand',
       (tester) async {
         final l = await _pump(tester, _backend());
 
-        Finder figure(String name) => find.byKey(ValueKey('trip-figure-$name'));
-        expect(
-          find.descendant(of: figure('booked'), matching: find.text('5')),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(of: figure('collected'), matching: find.text('3')),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(of: figure('delivered'), matching: find.text('1')),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(
-            of: figure('expected'),
-            matching: find.text(Money.eurCents(_eurTotal).format(_en)),
-          ),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(
-            of: figure('expected'),
-            matching: find.text(Money.minor(_dzdTotal, 'DZD', 0).format(_en)),
-          ),
-          findsOneWidget,
-        );
+        // One parcel is left to collect, so that is what the page is about.
+        expect(find.text(l.tripToCollectTitle(1)), findsOneWidget);
 
-        // Group headers, in order, each with its count.
-        final headers =
-            [
-                  l.tripGroupIssues,
-                  l.tripGroupToCollect,
-                  l.tripGroupInCare,
-                  l.tripGroupAwaitingConfirmation,
-                  l.tripGroupDelivered,
-                ]
-                .map((label) => find.text(l.tripGroupHeader(label, 1)))
-                .toList(growable: false);
-        for (final header in headers) {
-          expect(header, findsOneWidget);
-        }
+        // The problem, the one to collect, the one in the traveler's care;
+        // then the ones that wait on someone else; then the delivered ones.
+        final waiting = find.text(
+          l.tripGroupHeader(l.tripGroupAwaitingConfirmation, 1),
+        );
+        final delivered = find.text(l.tripGroupHeader(l.tripGroupDelivered, 1));
         var lastY = -1.0;
-        for (final header in headers) {
-          final y = tester.getTopLeft(header).dy;
+        for (final item in [
+          _rowOf(301),
+          _rowOf(302),
+          _rowOf(303),
+          waiting,
+          _rowOf(304),
+          delivered,
+          _rowOf(305),
+        ]) {
+          expect(item, findsOneWidget);
+          final y = tester.getTopLeft(item).dy;
           expect(y, greaterThan(lastY));
           lastY = y;
         }
-
-        // Each delivery appears once; the cancelled one is left out.
         for (final title in [
           'Camera lens',
           'Winter clothes',
@@ -524,108 +504,58 @@ void main() {
           'Books',
           'Gift box',
         ]) {
-          expect(find.text(title), findsOneWidget, reason: title);
+          expect(find.textContaining(title), findsOneWidget, reason: title);
         }
-        expect(find.text('Cancelled parcel'), findsNothing);
+        expect(find.textContaining('Cancelled parcel'), findsNothing);
 
-        // The right button on each card, and the message icon only when the
-        // deal has a match.
-        final issueCard = _cardOf('Camera lens');
-        expect(
-          find.descendant(
-            of: issueCard,
-            matching: find.widgetWithText(AppButton, l.nextActionViewIssue),
-          ),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(
-            of: issueCard,
-            matching: find.byIcon(Icons.forum_outlined),
-          ),
-          findsOneWidget,
-        );
+        expect(_inRow(301, l.situationProblemReported), findsOneWidget);
+        expect(_inRow(301, l.tripDeliveryFrom('Yacine')), findsOneWidget);
+        expect(_inRow(302, 'Samir'), findsOneWidget);
+        expect(_inRow(303, l.tripYouHaveIt), findsOneWidget);
+        expect(_inRow(304, l.situationWaitingSenderRecipient), findsOneWidget);
+        expect(_inRow(305, l.situationDeliveredPayoutPending), findsOneWidget);
 
-        final collectCard = _cardOf('Winter clothes');
+        // The ask that waits for an answer says so above the parcels.
+        final asks = find.byKey(const ValueKey('trip-requests'));
         expect(
           find.descendant(
-            of: collectCard,
-            matching: find.widgetWithText(
-              AppButton,
-              l.nextActionConfirmCollection,
-            ),
+            of: asks,
+            matching: find.text(l.tripCardAsksWaiting(1)),
           ),
           findsOneWidget,
         );
         expect(
-          find.descendant(
-            of: collectCard,
-            matching: find.text(l.tripDeliveryFrom('Samir')),
-          ),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(
-            of: collectCard,
-            matching: find.text(l.situationCollectFrom('Samir')),
-          ),
-          findsOneWidget,
-        );
-
-        final careCard = _cardOf('Passport papers');
-        expect(
-          find.descendant(
-            of: careCard,
-            matching: find.widgetWithText(
-              AppButton,
-              l.nextActionConfirmDelivery,
-            ),
-          ),
-          findsOneWidget,
-        );
-
-        final awaitingCard = _cardOf('Books');
-        expect(
-          find.descendant(of: awaitingCard, matching: find.byType(AppButton)),
-          findsNothing,
-        );
-        expect(
-          find.descendant(
-            of: awaitingCard,
-            matching: find.byIcon(Icons.forum_outlined),
-          ),
-          findsNothing,
-        );
-
-        final deliveredCard = _cardOf('Gift box');
-        expect(
-          find.descendant(of: deliveredCard, matching: find.byType(AppButton)),
-          findsNothing,
-        );
-        expect(
-          find.descendant(
-            of: deliveredCard,
-            matching: find.byIcon(Icons.forum_outlined),
-          ),
-          findsOneWidget,
-        );
-
-        // Badges: three deliveries need the traveler, one ask waits.
-        final tabs = find.byKey(const ValueKey('trip-tabs'));
-        expect(
-          find.descendant(of: tabs, matching: find.text('3')),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(of: tabs, matching: find.text('1')),
-          findsOneWidget,
+          tester.getTopLeft(asks).dy,
+          lessThan(tester.getTopLeft(_rowOf(301)).dy),
         );
       },
     );
 
+    testWidgets('the details page has the figures and the earnings', (
+      tester,
+    ) async {
+      await _pump(tester, _backend());
+      await openTripDetails(tester);
+
+      Finder figure(String name) => find.byKey(ValueKey('trip-figure-$name'));
+      for (final (name, value) in [
+        ('booked', '5'),
+        ('collected', '3'),
+        ('delivered', '1'),
+        ('expected', Money.eurCents(_eurTotal).format(_en)),
+        ('expected', Money.minor(_dzdTotal, 'DZD', 0).format(_en)),
+      ]) {
+        expect(
+          find.descendant(of: figure(name), matching: find.text(value)),
+          findsOneWidget,
+          reason: '$name $value',
+        );
+      }
+    });
+
     testWidgets(
-      'after the final arrival the progress card says how many parcels are '
-      'in the traveler’s care, directly under the summary',
+      'after the final arrival the page turns to giving, and the details say '
+      'how many parcels are in the traveler’s care, under the figures',
       (tester) async {
         Map<String, dynamic> report(int id) => {
           'id': id,
@@ -669,15 +599,20 @@ void main() {
         };
         final l = await _pump(tester, _backend(progress: progress));
 
-        final summaryY = tester
+        expect(find.text(l.tripToGiveTitle(1)), findsOneWidget);
+        expect(
+          find.widgetWithText(AppButton, l.tripGiveParcel('Passport papers')),
+          findsOneWidget,
+        );
+
+        await openTripDetails(tester);
+        final figuresY = tester
             .getTopLeft(find.byKey(const ValueKey('trip-figure-booked')))
             .dy;
         final progressY = tester.getTopLeft(find.text(l.progressTitle)).dy;
-        final tabsY = tester
-            .getTopLeft(find.byKey(const ValueKey('trip-tabs')))
-            .dy;
-        expect(summaryY, lessThan(progressY));
-        expect(progressY, lessThan(tabsY));
+        final routeY = tester.getTopLeft(find.text(l.journeyRouteShape)).dy;
+        expect(figuresY, lessThan(progressY));
+        expect(progressY, lessThan(routeY));
         expect(find.text(l.tripProgressInCare(1)), findsOneWidget);
       },
     );
@@ -724,23 +659,23 @@ void main() {
         matches: const [],
       );
       final l = await _pump(tester, backend);
-      expect(find.byKey(const ValueKey('trip-tabs')), findsNothing);
-      expect(find.byKey(const ValueKey('trip-figure-booked')), findsNothing);
-      expect(find.text(l.tripTabDeliveries), findsNothing);
+      expect(find.byKey(const ValueKey('trip-requests')), findsNothing);
+      expect(find.byTooltip(l.tripTabDetails), findsNothing);
+      expect(find.text(l.tripTabDetails), findsNothing);
       expect(find.text(l.journeyRouteShape), findsOneWidget);
       expect(find.text('Meet by the station'), findsOneWidget);
       expect(backend.to('GET', '/api/deals'), isEmpty);
       expect(backend.to('GET', '/api/matches'), isEmpty);
     });
 
-    testWidgets('a delivery card opens its deal', (tester) async {
+    testWidgets('a delivery row opens its deal', (tester) async {
       final backend = _backend(
         currentDeals: [_toCollectDeal],
         historyDeals: const [],
         matches: const [],
       );
       await _pump(tester, backend, extraRoutes: _markers());
-      await tester.tap(find.text('Winter clothes'));
+      await tester.tap(_rowOf(302));
       await tester.pumpAndSettle();
       expect(find.textContaining('at deal'), findsOneWidget);
     });
@@ -752,37 +687,37 @@ void main() {
         matches: const [],
       );
       final l = await _pump(tester, backend, extraRoutes: _markers());
-      await tester.tap(find.text(l.nextActionConfirmCollection));
+      await tester.tap(
+        find.widgetWithText(AppButton, l.tripWithPerson('Samir')),
+      );
       await tester.pumpAndSettle();
       expect(find.textContaining('at deal-pickup'), findsOneWidget);
     });
 
-    testWidgets('the message icon opens the chat thread', (tester) async {
-      final backend = _backend(
-        currentDeals: [_toCollectDeal],
-        historyDeals: const [],
-        matches: const [],
+    testWidgets('a meet-by limit shows Meet by with day and time', (
+      tester,
+    ) async {
+      final deal = {
+        ..._toCollectDeal,
+        'agreed_pickup_at': '2026-12-22T10:00:00Z',
+      };
+      final l = await _pump(tester, _backend(currentDeals: [deal]));
+      final formatted = LocaleFormats.dateTime(
+        _en,
+        DateTime.utc(2026, 12, 22, 10),
       );
-      await _pump(tester, backend, extraRoutes: _markers());
-      await tester.tap(
-        find.descendant(
-          of: _cardOf('Winter clothes'),
-          matching: find.byIcon(Icons.forum_outlined),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.textContaining('at chat-thread'), findsOneWidget);
+      expect(_inRow(302, l.parcelMeetBy(formatted)), findsOneWidget);
+      expect(_inRow(302, 'Paris'), findsOneWidget);
     });
   });
 
-  group('the Offers tab', () {
+  group('the requests page', () {
     testWidgets(
       'shows the waiting ask with sender, parcel, route, earnings and '
       'deadline, and opens the negotiation',
       (tester) async {
         final l = await _pump(tester, _backend(), extraRoutes: _markers());
-        await tester.tap(find.text(l.tripTabOffers));
-        await tester.pumpAndSettle();
+        await openTripRequests(tester);
 
         final heading = find.text(l.offerTravelerHeading('Samir'));
         expect(heading, findsOneWidget);
@@ -829,12 +764,11 @@ void main() {
           compatibles: [compatibleRequestFixture(21, from: 'Algiers')],
         );
         final l = await _pump(tester, backend);
-        await tester.tap(find.text(l.tripTabOffers));
-        await tester.pumpAndSettle();
+        await openTripRequests(tester);
 
         expect(find.text(l.tripOffersCompatibleTitle), findsOneWidget);
         expect(find.text('I can carry this'), findsOneWidget);
-        final browse = find.text(l.homeFindParcels);
+        final browse = find.text(l.tripFindParcels);
         await tester.scrollUntilVisible(
           browse,
           300,
@@ -848,7 +782,7 @@ void main() {
     );
   });
 
-  group('the Deliveries tab', () {
+  group('the parcels on the trip page', () {
     testWidgets('a multi-stop trip filters by stop', (tester) async {
       final l = await _pump(tester, _backend());
       for (final city in ['all', 'Paris', 'Lyon', 'Algiers']) {
@@ -861,23 +795,11 @@ void main() {
 
       // Lyon is the pickup stop of the issue and the delivery stop of the
       // parcel in care.
-      expect(find.text('Camera lens'), findsOneWidget);
-      expect(find.text('Passport papers'), findsOneWidget);
-      expect(find.text('Winter clothes'), findsNothing);
-      expect(find.text('Books'), findsNothing);
-      expect(find.text('Gift box'), findsNothing);
-      expect(
-        find.text(l.tripGroupHeader(l.tripGroupIssues, 1)),
-        findsOneWidget,
-      );
-      expect(
-        find.text(l.tripGroupHeader(l.tripGroupInCare, 1)),
-        findsOneWidget,
-      );
-      expect(
-        find.text(l.tripGroupHeader(l.tripGroupToCollect, 1)),
-        findsNothing,
-      );
+      expect(_rowOf(301), findsOneWidget);
+      expect(_rowOf(303), findsOneWidget);
+      expect(_rowOf(302), findsNothing);
+      expect(_rowOf(304), findsNothing);
+      expect(_rowOf(305), findsNothing);
       expect(
         find.text(l.tripGroupHeader(l.tripGroupDelivered, 1)),
         findsNothing,
@@ -885,8 +807,8 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('trip-stop-all')));
       await tester.pumpAndSettle();
-      expect(find.text('Winter clothes'), findsOneWidget);
-      expect(find.text('Gift box'), findsOneWidget);
+      expect(_rowOf(302), findsOneWidget);
+      expect(_rowOf(305), findsOneWidget);
     });
 
     testWidgets('a one-leg trip shows no stop filter', (tester) async {
@@ -907,24 +829,23 @@ void main() {
       expect(find.byKey(const ValueKey('trip-stop-all')), findsNothing);
     });
 
-    testWidgets('with no deliveries it points to Offers and Find parcels', (
-      tester,
-    ) async {
-      final backend = _backend(
-        currentDeals: const [],
-        historyDeals: const [],
-        matches: const [],
-      );
-      final l = await _pump(tester, backend);
-      expect(find.text(l.tripDeliveriesEmptyTitle), findsOneWidget);
-      expect(find.text(l.tripDeliveriesEmptyBody), findsOneWidget);
-      expect(find.text(l.tripViewOffersAction), findsOneWidget);
-      expect(find.text(l.homeFindParcels), findsOneWidget);
+    testWidgets(
+      'with no deliveries it points to the requests and to Find parcels',
+      (tester) async {
+        final backend = _backend(
+          currentDeals: const [],
+          historyDeals: const [],
+          matches: const [],
+        );
+        final l = await _pump(tester, backend);
+        expect(find.text(l.tripNoParcelsTitle), findsOneWidget);
+        expect(find.text(l.tripNoParcelsBody), findsOneWidget);
+        expect(find.text(l.tripFindParcels), findsOneWidget);
 
-      await tester.tap(find.text(l.tripViewOffersAction));
-      await tester.pumpAndSettle();
-      expect(find.text(l.tripOffersCompatibleTitle), findsOneWidget);
-    });
+        await openTripRequests(tester);
+        expect(find.text(l.tripOffersCompatibleTitle), findsOneWidget);
+      },
+    );
 
     testWidgets('EUR and DZD earnings are shown separately', (tester) async {
       final eur = _deal(
@@ -958,6 +879,7 @@ void main() {
         matches: const [],
       );
       await _pump(tester, backend);
+      await openTripDetails(tester);
       final expected = find.byKey(const ValueKey('trip-figure-expected'));
       expect(
         find.descendant(
@@ -984,7 +906,7 @@ void main() {
   });
 
   group('a draft trip', () {
-    testWidgets('shows the checklist first, no tabs and the publish footer', (
+    testWidgets('shows the checklist first, no asks and the publish footer', (
       tester,
     ) async {
       final backend = _backend(
@@ -1011,32 +933,22 @@ void main() {
       expect(find.text(l.journeyPublish), findsOneWidget);
       expect(find.text(l.kycRequiredForJourney), findsOneWidget);
       expect(find.text(l.kycStartAction), findsOneWidget);
-      expect(find.text(l.journeyLegsNeedProofTitle), findsOneWidget);
-      expect(
-        tester.getTopLeft(find.text(l.kycRequiredForJourney)).dy,
-        lessThan(
-          tester
-              .getTopLeft(find.byKey(const ValueKey('trip-figure-booked')))
-              .dy,
-        ),
-      );
+      expect(find.text(l.tripPublishTicket), findsOneWidget);
+      expect(find.byKey(const ValueKey('trip-requests')), findsNothing);
 
-      expect(find.byKey(const ValueKey('trip-tabs')), findsNothing);
-      expect(find.text(l.tripTabDeliveries), findsNothing);
-      expect(find.text(l.tripTabOffers), findsNothing);
-      expect(find.text(l.tripTabDetails), findsNothing);
-
+      await openTripDetails(tester);
+      expect(find.byKey(const ValueKey('trip-figure-booked')), findsNothing);
       await tester.scrollUntilVisible(
         find.text(l.journeyRouteShape),
         300,
-        scrollable: _verticalScroll.first,
+        scrollable: _verticalScroll.last,
       );
       expect(find.text(l.journeyRouteShape), findsOneWidget);
     });
   });
 
   group('Arabic right-to-left at 360 x 760, 1.3x text', () {
-    testWidgets('the published dashboard, Offers and Trip details fit', (
+    testWidgets('the trip page, the requests and the details fit', (
       tester,
     ) async {
       final l = await _pump(
@@ -1056,37 +968,26 @@ void main() {
 
       await tester.drag(_verticalScroll.first, const Offset(0, 3000));
       await tester.pumpAndSettle();
-      final offersTab = find.text(l.tripTabOffers);
-      await tester.scrollUntilVisible(
-        offersTab,
-        200,
-        scrollable: _verticalScroll.first,
-      );
-      await tester.ensureVisible(offersTab);
-      await tester.pumpAndSettle();
-      await tester.tap(offersTab);
-      await tester.pumpAndSettle();
+      await openTripRequests(tester);
       expect(find.text(l.tripOffersCompatibleTitle), findsOneWidget);
       expect(tester.takeException(), isNull);
-      await tester.drag(_verticalScroll.first, const Offset(0, -1400));
+      await tester.drag(_verticalScroll.last, const Offset(0, -1400));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      await tester.drag(_verticalScroll.first, const Offset(0, 5000));
+      final back = MaterialLocalizations.of(
+        tester.element(find.byType(Scaffold).last),
+      ).backButtonTooltip;
+      await tester.tap(find.byTooltip(back).last);
       await tester.pumpAndSettle();
-      final detailsTab = find.text(l.tripTabDetails);
+      await openTripDetails(tester);
       await tester.scrollUntilVisible(
-        detailsTab,
+        find.text(l.journeyRouteShape),
         200,
-        scrollable: _verticalScroll.first,
+        scrollable: _verticalScroll.last,
       );
-      await tester.ensureVisible(detailsTab);
-      await tester.pumpAndSettle();
-      await tester.tap(detailsTab);
-      await tester.pumpAndSettle();
-      expect(find.text(l.journeyRouteShape), findsOneWidget);
       expect(tester.takeException(), isNull);
-      await tester.drag(_verticalScroll.first, const Offset(0, -1800));
+      await tester.drag(_verticalScroll.last, const Offset(0, -1800));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
@@ -1166,48 +1067,31 @@ void main() {
 
     testWidgets('trip offers in English', (tester) async {
       final boundary = GlobalKey();
-      final l = await _pump(
+      await _pump(
         tester,
         _backend(compatibles: [compatibleRequestFixture(21, from: 'Algiers')]),
         device: _phone,
         captureBoundary: boundary,
       );
-      await tester.tap(find.text(l.tripTabOffers));
-      await tester.pumpAndSettle();
+      await openTripRequests(tester);
       expect(tester.takeException(), isNull);
       await saveUxScreenshot(tester, boundary, 'trip-offers-en');
     });
   });
 }
 
-Future<void> _openTripTab(WidgetTester tester, String label) async {
-  final tab = find.text(label);
-  if (tab.evaluate().isEmpty) {
-    await tester.scrollUntilVisible(
-      tab,
-      200,
-      scrollable: _verticalScroll.first,
-      maxScrolls: 80,
-    );
-  } else {
-    await tester.ensureVisible(tab.first);
-  }
-  await tester.pumpAndSettle();
-  await tester.tap(tab.first);
-  await tester.pumpAndSettle();
-}
-
-/// The owner's trip dashboard, one screen per tab.
+/// The owner's trip dashboard, one screen per page.
 List<UxMatrixScreen> uxTripDashboardMatrixScreens() => [
   UxMatrixScreen(
-    name: 'Trip dashboard · Deliveries',
+    name: 'Trip dashboard',
     pump: (tester, device, locale) async {
       await _pump(tester, _backend(), locale: locale, device: device);
     },
-    primary: (_, l, _) => find.widgetWithText(AppButton, l.nextActionViewIssue),
+    primary: (_, l, _) =>
+        find.widgetWithText(AppButton, l.tripWithPerson('Samir')),
   ),
   UxMatrixScreen(
-    name: 'Trip dashboard · Offers',
+    name: 'Trip dashboard · Requests',
     pump: (tester, device, locale) async {
       await _pump(
         tester,
@@ -1215,15 +1099,15 @@ List<UxMatrixScreen> uxTripDashboardMatrixScreens() => [
         locale: locale,
         device: device,
       );
-      await _openTripTab(tester, lookupL(locale).tripTabOffers);
+      await openTripRequests(tester);
     },
-    primary: (_, l, _) => find.widgetWithText(AppButton, l.homeFindParcels),
+    primary: (_, l, _) => find.widgetWithText(AppButton, l.tripFindParcels),
   ),
   UxMatrixScreen(
     name: 'Trip dashboard · Trip details',
     pump: (tester, device, locale) async {
       await _pump(tester, _backend(), locale: locale, device: device);
-      await _openTripTab(tester, lookupL(locale).tripTabDetails);
+      await openTripDetails(tester);
     },
     primary: (_, l, _) => find.widgetWithText(AppButton, l.journeyCancel),
   ),

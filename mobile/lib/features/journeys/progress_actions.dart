@@ -14,6 +14,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/format/sentences.dart';
 import '../../app/app_state.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/format/locale_formats.dart';
@@ -60,39 +61,39 @@ String progressQuestionLabel(
     (TransportMode.flight, ProgressKind.departed) =>
       named.isEmpty
           ? l.progressQuestionFlightDepartedBare
-          : l.progressQuestionFlightDeparted(named),
+          : placeSentence(l.progressQuestionFlightDeparted(named)),
     (TransportMode.flight, ProgressKind.arrived) =>
       named.isEmpty
           ? l.progressQuestionFlightArrivedBare
-          : l.progressQuestionFlightArrived(named),
+          : placeSentence(l.progressQuestionFlightArrived(named)),
     (TransportMode.drive, ProgressKind.departed) =>
       named.isEmpty
           ? l.progressQuestionDriveDepartedBare
-          : l.progressQuestionDriveDeparted(named),
+          : placeSentence(l.progressQuestionDriveDeparted(named)),
     (TransportMode.drive, ProgressKind.arrived) =>
       named.isEmpty
           ? l.progressQuestionDriveArrivedBare
-          : l.progressQuestionDriveArrived(named),
+          : placeSentence(l.progressQuestionDriveArrived(named)),
     (TransportMode.sea, ProgressKind.departed) =>
       named.isEmpty
           ? l.progressQuestionSeaDepartedBare
-          : l.progressQuestionSeaDeparted(named),
+          : placeSentence(l.progressQuestionSeaDeparted(named)),
     (TransportMode.sea, ProgressKind.arrived) =>
       named.isEmpty
           ? l.progressQuestionSeaArrivedBare
-          : l.progressQuestionSeaArrived(named),
+          : placeSentence(l.progressQuestionSeaArrived(named)),
     (_, ProgressKind.atPort) =>
       named.isEmpty
           ? l.progressQuestionAtPortBare
-          : l.progressQuestionAtPort(named),
+          : placeSentence(l.progressQuestionAtPort(named)),
     (_, ProgressKind.departed) =>
       named.isEmpty
           ? l.progressQuestionDepartedBare
-          : l.progressQuestionDeparted(named),
+          : placeSentence(l.progressQuestionDeparted(named)),
     (_, ProgressKind.arrived) =>
       named.isEmpty
           ? l.progressQuestionArrivedBare
-          : l.progressQuestionArrived(named),
+          : placeSentence(l.progressQuestionArrived(named)),
   };
 }
 
@@ -411,6 +412,7 @@ String? _failure(
 void _invalidateProgress(WidgetRef ref, int journeyId) {
   ref
     ..invalidate(journeyProgressProvider(journeyId))
+    ..invalidate(myJourneysProvider)
     ..invalidate(pendingProgressProvider)
     ..invalidate(unreadNotificationsProvider)
     ..invalidate(unreadActiveNotificationsProvider);

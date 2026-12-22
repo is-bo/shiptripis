@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_settings.dart';
 import '../../design/components/navigation.dart';
+import '../../design/components/primitives.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_localizations.dart';
@@ -46,52 +47,60 @@ class AppearanceScreen extends ConsumerWidget {
       body: ListView(
         padding: AppScrollPadding.page(context),
         children: [
-          for (final option in options)
-            Semantics(
-              button: true,
-              selected: option.mode == mode,
-              label: option.label,
-              hint: option.mode == mode ? l.a11ySelected : l.a11yNotSelected,
-              onTap: () =>
-                  ref.read(themeModeProvider.notifier).set(option.mode),
-              child: ExcludeSemantics(
-                child: InkWell(
+          AppRowCard(
+            children: [
+              for (final option in options)
+                Semantics(
+                  button: true,
+                  selected: option.mode == mode,
+                  label: option.label,
+                  hint: option.mode == mode
+                      ? l.a11ySelected
+                      : l.a11yNotSelected,
                   onTap: () =>
                       ref.read(themeModeProvider.notifier).set(option.mode),
-                  borderRadius: AppRadius.rSm,
-                  child: Container(
-                    constraints: const BoxConstraints(
-                      minHeight: AppSpace.minTapTarget,
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
-                    child: Row(
-                      children: [
-                        Icon(
-                          option.icon,
-                          size: AppIconSize.medium,
-                          color: c.textTertiary,
+                  child: ExcludeSemantics(
+                    child: InkWell(
+                      onTap: () =>
+                          ref.read(themeModeProvider.notifier).set(option.mode),
+                      borderRadius: AppRadius.rSm,
+                      child: Container(
+                        constraints: const BoxConstraints(
+                          minHeight: AppSpace.minTapTarget,
                         ),
-                        const SizedBox(width: AppSpace.lg),
-                        Expanded(
-                          child: Text(
-                            option.label,
-                            style: Theme.of(context).textTheme.bodyLarge,
-                          ),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpace.md,
                         ),
-                        if (option.mode == mode)
-                          Icon(
-                            Icons.check_rounded,
-                            size: AppIconSize.medium,
-                            color: c.brandInk,
-                          )
-                        else
-                          const SizedBox(width: AppIconSize.medium),
-                      ],
+                        child: Row(
+                          children: [
+                            Icon(
+                              option.icon,
+                              size: AppIconSize.large,
+                              color: c.textPrimary,
+                            ),
+                            const SizedBox(width: AppSpace.lg),
+                            Expanded(
+                              child: Text(
+                                option.label,
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                            ),
+                            if (option.mode == mode)
+                              Icon(
+                                Icons.check_rounded,
+                                size: AppIconSize.medium,
+                                color: c.brandInk,
+                              )
+                            else
+                              const SizedBox(width: AppIconSize.medium),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
+            ],
+          ),
         ],
       ),
     );

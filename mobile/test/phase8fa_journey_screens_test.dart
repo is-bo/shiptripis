@@ -20,6 +20,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 import 'support/fake_api.dart';
 import 'support/harness.dart';
 import 'support/journey_form_walk.dart';
+import 'support/trip_page.dart';
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -174,6 +175,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final l = await _catalogue(tester);
+      await openTripDetails(tester);
       final button = find.widgetWithText(AppButton, l.journeyEditAction);
       await tester.scrollUntilVisible(button, 300);
       await tester.pumpAndSettle();
@@ -224,9 +226,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final l = await _catalogue(tester);
-      await tester.scrollUntilVisible(find.text(l.tripTabDetails), 200);
-      await tester.tap(find.text(l.tripTabDetails));
-      await tester.pumpAndSettle();
+      await openTripDetails(tester);
       // Present but inert, with the explanation beside it.
       final button = find.widgetWithText(AppButton, l.journeyEditAction);
       await tester.scrollUntilVisible(button, 300);
@@ -266,6 +266,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final l = await _catalogue(tester);
+      await openTripDetails(tester);
       await tester.scrollUntilVisible(
         find.text(l.journeyEditBlockedDependent),
         300,
@@ -406,7 +407,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final l = await _catalogue(tester);
-      await journeyWalkTo(tester, l, 6);
+      await journeyWalkTo(tester, l, 4);
       await journeySubmit(tester, l.journeySaveChanges);
 
       final sent = backend.lastTo('PATCH', '/api/journeys/7');
@@ -487,7 +488,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final l = await _catalogue(tester);
-      await journeyWalkTo(tester, l, 6);
+      await journeyWalkTo(tester, l, 4);
       await journeySubmit(tester, l.journeySaveChanges);
 
       expect(find.textContaining(l.routeErrorModeUnavailable), findsWidgets);
@@ -526,7 +527,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final l = await _catalogue(tester);
-      await journeyWalkTo(tester, l, 6);
+      await journeyWalkTo(tester, l, 4);
       await journeySubmit(tester, l.journeySaveChanges);
 
       expect(
@@ -583,7 +584,7 @@ void main() {
       final l = await _catalogue(tester);
       // A stop row announces itself as a button; it has to carry the tap
       // action too, or TalkBack announces a control it cannot activate.
-      for (final label in [l.routeAddStopHere, l.routeRemoveStop]) {
+      for (final label in [l.routeAddStop, l.routeRemoveStop]) {
         final finder = find.bySemanticsLabel(label);
         if (finder.evaluate().isEmpty) continue;
         final node = tester.getSemantics(finder.first);

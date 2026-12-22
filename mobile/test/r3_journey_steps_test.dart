@@ -1,10 +1,10 @@
-/// R3: the six-step trip form, answered the way a traveller answers it.
+/// R3: the four-step trip form, answered the way a traveller answers it.
 ///
 /// Every step is one question, leaving it is what validates it, and a step the
 /// traveller leaves is left from its top. This file pins the rules the step
 /// split exists for: the order of the steps and their line, a refused Next on
 /// a long step finding the field it names, values surviving a walk backwards,
-/// Android back walking the steps, the Direct / with-stops choice, the wire of
+/// Android back walking the steps, adding and removing a stop, the wire of
 /// capacity and pickup windows, a step no route touches staying hidden, an
 /// edit opening on per-leg capacity, a refused save landing on the step that
 /// owns it, and every step laying out on a 360 px phone in both directions.
@@ -46,8 +46,6 @@ const _phoneLargeText = DeviceProfile(
   textScale: 1.3,
 );
 
-/// Wide enough for the indicator to print every step's name, which is what a
-/// forward jump is tapped on.
 const _wide = DeviceProfile(name: 'wide (600x900)', size: Size(600, 900));
 
 CanonicalPlace _city(int id, String name, String country) => CanonicalPlace(
@@ -237,63 +235,79 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
-  testWidgets('the six steps appear in order, each named by its line', (
+  testWidgets('the four steps appear in order, each named by its question', (
     tester,
   ) async {
     final draft = _twoLegs();
     await _pumpCreate(tester, draft: draft);
     final l = _l(tester);
-    final titles = journeyStepTitles(l);
-    final markers = <Finder>[
-      find.text(l.journeyRouteWhere),
-      find.text(l.journeyModeDrive),
-      find.text(l.routeCarryTitle),
-      find.text(l.journeyCapacityTitle),
-      find.text(l.journeyStepPickup),
-      find.text(l.journeyReviewTitle),
+    final questions = [
+      l.journeyRouteWhere,
+      l.journeyWhenLeave,
+      l.journeyCapacityTitle,
+      l.journeyReviewTitle,
     ];
-    for (var step = 1; step <= 6; step++) {
+    for (var step = 1; step <= questions.length; step++) {
       expect(journeyStepNumber(tester, l), step);
-      expect(
-        find.text(l.journeyStepProgress(step, 6, titles[step - 1])),
-        findsOneWidget,
-        reason: 'step $step names itself',
-      );
-      expect(markers[step - 1], findsWidgets, reason: 'step $step body');
-      if (step < 6) await journeyNext(tester, l);
+      expect(find.text(questions[step - 1]), findsOneWidget);
+      if (step < questions.length) await journeyNext(tester, l);
     }
   });
 
-  // -------------------------------------------------------------------------
-  testWidgets('Next with a missing answer stays and points at the field', (
+  testWidgets('what it carries and where to meet are pages of their own', (
     tester,
   ) async {
-    final draft = JourneyRouteDraft();
+    final draft = _twoLegs();
     await _pumpCreate(tester, draft: draft);
     final l = _l(tester);
 
-    await journeyNext(tester, l);
-    expect(journeyStepNumber(tester, l), 1);
-    expect(find.text(l.validationRequired), findsNWidgets(2));
-    // The first field the message names is on screen.
-    expect(find.widgetWithText(AppSelectField, l.journeyFrom), findsOneWidget);
+    await journeyWalkTo(tester, l, 3);
+    await _tapVisible(tester, find.text(l.journeyTakeAnything));
+    expect(find.byType(AppStepIndicator), findsNothing);
+    expect(find.text(l.routeCarryTitle), findsOneWidget);
+    await _tapVisible(tester, find.widgetWithText(AppButton, l.actionSave));
+    expect(journeyStepNumber(tester, l), 3);
+
+    await journeyWalkTo(tester, l, 4);
+    await journeyOpenPickup(tester);
+    expect(find.text(l.journeyMeetTitle), findsOneWidget);
+    await journeyBack(tester, l);
+    expect(journeyStepNumber(tester, l), 4);
   });
 
-  testWidgets('Next on capacity with no weight stays and shows the error', (
+  // -------------------------------------------------------------------------
+  testWidgets('the first button asks for the city that is missing', (
+    tester,
+  ) async {
+    final draft = JourneyRouteDraft();
+    await _pumpCreate(tester, draft: draft, places: [jijel, paris]);
+    final l = _l(tester);
+
+    await _tapVisible(
+      tester,
+      find.widgetWithText(AppButton, l.journeyChooseStart),
+    );
+    expect(draft.stops.map((stop) => stop.place.name), ['Jijel']);
+    await _tapVisible(
+      tester,
+      find.widgetWithText(AppButton, l.journeyChooseEnd),
+    );
+    expect(draft.stops.map((stop) => stop.place.name), ['Jijel', 'Paris']);
+    expect(journeyStepNumber(tester, l), 1);
+    expect(find.widgetWithText(AppButton, l.actionNext), findsOneWidget);
+  });
+
+  testWidgets('Next on the space with no weight stays and shows the error', (
     tester,
   ) async {
     final draft = _twoLegs()..sharedCapacity.clear();
     await _pumpCreate(tester, draft: draft);
     final l = _l(tester);
 
-    await journeyWalkTo(tester, l, 4);
+    await journeyWalkTo(tester, l, 3);
     await journeyNext(tester, l);
-    expect(journeyStepNumber(tester, l), 4);
+    expect(journeyStepNumber(tester, l), 3);
     expect(find.text(l.journeyCapacityInvalid), findsOneWidget);
-    expect(
-      find.widgetWithText(AppTextField, l.journeyCapacity),
-      findsOneWidget,
-    );
   });
 
   testWidgets('a refused Next at the bottom of a long step scrolls to its '
@@ -312,9 +326,7 @@ void main() {
 
     // The third leg's arrival is the field that was missing, and it was
     // scrolled back above the pinned button rather than left behind.
-    final arrival = tester.getRect(
-      find.widgetWithText(AppSelectField, l.journeyArrives).last,
-    );
+    final arrival = tester.getRect(find.text(l.journeyLegArriveRequired));
     final footer = tester.getRect(find.widgetWithText(AppButton, l.actionNext));
     expect(arrival.bottom, lessThanOrEqualTo(footer.top + 0.5));
     expect(arrival.top, greaterThanOrEqualTo(0));
@@ -345,26 +357,23 @@ void main() {
     await _pumpCreate(tester, draft: draft);
     final l = _l(tester);
 
-    await journeyWalkTo(tester, l, 5);
-    await _tapVisible(tester, find.text(l.journeyPickupTwoHoursBefore).first);
+    await journeyWalkTo(tester, l, 4);
+    await journeyOpenPickup(tester);
+    await _tapVisible(tester, find.text(l.journeyMeetHoursBefore(2)).first);
     expect(draft.stops.first.windowHours, 2);
 
     await journeyBack(tester, l);
     expect(journeyStepNumber(tester, l), 4);
-    expect(find.text('10.00'), findsWidgets);
-
     await journeyBack(tester, l);
     expect(journeyStepNumber(tester, l), 3);
+    expect(find.text('10.00'), findsOneWidget);
 
     await journeyBack(tester, l);
     expect(journeyStepNumber(tester, l), 2);
-    final locale = Localizations.localeOf(
-      tester.element(find.byType(Scaffold).first),
-    );
     expect(
-      find.text(
-        LocaleFormats.preciseDateTime(
-          locale,
+      find.textContaining(
+        LocaleFormats.time(
+          const Locale('en'),
           draft.segments.first.departAt!,
           zone: draft.stops.first.timeZone,
         ),
@@ -374,25 +383,15 @@ void main() {
 
     await journeyBack(tester, l);
     expect(journeyStepNumber(tester, l), 1);
-    expect(find.text(l.journeyFrom), findsOneWidget);
+    expect(find.text('Lille'), findsWidgets);
     expect(draft.stops.length, 3);
 
-    // Forward again: the chosen chip is still chosen.
-    await journeyWalkTo(tester, l, 5);
-    expect(
-      tester
-          .widget<ChoiceChip>(
-            find
-                .widgetWithText(ChoiceChip, l.journeyPickupTwoHoursBefore)
-                .first,
-          )
-          .selected,
-      isTrue,
-    );
+    // Forward again: the chosen time is still chosen.
+    await journeyWalkTo(tester, l, 4);
+    expect(draft.stops.first.windowHours, 2);
 
-    // Android system back walks back through steps 6 to 2.
-    await journeyWalkTo(tester, l, 6);
-    for (var step = 6; step > 1; step--) {
+    // Android system back walks back through steps 4 to 2.
+    for (var step = 4; step > 1; step--) {
       expect(journeyStepNumber(tester, l), step);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -401,32 +400,35 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
-  testWidgets('Direct asks before it removes the stops on the way', (
-    tester,
-  ) async {
+  testWidgets('a stop is added on the way and taken off again', (tester) async {
     final draft = JourneyRouteDraft();
     await _pumpCreate(tester, draft: draft, places: [jijel, paris, algiers]);
     final l = _l(tester);
 
-    await _tapVisible(
-      tester,
-      find.widgetWithText(AppSelectField, l.journeyFrom),
-    );
-    await _tapVisible(tester, find.widgetWithText(AppSelectField, l.journeyTo));
+    await _tapVisible(tester, find.text(l.journeyFrom));
+    await _tapVisible(tester, find.text(l.journeyTo));
     expect(draft.stops.map((stop) => stop.place.name), ['Jijel', 'Paris']);
 
-    await _tapVisible(tester, find.text(l.journeyRouteWithStops));
-    await _tapVisible(tester, find.text(l.routeAddStopHere));
+    await _tapVisible(tester, find.text(l.routeAddStop));
     expect(draft.stops.map((stop) => stop.place.name), [
       'Jijel',
       'Algiers',
       'Paris',
     ]);
 
-    await _tapVisible(tester, find.text(l.journeyRouteDirect));
-    expect(find.text(l.journeyRouteRemoveStops(1)), findsOneWidget);
-    await _tapVisible(tester, find.text(l.journeyRouteRemoveStopsAction));
+    await _tapVisible(tester, find.byTooltip(l.routeRemoveStop));
     expect(draft.stops.map((stop) => stop.place.name), ['Jijel', 'Paris']);
+  });
+
+  testWidgets('the two ends swap with one press', (tester) async {
+    final draft = JourneyRouteDraft()
+      ..setOrigin(jijel)
+      ..setDestination(paris);
+    await _pumpCreate(tester, draft: draft);
+    final l = _l(tester);
+
+    await _tapVisible(tester, find.byTooltip(l.journeySwapEnds));
+    expect(draft.stops.map((stop) => stop.place.name), ['Paris', 'Jijel']);
   });
 
   // -------------------------------------------------------------------------
@@ -435,7 +437,7 @@ void main() {
     final backend = await _pumpCreate(tester, draft: draft);
     final l = _l(tester);
 
-    await journeyWalkTo(tester, l, 6);
+    await journeyWalkTo(tester, l, 4);
     await journeySubmit(tester, l.journeySaveDraft);
 
     expect(_sentLegs(backend).map((leg) => leg['capacity_kg']), [
@@ -452,11 +454,8 @@ void main() {
     final backend = await _pumpCreate(tester, draft: draft);
     final l = _l(tester);
 
-    await journeyWalkTo(tester, l, 4);
-    await _tapVisible(
-      tester,
-      find.widgetWithText(AppCheckTile, l.journeyCapacityPerLeg),
-    );
+    await journeyWalkTo(tester, l, 3);
+    await _tapVisible(tester, find.text(l.journeyCapacityPerLeg));
     expect(draft.perLegCapacity, isTrue);
 
     final fields = find.widgetWithText(AppTextField, l.journeyCapacity);
@@ -466,7 +465,7 @@ void main() {
     await tester.enterText(fields.at(2), '7.00');
     await tester.pumpAndSettle();
 
-    await journeyWalkTo(tester, l, 6);
+    await journeyWalkTo(tester, l, 4);
     await journeySubmit(tester, l.journeySaveDraft);
 
     expect(_sentLegs(backend).map((leg) => leg['capacity_kg']), [
@@ -482,11 +481,12 @@ void main() {
     final backend = await _pumpCreate(tester, draft: draft);
     final l = _l(tester);
 
-    await journeyWalkTo(tester, l, 5);
-    await _tapVisible(tester, find.text(l.journeyPickupTwoHoursBefore).first);
+    await journeyWalkTo(tester, l, 4);
+    await journeyOpenPickup(tester);
+    await _tapVisible(tester, find.text(l.journeyMeetHoursBefore(2)).first);
     final departure = draft.segments.first.departAt!;
 
-    await journeyNext(tester, l);
+    await journeySubmit(tester, l.actionSave);
     await journeySubmit(tester, l.journeySaveDraft);
 
     final stop = _sentStops(backend).single;
@@ -498,17 +498,21 @@ void main() {
     expect(stop['window_end'], departure.toUtc().toIso8601String());
   });
 
-  testWidgets('Remove leaves no window on the wire', (tester) async {
+  testWidgets('taking the time back leaves no window on the wire', (
+    tester,
+  ) async {
     final draft = _flightRoute();
     final backend = await _pumpCreate(tester, draft: draft);
     final l = _l(tester);
 
-    await journeyWalkTo(tester, l, 5);
-    await _tapVisible(tester, find.text(l.journeyPickupTwoHoursBefore).first);
-    await _tapVisible(tester, find.text(l.journeyPickupWindowRemove).first);
+    await journeyWalkTo(tester, l, 4);
+    await journeyOpenPickup(tester);
+    await _tapVisible(tester, find.text(l.journeyMeetHoursBefore(2)).first);
+    // Pressing the chosen time takes it back.
+    await _tapVisible(tester, find.text(l.journeyMeetHoursBefore(2)).first);
     expect(draft.stops.first.windowHours, isNull);
 
-    await journeyNext(tester, l);
+    await journeySubmit(tester, l.actionSave);
     await journeySubmit(tester, l.journeySaveDraft);
     expect(_sentStops(backend), isEmpty);
   });
@@ -518,7 +522,8 @@ void main() {
     final backend = await _pumpCreate(tester, draft: draft);
     final l = _l(tester);
 
-    await journeyWalkTo(tester, l, 5);
+    await journeyWalkTo(tester, l, 4);
+    await journeyOpenPickup(tester);
     await _tapVisible(tester, find.text(l.journeyPickupOtherTimes).first);
 
     // From: a 06:00 start, an hour before the guessed departure.
@@ -558,7 +563,7 @@ void main() {
     expect(window, isNotNull);
     expect(window!.end.isAfter(window.start), isTrue);
 
-    await journeyNext(tester, l);
+    await journeySubmit(tester, l.actionSave);
     await journeySubmit(tester, l.journeySaveDraft);
 
     final stop = _sentStops(backend).single;
@@ -576,14 +581,15 @@ void main() {
     final backend = await _pumpCreate(tester, draft: draft);
     final l = _l(tester);
 
-    await journeyWalkTo(tester, l, 5);
+    await journeyWalkTo(tester, l, 4);
+    await journeyOpenPickup(tester);
     // Only Jijel and Paris are a pickup or a drop-off; Algiers has no card,
     // and the window it was holding was dropped leaving the carry step.
-    expect(find.text(l.routeHandoverNoteLabel), findsNWidgets(2));
-    expect(find.text('Algiers'), findsNothing);
+    expect(find.text(l.journeyAddNote), findsNWidgets(2));
+    expect(find.textContaining('Algiers'), findsNothing);
     expect(draft.stops[1].windowHours, isNull);
 
-    await journeyNext(tester, l);
+    await journeySubmit(tester, l.actionSave);
     await journeySubmit(tester, l.journeySaveDraft);
     expect(_sentStops(backend), isEmpty);
   });
@@ -623,7 +629,7 @@ void main() {
     await tester.pumpAndSettle();
     final l = _l(tester);
 
-    await journeyWalkTo(tester, l, 4);
+    await journeyWalkTo(tester, l, 3);
     expect(
       tester
           .widget<AppCheckTile>(
@@ -636,9 +642,12 @@ void main() {
     expect(find.text('12.00'), findsOneWidget);
     expect(find.text('8.00'), findsOneWidget);
 
-    // The indicator jumps straight to a step every earlier answer allows.
-    await _tapVisible(tester, find.text(l.journeyStepReview));
-    expect(journeyStepNumber(tester, l), 6);
+    // The bar jumps straight to a step every earlier answer allows.
+    await _tapVisible(
+      tester,
+      find.bySemanticsLabel(RegExp(l.journeyStepReview)),
+    );
+    expect(journeyStepNumber(tester, l), 4);
 
     await journeySubmit(tester, l.journeySaveChanges);
     final sent = backend.lastTo('PATCH', '/api/journeys/7');
@@ -663,7 +672,7 @@ void main() {
     );
     final l = _l(tester);
 
-    await journeyWalkTo(tester, l, 6);
+    await journeyWalkTo(tester, l, 4);
     await journeySubmit(tester, l.journeySaveDraft);
 
     expect(journeyStepNumber(tester, l), 3);
@@ -684,17 +693,11 @@ void main() {
       );
       final l = _l(tester);
 
-      for (var step = 1; step <= 6; step++) {
+      for (var step = 1; step <= 4; step++) {
         expect(journeyStepNumber(tester, l), step);
         await tester.drag(find.byType(Scrollable).first, const Offset(0, -400));
         await tester.pump();
         expect(tester.takeException(), isNull, reason: 'step $step overflows');
-        expect(
-          find.text(
-            l.journeyStepProgress(step, 6, journeyStepTitles(l)[step - 1]),
-          ),
-          findsOneWidget,
-        );
         // The page itself never scrolls sideways; only a text field may.
         expect(
           find.byWidgetPredicate(
@@ -705,7 +708,7 @@ void main() {
           ),
           findsNothing,
         );
-        if (step < 6) await journeyNext(tester, l);
+        if (step < 4) await journeyNext(tester, l);
       }
     });
   }

@@ -35,4 +35,4 @@ The private storage lifecycle uses the staged media expiry window (48 hours by d
 
 Focused PostgreSQL tests cover catalogue inheritance, mixed declarations, matching, staging and one-time attachment, changed requirements, private reads, role and state changes, approval and retention. The schema contract includes parcel migrations 0023 and 0024. No proof requirement is seeded.
 
-The staff console remains in English. The 360 px screenshots use a synthetic paid request and generic instruction in [English](screenshots/parcel-proof-weights/proof-en.png) and [Arabic](screenshots/parcel-proof-weights/proof-ar.png) browser locales.
+The staff console remains in English. The 360 px screenshots use a synthetic paid request and generic instruction in [English](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/screenshots/parcel-proof-weights/proof-en.png) and [Arabic](https://github.com/is-bo/shiptripis/blob/20e2eb4d09fdf1f8bd1bfcf9e38bbd24d0899c4f/docs/screenshots/parcel-proof-weights/proof-ar.png) browser locales.

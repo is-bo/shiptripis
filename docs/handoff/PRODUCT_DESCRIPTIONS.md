@@ -22,6 +22,8 @@ covers mobile posting, the product line API and the staff approval detail.
   product JSON snapshots.
 - A description on an envelope line is refused per line and never enters a
   snapshot.
-- Only the sender and the authorized console reviewer see the description. It
-  stays out of public and matching payloads. No proof or contact details are
-  added or exposed.
+- Changed by the owner on 2026-12-21: any signed-in member who may open the
+  parcel reads each line's description, before and after accepting (request
+  detail, proposal, proposal list and deal detail). Guests, public cards and the
+  deal list do not.
+  No declared value, proof or contact details are added or exposed.

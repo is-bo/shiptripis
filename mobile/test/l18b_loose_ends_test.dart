@@ -57,9 +57,7 @@ Future<void> _pumpProfile(
 
 void main() {
   group('own rating comes from the server', () {
-    testWidgets('shows the summary figure under "Rating", never "Recent"', (
-      tester,
-    ) async {
+    testWidgets('shows the summary figure, never "Recent"', (tester) async {
       final backend = discoveryBackend()
         ..on(
           'GET',
@@ -71,10 +69,8 @@ void main() {
           }),
         );
       await _pumpProfile(tester, backend);
-      final l = _l(tester);
       expect(find.text('4.5'), findsOneWidget);
       expect(find.byIcon(Icons.star_rounded), findsOneWidget);
-      expect(find.text(l.profileRating.toUpperCase()), findsOneWidget);
       expect(find.textContaining('recent', findRichText: true), findsNothing);
       expect(find.textContaining('RECENT'), findsNothing);
       expect(backend.to('GET', '/api/users/me/ratings/summary'), hasLength(1));
@@ -88,18 +84,13 @@ void main() {
       expect(find.textContaining('0.0'), findsNothing);
     });
 
-    test('the label says "Rating" in all three languages', () {
-      expect(lookupL(const Locale('en')).profileRating, 'Rating');
-      expect(lookupL(const Locale('fr')).profileRating, 'Note');
-      expect(lookupL(const Locale('ar')).profileRating, 'التقييم');
+    test('the score is read out as a rating in all three languages', () {
+      String spoken(String code) =>
+          lookupL(Locale(code)).publicRatingA11y('4.5');
+      expect(spoken('en'), 'Rated 4.5 out of 5');
+      expect(spoken('fr'), 'Noté 4.5 sur 5');
+      expect(spoken('ar'), 'التقييم 4.5 من 5');
     });
-  });
-
-  test('the welcome caption names no number in any language', () {
-    for (final code in ['en', 'fr', 'ar']) {
-      final caption = lookupL(Locale(code)).benefitsHandoverCaption;
-      expect(RegExp(r'[0-9٠-٩]').hasMatch(caption), isFalse, reason: code);
-    }
   });
 
   group('contact support', () {

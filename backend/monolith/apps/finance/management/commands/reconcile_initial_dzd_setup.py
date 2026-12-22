@@ -43,7 +43,8 @@ class Command(BaseCommand):
             )
 
         queryset = setup_required_payouts().select_related(
-            "active_instruction_version__method__current_version__dzd_profile_revision"
+            "active_instruction_version__dzd_profile_revision",
+            "active_instruction_version__method__current_version__dzd_profile_revision",
         )
         if options["payout_id"]:
             queryset = queryset.filter(pk=options["payout_id"])

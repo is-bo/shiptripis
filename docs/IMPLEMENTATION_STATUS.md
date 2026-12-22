@@ -1,5 +1,31 @@
 # Waçla V1 Implementation Status
 
+## Audit and design review fixes (2026-12-22)
+
+Fixes from the audit of `codex/wassla-next` and the review of the new design. Payouts resume after a
+hold or a refund, staff cannot pay out their own deliveries, a payout with never-approved bank details
+moves to the corrected account once Finance approves it, a finished dispute cannot get a second,
+different decision, and one PDF check serves proofs and bank documents. The server sends the data the
+new screens lacked. Two small migrations (`admin_helper` 0004, `boosts` 0004) change choices only.
+No deployment or build. See the [phase record](PHASE_AUDIT_FIXES.md).
+
+## New look (2026-12-22)
+
+The app's screens follow the design Ismail approved on 2026-12-22: ivory and navy, one plain next
+step a page, one dotted Earth for a parcel on its way. Home leads to Find travelers and Find
+parcels. The French and Arabic wording was corrected throughout. App only: no server change,
+migration, deployment or build. What the server should add is listed in the
+[phase record](PHASE_NEW_LOOK.md).
+
+## Review fixes (2026-12-21)
+
+Fixes from the independent review of `codex/wassla-next`. Products need a declared value above zero
+(envelopes and documents excepted) and a quantity from 1 to 999. Trip screens never show category
+codes. Staff keep what they typed when a new two-step code is needed. Signed-in travelers read each
+product's description, which replaces the sender-and-staff-only rule of 2026-12-19. Staff handling
+an active dispute can open the parcel's product proof. The branch's 834 images are removed. No
+migration, deployment or live change. See the [phase record](PHASE_REVIEW_FIXES.md).
+
 ## Staff console redesign (2026-12-21)
 
 PRs #247–#254 merged into `codex/wassla-next`. Staff now have a role-based Overview, direct

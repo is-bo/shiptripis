@@ -9,6 +9,8 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../../core/format/locale_formats.dart';
+import '../../core/format/sentences.dart';
 import '../../app/router.dart';
 import '../../design/components/status.dart';
 import '../../domain/deal.dart';
@@ -170,7 +172,7 @@ String dealSituation(L l, Deal deal, DealNextStep step) {
                 : l.situationMeetTraveler(name))
           : (name.isEmpty
                 ? l.situationToCollect
-                : l.situationCollectFrom(name)),
+                : personSentence(l.situationCollectFrom(name))),
     DeliveryStage.inPossession =>
       sending
           ? l.situationOnTheWay
@@ -255,8 +257,13 @@ void openNextAction(BuildContext context, Deal deal, NextAction action) {
 String dealParcelName(L l, Deal deal) {
   final parcel = deal.parcel;
   if (parcel == null) return l.parcelFallbackName;
-  if (parcel.title.trim().isNotEmpty) return parcel.title.trim();
-  return itemCategoryLabel(l, parcel.category);
+  final title = parcel.title.trim();
+  if (title.isEmpty) return itemCategoryLabel(l, parcel.category);
+  // "2 T-shirts" typed in Latin letters would read "T-shirts 2" in Arabic.
+  return l.localeName.startsWith('ar') &&
+          RegExp(r'^\d+ [A-Za-zÀ-ÿ]').hasMatch(title)
+      ? '\u200E$title'
+      : title;
 }
 
 /// The route a parcel header names: the funded route when present, else the
@@ -272,16 +279,51 @@ String dealParcelName(L l, Deal deal) {
         : endpoint.name;
   }
 
-  final route = deal.route;
+  final legs = (deal.route?.legs.isNotEmpty ?? false)
+      ? deal.route!.legs
+      : deal.legs;
   String? from;
   String? to;
-  if (route != null && route.legs.isNotEmpty) {
-    from = label(route.legs.first.origin);
-    to = label(route.legs.last.destination);
+  if (legs != null && legs.isNotEmpty) {
+    from = label(legs.first.origin);
+    to = label(legs.last.destination);
   }
   if ((from ?? '').trim().isEmpty) from = deal.pickupCity;
   if ((to ?? '').trim().isEmpty) to = deal.deliveryCity;
   return (from, to);
+}
+
+/// The departure and arrival times of a deal's carrying legs, on their
+/// cities' clocks. Null when the payload carries no legs or hours.
+String? dealLegTimeLabel(BuildContext context, Deal deal) {
+  final legs = (deal.route?.legs.isNotEmpty ?? false)
+      ? deal.route!.legs
+      : deal.legs;
+  if (legs == null || legs.isEmpty) return null;
+  final first = legs.first;
+  final last = legs.last;
+  final depart = first.departAt;
+  final arrive = last.arriveAt;
+  if (depart == null && arrive == null) return null;
+  final locale = Localizations.localeOf(context);
+  final fromZone = first.origin?.timeZone;
+  final toZone = last.destination?.timeZone;
+  if (depart != null && arrive != null) {
+    final dayFrom = LocaleFormats.dayMonth(locale, depart, zone: fromZone);
+    final dayTo = LocaleFormats.dayMonth(locale, arrive, zone: toZone);
+    final timeFrom = LocaleFormats.time(locale, depart, zone: fromZone);
+    final timeTo = LocaleFormats.time(locale, arrive, zone: toZone);
+    final l = L.of(context);
+    return dayFrom == dayTo
+        ? '$dayFrom, ${l.tripHours(timeFrom, timeTo)}'
+        : l.tripHours(
+            LocaleFormats.dateTime(locale, depart, zone: fromZone),
+            LocaleFormats.dateTime(locale, arrive, zone: toZone),
+          );
+  }
+  final single = depart ?? arrive!;
+  final zone = depart != null ? fromZone : toZone;
+  return LocaleFormats.dateTime(locale, single, zone: zone);
 }
 
 /// The category's icon, so a list of parcels is scannable without photos.
@@ -290,5 +332,8 @@ IconData itemCategoryIcon(ItemCategory category) => switch (category) {
   ItemCategory.smallBox => Icons.inventory_2_outlined,
   ItemCategory.electronics => Icons.devices_other_outlined,
   ItemCategory.clothing => Icons.checkroom_outlined,
+  ItemCategory.medicine => Icons.medication_outlined,
+  ItemCategory.food => Icons.restaurant_outlined,
+  ItemCategory.beautyCare => Icons.spa_outlined,
   ItemCategory.other || ItemCategory.unknown => Icons.local_shipping_outlined,
 };

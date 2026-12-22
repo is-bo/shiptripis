@@ -153,13 +153,17 @@ class _ReportSheetState extends ConsumerState<_ReportSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final option in ReviewReason.values)
-            _ReasonRow(
-              label: reviewReasonLabel(l, option),
-              selected: option == _reason,
-              onTap: _busy ? null : () => setState(() => _reason = option),
-            ),
-          const SizedBox(height: AppSpace.md),
+          AppRowCard(
+            children: [
+              for (final option in ReviewReason.values)
+                _ReasonRow(
+                  label: reviewReasonLabel(l, option),
+                  selected: option == _reason,
+                  onTap: _busy ? null : () => setState(() => _reason = option),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.lg),
           AppTextField(
             label: l.reviewReportNoteLabel,
             hint: l.reviewReportNoteHint,

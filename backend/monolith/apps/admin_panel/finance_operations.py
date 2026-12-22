@@ -60,6 +60,7 @@ from apps.finance.control_plane.snapshot import (
 )
 
 from .console_presenters import format_minor_amount
+from .utils import parse_positive_id
 from .finance_dashboard import (
     SCOPE_FIELDS,
     _guard,
@@ -361,11 +362,12 @@ ACTIVITY = {
     "payout.bank_payout_retry": "Bank payout retried",
     "payout.operation_flagged": "Payout flagged for recovery",
     "payout.reconcile_refreshed": "Payout refreshed against the provider",
-    "payout.manual_prepared": "Manual payout claimed",
-    "payout.manual_begun": "Manual transfer started",
-    "payout.manual_released": "Manual transfer released",
-    "payout.manual_confirmed": "Manual transfer receipt recorded",
-    "payout.manual_settled": "Manual transfer attested as paid",
+    "payout.manual_instruction_created": "Manual payout claimed",
+    "payout.manual_instruction_committed": "Manual transfer started",
+    "payout.manual_preparation_released": "Manual transfer released",
+    "payout.manual_transfer_sent": "Manual transfer receipt recorded",
+    "payout.manual_transfer_settled": "Manual transfer attested as paid",
+    "payout.manual_transfer_cancelled": "Manual transfer cancelled",
     "payout_evidence.uploaded": "Payout receipt uploaded",
     "payout_profile.reviewed": "Payout profile reviewed",
     "refund.requested": "Refund requested",
@@ -628,8 +630,8 @@ def _operational_facts(references):
     identifiers = []
     for reference in references:
         prefix, _, raw = str(reference or "").partition("-")
-        if prefix == "PAYOUT" and raw.isdigit():
-            identifiers.append(int(raw))
+        if prefix == "PAYOUT" and (pk := parse_positive_id(raw)) is not None:
+            identifiers.append(pk)
     if not identifiers:
         return {}
     from apps.finance.models import Payout
@@ -696,7 +698,7 @@ def _queue_rows(
     rows = []
     for raw in result["rows"]:
         prefix, _, identifier = str(raw.get("row_reference") or "").partition("-")
-        pk = int(identifier) if prefix == "PAYOUT" and identifier.isdigit() else None
+        pk = parse_positive_id(identifier) if prefix == "PAYOUT" else None
         fact = facts.get(pk, {})
         markers = []
         if raw.get("has_hold"):

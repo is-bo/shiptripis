@@ -14,7 +14,6 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/core/api/error_codes.dart';
-import 'package:shiptrip/core/money/money.dart';
 import 'package:shiptrip/core/live/live_updates.dart';
 import 'package:shiptrip/core/push/push_coordinator.dart';
 import 'package:shiptrip/app/router.dart';
@@ -119,8 +118,7 @@ Future<void> _pump(
 
 L _l(WidgetTester tester) => L.of(tester.element(find.byType(Scaffold).first));
 
-String _acceptLabel(L l) =>
-    l.offerAcceptEarn(Money.eurCents(3000).format(const Locale('en')));
+String _acceptLabel(L l) => l.offerYes;
 
 Map<String, dynamic> _row(
   int id,
@@ -402,7 +400,7 @@ void main() {
         reason: 'the notice says it; no second line for the deadline',
       );
       expect(find.text(_acceptLabel(l)), findsNothing);
-      expect(find.text(l.offerDecline), findsNothing);
+      expect(find.text(l.offerNo), findsNothing);
 
       await tester.tap(find.text(l.offerExpiredActionSender));
       await tester.pumpAndSettle();
@@ -456,7 +454,7 @@ void main() {
         });
       await _pump(tester, const NegotiationScreen(matchId: 77), backend);
 
-      await tester.tap(find.text('Decline'));
+      await tester.tap(find.text('No'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Decline').last);
       await tester.pumpAndSettle();

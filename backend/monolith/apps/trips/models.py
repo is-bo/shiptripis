@@ -90,7 +90,8 @@ class Journey(models.Model):
     #: Per-child overrides of the root defaults above: active child keys
     #: mapped to True (accept) or False (decline), sorted by key. Written only
     #: through the route write serializer.
-    category_exceptions = models.JSONField(default=dict, blank=True)
+    # The database default keeps the previous release able to insert after a rollback.
+    category_exceptions = models.JSONField(default=dict, db_default={}, blank=True)
     accepts_fragile = models.BooleanField(default=True)
 
     class ParcelSize(models.TextChoices):

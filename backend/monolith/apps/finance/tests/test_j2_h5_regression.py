@@ -261,3 +261,57 @@ def test_j2_economics_reconcile_in_the_finance_control_plane():
     )
     assert modes == {"test"}
     assert scenario.sender.email.endswith("@example.com")
+
+
+@override_settings(**H3_SETTINGS, STRIPE_WEBHOOK_SECRET="whsec_j2_h5_fixture")
+def test_control_plane_includes_boost_in_held_credited_and_refunded():
+    from apps.parcels.services import cancel_delivery_request
+
+    from apps.finance.tests.factories import posting_order_for
+
+    scenario = build_scenario(prefix="j2h5-open", open_request=False)
+    request = scenario.delivery_request
+    deposit = posting_order_for(request)
+    _capture(deposit, tag="open-deposit")
+    request.refresh_from_db()
+    boost = boost_order(
+        delivery_request_id=request.pk,
+        actor_id=scenario.sender.pk,
+        amount_eur_cents=800,
+    )
+    _capture(boost, tag="open-boost")
+
+    held = build_snapshot(_scope())["metrics"]
+    assert held["deposits_collected"]["amount_eur_cents"] == DEPOSIT
+    assert held["deposits_held"]["amount_eur_cents"] == DEPOSIT + 1_000
+    assert held["deposits_refunded"]["amount_eur_cents"] == 0
+
+    cancel_delivery_request(request_id=request.pk, actor_id=scenario.sender.pk)
+    from apps.finance.models import PaymentRefund
+    from apps.finance.providers.base import RefundResult
+    from apps.finance.services import apply_refund_observation
+
+    for refund in PaymentRefund.objects.select_related("attempt"):
+        apply_refund_observation(
+            refund_id=refund.pk,
+            result=RefundResult(
+                provider_refund_id=f"re_j2h5_{refund.pk}",
+                succeeded=True,
+                status="succeeded",
+                amount_minor=refund.provider_amount_minor,
+                currency=refund.attempt.payment_currency,
+                payment_intent=refund.attempt.provider_payment_id,
+                metadata_key=refund.idempotency_key,
+            ),
+        )
+
+    after_refund = build_snapshot(_scope())["metrics"]
+    assert after_refund["deposits_held"]["amount_eur_cents"] == 0
+    assert after_refund["deposits_refunded"]["amount_eur_cents"] == DEPOSIT + 1_000
+
+    # Credited path includes Boost credit too.
+    _, _, _, _ = _build_world()
+    credited = build_snapshot(_scope())["metrics"]
+    assert credited["deposits_held"]["amount_eur_cents"] == 0
+    assert credited["deposits_credited"]["amount_eur_cents"] == EXPECTED_BALANCE
+

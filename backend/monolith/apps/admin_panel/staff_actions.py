@@ -66,29 +66,50 @@ def _reason(reason: str) -> str:
 # --- disputes (moved from `console_views.dispute_detail`) ---------------------------
 
 
-def change_dispute_status(*, actor, dispute_id: int, status: str, note: str = "") -> Dispute:
-    """Move a dispute's review state (open, awaiting evidence, under review)."""
+def _dispute_note(note: str) -> str:
+    note = (note or "").strip()
+    if not note:
+        raise StaffActionError("reason_required", "A reason is required.")
+    return note[:4_000]
 
+
+def change_dispute_status(*, actor, dispute_id: int, status: str, note: str = "") -> tuple[Dispute, bool]:
+    """Move a dispute's review state (open, awaiting evidence, under review).
+
+    Returns ``(dispute, changed)`` so callers skip misleading confirmation
+    messages when the dispute was already in that state.
+    """
+
+    from apps.core.financial_locks import lock_deal_lifecycle
     from apps.disputes.services import set_dispute_status
 
     _require(actor, "manage_disputes")
+    note = _dispute_note(note)
     with transaction.atomic():
-        before = Dispute.objects.values_list("status", flat=True).get(pk=dispute_id)
+        deal_id = Dispute.objects.values_list("deal_id", flat=True).get(pk=dispute_id)
+        lock_deal_lifecycle(deal_id)
+        before = (
+            Dispute.objects.select_for_update(no_key=True)
+            .values_list("status", flat=True)
+            .get(pk=dispute_id)
+        )
         updated = set_dispute_status(
             dispute_id=dispute_id,
             status=status,
             admin_actor_id=actor.pk,
             note=note,
         )
-        record_admin_action(
-            actor=actor,
-            action="dispute.status_changed",
-            target=updated,
-            before={"status": before},
-            after={"status": updated.status},
-            reason=note,
-        )
-    return updated
+        changed = before != updated.status
+        if changed:
+            record_admin_action(
+                actor=actor,
+                action="dispute.status_changed",
+                target=updated,
+                before={"status": before},
+                after={"status": updated.status},
+                reason=note,
+            )
+    return updated, changed
 
 
 def resolve_dispute(
@@ -99,14 +120,26 @@ def resolve_dispute(
     sender_refund_eur_cents: int | None,
     traveler_payout_eur_cents: int | None,
     note: str = "",
-) -> Dispute:
-    """Decide a dispute through the settlement engine, and audit the outcome."""
+) -> tuple[Dispute, bool]:
+    """Decide a dispute through the settlement engine, and audit the outcome.
 
+    Returns ``(dispute, changed)``; an exact repeat under the lock returns
+    ``changed=False`` with no second audit row.
+    """
+
+    from apps.core.financial_locks import lock_deal_lifecycle
     from apps.disputes.services import resolve_dispute as settle
 
     _require(actor, "resolve_disputes")
+    note = _dispute_note(note)
     with transaction.atomic():
-        current = Dispute.objects.values("status", "resolution").get(pk=dispute_id)
+        deal_id = Dispute.objects.values_list("deal_id", flat=True).get(pk=dispute_id)
+        lock_deal_lifecycle(deal_id)
+        current = (
+            Dispute.objects.select_for_update(no_key=True)
+            .values("status", "resolution")
+            .get(pk=dispute_id)
+        )
         updated = settle(
             dispute_id=dispute_id,
             admin_actor_id=actor.pk,
@@ -115,21 +148,23 @@ def resolve_dispute(
             traveler_payout_eur_cents=traveler_payout_eur_cents,
             note=note,
         )
-        record_admin_action(
-            actor=actor,
-            action="dispute.resolved",
-            target=updated,
-            before={"status": current["status"], "resolution": current["resolution"]},
-            after={
-                "status": updated.status,
-                "resolution": updated.resolution,
-                "sender_refund_eur_cents": updated.sender_refund_eur_cents,
-                "traveler_payout_eur_cents": updated.traveler_payout_eur_cents,
-                "platform_fee_eur_cents": updated.platform_fee_eur_cents,
-            },
-            reason=note,
-        )
-    return updated
+        changed = current["status"] != updated.status
+        if changed:
+            record_admin_action(
+                actor=actor,
+                action="dispute.resolved",
+                target=updated,
+                before={"status": current["status"], "resolution": current["resolution"]},
+                after={
+                    "status": updated.status,
+                    "resolution": updated.resolution,
+                    "sender_refund_eur_cents": updated.sender_refund_eur_cents,
+                    "traveler_payout_eur_cents": updated.traveler_payout_eur_cents,
+                    "platform_fee_eur_cents": updated.platform_fee_eur_cents,
+                },
+                reason=note,
+            )
+    return updated, changed
 
 
 # --- refunds (moved from `console_views.refund_request`) ----------------------------

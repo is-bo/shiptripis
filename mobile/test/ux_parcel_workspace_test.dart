@@ -13,7 +13,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/core/format/locale_formats.dart';
+import 'package:shiptrip/design/components/feedback.dart';
 import 'package:shiptrip/design/components/primitives.dart';
+import 'package:shiptrip/features/deals/deal_details_screen.dart';
 import 'package:shiptrip/features/deals/deal_screen.dart';
 import 'package:shiptrip/features/requests/request_detail_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
@@ -394,8 +396,8 @@ void main() {
                 status: 'pickup_ready',
                 canRevealPickup: true,
               ),
-              title: l.situationMeetTraveler('Karim'),
-              button: l.nextActionShowPickupCode,
+              title: l.readyGive('Karim'),
+              button: l.readyWith('Karim'),
             ),
             (
               deal: _deal(
@@ -403,7 +405,7 @@ void main() {
                 status: 'in_transit',
                 pickupConfirmedAt: '2026-12-20T10:00:00Z',
               ),
-              title: l.situationOnTheWay,
+              title: 'Karim has your parcel',
               button: null,
             ),
             (
@@ -414,8 +416,8 @@ void main() {
                 deliveryConfirmedAt: '2026-12-21T10:00:00Z',
                 canRate: true,
               ),
-              title: l.situationCompleted,
-              button: l.nextActionRate,
+              title: l.arrivedTitle,
+              button: l.actionDone,
             ),
           ];
 
@@ -460,7 +462,7 @@ void main() {
                 canSubmitPickup: true,
               ),
               title: l.situationCollectFrom('Sarah'),
-              button: l.nextActionConfirmCollection,
+              button: l.readyWith('Sarah'),
             ),
             (
               deal: _deal(
@@ -480,8 +482,8 @@ void main() {
                 deliveryConfirmedAt: '2026-12-21T10:00:00Z',
                 canRate: true,
               ),
-              title: l.situationCompleted,
-              button: l.nextActionRate,
+              title: l.arrivedWellDone('Amina'),
+              button: l.handoverBackToTripAction,
             ),
           ];
 
@@ -495,7 +497,7 @@ void main() {
         expect(find.text(entry.title), findsWidgets, reason: entry.title);
         if (entry.button == null) {
           expect(
-            find.widgetWithText(AppButton, l.nextActionConfirmCollection),
+            find.widgetWithText(AppButton, l.readyWith('Sarah')),
             findsNothing,
           );
         } else {
@@ -528,11 +530,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       final l = lookupL(const Locale('en'));
-      final title = l.dealDeliveryConfirmationOpensAt(
-        LocaleFormats.time(const Locale('en'), available.toLocal()),
-      );
-      expect(find.text(title), findsOneWidget);
-      expect(find.text(l.deliverySafetyWaitingTravelerBody), findsOneWidget);
+      final time = LocaleFormats.time(const Locale('en'), available.toLocal());
+      expect(find.text(l.wayCodeOpens(time)), findsOneWidget);
       expect(
         find.widgetWithText(AppButton, l.nextActionConfirmDelivery),
         findsNothing,
@@ -573,7 +572,7 @@ void main() {
         );
         await _pump(
           tester,
-          const DealScreen(dealId: 7),
+          const DealDetailsScreen(dealId: 7),
           _dealBackend(deal),
           device: _tall,
         );
@@ -598,17 +597,14 @@ void main() {
       await _pump(tester, const DealScreen(dealId: 7), _dealBackend(deal));
       await tester.pumpAndSettle();
       final l = lookupL(const Locale('en'));
-      expect(find.text(l.dealOpenChat), findsOneWidget);
-      expect(find.text(l.dealViewProfile), findsOneWidget);
-      await tester.ensureVisible(find.text(l.dealViewProfile));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(l.dealViewProfile));
+      expect(find.byTooltip(l.dealOpenChat), findsOneWidget);
+      await tester.tap(find.text('Karim'));
       await tester.pumpAndSettle();
       expect(find.textContaining('at person'), findsOneWidget);
       expect(find.textContaining('prof-1'), findsOneWidget);
     });
 
-    testWidgets('an open problem stays visible under the status card', (
+    testWidgets('an open problem stays visible above the rest of the page', (
       tester,
     ) async {
       final deal = _deal(
@@ -642,7 +638,7 @@ void main() {
       expect(kind, findsOneWidget);
       expect(
         tester.getTopLeft(kind).dy,
-        lessThan(tester.getTopLeft(find.text(l.timelineTitle)).dy),
+        lessThan(tester.getTopLeft(find.text(l.dealDetails)).dy),
       );
     });
   });
@@ -683,7 +679,7 @@ void main() {
 
       expect(find.text(l.requestOpenTitle), findsOneWidget);
       expect(
-        find.widgetWithText(AppButton, l.requestFindTravelers),
+        find.widgetWithText(AppButton, l.requestFindTraveler),
         findsOneWidget,
       );
       await tester.scrollUntilVisible(
@@ -746,8 +742,102 @@ void main() {
       expect(find.text(l.requestStatusOpen), findsNothing);
       expect(find.text(l.parcelStatusDeadlinePassed), findsOneWidget);
       expect(find.text(l.requestExtendDeadlineAction), findsOneWidget);
-      expect(find.text(l.requestFullRefundAction), findsOneWidget);
-      expect(find.text(l.requestFindTravelers), findsNothing);
+      expect(find.text(l.requestAllOfIt), findsOneWidget);
+      expect(find.text(l.requestFindTraveler), findsNothing);
+    });
+
+    testWidgets(
+      'deadline passed shows inline failure with retry when pricing fails',
+      (tester) async {
+        var attempts = 0;
+        final backend = FakeBackend()
+          ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+          ..on(
+            'GET',
+            '/api/parcels/42',
+            FakeResponse(200, {
+              ..._requestJson(),
+              'deadline_at': DateTime.now()
+                  .toUtc()
+                  .subtract(const Duration(days: 1))
+                  .toIso8601String(),
+            }),
+          )
+          ..on('GET', '/api/matches', const FakeResponse(200, <Object>[]))
+          ..handle('GET', '/api/parcels/42/pricing', (_) {
+            attempts++;
+            return attempts == 1
+                ? const FakeResponse(500, {'detail': 'boom'})
+                : FakeResponse(
+                    200,
+                    _pricing(deadlinePassed: true, canExtend: true),
+                  );
+          });
+        await _pump(tester, const RequestDetailScreen(requestId: 42), backend);
+        await tester.pumpAndSettle();
+        final l = lookupL(const Locale('en'));
+
+        expect(find.text(l.requestDeadlinePassedTitle), findsOneWidget);
+        expect(find.byType(InlineFailure), findsOneWidget);
+
+        await tester.tap(
+          find.descendant(
+            of: find.byType(InlineFailure),
+            matching: find.text(l.actionRetry),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(attempts, 2);
+        expect(find.byType(InlineFailure), findsNothing);
+        expect(find.text(l.requestAllOfIt), findsOneWidget);
+        expect(find.text(l.requestExtendDeadlineAction), findsOneWidget);
+      },
+    );
+
+    testWidgets('the meeting page names the new departure after a change', (
+      tester,
+    ) async {
+      final deal = _deal(
+        sender: true,
+        status: 'pickup_ready',
+        canRevealPickup: true,
+        serverTime: '2026-12-22T08:00:00Z',
+        tracking: [
+          {
+            'leg_id': 101,
+            'position': 0,
+            'mode': 'FLIGHT',
+            'events': [
+              {
+                'kind': 'departed',
+                'state': 'pending',
+                'scheduled_at': '2026-12-22T17:00:00Z',
+                'expected_at': null,
+                'confirmed_at': null,
+              },
+              {
+                'kind': 'arrived',
+                'state': 'pending',
+                'scheduled_at': '2026-12-22T20:00:00Z',
+                'expected_at': null,
+                'confirmed_at': null,
+              },
+            ],
+          },
+        ],
+      )..['agreed_pickup_at'] = '2026-12-22T17:00:00Z';
+      await _pump(
+        tester,
+        const DealScreen(dealId: 7),
+        _dealBackend(deal),
+        device: _tall,
+      );
+      await tester.pumpAndSettle();
+
+      // 17:00Z in Europe/Paris is 18:00 (not the frozen 10:00Z / 11:00).
+      expect(find.textContaining('18:00'), findsOneWidget);
+      expect(find.textContaining('11:00'), findsNothing);
     });
 
     testWidgets('a booked parcel opens the delivery', (tester) async {
@@ -766,7 +856,7 @@ void main() {
       final l = lookupL(const Locale('en'));
 
       expect(find.text(l.requestBookedWith('Karim')), findsOneWidget);
-      expect(find.text(l.requestFindTravelers), findsNothing);
+      expect(find.text(l.requestFindTraveler), findsNothing);
       expect(find.text(l.requestMatchesSection), findsNothing);
       await tester.tap(
         find.widgetWithText(AppButton, l.paymentSuccessViewDeliveryAction),
@@ -799,7 +889,7 @@ void main() {
           Directionality.of(tester.element(find.byType(DealScreen))),
           language == 'ar' ? TextDirection.rtl : TextDirection.ltr,
         );
-        expect(find.text(l.situationMeetTraveler('Karim')), findsOneWidget);
+        expect(find.text(l.readyGive('Karim')), findsOneWidget);
         expect(tester.takeException(), isNull);
         await tester.drag(_verticalScroll.first, const Offset(0, -600));
         await tester.pumpAndSettle();
@@ -939,8 +1029,7 @@ List<UxMatrixScreen> uxParcelWorkspaceMatrixScreens() => [
         device: device,
       );
     },
-    primary: (_, l, _) =>
-        find.widgetWithText(AppButton, l.requestFindTravelers),
+    primary: (_, l, _) => find.widgetWithText(AppButton, l.requestFindTraveler),
   ),
   UxMatrixScreen(
     name: 'Delivery screen sender',
@@ -955,8 +1044,7 @@ List<UxMatrixScreen> uxParcelWorkspaceMatrixScreens() => [
         device: device,
       );
     },
-    primary: (_, l, _) =>
-        find.widgetWithText(AppButton, l.nextActionShowPickupCode),
+    primary: (_, l, _) => find.widgetWithText(AppButton, l.readyWith('Karim')),
   ),
   UxMatrixScreen(
     name: 'Delivery screen traveler',

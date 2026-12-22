@@ -264,74 +264,47 @@ void main() {
   });
 
   group('product line labels on an offer', () {
-    test('a known category and subcategory use the catalogue labels', () {
-      final product = MatchParcelProduct(
-        category: 'clothing',
-        subcategory: 'clothes',
-        quantity: 2,
-        totalWeightKg: 1.5,
-      );
-      final roots = _catalogue();
+    ParcelProduct line(Map<String, dynamic> json) => ParcelProduct.fromJson({
+      'quantity': 1,
+      'total_weight_kg': '1.00',
+      ...json,
+    });
+
+    test('stored category and subcategory labels, in each language', () {
+      final product = line({
+        'category': 'clothing',
+        'subcategory': 'clothes',
+        'category_labels': {
+          'en': 'Clothing',
+          'fr': 'Habillement',
+          'ar': 'الملابس',
+        },
+        'subcategory_labels': {
+          'en': 'Clothes',
+          'fr': 'Vêtements',
+          'ar': 'ملابس',
+        },
+      });
       expect(
-        matchProductLineLabel(const Locale('en'), product, roots),
+        productSnapshotLabel(const Locale('en'), product),
         'Clothing · Clothes',
       );
       expect(
-        matchProductLineLabel(const Locale('fr'), product, roots),
+        productSnapshotLabel(const Locale('fr'), product),
         'Habillement · Vêtements',
       );
       expect(
-        matchProductLineLabel(const Locale('ar'), product, roots),
+        productSnapshotLabel(const Locale('ar'), product),
         'الملابس · ملابس',
       );
     });
 
-    test('an unknown custom key renders as sent, and the root still '
-        'resolves the known parent', () {
-      const custom = MatchParcelProduct(
-        category: 'custom_medicine',
-        quantity: 1,
-      );
-      final roots = _catalogue();
-      expect(
-        matchProductLineLabel(const Locale('en'), custom, roots),
-        'custom_medicine',
-      );
-
-      const partial = MatchParcelProduct(
-        category: 'clothing',
-        subcategory: 'unknown_child',
-        quantity: 1,
-      );
-      expect(
-        matchProductLineLabel(const Locale('fr'), partial, roots),
-        'Habillement · unknown_child',
-      );
-    });
-
-    test('without a catalogue the keys are shown, never hidden', () {
-      const product = MatchParcelProduct(category: 'documents', quantity: 1);
-      expect(
-        matchProductLineLabel(const Locale('en'), product, null),
-        'documents',
-      );
-      const paired = MatchParcelProduct(
-        category: 'clothing',
-        subcategory: 'clothes',
-        quantity: 1,
-      );
-      expect(
-        matchProductLineLabel(const Locale('ar'), paired, const []),
-        'clothing · clothes',
-      );
-      expect(
-        matchProductLineLabel(
-          const Locale('en'),
-          const MatchParcelProduct(category: '', quantity: 0),
-          const [],
-        ),
-        '',
-      );
+    test('a line without stored labels never shows a raw key', () {
+      final product = line({
+        'category': 'custom_medicine',
+        'subcategory': 'unknown_child',
+      });
+      expect(productSnapshotLabel(const Locale('en'), product), '');
     });
   });
 
@@ -950,7 +923,7 @@ void main() {
   });
 
   group('match parcel projection', () {
-    test('offer product lines carry four allowlisted fields and no value', () {
+    test('offer product lines carry labels and description, and no value', () {
       final match = Match.fromJson({
         'id': 77,
         'parcel_id': 12,
@@ -969,9 +942,8 @@ void main() {
               'subcategory': 'clothes',
               'quantity': 2,
               'total_weight_kg': '1.50',
-              // Not part of the projection; never exposed even if sent.
-              'total_value_eur_cents': 12345,
               'category_labels': {'en': 'Clothing'},
+              'description': 'Blue shirt',
             },
           ],
         },
@@ -987,6 +959,12 @@ void main() {
       expect(products[1].subcategory, 'clothes');
       expect(products[1].quantity, 2);
       expect(products[1].totalWeightKg, 1.5);
+      expect(products[1].description, 'Blue shirt');
+      expect(products[1].totalValueEurCents, 0);
+      expect(
+        products[1].categoryLabels.localizedLabel(const Locale('en')),
+        'Clothing',
+      );
     });
 
     test('a missing or malformed products list never crashes the match', () {

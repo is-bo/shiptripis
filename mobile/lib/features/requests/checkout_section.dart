@@ -17,9 +17,10 @@
 /// that never ends.
 ///
 /// J7D: the in-flight, partial, failed and cancelled moments are drawn with the
-/// shared [PaymentResultView], and the phase is reported to the parent through
-/// [CheckoutSection.onPhaseChanged], so it can hand the whole page to the
-/// result instead of leaving a stale "Remaining to pay" hero above it.
+/// shared [PaymentResultView]. A screen that gives its [CheckoutSection.summary]
+/// hands the section its whole page: the summary steps aside for a result
+/// instead of leaving a stale "Remaining to pay" above it, and the one button
+/// that pays stays pinned under the page.
 ///
 /// Two smaller decisions worth stating:
 ///
@@ -48,6 +49,7 @@ import '../../design/components/feedback.dart';
 import '../../design/components/money.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/status.dart';
+import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/payment.dart';
 import '../../l10n/app_localizations.dart';
@@ -85,7 +87,8 @@ class CheckoutSection extends ConsumerStatefulWidget {
   const CheckoutSection({
     required this.orderReference,
     required this.onSettled,
-    this.onPhaseChanged,
+    this.summary,
+    this.header,
     this.exitAction,
     this.editAction,
     super.key,
@@ -99,9 +102,13 @@ class CheckoutSection extends ConsumerStatefulWidget {
   /// what that means — publish the request, activate the boost, fund the deal.
   final VoidCallback onSettled;
 
-  /// Told whenever the phase changes, so the surrounding screen can drop its
-  /// "what you owe" summary while a result is showing.
-  final ValueChanged<CheckoutPhase>? onPhaseChanged;
+  /// What is owed, above the ways to pay it. Given, the section is the whole
+  /// page: it scrolls by itself and pins its button.
+  final Widget? summary;
+
+  /// What is being paid for, above a result: the [summary] that names it has
+  /// stepped aside by then.
+  final Widget? header;
 
   /// Where a payer can go instead of retrying — *View request* for a posting payment,
   /// *View delivery* for a Deal. Offered on failed, cancelled and partial
@@ -193,7 +200,6 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
   void _setPhase(CheckoutPhase phase) {
     if (!mounted || _phase == phase) return;
     setState(() => _phase = phase);
-    widget.onPhaseChanged?.call(phase);
   }
 
   @override
@@ -545,20 +551,21 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
       }
     });
     final order = current.value;
-    if (order == null) {
-      return current.hasError
-          ? InlineFailure(error: current.error!, onRetry: _checkNow)
-          : const SkeletonLines(count: 4);
-    }
-    final content = _buildPayment(
-      context,
-      order,
-      refreshing: current.isLoading || current.hasError,
-    );
-    if (!current.hasError) return content;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
+    final (:body, :action, :choosing) = order == null
+        ? (
+            body: current.hasError
+                ? InlineFailure(error: current.error!, onRetry: _checkNow)
+                : const SkeletonLines(count: 4),
+            action: null,
+            choosing: true,
+          )
+        : _buildPayment(
+            context,
+            order,
+            refreshing: current.isLoading || current.hasError,
+          );
+    final content = [
+      if (order != null && current.hasError) ...[
         InfoNotice(message: L.of(context).paymentStatusRefreshFailed),
         AppButton(
           label: L.of(context).actionRefresh,
@@ -566,12 +573,44 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
           onPressed: current.isLoading ? null : _checkNow,
         ),
         const SizedBox(height: AppSpace.lg),
-        content,
+      ],
+      body,
+    ];
+    final summary = widget.summary;
+    if (summary == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ...content,
+          if (action != null) ...[const SizedBox(height: AppSpace.lg), action],
+        ],
+      );
+    }
+    return Column(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: AppScrollPadding.page(context, top: AppSpace.sm),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (choosing) ...[
+                  summary,
+                  const SizedBox(height: AppSpace.md),
+                ] else
+                  ?widget.header,
+                ...content,
+              ],
+            ),
+          ),
+        ),
+        if (action != null) AppFooterBar(child: action),
       ],
     );
   }
 
-  Widget _buildPayment(
+  ({Widget body, Widget? action, bool choosing}) _buildPayment(
     BuildContext context,
     PaymentOrder order, {
     required bool refreshing,
@@ -593,7 +632,40 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
         : order.checkoutState == CheckoutState.underReview || !canPayAgain
         ? CheckoutPhase.choosing
         : _phase;
-    return switch (phase) {
+    if (phase == CheckoutPhase.choosing && !_proofRequired) {
+      final (:body, :action) = _buildChooser(
+        context,
+        order,
+        refreshing: refreshing,
+      );
+      final edit = widget.editAction;
+      final editable =
+          edit != null &&
+          canPayAgain &&
+          order.checkoutState == CheckoutState.ready &&
+          !order.isSettling;
+      return (
+        body: body,
+        action: action == null || !editable
+            ? action
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  action,
+                  AppButton(
+                    label: edit.label,
+                    onPressed: refreshing || _busyProvider != null
+                        ? null
+                        : edit.onPressed,
+                    variant: AppButtonVariant.tertiary,
+                  ),
+                ],
+              ),
+        choosing: true,
+      );
+    }
+    final result = switch (phase) {
       // The parent replaces this with its own full result as soon as it has
       // re-read the order; until then, the fact the server just reported.
       CheckoutPhase.settled => PaymentResultView(
@@ -666,29 +738,9 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
         primary: retry,
         secondary: widget.exitAction,
       ),
-      CheckoutPhase.choosing =>
-        _proofRequired
-            ? _proofRequiredView(context)
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildChooser(context, order, refreshing: refreshing),
-                  if (widget.editAction case final edit?
-                      when canPayAgain &&
-                          order.checkoutState == CheckoutState.ready &&
-                          !order.isSettling)
-                    AppButton(
-                      label: edit.label,
-                      onPressed: refreshing || _busyProvider != null
-                          ? null
-                          : edit.onPressed,
-                      variant: AppButtonVariant.tertiary,
-                    ),
-                  if (canPayAgain)
-                    _GuestLinkAction(order: order, refreshing: refreshing),
-                ],
-              ),
+      CheckoutPhase.choosing => _proofRequiredView(context),
     };
+    return (body: result, action: null, choosing: false);
   }
 
   Widget _proofRequiredView(BuildContext context) {
@@ -716,17 +768,20 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
     );
   }
 
-  Widget _buildChooser(
+  ({Widget body, Widget? action}) _buildChooser(
     BuildContext context,
     PaymentOrder order, {
     required bool refreshing,
   }) {
     final l = L.of(context);
     if (!order.status.isCollectable || !order.hasOutstanding) {
-      return InfoNotice(
-        title: l.paymentOrderClosedTitle,
-        message: l.paymentOrderClosedBody,
-        icon: Icons.lock_outline_rounded,
+      return (
+        body: InfoNotice(
+          title: l.paymentOrderClosedTitle,
+          message: l.paymentOrderClosedBody,
+          icon: Icons.lock_outline_rounded,
+        ),
+        action: null,
       );
     }
 
@@ -739,24 +794,14 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
       // page, or settling. That session is theirs: offering "continue your
       // payment" would send the Sender into it, and starting a fresh checkout
       // would replace it while they pay. Say what is happening.
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InfoNotice(
-            title: l.guestPayingNowTitle,
-            message: l.guestPayingNowBody,
-            tone: StatusTone.waiting,
-            icon: Icons.hourglass_top_rounded,
-          ),
-          const SizedBox(height: AppSpace.lg),
-          AppButton(
-            label: l.paymentCheckAgain,
-            icon: Icons.refresh_rounded,
-            variant: AppButtonVariant.secondary,
-            isLoading: _checkingManually,
-            onPressed: _checkNow,
-          ),
-        ],
+      return (
+        body: _waiting(
+          l,
+          l.guestPayingNowTitle,
+          l.guestPayingNowBody,
+          _guestRow(order, refreshing: refreshing),
+        ),
+        action: null,
       );
     }
     if (state == CheckoutState.settling ||
@@ -777,24 +822,14 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
         ),
         _ => (l.paymentInProgressTitle, l.paymentInProgressBody),
       };
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InfoNotice(
-            title: title,
-            message: message,
-            tone: StatusTone.waiting,
-            icon: Icons.hourglass_top_rounded,
-          ),
-          const SizedBox(height: AppSpace.lg),
-          AppButton(
-            label: l.paymentCheckAgain,
-            icon: Icons.refresh_rounded,
-            variant: AppButtonVariant.secondary,
-            isLoading: _checkingManually,
-            onPressed: _checkNow,
-          ),
-        ],
+      return (
+        body: _waiting(
+          l,
+          title,
+          message,
+          _guestRow(order, refreshing: refreshing),
+        ),
+        action: null,
       );
     }
     if (state == CheckoutState.resumable &&
@@ -815,8 +850,9 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
           )
           .toList(growable: false);
       final busy = _busyProvider != null;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      final guest = _guestRow(order, refreshing: refreshing);
+      final body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (_notice != null) ...[
             _notice!.build(context),
@@ -834,16 +870,7 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
                 ? Icons.error_outline_rounded
                 : Icons.open_in_new_rounded,
           ),
-          const SizedBox(height: AppSpace.lg),
-          AppButton(
-            label: _openFailed ? l.actionRetry : l.paymentContinueAction,
-            icon: _openFailed
-                ? Icons.refresh_rounded
-                : Icons.open_in_new_rounded,
-            isLoading: busy,
-            onPressed: refreshing || busy ? null : () => _checkout(resumable),
-          ),
-          const SizedBox(height: AppSpace.sm),
+          const SizedBox(height: AppSpace.md),
           AppButton(
             label: l.paymentStartOver,
             variant: AppButtonVariant.secondary,
@@ -868,25 +895,64 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
             onPressed: _checkNow,
           ),
           if (others.isNotEmpty) ...[
-            const SizedBox(height: AppSpace.lg),
             SectionHeader(title: l.paymentPayAnotherWay),
-            for (final option in others) ...[
-              _ProviderTile(
-                option: option,
-                isSelected: false,
-                onSelect: () => _checkout(option.provider),
-              ),
-              const SizedBox(height: AppSpace.md),
-            ],
+            AppRowCard(
+              children: [
+                for (final option in others)
+                  _ProviderTile(
+                    option: option,
+                    onSelect: () => _checkout(option.provider),
+                  ),
+                ...guest,
+              ],
+            ),
+          ] else if (guest.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.lg),
+            AppRowCard(children: guest),
           ],
         ],
+      );
+      return (
+        body: body,
+        action: AppButton(
+          label: _openFailed ? l.actionRetry : l.paymentContinueAction,
+          icon: _openFailed ? Icons.refresh_rounded : Icons.open_in_new_rounded,
+          isLoading: busy,
+          onPressed: refreshing || busy ? null : () => _checkout(resumable),
+        ),
       );
     }
 
     return _providerList(context, order, refreshing: refreshing);
   }
 
-  Widget _providerList(
+  /// Nothing to do but wait and look again.
+  Widget _waiting(L l, String title, String message, List<Widget> guest) =>
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InfoNotice(
+            title: title,
+            message: message,
+            tone: StatusTone.waiting,
+            icon: Icons.hourglass_top_rounded,
+          ),
+          const SizedBox(height: AppSpace.lg),
+          AppButton(
+            label: l.paymentCheckAgain,
+            icon: Icons.refresh_rounded,
+            variant: AppButtonVariant.secondary,
+            isLoading: _checkingManually,
+            onPressed: _checkNow,
+          ),
+          if (guest.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.lg),
+            AppRowCard(children: guest),
+          ],
+        ],
+      );
+
+  ({Widget body, Widget? action}) _providerList(
     BuildContext context,
     PaymentOrder order, {
     required bool refreshing,
@@ -909,30 +975,35 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
           )
         : null;
 
+    final guest = _guestRow(order, refreshing: refreshing);
     if (options.where((p) => p.available).isEmpty) {
       final reason =
           _paymentOptionsReason(l, order.paymentOptionsReason) ??
           l.paymentNoProvidersBody;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (openFailure != null) ...[
-            openFailure,
-            const SizedBox(height: AppSpace.lg),
+      return (
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (openFailure != null) ...[
+              openFailure,
+              const SizedBox(height: AppSpace.lg),
+            ],
+            if (_notice != null && _notice!.body != reason) ...[
+              _notice!.build(context),
+              const SizedBox(height: AppSpace.lg),
+            ],
+            AppEmptyState(
+              title: l.paymentNoProvidersTitle,
+              body: reason,
+              icon: Icons.credit_card_off_rounded,
+              compact: true,
+              actionLabel: l.actionRefresh,
+              onAction: _checkNow,
+            ),
+            if (guest.isNotEmpty) AppRowCard(children: guest),
           ],
-          if (_notice != null && _notice!.body != reason) ...[
-            _notice!.build(context),
-            const SizedBox(height: AppSpace.lg),
-          ],
-          AppEmptyState(
-            title: l.paymentNoProvidersTitle,
-            body: reason,
-            icon: Icons.credit_card_off_rounded,
-            compact: true,
-            actionLabel: l.actionRefresh,
-            onAction: _checkNow,
-          ),
-        ],
+        ),
+        action: null,
       );
     }
 
@@ -959,8 +1030,8 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
     final canonical = chosen.canonicalAmount;
     final rate = chosen.eurDzdRate;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (openFailure != null) ...[
           openFailure,
@@ -970,23 +1041,32 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
           _notice!.build(context),
           const SizedBox(height: AppSpace.lg),
         ],
-        SectionHeader(title: l.paymentChooseProvider),
-        for (final option in options) ...[
-          _ProviderTile(
-            option: option,
-            isSelected: option.provider == selected,
-            onSelect: option.available
-                ? () => setState(() => _selected = option.provider)
-                : null,
+        Semantics(
+          container: true,
+          explicitChildNodes: true,
+          label: l.paymentChooseProvider,
+          child: AppRowCard(
+            children: [
+              for (final option in options)
+                _ProviderTile(
+                  option: option,
+                  // Alone, its charge is the sum at the top of the page.
+                  showCharge: options.length > 1,
+                  isSelected: option.provider == selected,
+                  onSelect: option.available
+                      ? () => setState(() => _selected = option.provider)
+                      : null,
+                ),
+              ...guest,
+            ],
           ),
-          const SizedBox(height: AppSpace.md),
-        ],
+        ),
 
         if (chosen.chargesForeignCurrency &&
             canonical != null &&
             railCharge != null &&
             rate != null) ...[
-          const SizedBox(height: AppSpace.sm),
+          const SizedBox(height: AppSpace.md),
           ProviderConversion(
             canonical: canonical,
             charged: railCharge,
@@ -997,55 +1077,40 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
             rateLabel: l.moneyExchangeRate(dzdRateEquation(context, rate)),
             footnote: l.moneyChargedInDinars,
           ),
-          const SizedBox(height: AppSpace.lg),
         ],
-
-        const SizedBox(height: AppSpace.sm),
-        AppButton(
-          // The rail is named on the button, and so is the amount that rail
-          // will actually charge. There is no currency for the payer to pick:
-          // Stripe settles in euros and Chargily in dinars, the server decides
-          // both, and the pairing is not the client's to invent.
-          label: railCharge == null
-              ? l.actionContinue
-              : l.paymentPayWith(
-                  railCharge.format(locale),
-                  _providerName(l, chosen.provider),
-                ),
-          icon: Icons.lock_rounded,
-          isLoading: _busyProvider != null,
-          semanticHint: l.paymentOpeningProvider,
-          onPressed: refreshing ? null : () => _checkout(selected),
-        ),
         const SizedBox(height: AppSpace.md),
-        Text(
-          l.paymentRedirectNotProof,
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: context.colors.textTertiary),
-        ),
+        HintLine(text: l.paymentRedirectNotProof),
       ],
     );
+    return (
+      body: body,
+      action: AppButton(
+        // The amount the chosen rail will actually charge, in the currency it
+        // takes. There is no currency for the payer to pick: Stripe settles in
+        // euros and Chargily in dinars, the server decides both, and the
+        // pairing is not the client's to invent.
+        label: railCharge == null
+            ? l.actionContinue
+            : l.paymentPayAction(railCharge.format(locale)),
+        icon: Icons.lock_outline_rounded,
+        isLoading: _busyProvider != null,
+        semanticHint: l.paymentOpeningProvider,
+        onPressed: refreshing ? null : () => _checkout(selected),
+      ),
+    );
   }
-}
 
-class _GuestLinkAction extends ConsumerWidget {
-  const _GuestLinkAction({required this.order, required this.refreshing});
-
-  final PaymentOrder order;
-  final bool refreshing;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  /// "Someone else pays", as one more row of the ways to pay; empty while the
+  /// server does not offer a link for this order.
+  List<Widget> _guestRow(PaymentOrder order, {required bool refreshing}) {
     final session = ref.watch(accountSessionProvider);
-    if (session == null) return const SizedBox.shrink();
+    if (session == null || !order.status.isCollectable) return const [];
     final availability = guestLinkAvailabilityProvider((
       order: order,
       session: session,
     ));
-    final current = ref.watch(availability);
-    final link = current.asData?.value;
-    if (link == null) return const SizedBox.shrink();
+    final link = ref.watch(availability).asData?.value;
+    if (link == null) return const [];
     final canShare =
         link.canCreate &&
         order.providers.any(
@@ -1057,29 +1122,25 @@ class _GuestLinkAction extends ConsumerWidget {
       GuestLinkState.revoked => true,
       _ => false,
     };
-    if (!canShare && !hasLink) return const SizedBox.shrink();
+    if (!canShare && !hasLink) return const [];
     final l = L.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpace.sm),
-      child: Center(
-        child: AppButton(
-          label: canShare ? l.guestPaymentTitle : l.guestManagePaymentLink,
-          icon: Icons.people_outline_rounded,
-          variant: AppButtonVariant.tertiary,
-          expand: false,
-          onPressed: refreshing
-              ? null
-              : () async {
-                  await GuestPaymentSheet.show(
-                    context,
-                    order: order,
-                    allowSharing: canShare,
-                  );
-                  if (context.mounted) ref.invalidate(availability);
-                },
-        ),
+    return [
+      AppRow(
+        icon: Icons.people_outline_rounded,
+        title: canShare ? l.guestPaymentTitle : l.guestManagePaymentLink,
+        subtitle: canShare ? l.guestPaymentHint : null,
+        onTap: refreshing
+            ? null
+            : () async {
+                await GuestPaymentSheet.show(
+                  context,
+                  order: order,
+                  allowSharing: canShare,
+                );
+                if (mounted) ref.invalidate(availability);
+              },
       ),
-    );
+    ];
   }
 }
 
@@ -1118,10 +1179,9 @@ class _CheckoutNotice {
 
 /// The display name of a rail.
 ///
-/// Providers are named, not described by payment type. Two rows reading "Card"
-/// and "Chargily" invite exactly one misreading — that the first is a method
-/// and the second a currency — and that misreading is what put a dinar figure
-/// on a screen whose selected rail settles in euros.
+/// Each is named by the card it takes and the currency it settles in, so
+/// neither can be read as the other: "Card, in euros", "Algerian card, in
+/// dinars".
 String _providerName(L l, PaymentProviderId provider) => switch (provider) {
   PaymentProviderId.stripe => l.paymentProviderStripe,
   PaymentProviderId.chargily => l.paymentProviderChargily,
@@ -1137,12 +1197,17 @@ String _providerName(L l, PaymentProviderId provider) => switch (provider) {
 class _ProviderTile extends StatelessWidget {
   const _ProviderTile({
     required this.option,
-    required this.isSelected,
     required this.onSelect,
+    this.isSelected,
+    this.showCharge = true,
   });
 
   final ProviderOption option;
-  final bool isSelected;
+
+  final bool showCharge;
+
+  /// Null where a tap goes straight to paying and there is nothing to select.
+  final bool? isSelected;
 
   /// Null for a rail that cannot be used right now. The tile still renders,
   /// with the reason — a payment method that silently vanishes reads as a bug.
@@ -1152,136 +1217,60 @@ class _ProviderTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = L.of(context);
     final c = context.colors;
-    final text = Theme.of(context).textTheme;
     final locale = Localizations.localeOf(context);
     final enabled = onSelect != null;
 
     final name = _providerName(l, option.provider);
     final charge = enabled ? option.settlementAmount : null;
 
-    final subtitle = enabled
-        ? switch (option.provider) {
-            PaymentProviderId.stripe => l.paymentProviderStripeSubtitle,
-            PaymentProviderId.chargily => l.paymentProviderChargilySubtitle,
-            PaymentProviderId.mock ||
-            PaymentProviderId.unknown => l.stateUnexpectedBody,
-          }
-        : _reasonCopy(l, option.unavailableReason);
-
-    // A dinar rail states the euro obligation it stands for and the rate that
-    // produced it. A euro rail says nothing extra: its charge and the
-    // obligation are one number, and repeating it would imply they might not
-    // be.
+    // A dinar rail also says the euro obligation it stands for and the rate
+    // that produced it.
     final rate = option.eurDzdRate;
-    final equivalence = <String>[
-      if (option.showsCanonicalEquivalent)
-        l.paymentRailEquivalent(option.canonicalAmount!.format(locale)),
-      if (rate != null && rate.isNotEmpty) l.paymentRailRate(rate),
-    ].join(' · ');
+    final facts = enabled
+        ? [
+            if (charge != null && (showCharge || option.chargesForeignCurrency))
+              charge.format(locale),
+            if (option.showsCanonicalEquivalent)
+              l.paymentRailEquivalent(option.canonicalAmount!.format(locale)),
+            if (rate != null && rate.isNotEmpty) l.paymentRailRate(rate),
+            if (option.rateIsIndicative) l.paymentRailRateLocked,
+          ]
+        : [_reasonCopy(l, option.unavailableReason)];
 
     return Semantics(
       button: true,
       enabled: enabled,
-      selected: isSelected,
+      selected: isSelected ?? false,
       label: charge == null
           ? name
           : l.a11yPaymentRailCharge(name, charge.format(locale)),
-      hint: equivalence.isEmpty ? subtitle : '$subtitle. $equivalence',
-      onTap: enabled ? onSelect : null,
+      hint: facts.join('. '),
+      onTap: onSelect,
       child: ExcludeSemantics(
-        child: AppCard(
-          onTap: onSelect,
-          accent: isSelected && enabled ? StatusTone.progress : null,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpace.xs),
-                child: Icon(
-                  option.provider == PaymentProviderId.chargily
-                      ? Icons.account_balance_rounded
-                      : Icons.credit_card_rounded,
-                  size: AppIconSize.large,
-                  color: enabled ? c.textSecondary : c.textTertiary,
-                ),
-              ),
-              const SizedBox(width: AppSpace.lg),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      width: double.infinity,
-                      child: Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: AppSpace.sm,
-                        runSpacing: AppSpace.xs,
-                        children: [
-                          Text(
-                            name,
-                            style: text.titleSmall?.copyWith(
-                              color: enabled ? c.textPrimary : c.textTertiary,
-                            ),
-                          ),
-                          if (charge != null)
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: AlignmentDirectional.centerEnd,
-                              child: MoneyText(
-                                charge,
-                                style: text.titleSmall?.copyWith(
-                                  color: c.textPrimary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: AppSpace.xs),
-                    Text(
-                      subtitle,
-                      style: text.bodySmall?.copyWith(
-                        color: enabled ? c.textSecondary : c.textTertiary,
-                      ),
-                    ),
-                    if (enabled && equivalence.isNotEmpty) ...[
-                      const SizedBox(height: AppSpace.xs),
-                      Text(
-                        equivalence,
-                        style: text.bodySmall?.copyWith(color: c.textTertiary),
-                      ),
-                    ],
-                    if (enabled && option.rateIsIndicative) ...[
-                      const SizedBox(height: AppSpace.xs),
-                      Text(
-                        l.paymentRailRateLocked,
-                        style: text.labelSmall?.copyWith(color: c.textTertiary),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(width: AppSpace.md),
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpace.xs),
-                child: enabled
-                    ? Icon(
-                        isSelected
-                            ? Icons.radio_button_checked_rounded
-                            : Icons.radio_button_unchecked_rounded,
-                        size: AppIconSize.medium,
-                        color: isSelected ? c.brandInk : c.hairlineStrong,
-                      )
-                    : Icon(
-                        Icons.block_rounded,
-                        size: AppIconSize.medium,
-                        color: c.textTertiary,
-                      ),
-              ),
-            ],
+        child: AppRow(
+          leading: Icon(
+            option.provider == PaymentProviderId.chargily
+                ? Icons.account_balance_outlined
+                : Icons.credit_card_rounded,
+            size: AppIconSize.large,
+            color: enabled ? c.textPrimary : c.textTertiary,
           ),
+          title: name,
+          subtitle: facts.isEmpty ? null : facts.join('\n'),
+          trailing: isSelected == null
+              ? null
+              : Icon(
+                  !enabled
+                      ? Icons.block_rounded
+                      : isSelected!
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_unchecked_rounded,
+                  size: AppIconSize.large,
+                  color: isSelected! && enabled
+                      ? c.textPrimary
+                      : c.textTertiary,
+                ),
+          onTap: onSelect,
         ),
       ),
     );

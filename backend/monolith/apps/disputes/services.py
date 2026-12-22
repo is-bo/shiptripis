@@ -1122,6 +1122,28 @@ def evidence_download_url(*, evidence_id: int, actor_id: int, is_staff: bool) ->
 # --- administrative review ----------------------------------------------------
 
 
+def _same_resolution(
+    dispute: Dispute,
+    *,
+    resolution: str,
+    sender_refund_eur_cents: int | None,
+    traveler_payout_eur_cents: int | None,
+) -> bool:
+    """True when a retry asks for the exact outcome and amounts already settled.
+
+    A split that leaves an amount to the settlement engine cannot be compared,
+    so it never counts as a repeat.
+    """
+
+    if dispute.resolution != resolution:
+        return False
+    asked = (sender_refund_eur_cents, traveler_payout_eur_cents)
+    settled = (dispute.sender_refund_eur_cents, dispute.traveler_payout_eur_cents)
+    if resolution == Dispute.Resolution.PARTIAL_SPLIT:
+        return asked == settled
+    return all(a is None or a == b for a, b in zip(asked, settled, strict=True))
+
+
 def set_dispute_status(
     *, dispute_id: int, status: str, admin_actor_id: int, note: str = ""
 ) -> Dispute:
@@ -1143,6 +1165,9 @@ def set_dispute_status(
     with transaction.atomic():
         aggregate = lock_deal_lifecycle(deal_id)
         dispute = Dispute.objects.select_for_update(no_key=True).get(pk=dispute_id)
+        refuse_own_subject(
+            admin_actor_id, aggregate.deal.sender_id, aggregate.deal.traveler_id
+        )
         if not dispute.is_active:
             raise DisputeError(
                 "This dispute is already finished and cannot be reopened.",
@@ -1151,9 +1176,6 @@ def set_dispute_status(
             )
         if dispute.status == status:
             return dispute
-        refuse_own_subject(
-            admin_actor_id, aggregate.deal.sender_id, aggregate.deal.traveler_id
-        )
 
         previous = dispute.status
         dispute.status = status
@@ -1307,10 +1329,9 @@ def resolve_dispute(
 
     The Deal aggregate is taken first and the Dispute row second, in the
     canonical order, so two administrators pressing resolve at the same moment
-    serialize rather than race. The loser then re-reads the committed status and
-    returns the already-resolved row untouched: exactly one economic resolution
-    exists per dispute, and a retried request is a no-op rather than a second
-    refund.
+    serialize rather than race. The loser re-reads the committed state: an exact
+    repeat of the same decision returns the row untouched, while a different
+    decision raises `dispute_already_finished`.
 
     The three amounts are produced by `plan_settlement`, which refuses a split
     that does not sum to what the platform actually collected, and stored
@@ -1333,8 +1354,21 @@ def resolve_dispute(
     with transaction.atomic():
         aggregate = lock_deal_lifecycle(deal_id)
         dispute = Dispute.objects.select_for_update(no_key=True).get(pk=dispute_id)
+        deal = aggregate.deal
+        refuse_own_subject(admin_actor_id, deal.sender_id, deal.traveler_id)
         if dispute.status == Dispute.Status.RESOLVED:
-            return dispute
+            if _same_resolution(
+                dispute,
+                resolution=resolution,
+                sender_refund_eur_cents=sender_refund_eur_cents,
+                traveler_payout_eur_cents=traveler_payout_eur_cents,
+            ):
+                return dispute
+            raise DisputeError(
+                "This dispute is already resolved. Read its decision first.",
+                code="dispute_already_finished",
+                dispute_status=dispute.status,
+            )
         if not dispute.is_active:
             raise DisputeError(
                 "This dispute is already finished.",
@@ -1342,8 +1376,6 @@ def resolve_dispute(
                 dispute_status=dispute.status,
             )
 
-        deal = aggregate.deal
-        refuse_own_subject(admin_actor_id, deal.sender_id, deal.traveler_id)
         money = read_deal_money(deal)
         plan = _plan_resolution(
             deal=deal,

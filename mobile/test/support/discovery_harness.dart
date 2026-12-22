@@ -37,16 +37,21 @@ FakeBackend discoveryBackend() => FakeBackend()
 
 /// A container over [backend] that does not retry a failed read, so an error
 /// a test provokes is the state the test looks at, not a timer still ticking.
+///
+/// With [guest], nobody is signed in on the phone.
 ProviderContainer discoveryContainer(
   FakeBackend backend, {
   DateTime Function()? now,
+  bool guest = false,
 }) {
   final store = FakeTokenStore();
   return ProviderContainer(
     retry: (_, _) => null,
     overrides: [
       tokenStoreProvider.overrideWithValue(store),
-      sessionCoreProvider.overrideWithValue(backend.session),
+      sessionCoreProvider.overrideWithValue(
+        guest ? coreFor(backend, signedIn: false) : backend.session,
+      ),
       fakeApiClient(backend),
       if (now != null) clockProvider.overrideWithValue(now),
     ],
@@ -124,7 +129,8 @@ CanonicalPlace cityPlace(int id, String name, String country) => CanonicalPlace(
   matchingLocalityId: id,
 );
 
-/// Signs in over [backend] and pumps [screen] with the discovery markers.
+/// Signs in over [backend], or looks around as a [guest], and pumps [screen]
+/// with the discovery markers.
 Future<ProviderContainer> pumpDiscovery(
   WidgetTester tester,
   Widget screen,
@@ -137,8 +143,9 @@ Future<ProviderContainer> pumpDiscovery(
   DateTime Function()? now,
   GlobalKey? captureBoundary,
   Brightness brightness = Brightness.light,
+  bool guest = false,
 }) async {
-  final container = discoveryContainer(backend, now: now);
+  final container = discoveryContainer(backend, now: now, guest: guest);
   addTearDown(container.dispose);
   await launchPumped(tester, container);
   await pumpApp(

@@ -331,9 +331,12 @@ def assign_admin_roles(
     groups are left untouched.
     """
 
+    from .models import StaffAlertSetting
+
     slugs = {normalize_role(role) for role in roles}
     groups = [role_group(slug) for slug in slugs]
     was_staff = user.is_staff
+    old_alert_default = StaffAlertSetting.default_mode(user)
     user.groups.remove(*Group.objects.filter(name__in=ROLE_GROUP_NAMES.values()))
     if groups:
         user.groups.add(*groups)
@@ -344,6 +347,12 @@ def assign_admin_roles(
     if elevate_super_admin:
         user.is_superuser = AdminRole.SUPER_ADMIN in slugs
     user.save(update_fields=("is_staff", "role", "is_superuser"))
+    alert_default = StaffAlertSetting.default_mode(user)
+    if alert_default != old_alert_default:
+        # Work emails still on the old role's default follow the new role.
+        StaffAlertSetting.objects.filter(user=user, mode=old_alert_default).update(
+            mode=alert_default, notified={}, last_checked_at=None
+        )
     if groups and not was_staff:
         # A new staff member's member sign-ins end: staff work runs through the
         # console's second-step session, never a member token.

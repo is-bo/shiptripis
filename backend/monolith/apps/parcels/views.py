@@ -804,7 +804,7 @@ class ParcelMediaUrlView(APIView):
 
     permission_classes = (IsAuthenticated,)
     throttle_classes = (ScopedRateThrottle,)
-    throttle_scope = "media_upload"
+    throttle_scope = "media_read"
 
     def get(self, request: Request, pk: int, media_id: int) -> Response:
         parcel = get_object_or_404(ParcelRequest, pk=pk)

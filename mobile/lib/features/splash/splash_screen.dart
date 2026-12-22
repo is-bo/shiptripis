@@ -1,7 +1,7 @@
 /// The launch screen.
 ///
 /// Held only while the session is being restored, which normally takes a few
-/// hundred milliseconds. Three decisions worth stating:
+/// hundred milliseconds. Two decisions worth stating:
 ///
 /// * **No spinner for the first moment.** On a warm start the restore finishes
 ///   before a progress indicator would have finished fading in, and a flash of
@@ -12,22 +12,17 @@
 ///   waiting for the network, and a store that cannot be read with the app on
 ///   screen signs the member out (`SessionCore.load`), so nothing holds a
 ///   person here.
-///
-/// * **It is a ShipTrip screen, not a loading screen.** The original build had
-///   no splash to copy — it bootstrapped straight into the welcome page — so
-///   this one is written in the original's language rather than recovered from
-///   it: parchment, grain, the wordmark, and the route tracer already flying.
-///   The first frame of the app should already look like the app.
 library;
 
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../design/components/trip.dart';
+import '../../design/earth.dart';
 import '../../design/identity.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
-import '../../design/typography.dart';
 import '../../l10n/app_localizations.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -63,45 +58,45 @@ class _SplashScreenState extends State<SplashScreen> {
     final c = context.colors;
 
     return AppScaffold(
-      body: Center(
+      fullBleed: true,
+      body: EarthPage(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.x3l),
+          padding: EdgeInsets.fromLTRB(
+            AppSpace.gutter,
+            // The mark sits in the upper third, where the first page's title
+            // will be.
+            MediaQuery.sizeOf(context).height * 0.24,
+            AppSpace.gutter,
+            AppSpace.xxl,
+          ),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             children: [
-              const Entrance(rise: 0, child: RouteTrace(height: 120)),
+              Semantics(
+                header: true,
+                label: l.appName,
+                excludeSemantics: true,
+                child: const ShipTripMark(size: 52),
+              ),
+              const SizedBox(height: AppSpace.lg),
+              const SizedBox(width: 190, child: RouteArc()),
+              const SizedBox(height: AppSpace.sm),
+              Text(
+                l.splashTagline,
+                textAlign: TextAlign.center,
+                style: Theme.of(
+                  context,
+                ).textTheme.titleLarge?.copyWith(color: c.textSecondary),
+              ),
               const SizedBox(height: AppSpace.xxl),
-              Entrance(
-                delay: const Duration(milliseconds: 120),
-                child: Semantics(
-                  header: true,
-                  label: l.appName,
-                  excludeSemantics: true,
-                  child: const ShipTripMark(size: 40),
-                ),
-              ),
-              const SizedBox(height: AppSpace.md),
-              Entrance(
-                delay: const Duration(milliseconds: 240),
-                rise: 6,
-                child: Text(
-                  l.onboardingStamp,
-                  style: AppTypography.eyebrow(context, color: c.textTertiary),
-                ),
-              ),
-              const SizedBox(height: AppSpace.x3l),
-              SizedBox(
-                height: 24,
-                child: AnimatedOpacity(
-                  opacity: _showProgress ? 1 : 0,
-                  duration: AppMotion.respecting(context, AppMotion.normal),
-                  child: SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.2,
-                      color: c.brandInk,
-                    ),
+              AnimatedOpacity(
+                opacity: _showProgress ? 1 : 0,
+                duration: AppMotion.respecting(context, AppMotion.normal),
+                child: SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.2,
+                    color: c.brandInk,
                   ),
                 ),
               ),

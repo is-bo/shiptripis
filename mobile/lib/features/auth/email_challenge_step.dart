@@ -102,7 +102,6 @@ class _EmailChallengeStepState extends State<EmailChallengeStep> {
             padding: AppScrollPadding.pageWithFooter(context, top: AppSpace.md),
             children: [
               AuthHeader(
-                stamp: l.authVerifyStamp,
                 headline: l.authChallengeTitle,
                 subhead: widget.explanation,
               ),
@@ -116,7 +115,10 @@ class _EmailChallengeStepState extends State<EmailChallengeStep> {
               ),
               const SizedBox(height: AppSpace.md),
               if (_cooldown.isActive)
-                Text(l.authChallengeWait)
+                HintLine(
+                  text: l.authChallengeWait,
+                  icon: Icons.schedule_rounded,
+                )
               else
                 AppButton(
                   label: l.authResendCode,

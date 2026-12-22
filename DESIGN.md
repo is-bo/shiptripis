@@ -6,65 +6,70 @@ takes it from there; it never names a value.
 
 ## The world
 
-**Mediterranean transit, re-tuned for money.**
+**A calm ticket desk.**
 
-The product's existing identity — warm ground, Algerian emerald, Saharan
-terracotta, a serif display voice — is kept, because it is the one thing about
-this app that is not interchangeable with every other marketplace. What
-changes is the job the identity does. The previous build spent its character on
-ornament: passport stamps, boarding-pass cards, ticket perforations. V1 spends
-it on the two things a user is actually anxious about — *where is my parcel*
-and *what happens to my money* — and lets everything else recede.
+Ivory ground, navy type, white cards with a hairline. A page says one thing,
+shows the one next step, and stops. Somebody who has never used an app must be
+able to send a parcel, late at night and tired, without reading twice.
 
-The governing image is not a passport stamp. It is a **route line with nodes
-on it**: Paris → Algiers by air, Algiers → Jijel by road. That line is the
-product. It appears as the journey builder, as the leg list, as the delivery
-timeline, as the progress indicator on a deal. One motif, earned everywhere.
+What people worry about is *where is my parcel* and *what happens to my
+money*. Those two get the big type. Everything else is quiet or on the next
+page.
 
-**Anti-references:** vintage travel scrapbook, airline boarding pass, luggage
-tags, passport stamps, distressed textures. Also: the weightless
-blue-and-white SaaS default, which is what this becomes if the warmth is
-removed.
+One picture carries the life of the app: **the dotted Earth**, rising from the
+bottom of the page. It appears where the app opens, while a parcel is in the
+air, when it has arrived, and as a small edge in the Home card of a trip that
+is under way. It is one widget (`design/earth.dart`), so size, height, blue
+and dots are the same everywhere. It never appears on a list, a form or a
+card for something that is not moving, and there is no Earth on Home when
+nothing is on its way.
+
+The route page is the one place that looks at it from above:
+`design/route_earth.dart` turns the same blue and the same dots to the real
+cities and draws the way between them.
+
+**Anti-references:** cartoon icons, coins, shields and suitcases; stamps and
+boarding passes used as decoration; photographs of the planet; several
+colours competing on one page.
 
 ## Ground and colour
 
-The ground is a warm off-white (`sand1`, `#F8F5EF`) rather than the previous
-parchment beige. Beige at that saturation dragged text contrast down and made
-every money figure feel like a receipt from 1974. Lifting it keeps the warmth
-and clears WCAG AA on body text.
+Ivory page (`#F8F6F1`), white cards, navy (`#042D49`) for headings and main
+buttons. Colour carries meaning, never decoration:
 
-Colour carries meaning, never decoration. Five semantic roles:
-
-| Role | Hue | Means |
-|---|---|---|
-| `brand` / `success` | Algerian emerald | Primary action, and every terminal-good state: funded, delivered, approved, completed |
-| `attention` | Saharan terracotta | **You must do something**: payment required, KYC action needed, proof rejected, recipient missing |
-| `waiting` | Amber | Time is passing and nobody is blocked: processing, protection window, awaiting the counterparty |
-| `danger` | Rust | Failed, cancelled, disputed, destructive |
-| `info` | Lapis | Neutral information, and the flight transport mode |
-
-Terracotta is the scarcest colour in the app. If two things on a screen are
-terracotta, one of them is wrong. Emerald doubles as brand and success on
-purpose — in this product "the platform worked" and "your delivery is safe"
-are the same feeling.
+| Role | Means |
+|---|---|
+| navy | The main action of the page |
+| yellow | The route already travelled, the selected tab and "Send a parcel". Nothing else |
+| green | Done, safe, verified, money earned |
+| terracotta | Late, or it needs you |
+| amber | Waiting, nobody is blocked |
+| rust | Failed, cancelled, disputed, destructive |
+| blue | Links, and what is under way |
 
 **Status is never colour alone.** Every status carries an icon and a word.
-Colour is the third signal, for people who can use it.
 
-Dark is a first-class scheme, not an inversion. Surfaces separate by lightness
-rather than by shadow, and the soft state fills become deep tints of the same
-hue.
+Dark is a first-class scheme, not an inversion: surfaces separate by
+lightness, and the soft fills become deep tints of the same hue.
+
+## Cards, icons and lines
+
+- A fact that belongs with others is a row in one white card, not a card of
+  its own. A row is an icon or picture, a title, one quiet line, and an arrow
+  when it opens something.
+- Icons are the app's own line set (`design/identity.dart`) and Material's
+  rounded set. Sending is a parcel with speed lines.
+- A parcel shows the sender's photo, or the icon of its kind on sand.
+- A person without a photo shows a letter. A verified person has the green
+  tick on the picture.
+- A parcel's progress is four steps on one line, with its button under it.
+- Handover codes are two rows of four large letters.
 
 ## Type
 
-- **Fraunces** (variable serif) for screen titles and money figures only.
-  It is the brand voice and it is rationed — a serif on every label reads
-  boutique, not trustworthy.
-- **DM Sans** for all UI text in Latin scripts.
-- **Noto Sans Arabic** for Arabic, wired through the locale so `ar` gets a face
-  designed for it rather than a per-glyph system fallback.
-- **JetBrains Mono** for handover codes and reference strings, where a human
-  reads digits aloud to another human and `0` must not look like `O`.
+- **Fraunces** for screen titles and money, **DM Sans** for all other Latin
+  text.
+- **El Messiri** for Arabic titles, **Noto Sans Arabic** for Arabic text.
 
 All fonts are **bundled as assets**, not fetched at runtime. A sender standing
 in a stairwell in Bab Ezzouar on a bad connection should not see a font swap.
@@ -77,8 +82,8 @@ setting. No screen hard-codes a point size and no layout breaks at 200%.
 
 ## Structure
 
-- **Bottom navigation bar, docked, four destinations**: Home, Deliveries,
-  Chat, Profile. Labelled, because icon-only navigation is ambiguous in French
+- **Bottom navigation bar, docked, four destinations**: Home, My parcels,
+  My trips, Messages. Profile is the picture at the top of Home. Labelled, because icon-only navigation is ambiguous in French
   and Arabic. Notifications live in the header bell, never as a tab.
 - The bar is a solid surface with a hairline top edge. It is **not** a floating
   pill over `extendBody: true` — that construction is the direct cause of the
@@ -90,10 +95,12 @@ setting. No screen hard-codes a point size and no layout breaks at 200%.
 
 ## Motion
 
-Short and functional. 160 ms for state, 260 ms for entrance, expressive
-ease-out. The only motion that is allowed to be expressive is the delivery
-timeline advancing a node — that is the moment the user is waiting for.
-Everything honours the platform Reduce Motion setting.
+Short and functional: 160 ms for state, 260 ms for entrance. The one expressive
+movement is the plane travelling once, over 1.2 s, to where the trip stands.
+**Nothing moves on a page at rest**, so a page that is only being read costs no
+battery. The Earth is drawn once and kept in its own layer; only the thin line
+above it is drawn again while the plane moves. Everything honours the
+platform's Reduce Motion setting.
 
 ## Money and lifecycle: the two things that must be unmistakable
 

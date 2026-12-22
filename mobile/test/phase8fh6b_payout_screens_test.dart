@@ -24,7 +24,8 @@ import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/domain/account.dart';
 import 'package:shiptrip/domain/notification.dart';
 import 'package:shiptrip/domain/payout.dart';
-import 'package:shiptrip/features/deals/delivery_screen.dart';
+import 'package:shiptrip/features/common/delivery_card.dart';
+import 'package:shiptrip/features/deals/deal_details_screen.dart';
 import 'package:shiptrip/features/profile/dzd_setup_screen.dart';
 import 'package:shiptrip/features/profile/payout_detail_screen.dart';
 import 'package:shiptrip/features/profile/payout_methods_screen.dart';
@@ -33,6 +34,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/payout_choice.dart';
 
 class _FixedSession extends SessionController {
   _FixedSession(this._account);
@@ -297,7 +299,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.textContaining(text), findsOneWidget);
-        expect(find.text('EUR only'), findsNothing);
+        expect(find.byType(RadioListTile<PayoutPreference>), findsNothing);
         expect(
           backend.requests.where((request) => request.method != 'GET'),
           isEmpty,
@@ -342,18 +344,20 @@ void main() {
           find.text('Stripe setup is currently unavailable.'),
           findsOneWidget,
         );
-        expect(find.text('DZD payouts (CCP / BaridiMob)'), findsNothing);
+        expect(find.text('CCP, for an account in Algeria'), findsNothing);
         expect(
           find.text(
             'Add your CCP account and crossed cheque to receive payouts in Algeria.',
           ),
           findsNothing,
         );
-        expect(find.text('EUR only'), findsOneWidget);
-        expect(find.text('DZD only'), findsNothing);
-        expect(find.text('Both'), findsNothing);
-        expect(find.text('Set up EUR payouts'), findsNothing);
+        expect(find.text('Set up my euro account'), findsNothing);
+        expect(find.text('Add my CCP account'), findsNothing);
         expect(find.text('Accept DZD for future payments'), findsNothing);
+        await showPayoutChoices(tester);
+        expect(payoutChoice('Euros'), findsOneWidget);
+        expect(payoutChoice('Dinars'), findsNothing);
+        expect(payoutChoice('Both'), findsNothing);
       },
     );
 
@@ -415,7 +419,7 @@ void main() {
           container: containerFor(backend),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Set up EUR payouts'));
+        await tester.tap(find.text('Set up my euro account'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         await tester.tap(find.text('France'));
@@ -447,7 +451,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('•••• 1234'), findsOneWidget);
         expect(find.text('Update payout information'), findsOneWidget);
-        expect(find.text('DZD only'), findsNothing);
+        await showPayoutChoices(tester);
+        expect(payoutChoice('Dinars'), findsNothing);
         final saved = tester.widget<RadioListTile<PayoutPreference>>(
           find.widgetWithText(RadioListTile<PayoutPreference>, 'Both'),
         );
@@ -509,7 +514,7 @@ void main() {
           container: containerFor(backend),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Set up EUR payouts'));
+        await tester.tap(find.text('Set up my euro account'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         expect(find.text('Payout account country'), findsOneWidget);
@@ -561,8 +566,9 @@ void main() {
         find.text('Payout setup is currently unavailable.'),
         findsOneWidget,
       );
-      expect(find.text('Both'), findsOneWidget);
-      expect(find.text('EUR only'), findsNothing);
+      await showPayoutChoices(tester);
+      expect(payoutChoice('Both'), findsOneWidget);
+      expect(payoutChoice('Euros'), findsNothing);
       expect(backend.to('PATCH', '/api/payouts/methods'), isEmpty);
     });
 
@@ -591,9 +597,10 @@ void main() {
         container: containerFor(backend),
       );
       await tester.pumpAndSettle();
-      expect(find.text('EUR only'), findsNothing);
-      expect(find.text('Both'), findsNothing);
-      expect(find.text('DZD only'), findsOneWidget);
+      await showPayoutChoices(tester);
+      expect(payoutChoice('Euros'), findsNothing);
+      expect(payoutChoice('Both'), findsNothing);
+      expect(payoutChoice('Dinars'), findsOneWidget);
       expect(find.byType(SimpleDialog), findsNothing);
     });
 
@@ -613,22 +620,29 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Top bar & preference card
-      expect(find.text('Payout methods'), findsOneWidget);
-      expect(find.text('Payout preference'), findsOneWidget);
-      expect(find.text('EUR only'), findsOneWidget);
-      expect(find.text('DZD only'), findsOneWidget);
-      expect(find.text('Both'), findsOneWidget);
+      expect(find.text('How you get paid'), findsOneWidget);
 
-      // EUR card
-      expect(find.text('EUR payouts (Stripe)'), findsOneWidget);
+      // Two ready accounts, each one line until it is opened.
+      expect(find.text('Stripe, account in France'), findsOneWidget);
+      expect(find.text('CCP, for an account in Algeria'), findsOneWidget);
+      expect(find.text('Ready'), findsNWidgets(2));
+      expect(find.text('Manage with Stripe'), findsNothing);
+      expect(find.text('•••• 1234'), findsNothing);
+
+      await openPayoutAccount(tester, 'Euros');
       expect(find.text('Manage with Stripe'), findsOneWidget);
 
-      // DZD card
-      expect(find.text('DZD payouts (CCP / BaridiMob)'), findsOneWidget);
+      await openPayoutAccount(tester, 'Dinars');
       expect(find.text('•••• 1234'), findsOneWidget);
       expect(find.text('•••• 5678'), findsOneWidget);
       expect(find.text('Update payout information'), findsOneWidget);
+
+      await showPayoutChoices(tester);
+      expect(find.text('What senders can pay you in'), findsOneWidget);
+      expect(payoutChoice('Euros'), findsOneWidget);
+      expect(payoutChoice('Dinars'), findsOneWidget);
+      expect(payoutChoice('Both'), findsOneWidget);
+      expect(find.textContaining('Paid by card in euros'), findsOneWidget);
     });
 
     testWidgets('a running EUR action loads only its own button', (
@@ -662,6 +676,7 @@ void main() {
       AppButton button(String label) => tester.widget<AppButton>(
         find.ancestor(of: find.text(label), matching: find.byType(AppButton)),
       );
+      await openPayoutAccount(tester, 'Dinars');
       final resume = find.text('Resume setup');
       await tester.ensureVisible(resume);
       await tester.pumpAndSettle();
@@ -712,8 +727,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Tap EUR only
-      await tester.tap(find.text('EUR only'));
+      await showPayoutChoices(tester);
+      await tester.tap(payoutChoice('Euros'));
       await tester.pumpAndSettle();
 
       final patches = backend.to('PATCH', '/api/payouts/methods');
@@ -788,7 +803,7 @@ void main() {
             ],
           );
           await tester.pumpAndSettle();
-          final setup = find.text('Set up DZD payouts');
+          final setup = find.text('Add my CCP account');
           await tester.ensureVisible(setup);
           await tester.tap(setup);
           await tester.pumpAndSettle();
@@ -812,6 +827,7 @@ void main() {
           }
           final consent = find.text('Accept DZD for future payments');
           await tester.ensureVisible(consent);
+          await tester.pumpAndSettle();
           await tester.tap(consent);
           await tester.pumpAndSettle();
           expect(backend.to('PATCH', _methodsPath), hasLength(1));
@@ -1130,7 +1146,7 @@ void main() {
     );
 
     for (final (rail, actions, label) in [
-      (PayoutRail.manualDzd, ['configure_dzd'], 'Set up DZD payouts'),
+      (PayoutRail.manualDzd, ['configure_dzd'], 'Add my CCP account'),
       (PayoutRail.stripeEur, ['resume_eur_setup'], 'Resume setup'),
       (
         PayoutRail.manualDzd,
@@ -1225,12 +1241,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Canonical EUR
-      expect(find.text('€45.00'), findsOneWidget);
-
-      // DZD conversion and rate formula
+      // What arrives, then the canonical EUR and the frozen rate it came from.
       expect(find.textContaining('11,700'), findsOneWidget);
-      expect(find.text('Frozen rate: 1 EUR = 260 DZD'), findsOneWidget);
+      expect(find.text('€45 · Frozen rate: 1 EUR = 260 DZD'), findsOneWidget);
 
       // Status pill
       expect(find.text('Paid'), findsOneWidget);
@@ -1326,14 +1339,19 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Load more payouts'));
       await tester.pumpAndSettle();
-      expect(find.text('€45.00'), findsOneWidget);
+      // A row shows what arrives, in the currency it is paid in.
+      expect(find.textContaining('11,700'), findsOneWidget);
+      // No sum is drawn from a page of the history.
+      expect(find.text('On its way to you'), findsNothing);
+      expect(find.text('Paid to you so far'), findsNothing);
       await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
-      expect(find.text('€45.00'), findsOneWidget);
-      // Once complete, the overview shows the same protection amount above
-      // its history row.
-      expect(find.text('In protection'), findsOneWidget);
-      expect(find.text('€30.00'), findsNWidgets(2));
+      // Once complete, the sums stand around the rows, each row still once.
+      expect(find.byType(ParcelThumb), findsNWidgets(2));
+      expect(find.textContaining('11,700'), findsNWidgets(2));
+      expect(find.text('On its way to you'), findsOneWidget);
+      expect(find.textContaining('€30 after the 48 hours'), findsOneWidget);
+      expect(find.text('€30'), findsNWidgets(2));
       expect(find.text('Load more payouts'), findsNothing);
       expect(pageTwoCalls, 2);
     });
@@ -1347,20 +1365,20 @@ void main() {
       await pumpRouted(tester, const PayoutsScreen(), container: container);
       await tester.pumpAndSettle();
 
-      expect(find.text('Earnings'), findsOneWidget);
-      expect(find.text('Earnings overview'), findsOneWidget);
-      expect(find.text('Paid out'), findsOneWidget);
-      expect(find.text('In protection'), findsOneWidget);
-      expect(find.text('DZD'), findsOneWidget);
-      expect(find.text('EUR'), findsOneWidget);
-      expect(find.text('€45.00'), findsOneWidget);
+      // On its way, under protection: euros only, dinars are never added.
+      expect(find.text('On its way to you'), findsOneWidget);
+      expect(find.text('€30 after the 48 hours'), findsOneWidget);
+      expect(find.text('€30'), findsNWidgets(2));
+      // One row per payout, each in the currency it settles in.
+      expect(find.byType(ParcelThumb), findsNWidgets(2));
+      expect(find.text('Paid Sep 3'), findsOneWidget);
+      expect(find.text('Paid to you so far'), findsOneWidget);
       expect(find.textContaining('11,700'), findsNWidgets(2));
-      expect(find.text('€30.00'), findsNWidgets(2));
     });
   });
 
-  group('DeliveryScreen payout integration', () {
-    testWidgets('renders payoutSummary in traveler delivery screen', (
+  group('DealDetailsScreen payout integration', () {
+    testWidgets('renders payoutSummary in traveler delivery details', (
       tester,
     ) async {
       final backend = FakeBackend();
@@ -1407,7 +1425,7 @@ void main() {
       );
       await pumpRouted(
         tester,
-        const DeliveryScreen(dealId: 42),
+        const DealDetailsScreen(dealId: 42),
         container: container,
       );
       // Pump frame without hanging on periodic countdown timer
@@ -1415,9 +1433,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       // Payout section rendered
+      await tester.scrollUntilVisible(
+        find.text('View payout'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Payout'), findsWidgets);
       expect(find.text('Payout ready'), findsOneWidget);
-      expect(find.text('€45.00'), findsWidgets);
+      expect(find.text('€45'), findsWidgets);
       expect(find.text('View payout'), findsOneWidget);
     });
   });
@@ -1555,16 +1578,11 @@ void main() {
           TextDirection.rtl,
         );
 
-        // Arabic strings present in top part
-        expect(find.text('وسائل تحويل الأرباح'), findsOneWidget);
-        expect(find.text('تحويل الأرباح باليورو (Stripe)'), findsOneWidget);
+        expect(find.text('كيف تستلم أموالك'), findsOneWidget);
+        expect(find.text('Stripe، حساب في فرنسا'), findsOneWidget);
+        expect(find.text('CCP، لحساب في الجزائر'), findsOneWidget);
 
-        // Scroll to reveal DZD card
-        await tester.drag(find.byType(Scrollable).first, const Offset(0, -400));
-        await tester.pumpAndSettle();
-
-        expect(find.textContaining('تحويل الأرباح بالدينار'), findsOneWidget);
-        expect(find.textContaining('بريدي موب'), findsWidgets);
+        await openPayoutAccount(tester, 'الدينار');
         expect(find.text('•••• 1234'), findsOneWidget);
         expect(find.text('•••• 5678'), findsOneWidget);
       },

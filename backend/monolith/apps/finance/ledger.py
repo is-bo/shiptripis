@@ -490,6 +490,7 @@ def _proven_manual_cancellation(payout_id, original, reversals):
         or reversal.reverses_id != original.pk
         or reversal.provider_mode != original.provider_mode
         or not reversal.key.startswith(prefix)
+        or not reversal.key[len(prefix) :].isascii()
         or not reversal.key[len(prefix) :].isdigit()
         or PayoutAttempt.objects.filter(
             pk=int(reversal.key[len(prefix) :]),

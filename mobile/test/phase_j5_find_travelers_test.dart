@@ -276,7 +276,7 @@ void main() {
     await tester.pumpAndSettle();
     // One confirmation, at the fixed amounts the server sent: base reward,
     // Boost and the total the traveler receives. No amount to type.
-    expect(find.text('They receive €35.00'), findsWidgets);
+    expect(find.text('They receive €35'), findsWidgets);
     expect(find.text('Base delivery reward'), findsOneWidget);
     expect(find.text('Boost bonus'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
@@ -602,38 +602,29 @@ void main() {
     });
 
     testWidgets(
-      'route fit badges render correctly for excellent, good, compatible',
+      'the best match says how well the route fits, in the server\'s words',
       (tester) async {
-        final repo = FakeMatchingRepository(
-          findTravelersHandler:
-              ({required parcelId, limit, offset, sort, cancelToken}) async {
-                return FindTravelersPage.fromJson(
-                  pageFixture(
-                    candidates: [
-                      candidateFixture(journeyId: 1, routeFit: 'excellent'),
-                      candidateFixture(journeyId: 2, routeFit: 'good'),
-                      candidateFixture(journeyId: 3, routeFit: 'compatible'),
-                    ],
-                    total: 3,
+        for (final (fit, words) in const [
+          ('excellent', 'Excellent route match'),
+          ('good', 'Good route match'),
+          ('compatible', 'Compatible route'),
+        ]) {
+          await pumpApp(
+            tester,
+            Scaffold(
+              body: SingleChildScrollView(
+                child: BestMatchCard(
+                  candidate: TravelerCandidate.fromJson(
+                    candidateFixture(routeFit: fit),
                   ),
-                );
-              },
-        );
-
-        final container = ProviderContainer(
-          overrides: [matchingRepositoryProvider.overrideWithValue(repo)],
-        );
-
-        await pumpApp(
-          tester,
-          const DiscoveryScreen(requestId: 5),
-          container: container,
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.text('Excellent route match'), findsOneWidget);
-        expect(find.text('Good route match'), findsOneWidget);
-        expect(find.text('Compatible route'), findsOneWidget);
+                  onTap: null,
+                ),
+              ),
+            ),
+          );
+          expect(find.textContaining(words), findsOneWidget, reason: fit);
+          await tester.pumpWidget(const SizedBox.shrink());
+        }
       },
     );
   });
@@ -858,7 +849,9 @@ void main() {
       expect(queriedOffset, 0);
       expect(find.text('Sort-best_match'), findsOneWidget);
 
-      // Tap the Soonest trip pill
+      // The order is one word in the bar that opens the choice.
+      await tester.tap(find.text('Best match'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Soonest trip'));
       await tester.pumpAndSettle();
 
@@ -991,7 +984,6 @@ void main() {
       await tester.tap(find.text('Karim'));
       await tester.pumpAndSettle();
 
-      expect(find.text('View trip'), findsWidgets);
       expect(find.text('Why this trip fits'), findsOneWidget);
 
       // Verify each reason code copy is rendered
@@ -1118,18 +1110,18 @@ void main() {
       ),
     );
 
-    testWidgets('a partial row shows its label and first line, no route-fit '
-        'badge', (tester) async {
+    testWidgets('a partial row says what differs, and claims no route fit', (
+      tester,
+    ) async {
       await pumpApp(tester, card());
 
-      expect(find.text('Other delivery city'), findsOneWidget);
       expect(
         find.text(
           'This trip arrives in Constantine, 95 km from your delivery city.',
         ),
         findsOneWidget,
       );
-      expect(find.text('Excellent route match'), findsNothing);
+      expect(find.textContaining('Excellent route match'), findsNothing);
     });
 
     testWidgets('the partial card fits a 360 px Arabic screen', (tester) async {
@@ -1140,7 +1132,6 @@ void main() {
         device: const DeviceProfile(name: '360 wide', size: Size(360, 800)),
       );
 
-      expect(find.text('مدينة تسليم أخرى'), findsOneWidget);
       expect(
         find.text(
           'تصل هذه الرحلة إلى Constantine، على بُعد 95 كم من مدينة التسليم.',

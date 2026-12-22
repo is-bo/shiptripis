@@ -91,16 +91,18 @@ class _TrackingNumberViewState extends State<TrackingNumberView> {
 
     final figure = Directionality(
       textDirection: TextDirection.ltr,
-      child: Text(
-        number,
-        maxLines: 1,
-        overflow: TextOverflow.fade,
-        softWrap: false,
-        style: AppTypography.code(
-          color: c.textPrimary,
-          size: widget.dense ? AppTypography.secondary : AppTypography.body,
-          weight: 500,
-        ).copyWith(letterSpacing: widget.dense ? 0.6 : 1.2),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(
+          number,
+          maxLines: 1,
+          style: AppTypography.code(
+            color: c.textPrimary,
+            size: widget.dense ? AppTypography.secondary : AppTypography.body,
+            weight: 500,
+          ).copyWith(letterSpacing: widget.dense ? 0.6 : 1.2),
+        ),
       ),
     );
 

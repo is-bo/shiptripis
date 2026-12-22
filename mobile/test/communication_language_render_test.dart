@@ -18,7 +18,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/design/components/forms.dart';
 import 'package:shiptrip/design/tokens.dart';
-import 'package:shiptrip/domain/communication_language.dart';
 import 'package:shiptrip/features/deals/recipient_screen.dart';
 import 'package:shiptrip/features/profile/language_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
@@ -39,7 +38,7 @@ Future<ProviderContainer> _signedIn(
 /// Brings the language row into the viewport on the short profiles, where a
 /// lazily-built list has not reached it yet.
 Future<void> _revealChoice(WidgetTester tester) async {
-  final choice = find.byType(AppSegmentedChoice<CommunicationLanguage>);
+  final choice = find.byType(AppSelectField);
   if (choice.evaluate().isNotEmpty) return;
   await tester.scrollUntilVisible(
     choice,
@@ -190,18 +189,15 @@ void main() {
           // Present and laid out, not clipped away by the narrow width or
           // pushed off the bottom by 1.6x text — asserted on every profile,
           // landscape included.
-          expect(
-            find.byType(AppSegmentedChoice<CommunicationLanguage>),
-            findsOneWidget,
-          );
+          expect(find.byType(AppSelectField), findsOneWidget);
         });
       }
     }
 
     for (final (locale, label, help) in const [
-      (Locale('en'), "Recipient's language", 'delivery email'),
-      (Locale('fr'), 'Langue du destinataire', 'destinataire'),
-      (Locale('ar'), 'لغة المستلِم', 'المستلِم'),
+      (Locale('en'), 'Language', 'email'),
+      (Locale('fr'), 'Langue', 'e-mail'),
+      (Locale('ar'), 'اللغة', 'الرمز'),
     ]) {
       testWidgets('${locale.languageCode} labels the choice in its own words', (
         tester,
@@ -219,10 +215,12 @@ void main() {
         expect(find.text(label), findsOneWidget);
         expect(find.textContaining(help), findsWidgets);
 
-        // Each option under its own name, exactly once — this form has only
-        // the one language row.
-        expect(find.text('English'), findsOneWidget);
+        // The field shows the chosen one; the list names each in its own words.
         expect(find.text('Français'), findsOneWidget);
+        await tester.tap(find.byType(AppSelectField));
+        await tester.pumpAndSettle();
+        expect(find.text('English'), findsOneWidget);
+        expect(find.text('Français'), findsNWidgets(2));
         expect(find.text('العربية'), findsOneWidget);
       });
     }
@@ -240,10 +238,21 @@ void main() {
       );
       await tester.pumpAndSettle();
       await _revealChoice(tester);
+      expect(
+        tester.getSize(find.byType(AppSelectField)).height,
+        greaterThanOrEqualTo(AppSpace.minTapTarget),
+      );
+      await tester.tap(find.byType(AppSelectField));
+      await tester.pumpAndSettle();
 
       for (final label in ['English', 'Français', 'العربية']) {
         final size = tester.getSize(
-          find.ancestor(of: find.text(label), matching: find.byType(InkWell)),
+          find
+              .ancestor(
+                of: find.text(label).last,
+                matching: find.byType(InkWell),
+              )
+              .first,
         );
         expect(
           size.height,
@@ -281,11 +290,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('English'), findsOneWidget);
+      expect(find.text('العربية'), findsOneWidget);
 
-      // Tapping does nothing: no PUT, and no way to reach one.
-      await tester.tap(find.text('Français'));
+      // Tapping does nothing: no list, no PUT, and no way to reach one.
+      await tester.tap(find.byType(AppSelectField), warnIfMissed: false);
       await tester.pumpAndSettle();
+      expect(find.text('Français'), findsNothing);
       expect(backend.to('PUT', '/api/deals/7/recipient'), isEmpty);
     });
   });

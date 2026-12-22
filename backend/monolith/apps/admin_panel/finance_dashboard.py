@@ -49,6 +49,7 @@ from .permissions import (
     has_all_admin_permissions,
     staff_member_required,
 )
+from .utils import parse_positive_id
 
 #: Every filter H5's `Scope` accepts for a page request. `metric`, `page` and
 #: `page_size` belong to the drilldown and are added there.
@@ -351,9 +352,9 @@ def _row_pk(row, kind):
     """
 
     prefix, _, identifier = str(row.get("row_reference") or "").partition("-")
-    if prefix != kind or not identifier.isdigit():
+    if prefix != kind:
         return None
-    return int(identifier)
+    return parse_positive_id(identifier)
 
 
 def _format_field(field, raw):

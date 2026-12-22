@@ -72,28 +72,27 @@ class _BlockedPeopleScreenState extends ConsumerState<BlockedPeopleScreen> {
               icon: Icons.block_rounded,
             );
           }
-          return ListView.separated(
+          return ListView(
             padding: AppScrollPadding.page(context),
-            itemCount: rows.length + 1,
-            separatorBuilder: (_, index) => index == 0
-                ? const SizedBox(height: AppSpace.md)
-                : Divider(height: 1, color: context.colors.hairline),
-            itemBuilder: (context, index) {
-              if (index == 0) {
-                return Text(
-                  l.blockedPeopleBody,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: context.colors.textSecondary,
-                  ),
-                );
-              }
-              final person = rows[index - 1];
-              return _BlockedRow(
-                person: person,
-                busy: _unblocking.contains(person.userId),
-                onUnblock: () => _unblock(person),
-              );
-            },
+            children: [
+              Text(
+                l.blockedPeopleBody,
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  color: context.colors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: AppSpace.lg),
+              AppRowCard(
+                children: [
+                  for (final person in rows)
+                    _BlockedRow(
+                      person: person,
+                      busy: _unblocking.contains(person.userId),
+                      onUnblock: () => _unblock(person),
+                    ),
+                ],
+              ),
+            ],
           );
         },
       ),

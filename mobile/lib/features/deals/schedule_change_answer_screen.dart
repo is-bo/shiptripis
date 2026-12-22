@@ -1,4 +1,4 @@
-/// A sender's view of new times: old against new, and "Accept" or "Decline".
+/// A sender's view of new times: old against new, and "Yes" or "No".
 ///
 /// Whether this person is asked (`can_answer`), whether the parcel is already
 /// collected (`informed`) and which actions then exist (`actions`) are the
@@ -19,15 +19,20 @@ import '../../design/components/feedback.dart';
 import '../../design/components/money.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
+import '../../design/components/route.dart';
 import '../../design/components/sheets.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
+import '../../design/typography.dart';
 import '../../domain/cancellation.dart';
+import '../../domain/deal.dart' show DealRoute;
 import '../../domain/schedule_change.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/formatters.dart';
 import '../journeys/schedule_change_widgets.dart';
 import '../problems/problem_widgets.dart';
+import 'deal_parts.dart';
 
 final _quoteAfterDeclineProvider = FutureProvider.autoDispose
     .family<CancellationQuote, int>((ref, dealId) async {
@@ -57,7 +62,7 @@ class _ScheduleChangeAnswerScreenState
         context,
         title: l.scheduleDeclineConfirmTitle,
         body: l.scheduleDeclineConfirmBody,
-        confirmLabel: l.scheduleDeclineAction,
+        confirmLabel: l.scheduleDeclineConfirmAction,
         cancelLabel: l.scheduleDeclineKeep,
       );
       if (!confirmed || !mounted) return;
@@ -114,7 +119,11 @@ class _ScheduleChangeAnswerScreenState
     final loaded = change.value;
 
     return AppScaffold(
-      topBar: AppTopBar(title: l.scheduleAnswerTitle, showBack: true),
+      topBar: AppTopBar(
+        title: l.scheduleAnswerTitle,
+        showBack: true,
+        showTitle: loaded == null && change.hasValue,
+      ),
       body: RefreshIndicator(
         onRefresh: () async =>
             ref.invalidate(dealScheduleChangeProvider(widget.dealId)),
@@ -142,13 +151,7 @@ class _ScheduleChangeAnswerScreenState
             return ListView(
               padding: AppScrollPadding.pageWithFooter(context),
               children: [
-                _Body(
-                  change: data,
-                  dealId: widget.dealId,
-                  error: _error,
-                  busy: _busy,
-                  onAnswer: _answer,
-                ),
+                _Body(change: data, dealId: widget.dealId, error: _error),
               ],
             );
           },
@@ -161,9 +164,9 @@ class _ScheduleChangeAnswerScreenState
   }
 }
 
-/// Accept is the primary action, Decline sits beside it with the same weight
-/// of target but a quieter style. Changing a mind is allowed while it waits,
-/// so each button names the other answer when one is already given.
+/// "Yes" is the primary action, "No" sits beside it with the same target but a
+/// quieter style. Changing a mind is allowed while it waits, so each button
+/// names the other answer when one is already given.
 class _Footer extends StatelessWidget {
   const _Footer({
     required this.change,
@@ -180,25 +183,33 @@ class _Footer extends StatelessWidget {
     final l = L.of(context);
     final accepted = change.consent == ConsentState.accepted;
     final declined = change.consent == ConsentState.declined;
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+    final yes = AppButton(
+      label: declined ? l.scheduleAcceptInstead : l.scheduleAcceptAction,
+      isLoading: busy,
+      onPressed: () => onAnswer(accept: true),
+    );
+    final no = AppButton(
+      label: accepted ? l.scheduleDeclineInstead : l.scheduleDeclineAction,
+      variant: AppButtonVariant.outline,
+      onPressed: busy ? null : () => onAnswer(accept: false),
+    );
+    if (accepted) return no;
+    if (declined) return yes;
+    if (MediaQuery.textScalerOf(context).scale(1) > 1.2) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          yes,
+          const SizedBox(height: AppSpace.sm),
+          no,
+        ],
+      );
+    }
+    return Row(
       children: [
-        if (!accepted)
-          AppButton(
-            label: declined ? l.scheduleAcceptInstead : l.scheduleAcceptAction,
-            isLoading: busy,
-            onPressed: () => onAnswer(accept: true),
-          ),
-        if (!accepted && !declined) const SizedBox(height: AppSpace.sm),
-        if (!declined)
-          AppButton(
-            label: accepted
-                ? l.scheduleDeclineInstead
-                : l.scheduleDeclineAction,
-            variant: AppButtonVariant.secondary,
-            onPressed: busy ? null : () => onAnswer(accept: false),
-          ),
+        Expanded(flex: 4, child: no),
+        const SizedBox(width: AppSpace.md),
+        Expanded(flex: 9, child: yes),
       ],
     );
   }
@@ -209,15 +220,11 @@ class _Body extends ConsumerWidget {
     required this.change,
     required this.dealId,
     required this.error,
-    required this.busy,
-    required this.onAnswer,
   });
 
   final SenderScheduleChange change;
   final int dealId;
   final String? error;
-  final bool busy;
-  final Future<void> Function({required bool accept}) onAnswer;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -225,132 +232,120 @@ class _Body extends ConsumerWidget {
     final locale = Localizations.localeOf(context);
     final text = Theme.of(context).textTheme;
     final c = context.colors;
+    // Who is asking, when the delivery this page was opened from is loaded.
+    final deal = ref.watch(dealDetailProvider(dealId)).value;
+    final traveler = deal?.counterparty;
+    final name = deal == null
+        ? l.dealTheTraveler
+        : otherPerson(l, deal, isSender: true);
 
-    final (headline, tone, icon) = switch ((
+    // What happened, for every state but the open question.
+    final (headline, state) = switch ((
       change.informed,
       change.status,
       change.consent,
     )) {
-      (true, _, _) => (
-        l.scheduleInformedHeadline,
-        StatusTone.neutral,
-        Icons.event_note_outlined,
-      ),
+      (true, _, _) => (l.scheduleInformedHeadline, l.scheduleInformedBody),
       (_, ScheduleChangeStatus.applied, _) => (
         l.scheduleAppliedHeadline,
-        StatusTone.good,
-        Icons.event_available_outlined,
+        l.scheduleAppliedBody,
       ),
       (_, ScheduleChangeStatus.withdrawn, _) => (
         l.scheduleWithdrawnHeadline,
-        StatusTone.neutral,
-        Icons.event_busy_outlined,
+        l.scheduleWithdrawnBody,
       ),
       (_, _, ConsentState.accepted) => (
         l.scheduleYouAcceptedHeadline,
-        StatusTone.good,
-        Icons.check_circle_outline_rounded,
+        l.scheduleDealAcceptedBody,
       ),
       (_, _, ConsentState.declined) => (
         l.scheduleYouDeclinedHeadline,
-        StatusTone.waiting,
-        Icons.event_busy_outlined,
+        l.scheduleDealDeclinedBody,
       ),
-      _ => (l.scheduleAskedHeadline, StatusTone.action, Icons.schedule_rounded),
+      _ => (l.scheduleNeedsNewTime(name), null),
     };
+    final said = change.reason.trim();
+    final deadline = change.deadlineAt;
+    final arrives = change.arrivalAfter;
+    // The server gives no reasons for a parcel that is already with the
+    // traveler, so the two times it sends are compared as well.
+    final late =
+        change.reasons.contains(ChangeReason.deadline) ||
+        (deadline != null && arrives != null && arrives.isAfter(deadline));
+    final changedLegs = change.legs.where((leg) => leg.changed);
+    final muted = text.bodyLarge?.copyWith(color: c.textSecondary);
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        InfoNotice(
-          title: headline,
-          message: change.informed
-              ? l.scheduleInformedBody
-              : switch ((change.status, change.consent)) {
-                  (ScheduleChangeStatus.applied, _) => l.scheduleAppliedBody,
-                  (ScheduleChangeStatus.withdrawn, _) =>
-                    l.scheduleWithdrawnBody,
-                  (_, ConsentState.accepted) => l.scheduleDealAcceptedBody,
-                  (_, ConsentState.declined) => l.scheduleDealDeclinedBody,
-                  _ => l.scheduleAskedBody,
-                },
-          tone: tone,
-          icon: icon,
+        if (traveler != null) ...[
+          Center(
+            child: AppAvatar(
+              initials: initialsFor(traveler.name),
+              name: traveler.name,
+              photo: traveler.photo,
+              size: 76,
+            ),
+          ),
+          const SizedBox(height: AppSpace.lg),
+        ],
+        Semantics(
+          header: true,
+          child: Text(
+            asSentence(headline),
+            textAlign: TextAlign.center,
+            style: text.headlineLarge,
+          ),
         ),
-        const SizedBox(height: AppSpace.lg),
+        if (state != null) ...[
+          const SizedBox(height: AppSpace.sm),
+          Text(state, textAlign: TextAlign.center, style: muted),
+        ],
+        if (said.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.sm),
+          Text(
+            l.scheduleQuote(said),
+            textAlign: TextAlign.center,
+            style: muted,
+          ),
+        ],
+        const SizedBox(height: AppSpace.xxl),
+        _NewTimes(change: change, name: name, route: deal?.route),
 
-        SectionHeader(title: l.scheduleCompareTitle),
-        FullWidthGroup(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TimeDiffRow(
-                label: l.schedulePickup,
-                before: change.pickupBefore,
-                after: change.pickupAfter,
-                zone: change.pickupTimeZone,
-              ),
-              TimeDiffRow(
-                label: l.scheduleArrival,
-                before: change.arrivalBefore,
-                after: change.arrivalAfter,
+        if (deadline != null) ...[
+          const SizedBox(height: AppSpace.lg),
+          InfoNotice(
+            title: late ? l.scheduleTooLate : l.scheduleStillOnTime,
+            message: l.scheduleYouNeedIt(
+              LocaleFormats.dateTime(
+                locale,
+                deadline,
                 zone: change.deliveryTimeZone,
               ),
-              if (change.deadlineAt != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpace.sm),
-                  child: Text(
-                    l.scheduleYourDeadline(
-                      LocaleFormats.dateTime(
-                        locale,
-                        change.deadlineAt!,
-                        zone: change.deliveryTimeZone,
-                      ),
-                    ),
-                    style: text.bodySmall?.copyWith(color: c.textSecondary),
-                  ),
-                ),
-            ],
-          ),
-        ),
-
-        if (change.reasons.isNotEmpty && !change.informed) ...[
-          const SizedBox(height: AppSpace.lg),
-          SectionHeader(title: l.scheduleWhyTitle),
-          for (final reason in change.reasons)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpace.xs),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: AppSpace.xs),
-                    child: Icon(Icons.circle, size: 6, color: c.textSecondary),
-                  ),
-                  const SizedBox(width: AppSpace.sm),
-                  Expanded(
-                    child: Text(
-                      changeReasonText(l, reason),
-                      style: text.bodyMedium,
-                    ),
-                  ),
-                ],
-              ),
             ),
-        ],
-
-        if (change.reason.trim().isNotEmpty) ...[
-          const SizedBox(height: AppSpace.lg),
-          SectionHeader(title: l.scheduleTravelerNote),
-          FullWidthGroup(
-            child: Text(change.reason.trim(), style: text.bodyMedium),
+            tone: late ? StatusTone.action : StatusTone.good,
+            icon: late
+                ? Icons.event_busy_outlined
+                : Icons.check_circle_outline_rounded,
           ),
         ],
+        if (!change.informed)
+          for (final reason in change.reasons)
+            if (reason != ChangeReason.deadline) ...[
+              const SizedBox(height: AppSpace.md),
+              HintLine(
+                text: changeReasonText(l, reason),
+                icon: Icons.schedule_rounded,
+              ),
+            ],
+        if (state == null) ...[
+          const SizedBox(height: AppSpace.md),
+          HintLine(text: l.scheduleIfYouSayNo),
+        ],
 
-        if (change.legs.any((leg) => leg.changed)) ...[
-          const SizedBox(height: AppSpace.lg),
+        if (changedLegs.length > 1) ...[
           SectionHeader(title: l.scheduleLegsTitle),
-          FullWidthGroup(child: LegChangeList(legs: change.legs)),
+          AppCard(child: LegChangeList(legs: change.legs)),
         ],
 
         if (error != null) ...[
@@ -362,16 +357,133 @@ class _Body extends ConsumerWidget {
           ),
         ],
 
-        if (change.declinedAndWaiting) ...[
-          const SizedBox(height: AppSpace.lg),
-          _DeclinedConsequence(dealId: dealId),
-        ],
+        if (change.declinedAndWaiting) _DeclinedConsequence(dealId: dealId),
 
-        if (change.informed && change.actions.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.lg),
+        if (change.informed && change.actions.isNotEmpty)
           _InformedActions(dealId: dealId, actions: change.actions),
-        ],
       ],
+    );
+  }
+}
+
+/// The parcel's own way with its old hours struck through over the new ones,
+/// each on the clock of the city where it happens.
+class _NewTimes extends StatelessWidget {
+  const _NewTimes({
+    required this.change,
+    required this.name,
+    required this.route,
+  });
+
+  final SenderScheduleChange change;
+  final String name;
+
+  /// The flags of the two ends, when the delivery is loaded.
+  final DealRoute? route;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final first = change.legs.firstOrNull;
+    final last = change.legs.lastOrNull;
+    // The hand over is when the traveler leaves, unless they set another time.
+    final leaves = first != null && change.pickupBefore == first.departBefore;
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if ((first?.originName ?? '').isNotEmpty &&
+              (last?.destinationName ?? '').isNotEmpty) ...[
+            RouteSummary(
+              from: first!.originName,
+              to: last!.destinationName,
+              fromCountry: route?.legs.firstOrNull?.origin?.countryCode,
+              toCountry: route?.legs.lastOrNull?.destination?.countryCode,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const SizedBox(height: AppSpace.md),
+            const Divider(),
+            const SizedBox(height: AppSpace.md),
+          ],
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _Moved(
+                  label: leaves
+                      ? asSentence(l.scheduleLeaves(name))
+                      : l.schedulePickup,
+                  before: change.pickupBefore,
+                  after: change.pickupAfter,
+                  zone: change.pickupTimeZone,
+                ),
+              ),
+              const SizedBox(width: AppSpace.md),
+              Expanded(
+                child: _Moved(
+                  label: l.scheduleArrives,
+                  before: change.arrivalBefore,
+                  after: change.arrivalAfter,
+                  zone: change.deliveryTimeZone,
+                  last: true,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Moved extends StatelessWidget {
+  const _Moved({
+    required this.label,
+    required this.before,
+    required this.after,
+    required this.zone,
+    this.last = false,
+  });
+
+  final String label;
+  final DateTime? before;
+  final DateTime? after;
+  final String? zone;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    final locale = Localizations.localeOf(context);
+    final text = Theme.of(context).textTheme;
+    final quiet = text.bodySmall?.copyWith(color: context.colors.textSecondary);
+    final shown = after ?? before;
+    final old = before;
+    final moved = old != null && after != null && old != after;
+    return MergeSemantics(
+      child: Column(
+        crossAxisAlignment: last
+            ? CrossAxisAlignment.end
+            : CrossAxisAlignment.start,
+        children: [
+          Text(label, style: quiet, textAlign: last ? TextAlign.end : null),
+          if (moved)
+            Text(
+              isSameDay(old, shown!, zone)
+                  ? LocaleFormats.time(locale, old, zone: zone)
+                  : LocaleFormats.dateTime(locale, old, zone: zone),
+              style: quiet?.copyWith(decoration: TextDecoration.lineThrough),
+            ),
+          Text(
+            shown == null ? '—' : LocaleFormats.time(locale, shown, zone: zone),
+            style: AppTypography.figure(context),
+          ),
+          if (shown != null)
+            Text(
+              LocaleFormats.dayMonth(locale, shown, zone: zone),
+              style: quiet,
+            ),
+        ],
+      ),
     );
   }
 }
