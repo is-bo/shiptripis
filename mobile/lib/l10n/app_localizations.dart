@@ -7278,7 +7278,7 @@ abstract class L {
   /// No description provided for @browseTripsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Trips leaving soon'**
+  /// **'Travelers leaving soon'**
   String get browseTripsTitle;
 
   /// No description provided for @browseRequestsTitle.
@@ -15793,6 +15793,84 @@ abstract class L {
   /// In en, this message translates to:
   /// **'This photo protects you at customs and in a dispute.'**
   String get collectPhotoProtects;
+
+  /// No description provided for @homeLookTravelers.
+  ///
+  /// In en, this message translates to:
+  /// **'Find travelers'**
+  String get homeLookTravelers;
+
+  /// No description provided for @homeLookTravelersHint.
+  ///
+  /// In en, this message translates to:
+  /// **'See who is leaving soon'**
+  String get homeLookTravelersHint;
+
+  /// No description provided for @homeLookTravelersFits.
+  ///
+  /// In en, this message translates to:
+  /// **'Some fit your parcel'**
+  String get homeLookTravelersFits;
+
+  /// No description provided for @homeLookParcels.
+  ///
+  /// In en, this message translates to:
+  /// **'Find parcels'**
+  String get homeLookParcels;
+
+  /// No description provided for @homeLookParcelsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'See what you could carry'**
+  String get homeLookParcelsHint;
+
+  /// No description provided for @homeLookParcelsFits.
+  ///
+  /// In en, this message translates to:
+  /// **'Some fit your trip'**
+  String get homeLookParcelsFits;
+
+  /// No description provided for @browseForParcels.
+  ///
+  /// In en, this message translates to:
+  /// **'For your parcels'**
+  String get browseForParcels;
+
+  /// No description provided for @browseForTrips.
+  ///
+  /// In en, this message translates to:
+  /// **'For your trips'**
+  String get browseForTrips;
+
+  /// No description provided for @browseAllTravelers.
+  ///
+  /// In en, this message translates to:
+  /// **'All travelers'**
+  String get browseAllTravelers;
+
+  /// No description provided for @browseAllParcels.
+  ///
+  /// In en, this message translates to:
+  /// **'All parcels'**
+  String get browseAllParcels;
+
+  /// No description provided for @browseTravelersFit.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 traveler can take it} other{{count} travelers can take it}}'**
+  String browseTravelersFit(int count);
+
+  /// No description provided for @browseParcelsFit.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 parcel fits} other{{count} parcels fit}}'**
+  String browseParcelsFit(int count);
+
+  /// No description provided for @tripPersonGoing.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is going to {city}'**
+  String tripPersonGoing(String name, String city);
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

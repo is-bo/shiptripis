@@ -38,13 +38,16 @@ import '../../domain/delivery_request.dart';
 import '../../domain/find_travelers.dart' show RouteDifference;
 import '../../domain/journey.dart';
 import '../../domain/public_discovery.dart';
+import '../journeys/journey_route_steps.dart';
 import '../../l10n/app_localizations.dart';
 import '../auth/account_gate.dart';
 import '../common/listing_safety.dart';
 import '../common/partial_match.dart';
 import '../common/traveler_candidate_card.dart' show travelerInitial;
 import '../common/trip_details.dart';
+import '../common/delivery_card.dart' show ParcelThumb;
 import '../common/parcel_photo.dart';
+import '../reviews/review_widgets.dart' show ReviewsLink;
 import '../journeys/journey_labels.dart';
 import '../requests/product_lines.dart';
 import '../requests/request_labels.dart';
@@ -329,11 +332,13 @@ Future<void> showTripPreview(
   bool canAct = true,
   BrowseFilter? filter,
 }) async {
-  final choice = await showAppSheet<TripChoice>(
-    context,
-    builder: (_) =>
-        _TripPreviewSheet(card: card, canAct: canAct, filter: filter),
-  );
+  final choice = await Navigator.of(context, rootNavigator: true)
+      .push<TripChoice>(
+        MaterialPageRoute(
+          builder: (_) =>
+              _TripPreviewPage(card: card, canAct: canAct, filter: filter),
+        ),
+      );
   if (choice == null || !context.mounted) return;
   switch (choice) {
     case ChooseRequest(:final requestId):
@@ -348,8 +353,8 @@ Future<void> showTripPreview(
   }
 }
 
-class _TripPreviewSheet extends ConsumerWidget {
-  const _TripPreviewSheet({
+class _TripPreviewPage extends ConsumerWidget {
+  const _TripPreviewPage({
     required this.card,
     required this.canAct,
     this.filter,
@@ -391,100 +396,163 @@ class _TripPreviewSheet extends ConsumerWidget {
         .where((r) => r.status == RequestStatus.open)
         .toList(growable: false);
 
-    return AppSheet(
-      title: l.tripDetailsTitle,
-      subtitle: l.tripPreviewSubtitle,
-      actions: [
-        if (!isOwnJourney(ref, card.journeyId))
-          ListingSafetyMenu(
-            target: ListingTarget.trip(card.journeyId),
-            name: card.traveler.displayName,
-          ),
-      ],
+    final name = card.traveler.displayName.trim();
+    final city = card.stops.lastOrNull?.label ?? '';
+    final direct = card.legs.length == 1 && card.stops.length == 2;
+    final locale = Localizations.localeOf(context);
+    final space = spaceLeftLabel(l, card.freeWeightKg);
+    TripEnd end(PlaceRef stop, DateTime? at) => TripEnd(
+      place: stop.label,
+      countryCode: stop.countryCode,
+      time: at == null
+          ? null
+          : LocaleFormats.time(locale, at, zone: stop.timeZone),
+      note: at == null
+          ? null
+          : LocaleFormats.dayMonth(locale, at, zone: stop.timeZone),
+    );
+
+    return AppScaffold(
+      topBar: AppTopBar(
+        title: name.isEmpty || city.isEmpty
+            ? l.tripDetailsTitle
+            : l.tripPersonGoing(name, city),
+        showBack: true,
+        actions: [
+          if (!isOwnJourney(ref, card.journeyId))
+            ListingSafetyMenu(
+              target: ListingTarget.trip(card.journeyId),
+              name: card.traveler.displayName,
+            ),
+        ],
+      ),
       footer: !canAct
           ? null
           : AppButton(
               label: l.tripPostForRoute,
-              icon: Icons.inventory_2_outlined,
               variant: open.isEmpty
                   ? AppButtonVariant.primary
-                  : AppButtonVariant.secondary,
+                  : AppButtonVariant.outline,
               onPressed: () => Navigator.of(context).pop(const PostForRoute()),
             ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      body: ListView(
+        padding: AppScrollPadding.pageWithFooter(context, top: AppSpace.sm),
         children: [
-          TravelerPanel(
-            name: card.traveler.displayName,
-            verified: card.traveler.identityVerified,
-            rating: card.traveler.rating,
-            completedDeliveries: card.traveler.completedDeliveries,
-            onReviews: () => context.openTripReviews(card.journeyId),
-            photo: card.traveler.photo,
-          ),
-          const SizedBox(height: AppSpace.lg),
-          ItineraryTimeline(
-            stops: [
-              for (final stop in card.stops)
-                ItineraryStop(
-                  label: stop.label,
-                  countryCode: stop.countryCode,
-                  timeZone: stop.timeZone,
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: AppAvatar(
+                    initials: travelerInitial(name),
+                    name: name,
+                    photo: card.traveler.photo,
+                    size: 76,
+                    isVerified: card.traveler.identityVerified,
+                  ),
                 ),
-            ],
-            legs: [
-              for (final leg in card.legs)
-                ItineraryLeg(
-                  mode: leg.mode,
-                  departAt: leg.departAt,
-                  arriveAt: leg.arriveAt,
-                ),
-            ],
-            parcelPart: parcelPart,
-          ),
-          const SizedBox(height: AppSpace.lg),
-          CapacityPanel(value: spaceLeftValue(l, card.freeWeightKg)),
-          if (canAct && open.isNotEmpty) ...[
-            SectionHeader(title: l.tripChooseParcel),
-            for (final request in open) ...[
-              AppCard(
-                onTap: () =>
-                    Navigator.of(context).pop(ChooseRequest(request.id)),
-                padding: const EdgeInsets.all(AppSpace.md),
-                semanticLabel: request.title,
-                child: Row(
+                const SizedBox(height: AppSpace.sm),
+                if (card.traveler.identityVerified)
+                  Text(
+                    l.findTravelersIdentityVerified,
+                    textAlign: TextAlign.center,
+                    style: text.bodyMedium?.copyWith(color: c.success),
+                  ),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: AppSpace.sm,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            request.title,
-                            style: text.titleSmall,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: AppSpace.xs),
-                          RouteSummary(
-                            from: requestPickupLabel(l, request),
-                            to: requestDeliveryLabel(l, request),
-                            style: text.bodySmall?.copyWith(
-                              color: c.textSecondary,
-                            ),
-                          ),
-                        ],
+                    if (card.traveler.rating.hasScore)
+                      ReviewsLink(
+                        rating: card.traveler.rating,
+                        onTap: () => context.openTripReviews(card.journeyId),
+                      )
+                    else
+                      Text(
+                        l.findTravelersNewTraveller,
+                        style: text.bodyMedium?.copyWith(
+                          color: c.textSecondary,
+                        ),
                       ),
-                    ),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      size: AppIconSize.medium,
-                      color: c.textTertiary,
-                    ),
+                    if (card.traveler.completedDeliveries > 0)
+                      Text(
+                        l.findTravelersDeliveries(
+                          card.traveler.completedDeliveries,
+                        ),
+                        style: text.bodyMedium?.copyWith(
+                          color: c.textSecondary,
+                        ),
+                      ),
                   ],
                 ),
-              ),
-              const SizedBox(height: AppSpace.sm),
-            ],
+                const SizedBox(height: AppSpace.md),
+                const Divider(),
+                const SizedBox(height: AppSpace.md),
+                if (direct)
+                  TripTimes(
+                    mode: card.legs.single.mode,
+                    from: end(card.stops.first, card.legs.single.departAt),
+                    to: end(card.stops.last, card.legs.single.arriveAt),
+                  )
+                else
+                  ItineraryTimeline(
+                    stops: [
+                      for (final stop in card.stops)
+                        ItineraryStop(
+                          label: stop.label,
+                          countryCode: stop.countryCode,
+                          timeZone: stop.timeZone,
+                        ),
+                    ],
+                    legs: [
+                      for (final leg in card.legs)
+                        ItineraryLeg(
+                          mode: leg.mode,
+                          departAt: leg.departAt,
+                          arriveAt: leg.arriveAt,
+                        ),
+                    ],
+                    parcelPart: parcelPart,
+                  ),
+                if (space.isNotEmpty) ...[
+                  const SizedBox(height: AppSpace.lg),
+                  InfoNotice(
+                    message: space,
+                    tone: StatusTone.good,
+                    icon: Icons.luggage_outlined,
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (canAct && open.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.xxl),
+            QuietHeading(l.tripChooseParcel),
+            AppRowCard(
+              children: [
+                for (final request in open)
+                  AppRow(
+                    leading: ParcelThumb(
+                      requestId: request.id,
+                      category: request.category,
+                      size: 48,
+                    ),
+                    title: request.title,
+                    detail: RouteSummary(
+                      from: requestPickupLabel(l, request),
+                      to: requestDeliveryLabel(l, request),
+                      style: text.bodyMedium?.copyWith(color: c.textSecondary),
+                    ),
+                    onTap: () =>
+                        Navigator.of(context).pop(ChooseRequest(request.id)),
+                  ),
+              ],
+            ),
+          ],
+          if (canAct) ...[
+            const SizedBox(height: AppSpace.lg),
+            HintLine(text: l.tripPreviewSubtitle),
           ],
           if (canAct && requests.isLoading && !requests.hasValue)
             const Padding(

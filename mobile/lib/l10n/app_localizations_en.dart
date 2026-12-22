@@ -4175,7 +4175,7 @@ class LEn extends L {
   String get setupVerifyIdentity => 'Verify my identity';
 
   @override
-  String get browseTripsTitle => 'Trips leaving soon';
+  String get browseTripsTitle => 'Travelers leaving soon';
 
   @override
   String get browseRequestsTitle => 'Parcels to carry';
@@ -9497,4 +9497,61 @@ class LEn extends L {
   @override
   String get collectPhotoProtects =>
       'This photo protects you at customs and in a dispute.';
+
+  @override
+  String get homeLookTravelers => 'Find travelers';
+
+  @override
+  String get homeLookTravelersHint => 'See who is leaving soon';
+
+  @override
+  String get homeLookTravelersFits => 'Some fit your parcel';
+
+  @override
+  String get homeLookParcels => 'Find parcels';
+
+  @override
+  String get homeLookParcelsHint => 'See what you could carry';
+
+  @override
+  String get homeLookParcelsFits => 'Some fit your trip';
+
+  @override
+  String get browseForParcels => 'For your parcels';
+
+  @override
+  String get browseForTrips => 'For your trips';
+
+  @override
+  String get browseAllTravelers => 'All travelers';
+
+  @override
+  String get browseAllParcels => 'All parcels';
+
+  @override
+  String browseTravelersFit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count travelers can take it',
+      one: '1 traveler can take it',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browseParcelsFit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count parcels fit',
+      one: '1 parcel fits',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tripPersonGoing(String name, String city) {
+    return '$name is going to $city';
+  }
 }

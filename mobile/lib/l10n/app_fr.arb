@@ -1196,7 +1196,7 @@
   "setupTravelerTitle": "Vous prévoyez de transporter des colis ?",
   "setupTravelerBody": "Vérifiez votre identité avant de publier un trajet.",
   "setupVerifyIdentity": "Vérifier mon identité",
-  "browseTripsTitle": "Trajets au départ bientôt",
+  "browseTripsTitle": "Voyageurs au départ",
   "browseRequestsTitle": "Colis à transporter",
   "browseTripsEmptyTitle": "Aucun trajet pour le moment",
   "browseTripsEmptyBody": "Les trajets apparaissent ici dès que les voyageurs les publient.",
@@ -2635,5 +2635,18 @@
   "payoutMoneyWaitingEur": "Configurez votre compte pour les recevoir.",
   "payoutMethodMore": "Afficher les détails du compte",
   "collectPhotoFrom": "Photo envoyée par {name}",
-  "collectPhotoProtects": "Cette photo vous protège à la douane et en cas de litige."
+  "collectPhotoProtects": "Cette photo vous protège à la douane et en cas de litige.",
+  "homeLookTravelers": "Trouver des voyageurs",
+  "homeLookTravelersHint": "Voyez qui part bientôt",
+  "homeLookTravelersFits": "Certains vous conviennent",
+  "homeLookParcels": "Trouver des colis",
+  "homeLookParcelsHint": "Voyez les colis à transporter",
+  "homeLookParcelsFits": "Certains vous conviennent",
+  "browseForParcels": "Pour vos colis",
+  "browseForTrips": "Pour vos trajets",
+  "browseAllTravelers": "Tous les voyageurs",
+  "browseAllParcels": "Tous les colis",
+  "browseTravelersFit": "{count, plural, =1{1 voyageur peut le prendre} other{{count} voyageurs peuvent le prendre}}",
+  "browseParcelsFit": "{count, plural, =1{1 colis convient} other{{count} colis conviennent}}",
+  "tripPersonGoing": "{name} va à {city}"
 }

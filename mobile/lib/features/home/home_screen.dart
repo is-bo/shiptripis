@@ -41,6 +41,7 @@ import '../../domain/deal.dart';
 import '../../domain/delivery_request.dart';
 import '../../domain/journey.dart';
 import '../../domain/progress.dart';
+import '../../domain/public_discovery.dart' show MatchGroup, MatchesForYou;
 import '../../l10n/app_localizations.dart';
 import '../auth/account_gate.dart';
 import '../auth/account_name_screen.dart';
@@ -131,8 +132,8 @@ class HomeScreen extends ConsumerWidget {
                 _PrimaryActions(),
                 _AttentionSection(),
                 _InProgressSection(),
+                _LookAround(),
                 _NewHereSection(),
-                _ExploreRow(),
                 HomeSetupPrompt(),
                 ProfileOptInCard(),
               ],
@@ -462,7 +463,13 @@ class _AttentionSectionState extends ConsumerState<_AttentionSection> {
           detail: dealParcelName(l, deal),
           from: deal.pickupCity,
           to: deal.deliveryCity,
-          actionLabel: action == null ? null : nextActionLabel(l, action),
+          // The title already says what: the button stays short, beside it.
+          actionLabel: switch (action) {
+            null => null,
+            NextAction.confirmCollection ||
+            NextAction.confirmDelivery => l.actionConfirm,
+            _ => nextActionLabel(l, action),
+          },
           onAction: action == null
               ? () => context.openDeal(deal.id)
               : () => openNextAction(context, deal, action),
@@ -724,32 +731,44 @@ class _HowItWorks extends StatelessWidget {
   }
 }
 
-/// The one way from Home to what other people posted. It says so when some of
-/// it fits the member's own parcels or trips.
-class _ExploreRow extends ConsumerWidget {
-  const _ExploreRow();
+/// What other people posted: the travelers, and the parcels. Each says so when
+/// some of it fits the member's own parcels or trips.
+class _LookAround extends ConsumerWidget {
+  const _LookAround();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
     // A guest has nothing for others to fit.
     final guest = ref.watch(isGuestProvider);
-    final fits = [
-      if (!guest) ...[
-        ref.watch(senderMatchesProvider).ofCurrentAccount.value?.withResults,
-        ref.watch(travelerMatchesProvider).ofCurrentAccount.value?.withResults,
-      ],
-    ].any((groups) => groups?.isNotEmpty ?? false);
+    bool fits(MatchesForYou<MatchGroup>? matches) =>
+        matches?.withResults.isNotEmpty ?? false;
+    final travelersFit =
+        !guest && fits(ref.watch(senderMatchesProvider).ofCurrentAccount.value);
+    final parcelsFit =
+        !guest &&
+        fits(ref.watch(travelerMatchesProvider).ofCurrentAccount.value);
     return Padding(
-      padding: const EdgeInsets.only(top: AppSpace.gutter),
+      padding: const EdgeInsets.only(top: AppSpace.lg),
       child: AppRowCard(
         children: [
           AppRow(
-            icon: Icons.search_rounded,
-            title: l.homeExploreAction,
-            subtitle: fits ? l.homeExploreFits : null,
-            subtitleColor: context.colors.success,
-            onTap: () => context.openExplore(),
+            icon: Icons.flight_takeoff_rounded,
+            title: l.homeLookTravelers,
+            subtitle: travelersFit
+                ? l.homeLookTravelersFits
+                : l.homeLookTravelersHint,
+            subtitleColor: travelersFit ? context.colors.success : null,
+            onTap: () => context.openBrowseTrips(),
+          ),
+          AppRow(
+            icon: Icons.inventory_2_outlined,
+            title: l.homeLookParcels,
+            subtitle: parcelsFit
+                ? l.homeLookParcelsFits
+                : l.homeLookParcelsHint,
+            subtitleColor: parcelsFit ? context.colors.success : null,
+            onTap: () => context.openBrowseRequests(),
           ),
         ],
       ),
@@ -793,8 +812,8 @@ class _GuestHome extends ConsumerWidget {
             SignedOutNotice(),
             _Question(),
             _PrimaryActions(),
+            _LookAround(),
             _HowItWorks(),
-            _ExploreRow(),
           ],
         ),
       ),

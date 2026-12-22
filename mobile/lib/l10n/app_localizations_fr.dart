@@ -4218,7 +4218,7 @@ class LFr extends L {
   String get setupVerifyIdentity => 'Vérifier mon identité';
 
   @override
-  String get browseTripsTitle => 'Trajets au départ bientôt';
+  String get browseTripsTitle => 'Voyageurs au départ';
 
   @override
   String get browseRequestsTitle => 'Colis à transporter';
@@ -9613,4 +9613,61 @@ class LFr extends L {
   @override
   String get collectPhotoProtects =>
       'Cette photo vous protège à la douane et en cas de litige.';
+
+  @override
+  String get homeLookTravelers => 'Trouver des voyageurs';
+
+  @override
+  String get homeLookTravelersHint => 'Voyez qui part bientôt';
+
+  @override
+  String get homeLookTravelersFits => 'Certains vous conviennent';
+
+  @override
+  String get homeLookParcels => 'Trouver des colis';
+
+  @override
+  String get homeLookParcelsHint => 'Voyez les colis à transporter';
+
+  @override
+  String get homeLookParcelsFits => 'Certains vous conviennent';
+
+  @override
+  String get browseForParcels => 'Pour vos colis';
+
+  @override
+  String get browseForTrips => 'Pour vos trajets';
+
+  @override
+  String get browseAllTravelers => 'Tous les voyageurs';
+
+  @override
+  String get browseAllParcels => 'Tous les colis';
+
+  @override
+  String browseTravelersFit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count voyageurs peuvent le prendre',
+      one: '1 voyageur peut le prendre',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browseParcelsFit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count colis conviennent',
+      one: '1 colis convient',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tripPersonGoing(String name, String city) {
+    return '$name va à $city';
+  }
 }

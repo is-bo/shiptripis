@@ -254,62 +254,69 @@ class TripListingCard extends StatelessWidget {
           ),
         capacity,
       ]),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          PublicPersonRow(person: card.traveler),
-          const SizedBox(height: AppSpace.sm),
-          InlineRoute(stops: stops),
-          const SizedBox(height: AppSpace.sm),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AppSpace.sm,
-            runSpacing: AppSpace.xs,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final mode in modes) ...[
-                    Icon(
-                      mode.icon,
-                      size: AppIconSize.small,
-                      color: modeAccentColor(context, mode),
-                    ),
-                    const SizedBox(width: AppSpace.xs),
-                  ],
-                  if (when != null)
-                    Flexible(
+          AppAvatar(
+            initials: travelerInitial(card.traveler.displayName),
+            name: card.traveler.displayName,
+            photo: card.traveler.photo,
+            size: 56,
+            isVerified: card.traveler.identityVerified,
+          ),
+          const SizedBox(width: AppSpace.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
                       child: Text(
-                        l.tripLeaves(
-                          LocaleFormats.dayMonth(
-                            locale,
-                            when,
-                            zone: departureZone,
-                          ),
-                        ),
+                        card.traveler.displayName.trim(),
                         style: text.titleMedium,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                ],
-              ),
-              if (capacity.isNotEmpty)
-                Text(
-                  capacity,
-                  style: text.labelMedium?.copyWith(
-                    color: c.brandInk,
-                    fontWeight: FontWeight.w600,
-                  ),
+                    const SizedBox(width: AppSpace.sm),
+                    RatingOrNew(person: card.traveler, l: l),
+                  ],
                 ),
-            ],
-          ),
-          if (card.traveler.completedDeliveries > 0) ...[
-            const SizedBox(height: AppSpace.sm),
-            Text(
-              l.findTravelersDeliveries(card.traveler.completedDeliveries),
-              style: text.bodySmall?.copyWith(color: c.textTertiary),
+                InlineRoute(stops: stops, style: text.bodyMedium),
+                const SizedBox(height: AppSpace.xs),
+                Row(
+                  children: [
+                    for (final mode in modes) ...[
+                      Icon(
+                        mode.icon,
+                        size: AppIconSize.small,
+                        color: c.textSecondary,
+                      ),
+                      const SizedBox(width: AppSpace.xs),
+                    ],
+                    Expanded(
+                      child: Text(
+                        [
+                          if (when != null)
+                            LocaleFormats.dayMonth(
+                              locale,
+                              when,
+                              zone: departureZone,
+                            ),
+                          if (capacity.isNotEmpty) capacity,
+                        ].join(' · '),
+                        style: text.bodyMedium?.copyWith(
+                          color: c.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-          ],
+          ),
+          const SizedBox(width: AppSpace.xs),
+          Icon(Icons.chevron_right_rounded, color: c.textTertiary),
         ],
       ),
     );

@@ -18,16 +18,19 @@ import '../../app/app_state.dart';
 import '../../app/discovery_state.dart';
 import '../../app/router.dart';
 import '../../core/format/locale_formats.dart';
+import '../../core/session/session.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/place.dart';
 import '../../design/components/primitives.dart';
+import '../../design/components/route.dart';
 import '../../design/components/status.dart';
 import '../../design/components/trip.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/canonical_place.dart';
 import '../../domain/public_discovery.dart';
+import '../journeys/journey_route_steps.dart';
 import '../../l10n/app_localizations.dart';
 import '../auth/account_gate.dart';
 import '../home/setup_prompt.dart';
@@ -86,6 +89,7 @@ class BrowseTripsScreen extends ConsumerWidget {
       onEmptyAction: () => context.openRequestCreate(),
       emptyIcon: Icons.flight_takeoff_rounded,
       noneHere: l.browseNoTripsHere,
+      mine: const _MyParcelsMatches(),
     );
   }
 }
@@ -167,6 +171,7 @@ class BrowseRequestsScreen extends ConsumerWidget {
       noneHere: l.browseNoParcelsHere,
       onTheWay: l.browseParcelsOnWay,
       carryFilter: _tripFilter(ref),
+      mine: const _MyTripsMatches(),
     );
   }
 }
@@ -199,6 +204,7 @@ class _BrowseView<T> extends ConsumerStatefulWidget {
     required this.noneHere,
     this.onTheWay,
     this.carryFilter,
+    this.mine,
     this.showCategories = false,
   });
 
@@ -241,6 +247,9 @@ class _BrowseView<T> extends ConsumerStatefulWidget {
   /// The cities of the traveler's own trip, when the page was opened from it.
   final BrowseFilter? carryFilter;
 
+  /// What fits the member's own parcels or trips, above the whole list.
+  final Widget? mine;
+
   @override
   ConsumerState<_BrowseView<T>> createState() => _BrowseViewState<T>();
 }
@@ -251,7 +260,10 @@ class _BrowseViewState<T> extends ConsumerState<_BrowseView<T>> {
 
   /// The filter row is one press away. It stays open on a route the person
   /// did not choose here, so that what narrows the list is on the page.
-  late bool _filtering = widget.corridor != null || widget.alertId != null;
+  late bool _filtering = widget.alertId != null;
+
+  /// The country route picked with one press, until a city says more.
+  late Corridor? _corridor = widget.corridor;
 
   /// A route alert's own route is the filter. Until the alert is read, nothing
   /// is fetched: an unfiltered first page would be thrown away a moment later.
@@ -445,7 +457,17 @@ class _BrowseViewState<T> extends ConsumerState<_BrowseView<T>> {
                   onSelected: _selectCategory,
                 ),
               ),
-          ],
+          ] else if (!cities)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.xs),
+              child: CorridorChips(
+                selected: _corridor,
+                onSelected: (corridor) => setState(() {
+                  _corridor = corridor;
+                  _filter = corridor?.filter ?? const BrowseFilter();
+                }),
+              ),
+            ),
           if (_focusGone)
             Padding(
               padding: const EdgeInsets.fromLTRB(
@@ -561,10 +583,102 @@ class _BrowseViewState<T> extends ConsumerState<_BrowseView<T>> {
         : null;
     return PagedFeedList<T>(
       feed: feed,
+      header: _filter.isEmpty && widget.focusId == null ? widget.mine : null,
       tail: prompt,
       itemBuilder: (context, item) =>
           widget.itemBuilder(context, item, _filter),
       onLoadMore: () => widget.loadMore(ref, _filter),
+    );
+  }
+}
+
+/// The travelers who can take the member's own parcels, one row a parcel.
+class _MyParcelsMatches extends ConsumerWidget {
+  const _MyParcelsMatches();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = L.of(context);
+    if (ref.watch(isGuestProvider)) return const SizedBox.shrink();
+    final groups = ref.watch(senderMatchesProvider).ofCurrentAccount.value;
+    return _Mine(
+      title: l.browseForParcels,
+      all: l.browseAllTravelers,
+      rows: [
+        for (final group in groups?.withResults ?? const <SenderMatchGroup>[])
+          (
+            stops: placeStops([group.pickup, group.delivery]),
+            fits: l.browseTravelersFit(group.results.length),
+            onTap: () => context.openDiscovery(group.requestId),
+          ),
+      ],
+    );
+  }
+}
+
+/// The parcels that fit the member's own trips, one row a trip.
+class _MyTripsMatches extends ConsumerWidget {
+  const _MyTripsMatches();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = L.of(context);
+    if (ref.watch(isGuestProvider)) return const SizedBox.shrink();
+    final groups = ref.watch(travelerMatchesProvider).ofCurrentAccount.value;
+    return _Mine(
+      title: l.browseForTrips,
+      all: l.browseAllParcels,
+      rows: [
+        for (final group in groups?.withResults ?? const <TravelerMatchGroup>[])
+          (
+            stops: placeStops([group.origin, group.destination]),
+            fits: l.browseParcelsFit(group.results.length),
+            onTap: () => context.openJourney(group.journeyId),
+          ),
+      ],
+    );
+  }
+}
+
+typedef _MineRow = ({
+  List<InlineRouteStop> stops,
+  String fits,
+  VoidCallback onTap,
+});
+
+class _Mine extends StatelessWidget {
+  const _Mine({required this.title, required this.all, required this.rows});
+
+  final String title;
+  final String all;
+  final List<_MineRow> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    if (rows.isEmpty) return const SizedBox.shrink();
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        QuietHeading(title),
+        AppRowCard(
+          children: [
+            for (final row in rows)
+              AppRow(
+                icon: Icons.check_circle_outline_rounded,
+                title: row.fits,
+                detail: InlineRoute(
+                  stops: row.stops,
+                  style: text.bodyMedium?.copyWith(color: c.textSecondary),
+                ),
+                onTap: row.onTap,
+              ),
+          ],
+        ),
+        const SizedBox(height: AppSpace.xxl),
+        QuietHeading(all),
+      ],
     );
   }
 }

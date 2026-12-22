@@ -4176,7 +4176,7 @@ class LAr extends L {
   String get setupVerifyIdentity => 'تحقق من هويتي';
 
   @override
-  String get browseTripsTitle => 'رحلات تنطلق قريبًا';
+  String get browseTripsTitle => 'مسافرون ينطلقون قريبًا';
 
   @override
   String get browseRequestsTitle => 'طرود للنقل';
@@ -4400,7 +4400,7 @@ class LAr extends L {
 
   @override
   String tripSpaceLeft(String kg) {
-    return 'المساحة المتبقية: $kg كغ';
+    return 'متاح $kg كغ';
   }
 
   @override
@@ -9525,4 +9525,65 @@ class LAr extends L {
   @override
   String get collectPhotoProtects =>
       'هذه الصورة تحميك عند الجمارك وفي حال النزاع.';
+
+  @override
+  String get homeLookTravelers => 'ابحث عن مسافرين';
+
+  @override
+  String get homeLookTravelersHint => 'شاهد من يسافر قريبًا';
+
+  @override
+  String get homeLookTravelersFits => 'بعضهم يناسب طردك';
+
+  @override
+  String get homeLookParcels => 'ابحث عن طرود';
+
+  @override
+  String get homeLookParcelsHint => 'شاهد ما يمكنك نقله';
+
+  @override
+  String get homeLookParcelsFits => 'بعضها يناسب رحلتك';
+
+  @override
+  String get browseForParcels => 'لطرودك';
+
+  @override
+  String get browseForTrips => 'لرحلاتك';
+
+  @override
+  String get browseAllTravelers => 'كل المسافرين';
+
+  @override
+  String get browseAllParcels => 'كل الطرود';
+
+  @override
+  String browseTravelersFit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مسافرًا يمكنهم نقله',
+      few: '$count مسافرين يمكنهم نقله',
+      two: 'مسافران يمكنهما نقله',
+      one: 'مسافر واحد يمكنه نقله',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String browseParcelsFit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count طردًا يناسبها',
+      few: '$count طرود تناسبها',
+      two: 'طردان يناسبانها',
+      one: 'طرد واحد يناسبها',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tripPersonGoing(String name, String city) {
+    return 'رحلة $name إلى $city';
+  }
 }

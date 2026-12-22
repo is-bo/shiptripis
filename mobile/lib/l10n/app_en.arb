@@ -2156,7 +2156,7 @@
   "setupTravelerTitle": "Planning to carry parcels?",
   "setupTravelerBody": "Verify your identity before publishing a trip.",
   "setupVerifyIdentity": "Verify my identity",
-  "browseTripsTitle": "Trips leaving soon",
+  "browseTripsTitle": "Travelers leaving soon",
   "browseRequestsTitle": "Parcels to carry",
   "browseTripsEmptyTitle": "No trips right now",
   "browseTripsEmptyBody": "Trips appear here as soon as travelers publish them.",
@@ -5682,5 +5682,42 @@
       }
     }
   },
-  "collectPhotoProtects": "This photo protects you at customs and in a dispute."
+  "collectPhotoProtects": "This photo protects you at customs and in a dispute.",
+  "homeLookTravelers": "Find travelers",
+  "homeLookTravelersHint": "See who is leaving soon",
+  "homeLookTravelersFits": "Some fit your parcel",
+  "homeLookParcels": "Find parcels",
+  "homeLookParcelsHint": "See what you could carry",
+  "homeLookParcelsFits": "Some fit your trip",
+  "browseForParcels": "For your parcels",
+  "browseForTrips": "For your trips",
+  "browseAllTravelers": "All travelers",
+  "browseAllParcels": "All parcels",
+  "browseTravelersFit": "{count, plural, =1{1 traveler can take it} other{{count} travelers can take it}}",
+  "@browseTravelersFit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "browseParcelsFit": "{count, plural, =1{1 parcel fits} other{{count} parcels fit}}",
+  "@browseParcelsFit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tripPersonGoing": "{name} is going to {city}",
+  "@tripPersonGoing": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "city": {
+        "type": "String"
+      }
+    }
+  }
 }
