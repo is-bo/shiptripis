@@ -1114,7 +1114,7 @@ void main() {
 
       await tester.tap(_hero());
       await _settle(tester);
-      await tester.tap(find.byType(PaperCloseButton));
+      await tester.tap(find.byType(PageCloseButton));
       await _settle(tester);
       _expectFlowClosed();
       expect(find.byType(RequestCreateScreen), findsNothing);
@@ -1149,7 +1149,7 @@ void main() {
 
       expect(find.byType(AccountGateScreen), findsOneWidget);
       expect(await second, isFalse);
-      await tester.tap(find.byType(PaperCloseButton));
+      await tester.tap(find.byType(PageCloseButton));
       await _settle(tester);
       expect(await first, isFalse);
       expect(_at(container).path, '/home');
@@ -1521,7 +1521,7 @@ void main() {
       await tester.tap(_button(_en.guestAccountAction));
       await _settle(tester);
       _expectGate(AccountReason.deliveries);
-      await tester.tap(find.byType(PaperCloseButton));
+      await tester.tap(find.byType(PageCloseButton));
       await _settle(tester);
       expect(_at(container).path, '/parcels');
 
@@ -1529,7 +1529,7 @@ void main() {
       await tester.tap(_button(_en.guestAccountAction));
       await _settle(tester);
       _expectGate(AccountReason.postTrip);
-      await tester.tap(find.byType(PaperCloseButton));
+      await tester.tap(find.byType(PageCloseButton));
       await _settle(tester);
       expect(_at(container).path, '/trips');
 
@@ -1537,7 +1537,7 @@ void main() {
       await tester.tap(_button(_en.guestAccountAction));
       await _settle(tester);
       _expectGate(AccountReason.chat);
-      await tester.tap(find.byType(PaperCloseButton));
+      await tester.tap(find.byType(PageCloseButton));
       await _settle(tester);
 
       await _openProfile(tester, _en);
@@ -1546,11 +1546,7 @@ void main() {
       expect(find.byType(BenefitsScreen), findsOneWidget);
       for (var i = 0; i < 5; i++) {
         if (find.byType(AccountGateScreen).evaluate().isNotEmpty) break;
-        await tester.tap(
-          find.byWidgetPredicate(
-            (w) => w.runtimeType.toString() == '_AdvanceButton',
-          ),
-        );
+        await tester.tap(find.byKey(const ValueKey('story-next')));
         await _settle(tester, 10);
       }
       _expectGate(AccountReason.generic);
@@ -2077,11 +2073,7 @@ Future<void> expectHowItWorksFits(WidgetTester tester, GoRouter router) async {
   expect(find.byType(BenefitsScreen), findsOneWidget);
   expect(tester.takeException(), isNull, reason: 'chapter 1');
   for (final chapter in [2, 3]) {
-    await tester.tap(
-      find.byWidgetPredicate(
-        (w) => w.runtimeType.toString() == '_AdvanceButton',
-      ),
-    );
+    await tester.tap(find.byKey(const ValueKey('story-next')));
     await _settle(tester, 10);
     expect(tester.takeException(), isNull, reason: 'chapter $chapter');
   }
