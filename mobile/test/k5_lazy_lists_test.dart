@@ -24,6 +24,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/trip_page.dart';
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -259,27 +260,25 @@ void main() {
       );
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(JourneyDetailScreen)));
-      await tester.tap(find.text(l.tripTabOffers));
-      await tester.pumpAndSettle();
+      await openTripRequests(tester);
 
       expect(_built('Pickup'), lessThan(15));
 
       await tester.scrollUntilVisible(
         find.text('Pickup 59'),
         1200,
-        scrollable: _mainScroll.first,
+        scrollable: _mainScroll.last,
       );
       expect(find.text('Pickup 0', skipOffstage: false), findsNothing);
 
-      // Trip details sits behind its tab; the cancel action is still there.
-      await tester.drag(_mainScroll.first, const Offset(0, 100000));
+      // The trip details are a page of their own; the cancel action is there.
+      await tester.pageBack();
       await tester.pumpAndSettle();
-      await tester.tap(find.text(l.tripTabDetails));
-      await tester.pumpAndSettle();
+      await openTripDetails(tester);
       await tester.scrollUntilVisible(
         find.text(l.journeyCancel),
         400,
-        scrollable: _mainScroll.first,
+        scrollable: _mainScroll.last,
       );
       expect(find.text(l.journeyCancel), findsOneWidget);
     });
@@ -296,8 +295,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(JourneyDetailScreen)));
-      await tester.tap(find.text(l.tripTabOffers));
-      await tester.pumpAndSettle();
+      await openTripRequests(tester);
       await tester.scrollUntilVisible(
         find.byType(InlineFailure),
         400,

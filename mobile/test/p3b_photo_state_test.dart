@@ -705,29 +705,24 @@ void main() {
       );
       await tester.pumpAndSettle();
       await settlePhotos(tester);
-      final onTheCard = find.byType(AppAvatar).evaluate().length;
 
       await tester.tap(find.byType(RequestListingCard));
       await tester.pumpAndSettle();
       await settlePhotos(tester);
 
-      expect(find.byType(AppAvatar), findsNWidgets(onTheCard + 1));
-      final sheet = find.descendant(
-        of: find.byType(AppSheet),
-        matching: find.byType(AppAvatar),
-      );
-      expect(sheet, findsOneWidget);
+      final sender = find.widgetWithText(AppRow, 'Yacine');
+      expect(sender, findsOneWidget);
       expect(
-        find.descendant(of: sheet, matching: find.byType(RawImage)),
+        find.descendant(of: sender, matching: find.text('The sender')),
         findsOneWidget,
-        reason: 'the photo, not initials, in the sheet',
       );
       expect(
         find.descendant(
-          of: find.byType(AppSheet),
-          matching: find.text('From Yacine'),
+          of: find.descendant(of: sender, matching: find.byType(AppAvatar)),
+          matching: find.byType(RawImage),
         ),
         findsOneWidget,
+        reason: 'the photo, not initials, on the page',
       );
     });
   });

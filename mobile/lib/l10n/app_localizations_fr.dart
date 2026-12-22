@@ -7101,9 +7101,6 @@ class LFr extends L {
   String get homeExploreTitle => 'Explorer Wassla';
 
   @override
-  String get homeFindParcels => 'Trouver des colis à transporter';
-
-  @override
   String get homePayToPublish => 'Payer pour publier';
 
   @override

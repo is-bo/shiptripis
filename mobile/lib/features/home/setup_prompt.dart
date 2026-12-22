@@ -243,6 +243,40 @@ class HomeSetupPrompt extends ConsumerWidget {
   }
 }
 
+/// Whether "tell me when someone posts here" can be offered for a search.
+enum RouteAlertOffer { no, open, covered }
+
+/// A member's alerts are read only when the search could lead to one: a pair
+/// of cities, no category (an alert cannot watch one), a role that can use it.
+/// A guest is asked for an account first, so nothing private is read.
+RouteAlertOffer routeAlertOffer(
+  WidgetRef ref,
+  BrowseFilter filter,
+  AlertWatch watches,
+) {
+  if (!hasCityPair(filter) || filter.category != null) {
+    return RouteAlertOffer.no;
+  }
+  if (ref.watch(isGuestProvider)) return RouteAlertOffer.open;
+  final role = ref.watch(accountProvider)?.role;
+  final allowed = watches == AlertWatch.trips ? role?.canSend : role?.canTravel;
+  if (allowed != true) return RouteAlertOffer.no;
+  final alerts = _loaded(ref.watch(routeAlertsProvider).ofCurrentAccount);
+  if (alerts == null) return RouteAlertOffer.no;
+  final covered = alerts.any(
+    (alert) =>
+        !alert.followsPerson &&
+        alert.watches == watches &&
+        alert.origin.placeId == filter.origin!.placeId &&
+        alert.destination.placeId == filter.destination!.placeId,
+  );
+  if (covered) return RouteAlertOffer.covered;
+  // A full list cannot add another alert; a suggestion would only fail.
+  return alerts.length >= _maxRouteAlerts
+      ? RouteAlertOffer.no
+      : RouteAlertOffer.open;
+}
+
 /// Browse's route-alert or traveler-ID suggestion, shown above a list only
 /// when it applies. Private reads happen only when the viewer and the filter
 /// can produce a suggestion; a guest, a partial filter or an unrelated viewer
@@ -264,30 +298,12 @@ class BrowseSetupPrompt extends ConsumerWidget {
     final account = ref.watch(accountProvider);
     if (session == null || account == null) return const SizedBox.shrink();
 
-    // Category alerts are unsupported, so a category filter never offers a
-    // route-wide alert.
-    if (filter.category != null) return const SizedBox.shrink();
-
     if (hasCityPair(filter)) {
-      final allowed = watches == AlertWatch.trips
-          ? account.role.canSend
-          : account.role.canTravel;
-      if (!allowed) return const SizedBox.shrink();
-      final alerts = _loaded(ref.watch(routeAlertsProvider).ofCurrentAccount);
-      // A full list cannot add another alert; a suggestion would only fail.
-      if (alerts == null || alerts.length >= _maxRouteAlerts) {
+      if (routeAlertOffer(ref, filter, watches) != RouteAlertOffer.open) {
         return const SizedBox.shrink();
       }
       final origin = filter.origin!;
       final destination = filter.destination!;
-      final covered = alerts.any(
-        (alert) =>
-            !alert.followsPerson &&
-            alert.watches == watches &&
-            alert.origin.placeId == origin.placeId &&
-            alert.destination.placeId == destination.placeId,
-      );
-      if (covered) return const SizedBox.shrink();
       final suggestion = watches == AlertWatch.trips
           ? SetupSuggestion.trips
           : SetupSuggestion.requests;

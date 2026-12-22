@@ -61,38 +61,39 @@ void main() {
       expect(find.text('S'), findsOneWidget);
     });
 
-    testWidgets('a request card shows the sender\'s photo beside "From"', (
+    // The card is about the parcel; its page says who sends it.
+    Future<void> openRequest(
+      WidgetTester tester,
+      Map<String, dynamic> request,
+    ) async {
+      final backend = discoveryBackend()
+        ..on('GET', '/api/discovery/requests', discoveryPage([request]));
+      await pumpDiscovery(tester, const BrowseRequestsScreen(), backend);
+      expect(_images, findsNothing);
+      expect(find.byType(AppAvatar), findsNothing);
+      await tester.tap(find.byType(RequestListingCard));
+      await tester.pumpAndSettle();
+      await settlePhotos(tester);
+    }
+
+    testWidgets('the page of a request shows the sender\'s photo and name', (
       tester,
     ) async {
       installPhotoCache(PhotoCacheBehavior.serve);
-      final card = RequestCard.fromJson(
-        requestCardFixture(5, photo: photoFixture()),
-      );
-      await pumpApp(
-        tester,
-        RequestListingCard(card: card, onTap: () {}),
-        container: containerFor(discoveryBackend()),
-      );
-      await tester.pumpAndSettle();
-      await settlePhotos(tester);
+      await openRequest(tester, requestCardFixture(5, photo: photoFixture()));
 
       expect(_pictures, findsOneWidget);
-      expect(find.text('From Yacine'), findsOneWidget);
+      expect(find.text('Yacine'), findsOneWidget);
+      expect(find.text('The sender'), findsOneWidget);
     });
 
-    testWidgets('a request card with no photo keeps its words and initials', (
-      tester,
-    ) async {
-      final card = RequestCard.fromJson(requestCardFixture(5));
-      await pumpApp(
-        tester,
-        RequestListingCard(card: card, onTap: () {}),
-        container: containerFor(discoveryBackend()),
-      );
-      await tester.pumpAndSettle();
+    testWidgets('the page of a request with no photo keeps the name and the '
+        'initials', (tester) async {
+      await openRequest(tester, requestCardFixture(5));
 
       expect(_images, findsNothing);
-      expect(find.text('From Yacine'), findsOneWidget);
+      expect(find.text('Yacine'), findsOneWidget);
+      expect(find.text('Y'), findsOneWidget);
     });
 
     testWidgets('a Find Travelers card draws the traveler\'s photo', (
@@ -175,7 +176,9 @@ void main() {
       expect(find.text('Nadia'), findsOneWidget);
     });
 
-    testWidgets('sees sender photos in Browse requests', (tester) async {
+    testWidgets('sees the sender photo on the page of a request', (
+      tester,
+    ) async {
       installPhotoCache(PhotoCacheBehavior.serve);
       final backend = discoveryBackend()
         ..on(
@@ -184,6 +187,9 @@ void main() {
           discoveryPage([requestCardFixture(5, photo: photoFixture('b'))]),
         );
       await pumpAsGuest(tester, const BrowseRequestsScreen(), backend);
+      await tester.tap(find.byType(RequestListingCard));
+      await tester.pumpAndSettle();
+      await settlePhotos(tester);
 
       expect(_pictures, findsOneWidget);
     });

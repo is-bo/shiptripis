@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/features/discovery/browse_screens.dart';
 import 'package:shiptrip/domain/public_discovery.dart';
 
+import 'support/browse.dart';
 import 'support/discovery_harness.dart';
 import 'support/fake_api.dart';
 import 'support/parcel_catalogue_fixture.dart';
@@ -122,6 +123,7 @@ void main() {
       final backend = discoveryBackend();
       await pumpDiscovery(tester, const BrowseTripsScreen(), backend);
 
+      await openBrowseFilters(tester);
       await tester.tap(find.bySemanticsLabel('From date'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('OK'));
@@ -369,6 +371,7 @@ void main() {
       final backend = await carryBackend();
       await pumpDiscovery(tester, const BrowseRequestsScreen(), backend);
 
+      await openBrowseFilters(tester);
       await tester.tap(find.bySemanticsLabel('Pickup on or after'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('OK'));
@@ -482,7 +485,7 @@ void main() {
 
       await tester.tap(find.text('Passport photos'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Add a journey to carry this'));
+      await tester.tap(find.text('Post a trip to carry this'));
       await tester.pumpAndSettle();
 
       expect(find.textContaining('at journey-create'), findsOneWidget);
@@ -555,6 +558,7 @@ void main() {
           ],
         );
 
+        await openBrowseFilters(tester);
         expect(find.text('All'), findsOneWidget);
         expect(find.text('Electronics'), findsOneWidget);
 
@@ -614,6 +618,7 @@ void main() {
     ) async {
       final backend = requestsBackend(results: const []);
       await pumpDiscovery(tester, const BrowseRequestsScreen(), backend);
+      await openBrowseFilters(tester);
 
       await tester.ensureVisible(find.text('Electronics'));
       await tester.pumpAndSettle();
@@ -633,8 +638,10 @@ void main() {
       final backend = discoveryBackend()
         ..on('GET', categoriesPath, FakeResponse(200, testParcelCategories));
       await pumpDiscovery(tester, const BrowseTripsScreen(), backend);
+      await openBrowseFilters(tester);
 
       expect(backend.to('GET', '/api/discovery/trips'), isNotEmpty);
+      expect(find.bySemanticsLabel('From date'), findsOneWidget);
       expect(find.text('All'), findsNothing);
       expect(find.text('Electronics'), findsNothing);
     });

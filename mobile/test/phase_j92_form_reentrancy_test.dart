@@ -78,7 +78,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(JourneyCreateScreen)));
-      await journeyAdvance(tester, l, 5);
+      await journeyWalkTo(tester, l, 4);
       final save = find.text(l.journeySaveDraft);
       final action = tester
           .widget<FilledButton>(

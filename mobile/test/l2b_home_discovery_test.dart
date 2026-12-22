@@ -186,7 +186,6 @@ void main() {
       );
       await _pumpExplore(tester, backend);
 
-      expect(find.text('Other delivery city'), findsOneWidget);
       expect(
         find.text(
           'This trip arrives in Constantine, 95 km from your delivery city.',

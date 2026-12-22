@@ -11990,12 +11990,6 @@ abstract class L {
   /// **'Explore Wassla'**
   String get homeExploreTitle;
 
-  /// No description provided for @homeFindParcels.
-  ///
-  /// In en, this message translates to:
-  /// **'Find parcels to carry'**
-  String get homeFindParcels;
-
   /// No description provided for @homePayToPublish.
   ///
   /// In en, this message translates to:

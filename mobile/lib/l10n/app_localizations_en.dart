@@ -7010,9 +7010,6 @@ class LEn extends L {
   String get homeExploreTitle => 'Explore Wassla';
 
   @override
-  String get homeFindParcels => 'Find parcels to carry';
-
-  @override
   String get homePayToPublish => 'Pay to publish';
 
   @override
