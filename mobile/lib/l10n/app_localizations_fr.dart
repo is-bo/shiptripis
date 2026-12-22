@@ -335,6 +335,14 @@ class LFr extends L {
       'Le document envoyé n’est plus disponible. Veuillez téléverser de nouveau le chèque barré.';
 
   @override
+  String get stalePayoutDocumentRefused =>
+      'Impossible d’accepter ce document. Envoyez une photo nette ou un PDF simple sans mot de passe.';
+
+  @override
+  String get stalePayoutDocumentTooLarge =>
+      'Ce fichier dépasse 8 Mo. Choisissez un fichier plus petit.';
+
+  @override
   String get staleOfferExpired => 'Cette offre n’est plus disponible.';
 
   @override

@@ -331,6 +331,14 @@ class LEn extends L {
       'The uploaded document is no longer available. Please upload the crossed cheque again.';
 
   @override
+  String get stalePayoutDocumentRefused =>
+      'We couldn\'t accept this document. Upload a clear photo or a plain PDF without a password.';
+
+  @override
+  String get stalePayoutDocumentTooLarge =>
+      'That file is over 8 MB. Choose a smaller one.';
+
+  @override
   String get staleOfferExpired => 'This offer is no longer available.';
 
   @override

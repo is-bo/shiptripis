@@ -97,6 +97,8 @@
   "stalePayoutSetupInvalid": "Cette configuration de paiement n’a pas pu être finalisée. Vérifiez les informations et réessayez.",
   "stalePayoutSetupInProgress": "Votre compte Stripe pour les paiements en EUR est en cours de création. Poursuivez d’abord la configuration ; vous pourrez changer de pays ou désactiver les paiements en EUR une fois celle-ci terminée.",
   "stalePayoutEvidenceUnavailable": "Le document envoyé n’est plus disponible. Veuillez téléverser de nouveau le chèque barré.",
+  "stalePayoutDocumentRefused": "Impossible d’accepter ce document. Envoyez une photo nette ou un PDF simple sans mot de passe.",
+  "stalePayoutDocumentTooLarge": "Ce fichier dépasse 8 Mo. Choisissez un fichier plus petit.",
   "staleOfferExpired": "Cette offre n’est plus disponible.",
   "moneyYouPay": "Vous payez",
   "moneyYouReceive": "Vous recevez",

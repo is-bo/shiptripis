@@ -2,16 +2,11 @@
 
 from __future__ import annotations
 
-import logging
-import re
 from datetime import timedelta
-from io import BytesIO
 
 from django.conf import settings
 from django.utils import timezone
 from django.views.decorators.debug import sensitive_variables
-from pypdf import PdfReader
-from pypdf.generic import IndirectObject, NameObject
 from rest_framework import serializers, status
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import IsAuthenticated
@@ -21,6 +16,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import EmailVerifiedToWrite
+from apps.core.pdf import validate_pdf
 from apps.core.storage import (
     ImageRejected,
     evidence_without_metadata,
@@ -30,107 +26,13 @@ from apps.core.storage import (
 
 from .models import ParcelProof
 
-# pypdf warnings and errors can embed raw PDF bytes; keep them out of logs.
-logging.getLogger("pypdf").setLevel(logging.CRITICAL + 1)
-
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 MAX_IMAGE_PIXELS = 20_000_000
 _IMAGE_FORMATS = {"image/jpeg": "JPEG", "image/png": "PNG"}
-_PDF_HEADER = re.compile(rb"%PDF-(?:1\.[0-7]|2\.0)(?:\r\n|\r|\n)")
-
-# Any of these names as a dictionary key or name value marks embedded content,
-# encryption, forms, scripts or active actions. Stored PDFs are served only as
-# attachments later; this keeps them passive before they ever reach storage.
-_FORBIDDEN_PDF_NAMES = frozenset(
-    {
-        "/3D",
-        "/3DView",
-        "/A",
-        "/AA",
-        "/AF",
-        "/AcroForm",
-        "/Action",
-        "/Collection",
-        "/EmbeddedFile",
-        "/EmbeddedFiles",
-        "/Encrypt",
-        "/FileAttachment",
-        "/Filespec",
-        "/GoTo3DView",
-        "/GoToE",
-        "/GoToR",
-        "/ImportData",
-        "/JS",
-        "/JavaScript",
-        "/Launch",
-        "/Movie",
-        "/OpenAction",
-        "/Rendition",
-        "/RichMedia",
-        "/Screen",
-        "/Sound",
-        "/SubmitForm",
-        "/URI",
-        "/Widget",
-        "/XFA",
-    }
-)
-_MAX_PDF_OBJECTS = 250_000
 
 
 def _refuse(code: str, detail: str, http_status: int = status.HTTP_400_BAD_REQUEST):
     return Response({"code": code, "detail": detail}, status=http_status)
-
-
-def _assert_passive_pdf_objects(root) -> None:
-    stack = [root]
-    seen: set[int] = set()
-    visited = 0
-    while stack:
-        visited += 1
-        if visited > _MAX_PDF_OBJECTS:
-            raise ValueError("PDF has too many objects.")
-        obj = stack.pop()
-        if isinstance(obj, IndirectObject):
-            obj = obj.get_object()
-        if isinstance(obj, NameObject):
-            if obj in _FORBIDDEN_PDF_NAMES:
-                raise ValueError("PDF uses an active or embedded feature.")
-            continue
-        if isinstance(obj, dict):
-            if id(obj) in seen:
-                continue
-            seen.add(id(obj))
-            for key, value in obj.items():
-                if key in _FORBIDDEN_PDF_NAMES:
-                    raise ValueError("PDF uses an active or embedded feature.")
-                stack.append(value)
-        elif isinstance(obj, list):
-            if id(obj) in seen:
-                continue
-            seen.add(id(obj))
-            stack.extend(obj)
-
-
-@sensitive_variables()
-def _validate_pdf(body: bytes) -> None:
-    if _PDF_HEADER.match(body) is None:
-        raise ValueError("Invalid PDF header.")
-    tail = body.rstrip(b" \t\r\n\f")
-    if not tail.endswith(b"%%EOF") or (
-        len(tail) > 5 and tail[-6] not in b"\r\n"
-    ):
-        raise ValueError("Invalid PDF end marker.")
-
-    reader = PdfReader(BytesIO(body), strict=True)
-    if reader.is_encrypted or "/Encrypt" in reader.trailer:
-        raise ValueError("Encrypted PDFs are not accepted.")
-    _assert_passive_pdf_objects(reader.trailer)
-    pages = reader.pages
-    if len(pages) == 0:
-        raise ValueError("PDF has no pages.")
-    for _page in pages:
-        pass
 
 
 def attach_product_proofs(
@@ -254,7 +156,7 @@ class ParcelProofStageView(APIView):
             mime_type = declared
         elif declared == "application/pdf":
             try:
-                _validate_pdf(body)
+                validate_pdf(body, strict=True)
             except Exception:
                 return _refuse("proof_invalid", "File is not a safe, valid PDF.")
             clean_body = body

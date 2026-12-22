@@ -355,6 +355,16 @@ class ProfileView(APIView):
         if refusal is not None:
             return refusal
         if isinstance(exc, DomainError):
+            from .payout_evidence import PayoutDocumentRefused, PayoutDocumentTooLarge
+
+            if getattr(exc, "code", None) in (
+                PayoutDocumentRefused.code,
+                PayoutDocumentTooLarge.code,
+            ):
+                return Response(
+                    {"code": exc.code, "detail": exc.messages[0]},
+                    status=400,
+                )
             return Response(
                 {
                     "code": "payout_profile_invalid",

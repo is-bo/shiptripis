@@ -423,6 +423,10 @@ void main() {
         'payout_evidence_unavailable':
             'The uploaded document is no longer '
             'available. Please upload the crossed cheque again.',
+        'payout_document_refused':
+            "We couldn't accept this document. Upload a clear photo or a plain PDF without a password.",
+        'payout_document_too_large':
+            'That file is over 8 MB. Choose a smaller one.',
         'stripe_connect_provider_error':
             'Stripe could not complete the '
             'request. Nothing was changed; please try again shortly.',

@@ -16,7 +16,7 @@ from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
 from pypdf import PdfWriter
-from pypdf.generic import DictionaryObject, NameObject, TextStringObject
+from pypdf.generic import ArrayObject, DictionaryObject, NameObject, NumberObject, TextStringObject
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
@@ -159,6 +159,73 @@ class ProductProofTests(_PostingFixtures, TestCase):
                 if expected_mime == "application/pdf":
                     assert stored_body == body
         assert ParcelProof.objects.count() == 3
+
+    def test_stage_accepts_harmless_pdf_features_and_refuses_forms_and_encryption(
+        self, _publish
+    ):
+        def layout_and_uri(writer, page):
+            elem = DictionaryObject(
+                {
+                    NameObject("/Type"): NameObject("/StructElem"),
+                    NameObject("/S"): NameObject("/P"),
+                    NameObject("/A"): DictionaryObject({NameObject("/O"): NameObject("/Layout")}),
+                }
+            )
+            writer._root_object[NameObject("/StructTreeRoot")] = DictionaryObject(
+                {NameObject("/Type"): NameObject("/StructTreeRoot"), NameObject("/K"): ArrayObject([elem])}
+            )
+            writer._root_object[NameObject("/OpenAction")] = ArrayObject(
+                [page.indirect_reference, NameObject("/Fit")]
+            )
+            page[NameObject("/Annots")] = ArrayObject(
+                [
+                    DictionaryObject(
+                        {
+                            NameObject("/Type"): NameObject("/Annot"),
+                            NameObject("/Subtype"): NameObject("/Link"),
+                            NameObject("/Rect"): ArrayObject([NumberObject(0)] * 4),
+                            NameObject("/A"): DictionaryObject(
+                                {NameObject("/S"): NameObject("/URI"), NameObject("/URI"): TextStringObject("https://example.com")}
+                            ),
+                        }
+                    )
+                ]
+            )
+
+        def signed_like(writer, page):
+            sig = writer._add_object(
+                DictionaryObject(
+                    {
+                        NameObject("/Type"): NameObject("/Annot"),
+                        NameObject("/Subtype"): NameObject("/Widget"),
+                        NameObject("/FT"): NameObject("/Sig"),
+                        NameObject("/Rect"): ArrayObject([NumberObject(0)] * 4),
+                    }
+                )
+            )
+            page[NameObject("/Annots")] = ArrayObject([sig])
+            writer._root_object[NameObject("/AcroForm")] = DictionaryObject(
+                {NameObject("/Fields"): ArrayObject([sig]), NameObject("/SigFlags"): NumberObject(3)}
+            )
+
+        def build(change=None, *, owner_only=False):
+            writer = PdfWriter()
+            page = writer.add_blank_page(72, 72)
+            if change is not None:
+                change(writer, page)
+            if owner_only:
+                writer.encrypt(user_password="", owner_password="secret", algorithm="AES-256")
+            out = BytesIO()
+            writer.write(out)
+            return out.getvalue()
+
+        ok, store = self._stage(build(layout_and_uri), "application/pdf", "proof.pdf")
+        assert ok.status_code == 201, ok.data
+        assert len(store.puts) == 1
+        for bad in (build(signed_like), build(owner_only=True)):
+            resp, bad_store = self._stage(bad, "application/pdf", "proof.pdf")
+            assert resp.status_code == 400 and resp.data["code"] == "proof_invalid"
+            assert bad_store.puts == []
 
     def test_stage_refuses_unsupported_invalid_and_active_files(self, _publish):
         cases = (
@@ -558,7 +625,7 @@ def test_stage_pdf_parser_logs_never_leak_private_marker(caplog):
         raise ValueError(marker)
 
     with (
-        patch("apps.parcels.proofs.PdfReader", side_effect=fail_with_logs),
+        patch("apps.core.pdf.PdfReader", side_effect=fail_with_logs),
         patch("apps.parcels.proofs.storage_for", return_value=store),
         caplog.at_level(logging.WARNING),
     ):

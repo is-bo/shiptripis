@@ -22,7 +22,7 @@ from . import payout_manual
 
 
 class UploadInput(StrictInput):
-    image = serializers.FileField(write_only=True)
+    image = serializers.FileField(write_only=True, allow_empty_file=True)
 
 
 class EvidenceUploadView(ProfileView):
