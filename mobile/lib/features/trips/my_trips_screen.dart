@@ -29,6 +29,7 @@ import '../../l10n/app_localizations.dart';
 import '../auth/account_gate.dart';
 import '../auth/guest_states.dart';
 import '../common/delivery_card.dart';
+import '../common/trip_card.dart';
 import '../common/next_step.dart';
 import '../common/status_copy.dart';
 import '../journeys/journey_labels.dart';
@@ -220,6 +221,7 @@ class _MyTripsScreenState extends ConsumerState<MyTripsScreen> {
                         toLabel: deal.deliveryCity,
                         weightKg: deal.parcel?.weightKg,
                         situation: dealSituationCopy(l, deal, step),
+                        progress: ParcelProgress.ofDeal(step),
                         actionLabel: action == null
                             ? null
                             : nextActionLabel(l, action),

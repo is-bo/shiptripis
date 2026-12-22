@@ -1216,8 +1216,9 @@ class _DeliveryCard extends StatelessWidget {
       fromLabel: deal.pickupCity,
       toLabel: deal.deliveryCity,
       weightKg: deal.parcel?.weightKg,
-      counterpartyLabel: sender.isEmpty ? null : l.tripDeliveryFrom(sender),
+      person: sender.isEmpty ? null : l.tripDeliveryFrom(sender),
       situation: dealSituationCopy(l, deal, step),
+      progress: ParcelProgress.ofDeal(step),
       actionLabel: action == null ? null : nextActionLabel(l, action),
       onAction: action == null
           ? null

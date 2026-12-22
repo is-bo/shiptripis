@@ -508,7 +508,7 @@ void main() {
 
         await _reveal(tester, find.text(l.nextActionShowPickupCode));
         expect(find.text(l.nextActionShowPickupCode), findsOneWidget);
-        expect(find.text(l.parcelCardTraveler('Karim')), findsOneWidget);
+        expect(find.text(l.homeCounterparty('Karim')), findsOneWidget);
 
         expect(find.text('Old parcel'), findsNothing);
 

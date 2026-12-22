@@ -298,6 +298,7 @@ class _MyParcelsScreenState extends ConsumerState<MyParcelsScreen> {
     final travelerName = _firstName(deal?.counterparty?.name);
 
     StatusCopy situation;
+    ParcelProgress? progress;
     String? actionLabel;
     VoidCallback? onAction;
     VoidCallback onTap;
@@ -309,7 +310,11 @@ class _MyParcelsScreenState extends ConsumerState<MyParcelsScreen> {
       if (action != null) {
         actionLabel = nextActionLabel(l, action);
         onAction = () => openNextAction(context, deal, action);
+      } else if (step.stage == DeliveryStage.inPossession) {
+        actionLabel = l.parcelActionFollow;
+        onAction = () => context.openDeal(deal.id);
       }
+      progress = ParcelProgress.ofDeal(step);
       onTap = () => context.openDeal(deal.id);
     } else {
       onTap = () => context.openRequest(request!.id);
@@ -339,6 +344,9 @@ class _MyParcelsScreenState extends ConsumerState<MyParcelsScreen> {
         final waiting = request.status == RequestStatus.open
             ? _waitingAsk(request.id, viewerId, matches)
             : null;
+        if (request.status == RequestStatus.open) {
+          progress = ParcelProgress.searching;
+        }
         if (waiting != null) {
           situation = StatusCopy(
             label: l.parcelStatusWaitingForAnswer(
@@ -371,9 +379,16 @@ class _MyParcelsScreenState extends ConsumerState<MyParcelsScreen> {
       photoMediaId: request?.itemPhotoMediaId,
       fromLabel: from,
       toLabel: to,
+      fromCountry: request?.pickupPlace?.countryCode,
+      toCountry: request?.deliveryPlace?.countryCode,
       weightKg: weight,
-      travelerName: travelerName,
+      person: travelerName != null
+          ? l.homeCounterparty(travelerName)
+          : progress == ParcelProgress.searching
+          ? l.parcelNoTravelerYet
+          : null,
       situation: situation,
+      progress: progress,
       actionLabel: actionLabel,
       onAction: onAction,
       onTap: onTap,
