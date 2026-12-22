@@ -24,6 +24,9 @@ import 'support/harness.dart';
 final L _en = lookupL(const Locale('en'));
 final L _ar = lookupL(const Locale('ar'));
 
+/// The title of the page that Nadia's trip opens.
+final String _nadiaPage = _en.tripPersonGoing('Nadia', 'Algiers');
+
 Map<String, dynamic> _personPage({String id = 'p-1', String name = 'Samira'}) =>
     {
       'state': 'results',
@@ -156,7 +159,7 @@ void main() {
       });
       expect(server.backend.to('POST', _Server.blocksPath), isEmpty);
       expect(find.text(_en.chatReportSent), findsOneWidget);
-      expect(find.text(_en.tripDetailsTitle), findsOneWidget);
+      expect(find.text(_nadiaPage), findsOneWidget);
     });
 
     testWidgets('a parcel request is reported by its request id', (
@@ -215,7 +218,7 @@ void main() {
         'kind': 'trip',
         'id': 11,
       });
-      expect(find.text(_en.tripDetailsTitle), findsNothing);
+      expect(find.text(_nadiaPage), findsNothing);
       expect(
         server.backend.to('GET', '/api/discovery/trips'),
         hasLength(2),
@@ -251,7 +254,10 @@ void main() {
 
       await tester.tap(find.text('Amina'));
       await tester.pumpAndSettle();
-      expect(find.text(_en.tripDetailsTitle), findsOneWidget);
+      expect(
+        find.text(_en.tripPersonGoing('Amina', 'Algiers')),
+        findsOneWidget,
+      );
       expect(find.byTooltip(_en.listingSafetyMenu), findsNothing);
     });
 
@@ -340,7 +346,7 @@ void main() {
 
       expect(find.text(_en.listingOwnContent), findsOneWidget);
       expect(
-        find.text(_en.tripDetailsTitle),
+        find.text(_nadiaPage),
         findsOneWidget,
         reason: 'nothing was blocked, so the detail stays',
       );

@@ -14,6 +14,7 @@ import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/core/live/live_updates.dart';
 import 'package:shiptrip/core/money/money.dart';
 import 'package:shiptrip/design/components/forms.dart';
+import 'package:shiptrip/design/components/money.dart';
 import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/features/common/parcel_context.dart';
 import 'package:shiptrip/features/deals/deal_screen.dart';
@@ -194,19 +195,7 @@ L _offerL(WidgetTester tester) =>
     L.of(tester.element(find.byType(NegotiationScreen)));
 
 Future<void> _confirmAccept(WidgetTester tester, L l) async {
-  await tester.tap(
-    find.widgetWithText(
-      AppButton,
-      l.offerAcceptEarn(
-        _eur(
-          _reward,
-          Localizations.localeOf(
-            tester.element(find.byType(NegotiationScreen)),
-          ),
-        ),
-      ),
-    ),
-  );
+  await tester.tap(find.widgetWithText(AppButton, l.offerYes));
   await tester.pumpAndSettle();
   await tester.tap(find.widgetWithText(TextButton, l.offerAccept));
   await tester.pumpAndSettle();
@@ -533,27 +522,23 @@ void main() {
       await _pumpOffer(tester, backend, locale: const Locale('en'));
       final l = _offerL(tester);
 
-      expect(find.text(l.offerProposeTitle), findsOneWidget);
-      expect(find.byType(ParcelContextHeader), findsOneWidget);
       expect(find.text(l.offerTravelerHeading('Sarah')), findsOneWidget);
       expect(find.text(l.offerYouEarn), findsOneWidget);
       expect(find.text(_eur(_reward, const Locale('en'))), findsOneWidget);
       expect(find.text(l.offerAcceptTravelerBody), findsOneWidget);
-      expect(
-        find.widgetWithText(
-          AppButton,
-          l.offerAcceptEarn(_eur(_reward, const Locale('en'))),
-        ),
-        findsOneWidget,
-      );
-      expect(find.widgetWithText(AppButton, l.offerDecline), findsOneWidget);
+      expect(find.widgetWithText(AppButton, l.offerYes), findsOneWidget);
+      expect(find.widgetWithText(AppButton, l.offerNo), findsOneWidget);
       expect(find.widgetWithText(AppButton, l.offerWithdraw), findsNothing);
-      expect(
-        find.text(l.offerHistoryTitle, skipOffstage: false),
-        findsOneWidget,
+      await tester.scrollUntilVisible(
+        find.text(l.requestDetails),
+        120,
+        scrollable: find.byType(Scrollable).first,
       );
+      await tester.tap(find.text(l.requestDetails));
+      await tester.pumpAndSettle();
+      expect(find.text(l.offerHistoryTitle), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(AppButton, l.offerDecline));
+      await tester.tap(find.widgetWithText(AppButton, l.offerNo));
       await tester.pumpAndSettle();
       expect(find.text(l.offerDeclineConfirmTitle), findsOneWidget);
       expect(find.text(l.offerDeclineConfirmBody), findsOneWidget);
@@ -562,15 +547,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(backend.lastTo('POST', '/api/offers/5/decline')!.body, isEmpty);
-      expect(find.text(l.offerStatusDeclined), findsOneWidget);
-      expect(
-        find.widgetWithText(
-          AppButton,
-          l.offerAcceptEarn(_eur(_reward, const Locale('en'))),
-        ),
-        findsNothing,
-      );
-      expect(find.widgetWithText(AppButton, l.offerDecline), findsNothing);
+      expect(find.text(l.offerStatusDeclined), findsWidgets);
+      expect(find.widgetWithText(AppButton, l.offerYes), findsNothing);
+      expect(find.widgetWithText(AppButton, l.offerNo), findsNothing);
     });
 
     testWidgets('acceptance blocked by payout currency offers the fix and '
@@ -668,26 +647,25 @@ void main() {
       await _pumpOffer(tester, backend);
       final l = _offerL(tester);
 
-      expect(find.text(l.offerSenderTitle), findsOneWidget);
       expect(find.text(l.offerWaitingForAnswer('Karim')), findsOneWidget);
-      expect(find.text(l.offerYouPaid), findsOneWidget);
-      expect(find.text(_eur(_total, const Locale('en'))), findsOneWidget);
+      expect(find.byType(ParcelContextHeader), findsOneWidget);
       expect(find.text(l.moneyTravelerReceives), findsNothing);
       expect(find.widgetWithText(AppButton, l.offerWithdraw), findsOneWidget);
       expect(find.text(l.offerWithdraw), findsOneWidget);
 
-      await tester.tap(find.text(l.moneyBreakdownTitle));
+      await tester.tap(find.text(l.requestDetails));
       await tester.pumpAndSettle();
       expect(find.text(l.moneyTravelerReceives), findsOneWidget);
       expect(find.text(l.moneyPlatformFee), findsOneWidget);
-      expect(find.text(l.moneyYouPay), findsOneWidget);
+      expect(find.text(l.offerYouPaid), findsOneWidget);
+      expect(find.text(_eur(_total, const Locale('en'))), findsOneWidget);
       expect(find.text(_eur(_reward, const Locale('en'))), findsOneWidget);
       expect(find.text(_eur(_fee, const Locale('en'))), findsOneWidget);
 
       await tester.tap(find.widgetWithText(AppButton, l.offerWithdraw));
       await tester.pumpAndSettle();
       expect(backend.lastTo('POST', '/api/offers/5/withdraw'), isNotNull);
-      expect(find.text(l.offerStatusWithdrawn), findsOneWidget);
+      expect(find.text(l.offerStatusWithdrawn), findsWidgets);
       expect(find.widgetWithText(AppButton, l.offerWithdraw), findsNothing);
     });
 
@@ -736,7 +714,6 @@ void main() {
       );
       final l = _offerL(tester);
 
-      expect(find.text(l.offerStatusAccepted), findsOneWidget);
       expect(find.text(l.offerAcceptedTitle), findsOneWidget);
       await tester.tap(find.text(l.offerAcceptedOpenAction));
       await tester.pumpAndSettle();
@@ -745,7 +722,36 @@ void main() {
   });
 
   group('payment screens', () {
-    testWidgets('a posting payment answers total, paid, left and server pay', (
+    testWidgets(
+      'a posting payment that took money also answers paid and left',
+      (tester) async {
+        await pumpApp(
+          tester,
+          const PostingPaymentScreen(requestId: 77),
+          container: containerFor(
+            _postingBackend(
+              order: () => _orderJson(paid: 500),
+              request: () => _requestJson(),
+            ),
+          ),
+          device: _phone,
+        );
+        await tester.pumpAndSettle();
+        final l = lookupL(const Locale('en'));
+
+        expect(find.text(l.moneyTravelerReceives), findsOneWidget);
+        expect(find.text(l.moneyPlatformFee), findsOneWidget);
+        expect(find.text(l.moneyYouPay), findsWidgets);
+        expect(find.text(l.paymentSummaryAlreadyPaid), findsOneWidget);
+        expect(find.text(l.moneyRemainingToPay), findsNWidgets(2));
+        expect(
+          find.text(l.paymentPayAction(_eur(_total - 500, const Locale('en')))),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('a posting payment answers the total and what it is made of', (
       tester,
     ) async {
       final backend = _postingBackend(
@@ -762,20 +768,12 @@ void main() {
       final l = lookupL(const Locale('en'));
 
       expect(find.byType(ParcelContextHeader), findsOneWidget);
-      expect(find.text(l.moneyTravelerReceives), findsOneWidget);
-      expect(find.text(l.moneyPlatformFee), findsOneWidget);
-      expect(find.text(l.moneyYouPay), findsOneWidget);
-      expect(find.text(l.paymentSummaryAlreadyPaid), findsOneWidget);
-      expect(find.text(l.moneyRemainingToPay), findsWidgets);
-      expect(
-        find.text(
-          l.paymentPayWith(
-            _eur(_total, const Locale('en')),
-            l.paymentProviderStripe,
-          ),
-        ),
-        findsOneWidget,
-      );
+      String eur(int cents) => _eur(cents, const Locale('en'));
+      final hero = tester.widget<MoneyHero>(find.byType(MoneyHero));
+      expect(hero.label, l.moneyYouPay);
+      expect(hero.caption, l.moneySplit(eur(_reward), eur(_fee)));
+      expect(find.text(l.paymentSummaryAlreadyPaid), findsNothing);
+      expect(find.text(l.paymentPayAction(eur(_total))), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -799,12 +797,7 @@ void main() {
       expect(find.text(l.moneyBoostBonus), findsOneWidget);
       expect(find.text(l.moneyBoostFee), findsOneWidget);
       expect(
-        find.text(
-          l.paymentPayWith(
-            _eur(2500, const Locale('en')),
-            l.paymentProviderStripe,
-          ),
-        ),
+        find.text(l.paymentPayAction(_eur(2500, const Locale('en')))),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);
@@ -854,7 +847,7 @@ void main() {
       expect(find.text(l.publishedBody), findsNothing);
       expect(find.text(l.guestPaidTitle), findsNothing);
       expect(find.text(l.payResultAlreadyCompleteTitle), findsNothing);
-      expect(find.text(l.requestFindTravelers), findsNothing);
+      expect(find.text(l.requestFindTraveler), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -878,7 +871,7 @@ void main() {
       // Paid, but the request is not published yet: no success screen.
       expect(find.text(l.publishedTitle), findsNothing);
       expect(find.text(l.publishedBody), findsNothing);
-      expect(find.text(l.requestFindTravelers), findsNothing);
+      expect(find.text(l.requestFindTraveler), findsNothing);
       expect(find.text(l.paymentSuccessViewRequestAction), findsOneWidget);
 
       requestStatus = 'open';
@@ -893,7 +886,7 @@ void main() {
 
       expect(find.text(l.publishedTitle), findsOneWidget);
       expect(find.text(l.publishedBody), findsOneWidget);
-      expect(find.text(l.requestFindTravelers), findsOneWidget);
+      expect(find.text(l.requestFindTraveler), findsOneWidget);
       expect(find.text(l.publishedViewParcelAction), findsOneWidget);
       expect(find.text(l.paymentSuccessViewRequestAction), findsNothing);
       expect(tester.takeException(), isNull);
@@ -986,12 +979,9 @@ void main() {
       final l = lookupL(const Locale('en'));
 
       expect(find.text(l.recipientTitle), findsOneWidget);
-      expect(l.recipientTitle, 'Who receives the parcel?');
+      expect(l.recipientTitle, 'Who receives it?');
       expect(find.text(l.recipientExplainer), findsOneWidget);
-      expect(
-        l.recipientExplainer,
-        'Wassla emails this person the delivery code, so they can confirm the parcel arrived.',
-      );
+      expect(l.recipientExplainer, 'We email them the secret code.');
 
       await tester.enterText(_recipientField(l.recipientName), 'Yacine Haddad');
       await tester.enterText(
@@ -1005,8 +995,8 @@ void main() {
       expect(saves, 1);
       expect(find.byType(RecipientScreen), findsNothing);
       expect(find.byType(DealScreen), findsOneWidget);
-      expect(find.text(l.situationMeetTraveler('Karim')), findsOneWidget);
-      expect(find.text(l.nextActionShowPickupCode), findsOneWidget);
+      expect(find.text(l.readyGive('Karim')), findsOneWidget);
+      expect(find.text(l.readyWith('Karim')), findsOneWidget);
       expect(backend.to('GET', '/api/deals/7').length, greaterThanOrEqualTo(2));
     });
   });
@@ -1029,20 +1019,14 @@ void main() {
             rtl ? TextDirection.rtl : TextDirection.ltr,
           );
           if (viewerIsSender) {
-            expect(find.text(l.offerSenderTitle), findsOneWidget);
+            expect(find.text(l.offerWaitingForAnswer('Karim')), findsOneWidget);
             expect(
               find.widgetWithText(AppButton, l.offerWithdraw),
               findsOneWidget,
             );
           } else {
-            expect(find.text(l.offerProposeTitle), findsOneWidget);
-            expect(
-              find.widgetWithText(
-                AppButton,
-                l.offerAcceptEarn(_eur(_reward, locale)),
-              ),
-              findsOneWidget,
-            );
+            expect(find.text(l.offerYouEarn), findsOneWidget);
+            expect(find.widgetWithText(AppButton, l.offerYes), findsOneWidget);
           }
           expect(tester.takeException(), isNull);
           await tester.pumpWidget(const SizedBox.shrink());
@@ -1070,9 +1054,7 @@ void main() {
           rtl ? TextDirection.rtl : TextDirection.ltr,
         );
         expect(
-          find.text(
-            l.paymentPayWith(_eur(_total, locale), l.paymentProviderStripe),
-          ),
+          find.text(l.paymentPayAction(_eur(_total, locale))),
           findsOneWidget,
         );
         expect(tester.takeException(), isNull);
@@ -1099,7 +1081,7 @@ void main() {
           rtl ? TextDirection.rtl : TextDirection.ltr,
         );
         expect(find.text(l.publishedBody), findsOneWidget);
-        expect(find.text(l.requestFindTravelers), findsOneWidget);
+        expect(find.text(l.requestFindTraveler), findsOneWidget);
         expect(
           find.text(l.publishedViewParcelAction, skipOffstage: false),
           findsOneWidget,
@@ -1223,10 +1205,7 @@ List<UxMatrixScreen> uxOfferPaymentMatrixScreens() => [
       locale: locale,
       device: device,
     ),
-    primary: (_, l, locale) => find.widgetWithText(
-      AppButton,
-      l.offerAcceptEarn(_eur(_reward, locale)),
-    ),
+    primary: (_, l, locale) => find.widgetWithText(AppButton, l.offerYes),
   ),
   UxMatrixScreen(
     name: 'Offer sender',
@@ -1259,7 +1238,7 @@ List<UxMatrixScreen> uxOfferPaymentMatrixScreens() => [
     },
     primary: (_, l, locale) => find.widgetWithText(
       AppButton,
-      l.paymentPayWith(_eur(_total, locale), l.paymentProviderStripe),
+      l.paymentPayAction(_eur(_total, locale)),
     ),
   ),
   UxMatrixScreen(
@@ -1278,8 +1257,7 @@ List<UxMatrixScreen> uxOfferPaymentMatrixScreens() => [
       );
       await tester.pumpAndSettle();
     },
-    primary: (_, l, _) =>
-        find.widgetWithText(AppButton, l.requestFindTravelers),
+    primary: (_, l, _) => find.widgetWithText(AppButton, l.requestFindTraveler),
   ),
   UxMatrixScreen(
     name: 'Recipient',

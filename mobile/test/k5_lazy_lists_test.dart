@@ -20,10 +20,12 @@ import 'package:shiptrip/features/journeys/journey_detail_screen.dart';
 import 'package:shiptrip/features/profile/ratings_screen.dart';
 import 'package:shiptrip/features/requests/request_detail_screen.dart';
 import 'package:shiptrip/features/trips/my_trips_screen.dart';
+import 'package:shiptrip/design/components/sheets.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/trip_page.dart';
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -169,7 +171,7 @@ void main() {
       final container = await _signedIn(tester, backend);
       final l = await _pumpParcels(tester, container);
 
-      expect(find.text(l.deliveriesFilterActive), findsOneWidget);
+      expect(find.text(l.parcelsNow), findsOneWidget);
       expect(_built('Parcel'), inInclusiveRange(1, 20));
 
       await tester.scrollUntilVisible(
@@ -214,7 +216,7 @@ void main() {
       final container = await _signedIn(tester, backend, role: 'traveler');
       final l = await _pumpTrips(tester, container);
 
-      await tester.tap(find.text(l.deliveriesFilterHistory));
+      await tester.tap(find.text(l.parcelsFinished));
       await tester.pumpAndSettle();
 
       expect(_built('Origin'), inInclusiveRange(1, 12));
@@ -259,27 +261,25 @@ void main() {
       );
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(JourneyDetailScreen)));
-      await tester.tap(find.text(l.tripTabOffers));
-      await tester.pumpAndSettle();
+      await openTripRequests(tester);
 
       expect(_built('Pickup'), lessThan(15));
 
       await tester.scrollUntilVisible(
         find.text('Pickup 59'),
         1200,
-        scrollable: _mainScroll.first,
+        scrollable: _mainScroll.last,
       );
       expect(find.text('Pickup 0', skipOffstage: false), findsNothing);
 
-      // Trip details sits behind its tab; the cancel action is still there.
-      await tester.drag(_mainScroll.first, const Offset(0, 100000));
+      // The trip details are a page of their own; the cancel action is there.
+      await tester.pageBack();
       await tester.pumpAndSettle();
-      await tester.tap(find.text(l.tripTabDetails));
-      await tester.pumpAndSettle();
+      await openTripDetails(tester);
       await tester.scrollUntilVisible(
         find.text(l.journeyCancel),
         400,
-        scrollable: _mainScroll.first,
+        scrollable: _mainScroll.last,
       );
       expect(find.text(l.journeyCancel), findsOneWidget);
     });
@@ -295,9 +295,7 @@ void main() {
         container: container,
       );
       await tester.pumpAndSettle();
-      final l = L.of(tester.element(find.byType(JourneyDetailScreen)));
-      await tester.tap(find.text(l.tripTabOffers));
-      await tester.pumpAndSettle();
+      await openTripRequests(tester);
       await tester.scrollUntilVisible(
         find.byType(InlineFailure),
         400,
@@ -392,33 +390,38 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final l = L.of(tester.element(find.byType(RequestDetailScreen)));
-      final details = find.text(l.dealParcelDetails);
-      await tester.scrollUntilVisible(
-        details,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(details);
-      await tester.pumpAndSettle();
-
-      final photo = find.byWidgetPredicate(
+      final remote = find.byWidgetPredicate(
         (w) =>
             w is Image &&
             w.image is ResizeImage &&
             (w.image as ResizeImage).imageProvider is NetworkImage,
       );
+      void decodesAsDrawn(Finder photo) {
+        expect(photo, findsOneWidget);
+        final resize = tester.widget<Image>(photo).image as ResizeImage;
+        final ratio = MediaQuery.devicePixelRatioOf(tester.element(photo));
+        expect(resize.width, (tester.getSize(photo).width * ratio).ceil());
+        // Aspect ratio is kept: only the width is pinned.
+        expect(resize.height, isNull);
+      }
+
+      // Small on the page, at the screen's own pixel ratio.
+      decodesAsDrawn(remote);
+      expect(MediaQuery.devicePixelRatioOf(tester.element(remote)), 3);
+
+      // Large in the details behind it.
+      await tester.tap(find.byKey(const ValueKey('parcel-details')));
+      await tester.pumpAndSettle();
+      final sheet = find.byType(AppSheet);
+      final photo = find.descendant(of: sheet, matching: remote);
       await tester.scrollUntilVisible(
         photo,
         200,
-        scrollable: find.byType(Scrollable).first,
+        scrollable: find
+            .descendant(of: sheet, matching: find.byType(Scrollable))
+            .first,
       );
-      expect(photo, findsOneWidget);
-      final resize = tester.widget<Image>(photo).image as ResizeImage;
-      final drawnWidth = tester.getSize(photo).width;
-      expect(resize.width, (drawnWidth * 3).ceil());
-      // Aspect ratio is kept: only the width is pinned.
-      expect(resize.height, isNull);
+      decodesAsDrawn(photo);
     });
   });
 }

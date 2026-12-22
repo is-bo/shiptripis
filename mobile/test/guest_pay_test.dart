@@ -96,7 +96,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField), 'payer@example.eu');
-    await tester.tap(find.text('Stripe'));
+    await tester.tap(find.text('Card, in euros'));
     await tester.pump();
     await _acceptTerms(tester);
     await tester.tap(find.text('Pay €42'));
@@ -106,7 +106,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('private fixture refusal'), findsNothing);
-    expect(find.text('Stripe'), findsNothing);
+    expect(find.text('Card, in euros'), findsNothing);
     expect(find.text('Pay €42'), findsNothing);
     expect(backend.to('GET', '/api/payments/providers'), isEmpty);
     expect(
@@ -129,7 +129,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField), 'payer@example.eu');
-    await tester.tap(find.text('Stripe'));
+    await tester.tap(find.text('Card, in euros'));
     await tester.pump();
 
     final pay = find.text('Pay €42');
@@ -169,7 +169,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField), 'payer@example.eu');
-    await tester.tap(find.text('Stripe'));
+    await tester.tap(find.text('Card, in euros'));
     await tester.pump();
     await _acceptTerms(tester);
 
@@ -222,7 +222,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField), 'payer@example.eu');
-    await tester.tap(find.text('Stripe'));
+    await tester.tap(find.text('Card, in euros'));
     await tester.pump();
     await _acceptTerms(tester);
 
@@ -263,7 +263,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text(l.paymentInProgressTitle), findsOneWidget);
-    expect(find.text('Stripe'), findsNothing);
+    expect(find.text('Card, in euros'), findsNothing);
     expect(find.text('Pay €42'), findsNothing);
     expect(find.text(l.paymentCheckAgain), findsOneWidget);
     expect(backend.to('POST', '/api/payments/guest/opaque/checkout'), isEmpty);
@@ -287,7 +287,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField), 'payer@example.eu');
-    await tester.tap(find.text('Stripe'));
+    await tester.tap(find.text('Card, in euros'));
     await tester.pump();
     await _acceptTerms(tester);
     await tester.tap(find.text('Pay €42'));
@@ -327,7 +327,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField), 'payer@example.eu');
-    await tester.tap(find.text('Stripe'));
+    await tester.tap(find.text('Card, in euros'));
     await tester.pump();
     await _acceptTerms(tester);
     await tester.tap(find.text('Pay €42'));
@@ -379,7 +379,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.byType(TextFormField), findsNothing);
-      expect(find.text('Stripe'), findsNothing);
+      expect(find.text('Card, in euros'), findsNothing);
     });
   }
 
@@ -451,7 +451,7 @@ void main() {
       expect(find.textContaining('send your receipt here'), findsOneWidget);
 
       await tester.enterText(find.byType(TextFormField), 'not-an-email');
-      await tester.tap(find.text('Stripe'));
+      await tester.tap(find.text('Card, in euros'));
       await tester.pump();
       await _acceptTerms(tester);
       await tester.enterText(find.byType(TextFormField), 'not-an-email');

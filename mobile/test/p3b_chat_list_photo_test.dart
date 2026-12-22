@@ -144,7 +144,7 @@ void main() {
       device: const DeviceProfile(name: '360x740', size: Size(360, 740)),
     );
 
-    expect(find.bySemanticsLabel('Karim'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^Karim, ')), findsOneWidget);
     // The avatar leads the row, so in Arabic it sits to the right of the name.
     expect(
       tester.getCenter(find.byType(AppAvatar).first).dx,

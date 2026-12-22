@@ -173,7 +173,7 @@ void main() {
     backend.on('GET', '/api/deals/7', FakeResponse(200, dealFixture()));
     await tester.tap(find.text(l.actionRetry));
     await tester.pumpAndSettle();
-    expect(find.text(l.paymentChooseProvider), findsOneWidget);
+    expect(find.bySemanticsLabel(l.paymentChooseProvider), findsOneWidget);
     expect(backend.to('GET', '/api/deals/7'), hasLength(2));
   });
 
@@ -223,7 +223,7 @@ void main() {
         await tester.pumpAndSettle();
         final l = lookupL(const Locale('en'));
         final title = switch (state) {
-          'ready' => l.paymentChooseProvider,
+          'ready' => l.paymentProviderStripe,
           'resumable' => l.paymentWaitingTitle,
           'guest_paying' => l.guestPayingNowTitle,
           'settling' => l.payResultStillCheckingTitle,
@@ -366,11 +366,10 @@ void main() {
         device: _phone,
       );
       await tester.pumpAndSettle();
-      final payLabel = l.paymentPayWith(
+      final payLabel = l.paymentPayAction(
         Money.eurCents(4200).format(const Locale('en')),
-        l.paymentProviderStripe,
       );
-      expect(find.text(l.paymentChooseProvider), findsOneWidget);
+      expect(find.bySemanticsLabel(l.paymentChooseProvider), findsOneWidget);
       await tester.ensureVisible(find.text(payLabel));
       await tester.pumpAndSettle();
       await tester.tap(find.text(payLabel));
@@ -383,7 +382,7 @@ void main() {
       expect(find.text(l.paymentProofRequiredTitle), findsOneWidget);
       expect(find.text(l.paymentProofRequiredBody), findsOneWidget);
       expect(find.text(l.paymentSuccessViewRequestAction), findsOneWidget);
-      expect(find.text(l.paymentChooseProvider), findsNothing);
+      expect(find.bySemanticsLabel(l.paymentChooseProvider), findsNothing);
       expect(find.text(payLabel), findsNothing);
       expect(find.text(l.guestPaymentTitle), findsNothing);
       // The order re-read after the refusal leaves the help in place.
@@ -417,9 +416,8 @@ void main() {
       device: _phone,
     );
     await tester.pumpAndSettle();
-    final payLabel = l.paymentPayWith(
+    final payLabel = l.paymentPayAction(
       Money.eurCents(4200).format(const Locale('en')),
-      l.paymentProviderStripe,
     );
     await tester.ensureVisible(find.text(payLabel));
     await tester.pumpAndSettle();
@@ -428,7 +426,7 @@ void main() {
 
     expect(find.text(l.paymentOrderClosedTitle), findsOneWidget);
     expect(find.text(l.paymentProofRequiredTitle), findsNothing);
-    expect(find.text(l.paymentChooseProvider), findsOneWidget);
+    expect(find.bySemanticsLabel(l.paymentChooseProvider), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

@@ -5,8 +5,11 @@
 /// scroll guesses.
 library;
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shiptrip/design/components/forms.dart';
 import 'package:shiptrip/design/components/primitives.dart';
+import 'package:shiptrip/features/journeys/journey_route_draft.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
 /// Taps the form's Next button and lets the step change settle.
@@ -25,35 +28,48 @@ Future<void> journeyAdvance(WidgetTester tester, L l, int steps) async {
   }
 }
 
-/// Taps the form's Back button and lets the step change settle.
+/// Goes back one step with the page's own arrow.
 Future<void> journeyBack(WidgetTester tester, L l) async {
-  final back = find.widgetWithText(AppButton, l.actionBack);
-  await tester.ensureVisible(back);
-  await tester.pumpAndSettle();
-  await tester.tap(back);
+  await tester.tap(find.byTooltip('Back'));
   await tester.pumpAndSettle();
 }
 
-/// The step titles in form order, as the progress line names them.
-List<String> journeyStepTitles(L l) => [
-  l.journeyStepRoute,
-  l.journeyStepLegs,
-  l.journeyStepCarry,
-  l.journeyStepCapacity,
-  l.journeyStepPickup,
-  l.journeyStepReview,
-];
+/// Opens the page of what the trip carries from the space step.
+Future<void> journeyOpenKinds(WidgetTester tester, L l) async {
+  final anything = find.text(l.journeyTakeAnything);
+  final row = anything.evaluate().isEmpty
+      ? find.text(l.routeCarryTitle)
+      : anything;
+  await tester.ensureVisible(row);
+  await tester.pumpAndSettle();
+  await tester.tap(row);
+  await tester.pumpAndSettle();
+}
 
-/// The 1-based step the form is showing.
+/// Opens the meeting times page from the review, where it is a row.
+Future<void> journeyOpenPickup(WidgetTester tester) async {
+  final row = find.byIcon(Icons.chat_bubble_outline_rounded);
+  await tester.ensureVisible(row);
+  await tester.pumpAndSettle();
+  await tester.tap(row);
+  await tester.pumpAndSettle();
+}
+
+/// Opens a note field, which stands behind its own small button.
+Future<void> journeyAddNote(WidgetTester tester, L l) async {
+  final add = find.text(l.journeyAddNote).first;
+  await tester.ensureVisible(add);
+  await tester.pumpAndSettle();
+  await tester.tap(add);
+  await tester.pumpAndSettle();
+}
+
+/// The 1-based step the form is showing: 1 the route, 2 the times, 3 the
+/// space, 4 the review.
 int journeyStepNumber(WidgetTester tester, L l) {
-  final titles = journeyStepTitles(l);
-  for (var i = 0; i < titles.length; i++) {
-    final line = find.text(
-      l.journeyStepProgress(i + 1, titles.length, titles[i]),
-    );
-    if (line.evaluate().isNotEmpty) return i + 1;
-  }
-  fail('The journey form is not showing a step');
+  final bar = tester.widget<AppStepIndicator>(find.byType(AppStepIndicator));
+  expect(bar.steps, hasLength(JourneyFormStep.counted.length));
+  return bar.currentIndex + 1;
 }
 
 /// Walks forward with valid Next taps until step [step] (1-based) is shown.
@@ -66,7 +82,8 @@ Future<void> journeyWalkTo(WidgetTester tester, L l, int step) async {
   }
 }
 
-/// Taps the final button of the review step.
+/// Taps the final button of the review step, or the Save of a page opened
+/// from a step.
 Future<void> journeySubmit(WidgetTester tester, String label) async {
   final save = find.widgetWithText(AppButton, label);
   await tester.ensureVisible(save);

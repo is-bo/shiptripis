@@ -113,7 +113,7 @@ void main() {
       'renders additive boost explainer and presets in ${locale.languageCode}',
       (tester) async {
         final l = await pumpBoost(tester, locale);
-        expect(find.text(l.boostSectionTitle), findsWidgets);
+        expect(find.text(l.boostRaiseTitle), findsOneWidget);
         expect(find.text(l.boostExplainer), findsOneWidget);
         expect(find.text(l.boostReview), findsOneWidget);
         final action = find.ancestor(
@@ -159,7 +159,7 @@ void main() {
     await tester.tap(find.text(l.boostReview));
     await tester.pumpAndSettle();
     expect(backend.to('PUT', '/api/parcels/42/boost'), hasLength(1));
-    expect(find.text(l.boostQuoteTitle), findsOneWidget);
+    expect(find.text(l.boostTravelerWillGet), findsOneWidget);
     expect(find.text(l.boostCurrentActive('€10')), findsNothing);
   });
 

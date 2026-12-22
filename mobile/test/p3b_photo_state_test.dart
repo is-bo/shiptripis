@@ -19,7 +19,6 @@ import 'package:shiptrip/app/profile_photo_state.dart';
 import 'package:shiptrip/core/media/pick_guard.dart';
 import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/design/components/primitives.dart';
-import 'package:shiptrip/design/components/sheets.dart' show AppSheet;
 import 'package:shiptrip/features/discovery/browse_screens.dart';
 import 'package:shiptrip/features/discovery/discovery_widgets.dart'
     show RequestListingCard;
@@ -311,9 +310,9 @@ void main() {
         tester,
         const PublicProfileScreen(),
         backend,
-        // Tall, so the preview at the foot of the page is built.
-        device: const DeviceProfile(name: 'tall', size: Size(412, 2400)),
       );
+      await tester.tap(find.text('See what others see'));
+      await tester.pumpAndSettle();
       await settlePhotos(tester);
       Finder pictures() => find.descendant(
         of: find.byType(AppAvatar),
@@ -705,29 +704,24 @@ void main() {
       );
       await tester.pumpAndSettle();
       await settlePhotos(tester);
-      final onTheCard = find.byType(AppAvatar).evaluate().length;
 
       await tester.tap(find.byType(RequestListingCard));
       await tester.pumpAndSettle();
       await settlePhotos(tester);
 
-      expect(find.byType(AppAvatar), findsNWidgets(onTheCard + 1));
-      final sheet = find.descendant(
-        of: find.byType(AppSheet),
-        matching: find.byType(AppAvatar),
-      );
-      expect(sheet, findsOneWidget);
+      final sender = find.widgetWithText(AppRow, 'Yacine');
+      expect(sender, findsOneWidget);
       expect(
-        find.descendant(of: sheet, matching: find.byType(RawImage)),
+        find.descendant(of: sender, matching: find.text('The sender')),
         findsOneWidget,
-        reason: 'the photo, not initials, in the sheet',
       );
       expect(
         find.descendant(
-          of: find.byType(AppSheet),
-          matching: find.text('From Yacine'),
+          of: find.descendant(of: sender, matching: find.byType(AppAvatar)),
+          matching: find.byType(RawImage),
         ),
         findsOneWidget,
+        reason: 'the photo, not initials, on the page',
       );
     });
   });

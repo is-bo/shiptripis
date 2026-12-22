@@ -16,7 +16,7 @@ import 'package:shiptrip/domain/deal.dart';
 import 'package:shiptrip/domain/notification.dart';
 import 'package:shiptrip/domain/progress.dart';
 import 'package:shiptrip/domain/transport_mode.dart';
-import 'package:shiptrip/features/deals/deal_screen.dart';
+import 'package:shiptrip/features/deals/deal_details_screen.dart';
 import 'package:shiptrip/features/home/home_screen.dart';
 import 'package:shiptrip/features/journeys/journey_detail_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
@@ -24,6 +24,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 import 'support/discovery_harness.dart';
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/trip_page.dart';
 
 const _tall = DeviceProfile(name: 'tall (412x3000)', size: Size(412, 3000));
 
@@ -305,6 +306,9 @@ void main() {
       await _pumpJourney(tester, backend);
       final l = _l(tester);
 
+      // The same step is under the trip details, with the others.
+      expect(find.text(l.progressYesDriveDeparted), findsOneWidget);
+      await openTripDetails(tester);
       expect(find.text(l.progressTitle), findsOneWidget);
       await tester.tap(find.text(l.progressYesDriveDeparted));
       await tester.pumpAndSettle();
@@ -330,6 +334,7 @@ void main() {
       await _pumpJourney(tester, backend);
       final l = _l(tester);
 
+      await openTripDetails(tester);
       await tester.tap(find.text(l.progressYesDriveDeparted));
       await tester.pumpAndSettle();
 
@@ -410,7 +415,9 @@ void main() {
 
       // The button is back, ready for another honest attempt.
       expect(find.text(l.progressYesDriveDeparted), findsOneWidget);
-      expect(find.text(l.progressNeedsNetwork), findsWidgets);
+      expect(find.text(l.progressErrorOffline), findsOneWidget);
+      await openTripDetails(tester);
+      expect(find.text(l.progressNeedsNetwork), findsOneWidget);
     });
 
     testWidgets('a refusal reads as an instruction, not a code', (
@@ -825,7 +832,7 @@ void main() {
         );
       await pumpApp(
         tester,
-        const DealScreen(dealId: 7),
+        const DealDetailsScreen(dealId: 7),
         container: containerFor(backend),
         device: _tall,
       );
@@ -861,7 +868,7 @@ void main() {
           },
         ],
       );
-      final l = L.of(tester.element(find.byType(DealScreen)));
+      final l = L.of(tester.element(find.byType(DealDetailsScreen)));
       expect(
         find.text(
           l.progressEventConfirmed(
@@ -904,7 +911,7 @@ void main() {
           },
         ],
       );
-      final l = L.of(tester.element(find.byType(DealScreen)));
+      final l = L.of(tester.element(find.byType(DealDetailsScreen)));
       expect(
         find.text(l.progressEventNotReported(l.progressStepFlightDeparted)),
         findsOneWidget,
@@ -914,7 +921,7 @@ void main() {
 
     testWidgets('no tracking, no event lines', (tester) async {
       await pumpDeal(tester);
-      final l = L.of(tester.element(find.byType(DealScreen)));
+      final l = L.of(tester.element(find.byType(DealDetailsScreen)));
       expect(find.text(l.progressEventConfirmedBy), findsNothing);
       expect(
         find.text(l.progressEventNotReported(l.progressStepFlightDeparted)),

@@ -333,10 +333,7 @@ void main() {
       await _pump(tester, const PickupScreen(dealId: 7), backend);
       final l = lookupL(_en);
 
-      expect(find.text(l.perspectiveSending), findsOneWidget);
-      expect(find.text('Winter clothes'), findsOneWidget);
-      expect(find.text(l.parcelCardTraveler('Karim')), findsOneWidget);
-      expect(find.text('Hand over your parcel'), findsOneWidget);
+      expect(find.text(l.pickupShowTo('Karim')), findsOneWidget);
       expect(find.text(l.pickupSenderInstruction('Karim')), findsOneWidget);
       expect(
         find.widgetWithText(AppButton, l.pickupSenderReveal),
@@ -359,11 +356,7 @@ void main() {
         'ABCD-1234',
       );
       expect(find.text(l.pickupSenderWarning), findsOneWidget);
-      // Below the fold on a small phone; built either way.
-      expect(
-        find.widgetWithText(AppButton, l.codeRotate, skipOffstage: false),
-        findsOneWidget,
-      );
+      expect(find.text(l.codeRotate), findsOneWidget);
     });
 
     testWidgets('a confirmed pickup speaks to the sender, not the traveller', (
@@ -380,12 +373,12 @@ void main() {
       await _pump(tester, const PickupScreen(dealId: 7), backend);
       final l = lookupL(_en);
 
-      expect(find.text('Your parcel has been collected'), findsOneWidget);
+      expect(find.text(l.wayHasParcel('Karim')), findsOneWidget);
       expect(find.text(l.pickupCollectedSenderBody), findsOneWidget);
       expect(find.text('Parcel collected'), findsNothing);
       expect(find.text("You're carrying this parcel now."), findsNothing);
       expect(
-        find.widgetWithText(AppButton, l.handoverViewDeliveryAction),
+        find.widgetWithText(AppButton, l.pickupFollowTrip),
         findsOneWidget,
       );
       expect(
@@ -465,10 +458,13 @@ void main() {
       await _pump(tester, const PickupScreen(dealId: 7), backend);
       final l = lookupL(_en);
 
-      expect(find.text(l.pickupTravelerTitle), findsWidgets);
+      expect(find.byType(CodeEntryField), findsNothing);
+      await _saySame(tester);
+      expect(find.text(l.codeAskFor('Sarah')), findsOneWidget);
       expect(find.text(l.pickupTravelerInstruction('Sarah')), findsOneWidget);
       expect(find.byType(CodeEntryField), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'ABCD1234');
+      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(AppButton, l.pickupConfirmAction));
       await tester.pumpAndSettle();
 
@@ -513,7 +509,9 @@ void main() {
       await _pump(tester, const PickupScreen(dealId: 7), backend);
       final l = lookupL(_en);
 
+      await _saySame(tester);
       await tester.enterText(find.byType(TextField), 'ZZZZZZZZ');
+      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(AppButton, l.pickupConfirmAction));
       await tester.pumpAndSettle();
 
@@ -539,7 +537,9 @@ void main() {
       await _pump(tester, const PickupScreen(dealId: 7), backend);
       final l = lookupL(_en);
 
+      await _saySame(tester);
       await tester.enterText(find.byType(TextField), 'ZZZZZZZZ');
+      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(AppButton, l.pickupConfirmAction));
       await tester.pumpAndSettle();
 
@@ -567,7 +567,9 @@ void main() {
       await _pump(tester, const PickupScreen(dealId: 7), backend);
       final l = lookupL(_en);
 
+      await _saySame(tester);
       await tester.enterText(find.byType(TextField), 'ZZZZZZZZ');
+      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(AppButton, l.pickupConfirmAction));
       await tester.pumpAndSettle();
 
@@ -599,7 +601,9 @@ void main() {
       await _pump(tester, const PickupScreen(dealId: 7), backend);
       final l = lookupL(_en);
 
+      await _saySame(tester);
       await tester.enterText(find.byType(TextField), 'ABCD1234');
+      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(AppButton, l.pickupConfirmAction));
       await tester.pumpAndSettle();
 
@@ -620,13 +624,9 @@ void main() {
       await _pump(tester, const PickupScreen(dealId: 7), backend);
       final l = lookupL(_en);
 
-      // One "Having a problem?" sheet for every delivery screen: refusal and
-      // the parcel problems sit in it as the server allows them.
-      await tester.ensureVisible(
-        find.widgetWithText(AppButton, l.dealHavingProblem),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(AppButton, l.dealHavingProblem));
+      // One help sheet for every delivery screen: refusal and the parcel
+      // problems sit in it as the server allows them.
+      await tester.tap(find.text(l.dealHavingProblem));
       await tester.pumpAndSettle();
       final sheet = find.byType(BottomSheet);
       Finder inSheet(String text) =>
@@ -717,13 +717,9 @@ void main() {
           );
         });
       await _pump(tester, const DeliveryScreen(dealId: 7), backend);
-      final l = lookupL(_en);
 
       expect(calls, greaterThanOrEqualTo(2));
-      expect(
-        find.widgetWithText(AppButton, l.deliveryConfirmAction),
-        findsOneWidget,
-      );
+      expect(find.byType(CodeEntryField), findsOneWidget);
       expect(find.byType(LockedCodePanel), findsNothing);
     });
 
@@ -743,21 +739,16 @@ void main() {
       await _pump(tester, const DeliveryScreen(dealId: 7), backend);
       final l = lookupL(_en);
 
-      expect(find.text('Confirm delivery'), findsWidgets);
+      expect(find.text(l.codeAskFor(l.dealTheRecipient)), findsOneWidget);
       expect(
-        find.text(
-          'Hand the parcel to the recipient, then ask them for their delivery code.',
-        ),
+        find.text('Give the parcel first. Then type the code.'),
         findsOneWidget,
       );
       expect(find.byType(CodeEntryField), findsOneWidget);
       expect(find.text(l.deliveryCodeTravelerNever), findsOneWidget);
+      // The button counts what is missing until the code is whole.
       expect(
-        find.widgetWithText(AppButton, l.deliveryConfirmAction),
-        findsOneWidget,
-      );
-      expect(
-        find.widgetWithText(AppButton, l.dealHavingProblem),
+        find.widgetWithText(AppButton, l.codeMoreToType(8)),
         findsOneWidget,
       );
       expect(
@@ -766,7 +757,7 @@ void main() {
       );
       expect(find.byType(CodeDisplay), findsNothing);
 
-      await tester.tap(find.widgetWithText(AppButton, l.dealHavingProblem));
+      await tester.tap(find.text(l.dealHavingProblem));
       await tester.pumpAndSettle();
       final sheet = find.byType(BottomSheet);
       Finder inSheet(String text) =>
@@ -814,11 +805,11 @@ void main() {
       final l = lookupL(_en);
 
       await tester.enterText(find.byType(TextField), 'ABCD1234');
+      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(AppButton, l.deliveryConfirmAction));
       await tester.pumpAndSettle();
 
-      expect(find.text(l.deliveryConfirmedTitle), findsWidgets);
-      expect(find.text(l.deliveryConfirmedBody), findsOneWidget);
+      expect(find.text(l.arrivedWellDone('Amina')), findsOneWidget);
       expect(find.byType(CodeEntryField), findsNothing);
       expect(find.text(l.nextActionRate), findsOneWidget);
       expect(backend.to('GET', '/api/deals/7').length, greaterThanOrEqualTo(2));
@@ -852,8 +843,6 @@ void main() {
       await _pump(tester, const DeliveryScreen(dealId: 7), backend);
       final l = lookupL(_en);
 
-      expect(find.text(l.deliverySenderTitle), findsOneWidget);
-      expect(find.text(l.deliverySenderExplainer), findsOneWidget);
       expect(find.text(l.deliveryCodeSenderWarning), findsOneWidget);
       expect(
         find.text(l.deliveryCodeSentToRecipient('recipient@example.invalid')),
@@ -881,6 +870,9 @@ void main() {
         tester.widget<CodeDisplay>(find.byType(CodeDisplay)).formatted,
         'WXYZ-5678',
       );
+      await tester.drag(_verticalScroll.first, const Offset(0, -400));
+      await tester.pumpAndSettle();
+      expect(find.text(l.deliverySenderExplainer), findsOneWidget);
     });
 
     testWidgets('success gives the sender View delivery, not a trip return', (
@@ -899,12 +891,9 @@ void main() {
       await _pump(tester, const DeliveryScreen(dealId: 7), backend);
       final l = lookupL(_en);
 
-      expect(find.text(l.deliveryConfirmedTitle), findsOneWidget);
-      expect(find.text(l.deliveryConfirmedBody), findsOneWidget);
-      expect(
-        find.widgetWithText(AppButton, l.handoverViewDeliveryAction),
-        findsOneWidget,
-      );
+      expect(find.text(l.arrivedTitle), findsOneWidget);
+      expect(find.widgetWithText(AppButton, l.actionDone), findsOneWidget);
+      expect(find.text(l.dealDetails), findsOneWidget);
       expect(
         find.widgetWithText(AppButton, l.handoverBackToTripAction),
         findsNothing,
@@ -933,9 +922,8 @@ void main() {
       await _pump(tester, const DeliveryScreen(dealId: 7), backend);
       final l = lookupL(_en);
 
-      expect(find.text(l.deliveryConfirmedTitle), findsOneWidget);
-      expect(find.text('The parcel is with its recipient.'), findsOneWidget);
-      expect(find.text(l.moneyTotalYouReceive), findsOneWidget);
+      expect(find.text(l.arrivedWellDone('Amina')), findsOneWidget);
+      expect(find.text('The recipient has the parcel.'), findsOneWidget);
       expect(find.text(Money.eurCents(3000).format(_en)), findsWidgets);
       expect(
         find.text(
@@ -947,7 +935,7 @@ void main() {
       );
       expect(
         find.textContaining(
-          'Paid out after the 48-hour protection period, if no dispute is opened',
+          'after 48 hours of protection, if no problem is reported',
         ),
         findsOneWidget,
       );
@@ -955,10 +943,17 @@ void main() {
         find.widgetWithText(AppButton, l.handoverBackToTripAction),
         findsOneWidget,
       );
-      expect(find.widgetWithText(AppButton, l.nextActionRate), findsOneWidget);
+      expect(find.text(l.nextActionRate), findsOneWidget);
       expect(find.text(l.ratingTitle), findsNothing);
-      await tester.drag(_verticalScroll.first, const Offset(0, -800));
+      await tester.ensureVisible(find.text(l.dealDetails));
       await tester.pumpAndSettle();
+      await tester.tap(find.text(l.dealDetails));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text(l.protectionTitle),
+        200,
+        scrollable: _verticalScroll.last,
+      );
       expect(find.text(l.protectionTitle), findsWidgets);
     });
 
@@ -1089,21 +1084,14 @@ void main() {
         await tester.tap(find.text('start-trip'));
         await tester.pumpAndSettle();
         expect(find.byType(JourneyDetailScreen), findsOneWidget);
-        expect(
-          find.text(l.tripGroupHeader(l.tripGroupToCollect, 1)),
-          findsOneWidget,
-        );
+        expect(find.text(l.tripToCollectTitle(1)), findsOneWidget);
 
+        // The way to the code stays on screen wherever the page is scrolled.
         final action = find.widgetWithText(
           AppButton,
-          l.nextActionConfirmCollection,
+          l.tripWithPerson('Sarah'),
         );
-        await tester.scrollUntilVisible(
-          action,
-          200,
-          scrollable: _verticalScroll.first,
-        );
-        await tester.ensureVisible(action);
+        await tester.drag(_verticalScroll.first, const Offset(0, -200));
         await tester.pumpAndSettle();
         final offsetBefore = tester
             .state<ScrollableState>(_verticalScroll.first)
@@ -1113,7 +1101,9 @@ void main() {
 
         await tester.tap(action);
         await tester.pumpAndSettle();
+        await _saySame(tester);
         await tester.enterText(find.byType(TextField), 'ABCD1234');
+        await tester.pumpAndSettle();
         await tester.tap(find.widgetWithText(AppButton, l.pickupConfirmAction));
         await tester.pumpAndSettle();
         expect(find.byType(PickupScreen), findsOneWidget);
@@ -1142,14 +1132,8 @@ void main() {
         );
         await tester.drag(_verticalScroll.first, const Offset(0, 3000));
         await tester.pumpAndSettle();
-        expect(
-          find.text(l.tripGroupHeader(l.tripGroupInCare, 1)),
-          findsOneWidget,
-        );
-        expect(
-          find.text(l.tripGroupHeader(l.tripGroupToCollect, 1)),
-          findsNothing,
-        );
+        expect(find.text(l.tripYouHaveTitle(1)), findsOneWidget);
+        expect(find.text(l.tripToCollectTitle(1)), findsNothing);
       },
     );
   });
@@ -1175,7 +1159,7 @@ void main() {
           Directionality.of(tester.element(find.byType(PickupScreen))),
           rtl ? TextDirection.rtl : TextDirection.ltr,
         );
-        expect(find.text(l.pickupSenderTitle), findsOneWidget);
+        expect(find.text(l.pickupShowTo('Karim')), findsOneWidget);
         expect(tester.takeException(), isNull);
         await tester.drag(_verticalScroll.first, const Offset(0, -400));
         await tester.pumpAndSettle();
@@ -1390,7 +1374,7 @@ List<UxMatrixScreen> uxHandoverMatrixScreens() => [
         device: device,
       );
     },
-    primary: (_, l, _) => find.widgetWithText(AppButton, l.pickupConfirmAction),
+    primary: (_, l, _) => find.widgetWithText(AppButton, l.collectYes),
   ),
   UxMatrixScreen(
     name: 'Delivery-code sender',
@@ -1432,7 +1416,14 @@ List<UxMatrixScreen> uxHandoverMatrixScreens() => [
         device: device,
       );
     },
-    primary: (_, l, _) =>
-        find.widgetWithText(AppButton, l.deliveryConfirmAction),
+    primary: (_, l, _) => find.widgetWithText(AppButton, l.codeMoreToType(8)),
   ),
 ];
+
+/// The traveler looks at the parcel first; the code comes after.
+Future<void> _saySame(WidgetTester tester) async {
+  await tester.tap(
+    find.text(L.of(tester.element(find.byType(PickupScreen))).collectYes),
+  );
+  await tester.pumpAndSettle();
+}

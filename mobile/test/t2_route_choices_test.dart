@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/design/components/forms.dart';
+import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/domain/canonical_place.dart';
 import 'package:shiptrip/domain/journey.dart';
 import 'package:shiptrip/domain/transport_rules.dart' show LegMode;
@@ -378,7 +379,13 @@ void main() {
           body: SingleChildScrollView(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: JourneyCarryStep(draft: draft, enabled: true),
+              child: JourneySpaceStep(
+                draft: draft,
+                enabled: true,
+                showErrors: false,
+                anchors: JourneyAnchors(),
+                onOpenKinds: () {},
+              ),
             ),
           ),
         ),
@@ -394,7 +401,7 @@ void main() {
         ..setOrigin(jijel)
         ..setDestination(paris);
       await pumpSection(tester, draft);
-      final l = L.of(tester.element(find.byType(JourneyCarryStep)));
+      final l = L.of(tester.element(find.byType(JourneySpaceStep)));
       expect(find.text(l.routeOfferedTitle), findsNothing);
     });
 
@@ -403,7 +410,7 @@ void main() {
     ) async {
       final draft = _threeStops();
       await pumpSection(tester, draft);
-      final l = L.of(tester.element(find.byType(JourneyCarryStep)));
+      final l = L.of(tester.element(find.byType(JourneySpaceStep)));
 
       expect(find.text(l.routeOfferedTitle), findsOneWidget);
       expect(
@@ -425,7 +432,7 @@ void main() {
     ) async {
       final draft = _threeStops();
       await pumpSection(tester, draft);
-      final l = L.of(tester.element(find.byType(JourneyCarryStep)));
+      final l = L.of(tester.element(find.byType(JourneySpaceStep)));
 
       await _tapVisible(tester, find.text(l.routePresetInternational));
 
@@ -448,7 +455,7 @@ void main() {
     ) async {
       final draft = _threeStops();
       await pumpSection(tester, draft);
-      final l = L.of(tester.element(find.byType(JourneyCarryStep)));
+      final l = L.of(tester.element(find.byType(JourneySpaceStep)));
 
       for (final label in [
         l.routePresetInternational,
@@ -471,7 +478,7 @@ void main() {
     testWidgets('a manual change selects Custom', (tester) async {
       final draft = _threeStops();
       await pumpSection(tester, draft);
-      final l = L.of(tester.element(find.byType(JourneyCarryStep)));
+      final l = L.of(tester.element(find.byType(JourneySpaceStep)));
 
       await _tapVisible(
         tester,
@@ -492,7 +499,7 @@ void main() {
     testWidgets('the last pair on is locked and says why', (tester) async {
       final draft = _threeStops();
       await pumpSection(tester, draft);
-      final l = L.of(tester.element(find.byType(JourneyCarryStep)));
+      final l = L.of(tester.element(find.byType(JourneySpaceStep)));
 
       draft.setRouteEnabled(0, 1, enabled: false);
       draft.setRouteEnabled(0, 2, enabled: false);
@@ -577,10 +584,12 @@ void main() {
       final l = L.of(tester.element(find.byType(JourneyCreateScreen)));
 
       await journeyWalkTo(tester, l, 3);
+      await _tapVisible(tester, find.text(l.journeyTakeAnything));
       await _tapVisible(tester, find.text(l.requestSizeMedium));
       expect(find.text(l.requestSizeMediumHelp), findsOneWidget);
+      await _tapVisible(tester, find.widgetWithText(AppButton, l.actionSave));
 
-      await journeyWalkTo(tester, l, 6);
+      await journeyWalkTo(tester, l, 4);
       await journeySubmit(tester, l.journeySaveDraft);
 
       final sent = backend.lastTo('POST', '/api/journeys')!.body;

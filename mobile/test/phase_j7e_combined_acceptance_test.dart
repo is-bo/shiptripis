@@ -210,7 +210,7 @@ void main() {
 
     testWidgets('EUR keeps natural order in Pay button copy', (tester) async {
       final eur = Money.eurCents(3500);
-      final buttonLabel = lAr.paymentPayWith(eur.format(ar), 'Stripe');
+      final buttonLabel = lAr.paymentPayAction(eur.format(ar));
 
       await pumpApp(
         tester,

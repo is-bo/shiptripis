@@ -435,7 +435,7 @@ void main() {
     await tester.pumpAndSettle();
     await _selectAndSearch(tester, country: 'Algérie', query: 'jijel');
 
-    expect(find.text('Aéroport à proximité · 14 km'), findsOneWidget);
+    expect(find.text('Aéroport à proximité · 14 km'), findsOneWidget);
     expect(find.text('Dessert Jijel'), findsNothing);
   });
 

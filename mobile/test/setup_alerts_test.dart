@@ -23,6 +23,7 @@ import 'package:shiptrip/features/discovery/browse_screens.dart';
 import 'package:shiptrip/features/discovery/discovery_widgets.dart';
 import 'package:shiptrip/features/home/setup_prompt.dart';
 
+import 'support/browse.dart';
 import 'support/discovery_harness.dart';
 import 'support/fake_api.dart';
 import 'support/harness.dart';
@@ -38,11 +39,27 @@ List<CanonicalPlace> _places([List<CanonicalPlace>? more]) => [
 
 /// Picks Paris then Algiers through the real filter pills and place picker.
 Future<void> _pickRoute(WidgetTester tester) async {
+  if (find.bySemanticsLabel('From').evaluate().isEmpty) {
+    await openBrowseFilters(tester);
+  }
   await tester.tap(find.bySemanticsLabel('From'));
   await tester.pumpAndSettle();
   await tester.tap(find.bySemanticsLabel('To'));
   await tester.pumpAndSettle();
 }
+
+/// A trip and a parcel posted on whatever route is searched.
+void _postListings(FakeBackend backend) => backend
+  ..on(
+    'GET',
+    '/api/discovery/trips',
+    discoveryPage([tripCardFixture(11, name: 'Nadia')]),
+  )
+  ..on(
+    'GET',
+    '/api/discovery/requests',
+    discoveryPage([requestCardFixture(31, title: 'Passport photos')]),
+  );
 
 AlertWatch _watch(WidgetTester tester) => tester
     .widget<AppSegmentedChoice<AlertWatch>>(
@@ -238,7 +255,7 @@ Future<FakeBackend> _pumpPublishedPrompt(
 }
 
 void main() {
-  testWidgets('trips search with no results shows the prompt; its form is '
+  testWidgets('trips search with no results offers to tell; its form is '
       'prefilled, editable, and posts only on create', (tester) async {
     final backend = discoveryBackend()
       ..on(
@@ -261,18 +278,14 @@ void main() {
     final search = backend.lastTo('GET', '/api/discovery/trips')!;
     expect(search.query['origin_place_id'], 1);
     expect(search.query['destination_place_id'], 2);
-    expect(find.text('No results'), findsOneWidget);
-    expect(find.text('Watch this route?'), findsOneWidget);
+    expect(find.text('No trips here yet'), findsOneWidget);
     expect(
-      find.text(
-        'Get an alert when someone posts a new trip between these cities, '
-        'on any date.',
-      ),
+      find.text('We can tell you when someone posts one.'),
       findsOneWidget,
     );
     expect(_hasWrite(backend), isFalse);
 
-    await tester.tap(find.text('Set up an alert'));
+    await tester.tap(find.text('Tell me'));
     await tester.pumpAndSettle();
 
     expect(find.text('New route alert'), findsOneWidget);
@@ -393,6 +406,7 @@ void main() {
       extraRoutes: [stubPlacePicker(_places())],
     );
 
+    await openBrowseFilters(tester);
     await tester.tap(
       find.descendant(
         of: find.byType(RequestCategoryChips),
@@ -408,6 +422,17 @@ void main() {
     expect(search.query['category'], 'documents');
     expect(find.text('Watch this route?'), findsNothing);
     expect(find.text('Set up an alert'), findsNothing);
+
+    // Nor when nothing of that kind is posted there.
+    backend.on('GET', '/api/discovery/requests', discoveryPage(const []));
+    await tester.fling(
+      find.text('Passport photos'),
+      const Offset(0, 400),
+      1000,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('No parcels here yet'), findsOneWidget);
+    expect(find.text('Tell me'), findsNothing);
     expect(backend.to('GET', '/api/discovery/alerts'), isEmpty);
   });
 
@@ -418,33 +443,47 @@ void main() {
         ('requests', true, 'requests', false),
         ('requests', true, 'trips', true),
       ]) {
-    testWidgets('$screenName search against a $alertWatches alert: prompt '
-        '${shown ? 'shown' : 'hidden'}', (tester) async {
-      final backend = discoveryBackend()
-        ..on(
-          'GET',
-          '/api/discovery/alerts',
-          FakeResponse(200, {
-            'results': [alertFixture(4, watches: alertWatches)],
-          }),
+    for (final posted in [true, false]) {
+      testWidgets('$screenName search ${posted ? '' : 'with no results '}'
+          'against a $alertWatches alert: prompt '
+          '${shown ? 'shown' : 'hidden'}', (tester) async {
+        final backend = discoveryBackend()
+          ..on(
+            'GET',
+            '/api/discovery/alerts',
+            FakeResponse(200, {
+              'results': [alertFixture(4, watches: alertWatches)],
+            }),
+          );
+        if (posted) _postListings(backend);
+        await pumpDiscovery(
+          tester,
+          requestScreen
+              ? const BrowseRequestsScreen()
+              : const BrowseTripsScreen(),
+          backend,
+          now: () => _now,
+          extraRoutes: [stubPlacePicker(_places())],
         );
-      await pumpDiscovery(
-        tester,
-        requestScreen
-            ? const BrowseRequestsScreen()
-            : const BrowseTripsScreen(),
-        backend,
-        now: () => _now,
-        extraRoutes: [stubPlacePicker(_places())],
-      );
 
-      await _pickRoute(tester);
+        await _pickRoute(tester);
 
-      expect(
-        find.text('Watch this route?'),
-        shown ? findsOneWidget : findsNothing,
-      );
-    });
+        expect(
+          find.text(posted ? 'Watch this route?' : 'Tell me'),
+          shown ? findsOneWidget : findsNothing,
+        );
+        if (!posted) {
+          expect(
+            find.text(
+              shown
+                  ? 'We can tell you when someone posts one.'
+                  : 'We’ll tell you when someone posts one.',
+            ),
+            findsOneWidget,
+          );
+        }
+      });
+    }
   }
 
   testWidgets('an alert that follows a person does not cover the route', (
@@ -460,6 +499,7 @@ void main() {
           ],
         }),
       );
+    _postListings(backend);
     await pumpDiscovery(
       tester,
       const BrowseTripsScreen(),
@@ -471,6 +511,13 @@ void main() {
     await _pickRoute(tester);
 
     expect(find.text('Watch this route?'), findsOneWidget);
+    expect(
+      find.text(
+        'Get an alert when someone posts a new trip between these cities, '
+        'on any date.',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Set up an alert'), findsOneWidget);
   });
 
@@ -494,8 +541,9 @@ void main() {
     await _pickRoute(tester);
 
     expect(find.text('Watch this route?'), findsNothing);
+    expect(find.text('Tell me'), findsNothing);
     expect(
-      find.text('No results'),
+      find.text('No trips here yet'),
       findsOneWidget,
       reason: 'the list still works',
     );
@@ -505,6 +553,7 @@ void main() {
     tester,
   ) async {
     final backend = discoveryBackend();
+    _postListings(backend);
     final container = await pumpDiscovery(
       tester,
       const BrowseTripsScreen(),
@@ -566,10 +615,12 @@ void main() {
         ],
       );
 
+      await openBrowseFilters(tester);
       await tester.tap(find.bySemanticsLabel('From'));
       await tester.pumpAndSettle();
 
       expect(find.text('Watch this route?'), findsNothing);
+      expect(find.text('Tell me'), findsNothing);
       _expectNoPrivateReads(backend);
     });
 
@@ -1043,7 +1094,8 @@ void main() {
     await _pickRoute(tester);
 
     expect(backend.to('GET', '/api/discovery/alerts'), hasLength(1));
-    expect(find.text('No results'), findsOneWidget);
+    expect(find.text('No trips here yet'), findsOneWidget);
+    expect(find.text('Tell me'), findsNothing);
     expect(find.text('Watch this route?'), findsNothing);
     expect(find.text('Set up an alert'), findsNothing);
     expect(_hasWrite(backend), isFalse);
@@ -1063,7 +1115,7 @@ void main() {
     );
 
     await _pickRoute(tester);
-    await tester.tap(find.text('Set up an alert'));
+    await tester.tap(find.text('Tell me'));
     await tester.pumpAndSettle();
     expect(_fields(tester), ['Paris', 'Algiers']);
 
@@ -1105,7 +1157,7 @@ void main() {
     );
 
     await _pickRoute(tester);
-    await tester.tap(find.text('Set up an alert'));
+    await tester.tap(find.text('Tell me'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Create alert'));

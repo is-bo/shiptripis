@@ -58,6 +58,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 import 'support/discovery_harness.dart' show cityPlace;
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/request_form_walk.dart';
 import 'support/parcel_catalogue_fixture.dart';
 
 final L _en = lookupL(const Locale('en'));
@@ -324,6 +325,16 @@ Future<void> _openTab(WidgetTester tester, String label) async {
   await _settle(tester);
 }
 
+/// What others posted, from Home's row to it: [L.homeLookTravelers] or
+/// [L.homeLookParcels].
+Future<void> _openList(WidgetTester tester, String label) async {
+  final row = find.text(label);
+  await tester.ensureVisible(row);
+  await _settle(tester, 3);
+  await tester.tap(row);
+  await _settle(tester);
+}
+
 /// Opens Profile from the avatar in the current tab header.
 Future<void> _openProfile(WidgetTester tester, L l) async {
   await tester.tap(find.bySemanticsLabel(l.profileButtonLabel).first);
@@ -415,6 +426,14 @@ void _expectOnlyPublicReads(_Server server) {
 }
 
 const _bearer = 'Authorization';
+
+/// From an open form with its route filled in to the parcel's own page.
+Future<void> _toItemPage(WidgetTester tester) async {
+  await chooseFormDates(tester);
+  await formNext(tester);
+  await chooseFormKind(tester, ['Clothing', 'Clothes']);
+  await formNext(tester);
+}
 
 void main() {
   group('email challenge', () {
@@ -605,6 +624,7 @@ void main() {
         '/how-it-works',
         '/location/pick',
         '/discover/trips',
+        '/discover/requests',
         '/discover/people/p-1',
         '/reviews/person/p-1',
         '/reviews/trip/4',
@@ -629,7 +649,7 @@ void main() {
         '/kyc',
         '/splash',
         '/homes',
-        '/discover',
+        '/discovery',
       ]) {
         expect(isPublicLocation(path), isFalse, reason: path);
       }
@@ -669,8 +689,13 @@ void main() {
       expect(find.text(_en.homeCreateRequest), findsOneWidget);
       expect(find.text(_en.homeTravelAction), findsOneWidget);
       expect(find.text(_en.guestHowItWorks), findsOneWidget);
-      expect(find.text('Samira'), findsWidgets, reason: 'the listings');
-      expect(find.text('Passport photos'), findsWidgets);
+      await _openList(tester, _en.homeLookTravelers);
+      expect(_at(container).path, '/discover/trips');
+      expect(find.text('Samira'), findsOneWidget);
+      await _systemBack(tester);
+      await _openList(tester, _en.homeLookParcels);
+      expect(_at(container).path, '/discover/requests');
+      expect(find.text('Passport photos'), findsOneWidget);
 
       await _shutdown(tester);
     });
@@ -680,12 +705,12 @@ void main() {
     ) async {
       await _boot(tester, _Server());
 
-      expect(find.text(_en.roleSender), findsNothing);
-      expect(find.text(_en.roleTraveler), findsNothing);
+      expect(find.text('Sending'), findsNothing);
+      expect(find.text('Traveling'), findsNothing);
       expect(find.text(_en.homeCreateRequest), findsOneWidget);
       expect(find.text(_en.homeTravelAction), findsOneWidget);
-      expect(find.text('Samira'), findsWidgets);
-      expect(find.text('Passport photos'), findsWidgets);
+      expect(find.text(_en.homeLookTravelers), findsOneWidget);
+      expect(find.text(_en.homeLookParcels), findsOneWidget);
 
       await _shutdown(tester);
     });
@@ -789,15 +814,20 @@ void main() {
     final container = await _boot(tester, server);
     final router = _router(container);
 
-    // Home shows both sides' public listings, and a card from each.
-    await tester.tap(find.text('Samira').first);
+    // Both sides' public listings, and the page of one from each.
+    await _openList(tester, _en.homeLookTravelers);
+    await tester.tap(find.text('Samira'));
     await _settle(tester);
+    expect(find.text(_en.tripPersonGoing('Samira', 'Algiers')), findsOneWidget);
     await _systemBack(tester);
-    await tester.ensureVisible(find.text('Passport photos').first);
-    await _settle(tester, 3);
-    await tester.tap(find.text('Passport photos').first);
+    await _systemBack(tester);
+    await _openList(tester, _en.homeLookParcels);
+    await tester.tap(find.text('Passport photos'));
     await _settle(tester);
+    expect(find.text(_en.carryExplain), findsOneWidget);
     await _systemBack(tester);
+    await _systemBack(tester);
+    expect(_at(container).path, '/home');
 
     // The other tabs.
     await _openTab(tester, _en.navParcels);
@@ -851,8 +881,7 @@ void main() {
       await _settle(tester);
       final form = find.byType(RequestCreateScreen);
       final original = tester.state(form);
-      await tester.tap(_button(_en.actionNext));
-      await _settle(tester);
+      await _toItemPage(tester);
       final title = _field(_en.requestTitle);
       await tester.ensureVisible(title);
       await tester.enterText(title, 'Blue backpack');
@@ -932,8 +961,7 @@ void main() {
         await _settle(tester);
         final form = find.byType(RequestCreateScreen, skipOffstage: false);
         final original = tester.state(form);
-        await tester.tap(_button(_en.actionNext));
-        await _settle(tester);
+        await _toItemPage(tester);
         final title = _field(_en.requestTitle);
         await tester.ensureVisible(title);
         await tester.enterText(title, 'Blue backpack');
@@ -973,9 +1001,10 @@ void main() {
 
         void expectRoute(String from, String to) {
           expect(
-            tester
-                .widgetList<AppSelectField>(find.byType(AppSelectField))
-                .map((field) => field.value),
+            [
+              for (final end in [_en.requestFromLabel, _en.requestToLabel])
+                tester.widget<AppRow>(formRow(end)).title,
+            ],
             [from, to],
           );
         }
@@ -984,21 +1013,21 @@ void main() {
         await tester.tap(find.text(_en.requestKeepRoute));
         await _settle(tester);
         expect(find.text('Blue backpack'), findsOneWidget);
-        await tester.tap(_button(_en.actionBack));
+        await tester.tap(find.byKey(const ValueKey('step-0')));
         await _settle(tester);
         expectRoute('Paris', 'Algiers');
         expect(find.widgetWithText(ChoiceChip, 'Marseille'), findsNothing);
 
-        await tester.tap(_button(_en.actionNext));
-        await _settle(tester);
+        await formNext(tester);
+        await formNext(tester);
         await offerRoute();
         await tester.tap(find.text(_en.requestApplyRoute));
         await _settle(tester);
         expectRoute('Lyon', 'Oran');
         expect(find.widgetWithText(ChoiceChip, 'Marseille'), findsNWidgets(2));
         expect(find.widgetWithText(ChoiceChip, 'Paris'), findsNothing);
-        await tester.tap(_button(_en.actionNext));
-        await _settle(tester);
+        await formNext(tester);
+        await formNext(tester);
         expect(tester.state(form), same(original));
         expect(find.text('Blue backpack'), findsOneWidget);
         await _shutdown(tester);
@@ -1265,35 +1294,30 @@ void main() {
       await _shutdown(tester);
     });
 
-    for (final from in ['/home', '/discover/trips']) {
-      testWidgets('"Post a parcel for this route" from $from keeps the route '
-          'through sign-in', (tester) async {
-        final container = await _boot(tester, _Server());
-        if (from != '/home') {
-          _router(container).push(from);
-          await _settle(tester);
-        }
+    testWidgets('"Post a parcel for this route" keeps the route through '
+        'sign-in', (tester) async {
+      final container = await _boot(tester, _Server());
+      await _openList(tester, _en.homeLookTravelers);
 
-        await tester.tap(find.text('Samira').first);
-        await _settle(tester);
-        await tester.tap(_button(_en.tripPostForRoute));
-        await _settle(tester);
-        _expectGate(AccountReason.postRequest);
+      await tester.tap(find.text('Samira'));
+      await _settle(tester);
+      await tester.tap(_button(_en.tripPostForRoute));
+      await _settle(tester);
+      _expectGate(AccountReason.postRequest);
 
-        await _signInFromGate(tester);
+      await _signInFromGate(tester);
 
-        final form = tester.widget<RequestCreateScreen>(
-          find.byType(RequestCreateScreen),
-        );
-        expect(form.prefill?.pickup?.displayLabel, 'Paris');
-        expect(form.prefill?.delivery?.displayLabel, 'Algiers');
-        _expectFlowClosed();
-        await _systemBack(tester);
-        expect(_at(container).path, from);
+      final form = tester.widget<RequestCreateScreen>(
+        find.byType(RequestCreateScreen),
+      );
+      expect(form.prefill?.pickup?.displayLabel, 'Paris');
+      expect(form.prefill?.delivery?.displayLabel, 'Algiers');
+      _expectFlowClosed();
+      await _systemBack(tester);
+      expect(_at(container).path, '/discover/trips');
 
-        await _shutdown(tester);
-      });
-    }
+      await _shutdown(tester);
+    });
 
     testWidgets('"I can carry this" sends the signal once signed in', (
       tester,
@@ -1301,9 +1325,8 @@ void main() {
       final server = _Server(journeys: [3]);
       await _boot(tester, server);
 
-      await tester.ensureVisible(find.text('Passport photos').first);
-      await _settle(tester, 3);
-      await tester.tap(find.text('Passport photos').first);
+      await _openList(tester, _en.homeLookParcels);
+      await tester.tap(find.text('Passport photos'));
       await _settle(tester);
       await tester.tap(_button(_en.requestCarryAction));
       await _settle(tester);
@@ -1349,9 +1372,8 @@ void main() {
       );
       await _boot(tester, server);
 
-      await tester.ensureVisible(find.text('Passport photos').first);
-      await _settle(tester, 3);
-      await tester.tap(find.text('Passport photos').first);
+      await _openList(tester, _en.homeLookParcels);
+      await tester.tap(find.text('Passport photos'));
       await _settle(tester);
       expect(find.text('Signed school records'), findsNothing);
       expect(find.text(_en.parcelProducts), findsNothing);
@@ -1379,9 +1401,8 @@ void main() {
       );
       await _boot(tester, server);
 
-      await tester.ensureVisible(find.text('Passport photos').first);
-      await _settle(tester, 3);
-      await tester.tap(find.text('Passport photos').first);
+      await _openList(tester, _en.homeLookParcels);
+      await tester.tap(find.text('Passport photos'));
       await _settle(tester);
       await tester.tap(_button(_en.requestCarryAction));
       await _settle(tester);
@@ -1409,9 +1430,8 @@ void main() {
       final server = _Server();
       await _boot(tester, server);
 
-      await tester.ensureVisible(find.text('Passport photos').first);
-      await _settle(tester, 3);
-      await tester.tap(find.text('Passport photos').first);
+      await _openList(tester, _en.homeLookParcels);
+      await tester.tap(find.text('Passport photos'));
       await _settle(tester);
       await tester.tap(_button(_en.requestCarryAction));
       await _settle(tester);
@@ -1754,7 +1774,10 @@ void main() {
       final storage = MemoryStorage({SessionCore.recordKey: signedInRecord()});
       final container = await _boot(tester, server, storage: storage);
       expect(container.read(sessionProvider), isA<SessionSignedIn>());
-      expect(find.text('Mounir', skipOffstage: false), findsWidgets);
+      expect(find.text(_en.homeParcelOnItsWay), findsOneWidget);
+      await _openList(tester, _en.homeLookTravelers);
+      expect(find.text('Mounir'), findsOneWidget);
+      await _systemBack(tester);
 
       slow = true;
       final write = storage.writeGate = Completer<void>();
@@ -1769,11 +1792,19 @@ void main() {
         isA<SessionSignedOut>(),
       );
       expect(find.byType(HomeScreen), findsOneWidget);
-      expect(find.text('Samira', skipOffstage: false), findsWidgets);
-      expect(find.text('Nadia parcel', skipOffstage: false), findsWidgets);
-      expect(find.text('Mounir', skipOffstage: false), findsNothing);
-      expect(find.byType(InlineFailure, skipOffstage: false), findsNothing);
-      expect(find.byType(StaleNote, skipOffstage: false), findsNothing);
+      expect(find.text(_en.homeQuestion), findsOneWidget);
+      expect(find.text(_en.homeParcelOnItsWay), findsNothing);
+      for (final (row, card) in [
+        (_en.homeLookTravelers, 'Samira'),
+        (_en.homeLookParcels, 'Nadia parcel'),
+      ]) {
+        await _openList(tester, row);
+        expect(find.text(card), findsOneWidget);
+        expect(find.text('Mounir', skipOffstage: false), findsNothing);
+        expect(find.byType(InlineFailure, skipOffstage: false), findsNothing);
+        expect(find.byType(StaleNote, skipOffstage: false), findsNothing);
+        await _systemBack(tester);
+      }
 
       await _shutdown(tester);
     });
@@ -1903,6 +1934,7 @@ void main() {
       final out = container.read(sessionProvider.notifier).signOut();
       await _settle(tester);
       await _openTab(tester, _en.navHome);
+      await _openList(tester, _en.homeLookTravelers);
 
       final sent = server.backend.requests.skip(from).toList();
       final signOutCall = sent.singleWhere(
@@ -1941,6 +1973,7 @@ void main() {
         const FakeResponse(429, {'detail': 'throttled'}),
       );
       await _boot(tester, server);
+      await _openList(tester, _en.homeLookTravelers);
 
       expect(server.backend.to('GET', '/api/discovery/trips'), hasLength(1));
       expect(find.textContaining(_en.stateRateLimitedBody), findsWidgets);
@@ -1984,6 +2017,12 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       expectAboveNavigation(tester, _hero());
+      for (final row in [_ar.homeLookTravelers, _ar.homeLookParcels]) {
+        await _openList(tester, row);
+        expect(_at(container).path, startsWith('/discover/'));
+        expect(tester.takeException(), isNull, reason: row);
+        await _systemBack(tester);
+      }
 
       for (final tab in ['/parcels', '/trips', '/chat']) {
         router.go(tab);

@@ -1,11 +1,13 @@
-/// "Pickup time passed" on traveler discovery cards.
+/// "Pickup time passed" on the parcels that fit a trip.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/domain/discovery.dart';
-import 'package:shiptrip/features/discovery/discovery_widgets.dart';
+import 'package:shiptrip/features/discovery/discovery_actions.dart';
+import 'package:shiptrip/features/journeys/trip_requests_page.dart';
 
+import 'support/discovery_harness.dart';
 import 'support/fake_api.dart';
 import 'support/harness.dart';
 
@@ -30,23 +32,28 @@ void main() {
     (const Locale('fr'), 'Heure de retrait dépassée'),
     (const Locale('ar'), 'انتهى وقت الاستلام'),
   ]) {
-    testWidgets('CompatibleRequestCard labels a past pickup window in '
+    testWidgets('a parcel that fits a trip labels a past pickup window in '
         '${locale.languageCode}', (tester) async {
-      final candidate = DiscoveryCandidate.fromJson(
-        compatibleRequestFixture(21, pickupWindowPassed: true),
-      );
-      await pumpApp(
+      final backend = discoveryBackend()
+        ..on(
+          'GET',
+          '/api/matches/compatible-requests',
+          FakeResponse(200, {
+            'results': [
+              compatibleRequestFixture(21, pickupWindowPassed: true),
+              compatibleRequestFixture(22),
+            ],
+          }),
+        );
+      await pumpDiscovery(
         tester,
-        Scaffold(
-          body: CompatibleRequestCard(
-            candidate: candidate,
-            onTap: () {},
-            action: const SizedBox.shrink(),
-          ),
-        ),
+        const TripRequestsPage(journeyId: 3, live: true),
+        backend,
         locale: locale,
+        device: const DeviceProfile(name: 'tall', size: Size(411, 2400)),
       );
 
+      expect(find.byType(CarryRequestButton), findsNWidgets(2));
       expect(find.text(label), findsOneWidget);
     });
   }

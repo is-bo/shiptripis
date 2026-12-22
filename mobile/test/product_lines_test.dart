@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/design/components/feedback.dart';
 import 'package:shiptrip/design/components/primitives.dart';
-import 'package:shiptrip/features/deals/deal_screen.dart';
+import 'package:shiptrip/features/deals/deal_details_screen.dart';
 import 'package:shiptrip/features/discovery/browse_screens.dart';
 import 'package:shiptrip/features/offers/negotiation_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
@@ -114,6 +114,12 @@ Future<FakeBackend> _openProposal(
     locale: locale,
     device: _phone,
   );
+  // Nothing to decide on this match, so its contents are behind Details.
+  final details = find.text(lookupL(locale).requestDetails);
+  await tester.ensureVisible(details);
+  await tester.pumpAndSettle();
+  await tester.tap(details);
+  await tester.pumpAndSettle();
   return backend;
 }
 
@@ -147,7 +153,7 @@ Future<void> _openDelivery(
     ..on('GET', '/api/deals/7/schedule-change', const FakeResponse(404));
   await pumpDiscovery(
     tester,
-    const DealScreen(dealId: 7),
+    const DealDetailsScreen(dealId: 7),
     backend,
     locale: locale,
     device: _phone,
@@ -158,6 +164,8 @@ Future<void> _openDelivery(
     200,
     scrollable: find.byType(Scrollable).first,
   );
+  await tester.ensureVisible(section);
+  await tester.pumpAndSettle();
   await tester.tap(section);
   await tester.pumpAndSettle();
 }
