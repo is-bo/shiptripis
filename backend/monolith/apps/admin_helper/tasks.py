@@ -260,7 +260,7 @@ TASKS: tuple[Task, ...] = (
         ),
         permission=("manage_requests",),
         route="admin_console:requests",
-        covers=("request-approval", "request-proof"),
+        covers=("request-approval", "request-proof", "request-photo"),
     ),
     Task(
         code="look_at_journey",
