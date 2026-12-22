@@ -18,6 +18,7 @@ import 'package:shiptrip/core/money/money.dart';
 import 'package:shiptrip/data/repositories.dart';
 import 'package:shiptrip/design/components/forms.dart';
 import 'package:shiptrip/design/components/money.dart';
+import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/domain/canonical_place.dart';
 import 'package:shiptrip/domain/delivery_request.dart';
 import 'package:shiptrip/domain/parcel_catalogue.dart';
@@ -29,6 +30,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/request_form_walk.dart';
 import 'support/parcel_catalogue_fixture.dart';
 
 const _quotePath = '/api/parcels/pricing-quote';
@@ -162,7 +164,10 @@ Future<L> _pumpCreate(
   return L.of(tester.element(find.byType(RequestCreateScreen)));
 }
 
+/// The lines behind the total, in the details of the last page.
 Future<List<(String, String)>> _cardLines(WidgetTester tester) async {
+  final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+  await tapInForm(tester, find.text(l.requestDetails));
   final breakdown = find.descendant(
     of: find.byKey(const ValueKey('request-pricing-totals')),
     matching: find.byType(MoneyBreakdown),
@@ -374,8 +379,9 @@ void main() {
     final backend = _backend();
     final seed = _postableSeed();
     final l = await _pumpCreate(tester, backend, seed: seed);
-    await tester.tap(find.text(l.actionBack));
+    await tester.tap(find.byKey(const ValueKey('step-0')));
     await tester.pumpAndSettle();
+    await tapInForm(tester, find.byIcon(Icons.edit_outlined));
 
     expect(find.text(l.requestReadyWindowHelp), findsOneWidget);
     final readyUntil = find.descendant(
@@ -391,9 +397,12 @@ void main() {
     await tester.pumpAndSettle();
 
     final quotes = backend.to('POST', _quotePath).length;
+    // Kind, the envelope's photo, then the last look.
+    await formNext(tester);
+    await formNext(tester);
     await tester.tap(find.text(l.actionNext));
     await _tick(tester);
-    expect(find.text(l.requestPostAction), findsOneWidget);
+    expect(find.text(l.requestReviewTitle), findsOneWidget);
     final updatedQuote = backend.to('POST', _quotePath).skip(quotes).single;
     expect(
       updatedQuote.body['ready_window_end'],
@@ -453,6 +462,8 @@ void main() {
       tester,
     ) async {
       final l = await _pumpCreate(tester, _backend());
+      // The total is on the page before anything is opened.
+      expect(find.text('€37.50'), findsOneWidget);
       expect(await _cardLines(tester), [
         (l.moneyTravelerReceives, '€30'),
         (l.moneyPlatformFee, '€7.50'),
@@ -552,6 +563,37 @@ void main() {
       }
     });
 
+    testWidgets('the button counts the boxes left and opens with the last', (
+      tester,
+    ) async {
+      final backend = _backend();
+      final l = await _pumpCreate(tester, backend, seed: _postableSeed());
+      final acks = [
+        l.requestAckDescriptionAccurate,
+        l.requestAckItemLegal,
+        l.requestAckNoProhibited,
+        l.requestAckValueAccurate,
+        l.requestAckCustoms,
+      ];
+      for (final (i, ack) in acks.indexed) {
+        final waiting = find.widgetWithText(
+          AppButton,
+          l.requestTicksLeft(acks.length - i),
+        );
+        expect(tester.widget<AppButton>(waiting).onPressed, isNull);
+        await tapInForm(tester, find.text(ack));
+      }
+      expect(
+        tester
+            .widget<AppButton>(
+              find.widgetWithText(AppButton, l.requestPostAction),
+            )
+            .onPressed,
+        isNotNull,
+      );
+      expect(backend.to('POST', _createPath), isEmpty);
+    });
+
     testWidgets('rapid Post taps create one request', (tester) async {
       final release = Completer<void>();
       final backend = _backend()
@@ -599,8 +641,7 @@ void main() {
       tester,
     ) async {
       final l = await _pumpCreate(tester, _backend());
-      await _scrollTo(tester, find.text(l.pricingFixedPriceTitle));
-      expect(find.text(l.pricingFixedPriceTitle), findsOneWidget);
+      await tapInForm(tester, find.text(l.requestDetails));
       expect(find.byType(AppAmountStepper), findsNothing);
       expect(find.byType(AppAmountField), findsNothing);
       expect(find.byType(ChoiceChip), findsNothing);

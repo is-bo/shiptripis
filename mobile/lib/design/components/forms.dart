@@ -811,9 +811,8 @@ class AppCheckTile extends StatelessWidget {
           onTap: toggle,
           borderRadius: AppRadius.rSm,
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.xs / 2),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SizedBox(
                   width: AppSpace.minTapTarget,
@@ -825,7 +824,7 @@ class AppCheckTile extends StatelessWidget {
                         : (v) => change(v ?? false),
                   ),
                 ),
-                const SizedBox(width: AppSpace.md),
+                const SizedBox(width: AppSpace.xs),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

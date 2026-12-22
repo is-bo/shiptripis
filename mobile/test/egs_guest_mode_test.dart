@@ -58,6 +58,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 import 'support/discovery_harness.dart' show cityPlace;
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/request_form_walk.dart';
 import 'support/parcel_catalogue_fixture.dart';
 
 final L _en = lookupL(const Locale('en'));
@@ -415,6 +416,14 @@ void _expectOnlyPublicReads(_Server server) {
 }
 
 const _bearer = 'Authorization';
+
+/// From an open form with its route filled in to the parcel's own page.
+Future<void> _toItemPage(WidgetTester tester) async {
+  await chooseFormDates(tester);
+  await formNext(tester);
+  await chooseFormKind(tester, ['Clothing', 'Clothes']);
+  await formNext(tester);
+}
 
 void main() {
   group('email challenge', () {
@@ -851,8 +860,7 @@ void main() {
       await _settle(tester);
       final form = find.byType(RequestCreateScreen);
       final original = tester.state(form);
-      await tester.tap(_button(_en.actionNext));
-      await _settle(tester);
+      await _toItemPage(tester);
       final title = _field(_en.requestTitle);
       await tester.ensureVisible(title);
       await tester.enterText(title, 'Blue backpack');
@@ -932,8 +940,7 @@ void main() {
         await _settle(tester);
         final form = find.byType(RequestCreateScreen, skipOffstage: false);
         final original = tester.state(form);
-        await tester.tap(_button(_en.actionNext));
-        await _settle(tester);
+        await _toItemPage(tester);
         final title = _field(_en.requestTitle);
         await tester.ensureVisible(title);
         await tester.enterText(title, 'Blue backpack');
@@ -973,9 +980,10 @@ void main() {
 
         void expectRoute(String from, String to) {
           expect(
-            tester
-                .widgetList<AppSelectField>(find.byType(AppSelectField))
-                .map((field) => field.value),
+            [
+              for (final end in [_en.requestFromLabel, _en.requestToLabel])
+                tester.widget<AppRow>(formRow(end)).title,
+            ],
             [from, to],
           );
         }
@@ -984,21 +992,21 @@ void main() {
         await tester.tap(find.text(_en.requestKeepRoute));
         await _settle(tester);
         expect(find.text('Blue backpack'), findsOneWidget);
-        await tester.tap(_button(_en.actionBack));
+        await tester.tap(find.byKey(const ValueKey('step-0')));
         await _settle(tester);
         expectRoute('Paris', 'Algiers');
         expect(find.widgetWithText(ChoiceChip, 'Marseille'), findsNothing);
 
-        await tester.tap(_button(_en.actionNext));
-        await _settle(tester);
+        await formNext(tester);
+        await formNext(tester);
         await offerRoute();
         await tester.tap(find.text(_en.requestApplyRoute));
         await _settle(tester);
         expectRoute('Lyon', 'Oran');
         expect(find.widgetWithText(ChoiceChip, 'Marseille'), findsNWidgets(2));
         expect(find.widgetWithText(ChoiceChip, 'Paris'), findsNothing);
-        await tester.tap(_button(_en.actionNext));
-        await _settle(tester);
+        await formNext(tester);
+        await formNext(tester);
         expect(tester.state(form), same(original));
         expect(find.text('Blue backpack'), findsOneWidget);
         await _shutdown(tester);

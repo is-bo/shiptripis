@@ -43,6 +43,7 @@ import 'package:shiptrip/core/time/clock.dart';
 import 'support/fake_api.dart';
 import 'support/harness.dart';
 import 'support/parcel_catalogue_fixture.dart';
+import 'support/request_form_walk.dart';
 
 const _quotePath = '/api/parcels/pricing-quote';
 const _createPath = '/api/parcels/delivery/v1';
@@ -420,6 +421,14 @@ String? _inputError(WidgetTester tester, String label) =>
 String? _selectValue(WidgetTester tester, String label) =>
     tester.widget<AppSelectField>(_selectField(label)).value;
 
+/// The city at one end of the route: the title over "From" or "To".
+String _placeAt(WidgetTester tester, String end) =>
+    tester.widget<AppRow>(formRow(end)).title;
+
+/// The deadline as the form says it, or null while there is none.
+bool _arrivesBy(String when, L l) =>
+    find.text(l.requestArriveBy(when)).evaluate().isNotEmpty;
+
 Finder _valueInput() => find.descendant(
   of: find.byType(AppAmountField),
   matching: find.byType(TextField),
@@ -430,62 +439,37 @@ String? _amountError(WidgetTester tester) =>
 
 Finder _chip(String label) => find.widgetWithText(ChoiceChip, label);
 
-/// Taps each catalogue chip in order: a grouping root opens its children,
-/// then the child is the declared product.
-Future<void> _chooseProduct(WidgetTester tester, List<String> labels) async {
-  for (final label in labels) {
-    final chip = _chip(label);
-    await _scrollTo(tester, chip);
-    await tester.tap(chip);
-    await tester.pumpAndSettle();
-  }
+/// Goes back to the kinds from the parcel's page, picks another and returns.
+Future<void> _changeProduct(WidgetTester tester, List<String> labels) async {
+  await formBack(tester);
+  await chooseFormKind(tester, labels);
+  await formNext(tester);
 }
 
-/// Opens the product picker on the selected line, when one is selected, and
-/// picks another product.
-Future<void> _changeProduct(
-  WidgetTester tester,
-  L l,
-  List<String> labels,
-) async {
-  final edit = find.byTooltip(l.parcelChangeProduct);
-  if (edit.evaluate().isNotEmpty) {
-    await _scrollTo(tester, edit);
-    await tester.tap(edit);
-    await tester.pumpAndSettle();
-  }
-  await _chooseProduct(tester, labels);
-}
+Future<void> _choosePlace(WidgetTester tester, String label) =>
+    tapInForm(tester, formRow(label));
 
-Future<void> _choosePlace(WidgetTester tester, String label) async {
-  final field = _selectField(label);
-  if (field.evaluate().isEmpty) await _scrollTo(tester, field);
-  await tester.ensureVisible(field);
-  await tester.pumpAndSettle();
-  await tester.tap(field);
-  await tester.pumpAndSettle();
-}
-
-/// Route step → parcel step, with both places chosen.
-Future<void> _toParcelStep(
+/// The first page answered, and the kinds on screen.
+Future<L> _toKindStep(
   WidgetTester tester,
   ProviderContainer container, {
   DeviceProfile device = _tall,
-  List<CanonicalPlace>? answers,
+  Locale locale = const Locale('en'),
 }) async {
   await _pumpForm(
     tester,
     container: container,
     device: device,
-    pickerAnswers: answers ?? [_paris, _algiers],
+    locale: locale,
+    pickerAnswers: [_paris, _algiers],
   );
   final l = L.of(tester.element(find.byType(RequestCreateScreen)));
   await _choosePlace(tester, l.requestPickupLocation);
   await _choosePlace(tester, l.requestDeliveryLocation);
-  await tester.tap(find.text(l.actionNext));
-  await tester.pumpAndSettle();
-  expect(find.text(l.parcelProducts), findsOneWidget);
-  expect(find.text(l.parcelChooseCategory), findsOneWidget);
+  await chooseFormDates(tester);
+  await formNext(tester);
+  expect(find.text(l.requestTypesTitle), findsOneWidget);
+  return l;
 }
 
 /// Taps all five declarations and posts.
@@ -546,17 +530,13 @@ RequestFormDraft _draft(
 void main() {
   // -------------------------------------------------------------------------
   group('documents need no weight, size or description', () {
-    testWidgets('the parcel step asks the category first and hides the '
-        'physical fields', (tester) async {
+    testWidgets('the kind comes first, and documents hide the physical '
+        'questions', (tester) async {
       final container = await _signedIn(tester, _plainBackend());
-      await _toParcelStep(tester, container);
-      final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+      final l = await _toKindStep(tester, container);
 
-      // No product is chosen yet, so no per-product description is asked
-      // for: the title is the "what's inside" line. Categories come from the
-      // server catalogue.
-      expect(find.text(l.parcelProductDescription), findsNothing);
-      expect(find.text(l.requestTitle), findsOneWidget);
+      // Categories come from the server catalogue, and nothing else is asked
+      // on the page that asks for the kind.
       for (final label in [
         'Documents',
         'Clothing',
@@ -566,91 +546,75 @@ void main() {
         'Medicine',
         'Other',
       ]) {
-        expect(_chip(label), findsOneWidget);
+        expect(formKind(label), findsOneWidget);
       }
+      expect(find.byType(TextField), findsNothing);
 
-      // Electronics asks for a child product and the physical questions; a
-      // size is required.
-      await _chooseProduct(tester, ['Electronics', 'Phones']);
+      // Electronics asks for a child product and the physical questions.
+      await chooseFormKind(tester, ['Electronics', 'Phones']);
+      await formNext(tester);
+      expect(find.text(l.requestTitle), findsOneWidget);
       expect(find.text(l.parcelProductDescription), findsOneWidget);
       expect(find.text(l.parcelQuantity), findsOneWidget);
       expect(find.text(l.parcelLineWeight), findsOneWidget);
       expect(find.text(l.parcelLineValue), findsOneWidget);
-      expect(find.text(l.requestDimensions), findsOneWidget);
-      expect(find.text(l.requestFragile), findsOneWidget);
-      expect(
-        tester
-            .widget<AppSegmentedChoice<dynamic>>(
-              find.byWidgetPredicate((w) => w is AppSegmentedChoice),
-            )
-            .isRequired,
-        isTrue,
-      );
+      expect(find.byKey(const ValueKey('step-4')), findsOneWidget);
 
       // One tap on Documents: an envelope with no typed quantity, weight,
-      // value, title, size or fragility.
-      await _changeProduct(tester, l, ['Documents']);
-      expect(find.text(l.parcelEnvelopeWeight('0.50 kg')), findsOneWidget);
+      // value or title, and no size page.
+      await _changeProduct(tester, ['Documents']);
+      expect(find.text(l.parcelEnvelopeWeight('0.5 kg')), findsOneWidget);
       expect(find.text(l.requestTitle), findsNothing);
       expect(find.text(l.parcelProductDescription), findsNothing);
       expect(find.text(l.parcelQuantity), findsNothing);
       expect(find.text(l.parcelLineWeight), findsNothing);
       expect(find.text(l.parcelLineValue), findsNothing);
       expect(find.byType(AppAmountField), findsNothing);
-      expect(find.text(l.requestDimensions), findsNothing);
-      expect(find.text(l.requestFragile), findsNothing);
+      expect(find.byKey(const ValueKey('step-4')), findsNothing);
       // What stays asked: one photo of the envelope and the optional note,
       // with hints written for documents.
-      expect(find.text(l.requestItemPhoto), findsOneWidget);
+      expect(find.text(l.requestItemPhotoAdd), findsOneWidget);
       expect(find.text(l.requestItemPhotoHelpDocuments), findsOneWidget);
+      await tapInForm(tester, find.text(l.requestAddNote));
       expect(
         find.text('${l.requestHandlingNotes} · ${l.fieldOptional}'),
         findsOneWidget,
       );
       expect(find.text(l.requestHandlingNotesHintDocuments), findsOneWidget);
 
-      // Clothing asks for its child and keeps the size optional.
-      await _changeProduct(tester, l, ['Clothing', 'Clothes']);
+      // Clothing asks for its child and the physical questions again.
+      await _changeProduct(tester, ['Clothing', 'Clothes']);
       expect(find.text(l.parcelProductDescription), findsOneWidget);
       expect(find.text(l.parcelQuantity), findsOneWidget);
       expect(find.text(l.parcelLineWeight), findsOneWidget);
       expect(find.text(l.parcelLineValue), findsOneWidget);
       expect(find.text(l.requestTitle), findsOneWidget);
-      expect(find.text(l.requestDimensions), findsOneWidget);
-      expect(
-        tester
-            .widget<AppSegmentedChoice<dynamic>>(
-              find.byWidgetPredicate((w) => w is AppSegmentedChoice),
-            )
-            .isRequired,
-        isFalse,
-      );
+      expect(find.byKey(const ValueKey('step-4')), findsOneWidget);
     });
 
-    testWidgets('documents leave the parcel step with no "what\'s inside", '
-        'and a typed one comes back with its category', (tester) async {
+    testWidgets('documents ask for no name, and a typed one comes back with '
+        'its category', (tester) async {
       final container = await _signedIn(tester, _plainBackend());
-      await _toParcelStep(tester, container);
-      final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+      final l = await _toKindStep(tester, container);
 
-      // A non-document product refused for an empty "what's inside"...
-      await _chooseProduct(tester, ['Electronics', 'Phones']);
-      await tester.tap(find.text(l.actionNext));
-      await tester.pumpAndSettle();
+      // A non-document product refused for an empty name...
+      await chooseFormKind(tester, ['Electronics', 'Phones']);
+      await formNext(tester);
+      await formNext(tester);
       expect(_inputError(tester, l.requestTitle), isNotNull);
 
       // ...is not a refusal for documents, which never ask it.
-      await _changeProduct(tester, l, ['Documents']);
+      await _changeProduct(tester, ['Documents']);
       expect(find.text(l.requestTitle), findsNothing);
       expect(find.text(l.validationRequired), findsNothing);
 
       // A title typed for another category is kept for a switch back.
-      await _changeProduct(tester, l, ['Electronics', 'Phones']);
+      await _changeProduct(tester, ['Electronics', 'Phones']);
       await tester.enterText(_input(l.requestTitle), 'Coffee grinder');
       await tester.pump();
-      await _changeProduct(tester, l, ['Documents']);
-      expect(find.text(l.requestTitle), findsNothing);
-      await _changeProduct(tester, l, ['Electronics', 'Phones']);
+      await _changeProduct(tester, ['Documents']);
+      expect(find.text('Coffee grinder'), findsNothing);
+      await _changeProduct(tester, ['Electronics', 'Phones']);
       expect(_inputText(tester, l.requestTitle), 'Coffee grinder');
     });
 
@@ -658,49 +622,57 @@ void main() {
       'switching back to electronics restores the text and its rules',
       (tester) async {
         final container = await _signedIn(tester, _plainBackend());
-        await _toParcelStep(tester, container);
+        await keepFormDraft(
+          container,
+          pickup: _paris,
+          delivery: _algiers,
+          products: _electronicsProducts(
+            description: '  Blue cotton shirt  ',
+            quantity: '2',
+          ),
+          size: ('30', '20', '15'),
+          step: 2,
+        );
+        await _pumpForm(tester, container: container, device: _tall);
         final l = L.of(tester.element(find.byType(RequestCreateScreen)));
 
-        await _chooseProduct(tester, ['Electronics', 'Phones']);
-        await tester.enterText(_input(l.requestTitle), 'Coffee grinder');
-        await tester.enterText(
-          _input(l.parcelProductDescription),
-          '  Blue cotton shirt  ',
-        );
-        await tester.enterText(_input(l.parcelQuantity), '2');
-        await tester.enterText(_input(l.parcelLineWeight), '2.5');
-        await _scrollTo(tester, _valueInput());
-        await tester.enterText(_valueInput(), '60.00');
-        await tester.pump();
-        await tester.tap(find.text(l.requestSizeSmall));
-        await tester.pumpAndSettle();
+        // A complete item opens as its figures; the pencil brings its fields.
+        expect(find.text('Coffee grinder'), findsOneWidget);
+        expect(find.text('2.5 kg'), findsOneWidget);
+        expect(find.text('€60'), findsOneWidget);
+        expect(find.byType(TextField), findsNothing);
 
-        await _changeProduct(tester, l, ['Documents']);
-        expect(find.text(l.requestTitle), findsNothing);
-        expect(find.text(l.parcelProductDescription), findsNothing);
-        expect(find.text(l.parcelLineWeight), findsNothing);
-        expect(find.text(l.parcelLineValue), findsNothing);
-        expect(find.text(l.requestDimensions), findsNothing);
+        await _changeProduct(tester, ['Documents']);
+        expect(find.text('Coffee grinder'), findsNothing);
+        expect(find.text('2.5 kg'), findsNothing);
+        expect(find.byKey(const ValueKey('step-4')), findsNothing);
 
-        await _changeProduct(tester, l, ['Electronics', 'Phones']);
+        await _changeProduct(tester, ['Electronics', 'Phones']);
+        await tapInForm(tester, find.byTooltip(l.requestEditItem));
+        expect(_inputText(tester, l.requestTitle), 'Coffee grinder');
         expect(
           _inputText(tester, l.parcelProductDescription),
           '  Blue cotton shirt  ',
         );
-        expect(_inputText(tester, l.parcelLineWeight), '2.5');
+        expect(_inputText(tester, l.parcelQuantity), '2');
+        expect(_inputText(tester, l.parcelLineWeight), '2.50');
         expect(
           tester.widget<TextField>(_valueInput()).controller!.text,
           '60.00',
         );
-        // The chosen size came back as the preset it was.
-        expect(find.text(l.requestSizeSmallHelp), findsOneWidget);
 
-        // Empty the weight and the value, and empty the size by its exact
-        // fields; a phone needs all of them again.
-        await tester.enterText(_input(l.parcelLineWeight), '');
-        await tester.enterText(_valueInput(), '');
-        await tester.tap(find.text(l.requestSizeExact));
-        await tester.pumpAndSettle();
+        // The chosen size came back as the preset it was.
+        await formNext(tester);
+        expect(
+          tester
+              .widget<AppOptionCard>(
+                find.widgetWithText(AppOptionCard, l.requestSizeSmall),
+              )
+              .selected,
+          isTrue,
+        );
+        // Emptied by its exact fields, a phone needs it again.
+        await tapInForm(tester, find.text(l.requestSizeExact));
         for (final label in [
           l.requestLength,
           l.requestWidth,
@@ -708,23 +680,25 @@ void main() {
         ]) {
           await tester.enterText(_input(label), '');
         }
-        await tester.pump();
-        await tester.tap(find.text(l.actionNext));
-        await tester.pumpAndSettle();
-        expect(_inputError(tester, l.parcelLineWeight), l.validationRequired);
-        expect(_amountError(tester), l.validationRequired);
+        await formNext(tester);
         expect(find.text(l.requestSizeRequired), findsOneWidget);
 
-        // Documents drop those refusals; a switch back asks for them again.
-        await _changeProduct(tester, l, ['Documents']);
-        expect(find.text(l.parcelLineWeight), findsNothing);
-        expect(find.text(l.requestDimensions), findsNothing);
-        await _changeProduct(tester, l, ['Electronics', 'Phones']);
-        await tester.tap(find.text(l.actionNext));
-        await tester.pumpAndSettle();
+        // So do its weight and its value.
+        await formBack(tester);
+        await tapInForm(tester, find.byTooltip(l.requestEditItem));
+        await tester.enterText(_input(l.parcelLineWeight), '');
+        await tester.enterText(_valueInput(), '');
+        await formNext(tester);
         expect(_inputError(tester, l.parcelLineWeight), l.validationRequired);
         expect(_amountError(tester), l.validationRequired);
-        expect(find.text(l.requestSizeRequired), findsOneWidget);
+
+        // Documents drop those refusals; a switch back asks for them again.
+        await _changeProduct(tester, ['Documents']);
+        expect(find.text(l.validationRequired), findsNothing);
+        await _changeProduct(tester, ['Electronics', 'Phones']);
+        await formNext(tester);
+        expect(_inputError(tester, l.parcelLineWeight), l.validationRequired);
+        expect(_amountError(tester), l.validationRequired);
       },
     );
 
@@ -790,23 +764,21 @@ void main() {
       );
       final l = L.of(tester.element(find.byType(RequestCreateScreen)));
 
-      // Back to the parcel step and type the optional description.
-      await tester.tap(find.text(l.actionBack));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(l.actionBack));
-      await tester.pumpAndSettle();
+      // Back to the parcel's page and type the optional description.
+      await formBack(tester);
+      await formBack(tester);
+      await tapInForm(tester, find.byTooltip(l.requestEditItem));
       await tester.enterText(
         _input(l.parcelProductDescription),
         '  Blue cotton shirt  ',
       );
       await tester.pump();
-      await tester.tap(find.text(l.actionNext));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(l.actionNext));
-      await tester.pumpAndSettle();
+      await formNext(tester);
+      await formNext(tester);
 
-      // The review shows it trimmed, on the product line.
+      // The review shows it trimmed, on the product line of its details.
       expect(find.text(l.requestReviewTitle), findsOneWidget);
+      await tapInForm(tester, find.text(l.requestDetails));
       expect(find.text('Blue cotton shirt'), findsOneWidget);
 
       const products = [
@@ -848,15 +820,15 @@ void main() {
       // point or opens a map.
       await tester.tap(find.byKey(const ValueKey('step-0')));
       await tester.pumpAndSettle();
-      expect(find.text(l.requestPickupLocation), findsOneWidget);
+      expect(_placeAt(tester, l.requestFromLabel), _paris.name);
+      expect(_placeAt(tester, l.requestToLabel), _algiers.name);
       expect(find.text('Preferred meeting point'), findsNothing);
       expect(find.text('Add a preferred point'), findsNothing);
       expect(find.byIcon(Icons.map_outlined), findsNothing);
 
       // Forward again through the validated steps, back to the review.
-      for (var i = 0; i < 3; i++) {
-        await tester.tap(find.text(l.actionNext));
-        await tester.pumpAndSettle();
+      for (var i = 0; i < 4; i++) {
+        await formNext(tester);
       }
       expect(find.text(l.requestReviewTitle), findsOneWidget);
       await _post(tester, l, backend);
@@ -903,13 +875,10 @@ void main() {
         settle: false,
       );
       l = L.of(tester.element(find.byType(RequestCreateScreen)));
-      // Back to the parcel step, which the empty line value blocks.
-      await tester.tap(find.text(l.actionBack));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(l.actionBack));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(l.actionNext));
-      await tester.pumpAndSettle();
+      // Back to the parcel's page, which the empty value blocks.
+      await formBack(tester);
+      await formBack(tester);
+      await formNext(tester);
 
       expect(_amountError(tester), l.validationRequired);
       expect(phoneBackend.to('POST', _createPath), isEmpty);
@@ -1000,32 +969,23 @@ void main() {
       await tester.pump();
     });
 
-    testWidgets('the category chips wrap on a small phone in Arabic', (
-      tester,
-    ) async {
+    testWidgets('the kinds lay out on a small phone in Arabic', (tester) async {
       const small = DeviceProfile(
         name: 'small (360x640)',
         size: Size(360, 640),
       );
       final container = await _signedIn(tester, _plainBackend());
-      await _pumpForm(
+      await _toKindStep(
         tester,
-        container: container,
+        container,
         device: small,
         locale: const Locale('ar'),
-        pickerAnswers: [_paris, _algiers],
       );
-      final l = L.of(tester.element(find.byType(RequestCreateScreen)));
-      await _choosePlace(tester, l.requestPickupLocation);
-      await _choosePlace(tester, l.requestDeliveryLocation);
-      await tester.tap(find.text(l.actionNext));
-      await tester.pumpAndSettle();
 
-      // The chip carries the server's Arabic label for Documents.
-      expect(_chip('مستندات'), findsOneWidget);
+      // The tile carries the server's Arabic label for Documents.
+      expect(find.text('مستندات'), findsOneWidget);
       expect(tester.takeException(), isNull);
-      await tester.tap(_chip('مستندات'));
-      await tester.pumpAndSettle();
+      await tapInForm(tester, find.text('مستندات'));
       expect(tester.takeException(), isNull);
       expect(
         Directionality.of(tester.element(find.byType(RequestCreateScreen))),
@@ -1197,23 +1157,20 @@ void main() {
       );
       final l = L.of(tester.element(find.byType(RequestCreateScreen)));
 
-      // Back to the parcel step, and one tap on Documents turns the parcel
-      // into an envelope: the size and description sections go away and the
+      // Back to the parcel's page, and one tap on Documents turns the parcel
+      // into an envelope: the figures and the size page go away and the
       // controllers keep their values for a switch back.
-      await tester.tap(find.text(l.actionBack));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(l.actionBack));
-      await tester.pumpAndSettle();
-      await _changeProduct(tester, l, ['Documents']);
-      expect(find.text(l.requestDimensions), findsNothing);
+      await formBack(tester);
+      await formBack(tester);
+      await _changeProduct(tester, ['Documents']);
       expect(find.text(l.parcelLineWeight), findsNothing);
       expect(find.text(l.parcelProductDescription), findsNothing);
-      expect(find.text(l.parcelEnvelopeWeight('0.50 kg')), findsOneWidget);
+      expect(find.text(l.parcelEnvelopeWeight('0.5 kg')), findsOneWidget);
 
-      await tester.tap(find.text(l.actionNext));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(l.actionNext));
-      await tester.pumpAndSettle();
+      await formNext(tester);
+      expect(find.text(l.requestReviewTitle), findsOneWidget);
+      await tapInForm(tester, find.text(l.requestDetails));
+      expect(find.text(l.requestDimensions), findsNothing);
       expect(find.text('Blue cotton shirt'), findsNothing);
       await _settleQuotes(tester);
       final quotesAfterSwitch = backend.to('POST', _quotePath).last;
@@ -1327,8 +1284,8 @@ void main() {
 
       await tester.tap(_chip(_oran.name).last);
       await tester.pumpAndSettle();
-      expect(_selectValue(tester, l.requestDeliveryLocation), _oran.name);
-      expect(_selectValue(tester, l.requestPickupLocation), _lyon.name);
+      expect(_placeAt(tester, l.requestToLabel), _oran.name);
+      expect(_placeAt(tester, l.requestFromLabel), _lyon.name);
     });
 
     testWidgets('recent cities come from past requests, unique and at most '
@@ -1390,13 +1347,14 @@ void main() {
       expect(_chip('Nice'), findsNWidgets(2));
       expect(_chip('Madrid'), findsNothing);
 
-      // Choosing a pickup drops it from its own list only — the fifth city
-      // takes the freed slot there, and stays out of the delivery list.
+      // Choosing a pickup answers that question, so its shortcuts go; the same
+      // city is no place to deliver to, and the fifth one takes its slot.
       await tester.tap(_chip('Paris').first);
       await tester.pumpAndSettle();
-      expect(_chip('Paris'), findsOneWidget);
-      expect(_selectValue(tester, l.requestPickupLocation), 'Paris');
-      expect(find.byType(ChoiceChip), findsNWidgets(8));
+      expect(_placeAt(tester, l.requestFromLabel), 'Paris');
+      expect(_chip('Paris'), findsNothing);
+      expect(_chip('Madrid'), findsOneWidget);
+      expect(find.byType(ChoiceChip), findsNWidgets(4));
     });
   });
 
@@ -1514,15 +1472,23 @@ void main() {
         tester.element(find.byType(RequestCreateScreen)),
       );
 
-      // The seed opens on the review step; the timing questions are one back.
-      await tester.tap(find.text(l.actionBack));
+      // The seed opens on the review; the dates are on the first page.
+      await tester.tap(find.byKey(const ValueKey('step-0')));
       await tester.pumpAndSettle();
+
+      // A chosen window is one line; the pencil opens its two fields.
+      Future<void> choose(String label) async {
+        if (formChoice(label).evaluate().isEmpty) {
+          await tapInForm(tester, find.byIcon(Icons.edit_outlined));
+        }
+        await tapInForm(tester, formChoice(label));
+        await tapInForm(tester, find.byIcon(Icons.edit_outlined));
+      }
 
       String? start() => _selectValue(tester, l.requestReadyFrom);
       String? end() => _selectValue(tester, l.requestReadyUntil);
 
-      await tester.tap(_chip(l.requestPickupToday));
-      await tester.pumpAndSettle();
+      await choose(l.requestPickupToday);
       expect(
         start(),
         LocaleFormats.dateTime(locale, DateTime(2026, 12, 2, 10, 15)),
@@ -1532,13 +1498,11 @@ void main() {
         LocaleFormats.dateTime(locale, DateTime(2026, 12, 2, 23, 59)),
       );
 
-      await tester.tap(_chip(l.requestPickupTomorrow));
-      await tester.pumpAndSettle();
+      await choose(l.requestPickupTomorrow);
       expect(start(), LocaleFormats.dateTime(locale, DateTime(2026, 12, 3, 8)));
       expect(end(), LocaleFormats.dateTime(locale, DateTime(2026, 12, 3, 20)));
 
-      await tester.tap(_chip(l.requestPickupNext7));
-      await tester.pumpAndSettle();
+      await choose(l.requestPickupNext7);
       expect(
         start(),
         LocaleFormats.dateTime(locale, DateTime(2026, 12, 2, 10, 15)),
@@ -1564,11 +1528,12 @@ void main() {
         settle: false,
       );
       final l = L.of(tester.element(find.byType(RequestCreateScreen)));
-      await tester.tap(find.text(l.actionBack));
+      await tester.tap(find.byKey(const ValueKey('step-0')));
       await tester.pumpAndSettle();
+      await tapInForm(tester, find.byIcon(Icons.edit_outlined));
 
-      expect(_chip(l.requestPickupToday), findsNothing);
-      expect(_chip(l.requestPickupTomorrow), findsOneWidget);
+      expect(formChoice(l.requestPickupToday), findsNothing);
+      expect(formChoice(l.requestPickupTomorrow), findsOneWidget);
     });
 
     testWidgets('a window chip clears a deadline it no longer fits', (
@@ -1590,13 +1555,13 @@ void main() {
       );
       await _pumpForm(tester, container: container, seed: seed, settle: false);
       final l = L.of(tester.element(find.byType(RequestCreateScreen)));
-      await tester.tap(find.text(l.actionBack));
+      await tester.tap(find.byKey(const ValueKey('step-0')));
       await tester.pumpAndSettle();
 
-      expect(_selectValue(tester, l.requestDeadline), isNotNull);
-      await tester.tap(_chip(l.requestPickupTomorrow));
-      await tester.pumpAndSettle();
-      expect(_selectValue(tester, l.requestDeadline), isNull);
+      expect(find.byIcon(Icons.flag_outlined), findsOneWidget);
+      await tapInForm(tester, find.byIcon(Icons.edit_outlined));
+      await tapInForm(tester, formChoice(l.requestPickupTomorrow));
+      expect(find.byIcon(Icons.flag_outlined), findsNothing);
     });
 
     testWidgets('each deadline chip fills the end of its day', (tester) async {
@@ -1618,28 +1583,34 @@ void main() {
       final locale = Localizations.localeOf(
         tester.element(find.byType(RequestCreateScreen)),
       );
-      await tester.tap(find.text(l.actionBack));
+      await tester.tap(find.byKey(const ValueKey('step-0')));
       await tester.pumpAndSettle();
 
-      await tester.tap(_chip(l.requestDeadlineSameDay));
-      await tester.pumpAndSettle();
+      await tapInForm(tester, formChoice(l.requestDeadlineSameDay));
       expect(
-        _selectValue(tester, l.requestDeadline),
-        LocaleFormats.dateTime(locale, deadlineEndOfDay(until, 0)),
+        _arrivesBy(
+          LocaleFormats.dateTime(locale, deadlineEndOfDay(until, 0)),
+          l,
+        ),
+        isTrue,
       );
 
-      await tester.tap(_chip(l.requestDeadlineNextDay));
-      await tester.pumpAndSettle();
+      await tapInForm(tester, formChoice(l.requestDeadlineNextDay));
       expect(
-        _selectValue(tester, l.requestDeadline),
-        LocaleFormats.dateTime(locale, deadlineEndOfDay(until, 1)),
+        _arrivesBy(
+          LocaleFormats.dateTime(locale, deadlineEndOfDay(until, 1)),
+          l,
+        ),
+        isTrue,
       );
 
-      await tester.tap(_chip(l.requestDeadlineThreeDays));
-      await tester.pumpAndSettle();
+      await tapInForm(tester, formChoice(l.requestDeadlineThreeDays));
       expect(
-        _selectValue(tester, l.requestDeadline),
-        LocaleFormats.dateTime(locale, deadlineEndOfDay(until, 3)),
+        _arrivesBy(
+          LocaleFormats.dateTime(locale, deadlineEndOfDay(until, 3)),
+          l,
+        ),
+        isTrue,
       );
     });
   });
@@ -1659,8 +1630,10 @@ void main() {
       var l = L.of(tester.element(find.byType(RequestCreateScreen)));
       await _choosePlace(tester, l.requestPickupLocation);
       await _choosePlace(tester, l.requestDeliveryLocation);
-      await tester.tap(find.text(l.actionNext));
-      await tester.pumpAndSettle();
+      await chooseFormDates(tester);
+      await formNext(tester);
+      await chooseFormKind(tester, ['Clothing', 'Clothes']);
+      await formNext(tester);
       await tester.enterText(_input(l.requestTitle), 'Wedding photographs');
       await tester.pump();
 
@@ -1681,17 +1654,14 @@ void main() {
       // It comes back on the step it was left on, with the typed title.
       expect(_inputText(tester, l.requestTitle), 'Wedding photographs');
 
-      await tester.tap(find.text(l.actionBack));
+      await tester.tap(find.byKey(const ValueKey('step-0')));
       await tester.pumpAndSettle();
-      expect(
-        _selectValue(tester, l.requestPickupLocation),
-        _paris.displayLabel,
-      );
+      expect(_placeAt(tester, l.requestFromLabel), _paris.displayLabel);
 
       await tester.tap(find.text(l.actionStartOver));
       await tester.pumpAndSettle();
       expect(find.text(l.requestDraftKept), findsNothing);
-      expect(_selectValue(tester, l.requestPickupLocation), isNull);
+      expect(find.text(l.requestPickupHint), findsOneWidget);
       expect(await container.read(requestDraftStoreProvider).load(42), isNull);
 
       // Leave the form inside the test so its provider disposal runs here.
@@ -1725,10 +1695,7 @@ void main() {
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(RequestCreateScreen)));
       expect(find.text(l.requestDraftKept), findsNothing);
-      expect(
-        _selectValue(tester, l.requestPickupLocation),
-        _algiers.displayLabel,
-      );
+      expect(_placeAt(tester, l.requestFromLabel), _algiers.displayLabel);
       expect((await store.load(42))!.title, 'Old half-written parcel');
 
       // Leaving it is when it takes the old draft's place.
@@ -2033,7 +2000,7 @@ void main() {
         await _post(tester, l, backend);
         await tester.pumpAndSettle();
 
-        expect(find.text(l.parcelProducts), findsOneWidget);
+        expect(find.text(l.requestItemTitle), findsOneWidget);
         expect(find.text(l.formServerRefusedOnStep), findsOneWidget);
         expect(find.text(l.staleTitle), findsOneWidget);
         expect(find.text(l.staleTryAgain), findsOneWidget);
@@ -2045,10 +2012,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text(l.staleTitle), findsNothing);
 
-        await tester.tap(find.text(l.actionNext));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(l.actionNext));
-        await tester.pumpAndSettle();
+        await formNext(tester);
         await tester.tap(find.text(l.requestPostAction));
         for (var i = 0; i < 40 && posts < 2; i++) {
           await tester.pump(const Duration(milliseconds: 10));
@@ -2092,7 +2056,7 @@ void main() {
       await _pumpForm(tester, container: container, device: _tall);
       final l = L.of(tester.element(find.byType(RequestCreateScreen)));
       expect(find.text(l.requestDraftKept), findsNothing);
-      expect(_selectValue(tester, l.requestPickupLocation), isNull);
+      expect(find.text(l.requestPickupHint), findsOneWidget);
     });
   });
 

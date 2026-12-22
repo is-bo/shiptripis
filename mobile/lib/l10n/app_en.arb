@@ -183,17 +183,13 @@
   "requestOfferRoute": "Use this route for your parcel? Your other details will stay the same.",
   "requestApplyRoute": "Apply route",
   "requestKeepRoute": "Keep current route",
-  "requestStepRoute": "Route",
-  "requestStepParcel": "Parcel",
-  "requestStepTiming": "Timing",
-  "requestStepReview": "Review",
   "requestPickupLocation": "Pickup from",
   "requestDeliveryLocation": "Deliver to",
   "requestPickupHint": "Where the traveler collects the parcel",
   "requestDeliveryHint": "Where the parcel is handed to the recipient",
   "requestReadyFrom": "Available for pickup from",
   "requestDeadline": "Must arrive by",
-  "requestTitle": "What's inside?",
+  "requestTitle": "What are you sending?",
   "requestTitleHint": "For example: 2 jeans and a jacket",
   "requestCategory": "Category",
   "requestWeight": "Weight",
@@ -206,10 +202,9 @@
   "requestSizeSmall": "Small",
   "requestSizeMedium": "Medium",
   "requestSizeExact": "Exact size",
-  "requestSizeSmallHelp": "About a shoebox: 30 × 20 × 15 cm",
-  "requestSizeMediumHelp": "About 40 × 30 × 20 cm",
-  "requestSizeExactHelp": "For anything bigger, enter the length, width and height.",
-  "requestPackedInBox": "It's packed in a box",
+  "requestSizeSmallHelp": "Fits in a shoe box",
+  "requestSizeMediumHelp": "Up to 40 × 30 × 20 cm",
+  "requestSizeExactHelp": "I’ll measure it",
   "requestDeclaredValue": "Declared value",
   "requestDeclaredValueHelp": "What it would cost to replace. Used if something goes wrong.",
   "requestPhotos": "Photos",
@@ -218,13 +213,13 @@
   "requestHandlingNotesHintDocuments": "For example: don't fold, keep it dry",
   "requestNoteLabel": "Note",
   "requestFragile": "Fragile",
-  "requestAcknowledgementsTitle": "Before you post this",
-  "requestAckDescriptionAccurate": "My description of this parcel is accurate",
-  "requestAckItemLegal": "This item is legal to send and to receive",
-  "requestAckNoProhibited": "It contains no prohibited goods",
-  "requestAckValueAccurate": "The declared value is accurate",
-  "requestAckCustoms": "I understand I'm responsible for any customs or import rules that apply",
-  "requestProhibitedItemsLink": "See what can't be sent",
+  "requestAcknowledgementsTitle": "Tick each one if it’s true",
+  "requestAckDescriptionAccurate": "My description is accurate",
+  "requestAckItemLegal": "It’s legal to send and receive",
+  "requestAckNoProhibited": "Nothing prohibited is inside",
+  "requestAckValueAccurate": "The value is accurate",
+  "requestAckCustoms": "Customs rules are on me",
+  "requestProhibitedItemsLink": "What can’t I send?",
   "requestSizeExplainer": "Larger parcels take more luggage space, so the price uses the bigger of the real weight and the size.",
   "sizePricingCountsAs": "Counts as {chargeable} because of its size (actual weight {actual})",
   "@sizePricingCountsAs": {
@@ -1044,7 +1039,6 @@
       }
     }
   },
-  "locationPrivacyBeforeFunding": "Only the city is shared until the delivery is paid for.",
   "locationHiddenUntilFunded": "Exact address available after payment",
   "locationSearchEmptyTitle": "No results",
   "countryNameAlgeria": "Algeria",
@@ -1337,16 +1331,15 @@
   "requestDeadlineHelp": "Choose the latest delivery time, at or after the end of the pickup window.",
   "requestDeadlineSameDay": "Same day",
   "requestDeadlineNextDay": "Next day",
-  "requestDeadlineThreeDays": "Within 3 days",
-  "requestDeadlineChoose": "Choose",
+  "requestDeadlineThreeDays": "In 3 days",
+  "requestDeadlineChoose": "Pick a date",
   "requestWeightHelp": "Between 0.01 and 100 kg.",
   "requestCategoryDocuments": "Documents",
   "requestCategorySmallBox": "Box",
   "requestCategoryElectronics": "Electronics",
   "requestCategoryClothing": "Clothing",
   "requestCategoryOther": "Something else",
-  "requestReviewTitle": "Check this over",
-  "requestAckAllRequired": "Confirm all five before you post.",
+  "requestReviewTitle": "Is this right?",
   "requestDraftKept": "We kept what you entered last time.",
   "requestPostAction": "Continue",
   "requestDetailTitle": "Your request",
@@ -1766,12 +1759,11 @@
   "requestItemPhotoChoose": "Choose a photo",
   "requestItemPhotoFromGallery": "From gallery",
   "requestItemPhotoTakePhoto": "Take a photo",
-  "requestItemPhotoReplace": "Replace",
+  "requestItemPhotoReplace": "Retake",
   "requestItemPhotoRemove": "Remove photo",
   "requestItemPhotoUploading": "Uploading your photo…",
   "requestItemPhotoReady": "Photo added",
   "requestItemPhotoRequired": "A photo of the item is required.",
-  "requestItemPhotoFormatRule": "JPEG, PNG or WebP, up to 10 MB.",
   "requestItemPhotoTooLarge": "That image is too large. Choose one under 10 MB.",
   "requestItemPhotoTypeNotAllowed": "That file type isn't accepted. Use a JPEG, PNG or WebP image.",
   "requestItemPhotoUploadFailed": "The photo didn't upload. It's still selected — try again.",
@@ -3865,8 +3857,6 @@
     }
   },
   "postingPaymentPayActionGeneric": "Pay to post",
-  "pricingFixedPriceTitle": "Your fixed price",
-  "pricingFixedPriceHelp": "Wassla calculates this price from your route and parcel. It is fixed when you pay.",
   "requestTravelerReward": "Traveler's reward",
   "requestFixedPriceCaption": "This is the fixed price you paid when you posted. Your traveler receives it in full.",
   "requestDeadlinePassedTitle": "No traveler took your parcel by its deadline",
@@ -4464,7 +4454,7 @@
   "parcelProductDescriptionHint": "e.g. Blue cotton shirt",
   "parcelChooseCategory": "Choose a category",
   "parcelChooseSubcategory": "Choose a type",
-  "parcelAddProduct": "Add a product",
+  "parcelAddProduct": "Add another item",
   "parcelRemoveProduct": "Remove product",
   "parcelChangeProduct": "Change product",
   "parcelCategoryUnavailable": "This category is no longer available. Choose another.",
@@ -4524,5 +4514,79 @@
   "parcelRailOnTheWay": "On the way",
   "parcelRailDelivered": "Delivered",
   "parcelNoTravelerYet": "No traveler yet",
-  "parcelActionFollow": "Follow"
+  "parcelActionFollow": "Follow",
+  "requestWhereWhenTitle": "Where and when?",
+  "requestFromLabel": "From",
+  "requestToLabel": "To",
+  "requestReadyQuestion": "When is it ready?",
+  "requestReadyToday": "Ready today",
+  "requestReadyTomorrow": "Ready tomorrow",
+  "requestReadyOn": "Ready {date}",
+  "@requestReadyOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "requestTimeSpan": "{from} to {to}",
+  "@requestTimeSpan": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "requestReadyUntilShort": "Until {when}",
+  "@requestReadyUntilShort": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "requestMustArrive": "It must arrive",
+  "requestArriveBy": "By {when}",
+  "@requestArriveBy": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "requestCityOnlyNote": "Until a traveler says yes, others only see the city.",
+  "requestTypesTitle": "What’s inside?",
+  "requestItemTitle": "Your parcel",
+  "requestItemPhotoAdd": "Add a photo",
+  "requestFactWeight": "weight",
+  "requestFactWorth": "worth",
+  "requestFactItems": "items",
+  "requestEditItem": "Edit this item",
+  "requestAddNote": "Add a note for the traveler",
+  "requestSizeTitle": "How big is it?",
+  "requestSizeSubtitle": "Once it’s packed.",
+  "requestFragileHelp": "Travelers will see this",
+  "requestTicksLeft": "{count, plural, =1{1 more to tick} other{{count} more to tick}}",
+  "@requestTicksLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "requestDetails": "Details",
+  "requestDateSpan": "{from} to {to}",
+  "@requestDateSpan": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  }
 }

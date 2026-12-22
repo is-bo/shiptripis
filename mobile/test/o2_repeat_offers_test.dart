@@ -525,7 +525,7 @@ void main() {
       final l = _nl(tester);
 
       expect(find.text('A camera'), findsOneWidget);
-      expect(find.text('2.50 kg · 40 × 30 × 25 cm'), findsOneWidget);
+      expect(find.text('2.5 kg · 40 × 30 × 25 cm'), findsOneWidget);
       expect(find.text(l.requestFragile), findsOneWidget);
       expect(find.text(l.requestNoteLabel), findsOneWidget);
       expect(find.text('Keep it upright'), findsOneWidget);

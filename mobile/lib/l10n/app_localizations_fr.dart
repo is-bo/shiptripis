@@ -513,18 +513,6 @@ class LFr extends L {
   String get requestKeepRoute => 'Garder le trajet actuel';
 
   @override
-  String get requestStepRoute => 'Trajet';
-
-  @override
-  String get requestStepParcel => 'Colis';
-
-  @override
-  String get requestStepTiming => 'Horaires';
-
-  @override
-  String get requestStepReview => 'Vérification';
-
-  @override
   String get requestPickupLocation => 'Remise depuis';
 
   @override
@@ -543,7 +531,7 @@ class LFr extends L {
   String get requestDeadline => 'À livrer au plus tard le';
 
   @override
-  String get requestTitle => 'Que contient le colis ?';
+  String get requestTitle => 'Qu’envoyez-vous ?';
 
   @override
   String get requestTitleHint => 'Par exemple : 2 jeans et une veste';
@@ -582,18 +570,13 @@ class LFr extends L {
   String get requestSizeExact => 'Taille exacte';
 
   @override
-  String get requestSizeSmallHelp =>
-      'Comme une boîte à chaussures : 30 × 20 × 15 cm';
+  String get requestSizeSmallHelp => 'Tient dans une boîte à chaussures';
 
   @override
-  String get requestSizeMediumHelp => 'Environ 40 × 30 × 20 cm';
+  String get requestSizeMediumHelp => 'Max. 40 × 30 × 20 cm';
 
   @override
-  String get requestSizeExactHelp =>
-      'Pour un colis plus grand, indiquez la longueur, la largeur et la hauteur.';
-
-  @override
-  String get requestPackedInBox => 'C\'est emballé dans une boîte';
+  String get requestSizeExactHelp => 'Je le mesure';
 
   @override
   String get requestDeclaredValue => 'Valeur déclarée';
@@ -624,29 +607,25 @@ class LFr extends L {
   String get requestFragile => 'Fragile';
 
   @override
-  String get requestAcknowledgementsTitle => 'Avant de publier';
+  String get requestAcknowledgementsTitle => 'Cochez si c’est vrai';
 
   @override
-  String get requestAckDescriptionAccurate =>
-      'Ma description de ce colis est exacte';
+  String get requestAckDescriptionAccurate => 'Ma description est exacte';
 
   @override
-  String get requestAckItemLegal =>
-      'Cet article est légal à envoyer et à recevoir';
+  String get requestAckItemLegal => 'L’envoi et la réception sont légaux';
 
   @override
-  String get requestAckNoProhibited => 'Il ne contient aucun objet interdit';
+  String get requestAckNoProhibited => 'Il ne contient rien d’interdit';
 
   @override
   String get requestAckValueAccurate => 'La valeur déclarée est exacte';
 
   @override
-  String get requestAckCustoms =>
-      'Je comprends que je suis responsable des règles douanières ou d’importation applicables';
+  String get requestAckCustoms => 'Je suis responsable des règles douanières';
 
   @override
-  String get requestProhibitedItemsLink =>
-      'Voir ce qui ne peut pas être envoyé';
+  String get requestProhibitedItemsLink => 'Qu’est-ce qui est interdit ?';
 
   @override
   String get requestSizeExplainer =>
@@ -2288,10 +2267,6 @@ class LFr extends L {
   }
 
   @override
-  String get locationPrivacyBeforeFunding =>
-      'Seule la ville est partagée tant que la livraison n’est pas payée.';
-
-  @override
   String get locationHiddenUntilFunded =>
       'Adresse exacte disponible après paiement';
 
@@ -2793,10 +2768,10 @@ class LFr extends L {
   String get requestDeadlineNextDay => 'Le lendemain';
 
   @override
-  String get requestDeadlineThreeDays => 'Sous 3 jours';
+  String get requestDeadlineThreeDays => '3 jours';
 
   @override
-  String get requestDeadlineChoose => 'Choisir';
+  String get requestDeadlineChoose => 'Choisir une date';
 
   @override
   String get requestWeightHelp => 'Entre 0,01 et 100 kg.';
@@ -2817,11 +2792,7 @@ class LFr extends L {
   String get requestCategoryOther => 'Autre chose';
 
   @override
-  String get requestReviewTitle => 'Vérifiez tout cela';
-
-  @override
-  String get requestAckAllRequired =>
-      'Confirmez les cinq points avant de publier.';
+  String get requestReviewTitle => 'Tout est juste ?';
 
   @override
   String get requestDraftKept =>
@@ -3366,7 +3337,7 @@ class LFr extends L {
   String get requestItemPhotoTakePhoto => 'Prendre une photo';
 
   @override
-  String get requestItemPhotoReplace => 'Remplacer';
+  String get requestItemPhotoReplace => 'Reprendre';
 
   @override
   String get requestItemPhotoRemove => 'Retirer la photo';
@@ -3380,9 +3351,6 @@ class LFr extends L {
   @override
   String get requestItemPhotoRequired =>
       'Une photo de l\'objet est obligatoire.';
-
-  @override
-  String get requestItemPhotoFormatRule => 'JPEG, PNG ou WebP, jusqu\'à 10 Mo.';
 
   @override
   String get requestItemPhotoTooLarge =>
@@ -7341,13 +7309,6 @@ class LFr extends L {
   String get postingPaymentPayActionGeneric => 'Payer pour publier';
 
   @override
-  String get pricingFixedPriceTitle => 'Votre prix fixe';
-
-  @override
-  String get pricingFixedPriceHelp =>
-      'Wassla calcule ce prix à partir de votre trajet et de votre colis. Il est fixé au moment du paiement.';
-
-  @override
   String get requestTravelerReward => 'Récompense du voyageur';
 
   @override
@@ -8429,7 +8390,7 @@ class LFr extends L {
   String get parcelChooseSubcategory => 'Choisissez un type';
 
   @override
-  String get parcelAddProduct => 'Ajouter un produit';
+  String get parcelAddProduct => 'Ajouter un article';
 
   @override
   String get parcelRemoveProduct => 'Retirer le produit';
@@ -8584,4 +8545,101 @@ class LFr extends L {
 
   @override
   String get parcelActionFollow => 'Suivre';
+
+  @override
+  String get requestWhereWhenTitle => 'Où et quand ?';
+
+  @override
+  String get requestFromLabel => 'Départ';
+
+  @override
+  String get requestToLabel => 'Arrivée';
+
+  @override
+  String get requestReadyQuestion => 'Quand sera-t-il prêt ?';
+
+  @override
+  String get requestReadyToday => 'Prêt aujourd’hui';
+
+  @override
+  String get requestReadyTomorrow => 'Prêt demain';
+
+  @override
+  String requestReadyOn(String date) {
+    return 'Prêt le $date';
+  }
+
+  @override
+  String requestTimeSpan(String from, String to) {
+    return '$from à $to';
+  }
+
+  @override
+  String requestReadyUntilShort(String when) {
+    return 'Jusqu’au $when';
+  }
+
+  @override
+  String get requestMustArrive => 'Il doit arriver';
+
+  @override
+  String requestArriveBy(String when) {
+    return 'Avant le $when';
+  }
+
+  @override
+  String get requestCityOnlyNote =>
+      'Tant que personne n’a dit oui, seule la ville est visible.';
+
+  @override
+  String get requestTypesTitle => 'Que contient-il ?';
+
+  @override
+  String get requestItemTitle => 'Votre colis';
+
+  @override
+  String get requestItemPhotoAdd => 'Ajouter une photo';
+
+  @override
+  String get requestFactWeight => 'poids';
+
+  @override
+  String get requestFactWorth => 'valeur';
+
+  @override
+  String get requestFactItems => 'articles';
+
+  @override
+  String get requestEditItem => 'Modifier cet article';
+
+  @override
+  String get requestAddNote => 'Ajouter une note pour le voyageur';
+
+  @override
+  String get requestSizeTitle => 'Quelle taille ?';
+
+  @override
+  String get requestSizeSubtitle => 'Une fois emballé.';
+
+  @override
+  String get requestFragileHelp => 'Vu par les voyageurs';
+
+  @override
+  String requestTicksLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Encore $count à cocher',
+      one: 'Encore 1 à cocher',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get requestDetails => 'Détails';
+
+  @override
+  String requestDateSpan(String from, String to) {
+    return 'Du $from au $to';
+  }
 }

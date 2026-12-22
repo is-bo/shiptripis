@@ -19,10 +19,9 @@ String formatWeight(BuildContext context, double? kg) {
   if (kg == null) return '';
   final locale = Localizations.localeOf(context);
   final tag = LocaleFormats.intlTag(locale);
-  final text = NumberFormat.decimalPatternDigits(
-    locale: tag,
-    decimalDigits: kg == kg.roundToDouble() ? 0 : 2,
-  ).format(kg);
+  final text = (NumberFormat.decimalPattern(
+    tag,
+  )..maximumFractionDigits = 2).format(kg);
   return L.of(context).unitWeightKg(text);
 }
 
@@ -30,10 +29,9 @@ String formatCapacity(BuildContext context, double? kg) {
   if (kg == null) return '';
   final locale = Localizations.localeOf(context);
   final tag = LocaleFormats.intlTag(locale);
-  final text = NumberFormat.decimalPatternDigits(
-    locale: tag,
-    decimalDigits: kg == kg.roundToDouble() ? 0 : 2,
-  ).format(kg);
+  final text = (NumberFormat.decimalPattern(
+    tag,
+  )..maximumFractionDigits = 2).format(kg);
   return L.of(context).unitCapacityKg(text);
 }
 

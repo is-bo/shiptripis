@@ -1023,30 +1023,6 @@ abstract class L {
   /// **'Keep current route'**
   String get requestKeepRoute;
 
-  /// No description provided for @requestStepRoute.
-  ///
-  /// In en, this message translates to:
-  /// **'Route'**
-  String get requestStepRoute;
-
-  /// No description provided for @requestStepParcel.
-  ///
-  /// In en, this message translates to:
-  /// **'Parcel'**
-  String get requestStepParcel;
-
-  /// No description provided for @requestStepTiming.
-  ///
-  /// In en, this message translates to:
-  /// **'Timing'**
-  String get requestStepTiming;
-
-  /// No description provided for @requestStepReview.
-  ///
-  /// In en, this message translates to:
-  /// **'Review'**
-  String get requestStepReview;
-
   /// No description provided for @requestPickupLocation.
   ///
   /// In en, this message translates to:
@@ -1086,7 +1062,7 @@ abstract class L {
   /// No description provided for @requestTitle.
   ///
   /// In en, this message translates to:
-  /// **'What\'s inside?'**
+  /// **'What are you sending?'**
   String get requestTitle;
 
   /// No description provided for @requestTitleHint.
@@ -1164,26 +1140,20 @@ abstract class L {
   /// No description provided for @requestSizeSmallHelp.
   ///
   /// In en, this message translates to:
-  /// **'About a shoebox: 30 × 20 × 15 cm'**
+  /// **'Fits in a shoe box'**
   String get requestSizeSmallHelp;
 
   /// No description provided for @requestSizeMediumHelp.
   ///
   /// In en, this message translates to:
-  /// **'About 40 × 30 × 20 cm'**
+  /// **'Up to 40 × 30 × 20 cm'**
   String get requestSizeMediumHelp;
 
   /// No description provided for @requestSizeExactHelp.
   ///
   /// In en, this message translates to:
-  /// **'For anything bigger, enter the length, width and height.'**
+  /// **'I’ll measure it'**
   String get requestSizeExactHelp;
-
-  /// No description provided for @requestPackedInBox.
-  ///
-  /// In en, this message translates to:
-  /// **'It\'s packed in a box'**
-  String get requestPackedInBox;
 
   /// No description provided for @requestDeclaredValue.
   ///
@@ -1236,43 +1206,43 @@ abstract class L {
   /// No description provided for @requestAcknowledgementsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Before you post this'**
+  /// **'Tick each one if it’s true'**
   String get requestAcknowledgementsTitle;
 
   /// No description provided for @requestAckDescriptionAccurate.
   ///
   /// In en, this message translates to:
-  /// **'My description of this parcel is accurate'**
+  /// **'My description is accurate'**
   String get requestAckDescriptionAccurate;
 
   /// No description provided for @requestAckItemLegal.
   ///
   /// In en, this message translates to:
-  /// **'This item is legal to send and to receive'**
+  /// **'It’s legal to send and receive'**
   String get requestAckItemLegal;
 
   /// No description provided for @requestAckNoProhibited.
   ///
   /// In en, this message translates to:
-  /// **'It contains no prohibited goods'**
+  /// **'Nothing prohibited is inside'**
   String get requestAckNoProhibited;
 
   /// No description provided for @requestAckValueAccurate.
   ///
   /// In en, this message translates to:
-  /// **'The declared value is accurate'**
+  /// **'The value is accurate'**
   String get requestAckValueAccurate;
 
   /// No description provided for @requestAckCustoms.
   ///
   /// In en, this message translates to:
-  /// **'I understand I\'m responsible for any customs or import rules that apply'**
+  /// **'Customs rules are on me'**
   String get requestAckCustoms;
 
   /// No description provided for @requestProhibitedItemsLink.
   ///
   /// In en, this message translates to:
-  /// **'See what can\'t be sent'**
+  /// **'What can’t I send?'**
   String get requestProhibitedItemsLink;
 
   /// No description provided for @requestSizeExplainer.
@@ -3993,12 +3963,6 @@ abstract class L {
   /// **'Nearby airport · {distance} km'**
   String locationAirportNearbyDistance(String distance);
 
-  /// No description provided for @locationPrivacyBeforeFunding.
-  ///
-  /// In en, this message translates to:
-  /// **'Only the city is shared until the delivery is paid for.'**
-  String get locationPrivacyBeforeFunding;
-
   /// No description provided for @locationHiddenUntilFunded.
   ///
   /// In en, this message translates to:
@@ -4848,13 +4812,13 @@ abstract class L {
   /// No description provided for @requestDeadlineThreeDays.
   ///
   /// In en, this message translates to:
-  /// **'Within 3 days'**
+  /// **'In 3 days'**
   String get requestDeadlineThreeDays;
 
   /// No description provided for @requestDeadlineChoose.
   ///
   /// In en, this message translates to:
-  /// **'Choose'**
+  /// **'Pick a date'**
   String get requestDeadlineChoose;
 
   /// No description provided for @requestWeightHelp.
@@ -4896,14 +4860,8 @@ abstract class L {
   /// No description provided for @requestReviewTitle.
   ///
   /// In en, this message translates to:
-  /// **'Check this over'**
+  /// **'Is this right?'**
   String get requestReviewTitle;
-
-  /// No description provided for @requestAckAllRequired.
-  ///
-  /// In en, this message translates to:
-  /// **'Confirm all five before you post.'**
-  String get requestAckAllRequired;
 
   /// No description provided for @requestDraftKept.
   ///
@@ -5802,7 +5760,7 @@ abstract class L {
   /// No description provided for @requestItemPhotoReplace.
   ///
   /// In en, this message translates to:
-  /// **'Replace'**
+  /// **'Retake'**
   String get requestItemPhotoReplace;
 
   /// No description provided for @requestItemPhotoRemove.
@@ -5828,12 +5786,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'A photo of the item is required.'**
   String get requestItemPhotoRequired;
-
-  /// No description provided for @requestItemPhotoFormatRule.
-  ///
-  /// In en, this message translates to:
-  /// **'JPEG, PNG or WebP, up to 10 MB.'**
-  String get requestItemPhotoFormatRule;
 
   /// No description provided for @requestItemPhotoTooLarge.
   ///
@@ -12368,18 +12320,6 @@ abstract class L {
   /// **'Pay to post'**
   String get postingPaymentPayActionGeneric;
 
-  /// No description provided for @pricingFixedPriceTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Your fixed price'**
-  String get pricingFixedPriceTitle;
-
-  /// No description provided for @pricingFixedPriceHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'Wassla calculates this price from your route and parcel. It is fixed when you pay.'**
-  String get pricingFixedPriceHelp;
-
   /// No description provided for @requestTravelerReward.
   ///
   /// In en, this message translates to:
@@ -14177,7 +14117,7 @@ abstract class L {
   /// No description provided for @parcelAddProduct.
   ///
   /// In en, this message translates to:
-  /// **'Add a product'**
+  /// **'Add another item'**
   String get parcelAddProduct;
 
   /// No description provided for @parcelRemoveProduct.
@@ -14449,6 +14389,162 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Follow'**
   String get parcelActionFollow;
+
+  /// No description provided for @requestWhereWhenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Where and when?'**
+  String get requestWhereWhenTitle;
+
+  /// No description provided for @requestFromLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'From'**
+  String get requestFromLabel;
+
+  /// No description provided for @requestToLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'To'**
+  String get requestToLabel;
+
+  /// No description provided for @requestReadyQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'When is it ready?'**
+  String get requestReadyQuestion;
+
+  /// No description provided for @requestReadyToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready today'**
+  String get requestReadyToday;
+
+  /// No description provided for @requestReadyTomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready tomorrow'**
+  String get requestReadyTomorrow;
+
+  /// No description provided for @requestReadyOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready {date}'**
+  String requestReadyOn(String date);
+
+  /// No description provided for @requestTimeSpan.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} to {to}'**
+  String requestTimeSpan(String from, String to);
+
+  /// No description provided for @requestReadyUntilShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Until {when}'**
+  String requestReadyUntilShort(String when);
+
+  /// No description provided for @requestMustArrive.
+  ///
+  /// In en, this message translates to:
+  /// **'It must arrive'**
+  String get requestMustArrive;
+
+  /// No description provided for @requestArriveBy.
+  ///
+  /// In en, this message translates to:
+  /// **'By {when}'**
+  String requestArriveBy(String when);
+
+  /// No description provided for @requestCityOnlyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Until a traveler says yes, others only see the city.'**
+  String get requestCityOnlyNote;
+
+  /// No description provided for @requestTypesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What’s inside?'**
+  String get requestTypesTitle;
+
+  /// No description provided for @requestItemTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your parcel'**
+  String get requestItemTitle;
+
+  /// No description provided for @requestItemPhotoAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a photo'**
+  String get requestItemPhotoAdd;
+
+  /// No description provided for @requestFactWeight.
+  ///
+  /// In en, this message translates to:
+  /// **'weight'**
+  String get requestFactWeight;
+
+  /// No description provided for @requestFactWorth.
+  ///
+  /// In en, this message translates to:
+  /// **'worth'**
+  String get requestFactWorth;
+
+  /// No description provided for @requestFactItems.
+  ///
+  /// In en, this message translates to:
+  /// **'items'**
+  String get requestFactItems;
+
+  /// No description provided for @requestEditItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit this item'**
+  String get requestEditItem;
+
+  /// No description provided for @requestAddNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a note for the traveler'**
+  String get requestAddNote;
+
+  /// No description provided for @requestSizeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How big is it?'**
+  String get requestSizeTitle;
+
+  /// No description provided for @requestSizeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Once it’s packed.'**
+  String get requestSizeSubtitle;
+
+  /// No description provided for @requestFragileHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Travelers will see this'**
+  String get requestFragileHelp;
+
+  /// No description provided for @requestTicksLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 more to tick} other{{count} more to tick}}'**
+  String requestTicksLeft(int count);
+
+  /// No description provided for @requestDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get requestDetails;
+
+  /// No description provided for @requestDateSpan.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} to {to}'**
+  String requestDateSpan(String from, String to);
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

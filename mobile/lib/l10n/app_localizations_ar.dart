@@ -504,18 +504,6 @@ class LAr extends L {
   String get requestKeepRoute => 'الاحتفاظ بالمسار الحالي';
 
   @override
-  String get requestStepRoute => 'المسار';
-
-  @override
-  String get requestStepParcel => 'الطرد';
-
-  @override
-  String get requestStepTiming => 'التوقيت';
-
-  @override
-  String get requestStepReview => 'المراجعة';
-
-  @override
   String get requestPickupLocation => 'الاستلام من';
 
   @override
@@ -535,7 +523,7 @@ class LAr extends L {
   String get requestDeadline => 'آخر موعد للتسليم';
 
   @override
-  String get requestTitle => 'ماذا يحتوي الطرد؟';
+  String get requestTitle => 'ماذا سترسل؟';
 
   @override
   String get requestTitleHint => 'مثلًا: سروالا جينز وسترة';
@@ -571,20 +559,16 @@ class LAr extends L {
   String get requestSizeMedium => 'متوسط';
 
   @override
-  String get requestSizeExact => 'مقاس دقيق';
+  String get requestSizeExact => 'الحجم الدقيق';
 
   @override
-  String get requestSizeSmallHelp => 'بحجم علبة أحذية تقريبًا: 30 × 20 × 15 سم';
+  String get requestSizeSmallHelp => 'يدخل في علبة أحذية';
 
   @override
-  String get requestSizeMediumHelp => 'حوالي 40 × 30 × 20 سم';
+  String get requestSizeMediumHelp => 'حتى 40 × 30 × 20 سم';
 
   @override
-  String get requestSizeExactHelp =>
-      'لأي طرد أكبر، أدخل الطول والعرض والارتفاع.';
-
-  @override
-  String get requestPackedInBox => 'مغلّف في صندوق';
+  String get requestSizeExactHelp => 'سأقيسه';
 
   @override
   String get requestDeclaredValue => 'القيمة المصرح بها';
@@ -613,26 +597,25 @@ class LAr extends L {
   String get requestFragile => 'قابل للكسر';
 
   @override
-  String get requestAcknowledgementsTitle => 'قبل نشر هذا';
+  String get requestAcknowledgementsTitle => 'ضع علامة إن كان صحيحًا';
 
   @override
-  String get requestAckDescriptionAccurate => 'وصفي لهذا الطرد دقيق';
+  String get requestAckDescriptionAccurate => 'وصفي للطرد دقيق';
 
   @override
-  String get requestAckItemLegal => 'هذا الغرض قانوني للإرسال والاستلام';
+  String get requestAckItemLegal => 'إرساله واستلامه قانونيان';
 
   @override
-  String get requestAckNoProhibited => 'لا يحتوي على أي سلع محظورة';
+  String get requestAckNoProhibited => 'لا يحتوي على أي ممنوعات';
 
   @override
-  String get requestAckValueAccurate => 'القيمة المصرح بها دقيقة';
+  String get requestAckValueAccurate => 'القيمة المصرّح بها دقيقة';
 
   @override
-  String get requestAckCustoms =>
-      'أفهم أنني مسؤول عن أي قواعد جمركية أو قواعد استيراد سارية';
+  String get requestAckCustoms => 'أتحمل مسؤولية قواعد الجمارك';
 
   @override
-  String get requestProhibitedItemsLink => 'اطّلع على ما لا يمكن إرساله';
+  String get requestProhibitedItemsLink => 'ما الذي لا يمكن إرساله؟';
 
   @override
   String get requestSizeExplainer =>
@@ -2260,10 +2243,6 @@ class LAr extends L {
   }
 
   @override
-  String get locationPrivacyBeforeFunding =>
-      'لا تُشارَك سوى المدينة إلى أن يُدفع ثمن التوصيل.';
-
-  @override
   String get locationHiddenUntilFunded => 'العنوان الدقيق متاح بعد الدفع';
 
   @override
@@ -2766,7 +2745,7 @@ class LAr extends L {
   String get requestDeadlineThreeDays => 'خلال 3 أيام';
 
   @override
-  String get requestDeadlineChoose => 'اختر';
+  String get requestDeadlineChoose => 'اختر تاريخًا';
 
   @override
   String get requestWeightHelp => 'بين 0.01 و100 كغ.';
@@ -2787,10 +2766,7 @@ class LAr extends L {
   String get requestCategoryOther => 'شيء آخر';
 
   @override
-  String get requestReviewTitle => 'راجع هذا';
-
-  @override
-  String get requestAckAllRequired => 'أكّد جميع النقاط الخمس قبل النشر.';
+  String get requestReviewTitle => 'هل هذا صحيح؟';
 
   @override
   String get requestDraftKept => 'احتفظنا بما أدخلته في المرة السابقة.';
@@ -3332,7 +3308,7 @@ class LAr extends L {
   String get requestItemPhotoTakePhoto => 'التقاط صورة';
 
   @override
-  String get requestItemPhotoReplace => 'استبدال';
+  String get requestItemPhotoReplace => 'إعادة';
 
   @override
   String get requestItemPhotoRemove => 'إزالة الصورة';
@@ -3345,10 +3321,6 @@ class LAr extends L {
 
   @override
   String get requestItemPhotoRequired => 'صورة الغرض مطلوبة.';
-
-  @override
-  String get requestItemPhotoFormatRule =>
-      'JPEG أو PNG أو WebP، حتى 10 ميغابايت.';
 
   @override
   String get requestItemPhotoTooLarge =>
@@ -7220,13 +7192,6 @@ class LAr extends L {
   String get postingPaymentPayActionGeneric => 'ادفع للنشر';
 
   @override
-  String get pricingFixedPriceTitle => 'سعرك الثابت';
-
-  @override
-  String get pricingFixedPriceHelp =>
-      'تحسب Wassla هذا السعر من مسارك وطردك. يُثبّت عند الدفع.';
-
-  @override
   String get requestTravelerReward => 'مكافأة المسافر';
 
   @override
@@ -8307,7 +8272,7 @@ class LAr extends L {
   String get parcelChooseSubcategory => 'اختر النوع';
 
   @override
-  String get parcelAddProduct => 'إضافة منتج';
+  String get parcelAddProduct => 'أضف غرضًا آخر';
 
   @override
   String get parcelRemoveProduct => 'إزالة المنتج';
@@ -8457,4 +8422,103 @@ class LAr extends L {
 
   @override
   String get parcelActionFollow => 'تتبّع';
+
+  @override
+  String get requestWhereWhenTitle => 'أين ومتى؟';
+
+  @override
+  String get requestFromLabel => 'من';
+
+  @override
+  String get requestToLabel => 'إلى';
+
+  @override
+  String get requestReadyQuestion => 'متى يكون جاهزًا؟';
+
+  @override
+  String get requestReadyToday => 'جاهز اليوم';
+
+  @override
+  String get requestReadyTomorrow => 'جاهز غدًا';
+
+  @override
+  String requestReadyOn(String date) {
+    return 'جاهز يوم $date';
+  }
+
+  @override
+  String requestTimeSpan(String from, String to) {
+    return 'من $from إلى $to';
+  }
+
+  @override
+  String requestReadyUntilShort(String when) {
+    return 'حتى $when';
+  }
+
+  @override
+  String get requestMustArrive => 'يجب أن يصل';
+
+  @override
+  String requestArriveBy(String when) {
+    return 'بحلول $when';
+  }
+
+  @override
+  String get requestCityOnlyNote =>
+      'لا يرى الآخرون سوى المدينة حتى يقبل مسافر.';
+
+  @override
+  String get requestTypesTitle => 'ماذا بداخله؟';
+
+  @override
+  String get requestItemTitle => 'طردك';
+
+  @override
+  String get requestItemPhotoAdd => 'أضف صورة';
+
+  @override
+  String get requestFactWeight => 'الوزن';
+
+  @override
+  String get requestFactWorth => 'القيمة';
+
+  @override
+  String get requestFactItems => 'القطع';
+
+  @override
+  String get requestEditItem => 'تعديل هذا الغرض';
+
+  @override
+  String get requestAddNote => 'أضف ملاحظة للمسافر';
+
+  @override
+  String get requestSizeTitle => 'ما حجمه؟';
+
+  @override
+  String get requestSizeSubtitle => 'بعد التغليف.';
+
+  @override
+  String get requestFragileHelp => 'سيرى المسافرون ذلك';
+
+  @override
+  String requestTicksLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'بقيت $count علامة',
+      few: 'بقيت $count علامات',
+      two: 'بقيت علامتان',
+      one: 'بقيت علامة واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get requestDetails => 'التفاصيل';
+
+  @override
+  String requestDateSpan(String from, String to) {
+    return 'من $from إلى $to';
+  }
 }
