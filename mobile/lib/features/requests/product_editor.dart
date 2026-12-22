@@ -245,6 +245,7 @@ List<ParcelProduct>? parsedProducts(
 
     if (node.isEnvelope) {
       if (++envelopeCount > 1) return null;
+      totalWeightHundredths += _envelopeWeightHundredths(node);
       products.add(
         ParcelProduct(
           category: root.key,
@@ -296,6 +297,11 @@ int? _quantityValue(String raw) {
     return null;
   }
   return value;
+}
+
+int _envelopeWeightHundredths(ParcelCategory node) {
+  final kg = node.defaultWeightKg;
+  return kg == null ? 0 : (kg * 100).round();
 }
 
 int? _weightHundredths(String raw) {
@@ -385,6 +391,7 @@ class ProductEditor extends StatefulWidget {
     required this.onChanged,
     this.showErrors = false,
     this.enabled = true,
+    this.onBeforePick,
     super.key,
   });
 
@@ -402,6 +409,9 @@ class ProductEditor extends StatefulWidget {
 
   /// When false, categories, fields and add/remove controls are read-only.
   final bool enabled;
+
+  /// Forwarded to [ProductProof.onBeforePick] to checkpoint before picking.
+  final Future<bool> Function()? onBeforePick;
 
   @override
   State<ProductEditor> createState() => _ProductEditorState();
@@ -660,7 +670,9 @@ class _ProductEditorState extends State<ProductEditor> {
         continue;
       }
       if (node.isEnvelope) {
-        envelopeCount++;
+        if (++envelopeCount == 1) {
+          totalWeightHundredths += _envelopeWeightHundredths(node);
+        }
         continue;
       }
       totalWeightHundredths += _weightHundredths(line.weight.text) ?? 0;
@@ -944,10 +956,10 @@ class _ProductEditorState extends State<ProductEditor> {
           prompt: prompt.localizedLabel(locale),
           proofId: line.proofId,
           enabled: widget.enabled,
+          onBeforePick: widget.onBeforePick,
+          showRequiredError: widget.showErrors && line.proofId == null,
           onChanged: (id) => _onProofChanged(line, root.key, child?.key, id),
         ),
-        if (widget.showErrors && line.proofId == null)
-          _inlineError(context, l.parcelProofRequired),
       ]);
     }
 

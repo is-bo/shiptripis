@@ -2418,6 +2418,7 @@
   "parcelProofReady": "تمت إضافة الإثبات",
   "parcelProofUploadFailed": "لم يتم رفع الإثبات. أعد المحاولة.",
   "parcelProofTooLarge": "حجم هذا الملف يتجاوز 10 ميغابايت. اختر ملفًا أصغر.",
-  "parcelProofTypeNotAllowed": "لا تُقبل إلا ملفات JPEG وPNG وPDF.",
+  "parcelProofTypeNotAllowed": "اختر صورة JPEG أو PNG أو ملف PDF عاديًا، ثم أعد رفعه.",
+  "parcelProofOneFile": "أرسل ملفًا واحدًا في كل مرة.",
   "parcelProofPickFailed": "تعذّر فتح هذا العنصر. أعد المحاولة."
 }

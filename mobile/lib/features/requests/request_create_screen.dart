@@ -99,6 +99,7 @@ import '../common/formatters.dart';
 import '../common/size_pricing_note.dart';
 import '../auth/email_gate.dart';
 import 'product_editor.dart';
+import 'product_proof.dart' show itemPhotoMaxEdge, itemPhotoQuality;
 import 'request_draft_store.dart';
 import 'request_labels.dart';
 import 'request_quick_times.dart';
@@ -143,15 +144,6 @@ const _maxPhotoBytes = 10 * 1024 * 1024;
 
 const _allowedPhotoTypes = {'image/jpeg', 'image/png', 'image/webp'};
 
-/// Long edge and JPEG quality for a picked image.
-///
-/// A modern phone camera produces something like 4000×3000 and 6 MB. None of
-/// that survives being looked at on a 400-point-wide card, and all of it has
-/// to cross a connection this corridor cannot rely on. `image_picker` does the
-/// resize in native code before the bytes ever reach Dart.
-const _photoMaxEdge = 2048.0;
-const _photoQuality = 88;
-
 /// Opens the device's photo picker.
 typedef ItemPhotoPicker = Future<XFile?> Function(ImageSource source);
 
@@ -166,9 +158,9 @@ final itemPhotoPickerProvider = Provider<ItemPhotoPicker>((ref) {
   return (source) => guard.pickImage(
     PickPurpose.itemPhoto,
     source: source,
-    maxWidth: _photoMaxEdge,
-    maxHeight: _photoMaxEdge,
-    imageQuality: _photoQuality,
+    maxWidth: itemPhotoMaxEdge,
+    maxHeight: itemPhotoMaxEdge,
+    imageQuality: itemPhotoQuality,
   );
 });
 
@@ -2320,6 +2312,7 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
             onChanged: _onProductsChanged,
             showErrors: _revealed.contains(1),
             enabled: !_busy,
+            onBeforePick: () => _checkpoint(L.of(context).photoPickBlocked),
           ),
         ],
       );

@@ -2418,6 +2418,7 @@
   "parcelProofReady": "Justificatif ajouté",
   "parcelProofUploadFailed": "Le justificatif n’a pas été envoyé. Réessayez.",
   "parcelProofTooLarge": "Ce fichier dépasse 10 Mo. Choisissez-en un plus petit.",
-  "parcelProofTypeNotAllowed": "Seuls les fichiers JPEG, PNG et PDF sont acceptés.",
+  "parcelProofTypeNotAllowed": "Choisissez une photo JPEG ou PNG, ou un PDF simple, puis renvoyez-le.",
+  "parcelProofOneFile": "Envoyez un seul fichier à la fois.",
   "parcelProofPickFailed": "Impossible d’ouvrir cet élément. Réessayez."
 }

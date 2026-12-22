@@ -14,13 +14,18 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:file_selector/file_selector.dart' show XFile;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart' show ImageSource;
 import 'package:shiptrip/app/app_settings.dart';
 import 'package:shiptrip/app/router.dart';
+import 'package:shiptrip/core/media/pick_guard.dart';
+import 'package:shiptrip/core/session/pending_pick_store.dart';
 import 'package:shiptrip/design/components/forms.dart';
 import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/design/theme.dart';
@@ -30,6 +35,7 @@ import 'package:shiptrip/domain/pricing.dart';
 import 'package:shiptrip/domain/public_discovery.dart';
 import 'package:shiptrip/features/discovery/discovery_widgets.dart';
 import 'package:shiptrip/features/requests/product_editor.dart';
+import 'package:shiptrip/features/requests/product_proof.dart';
 import 'package:shiptrip/features/requests/request_create_screen.dart';
 import 'package:shiptrip/features/requests/request_detail_screen.dart';
 import 'package:shiptrip/features/requests/request_draft_store.dart';
@@ -41,6 +47,7 @@ import 'package:shiptrip/core/time/place_clock.dart';
 import 'package:shiptrip/core/time/clock.dart';
 
 import 'support/fake_api.dart';
+import 'support/fake_image_picker.dart';
 import 'support/harness.dart';
 import 'support/parcel_catalogue_fixture.dart';
 
@@ -2155,6 +2162,141 @@ void main() {
       // Flush the detail screen's disposal before the test ends.
       await tester.pump();
       await tester.pump();
+    });
+  });
+
+  group('Product proof checkpoint and replacement guard', () {
+    Map<String, dynamic> proofCatalogue() {
+      final tree =
+          jsonDecode(jsonEncode(testParcelCategories)) as Map<String, dynamic>;
+      for (final node in tree['categories'] as List) {
+        if ((node as Map)['key'] == 'documents') {
+          node['proof_prompt'] = {'en': 'Show the paper', 'fr': 'x', 'ar': 'y'};
+        }
+      }
+      return tree;
+    }
+
+    XFile proofJpeg() => XFile.fromData(
+      Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0, 0]),
+      name: 'proof.jpg',
+      mimeType: 'image/jpeg',
+    );
+
+    Future<void> pumpReal(WidgetTester tester, [int frames = 10]) async {
+      for (var i = 0; i < frames; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 5)),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+    }
+
+    testWidgets('saves the draft before the proof camera opens', (
+      tester,
+    ) async {
+      final gate = Completer<XFile?>();
+      final camera = FakeImagePicker(onPick: (_) => gate.future);
+      final backend = _postingBackend()
+        ..on('GET', _categoriesPath, FakeResponse(200, proofCatalogue()));
+      final container = ProviderContainer(
+        overrides: [
+          tokenStoreProvider.overrideWithValue(FakeTokenStore()),
+          sessionCoreProvider.overrideWithValue(backend.session),
+          fakeApiClient(backend),
+          pendingPickStoreProvider.overrideWithValue(FakePendingPickStore()),
+          imagePickerProvider.overrideWithValue(camera),
+        ],
+      );
+      addTearDown(container.dispose);
+      await launchPumped(tester, container);
+      await _toParcelStep(tester, container);
+      await _chooseProduct(tester, ['Documents']);
+      final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+
+      final take = find.descendant(
+        of: find.byType(ProductProof),
+        matching: find.text(l.parcelProofTakePhoto),
+      );
+      await tester.ensureVisible(take);
+      await tester.tap(take);
+      await pumpReal(tester, 20);
+
+      expect(camera.picks, [ImageSource.camera]);
+      expect(camera.imageBounds, [(itemPhotoMaxEdge, itemPhotoMaxEdge)]);
+      expect(camera.imageQualities, [itemPhotoQuality]);
+      final draft = await container.read(requestDraftStoreProvider).load(42);
+      expect(draft, isNotNull);
+
+      gate.complete(null);
+      await pumpReal(tester, 5);
+    });
+
+    testWidgets('Next waits while a replacement proof uploads', (tester) async {
+      final upload = Completer<FakeResponse>();
+      final backend = _postingBackend()
+        ..on('GET', _categoriesPath, FakeResponse(200, proofCatalogue()))
+        ..handle('POST', '/api/parcels/proofs', (_) => upload.future);
+      final container = ProviderContainer(
+        overrides: [
+          tokenStoreProvider.overrideWithValue(FakeTokenStore()),
+          sessionCoreProvider.overrideWithValue(backend.session),
+          fakeApiClient(backend),
+          pendingPickStoreProvider.overrideWithValue(FakePendingPickStore()),
+          productProofFilePickerProvider.overrideWithValue(
+            () async => proofJpeg(),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await launchPumped(tester, container);
+      await _pumpForm(
+        tester,
+        container: container,
+        device: _tall,
+        seed: _seed(
+          products: const [ProductDraft(category: 'documents', proofId: 5)],
+        ),
+      );
+      final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+      for (
+        var i = 0;
+        i < 3 && find.text(l.parcelProofReplace).evaluate().isEmpty;
+        i++
+      ) {
+        await tester.tap(find.text(l.actionBack));
+        await tester.pumpAndSettle();
+      }
+      final replace = find.descendant(
+        of: find.byType(ProductProof),
+        matching: find.text(l.parcelProofReplace),
+      );
+      await tester.ensureVisible(replace);
+      await tester.tap(replace);
+      await pumpReal(tester, 10);
+      expect(find.text(l.parcelProofUploading), findsOneWidget);
+
+      await tester.tap(find.text(l.actionNext));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(ProductProof), findsOneWidget);
+      expect(find.text(l.parcelProofUploading), findsOneWidget);
+
+      upload.complete(const FakeResponse(201, {'id': 6}));
+      await pumpReal(tester, 20);
+      expect(find.text(l.parcelProofReady), findsOneWidget);
+
+      for (
+        var i = 0;
+        i < 3 && find.text(l.requestPostAction).evaluate().isEmpty;
+        i++
+      ) {
+        await tester.tap(find.text(l.actionNext));
+        await _settleQuotes(tester);
+      }
+      await _post(tester, l, backend);
+      expect(backend.to('POST', _createPath).single.body['products'], [
+        {'category': 'documents', 'total_value_eur_cents': 0, 'proof_id': 6},
+      ]);
     });
   });
 }

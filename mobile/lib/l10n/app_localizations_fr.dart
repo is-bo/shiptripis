@@ -8606,7 +8606,10 @@ class LFr extends L {
 
   @override
   String get parcelProofTypeNotAllowed =>
-      'Seuls les fichiers JPEG, PNG et PDF sont acceptés.';
+      'Choisissez une photo JPEG ou PNG, ou un PDF simple, puis renvoyez-le.';
+
+  @override
+  String get parcelProofOneFile => 'Envoyez un seul fichier à la fois.';
 
   @override
   String get parcelProofPickFailed =>

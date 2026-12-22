@@ -14489,8 +14489,14 @@ abstract class L {
   /// No description provided for @parcelProofTypeNotAllowed.
   ///
   /// In en, this message translates to:
-  /// **'Only JPEG, PNG and PDF files are accepted.'**
+  /// **'Choose a JPEG or PNG photo, or a plain PDF, then upload it again.'**
   String get parcelProofTypeNotAllowed;
+
+  /// No description provided for @parcelProofOneFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Send one file at a time.'**
+  String get parcelProofOneFile;
 
   /// No description provided for @parcelProofPickFailed.
   ///

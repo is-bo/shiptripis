@@ -8486,7 +8486,10 @@ class LEn extends L {
 
   @override
   String get parcelProofTypeNotAllowed =>
-      'Only JPEG, PNG and PDF files are accepted.';
+      'Choose a JPEG or PNG photo, or a plain PDF, then upload it again.';
+
+  @override
+  String get parcelProofOneFile => 'Send one file at a time.';
 
   @override
   String get parcelProofPickFailed => 'We couldn’t open that. Try again.';
