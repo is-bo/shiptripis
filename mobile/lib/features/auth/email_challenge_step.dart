@@ -115,7 +115,10 @@ class _EmailChallengeStepState extends State<EmailChallengeStep> {
               ),
               const SizedBox(height: AppSpace.md),
               if (_cooldown.isActive)
-                Text(l.authChallengeWait)
+                HintLine(
+                  text: l.authChallengeWait,
+                  icon: Icons.schedule_rounded,
+                )
               else
                 AppButton(
                   label: l.authResendCode,

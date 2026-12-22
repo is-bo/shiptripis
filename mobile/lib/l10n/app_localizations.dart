@@ -288,7 +288,7 @@ abstract class L {
   /// No description provided for @authSignUp.
   ///
   /// In en, this message translates to:
-  /// **'Create account'**
+  /// **'Create my account'**
   String get authSignUp;
 
   /// No description provided for @authSignOut.
@@ -321,16 +321,10 @@ abstract class L {
   /// **'Forgot your password?'**
   String get authForgotPassword;
 
-  /// No description provided for @authNoAccount.
-  ///
-  /// In en, this message translates to:
-  /// **'New to Wassla?'**
-  String get authNoAccount;
-
   /// No description provided for @authHaveAccount.
   ///
   /// In en, this message translates to:
-  /// **'Already have an account?'**
+  /// **'I already have one'**
   String get authHaveAccount;
 
   /// No description provided for @authVerifyEmailTitle.
@@ -338,12 +332,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Confirm your email'**
   String get authVerifyEmailTitle;
-
-  /// No description provided for @authVerifyEmailBody.
-  ///
-  /// In en, this message translates to:
-  /// **'We sent a link to {email}. Confirm it to keep your account secure.'**
-  String authVerifyEmailBody(String email);
 
   /// No description provided for @authSignOutConfirmTitle.
   ///
@@ -4458,7 +4446,7 @@ abstract class L {
   /// No description provided for @authPhone.
   ///
   /// In en, this message translates to:
-  /// **'Phone number'**
+  /// **'Phone'**
   String get authPhone;
 
   /// No description provided for @authResetCodeSent.
@@ -5733,12 +5721,6 @@ abstract class L {
   /// **'Nice to meet you'**
   String get authSignUpHeadline;
 
-  /// No description provided for @authSignUpSubhead.
-  ///
-  /// In en, this message translates to:
-  /// **'Two minutes, then you can send or travel.'**
-  String get authSignUpSubhead;
-
   /// No description provided for @authForgotHeadline.
   ///
   /// In en, this message translates to:
@@ -5756,12 +5738,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Tell us the address on your account and we\'ll send a six-digit code to it.'**
   String get authForgotSubhead;
-
-  /// No description provided for @authVerifySubhead.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter the six-digit code we emailed you. It\'s the last step.'**
-  String get authVerifySubhead;
 
   /// No description provided for @requestItemPhoto.
   ///
@@ -14677,6 +14653,18 @@ abstract class L {
   /// In en, this message translates to:
   /// **'I’m at the port'**
   String get homeImAtPort;
+
+  /// No description provided for @authSignUpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Create an account'**
+  String get authSignUpTitle;
+
+  /// No description provided for @authVerifySent.
+  ///
+  /// In en, this message translates to:
+  /// **'We sent a six-digit code to {email}.'**
+  String authVerifySent(String email);
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

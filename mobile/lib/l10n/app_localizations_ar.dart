@@ -105,7 +105,7 @@ class LAr extends L {
   String get authSignIn => 'تسجيل الدخول';
 
   @override
-  String get authSignUp => 'إنشاء حساب';
+  String get authSignUp => 'أنشئ حسابي';
 
   @override
   String get authSignOut => 'تسجيل الخروج';
@@ -123,18 +123,10 @@ class LAr extends L {
   String get authForgotPassword => 'نسيت كلمة المرور؟';
 
   @override
-  String get authNoAccount => 'جديد على Wassla؟';
-
-  @override
-  String get authHaveAccount => 'لديك حساب بالفعل؟';
+  String get authHaveAccount => 'لدي حساب بالفعل';
 
   @override
   String get authVerifyEmailTitle => 'أكّد بريدك الإلكتروني';
-
-  @override
-  String authVerifyEmailBody(String email) {
-    return 'أرسلنا رابطًا إلى $email. أكّده للحفاظ على أمان حسابك.';
-  }
 
   @override
   String get authSignOutConfirmTitle => 'تسجيل الخروج؟';
@@ -2552,7 +2544,7 @@ class LAr extends L {
   String get authHidePassword => 'إخفاء كلمة المرور';
 
   @override
-  String get authPhone => 'رقم الهاتف';
+  String get authPhone => 'الهاتف';
 
   @override
   String get authResetCodeSent =>
@@ -3293,9 +3285,6 @@ class LAr extends L {
   String get authSignUpHeadline => 'أهلًا بك';
 
   @override
-  String get authSignUpSubhead => 'دقيقتان، ثم يمكنك الإرسال أو السفر.';
-
-  @override
   String get authForgotHeadline => 'لنستعد دخولك';
 
   @override
@@ -3306,10 +3295,6 @@ class LAr extends L {
   @override
   String get authForgotSubhead =>
       'أدخل البريد المرتبط بحسابك وسنرسل إليه رمزاً من ستة أرقام.';
-
-  @override
-  String get authVerifySubhead =>
-      'أدخل الرمز المكوّن من ستة أرقام الذي أرسلناه إليك. هذه الخطوة الأخيرة.';
 
   @override
   String get requestItemPhoto => 'صورة الغرض';
@@ -8641,4 +8626,12 @@ class LAr extends L {
 
   @override
   String get homeImAtPort => 'أنا في الميناء';
+
+  @override
+  String get authSignUpTitle => 'إنشاء حساب';
+
+  @override
+  String authVerifySent(String email) {
+    return 'أرسلنا رمزًا من ستة أرقام إلى $email.';
+  }
 }

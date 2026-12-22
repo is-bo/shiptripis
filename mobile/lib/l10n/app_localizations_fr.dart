@@ -105,7 +105,7 @@ class LFr extends L {
   String get authSignIn => 'Se connecter';
 
   @override
-  String get authSignUp => 'Créer un compte';
+  String get authSignUp => 'Créer mon compte';
 
   @override
   String get authSignOut => 'Se déconnecter';
@@ -123,18 +123,10 @@ class LFr extends L {
   String get authForgotPassword => 'Mot de passe oublié ?';
 
   @override
-  String get authNoAccount => 'Nouveau sur Wassla ?';
-
-  @override
-  String get authHaveAccount => 'Vous avez déjà un compte ?';
+  String get authHaveAccount => 'J’ai déjà un compte';
 
   @override
   String get authVerifyEmailTitle => 'Confirmez votre e-mail';
-
-  @override
-  String authVerifyEmailBody(String email) {
-    return 'Nous avons envoyé un lien à $email. Confirmez-le pour sécuriser votre compte.';
-  }
 
   @override
   String get authSignOutConfirmTitle => 'Se déconnecter ?';
@@ -2574,7 +2566,7 @@ class LFr extends L {
   String get authHidePassword => 'Masquer le mot de passe';
 
   @override
-  String get authPhone => 'Numéro de téléphone';
+  String get authPhone => 'Téléphone';
 
   @override
   String get authResetCodeSent =>
@@ -3326,10 +3318,6 @@ class LFr extends L {
   String get authSignUpHeadline => 'Ravis de vous rencontrer';
 
   @override
-  String get authSignUpSubhead =>
-      'Deux minutes, puis vous pouvez envoyer ou voyager.';
-
-  @override
   String get authForgotHeadline => 'Retrouvons votre accès';
 
   @override
@@ -3340,10 +3328,6 @@ class LFr extends L {
   @override
   String get authForgotSubhead =>
       'Indiquez l’adresse de votre compte et nous y enverrons un code à six chiffres.';
-
-  @override
-  String get authVerifySubhead =>
-      'Saisissez le code à six chiffres reçu par e-mail. C’est la dernière étape.';
 
   @override
   String get requestItemPhoto => 'Photo de l\'objet';
@@ -8765,4 +8749,12 @@ class LFr extends L {
 
   @override
   String get homeImAtPort => 'Je suis au port';
+
+  @override
+  String get authSignUpTitle => 'Créer un compte';
+
+  @override
+  String authVerifySent(String email) {
+    return 'Nous avons envoyé un code à six chiffres à $email.';
+  }
 }

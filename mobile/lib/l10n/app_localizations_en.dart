@@ -105,7 +105,7 @@ class LEn extends L {
   String get authSignIn => 'Sign in';
 
   @override
-  String get authSignUp => 'Create account';
+  String get authSignUp => 'Create my account';
 
   @override
   String get authSignOut => 'Sign out';
@@ -123,18 +123,10 @@ class LEn extends L {
   String get authForgotPassword => 'Forgot your password?';
 
   @override
-  String get authNoAccount => 'New to Wassla?';
-
-  @override
-  String get authHaveAccount => 'Already have an account?';
+  String get authHaveAccount => 'I already have one';
 
   @override
   String get authVerifyEmailTitle => 'Confirm your email';
-
-  @override
-  String authVerifyEmailBody(String email) {
-    return 'We sent a link to $email. Confirm it to keep your account secure.';
-  }
 
   @override
   String get authSignOutConfirmTitle => 'Sign out?';
@@ -2547,7 +2539,7 @@ class LEn extends L {
   String get authHidePassword => 'Hide password';
 
   @override
-  String get authPhone => 'Phone number';
+  String get authPhone => 'Phone';
 
   @override
   String get authResetCodeSent =>
@@ -3285,9 +3277,6 @@ class LEn extends L {
   String get authSignUpHeadline => 'Nice to meet you';
 
   @override
-  String get authSignUpSubhead => 'Two minutes, then you can send or travel.';
-
-  @override
   String get authForgotHeadline => 'Let’s get you back in';
 
   @override
@@ -3298,10 +3287,6 @@ class LEn extends L {
   @override
   String get authForgotSubhead =>
       'Tell us the address on your account and we\'ll send a six-digit code to it.';
-
-  @override
-  String get authVerifySubhead =>
-      'Enter the six-digit code we emailed you. It\'s the last step.';
 
   @override
   String get requestItemPhoto => 'Photo of the item';
@@ -8644,4 +8629,12 @@ class LEn extends L {
 
   @override
   String get homeImAtPort => 'I’m at the port';
+
+  @override
+  String get authSignUpTitle => 'Create an account';
+
+  @override
+  String authVerifySent(String email) {
+    return 'We sent a six-digit code to $email.';
+  }
 }

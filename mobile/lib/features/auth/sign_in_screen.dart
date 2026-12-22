@@ -114,100 +114,105 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       child: AppScaffold(
         body: Form(
           key: _formKey,
-          child: ListView(
-            padding: AppScrollPadding.pageWithFooter(context, top: AppSpace.md),
-            children: [
-              AuthHeader(
-                headline: l.authSignInHeadline,
-                subhead: l.authSignInSubhead,
-              ),
-              if (expired && _formError == null) ...[
-                InfoNotice(
-                  title: l.stateSessionExpiredTitle,
-                  message: l.stateSessionExpiredBody,
-                  tone: StatusTone.waiting,
-                  icon: Icons.logout_rounded,
+          // Every field stays built, so every field is checked.
+          child: SingleChildScrollView(
+            padding: AppScrollPadding.page(context, top: AppSpace.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AuthHeader(
+                  headline: l.authSignInHeadline,
+                  subhead: l.authSignInSubhead,
+                  showMark: true,
                 ),
-                const SizedBox(height: AppSpace.lg),
-              ],
-              if (_formError != null) ...[
-                InfoNotice(
-                  message: _formError!,
-                  tone: StatusTone.bad,
-                  icon: Icons.error_outline_rounded,
-                ),
-                const SizedBox(height: AppSpace.lg),
-              ],
-              SocialSignInButtons(flow: widget.flow, showOrDivider: true),
-              AppTextField(
-                label: l.authEmail,
-                controller: _email,
-                isRequired: true,
-                keyboardType: TextInputType.emailAddress,
-                textInputAction: TextInputAction.next,
-                autofillHints: const [AutofillHints.username],
-                validator: validators.email,
-                prefixIcon: Icons.alternate_email_rounded,
-                onSubmitted: (_) => _passwordFocus.requestFocus(),
-              ),
-              AppTextField(
-                label: l.authPassword,
-                controller: _password,
-                focusNode: _passwordFocus,
-                isRequired: true,
-                obscureText: _obscure,
-                textInputAction: TextInputAction.done,
-                autofillHints: const [AutofillHints.password],
-                validator: validators.required,
-                prefixIcon: Icons.lock_outline_rounded,
-                onSubmitted: (_) => _submit(),
-                suffix: AppIconButton(
-                  icon: _obscure
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
-                  label: _obscure ? l.authShowPassword : l.authHidePassword,
-                  onPressed: () => setState(() => _obscure = !_obscure),
-                ),
-              ),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextButton(
-                  onPressed: () => context.pushNamed(
-                    Routes.forgotPassword,
-                    queryParameters: {
-                      ...widget.flow.parameters,
-                      if (_email.text.trim().isNotEmpty)
-                        'email': _email.text.trim(),
-                    },
+                if (expired && _formError == null) ...[
+                  InfoNotice(
+                    title: l.stateSessionExpiredTitle,
+                    message: l.stateSessionExpiredBody,
+                    tone: StatusTone.waiting,
+                    icon: Icons.logout_rounded,
                   ),
-                  child: Text(l.authForgotPassword),
+                  const SizedBox(height: AppSpace.lg),
+                ],
+                if (_formError != null) ...[
+                  InfoNotice(
+                    message: _formError!,
+                    tone: StatusTone.bad,
+                    icon: Icons.error_outline_rounded,
+                  ),
+                  const SizedBox(height: AppSpace.lg),
+                ],
+                SocialSignInButtons(flow: widget.flow, showOrDivider: true),
+                AppTextField(
+                  label: l.authEmail,
+                  controller: _email,
+                  isRequired: true,
+                  starred: false,
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.username],
+                  validator: validators.email,
+                  onSubmitted: (_) => _passwordFocus.requestFocus(),
                 ),
-              ),
-            ],
+                AppTextField(
+                  label: l.authPassword,
+                  controller: _password,
+                  focusNode: _passwordFocus,
+                  isRequired: true,
+                  starred: false,
+                  obscureText: _obscure,
+                  textInputAction: TextInputAction.done,
+                  autofillHints: const [AutofillHints.password],
+                  validator: validators.required,
+                  onSubmitted: (_) => _submit(),
+                  suffix: AppIconButton(
+                    icon: _obscure
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    label: _obscure ? l.authShowPassword : l.authHidePassword,
+                    onPressed: () => setState(() => _obscure = !_obscure),
+                  ),
+                ),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      foregroundColor: context.colors.info,
+                    ),
+                    onPressed: () => context.pushNamed(
+                      Routes.forgotPassword,
+                      queryParameters: {
+                        ...widget.flow.parameters,
+                        if (_email.text.trim().isNotEmpty)
+                          'email': _email.text.trim(),
+                      },
+                    ),
+                    child: Text(l.authForgotPassword),
+                  ),
+                ),
+                const SizedBox(height: AppSpace.lg),
+                // The core's one busy state: no second attempt from any control.
+                ListenableBuilder(
+                  listenable: ref.watch(sessionCoreProvider),
+                  builder: (context, _) => AppButton(
+                    label: l.authSignIn,
+                    isLoading: ref.read(sessionCoreProvider).busy,
+                    onPressed: _submit,
+                  ),
+                ),
+                const SizedBox(height: AppSpace.sm),
+                AppButton(
+                  label: l.authSignUpTitle,
+                  variant: AppButtonVariant.tertiary,
+                  onPressed: () => context.pushReplacementNamed(
+                    Routes.signUp,
+                    queryParameters: widget.flow.parameters,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-        footer: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // The core's one busy state: no second attempt from any control.
-            ListenableBuilder(
-              listenable: ref.watch(sessionCoreProvider),
-              builder: (context, _) => AppButton(
-                label: l.authSignIn,
-                isLoading: ref.read(sessionCoreProvider).busy,
-                onPressed: _submit,
-              ),
-            ),
-            const SizedBox(height: AppSpace.sm),
-            AppButton(
-              label: l.authNoAccount,
-              variant: AppButtonVariant.tertiary,
-              onPressed: () => context.pushReplacementNamed(
-                Routes.signUp,
-                queryParameters: widget.flow.parameters,
-              ),
-            ),
-          ],
         ),
       ),
     );

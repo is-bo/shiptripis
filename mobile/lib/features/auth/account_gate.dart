@@ -20,7 +20,6 @@ import 'package:go_router/go_router.dart';
 import '../../app/router.dart';
 import '../../core/session/session.dart';
 import '../../design/components/primitives.dart';
-import '../../design/identity.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_localizations.dart';
@@ -338,15 +337,10 @@ class _AccountGateScreenState extends ConsumerState<AccountGateScreen> {
       body: ListView(
         padding: AppScrollPadding.page(context, top: AppSpace.md),
         children: [
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: PageCloseButton(),
-          ),
-          const SizedBox(height: AppSpace.xxl),
           AuthHeader(
             headline: widget.reason.title(l),
             subhead: widget.reason.body(l),
-            showBack: false,
+            closes: true,
           ),
           const SocialSignInButtons(flow: _flow),
           AppButton(

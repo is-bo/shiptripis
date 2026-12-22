@@ -39,23 +39,14 @@
   "roleSender": "Sending",
   "roleTraveler": "Traveling",
   "authSignIn": "Sign in",
-  "authSignUp": "Create account",
+  "authSignUp": "Create my account",
   "authSignOut": "Sign out",
   "authEmail": "Email",
   "authPassword": "Password",
   "authFullName": "Full name",
   "authForgotPassword": "Forgot your password?",
-  "authNoAccount": "New to Wassla?",
-  "authHaveAccount": "Already have an account?",
+  "authHaveAccount": "I already have one",
   "authVerifyEmailTitle": "Confirm your email",
-  "authVerifyEmailBody": "We sent a link to {email}. Confirm it to keep your account secure.",
-  "@authVerifyEmailBody": {
-    "placeholders": {
-      "email": {
-        "type": "String"
-      }
-    }
-  },
   "authSignOutConfirmTitle": "Sign out?",
   "authSignOutConfirmBody": "You'll need to sign in again to see your deliveries.",
   "validationRequired": "This is required",
@@ -1272,7 +1263,7 @@
   "authInvalidCredentials": "Email or password is incorrect",
   "authShowPassword": "Show password",
   "authHidePassword": "Hide password",
-  "authPhone": "Phone number",
+  "authPhone": "Phone",
   "authResetCodeSent": "If that address has an account, we've sent it a six-digit code.",
   "authChallengeTitle": "Check your email",
   "authChallengeSignIn": "If your email and password are correct, look for a six-digit code. If nothing arrives, go back and check your details.",
@@ -1747,7 +1738,6 @@
   "authSignInHeadline": "Welcome back",
   "authSignInSubhead": "Sign in to follow your deliveries.",
   "authSignUpHeadline": "Nice to meet you",
-  "authSignUpSubhead": "Two minutes, then you can send or travel.",
   "authForgotHeadline": "Let’s get you back in",
   "stateRateLimitedWait": "Wait about {seconds} seconds before trying again.",
   "@stateRateLimitedWait": {
@@ -1759,7 +1749,6 @@
     }
   },
   "authForgotSubhead": "Tell us the address on your account and we'll send a six-digit code to it.",
-  "authVerifySubhead": "Enter the six-digit code we emailed you. It's the last step.",
   "requestItemPhoto": "Photo of the item",
   "requestItemPhotoHelp": "Add a clear photo of what you're sending. Travelers decide from this.",
   "requestItemPhotoHelpDocuments": "A photo of the closed envelope or folder is enough. Travelers decide from this.",
@@ -4723,5 +4712,14 @@
   "homeIveArrived": "I’ve arrived",
   "homeImOnBoard": "I’m on board",
   "homeIveLeft": "I’ve left",
-  "homeImAtPort": "I’m at the port"
+  "homeImAtPort": "I’m at the port",
+  "authSignUpTitle": "Create an account",
+  "authVerifySent": "We sent a six-digit code to {email}.",
+  "@authVerifySent": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  }
 }
