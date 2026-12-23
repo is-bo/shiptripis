@@ -24,6 +24,7 @@ from rest_framework.test import APIClient
 from apps.accounts.deletion import delete_account
 from apps.accounts.models import User
 from apps.admin_panel.tests.two_step_helpers import staff_login
+from apps.core.models import RetentionHold
 from apps.core.retention import MEDIA_BACKLOG_KEY, MEDIA_RETENTION_DAYS, purge_expired_media
 from apps.core.retention_policy import InvalidRetentionPolicy
 from apps.deals.models import Deal
@@ -32,6 +33,7 @@ from apps.finance.models import PaymentAttempt, PaymentOrder, Payout
 from apps.finance import jobs
 from apps.finance.tests.factories import build_scenario, two_cities
 from apps.kyc.models import KycSubmission
+from apps.parcels.models import ParcelMedia
 from apps.trips.models import Journey, JourneyLeg, JourneyLegProof
 
 pytestmark = pytest.mark.usefixtures("simulated_stripe")
@@ -296,12 +298,54 @@ class TicketProofRetentionTests(MediaStoresMixin, TestCase):
 
     def test_deleted_traveler_media_is_purged_whatever_its_age(self):
         traveler = _user("retention-proof-deleted@example.com")
-        proof = self._proof(traveler)
+        undecided = self._proof(traveler)
+        decided = self._proof(
+            traveler, status="approved", reviewer=_user("retention-proof-decider@example.com"),
+            reviewed_at=NOW,
+        )
         User.objects.filter(pk=traveler.pk).update(is_active=False, deleted_at=NOW)
 
+        self.assertEqual(purge_expired_media(now=NOW), 2)
+        decided.refresh_from_db()
+        self.assertEqual(decided.media_deleted_at, NOW)
+        # Nothing was decided, so nothing stays in the staff queue.
+        self.assertFalse(JourneyLegProof.objects.filter(pk=undecided.pk).exists())
+
+    def test_a_ticket_nobody_reviewed_goes_90_days_after_departure(self):
+        traveler = _user("retention-proof-undecided@example.com")
+        old, recent = self._proof(traveler), self._proof(traveler)
+        JourneyLeg.objects.filter(pk=old.leg_id).update(depart_at=PAST)
+        JourneyLeg.objects.filter(pk=recent.leg_id).update(depart_at=PAST + timedelta(days=2))
+
+        self.proof_store.delete.side_effect = TimeoutError()
+        self.assertEqual(purge_expired_media(now=NOW), 0)
+        self.assertTrue(JourneyLegProof.objects.filter(pk=old.pk).exists())
+
+        self.proof_store.delete.side_effect = None
         self.assertEqual(purge_expired_media(now=NOW), 1)
-        proof.refresh_from_db()
-        self.assertEqual(proof.media_deleted_at, NOW)
+        self.proof_store.delete.assert_called_with(old.object_key)
+        self.assertEqual(list(JourneyLegProof.objects.all()), [recent])
+
+
+class StagedPhotoRetentionTests(MediaStoresMixin, TestCase):
+    def test_a_deleted_or_held_members_unposted_photo(self):
+        gone, held = _user("staged-gone@example.com"), _user("staged-held@example.com")
+        old = NOW - timedelta(days=30)
+        photos = [
+            ParcelMedia.objects.create(uploaded_by=user, bucket="b", object_key=f"{user.pk}.jpg")
+            for user in (gone, held)
+        ]
+        ParcelMedia.objects.filter(uploaded_by=held).update(created_at=old)
+        RetentionHold.objects.create(user=held, reference="ORDER-1")
+        User.objects.filter(pk=gone.pk).update(is_active=False, deleted_at=NOW)
+
+        # The settings cannot be read: the short grace period needs none.
+        with patch("apps.core.retention.retention_days", side_effect=InvalidRetentionPolicy):
+            self.assertEqual(purge_expired_media(now=NOW), 1)
+        self.assertEqual(list(ParcelMedia.objects.all()), [photos[1]])
+        RetentionHold.objects.update(released_at=NOW)
+        self.assertEqual(purge_expired_media(now=NOW), 1)
+        self.assertFalse(ParcelMedia.objects.exists())
 
 
 class DealScenarioMixin:

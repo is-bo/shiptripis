@@ -180,6 +180,7 @@ pending approvals, migrations and app compatibility.
 | SC app | Wassla Support chat, photos and offline messages in the app | Opus + Helium + DeepSeek | high | merged | `claude/project-thread-mox5go` | [#264](https://github.com/is-bo/shiptripis/pull/264) | `b8f27c0c` | [Support chat](PHASE_SC_SUPPORT_CHAT.md) |
 | AD | The staff console in its new design | Opus + Sonnet | high, extra-high for money and rights | merged | `claude/project-thread-upuavr` | [#266](https://github.com/is-bo/shiptripis/pull/266) | `e21d97a4` | [Admin console](PHASE_AD_ADMIN_CONSOLE_DESIGN.md) |
 | AF | Six faults found in the staff console | Opus | extra-high | merged | `claude/project-thread-upuavr` | [#268](https://github.com/is-bo/shiptripis/pull/268) | `5c047bfb` | [Console fixes](PHASE_AF_ADMIN_CONSOLE_FIXES.md) |
+| AG | Account deletion, small version | Opus | extra-high | in review | `claude/project-thread-h0qiwf` | [#271](https://github.com/is-bo/shiptripis/pull/271) | | [Account deletion](PHASE_AG_ACCOUNT_DELETION_SMALL.md) |
 | UP | New version message and forced update | Opus | high | merged | `claude/project-thread-cnbkuy` | [#269](https://github.com/is-bo/shiptripis/pull/269) | `a68664f2` | [App update](PHASE_UP_APP_UPDATE.md) |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent

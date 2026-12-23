@@ -90,7 +90,13 @@ from apps.ratings.moderation import MODERATE_PERMISSION
 from apps.ratings.public import countable
 from apps.trips.models import Journey, JourneyLeg
 
-from .console_account import blocker_words, header_action, preservation_panel, restore_panel
+from .console_account import (
+    blocker_words,
+    delete_action,
+    header_action,
+    preservation_panel,
+    restore_panel,
+)
 from .console_notes import notes_panel
 from .console_operations import with_delivery_state
 from .console_photos import photo_summary
@@ -392,10 +398,11 @@ def _header(request, person, caps, *, source):
             "label": "Review ID",
             "url": reverse("admin_console:kyc-detail", args=(kyc["record"].pk,)),
         })
-    if (access := header_action(request, person)) is not None:
+    access = header_action(request, person)
+    for action in filter(None, (access, delete_action(request, person))):
         if getattr(person, "_directory_params", {}):
-            access["url"] += "?" + urlencode(person._directory_params)
-        actions.append(access)
+            action["url"] += "?" + urlencode(person._directory_params)
+        actions.append(action)
 
     return {
         "name": display_name(person),

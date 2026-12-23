@@ -1,5 +1,12 @@
 # Waçla V1 Implementation Status
 
+## Account deletion, small version (2026-12-23)
+
+A Super Admin can delete a member's account when they ask by email, with the same rules as in the app. A trip
+that is over no longer blocks a deletion. Parcel photos that were never posted and tickets nobody reviewed are
+deleted by the hourly pass. A parcel nobody paid for closes 30 days after its deadline. No migration. No
+deployment; the server script and image go together. See the [phase record](PHASE_AG_ACCOUNT_DELETION_SMALL.md).
+
 ## New version message and forced update (2026-12-23)
 
 The Android app offers a new version once when Google Play has one, and shows only "Update Wassla to

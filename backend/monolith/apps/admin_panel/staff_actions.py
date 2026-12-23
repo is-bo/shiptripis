@@ -10,6 +10,8 @@ behaviour. The other functions are new in L16:
 * `add_note`: an internal note on a delivery, a dispute or a person.
 * `set_account_ban`: ban an account, or restore it, with a reason.
 
+`delete_account` deletes a member's account when they asked for it by email.
+
 Every function checks the capability it needs with the fresh check
 (`has_all_admin_permissions`) and refuses with `PermissionDenied`, so a caller
 that forgot its own gate still cannot act.
@@ -25,6 +27,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.accounts.deletion import delete_for_member
 from apps.accounts.sessions import end_all_sessions
 from apps.core.models import RetentionHold
 from apps.deals.models import Deal
@@ -366,8 +369,8 @@ def ban_refusal(actor, person, *, banned: bool) -> StaffActionError | None:
     if person.pk == actor.pk:
         return StaffActionError("account_ban_self", "You cannot ban or restore your own account.")
     if person.deleted_at is not None:
-        # The member deleted it; a restore would bring back an emptied account.
-        return StaffActionError("account_deleted", "This account was deleted by its owner.")
+        # A restore would bring back an emptied account.
+        return StaffActionError("account_deleted", "This account was deleted.")
     if person.is_staff:
         return StaffActionError(
             "account_ban_staff",
@@ -413,6 +416,66 @@ def set_account_ban(*, actor, user_id: int, banned: bool, reason: str):
             reason=reason,
         )
     return person
+
+
+def deletion_refusal(actor, person) -> StaffActionError | None:
+    """Why ``actor`` may not delete ``person``'s account now, or ``None``."""
+
+    if person.deleted_at is not None:
+        return StaffActionError("account_deleted", "This account is already deleted.")
+    if person.is_staff:
+        return StaffActionError(
+            "account_delete_staff",
+            "This is a staff account. Remove their access on Staff & access first.",
+        )
+    if person.is_banned:
+        return StaffActionError(
+            "account_delete_banned",
+            "This account is banned, and deleting it would lift the ban. Restore it first if it "
+            "should be deleted.",
+        )
+    if shares_case(actor.pk, person.pk):
+        return StaffActionError(
+            "account_delete_own_case",
+            "You had a delivery with this person, so another Super Admin must do this.",
+        )
+    return None
+
+
+@transaction.atomic
+def delete_account(
+    *, actor, user_id: int, email: str, reason: str, record_only: bool = False
+) -> tuple[str, ...] | None:
+    """Delete a member's account on their written request (audited, final).
+
+    ``email`` is the address the request came from and must be the account's
+    own: it is checked and never stored. Answers ``None`` once the account is
+    deleted; otherwise the request is kept open and the answer is what still
+    blocks it, which is empty when ``record_only`` asked for nothing more.
+    """
+
+    _require(actor, BAN_PERMISSION)
+    reason = _reason(reason)
+    person = User.objects.select_for_update(no_key=True).get(pk=user_id)
+    refusal = deletion_refusal(actor, person)
+    if refusal is not None:
+        raise refusal
+    if email.strip().casefold() != person.email.casefold():
+        raise StaffActionError(
+            "account_delete_email",
+            "That is not the address of this account. Check that you opened the right person.",
+        )
+    kept = delete_for_member(person, record_only=record_only)
+    record_admin_action(
+        actor=actor,
+        action="account.deleted" if kept is None else "account.deletion_requested",
+        target=person,
+        reference="" if kept is None else kept.fields["request_reference"],
+        before={"deleted": False},
+        after={"deleted": kept is None, "blockers": [] if kept is None else kept.fields["blockers"]},
+        reason=reason,
+    )
+    return None if kept is None else tuple(kept.fields["blockers"])
 
 
 def shares_case(actor_id, user_id):

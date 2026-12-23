@@ -1,4 +1,5 @@
-"""A member deletes their own account (App Store 5.1.1(v), Google Play User Data).
+"""An account is deleted, by its member or by staff on the member's written request
+(App Store 5.1.1(v), Google Play User Data).
 
 The one rule for deleting an account. The app shows what stands in the way
 (`blockers`) and then asks for the deletion; the server checks everything
@@ -29,6 +30,12 @@ removing it (every such reference is `PROTECT`).
 revoked (`apple_revoke`). The app sends a fresh authorization code; the server
 revokes before it deletes, so a refused or unreachable Apple leaves the
 account untouched and the member can try again.
+
+**By staff.** The public page promises deletion by email, for a member who can no
+longer open the app. `delete_for_member` is that path (the console action is
+`staff_actions.delete_account`): the same blockers, the same erasure. Staff have no
+Apple authorization code, so the member is told to remove Wassla in their Apple
+account themselves (Apple TN3194).
 """
 
 from __future__ import annotations
@@ -51,7 +58,8 @@ from .models import (
 
 #: An open request: posted (or waiting for its deposit) and not yet closed.
 BLOCKER_REQUESTS = "open_requests"
-#: A journey that is published or under way.
+#: A published journey with a departure still to come. The stored status never moves
+#: past "active" by itself, and a parcel on a departed trip is an open delivery.
 BLOCKER_JOURNEYS = "active_journeys"
 #: A delivery (as sender or traveler) that has not closed.
 BLOCKER_DELIVERIES = "open_deliveries"
@@ -134,7 +142,7 @@ def blockers_for(user) -> tuple[str, ...]:
         .exclude(status__in=_CLOSED_REQUEST_STATUSES)
         .exists(),
         BLOCKER_JOURNEYS: Journey.objects.filter(
-            traveler=user, status__in=_OPEN_JOURNEY_STATUSES
+            traveler=user, status__in=_OPEN_JOURNEY_STATUSES, legs__depart_at__gt=timezone.now()
         ).exists(),
         BLOCKER_DELIVERIES: Deal.objects.filter(party)
         .exclude(status__in=_CLOSED_DEAL_STATUSES)
@@ -289,14 +297,24 @@ def delete_account(
             _check_google_proof(locked, claims)
         elif _google_only(locked, apple=apple):
             raise AccountDeletionRefused("google_authorization_required", 409)
-        blockers = blockers_for(locked)
-        if blockers:
-            # Raised after the atomic block commits the request it keeps.
-            refusal = _record_blocked(locked, blockers)
-        else:
-            _erase(locked)
+        # Raised after the atomic block commits the request it keeps.
+        refusal = delete_for_member(locked)
     if refusal is not None:
         raise refusal
+
+
+def delete_for_member(user, *, record_only: bool = False) -> AccountDeletionRefused | None:
+    """Erase the account, or keep an open request and answer what blocks it.
+
+    The caller holds the member's row lock and has settled who is asking.
+    `record_only` keeps the request even when nothing blocks the deletion.
+    """
+
+    blockers = blockers_for(user)
+    if blockers or record_only:
+        return _record_blocked(user, blockers)
+    _erase(user)
+    return None
 
 
 def _blocked(user, blockers) -> AccountDeletionRefused:

@@ -209,12 +209,13 @@ Related files: admin-console.md, money.md, trips-and-matching.md, deliveries.md,
 
 ## How does a member delete their account?
 - In the app: Profile > "Delete account" (under Sign out). On the web: the page /delete-account (English, French, Arabic) gives the steps and the email route (contact@wassla.eu, subject "Delete my account").
-- It is refused while anything is open, each listed in the app: a delivery not closed, an open dispute, a payout or refund not yet reached them, an open parcel request, a published or under-way trip. The member finishes or cancels those first; deletion never cancels anything or moves money.
+- It is refused while anything is open, each listed in the app: a delivery not closed, an open dispute, a payout or refund not yet reached them, an open parcel request, a trip with a departure still to come (a past trip does not count). The member finishes or cancels those first; deletion never cancels anything or moves money.
 - A preservation order blocks erasure. Google-only accounts must sign in again with the same Google account. The server checks identity and accepts a token issued within the last five minutes.
 - The password is asked when the account has one (`password_incorrect` if wrong). An account with Sign in with Apple confirms with Apple on an iPhone; the server revokes Apple's token first, and if Apple refuses or cannot be reached nothing is deleted. On Android such an account is told to delete from an iPhone or write to support.
 - Deleting is immediate and permanent: every session ends; name, email (replaced by an address that cannot receive mail, so the real email can sign up again), phone, region, language, password, Google and Apple links, sign-in and email codes, push devices, inbox, notification settings, route alerts, public profile and profile photo (the stored image too) are erased; pending emails are cancelled.
 - Kept, pointing at the emptied account: deliveries, payments, refunds, payouts and payout details, ID check decisions, reviews, problem reports, disputes and chat history. Other members see "Deleted account" in chat. The case retention periods still apply. See settings-and-helper.
 - Staff accounts cannot be deleted from the app (`staff_account`).
+- By email: a Super Admin (`manage_users`) opens the person page and presses "Delete account", enters the address the request came from (it must be the account's own; it is checked, not kept) and a reason. Same blockers, same erasure, final, recorded as `account.deleted`. If something is open, "Record the request" keeps it in People, Asked to leave (`account.deletion_requested`). Staff write back to the address first, because senders can be faked, and answer the email once done. A member who used Sign in with Apple is told to remove Wassla in their Apple Account settings. Refused: staff accounts, banned accounts (restore first), and a person the admin shared a delivery with. The AI helper never does it.
 
 ## What does a ban do, and what does restore do?
 - Who: only roles with `manage_users` (Super Admin). Console: person page, button "Ban account" or "Restore account". A reason is required (up to 500 characters), kept in the audit log, never shown to the person.
@@ -1291,7 +1292,7 @@ The server fixes one price and the sender cannot change it. The traveler's rewar
 ## What are the parcel request statuses?
 | Status | Meaning |
 |---|---|
-| `awaiting_deposit` | Created and waiting for the full posting payment (shown "Payment needed"). Not visible to travelers, cannot be proposed on. |
+| `awaiting_deposit` | Created and waiting for the full posting payment (shown "Payment needed"). Unpaid 30 days after its deadline, it closes by itself as `expired`. Not visible to travelers, cannot be proposed on. |
 | `pending_approval` | Paid in full and private while staff review it. No matching or Boost. |
 | `rejected` | Staff declined publication. A full refund including the fee starts automatically. |
 | `open` | Published. Travelers can see it and the sender can propose. |
@@ -3025,7 +3026,7 @@ See admin-console.md for the role table.
 
 ## How long is data kept? Can a user delete their account?
 - Use Profile > "Delete account" in the app or the /delete-account web page (see accounts-and-verification). Direct access and correction requests to the support mailbox on the website.
-- Fixed in code: finished background-job rows are pruned after 90 days by default (never below 30; money records are never touched); AI helper calls kept 30 days; phones not seen for 180 days are switched off; unclaimed parcel photos are reclaimable after 48 hours; notifications, audit rows and ledger rows are never deleted.
+- Fixed in code: finished background-job rows are pruned after 90 days by default (never below 30; money records are never touched); AI helper calls kept 30 days; phones not seen for 180 days are switched off; parcel photos and proofs uploaded but never posted are deleted after 48 hours; a ticket nobody reviewed is deleted 90 days after its departure; a parcel nobody paid for closes 30 days after its deadline, and its photos and proofs go 90 days later; notifications, audit rows and ledger rows are never deleted.
 - Financial, safety and dispute records may remain for legal reasons.
 - You can submit notes and still photos in a dispute. We normally keep delivery photos, chat, payment evidence and case contact details for 90 days after the last related delivery, incident, dispute, refund or payout closes. Each period can be longer. For card payments, we keep this information for at least 180 days after the last card payment. Open cases, chargebacks and preservation orders can delay deletion.
 - Vous pouvez joindre des notes et des photos fixes à un litige. Nous conservons normalement les photos de livraison, les messages, les justificatifs de paiement et les coordonnées du dossier pendant 90 jours après la clôture de la dernière livraison, du dernier incident, litige, remboursement ou versement lié au dossier. Chaque délai peut être prolongé. En cas de paiement par carte, nous conservons ces données au moins 180 jours après le dernier paiement par carte. Un dossier en cours, une contestation bancaire ou une obligation de conservation peut retarder leur suppression.

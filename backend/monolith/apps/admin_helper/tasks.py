@@ -96,6 +96,23 @@ TASKS: tuple[Task, ...] = (
         covers=("user-ban",),
     ),
     Task(
+        code="delete_account",
+        title="Delete the account of a member who asked by email",
+        asks=("Someone emailed us to delete their account. What do I do?", "Why can't I delete this account yet?"),
+        steps=(
+            "Check that the email came from the address of the account. Sender addresses can be faked: "
+            "write back to that address and wait for their answer.",
+            "Open the person's page from People and press Delete account at the top.",
+            "If something is still open, the page names it. Record the request: the person then shows in "
+            "People, Asked to leave, until nothing is open.",
+            "Otherwise enter the address the request came from and the reason, then press Delete account. It cannot be undone.",
+            "Answer their email to tell them it is done. Staff and banned accounts cannot be deleted here.",
+        ),
+        permission=("manage_users",),
+        route="admin_console:users",
+        covers=("user-delete",),
+    ),
+    Task(
         code="preservation_orders",
         title="Place or lift a preservation order",
         asks=("How do I preserve case evidence?", "How do I lift a preservation order?"),

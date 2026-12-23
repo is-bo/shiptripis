@@ -129,7 +129,7 @@ m.v1_guards()
         if not backup_config.get(name, "").isdigit() or int(backup_config[name]) <= 0:
             raise ValueError(f"owner must supply a positive {name}")
     if config.get("RETENTION_ENABLED") == "true":
-        for name, minimum in (("RETENTION_JOB_DAYS", 30), ("RETENTION_PUSH_DAYS", 1), ("RETENTION_MEDIA_HOURS", 1)):
+        for name, minimum in (("RETENTION_JOB_DAYS", 30), ("RETENTION_PUSH_DAYS", 1)):
             if int(config.get(name, "0")) < minimum:
                 raise ValueError(f"owner must set {name} >= {minimum}")
 
@@ -335,7 +335,6 @@ def operate(resources: ExitStack) -> None:
         if config.get("RETENTION_ENABLED") == "true":
             maintenance("prune_scheduled_jobs", "--days", config["RETENTION_JOB_DAYS"], "--execute")
             maintenance("prune_push_devices", "--days", config["RETENTION_PUSH_DAYS"])
-            maintenance("purge_staged_parcel_media", "--older-than-hours", config["RETENTION_MEDIA_HOURS"])
     elif command == "monitor":
         run([sys.executable, str(HERE / "monitor.py")], env=env)
     else:

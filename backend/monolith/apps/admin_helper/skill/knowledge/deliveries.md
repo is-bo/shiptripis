@@ -53,7 +53,7 @@ The server fixes one price and the sender cannot change it. The traveler's rewar
 ## What are the parcel request statuses?
 | Status | Meaning |
 |---|---|
-| `awaiting_deposit` | Created and waiting for the full posting payment (shown "Payment needed"). Not visible to travelers, cannot be proposed on. |
+| `awaiting_deposit` | Created and waiting for the full posting payment (shown "Payment needed"). Unpaid 30 days after its deadline, it closes by itself as `expired`. Not visible to travelers, cannot be proposed on. |
 | `pending_approval` | Paid in full and private while staff review it. No matching or Boost. |
 | `rejected` | Staff declined publication. A full refund including the fee starts automatically. |
 | `open` | Published. Travelers can see it and the sender can propose. |
