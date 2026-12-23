@@ -493,7 +493,7 @@ QUEUES: tuple[_Queue, ...] = (
         label="Account deletion requests",
         hint="Something open still stands in the way of their deletion.",
         verb="Open",
-        next_step="Open each person, read what blocks the deletion, and see it through so they can delete the account.",
+        next_step="Open each person, read what blocks the deletion, and see it through. Then they delete the account in the app, or a Super Admin does if they asked by email.",
         route="admin_console:users",
         query="status=deletion",
         # A store obligation and a member waiting: urgent after 24 hours.

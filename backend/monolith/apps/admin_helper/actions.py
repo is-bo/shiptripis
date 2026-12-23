@@ -1265,6 +1265,7 @@ NEVER: dict[str, str] = {
     "chat-report-detail": "Reported chat messages: chat contents never reach an assistant.",
     "preservation-place": "A staff member must verify the preservation order in the console.",
     "preservation-lift": "A staff member must verify the release in the console before data can be deleted.",
+    "user-delete": "Deleting an account: final, and staff must check the member's own email first.",
     "user-photo-remove": "Removing a profile photo: the admin looks at the picture, which never reaches an assistant.",
     "listing-report-detail": "Deciding reported listings: staff read the reports and the listing themselves.",
     "request-visibility": "Hiding a parcel request: staff decide it on the request page.",

@@ -5,13 +5,13 @@ from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
-from django.core.management import call_command
 from django.db import connection, transaction
 from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.blocks import block
+from apps.core.retention import purge_expired_media
 from apps.core.tests.business_settings_seed import seed_business_settings
 from apps.deals.models import Deal
 from apps.discovery.tests.support import client_for
@@ -127,7 +127,7 @@ class ParcelAudienceTests(TestCase):
         self.check_access(self.world.sender, 200)
 
 
-@patch("apps.parcels.management.commands.purge_staged_parcel_media.s3_client")
+@patch("apps.core.retention.store_for_bucket")
 class StagedPhotoPurgeTests(TransactionTestCase):
     def setUp(self):
         seed_business_settings()
@@ -144,7 +144,7 @@ class StagedPhotoPurgeTests(TransactionTestCase):
             try:
                 with connection.cursor() as cursor:
                     cursor.execute("SET lock_timeout = '2s'")
-                call_command("purge_staged_parcel_media")
+                purge_expired_media()
             finally:
                 connection.close()
 
@@ -153,13 +153,13 @@ class StagedPhotoPurgeTests(TransactionTestCase):
             pool.submit(purge).result(timeout=10)
         self.photo.refresh_from_db()
         assert self.photo.parcel_id == self.world.delivery_request.pk
-        store.return_value.delete_object.assert_not_called()
+        store.return_value.delete.assert_not_called()
 
     def test_a_failed_delete_keeps_the_photo_until_a_retry_succeeds(self, store):
-        delete = store.return_value.delete_object
+        delete = store.return_value.delete
         delete.side_effect = [TimeoutError(), None]
-        call_command("purge_staged_parcel_media")
+        purge_expired_media()
         assert ParcelMedia.objects.filter(pk=self.photo.pk).exists()
-        call_command("purge_staged_parcel_media")
+        purge_expired_media()
         assert not ParcelMedia.objects.filter(pk=self.photo.pk).exists()
         assert delete.call_count == 2

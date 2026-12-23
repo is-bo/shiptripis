@@ -784,7 +784,7 @@ class ItemPhotoAccessTests(_PhotoTestBase):
 
 class StagedMediaPurgeTests(_PhotoTestBase):
     def test_only_old_unclaimed_rows_are_reclaimed(self):
-        from django.core.management import call_command
+        from apps.core.retention import purge_expired_media
 
         fresh = self.stage_photo()
         stale = self.stage_photo()
@@ -792,16 +792,15 @@ class StagedMediaPurgeTests(_PhotoTestBase):
             created_at=timezone.now() - timedelta(days=30)
         )
 
-        with patch("apps.parcels.management.commands.purge_staged_parcel_media"
-                   ".s3_client") as client:
-            call_command("purge_staged_parcel_media", "--older-than-hours", "24")
+        with patch("apps.core.retention.store_for_bucket") as store:
+            purge_expired_media()
 
         assert ParcelMedia.objects.filter(pk=fresh.pk).exists()
         assert not ParcelMedia.objects.filter(pk=stale.pk).exists()
-        client.return_value.delete_object.assert_called_once()
+        store.return_value.delete.assert_called_once_with(stale.object_key)
 
     def test_a_claimed_photo_is_never_reclaimed(self):
-        from django.core.management import call_command
+        from apps.core.retention import purge_expired_media
 
         with patch("apps.parcels.views.redis_bus.publish_after_commit"):
             response = self.create()
@@ -811,8 +810,7 @@ class StagedMediaPurgeTests(_PhotoTestBase):
             created_at=timezone.now() - timedelta(days=365)
         )
 
-        with patch("apps.parcels.management.commands.purge_staged_parcel_media"
-                   ".s3_client"):
-            call_command("purge_staged_parcel_media", "--older-than-hours", "1")
+        with patch("apps.core.retention.store_for_bucket"):
+            purge_expired_media()
 
         assert ParcelMedia.objects.filter(pk=media.pk).exists()

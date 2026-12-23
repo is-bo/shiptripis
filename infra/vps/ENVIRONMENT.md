@@ -171,10 +171,10 @@ the operator CLI refuses this switch. No production offsite credentials are need
 for local backup/restore tests.
 
 `RETENTION_ENABLED=false` by default. Before setting true, the owner must choose
-`RETENTION_JOB_DAYS` (existing command minimum 30, **not a legal recommendation**),
-`RETENTION_PUSH_DAYS` and `RETENTION_MEDIA_HOURS`. Jobs pruning removes only
+`RETENTION_JOB_DAYS` (existing command minimum 30, **not a legal recommendation**)
+and `RETENTION_PUSH_DAYS`. Jobs pruning removes only
 succeeded/operator-resolved execution rows, never ledger/payment/audit records.
-Push pruning deactivates stale installations; media cleanup removes unclaimed
-staged media only. Legal/KYC/financial retention is a separate owner/counsel policy,
+Push pruning deactivates stale installations. Private files, unposted uploads
+included, are deleted hourly by the app itself whatever this switch says. Legal/KYC/financial retention is a separate owner/counsel policy,
 not invented or activated here. Existing token expiry cleanup follows the token’s
 own expiration rather than creating a new retention duration.

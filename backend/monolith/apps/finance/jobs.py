@@ -190,12 +190,13 @@ def handle_deposit_expiry_refund(payload: dict) -> str:
 
 
 def _expire_and_refund(graph, request_row: ParcelRequest) -> str:
-    """Nobody took the parcel and the sender chose nothing: refund in full."""
+    """Nobody took the parcel (or paid for it) in time: refund whatever was paid."""
 
     from .services import refund_order_in_full
 
     request_id = request_row.pk
     if request_row.status in (
+        ParcelRequest.Status.AWAITING_DEPOSIT,
         ParcelRequest.Status.OPEN,
         ParcelRequest.Status.PENDING_APPROVAL,
     ):
@@ -251,6 +252,32 @@ def _expire_and_refund(graph, request_row: ParcelRequest) -> str:
         reason=PaymentRefund.Reason.DEPOSIT_EXPIRY,
     )
     return f"refunds_raised={len(refunds) + len(boost_refunds)}"
+
+
+#: How long after its deadline a parcel nobody paid for closes by itself (Ismail,
+#: 2026-12-23). Closed, its photos and private proofs follow the media retention rule.
+UNPAID_REQUEST_LIFETIME = timedelta(days=30)
+
+
+def expire_unpaid_requests(*, limit: int = 100) -> int:
+    """Close parcels whose posting payment never came. The hourly pass calls this."""
+
+    due = DeliveryRequest.objects.filter(
+        status=ParcelRequest.Status.AWAITING_DEPOSIT,
+        deadline_at__lte=timezone.now() - UNPAID_REQUEST_LIFETIME,
+    )
+    closed = 0
+    for request_id in list(due.order_by("deadline_at", "pk").values_list("pk", flat=True)[:limit]):
+        try:
+            with transaction.atomic():
+                graph = lock_request_graph(request_id, include_negotiation=False)
+                # A payment may have posted it since the list was read.
+                if due.filter(pk=request_id).exists():
+                    _expire_and_refund(graph, graph.request.parcelrequest_ptr)
+                    closed += 1
+        except Exception:  # noqa: BLE001 - one parcel must not hold up the others
+            logger.exception("finance.unpaid_request_expiry_failed request=%s", request_id)
+    return closed
 
 
 def _publish_deadline_passed(request_row: ParcelRequest, *, deadline: datetime) -> None:
@@ -1341,6 +1368,10 @@ def _purge_expired_media() -> None:
         purge_case_data()
     except Exception:
         logger.exception("finance.case_retention_purge_failed")
+    try:
+        expire_unpaid_requests()
+    except Exception:  # noqa: BLE001 - the pass must never stop the job loop
+        logger.exception("finance.unpaid_request_expiry_failed")
 
 
 def run_due_jobs(*, limit: int = 50, at: datetime | None = None) -> JobRunReport:

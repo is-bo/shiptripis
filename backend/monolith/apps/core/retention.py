@@ -1,6 +1,7 @@
 """Expire ID and ticket photos 90 days after decision, or on account erasure.
 
-A case hold always takes precedence. Delivery evidence uses the active
+A ticket nobody reviewed expires 90 days after its departure. Parcel photos and
+proofs that were uploaded but never posted go after a short grace period. A case hold always takes precedence. Delivery evidence uses the active
 policy after the last linked case closes. Failed deletes remain retryable.
 """
 
@@ -79,13 +80,8 @@ def _purge_batch(now, limit):
                 closed_at__lte=case_cutoff,
                 photo_deleted_at__isnull=True,
             ).exclude(photo_key=""),
-            ParcelMedia.objects.filter(
-                parcel__status__in=CLOSED_PARCELS,
-                parcel__updated_at__lte=case_cutoff,
-                created_at__lte=case_cutoff,
-            ),
         ])
-    sources.append(_due_parcel_proofs(now, held, case_cutoff))
+    sources.extend(_due_parcel_files(model, now, held, case_cutoff) for model in _FILE_OWNER)
 
     # Scan at most one bounded page per kind, plus a lookahead for the warning.
     # Advance only past examined rows, including skips. Tiny batches rotate too.
@@ -121,42 +117,32 @@ def _purge_batch(now, limit):
     return purged, incomplete
 
 
-def _staged_proof_cutoff(now):
-    hours = int(getattr(settings, "PARCEL_STAGED_MEDIA_TTL_HOURS", 48) or 48)
-    return now - timedelta(hours=hours)
+#: Files staged before their parcel exists, and who uploaded them.
+_FILE_OWNER = {ParcelMedia: "uploaded_by", ParcelProof: "owner"}
 
 
-def _due_parcel_proofs(now, held, case_cutoff):
-    staged_cutoff = _staged_proof_cutoff(now)
-    staged = Q(parcel__isnull=True) & (
-        Q(owner__deleted_at__isnull=False) | Q(created_at__lt=staged_cutoff)
+def _staged(model, now):
+    """Uploaded but never posted: past the grace period, or its owner is gone."""
+    cutoff = now - timedelta(hours=settings.PARCEL_STAGED_MEDIA_TTL_HOURS)
+    return Q(parcel__isnull=True) & (
+        Q(**{f"{_FILE_OWNER[model]}__deleted_at__isnull": False}) | Q(created_at__lt=cutoff)
     )
-    if case_cutoff is None:
-        return (
-            ParcelProof.objects.filter(staged)
-            .exclude(owner_id__in=held)
-            .order_by("pk")
+
+
+def _due_parcel_files(model, now, held, case_cutoff):
+    due = _staged(model, now) & ~Q(**{f"{_FILE_OWNER[model]}_id__in": held})
+    if case_cutoff is not None:
+        due |= Q(
+            parcel__status__in=CLOSED_PARCELS,
+            parcel__updated_at__lte=case_cutoff,
+            created_at__lte=case_cutoff,
         )
-    attached = Q(
-        parcel__isnull=False,
-        parcel__status__in=CLOSED_PARCELS,
-        parcel__updated_at__lte=case_cutoff,
-        created_at__lte=case_cutoff,
-    )
-    return (
-        ParcelProof.objects.filter(staged | attached)
-        .exclude(Q(parcel__isnull=True) & Q(owner_id__in=held))
-        .order_by("pk")
-    )
+    return model.objects.filter(due).order_by("pk")
 
 
-def _purge_parcel_proof(pk, cutoff, now):
-    """Lock the parent before an attached proof; recheck stage under the lock."""
-    parent_id = (
-        ParcelProof.objects.filter(pk=pk, parcel__isnull=False)
-        .values_list("parcel_id", flat=True)
-        .first()
-    )
+def _purge_parcel_file(model, pk, cutoff, now):
+    """Lock the parent before an attached file; recheck stage under the lock."""
+    parent_id = model.objects.filter(pk=pk).values_list("parcel_id", flat=True).first()
     if parent_id is not None:
         if cutoff is None:
             return None
@@ -167,25 +153,23 @@ def _purge_parcel_proof(pk, cutoff, now):
         )
         if not request or not request_due(request, cutoff, now=now):
             return None
-        row = ParcelProof.objects.select_for_update(of=("self",)).filter(pk=pk).first()
-        if not row or row.parcel_id != request.pk:
-            return None
-    else:
         row = (
-            ParcelProof.objects.select_for_update(of=("self",))
-            .filter(pk=pk, parcel__isnull=True)
-            .filter(
-                Q(owner__deleted_at__isnull=False)
-                | Q(created_at__lt=_staged_proof_cutoff(now))
-            )
-            .exclude(owner_id__in=_held_users())
+            model.objects.select_for_update(of=("self",))
+            .filter(pk=pk, parcel_id=parent_id, created_at__lte=cutoff)
             .first()
         )
-        if not row:
-            return None
-    if not _delete_files(
-        row, store_for_bucket(row.bucket, default="proof"), [row.object_key]
-    ):
+    else:
+        # A row that posting is claiming right now is left for the next run.
+        row = (
+            model.objects.select_for_update(of=("self",), skip_locked=True)
+            .filter(_staged(model, now), pk=pk)
+            .exclude(**{f"{_FILE_OWNER[model]}_id__in": _held_users()})
+            .first()
+        )
+    if not row:
+        return None
+    store = store_for_bucket(row.bucket, default="proof" if model is ParcelProof else "parcel")
+    if not _delete_files(row, store, [row.object_key]):
         return False
     row.delete()
     return True
@@ -195,22 +179,13 @@ def _purge_parcel_proof(pk, cutoff, now):
 def _purge_candidate(queryset, pk, cutoff, now):
     """Return None for a protected or missing row, otherwise the deletion result."""
     model = queryset.model
-    if model is ParcelProof:
-        return _purge_parcel_proof(pk, cutoff, now)
+    if model in _FILE_OWNER:
+        return _purge_parcel_file(model, pk, cutoff, now)
     if model in (DisputeEvidence, ShipmentProblem):
         link = Q(disputes__evidence__pk=pk) if model is DisputeEvidence else Q(problems__pk=pk)
         deal = Deal.objects.select_for_update(no_key=True, of=("self",)).filter(link).first()
         if not deal or not deal_due(deal, cutoff=cutoff, now=now):
             return None
-    elif model is ParcelMedia:
-        request = (
-            ParcelRequest.objects.select_for_update(no_key=True, of=("self",))
-            .filter(media__pk=pk)
-            .first()
-        )
-        if not request or not request_due(request, cutoff, now=now):
-            return None
-        queryset = queryset.filter(parcel=request)
     row = queryset.select_for_update(of=("self",)).filter(pk=pk).first()
     if not row:
         return None
@@ -218,17 +193,19 @@ def _purge_candidate(queryset, pk, cutoff, now):
         keys = (row.front_image_key, row.back_image_key, row.selfie_image_key)
         return _purge_row(row, storage_for("kyc"), keys, now)
     if model is JourneyLegProof:
-        return _purge_row(row, store_for_bucket(row.bucket, default="proof"), [row.object_key], now)
+        store = store_for_bucket(row.bucket, default="proof")
+        if row.status != JourneyLegProof.Status.PENDING:
+            return _purge_row(row, store, [row.object_key], now)
+        # No decision to keep, and a row without its ticket would wait for staff forever.
+        if not _delete_files(row, store, [row.object_key]):
+            return False
+        row.delete()
+        return True
     if model is DisputeEvidence:
         store = store_for_bucket(row.storage_bucket, default="dispute")
         return _purge_row(row, store, [row.storage_key], now)
-    if model is ShipmentProblem:
-        store = store_for_bucket(row.photo_bucket, default="dispute")
-        return _purge_row(row, store, [row.photo_key], now)
-    if not _delete_files(row, store_for_bucket(row.bucket, default="parcel"), [row.object_key]):
-        return False
-    row.delete()
-    return True
+    store = store_for_bucket(row.photo_bucket, default="dispute")
+    return _purge_row(row, store, [row.photo_key], now)
 
 
 def _purge_row(row, store, keys, now) -> bool:
@@ -320,6 +297,7 @@ def _due_ticket_proofs(cutoff, held):
                 ),
                 reviewed_at__lt=cutoff,
             )
+            | Q(status=JourneyLegProof.Status.PENDING, leg__depart_at__lt=cutoff)
             | Q(leg__journey__traveler__deleted_at__isnull=False)
         )
         .exclude(leg__journey__traveler_id__in=held)

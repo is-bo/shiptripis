@@ -1,8 +1,8 @@
 {% load console %}
 <div class="cols has-rest"><div class="stack">
 {% with deletion=body.deletion %}{% if deletion %}<section><div class="sec-h"><h2>Asked to delete the account</h2></div><div class="card">
-{% if deletion.rows %}{% include "admin/console/_rows.html" with rows=deletion.rows %}<div class="foot">Once these are finished, the person can delete the account in the app. Staff cannot do it for them.</div>
-{% elif deletion.open %}<p class="in-card">Nothing stands in the way now. The person deletes the account in the app; staff cannot do it for them.</p>
+{% if deletion.rows %}{% include "admin/console/_rows.html" with rows=deletion.rows %}<div class="foot">Once these are finished, the person can delete the account in the app. If they asked by email, a Super Admin deletes it from this page.</div>
+{% elif deletion.open %}<p class="in-card">Nothing stands in the way now. The person can delete the account in the app. If they asked by email, a Super Admin deletes it from this page.</p>
 {% else %}<p class="in-card">Completed {{ deletion.completed_at|when }}.</p>{% endif %}</div></section>{% endif %}{% endwith %}
 {% if body.attention %}<section><div class="sec-h"><h2>Needs attention</h2></div><div class="card">{% include "admin/console/_rows.html" with rows=body.attention %}</div></section>{% endif %}
 {% if body.facts %}<section><div class="sec-h"><h2>At a glance</h2></div><div class="card"><div class="rows tight">{% for fact in body.facts %}<a href="{{ fact.url }}">{% tile fact.picture %}<div class="t"><b>{{ fact.label }}</b><p>{{ fact.detail }}</p></div><div class="e"><b>{{ fact.value }}</b> {{ fact.unit }}</div><span class="go">{% icon "go" 18 %}</span></a>{% endfor %}</div></div></section>{% endif %}
