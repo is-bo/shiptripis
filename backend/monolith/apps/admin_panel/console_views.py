@@ -178,6 +178,7 @@ from .console_presenters import (
     age_label,
     build_table,
     datetime_cell,
+    day_in_a_sentence,
     decimal_eur,
     decimal_micros,
     format_minor_amount,
@@ -3717,8 +3718,40 @@ def refund_detail(request, pk: int):
     )
 
 
-def _payout_state(payout, *, holds: int) -> dict:
-    """The state cell of a payout row: a word, its colour and what it waits for."""
+#: Where a payout’s money is, when the Finance control plane’s stage says more than the
+#: stored status can: ``(words, tone, icon, why)``.
+_STAGE_STATES = {
+    "held": ("On hold", "needs", "pause", "On the account or the payment"),
+    "failed_or_returned": ("Returned by the bank", "bad", "failed", "Still owed to the traveler"),
+    "connected_balance_pending": ("At the Stripe account", "on", "clock", "Not yet available to pay out"),
+    "connected_funds": ("At the Stripe account", "on", "clock", "Not paid yet"),
+    "bank_processing": ("Bank transfer starting", "on", "clock", "Stripe is preparing it"),
+    "bank_in_transit": ("Sent to the bank", "on", "clock", "Not confirmed yet"),
+    "transfer_committed_or_unknown": ("Outcome not confirmed", "on", "clock", "Nothing new is sent for it"),
+    "inconsistent": ("Books and payout disagree", "bad", "failed", "Check before acting"),
+}
+
+
+def _with_hold_counts(payouts):
+    """Active holds in the same query, not one lookup a row. Deal-scoped holds count too:
+    a dispute hold is written against the Deal, and a row without it reads as ready."""
+
+    return payouts.annotate(
+        payout_holds=Count("holds", filter=Q(holds__cleared_at__isnull=True), distinct=True),
+        deal_holds=Count(
+            "deal__finance_holds",
+            filter=Q(deal__finance_holds__cleared_at__isnull=True),
+            distinct=True,
+        ),
+    )
+
+
+def _payout_state(payout, *, holds: int, stage: str = "") -> dict:
+    """The state cell of a payout row: a word, its colour and what it waits for.
+
+    ``stage`` is the Finance control plane’s stage of the payout, for the lists that have it:
+    a dispute or a hold kept elsewhere, and the bank’s part of the money.
+    """
 
     from .console_manual_presenter import BLOCK_REASONS, TAG_LOOKS
 
@@ -3726,14 +3759,28 @@ def _payout_state(payout, *, holds: int) -> dict:
     manual = payout.method == Payout.Method.MANUAL and payout.payout_currency in ("DZD", "EUR")
     stripe = payout.method == Payout.Method.STRIPE_TRANSFER
     tone, icon = TAG_LOOKS.get(status, ("", "clock"))
-    if holds:
+    if stage == "disputed":
+        tone, icon = "bad", "lock"
+        label, why = "Frozen by a dispute", "Decide the dispute first"
+    elif holds:
         tone, icon = "needs", "pause"
         label, why = "On hold", "%d active hold%s" % (holds, "s" if holds > 1 else "")
+    elif stage in _STAGE_STATES:
+        label, tone, icon, why = _STAGE_STATES[stage]
     elif status == Payout.Status.FROZEN:
         label, why = "Frozen by a dispute", "Decide the dispute first"
     elif status == Payout.Status.NOT_ELIGIBLE:
-        label, why = "Protection period", "48-hour window has not closed"
-    elif status == Payout.Status.BLOCKED:
+        deal = payout.deal
+        ends = deal.protection_ends_at
+        if deal.delivery_confirmed_at is None and payout.eligibility_basis in ("", "delivery_protection"):
+            label, why = "Not delivered yet", ""
+        elif ends and ends > timezone.now():
+            label = "Protection period"
+            why = f"Ends {day_in_a_sentence(ends)}, {timezone.localtime(ends):%H:%M}"
+        else:
+            label, why = "Waiting for release", "Not released yet"
+    elif status == Payout.Status.BLOCKED or stage == "blocked":
+        tone, icon = "needs", "alert"
         label = BLOCK_REASONS.get(
             payout.block_reason,
             (payout.block_reason.replace("_", " ").capitalize() or "Blocked", ""),
@@ -3745,7 +3792,7 @@ def _payout_state(payout, *, holds: int) -> dict:
         if stripe:
             why, tone, icon = "Waiting for Stripe", "on", "clock"
     elif status == Payout.Status.SCHEDULED:
-        label, why = "Claimed", "Not started"
+        label, why = ("Scheduled", "Waiting for Stripe") if stripe else ("Claimed", "Not started")
     elif status == Payout.Status.PROCESSING:
         label = "Being sent"
         why = "Waiting for the receipt" if manual else "With Stripe" if stripe else ""
@@ -3769,21 +3816,9 @@ def payouts(request):
     unanswered = Q(pk__in=worklist.unresolved_payouts().values("pk"))
     view = next((key for key in ("attention", "unresolved") if request.GET.get(key) == "1"), "")
     queryset = _finance_scope(
-        Payout.objects.select_related("traveler", "deal__delivery_request")
-        # One query for the page rather than a hold lookup per row. Deal-scoped
-        # holds count too: a dispute hold is written against the Deal, and a row
-        # that does not show it reads as ready when it is not.
-        .annotate(
-            payout_holds=Count(
-                "holds", filter=Q(holds__cleared_at__isnull=True), distinct=True
-            ),
-            deal_holds=Count(
-                "deal__finance_holds",
-                filter=Q(deal__finance_holds__cleared_at__isnull=True),
-                distinct=True,
-            ),
-        )
-        .order_by("-created_at"),
+        _with_hold_counts(
+            Payout.objects.select_related("traveler", "deal__delivery_request")
+        ).order_by("-created_at"),
         request,
     )
     if view:
