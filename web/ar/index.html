@@ -3,558 +3,284 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Wassla — أرسل طردك مع مسافر في طريقه</title>
-  <meta name="description" content="تربط Wassla المُرسِلين بمسافرين موثّقي الهوية بين أوروبا والجزائر. يبقى مبلغ الدفع محجوزًا حتى تأكيد التسليم، وتظل العناوين الدقيقة خاصة حتى دفع تكلفة الصفقة.">
-  <meta name="theme-color" content="#F4EFE6">
+  <title>Wassla، أرسل طردك مع مسافر</title>
+  <meta name="description" content="ينقل طردك شخص مسافر أصلًا، بين 19 دولة. اعرف السعر فورًا وشاهد التطبيق خطوة بخطوة. وإذا كنت مسافرًا، فاعرف كم تكسب.">
+  <meta name="theme-color" content="#F8F6F1">
+  <meta name="color-scheme" content="light">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="canonical" href="/ar/">
-  <link rel="alternate" hreflang="en" href="/en/">
   <link rel="alternate" hreflang="fr" href="/fr/">
+  <link rel="alternate" hreflang="en" href="/en/">
   <link rel="alternate" hreflang="ar" href="/ar/">
   <link rel="alternate" hreflang="x-default" href="/en/">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Wassla — أرسل طردك مع مسافر في طريقه">
-  <meta property="og:description" content="منصّة لتوصيل الطرود بين أوروبا والجزائر.">
+  <meta property="og:title" content="Wassla، أرسل طردك مع مسافر">
+  <meta property="og:description" content="ينقل طردك شخص مسافر أصلًا، بين 19 دولة. اعرف السعر فورًا وشاهد التطبيق خطوة بخطوة. وإذا كنت مسافرًا، فاعرف كم تكسب.">
   <meta property="og:url" content="/ar/">
   <meta property="og:locale" content="ar">
   <meta property="og:site_name" content="Wassla">
-  <link rel="preload" href="/assets/fonts/notosansarabic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/site.css">
-  <link rel="stylesheet" href="/assets/hero.css">
-  <script type="module" src="/assets/hero-globe.mjs"></script>
+  <link rel="preload" href="/assets/home/fonts/elmessiri.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/home/fonts/notosansarabic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/home/home.css">
+  <script src="/assets/home/home.js"></script>
 </head>
 <body>
-  <a class="skip-link" href="#main">تخطّي إلى المحتوى</a>
+<a class="skip" href="#main">انتقل إلى المحتوى</a>
+<header class="top">
+  <a class="logo" href="/ar/" aria-label="Wassla، الصفحة الرئيسية"><img src="/assets/branding/wassla-primary-navy.svg" width="1360" height="346" alt=""></a>
+  <a class="soon" href="#app">قريبًا على iPhone وAndroid</a>
+  <nav class="langs" aria-label="اللغة">
+    <a href="/fr/" lang="fr" hreflang="fr" aria-label="Français">FR</a>
+    <a href="/en/" lang="en" hreflang="en" aria-label="English">EN</a>
+    <a href="/ar/" lang="ar" hreflang="ar" aria-label="العربية" aria-current="true">عربي</a>
+  </nav>
+</header>
 
-  <header class="site-header">
-    <nav class="nav shell" aria-label="التنقّل الرئيسي">
-      <a class="brand" href="/ar/" aria-label="الصفحة الرئيسية لـ Wassla">
-        <img class="brand-logo" src="/assets/branding/wassla-primary-navy.svg" width="1360" height="346" alt="Wassla">
-      </a>
-      <div class="nav-menu">
-        <a href="#journey">الرحلات</a>
-        <a href="#roles">أرسل أو احمل</a>
-        <a href="#mechanics">كيف يعمل</a>
-        <a href="#money">السعر</a>
-        <a href="#faq">الأسئلة</a>
+<main id="main" tabindex="-1">
+<div class="stage" id="stage">
+  <div class="fit"></div>
+  <div class="hello">
+    <h1>أرسل طردك مع مسافر</h1>
+    <p class="line">يسافر أصلًا، بين 19 دولة.</p>
+    <div class="plain"><p data-t="{what}، {kg}، من {from} إلى {to}. تدفع {pay} ويحصل المسافر على {get}.">قميصان، 1,5 كغ، من إسطنبول إلى الجزائر العاصمة. تدفع <bdi dir="ltr">30,00 €</bdi> ويحصل المسافر على <bdi dir="ltr">24,00 €</bdi>.</p></div>
+    <div class="ways">
+      <div class="which" role="group" aria-label="ترسل أو تسافر">
+        <label><input type="radio" name="mode" value="send" checked><span>أرسل طردًا</span></label>
+        <label><input type="radio" name="mode" value="travel"><span>أسافر<i> وأكسب</i></span></label>
       </div>
-      <div class="nav-side">
-        <span class="language">
-          <span class="sr-only">اللغة</span>
-          <a href="/fr/" lang="fr" hreflang="fr">FR</a>
-          <a href="/ar/" hreflang="ar" aria-current="page">عربي</a>
-          <a href="/en/" lang="en" hreflang="en">EN</a>
-        </span>
-        <a class="button button-ghost" href="/support.html">تواصل</a>
-      </div>
-    </nav>
-  </header>
-
-  <main id="main">
-
-    <!-- الواجهة ---------------------------------------------------------- -->
-    <section class="hero shell" aria-labelledby="hero-title">
-      <div class="hero-grid">
-        <div class="hero-copy">
-          <h1 id="hero-title">لطردك رحلة<br><em>جاهزة.</em></h1>
-          <p class="lede">أرسل طردك بين الجزائر وأوروبا مع مسافر موثوق يسلك الطريق نفسه، أو اكسب مقابل حمل طرد في رحلة تخطط لها بالفعل.</p>
-          <div class="hero-actions">
-            <a class="button button-sun" href="#sender">أرسل طرداً<svg viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 8h15m-5-5 5 5-5 5"/></svg></a>
-            <a class="button button-ghost" href="#traveler">أنا مسافر</a>
-          </div>
-          <ul class="hero-trust">
-            <li>هوية المسافرين موثّقة</li>
-            <li>الدفع محجوز حتى التسليم</li>
-            <li>العناوين الدقيقة خاصة حتى الدفع</li>
-          </ul>
-        </div>
-        <figure class="hero-globe" data-hero-globe aria-label="كرة أرضية مجسّمة تركز على الجزائر وأوروبا الغربية، مع أمثلة توضيحية لرحلات بالطائرة والسيارة. يظهر المغرب وتونس للسياق الجغرافي فقط.">
-          <div class="globe-stage" aria-hidden="true">
-            <img class="globe-fallback" src="/assets/globe/fallback.webp" width="960" height="960" alt="" fetchpriority="high">
-            <canvas class="globe-terrain"></canvas>
-            <svg class="globe-labels"></svg>
-            <canvas class="globe-journeys"></canvas>
-          </div>
-          <div class="journey-card">
-            <p class="journey-card-label">رحلة مخطّط لها بالفعل</p>
-            <p class="journey-card-route"><bdi data-journey-from>الجزائر</bdi><svg viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 8h15m-5-5 5 5-5 5"/></svg><bdi data-journey-to>باريس</bdi></p>
-            <p class="journey-card-note">مساحة لطردك</p>
-          </div>
-          <button class="globe-pause" type="button" aria-pressed="false" aria-label="إيقاف حركة الرحلات مؤقتاً" data-pause="إيقاف حركة الرحلات مؤقتاً" data-resume="استئناف حركة الرحلات" hidden>
-            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path class="pause-symbol" d="M4 2h3v12H4zM10 2h3v12h-3z"/><path class="play-symbol" d="m4 2 10 6-10 6z"/></svg>
-          </button>
-          <figcaption class="globe-caption"><strong>الجزائر ↔ أوروبا</strong><span>رحلات توضيحية</span></figcaption>
-        </figure>
-      </div>
-    </section>
-
-    <!-- الرحلة ----------------------------------------------------------- -->
-    <section class="section section-sunken" id="journey" aria-labelledby="journey-title">
-      <div class="shell">
-        <div class="section-head">
-          <p class="eyebrow">مسار الرحلة</p>
-          <h2 id="journey-title">الرحلة سلسلة من المراحل.</h2>
-          <p>
-            ينشر المسافر مراحل رحلته بالترتيب، مع السعة المتاحة في كل مرحلة.
-            نطابق الطرد مع المراحل التي يقطعها فقط. فإذا كانت وجهة الطرد
-            الجزائر العاصمة، يكفي مسافر يصل إليها، حتى لو كانت وجهة رحلته جيجل.
-          </p>
-        </div>
-        <div class="mechanics">
-          <article class="mechanic">
-            <span class="mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16l7-3 5 5 3-1-4-6 6-4a2 2 0 0 0-2-3l-5 3-8-3-2 1 5 5-4 2-3-2-1 1z"/></svg>
-            </span>
-            <h3>المراحل الجوية</h3>
-            <p>
-              الرحلات بين مطارات الممرّ. لا تُعرض المرحلة الجوية للمطابقة إلا بعد
-              اعتماد إثبات النقل الخاص بها.
-            </p>
-          </article>
-          <article class="mechanic">
-            <span class="mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16v2a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-2m8 0v2a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-2"/><path d="M3 16h18l-1.5-5.5A2 2 0 0 0 17.6 9H6.4a2 2 0 0 0-1.9 1.5z"/><path d="M7 13h.01M17 13h.01"/></svg>
-            </span>
-            <h3>المراحل البرّية</h3>
-            <p>
-              الجزء البرّي من الرحلة نفسها — من الجزائر إلى ولاية مثل جيجل أو
-              سطيف. لا تتطلّب المراحل البرّية وثيقة مركبة عند الإطلاق.
-            </p>
-          </article>
-          <article class="mechanic">
-            <span class="mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h9"/><circle cx="18" cy="17" r="2.4"/></svg>
-            </span>
-            <h3>السعة لكل مرحلة</h3>
-            <p>
-              تُحجز المساحة في المراحل التي يقطعها الطرد فقط. ويمكن لطردين أن
-              يشتركا في الرحلة نفسها ما داما لا يشغلان المساحة نفسها في أي مرحلة.
-            </p>
-          </article>
-          <article class="mechanic">
-            <span class="mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6M8.5 11h5M11 8.5v5"/></svg>
-            </span>
-            <h3>التوافق أولاً</h3>
-            <p>
-              تُفحص المواعيد والسعة والوزن والمسافة والانحراف قبل عرض أي فرصة.
-              يؤثر التعزيز المدفوع في ترتيب النتائج المتوافقة فقط.
-            </p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- الدوران ---------------------------------------------------------- -->
-    <section class="section" id="roles" aria-labelledby="roles-title">
-      <div class="shell">
-        <div class="section-head">
-          <p class="eyebrow">حساب واحد، سياقان</p>
-          <h2 id="roles-title">أرسل الطرود واحملها بالحساب نفسه.</h2>
-          <p>
-            يمكنك إرسال طرد اليوم وحمل آخر في رحلتك المقبلة بالحساب نفسه.
-            لا يلزمك اختيار دور عند التسجيل، ولكل دور خطوات واضحة.
-          </p>
-        </div>
-
-        <div class="roles">
-          <article class="pass" id="sender" aria-labelledby="sender-title">
-            <div class="pass-head">
-              <span class="seal" aria-hidden="true">م</span>
-              <div>
-                <h3 id="sender-title">أرسل طرداً</h3>
-                <p>طلب ← مطابقة ← صفقة ← دفع ← تسليم ← حماية</p>
-              </div>
-            </div>
-            <div class="pass-body">
-              <ol class="steps">
-                <li>
-                  <strong>صِف الطرد وحدّد المسار</strong>
-                  <p>المحتوى والوزن ومدينتا الانطلاق والوصول. لا تظهر العناوين الدقيقة إلا بعد دفع تكلفة الصفقة.</p>
-                </li>
-                <li>
-                  <strong>ادفع العربون وانشر الطلب</strong>
-                  <p>يظهر طلبك للمسافرين بعد دفع عربون صغير يُحتسب ضمن المبلغ النهائي.</p>
-                </li>
-                <li>
-                  <strong>قارن المسافرين المتوافقين</strong>
-                  <p>لا تظهر إلا الرحلات التي تناسب فعلاً الطرد والتواريخ والمسار، مع مراحلها وحالة توثيقها.</p>
-                </li>
-                <li>
-                  <strong>اقترح مكافأة ثم تفاوض</strong>
-                  <p>المُرسِل هو من يقترح أولاً. ويمكن للطرفين طرح الأسئلة وتقديم عرض مقابل قبل إبرام الصفقة.</p>
-                </li>
-                <li>
-                  <strong>ادفع المبلغ ليبقى محجوزًا</strong>
-                  <p>تدفع عند قبول العرض. بعد الدفع تظهر العناوين الدقيقة، ويبقى المبلغ محجوزًا حتى تأكيد التسليم.</p>
-                </li>
-                <li>
-                  <strong>سلّم الطرد برمز الاستلام</strong>
-                  <p>أعطِ المسافر رمز الاستلام عند مناولته الطرد لتأكيد استلامه.</p>
-                </li>
-                <li>
-                  <strong>تأكيد التسليم ثم فترة الحماية</strong>
-                  <p>يؤكّد رمز التسليم وصول الطرد. بعدها تبدأ فترة حماية يمكنك خلالها فتح نزاع قبل تحويل أرباح المسافر.</p>
-                </li>
-              </ol>
-            </div>
-          </article>
-
-          <article class="pass pass-traveler" id="traveler" aria-labelledby="traveler-title">
-            <div class="pass-head">
-              <span class="seal" aria-hidden="true">س</span>
-              <div>
-                <h3 id="traveler-title">احمل أثناء سفرك</h3>
-                <p>تحقق ← رحلة ← عروض ← حمل ← تسليم ← تحويل الأرباح</p>
-              </div>
-            </div>
-            <div class="pass-body">
-              <ol class="steps">
-                <li>
-                  <strong>وثّق هويتك</strong>
-                  <p>تحقّق من هويتك قبل نشر أي رحلة لتتمكّن من مطابقتها مع الطرود.</p>
-                </li>
-                <li>
-                  <strong>ابنِ الرحلة من مراحل مرتّبة</strong>
-                  <p>أضف كل مرحلة تقطعها فعلاً، بالترتيب، مع المساحة المتاحة لديك فيها.</p>
-                </li>
-                <li>
-                  <strong>أثبت المراحل الجوية</strong>
-                  <p>تحتاج كل مرحلة جوية إلى إثبات نقل معتمد. أما المراحل البرّية فلا تتطلّب وثيقة مركبة عند الإطلاق.</p>
-                </li>
-                <li>
-                  <strong>راجع الطلبات المناسبة</strong>
-                  <p>يقترح عليك المُرسِلون مكافأة. تقبل أو ترفض أو تقدّم عرضاً مقابلاً — فالحمل ليس تلقائياً أبداً.</p>
-                </li>
-                <li>
-                  <strong>استلم برمز الاستلام</strong>
-                  <p>يمكنك فحص الطرد قبل قبوله، وعليك رفض أي شيء غير آمن أو مخالف للوصف.</p>
-                </li>
-                <li>
-                  <strong>سلّم الطرد وأدخل رمز التسليم</strong>
-                  <p>يعطيك المستلِم رمز التسليم عند تسلّمه الطرد. لا يظهر لك الرمز في التطبيق.</p>
-                </li>
-                <li>
-                  <strong>تحويل الأرباح بعد فترة الحماية</strong>
-                  <p>تُحوَّل أرباحك بعد انتهاء فترة الحماية إذا لم يكن هناك نزاع مفتوح. تُنفَّذ بعض التحويلات يدويًا.</p>
-                </li>
-              </ol>
-            </div>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- الآليات ---------------------------------------------------------- -->
-    <section class="section section-sunken" id="mechanics" aria-labelledby="mechanics-title">
-      <div class="shell">
-        <div class="section-head">
-          <p class="eyebrow">ما يحمي الطرفين</p>
-          <h2 id="mechanics-title">رمزان، مبلغ محجوز، ومهلة واحدة.</h2>
-          <p>
-            كل ما يقدّمه Wassla ولا تقدّمه مجموعة محادثة يعود إلى أربعة أمور:
-            ما الذي يبقى خاصاً، ومتى يتحرّك المال، ومن يستطيع إثبات حدوث التسليم،
-            وكم من الوقت لديك للإبلاغ عن خطأ.
-          </p>
-        </div>
-
-        <div class="mechanics">
-          <article class="mechanic">
-            <span class="mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-4.6 7-10a7 7 0 1 0-14 0c0 5.4 7 10 7 10z"/><circle cx="12" cy="11" r="2.4"/></svg>
-            </span>
-            <h3>العناوين خاصة حتى الدفع</h3>
-            <p>
-              قبل الدفع يرى الطرفان المدن والمناطق العامة فقط. بعد الدفع تظهر
-              تفاصيل الاستلام والتسليم الدقيقة لطرفي الصفقة.
-            </p>
-          </article>
-
-          <article class="mechanic">
-            <span class="mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg>
-            </span>
-            <h3>عربون للنشر</h3>
-            <p>
-              نشر الطلب يكلّف عربوناً صغيراً يبقي السوق قائماً على نيّات حقيقية،
-              ويُحتسب ضمن المبلغ الذي تدفعه — فهو ليس رسماً ثانياً.
-            </p>
-          </article>
-
-          <article class="mechanic">
-            <span class="mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3.2-6.9"/><path d="M8 12l3 3 5-6"/></svg>
-            </span>
-            <h3>المُرسِل هو من يقترح</h3>
-            <p>
-              تبدأ العروض من المُرسِل ويجري التفاوض عليها بوضوح. ولا يلزم شيء قبل
-              أن يقبل الطرفان الشروط ويتم الدفع.
-            </p>
-          </article>
-
-          <article class="mechanic">
-            <span class="mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
-            </span>
-            <h3>رمزان، لحظتان</h3>
-            <p>
-              يعطي المُرسِل رمز الاستلام للمسافر عند مناولته الطرد. ويعطي المستلِم
-              رمز التسليم للمسافر عند تسلّمه الطرد. لا تشارك أي رمز مسبقًا.
-            </p>
-            <p class="code-tiles ltr" aria-hidden="true">
-              <span>A</span><span>7</span><span>K</span><span>2</span><span>Q</span><span>9</span>
-            </p>
-          </article>
-
-          <article class="mechanic">
-            <span class="mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg>
-            </span>
-            <h3>تأخير مقصود</h3>
-            <p>
-              يبقى رمز التسليم مقفلًا فترة قصيرة بعد استلام الطرد. بعدها يراه
-              المُرسِل وتصل نسخة منه إلى المستلِم. لا يظهر الرمز للمسافر.
-            </p>
-          </article>
-
-          <article class="mechanic">
-            <span class="mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.4-3.2 7.9-8 9-4.8-1.1-8-4.6-8-9V6z"/><path d="M12 9v4"/><path d="M12 16h.01"/></svg>
-            </span>
-            <h3>فترة الحماية</h3>
-            <p>
-              تبدأ فترة الحماية عند تأكيد التسليم. يمكنك خلالها الإبلاغ عن أي
-              مشكلة تلاحظها قبل تحويل أرباح المسافر.
-            </p>
-          </article>
-
-          <article class="mechanic">
-            <span class="mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M7 20V9l5-5 5 5v11"/><path d="M10 20v-5h4v5"/></svg>
-            </span>
-            <h3>إذا ساء شيء ما</h3>
-            <p>
-              يُعلَّق تحويل الأرباح عند فتح نزاع حتى تُراجع الأدلة. ويمكن للطرفين
-              تقديم ما لديهما. تُسجَّل النتيجة في تفاصيل التوصيل.
-            </p>
-          </article>
-
-          <article class="mechanic">
-            <span class="mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18v10H3z"/><circle cx="12" cy="12" r="2.6"/><path d="M6 12h.01M18 12h.01"/></svg>
-            </span>
-            <h3>استحقاق الأرباح</h3>
-            <p>
-              يصبح تحويل أرباح المسافر مستحقًا عند انتهاء فترة الحماية دون نزاع مفتوح.
-              تُنفَّذ بعض التحويلات يدويًا، ويظهر ذلك في تفاصيلها.
-            </p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- السعر ------------------------------------------------------------ -->
-    <section class="section" id="money" aria-labelledby="money-title">
-      <div class="shell money">
-        <div>
-          <p class="eyebrow">تكلفة واضحة</p>
-          <h2 id="money-title">مكافأة المسافر تبقى كاملة.</h2>
-          <p class="lede">
-            تُضاف عمولة Wassla فوق المكافأة المتفق عليها ولا تُقتطع منها. فالمسافر
-            الذي يقبل <span class="ltr">€30.00</span> يستحقّ <span class="ltr">€30.00</span>.
-          </p>
-          <p class="fineprint">
-            اليورو هو عملة السوق، وكل المبالغ يحسبها الخادم. وحين يُتاح Chargily
-            فإن المبلغ المعروض بالدينار الجزائري عند الدفع هو تحويل تضبطه المنصّة
-            انطلاقاً من المبلغ باليورو: تسوية خاصة بقناة الدفع، وليست سعر صرف
-            سوقياً ولا سعراً ثانياً. ولا يُوصف أي مزوّد دفع هنا بأنه نشط؛ يُعلَن عن
-            كل مزوّد عند اكتمال تفعيله.
-          </p>
-        </div>
-
-        <div class="ledger">
-          <p class="ledger-caption"><span>مثال على الحساب</span><span class="ltr">EUR</span></p>
-          <table>
-            <caption class="sr-only">مثال على تفصيل رسوم Wassla لمكافأة قدرها 30.00 يورو</caption>
-            <tbody>
-              <tr>
-                <th scope="row">يستلم المسافر</th>
-                <td class="ltr">€30.00</td>
-              </tr>
-              <tr>
-                <th scope="row">رسوم Wassla</th>
-                <td class="ltr">+ €7.50</td>
-              </tr>
-              <tr class="total">
-                <th scope="row">أنت تدفع</th>
-                <td class="ltr">€37.50</td>
-              </tr>
-            </tbody>
-          </table>
-          <p class="ledger-note">
-            عربون النشر المدفوع سابقاً يُحتسب ضمن هذا المجموع ولا يُضاف إليه.
-          </p>
-        </div>
-      </div>
-    </section>
-
-    <!-- الثقة ------------------------------------------------------------ -->
-    <section class="section section-sunken" id="safety" aria-labelledby="safety-title">
-      <div class="shell">
-        <div class="section-head">
-          <p class="eyebrow">الثقة بوضوح</p>
-          <h2 id="safety-title">ما الذي يُفحص، وما الذي لا يُفحص.</h2>
-          <p>
-            هذه الفحوص تدعم مستخدمي السوق. لكنها لا تحلّ محلّ حكمك الشخصي، وليست
-            وثيقة تأمين، ولا تضمن أن تمرّ عملية التوصيل على ما يرام.
-          </p>
-        </div>
-        <div class="trust">
-          <div class="trust-item">
-            <h3>توثيق الهوية</h3>
-            <p>يوثّق المسافر هويته قبل أن تصبح أي من رحلاته قابلة للمطابقة.</p>
-          </div>
-          <div class="trust-item">
-            <h3>إثبات الرحلة الجوية</h3>
-            <p>تتطلّب كل مرحلة جوية إثبات نقل معتمد، ودونه لا تُعرض المرحلة.</p>
-          </div>
-          <div class="trust-item">
-            <h3>خصوصية العناوين</h3>
-            <p>تظهر المواقع التقريبية قبل الدفع، وتتاح التفاصيل الدقيقة لطرفي الصفقة بعد الدفع.</p>
-          </div>
-          <div class="trust-item">
-            <h3>رمزا الاستلام والتسليم</h3>
-            <p>رمزان منفصلان يُستخدمان في اللحظتين الفعليتين. لا تشارك أي رمز مسبقاً.</p>
-          </div>
-          <div class="trust-item">
-            <h3>فترة الحماية</h3>
-            <p>مهلة للإبلاغ عن أي مشكلة بين تأكيد التسليم وتحويل الأرباح.</p>
-          </div>
-          <div class="trust-item">
-            <h3>النزاعات والمراجعة</h3>
-            <p>يُعلَّق تحويل الأرباح عند فتح نزاع. تُراجع الأدلة وتُسجَّل النتيجة.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- الأسئلة ---------------------------------------------------------- -->
-    <section class="section" id="faq" aria-labelledby="faq-title">
-      <div class="shell">
-        <div class="section-head">
-          <p class="eyebrow">قبل الرحلة الأولى</p>
-          <h2 id="faq-title">معلومات مهمّة.</h2>
-        </div>
-        <div class="faq">
-          <details>
-            <summary>ما الذي يمكنني إرساله؟</summary>
-            <p>
-              الأغراض القانونية فقط، موصوفة بدقّة ومتوافقة مع
-              <a class="textlink" href="/prohibited-items.html">سياسة الممنوعات</a>
-              ومع القواعد الجمركية للدول المعنية. ويبقى المُرسِل مسؤولاً عن التصريح
-              وعن محتوى الطرد.
-            </p>
-          </details>
-          <details>
-            <summary>من يحقّ له حمل طرد؟</summary>
-            <p>
-              على المسافر أن يوثّق هويته قبل نشر رحلة قابلة للمطابقة، وتحتاج كل
-              مرحلة جوية إضافةً إلى ذلك إلى إثبات نقل معتمد. أما المراحل البرّية
-              فلا تتطلّب وثيقة مركبة عند الإطلاق.
-            </p>
-          </details>
-          <details>
-            <summary>متى تُحوَّل أرباح المسافر؟</summary>
-            <p>
-              تبدأ فترة الحماية عند تأكيد التسليم، ويحين موعد تحويل الأرباح بعد
-              انتهائها إذا لم يكن هناك نزاع مفتوح. يعلّق النزاع التحويل حتى
-              يُحسم. تُنفَّذ بعض التحويلات يدويًا.
-            </p>
-          </details>
-          <details>
-            <summary>ماذا يحدث عند الإلغاء؟</summary>
-            <p>
-              تعتمد النتيجة على المرحلة التي بلغتها الصفقة وعلى سياسة الإلغاء
-              المعروضة عند القبول. وأي مبلغ مستردّ يُعالَج على الدفعة الأصلية ويظهر
-              في سجلّ مدفوعاتك. أما بعد الاستلام فيمكنك فتح نزاع.
-            </p>
-          </details>
-          <details>
-            <summary>لماذا لا يرى المسافر رمز التسليم؟</summary>
-            <p>
-              لأن الرمز هو دليل المستلم على وصول الطرد. ولو استطاع حامله قراءته
-              لما أثبت شيئاً. فهو يُصدر للمستلم، ولا توجد شاشة ولا طلب ولا سجلّ
-              يكشفه للمسافر.
-            </p>
-          </details>
-          <details>
-            <summary>هل Wassla متاح الآن؟</summary>
-            <p>
-              يعرض هذا الموقع نطاق إطلاق أوروبا ↔ الجزائر. ويُعلَن عن التطبيقات
-              ومزوّدي الدفع عند تفعيل كل منها؛ ولا ينبغي قراءة أي شيء هنا على أنه
-              إعلان بأن مزوّداً ما نشط اليوم.
-            </p>
-          </details>
-        </div>
-      </div>
-    </section>
-
-    <!-- الختام ----------------------------------------------------------- -->
-    <section class="section shell" aria-labelledby="contact-title">
-      <div class="cta-band">
-        <div>
-          <p class="eyebrow">تواصل معنا</p>
-          <h2 id="contact-title">كيف يمكننا مساعدتك؟</h2>
-          <p>
-            سؤال عن الممرّ أو شراكة أو عن الإطلاق نفسه — اكتب إلى الفريق. لا
-            نحتاج أي تفاصيل عن طرد لتقول مرحباً.
-          </p>
-        </div>
-        <a class="button button-sun" href="/support.html">تواصل مع الفريق <span class="arrow" aria-hidden="true">←</span></a>
-      </div>
-    </section>
-
-  </main>
-
-  <footer class="site-footer">
-    <div class="shell">
-      <div class="footer-grid">
-        <div>
-          <a class="brand" href="/ar/"><img class="brand-logo" src="/assets/branding/wassla-primary-navy.svg" width="1360" height="346" alt="Wassla"></a>
-          <p class="fineprint">
-            منصّة لتوصيل الطرود عبر رحلات المسافرين بين أوروبا والجزائر.
-          </p>
-        </div>
-        <div>
-          <h3>استكشف</h3>
-          <a href="#journey">الرحلات</a>
-          <a href="#roles">أرسل أو احمل</a>
-          <a href="#mechanics">كيف يعمل</a>
-          <a href="#money">السعر</a>
-        </div>
-        <div>
-          <h3>اقرأ</h3>
-          <a href="/terms.html">شروط الخدمة</a>
-          <a href="/privacy.html">سياسة الخصوصية</a>
-          <a href="/prohibited-items.html">الأغراض الممنوعة</a>
-        </div>
-        <div>
-          <h3>مساعدة</h3>
-          <a href="/support.html">الدعم والتواصل</a>
-          <a href="/delete-account.html#ar">حذف حسابك</a>
-          <a href="/en/" lang="en" hreflang="en">English</a>
-          <a href="/fr/" lang="fr" hreflang="fr">Français</a>
-        </div>
-      </div>
-      <p class="footer-note">
-        © <span data-year>2026</span> Wassla. صفحات المنتج والصفحات القانونية
-        مسوّدات بانتظار المراجعة القانونية الفرنسية والأوروبية والجزائرية.
-        والصفحات القانونية منشورة بالإنجليزية في الوقت الحالي.
-      </p>
+      <button class="go trip" type="button" aria-expanded="false">اختر مسارك</button>
     </div>
-  </footer>
+  </div>
+  <div class="price" id="price" role="group" aria-label="طردك">
+    <div class="route"></div>
+    <p class="sum"><span>تدفع</span><b class="amount"><bdi dir="ltr">30,00 €</bdi></b></p>
+    <a class="go how" href="#film">كيف تعمل Wassla؟</a>
+    <div class="weigh"><label class="unseen" for="kg">وزن الطرد</label>
+    <input id="kg" type="range" min="0.5" max="15" step="0.5" value="1.5" autocomplete="off">
+    <b class="kg">1,5 كغ</b></div>
+    <p class="note">مثال. السعر الدقيق في التطبيق.</p>
+    <p class="unseen" id="said" role="status"></p>
+  </div>
+  <div class="film" id="film" role="group" aria-label="إرسال طرد خطوة بخطوة">
+    <div class="earth">
+      <canvas class="ball" aria-hidden="true"></canvas>
+      <div class="flight" aria-hidden="true"><svg class="way"></svg><div class="lane"><div class="fly"><svg class="trail"></svg><svg class="jet" viewBox="0 0 24 24"></svg></div></div><svg class="spots"></svg></div>
+      <span class="at at-from" aria-hidden="true">إسطنبول</span><span class="at at-to" aria-hidden="true">الجزائر العاصمة</span>
+    </div>
+    <button class="town town-from" type="button"><small>من</small> <span>إسطنبول</span></button>
+    <button class="swap" type="button" aria-label="اعكس الاتجاه"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 8h15M19.5 8l-3.6-3.6M19.5 8l-3.6 3.6M19.5 16h-15M4.5 16l3.6-3.6M4.5 16l3.6 3.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button class="town town-to" type="button"><small>إلى</small> <span>الجزائر العاصمة</span></button>
+    <div class="open">
+    <canvas class="back2" aria-hidden="true"></canvas>
+    <canvas class="dots" aria-hidden="true"></canvas>
+    <canvas class="fine" aria-hidden="true"></canvas>
+    <canvas class="air" aria-hidden="true"></canvas>
+    <div class="sky" id="sky"></div>
+    <div class="picker" role="group" aria-label="اختر مسارك">
+      <div class="ends">
+        <button class="pick pick-from" type="button" aria-pressed="true"><small>من <i></i></small><b></b></button>
+        <button class="swap" type="button" aria-label="اعكس الاتجاه"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 8h15M19.5 8l-3.6-3.6M19.5 8l-3.6 3.6M19.5 16h-15M4.5 16l3.6-3.6M4.5 16l3.6 3.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button class="pick pick-to" type="button" aria-pressed="false"><small>إلى <i></i></small><b></b></button>
+      </div>
+      <div class="lands" role="radiogroup" aria-label="الدولة" dir="ltr"><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="us"><bdi>الولايات المتحدة</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="ca"><bdi>كندا</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="pt"><bdi>البرتغال</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="ma"><bdi>المغرب</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="es"><bdi>إسبانيا</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="gb"><bdi>المملكة المتحدة</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="fr"><bdi>فرنسا</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="dz"><bdi>الجزائر</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="be"><bdi>بلجيكا</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="nl"><bdi>هولندا</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="ch"><bdi>سويسرا</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="de"><bdi>ألمانيا</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="tn"><bdi>تونس</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="it"><bdi>إيطاليا</bdi></button><button type="button" role="radio" aria-checked="true" tabindex="0" data-land="tr"><bdi>تركيا</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="sa"><bdi>السعودية</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="qa"><bdi>قطر</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="ae"><bdi>الإمارات</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="cn"><bdi>الصين</bdi></button></div>
+      <div class="names"></div>
+      <button class="go enough" type="button">تم <b class="cost"></b></button>
+    </div>
+    </div>
+    <div class="rail">
+      <svg aria-hidden="true"><path class="todo" fill="none" stroke="#7C8894" stroke-width="2" stroke-linecap="round" stroke-dasharray="2.6 6"/></svg>
+      <div class="cut"><div><svg aria-hidden="true"><path class="did" fill="none" stroke="#F2B600" stroke-width="4" stroke-linecap="round"/></svg></div></div>
+      <ol><li><button class="stop" type="button"><b>سعر ثابت</b><i></i></button></li><li><button class="stop" type="button"><b>مسافر موثّق</b><i></i></button></li><li><button class="stop" type="button"><b>اللقاء</b><i></i></button></li><li><button class="stop" type="button"><b>رمز سري</b><i></i></button></li><li><button class="stop" type="button"><b>في الطريق</b><i></i></button></li><li><button class="stop" type="button"><b>تم التسليم</b><i></i></button></li></ol>
+      <i class="arrival"><svg class="ic i18" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4L18.5 8"/></g></svg></i>
+      <i class="craft"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 15.2c0-.5-.3-1-.7-1.3L13.5 9.3V3.5a1.5 1.5 0 0 0-3 0v5.8l-7.3 4.6c-.4.3-.7.8-.7 1.3 0 .6.6 1 1.2.8l6.8-2.1v5.1l-1.7 1.3a.8.8 0 0 0 1 1.1L12 20.8l2.2.6a.8.8 0 0 0 .7-1.1L13.5 19v-5.1l6.8 2.1c.6.2 1.2-.2 1.2-.8z"/></svg></i>
+    </div>
+    <button class="play" type="button" data-does="pause" aria-label="إيقاف مؤقت"><svg class="p-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6v12M15.5 6v12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><svg class="p-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.8v12.4L18.4 12z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><svg class="p-next flip" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13.4M13 6.6l5.4 5.4-5.4 5.4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="p-again" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.4A7.2 7.2 0 1 1 4.8 13M5.6 4.4v4.4H10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="scenes">
+      <section class="scene" id="s-price"><div class="say"><h2 data-t="سعر ثابت، والمال محفوظ">سعر ثابت، والمال محفوظ</h2><p class="unseen" data-t="في التطبيق، ترى السعر وتدفع. ويبقى المال محفوظًا حتى مرور 48 ساعة على التسليم. وإذا لم يوجد مسافر، تسترد كامل المبلغ.">في التطبيق، ترى السعر وتدفع. ويبقى المال محفوظًا حتى مرور 48 ساعة على التسليم. وإذا لم يوجد مسافر، تسترد كامل المبلغ.</p></div>
+<div data-s="pay" class="screen s-pay" aria-hidden="true">
+  <div class="bar" aria-hidden="true"><span>10:21</span><i><svg class="ic i15" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="2" y="14" width="3.6" height="6" rx="1"/><rect x="7.6" y="11" width="3.6" height="9" rx="1"/><rect x="13.2" y="7.5" width="3.6" height="12.5" rx="1"/><rect x="18.8" y="4" width="3.6" height="16" rx="1"/></g></svg><svg class="ic i17" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5a13.5 13.5 0 0 1 19 0M6 13.3a8.6 8.6 0 0 1 12 0M9.5 17a3.6 3.6 0 0 1 5 0"/></g></svg><b></b></i></div>
+  <div class="c-top"><svg class="ic i24 back" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg></div>
+  <div class="hero"><p>تدفع</p><b class="sumup"><span data-t="{pay}"><bdi dir="ltr">30,00 €</bdi></span></b><p><span data-t="{get} للمسافر + {fee} لـ Wassla"><bdi dir="ltr">24,00 €</bdi> للمسافر + <bdi dir="ltr">6,00 €</bdi> لـ Wassla</span></p></div>
+  <div class="card what"><span class="thumb kind" data-photo><svg class="ic i28" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.6 4 4 6.2 2.8 11l3.6.6v8.8h11.2v-8.8l3.6-.6L20 6.2 15.4 4"/><path d="M8.6 4q3.4 4.4 6.8 0"/></g><g fill="#FFCD28"><path d="M11 14.4q.38 4.37 5.7 4.94-2.85-2.28-5.7-4.94"/></g></svg></span><div><strong data-t="{what}">قميصان</strong><small data-t="{from}{arrow}{to} · {kg}">إسطنبول<svg class="ic i17 flip arr" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg>الجزائر العاصمة · 1,5 كغ</small></div></div>
+  <div class="card story3">
+    <div class="trio"><span><svg class="ic i28" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="5.4" width="18.4" height="13.4" rx="2.6"/><path d="M3 9.8h18"/></g><g fill="#FFCD28"><path d="M13 11.8q.38 4.37 5.7 4.94-2.85-2.28-5.7-4.94"/></g></svg>أنت تدفع</span><svg class="ic i20 flip" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#C2C8CC" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg><span><svg class="ic i28" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.9l7.6 2.8v5.7c0 4.8-3.2 8.2-7.6 9.8-4.4-1.6-7.6-5-7.6-9.8V5.7z"/><path d="M8.4 11.6l2.6 2.6 4.6-5"/></g><g fill="#FFCD28"><path d="M13 14.6q.3 3 3.6 3.4-1.9-1.6-3.6-3.4"/></g></svg>نحتفظ بالمال</span><svg class="ic i20 flip" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#C2C8CC" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg><span><svg class="ic i28 flip" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.2" cy="6.4" r="2.6"/><path d="M1.8 20.4V16a3.4 3.4 0 0 1 6.8 0v4.4"/><circle cx="18.8" cy="6.4" r="2.6"/><path d="M15.4 20.4V16a3.4 3.4 0 0 1 6.8 0v4.4M9.4 4.6h5.2M12.7 2.8l2 1.8-2 1.8"/></g><g fill="#FFCD28"><path d="M9.6 9.6q.33 3.77 4.92 4.26-2.46-1.97-4.92-4.26"/></g></svg>يتم التسليم</span></div>
+    <p><svg class="ic i20" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#525E69" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.7"/><path d="M12 7.2V12l3.3 2"/></g></svg><span>يُدفع للمسافر بعد التسليم بـ48 ساعة.</span></p>
+    <p class="ok"><svg class="ic i20 flip" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0B5D4B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 4.5 4.5 8.5l4 4M4.8 8.5h9.4a5 5 0 0 1 0 10H8"/></g></svg><span>لا يوجد مسافر؟ تسترد كامل المبلغ.</span></p>
+  </div>
+  <span class="btn"><span data-t="ادفع {pay} للنشر">ادفع <bdi dir="ltr">30,00 €</bdi> للنشر</span></span>
+</div></section>
+      <section class="scene" id="s-yes"><div class="say"><h2 data-t="مسافر موثّق يوافق" data-v="تقبل الطرد أو ترفضه">مسافر موثّق يوافق</h2><p class="unseen" data-t="يوافق المسافر، مع وقتي الانطلاق والوصول." data-v="يطلب منك المُرسِل حمل طرده. ترى ما ستكسبه ثم تجيب.">يوافق المسافر، مع وقتي الانطلاق والوصول.</p></div>
+<div data-s="ask" class="screen s-ask only-travel" aria-hidden="true">
+  <div class="bar" aria-hidden="true"><span>20:41</span><i><svg class="ic i15" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="2" y="14" width="3.6" height="6" rx="1"/><rect x="7.6" y="11" width="3.6" height="9" rx="1"/><rect x="13.2" y="7.5" width="3.6" height="12.5" rx="1"/><rect x="18.8" y="4" width="3.6" height="16" rx="1"/></g></svg><svg class="ic i17" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5a13.5 13.5 0 0 1 19 0M6 13.3a8.6 8.6 0 0 1 12 0M9.5 17a3.6 3.6 0 0 1 5 0"/></g></svg><b></b></i></div>
+  <div class="c-top"><svg class="ic i24 back" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg></div>
+  <div class="deal"><div><b class="t24" data-t="{what}">قميصان</b><small data-t="{kg}">1,5 كغ</small></div><div><strong>ستحصل على</strong><b data-t="{get}"><bdi dir="ltr">24,00 €</bdi></b></div></div>
+  <div class="card lines" data-part="asked">
+    <div><span class="mark" data-t="{mark_from}"><svg class="flag" viewBox="0 0 20 14" aria-hidden="true"><path fill="#E30A17" d="M0 0h20v14h-20z"/><circle cx="7" cy="7" r="3.5" fill="#fff"/><circle cx="7.88" cy="7" r="2.8" fill="#E30A17"/><path fill="#fff" d="M9.74 7L10.95 6.61L10.95 5.34L11.7 6.36L12.91 5.97L12.16 7L12.91 8.03L11.7 7.64L10.95 8.66L10.95 7.39z"/></svg></span><div><strong data-t="الاستلام في {from}">الاستلام في إسطنبول</strong></div></div>
+    <div><span class="mark" data-t="{mark_to}"><svg class="flag" viewBox="0 0 20 14" aria-hidden="true"><path fill="#fff" d="M0 0h20v14h-20z"/><path fill="#0B6B3A" d="M0 0h10v14h-10z"/><path fill="#D21034" d="M12.1 9.9a3.5 3.5 0 1 1 0-5.8 2.9 2.9 0 1 0 0 5.8zM9.5 7L10.74 6.6L10.74 5.29L11.51 6.35L12.76 5.94L11.99 7L12.76 8.06L11.51 7.65L10.74 8.71L10.74 7.4z"/></svg></span><div><strong data-t="التسليم في {to}">التسليم في الجزائر العاصمة</strong></div></div>
+    <div><span class="who mint"><span data-t="{sender_initial}">ك</span></span><div><strong data-t="{asks} منك {sender} حمل هذا الطرد">يطلب منك كرم حمل هذا الطرد</strong><small>المبلغ مدفوع</small></div></div>
+  </div>
+  <p class="hint"><svg class="ic i20" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#525E69" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.7"/><path d="M12 7.2V12l3.3 2"/></g></svg><span>يُدفع لك بعد التسليم بـ48 ساعة. يمكنك المراسلة بعد القبول.</span></p>
+  <span class="btn quiet no">لا</span><span class="btn yes">نعم، سأنقله</span>
+</div>
+<div data-s="yes" class="screen s-yes" aria-hidden="true">
+  <div class="bar" aria-hidden="true"><span>20:47</span><i><svg class="ic i15" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="2" y="14" width="3.6" height="6" rx="1"/><rect x="7.6" y="11" width="3.6" height="9" rx="1"/><rect x="13.2" y="7.5" width="3.6" height="12.5" rx="1"/><rect x="18.8" y="4" width="3.6" height="16" rx="1"/></g></svg><svg class="ic i17" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5a13.5 13.5 0 0 1 19 0M6 13.3a8.6 8.6 0 0 1 12 0M9.5 17a3.6 3.6 0 0 1 5 0"/></g></svg><b></b></i></div>
+  <div class="face"><b data-part="face"><span data-t="{initial}" data-v="{sender_initial}">ز</span></b><i class="only-send" data-part="seal"><svg class="ic i44" viewBox="0 0 24 24" aria-hidden="true"><g fill="#0B5D4B"><path d="M23 12l-2.44-2.79.34-3.69-3.61-.82-1.89-3.2L12 2.96 8.6 1.5 6.71 4.69 3.1 5.5l.34 3.7L1 12l2.44 2.79-.34 3.7 3.61.82L8.6 22.5l3.4-1.47 3.4 1.46 1.89-3.19 3.61-.82-.34-3.69zM10.09 16.72l-3.8-3.81 1.48-1.48 2.32 2.33 5.85-5.87 1.48 1.48z"/></g></svg></i></div>
+  <p class="big"><span data-t="وصلت موافقة {name}" data-v="تم الحجز.">وصلت موافقة زينب</span></p>
+  <p class="mid only-send"><span data-t="طردك ينطلق يوم {day_off} على الساعة {leaves}.">طردك ينطلق يوم 16 جانفي على الساعة 15:25.</span></p>
+  <div class="card times"><span data-t="&lt;i&gt;{flag_from}{from}&lt;b&gt;{leaves}&lt;/b&gt;&lt;/i&gt;&lt;i&gt;{flag_to}{to}&lt;b&gt;{lands}&lt;/b&gt;{next_day}&lt;/i&gt;"><i><svg class="flag" viewBox="0 0 20 14" aria-hidden="true"><path fill="#E30A17" d="M0 0h20v14h-20z"/><circle cx="7" cy="7" r="3.5" fill="#fff"/><circle cx="7.88" cy="7" r="2.8" fill="#E30A17"/><path fill="#fff" d="M9.74 7L10.95 6.61L10.95 5.34L11.7 6.36L12.91 5.97L12.16 7L12.91 8.03L11.7 7.64L10.95 8.66L10.95 7.39z"/></svg>إسطنبول<b>15:25</b></i><i><svg class="flag" viewBox="0 0 20 14" aria-hidden="true"><path fill="#fff" d="M0 0h20v14h-20z"/><path fill="#0B6B3A" d="M0 0h10v14h-10z"/><path fill="#D21034" d="M12.1 9.9a3.5 3.5 0 1 1 0-5.8 2.9 2.9 0 1 0 0 5.8zM9.5 7L10.74 6.6L10.74 5.29L11.51 6.35L12.76 5.94L11.99 7L12.76 8.06L11.51 7.65L10.74 8.71L10.74 7.4z"/></svg>الجزائر العاصمة<b>16:50</b></i></span><em data-t="{ic_line}"><svg class="ic i21 turn" viewBox="0 0 24 24" aria-hidden="true"><g fill="#0E1F2C"><path d="M21.5 15.2c0-.5-.3-1-.7-1.3L13.5 9.3V3.5a1.5 1.5 0 0 0-3 0v5.8l-7.3 4.6c-.4.3-.7.8-.7 1.3 0 .6.6 1 1.2.8l6.8-2.1v5.1l-1.7 1.3a.8.8 0 0 0 1 1.1L12 20.8l2.2.6a.8.8 0 0 0 .7-1.1L13.5 19v-5.1l6.8 2.1c.6.2 1.2-.2 1.2-.8z"/></g></svg></em></div>
+  <span class="btn low">اعرف موعد اللقاء</span>
+</div></section>
+      <section class="scene" id="s-held"><div class="say"><h2 data-t="لقاؤك مع {name}">لقاؤك مع زينب</h2><p class="unseen" data-t="وقت اللقاء ومكانه. يبقى المبلغ لدى Wassla حتى مرور 48 ساعة على التسليم.">وقت اللقاء ومكانه. يبقى المبلغ لدى Wassla حتى مرور 48 ساعة على التسليم.</p></div>
+<div data-s="held" class="screen s-held" aria-hidden="true">
+  <div class="bar" aria-hidden="true"><span data-t="{bar_meet}">13:02</span><i><svg class="ic i15" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="2" y="14" width="3.6" height="6" rx="1"/><rect x="7.6" y="11" width="3.6" height="9" rx="1"/><rect x="13.2" y="7.5" width="3.6" height="12.5" rx="1"/><rect x="18.8" y="4" width="3.6" height="16" rx="1"/></g></svg><svg class="ic i17" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5a13.5 13.5 0 0 1 19 0M6 13.3a8.6 8.6 0 0 1 12 0M9.5 17a3.6 3.6 0 0 1 5 0"/></g></svg><b></b></i></div>
+  <div class="c-top"><svg class="ic i24 back" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg><span>هل لديك مشكلة؟</span></div>
+  <b class="t30"><span data-t="سلّمه إلى {name}">سلّمه إلى زينب</span></b>
+  <div class="card lines">
+    <div><span class="who mint"><span data-t="{initial}" data-v="{sender_initial}">ز</span><i><svg class="ic i18" viewBox="0 0 24 24" aria-hidden="true"><g fill="#0B5D4B"><path d="M23 12l-2.44-2.79.34-3.69-3.61-.82-1.89-3.2L12 2.96 8.6 1.5 6.71 4.69 3.1 5.5l.34 3.7L1 12l2.44 2.79-.34 3.7 3.61.82L8.6 22.5l3.4-1.47 3.4 1.46 1.89-3.19 3.61-.82-.34-3.69zM10.09 16.72l-3.8-3.81 1.48-1.48 2.32 2.33 5.85-5.87 1.48 1.48z"/></g></svg></i></span><div><strong data-t="{name}" data-v="{sender}">زينب</strong><small>الهوية موثّقة</small></div><svg class="ic i24" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#2A62A6" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 4.2h16.8v12.6H8l-4.4 3.6z"/></g></svg></div>
+    <div><svg class="ic i26" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.7"/><path d="M12 7.2V12l3.3 2"/></g></svg><div><strong data-t="اليوم على الساعة {meet}">اليوم على الساعة 13:10</strong><small data-t="{w_takes_off}">رحلة زينب على الساعة 15:25</small></div></div>
+    <div><svg class="ic i26" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21.3c-3.8-4.3-6.7-8-6.7-11.5a6.7 6.7 0 0 1 13.4 0c0 3.5-2.9 7.2-6.7 11.5z"/><circle cx="12" cy="9.7" r="2.2"/></g></svg><div><strong data-t="{w_airport_t}">مطار إسطنبول</strong><small data-t="{w_entrance}">المدخل الرئيسي</small></div><svg class="ic i22 flip" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#525E69" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6.5 15 12l-5.5 5.5"/></g></svg></div>
+  </div>
+  <div class="card what"><span class="thumb kind" data-photo><svg class="ic i28" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.6 4 4 6.2 2.8 11l3.6.6v8.8h11.2v-8.8l3.6-.6L20 6.2 15.4 4"/><path d="M8.6 4q3.4 4.4 6.8 0"/></g><g fill="#FFCD28"><path d="M11 14.4q.38 4.37 5.7 4.94-2.85-2.28-5.7-4.94"/></g></svg></span><div><strong data-t="{what}">قميصان</strong><small data-t="{from}{arrow}{to}">إسطنبول<svg class="ic i17 flip arr" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg>الجزائر العاصمة</small></div><svg class="ic i22 flip" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#525E69" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6.5 15 12l-5.5 5.5"/></g></svg></div>
+  <p class="money" data-part="money"><svg class="ic i22" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0B5D4B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.9l7.6 2.8v5.7c0 4.8-3.2 8.2-7.6 9.8-4.4-1.6-7.6-5-7.6-9.8V5.7z"/><path d="M8.4 11.6l2.6 2.6 4.6-5"/></g></svg><span data-t="يبقى مبلغ {pay} لدينا حتى مرور 48 ساعة على التسليم.">يبقى مبلغ <bdi dir="ltr">30,00 €</bdi> لدينا حتى مرور 48 ساعة على التسليم.</span></p>
+  <span class="btn"><span data-t="أنا مع {name}">أنا مع زينب</span></span>
+  <small class="under">بعدها يظهر رمزك السري.</small>
+</div></section>
+      <section class="scene" id="s-code"><div class="say"><h2 data-t="رمز سري لتسليم الطرد" data-v="رمز سري لاستلام الطرد">رمز سري لتسليم الطرد</h2><p class="unseen" data-t="تعرض رمزًا من ثماني خانات عندما يكون الطرد في يد المسافر. يكتبه فتصبح الصفحة خضراء." data-v="يعرض عليك المُرسِل رمزًا من ثماني خانات. تكتبه فيصبح الطرد معك.">تعرض رمزًا من ثماني خانات عندما يكون الطرد في يد المسافر. يكتبه فتصبح الصفحة خضراء.</p></div>
+<div data-s="code" class="screen s-code" aria-hidden="true">
+  <div class="bar" aria-hidden="true"><span data-t="{met}">13:14</span><i><svg class="ic i15" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="2" y="14" width="3.6" height="6" rx="1"/><rect x="7.6" y="11" width="3.6" height="9" rx="1"/><rect x="13.2" y="7.5" width="3.6" height="12.5" rx="1"/><rect x="18.8" y="4" width="3.6" height="16" rx="1"/></g></svg><svg class="ic i17" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5a13.5 13.5 0 0 1 19 0M6 13.3a8.6 8.6 0 0 1 12 0M9.5 17a3.6 3.6 0 0 1 5 0"/></g></svg><b></b></i></div>
+  <div class="c-top"><svg class="ic i24 back" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg></div>
+  <div class="ask" data-part="ask"><span class="photo kind" data-photo><svg class="ic i28" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.6 4 4 6.2 2.8 11l3.6.6v8.8h11.2v-8.8l3.6-.6L20 6.2 15.4 4"/><path d="M8.6 4q3.4 4.4 6.8 0"/></g><g fill="#FFCD28"><path d="M11 14.4q.38 4.37 5.7 4.94-2.85-2.28-5.7-4.94"/></g></svg></span><b class="t30"><span data-t="اعرض هذا على {name}">اعرض هذا على زينب</span></b><p><span data-t="فقط عندما يكون الطرد في يد {name}.">فقط عندما يكون الطرد في يد زينب.</span></p></div>
+  <div class="got" data-part="got"><i data-part="gotcheck"><svg class="ic i50" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4L18.5 8"/></g></svg></i><b class="t30"><span data-t="طردك مع {name}">طردك مع زينب</span></b><p data-t="تم اليوم على الساعة {met}">تم اليوم على الساعة 13:14</p></div>
+  <div class="tiles" dir="ltr" data-part="tiles"><b>7<u>7</u></b><b>R<u>R</u></b><b>2<u>2</u></b><b>H<u>H</u></b><b>W<u>W</u></b><b>4<u>4</u></b><b>K<u>K</u></b><b>9<u>9</u></b></div>
+  <strong data-part="hint"><span data-t="بعد إدخال الرمز على هاتف {name}، تصبح هذه الصفحة خضراء.">بعد إدخال الرمز على هاتف زينب، تصبح هذه الصفحة خضراء.</span></strong>
+  <p class="never" data-part="never"><svg class="ic i20" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.2" width="14" height="10.4" rx="2.4"/><path d="M8.2 10V7.4a3.8 3.8 0 0 1 7.6 0V10M12 14.4v2"/></g></svg>لا ترسل هذا الرمز في رسالة أبدًا</p>
+  <span class="btn sun" data-part="goon">تتبّع الرحلة</span>
+</div>
+<div data-s="type" class="screen s-type only-travel" aria-hidden="true">
+  <div class="bar" aria-hidden="true"><span data-t="{bar_type}">13:13</span><i><svg class="ic i15" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="2" y="14" width="3.6" height="6" rx="1"/><rect x="7.6" y="11" width="3.6" height="9" rx="1"/><rect x="13.2" y="7.5" width="3.6" height="12.5" rx="1"/><rect x="18.8" y="4" width="3.6" height="16" rx="1"/></g></svg><svg class="ic i17" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5a13.5 13.5 0 0 1 19 0M6 13.3a8.6 8.6 0 0 1 12 0M9.5 17a3.6 3.6 0 0 1 5 0"/></g></svg><b></b></i></div>
+  <div class="c-top"><svg class="ic i24 back" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg><span>هل لديك مشكلة؟</span></div>
+  <b class="t30" data-t="اطلب الرمز من {sender}">اطلب الرمز من كرم</b><p data-t="الرمز على هاتف {sender}. اكتبه هنا.">الرمز على هاتف كرم. اكتبه هنا.</p>
+  <strong>رمز الاستلام</strong>
+  <div class="tiles" dir="ltr"><b><i>7</i></b><b><i>R</i></b><b><i>2</i></b><b><i>H</i></b><b><i>W</i></b><b><i>4</i></b><b><i>K</i></b><b><i>9</i></b></div>
+  <div class="card what"><span class="thumb kind" data-photo><svg class="ic i28" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.6 4 4 6.2 2.8 11l3.6.6v8.8h11.2v-8.8l3.6-.6L20 6.2 15.4 4"/><path d="M8.6 4q3.4 4.4 6.8 0"/></g><g fill="#FFCD28"><path d="M11 14.4q.38 4.37 5.7 4.94-2.85-2.28-5.7-4.94"/></g></svg></span><div><strong data-t="{what}">قميصان</strong><small data-t="{from}{arrow}{to} · {kg}">إسطنبول<svg class="ic i17 flip arr" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg>الجزائر العاصمة · 1,5 كغ</small></div></div>
+  <span class="btn" data-part="confirm">تأكيد الاستلام</span>
+</div>
+<div data-s="taken" class="screen s-taken only-travel" aria-hidden="true">
+  <div class="bar" aria-hidden="true"><span data-t="{met}">13:14</span><i><svg class="ic i15" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="2" y="14" width="3.6" height="6" rx="1"/><rect x="7.6" y="11" width="3.6" height="9" rx="1"/><rect x="13.2" y="7.5" width="3.6" height="12.5" rx="1"/><rect x="18.8" y="4" width="3.6" height="16" rx="1"/></g></svg><svg class="ic i17" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5a13.5 13.5 0 0 1 19 0M6 13.3a8.6 8.6 0 0 1 12 0M9.5 17a3.6 3.6 0 0 1 5 0"/></g></svg><b></b></i></div>
+  <div class="c-top"><svg class="ic i24 back" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg></div>
+  <i class="mark" data-part="takencheck"><svg class="ic i50" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4L18.5 8"/></g></svg></i>
+  <p class="big">تم استلام الطرد</p><p class="mid">هذا الطرد الآن في عهدتك.</p>
+  <div class="card what"><span class="thumb kind" data-photo><svg class="ic i28" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.6 4 4 6.2 2.8 11l3.6.6v8.8h11.2v-8.8l3.6-.6L20 6.2 15.4 4"/><path d="M8.6 4q3.4 4.4 6.8 0"/></g><g fill="#FFCD28"><path d="M11 14.4q.38 4.37 5.7 4.94-2.85-2.28-5.7-4.94"/></g></svg></span><div><strong data-t="{what}">قميصان</strong><small data-t="{from}{arrow}{to} · {kg}">إسطنبول<svg class="ic i17 flip arr" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg>الجزائر العاصمة · 1,5 كغ</small></div></div>
+  <span class="btn">العودة إلى رحلتي</span>
+</div></section>
+      <section class="scene" id="s-way"><div class="say"><h2 data-t="تتابع كل مرحلة" data-v="الطرد يسافر معك">تتابع كل مرحلة</h2><p class="unseen" data-t="الانطلاق، الطريق، الوصول: تظهر كل مرحلة.">الانطلاق، الطريق، الوصول: تظهر كل مرحلة.</p></div>
+<div data-s="fly" class="screen s-way" aria-hidden="true">
+  <div class="bar" aria-hidden="true"><span data-part="clock">15:25</span><i><svg class="ic i15" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="2" y="14" width="3.6" height="6" rx="1"/><rect x="7.6" y="11" width="3.6" height="9" rx="1"/><rect x="13.2" y="7.5" width="3.6" height="12.5" rx="1"/><rect x="18.8" y="4" width="3.6" height="16" rx="1"/></g></svg><svg class="ic i17" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5a13.5 13.5 0 0 1 19 0M6 13.3a8.6 8.6 0 0 1 12 0M9.5 17a3.6 3.6 0 0 1 5 0"/></g></svg><b></b></i></div>
+  <div class="heads">
+    <div data-part="boarded"><div class="c-top"><svg class="ic i24 back" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg><em><svg class="ic i18" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0B5D4B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4L18.5 8"/></g></svg><span data-t="{w_on_board}">على متن الطائرة</span></em><svg class="ic i24" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 5.6v14l5.7-2.3 5.6 2.3 5.7-2.3v-14l-5.7 2.3-5.6-2.3zM9.2 3.3v14M14.8 5.6v14"/></g></svg></div><b class="t30"><span data-t="{w_boarded_t}" data-v="{w_boarded_t_v}">زينب في الطائرة</span></b><p><span data-t="{w_nothing1}">لا شيء مطلوب. تقلع الرحلة على الساعة 15:25.</span></p></div>
+    <div data-part="air"><div class="c-top"><svg class="ic i24 back" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg><em data-t="{ic_chip}{w_in_air}"><svg class="ic i16" viewBox="0 0 24 24" aria-hidden="true"><g fill="#0B5D4B"><path d="M21.5 15.2c0-.5-.3-1-.7-1.3L13.5 9.3V3.5a1.5 1.5 0 0 0-3 0v5.8l-7.3 4.6c-.4.3-.7.8-.7 1.3 0 .6.6 1 1.2.8l6.8-2.1v5.1l-1.7 1.3a.8.8 0 0 0 1 1.1L12 20.8l2.2.6a.8.8 0 0 0 .7-1.1L13.5 19v-5.1l6.8 2.1c.6.2 1.2-.2 1.2-.8z"/></g></svg>في الجو</em><svg class="ic i24" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 5.6v14l5.7-2.3 5.6 2.3 5.7-2.3v-14l-5.7 2.3-5.6-2.3zM9.2 3.3v14M14.8 5.6v14"/></g></svg></div><b class="t30"><span data-t="{w_flying_t}">في الطائرة إلى الجزائر العاصمة</span></b><p><span data-t="لا شيء مطلوب حتى {lands} تقريبًا.">لا شيء مطلوب حتى 16:50 تقريبًا.</span></p></div>
+  </div>
+  <div class="card times"><span data-t="&lt;i&gt;{flag_from}{from}&lt;b&gt;{leaves}&lt;/b&gt;&lt;/i&gt;&lt;i&gt;{flag_to}{to}&lt;b&gt;{lands}&lt;/b&gt;{next_day}&lt;/i&gt;"><i><svg class="flag" viewBox="0 0 20 14" aria-hidden="true"><path fill="#E30A17" d="M0 0h20v14h-20z"/><circle cx="7" cy="7" r="3.5" fill="#fff"/><circle cx="7.88" cy="7" r="2.8" fill="#E30A17"/><path fill="#fff" d="M9.74 7L10.95 6.61L10.95 5.34L11.7 6.36L12.91 5.97L12.16 7L12.91 8.03L11.7 7.64L10.95 8.66L10.95 7.39z"/></svg>إسطنبول<b>15:25</b></i><i><svg class="flag" viewBox="0 0 20 14" aria-hidden="true"><path fill="#fff" d="M0 0h20v14h-20z"/><path fill="#0B6B3A" d="M0 0h10v14h-10z"/><path fill="#D21034" d="M12.1 9.9a3.5 3.5 0 1 1 0-5.8 2.9 2.9 0 1 0 0 5.8zM9.5 7L10.74 6.6L10.74 5.29L11.51 6.35L12.76 5.94L11.99 7L12.76 8.06L11.51 7.65L10.74 8.71L10.74 7.4z"/></svg>الجزائر العاصمة<b>16:50</b></i></span></div>
+  <div class="card lines">
+    <div><span class="who mint"><span data-t="{initial}" data-v="{sender_initial}">ز</span><i class="only-send"><svg class="ic i18" viewBox="0 0 24 24" aria-hidden="true"><g fill="#0B5D4B"><path d="M23 12l-2.44-2.79.34-3.69-3.61-.82-1.89-3.2L12 2.96 8.6 1.5 6.71 4.69 3.1 5.5l.34 3.7L1 12l2.44 2.79-.34 3.7 3.61.82L8.6 22.5l3.4-1.47 3.4 1.46 1.89-3.19 3.61-.82-.34-3.69zM10.09 16.72l-3.8-3.81 1.48-1.48 2.32 2.33 5.85-5.87 1.48 1.48z"/></g></svg></i></span><div><strong data-t="{name}" data-v="{sender}">زينب</strong><small data-t="الهوية موثّقة" data-v="المُرسل">الهوية موثّقة</small></div><svg class="ic i24" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#2A62A6" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 4.2h16.8v12.6H8l-4.4 3.6z"/></g></svg></div>
+    <div><svg class="ic i26" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.6" y="5" width="4.8" height="14" rx="1.7"/><rect x="9.6" y="5" width="4.8" height="14" rx="1.7"/><rect x="16.6" y="5" width="4.8" height="14" rx="1.7"/></g></svg><div><strong data-t="رمز {recipient} السري">رمز فؤاد السري</strong><small data-t="يُعرض عند التسليم" data-v="اطلبه عند التسليم">يُعرض عند التسليم</small></div><svg class="ic i22 flip" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#525E69" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6.5 15 12l-5.5 5.5"/></g></svg></div>
+    <div><svg class="ic i24" viewBox="0 0 24 24" aria-hidden="true"><g fill="#0E1F2C"><path d="M8 16h8v2H8zm0-4h8v2H8zm6-10H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8zm4 18H6V4h7v5h5z"/></g></svg><div><strong>التفاصيل</strong></div><svg class="ic i22 flip" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#525E69" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6.5 15 12l-5.5 5.5"/></g></svg></div>
+  </div>
+  <img class="globe" src="/assets/home/app-earth.svg" width="360" height="300" alt="">
+  <div class="arc" data-part="sky1"><svg viewBox="0 0 360 90" aria-hidden="true"><path d="M26.0 69.9L32.4 64.7L39.0 59.6L45.7 54.7L52.6 50.0L59.6 45.4L66.8 41.0L74.1 36.9L81.6 33.0L89.3 29.3L97.1 25.9L105.0 22.8L113.0 20.0L121.1 17.4L129.3 15.2L137.7 13.3L146.0 11.8L154.5 10.6L163.0 9.7L171.5 9.2L180.0 9.0L188.5 9.2L197.0 9.7L205.5 10.6L214.0 11.8L222.3 13.3L230.7 15.2L238.9 17.4L247.0 20.0L255.0 22.8L262.9 25.9L270.7 29.3L278.4 33.0L285.9 36.9L293.2 41.0L300.4 45.4L307.4 50.0L314.3 54.7L321.0 59.6L327.6 64.7L334.0 69.9" fill="none" stroke="#6B7785" stroke-width="1.9" stroke-linecap="round" stroke-dasharray="2.8 5.2"/><circle cx="26.0" cy="69.9" r="7.7" fill="#042D49"/><circle cx="26.0" cy="69.9" r="6.3" fill="#fff"/><circle cx="26.0" cy="69.9" r="3.7" fill="#F2B600"/><circle cx="334.0" cy="69.9" r="7.7" fill="#042D49"/><circle cx="334.0" cy="69.9" r="6.3" fill="#fff"/><circle cx="334.0" cy="69.9" r="3.7" fill="#042D49"/></svg><div class="cut"><div><svg viewBox="0 0 360 90" aria-hidden="true"><path class="done" d="M31.7 65.2L32.4 64.7L39.0 59.6L45.7 54.7L52.6 50.0L59.6 45.4L66.8 41.0L74.1 36.9L81.6 33.0L89.3 29.3L97.1 25.9L105.0 22.8L113.0 20.0L121.1 17.4L129.3 15.2L137.7 13.3L146.0 11.8L154.5 10.6L163.0 9.7L171.5 9.2L180.0 9.0L188.5 9.2L197.0 9.7L205.5 10.6L214.0 11.8L222.3 13.3L230.7 15.2L238.9 17.4L247.0 20.0L255.0 22.8L262.9 25.9L270.7 29.3L278.4 33.0L285.9 36.9L293.2 41.0L300.4 45.4L307.4 50.0L314.3 54.7L321.0 59.6L327.6 64.7L328.3 65.2" fill="none" stroke="#F2B600" stroke-width="3.4" stroke-linecap="butt"/></svg></div></div><svg class="ring" viewBox="-15 -15 30 30" aria-hidden="true"><circle r="13" fill="none" stroke="#F2B600" stroke-width="2"/></svg><svg class="plane" viewBox="0 0 24 24" fill="#0E1F2C" aria-hidden="true"><path d="M21.5 15.2c0-.5-.3-1-.7-1.3L13.5 9.3V3.5a1.5 1.5 0 0 0-3 0v5.8l-7.3 4.6c-.4.3-.7.8-.7 1.3 0 .6.6 1 1.2.8l6.8-2.1v5.1l-1.7 1.3a.8.8 0 0 0 1 1.1L12 20.8l2.2.6a.8.8 0 0 0 .7-1.1L13.5 19v-5.1l6.8 2.1c.6.2 1.2-.2 1.2-.8z"/></svg></div>
+</div>
+<div data-s="landed" class="screen s-way s-landed" aria-hidden="true">
+  <div class="bar" aria-hidden="true"><span data-t="{bar_landed}">18:56</span><i><svg class="ic i15" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="2" y="14" width="3.6" height="6" rx="1"/><rect x="7.6" y="11" width="3.6" height="9" rx="1"/><rect x="13.2" y="7.5" width="3.6" height="12.5" rx="1"/><rect x="18.8" y="4" width="3.6" height="16" rx="1"/></g></svg><svg class="ic i17" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5a13.5 13.5 0 0 1 19 0M6 13.3a8.6 8.6 0 0 1 12 0M9.5 17a3.6 3.6 0 0 1 5 0"/></g></svg><b></b></i></div>
+  <div class="heads"><div><div class="c-top"><svg class="ic i24 back" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg><em><svg class="ic i18" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0B5D4B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4L18.5 8"/></g></svg><span data-t="{w_arrived_chip}">هبطت</span></em><svg class="ic i24" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 5.6v14l5.7-2.3 5.6 2.3 5.7-2.3v-14l-5.7 2.3-5.6-2.3zM9.2 3.3v14M14.8 5.6v14"/></g></svg></div><b class="t30"><span data-t="{name} في {to}" data-v="أنت في {to}">زينب في الجزائر العاصمة</span></b></div></div>
+  <div class="next"><svg class="ic i24 flip" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0B5D4B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.2" cy="6.4" r="2.6"/><path d="M1.8 20.4V16a3.4 3.4 0 0 1 6.8 0v4.4"/><circle cx="18.8" cy="6.4" r="2.6"/><path d="M15.4 20.4V16a3.4 3.4 0 0 1 6.8 0v4.4M9.4 4.6h5.2M12.7 2.8l2 1.8-2 1.8"/></g><g fill="#0B5D4B"><path d="M9.6 9.6q.33 3.77 4.92 4.26-2.46-1.97-4.92-4.26"/></g></svg><span data-t="التالي: لقاء {name} و{recipient}" data-v="التالي: لقاء {recipient}">التالي: لقاء زينب وفؤاد</span></div>
+  <div class="card times"><span data-t="&lt;i&gt;{flag_from}{from}&lt;b&gt;{leaves}&lt;/b&gt;&lt;/i&gt;&lt;i&gt;{flag_to}{to}&lt;b&gt;{landed}&lt;/b&gt;{next_day}&lt;/i&gt;"><i><svg class="flag" viewBox="0 0 20 14" aria-hidden="true"><path fill="#E30A17" d="M0 0h20v14h-20z"/><circle cx="7" cy="7" r="3.5" fill="#fff"/><circle cx="7.88" cy="7" r="2.8" fill="#E30A17"/><path fill="#fff" d="M9.74 7L10.95 6.61L10.95 5.34L11.7 6.36L12.91 5.97L12.16 7L12.91 8.03L11.7 7.64L10.95 8.66L10.95 7.39z"/></svg>إسطنبول<b>15:25</b></i><i><svg class="flag" viewBox="0 0 20 14" aria-hidden="true"><path fill="#fff" d="M0 0h20v14h-20z"/><path fill="#0B6B3A" d="M0 0h10v14h-10z"/><path fill="#D21034" d="M12.1 9.9a3.5 3.5 0 1 1 0-5.8 2.9 2.9 0 1 0 0 5.8zM9.5 7L10.74 6.6L10.74 5.29L11.51 6.35L12.76 5.94L11.99 7L12.76 8.06L11.51 7.65L10.74 8.71L10.74 7.4z"/></svg>الجزائر العاصمة<b>16:56</b></i></span></div>
+  <div class="card lines">
+    <div><span class="who mint"><span data-t="{initial}" data-v="{sender_initial}">ز</span><i class="only-send"><svg class="ic i18" viewBox="0 0 24 24" aria-hidden="true"><g fill="#0B5D4B"><path d="M23 12l-2.44-2.79.34-3.69-3.61-.82-1.89-3.2L12 2.96 8.6 1.5 6.71 4.69 3.1 5.5l.34 3.7L1 12l2.44 2.79-.34 3.7 3.61.82L8.6 22.5l3.4-1.47 3.4 1.46 1.89-3.19 3.61-.82-.34-3.69zM10.09 16.72l-3.8-3.81 1.48-1.48 2.32 2.33 5.85-5.87 1.48 1.48z"/></g></svg></i></span><div><strong data-t="{name}" data-v="{sender}">زينب</strong><small data-t="الهوية موثّقة" data-v="المُرسل">الهوية موثّقة</small></div><svg class="ic i24" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#2A62A6" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 4.2h16.8v12.6H8l-4.4 3.6z"/></g></svg></div>
+    <div><svg class="ic i26" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.6" y="5" width="4.8" height="14" rx="1.7"/><rect x="9.6" y="5" width="4.8" height="14" rx="1.7"/><rect x="16.6" y="5" width="4.8" height="14" rx="1.7"/></g></svg><div><strong data-t="رمز {recipient} السري">رمز فؤاد السري</strong><small data-t="يُعرض عند التسليم" data-v="اطلبه عند التسليم">يُعرض عند التسليم</small></div><svg class="ic i22 flip" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#525E69" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6.5 15 12l-5.5 5.5"/></g></svg></div>
+    <div><svg class="ic i24" viewBox="0 0 24 24" aria-hidden="true"><g fill="#0E1F2C"><path d="M8 16h8v2H8zm0-4h8v2H8zm6-10H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8zm4 18H6V4h7v5h5z"/></g></svg><div><strong>التفاصيل</strong></div><svg class="ic i22 flip" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#525E69" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6.5 15 12l-5.5 5.5"/></g></svg></div>
+  </div>
+  <img class="globe" src="/assets/home/app-earth.svg" width="360" height="300" alt="">
+  <div class="arc" data-part="sky2"><svg viewBox="0 0 360 90" aria-hidden="true"><path d="M26.0 69.9L32.4 64.7L39.0 59.6L45.7 54.7L52.6 50.0L59.6 45.4L66.8 41.0L74.1 36.9L81.6 33.0L89.3 29.3L97.1 25.9L105.0 22.8L113.0 20.0L121.1 17.4L129.3 15.2L137.7 13.3L146.0 11.8L154.5 10.6L163.0 9.7L171.5 9.2L180.0 9.0L188.5 9.2L197.0 9.7L205.5 10.6L214.0 11.8L222.3 13.3L230.7 15.2L238.9 17.4L247.0 20.0L255.0 22.8L262.9 25.9L270.7 29.3L278.4 33.0L285.9 36.9L293.2 41.0L300.4 45.4L307.4 50.0L314.3 54.7L321.0 59.6L327.6 64.7L334.0 69.9" fill="none" stroke="#6B7785" stroke-width="1.9" stroke-linecap="round" stroke-dasharray="2.8 5.2"/><path class="done" d="M26.0 69.9L32.4 64.7L39.0 59.6L45.7 54.7L52.6 50.0L59.6 45.4L66.8 41.0L74.1 36.9L81.6 33.0L89.3 29.3L97.1 25.9L105.0 22.8L113.0 20.0L121.1 17.4L129.3 15.2L137.7 13.3L146.0 11.8L154.5 10.6L163.0 9.7L171.5 9.2L180.0 9.0L188.5 9.2L197.0 9.7L205.5 10.6L214.0 11.8L222.3 13.3L230.7 15.2L238.9 17.4L247.0 20.0L255.0 22.8L262.9 25.9L270.7 29.3L278.4 33.0L285.9 36.9L293.2 41.0L300.4 45.4L307.4 50.0L314.3 54.7L321.0 59.6L327.6 64.7L334.0 69.9" fill="none" stroke="#F2B600" stroke-width="3.4" stroke-linecap="round"/><circle cx="26.0" cy="69.9" r="7.7" fill="#042D49"/><circle cx="26.0" cy="69.9" r="6.3" fill="#fff"/><circle cx="26.0" cy="69.9" r="3.7" fill="#F2B600"/><circle cx="334.0" cy="69.9" r="7.7" fill="#042D49"/><circle cx="334.0" cy="69.9" r="6.3" fill="#fff"/><circle cx="334.0" cy="69.9" r="3.7" fill="#042D49"/></svg><svg class="tick" viewBox="-15 -15 30 30" aria-hidden="true"><circle r="14" fill="#fff"/><circle r="12" fill="#0B5D4B"/><path d="M-5 .4l3.6 3.6L5.4-3.8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+</div></section>
+      <section class="scene" id="s-given"><div class="say"><h2 data-t="وتم التسليم">وتم التسليم</h2><p class="unseen" data-t="سُلّم الطرد إلى المستلم." data-v="تسلّم الطرد إلى المستلم.">سُلّم الطرد إلى المستلم.</p></div>
+<div data-s="given" class="screen s-given" aria-hidden="true">
+  <div class="bar" aria-hidden="true"><span data-t="{bar_given}">20:10</span><i><svg class="ic i15" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="2" y="14" width="3.6" height="6" rx="1"/><rect x="7.6" y="11" width="3.6" height="9" rx="1"/><rect x="13.2" y="7.5" width="3.6" height="12.5" rx="1"/><rect x="18.8" y="4" width="3.6" height="16" rx="1"/></g></svg><svg class="ic i17" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5a13.5 13.5 0 0 1 19 0M6 13.3a8.6 8.6 0 0 1 12 0M9.5 17a3.6 3.6 0 0 1 5 0"/></g></svg><b></b></i></div>
+  <div class="ticket" data-part="ticket">
+    <div class="tick-a"><p data-t="{ic_head}{day_off}"><svg class="ic i22 flip" viewBox="0 0 24 24" aria-hidden="true"><g fill="#FFCD28"><path d="M3.5 19h17a1 1 0 0 1 0 2h-17a1 1 0 0 1 0-2zM22.07 9.64c-.21-.8-1.04-1.28-1.84-1.06L14.92 10 9 4.48c-.4-.4-1-.5-1.5-.4-.9.2-1.4 1.2-.9 2l3.1 5.2L4.77 12.6 3.3 11.45c-.3-.2-.6-.3-.9-.2-.5.1-.8.7-.5 1.2l1.9 3.2c.3.5.8.7 1.3.6L21 11.49c.81-.23 1.28-1.05 1.07-1.85z"/></g></svg>16 جانفي</p>
+      <svg viewBox="0 0 276 60"><path d="M8 48Q138 -28 268 48" fill="none" stroke="#FFCD28" stroke-width="2.4" stroke-linecap="round"/><g class="ends"><circle cx="8" cy="48" r="6" fill="#fff"/><circle cx="8" cy="48" r="3.6" fill="#F2B600"/><circle cx="268" cy="48" r="11" fill="#fff"/><circle cx="268" cy="48" r="9.4" fill="#1C7A6B"/><path class="mark" d="M264 48.4l2.8 2.8 5.4-5.8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
+      <div class="times"><span data-t="&lt;i&gt;{flag_from}{from}&lt;b&gt;{leaves}&lt;/b&gt;&lt;/i&gt;&lt;i&gt;{flag_to}{to}&lt;b&gt;{landed}&lt;/b&gt;{next_day}&lt;/i&gt;"><i><svg class="flag" viewBox="0 0 20 14" aria-hidden="true"><path fill="#E30A17" d="M0 0h20v14h-20z"/><circle cx="7" cy="7" r="3.5" fill="#fff"/><circle cx="7.88" cy="7" r="2.8" fill="#E30A17"/><path fill="#fff" d="M9.74 7L10.95 6.61L10.95 5.34L11.7 6.36L12.91 5.97L12.16 7L12.91 8.03L11.7 7.64L10.95 8.66L10.95 7.39z"/></svg>إسطنبول<b>15:25</b></i><i><svg class="flag" viewBox="0 0 20 14" aria-hidden="true"><path fill="#fff" d="M0 0h20v14h-20z"/><path fill="#0B6B3A" d="M0 0h10v14h-10z"/><path fill="#D21034" d="M12.1 9.9a3.5 3.5 0 1 1 0-5.8 2.9 2.9 0 1 0 0 5.8zM9.5 7L10.74 6.6L10.74 5.29L11.51 6.35L12.76 5.94L11.99 7L12.76 8.06L11.51 7.65L10.74 8.71L10.74 7.4z"/></svg>الجزائر العاصمة<b>16:56</b></i></span></div></div>
+    <div class="tick-b"><span class="thumb kind" data-photo><svg class="ic i28" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.6 4 4 6.2 2.8 11l3.6.6v8.8h11.2v-8.8l3.6-.6L20 6.2 15.4 4"/><path d="M8.6 4q3.4 4.4 6.8 0"/></g><g fill="#FFCD28"><path d="M11 14.4q.38 4.37 5.7 4.94-2.85-2.28-5.7-4.94"/></g></svg></span><div><strong data-t="{what}">قميصان</strong><small data-t="سُلّم إلى {recipient}">سُلّم إلى فؤاد</small></div><em data-part="delivered"><svg class="ic i18" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0B5D4B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4L18.5 8"/></g></svg>سُلّم</em></div>
+  </div>
+  <div data-part="arrivedWords"><p class="big" data-t="وصل طردك" data-v="أحسنت">وصل طردك</p><p class="mid" data-t="من {name} إلى {recipient} يوم {day_in}، {given}." data-v="الطرد مع {recipient}.">من زينب إلى فؤاد يوم 16 جانفي، 18:10.</p><div class="only-travel earned"><b data-t="{get}"><bdi dir="ltr">24,00 €</bdi></b><p data-t="لك في {day_out} على الساعة {given} بعد 48 ساعة من الحماية، إن لم يُبلَّغ عن مشكلة.">لك في 18 جانفي على الساعة 18:10 بعد 48 ساعة من الحماية، إن لم يُبلَّغ عن مشكلة.</p></div></div>
+  <img class="globe" src="/assets/home/app-earth.svg" width="360" height="300" alt="">
+  <span class="btn sun low" data-t="تم" data-v="العودة إلى رحلتي">تم</span>
+</div></section>
+      <section class="scene" id="s-paid"><div class="say"><h2 data-t="يُدفع للمسافر بعد 48 ساعة" data-v="أموالك بعد 48 ساعة">يُدفع للمسافر بعد 48 ساعة</h2><p class="unseen" data-t="يرى المسافر أمواله ثم تحويلها." data-v="ترى أموالك ثم تحويلها.">يرى المسافر أمواله ثم تحويلها.</p></div>
+<div data-s="coming" class="screen s-paid" aria-hidden="true">
+  <div class="bar" aria-hidden="true"><span data-t="{bar_given}">20:10</span><i><svg class="ic i15" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="2" y="14" width="3.6" height="6" rx="1"/><rect x="7.6" y="11" width="3.6" height="9" rx="1"/><rect x="13.2" y="7.5" width="3.6" height="12.5" rx="1"/><rect x="18.8" y="4" width="3.6" height="16" rx="1"/></g></svg><svg class="ic i17" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5a13.5 13.5 0 0 1 19 0M6 13.3a8.6 8.6 0 0 1 12 0M9.5 17a3.6 3.6 0 0 1 5 0"/></g></svg><b></b></i></div>
+  <div class="c-top"><svg class="ic i24 back" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg></div>
+  <div class="hero"><p>في طريقها إليك</p><b class="sumup" data-part="coming"><bdi dir="ltr">24,00 €</bdi></b><p><span data-t="{get} بعد مهلة 48 ساعة"><bdi dir="ltr">24,00 €</bdi> بعد مهلة 48 ساعة</span></p></div>
+  <b class="t16">توصيلاتك</b>
+  <div class="card lines pays">
+    <div><span class="thumb kind" data-photo><svg class="ic i28" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.6 4 4 6.2 2.8 11l3.6.6v8.8h11.2v-8.8l3.6-.6L20 6.2 15.4 4"/><path d="M8.6 4q3.4 4.4 6.8 0"/></g><g fill="#FFCD28"><path d="M11 14.4q.38 4.37 5.7 4.94-2.85-2.28-5.7-4.94"/></g></svg></span><div><strong data-t="{sender}">كرم</strong><small data-t="محفوظ حتى {day_out}">محفوظ حتى 18 جانفي</small></div><b data-t="{get}"><bdi dir="ltr">24,00 €</bdi></b></div>
+    <div><span class="thumb kind"><svg class="ic i24" viewBox="0 0 24 24" aria-hidden="true"><g fill="#0E1F2C"><path d="M8 16h8v2H8zm0-4h8v2H8zm6-10H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8zm4 18H6V4h7v5h5z"/></g></svg></span><div><strong data-t="{older_name}">مريم</strong><small>دُفع في 6 جانفي</small></div><b data-t="{older}"><bdi dir="ltr">21,00 €</bdi></b></div>
+  </div>
+  <div class="card what sofar"><strong>ما استلمته حتى الآن</strong><b data-t="{older}"><bdi dir="ltr">21,00 €</bdi></b></div>
+</div>
+<div data-s="paid" class="screen s-paid" aria-hidden="true">
+  <div class="bar" aria-hidden="true"><span>10:05</span><i><svg class="ic i15" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="2" y="14" width="3.6" height="6" rx="1"/><rect x="7.6" y="11" width="3.6" height="9" rx="1"/><rect x="13.2" y="7.5" width="3.6" height="12.5" rx="1"/><rect x="18.8" y="4" width="3.6" height="16" rx="1"/></g></svg><svg class="ic i17" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5a13.5 13.5 0 0 1 19 0M6 13.3a8.6 8.6 0 0 1 12 0M9.5 17a3.6 3.6 0 0 1 5 0"/></g></svg><b></b></i></div>
+  <div class="c-top"><svg class="ic i24 back" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg></div>
+  <b class="t30">أموالك</b>
+  <b class="t16">توصيلاتك</b>
+  <div class="card lines pays">
+    <div><span class="thumb kind" data-photo><svg class="ic i28" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.6 4 4 6.2 2.8 11l3.6.6v8.8h11.2v-8.8l3.6-.6L20 6.2 15.4 4"/><path d="M8.6 4q3.4 4.4 6.8 0"/></g><g fill="#FFCD28"><path d="M11 14.4q.38 4.37 5.7 4.94-2.85-2.28-5.7-4.94"/></g></svg></span><div><strong data-t="{sender}">كرم</strong><small class="ok"><i data-part="paidmark"><svg class="ic i18" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0B5D4B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4L18.5 8"/></g></svg></i><span data-t="دُفع في {day_paid}">دُفع في 19 جانفي</span></small></div><b data-t="{get}"><bdi dir="ltr">24,00 €</bdi></b></div>
+    <div><span class="thumb kind"><svg class="ic i24" viewBox="0 0 24 24" aria-hidden="true"><g fill="#0E1F2C"><path d="M8 16h8v2H8zm0-4h8v2H8zm6-10H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8zm4 18H6V4h7v5h5z"/></g></svg></span><div><strong data-t="{older_name}">مريم</strong><small>دُفع في 6 جانفي</small></div><b data-t="{older}"><bdi dir="ltr">21,00 €</bdi></b></div>
+  </div>
+  <div class="card what sofar"><strong>ما استلمته حتى الآن</strong><b data-part="sofar"><bdi dir="ltr">45,00 €</bdi></b></div>
+  <span class="btn quiet">كيف أستلم أموالي</span>
+</div></section>
+      <section class="scene" id="s-carry"><div class="say"><h2><span data-t="أنت مسافر؟ اكسب " data-v="المجموع: ">أنت مسافر؟ اكسب </span><span class="total"><bdi dir="ltr">21,00 €</bdi></span></h2><p class="unseen" data-t="طرود للنقل وما تكسبه من كل واحد. المس ما قد تأخذه منها.">طرود للنقل وما تكسبه من كل واحد. المس ما قد تأخذه منها.</p></div>
+<div data-s="carry" class="screen s-carry">
+  <div class="bar" aria-hidden="true"><span>9:12</span><i><svg class="ic i15" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="2" y="14" width="3.6" height="6" rx="1"/><rect x="7.6" y="11" width="3.6" height="9" rx="1"/><rect x="13.2" y="7.5" width="3.6" height="12.5" rx="1"/><rect x="18.8" y="4" width="3.6" height="16" rx="1"/></g></svg><svg class="ic i17" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5a13.5 13.5 0 0 1 19 0M6 13.3a8.6 8.6 0 0 1 12 0M9.5 17a3.6 3.6 0 0 1 5 0"/></g></svg><b></b></i></div>
+  <div class="c-top" aria-hidden="true"><svg class="ic i24 back" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg><span><svg class="ic i22" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#2A62A6" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6h9M16.5 6h4M3.5 12h4M11.5 12h9M3.5 18h7M14.5 18h6M16.5 3.7v4.6M7.5 9.7v4.6M14.5 15.7v4.6"/></g></svg>تصفية</span></div>
+  <b class="t30">طرود للنقل</b>
+  <div class="chips" aria-hidden="true"><span class="on" data-t="{land_from}{arrow}{land_to}">تركيا<svg class="ic i17 flip arr" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg>الجزائر</span><span>كل المسارات</span></div>
+  <button class="card c-row" type="button" aria-pressed="false"><span class="kind tile" data-t="{icon1}"><svg class="ic i28" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4v9.8L12 21l-8-4.2V7z"/><path d="M4.2 7.2l7.8 4 7.8-4M12 11.4v9.4"/></g><g fill="#FFCD28"><path d="M13.4 13q.38 4.37 5.7 4.94-2.85-2.28-5.7-4.94"/></g></svg></span><span><strong data-t="{item1}">نظارة</strong><span class="r" data-t="{from}{arrow}{to}">إسطنبول<svg class="ic i17 flip arr" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg>الجزائر العاصمة</span><small><span data-t="{kg1}">0,5 كغ</span> · بحلول 20 جانفي</small></span><b data-t="{get1}"><bdi dir="ltr">21,00 €</bdi></b><svg class="ic i22 flip" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#525E69" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6.5 15 12l-5.5 5.5"/></g></svg><i class="picked"><svg class="ic i20" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4L18.5 8"/></g></svg></i></button>
+  <button class="card c-row" type="button" aria-pressed="false"><span class="kind tile" data-t="{icon2}"><svg class="ic i28" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5a8 8.5 0 0 1 16 0"/><rect x="3" y="12.6" width="4.4" height="7.4" rx="1.8"/><rect x="16.6" y="12.6" width="4.4" height="7.4" rx="1.8"/></g><g fill="#FFCD28"><path d="M9.2 14.6q.36 4.14 5.4 4.68-2.7-2.16-5.4-4.68"/></g></svg></span><span><strong data-t="{item2}">سماعات</strong><span class="r" data-t="{from}{arrow}{to}">إسطنبول<svg class="ic i17 flip arr" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg>الجزائر العاصمة</span><small><span data-t="{kg2}">0,9 كغ</span> · بحلول 22 جانفي</small></span><b data-t="{get2}"><bdi dir="ltr">22,50 €</bdi></b><svg class="ic i22 flip" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#525E69" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6.5 15 12l-5.5 5.5"/></g></svg><i class="picked"><svg class="ic i20" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4L18.5 8"/></g></svg></i></button>
+  <button class="card c-row" type="button" aria-pressed="false"><span class="kind tile" data-t="{icon3}"><svg class="ic i28" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.6 4 4 6.2 2.8 11l3.6.6v8.8h11.2v-8.8l3.6-.6L20 6.2 15.4 4"/><path d="M8.6 4q3.4 4.4 6.8 0"/></g><g fill="#FFCD28"><path d="M11 14.4q.38 4.37 5.7 4.94-2.85-2.28-5.7-4.94"/></g></svg></span><span><strong data-t="{item3}">معطف</strong><span class="r" data-t="{from}{arrow}{to}">إسطنبول<svg class="ic i17 flip arr" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg>الجزائر العاصمة</span><small><span data-t="{kg3}">2,4 كغ</span> · بحلول 25 جانفي</small></span><b data-t="{get3}"><bdi dir="ltr">27,00 €</bdi></b><svg class="ic i22 flip" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#525E69" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6.5 15 12l-5.5 5.5"/></g></svg><i class="picked"><svg class="ic i20" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4L18.5 8"/></g></svg></i></button>
+  <button class="card c-row" type="button" aria-pressed="false"><span class="kind tile" data-t="{icon4}"><svg class="ic i28" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4v9.8L12 21l-8-4.2V7z"/><path d="M4.2 7.2l7.8 4 7.8-4M12 11.4v9.4"/></g><g fill="#FFCD28"><path d="M13.4 13q.38 4.37 5.7 4.94-2.85-2.28-5.7-4.94"/></g></svg></span><span><strong data-t="{item4}">آلة قهوة</strong><span class="r" data-t="{from}{arrow}{to}">إسطنبول<svg class="ic i17 flip arr" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg>الجزائر العاصمة</span><small><span data-t="{kg4}">3,8 كغ</span> · بحلول 27 جانفي</small></span><b data-t="{get4}"><bdi dir="ltr">31,50 €</bdi></b><svg class="ic i22 flip" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#525E69" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6.5 15 12l-5.5 5.5"/></g></svg><i class="picked"><svg class="ic i20" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4L18.5 8"/></g></svg></i></button>
+</div></section>
+    </div>
+    <div class="phone" id="phone"><div class="glass"></div></div>
+  </div>
+</div>
+<section class="end" id="app" aria-labelledby="end-t">
+  <h2 id="end-t">قريبًا على iPhone وAndroid</h2>
+</section>
+</main>
 
-  <script src="/assets/site.js" defer></script>
+<footer class="foot">
+  <div class="foot-in">
+    <details class="know"><summary>معلومات مهمة</summary>
+      <ul>
+        <li>تحدد Wassla السعر. تُضاف الرسوم إلى ما يحصل عليه المسافر.</li>
+        <li>إذا لم يأخذ أحد طردك في الوقت المحدد، تمدد المهلة أو تسترد المبلغ كاملًا مع الرسوم.</li>
+        <li>الإبلاغ عن مشكلة خلال 48 ساعة يعلّق الدفع للمسافر.</li>
+        <li>يراجع شخص هوية كل مسافر. وكل رحلة جوية تتطلب تذكرة موثّقة.</li>
+        <li>المُرسِل مسؤول عن التصريح بما يرسله. <a href="/prohibited-items.html">اطّلع على الأغراض الممنوعة</a></li>
+      </ul>
+    </details>
+    <ul class="foot-links">
+      <li><a href="/support.html">الدعم والتواصل</a></li>
+      <li><a href="/terms.html">شروط الخدمة</a></li>
+      <li><a href="/privacy.html">سياسة الخصوصية</a></li>
+      <li><a href="/prohibited-items.html">الأغراض الممنوعة</a></li>
+      <li><a href="/delete-account.html#ar">حذف حسابك</a></li>
+    </ul>
+    <p class="small">الأشخاص والطرود والأسعار الظاهرة في هذه الصفحة أمثلة فقط. صفحات المنتج والصفحات القانونية مسوّدات بانتظار المراجعة القانونية الفرنسية والأوروبية والجزائرية. والصفحات القانونية منشورة بالإنجليزية في الوقت الحالي. © 2026 Wassla.</p>
+  </div>
+</footer>
+
 </body>
 </html>

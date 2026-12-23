@@ -1,0 +1,644 @@
+/* Wassla's home page. The words and the price are plain page; the film holds the Earth, the trip's
+   line and the phone, and home.js places what moves in it. Without a script the page is a plain
+   sequence of the app's screens. */
+
+@font-face { font-family: Fraunces; src: url(/assets/fonts/fraunces.woff2) format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "DM Sans"; src: url(/assets/fonts/dmsans.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "El Messiri"; src: url(/assets/home/fonts/elmessiri.woff2) format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Noto Sans Arabic"; src: url(/assets/home/fonts/notosansarabic.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
+
+:root {
+  color-scheme: light;
+  --ivory: #F8F6F1; --line: #E9E3D6; --edge: #C2C8CC;
+  --navy: #042D49; --ink: #0E1F2C; --text: #4B5B68;
+  --blue: #2A62A6; --sun: #FFCD28; --green: #0B5D4B; --mint: #E2F1EB;
+  --sans: "DM Sans", system-ui, sans-serif;
+  --title: Fraunces, Georgia, serif;
+  --u: .9px;
+  --tall: 780; /* the phone's height, in its own pixels */
+  --gutter: 20px;
+}
+[lang=ar] {
+  --sans: "Noto Sans Arabic", "DM Sans", system-ui, sans-serif;
+  --title: "El Messiri", "DM Sans", "Noto Sans Arabic", serif;
+}
+* { box-sizing: border-box; margin: 0; }
+html { background: #F8F6F1; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+body { display: flex; flex-direction: column; }
+body { min-height: 100vh; min-height: 100svh; background: var(--ivory); color: var(--ink); font: 400 17px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+img, svg { display: block; }
+main { min-width: 0; }
+ul, ol { list-style: none; padding: 0; }
+button { font: inherit; color: inherit; touch-action: manipulation; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; border-radius: 4px; }
+main:focus { outline: none; }
+bdi[dir=ltr] { display: inline-block; direction: ltr; }
+[dir=rtl] .flip { transform: scaleX(-1); }
+.back { transform: scaleX(-1); }
+[dir=rtl] .back { transform: none; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+h1, h2 { font-family: var(--title); font-weight: 600; color: var(--navy); letter-spacing: -.02em; text-wrap: balance; }
+h1 { font-size: clamp(31px, 9.6vw, 62px); line-height: 1.05; }
+h2 { font-size: clamp(27px, 7.4vw, 50px); line-height: 1.1; }
+[lang=ar] h1, [lang=ar] h2 { letter-spacing: 0; line-height: 1.25; }
+[lang=ar] h1 { font-size: clamp(27px, 8.8vw, 62px); }
+
+.skip { position: absolute; inset-inline-start: 12px; top: -80px; z-index: 9; padding: 14px 20px; background: var(--navy); color: #fff; border-radius: 0 0 4px 4px; }
+.skip:focus { top: 0; }
+
+.top { position: absolute; z-index: 4; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; height: 56px; padding-inline: var(--gutter); }
+.logo { display: flex; align-items: center; min-height: 48px; }
+.logo img { width: 112px; height: auto; }
+.langs { display: flex; margin-inline-end: -10px; }
+.soon { display: none; }
+.langs a { display: grid; place-items: center; min-width: 44px; min-height: 48px; padding-inline: 6px; font: 500 15px/1 var(--sans); color: var(--text); text-decoration: none; }
+.langs a[lang=ar]:not([aria-current]) { font-family: system-ui, sans-serif; }
+.langs a[aria-current] { color: var(--ink); font-weight: 700; text-decoration: underline; text-decoration-color: #F2B600; text-decoration-thickness: 3px; text-underline-offset: 7px; }
+.langs a:hover { color: var(--ink); }
+
+/* The words and the price ----------------------------------------------------------------------- */
+.hello { padding: 60px var(--gutter) 0; }
+.line { margin-top: 7px; color: var(--text); font-size: clamp(15px, 4.1vw, 19px); line-height: 1.4; }
+.ways { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+.which { display: flex; padding: 3px; border-radius: 99px; background: #E4EAEE; }
+.which label { position: relative; cursor: pointer; }
+.which input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.which span { display: block; padding: 0 19px; border-radius: 99px; font-size: 16px; font-weight: 600; line-height: 38px; white-space: nowrap; }
+.which i { font-style: normal; }
+.which input:checked + span { background: var(--navy); color: #fff; }
+.which input:focus-visible + span { outline: 3px solid var(--blue); outline-offset: 2px; }
+.go { display: grid; place-items: center; min-height: 48px; padding: 4px 18px; border: 0; border-radius: 99px; background: var(--sun); color: var(--ink); font-size: 16px; font-weight: 600; line-height: 1.2; text-align: center; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.go:hover { background: #FFD94F; }
+.trip, .js .plain { display: none; }
+.plain { max-width: 34em; margin-top: 14px; }
+.how { padding-inline: 16px; font-size: 15.5px; }
+.price { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; padding: 12px var(--gutter) 0; }
+.sum { display: flex; flex-direction: column; min-width: 0; }
+.sum span { font-size: 14.5px; line-height: 1.25; color: var(--text); }
+.amount { align-self: flex-start; transform-origin: 0 70%; font: 600 clamp(38px, 11.6vw, 52px)/1.04 var(--title); letter-spacing: -.025em; font-kerning: none; white-space: nowrap; color: var(--navy); }
+[lang=ar] .sum { gap: 5px; }
+[dir=rtl] .amount { transform-origin: 100% 70%; }
+.weigh { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin-top: 2px; }
+.kg { flex: none; min-width: 60px; font-size: 18px; font-weight: 600; text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#kg { flex: 1; min-width: 0; height: 44px; margin: 0; background: none; -webkit-appearance: none; appearance: none; touch-action: pan-y pinch-zoom; cursor: pointer; }
+#kg::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #F2B600 var(--at, 7%), #D5DDE2 var(--at, 7%)); }
+[dir=rtl] #kg::-webkit-slider-runnable-track { background: linear-gradient(270deg, #F2B600 var(--at, 7%), #D5DDE2 var(--at, 7%)); }
+#kg::-webkit-slider-thumb { width: 30px; height: 30px; margin-top: -12px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(4, 45, 73, .14), 0 2px 6px rgba(0, 16, 30, .3); -webkit-appearance: none; }
+#kg::-moz-range-track { height: 6px; border-radius: 3px; background: #D5DDE2; }
+#kg::-moz-range-progress { height: 6px; border-radius: 3px; background: #F2B600; }
+#kg::-moz-range-thumb { width: 30px; height: 30px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(4, 45, 73, .14), 0 2px 6px rgba(0, 16, 30, .3); }
+.note { grid-column: 1 / -1; font-size: 13px; line-height: 1.2; color: var(--text); }
+
+/* Without a script: the app's screens one after the other. -------------------------------------- */
+.sky, .phone, .ball, .dots, .air, .fit, .rail, .play, .swap, .town, .picker, .earth, .open, .route { display: none; }
+/* Only a phone's own layout has these: the flight over its Earth, the sheet's canvases, the trip's two rows, the bars. */
+.flight, .at, .back2, .fine, .stop i, .town small { display: none; }
+html:not(.js) .arc :is(.cut, .plane), html:not(.js) .tick { display: none; }
+html:not(.js) :is(.which, .go, .weigh, .sum, .got, [data-part=goon], [data-part=air], .c-row .picked) { display: none; }
+.scenes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 56px 32px; max-width: 1200px; margin: 40px auto 56px; padding-inline: var(--gutter); }
+.scene { display: flex; flex-direction: column; gap: 20px; align-items: center; }
+.scene .say { width: 324px; min-height: 2.2em; }
+html:not(.js) .scene h2 { font-size: 30px; }
+.scene .screen { box-shadow: 0 0 0 5px #0B1C28; }
+.scene .screen + .screen { margin-top: 12px; }
+:root:not(.travel) .only-travel, .travel .only-send { display: none; } /* what only one side reads */
+.scene[hidden] { display: none; }
+
+/* The film ---------------------------------------------------------------------------------------- */
+.js .fit { display: block; position: absolute; top: 0; height: 100vh; height: 100svh; visibility: hidden; }
+.js .stage { position: relative; }
+.js .film { position: relative; height: var(--high, 800px); margin-top: 10px; overflow: hidden; overflow: clip; }
+.js:not(.up) .film { opacity: 0; } /* until everything has its place */
+.js .ball, .dots, .air { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+/* .dots holds the land while the Earth turns, .air the names' lines while a trip is chosen: home.js shows them. */
+.js .ball { display: block; }
+.wide .earth, .wide .open { display: contents; }
+.place { position: absolute; left: 0; width: 1px; visibility: hidden; pointer-events: none; }
+.js .sky { display: block; position: absolute; inset: var(--earth, 80px) 0 0; touch-action: pan-y pinch-zoom; cursor: grab; -webkit-user-select: none; user-select: none; }
+.js.picking .sky { top: var(--open, 10px); }
+.wide .sky { inset-inline-end: var(--gone, 0); }
+.js .sky.turning { cursor: grabbing; }
+
+.js .rail { display: block; }
+.rail > svg { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; }
+.cut, .cut div { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; will-change: transform; } /* it opens over what stays in its place: nothing is drawn again */
+.cut { overflow: hidden; }
+.stop { position: absolute; z-index: 2; top: 0; left: 0; width: 44px; height: 44px; padding: 0; border: 0; background: none; white-space: nowrap; cursor: pointer; }
+.stop::before { content: ""; position: absolute; inset: 15px; border: 2.4px solid #8A96A1; border-radius: 50%; background: var(--ivory); }
+.stop.was::before { border-color: var(--navy); background: #F2B600; }
+.stop.covered::before { border-color: transparent; background: transparent; }
+.stop b { position: absolute; left: 0; bottom: 34px; padding: 6px 4px; color: var(--text); font-size: 15px; font-weight: 500; line-height: 20px; }
+.stop.on b { color: var(--navy); font-weight: 700; }
+.stop:hover b { color: var(--navy); }
+.arrival { position: absolute; z-index: 3; top: 0; left: 0; display: grid; place-items: center; width: 32px; height: 32px; pointer-events: none; opacity: 0; }
+.arrival::before { content: ""; position: absolute; inset: 2px; border: 2.4px solid #fff; border-radius: 50%; background: var(--green); }
+.arrival .ic { position: relative; width: 18px; height: 18px; }
+.arrival.on { opacity: 1; }
+.craft { position: absolute; z-index: 3; top: 0; left: 0; display: block; width: 32px; height: 32px; pointer-events: none; will-change: transform, opacity; }
+.craft svg { width: 32px; height: 32px; overflow: visible; }
+.craft path { fill: var(--ink); stroke: var(--ivory); stroke-width: 2.6; paint-order: stroke; stroke-linejoin: round; }
+
+.js .town { display: flex; align-items: center; position: absolute; z-index: 3; top: 0; left: 0; height: 32px; padding: 0 12px; border: 0; border-radius: 16px; background: #fff; color: var(--ink); font-size: 15.5px; font-weight: 600; line-height: 32px; white-space: nowrap; box-shadow: 0 1px 4px rgba(4, 45, 73, .22); cursor: pointer; will-change: transform, opacity; touch-action: pan-y pinch-zoom; }
+.town::before { content: ""; position: absolute; inset: -7px -3px; }
+.town::after { content: ""; width: 7px; height: 7px; margin: -4px 0 0; margin-inline-start: 8px; border: solid var(--blue); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+
+/* Choosing: the trip's two ends, the countries by name, and their places on the Earth under them. */
+.js .picker { display: block; position: absolute; z-index: 4; inset: 0; pointer-events: none; will-change: opacity; }
+.picker > * { pointer-events: auto; }
+.ends { position: absolute; top: var(--bar, 6px); left: var(--left, 12px); display: flex; align-items: center; gap: 8px; width: var(--room, 300px); height: 48px; }
+.pick { position: relative; flex: 1 1 0; min-width: 0; max-width: 214px; height: 48px; padding: 0 15px; border: 0; border-radius: 14px; background: #E4EAEE; color: var(--ink); text-align: start; cursor: pointer; }
+.pick small, .pick b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick small { font-size: 12.5px; line-height: 16px; color: var(--text); }
+.pick i { font-style: normal; }
+.pick i::before { content: "· "; }
+.pick b { font-size: 17px; font-weight: 600; line-height: 21px; }
+[lang=ar] .pick b { line-height: 24px; }
+.pick[aria-pressed=true] { background: var(--navy); color: #fff; }
+.pick[aria-pressed=true] small { color: #C9D8E3; }
+.js .ends .swap { flex: none; position: relative; background: none; color: var(--navy); }
+.js .ends .swap:hover { background: #E4EAEE; }
+.lands { position: absolute; top: var(--rows, 60px); left: 0; right: 0; display: flex; height: 44px; padding-inline: 8px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 22px, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, transparent, #000 22px, #000 calc(100% - 22px), transparent); }
+.lands::-webkit-scrollbar { display: none; }
+.lands button { position: relative; flex: none; height: 44px; padding: 0 12px; border: 0; background: none; color: var(--text); font-size: 15.5px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.lands bdi { position: relative; }
+.lands button:hover { color: var(--navy); }
+.lands [aria-checked=true] { color: var(--navy); font-weight: 700; }
+.lands [aria-checked=true] bdi::after { content: ""; position: absolute; inset: auto 0 -5px; height: 3px; border-radius: 2px; background: #F2B600; }
+.wide .lands { left: calc(var(--left) - 8px); right: auto; width: calc(var(--room) + 16px); }
+.rows .lands { left: calc(var(--left) - 10px); right: auto; width: calc(var(--room) + 20px); height: auto; flex-wrap: wrap; padding: 0; overflow: visible; -webkit-mask-image: none; mask-image: none; }
+.rows .lands button { height: 36px; padding: 0 10px; font-size: 15px; }
+.names .name { position: absolute; top: 0; left: 0; display: block; height: 36px; padding: 0 7px; border: 0; background: none; color: #fff; font: 600 16px/36px var(--sans); white-space: nowrap; text-shadow: 0 0 3px #0A3A5D, 0 0 7px #0A3A5D; cursor: pointer; will-change: transform, opacity; touch-action: pan-y pinch-zoom; -webkit-user-select: none; user-select: none; }
+.names .name::after { content: ""; position: absolute; inset: -4px -3px; }
+.names .land { font-size: 15.5px; }
+.names button.name { font-size: 17px; }
+.names .name.on { padding: 0 14px; border-radius: 18px; background: #fff; color: var(--ink); text-shadow: none; box-shadow: 0 1px 4px rgba(4, 45, 73, .22); }
+.names .name:not(.on):hover { text-decoration: underline; text-underline-offset: 4px; }
+.names .out { pointer-events: none; }
+.enough { position: absolute; top: var(--enough, 300px); left: 50%; display: flex; align-items: center; gap: 12px; padding-inline: 22px; transform: translateX(-50%); }
+.enough b { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.wide .enough { left: auto; right: calc(100% - var(--left) - var(--room)); transform: none; }
+[dir=rtl].wide .enough { right: auto; left: var(--left); }
+.wide .ends { padding-inline-end: 210px; }
+.js .swap { display: grid; place-items: center; position: absolute; z-index: 3; top: 0; left: 0; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .16); color: #fff; cursor: pointer; }
+.swap:hover { background: rgba(255, 255, 255, .28); }
+.swap svg { width: 23px; height: 23px; }
+.film > .swap:focus-visible, .film > .town:focus-visible, .name:focus-visible { outline-color: var(--sun); }
+
+.js .play { display: grid; place-items: center; position: absolute; z-index: 3; top: 0; inset-inline-end: calc(var(--gutter) - 6px); width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--navy); cursor: pointer; }
+.play::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: #E4EAEE; }
+.play:hover::before { background: #D5DFE6; }
+.play[data-does=next] { color: #fff; } /* nothing moves by itself: this is the way on */
+.play[data-does=next]::before { background: var(--navy); }
+.play svg { position: relative; width: 20px; height: 20px; }
+.play svg { display: none; }
+[data-does=pause] .p-pause, [data-does=play] .p-play, [data-does=next] .p-next, [data-does=again] .p-again { display: block; }
+
+.js .scenes { display: block; position: absolute; z-index: 1; inset: 0; margin: 0; padding: 0; max-width: none; pointer-events: none; }
+.js .scene { display: contents; }
+.js .scene[hidden] { display: none; }
+.js .say { position: absolute; top: 0; inset-inline: var(--gutter) calc(var(--gutter) + 44px); width: auto; min-height: 0; opacity: 0; will-change: opacity; }
+.js .say h2 { font-size: clamp(18px, 5.9vw, 36px); line-height: 34px; white-space: nowrap; }
+.total { display: inline-block; color: var(--green); white-space: nowrap; font-kerning: none; }
+.js .phone { display: block; }
+.phone { position: absolute; z-index: 2; top: 0; left: 0; border-radius: 42u; background: #0B1C28; box-shadow: 0 0 0 5px #0B1C28, 0 0 0 6px rgba(255, 255, 255, .16), 0 20px 50px rgba(2, 20, 34, .34); will-change: transform; cursor: pointer; touch-action: pan-y pinch-zoom; -webkit-user-select: none; user-select: none; }
+.phone img { pointer-events: none; }
+.glass { position: relative; width: 360u; height: calc(var(--u) * var(--tall)); overflow: hidden; border-radius: 42u; isolation: isolate; }
+/* home.js shows one, or two during a change; the next one waits beside the glass. Only the glass rounds what
+   moves in it: a screen draws its own round corners and its shadow once, and is then only moved. */
+.js .screen { display: none; position: absolute; inset: 0; height: auto; border-radius: 0; background: none; box-shadow: 0 0 26u rgba(4, 45, 73, .22); isolation: isolate; contain: layout style; will-change: transform; }
+.js .screen::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: 42u; background: var(--face, var(--ivory)); box-shadow: 0 0 26u rgba(4, 45, 73, .22); }
+/* What moves inside a screen has a picture of its own. */
+.js .screen :is([data-part=face], [data-part=seal], [data-part=money], [data-part=tiles], [data-part=ask], [data-part=got], [data-part=gotcheck], [data-part=hint], [data-part=never], [data-part=goon], [data-part=takencheck], [data-part=ticket], [data-part=delivered], [data-part=paidmark], [data-part=boarded], [data-part=air], .plane, .tick, .ring, .cut, .picked, .c-row > .flip) { will-change: transform, opacity; }
+.js .screen :is([data-part=clock], [data-part=coming], [data-part=sofar]), .js .s-type .tiles, .js .amount { will-change: transform; }
+
+/* The end ------------------------------------------------------------------------------------------ */
+.end { padding: 44px var(--gutter) 30px; background: var(--navy); color: #fff; }
+.end h2 { color: #fff; max-width: 12em; }
+.know { max-width: 36em; margin-bottom: 18px; }
+.know summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 500; text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .4); text-underline-offset: 6px; cursor: pointer; list-style: none; }
+.know summary::-webkit-details-marker { display: none; }
+.know li { padding-block: 9px; border-top: 1px solid rgba(255, 255, 255, .16); color: #DCE6ED; font-size: 16px; line-height: 1.45; }
+.know li a { color: #fff; }
+.end :focus-visible, .foot :focus-visible { outline-color: var(--sun); }
+
+.foot { flex: 1; position: relative; background: var(--navy); color: #C9D8E3; }
+.foot-in { padding: 16px var(--gutter) 40px; }
+.foot-links { display: flex; flex-wrap: wrap; column-gap: 26px; }
+.foot-links a { display: inline-flex; align-items: center; min-height: 44px; color: #fff; font-size: 15px; text-decoration: none; }
+.foot-links a:hover { text-decoration: underline; text-underline-offset: 5px; }
+.small { margin-top: 12px; max-width: 62em; font-size: 13.5px; line-height: 1.55; color: #A9BCCA; }
+
+/* Inside the phone: measured on the app's 360-wide screen, 1u is one of its pixels. -------------- */
+.screen { position: relative; width: 360u; height: 780u; overflow: hidden; border-radius: 42u; background: var(--ivory); color: var(--ink); font: 400 14.8u/1.4 var(--sans); text-align: start; }
+.screen strong { font-weight: 600; }
+.screen small { display: block; font-size: 14.8u; color: var(--text); }
+.screen .ic, .screen .flag { flex: none; }
+.bar { direction: ltr; display: flex; align-items: center; justify-content: space-between; height: 48u; padding: 2u 22u 0 26u; font: 600 14.8u/1 "DM Sans", sans-serif; }
+.bar > i { display: flex; align-items: center; gap: 5u; }
+.bar > i b { position: relative; width: 23u; height: 12u; border: 1.3u solid currentColor; border-radius: 4u; }
+.bar > i b::after { content: ""; position: absolute; inset: 1.6u 4u 1.6u 1.6u; border-radius: 1.6u; background: currentColor; }
+.flag { width: 20u; height: 14u; border-radius: 3u; overflow: hidden; box-shadow: 0 0 0 1px rgba(14, 31, 44, .16); }
+.kind { display: grid; place-items: center; background: #ECE7DF; }
+.who { flex: none; display: grid; place-items: center; width: 40u; height: 40u; border-radius: 50%; font: 600 16u/1 var(--title); }
+.who.mint { position: relative; background: #D6E8E2; }
+.who.mint i { position: absolute; bottom: -4u; inset-inline-end: -5u; border-radius: 50%; background: #fff; }
+.t30, .t24 { display: block; font: 600 30u/1.2 var(--title); letter-spacing: -.018em; }
+.t24 { font-size: 26u; }
+.t16 { display: block; margin: 26u 20u 12u; font-size: 16u; font-weight: 600; color: var(--text); }
+[lang=ar] .t30, [lang=ar] .t24, [lang=ar] .big { letter-spacing: 0; line-height: 1.3; }
+.card { margin-inline: 20u; border: 1px solid var(--line); border-radius: 20u; background: #fff; box-shadow: 0 4u 14u rgba(4, 45, 73, .07); }
+.btn { position: absolute; bottom: 22u; inset-inline: 20u; border-radius: 99u; background: var(--navy); color: #fff; font-size: 17u; font-weight: 600; line-height: 57u; text-align: center; }
+.s-pay .btn { bottom: 16u; }
+.btn.sun { background: var(--sun); color: var(--ink); }
+.c-top { display: flex; align-items: center; justify-content: space-between; height: 42u; padding-inline: 19u; font-size: 16u; font-weight: 500; color: var(--blue); }
+.c-top span { display: flex; align-items: center; gap: 9u; }
+.c-top em { display: flex; align-items: center; gap: 6u; height: 26u; padding-inline: 11u; border-radius: 99u; background: var(--mint); color: var(--green); font-size: 14.4u; font-weight: 600; font-style: normal; }
+.thumb { position: relative; flex: none; width: 54u; height: 54u; border-radius: 13u; overflow: hidden; }
+.thumb .ic { width: 26u; height: 26u; }
+.times { display: flex; align-items: center; justify-content: space-between; }
+.times > span { flex: 1; display: flex; align-items: flex-start; justify-content: space-between; }
+.times i { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; column-gap: 8u; font-style: normal; font-weight: 500; font-size: 16u; }
+.times i + i { justify-content: end; }
+.times i b { grid-column: 1 / -1; font: 600 25u/1.2 "DM Sans", sans-serif; font-variant-numeric: tabular-nums; }
+.times i + i b { text-align: end; }
+.card.times { position: relative; padding: 11u 17u 9u; }
+.times em { position: absolute; left: 50%; bottom: 13u; display: grid; justify-items: center; width: 118u; margin-left: -59u; background: repeating-linear-gradient(90deg, var(--edge) 0 3u, transparent 3u 7u) center / 100% 1.6u no-repeat; }
+.times em .ic { box-sizing: content-box; padding-block: 6u; background: #fff; }
+.times em .turn { transform: rotate(90deg); }
+[dir=rtl] .times em .turn { transform: rotate(-90deg); }
+.times i small { grid-column: 1 / -1; font-size: 14u; line-height: 1.3; color: inherit; opacity: .72; }
+.times i + i small { text-align: end; }
+.big { font: 600 38u/1.15 var(--title); letter-spacing: -.02em; text-align: center; color: var(--ink); }
+.mid { margin-top: 9u; font-size: 15.6u; text-align: center; color: var(--text); }
+.globe { position: absolute; left: 0; top: 480u; width: 360u; height: 300u; }
+.arc { position: absolute; left: 0; top: 480u; width: 360u; height: 300u; overflow: visible; }
+[dir=rtl] .arc { transform: scaleX(-1); }
+.arc svg { position: absolute; top: 0; left: 0; width: 360u; height: 90u; overflow: visible; }
+.arc .cut { width: 360u; height: 90u; }
+.arc .ring { top: 54.87u; left: 11u; width: 30u; height: 30u; }
+.arc .plane { top: -15u; left: -15u; width: 30u; height: 30u; }
+.arc .tick { top: 54u; left: 319u; width: 30u; height: 30u; }
+
+/* Paying */
+.story3 { margin-top: 13u; padding: 17u 14u 15u; }
+.trio { display: flex; justify-content: space-between; padding-bottom: 14u; border-bottom: 1px solid var(--line); }
+.trio span { flex: 1; display: grid; justify-items: center; align-content: start; gap: 8u; font-size: 13.6u; font-weight: 600; line-height: 1.25; text-align: center; }
+.trio > .ic { margin-top: 5u; }
+.story3 p { display: flex; gap: 9u; margin-top: 11u; font-size: 14.4u; line-height: 1.4; color: var(--text); }
+.screen .ok { color: var(--green); }
+.btn.quiet { border: 1.2u solid var(--edge); background: none; color: var(--ink); }
+.arr { opacity: .75; }
+
+/* A traveler said yes */
+.face { position: relative; width: 108u; height: 108u; margin: 102u auto 28u; }
+.face b { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: #D6E8E2; font: 600 48u/1 var(--title); }
+.face i { position: absolute; right: -10u; bottom: -4u; border-radius: 50%; background: var(--ivory); }
+.s-yes .times { margin-top: 24u; padding-block: 15u 13u; }
+
+/* The meeting, and the money that waits */
+.s-held .t30 { margin: 8u 20u 14u; }
+.lines { padding: 0 15u; }
+.lines > div { display: flex; align-items: center; gap: 14u; min-height: 67u; padding-block: 8u; border-bottom: 1px solid var(--line); }
+.lines > div:last-child { border: 0; }
+.lines > div > div { flex: 1; min-width: 0; }
+.lines > div > .ic:first-child { width: 40u; padding-inline: 7u; }
+.lines strong { display: block; font-size: 16u; }
+.what { display: flex; align-items: center; gap: 13u; margin-top: 16u; padding: 12u 14u; }
+.what > div { flex: 1; min-width: 0; }
+.what strong { display: block; font-size: 16u; }
+.what small { white-space: nowrap; }
+.what small, .what small span { display: flex; flex-wrap: wrap; align-items: center; column-gap: 4u; }
+.longer .what small { font-size: 13.4u; }
+.longer .c-row .r { font-size: 13.2u; gap: 3u; }
+.what > b { font-size: 18u; font-weight: 700; font-variant-numeric: tabular-nums; }
+.money { display: flex; gap: 11u; margin: 20u 22u 0; color: var(--green); font-size: 16.5u; font-weight: 500; line-height: 1.4; }
+.s-held .btn { bottom: 55u; }
+.under { position: absolute; inset: auto 0 22u; text-align: center; }
+
+/* The secret code */
+.s-code { --face: var(--navy); background: var(--navy); color: #fff; }
+.ask { bottom: calc(var(--u) * (var(--tall) - 322)); }
+.got { top: 90u; }
+.ask, .got { position: absolute; left: 0; right: 0; padding-inline: 14u; text-align: center; }
+.photo { display: grid; place-items: center; width: 110u; height: 110u; margin: 20u auto 22u; border: 3u solid #fff; border-radius: 17u; overflow: hidden; }
+.photo .ic { width: 50u; height: 50u; color: var(--ink); }
+.s-code p { margin-top: 8u; font-size: 16u; color: #D5E0E8; }
+.got i { display: grid; place-items: center; width: 76u; height: 76u; margin: 20u auto 22u; border-radius: 50%; background: #1C7A6B; }
+.tiles { position: absolute; top: 334u; left: 0; right: 0; display: grid; grid-template-columns: repeat(4, 62u); justify-content: center; gap: 10u 9u; }
+.tiles b { position: relative; border-radius: 13u; background: #fff; color: var(--navy); font: 600 34u/72u "DM Sans", sans-serif; text-align: center; }
+.tiles u { position: absolute; inset: 0; border-radius: 13u; background: #1C7A6B; color: #fff; text-decoration: none; opacity: 0; }
+.s-code > strong { position: absolute; top: 510u; left: 50u; right: 50u; font-size: 16u; line-height: 1.5; text-align: center; text-wrap: balance; }
+
+.never { position: absolute; inset: auto 20u 24u; display: flex; justify-content: center; align-items: center; gap: 8u; }
+.s-code .never { margin: 0; font-size: 14.2u; }
+
+/* The traveler's own screens */
+.deal { display: flex; justify-content: space-between; gap: 12u; margin: 8u 20u 20u; }
+.deal > div + div { text-align: end; color: var(--green); }
+.deal > div + div > b { display: block; font-size: 30u; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.s-ask .lines > div { min-height: 70u; }
+.s-ask .lines strong { font-weight: 600; line-height: 1.35; }
+.mark { flex: none; display: grid; place-items: center; width: 40u; }
+.mark .flag { width: 28u; height: 20u; }
+.hint { display: flex; gap: 9u; margin: 18u 22u 0; font-size: 14.4u; line-height: 1.45; color: var(--text); }
+.s-ask .no { inset-inline-end: 246u; }
+.s-ask .btn.yes { inset-inline-start: 126u; }
+.s-type .t30 { margin: 8u 20u 0; font-size: 28u; text-wrap: balance; }
+.s-type p { margin: 6u 20u 24u; font-size: 15.6u; color: var(--text); text-wrap: balance; }
+.whole { white-space: nowrap; }
+.s-type > strong { display: block; margin-inline: 20u; font-size: 14.8u; color: var(--text); }
+.s-type .tiles { position: static; margin: 12u 0 26u; }
+.s-type .tiles b { height: 72u; border: 1.2u solid var(--edge); }
+.s-type .tiles b.here { border: 2.4u solid var(--ink); }
+.s-type .tiles i { display: block; margin-top: -1u; font-style: normal; color: var(--ink); }
+.s-taken > .mark { width: 76u; height: 76u; margin: 34u auto 28u; border-radius: 50%; background: var(--green); }
+.s-taken .big { font-size: 34u; }
+.s-taken .what { margin-top: 34u; }
+.earned b { display: block; margin-top: 4u; font-size: 38u; font-weight: 700; line-height: 1.15; text-align: center; color: var(--green); font-variant-numeric: tabular-nums; }
+.earned p { margin: 4u 34u 0; font-size: 14.2u; line-height: 1.4; text-align: center; color: var(--text); }
+.travel .s-given .big { margin-top: 18u; }
+.travel .s-given .mid { margin-top: 2u; }
+
+/* On the way */
+.heads { position: relative; height: 128u; }
+.heads > div { position: absolute; inset: 0; }
+.heads .t30, .heads p { padding-inline: 20u; }
+.heads .t30 { margin-top: 8u; white-space: nowrap; }
+.heads p { margin-top: 5u; font-size: 15.6u; color: var(--text); }
+.s-landed .heads { height: 98u; }
+.next { display: flex; align-items: center; gap: 12u; margin: 0 20u 12u; padding: 13u 16u; border-radius: 16u; background: var(--mint); font-size: 16u; font-weight: 600; }
+.s-way .lines { margin-top: 11u; }
+.s-way .lines > div { min-height: 56u; }
+.s-way .lines > div:first-child { min-height: 60u; }
+
+[lang=ar] .heads .t30 { font-size: 26u; }
+
+/* It arrived */
+.ticket { margin: 11u 22u 0; border-radius: 18u; overflow: hidden; box-shadow: 0 4u 14u rgba(4, 45, 73, .1); }
+.tick-a { padding: 13u 17u 11u; background: #0A3A5D; color: #fff; }
+.tick-a p { display: flex; align-items: center; gap: 9u; font-size: 14.8u; font-weight: 600; }
+.tick-a svg:not(.ic):not(.flag) { width: 100%; height: 60u; margin: 6u 0 8u; }
+[dir=rtl] .tick-a > svg { transform: scaleX(-1); }
+[dir=rtl] .tick-a .mark { transform: translateX(536px) scaleX(-1); }
+.tick-b::before, .tick-b::after { content: ""; position: absolute; top: -8u; width: 16u; height: 16u; border-radius: 50%; background: var(--ivory); }
+.tick-b::before { left: -9u; }
+.tick-b::after { right: -9u; }
+.tick-b { position: relative; display: flex; align-items: center; gap: 13u; padding: 13u 14u; background: #fff; border-top: 1.4u dashed var(--edge); }
+.tick-b > div { flex: 1; min-width: 0; }
+.tick-b strong { display: block; font-size: 16u; }
+.tick-b small { font-size: 14u; white-space: nowrap; }
+.tick-b em { display: flex; align-items: center; gap: 5u; padding: 3u 10u; border-radius: 99u; background: var(--mint); color: var(--green); font-size: 14u; font-weight: 600; font-style: normal; white-space: nowrap; }
+.s-given .big { margin-top: 26u; }
+
+/* The traveler's money */
+.hero { margin: 8u 20u 0; padding: 20u; border-radius: 20u; background: var(--navy); color: #fff; }
+.hero p { font-size: 16u; color: rgba(255, 255, 255, .88); }
+.hero p:last-child { font-size: 14.8u; }
+.sumup { display: block; margin: 4u 0 6u; font: 600 50u/1.15 var(--title); letter-spacing: -.025em; font-kerning: none; }
+.s-paid .t30 { margin: 8u 20u 0; }
+.s-paid .what { margin-top: 0; }
+.s-paid .what.sofar { min-height: 66u; margin-top: 20u; justify-content: space-between; }
+.pays { margin-top: 0; }
+.pays > div > b { font-size: 16.5u; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pays .thumb { width: 48u; height: 48u; }
+.pays .thumb .ic { width: 24u; padding: 0; }
+.pays small { white-space: nowrap; font-size: 13.3u; }
+.s-paid .ok { display: flex; align-items: center; gap: 4u; }
+
+/* Parcels to carry */
+.s-carry .t30 { margin: 8u 20u 12u; }
+.chips { display: flex; gap: 8u; margin: 0 20u 13u; }
+.chips > span { flex: none; display: flex; align-items: center; gap: 6u; height: 47u; padding-inline: 17u; border: 1px solid var(--line); border-radius: 99u; background: #fff; font-size: 16u; font-weight: 500; white-space: nowrap; }
+.chips .on { background: var(--navy); border-color: var(--navy); color: #fff; font-weight: 600; }
+.c-row { position: relative; display: flex; align-items: center; gap: 12u; width: calc(100% - 40u); margin-bottom: 12u; padding: 11u 14u 11u 11u; text-align: start; cursor: pointer; }
+[dir=rtl] .c-row { padding: 11u 11u 11u 14u; }
+.c-row .kind { width: 72u; height: 72u; border-radius: 16u; }
+.c-row > span:not(.tile) { flex: 1; min-width: 0; }
+.c-row strong { display: block; margin-bottom: 4u; padding-inline-end: 72u; font-size: 16u; line-height: 1.35; }
+.c-row small { white-space: nowrap; line-height: 1.45; }
+.c-row .r { display: flex; align-items: center; gap: 5u; white-space: nowrap; }
+[lang=ar] .c-row .r { font-size: 13u; }
+.c-row > b { position: absolute; top: 11u; inset-inline-end: 14u; line-height: 1.3; font-size: 19u; font-weight: 700; color: var(--green); }
+.c-row > .flip { position: absolute; inset-inline-end: 12u; top: 53u; }
+.picked { position: absolute; inset-inline-end: 14u; top: 50u; display: grid; place-items: center; width: 28u; height: 28u; border-radius: 50%; background: #1C7A6B; }
+
+/* The app's screens on a phone's own page ------------------------------------------------------------ */
+.hand .screen, .hand .screen small, .hand .hint, .hand .earned p { font-size: 15.4u; }
+.hand .bar, .hand .c-top { display: none; }
+.hand .s-way .c-top { display: flex; }
+.hand .screen { --free: calc(var(--tall) - 500); }
+.hand .screen, .hand .screen::before { border-radius: 26u; }
+.hand .btn { bottom: 20u; }
+.hand .t16, .hand .story3 p { font-size: 15.6u; }
+.hand .hero { margin: 20u 20u 0; padding: 17u 20u; }
+.hand .hero p { font-size: 16.4u; }
+.hand .hero p:last-child { font-size: 15.4u; }
+.hand .s-pay .btn { bottom: 20u; }
+.hand .s-pay .what { margin-top: calc(var(--u) * (12 + var(--free) * .14)); }
+.hand .story3 { margin-top: calc(var(--u) * (12 + var(--free) * .14)); padding-block: 15u 13u; }
+.hand .story3 p:first-of-type { display: none; }
+.hand .trio { padding-bottom: 12u; }
+.hand .trio span { font-size: 15u; }
+.hand .face { margin: calc(var(--u) * (34 + var(--free) * .4)) auto 24u; }
+.hand .s-held .t30 { margin: calc(var(--u) * (22 + var(--free) * .16)) 20u 16u; }
+.hand .s-held .what, .hand .s-held .under { display: none; }
+.hand .money { margin-top: calc(var(--u) * (22 + var(--free) * .2)); }
+.hand .lines strong, .hand .what strong { font-size: 17u; }
+.hand .ask { bottom: auto; top: calc(var(--u) * (22 + var(--free) * .2)); }
+.hand .photo { width: 84u; height: 84u; margin: 0 auto 14u; }
+.hand .s-code p { margin-top: 5u; font-size: 16.4u; }
+.hand .tiles { top: calc(var(--u) * (208 + var(--free) * .34)); }
+.hand .s-code > strong { top: calc(var(--u) * (380 + var(--free) * .5)); left: 34u; right: 34u; font-size: 16.4u; line-height: 1.45; }
+.hand .s-code .never { bottom: 20u; font-size: 15.4u; }
+.hand .got { top: calc(var(--u) * (22 + var(--free) * .2)); }
+.hand .got i { width: 70u; height: 70u; margin: 0 auto 12u; }
+.hand .s-way .heads { height: 118u; }
+.hand .s-landed .heads { height: 90u; }
+.hand .heads .c-top { height: 48u; }
+.hand .heads .t30 { margin-top: 0; }
+.hand .heads p { margin-top: 3u; font-size: 16u; }
+.hand .s-way .lines > div:last-child { display: none; }
+.hand .s-way .lines > div:nth-child(2) { border: 0; }
+.hand .globe, .hand .arc { top: calc(var(--u) * (var(--tall) - 126)); }
+.hand .ticket { margin-top: 20u; }
+.hand .tick-a p { font-size: 15.6u; }
+.hand .tick-b strong { font-size: 17u; }
+.hand .tick-b small, .hand .tick-b em { font-size: 15u; }
+.hand .s-given .big { margin-top: calc(var(--u) * (18 + var(--free) * .24)); }
+.hand .mid { margin-inline: 20u; font-size: 16.4u; text-wrap: balance; }
+.hand.travel .tick-a svg:not(.ic):not(.flag), .hand.travel .s-given .mid { display: none; }
+.hand.travel .tick-a .times { margin-top: 10u; }
+.hand.travel .s-given .big { margin-top: calc(var(--u) * (24 + var(--free) * .3)); }
+.hand .earned p { margin: 4u 24u 0; line-height: 1.35; }
+.hand .deal { margin: calc(var(--u) * (22 + var(--free) * .2)) 20u 18u; }
+.hand .s-type .t30 { margin-top: calc(var(--u) * (22 + var(--free) * .2)); }
+.hand .s-type p { margin-bottom: 18u; font-size: 16.4u; }
+.hand .s-type > strong { font-size: 15.6u; }
+.hand .s-type .what { display: none; }
+.hand .s-taken > .mark { margin: calc(var(--u) * (52 + var(--free) * .4)) auto 24u; }
+.hand .s-paid .t30, .hand .s-carry .t30 { margin-top: 22u; }
+.hand .t16 { margin: 22u 20u 10u; }
+.hand .s-paid .what.sofar { margin-top: 14u; }
+.hand .pays small { font-size: 14.6u; }
+.hand .chips { display: none; }
+.hand .s-carry .t30 { margin-bottom: 14u; }
+.hand .c-row { margin-bottom: 10u; }
+.hand .c-row strong { font-size: 17u; }
+.hand .c-row .r, .hand .longer .what small, .hand .longer .c-row .r { font-size: 14.6u; }
+.hand .story3 p { font-size: 14.6u; }
+.hand .pays small { font-size: 13.8u; }
+.hand .pays > div { gap: 11u; }
+/* The pay screen is the fullest: every line of it stands clear of the button. */
+.hand .s-pay .hero { padding-block: 12u; }
+.hand .s-pay .what { margin-top: calc(var(--u) * (10 + var(--free) * .14)); padding-block: 9u; }
+.hand .story3 { margin-top: calc(var(--u) * (10 + var(--free) * .14)); padding: 11u 11u 10u; }
+.hand .trio { padding-bottom: 9u; }
+.hand .trio > .ic { margin-top: 3u; }
+.hand .trio span { gap: 5u; }
+.hand .story3 p { gap: 6u; margin-top: 8u; }
+
+/* A phone: one thing in each window ------------------------------------------------------------------
+   The words, their button and the Earth; the app; the trip and its price; the end. */
+.hand .top { height: 60px; }
+.hand .langs a { font-size: 16px; }
+.hand .hello { display: flex; flex-direction: column; height: 100vh; height: 100svh; min-height: 500px; padding: clamp(74px, 13.5svh, 116px) 0 0; }
+.hand h1 { padding-inline: var(--gutter); font-size: clamp(33px, 11.2vw, 62px); }
+[lang=ar].hand h1 { font-size: clamp(32px, 10.6vw, 62px); }
+.hand .line { margin-top: 12px; padding-inline: var(--gutter); font-size: 18px; }
+.hand .ways, .hand .trip, .hand .plain { display: none; }
+.hand .how { align-self: flex-start; min-height: 56px; margin: clamp(16px, 3.6svh, 32px) var(--gutter) 0; padding-inline: 26px; font-size: 17px; }
+.hand .earth { display: block; position: relative; flex: 1; min-height: 0; margin-bottom: -1px; overflow: hidden; pointer-events: none; }
+.hand .flight { display: block; position: absolute; inset: 0; }
+.flight svg { position: absolute; left: 0; overflow: visible; }
+.lane { position: absolute; overflow: hidden; }
+.fly { position: absolute; will-change: transform; }
+.flight .trail { top: 0; }
+.flight .jet { width: 34px; height: 34px; }
+.jet path { fill: var(--ink); stroke: var(--ivory); stroke-width: 2.4; paint-order: stroke; stroke-linejoin: round; }
+.hand .at { display: block; position: absolute; color: #fff; font-size: 17px; font-weight: 600; line-height: 24px; }
+
+.hand .film { height: var(--film, 660px); margin: 0; background: var(--navy); color: #fff; }
+.hand .film :focus-visible { outline-color: var(--sun); }
+.hand .which { position: absolute; z-index: 3; top: 6px; inset-inline: var(--rim, 20px); gap: 26px; padding: 0; border-radius: 0; background: none; }
+.hand .which span { padding: 0; border-radius: 0; font-size: 18px; line-height: 44px; color: #C9D8E3; box-shadow: none; }
+.hand .which input:checked + span { background: none; color: #fff; box-shadow: inset 0 -3px var(--sun); }
+.hand .rail { position: absolute; z-index: 3; top: 54px; inset-inline: var(--rim, 20px); }
+.hand .rail > svg, .hand .rail > .cut, .hand .arrival, .hand .craft { display: none; }
+.hand .rail ol { display: flex; margin-inline: -3px; }
+.hand .rail li { flex: 1; }
+.hand .stop { position: relative; display: block; width: 100%; }
+.hand .stop::before { inset: 20px 3px; border: 0; border-radius: 2px; background: rgba(255, 255, 255, .26); }
+.hand .stop.was::before { background: rgba(255, 255, 255, .26); }
+.hand .stop i { display: block; position: absolute; inset: 20px 3px; border-radius: 2px; background: var(--sun); transform: scaleX(0); transform-origin: 0 50%; will-change: transform; }
+[dir=rtl].hand .stop i { transform-origin: 100% 50%; }
+.hand .say { top: 98px; inset-inline: var(--rim, 20px) calc(var(--rim, 20px) + 50px); }
+.hand .say h2 { color: #fff; font-size: var(--says, 22px); line-height: var(--name, 34px); }
+.hand .total { color: var(--sun); }
+.hand .play { top: calc(var(--name, 34px) + 63px); inset-inline-end: calc(var(--rim, 20px) - 4px); color: #fff; }
+.hand .play::before, .hand .play:hover::before { background: rgba(255, 255, 255, .16); }
+.hand .play[data-does=next] { color: var(--ink); }
+.hand .play[data-does=next]::before { background: var(--sun); }
+.hand .phone { border-radius: 26u; background: none; box-shadow: 0 0 0 1px rgba(255, 255, 255, .2), 0 14px 34px rgba(2, 20, 34, .34); }
+.hand .glass { border-radius: 26u; }
+
+.hand .price { display: flex; flex-direction: column; align-items: stretch; max-width: 640px; padding: 40px var(--gutter) 48px; }
+.hand .route { display: block; position: relative; }
+.hand .town { position: relative; display: flex; align-items: center; width: 100%; height: 72px; padding: 0; border-bottom: 1px solid #D9D3C6; border-radius: 0; background: none; box-shadow: none; color: var(--navy); line-height: 1.2; text-align: start; touch-action: manipulation; }
+.hand .town::before { inset: 0; }
+.hand .town small { display: block; flex: none; width: 58px; color: var(--text); font-size: 17px; font-weight: 400; }
+.hand .town span { overflow: hidden; padding-block: 4px; font: 600 clamp(26px, 8.2vw, 36px)/1.2 var(--title); letter-spacing: -.02em; text-overflow: ellipsis; }
+[lang=ar] .town span { letter-spacing: 0; }
+.hand .town-from { padding-inline-end: 60px; }
+.hand .town-to { padding-inline-end: 60px; }
+.hand .town::after { flex: none; width: 9px; height: 9px; margin-inline-start: 14px; }
+.hand .route .swap { top: 48px; left: auto; right: 0; width: 48px; height: 48px; background: #E4EAEE; color: var(--navy); transform: rotate(90deg); }
+[dir=rtl].hand .route .swap { right: auto; left: 0; }
+.hand .weigh { gap: 16px; margin-top: 22px; }
+.hand .kg { min-width: 68px; font-size: 20px; }
+.hand .sum { margin-top: 24px; }
+.hand .sum span { font-size: 17px; }
+.hand .amount { font-size: clamp(60px, 19.4vw, 92px); }
+.hand .note { margin-top: 10px; font-size: 16px; line-height: 1.4; }
+
+/* Choosing a city: the Earth as a sheet over the whole window. */
+.hand .open { display: block; position: fixed; z-index: 20; top: 0; left: 0; width: 100%; height: var(--high, 100vh); overflow: hidden; background: var(--ivory); touch-action: none; overscroll-behavior: contain; opacity: 0; visibility: hidden; transform: translateY(26px); }
+.hand.picking .open { opacity: 1; visibility: visible; transform: none; }
+.hand .back2, .fine { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+.hand .back2 { display: block; }
+.hand .open .sky { top: var(--open, 130px); touch-action: none; }
+.hand .names .name { touch-action: none; }
+.hand .picker:focus { outline: none; }
+.hand .ends, .hand .pick { height: 56px; }
+.hand .pick small { font-size: 14px; line-height: 19px; }
+.hand .pick b { font-size: 18px; line-height: 23px; }
+.hand .lands { padding-inline: 12px; touch-action: pan-x; }
+.hand .lands button, .hand .names .land { font-size: 16px; }
+.hand .enough { min-height: 56px; padding-inline: 28px; font-size: 17px; }
+
+.hand .end { padding-block: 56px 30px; }
+.hand .end h2 { font-size: clamp(30px, 9.2vw, 50px); }
+.hand .foot-in { padding-top: 26px; }
+.hand .know { margin-bottom: 6px; }
+.hand .foot-links { flex-direction: column; }
+.hand .foot-links a { font-size: 16px; }
+.hand .small { font-size: 14px; }
+
+@media (max-width: 379px) { .hand .ends { gap: 4px; } .hand .pick { padding-inline: 11px; } .hand .pick b { font-size: 16px; } }
+@media (max-width: 359px) {
+  .logo img { width: 96px; }
+}
+@media (min-width: 600px) { :root { --gutter: 32px; } }
+.hand .stop b { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+
+/* Wide: the words above the trip, the price under its arc, the phone beside them. home.js gives the sizes. */
+.wide { --gutter: var(--side, 5.5vw); }
+.wide .top { height: 76px; padding-inline-end: calc(var(--gone, 30vw) + 34px); }
+.wide .logo img { width: 132px; }
+.wide .soon { display: flex; align-items: center; min-height: 44px; margin-inline: auto 22px; color: var(--text); font-size: 15px; text-decoration: underline; text-decoration-color: #A9B8C3; text-decoration-thickness: 1px; text-underline-offset: 5px; }
+.wide .soon:hover { color: var(--ink); }
+.slim .soon { display: none !important; }
+.wide .stage { height: var(--high, 100vh); }
+.wide .film { position: absolute; inset: 0; height: auto; margin: 0; }
+.wide .hello { position: absolute; z-index: 3; top: var(--pad); inset-inline-start: var(--gutter); padding: 0; }
+.wide h1 { font-size: var(--em); max-width: 9.4em; }
+[lang=ar].wide h1 { max-width: 6.4em; font-size: calc(var(--em) * .88); }
+.wide .line { margin-top: 8px; font-size: 18px; line-height: 27px; }
+.wide .ways { margin-top: clamp(14px, 2.6svh, 30px); }
+.wide .trip { display: grid; padding-inline: 19px; }
+.wide .which span { padding-inline: 16px; }
+.wide .how { display: none; }
+.wide .price { display: block; position: absolute; z-index: 3; top: var(--py); left: var(--px); width: calc(300px * var(--k)); margin-left: calc(-150px * var(--k)); padding: 0; text-align: center; }
+.wide .sum { align-items: center; }
+.wide .sum span { font-size: 15px; }
+.wide .amount { align-self: center; font-size: calc(60px * var(--k)); transform-origin: 50% 70%; }
+.wide .kg { min-width: 58px; }
+.wide .note { white-space: nowrap; }
+[lang=ar].wide .sum { gap: 3px; }
+.wide .stop b { bottom: 37px; }
+
+.slim .stop:not(.on) b { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); } /* a phone on its side: the step's own name is enough */
+.wide .say { top: calc(var(--pad) + 54px); inset-inline: auto calc(var(--gone) + 34px); width: 186px; text-align: end; }
+.wide .say h2 { font-size: 22px; line-height: 1.18; white-space: normal; }
+.wide .play { top: calc(var(--pad) + 4px); inset-inline-end: calc(var(--gone) + 30px); }
+.slim .say { top: calc(var(--pad) - 2px); width: 160px; }
+.slim .play { top: calc(var(--words) - 45px); inset-inline-end: calc(var(--gone) + 30px); }
+.slim .trip { padding-inline: 14px; }
+.slim .say h2 { font-size: 19px; }
+.slim .line { font-size: 15px; }
+.slim .which i { display: none; }
+/* Room enough: the step's title stands on the row of the two sides, over its line and beside its phone. */
+.beside .say { display: flex; align-items: center; justify-content: flex-end; top: calc(var(--words) - 48px); inset-inline-end: calc(var(--gone) + 82px); width: 220px; height: 52px; }
+.beside .play { top: calc(var(--words) - 44px); inset-inline-end: calc(var(--gone) + 28px); }
+.wide .stop b { font-size: calc(15px * max(1, var(--k) * .9 + .1)); }
+/* The end is short, so that on a low window the step stays in view down to the last line. */
+.wide .end { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 60px; padding-block: clamp(26px, 16svh - 76px, 72px) clamp(12px, 12svh - 66px, 44px); }
+.wide .end h2 { max-width: none; font-size: clamp(32px, 3vw, 52px); }
+.wide .foot-in { display: flex; flex-wrap: wrap; align-items: center; column-gap: 26px; padding-block: 0 clamp(16px, 5svh - 14px, 40px); }
+.wide .know { margin: 0; }
+.wide .know[open] { flex-basis: 100%; margin-bottom: 14px; }
+.wide .know summary { color: #fff; font-size: 15px; font-weight: 400; }
+.wide .small { flex-basis: 100%; max-width: none; margin-top: 2px; line-height: 1.45; }
+@media (max-width: 799px) { .slim .say h2 { font-size: 18px; } .slim .play { inset-inline-end: calc(var(--gone) + 12px); } }
+@media (min-width: 1440px) { .beside .say h2 { font-size: 24px; } }
+@media (prefers-reduced-motion: no-preference) { .hand .open { transition: opacity .2s, transform .22s, visibility 0s .22s; } .hand.picking .open { transition: opacity .2s, transform .26s cubic-bezier(.2, .8, .3, 1), visibility 0s; } .go, .which span, .stop b, .play::before, .swap { transition: background-color .16s, color .16s; } }

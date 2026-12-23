@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Subset the bundled ShipTrip faces into web-sized woff2 files.
+"""Subset the bundled Wassla faces into web-sized woff2 files.
 
 The public site must set the same type as the app, and it must do so without a
 runtime request to a third party: the site ships under `default-src 'self'`, so
@@ -23,6 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "mobile" / "assets" / "fonts"
 OUT = ROOT / "web" / "assets" / "fonts"
+HOME_OUT = ROOT / "web" / "assets" / "home" / "fonts"
 STAGE = ROOT / "build" / "fontwork"
 
 # The operations console sets the same display and UI faces, but it is served
@@ -47,16 +48,20 @@ ARABIC = (
     "U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0898-08E1,U+08E3-08FF,"
     "U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFF"
 )
-# The mono face exists on this site for one thing: the six-character handover
-# code tile. Digits, capitals and a hyphen are the whole requirement.
-MONO = "U+0020,U+002D,U+0030-0039,U+0041-005A,U+00B7,U+2013"
+# The home page sets Arabic with its own two faces: titles in the app's El Messiri, and a Noto cut to
+# the weights and letters it uses, with the figures, which the shared Noto leaves to DM Sans.
+HOME_ARABIC = (
+    "U+0020-0021,U+0028-0029,U+002C,U+002E-003A,U+00A0,U+00AB,U+00BB,"
+    "U+060C,U+061B,U+061F,U+0621-063A,U+0640-0652,U+0670-0671,U+200E-200F,U+20AC"
+)
 
 JOBS = (
-    # source, output stem, pinned axes, unicode range
-    ("Fraunces-Variable.ttf", "fraunces", ("SOFT=0", "WONK=1"), LATIN),
-    ("DMSans-Variable.ttf", "dmsans", ("opsz=14",), LATIN),
-    ("JetBrainsMono-Variable.ttf", "jetbrainsmono", (), MONO),
-    ("NotoSansArabic-Variable.ttf", "notosansarabic", ("wdth=100",), ARABIC),
+    # source, output, pinned axes, unicode range
+    ("Fraunces-Variable.ttf", OUT / "fraunces.woff2", ("SOFT=0", "WONK=1"), LATIN),
+    ("DMSans-Variable.ttf", OUT / "dmsans.woff2", ("opsz=14",), LATIN),
+    ("NotoSansArabic-Variable.ttf", OUT / "notosansarabic.woff2", ("wdth=100",), ARABIC),
+    ("NotoSansArabic-Variable.ttf", HOME_OUT / "notosansarabic.woff2", ("wdth=100", "wght=400:700"), HOME_ARABIC),
+    ("ElMessiri-Variable.ttf", HOME_OUT / "elmessiri.woff2", ("wght=600",), HOME_ARABIC),
 )
 
 FEATURES = (
@@ -73,16 +78,13 @@ def run(args: list[str]) -> None:
 
 
 def main() -> int:
-    OUT.mkdir(parents=True, exist_ok=True)
     STAGE.mkdir(parents=True, exist_ok=True)
     total = 0
-    for name, stem, pins, unicodes in JOBS:
-        staged = SRC / name
-        if pins:
-            staged = STAGE / f"{stem}-instanced.ttf"
-            run([sys.executable, "-m", "fontTools.varLib.instancer",
-                 str(SRC / name), *pins, "-o", str(staged)])
-        target = OUT / f"{stem}.woff2"
+    for name, target, pins, unicodes in JOBS:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        staged = STAGE / f"{target.stem}-instanced.ttf"
+        run([sys.executable, "-m", "fontTools.varLib.instancer",
+             str(SRC / name), *pins, "-o", str(staged)])
         run([
             sys.executable, "-m", "fontTools.subset", str(staged),
             f"--unicodes={unicodes}",
@@ -95,7 +97,7 @@ def main() -> int:
         size = target.stat().st_size
         total += size
         print(f"{target.relative_to(ROOT)}  {size / 1024:.1f} KiB")
-        if stem in ADMIN_FACES:
+        if target.parent == OUT and target.stem in ADMIN_FACES:
             ADMIN_OUT.mkdir(parents=True, exist_ok=True)
             mirrored = ADMIN_OUT / target.name
             mirrored.write_bytes(target.read_bytes())

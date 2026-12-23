@@ -1,0 +1,21 @@
+{
+  "us": {"fr": "États-Unis", "en": "United States", "ar": "الولايات المتحدة", "lat": 39.5, "lon": -98.0, "people": [["Renée", "رينيه", 1], ["Wesley", "ويسلي"], ["Leah", "ليا", 1], ["Marcus", "ماركوس"]]},
+  "ca": {"fr": "Canada", "en": "Canada", "ar": "كندا", "lat": 53.0, "lon": -99.0, "people": [["Maude", "مود", 1], ["Étienne", "إتيان"], ["Joanie", "جواني", 1], ["Graeme", "غرايم"]]},
+  "pt": {"fr": "Portugal", "en": "Portugal", "ar": "البرتغال", "lat": 39.7, "lon": -8.2, "people": [["Inês", "إينيس", 1], ["Duarte", "دوارتي"], ["Lurdes", "لورديس", 1], ["Nuno", "نونو"], ["Marta", "مارتا", 1], ["Rui", "روي"]]},
+  "ma": {"fr": "Maroc", "en": "Morocco", "ar": "المغرب", "lat": 32.2, "lon": -6.2, "people": [["Hafsa", "حفصة", 1], ["Younes", "يونس"], ["Ghizlane", "غزلان", 1], ["Reda", "رضا"], ["Ikram", "إكرام", 1], ["Othmane", "عثمان"]]},
+  "es": {"fr": "Espagne", "en": "Spain", "ar": "إسبانيا", "lat": 40.0, "lon": -3.7, "people": [["Nuria", "نوريا", 1], ["Gonzalo", "غونزالو"], ["Rocío", "روسيو", 1], ["Íñigo", "إنييغو"]]},
+  "gb": {"fr": "Royaume-Uni", "en": "United Kingdom", "ar": "المملكة المتحدة", "lat": 53.3, "lon": -1.7, "people": [["Imogen", "إيموجين", 1], ["Callum", "كالوم"], ["Bethan", "بيثان", 1], ["Gareth", "غاريث"]]},
+  "fr": {"fr": "France", "en": "France", "ar": "فرنسا", "lat": 46.9, "lon": 2.3, "people": [["Margaux", "مارغو", 1], ["Bastien", "باستيان"], ["Solène", "سولين", 1], ["Gaël", "غايل"]]},
+  "dz": {"fr": "Algérie", "en": "Algeria", "ar": "الجزائر", "lat": 32.6, "lon": 2.8, "people": [["Meriem", "مريم", 1], ["Rafik", "رفيق"], ["Lynda", "ليندة", 1], ["Hocine", "حسين"], ["Kahina", "كهينة", 1], ["Fouad", "فؤاد"], ["Zineb", "زينب", 1], ["Lotfi", "لطفي"]]},
+  "be": {"fr": "Belgique", "en": "Belgium", "ar": "بلجيكا", "lat": 50.7, "lon": 4.6, "people": [["Lore", "لوري", 1], ["Thibault", "تيبو"], ["Maëlle", "مايل", 1], ["Wout", "ووت"]]},
+  "nl": {"fr": "Pays-Bas", "en": "Netherlands", "ar": "هولندا", "lat": 52.4, "lon": 5.6, "people": [["Femke", "فمكه", 1], ["Joris", "يوريس"], ["Marloes", "مارلوس", 1], ["Sander", "ساندر"]]},
+  "ch": {"fr": "Suisse", "en": "Switzerland", "ar": "سويسرا", "lat": 46.8, "lon": 8.2, "people": [["Noémie", "نويمي", 1], ["Reto", "ريتو"], ["Aline", "ألين", 1], ["Urs", "أورس"]]},
+  "de": {"fr": "Allemagne", "en": "Germany", "ar": "ألمانيا", "lat": 51.2, "lon": 10.3, "people": [["Wiebke", "فيبكه", 1], ["Jannik", "يانيك"], ["Anke", "أنكه", 1], ["Moritz", "موريتس"]]},
+  "tn": {"fr": "Tunisie", "en": "Tunisia", "ar": "تونس", "lat": 34.6, "lon": 9.5, "people": [["Emna", "آمنة", 1], ["Skander", "إسكندر"], ["Rim", "ريم", 1], ["Nizar", "نزار"], ["Olfa", "ألفة", 1], ["Wajdi", "وجدي"]]},
+  "it": {"fr": "Italie", "en": "Italy", "ar": "إيطاليا", "lat": 42.9, "lon": 12.6, "people": [["Chiara", "كيارا", 1], ["Davide", "دافيدي"], ["Ilaria", "إيلاريا", 1], ["Matteo", "ماتيو"]]},
+  "tr": {"fr": "Turquie", "en": "Türkiye", "ar": "تركيا", "lat": 39.1, "lon": 34.4, "people": [["Elif", "أليف", 1], ["Kerem", "كرم"], ["Nurcan", "نورجان", 1], ["Ozan", "أوزان"], ["Gizem", "غيزم", 1], ["Tolga", "تولغا"]]},
+  "sa": {"fr": "Arabie saoudite", "en": "Saudi Arabia", "ar": "السعودية", "lat": 24.2, "lon": 44.6, "people": [["Abeer", "عبير", 1], ["Turki", "تركي"], ["Nouf", "نوف", 1], ["Fahad", "فهد"]]},
+  "qa": {"fr": "Qatar", "en": "Qatar", "ar": "قطر", "lat": 25.3, "lon": 51.2, "people": [["Hessa", "حصة", 1], ["Jassim", "جاسم"], ["Dana", "دانة", 1], ["Nasser", "ناصر"]]},
+  "ae": {"fr": "Émirats arabes unis", "en": "United Arab Emirates", "ar": "الإمارات", "lat": 24.0, "lon": 54.0, "people": [["Shamma", "شمّا", 1], ["Saif", "سيف"], ["Mahra", "مهرة", 1], ["Hamdan", "حمدان"]]},
+  "cn": {"fr": "Chine", "en": "China", "ar": "الصين", "lat": 34.0, "lon": 106.0, "people": [["Yuting", "يوتينغ", 1], ["Haoran", "هاوران"], ["Jiayi", "جيايي", 1], ["Zhiwei", "تشيوي"], ["Lan", "لان", 1], ["Peng", "بنغ"]]}
+}

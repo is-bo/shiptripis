@@ -1,0 +1,24 @@
+<section class="scene" id="s-paid"><div class="say">{{t:h2:c7}}{{t:p:d7:unseen}}</div>
+<div data-s="coming" class="screen s-paid" aria-hidden="true">
+  {{bar:@bar_given}}
+  <div class="c-top">{{ic:arrow:24:ink:back}}</div>
+  <div class="hero"><p>{{coming}}</p><b class="sumup" data-part="coming">{{first_get}}</b><p>{{t:span:after48}}</p></div>
+  <b class="t16">{{deliveries}}</b>
+  <div class="card lines pays">
+    <div><span class="thumb kind" data-photo>{{ic:clothes:28:cur}}</span><div>{{t:strong:sender_t}}{{t:small:held_until}}</div>{{t:b:get_t}}</div>
+    <div><span class="thumb kind">{{ic:doc:24:ink}}</span><div>{{t:strong:older_name}}<small>{{older_paid}}</small></div>{{t:b:older_t}}</div>
+  </div>
+  <div class="card what sofar"><strong>{{paid_so_far}}</strong>{{t:b:older_t}}</div>
+</div>
+<div data-s="paid" class="screen s-paid" aria-hidden="true">
+  {{bar:10:05}}
+  <div class="c-top">{{ic:arrow:24:ink:back}}</div>
+  <b class="t30">{{your_money}}</b>
+  <b class="t16">{{deliveries}}</b>
+  <div class="card lines pays">
+    <div><span class="thumb kind" data-photo>{{ic:clothes:28:cur}}</span><div>{{t:strong:sender_t}}<small class="ok"><i data-part="paidmark">{{ic:check:18:green}}</i>{{t:span:paid_on}}</small></div>{{t:b:get_t}}</div>
+    <div><span class="thumb kind">{{ic:doc:24:ink}}</span><div>{{t:strong:older_name}}<small>{{older_paid}}</small></div>{{t:b:older_t}}</div>
+  </div>
+  <div class="card what sofar"><strong>{{paid_so_far}}</strong><b data-part="sofar">{{first_sofar}}</b></div>
+  <span class="btn quiet">{{how_paid}}</span>
+</div></section>
