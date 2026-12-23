@@ -1,0 +1,33 @@
+{% load console %}
+<div class="cols has-rest"><div class="stack">
+{% with deletion=body.deletion %}{% if deletion %}<section><div class="sec-h"><h2>Asked to delete the account</h2></div><div class="card">
+{% if deletion.rows %}{% include "admin/console/_rows.html" with rows=deletion.rows %}<div class="foot">Once these are finished, the person can delete the account in the app. Staff cannot do it for them.</div>
+{% elif deletion.open %}<p class="in-card">Nothing stands in the way now. The person deletes the account in the app; staff cannot do it for them.</p>
+{% else %}<p class="in-card">Completed {{ deletion.completed_at|when }}.</p>{% endif %}</div></section>{% endif %}{% endwith %}
+{% if body.attention %}<section><div class="sec-h"><h2>Needs attention</h2></div><div class="card">{% include "admin/console/_rows.html" with rows=body.attention %}</div></section>{% endif %}
+{% if body.facts %}<section><div class="sec-h"><h2>At a glance</h2></div><div class="card"><div class="rows tight">{% for fact in body.facts %}<a href="{{ fact.url }}">{% tile fact.picture %}<div class="t"><b>{{ fact.label }}</b><p>{{ fact.detail }}</p></div><div class="e"><b>{{ fact.value }}</b> {{ fact.unit }}</div><span class="go">{% icon "go" 18 %}</span></a>{% endfor %}</div></div></section>{% endif %}
+{% if body.ban %}<section><div class="sec-h"><h2>The ban</h2></div><div class="card pad"><dl class="facts two"><div><dt>Banned by</dt><dd>{{ body.ban.by|default:"Not recorded" }}</dd></div><div><dt>When</dt><dd>{{ body.ban.at|when }}</dd></div><div><dt>Reason</dt><dd dir="auto">{{ body.ban.reason|default:"Not recorded" }}</dd></div></dl><div class="foot">The person does not see the reason.</div></div></section>{% endif %}
+</div>
+<div class="stack side-col">
+{% with deletion=body.deletion %}{% if deletion %}<section><div class="sec-h"><h2>The request</h2></div><div class="card pad"><dl class="lines"><div><dt>Reference</dt><dd>{% code deletion.reference %}</dd></div><div><dt>Asked</dt><dd>{{ deletion.requested_at|when }}</dd></div><div><dt>State</dt><dd>{% st deletion.state deletion.tone %}</dd></div></dl><div class="foot">Deletion ends sign-in and removes identifying account details. Delivery, financial, verification and dispute records are retained.</div></div></section>{% endif %}{% endwith %}
+{% if restore %}<section class="card panel"><h2>Restore this account</h2><p class="lead-p">The person can sign in again.</p><form method="post" action="{{ restore.url }}">{% csrf_token %}{% include "admin/console/_form.html" with form=restore.form %}<div class="btns"><button class="btn wide" type="submit">Restore account</button></div></form></section>{% endif %}
+<section><div class="sec-h"><h2>Account</h2></div><div class="card pad"><dl class="lines">
+<div><dt>Status</dt><dd>{% st header.account.label header.account.tone header.account.icon %}</dd></div>
+<div><dt>Can do</dt><dd>{{ header.role }}</dd></div>
+<div><dt>Uses Wassla as</dt><dd>{% if body.uses %}{{ body.uses|join:" and " }}{% else %}No activity yet{% endif %}</dd></div>
+<div><dt>Joined</dt><dd>{{ header.joined|when }}</dd></div>
+{% if body.deals %}<div><dt>Deliveries</dt><dd>{{ body.deals.sender }} as sender, {{ body.deals.traveler }} as traveler</dd></div>{% endif %}
+<div><dt>Email</dt><dd>{% if person.is_email_verified %}{% st "Verified" "ok" %}{% else %}{% st "Not verified" %}{% endif %}</dd></div>
+<div><dt>Phone</dt><dd>{% if person.is_phone_verified %}{% st "Verified" "ok" %}{% else %}{% st "Not verified" %}{% endif %}</dd></div>
+<div><dt>Photo</dt><dd>{% with photo=header.photo %}{% if photo.state == "active" %}{% if photo.public %}Shown to everyone{% else %}Not shown while the account is restricted{% endif %}<small>Added {{ photo.uploaded_at|when }}</small>{% elif photo.state == "removed" %}{% st "Removed by Wassla" "bad" %}<small>{{ photo.removed_at|when }} by {{ photo.removed_by }}. Reason shown to the member: <span dir="auto">{{ photo.reason }}</span></small>{% else %}None{% endif %}{% endwith %}</dd></div>
+{% if header.staff_roles %}<div><dt>Staff access</dt><dd>{{ header.staff_roles|join:", " }}</dd></div>{% endif %}
+</dl></div></section>
+{% with payout=body.payout %}{% if payout %}<section><div class="sec-h"><h2>Payouts</h2>{% if caps.payouts %}<span class="end"><a class="link" href="{% url 'admin_console:user-detail' person.pk %}?tab=payouts{% if source %}&amp;from={{ source }}{% endif %}">Open</a></span>{% endif %}</div><div class="card pad"><dl class="lines">
+<div><dt>Preferred</dt><dd>{{ payout.preference }}</dd></div>
+<div><dt>Euro, Stripe</dt><dd>{% st payout.eur.label payout.eur.tone %}</dd></div>
+<div><dt>Dinar, Algerian CCP</dt><dd>{% st payout.dzd.label payout.dzd.tone %}{% if header.payout_review and header.payout_review.bucket == "waiting" %}<small><a class="link" href="{{ header.payout_review.url }}">Review</a></small>{% endif %}</dd></div>
+{% if body.issues %}<div><dt>Payment and payout problems</dt><dd>{% if body.issues.total %}{% st body.issues.total|stringformat:"d open" "bad" %}{% else %}None{% endif %}</dd></div>{% endif %}
+</dl></div></section>{% endif %}{% endwith %}
+{% include "admin/console/_person_keep.html" %}
+</div>
+<div class="stack rest">{% if notes %}{% include "admin/console/_notes.html" %}{% endif %}</div></div>

@@ -1,0 +1,7 @@
+{% load console %}{% comment %}A tab of several lists: the first rows of each, or one of them in full.{% endcomment %}
+{% if body.views %}<nav class="seg" aria-label="Views">{% for view in body.views %}<a href="{{ view.url }}"{% if view.current %} aria-current="page"{% endif %}>{{ view.label }}</a>{% endfor %}</nav><div class="gap"></div>{% endif %}
+<div class="stack">{% for section in body.sections %}
+{% if section.rows is not None %}<section><div class="sec-h"><h2>{{ section.title }}</h2>{% if section.count %}<span class="end"><a class="link" href="{% url 'admin_console:user-detail' person.pk %}?tab=trust&amp;view=disputes{% if source %}&amp;from={{ source }}{% endif %}">All disputes ({{ section.count }})</a></span>{% endif %}</div>
+<div class="card">{% if section.rows %}{% include "admin/console/_rows.html" with rows=section.rows %}{% else %}<p class="q in-card">This person has not been part of a dispute and has reported no problem.</p>{% endif %}{% if section.more_problems %}<div class="foot">Only the newest problems are listed. <a class="link" href="{% url 'admin_console:problems' %}">All problems</a></div>{% endif %}</div></section>
+{% else %}{% include "admin/console/_person_list.html" with heading=section.title count=section.count all_url=section.all_url list=section.list paged=section.paged %}{% endif %}
+{% endfor %}</div>

@@ -1,0 +1,16 @@
+{% load console %}
+<div class="cols"><div class="stack">
+<section><div class="sec-h"><h2>Contact</h2></div><div class="card pad">{% with contact=body.contact %}<dl class="facts">
+<div><dt>Display name</dt><dd dir="auto">{% if header.has_name %}{{ header.name }}{% else %}Not provided{% endif %}<small>Set by the user; not a verified legal name.</small></dd></div>
+<div><dt>Email</dt><dd>{{ header.email }}<small>{% if contact.email_verified %}{% st "Verified" "ok" %}{% else %}{% st "Not verified" %}{% endif %}</small></dd></div>
+<div><dt>Phone</dt><dd>{% if contact.sensitive %}{{ contact.phone|default:"Not provided" }}<small>{% if contact.phone_verified %}{% st "Verified" "ok" %}{% else %}{% st "Not verified" %}{% endif %}</small>{% elif contact.phone_verified %}{% st "Verified" "ok" %}{% else %}{% st "Not verified" %}{% endif %}</dd></div>
+{% if contact.sensitive %}<div><dt>Wilaya</dt><dd>{{ contact.wilaya|default:"Not provided" }}</dd></div>{% endif %}
+<div><dt>Language</dt><dd>{{ contact.language }}</dd></div>
+</dl>{% endwith %}</div></section>
+{% include "admin/console/_person_list.html" with heading="IDs sent" list=body.kyc_list paged=True %}
+</div>
+<div class="stack side-col">
+{% with identity=body.payout_identity %}{% if identity %}<section><div class="sec-h"><h2>Legal name for dinar payouts</h2></div><div class="card">
+{% if identity.rows %}{% include "admin/console/_rows.html" with rows=identity.rows tight=True %}{% else %}<p class="q in-card">Nobody has confirmed this person’s legal name. It is only needed once they submit DZD payout details.</p>{% endif %}
+{% if identity.attested %}<div class="foot">The confirmed legal name is stored encrypted and is never shown; payout reviews see only whether it matches.</div>{% endif %}</div></section>{% endif %}{% endwith %}
+</div></div>

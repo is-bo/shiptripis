@@ -1,4 +1,4 @@
-"""The Person profile's Discovery tab, and hiding a public profile (L2A).
+"""The person page's "Public profile" tab, and hiding a public profile (L2A).
 
 Read only, except one audited action: staff may hide a member's public profile
 with a reason, and show it again (spec 4.5). Hiding never edits what the
@@ -11,15 +11,20 @@ from __future__ import annotations
 from django import forms
 from django.contrib import messages
 from django.contrib.auth import get_user_model
+from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 
 from apps.discovery.errors import DiscoveryError
 from apps.discovery.models import PublicProfile, RouteAlert, TravelerInterest
 from apps.discovery.profiles import set_profile_hidden
+from apps.parcels import tracking
+from apps.parcels.projection import parcel_title
 
 from .console_forms import ConsoleForm
-from .console_presenters import datetime_cell, status_cell, text_cell
+from .console_photos import PhotoRemovalForm
+from .console_presenters import datetime_cell, lead_cell, route_cell, status_cell, text_cell
+from .people_links import display_name, person_href
 
 User = get_user_model()
 
@@ -39,7 +44,11 @@ def _city(place) -> str:
     return place.official_label if place is not None else "—"
 
 
-def _profile_summary(person, caps, source):
+def _stop(place) -> dict:
+    return {"name": _city(place), "country": getattr(place, "country_id", None) or ""}
+
+
+def _profile_summary(person) -> dict:
     profile = (
         PublicProfile.objects.select_related("hidden_by")
         .prefetch_related(
@@ -50,28 +59,20 @@ def _profile_summary(person, caps, source):
         .first()
     )
     if profile is None:
-        state = ("Never set up", "mute")
+        state = ("Never set up", "", "off")
     elif profile.hidden_at is not None:
-        state = ("Hidden by staff", "bad")
+        state = ("Hidden by staff", "bad", "eye-off")
     elif profile.is_discoverable:
-        state = ("Visible", "ok")
+        state = ("Visible", "ok", "eye")
     else:
-        state = ("Turned off by the member", "mute")
+        state = ("Turned off by the member", "", "off")
     hidden = profile is not None and profile.hidden_at is not None
-    action = None
-    if caps("manage_users"):
-        query = f"?from={source}" if source else ""
-        action = {
-            "label": "Show profile again" if hidden else "Hide profile",
-            "url": reverse("admin_console:user-profile-visibility", args=(person.pk,)) + query,
-            "danger": not hidden,
-        }
     return {
-        "state": {"label": state[0], "tone": state[1]},
+        "state": {"label": state[0], "tone": state[1], "icon": state[2]},
         "consented_at": profile.consented_at if profile else None,
         "consent_version": profile.consent_version if profile else "",
         "routes": [
-            f"{_city(route.origin_locality)} → {_city(route.destination_locality)}"
+            [_stop(route.origin_locality), _stop(route.destination_locality)]
             for route in (profile.usual_routes.all() if profile else ())
         ],
         "hidden": (
@@ -83,100 +84,125 @@ def _profile_summary(person, caps, source):
             if hidden
             else None
         ),
-        "action": action,
     }
 
 
-def _alerts_list(request, person, page, list_):
-    queryset = (
-        RouteAlert.objects.filter(user=person)
-        .select_related(
-            "origin_locality__parent", "destination_locality__parent", "subject_user"
-        )
-        .order_by("-created_at", "-pk")
-    )
-    page_obj = page(request, queryset)
-    rows = [
-        {
-            "cells": (
-                text_cell(alert.get_watches_display(), kind="strong"),
-                text_cell(f"{_city(alert.origin_locality)} → {_city(alert.destination_locality)}"),
-                text_cell(alert.subject_user.email if alert.subject_user else "Anyone"),
-                datetime_cell(alert.created_at),
-                status_cell("active" if alert.is_active else "cancelled",
-                            "Active" if alert.is_active else "Deleted by the member"),
-            )
-        }
-        for alert in page_obj.object_list
-    ]
-    return list_(
-        ("Watches", "Route", "Following", "Created", "State"),
-        rows, page_obj=page_obj, layout="alerts",
-        empty="This person has no route alerts.",
-        note="What this person asked to be told about. Notifications are in the Trust tab.",
-    )
+def _visibility(person, source, form) -> dict:
+    """The one audited action on a profile, as the panel beside it."""
 
-
-def _interests_list(request, person, page, list_):
-    from django.db.models import Q
-
-    queryset = (
-        TravelerInterest.objects.filter(
-            Q(traveler=person) | Q(delivery_request__sender=person)
-        )
-        .select_related("traveler", "delivery_request__sender")
-        .order_by("-created_at", "-pk")
-    )
-    page_obj = page(request, queryset)
-    rows = []
-    for interest in page_obj.object_list:
-        sent = interest.traveler_id == person.pk
-        other = interest.delivery_request.sender if sent else interest.traveler
-        rows.append({
-            "cells": (
-                text_cell("Sent" if sent else "Received", kind="strong"),
-                text_cell(other.email),
-                text_cell(f"Request {interest.delivery_request_id}"),
-                text_cell(
-                    f"Journey {interest.journey_id}",
-                    href=reverse("admin_console:journey-detail", args=(interest.journey_id,)),
-                ),
-                datetime_cell(interest.created_at),
-            )
-        })
-    return list_(
-        ("Direction", "Other member", "Request", "Journey", "When"),
-        rows, page_obj=page_obj, layout="interests",
-        empty="No “I can carry this” signals involve this person.",
-        note="A signal is a notification only: it is never an offer and reserves nothing.",
-    )
-
-
-def build_discovery(request, person, caps, header, source, *, tab_url, page, list_):
-    current = request.GET.get("view", "")
-    if current not in dict(DISCOVERY_VIEWS):
-        current = DISCOVERY_VIEWS[0][0]
-    builders = {"alerts": _alerts_list, "interests": _interests_list}
+    hidden = PublicProfile.objects.filter(user=person, hidden_at__isnull=False).exists()
+    query = f"?from={source}" if source else ""
     return {
-        "profile": _profile_summary(person, caps, source),
-        "views": [
-            {"key": key, "label": label, "current": key == current,
-             "url": tab_url(person, "discovery", source=source, view=key)}
-            for key, label in DISCOVERY_VIEWS
-        ],
-        "list": builders[current](request, person, page, list_),
+        "hidden": hidden,
+        "url": reverse("admin_console:user-profile-visibility", args=(person.pk,)) + query,
+        "form": form or ProfileVisibilityForm(auto_id="id_profile_%s"),
     }
+
+
+def build_discovery(request, person, caps, header, source, *, forms, sections, page, list_):
+    """The profile and what it did, for staff who read members; the actions for who may act."""
+
+    def alerts(request, person, caps, source, size):
+        queryset = (
+            RouteAlert.objects.filter(user=person)
+            .select_related(
+                "origin_locality__parent", "destination_locality__parent", "subject_user"
+            )
+            .order_by("-created_at", "-pk")
+        )
+        page_obj = page(request, queryset, size)
+        rows = []
+        for alert in page_obj.object_list:
+            other = alert.subject_user
+            trips = alert.watches == RouteAlert.Watches.TRIPS
+            rows.append({
+                "cells": (
+                    lead_cell(
+                        alert.get_watches_display(),
+                        f"From {display_name(other)}, {other.email}" if other else "From anyone",
+                        href=person_href(other.pk) if other else "",
+                        icon="trip" if trips else "box",
+                    ),
+                    route_cell([_stop(alert.origin_locality), _stop(alert.destination_locality)]),
+                    datetime_cell(alert.created_at),
+                    status_cell("active" if alert.is_active else "cancelled",
+                                "On" if alert.is_active else "Deleted by the member"),
+                )
+            })
+        return list_(
+            ("Watches", "Route", "Since", "State"), rows, page_obj=page_obj,
+            empty="This person has no route alerts.",
+            note="What this person asked to be told about.",
+        )
+
+    def interests(request, person, caps, source, size):
+        queryset = (
+            TravelerInterest.objects.filter(
+                Q(traveler=person) | Q(delivery_request__sender=person)
+            )
+            .select_related("traveler", "delivery_request__sender")
+            .order_by("-created_at", "-pk")
+        )
+        page_obj = page(request, queryset, size)
+        rows = []
+        for interest in page_obj.object_list:
+            sent = interest.traveler_id == person.pk
+            other = interest.delivery_request.sender if sent else interest.traveler
+            rows.append({
+                "cells": (
+                    lead_cell(
+                        f"{'Sent to' if sent else 'Received from'} {display_name(other)}",
+                        other.email, href=person_href(other.pk), person=other,
+                    ),
+                    text_cell(
+                        parcel_title(interest.delivery_request) or "Parcel",
+                        tracking.for_request(interest.delivery_request),
+                    ),
+                    text_cell(
+                        f"Trip {interest.journey_id}",
+                        href=reverse("admin_console:journey-detail", args=(interest.journey_id,))
+                        if caps("view_journeys") else "",
+                    ),
+                    datetime_cell(interest.created_at),
+                )
+            })
+        return list_(
+            ("Direction", "Parcel", "Trip", "When"), rows, page_obj=page_obj,
+            empty="No “I can carry this” signals involve this person.",
+            note="A signal only. It is not an offer and keeps no room on the trip.",
+        )
+
+    body = {"profile": None, "sections": [], "views": []}
+    if caps("view_users"):
+        body = sections(
+            request, person, "discovery", DISCOVERY_VIEWS,
+            {"alerts": alerts, "interests": interests}, caps, source,
+        )
+        body["profile"] = _profile_summary(person)
+    photo = header["photo"]
+    body["photo_form"] = None
+    if photo.get("remove_url"):
+        body["photo_form"] = forms.get("photo") or PhotoRemovalForm(
+            initial={"version": photo["version"]}, auto_id="id_photo_%s"
+        )
+    # The remove address was opened and there is nothing to remove.
+    body["no_photo"] = "photo" in forms and photo["state"] != "active"
+    body["visibility"] = (
+        _visibility(person, source, forms.get("profile")) if caps("manage_users") else None
+    )
+    return body
 
 
 def profile_visibility(request, pk: int):
     """Hide a public profile, or show it again. `manage_users`, audited."""
 
-    from .console_views import _operation_error, _render
+    from .console_people import person_page
+    from .console_views import _operation_error
 
     person = get_object_or_404(User, pk=pk)
     profile = PublicProfile.objects.filter(user=person).first()
     hiding = profile is None or profile.hidden_at is None
-    form = ProfileVisibilityForm(request.POST or None)
+    form = ProfileVisibilityForm(request.POST or None, auto_id="id_profile_%s")
     back = reverse("admin_console:user-detail", args=(person.pk,)) + "?tab=discovery"
     if request.method == "POST" and form.is_valid():
         try:
@@ -193,21 +219,4 @@ def profile_visibility(request, pk: int):
             return redirect(back)
         except DiscoveryError as exc:
             _operation_error(request, "Public profile visibility", exc)
-    return _render(
-        request,
-        "admin/console/action_form.html",
-        {
-            "title": "Hide public profile" if hiding else "Show public profile again",
-            "description": (
-                "The profile disappears from discovery at once. The member keeps their own "
-                "choice and sees only that the profile is not currently visible."
-                if hiding
-                else "The member's own choice applies again: if they had turned the profile "
-                "on, it is visible from the next request."
-            ),
-            "form": form,
-            "submit_label": "Hide profile" if hiding else "Show profile again",
-            "danger": hiding,
-            "back_url": back,
-        },
-    )
+    return person_page(request, person, tab="discovery", forms={"profile": form})
