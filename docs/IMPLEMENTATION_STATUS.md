@@ -7,6 +7,13 @@ that is over no longer blocks a deletion. Parcel photos that were never posted a
 deleted by the hourly pass. A parcel nobody paid for closes 30 days after its deadline. No migration. No
 deployment; the server script and image go together. See the [phase record](PHASE_AG_ACCOUNT_DELETION_SMALL.md).
 
+## New version message and forced update (2026-12-23)
+
+The Android app offers a new version once when Google Play has one, and shows only "Update Wassla to
+continue" when its build is lower than the number staff set in Business settings (`minimum_android_build`,
+0 by default: nobody is stopped). New public read `GET /api/app/version`, one new package `in_app_update`.
+No migration. No deployment or build. See the [phase record](PHASE_UP_APP_UPDATE.md).
+
 ## Six faults of the staff console (2026-12-23)
 
 Trying a stopped email job again really sends its email. No settings form saves over a version it was not

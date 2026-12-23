@@ -147,12 +147,14 @@ void main() {
           '_kPendingPushToken',
           '_kPushPermissionRequests',
           '_kPushBindingSequence',
+          '_kOfferedUpdate',
         },
         reason:
             'the phone\'s keys may hold a pending push token, a random '
             'install ID, a count of '
             'notification permission requests, the number of the newest push '
-            'registration, a locale and an appearance '
+            'registration, a locale, an appearance and the newest app version '
+            'already offered '
             '— never code material, a guest token or recipient details',
       );
 

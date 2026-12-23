@@ -7407,6 +7407,42 @@ abstract class L {
   /// **'Verify my identity'**
   String get setupVerifyIdentity;
 
+  /// No description provided for @updateOfferTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A new version is ready'**
+  String get updateOfferTitle;
+
+  /// No description provided for @updateOfferBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Wassla to get the latest improvements.'**
+  String get updateOfferBody;
+
+  /// No description provided for @updateAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get updateAction;
+
+  /// No description provided for @updateRequiredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Wassla to continue'**
+  String get updateRequiredTitle;
+
+  /// No description provided for @updateRequiredBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This version no longer works. Your account, parcels and trips are waiting in the new one.'**
+  String get updateRequiredBody;
+
+  /// No description provided for @updateOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Play did not open. Open it yourself and search for Wassla.'**
+  String get updateOpenFailed;
+
   /// No description provided for @browseTripsTitle.
   ///
   /// In en, this message translates to:

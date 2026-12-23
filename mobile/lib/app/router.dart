@@ -49,6 +49,7 @@ import '../features/auth/verify_email_screen.dart';
 import '../features/chat/chat_list_screen.dart';
 import '../features/chat/chat_thread_screen.dart';
 import '../features/support/support_chat_screen.dart';
+import '../features/update/app_update_screens.dart';
 import '../features/deals/cancel_screen.dart';
 import '../features/deals/deal_screen.dart';
 import '../features/deals/delivery_screen.dart';
@@ -423,7 +424,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: '/home',
                 name: Routes.home,
                 builder: (context, state) =>
-                    const AccountScope(child: HomeScreen()),
+                    const AccountScope(child: UpdateOffer(child: HomeScreen())),
               ),
             ],
           ),

@@ -40,6 +40,7 @@ import '../domain/rating.dart';
 import '../domain/sea_crossings.dart';
 import '../domain/support.dart';
 import 'app_settings.dart';
+import 'app_update.dart';
 
 /// A token that cancels this provider's read once nothing wants its answer:
 /// the provider is disposed (its screen left, its filter changed) or rebuilt
@@ -1344,7 +1345,8 @@ final attentionBadgesProvider = Provider.autoDispose<AttentionBadges>((ref) {
 // Refresh on resume
 // ---------------------------------------------------------------------------
 
-/// Refreshes the account when the app returns to the foreground.
+/// Refreshes the account, and asks again whether this build may still be used,
+/// when the app returns to the foreground.
 ///
 /// [PushCoordinator] separately reconciles the current route and mounted
 /// collections through [LiveUpdates], avoiding unrelated detail reads.
@@ -1440,6 +1442,7 @@ class _ResumeRefresherState extends ConsumerState<ResumeRefresher>
       return;
     }
 
+    ref.invalidate(updateRequiredProvider);
     unawaited(ref.read(sessionProvider.notifier).refreshAccount());
   }
 

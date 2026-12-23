@@ -84,6 +84,8 @@
 <div class="card pad"><div class="adm-sets">{% field marketplace_form.sea_legs_enabled %}{% field marketplace_form.response_deadline_enabled %}{% field marketplace_form.response_hours "hours" row=True %}{% field marketplace_form.reminder_before_hours "hours" row=True %}</div></div></section>
 <section><div class="sec-h"><h2>Wassla Support</h2></div>
 <div class="card pad"><div class="adm-sets">{% field marketplace_form.support_chat_enabled %}</div></div></section>
+<section><div class="sec-h"><h2>App updates</h2></div>
+<div class="card pad"><div class="adm-sets">{% field marketplace_form.minimum_android_build "build" row=True %}</div></div></section>
 <section class="card panel"><h2>Save these settings</h2><div class="adm-gap"></div>
 {% include "admin/console/_settings_save.html" with form=marketplace_form %}
 </section>

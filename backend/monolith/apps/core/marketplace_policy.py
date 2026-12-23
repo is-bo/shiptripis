@@ -15,6 +15,7 @@ section stands for::
                            "trip_fit_max_travelers": 30, "trip_fit_daily_cap": 5},
       "sea_legs_enabled": false,
       "support_chat_enabled": true,
+      "minimum_android_build": 0,
       "reminders":        {"enabled": true, "depart_after_minutes": 30,
                            "arrive_after_minutes": 60, "repeat_after_minutes": 180,
                            "max_repeats": 2, "board_before_minutes": 20,
@@ -100,6 +101,8 @@ class MarketplacePolicy:
     sea_legs_enabled: bool
     #: Off: members write to support by email, and staff can still answer.
     support_chat_enabled: bool
+    #: An Android app with a lower build number must update before it can be used.
+    minimum_android_build: int
     reminders: ReminderPolicy
     route_change: RouteChangePolicy
     offers: OfferDeadlinePolicy
@@ -154,6 +157,9 @@ class MarketplacePolicy:
             ),
             sea_legs_enabled=section.boolean("sea_legs_enabled", False),
             support_chat_enabled=section.boolean("support_chat_enabled", True),
+            minimum_android_build=section.integer(
+                "minimum_android_build", 0, minimum=0, maximum=100_000
+            ),
             reminders=ReminderPolicy(
                 enabled=reminders.boolean("enabled", True),
                 depart_after_minutes=reminders.integer(
@@ -213,6 +219,7 @@ _SCHEMA = {
     "discovery": _DISCOVERY_KEYS,
     "sea_legs_enabled": None,
     "support_chat_enabled": None,
+    "minimum_android_build": None,
     # Retired with the fixed price: old revisions still carry it, unread.
     "traveler_pricing": None,
     "reminders": _REMINDER_KEYS,

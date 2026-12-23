@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django.urls import include, path
 
+from apps.core.app_version import AppVersionView
 from apps.core.health import healthz, readyz
 from apps.admin_panel import staff_recovery_views
 from apps.admin_panel.invitation_web import invitation_accept_page
@@ -85,6 +86,7 @@ urlpatterns = [
         connect_refresh,
         name="payout-stripe-onboarding-refresh",
     ),
+    path("api/app/version", AppVersionView.as_view(), name="app-version"),
     path("api/", include("apps.accounts.urls")),
     # The Phase 6A least-privilege operations surface owns every /api/admin/*
     # route. Mount it before historical domain compatibility routes so a
