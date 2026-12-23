@@ -527,8 +527,10 @@ def test_every_ordinary_kind_travels_the_stream_in_the_go_sender_contract(kind):
 
 def test_staff_alert_is_a_direct_kind_without_a_secret():
     assert OutboundMessage.Kind.STAFF_ALERT not in outbox._SECRET_PROVIDER_KINDS
+    assert OutboundMessage.Kind.SUPPORT_WAITING not in outbox._SECRET_PROVIDER_KINDS
     assert set(outbox._DIRECT_PROVIDER_KINDS) == set(SECRET_KINDS) | {
-        OutboundMessage.Kind.STAFF_ALERT
+        OutboundMessage.Kind.STAFF_ALERT,
+        OutboundMessage.Kind.SUPPORT_WAITING,
     }
 
 
