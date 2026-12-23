@@ -3889,6 +3889,7 @@ CREATE TABLE public.parcels_media (
     idempotency_key character varying(64) NOT NULL,
     purpose character varying(16) NOT NULL,
     uploaded_by_id bigint,
+    small_object_key character varying(255) DEFAULT ''::character varying NOT NULL,
     CONSTRAINT parcels_media_bytes_check CHECK ((bytes >= 0)),
     CONSTRAINT parcels_media_owned CHECK (((parcel_id IS NOT NULL) OR (uploaded_by_id IS NOT NULL)))
 );

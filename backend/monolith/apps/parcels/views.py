@@ -48,6 +48,7 @@ from apps.core.storage import (
     make_key,
     put_object,
     s3_client,
+    square_jpeg_without_metadata,
     storage_for,
 )
 
@@ -189,6 +190,23 @@ def _store_image(*, key_prefix: str, body: bytes):
             )
         ) from None
     return bucket, key
+
+
+#: The side, in pixels, of the copy lists draw: 96 points at three pixels a point.
+SMALL_PHOTO_SIDE = 288
+
+
+def _store_small_copy(*, key_prefix: str, body: bytes) -> str:
+    """Store the list-sized copy of a stored photo; its key, or "" when that fails.
+
+    Without it lists show the full photo, so a failure never refuses the upload.
+    """
+
+    try:
+        small = square_jpeg_without_metadata(body, size=SMALL_PHOTO_SIDE, quality=80)
+        return _store_image(key_prefix=key_prefix, body=small)[1]
+    except (ImageRejected, _RejectedUpload):
+        return ""
 
 
 @prepared_read
@@ -731,11 +749,11 @@ class ParcelItemPhotoStageView(APIView):
 
         try:
             body = _read_image_upload(request)
-            bucket, object_key = _store_image(
-                key_prefix=f"parcels/staged/{request.user.pk}", body=body
-            )
+            key_prefix = f"parcels/staged/{request.user.pk}"
+            bucket, object_key = _store_image(key_prefix=key_prefix, body=body)
         except _RejectedUpload as rejected:
             return rejected.response
+        small_object_key = _store_small_copy(key_prefix=key_prefix, body=body)
 
         try:
             media = ParcelMedia.objects.create(
@@ -745,6 +763,7 @@ class ParcelItemPhotoStageView(APIView):
                 idempotency_key=key_value,
                 bucket=bucket,
                 object_key=object_key,
+                small_object_key=small_object_key,
                 content_type="image/jpeg",
                 bytes=len(body),
             )
@@ -808,6 +827,8 @@ class ParcelMediaUploadView(APIView):
 class ParcelMediaUrlView(APIView):
     """Issue a short-lived signed URL for one parcel photo.
 
+    ``?size=small`` answers the copy lists draw, or the photo when it has none.
+
     The bucket is private and the object key is never serialized, so this is
     the only route from an authorised caller to the bytes. Minutes, not
     hours: a link pasted into a support chat should stop working long before
@@ -832,6 +853,7 @@ class ParcelMediaUrlView(APIView):
         if delivery_media_expired(parcel=parcel):
             return _error("media_expired", "This photo has expired.", status.HTTP_410_GONE)
         ttl = int(getattr(settings, "PARCEL_MEDIA_URL_TTL_SECONDS", 300) or 300)
+        small = request.query_params.get("size") == "small" and media.small_object_key
         try:
             # Parcel media lives in the bucket Django's own credential owns,
             # so the generic client is the right one. The KYC bucket is the
@@ -841,7 +863,7 @@ class ParcelMediaUrlView(APIView):
                 "get_object",
                 Params={
                     "Bucket": media.bucket,
-                    "Key": media.object_key,
+                    "Key": small or media.object_key,
                     "ResponseContentDisposition": "inline",
                 },
                 ExpiresIn=ttl,

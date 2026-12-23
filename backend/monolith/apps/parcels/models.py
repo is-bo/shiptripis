@@ -790,6 +790,10 @@ class ParcelMedia(models.Model):
     idempotency_key = models.CharField(max_length=64, blank=True, default="")
     bucket = models.CharField(max_length=64)
     object_key = models.CharField(max_length=255)
+    #: The small square copy lists draw; empty when there is none.
+    small_object_key = models.CharField(
+        max_length=255, blank=True, default="", db_default=""
+    )
     content_type = models.CharField(max_length=64, default="image/jpeg")
     bytes = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)

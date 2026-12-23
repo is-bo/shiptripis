@@ -343,6 +343,35 @@ class ItemPhotoStagingTests(_PhotoTestBase):
         assert "AccessDenied" not in str(response.data)
         assert ParcelMedia.objects.count() == 0
 
+    def test_a_small_square_copy_is_stored_beside_the_photo(self):
+        with patch("apps.parcels.views.put_object") as put:
+            response = self.client.post(
+                STAGE_URL,
+                {"photo": _upload("a.jpg", _image_bytes(size=(900, 600)), "image/jpeg")},
+                format="multipart",
+            )
+
+        assert response.status_code == 201, response.data
+        media = ParcelMedia.objects.get()
+        stored = {call.kwargs["key"]: call.kwargs["body"] for call in put.call_args_list}
+        assert set(stored) == {media.object_key, media.small_object_key}
+        assert Image.open(io.BytesIO(stored[media.object_key])).size == (900, 600)
+        small = Image.open(io.BytesIO(stored[media.small_object_key]))
+        assert (small.format, small.size) == ("JPEG", (288, 288))
+        assert not {"small_object_key", "object_key", "bucket"} & set(response.data)
+
+    def test_a_small_copy_that_cannot_be_stored_never_refuses_the_photo(self):
+        with patch("apps.parcels.views.put_object", side_effect=[None, OSError("down")]):
+            response = self.client.post(
+                STAGE_URL,
+                {"photo": _upload("a.jpg", _image_bytes(), "image/jpeg")},
+                format="multipart",
+            )
+
+        assert response.status_code == 201, response.data
+        media = ParcelMedia.objects.get()
+        assert media.object_key and media.small_object_key == ""
+
     def test_a_retry_with_one_key_produces_one_row(self):
         """A dropped connection must not cost the sender a duplicate."""
 
@@ -640,6 +669,24 @@ class ItemPhotoAccessTests(_PhotoTestBase):
         assert params["ExpiresIn"] == 300
         assert params["Params"]["Bucket"] == media.bucket
 
+    def test_the_small_copy_is_signed_on_request_or_the_photo_when_there_is_none(
+        self, _publish
+    ):
+        parcel, media = self._created()
+
+        def signed_key(**query):
+            with patch("apps.parcels.views.s3_client") as client:
+                client.return_value.generate_presigned_url.return_value = "https://x/y"
+                response = self.client.get(self._url(parcel, media), query)
+            assert response.status_code == 200
+            params = client.return_value.generate_presigned_url.call_args.kwargs
+            return params["Params"]["Key"]
+
+        assert signed_key(size="small") == media.object_key
+        ParcelMedia.objects.filter(pk=media.pk).update(small_object_key="small.jpg")
+        assert signed_key(size="small") == "small.jpg"
+        assert signed_key() == media.object_key
+
     def test_a_published_request_is_visible_to_another_authenticated_user(
         self, _publish
     ):
@@ -789,7 +836,8 @@ class StagedMediaPurgeTests(_PhotoTestBase):
         fresh = self.stage_photo()
         stale = self.stage_photo()
         ParcelMedia.objects.filter(pk=stale.pk).update(
-            created_at=timezone.now() - timedelta(days=30)
+            created_at=timezone.now() - timedelta(days=30),
+            small_object_key="stale-small.jpg",
         )
 
         with patch("apps.core.retention.store_for_bucket") as store:
@@ -797,7 +845,8 @@ class StagedMediaPurgeTests(_PhotoTestBase):
 
         assert ParcelMedia.objects.filter(pk=fresh.pk).exists()
         assert not ParcelMedia.objects.filter(pk=stale.pk).exists()
-        store.return_value.delete.assert_called_once_with(stale.object_key)
+        deleted = [call.args[0] for call in store.return_value.delete.call_args_list]
+        assert deleted == [stale.object_key, "stale-small.jpg"]
 
     def test_a_claimed_photo_is_never_reclaimed(self):
         from apps.core.retention import purge_expired_media

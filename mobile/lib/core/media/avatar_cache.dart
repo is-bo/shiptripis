@@ -24,7 +24,7 @@
 library;
 
 import 'dart:convert';
-import 'dart:io' show HttpException;
+import 'dart:io' show File, HttpException;
 import 'dart:math' show Random;
 import 'dart:typed_data';
 
@@ -70,7 +70,26 @@ String chatPhotoCacheKey({
   return 'chat:$conversationKey:$messageId$_tagSeparator$tag';
 }
 
-/// Clears cached profile and chat photos on disk and in memory (sign-out).
+/// Parcel photo [mediaId], or its [small] copy: from this phone when it is
+/// here, otherwise from the signed address [url] fetches. The bytes are kept
+/// under the photo's id only, never the address.
+Future<File> parcelPhotoFile(
+  int mediaId, {
+  required bool small,
+  required Future<String> Function() url,
+}) async {
+  final cache = CachedNetworkImageProvider.defaultCacheManager;
+  final key = 'parcel:$mediaId${small ? ':small' : ''}';
+  final kept = await cache.getFileFromCache(key);
+  if (kept != null) return kept.file;
+  return cache
+      .getFileStream(await url(), key: key)
+      .where((answer) => answer is FileInfo)
+      .map((answer) => (answer as FileInfo).file)
+      .first;
+}
+
+/// Clears cached profile, parcel and chat photos on disk and in memory (sign-out).
 Future<void> clearPhotoCache() async {
   PaintingBinding.instance.imageCache.clear();
   try {

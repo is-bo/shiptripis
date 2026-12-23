@@ -16,6 +16,7 @@
 library;
 
 import 'dart:async';
+import 'dart:io' show File;
 
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/widgets.dart';
@@ -23,6 +24,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderBase;
 
 import '../core/live/live_updates.dart';
+import '../core/media/avatar_cache.dart';
 import '../core/session/session.dart';
 import '../data/repositories.dart';
 import '../domain/chat.dart';
@@ -138,58 +140,60 @@ final requestDetailProvider = Provider.autoDispose
     });
 
 /// The item photo of a request: `mediaId` is the server's
-/// `item_photo_media_id`, never an attachment or a product's proof.
-typedef ParcelPhotoRef = ({int requestId, int mediaId});
+/// `item_photo_media_id`, never an attachment or a product's proof. `small` is
+/// the copy lists draw.
+typedef ParcelPhotoRef = ({int requestId, int mediaId, bool small});
 
-/// The item photo URLs already loaded this session, by request.
-///
-/// A list card draws a parcel's photo only when it was loaded (opening the
-/// request); it never asks for a signed URL per row. Keyed by request because
-/// a delivery names its request and not the photo.
-class ParcelPhotoCache extends Notifier<Map<int, String>> {
+/// The item photos already shown this session, by request: a row that names
+/// its request and not the photo draws the one found here.
+class SeenParcelPhotos extends Notifier<Map<int, int>> {
   @override
-  Map<int, String> build() => const {};
+  Map<int, int> build() => const {};
 
-  void put(ParcelPhotoRef photo, String url) {
-    state = {...state, photo.requestId: url};
+  void put(ParcelPhotoRef photo) {
+    state = {...state, photo.requestId: photo.mediaId};
   }
 }
 
-final parcelPhotoCacheProvider =
-    NotifierProvider<ParcelPhotoCache, Map<int, String>>(ParcelPhotoCache.new);
+final seenParcelPhotosProvider =
+    NotifierProvider<SeenParcelPhotos, Map<int, int>>(SeenParcelPhotos.new);
 
-/// A short-lived signed URL for one item photo.
+/// An item photo as a file kept on this phone, so the server and the storage
+/// are asked for a picture once and not at every visit.
 ///
-/// The bucket is private and its object keys never leave the server, so this
-/// is the only route to the bytes. `autoDispose` matters more than usual: the
-/// URL expires in minutes, so a provider that outlived its screen would hand
-/// the next viewer a link that has already stopped working.
-final _parcelPhotoUrlQuery = FutureProvider.autoDispose
-    .family<String, ({AccountSession session, ParcelPhotoRef photo})>((
+/// The bucket is private and its object keys never leave the server: a signed
+/// URL, good for minutes and never stored, is the only route to the bytes.
+final _parcelPhotoQuery = FutureProvider.autoDispose
+    .family<File, ({AccountSession session, ParcelPhotoRef photo})>((
       ref,
       key,
     ) async {
       final repo = ref.watch(requestRepositoryProvider);
-      final url = await repo.photoUrl(
-        requestId: key.photo.requestId,
-        mediaId: key.photo.mediaId,
-        cancelToken: cancelOnDispose(ref),
+      final cancelToken = cancelOnDispose(ref);
+      final (:requestId, :mediaId, :small) = key.photo;
+      final file = await parcelPhotoFile(
+        mediaId,
+        small: small,
+        url: () => repo.photoUrl(
+          requestId: requestId,
+          mediaId: mediaId,
+          small: small,
+          cancelToken: cancelToken,
+        ),
       );
-      if (ref.read(accountSessionProvider) != key.session) {
+      if (!ref.mounted || ref.read(accountSessionProvider) != key.session) {
         throw const _StaleSessionRead();
       }
-      if (url.isNotEmpty) {
-        ref.read(parcelPhotoCacheProvider.notifier).put(key.photo, url);
-      }
-      return url;
+      ref.read(seenParcelPhotosProvider.notifier).put(key.photo);
+      return file;
     });
-final parcelPhotoUrlProvider = Provider.autoDispose
-    .family<AsyncValue<String>, ParcelPhotoRef>((ref, photo) {
+final parcelPhotoProvider = Provider.autoDispose
+    .family<AsyncValue<File>, ParcelPhotoRef>((ref, photo) {
       final session = ref.watch(accountSessionProvider);
-      if (session == null) return const AsyncLoading<String>();
+      if (session == null) return const AsyncLoading<File>();
       return _projectLiveQuery(
         ref,
-        _parcelPhotoUrlQuery((session: session, photo: photo)),
+        _parcelPhotoQuery((session: session, photo: photo)),
       );
     });
 

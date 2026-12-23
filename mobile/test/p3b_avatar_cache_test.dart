@@ -11,6 +11,7 @@ library;
 import 'dart:async';
 import 'dart:io';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:file/file.dart' as pkg;
 import 'package:file/local.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
@@ -18,7 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/core/media/avatar_cache.dart';
 import 'package:shiptrip/domain/person_photo.dart';
 
-import 'support/photo_cache.dart' show tinyPng;
+import 'support/photo_cache.dart';
 
 class _Folder implements FileSystem {
   _Folder(this.directory);
@@ -175,6 +176,33 @@ void main() {
       final record = await rig.record();
 
       expect(record, contains('"url":"v1"'));
+    });
+
+    test('a parcel photo is fetched once and kept by its id, never by its '
+        'address', () async {
+      CachedNetworkImageProvider.defaultCacheManager = rig.manager;
+      addTearDown(() => installPhotoCache(PhotoCacheBehavior.stall));
+      var asked = 0;
+      Future<String> address() async {
+        asked++;
+        return 'https://media.test/small.jpg?sig=SECRETSIGNATURE';
+      }
+
+      final first = await parcelPhotoFile(501, small: true, url: address);
+      final again = await parcelPhotoFile(501, small: true, url: address);
+
+      expect(first.readAsBytesSync(), tinyPng);
+      expect(again.path, first.path);
+      expect(asked, 1);
+      expect(rig.network.requested, hasLength(1));
+      // The full photo is another picture, never answered by the small one.
+      final full = await parcelPhotoFile(501, small: false, url: address);
+      expect(full.path, isNot(first.path));
+      final record = await rig.record();
+      expect(record, contains('"key":"parcel:501:small"'));
+      expect(record, contains('"key":"parcel:501"'));
+      expect(record, isNot(contains('SECRETSIGNATURE')));
+      expect(record, isNot(contains('https://')));
     });
 
     test('a refused request stores nothing', () async {

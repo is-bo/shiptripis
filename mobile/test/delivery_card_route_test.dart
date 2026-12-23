@@ -3,7 +3,6 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shiptrip/app/app_state.dart';
 import 'package:shiptrip/design/components/route.dart';
 import 'package:shiptrip/design/icons.dart';
 import 'package:shiptrip/domain/deal.dart';
@@ -17,6 +16,7 @@ import 'package:shiptrip/features/home/home_trip.dart';
 import 'support/discovery_harness.dart';
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/photo_cache.dart';
 
 const _tall = DeviceProfile(name: 'tall (412x3000)', size: Size(412, 3000));
 
@@ -77,35 +77,75 @@ void main() {
     );
   });
 
-  testWidgets('a parcel shows the item photo loaded for its own request', (
+  testWidgets(
+    'a parcel draws the small copy of its own photo, kept by its id',
+    (tester) async {
+      final cache = installPhotoCache(PhotoCacheBehavior.serve);
+      addTearDown(() => installPhotoCache(PhotoCacheBehavior.stall));
+      final backend = _backend()
+        ..on(
+          'GET',
+          '/api/parcels/12/media/501/url',
+          const FakeResponse(200, {
+            'url': 'https://storage.invalid/small.jpg?sig=a',
+            'expires_in': 300,
+          }),
+        );
+      await pumpApp(
+        tester,
+        const Row(
+          children: [
+            ParcelThumb(category: ItemCategory.clothing, requestId: 12),
+            ParcelThumb(category: ItemCategory.clothing, requestId: 13),
+            ParcelThumb(
+              key: Key('named'),
+              category: ItemCategory.clothing,
+              requestId: 12,
+              mediaId: 501,
+            ),
+          ],
+        ),
+        container: containerFor(backend),
+      );
+      await tester.pumpAndSettle();
+
+      Finder photoOf(Finder thumb) =>
+          find.descendant(of: thumb, matching: find.byType(Image));
+      expect(photoOf(find.byKey(const Key('named'))), findsOneWidget);
+      // A row that only names the request shows the photo seen for it.
+      expect(photoOf(find.byType(ParcelThumb).at(0)), findsOneWidget);
+      expect(photoOf(find.byType(ParcelThumb).at(1)), findsNothing);
+
+      final asked = backend.to('GET', '/api/parcels/12/media/501/url');
+      expect(asked, hasLength(1));
+      expect(asked.single.query, {'size': 'small'});
+      expect(cache.keys, ['parcel:501:small']);
+    },
+  );
+
+  testWidgets('a photo that cannot be loaded leaves the drawing of its kind', (
     tester,
   ) async {
-    final container = containerFor(_backend());
+    installPhotoCache(PhotoCacheBehavior.fail);
+    addTearDown(() => installPhotoCache(PhotoCacheBehavior.stall));
+    final backend = _backend()
+      ..on(
+        'GET',
+        '/api/parcels/12/media/501/url',
+        const FakeResponse(200, {'url': 'https://storage.invalid/a.jpg'}),
+      );
     await pumpApp(
       tester,
-      const Row(
-        children: [
-          ParcelThumb(category: ItemCategory.clothing, requestId: 12),
-          ParcelThumb(category: ItemCategory.clothing, requestId: 13),
-        ],
+      const ParcelThumb(
+        category: ItemCategory.clothing,
+        requestId: 12,
+        mediaId: 501,
       ),
-      container: container,
+      container: containerFor(backend),
     );
+    await tester.pumpAndSettle();
     expect(find.byType(Image), findsNothing);
-
-    container.read(parcelPhotoCacheProvider.notifier).put((
-      requestId: 12,
-      mediaId: 501,
-    ), 'https://storage.invalid/item.jpg');
-    await tester.pump();
-    expect(
-      find.descendant(
-        of: find.byType(ParcelThumb).first,
-        matching: find.byType(Image),
-      ),
-      findsOneWidget,
-    );
-    expect(find.byType(Image), findsOneWidget);
+    expect(find.byType(CategoryIcon), findsOneWidget);
   });
 
   testWidgets('medicine, food and beauty_care get their own icons', (

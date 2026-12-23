@@ -1227,11 +1227,7 @@ class _LocalTime extends StatelessWidget {
   }
 }
 
-/// The item photograph, fetched through a signed URL that expires in minutes.
-///
-/// The URL is asked for when the image is about to be drawn rather than
-/// carried on the request payload, because a link that outlives the screen is
-/// a link that has stopped working by the time anyone follows it.
+/// The item photograph, at its full size.
 class _ItemPhoto extends ConsumerWidget {
   const _ItemPhoto({required this.requestId, required this.mediaId});
 
@@ -1242,9 +1238,8 @@ class _ItemPhoto extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
     final c = context.colors;
-    final url = ref.watch(
-      parcelPhotoUrlProvider((requestId: requestId, mediaId: mediaId)),
-    );
+    final photoRef = (requestId: requestId, mediaId: mediaId, small: false);
+    final photo = ref.watch(parcelPhotoProvider(photoRef));
 
     return Semantics(
       image: true,
@@ -1256,7 +1251,7 @@ class _ItemPhoto extends ConsumerWidget {
             height: 200,
             width: double.infinity,
             color: c.surfaceSunken,
-            child: url.when(
+            child: photo.when(
               loading: () => const Center(
                 child: SizedBox(
                   width: 24,
@@ -1264,28 +1259,23 @@ class _ItemPhoto extends ConsumerWidget {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 ),
               ),
-              // A photo that will not load is a fact worth stating plainly.
-              // Retrying is one tap, because the usual cause is a signed URL
-              // that expired while the screen sat open.
+              // A photo that will not load is a fact worth stating plainly,
+              // and retrying is one tap.
               error: (_, _) => Center(
                 child: AppButton(
                   label: l.actionRetry,
                   variant: AppButtonVariant.tertiary,
                   icon: Icons.refresh_rounded,
                   expand: false,
-                  onPressed: () => ref.invalidate(
-                    parcelPhotoUrlProvider((
-                      requestId: requestId,
-                      mediaId: mediaId,
-                    )),
-                  ),
+                  onPressed: () =>
+                      ref.invalidate(parcelPhotoProvider(photoRef)),
                 ),
               ),
               // Decoded at the width it is drawn, not at the upload's full
               // resolution: a 2048 px photo is ~12 MB of pixels in memory
               // for a 200 dp strip.
               data: (value) => LayoutBuilder(
-                builder: (context, constraints) => Image.network(
+                builder: (context, constraints) => Image.file(
                   value,
                   fit: BoxFit.cover,
                   cacheWidth: decodeWidthFor(context, constraints.maxWidth),
