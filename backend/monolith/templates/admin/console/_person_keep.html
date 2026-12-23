@@ -1,0 +1,3 @@
+{% load console %}{% comment %}What stays beside every tab: the chat with staff, and keeping the records.{% endcomment %}
+{% if support_url %}<div class="card"><div class="rows tight"><a href="{{ support_url }}">{% tile "chat" %}<div class="t"><b>Messages with Wassla Support</b></div><span class="go">{% icon "go" 18 %}</span></a></div></div>{% endif %}
+{% if not preservation.orders %}{% include "admin/console/_preservation.html" %}{% endif %}

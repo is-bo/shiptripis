@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils.html import strip_tags
 
 from apps.accounts.models import User
 from apps.admin_panel.models import AdminAuditLog
@@ -96,11 +97,12 @@ class ProfileVisibilityConsoleTests(DiscoveryWorld, TestCase):
         interests = self.client.get(url, {"tab": "discovery", "view": "interests"})
 
         self.assertContains(alerts, "Visible")
-        self.assertContains(alerts, "Algiers → Jijel")
-        self.assertContains(alerts, "Paris → Jijel")
+        shown = strip_tags(alerts.content.decode())
+        self.assertIn("Algiers to Jijel", shown)
+        self.assertIn("Paris to Jijel", shown)
         self.assertNotContains(alerts, "Hide profile")  # support cannot act
-        self.assertContains(interests, f"Request {self.request.pk}")
-        self.assertContains(interests, "Sent")
+        self.assertContains(interests, self.request.tracking_number)
+        self.assertContains(interests, "Sent to ")
 
 
 class PushSpecTests(TestCase):

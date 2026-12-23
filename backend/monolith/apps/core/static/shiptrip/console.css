@@ -233,6 +233,7 @@ h3{font-family:var(--sans);font-weight:650;font-size:14.5px;line-height:21px;col
 .av.p1{background:var(--p1)} .av.p2{background:var(--p2)} .av.p3{background:var(--p3)} .av.p4{background:var(--p4)}
 .av.big{width:64px;height:64px;font-size:23px}
 .av.sm{width:34px;height:34px;font-size:14px}
+img.av{object-fit:cover;overflow:hidden}
 .av .v{position:absolute;right:-3px;bottom:-3px;display:flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;background:#1C7A6B;color:#fff;border:2px solid var(--surface)}
 .av.big .v{width:24px;height:24px}
 .flag{display:inline-block;border-radius:2.5px;box-shadow:0 0 0 1px rgba(4,45,73,.12)}
@@ -794,6 +795,7 @@ html[data-theme="dark"] .ask,html[data-theme="dark"] .me .pop{border:1px solid v
 
 /* a photo beside its words */
 .care-photo{display:flex;align-items:center;gap:16px}
+.care-photo>.t{flex:1;min-width:0}
 .care-photo .doc{flex:none;width:112px;min-height:112px;padding:10px;gap:4px;border-radius:14px}
 
 /* one declared product: its words, then the sender's proof */

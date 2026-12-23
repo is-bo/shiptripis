@@ -29,7 +29,6 @@ from apps.accounts.photos import (
 )
 
 from .console_forms import ConsoleForm
-from .people_links import display_name
 from .permissions import has_admin_permission
 
 User = get_user_model()
@@ -71,6 +70,7 @@ def photo_summary(request, person) -> dict:
         "public": person.is_active and not person.is_banned,
         "url": signed_url(photo),
         "uploaded_at": photo.uploaded_at,
+        "version": photo.version,
         "remove_url": (
             reverse("admin_console:user-photo-remove", args=(person.pk,))
             if has_admin_permission(request.user, MODERATE_PERMISSION)
@@ -82,13 +82,15 @@ def photo_summary(request, person) -> dict:
 def photo_remove(request, pk: int):
     """Remove a member's photo with a reason. `moderate_profile_photos`, audited."""
 
-    from .console_views import _render
+    from .console_people import person_page
 
     person = get_object_or_404(User, pk=pk)
     back = reverse("admin_console:user-detail", args=(person.pk,))
     photo = ProfilePhoto.objects.filter(user=person, state=ProfilePhoto.State.ACTIVE).first()
     form = PhotoRemovalForm(
-        request.POST or None, initial={"version": photo.version if photo else ""}
+        request.POST or None,
+        initial={"version": photo.version if photo else ""},
+        auto_id="id_photo_%s",
     )
     if request.method == "POST" and photo is not None and form.is_valid():
         try:
@@ -113,29 +115,5 @@ def photo_remove(request, pk: int):
             "The photo is removed. Nobody sees it any more; the member sees your reason.",
         )
         return redirect(back)
-    preview = None
-    if photo is not None:
-        preview = {
-            "url": signed_url(photo),
-            "alt": f"Profile photo of {display_name(person)}",
-        }
-    who = f"{display_name(person)} (person {person.pk})"
-    return _render(
-        request,
-        "admin/console/action_form.html",
-        {
-            "title": "Remove photo",
-            "description": (
-                f"The photo of {who} disappears from Wassla at once, for everyone, and "
-                "the stored image is deleted. The member sees that Wassla removed it, "
-                "with your reason, and may add a different photo."
-                if photo is not None
-                else f"{who} has no photo to remove."
-            ),
-            "form": form if photo is not None else None,
-            "preview": preview,
-            "submit_label": "Remove photo",
-            "danger": True,
-            "back_url": back,
-        },
-    )
+    # The panel and its words are on the person page's "Public profile" tab.
+    return person_page(request, person, tab="discovery", forms={"photo": form})

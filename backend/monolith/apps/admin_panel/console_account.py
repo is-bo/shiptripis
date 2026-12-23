@@ -15,6 +15,7 @@ from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from apps.accounts.deletion import blockers_for
 from apps.core.models import RetentionHold
 
 from . import staff_actions
@@ -25,6 +26,22 @@ from .permissions import has_admin_permission
 from .staff_actions import BAN_PERMISSION, StaffActionError, ban_refusal, set_account_ban
 
 User = get_user_model()
+
+
+#: What stands in the way of deleting an account, as staff read it.
+BLOCKER_WORDS = {
+    "open_deliveries": "an open delivery",
+    "open_disputes": "an open dispute",
+    "pending_payouts": "a payout not settled yet",
+    "pending_refunds": "a refund not finished",
+    "open_requests": "an open parcel",
+    "active_journeys": "a trip not finished",
+    "preservation_order": "a preservation order",
+}
+
+
+def blocker_words(code: str) -> str:
+    return BLOCKER_WORDS.get(code, code.replace("_", " "))
 
 
 class AccountBanForm(ConsoleForm):
@@ -49,14 +66,25 @@ def header_action(request, person) -> dict | None:
     return {
         "label": "Restore account" if person.is_banned else "Ban account",
         "url": reverse("admin_console:user-ban", args=(person.pk,)),
-        "primary": False,
+        "danger": not person.is_banned,
+    }
+
+
+def restore_panel(person, access) -> dict | None:
+    """Restoring beside a banned account's facts. ``access`` is `header_action`."""
+
+    if access is None or not person.is_banned:
+        return None
+    return {
+        "form": AccountBanForm(initial={"intent": "restore"}, auto_id="id_restore_%s"),
+        "url": access["url"],
     }
 
 
 def account_ban(request, pk: int):
-    from .console_views import _render
-    from .console_people import _tab_url, directory_params
-    from apps.accounts.deletion import blockers_for
+    """The ban or restore question, asked over the person page, and its answer."""
+
+    from .console_people import _tab_url, directory_params, person_page
 
     person = get_object_or_404(User, pk=pk)
     banning = not person.is_banned
@@ -87,33 +115,38 @@ def account_ban(request, pk: int):
             else "The account is restored. The person can sign in again.",
         )
         return redirect(back)
-    who = f"{display_name(person)} (person {person.pk})"
-    if refusal is not None:
-        description = str(refusal)
-    elif banning:
-        blockers = [code.replace("_", " ") for code in blockers_for(person)]
-        description = (
-            f"{who} is signed out at once and cannot sign in, including in the middle "
-            "of a delivery. Their deliveries, payments and payouts are not changed."
+    name = display_name(person)
+    ask = {
+        "title": "Ban account" if banning else "Restore account",
+        "text": str(refusal or ""),
+        "cancel_url": back,
+    }
+    if refusal is None:
+        ask.update(
+            form=form,
+            submit="Ban account" if banning else "Restore account",
+            danger=banning,
         )
-        if blockers:
-            description += " Outstanding obligations: " + ", ".join(blockers) + "."
+        if banning:
+            blockers = ", ".join(blocker_words(code) for code in blockers_for(person))
+            ask.update(
+                title=f"Ban {name}?",
+                text=(
+                    f"{name} (account #{person.pk}) is signed out at once and cannot sign in, "
+                    "including in the middle of a delivery."
+                ),
+                preview="admin/console/_ban_note.html",
+                note="Their deliveries, payments and payouts are not changed. " + (
+                    f"Outstanding obligations: {blockers}."
+                    if blockers else "No outstanding deletion blockers were found."
+                ),
+            )
         else:
-            description += " No outstanding deletion blockers were found."
-    else:
-        description = f"{who} becomes active again and can sign in."
-    return _render(
-        request,
-        "admin/console/action_form.html",
-        {
-            "title": "Ban account" if banning else "Restore account",
-            "description": description,
-            "form": form if refusal is None else None,
-            "submit_label": "Ban account" if banning else "Restore account",
-            "danger": banning,
-            "back_url": back,
-        },
-    )
+            ask.update(
+                title=f"Restore {name}?",
+                text=f"{name} (account #{person.pk}) becomes active again and can sign in.",
+            )
+    return person_page(request, person, tab="overview", ask=ask)
 
 
 def preservation_panel(actor, *, person=None, deal=None):

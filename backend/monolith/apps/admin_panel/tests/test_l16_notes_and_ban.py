@@ -155,6 +155,21 @@ class AccountBanTests(TestCase):
         assert not self.person.is_banned and self.person.is_active
         assert AdminAuditLog.objects.get(action="account.restored").after == {"is_banned": False, "is_active": True}
 
+    def test_a_banned_account_shows_the_ban_and_offers_restore_only_to_who_may(self):
+        staff_actions.set_account_ban(
+            actor=self.owner, user_id=self.person.pk, banned=True, reason="Asked to pay outside."
+        )
+        url = reverse("admin_console:user-detail", args=(self.person.pk,))
+        page = self.client.get(url)
+        assert page.context["body"]["ban"]["reason"] == "Asked to pay outside."
+        assert page.context["restore"]["url"] == self.ban_url()
+        assert 'name="intent" value="restore"' in page.content.decode()
+        other = Client()
+        staff_login(other, make_staff("ban-reader@example.test", AdminRole.TRUST))
+        read = other.get(url)
+        assert read.context["restore"] is None
+        assert 'name="intent"' not in read.content.decode()
+
     def test_a_page_left_open_never_does_the_opposite(self):
         """Opened to ban; a colleague bans first; the stale page must not restore."""
 
@@ -172,8 +187,11 @@ class AccountBanTests(TestCase):
         colleague = make_staff("ban-colleague@example.test", AdminRole.OPS)
         for person, words in ((colleague, "Staff access is changed on Staff &amp; access"),
                               (self.owner, "You cannot ban or restore your own account.")):
-            page = self.client.get(self.ban_url(person)).content.decode()
-            assert words in page and 'name="reason"' not in page
+            response = self.client.get(self.ban_url(person))
+            page = response.content.decode()
+            # No ban or restore form: the refusal is all the question says.
+            assert response.context["ask"].get("form") is None
+            assert words in page and 'name="intent"' not in page
             self.client.post(self.ban_url(person), {"intent": "ban", "reason": "Testing."})
             person.refresh_from_db()
             assert not person.is_banned and person.is_active

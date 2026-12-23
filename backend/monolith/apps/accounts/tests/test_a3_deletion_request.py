@@ -225,6 +225,21 @@ class ConsoleDeletionRequestTests(TestCase):
         ops = make_staff("worklist-ops@example.com", "ops")
         assert worklist.work_item("deletion_requests", ops) is None
 
+    def test_the_asked_to_leave_list_says_what_still_blocks_each_request(self):
+        people = self.open_requests()
+        client = Client()
+        staff_login(client, make_staff("leaving-support@example.com", "support"))
+
+        response = client.get(reverse("admin_console:users"), {"status": "deletion"})
+
+        assert len(response.context["table"]["rows"]) == 2
+        counts = {tab["label"]: tab["count"] for tab in response.context["tabs"]}
+        assert counts["Asked to leave"] == 2
+        shown = response.content.decode()
+        for _member, reference in people:
+            assert reference in shown
+        assert "An open parcel. As checked" in shown and "How it ends" in shown
+
     def test_the_person_page_shows_the_request_to_staff(self):
         member, reference = self.open_requests()[0]
         support = make_staff("person-support@example.com", "support")
@@ -241,7 +256,7 @@ class ConsoleDeletionRequestTests(TestCase):
         assert shown["blockers"] == ["open requests"]
         body = response.content.decode()
         assert reference in body
-        assert "Waiting on: open requests." in body
+        assert "An open parcel" in body and "Still open" in body
 
         nobody = User.objects.create_user(
             username="person-nobody@example.com",

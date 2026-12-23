@@ -70,7 +70,7 @@ class PhotoRemovalTests(TestCase):
 
     def test_the_person_page_shows_the_photo_and_the_action(self):
         html = self.client.get(self.page).content.decode()
-        assert 'class="st-person-avatar st-person-photo"' in html
+        assert 'class="av big photo"' in html
         assert self.photo.object_key in html
         assert self.url in html and ">Remove photo<" in html
         assert "Shown to everyone" in html
@@ -80,6 +80,12 @@ class PhotoRemovalTests(TestCase):
         assert self.photo.object_key in html
         assert f'value="{self.photo.version}"' in html
         assert "The member sees this reason" in html
+
+    def test_the_remove_address_says_when_there_is_no_photo(self):
+        ProfilePhoto.objects.filter(pk=self.photo.pk).delete()
+        response = self.client.get(self.url)
+        assert response.status_code == 200 and response.context["body"]["photo_form"] is None
+        assert "has no photo to remove." in response.content.decode()
 
     def test_removal_is_audited_and_the_member_sees_the_reason(self):
         with self.captureOnCommitCallbacks(execute=True):
@@ -99,7 +105,7 @@ class PhotoRemovalTests(TestCase):
         # The after state on the person page, and on the person's Audit tab.
         html = self.client.get(self.page).content.decode()
         assert "Removed by Wassla" in html and escape(REASON) in html
-        assert "st-person-photo" not in html and ">Remove photo<" not in html
+        assert 'class="av big photo"' not in html and ">Remove photo<" not in html
         audit = self.client.get(self.page + "?tab=audit").content.decode()
         assert escape(REASON) in audit
 
