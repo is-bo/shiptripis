@@ -9,7 +9,7 @@
 {% if lines_off %}<div class="card"><details class="more"><summary>{{ lines_off|length }} line{{ lines_off|length|pluralize }} that {{ lines_off|length|pluralize:"is,are" }} off</summary><div class="in-more">{% include "admin/console/_crossings.html" with lines=lines_off %}</div></details></div>{% endif %}
 </div>
 <div class="stack side-col">
-<section><div class="sec-h"><h2>Trips by sea</h2>{% if may_settings %}<span class="end"><a class="link" href="{% url 'admin_console:settings' %}#st-settings-marketplace">Change</a></span>{% endif %}</div>
+<section><div class="sec-h"><h2>Trips by sea</h2>{% if may_settings %}<span class="end"><a class="link" href="{% url 'admin_console:settings' %}?section=marketplace">Change</a></span>{% endif %}</div>
 <div class="card pad"><dl class="lines"><div><dt>In the whole app</dt><dd>{% if sea_switch is None %}{% st "Unknown" "needs" %}{% elif sea_switch %}{% st "On" "ok" %}{% else %}{% st "Off" %}{% endif %}</dd></div></dl>
 <p class="q s">{% if sea_switch is None %}The business settings cannot be read, so sea legs are treated as off.{% elif sea_switch %}Sea legs are on. People can use the lines that are on.{% else %}Sea legs are off. No sea leg can be used, whatever is on in this list.{% endif %}</p></div></section>
 {% if add_form %}<section class="card panel" id="st-add-crossing"><h2>Add a crossing</h2><p class="lead-p">One direction of a ferry line. Add the way back as its own crossing.</p>
