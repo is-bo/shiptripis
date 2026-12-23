@@ -25,7 +25,7 @@ The accounting detail is on the reconciliation page. Nothing here moves money.
 {% endfor %}</tbody></table></div></div></section>
 {% if headline %}<section aria-labelledby="money"><div class="sec-h"><h2 id="money">Money</h2><span class="end"><a class="link" href="{{ reconciliation_url }}">Check the books</a></span></div>
 <div class="card"><ul class="rows big">{% for item in headline %}<li><div class="t"><b>{{ item.label }}</b><p>{{ item.says }}{% if item.value.count_text %}, {{ item.value.count_text }}{% endif %}</p></div><div class="money">{{ item.value.text }}</div></li>{% endfor %}</ul>
-<div class="foot">Euro amounts, {{ scope.mode_label }} only.{% if to_send_dzd == "Partial" %} Not every dinar amount ready to send by hand is known.{% elif to_send_dzd %} Ready to send by hand: {{ to_send_dzd }}, already counted above in euros.{% endif %}</div></div></section>{% endif %}
+<div class="foot">Euro amounts, {% if in_legacy_mode %}old records{% else %}{{ scope.mode_label }}{% endif %} only.{% if to_send_dzd == "Partial" %} Not every dinar amount ready to send by hand is known.{% elif to_send_dzd %} Ready to send by hand: {{ to_send_dzd }}, already counted above in euros.{% endif %}</div></div></section>{% endif %}
 </div>
 <div class="stack side-col">
 {% include "admin/console/_money_find.html" with heading="Find a payout" %}

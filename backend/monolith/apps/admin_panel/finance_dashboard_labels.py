@@ -17,11 +17,11 @@ MODES = {
 }
 
 MODE_HELP = {
-    "test": "Provider sandbox money. Nothing counted here is real cash.",
+    "test": "Practice money from the providers. Nothing counted here is real cash.",
     "live": "Real money.",
     "legacy_unknown": (
-        "Historical rows whose provider environment was never recorded. They "
-        "are reported on their own and are never counted as TEST or LIVE."
+        "Old records with no TEST or LIVE mark. They are reported on their own "
+        "and never counted as either."
     ),
 }
 
