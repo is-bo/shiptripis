@@ -4991,7 +4991,9 @@ def background_jobs(request):
         if with_next:
             pending = job.status == ScheduledJob.Status.PENDING
             cells.append({**datetime_cell(job.run_at if pending else None), "css": "k" if pending else "x"})
-        cells.append(text_cell(_job_error_words(job)))
+        words = _job_error_words(job)
+        # "x": on a phone an empty cell is not drawn as a lone dash.
+        cells.append({**text_cell(words), "css": "" if words else "x"})
         rows.append({"cells": tuple(cells)})
     counts = ScheduledJob.objects.aggregate(
         attention=Count("pk", filter=failed & Q(resolution="")),
