@@ -100,7 +100,7 @@ class QueryCountTests(DiscoveryWorld, TestCase):
             guest=guest,
             grow=lambda: self._requests(ROWS - 1),
             results=lambda data: data["results"],
-            pinned=5 if guest else 6,
+            pinned=4 if guest else 5,
             limit=ROWS,
         )
 
@@ -126,7 +126,7 @@ class QueryCountTests(DiscoveryWorld, TestCase):
             results=lambda data: data["requests"],
             # The page shows at most ten of a person's own requests.
             most=10,
-            pinned=9 if guest else 10,
+            pinned=8 if guest else 9,
         )
 
     def test_trips(self):
@@ -194,7 +194,7 @@ class QueryCountTests(DiscoveryWorld, TestCase):
             results=results,
             most=3,
             # O2's one negotiation read per request group, flat in candidates.
-            pinned=13,
+            pinned=11,
             role="sender",
         )
 
@@ -222,7 +222,7 @@ class QueryCountTests(DiscoveryWorld, TestCase):
             grow=grow,
             results=results,
             most=3,
-            pinned=12,
+            pinned=9,
             role="traveler",
         )
 

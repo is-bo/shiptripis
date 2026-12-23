@@ -44,8 +44,6 @@ from apps.deals.models import Deal, DealLegAllocation
 from apps.matching.compatibility import ACTIVE_DEAL_STATUSES
 from apps.matching.discovery import (
     _matching_journey_queryset,
-    _place_matching_prefetches,
-    ranked_rows,
 )
 from apps.matching.find_travelers import first_name, project_route
 from apps.parcels.models import DeliveryRequest, ParcelRequest
@@ -143,11 +141,9 @@ def request_route_q(route: RouteFilter) -> Q:
 
 
 def listable_journeys(*, at: datetime, sea_legs_enabled: bool) -> QuerySet:
-    """Every journey a member may browse right now, with its card's rows loaded.
+    """Every journey a member may browse right now.
 
-    The leg prefetch is matching's own (`_matching_journey_queryset`): it brings
-    each stop's served mapping and the reserved weight per leg, so projecting a
-    card reads nothing more.
+    `matching.discovery.ranked_journeys` loads what its card shows.
 
     ``sea_legs_enabled`` is the "Sea legs" switch the caller read from its own
     `marketplace_policy()` at the moment of the request. With it off, no
@@ -322,7 +318,9 @@ def trip_card(journey: Journey, *, trust: dict, at: datetime) -> dict:
 
 
 def listable_requests(*, at: datetime, viewer_id: int | None = None) -> QuerySet:
-    """Every open request a traveler may browse right now, card rows loaded.
+    """Every open request a traveler may browse right now.
+
+    `matching.discovery.ranked_requests` loads the places its card shows.
 
     A request whose deadline has passed is not listed. One whose pickup window
     has passed still is, because its sender can update the window.
@@ -339,13 +337,7 @@ def listable_requests(*, at: datetime, viewer_id: int | None = None) -> QuerySet
         delivery_request_id=OuterRef("pk"), status__in=ACTIVE_DEAL_STATUSES
     )
     return (
-        DeliveryRequest.objects.select_related(
-            "sender",
-            "sender__profile_photo",
-            "pickup_place__parent",
-            "delivery_place__parent",
-        )
-        .prefetch_related(*_place_matching_prefetches("pickup_place", "delivery_place"))
+        DeliveryRequest.objects.select_related("sender__profile_photo")
         .filter(
             targets,
             kind=ParcelRequest.Kind.DELIVERY,
@@ -399,17 +391,11 @@ def request_card(
     return card
 
 
-def window(
-    queryset: QuerySet, *, limit: int, offset: int, ids: QuerySet | None = None
-) -> tuple[list, int | None]:
-    """One page and the offset of the next, read as `limit + 1` ids.
+def window(ids: QuerySet, load, *, limit: int, offset: int) -> tuple[list, int | None]:
+    """One page of ranked ids, as `load` reads them, and the offset of the next.
 
     No COUNT: a listing never needs the total, only whether there is more.
-    `ids` is the ranked listing when `queryset` only loads its rows.
     """
 
-    if ids is None:
-        ids = queryset.values_list("pk", flat=True)
     page = list(ids[offset : offset + limit + 1])
-    rows = ranked_rows(queryset, page[:limit])
-    return rows, (offset + limit) if len(page) > limit else None
+    return load(page[:limit]), (offset + limit) if len(page) > limit else None

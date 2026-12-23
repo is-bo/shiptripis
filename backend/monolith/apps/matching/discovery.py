@@ -31,8 +31,7 @@ from apps.locations.city_names import card_place
 from apps.locations.models import (
     AirportLocalityMapping,
     Place,
-    active_served_mapping_queryset,
-    attach_served_mappings,
+    attach_places,
 )
 from apps.locations.serializers import PublicLocationSerializer
 from apps.parcels.models import DeliveryRequest, ParcelRequest
@@ -284,27 +283,6 @@ def phase2_policy() -> Phase2Policy:
     return Phase2Policy.from_settings(get_active_business_settings())
 
 
-def _place_matching_prefetches(*relations: str) -> list[Prefetch]:
-    """Prefetch the active served mapping `_matching_locality_id` reads.
-
-    Without it every airport place in a payload costs one mapping query. The
-    filter is the same one `_matching_locality_id` falls back to, and at most
-    one active primary mapping can exist per airport. `locality__parent` is
-    there because a Find Travelers stop is labelled with the served locality's
-    `display_label` (K7-E).
-    """
-
-    active_mapping = active_served_mapping_queryset()
-    return [
-        Prefetch(
-            f"{relation}__airport_mappings",
-            queryset=active_mapping,
-            to_attr="_active_matching_mappings",
-        )
-        for relation in relations
-    ]
-
-
 def ranked_rows(loader: QuerySet, ids) -> list:
     """The rows of a ranked, already cut list of ids, in that order.
 
@@ -317,6 +295,39 @@ def ranked_rows(loader: QuerySet, ids) -> list:
     ids = list(ids)
     rows = loader.in_bulk(ids)
     return [rows[pk] for pk in ids if pk in rows]
+
+
+def ranked_requests(loader: QuerySet, ids) -> list[DeliveryRequest]:
+    """`ranked_rows` of requests, with their places."""
+
+    requests = ranked_rows(loader, ids)
+    attach_places((requests, "pickup_place", "delivery_place"))
+    return requests
+
+
+def ranked_journeys(ids, *, at) -> list[Journey]:
+    """`ranked_rows` of trips as matching reads them, with their places."""
+
+    journeys = ranked_rows(_matching_journey_queryset(at=at), ids)
+    _attach_journey_places(journeys)
+    return journeys
+
+
+def _matching_journey(pk: int, *, at) -> Journey:
+    journey = _matching_journey_queryset(at=at).get(pk=pk)
+    _attach_journey_places([journey])
+    return journey
+
+
+def _attach_journey_places(journeys: list[Journey]) -> None:
+    attach_places(
+        (journeys, "start_place", "destination_place"),
+        (
+            [leg for journey in journeys for leg in journey._matching_legs],
+            "origin_place",
+            "destination_place",
+        ),
+    )
 
 
 def _stop_value(field: str, *, offset: int):
@@ -357,17 +368,7 @@ def _matching_leg_queryset(*, at):
     )[:1]
     decimal_field = DecimalField(max_digits=10, decimal_places=3)
     return (
-        # K7-E: `__parent` because `Place.display_label` reads the parent for
-        # every leg stop a payload renders (one query per stop otherwise).
-        JourneyLeg.objects.select_related(
-            "origin",
-            "destination",
-            "origin_place__parent",
-            "destination_place__parent",
-        )
-        .prefetch_related(
-            *_place_matching_prefetches("origin_place", "destination_place")
-        )
+        JourneyLeg.objects.select_related("origin", "destination")
         .annotate(
             has_approved_proof_value=Exists(approved_proof),
             reserved_capacity_value=Coalesce(
@@ -400,6 +401,8 @@ def _matching_leg_queryset(*, at):
 
 
 def _matching_journey_queryset(*, at):
+    """Trips as matching reads them; `_attach_journey_places` adds the places."""
+
     approved_kyc = KycSubmission.objects.filter(
         user_id=OuterRef("traveler_id"),
         status=KycSubmission.Status.APPROVED,
@@ -412,8 +415,6 @@ def _matching_journey_queryset(*, at):
             "traveler__profile_photo",
             "start_location",
             "destination_location",
-            "start_place__parent",
-            "destination_place__parent",
         )
         .annotate(has_current_kyc_value=Exists(approved_kyc))
         .prefetch_related(
@@ -442,49 +443,6 @@ def _attach_sea_switch(journeys: list[Journey]) -> None:
     enabled = sea_legs_enabled()
     for journey in journeys:
         journey.sea_legs_enabled_value = enabled
-
-
-def _adopt_leg_place_mappings(journey: Journey) -> None:
-    """Give the Journey's endpoints the served mappings its legs already hold.
-
-    A Journey's `start_place`/`destination_place` is normally the same catalogue
-    row as a leg's origin or destination, whose active served mapping the leg
-    prefetch has loaded. Reusing it avoids one mapping query per airport
-    endpoint per candidate (K7-E) without a Journey-level prefetch, which would
-    cost two fixed queries on every Find Travelers read. An endpoint that is not
-    a leg place keeps `_matching_locality_id`'s direct lookup. The prefetch
-    filter is the one that lookup runs, so the resolved locality is identical.
-    """
-
-    loaded = {}
-    for leg in getattr(journey, "_matching_legs", ()):
-        for place in (leg.origin_place, leg.destination_place):
-            if place is not None and hasattr(place, "_active_matching_mappings"):
-                loaded[place.pk] = place._active_matching_mappings
-    for place in (journey.start_place, journey.destination_place):
-        if (
-            place is not None
-            and place.pk in loaded
-            and not hasattr(place, "_active_matching_mappings")
-        ):
-            place._active_matching_mappings = loaded[place.pk]
-
-
-def _load_endpoint_mappings(journeys: list[Journey]) -> None:
-    """Load, in one query, the served mappings no leg could lend an endpoint.
-
-    A Journey may name one airport in its header and another serving the same
-    city on its first leg (ORY and CDG both serve Paris), so
-    `_adopt_leg_place_mappings` has nothing to lend and each such endpoint
-    would cost its own mapping query per candidate. The filter is the one
-    `_place_matching_prefetches` applies, so the resolved locality is the same.
-    """
-
-    attach_served_mappings(
-        place
-        for journey in journeys
-        for place in (journey.start_place, journey.destination_place)
-    )
 
 
 def airports_serving(locality_ids) -> QuerySet:
@@ -651,9 +609,8 @@ def compatible_journeys_for_request(
         destination_place__country_id=delivery_locality.country_id,
     )
     from apps.trips.lifecycle import discoverable
-    loader = _matching_journey_queryset(at=at)
     queryset = (
-        discoverable(loader, at=at)
+        discoverable(_matching_journey_queryset(at=at), at=at)
         .filter(
             Exists(pickup_country_leg),
             Exists(delivery_country_leg),
@@ -680,13 +637,9 @@ def compatible_journeys_for_request(
         "-published_at",
         "pk",
     )
-    journeys = ranked_rows(
-        loader,
-        queryset.values_list("pk", flat=True)[: policy.candidate_scan_limit],
+    journeys = ranked_journeys(
+        queryset.values_list("pk", flat=True)[: policy.candidate_scan_limit], at=at
     )
-    for journey in journeys:
-        _adopt_leg_place_mappings(journey)
-    _load_endpoint_mappings(journeys)
     _attach_sea_switch(journeys)
     evaluations = [
         evaluate_candidate(
@@ -719,7 +672,7 @@ def compatible_requests_for_journey(
     at=None,
 ) -> list[CandidateEvaluation]:
     at = at or timezone.now()
-    journey = _matching_journey_queryset(at=at).get(pk=journey.pk)
+    journey = _matching_journey(journey.pk, at=at)
     route_provider = get_route_provider(
         external_call_budget=settings.ROUTE_PROVIDER_MAX_EXTERNAL_CALLS_PER_MATCHING_REQUEST
     )
@@ -755,10 +708,7 @@ def compatible_requests_for_journey(
             "sender",
             "pickup_location",
             "delivery_location",
-            "pickup_place__parent",
-            "delivery_place__parent",
         )
-        .prefetch_related(*_place_matching_prefetches("pickup_place", "delivery_place"))
         .annotate(has_active_deal_value=Exists(active_deal))
     )
     queryset = (
@@ -830,7 +780,7 @@ def compatible_requests_for_journey(
             route_provider=route_provider,
             alternatives=True,
         )
-        for delivery_request in ranked_rows(
+        for delivery_request in ranked_requests(
             loader,
             queryset.values_list("pk", flat=True)[: policy.candidate_scan_limit],
         )
@@ -869,7 +819,7 @@ def explain_candidate(*, delivery_request_id: int, journey_id: int, at=None):
         )
         .get(pk=delivery_request_id)
     )
-    journey = _matching_journey_queryset(at=at).get(pk=journey_id)
+    journey = _matching_journey(journey_id, at=at)
     route_provider = get_route_provider(
         external_call_budget=settings.ROUTE_PROVIDER_MAX_EXTERNAL_CALLS_PER_MATCHING_REQUEST
     )

@@ -14,8 +14,8 @@ from datetime import datetime
 
 from django.db.models import OuterRef, Subquery
 
+from apps.locations.models import attach_places
 from apps.matching.discovery import (
-    _place_matching_prefetches,
     compatible_journeys_for_request,
     compatible_requests_for_journey,
 )
@@ -51,10 +51,7 @@ def sender_matches(*, user, policy: Phase2Policy, at: datetime) -> dict:
             "sender",
             "pickup_location",
             "delivery_location",
-            "pickup_place__parent",
-            "delivery_place__parent",
         )
-        .prefetch_related(*_place_matching_prefetches("pickup_place", "delivery_place"))
         .filter(
             sender=user,
             kind=ParcelRequest.Kind.DELIVERY,
@@ -63,6 +60,7 @@ def sender_matches(*, user, policy: Phase2Policy, at: datetime) -> dict:
         )
         .order_by("-created_at", "-pk")[:MAX_ITEMS]
     )
+    attach_places((requests, "pickup_place", "delivery_place"))
     groups = []
     for delivery_request in requests:
         page, _ = find_travelers(
@@ -96,19 +94,13 @@ def traveler_matches(*, user, policy: Phase2Policy, at: datetime) -> dict:
         .values("depart_at")[:1]
     )
     journeys = list(
-        discoverable(
-            Journey.objects.select_related(
-                "start_place__parent", "destination_place__parent"
-            ).prefetch_related(
-                *_place_matching_prefetches("start_place", "destination_place")
-            ),
-            at=at,
-        )
+        discoverable(Journey.objects.all(), at=at)
         .filter(traveler=user)
         .annotate(next_departure=Subquery(next_departure))
         .filter(next_departure__isnull=False)
         .order_by("next_departure", "pk")[:MAX_ITEMS]
     )
+    attach_places((journeys, "start_place", "destination_place"))
     groups = []
     for journey in journeys:
         rows = compatible_requests_for_journey(journey=journey, policy=policy, at=at)

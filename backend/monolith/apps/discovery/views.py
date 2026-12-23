@@ -25,6 +25,7 @@ because "this section is not offered" is a designed state, not a failure.
 from __future__ import annotations
 
 import logging
+from functools import partial
 
 from django.db.models import Q
 from django.utils import timezone
@@ -43,7 +44,13 @@ from apps.core.marketplace_policy import (
     marketplace_policy,
 )
 from apps.core.throttles import PUBLIC_READ_THROTTLES, MemberScopedRateThrottle
-from apps.matching.discovery import _matching_journey_queryset, phase2_policy
+from apps.locations.models import attach_places
+from apps.matching.discovery import (
+    phase2_policy,
+    ranked_journeys,
+    ranked_requests,
+    ranked_rows,
+)
 from apps.matching.find_travelers import TRUST_AS_TRAVELER, trust_signals
 from apps.matching.policy import InvalidPhase2Policy
 from apps.matching.pricing import PricingError
@@ -235,12 +242,12 @@ class TripsView(_PublicDiscoveryView):
                 not_blocked_with(viewer_id, "traveler_id")
             )
         rows, next_offset = window(
-            _matching_journey_queryset(at=at),
-            limit=values["limit"],
-            offset=values["offset"],
-            ids=soonest_departures(
+            soonest_departures(
                 queryset, route=route, at=at, departing_after=departing_after
             ),
+            partial(ranked_journeys, at=at),
+            limit=values["limit"],
+            offset=values["offset"],
         )
         return Response(_page(_trip_cards(rows, at=at), next_offset))
 
@@ -279,7 +286,12 @@ class RequestsView(_PublicDiscoveryView):
         if departing_after := values.get("departing_after"):
             # "Ready to leave on or after": the parcel can still be handed over then.
             queryset = queryset.filter(ready_window_end__gte=departing_after)
-        rows, next_offset = window(queryset, limit=values["limit"], offset=values["offset"])
+        rows, next_offset = window(
+            queryset.values_list("pk", flat=True),
+            partial(ranked_requests, queryset),
+            limit=values["limit"],
+            offset=values["offset"],
+        )
         return Response(
             _page(
                 [request_card(row, include_photo_id=viewer_id is not None) for row in rows],
@@ -384,7 +396,12 @@ class PeopleView(_PublicDiscoveryView):
             return _refusal(exc)
         side = ROLE_TRAVELER if values["role"] == ROLE_SENDER else ROLE_SENDER
         queryset = people(side=side, route=route, viewer_id=_viewer_id(request), at=at)
-        rows, next_offset = window(queryset, limit=values["limit"], offset=values["offset"])
+        rows, next_offset = window(
+            queryset.values_list("pk", flat=True),
+            partial(ranked_rows, queryset),
+            limit=values["limit"],
+            offset=values["offset"],
+        )
         return Response(_page(_profile_cards(rows, at=at), next_offset))
 
 
@@ -411,10 +428,12 @@ class PersonView(_PublicDiscoveryView):
         trips: list[dict] = []
         requests: list[dict] = []
         if policy.discovery.listings_enabled:
-            journeys = list(
+            journeys = ranked_journeys(
                 listable_journeys(at=at, sea_legs_enabled=policy.sea_legs_enabled)
                 .filter(traveler_id=profile.user_id)
-                .order_by("next_departure", "pk")[:PERSON_ITEMS_LIMIT]
+                .order_by("next_departure", "pk")
+                .values_list("pk", flat=True)[:PERSON_ITEMS_LIMIT],
+                at=at,
             )
             trips = _trip_cards(journeys, at=at)
             listed = (
@@ -424,9 +443,11 @@ class PersonView(_PublicDiscoveryView):
             )
             if viewer_id is not None:
                 listed = listed.prefetch_related("media")
+            listed = listed[:PERSON_ITEMS_LIMIT]
+            attach_places((listed, "pickup_place", "delivery_place"))
             requests = [
                 request_card(row, include_photo_id=viewer_id is not None)
-                for row in listed[:PERSON_ITEMS_LIMIT]
+                for row in listed
             ]
         return Response(
             {

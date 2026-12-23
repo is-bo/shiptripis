@@ -845,8 +845,7 @@ def active_served_mapping_queryset():
     """Active primary SERVED airport mappings, locality and parent loaded.
 
     One query for a batch of airports, and the single filter behind
-    `apps.matching.discovery._place_matching_prefetches` and the Deal list's
-    city labels. At most one active primary mapping can exist per airport.
+    `attach_places` and the Deal list's city labels. At most one active primary mapping can exist per airport.
     """
 
     return AirportLocalityMapping.objects.filter(
@@ -880,3 +879,26 @@ def attach_served_mappings(places) -> None:
     for pk, same in pending.items():
         for place in same:
             place._active_matching_mappings = found[pk]
+
+
+def attach_places(*groups) -> None:
+    """Give rows their catalogue places, reading each place once.
+
+    A group is the rows, then the fields to fill. The rows of a list share a few
+    cities; joined, every row would carry its own copy of each. A place comes
+    with its parent and its served mapping, which `display_label` and
+    `resolve_matching_locality` read.
+    """
+
+    slots = [
+        (row, field, pk)
+        for rows, *fields in groups
+        for row in rows
+        for field in fields
+        if (pk := getattr(row, f"{field}_id")) is not None
+    ]
+    places = Place.objects.select_related("parent").in_bulk({pk for _, _, pk in slots})
+    attach_served_mappings(places.values())
+    for row, field, pk in slots:
+        if pk in places:
+            setattr(row, field, places[pk])

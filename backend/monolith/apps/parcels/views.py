@@ -201,8 +201,8 @@ def _read_queryset():
         "deliveryrequest",
         "deliveryrequest__pickup_location",
         "deliveryrequest__delivery_location",
-        "deliveryrequest__pickup_place",
-        "deliveryrequest__delivery_place",
+        "deliveryrequest__pickup_place__parent",
+        "deliveryrequest__delivery_place__parent",
     ).prefetch_related(
         "media",
         "deliveryrequest__deals",
