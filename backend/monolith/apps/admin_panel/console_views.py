@@ -29,6 +29,7 @@ from django.db import DatabaseError, connection, transaction
 from django.db.models import (
     Case,
     Count,
+    Exists,
     F,
     IntegerField,
     OuterRef,
@@ -759,10 +760,12 @@ def staff_alerts(request):
 
 @capability_required("view_users")
 def users(request):
-    from urllib.parse import urlencode
+    """The People list, and who has asked to delete their account."""
 
     from apps.accounts.models import AccountDeletionRequest
     from apps.deals.activity import ACTIVE, activity_q
+
+    from .console_account import blocker_words
 
     def related_count(model, field):
         rows = (
@@ -790,101 +793,137 @@ def users(request):
         return Coalesce(Subquery(rows.order_by().values(field).annotate(total=Count("pk"))
                                  .values("total")[:1], output_field=IntegerField()), Value(0))
 
-    queryset = _search(
-        User.objects.annotate(
+    states = {
+        "active": Q(is_active=True, is_banned=False),
+        "restricted": Q(is_active=False) | Q(is_banned=True),
+        "deletion": Q(leaving=True),
+    }
+    searched = _search(User.objects.all(), request, ("email", "full_name"))
+    # One query for the four tab counts.
+    totals = searched.annotate(leaving=Exists(open_deletion)).aggregate(
+        everyone=Count("pk"),
+        **{name: Count("pk", filter=condition) for name, condition in states.items()},
+    )
+    account = request.GET.get("status", "")
+    if account not in states:
+        account = ""
+    leaving_tab = account == "deletion"
+    queryset = searched.annotate(leaving=Exists(open_deletion)).order_by("-date_joined")
+    if account:
+        queryset = queryset.filter(states[account])
+    if not leaving_tab:
+        queryset = queryset.annotate(
             request_count=related_count(ParcelRequest, "sender_id"),
             journey_count=related_count(Journey, "traveler_id"),
             sent_deal_count=related_count(Deal, "sender_id"),
             carried_deal_count=related_count(Deal, "traveler_id"),
             active_sent=active_deliveries("sender_id"),
             active_carried=active_deliveries("traveler_id"),
-            deletion_open=Subquery(open_deletion.values("reference")[:1]),
             latest_kyc_status=Subquery(latest_kyc.values("status")[:1]),
-        ).order_by("-date_joined"),
-        request,
-        ("email", "full_name"),
-    )
-    account = request.GET.get("status")
-    if account == "active":
-        queryset = queryset.filter(is_active=True, is_banned=False)
-    elif account == "restricted":
-        queryset = queryset.filter(Q(is_active=False) | Q(is_banned=True))
-    elif account == "deletion":
-        queryset = queryset.filter(deletion_requests__status="open")
+            latest_kyc_at=Subquery(latest_kyc.values("created_at")[:1]),
+        )
     page_obj = _page(request, queryset)
-    rows = []
-    kyc_labels = dict(KycSubmission.Status.choices)
+    # The requests behind the "asked to leave" rows of this page, in one query.
+    leaving = {
+        record.user_id: record
+        for record in AccountDeletionRequest.objects.filter(
+            status=AccountDeletionRequest.Status.OPEN,
+            user_id__in=[user.pk for user in page_obj.object_list if user.leaving],
+        )
+    } if any(user.leaving for user in page_obj.object_list) else {}
+
     directory = {"from": "users"}
     if bounded_query_text(request.GET.get("q", "")):
         directory["uq"] = request.GET["q"]
-    if account in ("active", "restricted", "deletion"):
+    if account:
         directory["us"] = account
     if positive_page(request.GET.get("page", "")):
         directory["up"] = request.GET["page"]
+
+    kyc_labels = dict(KycSubmission.Status.choices)
+    rows = []
     for user in page_obj.object_list:
-        latest_status = user.latest_kyc_status
+        href = reverse("admin_console:user-detail", args=(user.pk,)) + "?" + urlencode(directory)
+        person = lead_cell(
+            user.full_name or "Name not provided", user.email, href=href, person=user
+        )
         account_value = (
             "banned" if user.is_banned else ("active" if user.is_active else "disabled")
         )
-        deal_count = user.sent_deal_count + user.carried_deal_count
+        record = leaving.get(user.pk)
+        # The deletion tab already names the request in its own column.
+        state = status_cell(
+            account_value,
+            secondary=f"#{user.pk}, asked to leave ({record.reference})"
+            if record and not leaving_tab else f"#{user.pk}",
+        )
+        if leaving_tab:
+            blockers = [blocker_words(code) for code in record.blockers]
+            count = len(blockers)
+            blocks = status_cell(
+                "pending" if count else "completed",
+                f"{count} thing{'' if count == 1 else 's'}" if count else "Nothing",
+                (", ".join(blockers).capitalize() + ". " if blockers else "")
+                + f"As checked {when(record.updated_at)}",
+            )
+            rows.append({"cells": (
+                person,
+                state,
+                {**text_cell(when(record.created_at), record.reference), "css": "k"},
+                blocks,
+            )})
+            continue
+        latest_status = user.latest_kyc_status
+        identity = status_cell(
+            latest_status or "none",
+            f"Waiting {age_label(user.latest_kyc_at)}" if latest_status == "pending"
+            else kyc_labels.get(latest_status, "Not sent"),
+        )
         counted = [
             f"{count} {singular if count == 1 else plural}"
             for count, singular, plural in (
                 (user.request_count, "parcel", "parcels"),
                 (user.journey_count, "trip", "trips"),
-                (deal_count, "delivery", "deliveries"),
+                (user.sent_deal_count + user.carried_deal_count, "delivery", "deliveries"),
             )
             if count
         ]
-        activity = " · ".join(counted) if counted else "No marketplace activity"
-        profile_url = reverse("admin_console:user-detail", args=(user.pk,)) + "?" + urlencode(directory)
+        under_way = user.active_sent + user.active_carried
+        rows.append({"cells": (
+            person,
+            state,
+            {**identity, "css": "k"},
+            text_cell("Sender and traveler" if user.role == User.Role.BOTH
+                      else user.get_role_display()),
+            text_cell(", ".join(counted) if counted else "No activity yet",
+                      f"{under_way} under way" if under_way else ""),
+            {**datetime_cell(user.date_joined), "css": "x k"},
+        )})
 
-        rows.append(
-            {
-                "cells": (
-                    text_cell(
-                        user.full_name or "Name not provided",
-                        f"{user.email} · Account #{user.pk}",
-                        href=profile_url,
-                        opens_row=True,
-                        kind="strong",
-                    ),
-                    text_cell(user.get_role_display()),
-                    status_cell(account_value),
-                    status_cell(
-                        latest_status or "none",
-                        kyc_labels.get(latest_status, "Not submitted"),
-                    ),
-                    text_cell(activity, f"{user.active_sent + user.active_carried} active "
-                              + ("delivery" if user.active_sent + user.active_carried == 1 else "deliveries")),
-                    text_cell(user.deletion_open or "No open request"),
-                    datetime_cell(user.date_joined),
-                )
-            }
-        )
     return _table(
         request,
-        title="Users",
-        description="Identity, marketplace role, verification state and account restrictions.",
-        columns=(
-            "Person",
-            "Marketplace role",
-            "Account",
-            "Identity",
-            "Activity",
-            "Deletion request",
-            "Joined",
-        ),
+        title="People",
+        description="Everyone with an account.",
+        columns=("Person", "Account", "Asked", "What still blocks it") if leaving_tab
+        else ("Person", "Account", "ID", "Role", "Activity", "Joined"),
         rows=rows,
         page_obj=page_obj,
-        empty_title="No users found",
-        empty_text="Try a different name, email or account filter.",
-        filter_choices=(
-            ("active", "Active"),
-            ("restricted", "Restricted"),
-            ("deletion", "Deletion requested"),
-        ),
-        search_placeholder="Search name or email",
+        empty_title="Nobody has asked to leave" if leaving_tab else "Nobody found",
+        empty_text="Try a different name or email." if not leaving_tab else
+        "A member who asks to delete their account shows here until it is done.",
+        tabs=_choice_tabs(request, "status", (
+            ("", "All", totals["everyone"]),
+            ("active", "Active", totals["active"]),
+            ("restricted", "Restricted", totals["restricted"]),
+            ("deletion", "Asked to leave", totals["deletion"]),
+        )),
+        kept=("status",),
+        search_placeholder="Name or email",
+        template="admin/console/people.html",
+        context={
+            "list_css": "care-list flat free" if leaving_tab else "care-list flat six people",
+            "leaving_tab": leaving_tab,
+        },
     )
 
 
