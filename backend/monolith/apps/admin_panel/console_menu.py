@@ -333,7 +333,8 @@ def tabs(request) -> list[dict]:
                     {
                         "label": page.label,
                         "url": page.url,
-                        "count": counts.get(page.queue, 0) if page.queue else None,
+                        # What waits for a person, as in the menu; a 0 would read as "no records".
+                        "count": counts.get(page.queue) or None,
                         "current": _is_current(page, current),
                     }
                     for page in item["pages"]

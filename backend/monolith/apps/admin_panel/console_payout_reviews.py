@@ -273,8 +273,11 @@ def reviewable_methods():
     ).annotate(latest_review=_LATEST_REVIEW, bucket=_BUCKET)
 
 
-def queue_page(bucket, *, page_number, page_size=25):
-    """One page of one bucket, with everything a row needs already joined."""
+def queue_page(bucket, *, page_number, page_size=25, count=None):
+    """One page of one bucket, with everything a row needs already joined.
+
+    ``count`` is the bucket's size when the caller has just read it.
+    """
 
     rows = (
         reviewable_methods()
@@ -288,7 +291,10 @@ def queue_page(bucket, *, page_number, page_size=25):
         .prefetch_related(_reviews_prefetch())
         .order_by("-current_version__created_at", "-pk")
     )
-    return Paginator(rows, page_size).get_page(page_number)
+    paginator = Paginator(rows, page_size)
+    if count is not None:
+        paginator.count = count
+    return paginator.get_page(page_number)
 
 
 def bucket_counts() -> dict:
@@ -906,7 +912,9 @@ def payout_reviews(request):
     requested = request.GET.get("bucket", "")
     if requested not in counts:
         requested = "waiting"
-    page = queue_page(requested, page_number=request.GET.get("page"))
+    page = queue_page(
+        requested, page_number=request.GET.get("page"), count=counts[requested]
+    )
     rows = queue_rows(page.object_list, user=request.user)
     for row in rows:
         row["review_url"] = admin_url(

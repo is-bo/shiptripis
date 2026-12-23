@@ -121,7 +121,7 @@ def test_the_pending_method_is_on_both_overviews_and_clears_when_approved(
 
     finance_row = next(
         row for row in finance_attention(scenario.admin)
-        if row.get("label") == "Payout methods awaiting approval"
+        if row.get("label") == "Payout methods to approve"
     )
     assert finance_row["count"] == item.count
     assert finance_row["url"] == item.url
@@ -135,7 +135,7 @@ def test_the_pending_method_is_on_both_overviews_and_clears_when_approved(
     assert "Payout methods awaiting approval" not in {
         row.title for row in after.context["items"] if row.raised
     }
-    assert "Payout methods awaiting approval" not in [
+    assert "Payout methods to approve" not in [
         row.get("label") for row in finance_attention(scenario.admin)
     ]
 
@@ -153,7 +153,7 @@ def test_roles_without_review_access_do_not_see_the_payout_item(
         .context["items"]
     }
     assert "Payout methods awaiting approval" not in titles
-    assert "Payout methods awaiting approval" not in [
+    assert "Payout methods to approve" not in [
         row.get("label") for row in finance_attention(scenario.outsider)
     ]
 

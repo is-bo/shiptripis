@@ -19,7 +19,7 @@ from __future__ import annotations
 from urllib.parse import urlencode
 
 from django import forms
-from django.contrib import admin, messages
+from django.contrib import messages
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.http import HttpResponseRedirect
 from django.shortcuts import redirect, render
@@ -113,7 +113,6 @@ def _render(request, template: str, context: dict, *, status: int = 200):
         request,
         template,
         {
-            **admin.site.each_context(request),
             "next_url": _next_url(request),
             **context,
         },

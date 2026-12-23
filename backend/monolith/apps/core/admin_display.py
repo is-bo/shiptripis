@@ -23,6 +23,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
+from django.apps import apps
+
 from django.contrib import admin
 from django.utils.html import format_html
 
@@ -122,7 +124,12 @@ OBJECT_NAMES = {
     "preparedaction": "AI helper prepared change",
     "adminnote": "Internal note",
     "businesssettingsversion": "Business settings version",
+    "deal": "Delivery",
+    "journey": "Trip",
+    "kycsubmission": "ID check",
+    "user": "Person",
     "supportthread": "Support conversation",
+    "dzdpayoutprofilerevision": "Dinar payout account",
 }
 
 
@@ -153,18 +160,10 @@ def humanize_object(value) -> str:
     tail = text.split(".")[-1]
     if tail in OBJECT_NAMES:
         return OBJECT_NAMES[tail]
-    for prefix in (
-        "kyc",
-        "admin",
-        "payment",
-        "journey",
-        "dispute",
-        "business",
-        "outbound",
-    ):
-        if tail.startswith(prefix) and tail != prefix:
-            tail = f"{prefix} {tail[len(prefix):]}"
-            break
+    try:
+        tail = str(apps.get_model(text)._meta.verbose_name)
+    except (LookupError, ValueError):
+        pass  # Not a record of the database: the word itself is all there is.
     return humanize_action(tail)
 
 

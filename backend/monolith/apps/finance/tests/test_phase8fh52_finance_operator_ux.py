@@ -35,6 +35,7 @@ from django.urls import reverse
 from django.utils.html import escape
 
 from apps.parcels import tracking
+from apps.admin_panel import finance_dashboard_labels as words
 from apps.parcels.projection import parcel_title
 from apps.admin_panel import finance_operations as ops
 from apps.admin_panel.permissions import assign_admin_roles
@@ -389,7 +390,7 @@ def test_overview_is_five_calm_zones_in_operator_words(world):
 
     # Level-3 detail moved; it did not get a smaller font on the homepage.
     for banned in (
-        "Independent record",
+        "Checked against",
         "Lines that differ",
         "What each figure counts",
         "cannot prove",
@@ -431,7 +432,11 @@ def test_overview_is_five_calm_zones_in_operator_words(world):
 
     # Nothing to do is a stated sentence, not an absence and not empty cards.
     assert "No payout actions or failed refunds were found in this scope" in markup
-    for queue in ("Unresolved payments", "Manual refunds", "Payout method reviews"):
+    for queue in (
+        "Payments to check",
+        "Refunds to finish by hand",
+        "Payout methods to approve",
+    ):
         assert queue in markup
     assert 'class="work"' not in markup
 
@@ -456,11 +461,11 @@ def test_a_raised_state_is_drawn_more_strongly_and_names_its_owner(world):
     hold(payout, "h52-hold")
     markup = main(get(signed_in(s.admin), OVERVIEW))
 
-    assert "Finance review required" in markup
+    assert "Payouts that need Finance" in markup
     assert "Nothing needs Finance right now" not in markup
     # It is a row of the work list, not a paragraph among the paid history.
     work = markup[markup.index('class="work"') : markup.index("Where payouts stand")]
-    assert "Finance review required" in work
+    assert "Payouts that need Finance" in work
     assert "Finance acts" in markup
 
 
@@ -820,6 +825,18 @@ def test_reconciliation_keeps_every_comparison_and_a_mismatch_escalates(
     assert "Check the books" in overview
 
 
+def test_reconciliation_speaks_plainly_and_keeps_the_servers_own_sentences(world):
+    s, _, _, _ = world
+    markup = main(get(signed_in(s.admin), RECONCILIATION))
+    shown, recorded = markup.split("How this page is made")
+    text = re.sub(r"<[^>]+>", " ", shown)
+    jargon = r"\b(cohort|canonical|H0|rails?|semantics|provenance)\b"
+    assert not re.search(jargon, text, re.I), re.search(jargon, text, re.I)
+    for limitation in build_snapshot(Scope.parse({"mode": "test"}))["limitations"]:
+        assert escape(words.PLAIN[limitation]) in shown
+        assert escape(limitation) in recorded
+
+
 # ---------------------------------------------------------------------------
 # Contracts that hold for every destination
 # ---------------------------------------------------------------------------
@@ -862,11 +879,11 @@ def test_recent_activity_lists_manual_payout_actions(configured_h4):  # noqa: F8
 
     labels = [row["title"] for row in ops._activity(20, mode="test")]
     for expected in (
-        "Manual payout claimed",
-        "Manual transfer started",
-        "Manual transfer receipt recorded",
-        "Manual transfer attested as paid",
-        "Manual transfer cancelled",
+        "Payout claimed",
+        "Transfer started",
+        "Marked as sent",
+        "Marked as paid",
+        "Transfer cancelled",
     ):
         assert expected in labels, (expected, labels)
 

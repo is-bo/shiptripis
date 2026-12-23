@@ -1,7 +1,7 @@
 {% extends "admin/console/base.html" %}
 {% load console %}
 {% block content %}
-<header class="head"><div class="head-t"><h1>{{ title }}</h1><div class="sub"><span>Every line that makes a figure</span>{% if as_of %}<span>Read at {{ as_of }}</span>{% endif %}<span>{{ filters.mode_label }} only</span>{% if filters.range_text %}<span>{{ filters.range_text }}</span>{% endif %}</div></div>
+<header class="head"><div class="head-t"><h1>{{ title }}</h1><div class="sub"><span>Every line that makes a figure</span>{% if read_at %}<span>Read at {{ read_at|clock }}</span>{% endif %}<span>{{ filters.mode_label }} only</span>{% if filters.range_text %}<span>{{ filters.range_text }}</span>{% endif %}</div></div>
 <div class="head-end"><a class="btn sec" href="{{ back_url }}">{% icon "back" 18 %}Back to the dashboard</a></div></header>
 {% section_tabs %}
 {% if errors %}<div class="say bad" role="alert">{% icon "alert" 20 %}<div class="t"><b>These rows could not be listed</b><p>{% for error in errors %}{{ error }} {% endfor %}Go <a href="{{ back_url }}">back to the dashboard</a> and open the figure again, or narrow the search below.</p></div></div><div class="gap"></div>{% endif %}
@@ -27,15 +27,16 @@
 </div><button class="btn sec" type="submit">Show</button></div></details></div></div>
 </form>
 {% if totals %}<div class="gap"></div><div class="card fin-figure"><span class="money">{{ totals.text }}</span><dl class="facts two">
-<div><dt>{{ metric_label }}</dt><dd>{% if totals.count_text %}{{ totals.count_text }} in scope. {% endif %}This is the whole figure, not only this page.</dd></div>
+<div><dt>{{ metric_label }}</dt><dd>{% if totals.count_text %}{{ totals.count_text }}, {% endif %}{% if has_previous or has_next %}the whole figure, not only this page{% else %}all on this page{% endif %}</dd></div>
 {% if metric_definition %}<div><dt>Counts</dt><dd>{{ metric_definition }}</dd></div>{% endif %}
 {% if metric_exclusion %}<div><dt>Leaves out</dt><dd>{{ metric_exclusion }}</dd></div>{% endif %}
 {% if metric_time_basis %}<div><dt>Dated by</dt><dd>{{ metric_time_basis }}</dd></div>{% endif %}
 </dl></div>{% endif %}
-{% if rows %}<div class="gap"></div><div class="card"><div class="box"><table class="stackable opens fin-wrap"><thead><tr>{% for heading in columns %}<th scope="col">{{ heading }}</th>{% endfor %}<th><span class="hid">Open</span></th></tr></thead><tbody>
-{% for row in rows %}<tr{% if row.open_url %} data-row-link{% endif %}>{% for cell in row.cells %}<td{% if cell.numeric %} class="r"{% endif %}>{% if not forloop.first %}<span class="lb">{{ cell.heading }} </span>{% endif %}<div>{% for item in cell.items %}<span{% if not forloop.first %} class="t2"{% endif %}>{% if item.label %}{{ item.label }}: {% endif %}{% if forloop.first and forloop.parentloop.first and row.open_url %}<a class="t-link" href="{{ row.open_url }}" aria-label="{{ row.open_label }}" data-row-primary><b>{{ item.text }}</b></a>{% elif item.time %}{{ item.text|when }}{% else %}{{ item.text }}{% endif %}</span>{% empty %}<span class="q">—</span>{% endfor %}</div></td>{% endfor %}<td class="go">{% if row.open_url %}{% icon "go" 18 %}{% endif %}</td></tr>
-{% endfor %}</tbody></table></div>
+{% if table %}<div class="gap"></div><div class="card">{% include "admin/console/_table.html" %}
 <nav class="pager" aria-label="Pagination"><span>Page {{ page }} · up to {{ page_size }} rows a page, in stable order</span><div class="btns">{% if has_previous %}<a class="btn sec sm" rel="prev" href="{{ previous_url }}">Previous</a>{% endif %}{% if has_next %}<a class="btn sec sm" rel="next" href="{{ next_url }}">Next</a>{% endif %}</div></nav></div>
-<p class="help">Read at {{ as_of }} under one consistent database snapshot · contract {{ version }}. Row references are staff-only display identifiers for tables that carry no public reference of their own. This list carries no bank account, CCP or RIP number, no provider payload or secret, no identity document, no evidence link and no delivery code. Those stay on the authorised screen that needs them.</p>
+<div class="gap"></div><div class="fin-more"><div class="card"><details class="more"><summary>Technical details<span class="q">every stored fact of these lines</span></summary><div class="in-more"><ul class="rows tight">
+{% for row in technical %}<li><div class="t"><b>{{ row.reference }}</b><p>{% for label, text in row.facts %}{{ label }}: {{ text }}{% if not forloop.last %} · {% endif %}{% endfor %}</p></div></li>
+{% endfor %}</ul><p class="help">Rules version {{ version }}. A line reference such as {{ technical.0.reference }} is a staff-only label for a record that has no public reference of its own.</p></div></details></div></div>
+<p class="help">All lines were read at one moment, {{ read_at|clock }}. This list carries no bank account, CCP or RIP number, no provider payload or secret, no identity document, no evidence link and no delivery code. Those stay on the screen that needs them.</p>
 {% elif not errors and not unavailable %}<div class="gap"></div><div class="empty"><span class="i">{% icon "check" 26 %}</span><h2>Nothing contributes to this figure in this scope.</h2><p>No row matches {{ metric_label }} for the {{ filters.mode_label }} environment{% if filters.range_text %} over {{ filters.range_text }}{% endif %}. Widen the period or clear a filter to look further.</p></div>{% endif %}
 {% endblock %}

@@ -16,25 +16,30 @@ change, is still asserted here in full.
 """
 
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group, Permission
 from django.db import connection
 from django.test import Client, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.parcels import tracking
 from apps.admin_panel import finance_dashboard_labels as words
 from apps.admin_panel.finance_dashboard import default_mode
-from apps.admin_panel.permissions import assign_admin_roles
+from apps.admin_panel.permissions import admin_permission, assign_admin_roles
 from apps.core.admin_display import format_eur
 from apps.core.templatetags.console import when
+from apps.finance.control_plane.definitions import DEFINITIONS
 from apps.finance.control_plane.drilldown import drilldown
 from apps.finance.control_plane.filters import Scope
 from apps.finance.control_plane.snapshot import build_snapshot
-from apps.finance.models import FinanceHold, ProviderDispute
+from apps.finance.models import FinanceHold, PaymentRefund, Payout, ProviderDispute
+from apps.finance.payout_manual import prepare
 
 from .payout_execution_harness import H3_SETTINGS, build_stripe_payout
 from .test_phase8fh4_manual import build_manual, configured_h4  # noqa: F401
@@ -350,7 +355,8 @@ def test_holds_and_disputes_are_counted_separately(world):
     assert format_eur(snapshot["metrics"]["held_payouts"]["amount_eur_cents"]) in page
     # The shared blocker precedence selects the dispute ahead of the hold.
     # Its owner is intentionally unknown; Overview must not invent Finance.
-    assert "Payout review required" in overview
+    assert "Payouts to look at" in overview
+    assert "Payouts that need Finance" not in overview
     assert snapshot["payout_attention"]["count"] == 1
     assert snapshot["payout_attention"]["groups"] == [
         {"attention_owner": None, "count": 1}
@@ -528,6 +534,147 @@ def test_an_empty_drilldown_explains_itself(world):
     assert "<tbody>" not in page
 
 
+def lines(response):
+    """The short table of the rows page, without the technical details under it."""
+
+    return main(response).split("Technical details")[0]
+
+
+def with_capabilities(*capabilities):
+    """A signed-in operator holding exactly these capabilities, through one group."""
+
+    email = f"h51-{'-'.join(capabilities)}@example.test"[:150]
+    user = get_user_model().objects.create_user(username=email, email=email, is_staff=True)
+    group = Group.objects.create(name=email)
+    for capability in capabilities:
+        app_label, codename = admin_permission(capability).split(".")
+        group.permissions.add(
+            Permission.objects.get(content_type__app_label=app_label, codename=codename)
+        )
+    user.groups.add(group)
+    client = Client()
+    staff_login(client, user)
+    return client
+
+
+def test_a_row_names_the_traveler_only_to_someone_who_may_open_payouts(world):
+    s, payout, _, _ = world
+    s.traveler.full_name = "Nadia Named"
+    s.traveler.save(update_fields=("full_name",))
+    detail = reverse("admin_console:payout-detail", args=[payout.pk])
+    with override_settings(**ENABLED):
+        named = lines(signed_in(s.admin).get(ROWS, {"mode": "test"}))
+        unnamed = main(with_capabilities("view_finance_summary").get(ROWS, {"mode": "test"}))
+    assert "Nadia Named" in named and f"TR-{payout.traveler_id}" not in named
+    assert f'href="{detail}"' in named
+    assert "Nadia Named" not in unnamed
+    assert f"TR-{payout.traveler_id}" in unnamed.split("Technical details")[0]
+    assert detail not in unnamed
+    for page in (named, unnamed):
+        assert s.traveler.email not in page
+
+
+@pytest.mark.usefixtures("configured_h4")
+def test_the_rows_and_the_register_say_a_state_in_the_same_words(world):
+    s, payout, _, _ = world
+    client = signed_in(s.admin)
+    register = reverse("admin_console:payouts")
+
+    def both_pages():
+        with override_settings(**ENABLED):
+            return lines(client.get(ROWS, {"mode": "test"})), main(client.get(register))
+
+    Payout.objects.filter(pk=payout.pk).update(status=Payout.Status.NOT_ELIGIBLE)
+    now = timezone.now()
+    for ends, words_ in (
+        (now + timedelta(hours=5), "Protection period"),
+        (now - timedelta(hours=5), "Waiting for release"),
+    ):
+        type(payout.deal).objects.filter(pk=payout.deal_id).update(protection_ends_at=ends)
+        for page in both_pages():
+            assert words_ in page and "Not delivered yet" not in page
+    build_manual(prefix="h51wait", delivered=False)
+    for page in both_pages():
+        assert "Not delivered yet" in page
+
+
+@pytest.mark.usefixtures("configured_h4")
+def test_the_rows_read_their_payouts_once_for_the_page(world):
+    s, payout, _, _ = world
+    build_manual(prefix="h51rows")
+    client = signed_in(s.admin)
+    with override_settings(**ENABLED):
+        client.get(ROWS, {"mode": "test"})  # the session's own first writes
+        costs = []
+        for size in ("1", "50"):
+            with CaptureQueriesContext(connection) as recorded:
+                page = lines(client.get(ROWS, {"mode": "test", "page_size": size}))
+            costs.append(len([q for q in recorded if 'FROM "finance_payout"' in q["sql"]]))
+    assert tracking.for_deal(payout.deal) in page
+    assert page.count("data-row-link") == 2
+    assert costs[0] == costs[1], costs
+
+
+@pytest.mark.usefixtures("configured_h4")
+@pytest.mark.parametrize(
+    "metric,heading",
+    [
+        ("traveler_outstanding", "How it is paid"),
+        ("gross_funded", "Account"),
+        ("source_reserved", "Source order"),
+        ("refunds_requested", "Sent back through"),
+        ("provider_disputes", "Provider"),
+    ],
+)
+def test_every_kind_of_row_has_its_own_short_table(world, metric, heading):
+    s, _, _, capture = world
+    if metric == "source_reserved":
+        # Only preparing a transfer reserves a funding source.
+        manual, owed, _ = build_manual(prefix="h51alloc")
+        prepare(
+            actor=manual.admin,
+            payout_id=owed.pk,
+            expected_state_version=owed.state_version,
+        )
+    refund = PaymentRefund.objects.create(
+        order=capture.order,
+        attempt=capture,
+        provider=capture.provider,
+        provider_mode="test",
+        amount_eur_cents=500,
+        provider_amount_minor=500,
+        idempotency_key="h51-row-refund",
+        reason=PaymentRefund.Reason.ADMIN,
+    )
+    ProviderDispute.objects.create(
+        provider="stripe",
+        platform_id="qa",
+        provider_mode="test",
+        provider_object_id="dp_h51_kind",
+        source_attempt=capture,
+        amount_minor=6000,
+        currency="eur",
+        canonical_amount_eur_cents=6000,
+        status="needs_response",
+    )
+    with override_settings(**ENABLED):
+        response = signed_in(s.admin).get(ROWS, {"mode": "test", "metric": metric})
+    assert response.status_code == 200
+    table = lines(response)
+    assert f">{heading}</th>" in table
+    rows = drilldown(scope(), metric=metric)["rows"]
+    assert rows
+    for row in rows:
+        assert format_eur(row["amount_eur_cents"]) in table
+        assert row["row_reference"] in main(response)
+    refund_link = reverse("admin_console:refund-detail", args=[refund.pk])
+    assert (f'href="{refund_link}"' in table) == (metric == "refunds_requested")
+
+
+def test_every_figure_of_the_books_has_plain_words():
+    assert set(DEFINITIONS) <= set(words.FIGURES)
+
+
 # ---------------------------------------------------------------------------
 # Privacy and disclosure
 # ---------------------------------------------------------------------------
@@ -569,10 +716,10 @@ def test_the_legacy_cohort_is_disclosed_and_reachable(world):
     # A standing, generic disclosure: H5 publishes no residual count per mode,
     # so the page says the cohort exists and links to it rather than inventing
     # a number for it.
-    assert "Historical rows whose environment was never recorded" in page
+    assert "Records from before TEST and LIVE were marked belong to neither" in page
     assert "mode=legacy_unknown" in page
-    assert "This is the legacy / unknown cohort" in legacy
-    assert "reported separately on purpose" in legacy
+    assert "These are old records, not marked TEST or LIVE" in legacy
+    assert "kept apart on purpose" in legacy
 
 
 def test_the_page_loads_one_snapshot_and_does_not_poll(world):

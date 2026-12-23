@@ -109,7 +109,7 @@ def test_shared_pagination_replaces_only_page_and_encodes_values():
 def test_finance_scope_uses_canonical_controls():
     request = RequestFactory().get("/admin/finance/dashboard/")
     html = render_to_string(
-        "admin/console/_finance_scope.html",
+        "admin/console/_payout_filters.html",
         {
             "scope": {
                 "periods": (),
@@ -129,9 +129,9 @@ def test_finance_scope_uses_canonical_controls():
         },
         request=request,
     )
-    assert '<form method="get"' in html and 'class="st-scope-form"' in html
-    assert '<button class="button" type="submit">Apply</button>' in html
-    assert 'class="st-scope-field"' in html
+    assert '<form method="get" class="tools"' in html
+    assert '<button class="btn sec" type="submit">Apply</button>' in html
+    assert '<div class="field"><label for="fin-mode">Environment</label>' in html
     assert 'type="date"' in html
 
 

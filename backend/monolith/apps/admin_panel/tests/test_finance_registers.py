@@ -13,6 +13,7 @@ from apps.core.tests.business_settings_seed import seed_business_settings
 from apps.finance.models import (
     LedgerTransaction,
     PaymentAttempt,
+    PaymentOrder,
     PaymentRefund,
     StripePayoutAccount,
 )
@@ -101,6 +102,35 @@ def test_registers_and_worklist_separate_modes(finance_world):
     assert payout.pk not in client.get(url, {"mode": "live"}).context[
         "page_obj"
     ].object_list.values_list("pk", flat=True)
+
+
+def test_payment_and_refund_lists_name_the_parcel_without_record_ids(finance_world):
+    client, _, attempt, _ = finance_world
+    order = attempt.order
+    PaymentAttempt.objects.filter(pk=attempt.pk).update(provider="mock")
+    PaymentRefund.objects.create(
+        order=order,
+        attempt=attempt,
+        provider="mock",
+        provider_mode="test",
+        amount_eur_cents=500,
+        provider_amount_minor=500,
+        idempotency_key="register-row-refund",
+        reason=PaymentRefund.Reason.ADMIN,
+    )
+    url = reverse("admin_console:payments")
+    for route in ("payments", "refunds"):
+        page = client.get(reverse("admin_console:" + route)).content.decode()
+        table = page[page.index("<main") :]
+        assert order.tracking_number in table
+        assert str(order.public_reference) not in table
+        assert "the test provider" in table and "Mock" not in table
+        assert "Posting payment" not in table
+    # The reference left the list, not the search.
+    found = client.get(url, {"q": str(order.public_reference)})
+    assert attempt.pk in [row.pk for row in found.context["page_obj"].object_list]
+    PaymentOrder.objects.filter(pk=order.pk).update(purpose=PaymentOrder.Purpose.BOOST)
+    assert ", boost</b>" in client.get(url).content.decode()
 
 
 def test_foreign_records_are_readable_but_direct_actions_are_denied(finance_world, settings):

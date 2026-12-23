@@ -12,7 +12,6 @@ import ipaddress
 
 from django import forms
 from django.conf import settings
-from django.contrib import admin
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.shortcuts import redirect, render
@@ -145,7 +144,6 @@ def _render(request, stage: str, title: str, form=None, error: str = "", status=
         request,
         "admin/staff_recovery.html",
         {
-            **admin.site.each_context(request),
             "title": title,
             "stage": stage,
             "form": form,
