@@ -709,15 +709,22 @@ class ConsoleTests(ReviewsWorld, TestCase):
     def test_the_queue_lists_open_reports_first_with_reasons(self):
         response = self.client.get(reverse("admin_console:reviews"))
         self.assertEqual(response.status_code, 200)
-        rows = response.context["rows"]
-        self.assertEqual(len(rows), 2)
-        first = rows[0]["cells"]
+        waiting, decided = response.context["sections"]
+        self.assertEqual((waiting["heading"], decided["heading"]), ("Waiting", "Decided"))
+        [first], [second] = waiting["table"]["rows"], decided["table"]["rows"]
+        first = first["cells"]
         self.assertIn("Rude words here", first[0]["secondary"])
-        self.assertEqual(first[3]["secondary"], "Offensive")
-        self.assertEqual(first[5]["primary"], "1 open report")
-        self.assertEqual(rows[1]["cells"][5]["primary"], "Reports dismissed")
+        self.assertEqual(first[2]["primary"], "Offensive")
+        self.assertIn(", 1 report", first[2]["secondary"])
+        self.assertEqual(first[3]["primary"], "1 open report")
+        self.assertEqual(second["cells"][3]["primary"], "Reports dismissed")
+        self.assertIn(self.staff.email, second["cells"][3]["secondary"])
         open_only = self.client.get(reverse("admin_console:reviews"), {"status": "open"})
-        self.assertEqual(len(open_only.context["rows"]), 1)
+        [only] = open_only.context["sections"]
+        self.assertEqual(len(only["table"]["rows"]), 1)
+        decided_only = self.client.get(reverse("admin_console:reviews"), {"status": "decided"})
+        [only] = decided_only.context["sections"]
+        self.assertEqual((only["heading"], len(only["table"]["rows"])), ("Decided", 1))
 
     def test_the_review_page_shows_the_reporter_and_decides(self):
         url = reverse("admin_console:review-detail", args=(self.rating.pk,))
@@ -741,6 +748,26 @@ class ConsoleTests(ReviewsWorld, TestCase):
             [ACTION_HIDE_COMMENT, ACTION_LIFT],
         )
         self.assertContains(after, "Rating removed")
+
+    def test_the_review_page_places_the_case_and_links_its_records(self):
+        url = reverse("admin_console:review-detail", args=(self.rating.pk,))
+        page = self.client.get(url)
+        self.assertEqual(page.context["place"], {"position": 1, "total": 1})
+        self.assertContains(page, "The only one waiting")
+        self.assertContains(page, reverse("admin_console:deal-detail", args=(self.rating.deal_id,)))
+        for member in (self.sender, self.traveler):
+            self.assertContains(
+                page, reverse("admin_console:user-detail", args=(member.pk,)) + "?from=reviews"
+            )
+        refused = self.client.post(url, {"action": ACTION_REMOVE, "remove-reason": ""})
+        self.assertContains(refused, '<details class="more" open>', count=1)
+
+        decided = self.client.get(
+            reverse("admin_console:review-detail", args=(self.quiet.pk,))
+        )
+        self.assertIsNone(decided.context["place"])
+        self.assertEqual(decided.context["audits"][0]["note"], "Checked against the delivery")
+        self.assertContains(decided, "What staff did")
 
     def test_decision_preserves_filtered_queue_and_links_next_open_review(self):
         second = self.rate(comment="Rude words second")

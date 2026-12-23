@@ -1,113 +1,25 @@
-{% extends "admin/base_site.html" %}
-{% load shiptrip_admin %}
-
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Overview</a> &rsaquo; <a href="{{ queue_url }}">Reported reviews</a> &rsaquo; Review {{ rating.pk }}</div>{% endblock %}
-
+{% extends "admin/console/base.html" %}
+{% load console %}
+{% comment %}A reported review as written, every report about it, and the decisions.{% endcomment %}
 {% block content %}
-<main class="st-console">
-  <header class="st-page-head">
-    <div>
-      <p class="st-eyebrow">Review &middot; parcel <span class="st-tracking-number">{{ tracking_number }}</span></p>
-      <h1>{{ rating.score }} / 5 from the {{ written_by }}</h1>
-      <p>About {{ rating.ratee.full_name|default:rating.ratee.email }}, written {{ rating.created_at|date:"d M Y" }} by {{ rating.rater.full_name|default:rating.rater.email }}.</p>
-    </div>
-    <div class="st-page-aside">
-      {% if moderation %}
-        <span class="st-chip st-{% if moderation.state == 'removed' %}bad{% else %}info{% endif %}">{{ moderation.get_state_display }}</span>
-      {% elif open_reports %}
-        <span class="st-chip st-attn">{{ open_reports }} open report{{ open_reports|pluralize }}</span>
-      {% else %}
-        <span class="st-chip st-mute">Shown as written</span>
-      {% endif %}
-    </div>
-  </header>
-
-  <div class="st-alert st-alert-info">
-    <strong>The rating itself is never edited</strong>
-    <span>A decision stands beside it and can be lifted. Members see “Comment removed by Wassla” for a hidden comment; a removed rating leaves every public average, count and list. The author is never told who reported.</span>
-  </div>
-
-  <div class="st-grid st-grid-2">
-    <section class="st-card">
-      <p class="st-eyebrow">The review</p>
-      <h2>As written</h2>
-      {% if rating.comment %}<p class="st-case-reason">{{ rating.comment }}</p>{% else %}<p class="st-muted">No comment was written.</p>{% endif %}
-      <dl class="st-facts">
-        <div><dt>Score</dt><dd>{{ rating.score }} / 5</dd></div>
-        <div><dt>Tags</dt><dd>{% if rating.tags %}{{ rating.tags|join:", " }}{% else %}None{% endif %}</dd></div>
-        <div><dt>Written by</dt><dd>{% person_link rating.rater "reviews" %}<small>the {{ written_by }} &middot; {{ rating.rater.email }}</small></dd></div>
-        <div><dt>About</dt><dd>{% person_link rating.ratee "reviews" %}<small>{{ rating.ratee.email }}</small></dd></div>
-        <div><dt>Visible to members</dt><dd>{% if revealed %}Yes{% else %}Not yet<small>Still inside the blind review window</small>{% endif %}</dd></div>
-      </dl>
-      {% if may_view_deal %}<div class="st-split-actions"><a class="button st-button-quiet" href="{% url 'admin_console:deal-detail' deal.pk %}">Open the delivery</a></div>{% endif %}
-    </section>
-
-    <section class="st-card">
-      <p class="st-eyebrow">Standing decision</p>
-      <h2>{% if moderation %}{{ moderation.get_state_display }}{% else %}None{% endif %}</h2>
-      {% if moderation %}
-      <dl class="st-facts">
-        <div><dt>Decided</dt><dd>{{ moderation.decided_at|date:"d M Y, H:i" }}<small>{{ moderation.decided_by.email }}</small></dd></div>
-        <div><dt>Reason</dt><dd>{{ moderation.reason }}</dd></div>
-      </dl>
-      {% else %}
-      <p class="st-muted">The review is shown and counted as written.</p>
-      {% endif %}
-    </section>
-  </div>
-
-  <section class="st-card">
-    <p class="st-eyebrow">Reports &middot; staff only</p>
-    <h2>{{ reports|length }} report{{ reports|length|pluralize }}</h2>
-    {% if reports %}
-    <ol class="st-timeline">
-      {% for report in reports %}
-      <li>
-        <strong>{{ report.get_reason_display }} &middot; {{ report.get_status_display }}</strong>
-        <span>{{ report.created_at|date:"d M Y, H:i" }} &middot; {% person_link report.reporter "reviews" %} ({{ report.reporter.email }}){% if report.decided_at %} &middot; decided {{ report.decided_at|date:"d M Y, H:i" }} by {{ report.decided_by.email|default:"—" }}{% endif %}</span>
-        {% if report.note %}<span class="st-muted">“{{ report.note }}”</span>{% endif %}
-      </li>
-      {% endfor %}
-    </ol>
-    {% else %}
-    <p class="st-muted">Nobody has reported this review.</p>
-    {% endif %}
-  </section>
-
-  {% if decisions %}
-  <div class="st-grid st-grid-2">
-    {% for decision in decisions %}
-    <section class="st-card">
-      <p class="st-eyebrow">Audited action</p>
-      <h2>{{ decision.title }}</h2>
-      <p class="st-muted">{{ decision.help }}{% if open_reports %} Its {{ open_reports }} open report{{ open_reports|pluralize }} {{ open_reports|pluralize:"is,are" }} closed with this decision.{% endif %}</p>
-      <form method="post" class="st-form">{% csrf_token %}
-        <input type="hidden" name="action" value="{{ decision.action }}">
-        {{ decision.form.as_p }}
-        <div class="st-split-actions"><span class="st-spacer"></span><button type="submit"{% if decision.danger %} class="st-button-danger"{% endif %}>{{ decision.title }}</button></div>
-      </form>
-    </section>
-    {% endfor %}
-  </div>
-  {% elif own_case %}
-  <p class="st-muted">Another staff member must decide a case involving your account.</p>
-  {% elif not may_moderate %}
-  <p class="st-muted">You can read this review but not decide on it.</p>
-  {% endif %}
-
-  {% if audits %}
-  <section class="st-card">
-    <p class="st-eyebrow">Audit</p>
-    <h2>Staff decisions on this review</h2>
-    <ol class="st-timeline">
-      {% for audit in audits %}
-      <li><strong>{{ audit.action|admin_action }}</strong><span>{{ audit.created_at|date:"d M Y, H:i" }} &middot; {{ audit.actor.email|default:"System" }} &middot; {{ audit.reason }}</span></li>
-      {% endfor %}
-    </ol>
-  </section>
-  {% endif %}
-  <p><a class="button" href="{{ queue_url }}">Back to queue</a>
-    {% if next_url %}<a class="button" href="{{ next_url }}">Next waiting review</a>{% endif %}
-  </p>
-</main>
+{% include "admin/console/_back.html" with url=queue_url label="Reported reviews" %}
+<header class="head"><div class="head-t"><h1 dir="auto">{{ title }}</h1><div class="sub"><span>{% code tracking_number %}</span><span>Written by {{ rater_name }}, the {{ written_by }}</span><span>{{ rating.created_at|when }}</span></div></div><div class="head-end">{% tag state.label state.tone state.icon %}</div></header>
+{% if place or next_url %}<div class="btns">{% if place %}<span class="q">{% if place.total == 1 %}The only one waiting{% else %}{{ place.position }} of {{ place.total }} waiting{% endif %}</span>{% endif %}{% if next_url %}<a class="link" href="{{ next_url }}">Next waiting review{% icon "go" 15 %}</a>{% endif %}</div><div class="gap"></div>{% endif %}
+<div class="cols review{% if audits is not None %} has-rest{% endif %}"><div class="stack">
+<section><div class="sec-h"><h2>The review as written</h2></div><div class="card"><div class="says">{% avatar rating.rater %}<div class="t"><b dir="auto">{{ rater_name }}</b> <span class="q">· {{ rating.created_at|when }}</span>
+<div><span class="care-stars" aria-hidden="true">{% for star in stars %}{% if forloop.counter <= rating.score %}<span class="got">{% icon "star" 18 %}</span>{% else %}{% icon "star" 18 %}{% endif %}{% endfor %}</span><b>{{ rating.score }} of 5</b></div>
+{% if rating.comment %}<blockquote dir="auto">{{ rating.comment }}</blockquote>{% else %}<p class="q">No comment was written.</p>{% endif %}
+<p class="q">Tags: {% if rating.tags %}{{ rating.tags|join:", " }}{% else %}None{% endif %}</p></div></div>
+<div class="foot">{% if moderation.state == "removed" %}Removed by Wassla: it leaves every public average, count and list. {{ ratee_name }} still sees it, marked as not counted.{% elif moderation %}Members read “Comment removed by Wassla”. The score and tags still count.{% elif revealed %}Everyone can see it now.{% else %}Not visible to members yet: it is still inside the blind review window.{% endif %} The rating itself is never edited: a decision stands beside it and can be lifted.</div></div></section>
+{% if moderation %}<section><div class="sec-h"><h2>Standing decision</h2></div><div class="card pad"><dl class="facts two"><div><dt>Decided</dt><dd>{{ moderation.decided_at|when }}<small>{{ moderation.decided_by.email }}</small></dd></div><div><dt>Reason</dt><dd dir="auto">{{ moderation.reason }}</dd></div></dl></div></section>{% endif %}
+{% include "admin/console/_reports.html" with source="reviews" footnote="Only staff see who reported. The author is never told." %}
+</div>
+<div class="stack side-col">
+{% if decisions %}{% include "admin/console/_decisions.html" %}
+{% elif own_case %}<div class="say">{% icon "lock" 20 %}<div class="t"><p>Another staff member must decide a case involving your account.</p></div></div>
+{% elif not may_moderate %}<div class="say">{% icon "lock" 20 %}<div class="t"><p>You can read this review but not decide on it.</p></div></div>{% endif %}
+{% include "admin/console/_linked.html" %}
+</div>
+{% if audits is not None %}<div class="stack rest"><section><div class="sec-h"><h2>What staff did</h2></div><div class="card">{% include "admin/console/_log.html" with entries=audits %}</div></section></div>{% endif %}
+</div>
 {% endblock %}

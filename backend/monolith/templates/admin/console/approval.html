@@ -1,0 +1,58 @@
+{% extends "admin/console/base.html" %}
+{% load console shiptrip_admin %}
+{% comment %}
+The parcel page while a reviewer can decide it: what the sender declared beside the decision.
+Rejecting refunds the sender in full. Proofs and photos open only through audited POSTs.
+{% endcomment %}
+{% block content %}
+{% include "admin/console/_back.html" with url=queue_url label=back_label %}
+<header class="head"><div class="head-t"><h1 dir="auto">{{ title }}</h1><div class="sub"><span>{% code tracking_number %}</span><span>{% route route_nodes %}</span>{% if delivery_request.actual_weight_kg %}<span>{{ delivery_request.actual_weight_kg }} kg</span>{% endif %}<span>Paid {{ paid_said }}</span></div></div><div class="head-end">{% if visibility.hidden %}{% tag "Hidden by staff" "bad" %}{% endif %}{% tag waiting_said "" "clock" %}</div></header>
+{% if place or next_url %}<div class="btns">{% if place %}<span class="q">{{ place.position }} of {{ place.total }} waiting</span>{% endif %}{% if next_url %}<a class="link" href="{{ next_url }}">Next parcel{% icon "go" 15 %}</a>{% endif %}</div><div class="gap"></div>{% endif %}
+{% if visibility.hidden %}<div class="say bad">{% icon "eye-off" 20 %}<div class="t"><b>Hidden by staff</b><p>Out of discovery and out of matching since {{ visibility.at|when }}. Its status and payments are unchanged. The sender is told only to contact support and does not see the reason.</p><p dir="auto">Reason (internal): {{ visibility.reason }}</p></div></div><div class="gap"></div>{% endif %}
+<div class="cols review{% if auto_refund_at and not approval.expired %} has-rest{% endif %}"><div class="stack">
+<section><div class="sec-h care-h"><h2>What is inside</h2>{% if approval.products|length > 1 %}<span class="n">{{ approval.products|length }} products, decided together</span>{% endif %}</div>
+<div class="stack">{% for product in approval.products %}<div class="card"><div class="care-item">
+<div class="care-photo">{% tile product.icon %}<div><h3 dir="auto">{{ product.category }}{% if product.subcategory %} · {{ product.subcategory }}{% endif %}</h3>{% if product.other_names %}<span class="q s">{% for code, name in product.other_names %}<span lang="{{ code }}"{% if code == "ar" %} dir="rtl"{% endif %}>{{ name }}</span>{% if not forloop.last %} · {% endif %}{% endfor %}</span>{% endif %}</div>{% if product.approval_required %}{% st "Needs approval" "needs" %}{% else %}{% st "No approval needed" "ok" %}{% endif %}</div>
+<dl class="facts"><div><dt>Quantity</dt><dd>{{ product.quantity|default:"—" }}</dd></div><div><dt>Total weight</dt><dd>{% if product.total_weight_kg %}{{ product.total_weight_kg }} kg{% else %}—{% endif %}</dd></div><div><dt>Total value</dt><dd>{% if product.total_value_eur_cents is not None %}{{ product.total_value_eur_cents|eur }}{% else %}—{% endif %}</dd></div></dl>
+{% if product.description %}<p dir="auto">“{{ product.description }}”</p>{% endif %}
+</div>{% if product.proof %}<div class="rows"><div>{% tile "file" %}<div class="t"><b>Proof from the sender</b>{% if product.proof.prompt %}<p>Asked for: <span dir="auto">{{ product.proof.prompt }}</span></p>{% endif %}<p>{% if product.proof_viewed %}{% st product.opened_said "ok" %}{% else %}Not opened by you yet{% endif %}</p></div><div class="e"><form method="post" action="{{ product.proof.action }}" target="_blank" rel="noopener">{% csrf_token %}<button class="btn sec sm" type="submit">Open the proof</button></form></div></div></div>
+{% elif product.proof_required %}<div class="rows"><div>{% tile "alert" "needs" %}<div class="t"><b>No proof was sent</b><p>This category now asks for one.</p></div></div></div>{% endif %}</div>
+{% empty %}<div class="card pad"><p class="q">No product declaration is stored on this request.</p></div>{% endfor %}</div></section>
+<section><div class="sec-h"><h2>The parcel</h2></div><div class="card pad"><dl class="facts">
+<div><dt>Category</dt><dd>{{ delivery_request.get_category_display|default:"—" }}</dd></div>
+<div><dt>Weight</dt><dd>{% if delivery_request.actual_weight_kg %}{{ delivery_request.actual_weight_kg }} kg{% else %}—{% endif %}</dd></div>
+<div><dt>Fragile</dt><dd>{% if delivery_request.fragile %}Yes{% else %}No{% endif %}</dd></div>
+<div><dt>Ready</dt><dd>{{ delivery_request.ready_window_start|when }}<small>to {{ delivery_request.ready_window_end|when }}</small></dd></div>
+<div><dt>Deliver by</dt><dd>{{ delivery_request.deadline_at|when }}<small>Approval stops after this date</small></dd></div>
+<div><dt>Traveler reward</dt><dd>{{ delivery_request.traveler_reward_eur_cents|eur }}</dd></div>
+<div><dt>Posted</dt><dd>{{ delivery_request.created_at|when }}</dd></div>
+</dl>
+<div class="gap"></div><h3>Description</h3><p dir="auto">{{ delivery_request.description|default:"No description." }}</p>
+{% if handling_notes %}<div class="gap"></div><h3>Note to the traveler</h3><p dir="auto">{{ handling_notes }}</p>{% endif %}
+<div class="gap"></div>{% if photos %}<div class="btns">{% for photo in photos %}<form method="post" action="{{ photo.action }}" target="_blank" rel="noopener">{% csrf_token %}<button class="btn sec sm" type="submit">{% icon "photo" 18 %}Open parcel photo{% if photos|length > 1 %} {{ forloop.counter }}{% endif %}</button></form>{% endfor %}</div>{% else %}<p class="q">No parcel photo is stored.</p>{% endif %}
+</div></section>
+<section><div class="sec-h"><h2>Payment and publication</h2></div><div class="card pad"><dl class="facts">
+<div><dt>Posting payment</dt><dd>{% if price %}{{ price.amount|eur }}<small>{{ review_payment.state }}{% if price.split %}: {{ price.split }}{% endif %}</small>{% else %}{{ review_payment.state }}{% endif %}</dd></div>
+<div><dt>Refund</dt><dd>{% for state in review_payment.refunds %}{{ state }}{% if not forloop.last %} · {% endif %}{% empty %}No refund recorded{% endfor %}</dd></div>
+<div><dt>Publication</dt><dd>Not published</dd></div>
+{% if finance.boost.active %}<div><dt>Active Boost</dt><dd>{{ finance.boost.amount|eur }}</dd></div>{% endif %}
+{% if finance.boost.pending %}<div><dt>Pending increase</dt><dd>{{ finance.boost.pending.amount|eur }}<small>Increase {% if finance.boost.pending.increment is not None %}{{ finance.boost.pending.increment|eur }}{% else %}—{% endif %}, fee {% if finance.boost.pending.fee is not None %}{{ finance.boost.pending.fee|eur }}{% else %}—{% endif %}</small></dd></div>{% endif %}
+</dl></div></section>
+</div>
+<div class="stack side-col">
+<section class="card panel" id="st-request-approval"><h2>Decide on this parcel</h2><p class="lead-p">Open every product proof before approving. If a required proof is missing, reject the request to start a full refund.</p>
+{% if approval.missing_proof %}<div class="say needs">{% icon "alert" 20 %}<div class="t"><b>A required proof is missing.</b></div></div><div class="gap"></div>{% endif %}
+{% if approval.expired %}<div class="say needs">{% icon "alert" 20 %}<div class="t"><b>Deadline passed</b><p>Approval is blocked until the sender extends the deadline. Rejecting still starts a full refund. If nothing changes, an unmatched parcel is refunded in full on {{ auto_refund_at|when }}.</p></div></div><div class="gap"></div>{% endif %}
+<form method="post" action="{{ approval.action }}">{% csrf_token %}
+{% include "admin/console/_form_errors.html" with form=approval.form %}
+{% field approval.form.reason optional=False %}
+<div class="btns"><button class="btn wide" type="submit" name="decision" value="approve"{% if approval.expired %} disabled{% endif %}>{% icon "check" 18 %}Approve</button></div>
+<p class="help">Approving publishes the whole parcel for matching.</p>
+<hr><div class="btns"><button class="btn danger wide" type="submit" name="decision" value="reject">{% if price %}Reject and give {{ price.amount|eur }} back{% else %}Reject and start full refund{% endif %}</button></div>
+<p class="help">Starts a full refund of the posting payment to the original payment source.</p>
+</form></section>
+{% include "admin/console/_linked.html" %}
+</div>
+{% if auto_refund_at and not approval.expired %}<div class="stack rest"><section><div class="sec-h"><h2>If the date passes first</h2></div><div class="card pad"><p class="q">You can approve only until {{ delivery_request.deadline_at|when }}, unless the sender moves the date. You can still reject. If nothing changes, an unmatched parcel is refunded in full by itself on {{ auto_refund_at|when }}.</p></div></section></div>{% endif %}
+</div>
+{% endblock %}

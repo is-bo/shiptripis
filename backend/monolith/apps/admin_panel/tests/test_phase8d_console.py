@@ -192,7 +192,9 @@ class ConsoleVerificationTests(ConsoleHttpMixin, TestCase):
         response = self.dispatch(f"/admin/verification/kyc/{self.submission.pk}/")
         self.assertEqual(response.status_code, 200)
         body = response.content.decode()
-        self.assertIn("View evidence, full size", body)
+        front = f"/admin/verification/kyc/{self.submission.pk}/evidence/front/"
+        self.assertIn(f'src="{front}"', body)
+        self.assertIn(f'href="{front}" target="_blank" rel="noreferrer">Full size', body)
         self.assertNotIn("Evidence is temporarily unavailable", body)
         self.assertIn("Approve", body)
         self.assertIn("Reject", body)

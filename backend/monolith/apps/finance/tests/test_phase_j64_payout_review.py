@@ -41,7 +41,7 @@ from apps.finance.models import (
     PayoutProfileReview,
     TravelerPayoutMethod,
 )
-from apps.finance.payout_profiles import assign_identity_review
+from apps.finance.payout_profiles import assign_identity_review, attest_identity
 
 from .test_phase8fh4_manual import configured_h4  # noqa: F401
 from .test_phase_j12_finance_route_performance import (
@@ -256,8 +256,6 @@ def test_reject_and_correction_confirm_then_record_the_domain_review(
 def test_an_approval_over_a_name_difference_asks_for_explicit_acceptance(
     configured_h4,  # noqa: F811
 ):
-    from apps.finance.payout_profiles import attest_identity
-
     scenario, profile = build_profile("j64-names", attested=False)
     assign_admin_roles(scenario.outsider, ["trust_verification"])
     assignment = assign_identity_review(
@@ -421,12 +419,13 @@ def test_finance_is_told_whose_move_it_is_and_trust_finishes_the_check(
     )
     assert item["count"] == 1
     queue = trust.get(reverse("admin_console:identity-checks")).content.decode()
-    assert scenario.traveler.email in queue and "Check identity" in queue
+    assert scenario.traveler.email in queue and "Confirm the name" in queue
 
     assignment = PayoutIdentityReviewAssignment.objects.get(traveler=scenario.traveler)
     check_url = reverse("admin_console:identity-check-detail", args=[assignment.public_reference])
     with patch("apps.admin_panel.console_views.storage_for", return_value=kyc_store()):
-        assert "Confirm the legal name on the approved ID" in trust.get(check_url).content.decode()
+        offered = trust.get(check_url).content.decode()
+        assert "Type the name on the ID" in offered and 'name="given_name"' in offered
         trust.post(
             check_url,
             {"given_name": "QA", "family_name": "Synthetic", "confirm_checked": "on"},
@@ -575,3 +574,33 @@ def test_identity_assignment_navigation_and_private_boundaries(configured_h4):  
         docs.assert_not_called()
         assert own.post(next_url, {"given_name": "QA", "family_name": "Synthetic",
                                   "confirm_checked": "on"}).status_code == 403
+
+
+@pytest.mark.django_db
+def test_the_names_queue_lists_what_was_confirmed_without_opening_it(configured_h4):  # noqa: F811
+    scenario, _profile = build_profile("j64-confirmed", attested=False)
+    assign_admin_roles(scenario.outsider, ["trust_verification"])
+    reviewer = client_for(scenario.outsider)
+    assignment = assign_identity_review(
+        actor=scenario.admin, traveler_id=scenario.traveler.pk, reviewer_id=scenario.outsider.pk
+    )
+    queue = reverse("admin_console:identity-checks")
+    url = reverse("admin_console:identity-check-detail", args=(assignment.public_reference,))
+    assert [section["heading"] for section in reviewer.get(queue).context["sections"]] == ["Waiting"]
+
+    attest_identity(
+        actor=scenario.outsider, assignment_reference=assignment.public_reference,
+        given_name="Zyxwv", family_name="Qponm",
+    )
+    page = reviewer.get(queue)
+    body = page.content.decode()
+
+    assert [section["heading"] for section in page.context["sections"]] == ["Waiting", "Decided"]
+    assert scenario.traveler.email in body and "Confirmed" in body
+    assert url not in body and "Zyxwv" not in body and "Qponm" not in body
+    assert reviewer.get(url).status_code == 404
+    # Somebody else's confirmation is not among what was asked of you, but is under all.
+    owner = client_for(scenario.admin)
+    assign_admin_roles(scenario.admin, ["finance", "trust_verification"])
+    assert scenario.traveler.email not in owner.get(queue).content.decode()
+    assert scenario.traveler.email in owner.get(queue + "?scope=all").content.decode()

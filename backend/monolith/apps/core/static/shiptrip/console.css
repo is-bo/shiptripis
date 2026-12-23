@@ -436,6 +436,7 @@ html[data-theme="dark"] .check input:checked{background-image:url("data:image/sv
 .doc .ln{height:9px;border-radius:5px;background:var(--tile);margin:0 0 12px}
 .doc .paper .w1{width:90%} .doc .paper .w2{width:62%} .doc .paper .w3{width:78%} .doc .paper .w4{width:45%;margin-bottom:0}
 .doc .mark{font-size:13px;font-weight:500}
+.doc img{display:block;max-width:100%;max-height:460px;border-radius:8px}
 .ev figcaption{display:flex;align-items:center;gap:10px;padding-top:8px}
 .ev figcaption .link{margin-left:auto;display:inline-flex;align-items:center;gap:5px}
 .evs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
@@ -794,6 +795,13 @@ html[data-theme="dark"] .ask,html[data-theme="dark"] .me .pop{border:1px solid v
 /* a photo beside its words */
 .care-photo{display:flex;align-items:center;gap:16px}
 .care-photo .doc{flex:none;width:112px;min-height:112px;padding:10px;gap:4px;border-radius:14px}
+
+/* one declared product: its words, then the sender's proof */
+.care-item{padding:18px}
+.care-item>.care-photo{margin-bottom:16px}
+.care-item>.care-photo>div{flex:1;min-width:0}
+.care-item>p{margin-top:14px}
+.care-item+.rows{border-top:1px solid var(--line)}
 
 /* people: the list and the audit of one person */
 @media (min-width:1181px){

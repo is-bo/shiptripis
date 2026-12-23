@@ -41,10 +41,12 @@ from django.db.models import (
 from django.db.models.functions import Coalesce
 from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.defaultfilters import filesizeformat
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.html import format_html
+from django.utils.text import Truncator
 
 from apps.core.admin_display import (
     format_eur,
@@ -172,7 +174,6 @@ from .console_presenters import (
     lead_cell,
     money_cell,
     open_cell,
-    parcel_summary,
     percent_from_bps,
     place_label,
     place_node,
@@ -202,7 +203,16 @@ from .console_notes import notes_panel
 from .models import AdminAuditLog, AdminInvitation, AdminNote, AdminTwoStep, StaffAlertSetting
 from .ops_serializers import AdminSettingsCreateSerializer
 from .people_links import display_name, may_open_people, person_href, support_links
-from .console_records import audit_entries, case_records, next_step, record_item
+from .console_records import (
+    audit_entries,
+    case_records,
+    item as linked_row,
+    next_step,
+    person_item,
+    queue_place,
+    queue_sections,
+    record_item,
+)
 from .permissions import (
     has_admin_access,
     AdminRole,
@@ -242,8 +252,8 @@ REQUEST_QUEUE_QUERY = {
     "user_id": lambda value: parse_positive_id(value) is not None,
 }
 PROOF_MODES = (
-    (JourneyLeg.Mode.FLIGHT.value, "Flight"),
-    (JourneyLeg.Mode.SEA.value, "Sea"),
+    (JourneyLeg.Mode.FLIGHT.value, "Plane"),
+    (JourneyLeg.Mode.SEA.value, "Boat"),
 )
 PROOF_QUEUE_QUERY = {
     "q": bounded_query_text,
@@ -974,80 +984,184 @@ def verification(request):
     return redirect(console_menu.ids_and_tickets_url(request))
 
 
+_DECIDED_LOOKS = {
+    "approved": ("ok", ""),
+    "rejected": ("bad", ""),
+    inbox.RESUBMISSION_REQUESTED: ("", "upload"),
+    "expired": ("", "off"),
+}
+
+
+def _wait_limit(queue: str):
+    return worklist.queue_definition(queue).severity.urgent_after
+
+
+def _decision_look(record, requested, limit) -> dict:
+    """The state of a verification record: how long it has waited, or what was decided."""
+
+    if record.status == inbox.WAITING_STATUS:
+        return {
+            "label": f"Waiting {age_label(record.created_at)}",
+            "tone": "needs" if timezone.now() - record.created_at > limit else "",
+            "icon": "clock",
+        }
+    key, label = inbox.decision_label(record, requested)
+    tone, icon = _DECIDED_LOOKS.get(key, ("", ""))
+    return {"label": label, "tone": tone, "icon": icon}
+
+
+def _verification_state_cell(look: dict, secondary: str) -> dict:
+    cell = status_cell("", look["label"], secondary)
+    return {**cell, "tone": look["tone"], "icon": look["icon"]}
+
+
+def _reviewer_names(request, ids) -> dict:
+    """Who decided, for a role that may read the audit log (where it is written)."""
+
+    if not has_admin_permission(request.user, "view_audit_log"):
+        return {}
+    wanted = {pk for pk in ids if pk}
+    return {user.pk: display_name(user) for user in User.objects.filter(pk__in=wanted)}
+
+
+def _longest_wait_first(queryset):
+    """What waits, oldest first; then the decided rows, newest first."""
+
+    waiting = Q(status=inbox.WAITING_STATUS)
+    return queryset.order_by(
+        Case(When(waiting, then=Value(0)), default=Value(1)),
+        Case(When(waiting, then=F("created_at"))),
+        "-created_at",
+        "-pk",
+    )
+
+
+def _verification_sections(request, page_obj, columns, row_for, *, waiting_empty, empty):
+    """One page of a verification list, as the sections Waiting and Decided."""
+
+    status = request.GET.get("status", "")
+    records = list(page_obj.object_list)
+    every_state = request.GET.copy()
+    every_state.pop("status", None)
+    every_state.pop("page", None)
+    return queue_sections(
+        columns,
+        records,
+        row_for,
+        is_waiting=lambda record: record.status == inbox.WAITING_STATUS,
+        show_waiting=status == inbox.WAITING_STATUS
+        or (not status and bool(records) and page_obj.number == 1),
+        note="Longest wait first",
+        waiting_empty=waiting_empty,
+        empty=empty,
+        every_state_url=f"?{every_state.urlencode()}" if status else "",
+    )
+
+
+def _state_filter(request, choices) -> dict:
+    return {
+        "name": "status",
+        "label": "State",
+        "all_label": "All states",
+        "choices": tuple(choices),
+        "current": request.GET.get("status", ""),
+    }
+
+
 @capability_required("view_kyc")
 def kyc_queue(request):
-    page_obj = _page(request, _kyc_queryset(request))
-    pairs = []
-    for submission in page_obj.object_list:
-        previous = next(
+    page_obj = _page(request, _longest_wait_first(_kyc_queryset(request)))
+    previous_of = {
+        submission.pk: next(
             (
-                item
-                for item in sorted(
+                other
+                for other in sorted(
                     submission.user.kyc_submissions.all(),
                     key=lambda row: row.created_at,
                     reverse=True,
                 )
-                if item.pk != submission.pk and item.created_at < submission.created_at
+                if other.created_at < submission.created_at
             ),
             None,
         )
-        pairs.append((submission, previous))
+        for submission in page_obj.object_list
+    }
     requested = inbox.resubmission_requested(
         KycSubmission,
-        [row.pk for pair in pairs for row in pair if row is not None],
+        [
+            *(submission.pk for submission in page_obj.object_list),
+            *(other.pk for other in previous_of.values() if other),
+        ],
     )
-    rows = []
-    for submission, previous in pairs:
-        rows.append(
-            {
-                "cells": (
-                    text_cell(
-                        submission.user.full_name or submission.user.email,
-                        submission.user.email,
-                        href=admin_url(
-                            request,
-                            "admin_console:kyc-detail",
-                            route_kwargs={"pk": submission.pk},
-                            preserve_query=KYC_QUEUE_QUERY,
-                        ),
-                        opens_row=True,
-                        kind="strong",
-                    ),
-                    text_cell(submission.get_document_type_display()),
-                    status_cell(*inbox.decision_label(submission, requested)),
-                    text_cell(
-                        inbox.decision_label(previous, requested)[1]
-                        if previous
-                        else "First submission",
-                        (
-                            timezone.localtime(previous.created_at).strftime("%d %b %Y")
-                            if previous
-                            else ""
-                        ),
-                    ),
-                    datetime_cell(submission.created_at),
-                )
-            }
-        )
+    reviewers = _reviewer_names(
+        request, [submission.reviewed_by_id for submission in page_obj.object_list]
+    )
+    limit = _wait_limit("id_checks")
+    hours = int(limit.total_seconds() // 3600)
+
+    def row_for(submission):
+        look = _decision_look(submission, requested, limit)
+        if submission.status == inbox.WAITING_STATUS:
+            note = f"The limit is {hours} hours" if look["tone"] else f"Within {hours} hours"
+        else:
+            note = ", ".join(filter(None, (
+                day_label(submission.reviewed_at) if submission.reviewed_at else "",
+                reviewers.get(submission.reviewed_by_id, ""),
+            )))
+        previous = previous_of[submission.pk]
+        earlier = text_cell("First try")
+        if previous:
+            earlier = text_cell(
+                inbox.decision_label(previous, requested)[1],
+                ", ".join(filter(None, (
+                    day_label(previous.created_at),
+                    Truncator(previous.rejection_reason or "").chars(60),
+                ))),
+            )
+        return {"cells": (
+            lead_cell(
+                submission.user.full_name or submission.user.email,
+                submission.user.email,
+                href=admin_url(
+                    request,
+                    "admin_console:kyc-detail",
+                    route_kwargs={"pk": submission.pk},
+                    preserve_query=KYC_QUEUE_QUERY,
+                ),
+                person=submission.user,
+            ),
+            text_cell(submission.get_document_type_display()),
+            _verification_state_cell(look, note),
+            earlier,
+            datetime_cell(submission.created_at),
+        )}
+
     return _table(
         request,
-        title="Verification",
-        description="Review a Traveler's identity evidence without leaving the submission.",
-        columns=("Applicant", "Document", "State", "Previous attempt", "Submitted"),
-        rows=rows,
+        title="IDs and tickets",
+        description="A traveler cannot publish a trip until the ID is approved.",
+        columns=(),
+        rows=[],
         page_obj=page_obj,
-        empty_title=(
-            "No ID checks waiting"
-            if request.GET.get("status") == inbox.WAITING_STATUS
-            else "No ID checks"
-        ),
-        empty_text=(
-            "Nothing is waiting on an identity decision right now."
-            if request.GET.get("status") == inbox.WAITING_STATUS
-            else "No submission matches these filters."
-        ),
-        filter_choices=tuple(KycSubmission.Status.choices),
-        search_placeholder="Search applicant",
+        empty_title="",
+        empty_text="",
+        extra_filters=(_state_filter(request, KycSubmission.Status.choices),),
+        search_placeholder="Name or email",
+        template="admin/console/queue.html",
+        context={
+            "list_css": "care-list five",
+            "sections": _verification_sections(
+                request,
+                page_obj,
+                ("Person", "Document", "State", "Earlier try", "Sent"),
+                row_for,
+                waiting_empty=(
+                    "No ID checks waiting",
+                    "Nothing is waiting on an identity decision right now.",
+                ),
+                empty=("No ID checks", "No submission matches these filters."),
+            ),
+        },
     )
 
 
@@ -1079,19 +1193,26 @@ def _handle_review(request, form, *, kind: str, object_id: int):
     return True
 
 
-def _verification_next(request, record, *, kind):
+def _waiting_place(request, record, *, kind):
+    """Where `record` stands in what this reviewer may decide, longest wait first,
+    and the address of the next one."""
+
     if kind == "kyc":
-        queryset = _kyc_queryset(request).filter(status=inbox.WAITING_STATUS).exclude(
-            user_id=request.user.pk
-        )
+        queryset = _kyc_queryset(request).exclude(user_id=request.user.pk)
         route, rules = "admin_console:kyc-detail", KYC_QUEUE_QUERY
     else:
-        queryset = _proof_queryset(request).filter(status=inbox.WAITING_STATUS).exclude(
+        queryset = _proof_queryset(request).exclude(
             leg__journey__traveler_id=request.user.pk
         )
         route, rules = "admin_console:proof-detail", PROOF_QUEUE_QUERY
-    next_pk = queryset.exclude(pk=record.pk).order_by("-created_at", "-pk").values_list("pk", flat=True).first()
-    return admin_url(request, route, route_kwargs={"pk": next_pk}, preserve_query=rules) if next_pk else ""
+    place, next_pk = queue_place(
+        queryset.filter(status=inbox.WAITING_STATUS)
+        .order_by("created_at", "pk")
+        .values_list("pk", flat=True),
+        record.pk,
+    )
+    url = admin_url(request, route, route_kwargs={"pk": next_pk}, preserve_query=rules)         if next_pk else ""
+    return place, url
 
 
 @capability_required("view_kyc")
@@ -1134,46 +1255,77 @@ def kyc_detail(request, pk: int):
         )[:8]
     )
     requested = inbox.resubmission_requested(
-        KycSubmission, [submission.pk, *(item.pk for item in previous)]
+        KycSubmission, [submission.pk, *(other.pk for other in previous)]
     )
+    limit = _wait_limit("id_checks")
+    may_review = not own_case and has_admin_permission(request.user, "review_kyc")
+    place, next_url = (
+        _waiting_place(request, submission, kind="kyc") if may_review else (None, "")
+    )
+    newer = None
+    if submission.status != inbox.WAITING_STATUS:
+        newer = next(
+            (
+                other
+                for other in previous
+                if other.status == inbox.WAITING_STATUS
+                and other.created_at > submission.created_at
+            ),
+            None,
+        )
+    earlier = []
+    for other in previous:
+        look = _decision_look(other, requested, limit)
+        text = f"Sent {when(other.created_at)}."
+        if other.rejection_reason:
+            text += f" “{other.rejection_reason}”"
+        earlier.append(linked_row(
+            "id",
+            other.get_document_type_display(),
+            text,
+            reverse("admin_console:kyc-detail", args=(other.pk,)),
+            state=look["label"],
+            tone=look["tone"],
+            icon=look["icon"],
+        ))
+    applicant = submission.user
     return _render(
         request,
         "admin/console/verification_detail.html",
         {
-            "title": submission.user.full_name or submission.user.email,
+            "title": f"{applicant.full_name or applicant.email}’s ID",
             "kind": "kyc",
-            "subject": "Identity verification",
             "record": submission,
-            "applicant": submission.user,
-            "waiting_for": age_label(submission.created_at),
+            "applicant": applicant,
+            "first_name": (applicant.full_name or "").split()[:1],
             "evidence": evidence,
             "evidence_unavailable": evidence_unavailable,
             "evidence_reference": getattr(request, "request_id", ""),
+            "alt_suffix": ", submitted for review",
             "form": form,
-            "may_review": not own_case and has_admin_permission(request.user, "review_kyc"),
+            "may_review": may_review,
             "own_case": own_case,
-            "next_url": _verification_next(request, submission, kind="kyc")
-            if not own_case and submission.status != "pending" and has_admin_permission(request.user, "review_kyc") else "",
             "may_view_evidence": may_view_evidence,
+            "place": place,
+            "next_url": next_url,
             "queue_url": admin_url(
                 request,
                 "admin_console:kyc-queue",
                 preserve_query=KYC_QUEUE_QUERY,
             ),
-            "state": _decision_state(submission, requested),
-            "previous": [
-                {"record": item, "state": _decision_state(item, requested)}
-                for item in previous
-            ],
+            "state": _decision_look(submission, requested, limit),
+            "decided_by": _reviewer_names(request, [submission.reviewed_by_id]).get(
+                submission.reviewed_by_id, ""
+            ),
+            "newer": newer,
+            "newer_url": reverse("admin_console:kyc-detail", args=(newer.pk,)) if newer else "",
+            "earlier": earlier,
+            "earlier_heading": "Other tries"
+            if any(other.created_at > submission.created_at for other in previous)
+            else "Earlier tries",
+            "linked": [person_item(request, applicant, "Applicant", "kyc")],
         },
     )
-
-
-def _decision_state(record, requested) -> dict:
-    """The state chip of a verification record, "ask for more" included."""
-
-    key, label = inbox.decision_label(record, requested)
-    return {"key": key, "label": label}
 
 
 def _evidence_unavailable(request, *, target, action: str):
@@ -1328,75 +1480,83 @@ def _ticket_reference(proof) -> str:
 
     leg = proof.leg
     if leg.mode == JourneyLeg.Mode.FLIGHT:
-        return leg.flight_number or "Flight number not provided"
-    return _document_kind(proof)
+        return f"Flight {leg.flight_number}" if leg.flight_number else "Flight number not provided"
+    return f"Ferry, {_document_kind(proof).lower()}"
 
 
 @capability_required("view_flight_proofs")
 def flight_proof_queue(request):
-    page_obj = _page(request, _proof_queryset(request))
+    page_obj = _page(request, _longest_wait_first(_proof_queryset(request)))
     requested = inbox.resubmission_requested(
         JourneyLegProof, [proof.pk for proof in page_obj.object_list]
     )
-    rows = []
-    for proof in page_obj.object_list:
+    reviewers = _reviewer_names(
+        request, [proof.reviewer_id for proof in page_obj.object_list]
+    )
+    limit = _wait_limit("tickets")
+
+    def row_for(proof):
         leg = proof.leg
-        rows.append(
-            {
-                "cells": (
-                    text_cell(
-                        leg.journey.traveler.full_name or leg.journey.traveler.email,
-                        leg.journey.traveler.email,
-                        href=admin_url(
-                            request,
-                            "admin_console:proof-detail",
-                            route_kwargs={"pk": proof.pk},
-                            preserve_query=PROOF_QUEUE_QUERY,
-                        ),
-                        opens_row=True,
-                        kind="strong",
-                    ),
-                    route_cell(_leg_route_nodes(leg)),
-                    text_cell(leg.get_mode_display(), kind="strong"),
-                    text_cell(
-                        _ticket_reference(proof),
-                        f"Departs {leg.depart_at.strftime('%d %b %Y, %H:%M')}",
-                    ),
-                    status_cell(*inbox.decision_label(proof, requested)),
-                    datetime_cell(proof.created_at),
-                )
-            }
-        )
+        traveler = leg.journey.traveler
+        note = ""
+        if proof.status != inbox.WAITING_STATUS:
+            note = ", ".join(filter(None, (
+                day_label(proof.reviewed_at) if proof.reviewed_at else "",
+                reviewers.get(proof.reviewer_id, ""),
+            )))
+        return {"cells": (
+            lead_cell(
+                traveler.full_name or traveler.email,
+                traveler.email,
+                href=admin_url(
+                    request,
+                    "admin_console:proof-detail",
+                    route_kwargs={"pk": proof.pk},
+                    preserve_query=PROOF_QUEUE_QUERY,
+                ),
+                person=traveler,
+            ),
+            {**route_cell(_leg_route_nodes(leg)), "secondary": f"Leaves {when(leg.depart_at)}"},
+            text_cell(_ticket_reference(proof)),
+            _verification_state_cell(_decision_look(proof, requested, limit), note),
+            datetime_cell(proof.created_at),
+        )}
+
     return _table(
         request,
-        title="Verification",
-        description=(
-            "Review each flight or ferry ticket next to its Traveler, route and date."
-        ),
-        columns=("Traveler", "Leg route", "Mode", "Ticket", "State", "Submitted"),
-        rows=rows,
+        title="IDs and tickets",
+        description="A leg cannot be matched with parcels until its ticket is approved.",
+        columns=(),
+        rows=[],
         page_obj=page_obj,
-        empty_title=(
-            "No tickets waiting"
-            if request.GET.get("status") == inbox.WAITING_STATUS
-            else "No tickets"
-        ),
-        empty_text=(
-            "No flight or ferry leg is waiting on a ticket decision."
-            if request.GET.get("status") == inbox.WAITING_STATUS
-            else "No ticket matches these filters."
-        ),
-        filter_choices=tuple(JourneyLegProof.Status.choices),
+        empty_title="",
+        empty_text="",
         extra_filters=(
+            _state_filter(request, JourneyLegProof.Status.choices),
             {
                 "name": "mode",
-                "label": "Mode",
-                "all_label": "All modes",
+                "label": "How",
+                "all_label": "Plane and boat",
                 "choices": PROOF_MODES,
                 "current": request.GET.get("mode", ""),
             },
         ),
         search_placeholder="Traveler or flight number",
+        template="admin/console/queue.html",
+        context={
+            "list_css": "care-list five",
+            "sections": _verification_sections(
+                request,
+                page_obj,
+                ("Traveler", "Leg of the trip", "Ticket", "State", "Sent"),
+                row_for,
+                waiting_empty=(
+                    "No tickets waiting",
+                    "No flight or ferry leg is waiting on a ticket decision.",
+                ),
+                empty=("No tickets", "No ticket matches these filters."),
+            ),
+        },
     )
 
 
@@ -1437,69 +1597,70 @@ def flight_proof_detail(request, pk: int):
             proof.pk,
             getattr(request, "request_id", ""),
         )
+    leg = proof.leg
+    traveler = leg.journey.traveler
+    flight = leg.mode == JourneyLeg.Mode.FLIGHT
+    nodes = _leg_route_nodes(leg)
+    may_review = not own_case and has_admin_permission(request.user, "review_flight_proofs")
+    place, next_url = (
+        _waiting_place(request, proof, kind="proof") if may_review else (None, "")
+    )
+    requested = inbox.resubmission_requested(JourneyLegProof, (proof.pk,))
+    size = filesizeformat(proof.bytes or 0)
     return _render(
         request,
         "admin/console/verification_detail.html",
         {
-            "title": proof.leg.journey.traveler.full_name
-            or proof.leg.journey.traveler.email,
+            "title": f"{traveler.full_name or traveler.email}’s ticket",
             "kind": "proof",
-            "subject": "Ticket verification",
-            "leg_noun": "flight" if proof.leg.mode == JourneyLeg.Mode.FLIGHT else "ferry crossing",
-            "ticket_label": (
-                "Flight ticket"
-                if proof.leg.mode == JourneyLeg.Mode.FLIGHT
-                else "Ferry ticket"
-            ),
+            "leg_noun": "flight" if flight else "ferry crossing",
             "document_kind": _document_kind(proof),
+            "how": {"FLIGHT": "Plane", "SEA": "Boat"}.get(leg.mode, leg.get_mode_display()),
             "record": proof,
-            "applicant": proof.leg.journey.traveler,
-            "leg": proof.leg,
-            "waiting_for": age_label(proof.created_at),
-            "route_nodes": _leg_route_nodes(proof.leg),
-            "route": " → ".join(
-                (
-                    place_label(
-                        proof.leg.origin_place,
-                        getattr(proof.leg.origin, "public_label", ""),
-                    ),
-                    place_label(
-                        proof.leg.destination_place,
-                        getattr(proof.leg.destination, "public_label", ""),
-                    ),
-                )
-            ),
-            "evidence": (
-                {
-                    "slot": "proof",
-                    "label": (
-                        "Flight ticket"
-                        if proof.leg.mode == JourneyLeg.Mode.FLIGHT
-                        else "Ferry ticket"
-                    ),
-                    "previewable": proof.content_type
-                    in ("image/jpeg", "image/png", "image/webp"),
-                    "available": proof_available,
-                    "deleted": proof_deleted,
-                },
-            ),
+            "applicant": traveler,
+            "first_name": (traveler.full_name or "").split()[:1],
+            "leg": leg,
+            "leg_count": leg.journey.legs.count(),
+            "route_nodes": nodes,
+            "evidence": ({
+                "slot": "proof",
+                "label": "Flight ticket" if flight else "Ferry ticket",
+                "note": f"{proof.content_type or 'Type not recorded'}, {size}",
+                "previewable": proof.content_type
+                in ("image/jpeg", "image/png", "image/webp"),
+                "available": proof_available,
+                "deleted": proof_deleted,
+                "url": reverse("admin_console:proof-evidence", args=(proof.pk,)),
+            },),
             "evidence_unavailable": not proof_deleted and not proof_available,
             "evidence_reference": getattr(request, "request_id", ""),
+            "alt_suffix": ", submitted for review",
             "form": form,
-            "may_review": not own_case and has_admin_permission(request.user, "review_flight_proofs"),
+            "may_review": may_review,
             "own_case": own_case,
-            "may_link_trip": has_admin_permission(request.user, "view_journeys"),
-            "next_url": _verification_next(request, proof, kind="proof")
-            if not own_case and proof.status != "pending" and has_admin_permission(request.user, "review_flight_proofs") else "",
             "may_view_evidence": may_view_evidence,
-            "state": _decision_state(
-                proof, inbox.resubmission_requested(JourneyLegProof, (proof.pk,))
-            ),
+            "may_link_trip": has_admin_permission(request.user, "view_journeys"),
+            "place": place,
+            "next_url": next_url,
+            "state": _decision_look(proof, requested, _wait_limit("tickets")),
+            "decided_by": _reviewer_names(request, [proof.reviewer_id]).get(proof.reviewer_id, ""),
             "queue_url": admin_url(
                 request,
                 "admin_console:proof-queue",
                 preserve_query=PROOF_QUEUE_QUERY,
             ),
+            "linked": [
+                person_item(request, traveler, "Traveler", "kyc"),
+                record_item(
+                    request,
+                    "view_journeys",
+                    "trip",
+                    f"Trip {leg.journey_id}",
+                    f"{nodes[0]['name']} to {nodes[1]['name']}, {day_label(leg.depart_at)}",
+                    "journey-detail",
+                    leg.journey_id,
+                ),
+            ],
         },
     )
 
@@ -1534,101 +1695,9 @@ def delivery_requests(request):
         raise PermissionDenied(
             "Paid parcels awaiting approval require manage_requests."
         )
-    if not approval_queue:
-        from .console_requests import parcel_list
+    from .console_requests import parcel_approvals, parcel_list
 
-        return parcel_list(request)
-    queryset = DeliveryRequest.objects.select_related(
-        "sender",
-        "pickup_place__parent",
-        "pickup_place__country",
-        "delivery_place__parent",
-        "delivery_place__country",
-        "pickup_location",
-        "delivery_location",
-    ).order_by("-created_at")
-    if approval_queue:
-        from apps.finance.models import PaymentOrder
-
-        queryset = (
-            queryset.filter(
-                requires_approval=True,
-                payment_orders__purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
-                payment_orders__status=PaymentOrder.Status.PAID,
-                payment_orders__paid_at__isnull=False,
-            )
-            .exclude(sender=request.user)
-            .exclude(target_traveler=request.user)
-            .distinct()
-        )
-    queryset = _filter_choice(queryset, request)
-    queryset = _search(
-        queryset,
-        request,
-        ("title", "sender__email", "sender__full_name"),
-        tracking_paths=tracking_search.REQUEST,
-    )
-    if REQUEST_QUEUE_QUERY["user_id"](request.GET.get("user_id", "")):
-        queryset = queryset.filter(sender_id=request.GET["user_id"])
-    page_obj = _page(request, queryset)
-    rows = [
-        {
-            "cells": (
-                ref_cell(
-                    tracking.for_request(item),
-                    parcel_summary(item),
-                    href=admin_url(
-                        request, "admin_console:request-detail",
-                        route_kwargs={"pk": item.pk}, preserve_query=REQUEST_QUEUE_QUERY,
-                    ),
-                    opens_row=True,
-                ),
-                text_cell(
-                    item.sender.full_name or item.sender.email,
-                    item.sender.email,
-                    href=_person_link(request, item.sender),
-                ),
-                route_cell(request_route_nodes(item)),
-                status_cell(item.status, item.get_status_display()),
-                datetime_cell(item.created_at),
-            )
-        }
-        for item in page_obj.object_list
-    ]
-    return _table(
-        request,
-        title=(
-            "Paid parcels awaiting approval"
-            if approval_queue
-            else "Parcels"
-        ),
-        description=(
-            "Paid requests whose declared categories need staff approval. "
-            "Requests you posted yourself are left out; another staff member decides them."
-            if approval_queue
-            else "Parcel requests and their routes."
-        ),
-        columns=("Tracking number", "Sender", "Route", "State", "Created"),
-        rows=rows,
-        page_obj=page_obj,
-        empty_title=(
-            "No paid parcels awaiting approval"
-            if approval_queue
-            else "No delivery requests found"
-        ),
-        empty_text=(
-            "No paid request you may decide is waiting for approval."
-            if approval_queue
-            else "There are no requests in this state or search."
-        ),
-        filter_choices=tuple(
-            choice
-            for choice in DeliveryRequest.Status.choices
-            if choice[0] != DeliveryRequest.Status.PENDING_APPROVAL
-            or has_admin_permission(request.user, "manage_requests")
-        ),
-        search_placeholder="Search parcels",
-    )
+    return parcel_approvals(request) if approval_queue else parcel_list(request)
 
 
 JOURNEY_QUEUE_QUERY = {

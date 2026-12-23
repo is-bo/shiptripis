@@ -6,76 +6,8 @@
 {% include "admin/console/_next.html" %}
 {% if visibility.hidden %}{% if next %}<div class="gap"></div>{% endif %}<div class="say needs">{% icon "eye-off" 20 %}<div class="t"><b>Hidden by staff since {{ visibility.since }}</b><p>Travelers cannot find it or ask to carry it. Its state and payments are unchanged, and paid deliveries are not affected. {{ sender_name|capfirst }} is told only to contact support.<br><span class="q">Reason, seen by staff only:</span> <span dir="auto">“{{ visibility.reason }}”</span>{% if not visibility.action and delivery_request.sender_id == request.user.pk %}<br>This is your own request. Another staff member decides it.{% endif %}</p></div></div><div class="gap"></div>{% endif %}
 <div class="cols"><div class="stack">
-  {% if approval %}
-  <section class="st-card st-decision-card" id="st-request-approval">
-    <p class="st-eyebrow">Approval review</p>
-    <h2>Paid parcel awaiting approval</h2>
-    <p>{% if tracking_number %}Tracking number <span class="st-tracking-number">{{ tracking_number }}</span>. {% endif %}The parcel was flagged for category approval at posting. Approving publishes the whole parcel for matching. Rejecting starts a full refund of the posting payment to the original payment source.</p>
-    {% if review_payment.paid_at %}<p>Waiting {{ review_payment.paid_at|timesince }} since posting payment.</p>{% endif %}
-    <h3>Whole parcel declaration</h3>
-    {% for product in approval.products %}
-    <div class="st-record-block st-grid st-grid-main">
-      <div>
-        <h4>{{ product.category }}{% if product.subcategory %} · {{ product.subcategory }}{% endif %}</h4>
-        {% if product.description %}<dl><div><dt>Description</dt><dd>{{ product.description }}</dd></div></dl>{% endif %}
-        <dl class="st-facts">
-          <div><dt>Quantity</dt><dd>{{ product.quantity|default:"—" }}</dd></div>
-          <div><dt>Total weight</dt><dd>{% if product.total_weight_kg %}{{ product.total_weight_kg }} kg{% else %}—{% endif %}</dd></div>
-          <div><dt>Total value</dt><dd>{% if product.total_value_eur_cents is not None %}{{ product.total_value_eur_cents|eur }}{% else %}—{% endif %}</dd></div>
-        </dl>
-      </div>
-      {% if product.approval_required or product.proof_required or product.proof %}
-      <div>
-        {% if product.approval_required %}<p>Category currently requires approval.</p>{% endif %}
-        {% if product.proof_required %}<p>Product proof required.</p>{% endif %}
-        {% if product.proof %}
-        {% if product.proof.prompt %}<p class="st-muted">Requested proof<br>{{ product.proof.prompt }}</p>{% endif %}
-        {% if product.proof_viewed %}<p class="st-muted">Viewed by you</p>{% else %}<p class="st-muted">Awaiting your review</p>{% endif %}
-        <form method="post" action="{{ product.proof.action }}" target="_blank" rel="noopener" class="st-form st-split-actions">{% csrf_token %}
-          <button type="submit">Open proof</button>
-        </form>
-        {% endif %}
-      </div>
-      {% endif %}
-    </div>
-    {% empty %}
-    <p class="st-muted">No product declaration is stored on this request.</p>
-    {% endfor %}
-    <p class="st-muted">Open every product proof before approving. If a required proof is missing, reject the request to start a full refund.</p>
-    {% if approval.missing_proof %}<p><strong>A required proof is missing.</strong></p>{% endif %}
-    {% if approval.expired %}
-    <p><strong>Deadline passed.</strong> Approval is blocked until the sender extends the deadline. Rejecting still starts a full refund.</p>
-    {% endif %}
-    {% if handling_notes %}<p><strong>Note to the traveler:</strong> {{ handling_notes }}</p>{% endif %}
-    {% if photos %}
-    <div class="st-split-actions">
-      {% for photo in photos %}
-      <form method="post" action="{{ photo.action }}" target="_blank" rel="noopener" class="st-form">{% csrf_token %}
-        <button type="submit">Open parcel photo{% if photos|length > 1 %} {{ forloop.counter }}{% endif %}</button>
-      </form>
-      {% endfor %}
-    </div>
-    {% else %}
-    <p class="st-muted">No parcel photo is stored.</p>
-    {% endif %}
-    <form method="post" action="{{ approval.action }}" class="st-form">{% csrf_token %}
-      {{ approval.form.reason.errors }}
-      <p>{{ approval.form.reason.label_tag }} {{ approval.form.reason }}</p>
-      <p class="st-muted">{{ approval.form.reason.help_text }}</p>
-      <div class="st-split-actions">
-        <button type="submit" name="decision" value="reject" class="st-button-danger">Reject and start full refund</button>
-        <span class="st-spacer"></span>
-        <button type="submit" name="decision" value="approve"{% if approval.expired %} disabled{% endif %}>Approve request</button>
-      </div>
-    </form>
-  </section>
-  {% elif is_own_review_target %}
-  <section class="st-card">
-    <p class="st-muted">{% if delivery_request.sender_id == request.user.pk %}This is your own request. Another staff member decides it.{% else %}This parcel is addressed to you. Another staff member decides it.{% endif %}</p>
-  </section>
-  {% endif %}
-
-  {% if review_payment %}
+{% if is_own_review_target %}<div class="say">{% icon "info" 20 %}<div class="t"><p>{% if delivery_request.sender_id == request.user.pk %}This is your own request.{% else %}This parcel is addressed to you.{% endif %} Another staff member decides it.</p></div></div>{% endif %}
+{% if review_payment %}
 <section><div class="sec-h"><h2>Publication and payment</h2></div><div class="card pad"><dl class="lines">
 <div><dt>Parcel state</dt><dd>{{ delivery_request.get_status_display }}</dd></div>
 {% if delivery_request.status == 'pending_approval' or delivery_request.status == 'rejected' %}<div><dt>Publication</dt><dd>Not published</dd></div>

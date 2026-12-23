@@ -106,7 +106,7 @@ def test_worklist_queue_and_list_visibility_by_role():
     ok = ops_client.get(listing, {"status": "pending_approval"})
     assert ok.status_code == 200
     body = ok.content.decode()
-    assert "Paid parcels awaiting approval" in body
+    assert "<h1>Parcel approvals</h1>" in body
     assert scenario.delivery_request.tracking_number in body
     assert ops_client.get(listing, {"status": "open"}).status_code == 200
     assert support_client.get(listing, {"status": "pending_approval"}).status_code == 403
@@ -124,7 +124,8 @@ def test_request_detail_shows_review_card_and_blocks_expired_approval():
 
     html = client.get(detail).content.decode()
     tracking_number = scenario.delivery_request.tracking_number
-    assert "Paid parcel awaiting approval" in html
+    assert "Decide on this parcel" in html
+    assert f'action="{decision_url}"' in html
     assert "Electronics" in html and "Laptops" in html
     assert "Quantity" in html and "<dd>2</dd>" in html
     assert "3.50" in html and "420" in html
@@ -183,7 +184,7 @@ def test_review_shows_payment_and_next_eligible_filtered_parcel(decision):
     assert page.context["next_review_url"] is None
     assert page.context["review_payment"]["state"] == "Paid"
     assert "Waiting" in page.content.decode()
-    assert "Whole parcel declaration" in page.content.decode()
+    assert "What is inside" in page.content.decode()
     assert "Not published" in page.content.decode()
     response = client.post(
         decision_url + query, {"decision": decision, "reason": "Reviewed."}
@@ -215,7 +216,7 @@ def test_review_payment_and_proof_are_withheld_from_non_reviewers():
     assert page.context["approval"] is None
     assert page.context["review_payment"] is None
     assert page.context["next_review_url"] is None
-    assert "Whole parcel declaration" not in page.content.decode()
+    assert "Decide on this parcel" not in page.content.decode()
 
 
 @override_settings(STORAGES=TEST_STORAGES)
@@ -340,9 +341,8 @@ def test_request_detail_shows_escaped_product_description_only():
     )
 
     html = client.get(detail).content.decode()
-    assert "<dt>Description</dt><dd>" in html
     assert (
-        "&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;"
+        '<p dir="auto">“&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;'
         " &amp; &lt;b&gt;bold&lt;/b&gt;"
     ) in html
     assert long_tail in html
@@ -358,7 +358,7 @@ def test_request_detail_shows_escaped_product_description_only():
     DeliveryRequest.objects.filter(pk=pk).update(
         products=[{**PRODUCT, "description": "   "}]
     )
-    assert "<dt>Description</dt>" not in client.get(detail).content.decode()
+    assert '<p dir="auto">“' not in client.get(detail).content.decode()
 
 
 @override_settings(STORAGES=TEST_STORAGES)
@@ -380,7 +380,7 @@ def test_own_parcel_is_excluded_even_for_a_superuser():
     detail = reverse("admin_console:request-detail", args=(pk,))
     page = client.get(detail)
     assert page.status_code == 200
-    assert "Paid parcel awaiting approval" not in page.content.decode()
+    assert "Decide on this parcel" not in page.content.decode()
     assert (
         reverse("admin_console:request-approval", args=(pk,))
         not in page.content.decode()
@@ -415,7 +415,7 @@ def test_missing_permissions_are_refused():
     support_client = signed_in(support)
     page = support_client.get(detail)
     assert page.status_code == 200
-    assert "Paid parcel awaiting approval" not in page.content.decode()
+    assert "Decide on this parcel" not in page.content.decode()
     assert (
         support_client.post(
             decision, {"decision": "approve", "reason": "Support tries."}
@@ -694,7 +694,7 @@ def test_target_traveler_staff_cannot_review_or_see_approval_controls():
     listing = client.get(reverse("admin_console:requests"), {"status": "pending_approval"})
     assert scenario.delivery_request.tracking_number not in listing.content.decode()
     detail_html = client.get(reverse("admin_console:request-detail", args=(pk,))).content.decode()
-    assert "Paid parcel awaiting approval" not in detail_html
+    assert "Decide on this parcel" not in detail_html
     assert reverse("admin_console:request-approval", args=(pk,)) not in detail_html
     assert "addressed to you" in detail_html
     assert (
@@ -715,3 +715,124 @@ def test_requests_filter_hides_pending_approval_from_support():
     assert 'value="pending_approval"' not in signed_in(support).get(listing).content.decode()
     assert 'value="pending_approval"' in signed_in(ops).get(listing).content.decode()
     assert signed_in(support).get(listing, {"status": "pending_approval"}).status_code == 403
+
+
+@override_settings(STORAGES=TEST_STORAGES)
+def test_approval_list_splits_waiting_and_decided_and_gates_money_and_names():
+    from apps.parcels.approval import decide_approval
+
+    older, _ = pending_request("pr-list-older")
+    newer, _ = pending_request("pr-list-newer")
+    gone, _ = pending_request("pr-list-gone")
+    PaymentOrder.objects.filter(delivery_request=older.delivery_request).update(
+        paid_at=timezone.now() - timedelta(hours=5)
+    )
+    ops = make_staff("pr-list-ops@example.test", AdminRole.OPS)
+    owner = make_staff("pr-list-owner@example.test", AdminRole.SUPER_ADMIN)
+    decide_approval(
+        actor=ops, request_id=gone.delivery_request.pk, approve=False, reason="Not allowed."
+    )
+    listing = reverse("admin_console:requests")
+    query = {"status": "pending_approval"}
+
+    page = signed_in(ops).get(listing, query)
+    waiting, decided = page.context["sections"]
+    assert (waiting["heading"], decided["heading"]) == ("Waiting", "Decided")
+    numbers = [row["cells"][0]["secondary"] for row in waiting["table"]["rows"]]
+    assert numbers == [
+        older.delivery_request.tracking_number,
+        newer.delivery_request.tracking_number,
+    ]
+    [row] = decided["table"]["rows"]
+    cells = row["cells"]
+    assert cells[0]["secondary"] == gone.delivery_request.tracking_number
+    assert cells[2]["primary"] == "Electronics, laptops"
+    assert (cells[4]["primary"], cells[4]["tone"]) == ("Rejected", "bad")
+    assert cells[4]["secondary"] == f"Today, {ops.email}"
+    # OPS may not read payment amounts: the words only, in a column without a sum.
+    assert cells[3]["label"] == "Payment"
+    assert cells[3]["primary"] == "Refund pending"
+    html = page.content.decode()
+    assert "€" not in html
+    assert "Not allowed." not in html
+
+    waiting, decided = signed_in(owner).get(listing, query).context["sections"]
+    money = waiting["table"]["rows"][0]["cells"][3]
+    order = PaymentOrder.objects.get(delivery_request=older.delivery_request)
+    assert money["label"] == "Sender paid"
+    assert money["primary"] == f"€{order.amount_eur_cents / 100:,.2f}"
+    assert money["secondary"] == "Held by Wassla"
+
+    AdminAuditLog.objects.filter(action="request.approval_rejected").delete()
+    [waiting] = signed_in(ops).get(listing, query).context["sections"]
+    assert len(waiting["table"]["rows"]) == 2
+
+
+@override_settings(STORAGES=TEST_STORAGES)
+def test_approval_list_adds_no_query_per_row():
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    pending_request("pr-count-first")
+    ops = make_staff("pr-count-ops@example.test", AdminRole.OPS)
+    client = signed_in(ops)
+    listing = reverse("admin_console:requests")
+
+    def queries() -> int:
+        with CaptureQueriesContext(connection) as seen:
+            assert client.get(listing, {"status": "pending_approval"}).status_code == 200
+        return len(seen)
+
+    queries()
+    one = queries()
+    pending_request("pr-count-second")
+    pending_request("pr-count-third")
+    assert queries() == one
+
+
+@override_settings(STORAGES=TEST_STORAGES)
+def test_approval_page_counts_the_queue_and_gates_amounts():
+    first, _ = pending_request("pr-place-first")
+    second, _ = pending_request("pr-place-second")
+    PaymentOrder.objects.filter(delivery_request=first.delivery_request).update(
+        paid_at=timezone.now() - timedelta(hours=5)
+    )
+    ops = make_staff("pr-place-ops@example.test", AdminRole.OPS)
+    owner = make_staff("pr-place-owner@example.test", AdminRole.SUPER_ADMIN)
+    detail = reverse("admin_console:request-detail", args=(first.delivery_request.pk,))
+    listing = reverse("admin_console:requests")
+
+    page = signed_in(ops).get(detail + "?status=pending_approval")
+    assert page.context["place"] == {"position": 1, "total": 2}
+    assert page.context["next_url"] == (
+        reverse("admin_console:request-detail", args=(second.delivery_request.pk,))
+        + "?status=pending_approval"
+    )
+    html = page.content.decode()
+    assert "1 of 2 waiting" in html and "Parcel approvals</a>" in html
+    assert page.context["queue_url"] == listing + "?status=pending_approval"
+    # OPS may not read payment amounts.
+    assert page.context["price"] is None and page.context["finance"]["orders"] == []
+    assert "Reject and give" not in html
+    assert "Reject and start full refund" in html
+    assert "If the date passes first" in html
+
+    order = PaymentOrder.objects.get(delivery_request=first.delivery_request)
+    html = signed_in(owner).get(detail).content.decode()
+    paid = f"€{order.amount_eur_cents / 100:,.2f}"
+    assert f"Reject and give {paid} back" in html
+    assert "Parcels</a>" in html
+
+
+@override_settings(STORAGES=TEST_STORAGES)
+def test_approval_page_says_why_a_parcel_was_hidden():
+    scenario, _ = pending_request("pr-hidden")
+    ops = make_staff("pr-hidden-ops@example.test", AdminRole.OPS)
+    DeliveryRequest.objects.filter(pk=scenario.delivery_request.pk).update(
+        hidden_at=timezone.now(), hidden_by=ops, hidden_reason="Looks like a repeat."
+    )
+    html = signed_in(ops).get(
+        reverse("admin_console:request-detail", args=(scenario.delivery_request.pk,))
+    ).content.decode()
+    assert "Hidden by staff" in html
+    assert "Reason (internal): Looks like a repeat." in html

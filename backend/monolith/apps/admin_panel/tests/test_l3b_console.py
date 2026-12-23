@@ -225,10 +225,12 @@ class TicketProofConsoleTests(ConsoleWorld, TestCase):
 
         self.assertIn(">Tickets<", body)
         self.assertNotIn("Flight-proof review", body)
-        self.assertIn("<th scope=\"col\">Mode</th>", body)
-        self.assertIn("Sea", body)
-        self.assertIn("Flight", body)
-        self.assertIn("AH1001", body)  # the flight leg's number
+        # The mode is read from the Ticket column and the route's drawing.
+        self.assertIn('<th scope="col">Ticket</th>', body)
+        self.assertIn("<div>Ferry, ticket</div>", body)
+        self.assertIn("<div>Flight AH1001</div>", body)  # the flight leg's number
+        self.assertIn("then by sea to", body)
+        self.assertIn("then by flight to", body)
 
     def test_a_ferry_row_names_the_document_where_a_flight_row_shows_its_number(self):
         self.sea_proof.kind = "booking_confirmation"
@@ -236,7 +238,7 @@ class TicketProofConsoleTests(ConsoleWorld, TestCase):
 
         body = self.body(self.get(self.trust, self.queue, mode="SEA"))
 
-        self.assertIn("Booking confirmation", body)
+        self.assertIn("Ferry, booking confirmation", body)
         self.assertNotIn("AH1001", body)
 
     def test_the_mode_filter_narrows_the_queue(self):
@@ -260,7 +262,7 @@ class TicketProofConsoleTests(ConsoleWorld, TestCase):
         body = self.body(self.get(self.trust, self.queue, mode="SEA", status="pending"))
 
         self.assertIn("No tickets waiting", body)
-        self.assertIn("Clear filters", body)
+        self.assertIn(f'href="{self.queue}">Clear</a>', body)
 
     def test_a_ferry_ticket_detail_says_ferry(self):
         url = reverse("admin_console:proof-detail", args=(self.sea_proof.pk,))

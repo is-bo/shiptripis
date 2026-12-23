@@ -1,0 +1,7 @@
+{% load console %}{% comment %}
+One form for each decision still open to this reviewer; each keeps its own action and reason.
+`decisions`: action, title, help, form, danger. `open_reports`: closed with any of them.
+{% endcomment %}
+<section><div class="sec-h"><h2 id="st-decision-head">Decide</h2></div><div class="card">{% for decision in decisions %}<details class="more"{% if decision.form.errors or decisions|length == 1 %} open{% endif %}><summary>{{ decision.title }}</summary><div class="in-more"><p class="q">{{ decision.help }}{% if open_reports %} Its {{ open_reports }} open report{{ open_reports|pluralize }} {{ open_reports|pluralize:"is,are" }} closed with this decision.{% endif %}</p><div class="gap"></div>
+<form method="post">{% csrf_token %}<input type="hidden" name="action" value="{{ decision.action }}">{% include "admin/console/_form_errors.html" with form=decision.form %}{% field decision.form.reason %}
+<div class="btns"><button class="btn wide{% if decision.danger %} danger{% endif %}" type="submit">{{ decision.title }}</button></div></form></div></details>{% endfor %}</div></section>

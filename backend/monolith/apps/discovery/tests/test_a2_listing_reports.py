@@ -451,7 +451,11 @@ class ListingReportConsoleTests(ListingWorld, TestCase):
 
         queue = client.get(reverse("admin_console:listing-reports"))
         self.assertEqual(queue.status_code, 200)
-        self.assertContains(queue, "Reported listings")
+        self.assertContains(queue, "<h1>Member reports</h1>")
+        self.assertContains(
+            queue,
+            f'href="{reverse("admin_console:listing-reports")}" aria-current="page">Listings',
+        )
         self.assertContains(queue, f"Trip {self.journey.pk}")
         self.assertContains(queue, f"Parcel {tracking.for_request(self.request)}")
 
@@ -478,6 +482,34 @@ class ListingReportConsoleTests(ListingWorld, TestCase):
             detail,
             f"{reverse('admin_console:user-detail', args=(self.traveler.pk,))}?tab=discovery",
         )
+
+    def test_the_report_page_offers_only_the_actions_this_role_may_open(self):
+        self.report(self.sender, "profile", public_id=self.traveler_profile.public_id)
+        url = self.detail_url(kind="profile", target_id=self.traveler_profile.pk)
+        ban = reverse("admin_console:user-ban", args=(self.traveler.pk,))
+
+        page = self.console(self.owner).get(url)
+        self.assertIn(ban, [row["url"] for row in page.context["actions"]])
+
+        trust = make_staff("a2-report-noban@example.test", "trust_verification")
+        page = self.console(trust).get(url)
+        self.assertNotIn(ban, [row["url"] for row in page.context["actions"]])
+
+    def test_a_decided_listing_says_how_it_ended_and_that_it_is_hidden(self):
+        client = self.console(self.owner)
+        url = self.detail_url(kind="request", target_id=self.request.pk)
+        self.assertEqual(
+            self.decide(client, "actioned", kind="request", target_id=self.request.pk).status_code,
+            302,
+        )
+        DeliveryRequest.objects.filter(pk=self.request.pk).update(hidden_at=timezone.now())
+
+        self.assertContains(client.get(url), "Hidden by staff")
+        queue = client.get(reverse("admin_console:listing-reports"), {"status": "decided"})
+        [decided] = queue.context["sections"]
+        [row] = decided["table"]["rows"]
+        self.assertEqual(row["cells"][3]["primary"], "Marked as actioned")
+        self.assertIn(self.owner.email, row["cells"][3]["secondary"])
 
     def test_dismiss_closes_all_open_reports_of_one_target_with_one_audit_row(self):
         other = api(self.other).post(
