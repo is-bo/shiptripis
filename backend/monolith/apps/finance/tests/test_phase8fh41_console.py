@@ -52,6 +52,22 @@ def detail_url(payout):
     return reverse("admin_console:payout-detail", args=[payout.pk])
 
 
+# The claim, start and give-back controls: the action the form posts and its label.
+CLAIM = 'name="action" value="prepare" type="submit">Claim this payout</button>'
+BEGIN = 'name="action" value="begin" type="submit">Start the transfer</button>'
+RELEASE = 'name="action" value="release" type="submit">Give it back</button>'
+
+
+def head_tag(body):
+    """(tone, words) of the one state tag beside the page title."""
+
+    return re.search(
+        r'<div class="head-end"><span class="tag (\w*)">.*?</svg>([^<]*)</span>',
+        body,
+        re.S,
+    ).groups()
+
+
 @pytest.mark.django_db
 def test_detail_reads_as_an_instruction_and_never_offers_mark_paid(configured_h4):  # noqa: F811
     s, payout, profile = build_manual(prefix="h41-read")
@@ -104,7 +120,7 @@ def test_masked_by_default_and_revealed_only_on_purpose(configured_h4):  # noqa:
     # The revealed panel is the only place the values appear, it says the open
     # was audited, and it offers a way back to masked.
     assert "this open was audited" in shown.lower()
-    assert "Hide details" in shown
+    assert "Hide now" in shown
 
     # A reveal is never reachable by re-reading the page.
     assert SECRET_CCP not in client.get(url).content.decode()
@@ -164,9 +180,7 @@ def test_a_hold_names_itself_and_removes_the_controls(configured_h4):  # noqa: F
     s, payout, profile = build_manual(prefix="h41-hold")
     client = Client()
     staff_login(client, s.admin)
-    assert (
-        "Claim and prepare transfer" in client.get(detail_url(payout)).content.decode()
-    )
+    assert CLAIM in client.get(detail_url(payout)).content.decode()
 
     open_hold(
         actor=s.admin,
@@ -176,12 +190,12 @@ def test_a_hold_names_itself_and_removes_the_controls(configured_h4):  # noqa: F
         source_reference=f"manual:{payout.pk}:{payout.state_version}",
     )
     body = client.get(detail_url(payout)).content.decode()
-    assert "What is holding this payout" in body
+    assert '<section class="card panel" id="st-holds-head"><h2>On hold</h2>' in body
     assert "Opened by Finance for correction or recovery review" in body
     # The chip must not still read "Ready for payout" while the page refuses to
     # do anything: a held payout is stored as eligible and is not ready.
-    assert "On hold" in body
-    assert "Claim and prepare transfer" not in body
+    assert head_tag(body) == ("needs", "On hold")
+    assert 'value="prepare"' not in body and "Claim this payout</button>" not in body
     # And the server refuses independently of what the page shows.
     assert (
         client.post(
@@ -192,6 +206,30 @@ def test_a_hold_names_itself_and_removes_the_controls(configured_h4):  # noqa: F
     )
     payout.refresh_from_db()
     assert payout.status == "eligible"
+
+
+@pytest.mark.django_db
+def test_the_checks_say_what_stops_a_payment(configured_h4):  # noqa: F811
+    s, payout, profile = build_manual(prefix="h41-checks")
+    client = Client()
+    staff_login(client, s.admin)
+    body = client.get(detail_url(payout)).content.decode()
+    assert "<h2>May it be paid?</h2>" in body
+    assert "All checks passed, so this may be paid" in body
+    assert "Stops it: " not in body
+    assert "Waiting for you" in body
+
+    open_hold(
+        actor=s.admin,
+        payout_id=payout.pk,
+        kind="manual",
+        reason_code="manual_transfer_review",
+        source_reference="checks",
+    )
+    body = client.get(detail_url(payout)).content.decode()
+    assert '<li class="fin-stop">' in body
+    assert '<span class="hid">Stops it: </span><b>On hold</b>' in body
+    assert "All checks passed" not in body
 
 
 @pytest.mark.django_db
@@ -206,14 +244,16 @@ def test_a_claim_is_visible_to_the_operator_who_does_not_own_it(configured_h4): 
     )
     mine = client.get(detail_url(payout)).content.decode()
     assert "You are processing this" in mine
-    assert "Start the transfer" in mine and "Release the claim" in mine
+    assert BEGIN in mine and RELEASE in mine
 
     assign_admin_roles(s.outsider, ["finance"])
     staff_login(client, s.outsider)
     theirs = client.get(detail_url(payout)).content.decode()
     assert "Being processed by" in theirs
     assert "Do not send a second transfer." in theirs
-    assert "Start the transfer" not in theirs and "Release the claim" not in theirs
+    assert 'value="begin"' not in theirs and 'value="release"' not in theirs
+    assert "Start the transfer</button>" not in theirs
+    assert "Give it back</button>" not in theirs
 
 
 @pytest.mark.django_db
@@ -229,9 +269,10 @@ def test_sent_and_paid_are_never_the_same_state(configured_h4):  # noqa: F811
     begin(actor=s.admin, payout_id=payout.pk, sequence=attempt.sequence)
 
     processing = client.get(detail_url(payout)).content.decode()
-    assert "Processing" in processing
+    assert head_tag(processing) == ("needs", "Waiting for your receipt")
+    assert 'value="receipt"' in processing
     assert RECEIPT_LABELS["fr"] in processing and RECEIPT_LABELS["ar"] in processing
-    assert "I attest that exactly 15,600 DZD was sent" in processing
+    assert "I attest that exactly <b>15,600 DZD</b> was sent" in processing
 
     first = upload_evidence(
         actor=s.admin, upload=image_upload(), purpose="transfer_receipt"
@@ -245,11 +286,10 @@ def test_sent_and_paid_are_never_the_same_state(configured_h4):  # noqa: F811
         settled=False,
     )
     sent = client.get(detail_url(payout)).content.decode()
-    assert "Transfer sent" in sent
     assert "Wassla has not recorded settlement yet." in sent
-    # The state chip is the one place the two must not be interchangeable.
-    assert 'class="st-chip st-info">Transfer sent</span>' in sent
-    assert 'class="st-chip st-ok">Paid</span>' not in sent
+    # The state tag is the one place the two must not be interchangeable.
+    assert head_tag(sent) == ("on", "Sent, not confirmed")
+    assert '<span class="tag ok">' not in sent
 
     second = upload_evidence(
         actor=s.admin, upload=image_upload(), purpose="transfer_receipt"
@@ -264,10 +304,14 @@ def test_sent_and_paid_are_never_the_same_state(configured_h4):  # noqa: F811
     )
     paid = client.get(detail_url(payout)).content.decode()
     assert "Settlement is recorded against the ledger." in paid
+    assert head_tag(paid) == ("ok", "Paid")
     # Both revisions survive: a correction appends evidence, it never replaces
     # the document an operator already attested to.
     assert paid.count("View receipt") == 2
-    assert "Record transfer evidence" not in paid
+    assert 'value="receipt"' not in paid and "Save the receipt" not in paid
+    # Nothing is left to check or to do once it is paid.
+    assert "May it be paid?" not in paid
+    assert paid.count('<li class="done">') == 5 and "Waiting for you" not in paid
 
 
 @pytest.mark.django_db
@@ -290,7 +334,7 @@ def test_a_newer_profile_is_context_and_never_an_alternative(configured_h4):  # 
     staff_login(client, s.admin)
     body = client.get(detail_url(payout)).content.decode()
 
-    assert "The Traveler has since changed their payout details." in body
+    assert "<b>The Traveler has since changed their payout details</b>" in body
     assert "applies to future payouts only" in body
     assert "This destination was locked when the shipment was funded" in body
     # The replacement account's mask must not be offered as this payout's
@@ -341,7 +385,7 @@ def test_presenter_rules(configured_h4):  # noqa: F811
     view = manual_view(payout, user=s.admin)
 
     # A held payout is not "ready", whatever the status column says.
-    assert state_of(payout)["label"] == "Ready for payout"
+    assert state_of(payout)["label"] == "Ready to send"
     assert state_of(payout, holds=[object()])["label"] == "On hold"
 
     # One unreviewed profile is one problem, not two.

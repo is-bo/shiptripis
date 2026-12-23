@@ -1,0 +1,11 @@
+{% load console %}{% comment %}The body of the question before an unsent payout is cancelled. The POST is the page’s own.{% endcomment %}
+<input type="hidden" name="action" value="cancel_unsent">
+<input type="hidden" name="state_version" value="{{ manual.state_version }}">
+<input type="hidden" name="sequence" value="{{ manual.cancel.sequence }}">
+{% include "admin/console/_messages.html" %}
+<p class="q s"><strong>{% if manual.amounts.is_eur %}{{ manual.amounts.send_text }} EUR{% else %}{{ manual.amounts.send_text }}{% endif %}</strong> owed to <span dir="auto">{{ manual.traveler.name }}</span> is recorded as {% if manual.payout.status == "paid" %}paid{% elif manual.payout.status == "sent" %}sent{% else %}processing{% endif %}. The attempt is cancelled and its reserved funding is released{% if manual.payout.status == "paid" %}, and the recorded settlement is reversed in the ledger{% endif %}. The payout returns to the queue.</p>
+<div class="say bad gap" role="status">{% icon "alert" 20 %}<div class="t"><b>Stop any instruction at the bank first. This action cannot recall a transfer.</b><p>Confirm that no money left Wassla’s account before you cancel.</p></div></div>
+<p class="q s gap">The traveler is still owed this money. Cancelling does not pay them. Paying later requires a new instruction.</p>
+{% if cancel_kept %}<div class="say gap" role="status">{% icon "info" 20 %}<div class="t"><p>What you typed was kept. Check it, tick the confirmation again (it is never kept), then cancel the payout.</p></div></div>{% endif %}
+<div class="field gap"><label for="st-cancel-reason">Why you cancel</label><textarea class="in" id="st-cancel-reason" name="reason" required minlength="1" maxlength="500">{{ cancel_kept.reason }}</textarea><p class="help">1 to 500 characters. Saved in the audit log.</p></div>
+<label class="check"><input type="checkbox" name="unsent" id="st-cancel-unsent" required><span>I verified that no money left Wassla’s account</span></label>

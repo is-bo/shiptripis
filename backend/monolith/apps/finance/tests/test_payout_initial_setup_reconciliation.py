@@ -228,7 +228,7 @@ def test_admin_detail_distinguishes_current_method_from_frozen_instruction(setti
     ):
         before = client.get(url).content.decode()
         assert "Destination setup was incomplete when this payout was funded" in before
-        assert "Traveler's current DZD method" in before
+        assert "Traveler’s current DZD method" in before
         assert "Awaiting approval" in before
         assert "•••• 1111" not in before
         review_profile(

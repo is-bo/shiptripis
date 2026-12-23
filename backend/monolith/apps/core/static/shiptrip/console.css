@@ -264,6 +264,7 @@ h3{font-family:var(--sans);font-weight:650;font-size:14.5px;line-height:21px;col
 .group-h .q{font-size:14px}
 .clear li{display:flex;align-items:flex-start;gap:10px}
 .clear li a{display:block;padding:7px 0}
+.clear li>div{padding:7px 0}
 .clear li a:hover{text-decoration:underline}
 .clear li svg{margin-top:8px;color:var(--ok)}
 .clear li.no svg{color:var(--needs)}
@@ -458,10 +459,14 @@ html[data-theme="dark"] .check input:checked{background-image:url("data:image/sv
 
 /* one question before something that cannot be undone */
 .over{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(11,26,36,.5)}
-.ask{width:100%;max-width:480px;padding:26px;border-radius:20px;background:var(--surface);box-shadow:0 24px 64px rgba(2,30,51,.3)}
+.ask{width:100%;max-height:100%;overflow:auto;max-width:480px;padding:26px;border-radius:20px;background:var(--surface);box-shadow:0 24px 64px rgba(2,30,51,.3)}
 .ask h2{font-size:21px;line-height:28px}
 .ask>p{color:var(--ink-2);margin-top:6px}
 .ask .btns{margin-top:22px;justify-content:flex-end}
+dialog.ask{border:0;color:inherit}
+dialog.ask::backdrop{background:rgba(11,26,36,.5)}
+dialog.ask.fin-evidence{max-width:760px}
+.fin-evidence img{display:block;width:100%;max-height:70vh;margin-top:12px;object-fit:contain}
 
 /* a page inside a page: sections of settings */
 .with-list{display:grid;grid-template-columns:204px minmax(0,1fr);gap:36px;align-items:start}
@@ -570,7 +575,7 @@ html[data-theme="dark"] .check input:checked{background-image:url("data:image/sv
   .shift{grid-template-columns:minmax(0,1fr)}
   .shift>span{transform:rotate(90deg);justify-self:center}
   .rows.big>li{flex-wrap:wrap}
-  .clear li a{padding:11px 0}
+  .clear li a,.clear li>div{padding:11px 0}
   .clear li svg{margin-top:13px}
   .tools .grow,.tools .field{flex:1 1 100%;max-width:none}
   .tools .btn{flex:1}
