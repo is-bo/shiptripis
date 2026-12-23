@@ -120,8 +120,13 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       );
     } on ApiException catch (error) {
       if (!mounted) return;
+      final l = L.of(context);
+      final fields = Map<String, List<String>>.of(error.fieldErrors);
+      if (fields.containsKey('full_name')) {
+        fields['full_name'] = [l.nameReserved];
+      }
       setState(() {
-        _errors = FieldErrorMap.from(error);
+        _errors = FieldErrorMap(fields);
         _termsError = _errors['accept_terms'];
       });
       if (_errors.isEmpty) AppSnack.failure(context, error);

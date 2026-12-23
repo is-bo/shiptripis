@@ -32,11 +32,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:intl/intl.dart' show Bidi;
-
 import '../../app/app_state.dart';
 import '../../app/router.dart';
-import '../../core/format/locale_formats.dart';
 import '../../core/session/session.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
@@ -56,7 +53,11 @@ import '../common/listing_safety.dart';
 import '../common/next_step.dart';
 import '../common/report_sheet.dart';
 import '../problems/problem_widgets.dart';
+import 'chat_bubbles.dart';
+import 'chat_composer.dart';
 import 'chat_copy.dart';
+import 'chat_photo.dart';
+import 'chat_scroll.dart';
 import 'chat_thread_controller.dart';
 
 enum _ChatMenuAction {
@@ -78,21 +79,17 @@ class ChatThreadScreen extends ConsumerStatefulWidget {
   ConsumerState<ChatThreadScreen> createState() => _ChatThreadScreenState();
 }
 
-class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
+class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen>
+    with ChatScroll<ChatThreadScreen> {
   final _composer = TextEditingController();
-  final _scroll = ScrollController();
-  bool _loadingOlderFromScroll = false;
 
   @override
-  void initState() {
-    super.initState();
-    _scroll.addListener(_loadOlderAtTop);
-  }
+  ChatThreadController readThread() =>
+      ref.read(chatThreadControllerProvider(widget.matchId));
 
   @override
   void dispose() {
     _composer.dispose();
-    _scroll.dispose();
     super.dispose();
   }
 
@@ -106,35 +103,57 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
   Future<void> _send() async {
     final body = _composer.text.trim();
     final controller = ref.read(chatThreadControllerProvider(widget.matchId));
-    if (body.isEmpty || controller.isSending) return;
+    if (body.isEmpty || !controller.canAcceptSend(body)) return;
 
-    // Clear only once the controller has actually taken the message. It
-    // silently refuses when the conversation is not (or no longer) sendable,
-    // and clearing regardless threw the user's typed text away with nothing on
-    // screen to show for it.
-    if (!controller.canAcceptSend(body)) return;
+    // Clear only once the controller has actually taken the message.
     final result = controller.send(body);
     _composer.clear();
-    _scrollToBottom();
-    final error = await result;
-    if (!mounted || error == null) return;
-    if (!_explainedOnScreen(controller.sendBlock)) {
-      AppSnack.failure(context, error);
-    }
+    scrollToLatest();
+    await result;
   }
 
-  /// Refusals the notice above the composer already words.
-  static bool _explainedOnScreen(ChatBlockReason reason) =>
-      reason == ChatBlockReason.paymentPending ||
-      reason == ChatBlockReason.blocked;
+  Future<void> _pickPhoto(ChatThreadController controller, String name) async {
+    final selection = await chooseChatPhotos(context, ref, name);
+    if (!mounted || selection == null) return;
+    unawaited(
+      controller.sendPhotos(selection.files, caption: selection.caption),
+    );
+    scrollToLatest();
+  }
 
   Future<void> _retry(PendingChatMessage message) async {
     final controller = ref.read(chatThreadControllerProvider(widget.matchId));
-    final error = await controller.retry(message);
-    if (!mounted || error == null) return;
-    if (!_explainedOnScreen(controller.sendBlock)) {
-      AppSnack.failure(context, error);
-    }
+    await controller.retry(message);
+  }
+
+  Future<void> _deletePending(PendingChatMessage message) async {
+    final controller = ref.read(chatThreadControllerProvider(widget.matchId));
+    await controller.deletePending(message);
+  }
+
+  Future<void> _afterBlockChange(ChatThreadController controller) async {
+    ref
+      ..invalidate(chatThreadsProvider)
+      ..invalidate(unreadNotificationsProvider);
+    await controller.reconcile();
+  }
+
+  Future<void> _reportMessage(
+    ChatThreadController controller,
+    ChatMessage message, {
+    required ChatReportReason reason,
+    String note = '',
+    bool alsoBlock = false,
+  }) async {
+    await ref
+        .read(chatRepositoryProvider)
+        .report(
+          messageId: message.id,
+          reason: reason,
+          note: note,
+          block: alsoBlock,
+        );
+    if (alsoBlock) await _afterBlockChange(controller);
   }
 
   Future<void> _openMenu(
@@ -267,7 +286,10 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                   reason: reason,
                   note: note,
                 );
-            if (alsoBlock) await controller.block();
+            if (alsoBlock) {
+              await ref.read(chatRepositoryProvider).block(widget.matchId);
+              await _afterBlockChange(controller);
+            }
           },
         ),
       );
@@ -290,7 +312,8 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
         canBlock: canBlock,
         alsoBlockTitle: l.chatReportAlsoBlock,
         alsoBlockDetail: l.chatReportAlsoBlockDetail,
-        onSubmit: (reason, note, alsoBlock) => controller.report(
+        onSubmit: (reason, note, alsoBlock) => _reportMessage(
+          controller,
           message,
           reason: reason,
           note: note,
@@ -330,7 +353,8 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
     );
     if (!mounted || !confirmed) return;
     try {
-      await controller.block();
+      await ref.read(chatRepositoryProvider).block(widget.matchId);
+      await _afterBlockChange(controller);
       if (mounted) AppSnack.success(context, l.chatBlockDone);
     } on Object catch (error) {
       if (mounted) AppSnack.failure(context, error);
@@ -340,7 +364,8 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
   Future<void> _unblock(ChatThreadController controller) async {
     final l = L.of(context);
     try {
-      await controller.unblock();
+      await ref.read(chatRepositoryProvider).unblock(widget.matchId);
+      await _afterBlockChange(controller);
       if (mounted) AppSnack.success(context, l.chatUnblockDone);
     } on Object catch (error) {
       if (mounted) AppSnack.failure(context, error);
@@ -367,7 +392,8 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
         canBlock: !(controller.eligibility?.blockedByMe ?? false),
         alsoBlockTitle: l.chatReportAlsoBlock,
         alsoBlockDetail: l.chatReportAlsoBlockDetail,
-        onSubmit: (reason, note, alsoBlock) => controller.report(
+        onSubmit: (reason, note, alsoBlock) => _reportMessage(
+          controller,
           message,
           reason: reason,
           note: note,
@@ -376,38 +402,6 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
       ),
     );
     if (mounted && sent == true) AppSnack.success(context, l.chatReportSent);
-  }
-
-  void _scrollToBottom() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scroll.hasClients) return;
-      _scroll.animateTo(
-        0,
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOut,
-      );
-    });
-  }
-
-  void _loadOlderAtTop() {
-    if (!_scroll.hasClients || _loadingOlderFromScroll) return;
-    final position = _scroll.position;
-    if (position.pixels < position.maxScrollExtent - 120) return;
-    final controller = ref.read(chatThreadControllerProvider(widget.matchId));
-    if (!controller.hasMoreOlder || controller.isLoadingOlder) return;
-
-    _loadingOlderFromScroll = true;
-    final oldPixels = position.pixels;
-    unawaited(
-      controller.loadOlder().whenComplete(() {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          _loadingOlderFromScroll = false;
-          if (!mounted || !_scroll.hasClients) return;
-          final newMaximum = _scroll.position.maxScrollExtent;
-          _scroll.jumpTo(oldPixels.clamp(0, newMaximum));
-        });
-      }),
-    );
   }
 
   @override
@@ -427,12 +421,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
       chatThreadControllerProvider(
         widget.matchId,
       ).select((value) => value.latestMessageId),
-      (previous, next) {
-        if (next > (previous ?? 0) &&
-            (!_scroll.hasClients || _scroll.offset <= 80)) {
-          _scrollToBottom();
-        }
-      },
+      followLatest,
     );
     final eligibility = controller.eligibility;
     final canSend = eligibility?.eligible ?? false;
@@ -463,15 +452,19 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
       }
     }
 
+    final recipientName = thread == null
+        ? l.chatTitle
+        : chatCounterpartyName(l, thread);
+
     return AppScaffold(
       topBar: AppTopBar(
-        title: thread == null ? l.chatTitle : chatCounterpartyName(l, thread),
+        title: recipientName,
         // No avatar while the thread row is unknown: nothing to draw yet.
         titleLeading: thread == null
             ? null
             : AppAvatar(
-                initials: initialsFor(chatCounterpartyName(l, thread)),
-                name: chatCounterpartyName(l, thread),
+                initials: initialsFor(recipientName),
+                name: recipientName,
                 photo: chatCounterpartyPhoto(thread),
                 size: 40,
               ),
@@ -526,21 +519,31 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
 
                 final messages = controller.messages;
                 final pending = controller.pendingMessages;
+                final staffNotice = eligibility.staffCanRead
+                    ? _StaffReadNotice(otherName: recipientName)
+                    : null;
                 if (messages.isEmpty && pending.isEmpty) {
-                  return AppEmptyState(
+                  final empty = AppEmptyState(
                     title: l.chatThreadEmptyTitle,
                     body: l.chatThreadEmptyBody,
                     icon: Icons.forum_outlined,
                   );
+                  if (staffNotice == null) return empty;
+                  return ListView(
+                    padding: const EdgeInsets.all(AppSpace.gutter),
+                    children: [staffNotice, empty],
+                  );
                 }
 
                 final items = <Object>[
+                  // Next to the newest message, so it is read without scrolling.
+                  ?staffNotice,
                   ...pending.reversed,
                   ...messages.reversed,
                 ];
 
                 return ListView.builder(
-                  controller: _scroll,
+                  controller: scroll,
                   reverse: true,
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpace.gutter,
@@ -555,21 +558,27 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                       );
                     }
                     final item = items[index];
+                    if (item is _StaffReadNotice) return item;
                     if (item is PendingChatMessage) {
-                      return _PendingBubble(
+                      return ChatPendingBubble(
                         message: item,
                         onRetry: controller.canSend ? () => _retry(item) : null,
+                        onDelete: () => _deletePending(item),
                       );
                     }
                     final message = item as ChatMessage;
                     final isMine =
                         account != null && message.isMine(account.id);
-                    return _Bubble(
+                    return ChatBubble(
                       message: message,
                       isMine: isMine,
+                      conversationKey: controller.conversationKey,
+                      senderName: recipientName,
                       onReport: isMine || message.removed || !offersSafety
                           ? null
                           : () => _report(controller, message),
+                      onRefreshPhoto: () =>
+                          controller.refreshMessage(message.id),
                     );
                   },
                 );
@@ -591,11 +600,33 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
       ),
       footer: blocked
           ? null
-          : _Composer(
+          : ChatComposer(
               controller: _composer,
-              sending: controller.isSending,
               onSend: _send,
+              onPickPhoto: () => _pickPhoto(controller, recipientName),
+              showOfflineBanner: controller.hasOfflineWaiting,
             ),
+    );
+  }
+}
+
+/// Tells both parties that staff can read this chat while a dispute is open.
+class _StaffReadNotice extends StatelessWidget {
+  const _StaffReadNotice({required this.otherName});
+
+  final String otherName;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+      child: InfoNotice(
+        title: l.chatStaffCanReadTitle,
+        message: l.chatStaffCanReadBody(otherName),
+        tone: StatusTone.progress,
+        icon: Icons.visibility_outlined,
+      ),
     );
   }
 }
@@ -722,90 +753,6 @@ class _ChatUnavailableState extends StatelessWidget {
   }
 }
 
-class _Composer extends StatelessWidget {
-  const _Composer({
-    required this.controller,
-    required this.sending,
-    required this.onSend,
-  });
-
-  final TextEditingController controller;
-  final bool sending;
-  final VoidCallback onSend;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final c = context.colors;
-    OutlineInputBorder shape(Color color) => OutlineInputBorder(
-      borderRadius: AppRadius.rXl,
-      borderSide: BorderSide(color: color),
-    );
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        // A handover code read out in chat defeats the whole point of it, and
-        // chat is exactly where somebody would think to put one.
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.shield_outlined,
-              size: AppIconSize.medium,
-              color: c.attention,
-            ),
-            const SizedBox(width: AppSpace.sm),
-            Flexible(
-              child: Text(
-                l.chatNeverShareCodes,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: c.attention),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpace.md),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: TextField(
-                controller: controller,
-                maxLines: 5,
-                minLines: 1,
-                maxLength: 2000,
-                textCapitalization: TextCapitalization.sentences,
-                textInputAction: TextInputAction.newline,
-                decoration: InputDecoration(
-                  hintText: l.chatComposerHint,
-                  counterText: '',
-                  helperText: null,
-                  border: shape(c.hairlineStrong),
-                  enabledBorder: shape(c.hairlineStrong),
-                  focusedBorder: shape(c.focus),
-                ),
-              ),
-            ),
-            const SizedBox(width: AppSpace.sm),
-            IconButton.filled(
-              onPressed: sending ? null : onSend,
-              tooltip: l.chatSend,
-              style: IconButton.styleFrom(
-                fixedSize: const Size.square(52),
-                backgroundColor: Theme.of(context).colorScheme.primary,
-                foregroundColor: Theme.of(context).colorScheme.onPrimary,
-              ),
-              icon: const Icon(Icons.send_rounded),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
 /// Why the composer is missing, and what to do about it.
 class _BlockedNotice extends StatelessWidget {
   const _BlockedNotice({
@@ -857,6 +804,7 @@ class _BlockedNotice extends StatelessWidget {
       ChatBlockReason.notAParty ||
       ChatBlockReason.blocked ||
       ChatBlockReason.productRequestRetired ||
+      ChatBlockReason.supportChatOff ||
       ChatBlockReason.unknown ||
       ChatBlockReason.ok => (l.chatClosedTitle, l.chatClosedBody, null),
     };
@@ -875,208 +823,6 @@ class _BlockedNotice extends StatelessWidget {
         onAction: action == null || dealId == null
             ? null
             : () => context.openDealPayment(dealId!),
-      ),
-    );
-  }
-}
-
-class _Bubble extends StatelessWidget {
-  const _Bubble({required this.message, required this.isMine, this.onReport});
-
-  final ChatMessage message;
-  final bool isMine;
-
-  /// Pressing and holding a received message reports it. Null for the
-  /// viewer's own messages and for removed ones.
-  final VoidCallback? onReport;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final locale = Localizations.localeOf(context);
-    final when = message.createdAt;
-    final removed = message.removed;
-    final ink = removed
-        ? c.textTertiary
-        : isMine
-        ? c.onBrand
-        : c.textPrimary;
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.md),
-      child: Align(
-        alignment: isMine
-            ? AlignmentDirectional.centerEnd
-            : AlignmentDirectional.centerStart,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: MediaQuery.sizeOf(context).width * 0.76,
-          ),
-          child: _Reportable(
-            onReport: onReport,
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpace.lg,
-                vertical: AppSpace.md,
-              ),
-              decoration: BoxDecoration(
-                color: removed
-                    ? c.surfaceSunken
-                    : isMine
-                    ? c.brand
-                    : c.surface,
-                borderRadius: BorderRadiusDirectional.only(
-                  topStart: const Radius.circular(AppRadius.lg),
-                  topEnd: const Radius.circular(AppRadius.lg),
-                  bottomStart: Radius.circular(
-                    isMine ? AppRadius.lg : AppRadius.xs,
-                  ),
-                  bottomEnd: Radius.circular(
-                    isMine ? AppRadius.xs : AppRadius.lg,
-                  ),
-                ),
-                border: isMine && !removed
-                    ? null
-                    : Border.all(color: c.hairline),
-              ),
-              // The hour sits at the end of the bubble, whatever its width.
-              child: IntrinsicWidth(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (removed)
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.block_rounded,
-                            size: AppIconSize.small,
-                            color: ink,
-                          ),
-                          const SizedBox(width: AppSpace.xs),
-                          Flexible(
-                            child: Text(
-                              l.chatMessageRemoved,
-                              style: text.bodyLarge?.copyWith(
-                                color: ink,
-                                fontStyle: FontStyle.italic,
-                              ),
-                            ),
-                          ),
-                        ],
-                      )
-                    else
-                      Text(
-                        message.body,
-                        // Each message reads in its own direction, whatever the app's.
-                        textDirection:
-                            Bidi.detectRtlDirectionality(message.body)
-                            ? TextDirection.rtl
-                            : TextDirection.ltr,
-                        style: text.bodyLarge?.copyWith(color: ink),
-                      ),
-                    if (when != null) ...[
-                      Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: Text(
-                          LocaleFormats.time(locale, when),
-                          style: text.labelSmall?.copyWith(
-                            color: isMine && !removed
-                                ? c.onBrand.withValues(alpha: 0.8)
-                                : c.textTertiary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Makes a received message reportable by pressing and holding it, for touch
-/// and for screen readers alike.
-class _Reportable extends StatelessWidget {
-  const _Reportable({required this.onReport, required this.child});
-
-  final VoidCallback? onReport;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    if (onReport == null) return child;
-    return Semantics(
-      onLongPressHint: L.of(context).chatReportTitle,
-      child: GestureDetector(onLongPress: onReport, child: child),
-    );
-  }
-}
-
-class _PendingBubble extends StatelessWidget {
-  const _PendingBubble({required this.message, required this.onRetry});
-
-  final PendingChatMessage message;
-  final VoidCallback? onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.md),
-      child: Align(
-        alignment: AlignmentDirectional.centerEnd,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: MediaQuery.sizeOf(context).width * 0.76,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpace.lg,
-                  vertical: AppSpace.md,
-                ),
-                decoration: BoxDecoration(
-                  // Visibly not yet delivered: a lighter fill, so an unsent
-                  // message never looks like a sent one.
-                  color: message.hasFailed ? c.dangerSoft : c.brandSoft,
-                  borderRadius: const BorderRadius.all(
-                    Radius.circular(AppRadius.lg),
-                  ),
-                ),
-                child: Text(
-                  message.body,
-                  // Each message reads in its own direction, whatever the app's.
-                  textDirection: Bidi.detectRtlDirectionality(message.body)
-                      ? TextDirection.rtl
-                      : TextDirection.ltr,
-                  style: text.bodyLarge?.copyWith(
-                    color: message.hasFailed ? c.onDangerSoft : c.textPrimary,
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpace.xs),
-              if (message.hasFailed)
-                TextButton(onPressed: onRetry, child: Text(l.chatRetrySend))
-              else
-                Text(
-                  l.chatSending,
-                  style: text.labelSmall?.copyWith(color: c.textTertiary),
-                ),
-            ],
-          ),
-        ),
       ),
     );
   }

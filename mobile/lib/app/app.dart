@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/api/api_exception.dart';
+import '../core/media/avatar_cache.dart';
 import '../core/session/session_core.dart';
 import '../design/theme.dart';
+import '../features/chat/chat_outbox.dart';
 import '../features/requests/request_draft_store.dart';
 import '../core/push/push_coordinator.dart';
 import 'app_state.dart';
@@ -90,6 +92,10 @@ class _MemberBoundaryState extends State<MemberBoundary>
           .read(requestDraftStoreProvider)
           .clearOnSignOut(_accountId!)
           .ignore();
+      // Stop any pending chat sends and wipe this account's outbox and cached
+      // photos before another member's container starts.
+      ended.read(chatOutboxProvider).clearOnSignOut().ignore();
+      clearPhotoCache().ignore();
       _container = widget.container();
       setState(() {});
       WidgetsBinding.instance.addPostFrameCallback((_) => ended.dispose());
@@ -126,6 +132,7 @@ class ShipTripApp extends ConsumerWidget {
     // app run, but its state — permission, registration — changes on every
     // resume, and watching it rebuilt MaterialApp.router each time (K5).
     ref.listen(pushCoordinatorProvider, (_, _) {});
+    ref.listen(chatOutboxProvider, (_, _) {});
 
     // The theme is locale-dependent: Arabic swaps the whole type stack rather
     // than falling back glyph-by-glyph, so it has to be rebuilt when the

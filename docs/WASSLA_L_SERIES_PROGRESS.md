@@ -176,7 +176,8 @@ pending approvals, migrations and app compatibility.
 | Console 8 | Responsive fixes, access review and helper guidance | Astra + Luna | high | merged | `codex/admin-console-quality` | [#254](https://github.com/is-bo/shiptripis/pull/254) | `f1a641e3` | [Quality](PHASE_ADMIN_CONSOLE_8_QUALITY.md) |
 | Review fixes | Eight fixes from the independent branch review | Claude | high, extra-high for permissions and parcel rules | in review | `claude/vibrant-ride-3pj072` | [#257](https://github.com/is-bo/shiptripis/pull/257) | | [Review fixes](PHASE_REVIEW_FIXES.md) |
 | Audit fixes | Fixes from the branch audit and the design review, server data for the new screens | Opus + Helium | high, extra-high for money | in review | `claude/project-thread-05w6df` | [#260](https://github.com/is-bo/shiptripis/pull/260) | | [Audit fixes](PHASE_AUDIT_FIXES.md) |
-| SC server | Wassla Support chat, photos in chat, staff pages | Opus + Helium | extra-high | in review | `claude/project-thread-mox5go` | [#263](https://github.com/is-bo/shiptripis/pull/263) | | [Support chat](PHASE_SC_SUPPORT_CHAT.md) |
+| SC server | Wassla Support chat, photos in chat, staff pages | Opus + Helium | extra-high | merged | `claude/project-thread-mox5go` | [#263](https://github.com/is-bo/shiptripis/pull/263) | `405d8818` | [Support chat](PHASE_SC_SUPPORT_CHAT.md) |
+| SC app | Wassla Support chat, photos and offline messages in the app | Opus + Helium + DeepSeek | high | merged | `claude/project-thread-mox5go` | [#264](https://github.com/is-bo/shiptripis/pull/264) | `b8f27c0c` | [Support chat](PHASE_SC_SUPPORT_CHAT.md) |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and

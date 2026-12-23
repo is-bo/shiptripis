@@ -790,6 +790,59 @@
   "chatUnavailableTitle": "Chat isn't available yet",
   "chatUnavailableBody": "Chat opens for this delivery once payment is confirmed.",
   "chatNeverShareCodes": "Never send a secret code here.",
+  "chatAddPhoto": "Add a photo",
+  "chatPhotoSheetTitle": "Send a photo",
+  "chatPhotoTake": "Take a photo",
+  "chatPhotoChoose": "Choose from your photos",
+  "chatPhotoLimitHint": "Up to 5 at once",
+  "chatPhotoPreviewTo": "To {name}",
+  "@chatPhotoPreviewTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chatPhotoCaptionHint": "Add a few words",
+  "chatPhotoRemove": "Remove photo",
+  "chatPhotoAddMore": "Add more photos",
+  "chatPhotoExpired": "Photo no longer available",
+  "chatPhotoTapToReload": "Tap to load again",
+  "chatPhotoLastMessage": "Photo",
+  "chatPhotoFrom": "Photo from {name}, {time}",
+  "@chatPhotoFrom": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "chatPhotoMine": "Your photo, {time}",
+  "@chatPhotoMine": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "chatPhotoFromNoTime": "Photo from {name}",
+  "@chatPhotoFromNoTime": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chatPhotoMineNoTime": "Your photo",
+  "chatPhotoCloseViewer": "Close photo",
+  "chatPhotoInvalid": "This photo couldn't be sent. Choose another one.",
+  "chatMessageNotSent": "Not sent. It's still here.",
+  "chatTryAgain": "Try again",
+  "chatDeletePending": "Delete",
+  "chatOfflineBanner": "No internet. Your messages will be sent when you're back online.",
   "notificationsTitle": "Notifications",
   "notificationsMarkAllRead": "Mark all as read",
   "notificationsEmptyTitle": "Nothing new",
@@ -3150,14 +3203,6 @@
   "ratingRemovedByWassla": "Removed by Wassla, not counted",
   "ratingCommentHiddenByWassla": "Wassla hid the comment from others. The score still counts.",
   "supportEmailSubject": "Help with Wassla",
-  "supportEmailSubjectDelivery": "Help with Wassla delivery {tracking}",
-  "@supportEmailSubjectDelivery": {
-    "placeholders": {
-      "tracking": {
-        "type": "String"
-      }
-    }
-  },
   "supportEmailFailed": "No email app opened. Write to {email}.",
   "@supportEmailFailed": {
     "placeholders": {
@@ -3166,7 +3211,6 @@
       }
     }
   },
-  "journeyPausedStaffBodyNoContact": "Wassla paused this journey.",
   "authVerifyResent": "We sent a new code. Use the code in the newest email.",
   "authVerifyResend": "Send the code again",
   "profileVerifyEmail": "Verify email",
@@ -5721,5 +5765,180 @@
   "pushAskMessagesBody": "When someone writes to you",
   "pushAskMoney": "Money and safety",
   "pushAskMoneyBody": "Always on",
-  "pushAskOn": "Turn on"
+  "pushAskOn": "Turn on",
+
+  "supportTitle": "Wassla Support",
+  "supportVerifiedLabel": "Verified",
+  "supportRowSubtitle": "A question? Write to us.",
+  "supportHours": "Answers every day, 9:00 to 22:00",
+  "supportHoursAlgeria": "Every day, 9:00 to 22:00 (Algeria)",
+  "supportDisputeSubtitle": "About your dispute, {title}",
+  "@supportDisputeSubtitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "supportGreeting": "Hello {name}! Tell us what’s wrong. A photo helps too.",
+  "@supportGreeting": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "supportGreetingNoName": "Hello! Tell us what’s wrong. A photo helps too.",
+  "supportAboutDeliveryPrompt": "Is it about one of these?",
+  "supportSomethingElse": "Something else",
+  "supportSeeMore": "See more",
+  "supportDealOnTheWay": "On its way with {name}",
+  "@supportDealOnTheWay": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "supportDealYouCarry": "You carry it for {name}",
+  "@supportDealYouCarry": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "supportDealDeliveredWith": "Delivered with {name}",
+  "@supportDealDeliveredWith": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "supportDealDeliveredFor": "Delivered for {name}",
+  "@supportDealDeliveredFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "supportAttached": "Already attached",
+  "supportRemoveDelivery": "Remove delivery",
+  "supportAboutDelivery": "About a delivery?",
+  "supportRoute": "{from} → {to}",
+  "@supportRoute": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "supportDeliveryLabel": "{title}, {route}",
+  "@supportDeliveryLabel": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "route": {
+        "type": "String"
+      }
+    }
+  },
+  "supportStateReceivedTitle": "We got your message",
+  "supportStateTodayBody": "We’ll answer today. You can close the app, we’ll notify you.",
+  "supportStateTomorrowBody": "We’ll answer tomorrow. You can close the app, we’ll notify you.",
+  "supportStateClosedTitle": "We’re back at 9:00",
+  "supportStateClosedBody": "Your message is first in line. We’ll notify you when we answer.",
+  "supportStateLateTitle": "Sorry, this is taking longer",
+  "supportStateLateBody": "You’re still in line, no need to write again. We’ll notify you.",
+  "supportDisputeTitle": "Damaged or missing?",
+  "supportDisputeBody": "Open a dispute to pause {name}’s payment. Possible until {deadline}.",
+  "@supportDisputeBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "deadline": {
+        "type": "String"
+      }
+    }
+  },
+  "supportDisputeBodyNoDeadline": "Open a dispute to pause {name}’s payment.",
+  "@supportDisputeBodyNoDeadline": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "supportPrivateBanner": "Private. {name} can’t see this chat.",
+  "@supportPrivateBanner": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "supportEvidenceTitle": "Add this photo to the evidence?",
+  "supportEvidenceBody": "{name} will see the photo, not your messages.",
+  "@supportEvidenceBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "supportEvidenceAdd": "Add it to the evidence",
+  "supportEvidenceKeep": "Keep it private",
+  "supportEvidenceAdded": "Added to the evidence",
+  "supportEvidenceDeclined": "Kept private",
+  "supportEvidenceDecided": "A decision was already made for this photo.",
+  "supportEvidenceUnavailable": "This photo can’t be added to the evidence.",
+  "supportPhotoUnavailable": "The photo couldn’t be sent right now. Try again.",
+  "supportMessageTooLong": "This message is too long.",
+  "supportDeliveryUnknown": "That delivery is no longer available.",
+  "supportIdempotencyConflict": "This message was already sent with different content.",
+  "supportSolved": "Solved",
+  "supportSolvedHint": "Not fixed? Just write again.",
+  "supportBtnAddEvidence": "Add a photo to the evidence",
+  "supportBtnOpenDelivery": "Open the delivery",
+  "supportSafetyNote": "Wassla never asks for your secret code.",
+  "supportOffTitle": "Please write to us by email",
+  "supportOffBody": "The chat is closed for now. Your history stays here.",
+  "supportEmailAction": "Email us",
+  "supportOtherPerson": "The other person",
+  "supportWriteTitle": "Write to Wassla Support",
+  "supportDeliveryAttached": "Your delivery is attached",
+  "supportOnlyWeRead": "Only we read it. {name} doesn't.",
+  "@supportOnlyWeRead": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chatStaffCanReadTitle": "Wassla can read this chat",
+  "chatStaffCanReadBody": "Only this chat, and only while the dispute is open. {name} sees this notice too.",
+  "@chatStaffCanReadBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "disputeChatReadNotice": "While the dispute is open, Wassla can read your chat with {name}.",
+  "@disputeChatReadNotice": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "nameReserved": "This name can't be used. Please use your own name.",
+  "notificationSupportMessage": "Wassla Support answered you"
 }

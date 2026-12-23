@@ -3273,6 +3273,138 @@ abstract class L {
   /// **'Never send a secret code here.'**
   String get chatNeverShareCodes;
 
+  /// No description provided for @chatAddPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a photo'**
+  String get chatAddPhoto;
+
+  /// No description provided for @chatPhotoSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a photo'**
+  String get chatPhotoSheetTitle;
+
+  /// No description provided for @chatPhotoTake.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo'**
+  String get chatPhotoTake;
+
+  /// No description provided for @chatPhotoChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from your photos'**
+  String get chatPhotoChoose;
+
+  /// No description provided for @chatPhotoLimitHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to 5 at once'**
+  String get chatPhotoLimitHint;
+
+  /// No description provided for @chatPhotoPreviewTo.
+  ///
+  /// In en, this message translates to:
+  /// **'To {name}'**
+  String chatPhotoPreviewTo(String name);
+
+  /// No description provided for @chatPhotoCaptionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a few words'**
+  String get chatPhotoCaptionHint;
+
+  /// No description provided for @chatPhotoRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove photo'**
+  String get chatPhotoRemove;
+
+  /// No description provided for @chatPhotoAddMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Add more photos'**
+  String get chatPhotoAddMore;
+
+  /// No description provided for @chatPhotoExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo no longer available'**
+  String get chatPhotoExpired;
+
+  /// No description provided for @chatPhotoTapToReload.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to load again'**
+  String get chatPhotoTapToReload;
+
+  /// No description provided for @chatPhotoLastMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo'**
+  String get chatPhotoLastMessage;
+
+  /// No description provided for @chatPhotoFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo from {name}, {time}'**
+  String chatPhotoFrom(String name, String time);
+
+  /// No description provided for @chatPhotoMine.
+  ///
+  /// In en, this message translates to:
+  /// **'Your photo, {time}'**
+  String chatPhotoMine(String time);
+
+  /// No description provided for @chatPhotoFromNoTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo from {name}'**
+  String chatPhotoFromNoTime(String name);
+
+  /// No description provided for @chatPhotoMineNoTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Your photo'**
+  String get chatPhotoMineNoTime;
+
+  /// No description provided for @chatPhotoCloseViewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Close photo'**
+  String get chatPhotoCloseViewer;
+
+  /// No description provided for @chatPhotoInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'This photo couldn\'t be sent. Choose another one.'**
+  String get chatPhotoInvalid;
+
+  /// No description provided for @chatMessageNotSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent. It\'s still here.'**
+  String get chatMessageNotSent;
+
+  /// No description provided for @chatTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get chatTryAgain;
+
+  /// No description provided for @chatDeletePending.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get chatDeletePending;
+
+  /// No description provided for @chatOfflineBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'No internet. Your messages will be sent when you\'re back online.'**
+  String get chatOfflineBanner;
+
   /// No description provided for @notificationsTitle.
   ///
   /// In en, this message translates to:
@@ -10304,23 +10436,11 @@ abstract class L {
   /// **'Help with Wassla'**
   String get supportEmailSubject;
 
-  /// No description provided for @supportEmailSubjectDelivery.
-  ///
-  /// In en, this message translates to:
-  /// **'Help with Wassla delivery {tracking}'**
-  String supportEmailSubjectDelivery(String tracking);
-
   /// No description provided for @supportEmailFailed.
   ///
   /// In en, this message translates to:
   /// **'No email app opened. Write to {email}.'**
   String supportEmailFailed(String email);
-
-  /// No description provided for @journeyPausedStaffBodyNoContact.
-  ///
-  /// In en, this message translates to:
-  /// **'Wassla paused this journey.'**
-  String get journeyPausedStaffBodyNoContact;
 
   /// No description provided for @authVerifyResent.
   ///
@@ -15883,6 +16003,366 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Turn on'**
   String get pushAskOn;
+
+  /// No description provided for @supportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wassla Support'**
+  String get supportTitle;
+
+  /// No description provided for @supportVerifiedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified'**
+  String get supportVerifiedLabel;
+
+  /// No description provided for @supportRowSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A question? Write to us.'**
+  String get supportRowSubtitle;
+
+  /// No description provided for @supportHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Answers every day, 9:00 to 22:00'**
+  String get supportHours;
+
+  /// No description provided for @supportHoursAlgeria.
+  ///
+  /// In en, this message translates to:
+  /// **'Every day, 9:00 to 22:00 (Algeria)'**
+  String get supportHoursAlgeria;
+
+  /// No description provided for @supportDisputeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'About your dispute, {title}'**
+  String supportDisputeSubtitle(String title);
+
+  /// No description provided for @supportGreeting.
+  ///
+  /// In en, this message translates to:
+  /// **'Hello {name}! Tell us what’s wrong. A photo helps too.'**
+  String supportGreeting(String name);
+
+  /// No description provided for @supportGreetingNoName.
+  ///
+  /// In en, this message translates to:
+  /// **'Hello! Tell us what’s wrong. A photo helps too.'**
+  String get supportGreetingNoName;
+
+  /// No description provided for @supportAboutDeliveryPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Is it about one of these?'**
+  String get supportAboutDeliveryPrompt;
+
+  /// No description provided for @supportSomethingElse.
+  ///
+  /// In en, this message translates to:
+  /// **'Something else'**
+  String get supportSomethingElse;
+
+  /// No description provided for @supportSeeMore.
+  ///
+  /// In en, this message translates to:
+  /// **'See more'**
+  String get supportSeeMore;
+
+  /// No description provided for @supportDealOnTheWay.
+  ///
+  /// In en, this message translates to:
+  /// **'On its way with {name}'**
+  String supportDealOnTheWay(String name);
+
+  /// No description provided for @supportDealYouCarry.
+  ///
+  /// In en, this message translates to:
+  /// **'You carry it for {name}'**
+  String supportDealYouCarry(String name);
+
+  /// No description provided for @supportDealDeliveredWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivered with {name}'**
+  String supportDealDeliveredWith(String name);
+
+  /// No description provided for @supportDealDeliveredFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivered for {name}'**
+  String supportDealDeliveredFor(String name);
+
+  /// No description provided for @supportAttached.
+  ///
+  /// In en, this message translates to:
+  /// **'Already attached'**
+  String get supportAttached;
+
+  /// No description provided for @supportRemoveDelivery.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove delivery'**
+  String get supportRemoveDelivery;
+
+  /// No description provided for @supportAboutDelivery.
+  ///
+  /// In en, this message translates to:
+  /// **'About a delivery?'**
+  String get supportAboutDelivery;
+
+  /// No description provided for @supportRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} → {to}'**
+  String supportRoute(String from, String to);
+
+  /// No description provided for @supportDeliveryLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{title}, {route}'**
+  String supportDeliveryLabel(String title, String route);
+
+  /// No description provided for @supportStateReceivedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We got your message'**
+  String get supportStateReceivedTitle;
+
+  /// No description provided for @supportStateTodayBody.
+  ///
+  /// In en, this message translates to:
+  /// **'We’ll answer today. You can close the app, we’ll notify you.'**
+  String get supportStateTodayBody;
+
+  /// No description provided for @supportStateTomorrowBody.
+  ///
+  /// In en, this message translates to:
+  /// **'We’ll answer tomorrow. You can close the app, we’ll notify you.'**
+  String get supportStateTomorrowBody;
+
+  /// No description provided for @supportStateClosedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We’re back at 9:00'**
+  String get supportStateClosedTitle;
+
+  /// No description provided for @supportStateClosedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your message is first in line. We’ll notify you when we answer.'**
+  String get supportStateClosedBody;
+
+  /// No description provided for @supportStateLateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sorry, this is taking longer'**
+  String get supportStateLateTitle;
+
+  /// No description provided for @supportStateLateBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You’re still in line, no need to write again. We’ll notify you.'**
+  String get supportStateLateBody;
+
+  /// No description provided for @supportDisputeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Damaged or missing?'**
+  String get supportDisputeTitle;
+
+  /// No description provided for @supportDisputeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a dispute to pause {name}’s payment. Possible until {deadline}.'**
+  String supportDisputeBody(String name, String deadline);
+
+  /// No description provided for @supportDisputeBodyNoDeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a dispute to pause {name}’s payment.'**
+  String supportDisputeBodyNoDeadline(String name);
+
+  /// No description provided for @supportPrivateBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Private. {name} can’t see this chat.'**
+  String supportPrivateBanner(String name);
+
+  /// No description provided for @supportEvidenceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add this photo to the evidence?'**
+  String get supportEvidenceTitle;
+
+  /// No description provided for @supportEvidenceBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} will see the photo, not your messages.'**
+  String supportEvidenceBody(String name);
+
+  /// No description provided for @supportEvidenceAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add it to the evidence'**
+  String get supportEvidenceAdd;
+
+  /// No description provided for @supportEvidenceKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep it private'**
+  String get supportEvidenceKeep;
+
+  /// No description provided for @supportEvidenceAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to the evidence'**
+  String get supportEvidenceAdded;
+
+  /// No description provided for @supportEvidenceDeclined.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept private'**
+  String get supportEvidenceDeclined;
+
+  /// No description provided for @supportEvidenceDecided.
+  ///
+  /// In en, this message translates to:
+  /// **'A decision was already made for this photo.'**
+  String get supportEvidenceDecided;
+
+  /// No description provided for @supportEvidenceUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This photo can’t be added to the evidence.'**
+  String get supportEvidenceUnavailable;
+
+  /// No description provided for @supportPhotoUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo couldn’t be sent right now. Try again.'**
+  String get supportPhotoUnavailable;
+
+  /// No description provided for @supportMessageTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'This message is too long.'**
+  String get supportMessageTooLong;
+
+  /// No description provided for @supportDeliveryUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'That delivery is no longer available.'**
+  String get supportDeliveryUnknown;
+
+  /// No description provided for @supportIdempotencyConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'This message was already sent with different content.'**
+  String get supportIdempotencyConflict;
+
+  /// No description provided for @supportSolved.
+  ///
+  /// In en, this message translates to:
+  /// **'Solved'**
+  String get supportSolved;
+
+  /// No description provided for @supportSolvedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Not fixed? Just write again.'**
+  String get supportSolvedHint;
+
+  /// No description provided for @supportBtnAddEvidence.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a photo to the evidence'**
+  String get supportBtnAddEvidence;
+
+  /// No description provided for @supportBtnOpenDelivery.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the delivery'**
+  String get supportBtnOpenDelivery;
+
+  /// No description provided for @supportSafetyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Wassla never asks for your secret code.'**
+  String get supportSafetyNote;
+
+  /// No description provided for @supportOffTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Please write to us by email'**
+  String get supportOffTitle;
+
+  /// No description provided for @supportOffBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The chat is closed for now. Your history stays here.'**
+  String get supportOffBody;
+
+  /// No description provided for @supportEmailAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Email us'**
+  String get supportEmailAction;
+
+  /// No description provided for @supportOtherPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'The other person'**
+  String get supportOtherPerson;
+
+  /// No description provided for @supportWriteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Write to Wassla Support'**
+  String get supportWriteTitle;
+
+  /// No description provided for @supportDeliveryAttached.
+  ///
+  /// In en, this message translates to:
+  /// **'Your delivery is attached'**
+  String get supportDeliveryAttached;
+
+  /// No description provided for @supportOnlyWeRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Only we read it. {name} doesn\'t.'**
+  String supportOnlyWeRead(String name);
+
+  /// No description provided for @chatStaffCanReadTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wassla can read this chat'**
+  String get chatStaffCanReadTitle;
+
+  /// No description provided for @chatStaffCanReadBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Only this chat, and only while the dispute is open. {name} sees this notice too.'**
+  String chatStaffCanReadBody(String name);
+
+  /// No description provided for @disputeChatReadNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'While the dispute is open, Wassla can read your chat with {name}.'**
+  String disputeChatReadNotice(String name);
+
+  /// No description provided for @nameReserved.
+  ///
+  /// In en, this message translates to:
+  /// **'This name can\'t be used. Please use your own name.'**
+  String get nameReserved;
+
+  /// No description provided for @notificationSupportMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Wassla Support answered you'**
+  String get notificationSupportMessage;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

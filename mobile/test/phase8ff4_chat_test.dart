@@ -8,10 +8,13 @@ import 'package:shiptrip/core/live/live_updates.dart';
 import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/data/repositories.dart';
 import 'package:shiptrip/domain/account.dart';
+import 'package:shiptrip/features/chat/chat_outbox.dart';
+import 'package:shiptrip/features/chat/chat_source.dart';
 import 'package:shiptrip/features/chat/chat_thread_controller.dart';
 import 'package:shiptrip/features/chat/chat_thread_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
+import 'support/chat_outbox_store.dart';
 import 'support/fake_api.dart';
 import 'support/harness.dart';
 
@@ -290,38 +293,30 @@ void main() {
     });
 
     test(
-      'failed pending send retries explicitly and keeps its local identity',
+      '503 keeps the message waiting and auto-retry sends the same local id',
       () async {
         final server = _ChatServer([_message(1)]);
         server.postResponses
           ..add((_) => const FakeResponse(503, {'detail': 'unavailable'}))
           ..add((_) => FakeResponse(201, _message(2, body: 'retry me')));
-        final harness = _Harness(server);
+        final harness = _Harness(server, initialBackoff: Duration.zero);
         addTearDown(harness.dispose);
         await harness.controller.initialLoad;
 
-        final firstError = await harness.controller.send('retry me');
-        expect(firstError, isNotNull);
-        final failed = harness.controller.pendingMessages.single;
-        expect(failed.hasFailed, isTrue);
-
-        final retry = harness.controller.retry(failed);
-        expect(
-          harness.controller.pendingMessages.single.localId,
-          failed.localId,
-        );
-        expect(harness.controller.pendingMessages.single.hasFailed, isFalse);
-        expect(await retry, isNull);
+        final send = harness.controller.send('retry me');
+        expect(harness.controller.pendingMessages, hasLength(1));
+        final firstId = harness.controller.pendingMessages.single.localId;
+        expect(await send, isNull);
 
         expect(harness.controller.pendingMessages, isEmpty);
         expect(harness.controller.messages.map((message) => message.id), [
           1,
           2,
         ]);
-        expect(
-          server.backend.to('POST', _ChatServer.messagesPath),
-          hasLength(2),
-        );
+        final posts = server.backend.to('POST', _ChatServer.messagesPath);
+        expect(posts, hasLength(2));
+        expect(posts[0].body['client_message_id'], firstId);
+        expect(posts[1].body['client_message_id'], firstId);
       },
     );
 
@@ -339,7 +334,6 @@ void main() {
         expect(harness.controller.pendingMessages, hasLength(1));
         harness.controller.dispose();
         expect(harness.unsubscribed, isTrue);
-        expect(harness.controller.pendingMessages, isEmpty);
 
         post.complete(FakeResponse(201, _message(2, body: 'old account')));
         expect(await send, isNull);
@@ -389,7 +383,7 @@ void main() {
         final second = subscription.read();
 
         expect(second.accountId, 99);
-        expect(first.pendingMessages, isEmpty);
+        expect(second.pendingMessages, isEmpty);
         post.complete(FakeResponse(201, _message(2, body: 'belongs to 42')));
         expect(await oldSend, isNull);
         expect(first.messages.map((message) => message.id), [1]);
@@ -547,12 +541,20 @@ void main() {
 }
 
 class _Harness {
-  _Harness(_ChatServer server, {LiveUpdates? liveUpdates})
-    : container = containerFor(server.backend) {
-    controller = ChatThreadController(
+  _Harness(
+    _ChatServer server, {
+    LiveUpdates? liveUpdates,
+    Duration initialBackoff = const Duration(seconds: 5),
+  }) : container = containerFor(server.backend) {
+    final source = MatchChatSource(
       matchId: 7,
-      accountId: 42,
       repository: container.read(chatRepositoryProvider),
+    );
+    outbox = outboxOver(source, initialBackoff: initialBackoff);
+    controller = ChatThreadController(
+      source: source,
+      accountId: 42,
+      outbox: outbox,
       registerLive: (callback) {
         liveCallback = callback;
         final unregister = liveUpdates?.register(
@@ -569,6 +571,7 @@ class _Harness {
   }
 
   final ProviderContainer container;
+  late final ChatOutbox outbox;
   late final ChatThreadController controller;
   VoidCallback? liveCallback;
   int threadInvalidations = 0;
@@ -576,6 +579,7 @@ class _Harness {
 
   void dispose() {
     controller.dispose();
+    outbox.dispose();
     container.dispose();
   }
 }

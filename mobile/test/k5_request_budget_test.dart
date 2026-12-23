@@ -37,8 +37,9 @@ import 'support/harness.dart';
 /// on its way. It is a budget, not a per-row fan-out allowance.
 const _coldStartBudget = 12;
 
-/// A resume after a real absence. Measured at 5 after K5.
-const _resumeBudget = 6;
+/// A resume after a real absence. Measured at 5 after K5. One more for the
+/// support chat's unread count, which the Messages badge adds up.
+const _resumeBudget = 7;
 
 /// Sign-out asks the keystore for the installation id; a widget test has no
 /// keystore to answer, so this one does.

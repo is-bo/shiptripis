@@ -48,6 +48,7 @@ import '../features/auth/terms_screen.dart';
 import '../features/auth/verify_email_screen.dart';
 import '../features/chat/chat_list_screen.dart';
 import '../features/chat/chat_thread_screen.dart';
+import '../features/support/support_chat_screen.dart';
 import '../features/deals/cancel_screen.dart';
 import '../features/deals/deal_screen.dart';
 import '../features/deals/delivery_screen.dart';
@@ -154,6 +155,7 @@ abstract final class Routes {
   static const disputeDetail = 'dispute-detail';
 
   static const chatThread = 'chat-thread';
+  static const supportChat = 'support-chat';
 
   static const kyc = 'kyc';
   static const locationPicker = 'location-picker';
@@ -754,6 +756,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           dealId: int.tryParse(state.uri.queryParameters['dealId'] ?? ''),
         ),
       ),
+      GoRoute(
+        path: '/chat/support',
+        name: Routes.supportChat,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => SupportChatScreen(
+          dealId: int.tryParse(state.uri.queryParameters['dealId'] ?? ''),
+        ),
+      ),
 
       GoRoute(
         path: '/kyc',
@@ -1168,6 +1178,11 @@ extension AppNavigation on BuildContext {
   void openChatThread(int matchId, {int? dealId}) => pushNamed(
     Routes.chatThread,
     pathParameters: {'matchId': '$matchId'},
+    queryParameters: {if (dealId != null) 'dealId': '$dealId'},
+  );
+
+  void openSupport({int? dealId}) => pushNamed(
+    Routes.supportChat,
     queryParameters: {if (dealId != null) 'dealId': '$dealId'},
   );
 

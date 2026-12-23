@@ -23,6 +23,7 @@ import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/chat.dart';
+import '../../domain/support.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/parcel_context.dart';
 import '../auth/account_gate.dart';
@@ -30,6 +31,7 @@ import '../auth/guest_states.dart';
 import '../common/formatters.dart';
 import '../shell/app_shell.dart';
 import '../shell/profile_button.dart';
+import '../support/support_widgets.dart';
 import 'chat_copy.dart';
 
 class ChatListScreen extends ConsumerWidget {
@@ -48,6 +50,10 @@ class ChatListScreen extends ConsumerWidget {
       );
     }
     final threads = ref.watch(chatThreadsProvider);
+    final support = ref.watch(supportChatProvider).value;
+
+    final supportRow = _SupportRow(summary: support);
+    final padding = AppScrollPadding.page(context);
 
     return AppScaffold(
       topBar: AppTopBar(
@@ -55,19 +61,40 @@ class ChatListScreen extends ConsumerWidget {
         actions: const [NotificationBell(), ProfileAvatarButton()],
       ),
       body: RefreshIndicator(
-        onRefresh: () async => ref.invalidate(chatThreadsProvider),
+        onRefresh: () async {
+          ref
+            ..invalidate(chatThreadsProvider)
+            ..invalidate(supportChatProvider);
+        },
         child: AsyncView<List<ChatThread>>(
           value: threads,
           onRetry: () => ref.invalidate(chatThreadsProvider),
           loading: () => ListView(
-            padding: AppScrollPadding.page(context),
-            children: const [SkeletonCardList()],
+            padding: padding,
+            children: [
+              supportRow,
+              const SizedBox(height: AppSpace.md),
+              const SkeletonCardList(),
+            ],
+          ),
+          error: (error) => ListView(
+            padding: padding,
+            children: [
+              supportRow,
+              const SizedBox(height: AppSpace.md),
+              AppErrorState(
+                error: error,
+                onRetry: () => ref.invalidate(chatThreadsProvider),
+              ),
+            ],
           ),
           data: (all) {
             if (all.isEmpty) {
               return ListView(
-                padding: AppScrollPadding.page(context),
+                padding: padding,
                 children: [
+                  supportRow,
+                  const SizedBox(height: AppSpace.lg),
                   AppEmptyState(
                     title: l.chatEmptyTitle,
                     // States the actual rule: chat opens on funding.
@@ -86,14 +113,118 @@ class ChatListScreen extends ConsumerWidget {
             ];
 
             return ListView.separated(
-              padding: AppScrollPadding.page(context),
-              itemCount: ordered.length,
+              padding: padding,
+              itemCount: ordered.length + 1,
               separatorBuilder: (context, _) =>
                   const SizedBox(height: AppSpace.md),
-              itemBuilder: (context, index) =>
-                  _ThreadRow(thread: ordered[index]),
+              itemBuilder: (context, index) => index == 0
+                  ? supportRow
+                  : _ThreadRow(thread: ordered[index - 1]),
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+/// Pinned first row for Wassla Support.
+class _SupportRow extends StatelessWidget {
+  const _SupportRow({required this.summary});
+
+  final SupportChatSummary? summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final data = summary;
+    final preview = supportLastMessagePreview(l, data);
+    final hasUnread = data?.hasUnread ?? false;
+    final lastAt = data?.lastMessage?.createdAt;
+    final quiet = text.bodySmall?.copyWith(color: c.textSecondary);
+
+    return AppCard(
+      onTap: () => context.openSupport(),
+      semanticLabel: [
+        l.supportTitle,
+        l.supportVerifiedLabel,
+        if (hasUnread) '${data!.unreadCount}',
+        preview.text,
+      ].join(', '),
+      child: ExcludeSemantics(
+        child: Row(
+          children: [
+            const SupportAvatar(size: 48),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          l.supportTitle,
+                          style: text.titleSmall,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpace.xs),
+                      const SupportVerifiedBadge(size: 16),
+                      if (lastAt != null) ...[
+                        const Spacer(),
+                        const SizedBox(width: AppSpace.sm),
+                        MediaQuery.withClampedTextScaling(
+                          maxScaleFactor: 1.3,
+                          child: Text(_when(context, lastAt), style: quiet),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: AppSpace.xs),
+                  Row(
+                    children: [
+                      if (preview.isPhotoOnly) ...[
+                        Icon(
+                          Icons.photo_camera_outlined,
+                          size: AppIconSize.small,
+                          color: hasUnread ? c.textPrimary : c.textSecondary,
+                        ),
+                        const SizedBox(width: AppSpace.xs),
+                      ],
+                      Expanded(
+                        child: Text(
+                          preview.text,
+                          style: text.bodyMedium?.copyWith(
+                            color: hasUnread ? c.textPrimary : c.textSecondary,
+                            fontWeight: hasUnread ? FontWeight.w600 : null,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (hasUnread) ...[
+                        const SizedBox(width: AppSpace.sm),
+                        ChatUnreadBadge(data!.unreadCount),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            if (lastAt == null && !hasUnread) ...[
+              const SizedBox(width: AppSpace.xs),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: AppIconSize.large,
+                color: c.textTertiary,
+              ),
+            ],
+          ],
         ),
       ),
     );
@@ -112,8 +243,14 @@ class _ThreadRow extends StatelessWidget {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
     final name = chatCounterpartyName(l, thread);
+    final isPhotoOnly =
+        !thread.lastMessageRemoved &&
+        thread.lastMessageHasPhoto &&
+        (thread.lastMessage?.trim().isEmpty ?? true);
     final preview = thread.lastMessageRemoved
         ? l.chatMessageRemoved
+        : isPhotoOnly
+        ? l.chatPhotoLastMessage
         : thread.lastMessage ?? '';
     final sending = chatIsSending(thread.viewerRole);
     final parcelName = chatParcelName(l, thread);
@@ -165,6 +302,16 @@ class _ThreadRow extends StatelessWidget {
                   if (preview.isNotEmpty || thread.hasUnread)
                     Row(
                       children: [
+                        if (isPhotoOnly) ...[
+                          Icon(
+                            Icons.photo_camera_outlined,
+                            size: AppIconSize.small,
+                            color: thread.hasUnread
+                                ? c.textPrimary
+                                : c.textSecondary,
+                          ),
+                          const SizedBox(width: AppSpace.xs),
+                        ],
                         Expanded(
                           child: Text(
                             preview,
@@ -185,7 +332,7 @@ class _ThreadRow extends StatelessWidget {
                         ),
                         if (thread.hasUnread) ...[
                           const SizedBox(width: AppSpace.sm),
-                          _Unread(thread.unreadCount),
+                          ChatUnreadBadge(thread.unreadCount),
                         ],
                       ],
                     ),
@@ -225,42 +372,12 @@ class _ThreadRow extends StatelessWidget {
       ),
     );
   }
-
-  /// The hour today, the day before that.
-  static String _when(BuildContext context, DateTime last) {
-    final locale = Localizations.localeOf(context);
-    return DateUtils.isSameDay(last.toLocal(), DateTime.now())
-        ? LocaleFormats.time(locale, last)
-        : LocaleFormats.dayMonth(locale, last);
-  }
 }
 
-class _Unread extends StatelessWidget {
-  const _Unread(this.count);
-
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
-      decoration: BoxDecoration(
-        color: c.attention,
-        borderRadius: AppRadius.rPill,
-      ),
-      child: Center(
-        widthFactor: 1,
-        heightFactor: 1,
-        child: Text(
-          count > 9 ? '9+' : '$count',
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: Theme.of(context).colorScheme.onSecondary,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
-    );
-  }
+/// The hour today, the day before that.
+String _when(BuildContext context, DateTime last) {
+  final locale = Localizations.localeOf(context);
+  return DateUtils.isSameDay(last.toLocal(), DateTime.now())
+      ? LocaleFormats.time(locale, last)
+      : LocaleFormats.dayMonth(locale, last);
 }

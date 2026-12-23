@@ -190,7 +190,7 @@ class _DisputeOpenScreenState extends ConsumerState<DisputeOpenScreen> {
                         variant: AppButtonVariant.secondary,
                       ),
                       const SizedBox(height: AppSpace.sm),
-                      ContactSupportButton(trackingNumber: data.trackingNumber),
+                      ContactSupportButton(dealId: data.id),
                     ],
                   ),
                 );
@@ -222,7 +222,7 @@ class _DisputeOpenScreenState extends ConsumerState<DisputeOpenScreen> {
                       variant: AppButtonVariant.secondary,
                     ),
                     const SizedBox(height: AppSpace.sm),
-                    ContactSupportButton(trackingNumber: data.trackingNumber),
+                    ContactSupportButton(dealId: data.id),
                   ],
                 ),
               );
@@ -300,6 +300,13 @@ class _DisputeOpenScreenState extends ConsumerState<DisputeOpenScreen> {
                             )
                           : l.disputePausesYours,
                       icon: Icons.pause_circle_outline_rounded,
+                    ),
+                    const SizedBox(height: AppSpace.sm),
+                    HintLine(
+                      text: l.disputeChatReadNotice(
+                        otherPerson(l, data, isSender: isSender),
+                      ),
+                      icon: Icons.visibility_outlined,
                     ),
                   ],
                 ),

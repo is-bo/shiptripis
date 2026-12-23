@@ -60,7 +60,7 @@ SUMMARY_KEYS = {
     "opens_at",
     "deals",
 }
-LAST_MESSAGE_KEYS = {"body", "from_staff", "kind", "has_photo", "created_at"}
+LAST_MESSAGE_KEYS = {"body", "from_staff", "kind", "button", "has_photo", "created_at"}
 PAGE_KEYS = {
     "count",
     "results",
@@ -358,6 +358,16 @@ class SupportAuthAndSummaryTests(SupportApiTestBase):
         photo_msg.refresh_from_db()
         self.assertIsNone(staff_msg.read_at)
         self.assertIsNone(photo_msg.read_at)
+
+        self.staff_message(
+            self.sender,
+            body="",
+            kind=SupportMessage.Kind.BUTTON,
+            button=SupportMessage.Button.OPEN_DELIVERY,
+            deal=self.deal,
+        )
+        button = _client(self.sender).get(CHAT_URL)
+        self.assertEqual(button.data["last_message"]["button"], "open_delivery")
 
 
 class SupportSendAndRefusalTests(SupportApiTestBase):
