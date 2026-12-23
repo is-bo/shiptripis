@@ -38,16 +38,10 @@ required reasons and audit records are those of `main`. No migration, no deploym
 - "Remove photo" is on the person's overview and public profile.
 - Work emails and the AI helper have their own pages instead of cards on the overview.
 
-## Not changed, worth a later fix
+## Faults found on the way
 
-- Trying a stopped email job again marks it done without sending the email (`notifications/outbox.py`). The page
-  warns about it.
-- Only the data-retention form checks that nobody else saved first; other settings can overwrite a value a
-  colleague has just saved.
-- A person's Activity tab shows reward and boost amounts to roles without finance rights.
-- "Mark payout paid" on very old payouts is offered and always refused by the server.
-- A payment for posting whose parcel awaits approval still shows the refund button; the server refuses it.
-- The largest default Boost the settings accept is €1,000,000.
+Six older faults of the server were found and left alone here. They are fixed in
+[the console fixes](PHASE_AF_ADMIN_CONSOLE_FIXES.md).
 
 ## Checked
 

@@ -76,7 +76,7 @@ def unseed_refund_policy(apps, schema_editor):
         (
             candidate
             for candidate in BusinessSettingsVersion.objects.filter(
-                created_by__isnull=True
+                pricing_version=PRICING_VERSION, created_by__isnull=True
             ).order_by("-version")
             if _carries_seed(candidate.policy)
         ),

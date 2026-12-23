@@ -639,6 +639,7 @@ class ConsoleFormTests(TestCase):
     def _post(self, **fields):
         data = {
             "action": "marketplace",
+            "expected_version": BusinessSettingsVersion.objects.get(status="active").version,
             "listings_enabled": "on",
             "profiles_enabled": "on",
             "interest_daily_cap": "10",

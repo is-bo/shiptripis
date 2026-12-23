@@ -32,6 +32,7 @@ from django.db import connection
 from django.test import Client, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.html import escape
 
 from apps.parcels import tracking
@@ -688,6 +689,18 @@ def test_by_stripe_keeps_to_stripe_and_counts_the_old_records_it_leaves_out(
     assert "1 older payout has no stored payout method" in main(page)
     assert "cohort=unclassified" in page.context["unclassified_url"]
     assert detail in main(get(client, PAYOUTS, cohort="unclassified"))
+
+    # The server refuses to settle such a payout, so its page never offers it.
+    Payout.objects.filter(pk=payout.pk).update(
+        status=Payout.Status.ELIGIBLE, eligible_at=timezone.now()
+    )
+    old = get(client, detail)
+    assert "This old payout was saved without payment details" in main(old)
+    assert "Mark payout paid" not in main(old)
+    for action in ("", "manual"):
+        assert client.post(detail, {"action": action}).status_code == 403
+    payout.refresh_from_db()
+    assert payout.status == Payout.Status.ELIGIBLE
 
 
 def test_the_next_block_names_the_first_thing_to_do_or_is_absent(

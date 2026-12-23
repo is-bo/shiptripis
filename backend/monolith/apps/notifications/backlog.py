@@ -10,6 +10,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
+from .delivery_policy import activation_held
 from .models import OutboundMessage, OutboundSecret
 
 
@@ -257,6 +258,15 @@ def classify(message):
         "reason": problem,
         "fingerprint": fingerprint(message),
     }
+
+
+def resend_refusal(message):
+    """Why a failed email can no longer be sent again, "" while it still can."""
+    if classify(message)["category"] in {"expired", "obsolete"}:
+        return "This email is no longer valid, so it cannot be sent again."
+    if activation_held(message):
+        return "This email is too old to be sent again."
+    return ""
 
 
 @transaction.atomic

@@ -1,5 +1,5 @@
 {% load console %}{% comment %}The end of a settings form: why, the tick (and the second check of a big rate change), then save.{% endcomment %}
-{% field form.reason optional=False %}
+{{ form.expected_version }}{% field form.reason optional=False %}
 {% field form.confirm %}
 {% if check %}<div class="adm-gap"></div><div class="say needs adm-big">{% icon "alert" 20 %}<div class="t"><b>This is a big change</b><p>Over 10%, a second check is needed. Read the two numbers again, then tick.</p>{% field check %}</div></div>{% endif %}
 {% if may_manage %}<div class="btns"><button class="btn" type="submit">Save as version {{ next_version }}</button>{% if preview %}<button class="btn sec" type="submit" name="preview" value="1" formnovalidate>Show the new price</button>{% endif %}<a class="btn sec" href="?section={{ section }}">Undo my changes</a></div>{% endif %}

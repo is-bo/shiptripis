@@ -1,5 +1,13 @@
 # Waçla V1 Implementation Status
 
+## Six faults of the staff console (2026-12-23)
+
+Trying a stopped email job again really sends its email. No settings form saves over a version it was not
+opened on. A person's activity shows amounts only to staff with finance rights. "Mark payout paid" is gone:
+the server always refused it. A posting payment whose parcel awaits approval offers no refund. The largest
+Boost is €500 instead of €1,000,000. One migration, `core` 0014 (settings data only). No deployment. See the
+[phase record](PHASE_AF_ADMIN_CONSOLE_FIXES.md).
+
 ## The staff console in its new design (2026-12-23)
 
 Every page of the staff console follows the design Ismail approved: ivory and navy like the app, one menu

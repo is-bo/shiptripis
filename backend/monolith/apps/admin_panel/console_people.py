@@ -833,6 +833,7 @@ def build_identity(request, person, caps, header, source, tab_keys):
 
 
 def _requests_list(request, person, caps, source, size):
+    amounts = caps("view_finance_summary")
     latest_deal = Deal.objects.filter(delivery_request_id=OuterRef("pk")).order_by("-created_at", "-pk")
     queryset = (
         with_lifecycle(DeliveryRequest.objects.filter(sender=person))
@@ -877,8 +878,9 @@ def _requests_list(request, person, caps, source, size):
                 route_cell(request_route_nodes(parcel)),
                 text_cell(window or "No ready window",
                           f"deliver by {day_label(parcel.deadline_at)}" if parcel.deadline_at else ""),
-                money_cell(parcel.traveler_reward_eur_cents, extra)
-                if parcel.traveler_reward_eur_cents else text_cell("—", extra),
+                *((money_cell(parcel.traveler_reward_eur_cents, extra)
+                   if parcel.traveler_reward_eur_cents else text_cell("—", extra),)
+                  if amounts else ()),
                 status_cell(parcel.lifecycle_status,
                             REQUEST_STATUS_LABELS.get(parcel.lifecycle_status),
                             "Delivery agreed" if parcel.latest_deal_id else ""),
@@ -886,7 +888,8 @@ def _requests_list(request, person, caps, source, size):
             )
         })
     return _list(
-        ("Parcel", "Route", "Ready", "Reward", "State", "Posted"), rows, page_obj=page,
+        ("Parcel", "Route", "Ready", *(("Reward",) if amounts else ()), "State", "Posted"),
+        rows, page_obj=page,
         empty="This person has not posted a parcel.",
         note="State follows the delivery. An agreed parcel opens its delivery.",
     )
@@ -943,6 +946,7 @@ def _journeys_list(request, person, caps, source, size):
 
 
 def _offers_list(request, person, caps, source, size):
+    amounts = caps("view_finance_summary")
     queryset = (
         Offer.objects.filter(Q(match__sender=person) | Q(match__traveler=person))
         .select_related(
@@ -955,7 +959,18 @@ def _offers_list(request, person, caps, source, size):
     rows = []
     for offer in page.object_list:
         match = offer.match
-        projection = reader.project(offer, match)
+        money = ()
+        if amounts:
+            projection = reader.project(offer, match)
+            money = (
+                text_cell("Legacy DZD request")
+                if offer.economics_version != Offer.EconomicsVersion.V1_EUR
+                else money_cell(offer.traveler_reward_minor),
+                money_cell(projection["boost_amount_minor"]) if projection["boost_amount_minor"]
+                else text_cell("No boost" if projection["boost_amount_minor"] == 0 else "—"),
+                money_cell(projection["traveler_total_minor"])
+                if projection["traveler_total_minor"] is not None else text_cell("—"),
+            )
         deal_href = ""
         if offer.status == Offer.Status.ACCEPTED and caps("view_deals"):
             deal = getattr(offer, "deal", None) if _has_deal(offer) else None
@@ -966,7 +981,6 @@ def _offers_list(request, person, caps, source, size):
             "sent by this person" if offer.proposer_id == person.pk
             else f"sent by the {offer.get_proposed_by_display().lower()}"
         )
-        legacy = offer.economics_version != Offer.EconomicsVersion.V1_EUR
         journey_href = (
             reverse("admin_console:journey-detail", args=(match.journey_id,))
             if match.journey_id and caps("view_journeys") else ""
@@ -983,21 +997,18 @@ def _offers_list(request, person, caps, source, size):
                           f"As {side}, {sent_by}", href=journey_href),
                 status_cell(offer.status, offer.get_status_display(),
                             day_label(offer.responded_at) if offer.responded_at else ""),
-                text_cell("Legacy DZD request") if legacy
-                else money_cell(offer.traveler_reward_minor),
-                money_cell(projection["boost_amount_minor"]) if projection["boost_amount_minor"]
-                else text_cell("No boost" if projection["boost_amount_minor"] == 0 else "—"),
-                money_cell(projection["traveler_total_minor"])
-                if projection["traveler_total_minor"] is not None else text_cell("—"),
+                *money,
                 datetime_cell(offer.created_at),
             )
         })
     return _list(
-        ("Parcel", "Trip and side", "State", "Base reward", "Boost", "Traveler total", "Sent"),
+        ("Parcel", "Trip and side", "State",
+         *(("Base reward", "Boost", "Traveler total") if amounts else ()), "Sent"),
         rows, page_obj=page, labelled=True,
         empty="No requests to carry were sent or received by this person.",
         note=("Totals use the request's own figures: fixed at acceptance, provisional while "
-              "pending, and not shown for requests that can no longer be accepted."),
+              "pending, and not shown for requests that can no longer be accepted.")
+        if amounts else "",
     )
 
 

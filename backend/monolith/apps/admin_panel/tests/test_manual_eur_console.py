@@ -224,6 +224,7 @@ def test_manual_eur_switch_is_editable_in_console_with_audit(configured_h4):  # 
         reverse("admin_console:settings"),
         {
             "action": "payout",
+            "expected_version": get_active_business_settings().version,
             "reason": "Pause manual euro payouts",
             "confirm": "on",
         },

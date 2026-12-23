@@ -163,7 +163,7 @@ See problems-and-disputes.md and money.md.
 | Parcel side length | 0.01 to 500 cm | Fixed |
 | Declared value | 0 to 1,000,000.00 EUR (100,000,000 cents) | Fixed |
 | Fixed price | Set by the server: Wassla minimum (global floor 7.00 EUR) x fixed price multiplier + urgency, plus commission; paid in full before publishing | Floor and multiplier: Business settings |
-| Boost | 1.00 EUR minimum when used; ceiling 1,000,000.00 EUR | Business settings (minimum) |
+| Boost | 1.00 EUR minimum when used; largest 500.00 EUR | Business settings (minimum) |
 | Choice after a missed deadline | 7 days to extend the deadline or cancel for a full refund | Fixed |
 | Legs per journey | 20 | Fixed |
 | Leg capacity | 0.01 to 20,000 kg (typo guard, not a business cap) | Fixed |
