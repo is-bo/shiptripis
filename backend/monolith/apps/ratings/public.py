@@ -41,7 +41,7 @@ from django.db.models import (
     Value,
 )
 
-from apps.accounts.blocks import blocked_between
+from apps.accounts.blocks import not_blocked_with
 
 from .models import Rating, RatingModeration, RatingReport
 
@@ -305,12 +305,11 @@ def trip_reviews_access(
 
     if viewer_id is None and request_id is not None:
         return ACCESS_NOT_FOUND, None
-    owner_id = (
-        Journey.objects.filter(pk=journey_id).values_list("traveler_id", flat=True).first()
-    )
+    journey = Journey.objects.filter(pk=journey_id)
     if viewer_id is not None:
-        if owner_id is not None and blocked_between(viewer_id, owner_id):
-            return ACCESS_NOT_FOUND, None
+        journey = journey.filter(not_blocked_with(viewer_id, "traveler_id"))
+    owner_id = journey.values_list("traveler_id", flat=True).first()
+    if viewer_id is not None:
         if owner_id is not None and (
             owner_id == viewer_id or shares_match(viewer_id, owner_id)
         ):

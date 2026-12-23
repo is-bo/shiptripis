@@ -9,7 +9,7 @@ Asked by Ismail on 2026-12-23: tighten the server, the console and the money rul
 - The public proxy limits the size and duration of a request (1 MB, except the upload routes), refuses paths
   with a dot segment, and runs the current Caddy, pinned by digest. CI validates with the same image.
 - The firewall script limits open connections per address. Every service restarts by itself until stopped.
-- An image is refused above 24 megapixels, and one process decodes one image at a time.
+- An image is refused above 25 megapixels, and one process decodes one image at a time.
 - A realtime connection needs a live sign-in, closes within 30 seconds of the sign-in's end, and a member keeps
   at most five per service (the oldest closes).
 
@@ -55,5 +55,7 @@ Asked by Ismail on 2026-12-23: tighten the server, the console and the money rul
 - The staff sign-in tests expected 403 `staff_account` for a right password; they now expect the wrong-password answer.
 - The tests of the technical page's password form are replaced by one that proves there is no such page.
 - The location test expected a coarse answer for someone else's place; it now expects 404.
+- The hold-release test opened the bank's dispute before the acceptance; it now opens after it, since held money funds no deal.
+- The parcel access test expected the exact address after a cancelled deal; it now expects the city only.
 - The ban test's audit row also counts held payouts.
 - The VPS integration test opens its realtime connections with a real sign-in.

@@ -443,7 +443,8 @@ def ext_for_content_type(ct: str) -> str | None:
 #: The largest image, in pixels, the server will decode. Checked on the header
 #: before any pixel is read, so a small file that claims a huge canvas (a
 #: decompression bomb) is refused without being expanded.
-MAX_IMAGE_PIXELS = 24_000_000
+#: A recent iPhone's standard photo is 5712 x 4284, 24.5 million.
+MAX_IMAGE_PIXELS = 25_000_000
 
 #: One image is decoded at a time per process: a decoded image takes hundreds
 #: of megabytes, however small its file.

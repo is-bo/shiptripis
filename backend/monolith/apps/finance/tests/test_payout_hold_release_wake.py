@@ -163,6 +163,8 @@ def test_won_dispute_webhook_wakes_covered_payout_and_respects_other_holds():
     capture = PaymentAttempt.objects.get(order__purpose="boost", status="succeeded")
     PaymentAttempt.objects.filter(pk=capture.pk).update(provider_charge_id="ch_a2_win")
     capture.refresh_from_db()
+    # The bank's dispute comes after the acceptance: held money funds no deal.
+    payout = Payout.objects.get(deal=world.accept())
     hold = _open_source_hold(
         capture,
         kind="provider_dispute",
@@ -170,7 +172,6 @@ def test_won_dispute_webhook_wakes_covered_payout_and_respects_other_holds():
         reference="stripe_dispute:dp_a2_win",
         amount=625,
     )
-    payout = Payout.objects.get(deal=world.accept())
     assign_admin_roles(world.admin, (AdminRole.FINANCE,))
     other_hold = FinanceHold.objects.create(
         payout=payout,

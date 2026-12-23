@@ -234,7 +234,10 @@ print(json.dumps(statuses))
         assert attempts(False, 1) == [400]
         passed.append("Distinct client IP throttles and spoofed forwarded-header rejection through both proxies")
         # Actual TLS + HTTP/1.1 upgrade, for a member with a live sign-in.
-        user_id, sign_in = captured("exec", "-T", "app", "python", "manage.py", "shell", "-v", "0", "-c",
+        # The secrets are files that the entrypoint loads, so an exec loads them too.
+        user_id, sign_in = captured("exec", "-T", "app", "python", "-c",
+            "import sys; sys.path.insert(0, '/opt/vps'); import runtime; runtime.load_secrets(); "
+            "import django; django.setup(); "
             "from apps.accounts.models import SignInSession, User; "
             "user = User.objects.create_user('edge-probe', 'edge-probe@example.test'); "
             "print(user.pk, SignInSession.objects.create(user=user).pk.hex)").split()

@@ -804,7 +804,8 @@ def releasable_hold_ids(user, payout) -> set[int]:
     """The holds a payout page offers to release, mirroring `clear_hold`.
 
     On a case that is not the staff member's own: a hold they opened, a hold
-    of the traveler's ban, or a closed provider dispute's hold. `clear_hold` re-checks every one.
+    of the traveler's ban, or a closed provider dispute's hold. `clear_hold`
+    re-checks every one.
     """
 
     if not has_admin_permission(user, "manage_payout_holds") or user.pk in (

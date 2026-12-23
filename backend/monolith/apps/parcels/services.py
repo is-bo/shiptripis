@@ -256,10 +256,10 @@ def update_delivery_request(
     to fit a trip (a partial match). The fixed price the sender paid at posting
     stays locked: no extra charge and no refund of any difference (Ismail,
     2026-12-17), so the new route may not be worth much more than that price
-    (Ismail, 2026-12-23; `paid_reward_covers`). A pending proposal was evaluated against the route and dates
-    as they were, so the sender's own pending proposals are withdrawn in the
-    same commit rather than left for a traveler to accept against terms the
-    sender has left behind.
+    (Ismail, 2026-12-23; `paid_reward_covers`). A pending proposal was
+    evaluated against the route and dates as they were, so the sender's own
+    pending proposals are withdrawn in the same commit rather than left for a
+    traveler to accept against terms the sender has left behind.
     """
 
     graph = lock_request_graph(request_id, include_negotiation=True)

@@ -639,7 +639,8 @@ def clear_hold(*, actor, payout_id, hold_id, expected_generation, reason):
     moves money.
 
     An operator releases a hold they opened on the payout. The hold of a
-    traveler's ban is anyone's in Finance to release. A provider dispute's hold, which may sit on the Deal or on a source capture, is released by
+    traveler's ban is anyone's in Finance to release. A provider dispute's
+    hold, which may sit on the Deal or on a source capture, is released by
     Finance, and only once that dispute is closed. Never on the staff member's
     own case.
     """
