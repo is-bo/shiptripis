@@ -98,6 +98,7 @@ class SupportChatView(APIView):
                     "body": last.body,
                     "from_staff": last.from_staff,
                     "kind": last.kind,
+                    "button": last.button,
                     "has_photo": bool(last.photo_key),
                     "created_at": last.created_at,
                 }
