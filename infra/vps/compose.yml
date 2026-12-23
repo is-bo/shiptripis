@@ -52,7 +52,7 @@ services:
     mem_limit: 2g
     cpus: 2
     pids_limit: 256
-    restart: on-failure:5
+    restart: unless-stopped
     stop_grace_period: 60s
     logging: *logging
     healthcheck:
@@ -76,7 +76,7 @@ services:
     mem_limit: 1g
     cpus: 1
     pids_limit: 64
-    restart: on-failure:5
+    restart: unless-stopped
     stop_grace_period: 60s
     logging: *logging
     healthcheck:
@@ -87,7 +87,7 @@ services:
 
   app:
     <<: *app
-    restart: on-failure:5
+    restart: unless-stopped
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
@@ -111,7 +111,7 @@ services:
 
   caddy:
     platform: linux/amd64
-    image: caddy:2.10.0-alpine@sha256:ae4458638da8e1a91aafffb231c5f8778e964bca650c8a8cb23a7e8ac557aa3c
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS}
       ACME_EMAIL: ${ACME_EMAIL:-}
@@ -129,10 +129,10 @@ services:
     networks: [egress]
     depends_on:
       app: {condition: service_healthy}
-    mem_limit: 256m
+    mem_limit: 512m
     cpus: 0.5
     pids_limit: 128
-    restart: on-failure:5
+    restart: unless-stopped
     stop_grace_period: 30s
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]

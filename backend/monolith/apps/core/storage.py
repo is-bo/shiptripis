@@ -31,7 +31,9 @@ before rendering a page whether the object can actually be fetched.
 from __future__ import annotations
 
 import secrets
+import threading
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import lru_cache
 from hashlib import sha256
@@ -441,7 +443,11 @@ def ext_for_content_type(ct: str) -> str | None:
 #: The largest image, in pixels, the server will decode. Checked on the header
 #: before any pixel is read, so a small file that claims a huge canvas (a
 #: decompression bomb) is refused without being expanded.
-MAX_IMAGE_PIXELS = 40_000_000
+MAX_IMAGE_PIXELS = 24_000_000
+
+#: One image is decoded at a time per process: a decoded image takes hundreds
+#: of megabytes, however small its file.
+_decode_slot = threading.Lock()
 
 _EXT_BY_FORMAT = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp"}
 
@@ -511,19 +517,22 @@ def _has_image_signature(head: bytes, fmt: str) -> bool:
     return False
 
 
-def open_allowed_image(fp, *, formats: tuple[str, ...]) -> Image.Image:
+@contextmanager
+def open_allowed_image(fp, *, formats: tuple[str, ...]):
     """Open ``fp`` as one of ``formats``, decided by its first bytes.
 
     A file whose signature is outside the caller's allowlist is refused here,
     before any decoder parses it, and Pillow is restricted to ``formats`` so no
-    other plugin can claim the bytes. Raises `ImageRejected` on refusal.
+    other plugin can claim the bytes. Raises `ImageRejected` on refusal. Holds
+    the process's one decoding slot until the block ends.
     """
 
     head = fp.read(12)
     fp.seek(0)
     if not any(_has_image_signature(head, fmt) for fmt in formats):
         raise ImageRejected("unrecognised image format")
-    return Image.open(fp, formats=list(formats))
+    with _decode_slot, Image.open(fp, formats=list(formats)) as image:
+        yield image
 
 
 def image_bytes_match_extension(body: bytes, expected_ext: str) -> bool:
@@ -646,13 +655,14 @@ def _image_from_pixels(
                 raise ImageRejected("image too large to decode")
             if still_only and getattr(image, "n_frames", 1) != 1:
                 raise ImageRejected("animated image")
-            upright = ImageOps.exif_transpose(image)
-            if upright.has_transparency_data:
-                rgba = upright.convert("RGBA")
+            ImageOps.exif_transpose(image, in_place=True)
+            if image.has_transparency_data:
+                rgba = image.convert("RGBA")
                 flat = Image.new("RGB", rgba.size, (255, 255, 255))
-                flat.paste(rgba, mask=rgba.getchannel("A"))
+                flat.paste(rgba, mask=rgba)
+                del rgba
             else:
-                flat = upright.convert("RGB")
+                flat = image.convert("RGB")
             shaped = shape(flat)
             # A new image from the pixels only: nothing in `info` can follow.
             clean = Image.frombytes("RGB", shaped.size, shaped.tobytes())
