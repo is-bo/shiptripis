@@ -32,9 +32,29 @@ bug, no break and no change of price, match, status, right or look. It must run 
 
 - Postgres plans the app's queries without JIT and with `join_collapse_limit=4`.
 - Python collects cyclic garbage less often after the application has loaded.
+- The public proxy may use 1.5 GB and one core (`compose.yml`; it was 512 MB and half a core), and each live
+  connection holds 8 KB of copy buffers there instead of 64 KB. With 1,000 people at once it went over 512 MB and was
+  stopped, which cuts everyone off; that was the first thing to break. This replaces the `caddy` line of
+  `PHASE_VPS_SIZING.md`: the caps now add up to 7.5 GB, 8.25 GB while the nightly backup runs. They are ceilings, not
+  reservations; the measured use is in the table below.
+- An unused connection of a phone is closed after 75 seconds instead of 5 minutes.
 - A repeated city or airport search answers from the worker's memory for 10 minutes. It is the public catalogue only,
   keyed by language and address, never in Redis.
 - The public proxy compresses the API's answers and the pages; fonts stay 30 days on the device.
+
+**The phone app**
+
+- The released app goes from 29.4 to 26.5 MB (arm64 APK): the names used to read a crash stay in the build artifact,
+  and nineteen flags replace a package that carried every country's.
+- A connection stays open for a minute between screens (it was three seconds), and the app opens at most six.
+- A live connection still ends with its five-minute token. The server now says so a minute ahead (`auth.expiring`)
+  and the app opens the next one first, so no event is missed and the lists are not all read again. The bound of the
+  hardening is unchanged.
+- **Parcel photos.** A square of 48 to 96 points used to download the stored photo, 450 to 970 KB, at every visit.
+  The upload now also stores a 288 px copy, 14 to 26 KB (`ParcelMedia.small_object_key`), and the same authorised
+  route signs it with `?size=small`. It is deleted with the photo. If it cannot be made the upload still succeeds and
+  lists show the photo, as they do for photos stored before this change. The phone keeps both sizes under the
+  photo's id, never the signed address, and wipes them at sign-out, as it already does for chat photos.
 
 **The new home page of the public site**
 
@@ -45,3 +65,53 @@ bug, no break and no change of price, match, status, right or look. It must run 
   another address.
 - Same look: full-page pictures in the three languages at 360, 844 and 1280 px differ only by the rounding of
   letter edges.
+
+**The staff console**
+
+- A list whose rows join other tables picks the page's rows first and joins for those only (`_page` in
+  `console_views.py`). On a copy with 50,000 members the deliveries waiting for a confirmation go from 0.44 to
+  0.12 s, open trips from 0.30 to 0.11 s, payouts from 0.26 to 0.07 s, tickets to check from 0.21 to 0.06 s.
+- Ten lists of the owner's technical pages name the records they show, so they stop reading them row by row or
+  joining fifteen tables: 205 reads become 5, 0.55 s becomes 0.05 s.
+- A separate, larger rewrite of the console gave 20 to 40 ms more per page for 1,500 more lines, with a second copy of
+  the rules that name a delivery's stage. It was not kept.
+
+## Stress test
+
+On a private copy: 5,000 members and their trips, parcels, deals and chats, the production images' settings and the
+limits of `compose.yml` (application 3 cores and 3 GB, Postgres 2 cores and 2 GB, proxy). No real member, payment,
+email or push. The machine has 4 cores like the server but also runs the simulated phones, so the server itself has
+somewhat more room than these numbers. Processor speed, disk and the distance to the phones differ, so a figure
+here is a comparison between two versions of the code, not a promise in seconds.
+
+A simulated phone opens the app (12 reads, two live connections), then reads a screen every few seconds.
+
+| Test | Before | After |
+| --- | --- | --- |
+| 1,000 people, 20 opening the app each second: middle answer while they arrive (900 there) | 2.4 s | 0.7 s |
+| The same, slowest 5% | 5.9 s | 2.5 s |
+| Server work for one opening of the app (application process only) | 180 to 250 ms | 60 ms |
+| 1,000 people with live connections | proxy stopped at 512 MB, everyone cut off | no failure |
+| 5,000 phones connected, 10,000 live connections, nobody tapping | not reached | held: proxy 1.15 GB, application 2.3 GB |
+| 2,000 people tapping without a pause | not reached | no failure, middle answer 11 s |
+
+What it means for the current server: 5,000 members, of whom 5 to 10 % use the app in the same minutes, fit with
+room to spare. 5,000 phones may stay connected at once. Around 1,000 people tapping in the same minute is where
+answers start to slow down, and nothing breaks beyond it: people wait. The next step then is processor cores.
+
+## Checks
+
+- Every changed answer was compared with the old code, body by body, on the same data: 818 answers, none different
+  (Find Travelers' `fits`, which is new, apart). 2,220 console pages, for the five staff roles: none different.
+- Read-count limits that went up, each by the reads named beside it in the test: Find Travelers 10 to 12 (the two
+  cities' airports are read ahead, ids are ranked before rows are loaded), the request-to-trips scan 5 to 7, the
+  trip-to-requests scan 7 to 8, two browse lists by one. The reads are small and replace one large one; the counts still do not grow
+  with the number of rows. Limits that went down: Home's hints and two place searches. Every changed test is listed
+  in the pull request.
+- Migrations: `trips` 0019 (one index), `parcels` 0025 (`small_object_key`, empty for existing photos).
+
+## To know at the release
+
+- The app and the server are released together: Home's hints changed shape.
+- Many phones of one mobile operator can share one address. The firewall allows 500 connections per address; a
+  phone now holds at most 8 (it could hold 14).

@@ -362,7 +362,13 @@ def _query_without_page(request) -> str:
 
 
 def _page(request, queryset, *, page_size: int = 50):
-    return Paginator(queryset, page_size).get_page(request.GET.get("page"))
+    """One page of a list. What its rows join is read for the page's rows only."""
+
+    page = Paginator(queryset, page_size).get_page(request.GET.get("page"))
+    if queryset.query.select_related:
+        ids = page.object_list.select_related(None).values_list("pk", flat=True)
+        page.object_list = queryset.filter(pk__in=list(ids))
+    return page
 
 
 def _person_link(request, user, source: str = "") -> str:

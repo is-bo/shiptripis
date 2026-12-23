@@ -2,9 +2,12 @@
 
 ## Faster and lighter (2026-12-23)
 
-The trip list, Find Travelers, the proposals, the notifications and the city search read far less from the
-database, and the proxy compresses every answer. Prices, matches, statuses and rights are unchanged. One
-migration, `trips` 0019 (one index). No deployment. See the [phase record](PHASE_PF_PERFORMANCE.md).
+The trip list, Find Travelers, the proposals, the notifications, the city search and the staff console read far less
+from the database, the main reads no longer rebuild their SQL on every call, and the proxy compresses every answer
+and has the memory for 5,000 connected phones. Lists show a small copy of a parcel's photo, kept on the phone. The
+app is 3 MB lighter and changes its live connection without a gap. Prices, matches, statuses and rights are
+unchanged. Two migrations: `trips` 0019 (one index) and `parcels` 0025 (`small_object_key`). App and server are
+released together. No deployment. See the [phase record](PHASE_PF_PERFORMANCE.md).
 
 ## The new home page of the public site (2026-12-23)
 

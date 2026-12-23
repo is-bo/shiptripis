@@ -312,7 +312,7 @@ QUERY_CEILINGS = {
     "sender.home_unread_count": 10,  # K4
     "sender.requests": 8,  # K4
     "sender.request_detail": 8,  # K4
-    "sender.find_travelers": 11,  # K4
+    "sender.find_travelers": 12,  # K4
     "sender.offers_matches": 12,
     "sender.offer_chain": 10,
     "sender.deal_detail": 16,  # K4

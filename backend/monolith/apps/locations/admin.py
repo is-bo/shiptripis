@@ -87,7 +87,7 @@ class PlaceAlternateNameAdmin(admin.ModelAdmin):
         "source_version",
         "metadata",
     )
-    list_select_related = ("place",)
+    list_select_related = ("place__parent",)
 
 
 @admin.register(AirportLocalityMapping)
@@ -119,7 +119,7 @@ class AirportLocalityMappingAdmin(admin.ModelAdmin):
         "source_version",
         "metadata",
     )
-    list_select_related = ("airport", "locality")
+    list_select_related = ("airport__parent", "locality__parent")
 
 
 @admin.register(Location)
