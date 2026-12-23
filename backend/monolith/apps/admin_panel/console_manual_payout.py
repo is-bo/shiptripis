@@ -21,9 +21,12 @@ from apps.finance.payout_profiles import require_capabilities
 from apps.finance.payout_manual_profiles import reveal_profile, review_profile
 from apps.finance.payout_evidence import upload_evidence, read_evidence
 from apps.finance.payout_evidence_retention import EvidenceExpired
-from .console_manual_presenter import manual_payout_for_view, manual_view
+from apps.core.templatetags.console import day_label, parcel_icon, when
+from apps.parcels.projection import parcel_title
+from .console_manual_presenter import checks_of, manual_payout_for_view, manual_view, progress_of
+from .console_presenters import request_route_nodes
+from .console_records import next_step, person_item, record_item
 from .console_two_step import fresh_code_url, require_fresh_two_step, take_kept_form
-from .people_links import may_open_people, person_href
 from .permissions import has_admin_permission
 from .two_step import fresh_two_step
 from .utils import admin_redirect, admin_url, bounded_query_text, positive_page
@@ -495,33 +498,94 @@ def manual_detail(request, payout):
             cancel_kept = take_kept_form(request)
         else:
             cancel_code_url = fresh_code_url(_cancel_section_url(request, payout))
+    view["progress"] = progress_of(view)
+    view["checks"] = checks_of(view) if payout.status not in ("paid", "cancelled") else []
+    view["all_passed"] = not view["blockers"] and all(row["ok"] for row in view["checks"])
+    queue = _queue_return(request)
+    parcel = payout.deal.delivery_request
+    name = view["traveler"]["name"]
+    first = name.split(" ")[0]
+    detail_url = admin_url(
+        request,
+        "admin_console:payout-detail",
+        route_kwargs={"pk": payout.pk},
+        preserve_query=_return_rules(),
+    )
+    ask_url = f"{detail_url}{'&' if '?' in detail_url else '?'}ask=cancel"
+    ask = None
+    # The question opens by its link, after a refused answer, and on the way back
+    # from the two-step code (what was typed is read once, so it must show).
+    if (
+        view["cancel"]["may"]
+        and not cancel_code_url
+        and (action == "cancel_unsent" or cancel_kept or request.GET.get("ask") == "cancel")
+    ):
+        ask = {
+            "title": "Cancel this unsent payout?",
+            "text": f"Only if the money never left the bank. {first} is still owed it.",
+            "body": "admin/console/_payout_cancel.html",
+            "submit": "Cancel unsent payout",
+            "danger": True,
+            "once": True,
+            "cancel_url": _cancel_section_url(request, payout),
+        }
     response = _render(
         request,
         "admin/console/manual_payout.html",
         {
-            "title": f"Manual {payout.payout_currency or 'DZD'} payout {payout.pk}",
+            "title": f"{view['amounts']['send_text']} to {name}",
             "manual": view,
-            "traveler_url": (
-                person_href(payout.traveler_id, source="payouts")
-                if may_open_people(request.user)
-                else None
-            ),
-            "delivery_url": (
-                admin_url(
-                    request,
-                    "admin_console:deal-detail",
-                    route_kwargs={"pk": payout.deal_id},
-                )
-                if has_admin_permission(request.user, "view_deals")
-                else None
-            ),
+            "first": first,
+            "parcel_title": parcel_title(parcel),
+            "route_nodes": request_route_nodes(parcel),
+            "linked": _linked(request, payout, view),
+            "next": _paid_next(view, first) if payout.status == "paid" else None,
             "payment_environment": payout.provider_mode,
             "read_only": read_only,
             "revealed": revealed,
-            "queue": _queue_return(request),
+            "queue": queue,
             "cancel_code_url": cancel_code_url,
             "cancel_kept": cancel_kept,
+            "cancel_ask_url": ask_url,
+            "ask": ask,
         },
     )
     response["Cache-Control"] = "no-store, private"
     return response
+
+
+def _linked(request, payout, view) -> list[dict]:
+    """The traveler, the delivery and the payout method this money goes to."""
+
+    parcel = payout.deal.delivery_request
+    confirmed = payout.deal.delivery_confirmed_at
+    rows = [
+        person_item(request, payout.traveler, "Traveler", "payouts"),
+        record_item(
+            request, "view_deals", parcel_icon(parcel), "Delivery",
+            f"{parcel_title(parcel)}, received {day_label(confirmed)}" if confirmed else parcel_title(parcel),
+            "deal-detail", payout.deal_id,
+        ),
+    ]
+    destination = view["destination"]
+    if destination["present"]:
+        kind = "Bank account" if destination["is_eur"] else "Algerian CCP"
+        rows.append(
+            record_item(
+                request, "review_payout_profiles", "bank", "Payout method",
+                f"{kind}, version {destination['version_sequence']}",
+                "payout-review-detail", destination["profile_reference"],
+            )
+        )
+    return rows
+
+
+def _paid_next(view, first) -> dict:
+    done = next((row for row in view["receipts"] if row["completed_attested"]), None)
+    text = "Settlement is recorded against the ledger."
+    if done:
+        text = (
+            f"{done['operator']} recorded that the transfer of {view['amounts']['send_text']} "
+            f"is complete ({when(done['recorded_at'])}). {text}"
+        )
+    return next_step("done", f"Wassla no longer owes {first} this money", text, waiting=True)

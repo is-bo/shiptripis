@@ -53,6 +53,8 @@ from apps.finance.payout_setup_reconciliation import (
     UNAPPROVED_CORRECTION_REASON,
 )
 from apps.core.admin_display import format_eur
+from apps.core.console_icons import FLAGS
+from apps.core.templatetags.console import when
 from apps.parcels import tracking
 from .permissions import has_admin_permission
 from .console_presenters import age_label, format_minor_amount
@@ -80,7 +82,12 @@ def manual_payout_for_view(payout_id):
     return (
         Payout.objects.select_related(
             "traveler",
-            "deal",
+            "deal__delivery_request__pickup_place__parent",
+            "deal__delivery_request__pickup_place__country",
+            "deal__delivery_request__delivery_place__parent",
+            "deal__delivery_request__delivery_place__country",
+            "deal__delivery_request__pickup_location",
+            "deal__delivery_request__delivery_location",
             "active_instruction_version__dzd_profile_revision__evidence",
             "active_instruction_version__dzd_profile_revision__method__traveler",
             "active_instruction_version__dzd_profile_revision__method__current_version__dzd_profile_revision",
@@ -147,7 +154,7 @@ STATE_LABELS: dict[str, tuple[str, str, str]] = {
         "An active dispute holds this money. No transfer may be prepared.",
     ),
     "eligible": (
-        "Ready for payout",
+        "Ready to send",
         "wait",
         "Every gate has passed. An operator may claim this payout and prepare "
         "the transfer instruction.",
@@ -159,13 +166,13 @@ STATE_LABELS: dict[str, tuple[str, str, str]] = {
         "preparation can still be released.",
     ),
     "processing": (
-        "Processing",
+        "Being sent",
         "attn",
         "The instruction is committed. Finance is performing the transfer "
         "outside Wassla and owes a receipt.",
     ),
     "sent": (
-        "Transfer sent",
+        "Sent, not confirmed",
         "info",
         "An operator attested the transfer was sent and attached a receipt. "
         "Wassla has not recorded settlement yet.",
@@ -498,6 +505,7 @@ def destination_of(payout, profile, version) -> dict:
             f"•••• {profile.iban_last_four}" if is_eur else "—"
         ),
         "bank_country": profile.bank_country if is_eur else "",
+        "bank_country_name": FLAGS.get(profile.bank_country, (profile.bank_country,))[0] if is_eur else "",
         "bank_name_masked": "Hidden until shown" if is_eur else "—",
         "profile_reference": str(profile.public_reference) if profile else "",
         "submitted_at": profile.submitted_at if profile else None,
@@ -508,6 +516,7 @@ def destination_of(payout, profile, version) -> dict:
             "label": review_label,
             "tone": review_tone,
             "reason": _humanize(getattr(review, "reason_code", "")),
+            "reason_code": getattr(review, "reason_code", ""),
             "reviewer": _person(getattr(review, "reviewer", None)),
             "decided_at": getattr(review, "created_at", None),
             "approved": approved_profile(profile, funded_payout=payout),
@@ -644,7 +653,7 @@ def blockers_of(payout, destination, *, holds) -> list[dict]:
         found.append(
             {
                 "title": "Protection period still active",
-                "detail": f"Ends {timezone.localtime(deal.protection_ends_at):%d %b %Y, %H:%M} UTC.",
+                "detail": f"Ends {when(deal.protection_ends_at)}.",
                 "code": "protection_open",
             }
         )
@@ -703,117 +712,6 @@ def blockers_of(payout, destination, *, holds) -> list[dict]:
             }
         )
     return found
-
-
-def _steps(payout) -> tuple:
-    if payout.payout_currency == "EUR":
-        return (
-            (
-                "Check the Traveler's bank document",
-                "Confirm the account document matches the attested name and "
-                "approve the profile.",
-            ),
-            (
-                "Claim the payout",
-                "Preparing the transfer reserves the source funds and makes you "
-                "its owner. Nothing is sent.",
-            ),
-            (
-                "Send by international bank transfer in EUR; Wassla pays its "
-                "sending fee (SHA)",
-                "Wassla does not perform this transfer. Reveal the destination, "
-                "send the exact EUR amount shown, choose SHA so Wassla pays the "
-                "sending fee, and keep the receipt.",
-            ),
-            (
-                "Attach the transfer receipt",
-                "Upload proof of the EUR bank transfer you just made and attest "
-                "that the exact amount was sent.",
-            ),
-            (
-                "Confirm settlement",
-                "Only when the receipt proves the transfer completed. This "
-                "discharges the EUR obligation in the ledger.",
-            ),
-        )
-    return (
-        (
-            "Check the Traveler's crossed cheque",
-            "Confirm the account evidence matches the attested name and approve "
-            "the profile.",
-        ),
-        (
-            "Claim the payout",
-            "Preparing the transfer reserves the source funds and makes you its "
-            "owner. Nothing is sent.",
-        ),
-        (
-            "Send the exact DZD amount from your bank",
-            "Wassla does not perform this transfer. Reveal the destination, send "
-            "the exact amount shown, and keep the receipt.",
-        ),
-        (
-            "Attach the transfer receipt",
-            "Upload proof of the DZD transfer you just made and attest that the "
-            "exact amount was sent.",
-        ),
-        (
-            "Confirm settlement",
-            "Only when the receipt proves the transfer completed. This discharges "
-            "the EUR obligation in the ledger.",
-        ),
-    )
-
-
-def steps_of(payout, *, reviewed, blocked) -> list[dict]:
-    """The five things a Finance operator actually does, in order.
-
-    Written so that no step can be read as "Wassla sends the money": step
-    three happens in a banking application, outside this system, and every other
-    step is Wassla recording what a person did.
-
-    Exactly one step is ever *now*. "What do I do next" has one answer or it has
-    none, and a list with two highlighted rows answers it worse than a list with
-    none — so the position is computed once and everything before it is done,
-    the one after it is next, and the rest are later. A blocked payout has no
-    current step at all beyond the review it may be waiting on, because there is
-    nothing an operator can usefully do until the blocker clears.
-    """
-
-    order = ["eligible", "scheduled", "processing", "sent", "paid"]
-    rank = order.index(payout.status) if payout.status in order else -1
-
-    if not reviewed:
-        current = 0
-    elif blocked or rank < 0:
-        current = None
-    elif rank == 0:
-        current = 1
-    elif rank in (1, 2):
-        # Claimed or committed: the money has not been evidenced yet, so the
-        # outstanding act is the bank transfer, whatever else is also pending.
-        current = 2
-    elif rank == 3:
-        current = 4
-    else:
-        current = None
-
-    # How many leading steps are finished. `processing` shares `scheduled`'s
-    # count because committing to send is not the same as having sent.
-    done_through = {0: 1, 1: 2, 2: 2, 3: 4, 4: 5}.get(rank, 1 if reviewed else 0)
-
-    steps = []
-    for index, (title, detail) in enumerate(_steps(payout)):
-        if index == current:
-            state = "current"
-        elif index < done_through:
-            state = "done"
-        elif current is not None and index == current + 1:
-            state = "next"
-        else:
-            state = "todo"
-        steps.append({"title": title, "detail": detail, "state": state})
-    return steps
 
 
 def timeline_of(payout, profile=None) -> list[dict]:
@@ -942,6 +840,140 @@ def _cancel_eligible(payout, attempt, *, user, holds, blockers) -> bool:
     )
 
 
+#: The tag beside the title: the colour and the drawing of each state. Terracotta:
+#: this member of staff must act; blue: the system or somebody else moves next.
+TAG_LOOKS: dict[str, tuple[str, str]] = {
+    "not_eligible": ("on", "clock"),
+    "blocked": ("needs", "alert"),
+    "frozen": ("bad", "lock"),
+    "eligible": ("needs", "alert"),
+    "scheduled": ("on", "clock"),
+    "processing": ("on", "clock"),
+    "sent": ("on", "clock"),
+    "paid": ("ok", "done"),
+    "failed": ("bad", "failed"),
+    "cancelled": ("bad", "failed"),
+}
+
+
+def tag_of(state: dict, claim: dict) -> dict:
+    label, code = state["label"], state["code"]
+    tone, icon = TAG_LOOKS.get(code, ("", "clock"))
+    if label == "On hold":
+        tone, icon = "needs", "pause"
+    elif label == "Blocked":
+        tone, icon = "needs", "alert"
+    elif claim["mine"] and code in ("scheduled", "processing"):
+        tone, icon = "needs", "alert"
+        if code == "processing":
+            label = "Waiting for your receipt"
+    return {"label": label, "tone": tone, "icon": icon}
+
+
+def progress_of(view: dict) -> list[dict]:
+    """The payout's five moments, and whose turn it is on the current one."""
+
+    payout, claim, may = view["payout"], view["claim"], view["may"]
+    status = payout.status
+    reached = {"eligible": 1, "scheduled": 2, "processing": 3, "sent": 4, "paid": 5}.get(status)
+    if reached is None:
+        reached = 1 if payout.eligible_at else 0
+    who = "you" if claim["mine"] else claim["operator"]
+    ends = payout.deal.protection_ends_at
+    done = [
+        when(payout.eligible_at),
+        f"By {who}, {when(claim['claimed_at'])}" if claim["claimed"] else when(claim["claimed_at"]),
+        when(claim["committed_at"]),
+        when(payout.sent_at),
+        when(payout.paid_at),
+    ]
+    holder = f"Waiting for {claim['operator']}" if claim["operator"] else "Waiting"
+    waiting = [
+        f"Protection ends {when(ends)}" if status == "not_eligible" and ends else "",
+        "Waiting",
+        holder,
+        holder,
+        "Not confirmed by the bank yet",
+    ]
+    mine = [False, may["prepare"], may["begin"], may["receipt"], may["settle"]]
+    steps = []
+    for index, name in enumerate(("Due", "Claim", "Transfer", "Receipt", "Paid")):
+        step = {"name": name, "state": "", "line": "", "mine": False}
+        if index < reached:
+            step.update(state="done", line=done[index])
+        elif index == reached and status != "cancelled":
+            step.update(state="now", line=waiting[index], mine=mine[index])
+            if mine[index]:
+                step["line"] = "Waiting for you"
+            if status in ("frozen", "blocked", "failed") or view["state"]["label"] == "Blocked":
+                step.update(state="stuck", line=view["state"]["label"])
+            elif view["holds"] and status != "not_eligible":
+                yours = any(hold["releasable"] for hold in view["holds"])
+                step.update(line="On hold, yours to release" if yours else "On hold", mine=yours)
+        steps.append(step)
+    return steps
+
+
+def checks_of(view: dict) -> list[dict]:
+    """What "may it be paid?" rests on, each a fact the backend's gate also reads."""
+
+    from .console_payout_reviews import name_comparison_label
+
+    payout, destination = view["payout"], view["destination"]
+    deal = payout.deal
+    codes = {blocker["code"] for blocker in view["blockers"]}
+    rows = []
+
+    def row(ok, title, detail="", icon=""):
+        rows.append({"ok": ok, "title": title, "detail": detail, "icon": icon or ("check" if ok else "alert")})
+
+    for hold in view["holds"]:
+        row(False, "On hold", f"By {hold['opened_by'] or 'Wassla'}, {when(hold['opened_at'])}", "pause")
+    # The traveler's ID is checked inside this approval, as `approved_profile` does.
+    review = destination["review"]
+    detail = f"Version {destination['version_sequence']}" if destination["present"] else "No account"
+    detail += f". {name_comparison_label(review['reason_code']) or review['label']}"
+    row(review["approved"], "Payout method approved" if review["approved"] else "Payout method not approved",
+        detail)
+    settlement = payout.eligibility_basis in SETTLEMENT_BASES
+    if settlement:
+        row(True, "Owed by a decision", "No delivery code is needed")
+    else:
+        row(bool(deal.delivery_confirmed_at),
+            "Delivery confirmed" if deal.delivery_confirmed_at else "Delivery not confirmed",
+            when(deal.delivery_confirmed_at) if deal.delivery_confirmed_at else "")
+    if deal.protection_ends_at:
+        over = "protection_open" not in codes
+        row(over, "Protection period over" if over else "Protection period still running",
+            when(deal.protection_ends_at))
+    disputed = "dispute_active" in codes
+    row(not disputed, "An active dispute" if disputed else
+        ("No dispute" if view["holds"] else "No dispute, no hold"))
+    if view["amounts"]["is_dzd"]:
+        on = "dzd_execution_disabled" not in codes
+        row(on, "Dinar transfers are on" if on else "Dinar transfers are off", "Set by the technical team")
+    shown = {"protection_open", "delivery_unconfirmed", "dispute_active", "dzd_execution_disabled",
+             "payout_setup_required", "profile_review_required"}
+    holds = {hold["reason_code"] for hold in view["holds"]}
+    for blocker in view["blockers"]:
+        if blocker["code"] not in shown | holds:
+            row(False, blocker["title"], blocker["detail"])
+    return rows
+
+
+def log_of(timeline: list[dict]) -> list[dict]:
+    """The history for `_log.html`: what happened, who did it."""
+
+    return [
+        {
+            "at": entry["at"],
+            "title": entry["title"],
+            "text": ". ".join(part for part in (entry["actor"], entry["detail"]) if part),
+        }
+        for entry in timeline
+    ]
+
+
 def manual_view(payout, *, user, revealed=None) -> dict:
     """Everything the manual DZD payout screen renders, and nothing else."""
 
@@ -981,7 +1013,7 @@ def manual_view(payout, *, user, revealed=None) -> dict:
         payout, attempt, user=user, holds=holds, blockers=blockers
     )
 
-    return {
+    view = {
         "payout": payout,
         "reference": str(payout.public_reference),
         "deal_id": payout.deal_id,
@@ -1020,14 +1052,10 @@ def manual_view(payout, *, user, revealed=None) -> dict:
             if live_claim
             else "",
             "instruction": attempt.sequence if attempt else None,
+            "claimed_at": attempt.created_at if attempt else None,
             "committed_at": attempt.committed_at if attempt else None,
             "attempt_state": attempt.status if attempt else "",
         },
-        "steps": steps_of(
-            payout,
-            reviewed=destination["review"]["approved"],
-            blocked=bool(blockers),
-        ),
         "timeline": timeline_of(payout, profile),
         "milestones": {
             "eligible_at": payout.eligible_at,
@@ -1089,3 +1117,9 @@ def manual_view(payout, *, user, revealed=None) -> dict:
             "hold": may("manage_payout_holds"),
         },
     }
+    held = {hold["reason"] for hold in view["holds"]}
+    # What stops it besides a Finance hold, which has its own panel.
+    view["stops"] = [b for b in view["blockers"] if not (b["title"] == "Finance hold" and b["detail"] in held)]
+    view["tag"] = tag_of(view["state"], view["claim"])
+    view["log"] = log_of(view["timeline"])
+    return view

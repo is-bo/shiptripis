@@ -204,11 +204,12 @@ def test_approve_is_one_click_and_the_page_leads_with_it(configured_h4):  # noqa
     assert 'name="decision" value="approved"' in body
     assert "Reject" in body
     # Correction is reachable but deliberately not a third primary button.
-    assert "Ask the Traveler for a correction" in body
-    assert body.index('value="approved"') < body.index("Ask the Traveler for a correction")
+    correction = 'confirm=correction#decision">Ask for a correction</a>'
+    assert correction in body
+    assert body.index('value="approved"') < body.index(correction)
     # Secondary information is collapsed rather than in the primary flow.
-    assert "Review history (0)" in body
-    assert "<summary>Details</summary>" in body
+    assert '<span class="n">0 decisions</span>' in body
+    assert "<summary>Technical details</summary>" in body
 
     response = client.post(
         detail_url(profile), {"action": "decide", "decision": "approved"}, follow=True
@@ -226,9 +227,11 @@ def test_reject_and_correction_confirm_then_record_the_domain_review(
     client = finance_client(scenario)
 
     # The confirmation is reachable without script, already open.
+    assert 'role="dialog"' not in client.get(detail_url(profile)).content.decode()
     confirm = client.get(detail_url(profile) + "?confirm=reject").content.decode()
-    assert 'id="st-dialog-reject"' in confirm
-    assert 'aria-labelledby="st-dialog-reject-title" open' in confirm
+    assert 'role="dialog" aria-modal="true" aria-labelledby="ask-title"' in confirm
+    assert '<h2 id="ask-title" tabindex="-1">Reject this payout method?</h2>' in confirm
+    assert 'name="decision" value="rejected"' in confirm
 
     rejected = client.post(
         detail_url(profile), {"action": "decide", "decision": "rejected"}, follow=True
@@ -247,7 +250,8 @@ def test_reject_and_correction_confirm_then_record_the_domain_review(
     assert method.status_reason == "profile_correction_required"
 
     history = client.get(detail_url(profile)).content.decode()
-    assert "Review history (2)" in history
+    assert '<span class="n">2 decisions</span>' in history
+    history = history.split("What happened")[1]
     # Immutable: both decisions remain, newest first.
     assert history.index("Correction requested") < history.rindex("Rejected")
 
@@ -274,9 +278,10 @@ def test_an_approval_over_a_name_difference_asks_for_explicit_acceptance(
     body = page.content.decode()
     assert page.context["review"]["needs_name_acceptance"] is True
     assert "Name check:" in body
-    # Approve opens a confirmation whose acceptance box is required.
-    assert 'data-dialog-open="st-dialog-approve"' in body
+    # Approving takes the acceptance box, which the browser and the server both require.
     assert 'name="accept_name_difference" required' in body
+    client.post(detail_url(profile), {"action": "decide", "decision": "approved"})
+    assert latest_status(profile) is None
 
     client.post(
         detail_url(profile),
@@ -379,7 +384,7 @@ def test_super_admin_identity_check_stops_before_approving_a_different_name(
     assert latest_status(profile) is None
     assert response.context["review"]["stage"] == "decide"
     assert response.context["review"]["needs_name_acceptance"] is True
-    assert 'data-dialog-open="st-dialog-approve"' in body
+    assert 'name="accept_name_difference" required' in body
 
 
 @pytest.mark.django_db

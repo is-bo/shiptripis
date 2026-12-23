@@ -1038,7 +1038,7 @@ class TestAdminVisibility:
         response = self._console(client, "finance")
         assert response.status_code == 200
         page = response.content.decode()
-        assert "Payout accounts" in page
+        assert "<h1>Payout methods</h1>" in page and "Whether Stripe can pay each traveler." in page
         assert "Ready" in page
 
     def test_support_cannot_see_payout_accounts(self, db, h2, traveler, client):

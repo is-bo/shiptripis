@@ -124,10 +124,14 @@ def test_manual_eur_list_and_detail_show_currency_and_reveal(configured_h4):  # 
     assert detail.status_code == 200
     body = detail.content.decode()
     assert "Manual EUR transfer" in body
-    assert f"<h1>{format_eur(payout.payout_amount_minor)}</h1>" in body
-    assert "Payout amount" in body and "Ledger obligation (EUR)" in body
-    assert "Claim and prepare the transfer" in body
-    assert format_eur(payout.amount_eur_cents) in body
+    name = payout.traveler.full_name or payout.traveler.email
+    total = format_eur(payout.payout_amount_minor)
+    assert f'<h1>{total} to <span dir="auto">{name}</span></h1>' in body
+    owed = format_eur(payout.amount_eur_cents)
+    assert f"<dt>Owed to {name.split()[0]} (EUR)</dt><dd>{owed}</dd>" in body
+    assert f'<div class="total"><dt>To send</dt><dd>{total}</dd></div>' in body
+    assert "<h2>Claim it, then start the transfer</h2>" in body
+    assert 'name="action" value="prepare" type="submit">Claim this payout</button>' in body
     assert "Send by international bank transfer in EUR; Wassla pays its sending fee (SHA)" in body
     assert "Bank account document" in body
     assert f"•••• {iban[-4:]}" in body
@@ -166,7 +170,7 @@ def test_manual_eur_profile_review_shows_bank_document_and_reveals(configured_h4
     assert queue.status_code == 200
     queue_body = queue.content.decode()
     assert scenario.traveler.email in queue_body
-    assert "EUR" in queue_body
+    assert "Euro, bank account" in queue_body
     assert iban not in queue_body and bic not in queue_body
 
     review_url = reverse(

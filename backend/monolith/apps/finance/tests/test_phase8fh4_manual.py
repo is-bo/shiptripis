@@ -374,11 +374,9 @@ def test_console_and_profile_replacement(configured_h4):
     url = reverse("admin_console:payout-detail", args=[payout.pk])
     response = client.get(url)
     assert response.status_code == 200
-    # H4.1 renamed this control "Claim and prepare transfer" to say what it
-    # actually does to ownership. The assertion is unchanged in intent: the
-    # claim control is offered, and nothing declares the payout paid.
+    # The claim control is offered, and nothing declares the payout paid.
     assert (
-        b"Claim and prepare transfer" in response.content
+        b'value="prepare" type="submit">Claim this payout</button>' in response.content
         and b"Mark paid" not in response.content
     )
     assert CCP.encode() not in response.content
