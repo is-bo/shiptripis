@@ -182,6 +182,7 @@ pending approvals, migrations and app compatibility.
 | AF | Six faults found in the staff console | Opus | extra-high | merged | `claude/project-thread-upuavr` | [#268](https://github.com/is-bo/shiptripis/pull/268) | `5c047bfb` | [Console fixes](PHASE_AF_ADMIN_CONSOLE_FIXES.md) |
 | AG | Account deletion, small version | Opus | extra-high | merged | `claude/project-thread-h0qiwf` | [#271](https://github.com/is-bo/shiptripis/pull/271) | `7e8097f4` | [Account deletion](PHASE_AG_ACCOUNT_DELETION_SMALL.md) |
 | UP | New version message and forced update | Opus | high | merged | `claude/project-thread-cnbkuy` | [#269](https://github.com/is-bo/shiptripis/pull/269) | `a68664f2` | [App update](PHASE_UP_APP_UPDATE.md) |
+| SH | Hardening before the release | Opus | high, extra-high for money and rights | merged | `claude/project-thread-withqd` | [#275](https://github.com/is-bo/shiptripis/pull/275) | `eba6a77e` | [Hardening](PHASE_SH_HARDENING.md) |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
