@@ -26,6 +26,7 @@ from .staff_recovery import request_code, reset_password
 
 THROTTLE_WINDOW_SECONDS = 15 * 60
 THROTTLE_LIMITS = {
+    "sign-in": {"email": 10, "ip": 20},
     "request": {"email": 3, "ip": 10},
     "confirm": {"email": 10, "ip": 20},
 }
@@ -92,7 +93,7 @@ class RecoveryConfirmForm(forms.Form):
         return cleaned
 
 
-def _ip(request) -> str:
+def client_ip(request) -> str:
     """REMOTE_ADDR, or the first canonical hop when the proxy is trusted."""
 
     proxy = getattr(settings, "SECURE_PROXY_SSL_HEADER", None)
@@ -128,7 +129,7 @@ def _consume(key: str, limit: int) -> bool | None:
     return None
 
 
-def _throttled(action: str, email: str, ip: str) -> bool:
+def throttled(action: str, email: str, ip: str) -> bool:
     """True over budget on either key, or when the cache fails closed."""
 
     limits = THROTTLE_LIMITS[action]
@@ -170,7 +171,7 @@ def password_recovery_request(request):
         return away
     form = RecoveryRequestForm(request.POST if request.method == "POST" else None)
     if request.method == "POST":
-        if _throttled("request", _posted_email(request), _ip(request)):
+        if throttled("request", _posted_email(request), client_ip(request)):
             return redirect("admin-password-recovery-sent")
         if form.is_valid():
             try:
@@ -204,7 +205,7 @@ def password_recovery_confirm(request):
     form = RecoveryConfirmForm(request.POST if request.method == "POST" else None)
     if request.method == "GET":
         return _render(request, "confirm", title, form)
-    if _throttled("confirm", _posted_email(request), _ip(request)):
+    if throttled("confirm", _posted_email(request), client_ip(request)):
         return _render(
             request, "confirm", title, RecoveryConfirmForm(), THROTTLED, status=429
         )

@@ -206,7 +206,7 @@ from . import tracking_search
 from . import two_step
 from . import worklist
 from . import verification_inbox as inbox
-from .console_two_step import require_fresh_two_step
+from .console_two_step import require_fresh_two_step, take_kept_form
 from apps.admin_helper.console import AdminHelperSettingsForm
 from apps.admin_helper.models import AdminHelperKey
 from apps.admin_helper.policy import AdminHelperPolicy, InvalidAdminHelperPolicy
@@ -4361,6 +4361,13 @@ def staff(request):
                 console_staff.member_context(request, member),
             )
     form = InvitationForm(request.POST or None)
+    if request.method == "POST":
+        back = admin_url(request, "admin_console:staff")
+        keep = tuple(form.fields)
+        if (refused := require_fresh_two_step(request, back, keep=keep)) is not None:
+            return refused
+    elif (kept := take_kept_form(request)) is not None:
+        form = InvitationForm(kept)
     if request.method == "POST" and form.is_valid():
         try:
             create_admin_invitation(
@@ -4421,6 +4428,11 @@ def staff_access(request, pk: int):
     member = get_object_or_404(User, pk=pk, is_staff=True)
     if request.method != "POST":
         return redirect("admin_console:staff")
+    back = admin_url(
+        request, "admin_console:staff", preserve_query={"edit": {str(member.pk)}}
+    )
+    if (refused := require_fresh_two_step(request, back)) is not None:
+        return refused
     form = StaffAccessForm(request.POST)
     if form.is_valid():
         try:
@@ -4437,9 +4449,7 @@ def staff_access(request, pk: int):
             _operation_error(request, "Staff access change", exc)
     else:
         messages.error(request, "Give a reason and confirm the access change.")
-    return admin_redirect(
-        request, "admin_console:staff", preserve_query={"edit": {str(member.pk)}}
-    )
+    return HttpResponseRedirect(back)
 
 
 @capability_required("manage_admins")
@@ -4495,6 +4505,8 @@ def staff_invitation_action(request, pk, action: str):
         invitation.used_at or (action == "revoke" and not invitation.is_active)
     ):
         return back
+    if (refused := require_fresh_two_step(request, request.path)) is not None:
+        return refused
     # Its own id prefix: the invitation form under the question also has a reason.
     form = InvitationActionForm(
         request.POST or None,
@@ -5706,9 +5718,7 @@ def _geography_page(request, *, add_form=None, ask=None):
 
 @capability_required("view_audit_log")
 def audit_log(request):
-    queryset = AdminAuditLog.objects.select_related("actor").order_by(
-        "-created_at", "-id"
-    )
+    queryset = AdminAuditLog.readable_by(request.user).order_by("-created_at", "-id")
     queryset = _search(
         queryset,
         request,

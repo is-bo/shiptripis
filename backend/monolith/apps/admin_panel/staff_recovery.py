@@ -126,10 +126,7 @@ def reset_password(email: str, code: str, new_password: str) -> bool:
     queues the English security notice in one transaction.
     """
 
-    from apps.admin_helper.keys import stop_all_keys
-    from apps.admin_helper.models import AdminHelperKey
-
-    from .two_step import end_sessions
+    from .two_step import end_password_access, end_sessions
 
     with transaction.atomic():
         matches = _locked_matches(email)
@@ -148,9 +145,7 @@ def reset_password(email: str, code: str, new_password: str) -> bool:
         active.save(update_fields=("used_at",))
         write_password(user, new_password)
         sessions_ended = end_sessions(user.pk)
-        keys_stopped = stop_all_keys(
-            user, reason=AdminHelperKey.StopReason.PASSWORD_RESET
-        )
+        keys_stopped = end_password_access(user)
         AdminAuditLog.record(
             actor=user,
             action="admin.password_reset",

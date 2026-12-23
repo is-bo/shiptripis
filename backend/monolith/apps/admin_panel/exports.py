@@ -128,6 +128,9 @@ PURPOSE_LABELS = {
 }
 
 _FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+#: The same signs after what another spreadsheet setting splits a cell on: a
+#: French one separates on ``;``, whatever the file's own quotes say.
+_FORMULA_AFTER_SPLIT = re.compile(r'([;\t\r\n][\s"]*)(?=[=+\-@])')
 #: A decimal amount as `_minor` writes it; the only text left unguarded.
 _PLAIN_NUMBER = re.compile(r"-?[0-9]+(\.[0-9]+)?")
 
@@ -186,7 +189,7 @@ def validate_range(start: date | None, end: date | None, *, today: date) -> None
 def guard_cell(value) -> str:
     """The cell as text, with a leading apostrophe if a spreadsheet could run it."""
 
-    text = "" if value is None else str(value)
+    text = _FORMULA_AFTER_SPLIT.sub(r"\1'", "" if value is None else str(value))
     if text.startswith(_FORMULA_PREFIXES) and not _PLAIN_NUMBER.fullmatch(text):
         return "'" + text
     return text

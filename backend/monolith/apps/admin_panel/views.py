@@ -1103,21 +1103,28 @@ class AdminAccountListView(StaffAPIView):
         return _paginate(request, queryset, AdminUserSerializer)
 
 
+def _fresh_code_refusal(request) -> Response | None:
+    """Spec 19.1: giving staff access or a role needs a code entered in the last
+    ten minutes, through the console's code page."""
+
+    if two_step.fresh_two_step(request):
+        return None
+    return Response(
+        {
+            "code": two_step.FRESH_TWO_STEP_REQUIRED_CODE,
+            "detail": "Enter a code from your authenticator app in the "
+            "console, then make the change again.",
+        },
+        status=http.HTTP_403_FORBIDDEN,
+    )
+
+
 class AdminAccountRoleView(StaffAPIView):
     permission_classes = (CanManagePermissions,)
 
     def post(self, request, pk):
-        # Spec 19.1: a role change needs a code entered in the last ten
-        # minutes, through the console's code page.
-        if not two_step.fresh_two_step(request):
-            return Response(
-                {
-                    "code": two_step.FRESH_TWO_STEP_REQUIRED_CODE,
-                    "detail": "Enter a code from your authenticator app in the "
-                    "console, then make the change again.",
-                },
-                status=http.HTTP_403_FORBIDDEN,
-            )
+        if (refused := _fresh_code_refusal(request)) is not None:
+            return refused
         serializer = AdminRoleChangeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
@@ -1146,6 +1153,8 @@ class AdminInvitationListCreateView(StaffAPIView):
         )
 
     def post(self, request):
+        if (refused := _fresh_code_refusal(request)) is not None:
+            return refused
         serializer = AdminInvitationCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
@@ -1215,9 +1224,7 @@ class AdminAuditLogListView(StaffAPIView):
     permission_classes = (CanViewAuditLog,)
 
     def get(self, request):
-        queryset = AdminAuditLog.objects.select_related("actor").order_by(
-            "-created_at", "-id"
-        )
+        queryset = AdminAuditLog.readable_by(request.user).order_by("-created_at", "-id")
         if action := request.query_params.get("action"):
             queryset = queryset.filter(action=action)
         if target_type := request.query_params.get("target_type"):

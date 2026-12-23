@@ -13,10 +13,11 @@ person page of the operations console, with a required reason and an audit row
 read only and says where to change it. Staff rights are read only the same way
 (decision D5): the staff and Super Admin flags, the role groups and "active".
 
-A change saves only the fields the form changed, and a password goes through
-the one password writer (`apps.accounts.sessions.write_password`), so a form
-opened before a password reset cannot write the old hash or `session_epoch`
-back over it (N1, N-D).
+Nothing here adds or deletes an account or sets someone's password, and the
+email and the "verified" flags are read only: the console does each of these
+with a reason and an audit row, or the member does it. A change saves only the
+fields the form changed, so a form opened before a password reset cannot write
+the old hash or `session_epoch` back over it (N1, N-D).
 
 Direct user permissions grant nothing (S5) and are shown read only; Django's
 Group admin is not registered, because roles are the only source of a staff
@@ -26,8 +27,8 @@ capability.
 from django.contrib import admin
 from django.contrib.admin.forms import AdminPasswordChangeForm as SiteOwnPasswordForm
 from django.contrib.auth.admin import UserAdmin
-from django.contrib.auth.forms import AdminPasswordChangeForm
 from django.contrib.auth.models import Group
+from django.db import transaction
 
 from apps.core.admin_display import TONE_BAD, TONE_INFO, TONE_MUTE, TONE_OK, flag
 
@@ -52,24 +53,25 @@ class _ReadOnlyAdmin(admin.ModelAdmin):
         return False
 
 
-class _WritesPassword:
-    """Saves one of Django's password forms through the one password writer:
-    every sign-in of the account ends with the change, and no other field of
-    the row is written. Django's password forms all save through this hook."""
-
-    def set_password_and_save(self, user, password_field_name="password1", commit=True):
-        usable = self.cleaned_data.get("set_usable_password", True)
-        write_password(user, self.cleaned_data[password_field_name] if usable else None)
-        return user
-
-
-class _PasswordForm(_WritesPassword, AdminPasswordChangeForm):
-    """A member's password, set by an operator."""
-
-
-class OwnPasswordForm(_WritesPassword, SiteOwnPasswordForm):
+class OwnPasswordForm(SiteOwnPasswordForm):
     """An operator's own password, changed with the old one
-    (`apps.admin_panel.admin_site`)."""
+    (`apps.admin_panel.admin_site`), through the one password writer: every
+    sign-in of the account ends and no other field of the row is written."""
+
+    @transaction.atomic
+    def set_password_and_save(self, user, password_field_name="password1", commit=True):
+        from apps.admin_panel.models import AdminAuditLog
+        from apps.admin_panel.two_step import end_password_access
+
+        write_password(user, self.cleaned_data[password_field_name])
+        AdminAuditLog.record(
+            actor=user,
+            action="admin.password_changed",
+            target=user,
+            reason="Own console password changed",
+            metadata={"helper_keys_stopped": end_password_access(user)},
+        )
+        return user
 
 
 @admin.register(User)
@@ -104,7 +106,9 @@ class ShipTripUserAdmin(UserAdmin):
     )
     search_fields = ("email", "phone", "full_name", "username")
     ordering = ("email",)
-    fieldsets = UserAdmin.fieldsets + (
+    fieldsets = (
+        (None, {"fields": ("username",)}),
+        *UserAdmin.fieldsets[1:],
         ("Wassla", {
             "fields": ("full_name", "phone", "wilaya", "role",
                        "is_phone_verified", "is_email_verified",
@@ -112,6 +116,11 @@ class ShipTripUserAdmin(UserAdmin):
         }),
     )
     readonly_fields = (
+        "username",
+        "email",
+        "is_phone_verified",
+        "is_email_verified",
+        "is_kyc_verified",
         "ban_state",
         "staff_rights",
         "is_active",
@@ -120,12 +129,18 @@ class ShipTripUserAdmin(UserAdmin):
         "groups",
         "user_permissions",
     )
-    change_password_form = _PasswordForm
+
+    def get_urls(self):
+        # `UserAdmin` adds the page that sets someone's password.
+        return super(UserAdmin, self).get_urls()
+
+    def has_add_permission(self, request):  # noqa: ARG002
+        return False
+
+    def has_delete_permission(self, request, obj=None):  # noqa: ARG002
+        return False
 
     def save_model(self, request, obj, form, change):
-        if not change:
-            super().save_model(request, obj, form, change)
-            return
         # Only what the operator changed: the rest of the row may have moved
         # since the form was read (a reset, a role change in the console).
         columns = {field.name for field in obj._meta.concrete_fields}

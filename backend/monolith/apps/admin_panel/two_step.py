@@ -514,6 +514,21 @@ def end_sessions(user_id: int) -> int:
     return ended
 
 
+def end_password_access(user) -> int:
+    """What the old password opened ends with it: a second step shown but never
+    confirmed (its key may have been seen) and every AI helper key.
+
+    Called inside the transaction that writes a staff password; returns how
+    many helper keys stopped, for its audit row.
+    """
+
+    from apps.admin_helper.keys import stop_all_keys
+    from apps.admin_helper.models import AdminHelperKey
+
+    AdminTwoStep.objects.filter(user_id=user.pk, confirmed_at__isnull=True).delete()
+    return stop_all_keys(user, reason=AdminHelperKey.StopReason.PASSWORD_RESET)
+
+
 def reset(*, actor, target, reason: str, via: str = "console") -> dict:
     """Remove ``target``'s second step: they enrol again at their next sign-in.
 
