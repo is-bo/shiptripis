@@ -14,7 +14,7 @@
 <div><dt>Happened</dt><dd>{{ problem.get_stage_display|default:"Not recorded" }}</dd></div>
 {% if problem.claim_eur_cents %}<div><dt>Parcel value claimed</dt><dd>{{ problem.claim_eur_cents|eur }}<small>{{ problem.get_claim_outcome_display }}</small></dd></div>{% endif %}
 <div><dt>Delivery</dt><dd>{% st deal.get_status_display deal.status|status_tone %}</dd></div>
-<div><dt>Went to staff</dt><dd>{% if problem.escalated_at %}{{ problem.escalated_at|when }}{% else %}<span class="q">Not sent to staff</span>{% endif %}</dd></div>
+{% if problem.escalated_at %}<div><dt>Went to staff</dt><dd>{{ problem.escalated_at|when }}</dd></div>{% elif problem.status == "open" %}<div><dt>Went to staff</dt><dd><span class="q">Not sent to staff</span></dd></div>{% endif %}
 <div><dt>Agreed pickup</dt><dd>{% with pickup=deal.effective_pickup_at %}{% if pickup %}{{ pickup|when }}{% else %}<span class="q">Not recorded</span>{% endif %}{% endwith %}</dd></div>
 <div><dt>Pickup confirmed</dt><dd>{% if deal.pickup_confirmed_at %}{{ deal.pickup_confirmed_at|when }}{% else %}<span class="q">Not yet</span>{% endif %}</dd></div>
 {% if deal.protection_ends_at %}<div><dt>Protection ends</dt><dd>{{ deal.protection_ends_at|when }}</dd></div>{% endif %}

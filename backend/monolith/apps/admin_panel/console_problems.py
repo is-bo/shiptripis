@@ -19,7 +19,7 @@ from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 
-from apps.core.templatetags.console import day_label, parcel_icon
+from apps.core.templatetags.console import parcel_icon
 from apps.deals.cancellation import CancellationError
 from apps.deals.models import Deal
 from apps.disputes.models import Dispute
@@ -44,6 +44,7 @@ from .console_forms import ConsoleForm
 from .console_presenters import (
     age_label,
     build_table,
+    day_in_a_sentence,
     lead_cell,
     request_route_nodes,
     status_cell,
@@ -147,7 +148,7 @@ def _queryset(request):
 
     queryset = ShipmentProblem.objects.select_related(
         "deal__delivery_request", "deal__sender", "deal__traveler", "reported_by",
-        "acknowledged_by",
+        "acknowledged_by", "closed_by",
     ).order_by(_URGENCY, "created_at", "pk")
     from apps.trips.schedule_changes import applied_consents
     queryset = queryset.prefetch_related(Prefetch(
@@ -166,7 +167,7 @@ def _next_step(request, problem) -> str:
 
     deal = problem.deal
     if problem.status == ShipmentProblem.Status.CLOSED:
-        return f"Closed {day_label(problem.closed_at)}" if problem.closed_at else "Report closed"
+        return f"{display_name(problem.closed_by)}, {day_in_a_sentence(problem.closed_at)}"
     own_case = request.user.pk in (deal.sender_id, deal.traveler_id)
     if not own_case and _no_show_link(problem, user=request.user):
         return "Decide the no-show"
@@ -174,7 +175,7 @@ def _next_step(request, problem) -> str:
         may_manage = not own_case and has_admin_permission(request.user, MANAGE_PROBLEMS_PERMISSION)
         return "Look at it" if may_manage else "Staff review"
     if problem.status == ShipmentProblem.Status.ACKNOWLEDGED:
-        return f"{display_name(problem.acknowledged_by)}, {day_label(problem.acknowledged_at)}"
+        return f"{display_name(problem.acknowledged_by)}, {day_in_a_sentence(problem.acknowledged_at)}"
     return "Not sent to staff"
 
 
@@ -317,7 +318,6 @@ def problem_detail(request, pk: int):
             "reported_by",
             "acknowledged_by",
             "closed_by",
-            "closed_by_audit",
         ),
         pk=pk,
     )
@@ -473,8 +473,8 @@ def _handling(problem, audits) -> list[dict]:
         rows.append({
             "at": problem.closed_at,
             "title": f"Closed by {display_name(problem.closed_by)}",
-            "text": f"No-show recorded, audit {problem.closed_by_audit.pk}"
-            if problem.closed_by_audit else "",
+            "text": f"No-show recorded, audit {problem.closed_by_audit_id}"
+            if problem.closed_by_audit_id else "",
             "note": problem.closed_reason,
         })
     # The two decisions above are on the report itself, for every reader.

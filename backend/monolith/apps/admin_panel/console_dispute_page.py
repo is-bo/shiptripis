@@ -14,6 +14,7 @@ from apps.parcels.projection import parcel_title
 from .console_delivery import _attempt_row, _order_row
 from .console_presenters import (
     age_label,
+    day_in_a_sentence,
     lead_cell,
     money_cell,
     state_look,
@@ -23,13 +24,6 @@ from .console_presenters import (
 from .console_records import audit_entries, item
 from .people_links import display_name
 from .permissions import ROLE_GROUP_NAMES, user_admin_roles
-
-
-def _day_in_a_sentence(value) -> str:
-    """"today", "yesterday" or "20 Dec", to stand in the middle of a sentence."""
-
-    label = day_label(value)
-    return label.lower() if label in ("Today", "Yesterday") else label
 
 
 def money_at_stake(dispute) -> int:
@@ -114,7 +108,7 @@ def opened_line(dispute) -> str:
     ]
     if dispute.is_active:
         return f"Opened {age_label(dispute.opened_at)} ago by {by}"
-    return f"Opened {_day_in_a_sentence(dispute.opened_at)} by {by}"
+    return f"Opened {day_in_a_sentence(dispute.opened_at)} by {by}"
 
 
 def answered_line(dispute) -> str:
@@ -178,7 +172,7 @@ def decided_block(dispute) -> dict:
     """The top line of a finished case, from the recorded amounts only."""
 
     deal = dispute.deal
-    ended = _day_in_a_sentence(dispute.resolved_at or dispute.closed_at or dispute.updated_at)
+    ended = day_in_a_sentence(dispute.resolved_at or dispute.closed_at or dispute.updated_at)
     if ended[0].isdigit():
         ended = f"on {ended}"
     if dispute.status != Dispute.Status.RESOLVED:
