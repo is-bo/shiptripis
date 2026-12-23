@@ -4,8 +4,11 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.test import TestCase, override_settings
 
+from apps.admin_panel.console_settings import percent_label
 from apps.admin_panel.permissions import admin_permission
 from apps.admin_panel.tests.two_step_helpers import staff_login
+from apps.core.business_settings import calculate_offer_economics, get_active_business_settings
+from apps.core.models import BusinessSettingsVersion
 
 
 @override_settings(
@@ -21,19 +24,137 @@ class SettingsConsoleTests(TestCase):
         )
         staff_login(self.client, self.owner)
 
-    def test_settings_switches_and_confirmations_are_distinct(self):
-        page = self.client.get("/admin/settings/")
+    def section(self, name):
+        page = self.client.get("/admin/settings/", {"section": name})
         self.assertEqual(page.status_code, 200)
-        html = page.content.decode()
-        for name in ("stripe_enabled", "manual_eur_enabled", "sea_legs_enabled"):
-            tag = re.search(rf'<input[^>]*name="{name}"[^>]*>', html)
-            self.assertIsNotNone(tag)
-            self.assertIn('role="switch"', tag.group())
-        confirm = re.search(r'<input[^>]*name="confirm"[^>]*>', html)
-        self.assertIsNotNone(confirm)
-        self.assertNotIn('role="switch"', confirm.group())
-        self.assertContains(page, 'href="#st-settings-catalogue"')
-        self.assertContains(page, "Open parcel catalogue")
+        return page
+
+    def test_settings_switches_and_confirmations_are_distinct(self):
+        for section, names in (
+            ("providers", ("stripe_enabled", "manual_eur_enabled")),
+            ("marketplace", ("sea_legs_enabled",)),
+            ("helper", ("enabled",)),
+        ):
+            page = self.section(section)
+            html = page.content.decode()
+            for name in names:
+                tag = re.search(rf'<input[^>]*name="{name}"[^>]*>', html)
+                self.assertIsNotNone(tag)
+                self.assertIn('role="switch"', tag.group())
+            confirm = re.search(r'<input[^>]*name="confirm"[^>]*>', html)
+            self.assertIsNotNone(confirm)
+            self.assertNotIn('role="switch"', confirm.group())
+            self.assertContains(page, 'href="/admin/settings/catalogue/"')
+            self.assertContains(page, "Parcel catalogue")
+
+    def test_every_subject_has_its_page_and_an_unknown_one_is_not_found(self):
+        for section, heading in (
+            ("pricing", "Change the pricing"),
+            ("boost", "Change the boost fee"),
+            ("rate", "Change the exchange rate"),
+            ("providers", "Who may take payments"),
+            ("marketplace", "What members see on Home"),
+            ("retention", "Keep after the last case is closed"),
+            ("helper", "AI helpers of the staff"),
+            ("all", "Delivery and protection"),
+        ):
+            page = self.section(section)
+            self.assertContains(page, heading)
+            self.assertContains(page, f'href="?section={section}" aria-current="page"')
+        self.assertContains(self.client.get("/admin/settings/"), "Change the pricing")
+        self.assertEqual(
+            self.client.get("/admin/settings/", {"section": "nothing"}).status_code, 404
+        )
+
+    def cards(self, page):
+        return dict(page.context["example"]["cards"])
+
+    def test_price_example_shows_the_typed_value_without_saving(self):
+        versions = BusinessSettingsVersion.objects.count()
+        active = get_active_business_settings()
+        pricing = {
+            "action": "pricing",
+            "commission_percent": "10",
+            "global_floor_eur": "8",
+            "weight_rate_eur": "2.50",
+            "volumetric_divisor": "6000",
+            "recommendation_multiplier_percent": "120",
+            "preview": "1",
+        }
+        for section, data, total in (
+            ("pricing", pricing, ("Sender pays", "€33.00")),
+            (
+                "boost",
+                {"action": "boost_economics", "boost_commission_percent": "10", "preview": "1"},
+                ("Sender adds", "€11.00"),
+            ),
+            (
+                "rate",
+                # Over 10%: the second check is asked for when saving, not for the example.
+                {"action": "fx", "eur_dzd_rate": "400", "preview": "1"},
+                None,
+            ),
+        ):
+            self.assertIsNone(self.cards(self.section(section))["After you save"])
+            page = self.client.post(f"/admin/settings/?section={section}", data)
+            self.assertEqual(page.status_code, 200)
+            after = self.cards(page)["After you save"]
+            if total:
+                self.assertEqual(after["total"], total)
+            else:
+                sender = calculate_offer_economics(3_000, active)["sender_total_minor"]
+                self.assertEqual(after["total"], ("Charged in dinars", f"{sender * 4:,} DZD"))
+            self.assertNotContains(page, "This field is required.")
+        self.assertEqual(BusinessSettingsVersion.objects.count(), versions)
+        refused = self.client.post(
+            "/admin/settings/?section=boost",
+            {"action": "boost_economics", "boost_commission_percent": "101", "preview": "1"},
+        )
+        self.assertIsNone(self.cards(refused)["After you save"])
+        self.assertIn("boost_commission_percent", refused.context["boost_form"].errors)
+
+    def test_save_returns_to_its_page_and_lists_the_version_with_who_and_why(self):
+        active = get_active_business_settings()
+        response = self.client.post(
+            "/admin/settings/",
+            {
+                "action": "boost_economics",
+                "boost_commission_percent": "12.5",
+                "reason": "Winter boost offer",
+                "confirm": "on",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, "/admin/settings/?section=boost")
+        was = percent_label(active.policy["boost"]["commission_rate_bps"])
+        for section in ("boost", "pricing"):
+            row = self.section(section).context["versions"][0]
+            self.assertEqual(row["version"], active.version + 1)
+            self.assertTrue(row["in_use"])
+            self.assertEqual(row["changes"], [f"Boost fee {was} to 12.5%"])
+            self.assertEqual(row["who"], self.owner.email)
+            self.assertEqual(row["reason"], "Winter boost offer")
+        # Another subject's page does not list it.
+        for row in self.section("retention").context["versions"]:
+            self.assertNotEqual(row["version"], active.version + 1)
+
+        viewer = self.viewer()
+        staff_login(self.client, viewer)
+        page = self.section("boost")
+        self.assertEqual(page.context["versions"][0]["reason"], "")
+        self.assertContains(page, f"Boost fee {was} to 12.5%")
+        self.assertNotContains(page, "Winter boost offer")
+        self.assertNotContains(page, "<th scope=\"col\">Reason</th>")
+
+    def test_all_rules_reads_in_plain_words_and_keeps_the_stored_names(self):
+        page = self.section("all")
+        for text in (
+            "48 hours",
+            "30 minutes",
+            "payments.payout.protection_window_seconds",
+            "€1.00 to €1,000,000.00",
+        ):
+            self.assertContains(page, text)
 
     def test_invalid_change_keeps_errors_and_requires_confirmation(self):
         page = self.client.post(
@@ -44,7 +165,7 @@ class SettingsConsoleTests(TestCase):
         self.assertIn("confirm", page.context["payout_form"].errors)
         self.assertContains(page, "This field is required.")
 
-    def test_viewer_cannot_save_settings(self):
+    def viewer(self):
         viewer = get_user_model().objects.create_user(
             username="settings-viewer@example.test", email="settings-viewer@example.test", is_staff=True
         )
@@ -52,9 +173,14 @@ class SettingsConsoleTests(TestCase):
         app_label, codename = admin_permission("view_settings").split(".")
         group.permissions.add(Permission.objects.get(content_type__app_label=app_label, codename=codename))
         viewer.groups.add(group)
-        staff_login(self.client, viewer)
-        page = self.client.get("/admin/settings/")
-        self.assertEqual(page.status_code, 200)
+        return viewer
+
+    def test_viewer_cannot_save_settings(self):
+        staff_login(self.client, self.viewer())
+        page = self.section("providers")
         self.assertContains(page, "Your role can read these settings")
-        self.assertNotContains(page, "Save payout settings")
+        self.assertNotContains(page, "Save as version")
         self.assertEqual(self.client.post("/admin/settings/", {"action": "payout"}).status_code, 403)
+        self.assertEqual(
+            self.client.post("/admin/settings/", {"action": "fx", "preview": "1"}).status_code, 403
+        )

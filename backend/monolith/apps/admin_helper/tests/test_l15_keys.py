@@ -467,8 +467,12 @@ class SettingsFormTests(TestCase):
         return self.client.post(reverse("admin_console:settings"), data)
 
     def test_the_form_is_on_the_settings_page(self):
-        page = self.client.get(reverse("admin_console:settings")).content.decode()
-        assert 'id="st-settings-helper"' in page and "Save AI helper settings" in page
+        page = self.client.get(reverse("admin_console:settings") + "?section=helper")
+        body = page.content.decode()
+        assert 'id="st-settings-helper"' in body
+        assert 'name="action" value="admin_helper"' in body
+        assert f"Save as version {page.context['next_version']}" in body
+        assert page.context["next_version"] == get_active_business_settings().version + 1
 
     def test_saving_writes_an_audited_revision(self):
         response = self.save(requests_per_minute=120)

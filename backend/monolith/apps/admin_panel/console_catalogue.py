@@ -30,6 +30,7 @@ from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils.html import format_html
 
+from apps.core.templatetags.console import CATEGORY_ICONS
 from apps.locations.models import Country
 from apps.parcels.catalogue import (
     category_labels,
@@ -61,62 +62,43 @@ STALE_EDIT = (
 )
 
 APPROVAL_CHOICES_CHILD = (
-    ("inherit", "Follow the parent"),
-    ("on", "On — staff approve before publishing"),
-    ("off", "Off — no approval needed"),
+    ("inherit", "Follow the group"),
+    ("on", "Staff approve first"),
+    ("off", "No approval"),
 )
 APPROVAL_CHOICES_ROOT = (
-    ("on", "On — staff approve before publishing"),
-    ("off", "Off — no approval needed"),
+    ("on", "Staff approve first"),
+    ("off", "No approval"),
 )
 PROOF_MODE_CHOICES = (
-    (ParcelCategory.ProofMode.INHERIT, "Follow the parent"),
-    (ParcelCategory.ProofMode.OFF, "Off — no proof"),
-    (ParcelCategory.ProofMode.REQUIRED, "Proof required"),
+    (ParcelCategory.ProofMode.INHERIT, "Follow the group"),
+    (ParcelCategory.ProofMode.REQUIRED, "Ask for a proof"),
+    (ParcelCategory.ProofMode.OFF, "No proof"),
 )
 PROOF_MODE_CHOICES_ROOT = (
-    (ParcelCategory.ProofMode.INHERIT, "Default (off)"),
-    (ParcelCategory.ProofMode.OFF, "Off — no proof"),
-    (ParcelCategory.ProofMode.REQUIRED, "Proof required"),
+    (ParcelCategory.ProofMode.INHERIT, "Usual rule, no proof"),
+    (ParcelCategory.ProofMode.REQUIRED, "Ask for a proof"),
+    (ParcelCategory.ProofMode.OFF, "No proof"),
 )
 WEIGHT_MODE_CHOICES = (
-    (ParcelCategory.WeightMode.INHERIT, "Follow the parent"),
-    (ParcelCategory.WeightMode.ACTUAL, "Actual weight"),
-    (ParcelCategory.WeightMode.ENVELOPE, "Envelope"),
+    (ParcelCategory.WeightMode.INHERIT, "Follow the group"),
+    (ParcelCategory.WeightMode.ACTUAL, "Weighed"),
+    (ParcelCategory.WeightMode.ENVELOPE, "Counted as an envelope"),
 )
 WEIGHT_MODE_CHOICES_ROOT = (
-    (ParcelCategory.WeightMode.INHERIT, "Default (actual weight)"),
-    (ParcelCategory.WeightMode.ACTUAL, "Actual weight"),
-    (ParcelCategory.WeightMode.ENVELOPE, "Envelope"),
+    (ParcelCategory.WeightMode.INHERIT, "Usual rule, weighed"),
+    (ParcelCategory.WeightMode.ACTUAL, "Weighed"),
+    (ParcelCategory.WeightMode.ENVELOPE, "Counted as an envelope"),
 )
 
-APPROVAL_HELP = (
-    "On means staff approve parcels in this category before they go live. "
-    "A required proof always needs approval."
+APPROVAL_WORDS = (
+    "A paid parcel stays hidden until staff approve it. "
+    "If it is rejected, the sender gets everything back."
 )
-APPROVAL_HELP_CHILD = (
-    f"{APPROVAL_HELP} A child can follow its parent. "
-    "A top-level category chooses On or Off."
-)
-PROOF_HELP = "A photo or document the sender adds for staff review."
-PROOF_HELP_CHILD = (
-    f"{PROOF_HELP} Follow the parent uses its parent's rule. Off cancels the "
-    "parent's proof. Required asks the sender to add one."
-)
-PROOF_HELP_ROOT = f"{PROOF_HELP} The standard default means no proof."
-PROOF_HELP_CREATE = (
-    f"{PROOF_HELP} A child follows its parent's rule. A top-level category "
-    "uses the standard default of no proof. Required asks the sender to add one."
-)
+APPROVAL_HELP = f"{APPROVAL_WORDS} A needed proof always means approval too."
 WEIGHT_HELP = (
-    "Actual weight uses the combined weight of this product line. "
+    "A weighed category counts the total of its line. "
     "An envelope counts once per parcel."
-)
-WEIGHT_HELP_CHILD = f"{WEIGHT_HELP} Follow the parent uses its parent's rule."
-WEIGHT_HELP_ROOT = f"{WEIGHT_HELP} The standard default is actual weight."
-WEIGHT_HELP_CREATE = (
-    f"{WEIGHT_HELP} A child follows its parent's rule. A top-level category "
-    "uses actual weight."
 )
 
 # One explicit list drives the audit state, form initial values and saved values.
@@ -140,42 +122,29 @@ STATE_FIELDS = ("key", "parent_id", *EDITABLE_FIELDS)
 
 #: The seeded Material icon tokens. Anything else is refused so the client's
 #: icon map never receives a token it cannot resolve.
-ICON_TOKENS = (
-    "apparel",
-    "brush",
-    "cake",
-    "category",
-    "checkroom",
-    "description",
-    "devices",
-    "headphones",
-    "hiking",
-    "laptop",
-    "local_florist",
-    "local_mall",
-    "medication",
-    "restaurant",
-    "rice_bowl",
-    "smartphone",
-    "soap",
-    "spa",
-    "watch",
-)
+#: The app's icon names, with the words staff read for them.
+ICON_WORDS = {
+    "apparel": "Shirt",
+    "brush": "Brush",
+    "cake": "Cake",
+    "category": "Shapes",
+    "checkroom": "Hanger",
+    "description": "Page",
+    "devices": "Devices",
+    "headphones": "Headphones",
+    "hiking": "Hiker",
+    "laptop": "Laptop",
+    "local_florist": "Flower",
+    "local_mall": "Shopping bag",
+    "medication": "Medicine",
+    "restaurant": "Fork and knife",
+    "rice_bowl": "Rice bowl",
+    "smartphone": "Phone",
+    "soap": "Soap",
+    "spa": "Leaf",
+    "watch": "Watch",
+}
 _SAFE_TOKEN = re.compile(r"^[a-z0-9_]{1,64}$")
-
-
-class CountrySwitchSelect(forms.CheckboxSelectMultiple):
-    """One switch per country; attrs stay on each input, not on the wrapper."""
-
-    def create_option(
-        self, name, value, label, selected, index, subindex=None, attrs=None
-    ):
-        option = super().create_option(
-            name, value, label, selected, index, subindex=subindex, attrs=attrs
-        )
-        option["attrs"]["class"] = "st-cat-switch-input"
-        option["attrs"]["role"] = "switch"
-        return option
 
 
 class ApprovalSwitch(forms.CheckboxInput):
@@ -186,7 +155,7 @@ class ApprovalSwitch(forms.CheckboxInput):
 
     def __init__(self, attrs=None):
         super().__init__(
-            {"class": "st-cat-switch-input", "role": "switch", **(attrs or {})},
+            {"role": "switch", **(attrs or {})},
             check_test=lambda value: value is True or value == "on",
         )
 
@@ -209,12 +178,14 @@ class ApprovalSwitch(forms.CheckboxInput):
 
 
 def _icon_choices(current: str = "") -> list[tuple[str, str]]:
-    tokens = set(ICON_TOKENS)
+    tokens = set(ICON_WORDS)
     # An existing safe token outside the seed list stays selectable so editing
     # another field never silently replaces the stored icon.
     if current and _SAFE_TOKEN.fullmatch(current):
         tokens.add(current)
-    return [("", "No icon")] + [(token, token) for token in sorted(tokens)]
+    return [("", "No icon")] + [
+        (token, ICON_WORDS.get(token, token)) for token in sorted(tokens)
+    ]
 
 
 def _country_choices(selected: tuple[str, ...] | list[str] = ()) -> list[tuple[str, str]]:
@@ -226,13 +197,11 @@ def _country_choices(selected: tuple[str, ...] | list[str] = ()) -> list[tuple[s
     choices = []
     known: set[str] = set()
     for country in Country.objects.order_by("name", "code"):
-        label = f"{country.name} ({country.code})"
-        if not country.active:
-            label += " — inactive"
+        label = country.name if country.active else f"{country.name} (inactive)"
         choices.append((country.code, label))
         known.add(country.code)
     for code in sorted(set(selected) - known):
-        choices.append((code, f"{code} — not in the country catalogue"))
+        choices.append((code, f"{code} (not in the country catalogue)"))
     return choices
 
 
@@ -375,75 +344,75 @@ def _add_model_errors(form: forms.Form, exc: Exception) -> None:
 
 
 class CategoryBaseForm(ConsoleForm):
-    label_en = forms.CharField(max_length=120, label="English label")
-    label_fr = forms.CharField(max_length=120, label="French label")
+    label_en = forms.CharField(
+        max_length=120, label="English", widget=forms.TextInput(attrs={"lang": "en"})
+    )
+    label_fr = forms.CharField(
+        max_length=120, label="French", widget=forms.TextInput(attrs={"lang": "fr"})
+    )
     label_ar = forms.CharField(
         max_length=120,
-        label="Arabic label",
+        label="Arabic",
         widget=forms.TextInput(attrs={"dir": "rtl", "lang": "ar"}),
     )
-    icon = forms.ChoiceField(label="Icon", required=False)
+    icon = forms.ChoiceField(label="Icon in the app", required=False)
     sort_order = forms.IntegerField(
         label="Order",
         min_value=-1_000_000,
         max_value=1_000_000,
-        help_text="Lower numbers appear first. Children are ordered inside their parent.",
+        help_text="Lower numbers come first, inside the group.",
     )
     blocked_destination_countries = forms.MultipleChoiceField(
-        label="Blocked destination countries",
+        label="Do not deliver to",
         required=False,
-        widget=CountrySwitchSelect,
+        widget=forms.CheckboxSelectMultiple,
         help_text=(
-            "Destinations this category may not be delivered to. Inactive countries "
-            "and existing blocks stay listed so nothing is lost. A child also "
-            "inherits every block from its parent."
+            "Tick a country to block this category there. Where the group is "
+            "blocked, it is blocked too. Countries switched off stay listed, so "
+            "no block is lost."
         ),
     )
     active = forms.BooleanField(
         required=False,
-        label="Active — offered to senders",
-        widget=forms.CheckboxInput(
-            attrs={"class": "st-cat-switch-input", "role": "switch"}
-        ),
+        label="Offered to senders",
+        widget=forms.CheckboxInput(attrs={"role": "switch"}),
         help_text=(
-            "Off hides this category and its children from new parcels. A child "
-            "cannot be offered while its parent is off. Existing parcels and paid "
-            "deliveries are not changed."
+            "When off, it and anything inside it is hidden from new parcels. "
+            "Parcels already posted and paid deliveries do not change."
         ),
     )
     requires_approval = forms.ChoiceField(
         choices=APPROVAL_CHOICES_CHILD,
-        label="Approval before publishing",
+        label="Approval before it goes live",
         widget=forms.RadioSelect,
-        help_text=APPROVAL_HELP_CHILD,
     )
     proof_mode = forms.ChoiceField(
         choices=PROOF_MODE_CHOICES,
-        label="Proof rule",
-        help_text=PROOF_HELP_CHILD,
+        label="Proof from the sender",
+        widget=forms.RadioSelect,
     )
     proof_prompt_en = forms.CharField(
         max_length=240,
         required=False,
-        label="Proof instruction (English)",
-        widget=forms.Textarea(attrs={"rows": 2, "lang": "en"}),
+        label="English",
+        widget=forms.Textarea(attrs={"rows": 3, "lang": "en"}),
     )
     proof_prompt_fr = forms.CharField(
         max_length=240,
         required=False,
-        label="Proof instruction (French)",
-        widget=forms.Textarea(attrs={"rows": 2, "lang": "fr"}),
+        label="French",
+        widget=forms.Textarea(attrs={"rows": 3, "lang": "fr"}),
     )
     proof_prompt_ar = forms.CharField(
         max_length=240,
         required=False,
-        label="Proof instruction (Arabic)",
-        widget=forms.Textarea(attrs={"rows": 2, "dir": "rtl", "lang": "ar"}),
+        label="Arabic",
+        widget=forms.Textarea(attrs={"rows": 3, "dir": "rtl", "lang": "ar"}),
     )
     weight_mode = forms.ChoiceField(
         choices=WEIGHT_MODE_CHOICES,
-        label="Weight rule",
-        help_text=WEIGHT_HELP_CHILD,
+        label="How it is weighed",
+        help_text=WEIGHT_HELP,
     )
     default_weight_kg = forms.DecimalField(
         required=False,
@@ -451,17 +420,16 @@ class CategoryBaseForm(ConsoleForm):
         max_value=Decimal("100.00"),
         max_digits=5,
         decimal_places=2,
-        label="Default envelope weight (kg)",
+        label="Envelope weight",
         help_text=(
-            "Only used with Envelope. Enter 0.01 to 100.00 kg, or leave empty to "
-            "use the marketplace default."
+            "Only for an envelope. From 0.01 to 100 kg, or empty for the usual weight."
         ),
     )
     reason = forms.CharField(
         max_length=500,
-        label="Reason",
+        label="Why you change it",
         widget=forms.Textarea(attrs={"rows": 3}),
-        help_text="Recorded in the audit log.",
+        help_text="Saved in the audit log.",
     )
 
     def __init__(
@@ -482,16 +450,13 @@ class CategoryBaseForm(ConsoleForm):
         if is_root:
             approval.choices = APPROVAL_CHOICES_ROOT
             approval.widget = ApprovalSwitch()
+            approval.label = "Staff approve first"
             approval.help_text = APPROVAL_HELP
+            self.fields["sort_order"].help_text = "Lower numbers come first."
             self.fields["proof_mode"].choices = PROOF_MODE_CHOICES_ROOT
-            self.fields["proof_mode"].help_text = PROOF_HELP_ROOT
             self.fields["weight_mode"].choices = WEIGHT_MODE_CHOICES_ROOT
-            self.fields["weight_mode"].help_text = WEIGHT_HELP_ROOT
         else:
             approval.choices = APPROVAL_CHOICES_CHILD
-            approval.help_text = APPROVAL_HELP_CHILD
-            self.fields["proof_mode"].help_text = PROOF_HELP_CHILD
-            self.fields["weight_mode"].help_text = WEIGHT_HELP_CHILD
 
     def _is_root(self, cleaned: dict) -> bool:
         return self.is_root
@@ -503,7 +468,8 @@ class CategoryBaseForm(ConsoleForm):
             if self._is_root(cleaned):
                 self.add_error(
                     "requires_approval",
-                    "A top-level category has no parent to follow. Choose On or Off.",
+                    "A category on its own has no group to follow. "
+                    "Choose Staff approve first or No approval.",
                 )
             else:
                 cleaned["requires_approval"] = None
@@ -523,9 +489,7 @@ class CategoryBaseForm(ConsoleForm):
             for lang, value in prompts.items():
                 field = f"proof_prompt_{lang}"
                 if not value and field not in self.errors:
-                    self.add_error(
-                        field, "Write the proof instruction in this language."
-                    )
+                    self.add_error(field, "Write what to show in this language.")
         elif proof_mode in (
             ParcelCategory.ProofMode.INHERIT,
             ParcelCategory.ProofMode.OFF,
@@ -534,7 +498,7 @@ class CategoryBaseForm(ConsoleForm):
                 if value:
                     self.add_error(
                         f"proof_prompt_{lang}",
-                        "Proof instructions are only allowed when proof is required.",
+                        "Leave this empty unless a proof is asked.",
                     )
 
         weight_mode = cleaned.get("weight_mode")
@@ -548,7 +512,7 @@ class CategoryBaseForm(ConsoleForm):
         ):
             self.add_error(
                 "default_weight_kg",
-                "A default weight is only allowed when the weight rule is Envelope.",
+                "An envelope weight is only for a category counted as an envelope.",
             )
         return cleaned
 
@@ -556,32 +520,30 @@ class CategoryBaseForm(ConsoleForm):
 class CategoryCreateForm(CategoryBaseForm):
     key = forms.CharField(
         max_length=32,
-        label="Key",
+        label="Stored name",
         validators=[category_key_validator],
-        help_text=(
-            "Lowercase letters, digits and underscores. The key is permanent and "
-            "existing parcels keep it."
-        ),
+        help_text="Small letters, digits and _ only. Members never see it.",
     )
     parent = forms.ModelChoiceField(
         queryset=ParcelCategory.objects.none(),
         required=False,
-        label="Parent category",
-        empty_label="Top level",
+        label="Group",
+        empty_label="On its own",
         help_text=(
-            "Choose a top-level category to make this a child. The parent cannot "
-            "change after creation. A child cannot be offered while its parent is "
-            "off and inherits its parent's blocked destinations."
+            "Only one level. A category sits in a group, or on its own. It cannot "
+            "be offered while its group is off."
         ),
     )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["parent"].queryset = ParcelCategory.objects.filter(
+        parents = self.fields["parent"]
+        parents.queryset = ParcelCategory.objects.filter(
             parent__isnull=True
         ).order_by("sort_order", "key")
-        self.fields["proof_mode"].help_text = PROOF_HELP_CREATE
-        self.fields["weight_mode"].help_text = WEIGHT_HELP_CREATE
+        parents.label_from_instance = lambda row: row.label_en
+        self.fields["active"].help_text = "When off, senders do not see it yet."
+        self.fields["reason"].label = "Why you add it"
         # A new category starts inactive; the operator turns it on deliberately.
         if not self.is_bound:
             self.initial.setdefault("proof_mode", ParcelCategory.ProofMode.INHERIT)
@@ -616,85 +578,57 @@ def _form_initial(row: ParcelCategory) -> dict:
     return initial
 
 
+PROOF_MEANS_APPROVAL = "A needed proof always means approval."
+FROM_GROUP = "Follows the group"
+SET_HERE = "Set here"
+
+
 def _effective_summary(row: ParcelCategory, parent: ParcelCategory | None) -> dict:
-    """What `apps.parcels.catalogue` resolves for this row and its parent."""
+    """What `apps.parcels.catalogue` resolves for this row and its group."""
     if parent is None:
         approval = effective_approval(row)
         prompt = effective_prompt(row)
         weight_mode, default_weight = effective_weight(row)
-        parent_approval = None
-        parent_prompt = None
-        parent_weight = (None, None)
+        approval_from = proof_from = weight_from = ""
     else:
         approval = effective_approval(parent, row)
         prompt = effective_prompt(parent, row)
         weight_mode, default_weight = effective_weight(parent, row)
-        parent_approval = effective_approval(parent)
-        parent_prompt = effective_prompt(parent)
-        parent_weight = effective_weight(parent)
-
-    if prompt is not None:
-        approval_note = "A required proof always needs approval."
-    elif parent is not None and row.requires_approval is None:
-        approval_note = f"Follows parent “{parent.key}”."
-    elif (
-        parent is not None
-        and row.requires_approval is not None
-        and parent_approval != approval
-    ):
-        approval_note = "Set here, replacing the parent's setting."
-    else:
-        approval_note = ""
-
-    if prompt is not None:
-        proof_note = (
-            f"Follows parent “{parent.key}”."
-            if parent is not None
-            and row.proof_mode == ParcelCategory.ProofMode.INHERIT
-            else ""
+        approval_from = FROM_GROUP if row.requires_approval is None else SET_HERE
+        proof_from = (
+            FROM_GROUP
+            if row.proof_mode == ParcelCategory.ProofMode.INHERIT
+            else SET_HERE
         )
-    elif (
-        parent is not None
-        and row.proof_mode == ParcelCategory.ProofMode.OFF
-        and parent_prompt is not None
-    ):
-        proof_note = "Turns off the parent's proof for this category."
-    elif parent is not None and row.proof_mode == ParcelCategory.ProofMode.INHERIT:
-        proof_note = f"Follows parent “{parent.key}”."
-    else:
-        proof_note = ""
+        if (
+            row.proof_mode == ParcelCategory.ProofMode.OFF
+            and effective_prompt(parent) is not None
+        ):
+            proof_from = "Set here. It turns off the group’s proof."
+        weight_from = (
+            FROM_GROUP
+            if row.weight_mode == ParcelCategory.WeightMode.INHERIT
+            else SET_HERE
+        )
 
-    if parent is not None and row.weight_mode == ParcelCategory.WeightMode.INHERIT:
-        weight_note = f"Follows parent “{parent.key}”."
-    elif parent is not None and (weight_mode, default_weight) != parent_weight:
-        weight_note = "Set here, replacing the parent's rule."
+    if weight_mode != ParcelCategory.WeightMode.ENVELOPE:
+        weight_label = "Weighed"
+    elif default_weight is None:
+        weight_label = "Counted as an envelope, usual weight"
     else:
-        weight_note = ""
-
-    if weight_mode == ParcelCategory.WeightMode.ENVELOPE:
-        if default_weight is None:
-            weight_label = "Envelope — marketplace default weight"
-        else:
-            weight_label = f"Envelope — {default_weight:.2f} kg default"
-        weight_tone = "info"
-    else:
-        weight_label = "Actual weight"
-        weight_tone = "mute"
+        weight_label = f"Counted as an envelope, {default_weight:.2f} kg"
 
     return {
         "approval": bool(approval),
-        "approval_label": "Needs staff approval" if approval else "No approval needed",
-        "approval_note": approval_note,
-        "approval_tone": "wait" if approval else "mute",
+        "approval_label": "Staff approve" if approval else "Not needed",
+        "approval_note": PROOF_MEANS_APPROVAL if prompt is not None else approval_from,
         "proof_required": prompt is not None,
-        "proof_label": "Proof required" if prompt is not None else "No proof required",
-        "proof_note": proof_note,
-        "proof_tone": "wait" if prompt is not None else "mute",
+        "proof_label": "Needed" if prompt is not None else "Not needed",
+        "proof_note": proof_from,
         "prompt": prompt,
         "weight_mode": weight_mode,
         "weight_label": weight_label,
-        "weight_note": weight_note,
-        "weight_tone": weight_tone,
+        "weight_note": weight_from,
     }
 
 
@@ -716,159 +650,158 @@ def _present_row(
     row: ParcelCategory,
     parent: ParcelCategory | None,
     *,
-    has_children: bool,
-    public_roots: set[str],
-    public_children: set[str],
+    children: int,
+    public: set[str],
     countries: dict[str, Country],
     may_manage: bool,
 ) -> dict:
-    blocks = list(row.blocked_destination_countries or [])
-    parent_blocks = list(parent.blocked_destination_countries or []) if parent else []
-    inherited_blocks = sorted(set(parent_blocks))
-    effective_active = bool(row.active) and (bool(parent.active) if parent else True)
-    effective = _effective_summary(row, parent)
-    envelope_root = (
-        parent is None
-        and effective["weight_mode"] == ParcelCategory.WeightMode.ENVELOPE
-    )
-    is_group = parent is None and has_children and not envelope_root
-
-    if not effective_active:
-        availability = (
-            "Not offered — parent is off"
-            if parent is not None and not parent.active and row.active
-            else "Not offered — off"
-        )
-        tone = "mute"
-    elif is_group:
-        availability = "Grouping only — senders choose a child"
-        tone = "info"
-    elif row.key in public_roots or row.key in public_children:
-        availability = "Selectable today"
-        if effective["approval"]:
-            availability += " — approval required"
-        tone = "ok"
-    else:
-        availability = "Not offered"
-        tone = "mute"
-
-    inherited_notes = []
-    if parent is not None:
-        if not parent.active:
-            inherited_notes.append(
-                f"Parent “{parent.key}” is off, so this child cannot be offered."
-            )
-        if inherited_blocks:
-            inherited_notes.append(
-                "Parent blocks destinations: " + ", ".join(inherited_blocks) + "."
-            )
-
-    def _block_label(code: str) -> str:
+    def _country_name(code: str) -> str:
         country = countries.get(code)
         if country is None:
-            return f"{code} (not in country catalogue)"
-        if not country.active:
-            return f"{country.name} ({code}) — inactive"
-        return f"{country.name} ({code})"
+            return f"{code} (not in the country catalogue)"
+        return country.name if country.active else f"{country.name} (inactive)"
+
+    blocks = [_country_name(code) for code in row.blocked_destination_countries or []]
+    group_blocks = [
+        _country_name(code)
+        for code in sorted(set((parent and parent.blocked_destination_countries) or []))
+    ]
+    effective = _effective_summary(row, parent)
+    envelope = effective["weight_mode"] == ParcelCategory.WeightMode.ENVELOPE
+    is_group = parent is None and children > 0 and not envelope
+
+    note = ""
+    tone, mark = "", "close"
+    if parent is not None and not parent.active:
+        availability = "Off"
+        note = "Switched on, but its group is off." if row.active else "Its group is off."
+    elif not row.active:
+        availability = "Off"
+    elif is_group:
+        availability, mark = "Group only", ""
+    elif row.key in public:
+        availability, tone, mark = "Offered", "ok", "done"
+    else:
+        availability = "Not offered"
+
+    rules = []
+    if envelope:
+        rules.append(effective["weight_label"])
+    elif (
+        parent is not None
+        and effective_weight(parent)[0] == ParcelCategory.WeightMode.ENVELOPE
+    ):
+        rules.append("Weighed, unlike its group")
+    if blocks:
+        rules.append("Not to " + ", ".join(blocks))
+    if group_blocks:
+        rules.append("The group blocks " + ", ".join(group_blocks) + ".")
+
+    gate_note = ""
+    if parent is not None:
+        if effective["approval"]:
+            if (
+                row.requires_approval is None
+                and row.proof_mode == ParcelCategory.ProofMode.INHERIT
+            ):
+                gate_note = "As its group"
+        elif (
+            row.proof_mode == ParcelCategory.ProofMode.OFF
+            and effective_prompt(parent) is not None
+        ):
+            gate_note = "Turns off the group’s proof"
 
     return {
         "pk": row.pk,
         "key": row.key,
         "labels": category_labels(row),
         "icon": row.icon,
+        "tile": CATEGORY_ICONS.get(row.key, "box"),
         "sort_order": row.sort_order,
         "active": bool(row.active),
-        "active_tone": "ok" if row.active else "mute",
-        "is_child": parent is not None,
+        "parent_label": parent.label_en if parent else "",
+        "children": children,
         "is_group": is_group,
         "availability": availability,
-        "availability_tone": tone,
-        "block_chips": [_block_label(code) for code in blocks],
-        "inherited_blocks": inherited_blocks,
-        "inherited_notes": inherited_notes,
+        "availability_note": note,
+        "tone": tone,
+        "mark": mark,
+        "blocked": blocks + [name for name in group_blocks if name not in blocks],
+        "rules": rules,
+        "gate_note": gate_note,
         "effective": effective,
         "edit_url": _edit_url(row.pk) if may_manage else "",
     }
 
 
-def catalogue(request):
-    """Ordered parents and children, disabled rows included, with availability."""
+def _catalogue_groups(may_manage: bool) -> list[dict]:
+    """Ordered roots and their children, disabled rows included, with availability."""
 
     rows = list(ParcelCategory.objects.order_by("sort_order", "key"))
-    public_roots: set[str] = set()
-    public_children: set[str] = set()
+    public: set[str] = set()
     for root, children in category_tree():
-        public_roots.add(root.key)
-        public_children.update(child.key for child in children)
+        public.add(root.key)
+        public.update(child.key for child in children)
     countries = Country.objects.in_bulk()
     children_by_parent: dict[int, list[ParcelCategory]] = defaultdict(list)
     for row in rows:
         if row.parent_id is not None:
             children_by_parent[row.parent_id].append(row)
-    may_manage = has_all_admin_permissions(
-        request.user, MANAGE_PERMISSION, VIEW_PERMISSION
-    )
+    shared = {"public": public, "countries": countries, "may_manage": may_manage}
 
     groups = []
     for root in rows:
         if root.parent_id is not None:
             continue
         children = children_by_parent.get(root.pk, [])
-        presented_root = _present_row(
-            root,
-            None,
-            has_children=bool(children),
-            public_roots=public_roots,
-            public_children=public_children,
-            countries=countries,
-            may_manage=may_manage,
-        )
-        if presented_root["is_group"]:
-            offered = [child for child in children if child.key in public_children]
-            if root.active and not offered:
-                presented_root["availability"] = (
-                    "Grouping only — no child is currently offered"
-                )
-                presented_root["availability_tone"] = "mute"
+        presented = _present_row(root, None, children=len(children), **shared)
+        if (
+            presented["is_group"]
+            and root.active
+            and not any(child.key in public for child in children)
+        ):
+            presented["availability_note"] = "Nothing inside is offered."
         groups.append(
             {
-                "root": presented_root,
+                "root": presented,
                 "children": [
-                    _present_row(
-                        child,
-                        root,
-                        has_children=False,
-                        public_roots=public_roots,
-                        public_children=public_children,
-                        countries=countries,
-                        may_manage=may_manage,
-                    )
+                    _present_row(child, root, children=0, **shared)
                     for child in children
                 ],
             }
         )
+    return groups
 
+
+def _rows_of(groups: list[dict]) -> list[dict]:
+    return [row for group in groups for row in (group["root"], *group["children"])]
+
+
+def catalogue(request):
+    may_manage = has_all_admin_permissions(
+        request.user, MANAGE_PERMISSION, VIEW_PERMISSION
+    )
+    groups = _catalogue_groups(may_manage)
+    rows = _rows_of(groups)
     return _render_page(
         request,
         "admin/console/catalogue.html",
         {
             "title": "Parcel catalogue",
             "groups": groups,
+            "catalogue_rows": rows,
+            "proof_rows": [row for row in rows if row["effective"]["prompt"]],
             "total_count": len(rows),
             "may_manage": may_manage,
         },
     )
 
 
-def _parent_summary(parent: ParcelCategory | None) -> dict | None:
-    if parent is None:
-        return None
-    return {
-        "key": parent.key,
-        "active": bool(parent.active),
-        "blocked": list(parent.blocked_destination_countries or []),
-        "effective": _effective_summary(parent, None),
-    }
+def _options(form, name: str, texts: dict[str, str]) -> list[dict]:
+    """The radios of one choice with the sentence that goes under each."""
+    return [
+        {"radio": radio, "text": texts[radio.data["value"]]} for radio in form[name]
+    ]
 
 
 def _render_form(
@@ -882,25 +815,80 @@ def _render_form(
     expected_state: str,
     status: int = 200,
 ):
+    presented = group = None
     if mode == "new":
-        title = "Add a parcel category"
-        description = (
-            "Add a top-level category, or a child under an existing top-level "
-            "category. The key and parent cannot change once saved."
-        )
+        title = "Add a category"
+        description = "It starts switched off. Turn it on when it is ready."
         form_action = "create"
-        submit_label = "Add category"
+        submit_label = "Add the category"
         back_url = _catalogue_url()
     else:
-        title = f"Edit {row.label_en}"
+        title = row.label_en
         description = (
-            "Change this category. Every change needs a reason and a two-step "
-            "code, and is recorded in the audit log."
+            "You enter a two-step code to save. If someone else changed this "
+            "category meanwhile, nothing is saved."
         )
         form_action = "update"
         submit_label = "Save changes"
         back_url = f"{_catalogue_url()}#st-category-{row.pk}"
-    effective = _effective_summary(row, parent) if row is not None else None
+        rows = {entry["pk"]: entry for entry in _rows_of(_catalogue_groups(True))}
+        presented = rows[row.pk]
+        group = rows[parent.pk] if parent is not None else None
+
+    if parent is None:
+        inherit = {
+            "approval": "Only for a category inside a group.",
+            "proof": "Nothing is asked of the sender."
+            if form.is_root
+            else "The group’s rule. A category on its own asks for none.",
+        }
+    else:
+        rules = _effective_summary(parent, None)
+        name = parent.label_en
+        inherit = {
+            "approval": f"{name} needs approval."
+            if rules["approval"]
+            else f"{name} needs no approval.",
+            "proof": f"{name} asks for a proof."
+            if rules["proof_required"]
+            else f"{name} asks for no proof.",
+        }
+        weighed = (
+            "weighed"
+            if rules["weight_mode"] != ParcelCategory.WeightMode.ENVELOPE
+            else "counted as an envelope"
+        )
+        form.fields["weight_mode"].choices = (
+            (ParcelCategory.WeightMode.INHERIT, f"Follow the group ({weighed})"),
+            *WEIGHT_MODE_CHOICES[1:],
+        )
+    approval_options = (
+        None
+        if form.is_root
+        else _options(
+            form,
+            "requires_approval",
+            {
+                "inherit": inherit["approval"],
+                "on": APPROVAL_WORDS,
+                "off": "It goes live as soon as it is paid.",
+            },
+        )
+    )
+    proof_options = _options(
+        form,
+        "proof_mode",
+        {
+            ParcelCategory.ProofMode.INHERIT: inherit["proof"],
+            ParcelCategory.ProofMode.REQUIRED: (
+                "A photo or a document, added before paying, for staff to look at. "
+                "It always needs approval too."
+            ),
+            ParcelCategory.ProofMode.OFF: "Even if the group asks for one."
+            if not form.is_root
+            else "Nothing is asked, chosen here.",
+        },
+    )
     return _render_page(
         request,
         "admin/console/catalogue_form.html",
@@ -911,8 +899,10 @@ def _render_form(
             "mode": mode,
             "row": row,
             "parent": parent,
-            "parent_summary": _parent_summary(parent),
-            "effective": effective,
+            "presented": presented,
+            "group": group,
+            "approval_options": approval_options,
+            "proof_options": proof_options,
             "form_action": form_action,
             "form_nonce": nonce,
             "expected_state": expected_state,
@@ -966,11 +956,12 @@ def catalogue_new(request):
             if ParcelCategory.objects.filter(key=key).exists():
                 form.add_error(
                     "key",
-                    "A category with this key already exists. Keys are permanent.",
+                    "A category with this stored name already exists. "
+                    "Stored names are for good.",
                 )
                 outcome = ("invalid", None)
             elif parent is not None and parent.parent_id is not None:
-                form.add_error("parent", "A parent must itself be a top-level category.")
+                form.add_error("parent", "The group must be a category on its own.")
                 outcome = ("invalid", None)
             else:
                 values = _values_from_cleaned(cleaned)
@@ -1003,7 +994,7 @@ def catalogue_new(request):
             expected_state="",
             status=200,
         )
-    messages.success(request, f"Category “{row.key}” was added and audited.")
+    messages.success(request, f"“{row.label_en}” was added.")
     return redirect(f"{_catalogue_url()}#st-category-{row.pk}")
 
 
@@ -1129,7 +1120,7 @@ def catalogue_edit(request, pk: int):
             request, "Nothing changed. The category already has those values."
         )
         return redirect(back)
-    messages.success(request, f"Category “{saved.key}” was updated and audited.")
+    messages.success(request, f"“{saved.label_en}” was saved.")
     return redirect(f"{_catalogue_url()}#st-category-{saved.pk}")
 
 

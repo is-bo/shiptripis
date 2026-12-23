@@ -305,9 +305,9 @@ def test_staff_role_return_keeps_the_edited_row_open():
     split = urlsplit(response["Location"])
     assert split.path == reverse("admin_console:staff")
     assert parse_qs(split.query) == {"edit": [str(member.pk)]}
-    assert split.fragment == f"staff-{member.pk}"
+    assert split.fragment == ""
     page = client.get(response["Location"])
     assert page.status_code == 200
     body = page.content.decode()
-    assert f'<tr id="staff-{member.pk}">' in body
-    assert '<details class="st-disclosure" open>' in body
+    assert f'action="{reverse("admin_console:staff-role", args=(member.pk,))}?edit={member.pk}"' in body
+    assert f'value="{AdminRole.FINANCE}" checked' in body

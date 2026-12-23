@@ -53,7 +53,7 @@ class RetentionSettingsTests(TestCase):
 
     def test_save_records_effective_defaults_and_only_changes_retention(self):
         assert retention_days() == DEFAULTS
-        page = self.client.get("/admin/settings/")
+        page = self.client.get("/admin/settings/?section=retention")
         self.assertContains(page, "Data retention")
         self.assertContains(page, "Open cases and active holds prevent deletion")
         assert page.context["retention_form"].initial == {
@@ -62,7 +62,7 @@ class RetentionSettingsTests(TestCase):
         }
         response = self.client.post("/admin/settings/", self.form)
         assert response.status_code == 302
-        assert response.url.endswith("#st-settings-retention")
+        assert response.url == "/admin/settings/?section=retention"
         assert retention_days() == PERIODS
         current = get_active_business_settings()
         assert current.policy == {**self.active.policy, "retention_days": PERIODS}
@@ -153,7 +153,8 @@ class RetentionSettingsTests(TestCase):
         with self.assertRaises(InvalidRetentionPolicy):
             retention_days()
         self.assertContains(
-            self.client.get("/admin/settings/"), "The current periods are invalid"
+            self.client.get("/admin/settings/?section=retention"),
+            "The current periods are invalid",
         )
         assert self.client.post("/admin/settings/", self.form).status_code == 302
         assert retention_days() == PERIODS

@@ -1,0 +1,3 @@
+{% load console %}<form method="post" action="{% url 'admin_console:staff-two-step-reset' member.pk %}?edit={{ member.pk }}">{% csrf_token %}
+{% field reset_form.reason %}{% with words="Sign "|add:name|add:" out everywhere. They set up two-step sign-in again." %}{% field reset_form.confirm label=words %}{% endwith %}
+<div class="btns"><button class="{{ button }}" type="submit">Reset two-step</button></div></form>

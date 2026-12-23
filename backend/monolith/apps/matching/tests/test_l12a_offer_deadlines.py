@@ -655,10 +655,11 @@ class ConsoleFormTests(TestCase):
         return self.client.post(reverse("admin_console:settings"), data)
 
     def test_the_page_shows_both_groups_with_the_defaults(self):
-        body = self.client.get(reverse("admin_console:settings")).content.decode()
+        url = reverse("admin_console:settings") + "?section=marketplace"
+        body = self.client.get(url).content.decode()
         for label in (
-            "Set a response deadline for requests to carry",
-            "Hours to answer a request to carry",
+            "Give a request to carry a time limit",
+            "Time to answer",
             "Tell travelers when a new parcel fits their trip",
         ):
             self.assertIn(label, body)

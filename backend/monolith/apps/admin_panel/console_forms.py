@@ -244,7 +244,7 @@ class InvitationForm(StaffReasonForm):
     field_order = ("email", "role", "communication_language", "expires_in_hours", "reason")
     communication_language = forms.ChoiceField(
         choices=(("en", "English"), ("fr", "Français"), ("ar", "العربية")),
-        initial="en", required=False, label="Email language",
+        initial="en", required=False, label="Language of the email",
     )
     email = forms.EmailField(label="Work email")
     role = forms.ChoiceField(choices=ROLE_CHOICES, label="Role")
@@ -252,12 +252,22 @@ class InvitationForm(StaffReasonForm):
         min_value=1,
         max_value=168,
         initial=24,
-        label="Invitation valid for",
-        help_text="Hours. The default is 24; the maximum is 7 days.",
+        label="The link works for",
+        help_text="From 1 hour to 7 days (168).",
     )
 
     def clean_email(self):
         return self.cleaned_data["email"].strip().lower()
+
+
+class InvitationActionForm(StaffReasonForm):
+    """Cancel or replace one invitation. The view also wants the box's own value."""
+
+    confirm = forms.BooleanField(widget=forms.CheckboxInput(attrs={"value": "yes"}))
+
+    def __init__(self, *args, confirm_label: str, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["confirm"].label = confirm_label
 
 
 class RoleChangeForm(StaffReasonForm):
@@ -298,6 +308,17 @@ class TwoStepResetForm(ConsoleForm):
         return reason
 
 
+def _why(label="Why you change it", note=""):
+    """The reason box of a settings form."""
+
+    return forms.CharField(
+        max_length=500,
+        label=label,
+        help_text=f"Saved in the audit log.{note}",
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )
+
+
 class BoostEconomicsSettingsForm(ConsoleForm):
     """Wassla's commission on the Boost portion of a delivery.
 
@@ -316,20 +337,11 @@ class BoostEconomicsSettingsForm(ConsoleForm):
         max_value=Decimal("100"),
         max_digits=5,
         decimal_places=2,
-        label="Wassla commission on boosts (%)",
-        help_text=(
-            "Charged on top of the boost, exactly as the delivery commission is "
-            "charged on top of the reward. The Traveler receives the whole "
-            "boost. New rates apply to the first Boost order on a request. Paid increases keep its rate."
-        ),
+        label="Wassla fee on boosts",
     )
-    reason = forms.CharField(
-        max_length=500,
-        label="Reason for change",
-        widget=forms.Textarea(attrs={"rows": 3}),
-    )
+    reason = _why()
     confirm = forms.BooleanField(
-        label="Create and activate a new settings version for future boosts."
+        label="Create a new version and use it for boosts from now on."
     )
 
     def boost_commission_rate_bps(self) -> int:
@@ -346,28 +358,27 @@ class PricingSettingsForm(ConsoleForm):
         max_value=Decimal("100"),
         max_digits=5,
         decimal_places=2,
-        label="Wassla commission (%)",
-        help_text="Added on top of the Traveler reward for requests posted from now on.",
+        label="Wassla fee",
     )
     global_floor_eur = forms.DecimalField(
         min_value=Decimal("0.01"),
         max_digits=8,
         decimal_places=2,
-        label="Minimum Traveler reward (€)",
+        label="Lowest traveler reward",
     )
     weight_rate_eur = forms.DecimalField(
         min_value=Decimal("0"),
         max_digits=8,
         decimal_places=2,
-        label="Weight rate per kg (€)",
+        label="Weight rate",
     )
     volumetric_divisor = forms.IntegerField(
         min_value=1000,
         max_value=10000,
-        label="Volumetric divisor (cm³ per kg)",
+        label="Size counted as weight",
         help_text=(
-            "Pricing weight is length × width × height ÷ this number when that "
-            "is more than the real weight. It never reduces a trip's kg capacity."
+            "This many cm³ count as 1 kg, when that is more than the real weight. "
+            "A trip’s room stays the same."
         ),
     )
     recommendation_multiplier_percent = forms.DecimalField(
@@ -375,19 +386,12 @@ class PricingSettingsForm(ConsoleForm):
         max_value=Decimal("500"),
         max_digits=6,
         decimal_places=2,
-        label="Fixed price multiplier (%)",
-        help_text=(
-            "The fixed price a Sender pays is Wassla's minimum for the parcel "
-            "times this percentage, plus any urgency surcharge."
-        ),
+        label="Suggested price",
+        help_text="Compared with Wassla’s minimum. Urgency comes on top.",
     )
-    reason = forms.CharField(
-        max_length=500,
-        label="Reason for change",
-        widget=forms.Textarea(attrs={"rows": 3}),
-    )
+    reason = _why()
     confirm = forms.BooleanField(
-        label="Create and activate a new settings version for future pricing."
+        label="Create a new version and use it for parcels posted from now on."
     )
 
     def scaled_values(self) -> dict[str, int]:
@@ -416,14 +420,9 @@ class FxSettingsForm(ConsoleForm):
         max_value=Decimal(MAX_EUR_DZD_RATE),
         max_digits=12,
         decimal_places=6,
-        label="DZD for €1",
-        help_text="Enter 100 to 500 DZD. Changes over 10% need a second check.",
+        label="Dinars for 1 euro",
     )
-    reason = forms.CharField(
-        max_length=500,
-        label="Rate source or reason",
-        widget=forms.Textarea(attrs={"rows": 3}),
-    )
+    reason = _why("Where the rate comes from, or why you change it")
     confirm = forms.BooleanField(label="Use this rate for new Chargily payments.")
 
     def __init__(self, *args, current_rate: Decimal, **kwargs):
@@ -463,22 +462,28 @@ class FxSettingsForm(ConsoleForm):
 
 class ProviderSettingsForm(ConsoleForm):
     stripe_enabled = forms.BooleanField(
-        required=False, label="Accept new Stripe payments", widget=SettingsSwitch
+        required=False, label="Accept new Stripe payments", widget=SettingsSwitch,
+        help_text=(
+            "Off: no one can start a new payment by Stripe. Payments already "
+            "started still finish."
+        ),
     )
-    chargily_enabled = forms.BooleanField(required=False, label="Allow Chargily", widget=SettingsSwitch)
+    chargily_enabled = forms.BooleanField(
+        required=False, label="Allow Chargily", widget=SettingsSwitch,
+        help_text="Off: dinar payments are not offered at all.",
+    )
     chargily_new_checkouts = forms.BooleanField(
-        required=False, label="Accept new Chargily checkouts", widget=SettingsSwitch,
-        help_text="New checkouts also require Chargily to be enabled."
+        required=False, label="Accept new Chargily payments", widget=SettingsSwitch,
+        help_text=(
+            "Works only while Chargily is allowed. Off: earlier payments are still "
+            "followed and checked."
+        ),
     )
-    reason = forms.CharField(
-        max_length=500,
-        label="Reason for change",
-        widget=forms.Textarea(attrs={"rows": 3}),
-    )
+    reason = _why()
     confirm = forms.BooleanField(
         label=(
-            "I checked provider readiness. This changes business availability, "
-            "not credentials or webhook configuration."
+            "I checked that the providers are ready. This changes what Wassla "
+            "offers, not the keys or the connection."
         )
     )
 
@@ -487,23 +492,17 @@ class PayoutSettingsForm(ConsoleForm):
     manual_eur_enabled = forms.BooleanField(
         required=False,
         widget=SettingsSwitch,
-        label="Allow manual euro payouts",
+        label="Allow euro payouts by hand",
         help_text=(
-            "Travelers banking in a country Stripe Connect does not pay to can "
-            "receive EUR by manual bank transfer. Switching this off refuses new "
-            "manual euro setups and new funding onto them; already-funded "
-            "payouts can still be paid by staff."
+            "Off: no new set-up, and no new payment onto one. Staff can still send "
+            "the payouts that senders have already paid for."
         ),
     )
-    reason = forms.CharField(
-        max_length=500,
-        label="Reason for change",
-        widget=forms.Textarea(attrs={"rows": 3}),
-    )
+    reason = _why()
     confirm = forms.BooleanField(
         label=(
-            "I checked this payout switch. It applies at the next request and "
-            "never changes existing payouts."
+            "I checked this switch. It applies from the next request and never "
+            "changes existing payouts."
         )
     )
 
@@ -511,25 +510,30 @@ class PayoutSettingsForm(ConsoleForm):
 class RetentionSettingsForm(ConsoleForm):
     expected_version = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
     delivery_media = forms.IntegerField(
-        label="Delivery photos (days)", min_value=MIN_RETENTION_DAYS, max_value=MAX_RETENTION_DAYS
+        label="Delivery photos",
+        help_text="Photos of parcels and proofs, and those added to a problem or a dispute.",
+        min_value=MIN_RETENTION_DAYS,
+        max_value=MAX_RETENTION_DAYS,
     )
     chat = forms.IntegerField(
-        label="Chat messages and attachments (days)",
+        label="Messages",
+        help_text="Chat and support messages about a delivery, with the files sent in them.",
         min_value=MIN_RETENTION_DAYS,
         max_value=MAX_RETENTION_DAYS,
     )
     payment_evidence = forms.IntegerField(
-        label="Payment evidence (days)", min_value=MIN_RETENTION_DAYS, max_value=MAX_RETENTION_DAYS
+        label="Payment evidence",
+        help_text="Proofs of payout details, and transfer receipts.",
+        min_value=MIN_RETENTION_DAYS,
+        max_value=MAX_RETENTION_DAYS,
     )
     contacts = forms.IntegerField(
-        label="Contact details (days)", min_value=MIN_RETENTION_DAYS, max_value=MAX_RETENTION_DAYS
+        label="Contact details",
+        help_text="The person receiving a parcel, and a guest who paid.",
+        min_value=MIN_RETENTION_DAYS,
+        max_value=MAX_RETENTION_DAYS,
     )
-    reason = forms.CharField(
-        max_length=500,
-        label="Reason for change",
-        help_text="Leave out names, contact details and other personal information.",
-        widget=forms.Textarea(attrs={"rows": 2}),
-    )
+    reason = _why(note=" Leave out names, contact details and other personal information.")
     confirm = forms.BooleanField(
         label=(
             "I understand that shorter periods can permanently erase existing "
@@ -550,61 +554,52 @@ class MarketplaceFeaturesForm(ConsoleForm):
     listings_enabled = forms.BooleanField(
         required=False,
         widget=SettingsSwitch,
-        label="Show trips and parcel requests on Home",
+        label="Show trips and parcels",
         help_text=(
-            "Published trips and open requests listed for other members. Matches "
-            "for a member's own request or trip are not affected."
+            "Published trips and open parcels of other members. Matches for a "
+            "member’s own parcel or trip stay, even when this is off."
         ),
     )
     profiles_enabled = forms.BooleanField(
         required=False,
         widget=SettingsSwitch,
-        label="Show public profiles on Home",
+        label="Show public profiles",
         help_text=(
-            "Members who chose to be visible. Turning this off hides every public "
-            "profile at once; each member's own choice is kept."
+            "Members who chose to be visible. Off hides every profile at once, and "
+            "each member’s own choice is kept."
         ),
     )
     interest_daily_cap = forms.IntegerField(
         min_value=1,
         max_value=100,
-        label="\u201cI can carry this\u201d signals per traveler per day",
-        help_text="Counted over the last 24 hours. Each signal sends the sender one notification.",
+        label="\u201cI can carry this\u201d per traveler",
+        help_text="Each one sends the sender a notification. Counted over the last 24 hours.",
     )
     trip_fit_alerts_enabled = forms.BooleanField(
         required=False,
         widget=SettingsSwitch,
         label="Tell travelers when a new parcel fits their trip",
         help_text=(
-            "When a request opens, travelers whose published trip really fits it "
-            "(the same check as Find Travelers) are told once. The sender still "
-            "sends the first request to carry."
+            "Once per parcel, with the same check as Find travelers. The sender "
+            "still sends the first request to carry."
         ),
     )
     trip_fit_max_travelers = forms.IntegerField(
         min_value=1,
         max_value=100,
         label="Travelers told about one parcel, at most",
-        help_text="The best matched travelers first.",
+        help_text="The best matches first.",
     )
     trip_fit_daily_cap = forms.IntegerField(
         min_value=1,
         max_value=50,
-        label="\u201cA parcel fits your trip\u201d alerts per traveler per day",
+        label="Alerts per traveler, at most",
         help_text="Counted over the last 24 hours.",
     )
     sea_legs_enabled = forms.BooleanField(
         required=False,
         widget=SettingsSwitch,
-        label="Allow sea legs",
-        help_text=(
-            "On: travelers can build, publish and be matched on sea legs over the "
-            "crossings that are on (Geography catalogue). Off: no sea leg can be "
-            "created, published or matched. Travelers cannot receive new requests to carry "
-            "on trips with a sea leg. Funded deliveries are never touched. Legal and customs requirements "
-            "for carrying parcels by sea are the owner's to confirm before this "
-            "goes on."
-        ),
+        label="Allow trips by sea",
     )
     support_chat_enabled = forms.BooleanField(
         required=False,
@@ -619,31 +614,28 @@ class MarketplaceFeaturesForm(ConsoleForm):
     response_deadline_enabled = forms.BooleanField(
         required=False,
         widget=SettingsSwitch,
-        label="Set a response deadline for requests to carry",
+        label="Give a request to carry a time limit",
         help_text=(
-            "On: each request to carry must be answered within "
-            "the delay below, and never after the trip's pickup time. Unanswered "
-            "requests expire for both people. Off: new requests have no deadline; "
-            "those that already have one keep it."
+            "Without an answer it runs out for both people, and never after the "
+            "pickup time. Off: new requests have no limit, and those with one keep it."
         ),
     )
     response_hours = forms.IntegerField(
         min_value=1,
         max_value=7 * 24,
-        label="Hours to answer a request to carry",
-        help_text="Applies to requests to carry sent from now on.",
+        label="Time to answer",
+        help_text="For requests sent from now on.",
     )
     reminder_before_hours = forms.IntegerField(
         min_value=0,
         max_value=7 * 24 - 1,
-        label="Remind the person who must answer, hours before the deadline",
-        help_text="0 for no reminder. Must be shorter than the hours to answer.",
+        label="Reminder before the limit",
+        help_text=(
+            "To the person who must answer. 0 for no reminder. Must be shorter than "
+            "the time to answer."
+        ),
     )
-    reason = forms.CharField(
-        max_length=500,
-        label="Reason for change",
-        widget=forms.Textarea(attrs={"rows": 3}),
-    )
+    reason = _why()
     confirm = forms.BooleanField(
         label="I understand this changes what every member sees from the next request."
     )
@@ -656,7 +648,7 @@ class MarketplaceFeaturesForm(ConsoleForm):
             self.add_error(
                 "reminder_before_hours",
                 "The reminder must come before the deadline: use fewer hours than "
-                "the hours to answer, or 0 for no reminder.",
+                "the time to answer, or 0 for no reminder.",
             )
         return cleaned
 

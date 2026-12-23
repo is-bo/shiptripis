@@ -58,12 +58,11 @@ from apps.core.admin_display import (
 from apps.core.business_settings import (
     NoActiveBusinessSettings,
     activate_business_settings,
-    calculate_offer_economics,
     get_active_business_settings,
 )
 from apps.core.marketplace_policy import MarketplacePolicy
 from apps.core.models import BusinessSettingsVersion
-from apps.core.policy_display import boost_packages, policy_rows
+from apps.core.policy_display import boost_packages
 from apps.core.retention_policy import (
     RETENTION_CLASSES,
     InvalidRetentionPolicy,
@@ -100,7 +99,13 @@ from apps.finance.operations import (
     resolve_payment_attention,
     retry_failed_job,
 )
-from apps.finance.policy import InvalidPaymentPolicy, Phase3Policy, phase3_policy
+from apps.finance.policy import (
+    MAX_EUR_DZD_RATE,
+    MIN_EUR_DZD_RATE,
+    InvalidPaymentPolicy,
+    Phase3Policy,
+    phase3_policy,
+)
 from apps.finance.providers import (
     MODE_LIVE,
     MODE_NOT_CONFIGURED,
@@ -142,6 +147,7 @@ from .console_forms import (
     DisputeResolutionForm,
     DisputeStatusForm,
     FxSettingsForm,
+    InvitationActionForm,
     InvitationForm,
     JobBulkActionForm,
     JobResolutionForm,
@@ -161,7 +167,6 @@ from .console_forms import (
     TicketReviewForm,
     RoleChangeForm,
     StaffAccessForm,
-    StaffReasonForm,
     TwoStepResetForm,
 )
 from .console_presenters import (
@@ -187,6 +192,8 @@ from .console_presenters import (
     text_cell,
 )
 from . import console_menu
+from . import console_settings
+from . import console_staff
 from .console_operations import STAGES as DELIVERY_STAGES
 from .console_operations import stage_counts, with_delivery_state
 from . import staff_actions
@@ -196,13 +203,14 @@ from . import worklist
 from . import verification_inbox as inbox
 from .console_two_step import require_fresh_two_step
 from apps.admin_helper.console import AdminHelperSettingsForm
+from apps.admin_helper.models import AdminHelperKey
 from apps.admin_helper.policy import AdminHelperPolicy, InvalidAdminHelperPolicy
 from .console_journey_pause import pause_state
 from .staff_actions import can_manage_job
 from .console_sea import SeaCrossingForm, crossing_lines, may_manage_crossings, sea_switch_state
 from .health import storage_health
 from .console_notes import notes_panel
-from .models import AdminAuditLog, AdminInvitation, AdminNote, AdminTwoStep, StaffAlertSetting
+from .models import AdminAuditLog, AdminInvitation, AdminNote, StaffAlertSetting
 from .ops_serializers import AdminSettingsCreateSerializer
 from .people_links import display_name, may_open_people, person_href, support_links
 from .console_records import (
@@ -217,12 +225,8 @@ from .console_records import (
 )
 from .permissions import (
     has_admin_access,
-    AdminRole,
-    ROLE_GROUP_NAMES,
-    ROLE_PERMISSIONS,
     has_admin_permission,
     staff_member_required,
-    user_admin_roles,
 )
 from .services import (
     change_admin_role,
@@ -269,30 +273,6 @@ DISPUTE_QUEUE_QUERY = {
     "attention": frozenset({"1", "0"}),
     "user_id": lambda value: parse_positive_id(value) is not None,
     "page": positive_page,
-}
-
-
-ROLE_DESCRIPTIONS = {
-    AdminRole.OPS: (
-        "Runs marketplace operations: parcel requests, trips, deliveries, "
-        "lifecycle incidents, ratings and boosts."
-    ),
-    AdminRole.SUPPORT: (
-        "Answers Wassla Support messages and views users, deliveries and disputes "
-        "for support. Cannot review private verification evidence or change finance "
-        "settings."
-    ),
-    AdminRole.FINANCE: (
-        "Handles payments, refunds, payouts, reconciliation and finance jobs. "
-        "Can review authorized payout evidence."
-    ),
-    AdminRole.TRUST: (
-        "Reviews KYC, ticket proofs, dispute evidence and Wassla Support messages, "
-        "with relevant user and delivery context."
-    ),
-    AdminRole.SUPER_ADMIN: (
-        "Owner access to every console area, staff roles and business settings."
-    ),
 }
 
 
@@ -4095,6 +4075,18 @@ def ledger(request):
 
 @capability_required("manage_admins")
 def staff(request):
+    """The list and the invitation form; `?edit=<pk>` is one colleague's page."""
+
+    if request.method == "GET":
+        member = User.objects.filter(
+            pk=parse_positive_id(request.GET.get("edit")), is_staff=True
+        ).first()
+        if member is not None:
+            return _render(
+                request,
+                "admin/console/staff_member.html",
+                console_staff.member_context(request, member),
+            )
     form = InvitationForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         try:
@@ -4108,7 +4100,7 @@ def staff(request):
             )
             messages.success(
                 request,
-                "Invitation created. The one-time link is in the durable email queue; it is never shown in the browser.",
+                "Invitation created. The link goes by email and is never shown here.",
             )
             return admin_redirect(
                 request,
@@ -4117,51 +4109,8 @@ def staff(request):
             )
         except Exception as exc:
             _operation_error(request, "Staff invitation", exc)
-    staff_users = list(
-        User.objects.filter(is_staff=True).prefetch_related("groups").order_by("email")
-    )
-    enrolled = set(
-        AdminTwoStep.objects.filter(
-            user__in=staff_users, confirmed_at__isnull=False
-        ).values_list("user_id", flat=True)
-    )
-    for member in staff_users:
-        member.two_step_enrolled = member.pk in enrolled
-        roles = (
-            (AdminRole.SUPER_ADMIN,)
-            if member.is_superuser
-            else user_admin_roles(member)
-        )
-        # Fixed-role accounts normally have one role; retaining an empty value
-        # keeps legacy/unassigned staff visibly actionable without guessing.
-        member.console_role = roles[0] if roles else ""
-        member.console_open = request.GET.get("edit") == str(member.pk)
-    invitations = AdminInvitation.objects.select_related(
-        "invited_by", "accepted_by"
-    ).order_by("-created_at")[:100]
     return _render(
-        request,
-        "admin/console/staff.html",
-        {
-            "title": "Staff",
-            "form": form,
-            "staff_users": staff_users,
-            "invitations": invitations,
-            # Spec 19.1: role changes and resets need a code from the last
-            # ten minutes. The page says whether one is open, and until when.
-            "fresh_until": two_step.fresh_until(request),
-            "fresh_minutes": two_step.FRESH_MINUTES,
-            "two_step_required": two_step.required(),
-            "roles": [
-                {
-                    "slug": slug,
-                    "name": ROLE_GROUP_NAMES[slug],
-                    "description": ROLE_DESCRIPTIONS[slug],
-                    "permissions": len(ROLE_PERMISSIONS[slug]),
-                }
-                for slug in ROLE_GROUP_NAMES
-            ],
-        },
+        request, "admin/console/staff.html", console_staff.list_context(request, form)
     )
 
 
@@ -4171,10 +4120,7 @@ def staff_role(request, pk: int):
     if request.method != "POST":
         return redirect("admin_console:staff")
     back = admin_url(
-        request,
-        "admin_console:staff",
-        fragment=f"staff-{member.pk}",
-        preserve_query={"edit": {str(member.pk)}},
+        request, "admin_console:staff", preserve_query={"edit": {str(member.pk)}}
     )
     if (refused := require_fresh_two_step(request, back)) is not None:
         return refused
@@ -4193,10 +4139,7 @@ def staff_role(request, pk: int):
     else:
         messages.error(request, "Give a reason and confirm the role change.")
     return admin_redirect(
-        request,
-        "admin_console:staff",
-        fragment=f"staff-{member.pk}",
-        preserve_query={"edit": {str(member.pk)}},
+        request, "admin_console:staff", preserve_query={"edit": {str(member.pk)}}
     )
 
 
@@ -4222,10 +4165,7 @@ def staff_access(request, pk: int):
     else:
         messages.error(request, "Give a reason and confirm the access change.")
     return admin_redirect(
-        request,
-        "admin_console:staff",
-        fragment=f"staff-{member.pk}",
-        preserve_query={"edit": {str(member.pk)}},
+        request, "admin_console:staff", preserve_query={"edit": {str(member.pk)}}
     )
 
 
@@ -4237,10 +4177,7 @@ def staff_two_step_reset(request, pk: int):
     if request.method != "POST":
         return redirect("admin_console:staff")
     back = admin_url(
-        request,
-        "admin_console:staff",
-        fragment=f"staff-{member.pk}",
-        preserve_query={"edit": {str(member.pk)}},
+        request, "admin_console:staff", preserve_query={"edit": {str(member.pk)}}
     )
     if (refused := require_fresh_two_step(request, back)) is not None:
         return refused
@@ -4270,25 +4207,53 @@ def staff_two_step_reset(request, pk: int):
 
 @capability_required("manage_admins")
 def staff_invitation_action(request, pk, action: str):
-    if request.method != "POST":
+    """The address asks the question on GET and does it on POST."""
+
+    if action not in ("revoke", "replace"):
+        raise Http404
+    if request.method not in ("GET", "POST"):
         return redirect("admin_console:staff")
     invitation = get_object_or_404(AdminInvitation, pk=pk)
-    form = StaffReasonForm(request.POST)
-    if request.POST.get("confirm") != "yes" or not form.is_valid():
-        messages.error(request, "Give a reason and confirm the invitation action.")
-        return admin_redirect(
-            request,
-            "admin_console:staff",
-            fragment=f"invitation-{invitation.pk}",
-        )
-    reason = form.cleaned_data["reason"]
+    back = admin_redirect(
+        request, "admin_console:staff", fragment=f"invitation-{invitation.pk}"
+    )
+    # Nothing left to ask about: an accepted link, or one that no longer works.
+    if request.method == "GET" and (
+        invitation.used_at or (action == "revoke" and not invitation.is_active)
+    ):
+        return back
+    # Its own id prefix: the invitation form under the question also has a reason.
+    form = InvitationActionForm(
+        request.POST or None,
+        auto_id="ask-%s",
+        confirm_label="Make this link stop working."
+        if action == "revoke"
+        else "Send a new link and cancel the old one.",
+    )
+    if request.method == "POST" and form.is_valid():
+        if request.POST.get("confirm") != "yes":
+            form.add_error("confirm", "Tick the box to go on.")
+        else:
+            _act_on_invitation(request, invitation, action, form.cleaned_data["reason"])
+            return back
+    return _render(
+        request,
+        "admin/console/staff.html",
+        {
+            **console_staff.list_context(request, InvitationForm()),
+            "ask": console_staff.invitation_question(request, invitation, action, form),
+        },
+    )
+
+
+def _act_on_invitation(request, invitation, action: str, reason: str) -> None:
     try:
         if action == "revoke":
             revoke_admin_invitation(actor=request.user, invitation_id=invitation.pk, reason=reason)
-            messages.success(request, "The invitation was revoked.")
-        elif action == "replace":
+            messages.success(request, "The invitation was cancelled.")
+        else:
             with transaction.atomic():
-                invitation = AdminInvitation.objects.select_for_update().get(pk=pk)
+                invitation = AdminInvitation.objects.select_for_update().get(pk=invitation.pk)
                 if invitation.used_at:
                     raise ValidationError("An accepted invitation cannot be replaced.")
                 if invitation.is_active:
@@ -4302,37 +4267,20 @@ def staff_invitation_action(request, pk, action: str):
                     email=invitation.email,
                     role=invitation.role,
                     reason=reason,
+                    ttl=console_staff.REPLACEMENT_LIFE,
                     communication_language=language,
                 )
             messages.success(
                 request,
-                "A replacement invitation was queued and the old one cannot be used.",
+                "A new link is on its way by email, and the old one cannot be used.",
             )
-        else:
-            raise Http404
     except Exception as exc:
         _operation_error(request, "Invitation action", exc)
-    return admin_redirect(
-        request,
-        "admin_console:staff",
-        fragment=f"invitation-{invitation.pk}",
-    )
 
 
 def _dig(policy: dict, path: str):
     node = policy
     for part in path.split("."):
-        node = node[part]
-    return node
-
-
-def _peek(policy: dict, path: str):
-    """`_dig` for a path a revision may not carry yet: absent reads as None."""
-
-    node = policy
-    for part in path.split("."):
-        if not isinstance(node, dict) or part not in node:
-            return None
         node = node[part]
     return node
 
@@ -4367,7 +4315,7 @@ def _save_settings_revision(
             .first()
         )
         policy = deepcopy(active.policy)
-        before = {path: _peek(policy, path) for path in path_updates}
+        before = {path: console_settings.peek(policy, path) for path in path_updates}
         if "retention_days" in path_updates:
             try:
                 before["retention_days"] = parse_retention_days(policy)
@@ -4411,12 +4359,6 @@ def _save_settings_revision(
             reason=reason,
         )
     return revision
-
-
-def _percent_label(bps) -> str:
-    """Render basis points as a trimmed percentage for an operator to read."""
-
-    return f"{percent_from_bps(bps):.2f}".rstrip("0").rstrip(".") + "%"
 
 
 def _settings_initial(active):
@@ -4463,6 +4405,14 @@ def business_settings(request):
     active = get_active_business_settings()
     initial = _settings_initial(active)
     action = request.POST.get("action") if request.method == "POST" else ""
+    section = console_settings.SECTION_OF_ACTION.get(action) or request.GET.get(
+        "section", "pricing"
+    )
+    if section not in console_settings.SECTIONS:
+        raise Http404
+    # "Show the new price": the server checks the typed value and saves nothing.
+    preview = "preview" in request.POST
+    saved = redirect(f"{reverse('admin_console:settings')}?section={section}")
     pricing_form = PricingSettingsForm(
         request.POST if action == "pricing" else None,
         initial=initial["pricing"],
@@ -4487,7 +4437,8 @@ def business_settings(request):
         request.POST if action == "payout" else None,
         initial={
             "manual_eur_enabled": (
-                _peek(active.policy, "payments.payout.manual_eur_enabled") is not False
+                console_settings.peek(active.policy, "payments.payout.manual_eur_enabled")
+                is not False
             )
         },
         auto_id="id_payout_%s",
@@ -4542,11 +4493,42 @@ def business_settings(request):
         ):
             for field in form.fields.values():
                 field.disabled = True
+    pricing_form.fields["commission_percent"].help_text = (
+        f"Now {console_settings.percent_label(active.commission_rate_bps)}. "
+        "Added on top of the traveler’s reward."
+    )
+    boost_form.fields["boost_commission_percent"].help_text = (
+        f"Now {console_settings.percent_label(_dig(active.policy, 'boost.commission_rate_bps'))}. "
+        "Added on top of the boost."
+    )
+    fx_form.fields["eur_dzd_rate"].help_text = (
+        f"Now {initial['fx']['eur_dzd_rate']:f}. "
+        f"From {MIN_EUR_DZD_RATE} to {MAX_EUR_DZD_RATE} DZD."
+    )
+    if console_menu.may_open(request.user, "geography"):
+        places = format_html(
+            '<a class="link" href="{}">Places and routes</a>',
+            reverse("admin_console:geography"),
+        )
+    else:
+        places = "Places and routes"
+    marketplace_form.fields["sea_legs_enabled"].help_text = format_html(
+        "On the crossings that are on, in {}. Off: no sea leg can be added, published "
+        "or matched. Paid deliveries are never touched. The owner confirms the legal "
+        "and customs rules for parcels by sea before this goes on.",
+        places,
+    )
     if request.method == "POST":
         if not may_manage:
             raise PermissionDenied(
                 "Business settings management permission is required."
             )
+        if preview:
+            for form in (pricing_form, boost_form, fx_form):
+                for name, field in form.fields.items():
+                    if name == "reason" or name.startswith("confirm"):
+                        field.required = False
+    if request.method == "POST" and not preview:
         try:
             if action == "pricing" and pricing_form.is_valid():
                 values = pricing_form.scaled_values()
@@ -4568,11 +4550,7 @@ def business_settings(request):
                 messages.success(
                     request, "Pricing settings were saved as a new audited version."
                 )
-                return admin_redirect(
-                    request,
-                    "admin_console:settings",
-                    fragment="st-settings-pricing",
-                )
+                return saved
             if action == "boost_economics" and boost_form.is_valid():
                 _save_settings_revision(
                     request,
@@ -4589,11 +4567,7 @@ def business_settings(request):
                     "The boost commission was saved as a new audited version. "
                     "Paid Boosts keep their original rate for any increase.",
                 )
-                return admin_redirect(
-                    request,
-                    "admin_console:settings",
-                    fragment="st-settings-boost",
-                )
+                return saved
             if action == "fx" and fx_form.is_valid():
                 _save_settings_revision(
                     request,
@@ -4607,11 +4581,7 @@ def business_settings(request):
                 messages.success(
                     request, "The Chargily FX rate was saved for future attempts."
                 )
-                return admin_redirect(
-                    request,
-                    "admin_console:settings",
-                    fragment="st-settings-fx",
-                )
+                return saved
             if action == "retention" and retention_form.is_valid():
                 data = retention_form.cleaned_data
                 if data["expected_version"] != active.version:
@@ -4629,9 +4599,7 @@ def business_settings(request):
                         expected_version=data["expected_version"],
                     )
                     messages.success(request, "Retention periods saved for the next cleanup.")
-                    return admin_redirect(
-                        request, "admin_console:settings", fragment="st-settings-retention"
-                    )
+                    return saved
             if action == "marketplace" and marketplace_form.is_valid():
                 data = marketplace_form.cleaned_data
                 _save_settings_revision(
@@ -4673,11 +4641,7 @@ def business_settings(request):
                     "Marketplace features were saved as a new audited version. "
                     "They apply from the next request.",
                 )
-                return admin_redirect(
-                    request,
-                    "admin_console:settings",
-                    fragment="st-settings-marketplace",
-                )
+                return saved
             if action == "admin_helper" and helper_form.is_valid():
                 _save_settings_revision(
                     request,
@@ -4691,11 +4655,7 @@ def business_settings(request):
                     "AI helper settings were saved as a new audited version."
                     + (" The AI helper is off: every key stopped." if switched_off else ""),
                 )
-                return admin_redirect(
-                    request,
-                    "admin_console:settings",
-                    fragment="st-settings-helper",
-                )
+                return saved
             if action == "providers" and provider_form.is_valid():
                 _save_settings_revision(
                     request,
@@ -4716,11 +4676,7 @@ def business_settings(request):
                 messages.success(
                     request, "Provider availability was saved as a new audited version."
                 )
-                return admin_redirect(
-                    request,
-                    "admin_console:settings",
-                    fragment="st-settings-providers",
-                )
+                return saved
             if action == "payout" and payout_form.is_valid():
                 _save_settings_revision(
                     request,
@@ -4735,92 +4691,66 @@ def business_settings(request):
                 messages.success(
                     request, "Payout settings were saved as a new audited version."
                 )
-                return admin_redirect(
-                    request,
-                    "admin_console:settings",
-                    fragment="st-settings-payout",
-                )
+                return saved
         except Exception as exc:
             _operation_error(request, "Business settings change", exc)
     active = get_active_business_settings()
-    # The commission is the number the owner is most likely to change and the
-    # one a percentage field explains least. The worked example comes from the
-    # same pricing engine the marketplace uses, so it cannot drift from it.
-    example_raw = calculate_offer_economics(3_000, active)
-    example = {
-        "traveler_reward": format_eur(example_raw["traveler_reward_minor"]),
-        "platform_fee": format_eur(example_raw["platform_fee_minor"]),
-        "sender_total": format_eur(example_raw["sender_total_minor"]),
+    latest = BusinessSettingsVersion.objects.order_by("-version").first()
+    may_see_reasons = has_admin_permission(request.user, "view_audit_log")
+    author = active.created_by
+    context = {
+        "title": "Business settings",
+        "active": active,
+        "saved_at": active.activated_at or active.created_at,
+        "saved_by": (author.full_name or author.email) if author else "",
+        "next_version": latest.version + 1,
+        "section": section,
+        "sections": console_settings.SECTIONS,
+        "may_manage": may_manage,
+        # Each page reads the form it shows; the others stay unused.
+        "pricing_form": pricing_form,
+        "boost_form": boost_form,
+        "fx_form": fx_form,
+        "provider_form": provider_form,
+        "payout_form": payout_form,
+        "retention_form": retention_form,
+        "marketplace_form": marketplace_form,
+        "helper_form": helper_form,
     }
-    commission = {
-        "percent": f"{percent_from_bps(active.commission_rate_bps):.2f}".rstrip(
-            "0"
-        ).rstrip(".")
-        + "%",
-        "example": example,
-    }
-    fx_rate = decimal_micros(
-        _dig(active.policy, "payments.chargily.eur_dzd_rate_micros")
-    )
-    fx = {"reads": f"1 EUR = {fx_rate:f} DZD"}
-    protection_labels = {
-        "Delivery-code buffer after pickup",
-        "Payout protection window",
-        "Payment grace after acceptance",
-        "Sender free-cancellation cutoff",
-        "Late-cancellation compensation",
-        "Late-cancellation compensation cap",
-        "Rating review window",
-        "Dispute evidence limit",
-    }
-    return _render(
-        request,
-        "admin/console/settings.html",
-        {
-            "title": "Business settings",
-            "active": active,
-            "pricing_form": pricing_form,
-            "boost_form": boost_form,
-            "fx_form": fx_form,
-            "provider_form": provider_form,
-            "payout_form": payout_form,
-            "retention_form": retention_form,
-            "invalid_retention": not days,
-            "marketplace_form": marketplace_form,
-            "helper_form": helper_form,
-            "may_manage": may_manage,
-            "rows": policy_rows(
-                active.policy, commission_rate_bps=active.commission_rate_bps
-            ),
-            "protection_rows": [
-                row
-                for row in policy_rows(
-                    active.policy, commission_rate_bps=active.commission_rate_bps
-                )
-                if row.label in protection_labels
-            ],
-            "boost_packages": boost_packages(active.policy),
-            # J2. The Traveler receives the whole boost; Wassla's commission
-            # is charged on top of it. The retired package's Traveler/platform
-            # split is not shown, because nothing new is sold under it.
-            "boost_economics": {
-                "minimum": format_eur(
-                    _dig(active.policy, "boost.minimum_intent_eur_cents")
-                ),
-                "maximum": format_eur(
-                    _dig(active.policy, "boost.maximum_intent_eur_cents")
-                ),
-                "commission": _percent_label(
-                    _dig(active.policy, "boost.commission_rate_bps")
-                ),
-                "traveler_share": _percent_label(10_000),
-            },
-            "providers": _provider_rows(),
-            "example": example,
-            "commission": commission,
-            "fx": fx,
-        },
-    )
+    if section != "all":
+        context["versions"] = console_settings.earlier_versions(
+            section, may_see_reasons=may_see_reasons
+        )
+        context["may_see_reasons"] = may_see_reasons
+    if section in ("pricing", "boost", "rate"):
+        form = {"pricing": pricing_form, "boost": boost_form, "rate": fx_form}[section]
+        context["example"] = console_settings.price_example(section, active, form)
+    if section == "boost":
+        context["boost"] = {
+            "minimum": format_eur(_dig(active.policy, "boost.minimum_intent_eur_cents")),
+            "maximum": format_eur(_dig(active.policy, "boost.maximum_intent_eur_cents")),
+        }
+        context["boost_packages"] = boost_packages(active.policy)
+    elif section == "rate":
+        context["fx_check"] = next(
+            (fx_form[name] for name in fx_form.fields if name.startswith("confirm_fx_")),
+            None,
+        )
+    elif section == "providers":
+        context["providers"] = _provider_rows()
+        context["may_open_system"] = console_menu.may_open(request.user, "system")
+    elif section == "retention":
+        context["invalid_retention"] = not days
+    elif section == "helper":
+        live = AdminHelperKey.objects.filter(
+            revoked_at__isnull=True, expires_at__gt=timezone.now()
+        )
+        context["keys"] = live.count()
+        context["own_keys"] = live.filter(admin=request.user).count()
+        context["may_open_helper"] = console_menu.may_open(request.user, "ai-helper")
+    elif section == "all":
+        context["rules"] = console_settings.all_rules(active)
+    return _render(request, "admin/console/settings.html", context)
 
 
 def _database_status():

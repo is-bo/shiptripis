@@ -1,234 +1,142 @@
-{% extends "admin/base_site.html" %}
-{% load shiptrip_admin %}
-
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Overview</a> &rsaquo; Business settings</div>{% endblock %}
+{% extends "admin/console/base.html" %}
+{% load console %}
+{% comment %}One page a subject (`?section=`). Each form saves by itself and makes a new version.{% endcomment %}
 
 {% block content %}
-<main class="st-console st-settings">
-  <header class="st-page-head">
-    <div>
-      <p class="st-eyebrow">Commercial policy</p>
-      <h1>Business settings</h1>
-      <p>Saving creates a new numbered version. New parcels use the latest pricing. Existing paid parcels and agreed deliveries keep their saved prices. Retention changes also apply to existing data.</p>
-    </div>
-    <div class="st-page-aside">
-      <span class="st-chip st-info">Version {{ active.version }} active</span>
-      <span class="st-chip st-ok">EUR is canonical</span>
-    </div>
-  </header>
+<header class="head"><div class="head-t"><h1>Business settings</h1><div class="sub"><span>Version {{ active.version }} is in use</span><span>Saved {{ saved_at|when }}{% if saved_by %} by {{ saved_by }}{% endif %}</span></div></div></header>
+{% if not may_manage %}<div class="say">{% icon "info" 20 %}<div class="t"><p>Your role can read these settings but cannot create or activate a new version.</p></div></div><div class="adm-gap"></div>{% endif %}
+<div class="with-list">
+<nav class="sub-nav" aria-label="Settings">{% for key, words in sections.items %}<a href="?section={{ key }}"{% if key == section %} aria-current="page"{% endif %}>{{ words }}</a>{% endfor %}</nav>
+<div class="stack">
 
-  {% if not may_manage %}
-    <div class="st-readonly-note">Your role can read these settings but cannot create or activate a new version.</div>
-  {% endif %}
+{% if section == "pricing" %}
+{% include "admin/console/_settings_example.html" with note="Only the fee changes this example. The lowest reward and the weight rate change the reward itself, parcel by parcel." %}
+<form method="post" action="?section=pricing" class="card panel" id="st-settings-pricing">{% csrf_token %}<input type="hidden" name="action" value="pricing">
+<h2>Change the pricing</h2>
+{% include "admin/console/_form_errors.html" with form=pricing_form %}
+<div class="grid2">{% field pricing_form.commission_percent "%" %}{% field pricing_form.global_floor_eur "€" %}{% field pricing_form.weight_rate_eur "€ / kg" %}{% field pricing_form.volumetric_divisor "cm³" %}{% field pricing_form.recommendation_multiplier_percent "%" %}</div>
+<hr>
+{% include "admin/console/_settings_save.html" with form=pricing_form preview=True %}
+</form>
+{% include "admin/console/_settings_versions.html" with foot="Paid parcels and agreed deliveries keep the prices they were made with." %}
 
-  <nav class="st-settings-jumps" aria-label="Business settings sections">
-    <a href="#st-settings-pricing">Pricing</a>
-    <a href="#st-settings-fx">Exchange rate</a>
-    <a href="#st-settings-providers">Providers</a>
-    <a href="#st-settings-payout">Payouts</a>
-    <a href="#st-settings-retention">Retention</a>
-    <a href="#st-settings-marketplace">Marketplace</a>
-    <a href="#st-settings-catalogue">Parcel catalogue</a>
-    <a href="#st-settings-helper">AI helper</a>
-    <a href="#st-settings-boost">Boosts</a>
-    <a href="#st-settings-reference">Policy reference</a>
-  </nav>
+{% elif section == "boost" %}
+{% include "admin/console/_settings_example.html" %}
+<form method="post" action="?section=boost" class="card panel" id="st-settings-boost">{% csrf_token %}<input type="hidden" name="action" value="boost_economics">
+<h2>Change the boost fee</h2><p class="lead-p">A boost is extra reward that a sender adds to their own parcel.</p>
+{% include "admin/console/_form_errors.html" with form=boost_form %}
+<div class="grid2">{% field boost_form.boost_commission_percent "%" %}<dl class="lines"><div><dt>Smallest boost</dt><dd>{{ boost.minimum }}</dd></div><div><dt>Largest boost</dt><dd>{{ boost.maximum }}</dd></div><div><dt>Traveler receives</dt><dd>100% of the boost</dd></div></dl></div>
+<hr>
+{% include "admin/console/_settings_save.html" with form=boost_form preview=True %}
+</form>
+<section><div class="sec-h"><h2>What a change does</h2></div>
+<div class="card pad"><div class="adm-touch"><div><h3>It changes</h3><ul><li>{% icon "arrow" 18 %}<span>The first boost paid on a parcel, from now on</span></li></ul></div>
+<div><h3>It leaves alone</h3><ul><li>{% icon "lock" 18 %}<span>A paid boost that the sender raises later. It keeps its own fee</span></li><li>{% icon "lock" 18 %}<span>Deliveries already agreed</span></li></ul></div></div></div></section>
+{% include "admin/console/_settings_versions.html" with foot="A boost never puts a parcel in front of a traveler it does not fit." %}
+<div class="card"><details class="more"><summary>Old visibility packages<span class="q">No longer sold</span></summary><div class="in-more"><p class="q">Kept so that old purchases can still be explained.</p>
+<div class="adm-gap"></div>
+<div class="card"><div class="box"><table class="stackable flow"><thead><tr><th scope="col">Package</th><th scope="col">How long</th><th scope="col" class="r">Weight in the list</th></tr></thead><tbody>
+{% for package in boost_packages %}<tr><td><div class="lead"><div><div>{{ package.label }}</div><span class="t2"><span class="adm-code" translate="no">{{ package.code }}</span></span></div></div></td><td><span class="lb">How long </span><div>{{ package.duration }}</div></td><td class="r k"><span class="lb">Weight in the list </span><div>{{ package.weight }}</div></td></tr>
+{% empty %}<tr><td colspan="3">No packages are configured.</td></tr>{% endfor %}
+</tbody></table></div></div></div></details></div>
 
-  {# --- Commission: the number the owner changes most, explained in euro --- #}
-  <section class="st-card">
-    <p class="st-eyebrow">Pricing</p>
-    <div class="st-card-head">
-      <div><h2>Wassla commission</h2></div>
-      <span class="st-chip st-info">Currently {{ commission.percent }}</span>
-    </div>
-    <p>The commission is added on top of whatever the Traveler is paid. It is not taken out of their reward.</p>
-    <div class="st-worked">
-      <div><span>Traveler earns</span><strong>{{ commission.example.traveler_reward }}</strong></div>
-      <div class="st-worked-op" aria-hidden="true">+</div>
-      <div><span>Wassla earns</span><strong>{{ commission.example.platform_fee }}</strong></div>
-      <div class="st-worked-op" aria-hidden="true">=</div>
-      <div class="is-result"><span>Sender pays</span><strong>{{ commission.example.sender_total }}</strong></div>
-    </div>
-    <p class="st-muted">Worked out by the same pricing engine the marketplace uses, so it cannot drift from what a Sender is actually charged.</p>
-  </section>
+{% elif section == "rate" %}
+{% include "admin/console/_settings_example.html" %}
+<form method="post" action="?section=rate" class="card panel" id="st-settings-fx">{% csrf_token %}<input type="hidden" name="action" value="fx">
+<h2>Change the exchange rate</h2><p class="lead-p">Used when a sender pays in dinars by card, through Chargily.</p>
+{% include "admin/console/_form_errors.html" with form=fx_form %}
+<div class="grid2">{% field fx_form.eur_dzd_rate "DZD" %}</div>
+<div class="adm-gap"></div>
+{% include "admin/console/_settings_save.html" with form=fx_form check=fx_check preview=True %}
+</form>
+<section><div class="sec-h"><h2>What a change does</h2></div>
+<div class="card pad"><div class="adm-touch"><div><h3>It changes</h3><ul><li>{% icon "arrow" 18 %}<span>The dinar amount of new Chargily payments</span></li></ul></div>
+<div><h3>It leaves alone</h3><ul><li>{% icon "lock" 18 %}<span>The price in euros</span></li><li>{% icon "lock" 18 %}<span>Payments already started or paid. They keep their own rate</span></li></ul></div></div></div></section>
+{% include "admin/console/_settings_versions.html" %}
 
-  <section class="st-card" id="st-settings-pricing" tabindex="-1">
-    <p class="st-eyebrow">Change pricing</p>
-    <h2>Commission and the fixed price</h2>
-    <p>Saving publishes a new immutable settings version and records who changed it and why.</p>
-    <form method="post" action="#st-settings-pricing" class="st-form">{% csrf_token %}
-      <input type="hidden" name="action" value="pricing">
-      {% include "admin/console/_settings_fields.html" with form=pricing_form %}
-      {% if may_manage %}<div class="st-split-actions"><button type="submit">Save as a new pricing version</button></div>{% endif %}
-    </form>
-  </section>
+{% elif section == "providers" %}
+<section><div class="sec-h"><h2>Working now</h2>{% if may_open_system %}<span class="end"><a class="link" href="{% url 'admin_console:system' %}">Open System</a></span>{% endif %}</div>
+<div class="card"><ul class="rows">{% for provider in providers %}<li>{% if provider.name == "Email" %}{% tile "mail" %}{% else %}{% tile "card" %}{% endif %}<div class="t"><b>{{ provider.name }}{% if provider.name == "Stripe" %}, cards in euros{% elif provider.name == "Chargily" %}, cards in dinars{% endif %}</b><p>{{ provider.detail }}</p></div><div class="e long">{% st provider.label provider.tone %}</div></li>{% endfor %}</ul><div class="foot">Keys and secrets live on the server. They are never shown or changed here.</div></div></section>
+<form method="post" action="?section=providers" class="card panel" id="st-settings-providers">{% csrf_token %}<input type="hidden" name="action" value="providers">
+<h2>Who may take payments</h2><p class="lead-p">What a sender can choose when they pay.</p>
+{% include "admin/console/_form_errors.html" with form=provider_form %}
+<div class="adm-sets">{% field provider_form.stripe_enabled %}{% field provider_form.chargily_enabled %}{% field provider_form.chargily_new_checkouts %}</div>
+<hr>
+{% include "admin/console/_settings_save.html" with form=provider_form %}
+</form>
+<form method="post" action="?section=providers" class="card panel" id="st-settings-payout">{% csrf_token %}<input type="hidden" name="action" value="payout">
+<h2>Euro payouts by hand</h2><p class="lead-p">For travelers whose bank is in a country that Stripe does not pay to. Staff send the transfer and keep the receipt.</p>
+{% include "admin/console/_form_errors.html" with form=payout_form %}
+<div class="adm-sets">{% field payout_form.manual_eur_enabled %}</div>
+<hr>
+{% include "admin/console/_settings_save.html" with form=payout_form %}
+</form>
+{% include "admin/console/_settings_versions.html" %}
 
-  <div class="st-settings-stack">
-    {# --- Chargily FX: readable units, and a visible read-back ------------- #}
-    <section class="st-card st-decision-card" id="st-settings-fx" tabindex="-1">
-      <p class="st-eyebrow">High-impact setting</p>
-      <div class="st-card-head">
-        <div><h2>Chargily exchange rate</h2></div>
-        <span class="st-chip st-wait">{{ fx.reads }}</span>
-      </div>
-      <p>This rate sets the dinar amount for new Chargily payments. The agreed euro amount and existing payment attempts stay unchanged.</p>
-      <form method="post" action="#st-settings-fx" class="st-form">{% csrf_token %}
-        <input type="hidden" name="action" value="fx">
-        {% include "admin/console/_settings_fields.html" with form=fx_form %}
-        {% if may_manage %}<div class="st-split-actions"><button class="button st-button-confirm" type="submit">Save a new exchange rate</button></div>{% endif %}
-      </form>
-    </section>
+{% elif section == "marketplace" %}
+<form method="post" action="?section=marketplace" class="stack" id="st-settings-marketplace">
+{% include "admin/console/_form_errors.html" with form=marketplace_form %}
+<section><div class="sec-h"><h2>What members see on Home</h2></div>
+<div class="card pad"><div class="adm-sets">{% field marketplace_form.listings_enabled %}{% field marketplace_form.profiles_enabled %}{% field marketplace_form.interest_daily_cap "a day" row=True %}</div></div></section>
+<section><div class="sec-h"><h2>Alerts to travelers</h2></div>
+<div class="card pad"><div class="adm-sets">{% field marketplace_form.trip_fit_alerts_enabled %}{% field marketplace_form.trip_fit_max_travelers "people" row=True %}{% field marketplace_form.trip_fit_daily_cap "a day" row=True %}</div></div></section>
+<section><div class="sec-h"><h2>Routes and answers</h2></div>
+<div class="card pad"><div class="adm-sets">{% field marketplace_form.sea_legs_enabled %}{% field marketplace_form.response_deadline_enabled %}{% field marketplace_form.response_hours "hours" row=True %}{% field marketplace_form.reminder_before_hours "hours" row=True %}</div></div></section>
+<section><div class="sec-h"><h2>Wassla Support</h2></div>
+<div class="card pad"><div class="adm-sets">{% field marketplace_form.support_chat_enabled %}</div></div></section>
+<section class="card panel"><h2>Save these settings</h2><div class="adm-gap"></div>
+{% include "admin/console/_settings_save.html" with form=marketplace_form %}
+</section>
+{% csrf_token %}<input type="hidden" name="action" value="marketplace">
+</form>
+{% include "admin/console/_settings_versions.html" with foot="Agreements already made stay as they are." %}
 
-    {# --- Providers ------------------------------------------------------- #}
-    <section class="st-card" id="st-settings-providers" tabindex="-1">
-      <p class="st-eyebrow">Payments and communication</p>
-      <h2>Provider availability</h2>
-      <p>These settings control which payment providers and methods Wassla offers. Credentials and webhook secrets live in deployment configuration and are never editable or visible here.</p>
-      <ul class="st-reading-list">
-        {% for provider in providers %}
-        <li>
-          <div><strong>{{ provider.name }}</strong><small>{{ provider.detail }}</small></div>
-          <span class="st-chip st-{{ provider.tone }}">{{ provider.label }}</span>
-        </li>
-        {% endfor %}
-      </ul>
-      <form method="post" action="#st-settings-providers" class="st-form">{% csrf_token %}
-        <input type="hidden" name="action" value="providers">
-        {% include "admin/console/_settings_fields.html" with form=provider_form %}
-        {% if may_manage %}<div class="st-split-actions"><button type="submit">Save provider availability</button></div>{% endif %}
-      </form>
-    </section>
-  </div>
+{% elif section == "retention" %}
+<form method="post" action="?section=retention" class="stack" id="st-settings-retention">
+{% if invalid_retention %}<div class="say bad" role="alert">{% icon "alert" 20 %}<div class="t"><p>The current periods are invalid. Cleanup for these four categories is paused until valid periods are saved.</p></div></div>{% endif %}
+{% include "admin/console/_form_errors.html" with form=retention_form %}
+<section><div class="sec-h"><h2>Keep after the last case is closed</h2></div>
+<div class="card pad"><div class="adm-sets">{% field retention_form.delivery_media "days" row=True %}{% field retention_form.chat "days" row=True %}{% field retention_form.payment_evidence "days" row=True %}{% field retention_form.contacts "days" row=True %}</div>
+<div class="foot">Whole days, from 90 to 36,500. Counted from the last related delivery, dispute, refund or payout to close. Open cases and active holds prevent deletion.</div></div></section>
+<section class="card panel"><h2>Save these periods</h2><div class="adm-gap"></div>
+<div class="say bad">{% icon "alert" 20 %}<div class="t"><b>A shorter period can erase data for good</b><p>It also applies to what is stored today, at the next cleanup. Cleanup runs every hour.</p></div></div>
+<div class="adm-gap"></div>
+{% include "admin/console/_settings_save.html" with form=retention_form %}
+</section>
+{% csrf_token %}<input type="hidden" name="action" value="retention">{{ retention_form.expected_version }}
+</form>
+<section><div class="sec-h"><h2>What a change does</h2></div>
+<div class="card pad"><div class="adm-touch"><div><h3>It changes</h3><ul><li>{% icon "arrow" 18 %}<span>What is already stored, not only new data</span></li></ul></div>
+<div><h3>It leaves alone</h3><ul><li>{% icon "lock" 18 %}<span>Open cases, and records under a preservation order</span></li><li>{% icon "lock" 18 %}<span>Required accounting records. They are kept apart</span></li><li>{% icon "lock" 18 %}<span>ID and ticket photos: always 90 days after the decision</span></li></ul></div></div></div></section>
+{% include "admin/console/_settings_versions.html" with foot="If someone else saves settings while you write, nothing is saved and you are asked to check again." %}
 
-  <section class="st-card" id="st-settings-payout" tabindex="-1">
-    <p class="st-eyebrow">Payouts</p>
-    <h2>Manual euro payouts</h2>
-    <p>Travelers whose bank is in a supported country outside Stripe Connect can receive their EUR earnings by manual bank transfer, paid by staff and recorded with a receipt. Switching this off stops new manual euro setups and new funding onto a manual euro method; staff can still pay out already-funded manual euro payouts.</p>
-    <form method="post" action="#st-settings-payout" class="st-form">{% csrf_token %}
-      <input type="hidden" name="action" value="payout">
-      {% include "admin/console/_settings_fields.html" with form=payout_form %}
-      {% if may_manage %}<div class="st-split-actions"><button type="submit">Save payout settings</button></div>{% endif %}
-    </form>
-  </section>
+{% elif section == "helper" %}
+<form method="post" action="?section=helper" class="stack" id="st-settings-helper">
+{% include "admin/console/_form_errors.html" with form=helper_form %}
+<section><div class="sec-h"><h2>AI helpers of the staff</h2>{% if may_open_helper %}<span class="end"><a class="link" href="{% url 'admin_console:ai-helper' %}">Keys and changes</a></span>{% endif %}</div>
+<p class="sec-n">Each member of staff can connect an AI assistant of their own. It works with that person’s rights, and never sees documents, contact details or payout details.</p>
+<div class="card pad"><div class="adm-sets">{% field helper_form.enabled %}{% field helper_form.read_key_hours "hours" row=True %}{% field helper_form.change_key_minutes "minutes" row=True %}{% field helper_form.prepared_action_valid_hours "hours" row=True %}{% field helper_form.requests_per_minute "a minute" row=True %}</div>
+<div class="foot">{{ keys }} key{{ keys|pluralize }} work{{ keys|pluralize:"s," }} right now{% if own_keys %}, {{ own_keys }} of them yours{% endif %}.</div></div></section>
+<section class="card panel"><h2>Save these settings</h2><div class="adm-gap"></div>
+{% include "admin/console/_settings_save.html" with form=helper_form %}
+</section>
+{% csrf_token %}<input type="hidden" name="action" value="admin_helper">
+</form>
+<section><div class="sec-h"><h2>What a change does</h2></div>
+<div class="card pad"><div class="adm-touch"><div><h3>It changes</h3><ul><li>{% icon "arrow" 18 %}<span>Keys and changes made from now on</span></li><li>{% icon "arrow" 18 %}<span>The number of calls, and the switch, right away for everyone</span></li></ul></div>
+<div><h3>It leaves alone</h3><ul><li>{% icon "lock" 18 %}<span>How long the keys in use now still last</span></li></ul></div></div></div></section>
+{% include "admin/console/_settings_versions.html" with foot="Turning the AI helper off or on makes a new version too." %}
 
-  <section class="st-card" id="st-settings-retention" tabindex="-1">
-    <p class="st-eyebrow">Privacy</p>
-    <h2>Data retention</h2>
-    <p>Count days from the last related delivery, dispute, refund or payout to close. Open cases and active holds prevent deletion.</p>
-    <p>Required accounting records stay separate. ID and ticket photos keep their fixed 90 days from the decision.</p>
-    {% if invalid_retention %}
-      <p role="alert">The current periods are invalid. Cleanup for these four categories is paused until valid periods are saved.</p>
-    {% endif %}
-    <form method="post" action="#st-settings-retention" class="st-form">{% csrf_token %}
-      <input type="hidden" name="action" value="retention">
-      {% include "admin/console/_settings_fields.html" with form=retention_form %}
-      {% if may_manage %}<div class="st-split-actions"><button type="submit">Save retention periods</button></div>{% endif %}
-    </form>
-  </section>
+{% else %}
+{% for group in rules.groups %}<section><div class="sec-h"><h2>{{ group.title }}</h2><span class="end">{% if group.change == "pricing" %}<a class="link" href="?section=pricing">Change prices</a>{% elif group.change == "providers" %}<a class="link" href="?section=providers">Change providers</a>{% else %}<span class="q">Not changed here</span>{% endif %}</span></div>
+{% if group.note %}<p class="sec-n">{{ group.note }}</p>{% endif %}
+<div class="card pad"><div class="adm-two">{% for column in group.columns %}<dl class="lines">{% for line in column %}<div><dt>{{ line.label }}</dt><dd>{% if not line.switch %}{{ line.value }}{% elif line.tone %}{% st line.value line.tone %}{% else %}{% st line.value "" "close" %}{% endif %}</dd></div>{% endfor %}</dl>{% endfor %}</div></div></section>
+{% endfor %}
+<div class="card"><details class="more"><summary>Technical details<span class="q">Stored name and value of each rule</span></summary><div class="in-more"><div class="card"><div class="box"><table class="stackable flow"><thead><tr><th scope="col">Rule</th><th scope="col">Stored name</th><th scope="col" class="r">Stored value</th></tr></thead><tbody>
+{% for row in rules.technical %}<tr><td><div class="lead"><div><div>{{ row.label }}</div></div></div></td><td><span class="lb">Stored name </span><div><span class="adm-code" translate="no">{{ row.name }}</span></div></td><td class="r a"><span class="lb">Stored value </span><div><span class="adm-code" translate="no">{{ row.value }}</span></div></td></tr>
+{% endfor %}</tbody></table></div></div></div></details></div>
+{% endif %}
 
-  {# --- Marketplace features: L-series switches, one audited revision ----- #}
-  <section class="st-card" id="st-settings-marketplace" tabindex="-1">
-    <p class="st-eyebrow">Marketplace features</p>
-    <h2>Home discovery, routes and response deadlines</h2>
-    <p>Control what members browse, who receives trip-fit alerts, which routes can carry requests, and how long a request to carry waits for an answer. Changes apply from the next request. Existing agreements stay unchanged.</p>
-    <form method="post" action="#st-settings-marketplace" class="st-form">{% csrf_token %}
-      <input type="hidden" name="action" value="marketplace">
-      {{ marketplace_form.non_field_errors }}
-      <fieldset><legend>Home discovery</legend>
-        {% include "admin/console/_settings_fields.html" with field=marketplace_form.listings_enabled %}
-        {% include "admin/console/_settings_fields.html" with field=marketplace_form.profiles_enabled %}
-        {% include "admin/console/_settings_fields.html" with field=marketplace_form.interest_daily_cap %}
-      </fieldset>
-      <fieldset><legend>Trip-fit alerts</legend>
-        {% include "admin/console/_settings_fields.html" with field=marketplace_form.trip_fit_alerts_enabled %}
-        {% include "admin/console/_settings_fields.html" with field=marketplace_form.trip_fit_max_travelers %}
-        {% include "admin/console/_settings_fields.html" with field=marketplace_form.trip_fit_daily_cap %}
-      </fieldset>
-      <fieldset><legend>Routes and response deadlines</legend>
-        {% include "admin/console/_settings_fields.html" with field=marketplace_form.sea_legs_enabled %}
-        {% include "admin/console/_settings_fields.html" with field=marketplace_form.response_deadline_enabled %}
-        {% include "admin/console/_settings_fields.html" with field=marketplace_form.response_hours %}
-        {% include "admin/console/_settings_fields.html" with field=marketplace_form.reminder_before_hours %}
-      </fieldset>
-      <fieldset><legend>Wassla Support</legend>
-        {% include "admin/console/_settings_fields.html" with field=marketplace_form.support_chat_enabled %}
-      </fieldset>
-      <fieldset><legend>Save marketplace settings</legend>
-        {% include "admin/console/_settings_fields.html" with field=marketplace_form.reason %}
-        {% include "admin/console/_settings_fields.html" with field=marketplace_form.confirm %}
-      </fieldset>
-      {% if may_manage %}<div class="st-split-actions"><button type="submit">Save marketplace features</button></div>{% endif %}
-    </form>
-  </section>
-
-  <section class="st-card" id="st-settings-catalogue" tabindex="-1">
-    <p class="st-eyebrow">Parcel catalogue</p>
-    <h2>Parcel categories</h2>
-    <p>The parcel categories senders can declare, with labels, order, availability and rules. Editing a category never rewrites an existing parcel declaration or a funded delivery.</p>
-    <div class="st-split-actions"><a class="button" href="{% url 'admin_console:catalogue' %}">Open parcel catalogue</a></div>
-  </section>
-
-  <section class="st-card" id="st-settings-helper" tabindex="-1">
-    <p class="st-eyebrow">AI helper</p>
-    <h2>Admins' own AI assistants</h2>
-    <p>Each admin can connect an AI assistant of their own with a key from the AI helper card on the Overview. It reads that admin's work with their rights at the moment of each call, and never sees documents, contact details or payout details. Turning it off stops every key at once.</p>
-    <form method="post" action="#st-settings-helper" class="st-form">{% csrf_token %}
-      <input type="hidden" name="action" value="admin_helper">
-      {% include "admin/console/_settings_fields.html" with form=helper_form %}
-      {% if may_manage %}<div class="st-split-actions"><button type="submit">Save AI helper settings</button></div>{% endif %}
-    </form>
-  </section>
-
-  <div class="st-settings-stack">
-    <section class="st-card">
-      <p class="st-eyebrow">Protection &amp; handover</p>
-      <h2>Lifecycle guardrails</h2>
-      <table class="st-keyvalues">
-        <thead><tr><th scope="col">Policy</th><th scope="col">Value</th></tr></thead>
-        <tbody>{% for row in protection_rows %}<tr><th scope="row">{{ row.label }}</th><td>{{ row.value }}</td></tr>{% endfor %}</tbody>
-      </table>
-      <p class="st-keyvalues-note">Copied into each funded delivery when it is agreed. Changing a guardrail never rewrites an active delivery.</p>
-    </section>
-
-    <section class="st-card" id="st-settings-boost" tabindex="-1">
-      <p class="st-eyebrow">Boosts</p>
-      <h2>Boost commission</h2>
-      <p class="st-keyvalues-note">A boost is extra reward the Sender adds to their own request. The Traveler receives all of it; Wassla&rsquo;s commission is charged on top, at the rate below, which is set independently of the delivery commission.</p>
-      <div class="st-band">
-        <div><span>Smallest boost</span><strong>{{ boost_economics.minimum }}</strong></div>
-        <div><span>Largest boost</span><strong>{{ boost_economics.maximum }}</strong></div>
-        <div class="is-lead"><span>Wassla commission</span><strong>{{ boost_economics.commission }}</strong></div>
-        <div><span>Traveler receives</span><strong>{{ boost_economics.traveler_share }}</strong></div>
-      </div>
-      <form method="post" action="#st-settings-boost" class="st-form">{% csrf_token %}
-        <input type="hidden" name="action" value="boost_economics">
-        {% include "admin/console/_settings_fields.html" with form=boost_form %}
-        {% if may_manage %}<div class="st-split-actions"><button type="submit">Save a new boost commission</button></div>{% endif %}
-      </form>
-      <h3>Retired visibility packages</h3>
-      <table class="st-keyvalues">
-        <thead><tr><th scope="col">Package</th><th scope="col">Duration</th><th scope="col">Ranking weight</th></tr></thead>
-        <tbody>
-          {% for package in boost_packages %}<tr><th scope="row">{{ package.label }}<br><code>{{ package.code }}</code></th><td data-label="Duration">{{ package.duration }}</td><td data-label="Ranking weight">{{ package.weight }}</td></tr>
-          {% empty %}<tr><td colspan="3">No packages are configured.</td></tr>{% endfor %}
-        </tbody>
-      </table>
-      <p class="st-keyvalues-note">Paid visibility packages are no longer sold. These rows stay so purchases made under them keep explaining themselves. A boost still raises a request&rsquo;s position among compatible candidates and still never overrides matching compatibility.</p>
-    </section>
-  </div>
-
-  <section class="st-card" id="st-settings-reference" tabindex="-1">
-    <p class="st-eyebrow">Reference</p>
-    <h2>Every guardrail in operator units</h2>
-    <p>The full active policy, with the stored key behind each value for when a value has to be traced through the code.</p>
-    <div class="st-table-scroll">
-      <table class="st-keyvalues">
-        <thead><tr><th scope="col">Setting</th><th scope="col">Value</th><th scope="col" class="st-source">Stored source</th></tr></thead>
-        <tbody>
-          {% for row in rows %}<tr><th scope="row">{{ row.label }}</th><td data-label="Value">{% if row.tone %}<span class="st-chip st-{{ row.tone }}">{{ row.value }}</span>{% else %}{{ row.value }}{% endif %}</td><td class="st-source" data-label="Stored source"><code>{{ row.source }}</code></td></tr>{% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </section>
-</main>
+</div>
+</div>
 {% endblock %}

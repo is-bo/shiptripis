@@ -1,0 +1,2 @@
+{% comment %}One role at a time. `member_role` is the one held now.{% endcomment %}
+<div class="opts" role="radiogroup" aria-label="Role">{% for role in roles %}<label><input type="radio" name="role" value="{{ role.slug }}"{% if role.slug == member_role %} checked{% endif %} required><div><b>{{ role.name }}</b><p>{{ role.description }}</p></div></label>{% endfor %}</div>

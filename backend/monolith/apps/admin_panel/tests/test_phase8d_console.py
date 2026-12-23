@@ -526,21 +526,25 @@ class ConsoleOwnerWorkflowTests(ConsoleHttpMixin, TestCase):
         )
 
     def test_settings_use_human_units_and_validate_before_save(self):
-        response = self.dispatch("/admin/settings/")
-        self.assertEqual(response.status_code, 200)
-        body = response.content.decode()
-        self.assertIn("Wassla commission", body)
-        self.assertIn("DZD for €1", body)
-        self.assertIn("Payout protection window", body)
-        self.assertIn("Volumetric divisor", body)
-        self.assertIn("Traveler receives", body)
-        # J2 renamed the boost panel: it prices a commission on extra reward,
-        # not a package with a minimum sender purchase.
-        self.assertIn("Boost commission", body)
-        self.assertIn("Smallest boost", body)
-        self.assertIn("Wassla commission on boosts", body)
-        for secret_name in ("STRIPE_SECRET_KEY", "CHARGILY_API_KEY", "SMTP_PASSWORD"):
-            self.assertNotIn(secret_name, body)
+        pages = {}
+        for section in ("pricing", "boost", "rate", "providers", "all"):
+            response = self.dispatch(f"/admin/settings/?section={section}")
+            self.assertEqual(response.status_code, 200)
+            pages[section] = response.content.decode()
+            for secret_name in ("STRIPE_SECRET_KEY", "CHARGILY_API_KEY", "SMTP_PASSWORD"):
+                self.assertNotIn(secret_name, pages[section])
+        for section, words in (
+            ("pricing", "Wassla fee"),
+            ("pricing", "Size counted as weight"),
+            ("pricing", "Traveler receives"),
+            ("rate", "Dinars for 1 euro"),
+            ("all", "Payout waits after delivery"),
+            # J2: the boost page prices a commission on extra reward, not a
+            # package with a minimum sender purchase.
+            ("boost", "Wassla fee on boosts"),
+            ("boost", "Smallest boost"),
+        ):
+            self.assertIn(words, pages[section])
 
         # FP: the fixed price is never below Wassla's minimum.
         invalid = PricingSettingsForm(
@@ -813,7 +817,9 @@ class ConsoleOwnerWorkflowTests(ConsoleHttpMixin, TestCase):
         )
         invitation = AdminInvitation.objects.get(email="invite-task@example.com")
         body = self.dispatch("/admin/staff/").content.decode()
-        self.assertIn("Pending acceptance", body)
+        line = body.split(f'<tr id="invitation-{invitation.pk}">')[1].split("</tr>")[0]
+        self.assertIn("Waiting</span>", line)
+        self.assertIn("Until ", line)
         self.assertNotIn(invitation.token_hash, body)
         path = f"/admin/staff/invitations/{invitation.pk}/revoke/"
         self.dispatch(path, "post", {"reason": "Invitation expired"})

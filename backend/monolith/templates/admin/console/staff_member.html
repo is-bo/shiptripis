@@ -1,0 +1,54 @@
+{% extends "admin/console/base.html" %}
+{% load console %}
+
+{% block content %}
+{% include "admin/console/_back.html" with url=staff_url label="Staff and access" %}
+<header class="head">{% avatar member "big" %}<div class="head-t"><h1 dir="auto">{{ name }}</h1><div class="sub"><span>{{ member.email }}</span><span>{{ role_name }}</span><span>Joined {{ member.date_joined|date:"j M Y" }}</span><span>{% if two_step_enrolled %}{% st "Two-step set up" "ok" %}{% else %}{% st "Two-step at next sign-in" %}{% endif %}</span></div></div>
+<div class="head-end">{% tag access.words access.tone access.icon %}</div></header>
+
+{% if member.is_banned %}<div class="say bad">{% icon "off" 20 %}<div class="t"><p>This account is banned, so it cannot sign in.</p></div></div><div class="adm-gap"></div>{% endif %}
+{% if two_step_required and member.is_active %}<div class="adm-wrap"><div class="say{% if fresh_until %} ok{% endif %}" id="st-fresh-note">{% icon fresh_until|yesno:"done,lock" 20 %}<div class="t">{% if fresh_until %}<b>Confirmed with a code</b><p>Role changes and two-step resets are open until {{ fresh_until|clock }}.</p>{% else %}<b>A two-step code is needed first</b><p>To change a role or reset two-step sign-in, enter a code. It then stays open for {{ fresh_minutes }} minutes.</p>{% endif %}</div>{% if not fresh_until %}<a class="btn sec sm" href="{% url 'admin_console:two-step-verify' %}?next={{ request.get_full_path|urlencode }}">Enter a code</a>{% endif %}</div></div><div class="adm-gap"></div>{% endif %}
+
+<div class="cols review">
+<div class="stack">
+{% if member.is_active %}
+{% if may_change_role %}<section class="card panel" id="st-staff-role"><h2>Change the role</h2><p class="lead-p">One role at a time. The new one replaces the old one.</p>
+<form method="post" action="{% url 'admin_console:staff-role' member.pk %}?edit={{ member.pk }}">{% csrf_token %}
+{% include "admin/console/_staff_roles.html" %}
+{% field role_form.reason %}{% with words="Replace the role of "|add:name|add:". If the new role has fewer rights, they are signed out everywhere and their AI helper keys stop." %}{% field role_form.confirm label=words %}{% endwith %}
+<div class="btns"><button class="btn" type="submit">Set the role</button></div></form></section>{% endif %}
+{% else %}
+{% if blocked %}<section><div class="sec-h"><h2>Why the sign-in is blocked</h2></div>
+<div class="card pad"><dl class="facts"><div><dt>Blocked</dt><dd>{{ blocked.created_at|when }}</dd></div><div><dt>By</dt><dd dir="auto">{{ blocked_by }}</dd></div><div><dt>Reason</dt><dd dir="auto">{{ blocked.reason }}</dd></div></dl>
+<div class="foot"><a class="link" href="{% url 'admin_console:audit' %}?q=admin.access_disabled">Open in the audit log</a></div></div></section>{% endif %}
+<section><div class="sec-h"><h2>While it is blocked</h2></div>
+<div class="card"><ul class="rows"><li>{% tile "lock" %}<div class="t"><b>No sign-in</b><p>{% if blocked %}They were signed out everywhere, and the AI helper keys stopped{% else %}They cannot sign in{% endif %}</p></div></li>
+<li>{% tile "staff" %}<div class="t"><b>Same role when they come back</b><p>{{ role_name }}. {% if two_step_enrolled %}Two-step sign-in is still set up{% else %}Two-step sign-in is set up at the next sign-in{% endif %}</p></div></li>
+<li>{% tile "history" %}<div class="t"><b>What they did stays</b><p>Notes, decisions and the audit log keep their name</p></div></li></ul></div></section>
+<div class="card">
+{% if may_change_role %}<details class="more"><summary>Change the role<span class="q">Needs a two-step code</span></summary><div class="in-more">
+<form method="post" action="{% url 'admin_console:staff-role' member.pk %}?edit={{ member.pk }}">{% csrf_token %}
+{% include "admin/console/_staff_roles.html" %}
+{% field role_form.reason %}{% with words="Replace the role of "|add:name|add:"." %}{% field role_form.confirm label=words %}{% endwith %}
+<div class="btns"><button class="btn sec" type="submit">Set the role</button></div></form></div></details>{% endif %}
+{% if not is_self %}<details class="more"><summary>Reset two-step sign-in<span class="q">Needs a two-step code</span></summary><div class="in-more">{% include "admin/console/_staff_reset.html" with button="btn sec" %}</div></details>{% endif %}
+</div>
+{% endif %}
+</div>
+
+<div class="stack side-col">
+{% if member.is_active %}
+<section class="card panel" id="st-staff-access"><h2>Block sign-in</h2><p class="lead-p">Use it when someone leaves. You can let them back in later.</p>
+{% if is_self %}<p class="help">You cannot block your own account.</p>{% else %}<form method="post" action="{% url 'admin_console:staff-access' member.pk %}?edit={{ member.pk }}">{% csrf_token %}<input type="hidden" name="enabled" value="False">
+{% field access_form.reason %}{% with words="Block sign-in, sign "|add:name|add:" out everywhere and stop their AI helper keys." %}{% field access_form.confirm label=words %}{% endwith %}
+<div class="btns"><button class="btn danger wide" type="submit">Block sign-in</button></div></form>{% endif %}</section>
+{% if not is_self %}<section class="card panel" id="st-staff-reset"><h2>Reset two-step sign-in</h2><p class="lead-p">For a lost or new phone.</p>{% include "admin/console/_staff_reset.html" with button="btn danger wide" %}</section>{% endif %}
+{% else %}
+<section class="card panel" id="st-staff-access"><h2>Let them sign in again</h2><p class="lead-p">{% if member_role %}With the same role, {{ role_name }}.{% else %}Without a role, as now.{% endif %} The AI helper keys do not come back.</p>
+<form method="post" action="{% url 'admin_console:staff-access' member.pk %}?edit={{ member.pk }}">{% csrf_token %}<input type="hidden" name="enabled" value="True">
+{% field access_form.reason label="Why now?" %}{% field access_form.confirm label="Let this person sign in again." %}
+<div class="btns"><button class="btn wide" type="submit">Let them sign in again</button></div></form></section>
+{% endif %}
+</div>
+</div>
+{% endblock %}

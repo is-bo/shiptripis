@@ -568,9 +568,10 @@ TASKS: tuple[Task, ...] = (
         asks=("How do I invite a new admin?", "How do I remove someone's access?"),
         steps=(
             "Open Administration, then Staff and access.",
-            "To invite someone, use Invite a staff member and press Send the invitation.",
-            "To change a role, choose it on their row and press Set role.",
-            "An invitation can be revoked or replaced from the Invitations list.",
+            "To invite someone, fill in Invite someone and press Send the invitation.",
+            "To change a role, open the person, choose the role and press Set the role.",
+            "To block their sign-in, open the person and press Block sign-in.",
+            "An invitation can be cancelled or sent again from the Invitations list.",
         ),
         permission=("manage_admins",),
         route="admin_console:staff",
@@ -582,7 +583,7 @@ TASKS: tuple[Task, ...] = (
         asks=("A colleague lost their phone. How do they sign in?",),
         steps=(
             "Open Administration, then Staff and access.",
-            "On their row press Reset two-step and write the reason.",
+            "Open the person, write the reason under Reset two-step sign-in and press Reset two-step.",
             "They set it up again at their next sign-in. Their AI helper keys stop too.",
         ),
         permission=("manage_admins",),
@@ -595,7 +596,8 @@ TASKS: tuple[Task, ...] = (
         asks=("How do I change the commission?", "How do I switch the AI helper off?"),
         steps=(
             "Open Administration, then Business settings.",
-            "Change the form you need and press its save button. Each save makes a new settings version.",
+            "Open the subject in the list at the left, change it, give the reason, tick the box and press "
+            "Save as version. Each save makes a new settings version.",
         ),
         permission=("view_settings",),
         route="admin_console:settings",
