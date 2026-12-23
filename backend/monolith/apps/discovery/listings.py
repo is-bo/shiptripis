@@ -39,12 +39,13 @@ from django.db.models import (
 )
 from django.db.models.functions import Coalesce
 
+from apps.accounts.blocks import not_blocked_with
 from apps.accounts.photos import public_photo
+from apps.core.prepared import prepared_read
 from apps.deals.models import Deal, DealLegAllocation
+from apps.locations.models import attach_places
 from apps.matching.compatibility import ACTIVE_DEAL_STATUSES
-from apps.matching.discovery import (
-    _matching_journey_queryset,
-)
+from apps.matching.discovery import current_id_check
 from apps.matching.find_travelers import first_name, project_route
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 from apps.parcels.projection import item_photo_media_id, parcel_category_keys
@@ -72,10 +73,11 @@ class RouteFilter:
     every airport that serves it.
     """
 
-    origin_place_ids: frozenset[int] | None = None
-    destination_place_ids: frozenset[int] | None = None
-    origin_country: str | None = None
-    destination_country: str | None = None
+    origin_place_ids: list[int] | None = None
+    destination_place_ids: list[int] | None = None
+    #: One country each, in the list a prepared read binds.
+    origin_country: list[str] | None = None
+    destination_country: list[str] | None = None
 
     @property
     def has_origin(self) -> bool:
@@ -89,12 +91,12 @@ class RouteFilter:
         )
 
 
-def _end_q(field: str, place_ids: frozenset[int] | None, country: str | None) -> Q:
+def end_q(field: str, place_ids: list[int] | None, country: list[str] | None) -> Q:
     condition = Q()
     if place_ids is not None:
         condition &= Q(**{f"{field}_id__in": place_ids})
     if country is not None:
-        condition &= Q(**{f"{field}__country_id": country})
+        condition &= Q(**{f"{field}__country_id__in": country})
     return condition
 
 
@@ -112,8 +114,8 @@ def journey_route_exists(
 
     if not route.has_origin and not route.has_destination:
         return Q()
-    origin = _end_q("origin_place", route.origin_place_ids, route.origin_country)
-    destination = _end_q(
+    origin = end_q("origin_place", route.origin_place_ids, route.origin_country)
+    destination = end_q(
         "destination_place", route.destination_place_ids, route.destination_country
     )
     legs = JourneyLeg.objects.filter(journey_id=OuterRef(journey_ref))
@@ -130,7 +132,7 @@ def journey_route_exists(
 
 
 def request_route_q(route: RouteFilter) -> Q:
-    return _end_q("pickup_place", route.origin_place_ids, route.origin_country) & _end_q(
+    return end_q("pickup_place", route.origin_place_ids, route.origin_country) & end_q(
         "delivery_place", route.destination_place_ids, route.destination_country
     )
 
@@ -201,11 +203,11 @@ def listable_journeys(*, at: datetime, sea_legs_enabled: bool) -> QuerySet:
         .values("depart_at")[:1]
     )
     return (
-        discoverable(_matching_journey_queryset(at=at), at=at)
+        discoverable(Journey.objects.all(), at=at)
         .filter(
+            current_id_check("traveler_id", at=at),
             traveler__is_active=True,
             traveler__is_banned=False,
-            has_current_kyc_value=True,
         )
         .alias(
             proof_gap=proof_gap_exists(),
@@ -218,16 +220,33 @@ def listable_journeys(*, at: datetime, sea_legs_enabled: bool) -> QuerySet:
     )
 
 
+@prepared_read
 def soonest_departures(
-    journeys: QuerySet, *, route: RouteFilter, at: datetime, departing_after: datetime
-) -> QuerySet:
-    """Ids of these `listable_journeys` on this route, soonest departure first.
+    *,
+    at,
+    departing_after,
+    sea_legs_enabled,
+    viewer_id,
+    origin_place_ids,
+    destination_place_ids,
+    origin_country,
+    destination_country,
+):
+    """Ids of the listed trips on a route, soonest departure first.
 
     It walks the departures still ahead in time order and tests each trip as it
     meets it, so a page costs the trips it shows. Sorting the trips themselves
     tests every published trip first.
     """
 
+    route = RouteFilter(
+        origin_place_ids, destination_place_ids, origin_country, destination_country
+    )
+    journeys = listable_journeys(at=at, sea_legs_enabled=sea_legs_enabled)
+    if viewer_id is not None:
+        journeys = journeys.exclude(traveler_id=viewer_id).filter(
+            not_blocked_with(viewer_id, "traveler_id")
+        )
     ahead = JourneyLeg.objects.filter(depart_at__gt=at)
     earlier = ahead.filter(journey_id=OuterRef("journey_id")).filter(
         Q(depart_at__lt=OuterRef("depart_at"))
@@ -320,8 +339,6 @@ def trip_card(journey: Journey, *, trust: dict, at: datetime) -> dict:
 def listable_requests(*, at: datetime, viewer_id: int | None = None) -> QuerySet:
     """Every open request a traveler may browse right now.
 
-    `matching.discovery.ranked_requests` loads the places its card shows.
-
     A request whose deadline has passed is not listed. One whose pickup window
     has passed still is, because its sender can update the window.
 
@@ -351,6 +368,62 @@ def listable_requests(*, at: datetime, viewer_id: int | None = None) -> QuerySet
         .alias(has_active_deal=Exists(active_deal))
         .filter(has_active_deal=False)
     )
+
+
+@prepared_read
+def newest_requests(
+    *,
+    at,
+    viewer_id,
+    category,
+    departing_after,
+    origin_place_ids,
+    destination_place_ids,
+    origin_country,
+    destination_country,
+):
+    """Ids of the listed requests on a route, newest first."""
+
+    queryset = listable_requests(at=at).filter(
+        request_route_q(
+            RouteFilter(
+                origin_place_ids, destination_place_ids, origin_country, destination_country
+            )
+        )
+    )
+    if viewer_id is not None:
+        queryset = queryset.exclude(sender_id=viewer_id).filter(
+            not_blocked_with(viewer_id, "sender_id")
+        )
+    if category is not None:
+        # Product snapshots carry parent keys only; rows without snapshots
+        # fall back to their summary category, like the card's keys.
+        queryset = queryset.filter(
+            Q(products__contains=[{"category": category}])
+            | (Q(products=[]) & Q(category=category))
+        )
+    if departing_after is not None:
+        # "Ready to leave on or after": the parcel can still be handed over then.
+        queryset = queryset.filter(ready_window_end__gte=departing_after)
+    return queryset.order_by("-created_at", "-pk").values_list("pk", flat=True)
+
+
+@prepared_read
+def _request_card_rows(ids, with_media):
+    queryset = DeliveryRequest.objects.filter(pk__in=ids).select_related(
+        "sender__profile_photo"
+    )
+    return (queryset.prefetch_related("media") if with_media else queryset).order_by()
+
+
+def listed_requests(ids: list[int], *, with_media: bool) -> list[DeliveryRequest]:
+    """These requests in this order, as `request_card` reads them."""
+
+    if not ids:
+        return []
+    rows = {row.pk: row for row in _request_card_rows(ids=ids, with_media=with_media)}
+    attach_places((rows.values(), "pickup_place", "delivery_place"))
+    return [rows[pk] for pk in ids if pk in rows]
 
 
 def request_card(
@@ -391,7 +464,7 @@ def request_card(
     return card
 
 
-def window(ids: QuerySet, load, *, limit: int, offset: int) -> tuple[list, int | None]:
+def window(ids, load, *, limit: int, offset: int) -> tuple[list, int | None]:
     """One page of ranked ids, as `load` reads them, and the offset of the next.
 
     No COUNT: a listing never needs the total, only whether there is more.

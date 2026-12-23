@@ -44,7 +44,7 @@ from apps.deals.models import DealLegAllocation
 from apps.finance.models import PaymentAttempt, PaymentOrder
 from apps.finance.services import reconcile_attempt
 from apps.matching.compatibility import evaluate_compatibility
-from apps.matching.discovery import _matching_journey_queryset
+from apps.matching.discovery import _matching_journey
 from apps.matching.find_travelers import (
     STATE_NO_CANDIDATES,
     STATE_REQUEST_INELIGIBLE,
@@ -199,7 +199,7 @@ class RouteMatchingFixture(FindTravelersFixture):
     def verdict(self, delivery_request, journey):
         return evaluate_compatibility(
             delivery_request=delivery_request,
-            journey=_matching_journey_queryset(at=timezone.now()).get(pk=journey.pk),
+            journey=_matching_journey(journey.pk, at=timezone.now()),
             policy=self.policy,
         )
 

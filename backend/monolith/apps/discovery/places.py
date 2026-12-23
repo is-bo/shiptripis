@@ -36,14 +36,14 @@ def resolve_locality(place_id: int) -> Place:
     return locality
 
 
-def place_ids_for_locality(locality_id: int) -> frozenset[int]:
+def place_ids_for_locality(locality_id: int) -> list[int]:
     """Every catalogue row that resolves to this locality, for a SQL filter.
 
     One query, through matching's own `airports_serving`.
     """
 
     airports = airports_serving([locality_id]).values_list("airport_id", flat=True)
-    return frozenset({locality_id, *airports})
+    return [locality_id, *airports]
 
 
 def locality_block(place: Place | None) -> dict | None:

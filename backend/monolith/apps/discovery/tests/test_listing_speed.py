@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from datetime import timedelta
 from itertools import product
 
@@ -74,14 +75,14 @@ class SoonestDeparturesTests(DiscoveryWorld, TestCase):
         self.trip(4, 6, stops=[self.paris, self.algiers, self.jijel])
         at = self.now
         journeys = listable_journeys(at=at, sea_legs_enabled=False)
-        algiers = frozenset(place_ids_for_locality(self.algiers.pk))
-        jijel = frozenset(place_ids_for_locality(self.jijel.pk))
+        algiers = place_ids_for_locality(self.algiers.pk)
+        jijel = place_ids_for_locality(self.jijel.pk)
         routes = (
             RouteFilter(),
             RouteFilter(origin_place_ids=algiers),
             RouteFilter(destination_place_ids=algiers),
             RouteFilter(origin_place_ids=algiers, destination_place_ids=jijel),
-            RouteFilter(origin_country="FR", destination_country="DZ"),
+            RouteFilter(origin_country=["FR"], destination_country=["DZ"]),
         )
         for route, after in product(routes, (at, at + timedelta(days=3))):
             with self.subTest(route=route, after=after):
@@ -99,7 +100,11 @@ class SoonestDeparturesTests(DiscoveryWorld, TestCase):
                 self.assertEqual(
                     list(
                         soonest_departures(
-                            journeys, route=route, at=at, departing_after=after
+                            at=at,
+                            departing_after=after,
+                            sea_legs_enabled=False,
+                            viewer_id=None,
+                            **asdict(route),
                         )
                     ),
                     expected,

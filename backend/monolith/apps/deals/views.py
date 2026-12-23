@@ -38,6 +38,7 @@ from rest_framework.views import APIView
 from apps.core.business_settings import NoActiveBusinessSettings
 from apps.core.pagination import OnePagePaginator
 from apps.core.phase4_policy import InvalidPhase4Policy
+from apps.core.prepared import prepared_read
 from apps.discovery.profiles import current_kyc
 from apps.disputes.models import Dispute
 from apps.handover.services import live_handover_codes_prefetch
@@ -179,6 +180,28 @@ def _scoped(queryset, scope: str, *, at):
     )
 
 
+@prepared_read
+def _listed_deals(*, user_id, at, scope, statuses, activity):
+    queryset = with_viewer_rated_flags(
+        _party_deals(user_id).prefetch_related(
+            live_handover_codes_prefetch(),
+            "delivery_request__media",
+        )
+    ).annotate(
+        sender_verified=Exists(current_kyc(OuterRef("sender_id"), at=at)),
+        traveler_verified=Exists(current_kyc(OuterRef("traveler_id"), at=at)),
+    )
+    if scope is not None:
+        queryset = _scoped(queryset, scope, at=at)
+    if statuses is not None:
+        queryset = queryset.filter(status__in=statuses)
+    if activity is not None:
+        queryset = queryset.filter(activity_q(activity))
+    # A primary-key tie-break: Deals created in the same instant must not
+    # swap between pages, or a paging client repeats one and skips another.
+    return queryset.order_by("-created_at", "-pk")
+
+
 class DealListView(generics.ListAPIView):
     """The party's Deals, optionally narrowed to one activity bucket.
 
@@ -202,46 +225,35 @@ class DealListView(generics.ListAPIView):
         return {**super().get_serializer_context(), "now": timezone.now()}
 
     def get_queryset(self):
-        queryset = with_viewer_rated_flags(
-            _party_deals(self.request.user.id).prefetch_related(
-                live_handover_codes_prefetch(),
-                "delivery_request__media",
+        params = self.request.query_params
+        scope, activity = params.get("scope") or None, params.get("activity") or None
+        if scope and scope not in DEAL_LIST_SCOPES:
+            raise ValidationError(
+                {
+                    "scope": (
+                        "Unknown Deal scope. Expected one of: "
+                        + ", ".join(DEAL_LIST_SCOPES)
+                        + "."
+                    )
+                }
             )
-        ).annotate(
-            sender_verified=Exists(current_kyc(OuterRef("sender_id"))),
-            traveler_verified=Exists(current_kyc(OuterRef("traveler_id"))),
+        if activity and activity not in ACTIVITY_STATES:
+            raise ValidationError(
+                {
+                    "activity": (
+                        "Unknown activity filter. Expected one of: "
+                        + ", ".join(ACTIVITY_STATES)
+                        + "."
+                    )
+                }
+            )
+        return _listed_deals(
+            user_id=self.request.user.id,
+            at=timezone.now(),
+            scope=scope,
+            statuses=[params["status"]] if params.get("status") else None,
+            activity=activity,
         )
-        scope = self.request.query_params.get("scope")
-        if scope:
-            if scope not in DEAL_LIST_SCOPES:
-                raise ValidationError(
-                    {
-                        "scope": (
-                            "Unknown Deal scope. Expected one of: "
-                            + ", ".join(DEAL_LIST_SCOPES)
-                            + "."
-                        )
-                    }
-                )
-            queryset = _scoped(queryset, scope, at=timezone.now())
-        if requested_status := self.request.query_params.get("status"):
-            queryset = queryset.filter(status=requested_status)
-        activity = self.request.query_params.get("activity")
-        if activity:
-            if activity not in ACTIVITY_STATES:
-                raise ValidationError(
-                    {
-                        "activity": (
-                            "Unknown activity filter. Expected one of: "
-                            + ", ".join(ACTIVITY_STATES)
-                            + "."
-                        )
-                    }
-                )
-            queryset = queryset.filter(activity_q(activity))
-        # A primary-key tie-break: Deals created in the same instant must not
-        # swap between pages, or a paging client repeats one and skips another.
-        return queryset.order_by("-created_at", "-pk")
 
 
 class DealDetailView(APIView):

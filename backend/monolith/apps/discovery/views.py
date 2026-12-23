@@ -25,9 +25,9 @@ because "this section is not offered" is a designed state, not a failure.
 from __future__ import annotations
 
 import logging
+from dataclasses import asdict
 from functools import partial
 
-from django.db.models import Q
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -48,7 +48,6 @@ from apps.locations.models import attach_places
 from apps.matching.discovery import (
     phase2_policy,
     ranked_journeys,
-    ranked_requests,
     ranked_rows,
 )
 from apps.matching.find_travelers import TRUST_AS_TRAVELER, trust_signals
@@ -69,8 +68,9 @@ from .listings import (
     RouteFilter,
     listable_journeys,
     listable_requests,
+    listed_requests,
+    newest_requests,
     request_card,
-    request_route_q,
     soonest_departures,
     trip_card,
     window,
@@ -157,11 +157,14 @@ def _route_filter(values: dict) -> RouteFilter:
             return None
         return place_ids_for_locality(resolve_locality(place_id).pk)
 
+    def country(key: str):
+        return [values[key]] if key in values else None
+
     return RouteFilter(
         origin_place_ids=ids("origin_place_id"),
         destination_place_ids=ids("destination_place_id"),
-        origin_country=values.get("origin_country"),
-        destination_country=values.get("destination_country"),
+        origin_country=country("origin_country"),
+        destination_country=country("destination_country"),
     )
 
 
@@ -235,15 +238,13 @@ class TripsView(_PublicDiscoveryView):
             return Response({"code": exc.code, "detail": str(exc)}, status=400)
         except _UNAVAILABLE as exc:
             return _refusal(exc)
-        departing_after = max(at, values.get("departing_after") or at)
-        queryset = listable_journeys(at=at, sea_legs_enabled=policy.sea_legs_enabled)
-        if (viewer_id := _viewer_id(request)) is not None:
-            queryset = queryset.exclude(traveler_id=viewer_id).filter(
-                not_blocked_with(viewer_id, "traveler_id")
-            )
         rows, next_offset = window(
             soonest_departures(
-                queryset, route=route, at=at, departing_after=departing_after
+                at=at,
+                departing_after=max(at, values.get("departing_after") or at),
+                sea_legs_enabled=policy.sea_legs_enabled,
+                viewer_id=_viewer_id(request),
+                **asdict(route),
             ),
             partial(ranked_journeys, at=at),
             limit=values["limit"],
@@ -268,27 +269,16 @@ class RequestsView(_PublicDiscoveryView):
             return Response({"code": exc.code, "detail": str(exc)}, status=400)
         except _UNAVAILABLE as exc:
             return _refusal(exc)
-        queryset = listable_requests(at=at)
-        if (viewer_id := _viewer_id(request)) is not None:
-            queryset = (
-                queryset.exclude(sender_id=viewer_id)
-                .filter(not_blocked_with(viewer_id, "sender_id"))
-                .prefetch_related("media")
-            )
-        queryset = queryset.filter(request_route_q(route)).order_by("-created_at", "-pk")
-        if category := values.get("category"):
-            # Product snapshots carry parent keys only; rows without snapshots
-            # fall back to their summary category, like the card's keys.
-            queryset = queryset.filter(
-                Q(products__contains=[{"category": category}])
-                | (Q(products=[]) & Q(category=category))
-            )
-        if departing_after := values.get("departing_after"):
-            # "Ready to leave on or after": the parcel can still be handed over then.
-            queryset = queryset.filter(ready_window_end__gte=departing_after)
+        viewer_id = _viewer_id(request)
         rows, next_offset = window(
-            queryset.values_list("pk", flat=True),
-            partial(ranked_requests, queryset),
+            newest_requests(
+                at=at,
+                viewer_id=viewer_id,
+                category=values.get("category"),
+                departing_after=values.get("departing_after"),
+                **asdict(route),
+            ),
+            partial(listed_requests, with_media=viewer_id is not None),
             limit=values["limit"],
             offset=values["offset"],
         )

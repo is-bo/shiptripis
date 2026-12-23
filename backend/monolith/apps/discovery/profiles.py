@@ -26,7 +26,7 @@ from apps.parcels.models import DeliveryRequest, ParcelRequest
 from apps.trips.models import Journey
 
 from .errors import DiscoveryError
-from .listings import RouteFilter, journey_route_exists, request_route_q
+from .listings import RouteFilter, end_q, journey_route_exists, request_route_q
 from .models import MAX_USUAL_ROUTES, PublicProfile, PublicProfileRoute
 from .places import PlaceNotFound, locality_block, resolve_locality
 
@@ -169,8 +169,8 @@ def people(
     ).filter(Q(has_activity=True) | Q(has_usual_route=True))
     if route.has_origin or route.has_destination:
         usual_on_route = usual.filter(
-            _route_end_q("origin_locality", route.origin_place_ids, route.origin_country)
-            & _route_end_q(
+            end_q("origin_locality", route.origin_place_ids, route.origin_country)
+            & end_q(
                 "destination_locality",
                 route.destination_place_ids,
                 route.destination_country,
@@ -189,15 +189,6 @@ def people(
     return queryset.annotate(
         last_active_at=Greatest(Subquery(latest), "consented_at")
     ).order_by(F("last_active_at").desc(nulls_last=True), "-pk")
-
-
-def _route_end_q(field: str, place_ids, country) -> Q:
-    condition = Q()
-    if place_ids is not None:
-        condition &= Q(**{f"{field}_id__in": place_ids})
-    if country is not None:
-        condition &= Q(**{f"{field}__country_id": country})
-    return condition
 
 
 def profile_card(profile: PublicProfile, *, trust: dict) -> dict:

@@ -10,6 +10,7 @@ product ships on. CI and the container image both pin Python 3.12 (`.github/work
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import sys
@@ -49,6 +50,31 @@ def _patch_template_context_copy() -> None:
 
 
 _patch_template_context_copy()
+
+
+# -- prepared reads: the kept SQL is the SQL Django would write now ------------------
+
+
+def _check_prepared_reads() -> None:
+    """Compare every prepared read of the suite with a freshly built queryset."""
+
+    from apps.core.prepared import prefetches, prepared_read
+
+    bind = prepared_read.bind
+
+    @functools.wraps(bind)
+    def checked(self, page, values):
+        queryset, compiler = bind(self, page, values)
+        fresh = self.fresh(page, values)
+        written = fresh.query.get_compiler(queryset.db).as_sql()
+        assert repr(compiler.as_sql()) == repr(written), self.build.__name__
+        assert prefetches(queryset) == prefetches(fresh), self.build.__name__
+        return queryset, compiler
+
+    prepared_read.bind = checked
+
+
+_check_prepared_reads()
 
 
 # -- N1, N-D: an existing user row is saved only by name ----------------------------

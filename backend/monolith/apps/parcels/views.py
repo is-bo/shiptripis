@@ -22,7 +22,8 @@ import logging
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
-from django.db.models import Model, Prefetch
+from django.db.models import Model
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
@@ -38,6 +39,7 @@ from apps.accounts.permissions import EmailVerifiedToWrite, TermsAcceptedToWrite
 from apps.core import channels, redis_bus
 from apps.core.business_settings import NoActiveBusinessSettings
 from apps.core.pagination import paginated_array_response
+from apps.core.prepared import prepared_read
 from apps.core.storage import (
     ImageRejected,
     ext_for_content_type,
@@ -58,7 +60,7 @@ from apps.finance.services import (
     FinanceError,
     ensure_posting_deposit_order,
 )
-from apps.locations.models import AirportLocalityMapping
+from apps.locations.models import attach_places
 from apps.matching.policy import InvalidPhase2Policy
 from apps.matching.posting_pricing import (
     draft_request as posting_draft_request,
@@ -189,38 +191,46 @@ def _store_image(*, key_prefix: str, body: bytes):
     return bucket, key
 
 
-def _read_queryset():
-    active_mapping = AirportLocalityMapping.objects.filter(
-        active=True,
-        is_primary=True,
-        relationship_type=AirportLocalityMapping.RelationshipType.SERVED,
-        locality__active=True,
-    ).select_related("locality", "locality__parent")
-    return with_lifecycle(ParcelRequest.objects.all()).select_related(
-        "sender",
-        "deliveryrequest",
-        "deliveryrequest__pickup_location",
-        "deliveryrequest__delivery_location",
-        "deliveryrequest__pickup_place__parent",
-        "deliveryrequest__delivery_place__parent",
-    ).prefetch_related(
-        "media",
-        "deliveryrequest__deals",
-        Prefetch(
-            "deliveryrequest__pickup_place__airport_mappings",
-            queryset=active_mapping,
-            to_attr="_active_matching_mappings",
-        ),
-        Prefetch(
-            "deliveryrequest__delivery_place__airport_mappings",
-            queryset=active_mapping,
-            to_attr="_active_matching_mappings",
-        ),
+@prepared_read
+def _requests(*, pk, sender_id, kinds, statuses):
+    """Requests with what `ParcelRequestSerializer` reads, except their places."""
+
+    queryset = with_lifecycle(ParcelRequest.objects.all())
+    if pk is not None:
+        queryset = queryset.filter(pk=pk)
+    if sender_id is not None:
+        queryset = queryset.filter(sender_id=sender_id)
+    if kinds is not None:
+        queryset = queryset.filter(kind__in=kinds)
+    if statuses is not None:
+        queryset = queryset.filter(lifecycle_status__in=statuses)
+    return (
+        queryset.select_related(
+            "sender",
+            "deliveryrequest",
+            "deliveryrequest__pickup_location",
+            "deliveryrequest__delivery_location",
+        )
+        .prefetch_related("media", "deliveryrequest__deals")
+        # Same stable tie-break the open search uses, so paging a sender's
+        # own requests cannot repeat or skip a row.
+        .order_by("-created_at", "-pk")
     )
 
 
-def _refetch(pk: int) -> ParcelRequest:
-    return _read_queryset().get(pk=pk)
+def _attach_request_places(parcels) -> None:
+    deliveries = [
+        parcel.deliveryrequest for parcel in parcels if hasattr(parcel, "deliveryrequest")
+    ]
+    attach_places((deliveries, "pickup_place", "delivery_place"))
+
+
+def _request_or_404(pk: int, *, sender_id: int | None = None) -> ParcelRequest:
+    parcels = _requests(pk=pk, sender_id=sender_id, kinds=None, statuses=None)[:1]
+    if not parcels:
+        raise Http404("No ParcelRequest matches the given query.")
+    _attach_request_places(parcels)
+    return parcels[0]
 
 
 def _serialize(parcel, request: Request, *, many: bool = False):
@@ -235,20 +245,24 @@ class ParcelListView(APIView):
     permission_classes = (IsAuthenticated,)
 
     def get(self, request: Request) -> Response:
-        qs = _read_queryset().filter(
-            sender=request.user,
-            kind=ParcelRequest.Kind.DELIVERY,
-        )
-        if s := request.query_params.get("status"):
-            qs = qs.filter(lifecycle_status=s)
-        if k := request.query_params.get("kind"):
-            qs = qs.filter(kind=k)
+        params = request.query_params
+        delivery = ParcelRequest.Kind.DELIVERY.value
+
+        def serialize(rows):
+            _attach_request_places(rows)
+            return _serialize(rows, request, many=True).data
+
         return paginated_array_response(
             request,
-            # Same stable tie-break the open search uses, so paging a sender's
-            # own requests cannot repeat or skip a row.
-            qs.order_by("-created_at", "-pk"),
-            serialize=lambda rows: _serialize(rows, request, many=True).data,
+            _requests(
+                pk=None,
+                sender_id=request.user.pk,
+                kinds=[delivery],
+                statuses=[params["status"]] if params.get("status") else None,
+            )
+            if params.get("kind") in (None, "", delivery)
+            else [],
+            serialize=serialize,
         )
 
 
@@ -286,7 +300,7 @@ def _operation_hash(data: dict) -> str:
 
 
 def _posting_response(request, parcel, deposit_order, pricing, http_status):
-    current = get_object_or_404(_read_queryset(), pk=parcel.pk, sender=request.user)
+    current = _request_or_404(parcel.pk, sender_id=request.user.pk)
     payload = _serialize(current, request).data
     payload["posting_deposit"] = (
         PaymentOrderSummarySerializer(deposit_order).data
@@ -603,10 +617,7 @@ class ParcelDetailView(APIView):
         return super().get_permissions()
 
     def get(self, request: Request, pk: int) -> Response:
-        parcel = get_object_or_404(
-            _read_queryset(),
-            pk=pk,
-        )
+        parcel = _request_or_404(pk)
         if not may_read_parcel(request.user, parcel):
             return Response(
                 {"detail": "This request is not available."},
@@ -650,7 +661,7 @@ class ParcelDetailView(APIView):
                 },
                 status=status.HTTP_409_CONFLICT,
             )
-        payload = _serialize(_refetch(pk), request).data
+        payload = _serialize(_request_or_404(pk), request).data
         payload["withdrawn_proposals"] = result.withdrawn_proposals
         return Response(payload)
 
@@ -678,7 +689,7 @@ class ParcelCancelView(APIView):
                 },
                 status=status.HTTP_409_CONFLICT,
             )
-        return Response(_serialize(_refetch(result.parcel_id), request).data)
+        return Response(_serialize(_request_or_404(result.parcel_id), request).data)
 
 
 class ParcelItemPhotoStageView(APIView):

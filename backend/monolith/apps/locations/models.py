@@ -8,6 +8,8 @@ from django.core.validators import MaxValueValidator, MinValueValidator, RegexVa
 from django.db import models
 from django.utils import translation
 
+from apps.core.prepared import prepared_read
+
 from .geography import normalize_search_name
 from .time_zones import time_zone_for
 
@@ -856,6 +858,16 @@ def active_served_mapping_queryset():
     ).select_related("locality__parent")
 
 
+@prepared_read
+def _served_mappings_of(airport_ids):
+    return active_served_mapping_queryset().filter(airport_id__in=airport_ids)
+
+
+@prepared_read
+def _places_with_parents(ids):
+    return Place.objects.select_related("parent").filter(pk__in=ids).order_by()
+
+
 def attach_served_mappings(places) -> None:
     """Load, in one query, the served mappings of airports that lack them.
 
@@ -874,7 +886,7 @@ def attach_served_mappings(places) -> None:
     if not pending:
         return
     found: dict[int, list[AirportLocalityMapping]] = {pk: [] for pk in pending}
-    for mapping in active_served_mapping_queryset().filter(airport_id__in=pending):
+    for mapping in _served_mappings_of(airport_ids=list(pending)):
         found[mapping.airport_id].append(mapping)
     for pk, same in pending.items():
         for place in same:
@@ -897,7 +909,8 @@ def attach_places(*groups) -> None:
         for field in fields
         if (pk := getattr(row, f"{field}_id")) is not None
     ]
-    places = Place.objects.select_related("parent").in_bulk({pk for _, _, pk in slots})
+    ids = list({pk for _, _, pk in slots})
+    places = {place.pk: place for place in _places_with_parents(ids=ids)} if ids else {}
     attach_served_mappings(places.values())
     for row, field, pk in slots:
         if pk in places:

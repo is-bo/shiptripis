@@ -25,7 +25,8 @@ CLAUDE.md G6: every state change publishes via `redis_bus.publish_after_commit`.
 from __future__ import annotations
 
 from django.db import transaction
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status as http
@@ -38,6 +39,8 @@ from apps.accounts.blocks import blocks
 from apps.core import channels, redis_bus
 from apps.core.event_resources import match_resources
 from apps.core.pagination import paginated_array_response
+from apps.core.prepared import prepared_read
+from apps.locations.models import attach_places
 from apps.parcels.models import ParcelRequest
 
 from .models import Match, MatchEvent, Offer
@@ -90,36 +93,73 @@ def _offer_expired_response(offer: Offer) -> Response:
     )
 
 
-def _refetch_match(pk: int) -> Match:
-    return _match_read_queryset().get(pk=pk)
+@prepared_read
+def _matches(*, pk, sender_id, traveler_id, statuses):
+    """Delivery matches with what `MatchSerializer` reads, except their places.
 
+    With both parties named, either one is enough.
+    """
 
-def _match_read_queryset():
-    return Match.objects.select_related(
-        "parcel",
-        "parcel__deliveryrequest",
-        "parcel__deliveryrequest__pickup_location",
-        "parcel__deliveryrequest__delivery_location",
-        "parcel__deliveryrequest__pickup_place__parent",
-        "parcel__deliveryrequest__delivery_place__parent",
-        "sender",
-        "sender__profile_photo",
-        "traveler",
-        "traveler__profile_photo",
-        "deal",
-    ).prefetch_related(
-        "parcel__deliveryrequest__media",
-        Prefetch(
-            "offers",
-            # An accepted offer's Boost economics are read from its Deal's
-            # frozen terms (J6.1), so they are joined here rather than fetched
-            # once per row.
-            queryset=Offer.objects.select_related("deal__terms").order_by(
-                "-created_at"
-            ),
-            to_attr="_ordered_offers",
+    party = Q()
+    if sender_id is not None:
+        party |= Q(sender_id=sender_id)
+    if traveler_id is not None:
+        party |= Q(traveler_id=traveler_id)
+    queryset = Match.objects.filter(party)
+    if pk is not None:
+        queryset = queryset.filter(pk=pk)
+    else:
+        queryset = queryset.filter(parcel__kind=ParcelRequest.Kind.DELIVERY)
+    if statuses is not None:
+        queryset = queryset.filter(status__in=statuses)
+    # No `.distinct()`: every join here is single-valued (forward foreign
+    # keys and the one-to-one Deal) and the role union is one OR'd WHERE,
+    # so a Match cannot repeat. DISTINCT over this wide select only cost
+    # PostgreSQL about 65 ms of planning per page (K7 D).
+    return (
+        queryset.select_related(
+            "parcel",
+            "parcel__deliveryrequest",
+            "parcel__deliveryrequest__pickup_location",
+            "parcel__deliveryrequest__delivery_location",
+            "sender",
+            "sender__profile_photo",
+            "traveler",
+            "traveler__profile_photo",
+            "deal",
         )
+        .prefetch_related(
+            "parcel__deliveryrequest__media",
+            Prefetch(
+                "offers",
+                # An accepted offer's Boost economics are read from its Deal's
+                # frozen terms (J6.1), so they are joined here rather than fetched
+                # once per row.
+                queryset=Offer.objects.select_related("deal__terms").order_by(
+                    "-created_at"
+                ),
+                to_attr="_ordered_offers",
+            ),
+        )
+        .order_by("-created_at", "-pk")
     )
+
+
+def _attach_match_places(matches) -> None:
+    deliveries = [
+        match.parcel.deliveryrequest
+        for match in matches
+        if hasattr(match.parcel, "deliveryrequest")
+    ]
+    attach_places((deliveries, "pickup_place", "delivery_place"))
+
+
+def _match_or_404(pk: int) -> Match:
+    matches = _matches(pk=pk, sender_id=None, traveler_id=None, statuses=None)[:1]
+    if not matches:
+        raise Http404("No Match matches the given query.")
+    _attach_match_places(matches)
+    return matches[0]
 
 
 # ---------- views ----------
@@ -129,18 +169,11 @@ class MatchListView(APIView):
     permission_classes = (IsAuthenticated,)
 
     def get(self, request: Request) -> Response:
-        role = request.query_params.get("role")
-        qs = _match_read_queryset().filter(parcel__kind=ParcelRequest.Kind.DELIVERY)
-        if role == "sender":
-            qs = qs.filter(sender=request.user)
-        elif role == "traveler":
-            qs = qs.filter(traveler=request.user)
-        else:
-            qs = qs.filter(sender=request.user) | qs.filter(traveler=request.user)
-        if s := request.query_params.get("status"):
-            qs = qs.filter(status=s)
-        def serialize(page):
-            matches = list(page)
+        params = request.query_params
+        role, user_id = params.get("role"), request.user.pk
+
+        def serialize(matches):
+            _attach_match_places(matches)
             # Batch the paid Boost rates for the page.
             economics = OfferEconomicsReader(matches)
             return MatchListSerializer(
@@ -149,13 +182,14 @@ class MatchListView(APIView):
                 context={"request": request, "offer_economics": economics},
             ).data
 
-        # No `.distinct()`: every join here is single-valued (forward foreign
-        # keys and the one-to-one Deal) and the role union is one OR'd WHERE,
-        # so a Match cannot repeat. DISTINCT over this wide select only cost
-        # PostgreSQL about 65 ms of planning per page (K7 D).
         return paginated_array_response(
             request,
-            qs.order_by("-created_at", "-pk"),
+            _matches(
+                pk=None,
+                sender_id=None if role == "traveler" else user_id,
+                traveler_id=None if role == "sender" else user_id,
+                statuses=[params["status"]] if params.get("status") else None,
+            ),
             serialize=serialize,
         )
 
@@ -164,10 +198,7 @@ class MatchDetailView(APIView):
     permission_classes = (IsAuthenticated,)
 
     def get(self, request: Request, pk: int) -> Response:
-        match = get_object_or_404(
-            _match_read_queryset(),
-            pk=pk,
-        )
+        match = _match_or_404(pk)
         if not _is_party(match, request.user.id):
             return Response(
                 {"detail": "Not a party to this match."}, status=http.HTTP_403_FORBIDDEN
@@ -238,7 +269,7 @@ class MatchCancelView(APIView):
             )
 
         return Response(
-            MatchSerializer(_refetch_match(match.pk), context={"request": request}).data
+            MatchSerializer(_match_or_404(match.pk), context={"request": request}).data
         )
 
 
