@@ -1,14 +1,11 @@
 """The AI helper on the console (spec 20.2, 20.4, 20.6 and 20.8, plans L15 and L16).
 
-* `card` is the "AI helper" card on the overview: what it is, the admin's read
-  and change keys, "Create read key (8 hours)", "Create change key (30
-  minutes)" and "Stop key", and, in the response that created a key, the
-  one-time copy block with its expiry. With the switch off it says so and
-  offers nothing.
 * `page` is the AI helper page: the changes waiting for the admin's
   confirmation, their recent decisions, the admin's keys and their recent
-  calls; a Super Admin also sees every admin's live keys (never a key itself)
-  and can stop any of them with a reason.
+  calls, "Make a new key" and, in the response that created a key, the one-time
+  copy block with its expiry. A Super Admin also sees every admin's live keys
+  (never a key itself) and can stop any of them with a reason. With the switch
+  off it says so and offers no key.
 * `create` and `stop` are the key POSTs. Creating needs a code entered in the
   last 10 minutes; the plain key is rendered in that one response and never
   stored, logged or put in a session.
@@ -22,6 +19,7 @@ from __future__ import annotations
 
 import re
 from datetime import datetime, timedelta
+from http import HTTPStatus
 
 from django import forms
 from django.contrib import messages
@@ -50,7 +48,7 @@ from .keys import (
 from .models import AdminHelperCall, AdminHelperKey, PreparedAction
 from .people import short_name
 
-#: Where the AI helper lives on the console: the same pages as the overview.
+#: Who may open the AI helper's pages: whoever may open the overview.
 PAGE_PERMISSION = "view_dashboard"
 RECENT_CALLS = 50
 
@@ -70,49 +68,23 @@ def _until(moment: datetime, now: datetime) -> str:
     return f"{local:%d %b, %H:%M}"
 
 
-def _live_keys(admin, now: datetime) -> dict[str, AdminHelperKey]:
-    """The admin's live key of each kind, in one query (at most one per kind)."""
+def card(request, *, issued=None) -> dict:
+    """Whether the helper is on, how long a new key lasts and, in the one response
+    that created it, the line with the ``issued`` `IssuedKey`."""
 
-    live = AdminHelperKey.objects.filter(admin=admin, revoked_at__isnull=True, expires_at__gt=now)
-    return {key.kind: key for key in live.order_by("created_at")}
-
-
-def _key_line(key: AdminHelperKey | None, now: datetime) -> dict | None:
-    if key is None:
-        return None
-    return {"id": key.pk, "hint": key.hint, "until": _until(key.expires_at, now)}
-
-
-def card(request, *, issued=None, settings_version=None) -> dict:
-    """The overview card's context. ``issued`` is the `IssuedKey` this response
-    shows once, or ``None``. ``settings_version`` is the active settings
-    revision when the caller already read it for this request."""
-
-    now = timezone.now()
-    if settings_version is None:
-        policy = current_policy()
-    else:
-        try:
-            policy = helper_policy.AdminHelperPolicy.from_settings(settings_version)
-        except helper_policy.InvalidAdminHelperPolicy:
-            policy = None
+    policy = current_policy()
     if policy is None or not policy.enabled:
         return {"enabled": False}
-    keys = _live_keys(request.user, now)
-    if issued is not None:
-        keys[issued.key.kind] = issued.key
     return {
         "enabled": True,
         "read_hours": policy.read_key_hours,
         "change_minutes": policy.change_key_minutes,
-        "read_key": _key_line(keys.get(AdminHelperKey.Kind.READ), now),
-        "change_key": _key_line(keys.get(AdminHelperKey.Kind.CHANGE), now),
         "issued": (
             {
                 # One line, exactly what the assistant needs (spec 20.7).
                 "line": f"/wassla {api_address(request)} {issued.plain}",
                 "kind": issued.key.kind,
-                "until": _until(issued.key.expires_at, now),
+                "until": _until(issued.key.expires_at, timezone.now()),
             }
             if issued is not None
             else None
@@ -123,10 +95,10 @@ def card(request, *, issued=None, settings_version=None) -> dict:
 def _state(key: AdminHelperKey, now: datetime) -> dict:
     state = key_state(key, at=now)
     if state == "live":
-        return {"label": f"Active until {_until(key.expires_at, now)}", "tone": "ok", "live": True}
+        return {"label": f"Works until {_until(key.expires_at, now)}", "tone": "ok", "live": True}
     if state == "expired":
-        return {"label": "Expired", "tone": "mute", "live": False}
-    return {"label": key.get_revoked_reason_display(), "tone": "mute", "live": False}
+        return {"label": "Ran out", "tone": "", "live": False}
+    return {"label": key.get_revoked_reason_display(), "tone": "", "live": False}
 
 
 def _key_rows(keys, now: datetime, *, with_admin: bool = False) -> list[dict]:
@@ -179,10 +151,10 @@ def record_link(prepared: PreparedAction) -> dict:
 
 def _status_tone(prepared: PreparedAction) -> str:
     return {
-        PreparedAction.Status.WAITING: "wait",
+        PreparedAction.Status.WAITING: "needs",
         PreparedAction.Status.CONFIRMED: "ok",
         PreparedAction.Status.FAILED: "bad",
-    }.get(prepared.status, "mute")
+    }.get(prepared.status, "")
 
 
 def _change_row(request, prepared: PreparedAction, now: datetime) -> dict:
@@ -191,7 +163,6 @@ def _change_row(request, prepared: PreparedAction, now: datetime) -> dict:
         "id": prepared.pk,
         "url": reverse("admin_console:ai-helper-change", args=(prepared.pk,)),
         "summary": prepared.summary,
-        "title": look.entry.title if look and look.entry else "",
         "record": record_link(prepared),
         "details": look.details if look else [],
         "problem": look.problem if look else "",
@@ -243,7 +214,9 @@ def page_context(request) -> dict:
         "own_keys": _key_rows(own, now),
         "calls": [
             {"at": call.at, "hint": call.key.hint, "method": call.method,
-             "path": call.path, "status": call.status, "ok": call.status < 400}
+             "path": call.path, "ok": call.status < 400,
+             "answer": f"Answered, {call.status}" if call.status < 400
+             else f"{HTTPStatus(call.status).phrase.capitalize()}, {call.status}"}
             for call in calls
         ],
         "may_stop_any": may_stop_any,
@@ -268,14 +241,6 @@ def _render_page(request, template: str, context: dict):
 
 def page(request):
     return _render_page(request, "admin/console/ai_helper.html", page_context(request))
-
-
-def _back(request) -> str:
-    return (
-        reverse("admin_console:ai-helper")
-        if request.POST.get("from") == "page"
-        else f"{reverse('admin_console:overview')}#st-ai-helper"
-    )
 
 
 @never_cache
@@ -303,7 +268,7 @@ def create(request):
 
     from apps.admin_panel.console_two_step import require_fresh_two_step
 
-    back = _back(request)
+    back = reverse("admin_console:ai-helper")
     kind = request.POST.get("kind", AdminHelperKey.Kind.READ)
     if kind not in AdminHelperKey.Kind.values:
         raise Http404
@@ -314,15 +279,9 @@ def create(request):
     except HelperKeyError as exc:
         messages.error(request, str(exc))
         return redirect(back)
-    if request.POST.get("from") == "page":
-        context = page_context(request)
-        context["helper"] = card(request, issued=issued)
-        return _render_page(request, "admin/console/ai_helper.html", context)
-    from apps.admin_panel.console_views import overview_context
-
-    context = overview_context(request)
+    context = page_context(request)
     context["helper"] = card(request, issued=issued)
-    return _render_page(request, "admin/console/overview.html", context)
+    return _render_page(request, "admin/console/ai_helper.html", context)
 
 
 class StopKeyForm(ConsoleForm):
@@ -337,7 +296,6 @@ class StopKeyForm(ConsoleForm):
 @never_cache
 @require_POST
 def stop(request, pk):
-    back = _back(request)
     form = StopKeyForm(request.POST)
     form.is_valid()
     try:
@@ -351,7 +309,7 @@ def stop(request, pk):
     else:
         whose = "Your" if key.admin_id == request.user.pk else f"{short_name(key.admin)}'s"
         messages.success(request, f"{whose} key ending {key.hint} is stopped. It no longer works.")
-    return redirect(back)
+    return redirect("admin_console:ai-helper")
 
 
 class AdminHelperSettingsForm(ConsoleForm):
@@ -434,8 +392,7 @@ class ConfirmChangeForm(ConsoleForm):
             max_length=max_length,
             label="Your reason",
             widget=forms.Textarea(attrs={"rows": 3}),
-            help_text="Recorded in the audit log as yours. Change it if the AI helper's words "
-            "are not yours.",
+            help_text="Saved in the audit log as yours. Change these words if they are not yours.",
         )
 
 
@@ -502,9 +459,9 @@ def change(request, pk):
             "status": PreparedAction.Status.EXPIRED.label
             if prepared.status == PreparedAction.Status.WAITING and not waiting
             else prepared.get_status_display(),
-            "tone": "mute" if prepared.status == PreparedAction.Status.WAITING and not waiting
+            "tone": "" if prepared.status == PreparedAction.Status.WAITING and not waiting
             else _status_tone(prepared),
-            "record": record_link(prepared),
+            "linked": [{**record_link(prepared), "picture": "records"}],
             "details": look.details,
             "fresh_note": look.entry.fresh_note if look.fresh and look.entry else "",
             "problem": look.problem,

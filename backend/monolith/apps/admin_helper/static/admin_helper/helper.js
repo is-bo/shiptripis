@@ -1,11 +1,11 @@
-/* Wassla operations console — the AI helper card, right after a key is made.
+/* Wassla operations console — the AI helper page, right after a key is made.
  *
  * Loaded only by the response that shows a new key, and only for three things:
  *
  * 1. "Copy" writes the one line on screen (`/wassla <address> <key>`) to the
  *    clipboard and says "Copied". The line is selectable text beside the
  *    button, so the page works without this file.
- * 2. The address bar is moved back to the page the admin came from. The key
+ * 2. The address bar is moved back to the AI helper page. The key
  *    was rendered by a POST; without this, reloading would send that POST
  *    again and replace the key. A reload now shows the page without the key,
  *    which is what "it will not be shown again" promises.
@@ -120,7 +120,7 @@
   var issued = document.querySelector("[data-helper-issued]");
   var back = issued && issued.getAttribute("data-helper-return");
   if (back && window.history && window.history.replaceState) {
-    window.history.replaceState(null, "", back + "#st-ai-helper");
+    window.history.replaceState(null, "", back);
   }
   // 3. Leaving the page drops the line, so Back or Forward from the
   //    browser's page cache cannot show it again.

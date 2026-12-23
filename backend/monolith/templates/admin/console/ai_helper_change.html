@@ -1,69 +1,35 @@
-{% extends "admin/base_site.html" %}
+{% extends "admin/console/base.html" %}
 {% comment %}
 One change the AI helper prepared (spec 20.4, plan L16), from
 `apps.admin_helper.console.change`. The summary and the values are the
-server's words; the reason is the assistant's, boxed. Confirm runs the
+server's words; the reason is the assistant's, labelled. Confirm runs the
 console's own action as the signed-in admin after checking everything again.
 {% endcomment %}
-
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a> &rsaquo; <a href="{% url 'admin_console:ai-helper' %}">AI helper</a> &rsaquo; Prepared change</div>{% endblock %}
-
+{% load console %}
 {% block content %}
-<main class="st-console st-narrow st-helper-change">
-  <header class="st-page-head">
-    <div>
-      <p class="st-eyebrow">Prepared by your AI helper</p>
-      <h1>{{ title }}</h1>
-      <p class="st-change-summary">{{ change.summary }}</p>
-    </div>
-    <span class="st-chip st-{{ tone }}">{{ status }}</span>
-  </header>
-
-  <section class="st-card" aria-labelledby="st-change-what">
-    <h2 id="st-change-what" class="st-visually-hidden">What it changes</h2>
-    {% if problem %}<p class="st-change-problem" role="alert"><strong>{{ problem }}</strong> Confirming checks again and runs nothing while it differs.</p>{% endif %}
-    {% if details %}
-    <dl class="st-change-details">{% for label, value in details %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>
-    {% if fresh_note %}<p class="st-helper-note">{{ fresh_note }}</p>{% endif %}
-    {% endif %}
-    <p class="st-change-meta"><a href="{{ record.url }}">{{ record.label }}</a> <span>Prepared {{ change.created_at|date:"d M Y, H:i" }}{% if waiting %} · expires {{ until }}{% endif %}</span></p>
-    {% include "admin/console/_helper_reason.html" with reason=change.helper_reason %}
-  </section>
-
-  {% if may_decide %}
-  <section class="st-card st-decision-card" aria-labelledby="st-change-decide">
-    <h2 id="st-change-decide">Confirm or reject</h2>
-    <p>Confirming does it now, as you, with your rights now. The server first checks again that the record is as it was when the change was prepared.</p>
-    <form method="post" class="st-form">{% csrf_token %}
-      <input type="hidden" name="decision" value="confirm">
-      {{ form.as_p }}
-      <div class="st-split-actions">
-        <a class="button st-button-quiet" href="{{ back_url }}">Back</a>
-        <span class="st-spacer"></span>
-        <button type="submit">Confirm</button>
-      </div>
-    </form>
-    <form method="post" class="st-change-reject">{% csrf_token %}
-      <input type="hidden" name="decision" value="reject">
-      <p>Not what you want? Reject it: nothing is done and no reason is needed.</p>
-      <button type="submit" class="st-button-quiet">Reject</button>
-    </form>
-  </section>
-  {% else %}
-  <section class="st-card" aria-labelledby="st-change-done">
-    <h2 id="st-change-done">{% if waiting %}Read only{% else %}{{ status }}{% endif %}</h2>
-    {% if waiting and switched_off %}
-    <p>The AI helper is switched off, so nothing it prepared can be confirmed or rejected.</p>
-    {% elif outcome %}
-    <p>{{ outcome }}</p>
-    {% else %}
-    <p>Nobody confirmed it in time, so nothing was done.</p>
-    {% endif %}
-    {% if your_reason %}<p class="st-muted">Your reason: {{ your_reason }}</p>{% endif %}
-    {% if change.decided_at %}<p class="st-muted">Decided {{ change.decided_at|date:"d M Y, H:i" }}.</p>{% endif %}
-    <div class="st-split-actions"><a class="button st-button-quiet" href="{{ back_url }}">Back to AI helper</a></div>
-  </section>
-  {% endif %}
-  {% if others %}<p class="st-helper-note"><a href="{{ back_url }}">{% if others == 1 %}One more change waits{% else %}{{ others }} more changes wait{% endif %} for your confirmation.</a></p>{% endif %}
-</main>
+{% include "admin/console/_back.html" with url=back_url label="AI helper" %}
+<header class="head"><div class="head-t"><h1>{{ title }}</h1><div class="sub"><span>Prepared by your AI helper {{ change.created_at|when }}</span>{% if waiting %}<span>Runs out {{ until }}</span>{% endif %}</div></div><div class="head-end">{% tag status tone %}</div></header>
+<div class="cols review"><div class="stack">
+<section><div class="sec-h"><h2>What it changes</h2></div><div class="card pad">
+{% if problem %}<div class="say bad" role="alert">{% icon "alert" 20 %}<div class="t"><b>{{ problem }}</b><p>Confirming checks again and runs nothing while it differs.</p></div></div>{% endif %}
+<p><b>{{ change.summary }}</b></p>
+{% if details %}<dl class="lines">{% for label, value in details %}<div><dt>{{ label }}</dt><dd dir="auto">{{ value }}</dd></div>{% endfor %}</dl>{% endif %}
+{% if fresh_note %}<div class="foot">{{ fresh_note }}</div>{% endif %}</div></section>
+<section><div class="sec-h"><h2>Why, in the AI helper’s words</h2></div><div class="card">{% include "admin/console/_helper_reason.html" with reason=change.helper_reason %}<div class="foot">These are the helper’s words, not Wassla’s. Check them before you say yes.</div></div></section>
+</div>
+<div class="stack side-col">
+{% if may_decide %}<section class="card panel"><h2>Your decision</h2>
+<form method="post">{% csrf_token %}<input type="hidden" name="decision" value="confirm">
+{% include "admin/console/_form.html" %}
+<div class="btns"><button class="btn wide" type="submit">{% icon "check" 18 %}Confirm</button></div></form>
+<p class="help">It happens now, in your name, with your rights. Wassla first checks that the record is still as it was when this was prepared.</p>
+<hr><form method="post">{% csrf_token %}<input type="hidden" name="decision" value="reject"><button class="btn sec wide" type="submit">Reject</button></form>
+<p class="help">Nothing is done and no reason is needed.</p></section>
+{% else %}<section class="card pad"><h2>{% if waiting %}Read only{% else %}{{ status }}{% endif %}</h2>
+<p>{% if waiting and switched_off %}The AI helper is switched off, so nothing it prepared can be confirmed or rejected.{% elif outcome %}<span dir="auto">{{ outcome }}</span>{% else %}Nobody confirmed it in time, so nothing was done.{% endif %}</p>
+{% if your_reason %}<p class="q">Your reason: <span dir="auto">{{ your_reason }}</span></p>{% endif %}
+{% if change.decided_at %}<p class="q">Decided {{ change.decided_at|when }}.</p>{% endif %}</section>{% endif %}
+{% include "admin/console/_linked.html" %}
+{% if others %}<p class="q s"><a class="link" href="{{ back_url }}">{% if others == 1 %}One more change waits{% else %}{{ others }} more changes wait{% endif %} for your confirmation.</a></p>{% endif %}
+</div></div>
 {% endblock %}
