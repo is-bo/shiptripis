@@ -43,7 +43,7 @@ from apps.core.marketplace_policy import (
     marketplace_policy,
 )
 from apps.core.throttles import PUBLIC_READ_THROTTLES, MemberScopedRateThrottle
-from apps.matching.discovery import phase2_policy
+from apps.matching.discovery import _matching_journey_queryset, phase2_policy
 from apps.matching.find_travelers import TRUST_AS_TRAVELER, trust_signals
 from apps.matching.policy import InvalidPhase2Policy
 from apps.matching.pricing import PricingError
@@ -60,11 +60,11 @@ from .errors import DiscoveryError
 from .interest import IncompatibleInterest, register_interest
 from .listings import (
     RouteFilter,
-    journey_route_exists,
     listable_journeys,
     listable_requests,
     request_card,
     request_route_q,
+    soonest_departures,
     trip_card,
     window,
 )
@@ -234,15 +234,14 @@ class TripsView(_PublicDiscoveryView):
             queryset = queryset.exclude(traveler_id=viewer_id).filter(
                 not_blocked_with(viewer_id, "traveler_id")
             )
-        queryset = (
-            # With an origin, "departing after" is about the pickup stop's own
-            # leg; the trip may have started earlier somewhere else.
-            queryset.filter(journey_route_exists(route, departing_after=departing_after))
-            .order_by("next_departure", "pk")
+        rows, next_offset = window(
+            _matching_journey_queryset(at=at),
+            limit=values["limit"],
+            offset=values["offset"],
+            ids=soonest_departures(
+                queryset, route=route, at=at, departing_after=departing_after
+            ),
         )
-        if not route.has_origin:
-            queryset = queryset.filter(next_departure__gte=departing_after)
-        rows, next_offset = window(queryset, limit=values["limit"], offset=values["offset"])
         return Response(_page(_trip_cards(rows, at=at), next_offset))
 
 

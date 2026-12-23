@@ -36,6 +36,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.business_settings import NoActiveBusinessSettings
+from apps.core.pagination import OnePagePaginator
 from apps.core.phase4_policy import InvalidPhase4Policy
 from apps.discovery.profiles import current_kyc
 from apps.disputes.models import Dispute
@@ -152,6 +153,7 @@ def _detail_deals(user_id: int):
 class DealListPagination(PageNumberPagination):
     """The historic 20-row page, with an opt-in larger page for app clients."""
 
+    django_paginator_class = OnePagePaginator
     page_size = 20
     page_size_query_param = "page_size"
     max_page_size = 100

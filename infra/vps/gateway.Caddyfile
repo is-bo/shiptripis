@@ -44,6 +44,9 @@
 	request_body @bounded_body {
 		max_size 12MB
 	}
+	# Pages, API answers and the console are text: 5 to 40 times smaller on the
+	# wire. Photos and the realtime sockets pass through as they are.
+	encode gzip
 	header {
 		X-Content-Type-Options "nosniff"
 		# Defer to a page that sets its own policy (capability pages send no-referrer).
@@ -92,7 +95,10 @@
 	@public path / /index.html /en/* /fr/* /ar/* /assets/* /terms /terms/ /terms.html /privacy /privacy/ /privacy.html /prohibited-items /prohibited-items/ /prohibited-items.html /support /support/ /support.html /delete-account /delete-account/ /delete-account.html /robots.txt /sitemap.xml /favicon.ico
 	handle @public {
 		header Content-Security-Policy "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'"
-		header Cache-Control "public, max-age=300"
+		header ?Cache-Control "public, max-age=300"
+		# Fonts and globe pictures are kept 30 days: give a changed one a new name.
+		@still path /assets/fonts/* /assets/globe/*
+		header @still Cache-Control "public, max-age=2592000"
 		root * /web
 		rewrite /terms /terms.html
 		rewrite /terms/ /terms.html
@@ -104,7 +110,6 @@
 		rewrite /support/ /support.html
 		rewrite /delete-account /delete-account.html
 		rewrite /delete-account/ /delete-account.html
-		encode gzip
 		file_server
 	}
 

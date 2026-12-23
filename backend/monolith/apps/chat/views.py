@@ -26,6 +26,7 @@ from rest_framework.views import APIView
 from apps.accounts.blocks import block, unblock
 from apps.accounts.models import UserBlock
 from apps.core import channels, redis_bus
+from apps.core.pagination import OnePagePaginator
 from apps.core.stored_photos import PhotoInvalid, PhotoStorageUnavailable, stored
 from apps.locations.models import attach_served_mappings
 from apps.matching.find_travelers import first_name
@@ -51,6 +52,7 @@ from .serializers import (
 
 
 class _Pagination(PageNumberPagination):
+    django_paginator_class = OnePagePaginator
     page_size = 50
     page_size_query_param = "page_size"
     max_page_size = 200

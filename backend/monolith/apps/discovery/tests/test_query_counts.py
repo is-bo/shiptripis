@@ -89,7 +89,8 @@ class QueryCountTests(DiscoveryWorld, TestCase):
             guest=guest,
             grow=lambda: self._travelers(ROWS - 1),
             results=lambda data: data["results"],
-            pinned=7,
+            # The page ranks ids in one read and loads their rows in the next.
+            pinned=8,
             limit=ROWS,
         )
 
@@ -99,7 +100,7 @@ class QueryCountTests(DiscoveryWorld, TestCase):
             guest=guest,
             grow=lambda: self._requests(ROWS - 1),
             results=lambda data: data["results"],
-            pinned=4 if guest else 5,
+            pinned=5 if guest else 6,
             limit=ROWS,
         )
 
@@ -110,7 +111,7 @@ class QueryCountTests(DiscoveryWorld, TestCase):
             guest=guest,
             grow=lambda: self._travelers(ROWS - 1, opt_in=True),
             results=lambda data: data["results"],
-            pinned=5,
+            pinned=6,
             role="sender",
             limit=ROWS,
         )
@@ -193,7 +194,7 @@ class QueryCountTests(DiscoveryWorld, TestCase):
             results=results,
             most=3,
             # O2's one negotiation read per request group, flat in candidates.
-            pinned=12,
+            pinned=13,
             role="sender",
         )
 
@@ -221,7 +222,7 @@ class QueryCountTests(DiscoveryWorld, TestCase):
             grow=grow,
             results=results,
             most=3,
-            pinned=11,
+            pinned=12,
             role="traveler",
         )
 

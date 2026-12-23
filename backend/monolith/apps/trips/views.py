@@ -138,7 +138,11 @@ def _journey_queryset(
     )
     leg_queryset = (
         JourneyLeg.objects.select_related(
-            "journey", "origin", "destination", "origin_place", "destination_place"
+            "journey",
+            "origin",
+            "destination",
+            "origin_place__parent",
+            "destination_place__parent",
         )
         .annotate(
             has_approved_proof_value=Exists(approved_proof),
@@ -152,8 +156,8 @@ def _journey_queryset(
         "traveler__profile_photo",
         "start_location",
         "destination_location",
-        "start_place",
-        "destination_place",
+        "start_place__parent",
+        "destination_place__parent",
     ).prefetch_related(
         Prefetch("legs", queryset=leg_queryset),
         "stop_details",

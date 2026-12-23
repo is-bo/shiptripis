@@ -9426,6 +9426,13 @@ CREATE INDEX journey_endpoints_idx ON public.trips_journey USING btree (start_lo
 
 
 --
+-- Name: journey_leg_departure_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX journey_leg_departure_idx ON public.trips_journey_leg USING btree (depart_at, journey_id);
+
+
+--
 -- Name: journey_leg_mode_time_idx; Type: INDEX; Schema: public; Owner: -
 --
 

@@ -11,6 +11,8 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from apps.core.pagination import OnePagePaginator
+
 from .models import Notification, NotificationPreference
 from .push import (
     PushBindingSuperseded,
@@ -28,6 +30,7 @@ from .serializers import (
 
 
 class _Pagination(PageNumberPagination):
+    django_paginator_class = OnePagePaginator
     page_size = 30
     page_size_query_param = "page_size"
     max_page_size = 100

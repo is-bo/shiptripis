@@ -42,7 +42,11 @@ from django.db.models.functions import Coalesce
 from apps.accounts.photos import public_photo
 from apps.deals.models import Deal, DealLegAllocation
 from apps.matching.compatibility import ACTIVE_DEAL_STATUSES
-from apps.matching.discovery import _matching_journey_queryset, _place_matching_prefetches
+from apps.matching.discovery import (
+    _matching_journey_queryset,
+    _place_matching_prefetches,
+    ranked_rows,
+)
 from apps.matching.find_travelers import first_name, project_route
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 from apps.parcels.projection import item_photo_media_id, parcel_category_keys
@@ -218,6 +222,36 @@ def listable_journeys(*, at: datetime, sea_legs_enabled: bool) -> QuerySet:
     )
 
 
+def soonest_departures(
+    journeys: QuerySet, *, route: RouteFilter, at: datetime, departing_after: datetime
+) -> QuerySet:
+    """Ids of these `listable_journeys` on this route, soonest departure first.
+
+    It walks the departures still ahead in time order and tests each trip as it
+    meets it, so a page costs the trips it shows. Sorting the trips themselves
+    tests every published trip first.
+    """
+
+    ahead = JourneyLeg.objects.filter(depart_at__gt=at)
+    earlier = ahead.filter(journey_id=OuterRef("journey_id")).filter(
+        Q(depart_at__lt=OuterRef("depart_at"))
+        | Q(depart_at=OuterRef("depart_at"), pk__lt=OuterRef("pk"))
+    )
+    departures = ahead.filter(~Exists(earlier)).filter(
+        journey_route_exists(
+            route, journey_ref="journey_id", departing_after=departing_after
+        ),
+        journey__in=journeys.values("pk"),
+    )
+    if not route.has_origin:
+        # With an origin, "departing after" is about the pickup stop's own leg;
+        # the trip may have started earlier somewhere else.
+        departures = departures.filter(depart_at__gte=departing_after)
+    return departures.order_by("depart_at", "journey_id").values_list(
+        "journey_id", flat=True
+    )
+
+
 def _isoformat(value) -> str | None:
     return value.isoformat() if value is not None else None
 
@@ -365,12 +399,17 @@ def request_card(
     return card
 
 
-def window(queryset: QuerySet, *, limit: int, offset: int) -> tuple[list, int | None]:
-    """One page and the offset of the next, read as `limit + 1` rows.
+def window(
+    queryset: QuerySet, *, limit: int, offset: int, ids: QuerySet | None = None
+) -> tuple[list, int | None]:
+    """One page and the offset of the next, read as `limit + 1` ids.
 
     No COUNT: a listing never needs the total, only whether there is more.
+    `ids` is the ranked listing when `queryset` only loads its rows.
     """
 
-    rows = list(queryset[offset : offset + limit + 1])
-    has_more = len(rows) > limit
-    return rows[:limit], (offset + limit) if has_more else None
+    if ids is None:
+        ids = queryset.values_list("pk", flat=True)
+    page = list(ids[offset : offset + limit + 1])
+    rows = ranked_rows(queryset, page[:limit])
+    return rows, (offset + limit) if len(page) > limit else None

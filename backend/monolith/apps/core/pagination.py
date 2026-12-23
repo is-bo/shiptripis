@@ -7,6 +7,22 @@ from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 
 
+class OnePagePaginator(Paginator):
+    """Reads the first page before it counts.
+
+    Most members have one page of anything, and its length is the count. COUNT
+    runs only when a longer list is asked how long it is.
+    """
+
+    def page(self, number):
+        if str(number) != "1":
+            return super().page(number)
+        rows = list(self.object_list[: self.per_page + 1])
+        if len(rows) <= self.per_page:
+            self.count = len(rows)
+        return self._get_page(rows[: self.per_page], 1, self)
+
+
 def paginated_array_response(
     request,
     queryset,
@@ -39,7 +55,7 @@ def paginated_array_response(
             {"page_size": f"page_size must be between 1 and {max_page_size}."}
         )
 
-    paginator = Paginator(queryset, page_size)
+    paginator = OnePagePaginator(queryset, page_size)
     try:
         page = paginator.page(page_number)
     except EmptyPage as exc:

@@ -219,8 +219,9 @@ class Phase2DiscoveryQueryCountTests(TestCase):
         assert len(small_results) == SMALL_CANDIDATE_COUNT
         assert len(large_results) == LARGE_CANDIDATE_COUNT
         assert small_queries == large_queries
-        # The canonical scan loads two served-airport mapping prefetches.
-        assert large_queries <= 5
+        # The canonical scan ranks ids in one read, loads their rows in the next,
+        # and loads two served-airport mapping prefetches.
+        assert large_queries <= 6
         assert provider.call_counts["directions"] == 0
 
     def test_journey_to_requests_query_count_is_constant_across_candidate_volume(self):
@@ -259,8 +260,9 @@ class Phase2DiscoveryQueryCountTests(TestCase):
         assert len(small_results) == SMALL_CANDIDATE_COUNT
         assert len(large_results) == LARGE_CANDIDATE_COUNT
         assert small_queries == large_queries
-        # Both the journey legs and the requests prefetch served-airport mappings.
-        assert large_queries <= 7
+        # Ranked ids, then their rows; both the journey legs and the requests
+        # prefetch served-airport mappings.
+        assert large_queries <= 8
         assert provider.call_counts["directions"] == 0
 
     def test_public_serialization_adds_no_query_per_candidate(self):

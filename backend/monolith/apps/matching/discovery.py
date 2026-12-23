@@ -13,6 +13,7 @@ from django.db.models import (
     OuterRef,
     Prefetch,
     Q,
+    QuerySet,
     Subquery,
     Sum,
     Value,
@@ -304,6 +305,20 @@ def _place_matching_prefetches(*relations: str) -> list[Prefetch]:
     ]
 
 
+def ranked_rows(loader: QuerySet, ids) -> list:
+    """The rows of a ranked, already cut list of ids, in that order.
+
+    Ranking reads every candidate, so it runs on ids alone: with the joined
+    member, place and photo columns in the sort, Postgres carries them for
+    thousands of rows it then throws away. `loader` only loads what a row needs;
+    the ids were filtered in the query that ranked them, a moment before.
+    """
+
+    ids = list(ids)
+    rows = loader.in_bulk(ids)
+    return [rows[pk] for pk in ids if pk in rows]
+
+
 def _stop_value(field: str, *, offset: int):
     position = OuterRef("position") + offset if offset else OuterRef("position")
     return Subquery(
@@ -472,34 +487,28 @@ def _load_endpoint_mappings(journeys: list[Journey]) -> None:
     )
 
 
-def _canonical_node_mapping_q(*, relation: str, locality_id: int) -> Q:
-    """Match an airport node only through its active primary served mapping."""
+def airports_serving(locality_ids) -> QuerySet:
+    """Ids of the airports whose active primary served mapping is one of these.
 
-    mapping = f"{relation}__airport_mappings"
-    return Q(
-        **{
-            f"{mapping}__locality_id": locality_id,
-            f"{mapping}__active": True,
-            f"{mapping}__is_primary": True,
-            f"{mapping}__relationship_type": AirportLocalityMapping.RelationshipType.SERVED,
-            f"{mapping}__locality__active": True,
-        }
-    )
+    Used as `place_id IN (...)`, which Postgres reads once. Joining the mapping
+    table inside a per-row test instead reads it again for every candidate, and
+    repeats a row for an airport that has more than one mapping.
+    """
+
+    return AirportLocalityMapping.objects.filter(
+        locality_id__in=locality_ids,
+        active=True,
+        is_primary=True,
+        relationship_type=AirportLocalityMapping.RelationshipType.SERVED,
+        locality__active=True,
+    ).values("airport_id")
 
 
-def _canonical_place_in_localities_q(
-    *, field: str, locality_ids: set[int]
-) -> Q:
+def _canonical_place_in_localities_q(*, field: str, locality_ids: set[int]) -> Q:
     """Match a canonical place directly or through an active served airport map."""
 
     return Q(**{f"{field}_id__in": locality_ids}) | Q(
-        **{
-            f"{field}__airport_mappings__locality_id__in": locality_ids,
-            f"{field}__airport_mappings__active": True,
-            f"{field}__airport_mappings__is_primary": True,
-            f"{field}__airport_mappings__relationship_type": AirportLocalityMapping.RelationshipType.SERVED,
-            f"{field}__airport_mappings__locality__active": True,
-        }
+        **{f"{field}_id__in": airports_serving(locality_ids)}
     )
 
 
@@ -620,23 +629,16 @@ def compatible_journeys_for_request(
         delivery_locality = mapping.locality if mapping else None
     if pickup_locality is None or delivery_locality is None:
         return []
-    pickup_node = JourneyLeg.objects.filter(journey_id=OuterRef("pk")).filter(
-        _canonical_node_mapping_q(relation="origin_place", locality_id=pickup_locality.pk)
-        | _canonical_node_mapping_q(
-            relation="destination_place", locality_id=pickup_locality.pk
+    pickup_node, delivery_node = (
+        JourneyLeg.objects.filter(journey_id=OuterRef("pk")).filter(
+            _canonical_place_in_localities_q(
+                field="origin_place", locality_ids={locality.pk}
+            )
+            | _canonical_place_in_localities_q(
+                field="destination_place", locality_ids={locality.pk}
+            )
         )
-        | Q(origin_place_id=pickup_locality.pk)
-        | Q(destination_place_id=pickup_locality.pk)
-    )
-    delivery_node = JourneyLeg.objects.filter(journey_id=OuterRef("pk")).filter(
-        _canonical_node_mapping_q(
-            relation="origin_place", locality_id=delivery_locality.pk
-        )
-        | _canonical_node_mapping_q(
-            relation="destination_place", locality_id=delivery_locality.pk
-        )
-        | Q(origin_place_id=delivery_locality.pk)
-        | Q(destination_place_id=delivery_locality.pk)
+        for locality in (pickup_locality, delivery_locality)
     )
     # A direct or alternative fit boards and leaves inside the parcel's two
     # countries, so no other journey can carry it.
@@ -649,8 +651,9 @@ def compatible_journeys_for_request(
         destination_place__country_id=delivery_locality.country_id,
     )
     from apps.trips.lifecycle import discoverable
+    loader = _matching_journey_queryset(at=at)
     queryset = (
-        discoverable(_matching_journey_queryset(at=at), at=at)
+        discoverable(loader, at=at)
         .filter(
             Exists(pickup_country_leg),
             Exists(delivery_country_leg),
@@ -676,8 +679,11 @@ def compatible_journeys_for_request(
         "-has_possible_timing_fit",
         "-published_at",
         "pk",
-    )[: policy.candidate_scan_limit]
-    journeys = list(queryset)
+    )
+    journeys = ranked_rows(
+        loader,
+        queryset.values_list("pk", flat=True)[: policy.candidate_scan_limit],
+    )
     for journey in journeys:
         _adopt_leg_place_mappings(journey)
     _load_endpoint_mappings(journeys)
@@ -742,7 +748,7 @@ def compatible_requests_for_journey(
         for leg in legs
         if leg.destination_place is not None
     }
-    queryset = (
+    loader = (
         # K7-E: the places (with parents and served mappings) are read for
         # every candidate by compatibility and by the request block.
         DeliveryRequest.objects.select_related(
@@ -753,7 +759,10 @@ def compatible_requests_for_journey(
             "delivery_place__parent",
         )
         .prefetch_related(*_place_matching_prefetches("pickup_place", "delivery_place"))
-        .filter(
+        .annotate(has_active_deal_value=Exists(active_deal))
+    )
+    queryset = (
+        loader.filter(
             status=ParcelRequest.Status.OPEN,
             sender__is_active=True,
             sender__is_banned=False,
@@ -771,7 +780,6 @@ def compatible_requests_for_journey(
         )
         .exclude(sender_id=journey.traveler_id)
         .filter(not_blocked_with(journey.traveler_id, "sender_id"))
-        .annotate(has_active_deal_value=Exists(active_deal))
         .filter(has_active_deal_value=False)
         .annotate(
             has_possible_timing_fit=Case(
@@ -811,7 +819,7 @@ def compatible_requests_for_journey(
             "-has_possible_timing_fit",
             "-created_at",
             "pk",
-        )[: policy.candidate_scan_limit]
+        )
     )
     evaluations = [
         evaluate_candidate(
@@ -822,7 +830,10 @@ def compatible_requests_for_journey(
             route_provider=route_provider,
             alternatives=True,
         )
-        for delivery_request in queryset
+        for delivery_request in ranked_rows(
+            loader,
+            queryset.values_list("pk", flat=True)[: policy.candidate_scan_limit],
+        )
     ]
     discoverable_rows = [row for row in evaluations if row.compatibility.discoverable]
     discoverable_rows.sort(

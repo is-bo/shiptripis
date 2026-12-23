@@ -1,5 +1,11 @@
 # Waçla V1 Implementation Status
 
+## Faster and lighter (2026-12-23)
+
+The trip list, Find Travelers, the proposals, the notifications and the city search read far less from the
+database, and the proxy compresses every answer. Prices, matches, statuses and rights are unchanged. One
+migration, `trips` 0019 (one index). No deployment. See the [phase record](PHASE_PF_PERFORMANCE.md).
+
 ## Hardening before the release (2026-12-23)
 
 Tighter limits at the public proxy, on images and on realtime connections. A disputed payment funds no

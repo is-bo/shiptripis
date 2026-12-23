@@ -175,6 +175,10 @@ DATABASES = {
         "PORT": env.int("POSTGRES_PORT", default=5432),
         "CONN_MAX_AGE": env.int("DJANGO_DB_CONN_MAX_AGE", default=60),
         "CONN_HEALTH_CHECKS": True,
+        # Our queries join many small tables and answer in milliseconds, but by
+        # default Postgres spends up to 40 ms searching for the best join order
+        # and 400 ms compiling (JIT) queries it overestimates.
+        "OPTIONS": {"options": "-c jit=off -c join_collapse_limit=4"},
     }
 }
 
@@ -475,6 +479,8 @@ CACHES = {
             "LOCATION": "shiptrip-routing",
         }
     ),
+    # Place search answers; `prod.py` keeps some in each worker's memory.
+    "catalogue": {"BACKEND": "django.core.cache.backends.dummy.DummyCache"},
 }
 
 # --- Object storage ---
