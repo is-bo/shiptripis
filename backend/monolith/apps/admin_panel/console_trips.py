@@ -6,6 +6,7 @@ from django.db.models import (
 from django.db.models.functions import Coalesce
 from django.urls import reverse
 from django.utils.html import format_html
+from django.utils.text import capfirst
 
 from apps.core.templatetags.console import st, when
 from apps.deals.models import Deal
@@ -221,7 +222,7 @@ def _leg_title(leg) -> str:
 
 
 def _leg_times(depart, arrive) -> str:
-    return f"{when(depart)} to {when(arrive)}" if arrive else when(depart)
+    return f"{said(depart)} to {said(arrive)}" if arrive else said(depart)
 
 
 def leg_cards(journey, legs, changes) -> list[dict]:
@@ -286,7 +287,7 @@ def room_table(legs) -> dict:
         volume = leg.capacity_volume_l
         rows.append({"cells": (
             lead_cell(
-                _leg_title(leg), _leg_times(leg.depart_at, leg.arrive_at),
+                _leg_title(leg), capfirst(_leg_times(leg.depart_at, leg.arrive_at)),
                 href="", icon=_MODE_ICONS[leg.mode],
             ),
             _room(leg.capacity_kg, volume, leg.capacity_parcels),
@@ -338,8 +339,8 @@ def change_blocks(changes) -> list[dict]:
             "table": build_table(("Leg", "Before", "After"), [
                 {"cells": (
                     lead_cell(f"Leg {leg['position'] + 1}", href="", icon="history"),
-                    text_cell(_leg_times(leg["before_depart"], leg["before_arrive"])),
-                    text_cell(_leg_times(leg["after_depart"], leg["after_arrive"])),
+                    text_cell(capfirst(_leg_times(leg["before_depart"], leg["before_arrive"]))),
+                    text_cell(capfirst(_leg_times(leg["after_depart"], leg["after_arrive"]))),
                 )}
                 for leg in change.console_legs
             ], labelled=True),
@@ -448,7 +449,7 @@ def ticket_rows(request, legs) -> list[dict]:
         proofs = list(leg.proofs.all())
         for proof in proofs:
             rows.append(record_item(
-                request, "view_flight_proofs", "ticket", label, f"Sent {when(proof.created_at)}",
+                request, "view_flight_proofs", "ticket", label, f"Sent {said(proof.created_at)}",
                 "proof-detail", proof.pk, state=proof.get_status_display(),
                 **state_look(proof.status),
             ))

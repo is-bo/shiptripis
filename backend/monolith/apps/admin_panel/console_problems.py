@@ -18,6 +18,7 @@ from django.db.models import Case, IntegerField, Prefetch, Value, When
 from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.deals.cancellation import CancellationError
 from apps.deals.models import Deal
@@ -335,6 +336,70 @@ def problem_detail(request, pk: int):
     )
 
 
+def _no_show_record(request, deal, form, source) -> dict:
+    """What the no-show page shows beside the question, each only to who may read it."""
+
+    from .console_delivery import event_log
+    from .console_presenters import request_route_nodes
+    from .console_records import person_item, record_item
+    from .console_trips import first_name
+
+    sender = first_name(deal.sender, "the sender")
+    traveler = first_name(deal.traveler, "the traveler")
+    parcel = deal.delivery_request.title or deal.delivery_request.get_category_display()
+    effects = {
+        Deal.NoShowParty.TRAVELER: (
+            f"{traveler}, the traveler",
+            f"{sender} gets everything back, the fee included. {traveler} is not paid.",
+        ),
+        Deal.NoShowParty.SENDER: (
+            f"{sender}, the sender",
+            f"Settles like a late cancellation: {traveler} is compensated for the lost "
+            f"trip, Wassla keeps its fee and the rest goes back to {sender}.",
+        ),
+    }
+    may_view_deals = has_admin_permission(request.user, "view_deals")
+    events = event_log(deal) if may_view_deals else []
+    if has_admin_permission(request.user, VIEW_PROBLEMS_PERMISSION):
+        events += [
+            {
+                "at": problem.created_at,
+                "title": f"Problem reported: {problem.get_kind_display()}",
+                "text": f"{problem.get_reporter_role_display()}, "
+                        f"{problem.get_status_display().lower()}",
+                "note": problem.note,
+            }
+            for problem in deal.problems.all()
+        ]
+    linked = [
+        person_item(request, deal.sender, "Sender", "deals"),
+        person_item(request, deal.traveler, "Traveler", "deals"),
+        record_item(request, "view_deals", "box", "Delivery", parcel, "deal-detail", deal.pk),
+        record_item(request, "view_journeys", "plane", f"Trip {deal.journey_id}",
+                    f"With {traveler}", "journey-detail", deal.journey_id),
+    ]
+    if source:
+        linked.append(record_item(
+            request, VIEW_PROBLEMS_PERMISSION, "warn", "Problem",
+            source.get_kind_display(), "problem-detail", source.pk,
+        ))
+    return {
+        "parcel": parcel,
+        "deal": deal,
+        "tracking_number": tracking.for_deal(deal),
+        "route_nodes": request_route_nodes(deal.delivery_request),
+        "events": sorted(events, key=lambda entry: entry["at"], reverse=True),
+        "may_view_log": may_view_deals,
+        "parties": [(radio, *effects[radio.data["value"]]) for radio in form["party"]],
+        "linked": linked,
+        "checked_at": timezone.now(),
+        "pickup_at": deal.effective_pickup_at,
+        "sender_name": sender,
+        "terms": getattr(deal, "terms", None)
+        if has_admin_permission(request.user, "view_finance_summary") else None,
+    }
+
+
 def deal_no_show(request, pk: int):
     """Record an admin-reviewed no-show on a funded delivery before pickup.
 
@@ -345,7 +410,12 @@ def deal_no_show(request, pk: int):
 
     from .console_views import _operation_error, _render
 
-    deal = get_object_or_404(Deal.objects.select_related("delivery_request"), pk=pk)
+    deal = get_object_or_404(Deal.objects.select_related(
+        "sender", "traveler", "terms",
+        "delivery_request__pickup_place__parent", "delivery_request__pickup_place__country",
+        "delivery_request__delivery_place__parent", "delivery_request__delivery_place__country",
+        "delivery_request__pickup_location", "delivery_request__delivery_location",
+    ), pk=pk)
     own_case = request.user.pk in (deal.sender_id, deal.traveler_id)
     if own_case and request.method == "POST":
         raise PermissionDenied("You cannot decide a case about your own account.")
@@ -381,7 +451,7 @@ def deal_no_show(request, pk: int):
             return redirect(back)
     return _render(
         request,
-        "admin/console/action_form.html",
+        "admin/console/no_show.html",
         {
             "title": f"Record a no-show · {tracking.for_deal(deal)}",
             "description": (
@@ -398,9 +468,10 @@ def deal_no_show(request, pk: int):
                 "has not passed or is unknown, it is not a funded delivery waiting "
                 "for pickup, or a no-show is already recorded."
             ),
-            "form": form if recordable else None,
-            "submit_label": "Record the no-show",
-            "danger": True,
+            "form": form,
+            "recordable": recordable,
             "back_url": back,
+            "back_label": "The problem" if source else "The delivery",
+            **_no_show_record(request, deal, form, source),
         },
     )

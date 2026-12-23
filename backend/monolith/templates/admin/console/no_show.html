@@ -1,0 +1,25 @@
+{% extends "admin/console/base.html" %}
+{% load console shiptrip_admin %}
+{% block content %}
+{% include "admin/console/_back.html" with url=back_url label=back_label %}
+<header class="head"><div class="head-t"><h1>Record a no-show</h1><div class="sub"><span dir="auto">{{ parcel }}</span><span>{% code tracking_number %}</span><span>{% route route_nodes %}</span></div></div>{% if not deal.pickup_confirmed_at %}<div class="head-end">{% tag "Not collected" "needs" "clock" %}</div>{% endif %}</header>
+<div class="cols review has-rest">
+<div class="stack">{% if may_view_log or events %}<section><div class="sec-h"><h2>What happened</h2></div><div class="card">{% include "admin/console/_log.html" with entries=events empty_text="Every step of the delivery is written here." %}</div></section>{% endif %}</div>
+<div class="stack side-col"><section class="card panel">{% if recordable %}<h2>Who did not come?</h2><p class="lead-p">{{ description }}</p>
+<form method="post">{% csrf_token %}{% for error in form.non_field_errors %}<p class="err">{{ error }}</p>{% endfor %}
+<div class="opts" role="radiogroup" aria-label="Who did not come">{% for radio, name, effect in parties %}<label><input type="radio" name="party" value="{{ radio.data.value }}" required id="{{ radio.id_for_label }}"{% if radio.data.selected %} checked{% endif %}><div><b dir="auto">{{ name }}</b><p>{{ effect }}</p></div></label>{% endfor %}</div>{% for error in form.party.errors %}<p class="err">{{ error }}</p>{% endfor %}
+{% field form.note help="Required. Stored on the delivery’s timeline and in the audit log. Both people can read it, so write it for them too." %}
+<hr><div class="say needs">{% icon "alert" 20 %}<div class="t"><b>This cancels the delivery</b><p>The money moves as said above, and the open no-show reports close with this decision.</p></div></div>
+{% field form.confirm %}
+<div class="btns"><button class="btn wide danger fill" type="submit">Record the no-show</button></div><div class="btns"><a class="btn sec wide" href="{{ back_url }}">Cancel</a></div></form>
+{% else %}<h2>Not open to a decision</h2><p class="lead-p">{{ description }}</p><div class="btns"><a class="btn sec wide" href="{{ back_url }}">Back</a></div>{% endif %}</section>
+{% include "admin/console/_linked.html" %}</div>
+<div class="stack rest">{% if recordable %}<section><div class="sec-h"><h2>May it be recorded?</h2></div><div class="card pad"><ul class="clear">
+<li>{% icon "done" 18 %}<div><b>The delivery is paid</b><br><span class="q s">{{ deal.funded_at|when }}</span></div></li>
+<li>{% icon "done" 18 %}<div><b>The pickup time has passed</b><br><span class="q s">{{ pickup_at|when }}</span></div></li>
+<li>{% icon "done" 18 %}<div><b>The pickup was never confirmed</b><br><span class="q s">Checked at {{ checked_at|clock }}</span></div></li>
+<li>{% icon "done" 18 %}<div><b>No no-show is recorded yet</b><br><span class="q s">It can be recorded once</span></div></li>
+</ul></div></section>{% endif %}
+{% if terms %}<section><div class="sec-h"><h2>Price of this delivery</h2></div><div class="card pad"><dl class="sum"><div><dt>Traveler reward</dt><dd>{{ terms.traveler_total_minor|eur }}</dd></div><div><dt>Wassla fee</dt><dd>{{ terms.platform_total_minor|eur }}</dd></div><div class="total"><dt>{{ sender_name|capfirst }} {% if deal.funded_at %}paid{% else %}pays{% endif %}</dt><dd>{{ terms.sender_total_with_boost_minor|eur }}</dd></div></dl></div></section>{% endif %}
+</div></div>
+{% endblock %}

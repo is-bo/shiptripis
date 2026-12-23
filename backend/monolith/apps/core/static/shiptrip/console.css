@@ -354,7 +354,7 @@ textarea.in{min-height:88px;resize:vertical}
 .help{margin-top:6px;color:var(--ink-2);font-size:13.5px;line-height:19px}
 .err{display:flex;gap:6px;margin-top:6px;color:var(--bad);font-size:13.5px;line-height:19px;font-weight:500}
 .field.wrong .in{border-color:var(--bad)}
-.field>.check{margin:0;font-weight:400}
+.field>.check{display:flex;margin:0;font-weight:400}
 .check{display:flex;gap:12px;align-items:flex-start;margin-top:16px;font-size:14.5px;line-height:21px}
 .check input,.opts input{appearance:none;-webkit-appearance:none;flex:none;width:20px;height:20px;margin:1px 0 0;border:1.5px solid var(--ink-3);border-radius:6px;background:var(--surface)}
 .opts input{border-radius:50%}
