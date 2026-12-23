@@ -12,8 +12,6 @@ from django.utils.html import format_html, mark_safe
 
 from apps.core.admin_display import (
     format_eur,
-    humanize_action,
-    humanize_object,
     tone_for,
 )
 
@@ -71,14 +69,6 @@ def person_link(context, user, source="", label=""):
         person_href(user.pk, source=source),
         text,
     )
-
-
-# ---------------------------------------------------------------------------
-# Wording
-# ---------------------------------------------------------------------------
-
-register.filter("admin_action", humanize_action)
-register.filter("object_label", humanize_object)
 
 
 # ---------------------------------------------------------------------------

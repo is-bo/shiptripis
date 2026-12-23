@@ -484,10 +484,7 @@ def test_overview_and_every_history_tab_cost_the_same_as_history_grows(world):
     # A generous regression ceiling, not a target: the Finance dashboard beside
     # this page costs ~90 queries for one snapshot, and no profile tab may
     # become that.
-    # The ceiling is the page's own budget: the menu's queue counts are the shell's.
-    with patch("apps.admin_panel.worklist.counts", return_value={}):
-        own = _measure(owner, world)
-    assert max(own.values()) <= 40, own
+    assert max(small.values()) <= 40, small
 
     requests = owner.get(profile_url(world.sender, tab="activity", view="requests"))
     listing = requests.context["body"]["list"]

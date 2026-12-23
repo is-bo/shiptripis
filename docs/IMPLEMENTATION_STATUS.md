@@ -1,5 +1,12 @@
 # Waçla V1 Implementation Status
 
+## The staff console in its new design (2026-12-23)
+
+Every page of the staff console follows the design Ismail approved: ivory and navy like the app, one menu
+with what waits, one list and one form style, plain words, and a layout for phones. Addresses, rights,
+two-step checks, reasons and audit records are unchanged. A refund is offered only when the server would
+accept it. No migration. No deployment. See the [phase record](PHASE_AD_ADMIN_CONSOLE_DESIGN.md).
+
 ## Wassla Support chat and photos in chat, app (2026-12-23)
 
 Wassla Support is the first row in Messages. Both chats take photos and keep messages written without

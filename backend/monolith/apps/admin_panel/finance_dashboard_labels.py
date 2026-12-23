@@ -51,26 +51,6 @@ RAILS = {
     "legacy_unclassified": "Not classified",
 }
 
-RAIL_HELP = {
-    "stripe_eur": (
-        "Wassla moves euros to the Traveler's connected account, and then the "
-        "bank pays them out. Those are two different steps."
-    ),
-    "manual_dzd": (
-        "A person at Wassla sends Algerian dinars by hand, against a "
-        "settlement amount frozen when the instruction was created."
-    ),
-    "manual_eur": (
-        "A person at Wassla sends euros by international bank transfer from "
-        "the platform account, with Wassla paying the sending fee (SHA)."
-    ),
-    "legacy_unclassified": (
-        "Awards created before the rail was stored as a frozen method and "
-        "currency. They belong to neither rail and are shown here so they are "
-        "not quietly missing from both."
-    ),
-}
-
 HELD_CHOICES = (
     ("", "Any"),
     ("true", "Held or disputed"),
