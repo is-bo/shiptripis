@@ -247,6 +247,8 @@ h3{font-family:var(--sans);font-weight:650;font-size:14.5px;line-height:21px;col
 .legs .e{width:150px}
 .meter{height:6px;border-radius:3px;background:var(--tile);margin-bottom:6px;overflow:hidden}
 .meter i{display:block;height:6px;border-radius:3px;background:var(--used)}
+.meter svg{display:block}
+.meter rect{fill:var(--used)}
 
 /* the work list */
 .work>a{display:grid;grid-template-columns:44px minmax(0,1fr) 128px 112px;align-items:center;gap:14px;padding:12px 20px 12px 14px;min-height:66px}

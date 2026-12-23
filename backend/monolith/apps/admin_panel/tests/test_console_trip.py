@@ -2,6 +2,7 @@ import pytest
 
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.admin_panel.console_trips import journey_deliveries
 from apps.admin_panel.tests.two_step_helpers import staff_login
@@ -9,6 +10,7 @@ from apps.discovery.tests.support import STATIC_STORES
 from apps.kyc.models import KycSubmission
 from apps.problems.models import ShipmentProblem
 from apps.problems.tests.test_l9a_problems import ProblemWorld
+from apps.trips.models import Journey
 from apps.trips.tests.sea_world import DRIVE
 
 pytestmark = pytest.mark.usefixtures("simulated_stripe")
@@ -77,7 +79,39 @@ class TripConsoleTests(ProblemWorld, TestCase):
         ).content.decode()
         link = reverse("admin_console:kyc-detail", args=(check.pk,))
         assert f'href="{link}"' in verification
-        page = self.client.get(self.url, {"leg": self.second.pk}).content.decode()
-        assert page.index(">Issue</h3>") < page.index(">Awaiting confirmation</h3>")
+        response = self.client.get(self.url, {"leg": self.second.pk})
+        rows = response.context["table"]["rows"]
+        assert [row["cells"][0]["href"] for row in rows] == [
+            reverse("admin_console:deal-detail", args=(deal.pk,))
+            for deal in (self.deal_a, self.deal_b)
+        ]
+        assert [row["cells"][2]["primary"] for row in rows] == ["Issue", "Awaiting confirmation"]
+        page = response.content.decode()
         assert "Trip cancelled or delayed" in page
         assert f"tab=verification&amp;leg={self.second.pk}" in page
+
+    def test_the_list_opens_exactly_the_stage_it_counts(self):
+        S = Journey.Status
+        legs = [(DRIVE, self.algiers, self.setif)]
+        for status in (S.IN_PROGRESS, S.COMPLETED, S.CANCELLED, S.DRAFT):
+            self.make_journey(self.traveler, legs, status=status)
+        paused = self.make_journey(self.traveler, legs)
+        Journey.objects.filter(pk=paused.pk).update(paused_at=timezone.now())
+        assert self.report(
+            self.traveler_client, ShipmentProblem.Kind.TRIP_DISRUPTED
+        ).status_code == 201
+        staff_login(self.client, self.ops)
+        listing = reverse("admin_console:journeys")
+        tabs = self.client.get(listing).context["tabs"]
+        counts = {tab["label"]: tab["count"] for tab in tabs}
+        assert list(counts) == [
+            "All", "With an issue", "On the way", "Open", "Paused", "Finished or cancelled",
+        ]
+        assert counts["All"] == Journey.objects.count()
+        assert [counts[label] for label in ("With an issue", "On the way", "Paused")] == [1, 1, 1]
+        assert counts["Finished or cancelled"] == 2
+        # A draft is in no stage but All.
+        assert counts["All"] - sum(list(counts.values())[2:]) == 1
+        for tab in tabs:
+            page = self.client.get(listing + tab["url"])
+            assert len(page.context["table"]["rows"]) == tab["count"], tab["label"]

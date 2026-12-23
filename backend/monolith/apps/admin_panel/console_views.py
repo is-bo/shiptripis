@@ -41,6 +41,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
+from django.utils.html import format_html
 
 from apps.core.admin_display import (
     format_eur,
@@ -62,7 +63,7 @@ from apps.core.retention_policy import (
     InvalidRetentionPolicy,
     parse_retention_days,
 )
-from apps.core.templatetags.console import parcel_icon
+from apps.core.templatetags.console import day_label, parcel_icon, route, when
 from apps.core.storage import readable_many, store_for_bucket, storage_for
 from apps.deals.models import Deal
 from apps.disputes.models import Dispute, DisputeEvidence, DisputeEvent
@@ -174,6 +175,7 @@ from .console_presenters import (
     ref_cell,
     request_route_nodes,
     route_cell,
+    state_look,
     status_cell,
     text_cell,
 )
@@ -196,7 +198,7 @@ from .console_notes import notes_panel
 from .models import AdminAuditLog, AdminInvitation, AdminNote, AdminTwoStep, StaffAlertSetting
 from .ops_serializers import AdminSettingsCreateSerializer
 from .people_links import may_open_people, person_href, support_links
-from .console_records import audit_entries
+from .console_records import audit_entries, next_step, record_item
 from .permissions import (
     has_admin_access,
     AdminRole,
@@ -1621,6 +1623,7 @@ def delivery_requests(request):
 JOURNEY_QUEUE_QUERY = {
     "q": bounded_query_text,
     "status": frozenset(Journey.Status.values),
+    "stage": frozenset({"issue", "on_the_way", "open", "paused", "over"}),
     "user_id": REQUEST_QUEUE_QUERY["user_id"],
     "page": positive_page,
 }
@@ -1676,10 +1679,10 @@ def _proof_summary(journey) -> tuple[str, str]:
         leg_proof_state(leg) for leg in journey.legs.all() if leg_requires_proof(leg)
     }
     if not states:
-        return "Not required", "mute"
+        return "Not needed", ""
     for state, label, tone in (
         (PROOF_STATE_MISSING, "Missing", "bad"),
-        (PROOF_STATE_PENDING, "Pending review", "attn"),
+        (PROOF_STATE_PENDING, "To check", "needs"),
         (PROOF_STATE_REJECTED, "Rejected", "bad"),
     ):
         if state in states:
@@ -1687,74 +1690,83 @@ def _proof_summary(journey) -> tuple[str, str]:
     return "Approved", "ok"
 
 
-def _journey_state_cell(journey) -> dict:
-    """The journey's status, with a pause shown ahead of it: it is what an
-    operator scanning the list most needs to see."""
-
-    if journey.paused_at is None:
-        return status_cell(journey.status, journey.get_status_display())
-    label = "Paused by staff" if journey.paused_by_staff else "Paused by traveler"
-    return {
-        "primary": f"{label} · {journey.get_status_display()}",
-        "kind": "status",
-        "tone": "attn",
-    }
-
-
 @capability_required("view_journeys")
 def journeys(request):
-    from .console_trips import journey_metrics
+    from . import console_trips
 
     may_view_deliveries = has_admin_permission(request.user, "view_deals")
-    queryset = _journey_queryset(request)
-    page_obj = _page(request, journey_metrics(queryset) if may_view_deliveries else queryset)
+    stage = request.GET.get("stage", "")
+    queryset = console_trips.in_trip_tab(
+        console_trips.with_trip_stage(_journey_queryset(request)), stage
+    )
+    page_obj = _page(
+        request,
+        console_trips.journey_metrics(queryset) if may_view_deliveries else queryset,
+    )
     rows = []
     for journey in page_obj.object_list:
         legs = list(journey.legs.all())
         proof_text, proof_tone = _proof_summary(journey)
-        rows.append(
-            {
-                "cells": (
-                    text_cell(
-                        f"Trip {journey.pk}",
-                        journey.traveler.full_name or journey.traveler.email,
-                        href=admin_url(request, "admin_console:journey-detail",
-                                       route_kwargs={"pk": journey.pk}, preserve_query=JOURNEY_QUEUE_QUERY),
-                        secondary_href=_person_link(request, journey.traveler),
-                        opens_row=True,
-                        kind="strong",
-                    ),
-                    route_cell(journey_route_nodes(journey)),
-                    *((text_cell(f"{journey.delivery_count} " + ("delivery" if journey.delivery_count == 1 else "deliveries"),
-                                  f"{journey.issue_count} " + ("with issue" if journey.issue_count == 1 else "with issues")),)
-                      if may_view_deliveries else ()),
-                    text_cell(
-                        legs[0].depart_at.strftime("%d %b %Y") if legs else "—",
-                        f"{sum(any(r.kind == 'arrived' for r in leg.console_live_reports) for leg in legs)} of {len(legs)} arrivals" if any(any(r.kind == "arrived" for r in leg.console_live_reports) for leg in legs) else "No arrival reported",
-                    ),
-                    {"primary": proof_text, "kind": "status", "tone": proof_tone},
-                    _journey_state_cell(journey),
-                )
-            }
+        traveler = journey.traveler.full_name or journey.traveler.email
+        link = _person_link(request, journey.traveler)
+        if link:
+            traveler = format_html('<a class="t-link" href="{}" dir="auto">{}</a>', link, traveler)
+        arrived = sum(
+            any(report.kind == "arrived" for report in leg.console_live_reports) for leg in legs
         )
+        state = console_trips.trip_state(journey)
+        cells = [
+            lead_cell(
+                f"Trip {journey.pk}", traveler, icon="trip",
+                href=admin_url(request, "admin_console:journey-detail",
+                               route_kwargs={"pk": journey.pk},
+                               preserve_query=JOURNEY_QUEUE_QUERY),
+            ),
+            route_cell(journey_route_nodes(journey)),
+            text_cell(
+                day_label(legs[0].depart_at) if legs else "—",
+                f"{arrived} of {len(legs)} arrived" if arrived else "No arrival reported",
+            ),
+        ]
+        if may_view_deliveries:
+            count = journey.delivery_count
+            cells.append(text_cell(
+                f"{count} deliver{'y' if count == 1 else 'ies'}" if count else "None yet",
+                console_trips.issue_mark(journey.issue_count) if journey.issue_count
+                else "No issue" if count else "",
+            ))
+        elif journey.has_issue:
+            state["secondary"] = " · ".join(
+                filter(None, (state["secondary"], "A delivery has an issue"))
+            )
+        cells.append({"primary": proof_text, "kind": "status", "tone": proof_tone, "css": "x"
+                      if proof_tone in ("", "ok") else ""})
+        cells.append({**state, "kind": "status"})
+        rows.append({"cells": tuple(cells)})
+    searched = console_trips.with_trip_stage(
+        _search(Journey.objects.all(), request, ("traveler__email", "traveler__full_name"))
+    )
     return _table(
         request,
         title="Trips",
-        description="Ordered flight, road and sea legs, segment capacity and ticket readiness in one queue.",
+        description="Every trip, drafts included. One with an issue is also in its own stage.",
         columns=(
-            "Trip / Traveler",
+            "Trip and traveler",
             "Route",
-            *(("Deliveries",) if may_view_deliveries else ()),
-            "Departure",
+            "Leaves",
+            *(("On board",) if may_view_deliveries else ()),
             "Tickets",
             "State",
         ),
         rows=rows,
         page_obj=page_obj,
+        tabs=_choice_tabs(request, "stage", console_trips.trip_tabs(searched)),
+        kept=("stage", "user_id"),
         empty_title="No trips found",
         empty_text="There are no trips in this state or search.",
         filter_choices=tuple(Journey.Status.choices),
-        search_placeholder="Search Traveler",
+        search_placeholder="Traveler’s name or email",
+        context={"list_css": "ops-list"},
     )
 
 
@@ -1769,9 +1781,8 @@ def _console_stops(journey, legs) -> list[dict]:
         )
         window = ""
         if stop["window_start"] and stop["window_end"]:
-            start = timezone.localtime(parse_datetime(stop["window_start"]))
-            end = timezone.localtime(parse_datetime(stop["window_end"]))
-            window = f"{start:%d %b %H:%M} to {end:%d %b %H:%M}"
+            window = (f"{when(parse_datetime(stop['window_start']))} to "
+                      f"{when(parse_datetime(stop['window_end']))}")
         rows.append(
             {
                 "position": position + 1,
@@ -1839,11 +1850,20 @@ def _traveler_accepts(journey, legs) -> dict:
 
 @capability_required("view_journeys")
 def journey_detail(request, pk: int):
+    return _journey_page(request, pk)
+
+
+def _journey_page(request, pk: int, *, tab: str = "", ask: dict | None = None):
+    """The page of one trip. ``ask`` puts a question over it (the pause and the resume)."""
+
     from apps.matching.compatibility import leg_reservations
     from apps.matching.models import Match
-    from .console_trips import journey_deliveries
 
-    journey = get_object_or_404(_journey_queryset(request, filtered=False), pk=pk)
+    from . import console_trips
+
+    journey = get_object_or_404(
+        console_trips.with_trip_stage(_journey_queryset(request, filtered=False)), pk=pk
+    )
     legs = list(journey.legs.all())
     for leg in legs:
         leg.console_route_nodes = _leg_route_nodes(leg)
@@ -1856,7 +1876,7 @@ def journey_detail(request, pk: int):
                             for cap in ("view_flight_proofs", "view_kyc")),
         "audit": has_admin_permission(request.user, "view_audit_log"),
     }
-    tab = request.GET.get("tab", "deliveries" if gates["deliveries"] else "itinerary")
+    tab = tab or request.GET.get("tab", "deliveries" if gates["deliveries"] else "itinerary")
     if tab not in gates:
         raise Http404
     if not gates[tab]:
@@ -1866,14 +1886,9 @@ def journey_detail(request, pk: int):
         leg = next((item for item in legs if str(item.pk) == request.GET["leg"]), None)
         if leg is None:
             raise Http404
-    query = JOURNEY_QUEUE_QUERY
     base = admin_url(request, "admin_console:journey-detail", route_kwargs={"pk": pk},
-                     preserve_query=query)
-    tabs = [{"key": key, "label": label,
-             "url": base + ("&" if "?" in base else "?") + "tab=" + key + (f"&leg={leg.pk}" if leg else "")}
-            for key, label in (("deliveries", "Deliveries"), ("requests", "Requests to carry"),
-                               ("itinerary", "Itinerary"), ("verification", "Verification"),
-                               ("audit", "Audit")) if gates[key]]
+                     preserve_query=JOURNEY_QUEUE_QUERY)
+    base += "&" if "?" in base else "?"
     reservations = leg_reservations(legs, at=timezone.now())
     for item in legs:
         item.console_reserved = reservations[item.pk]
@@ -1882,79 +1897,164 @@ def journey_detail(request, pk: int):
                                          if item.capacity_volume_l is not None else None)
         item.console_available_parcels = (item.capacity_parcels - item.console_reserved.parcels
                                           if item.capacity_parcels is not None else None)
-    leg_links = [{"label": "All legs", "url": base + ("&" if "?" in base else "?") + "tab=deliveries",
-                  "selected": leg is None}]
-    for item in legs:
-        nodes = item.console_route_nodes
-        label = " → ".join(node["name"] for node in nodes)
-        leg_links.append({"label": label, "url": base + ("&" if "?" in base else "?")
-                          + f"tab=deliveries&leg={item.pk}", "selected": leg == item})
+    matches = Match.objects.filter(journey=journey, status=Match.Status.PENDING,
+                                   parcel__deliveryrequest__isnull=False)
+    counts = {}
+    if gates["deliveries"]:
+        counts["deliveries"] = Deal.objects.filter(journey=journey).count()
+    if gates["requests"]:
+        counts["requests"] = matches.count()
+    tabs = [{"label": label, "count": counts.get(key), "current": key == tab,
+             "url": base + "tab=" + key + (f"&leg={leg.pk}" if leg else "")}
+            for key, label in (("deliveries", "Deliveries"), ("requests", "Requests to carry"),
+                               ("itinerary", "Itinerary"), ("verification", "Verification"),
+                               ("audit", "Audit")) if gates[key]]
     may_manage = (
         has_admin_permission(request.user, "manage_journeys")
         and journey.traveler_id != request.user.pk
     )
+    changes = console_trips.schedule_changes(journey)
+    identity_check = (
+        KycSubmission.objects.only("id", "status", "created_at")
+        .filter(user_id=journey.traveler_id).order_by("-created_at", "-pk").first()
+        if has_admin_permission(request.user, "view_kyc") else None
+    )
+    state = console_trips.trip_state(journey)
+    pause = pause_state(journey, may_manage=may_manage)
+    state_words = state["primary"]
+    if journey.trip_stage == "paused":
+        state_words = "Paused by staff" if journey.paused_by_staff else "Paused by the traveler"
+    nodes = journey_route_nodes(journey)
+    dates = ""
+    if legs:
+        first, last = day_label(legs[0].depart_at), day_label(
+            legs[-1].arrive_at or legs[-1].depart_at
+        )
+        dates = first if first == last else f"{first} to {'today' if last == 'Today' else last}"
+    may_view_cases = has_admin_permission(request.user, "view_disputes")
     context = {
-        "title": f"Trip {journey.pk}", "journey": journey, "tab": tab, "tabs": tabs,
-        "back_url": admin_url(request, "admin_console:journeys", preserve_query=query),
-        "route_nodes": journey_route_nodes(journey), "proof_summary": _proof_summary(journey),
-        "stops": _console_stops(journey, legs), "pause": pause_state(journey, may_manage=may_manage),
-        "reported_arrived": sum(any(r.kind == "arrived" for r in leg.console_live_reports) for leg in legs),
-        "traveler_accepts": _traveler_accepts(journey, legs),
-        "schedule_changes": _journey_schedule_changes(journey), "leg_links": leg_links,
+        "title": f"Trip {journey.pk}",
+        "route_heading": console_trips.route_label((nodes[0], nodes[-1])),
+        "journey": journey, "dates": dates, "tab": tab, "tabs": tabs, "ask": ask,
+        "back_url": admin_url(request, "admin_console:journeys",
+                              preserve_query=JOURNEY_QUEUE_QUERY),
+        "traveler_url": _person_link(request, journey.traveler, "journeys"),
+        "traveler_name": console_trips.first_name(journey.traveler),
+        "state": state, "state_words": state_words, "pause": pause,
+        "legs": console_trips.leg_cards(journey, legs, changes),
+        "linked": console_trips.trip_links(
+            request, journey, legs, identity_check=identity_check),
+        "accepts": _traveler_accepts(journey, legs),
     }
+    if tab == "deliveries" or (tab == "itinerary" and not gates["deliveries"]):
+        context["next"] = console_trips.issue_step(
+            journey, may_view_deals=gates["deliveries"], may_view_cases=may_view_cases)
     if tab == "deliveries":
-        groups = journey_deliveries(journey, leg,
-            may_view_cases=has_admin_permission(request.user, "view_disputes"))
-        for _, rows in groups:
-            for deal in rows:
-                deal.console_route_nodes = request_route_nodes(deal.delivery_request)
-                deal.console_sender_url = _person_link(request, deal.sender, "deals")
-                deal.console_tracking = tracking.for_deal(deal)
-        context["delivery_groups"] = groups
-        context["delivery_count"] = sum(len(rows) for _, rows in groups)
+        rows = []
+        for _stage, deals_in_stage in console_trips.journey_deliveries(
+            journey, leg, may_view_cases=may_view_cases
+        ):
+            for deal in deals_in_stage:
+                sender = deal.sender.full_name or deal.sender.email
+                url = _person_link(request, deal.sender, "deals")
+                if url:
+                    sender = format_html(
+                        '<a class="t-link" href="{}" dir="auto">{}</a>', url, sender)
+                stage = _stage_cell(deal)
+                stage["secondary"] = console_trips.case_words(deal) or stage["secondary"]
+                rows.append({"cells": (
+                    lead_cell(
+                        deal.delivery_request.title
+                        or deal.delivery_request.get_category_display(),
+                        tracking.for_deal(deal), icon=parcel_icon(deal.delivery_request),
+                        href=reverse("admin_console:deal-detail", args=(deal.pk,)),
+                    ),
+                    text_cell(route(request_route_nodes(deal.delivery_request)),
+                              format_html("From {}", sender)),
+                    stage,
+                    console_trips.handover_cell(deal),
+                )})
+        context["table"] = build_table(
+            ("Parcel", "Route and sender", "Stage", "Handover"), rows)
+        if len(legs) > 1:
+            on_leg = dict(
+                Deal.objects.filter(journey=journey, leg_allocations__journey_leg__in=legs)
+                .order_by().values_list("leg_allocations__journey_leg_id")
+                .annotate(n=Count("pk", distinct=True))
+            )
+            context["leg_links"] = [
+                {"label": "All legs", "url": base + "tab=deliveries",
+                 "current": leg is None, "count": counts["deliveries"]},
+                *({"label": console_trips.route_label(item.console_route_nodes),
+                   "url": base + f"tab=deliveries&leg={item.pk}", "current": leg == item,
+                   "count": on_leg.get(item.pk, 0)} for item in legs),
+            ]
     elif tab == "requests":
-        matches = Match.objects.filter(journey=journey, status=Match.Status.PENDING,
-                                       parcel__deliveryrequest__isnull=False).select_related(
-            "parcel__deliveryrequest")
-        context["matches"] = matches
-        context["may_view_parcels"] = has_admin_permission(request.user, "view_requests")
+        may_view_parcels = has_admin_permission(request.user, "view_requests")
+        matches = list(matches.select_related(
+            "parcel__sender", "parcel__deliveryrequest__pickup_place__parent",
+            "parcel__deliveryrequest__pickup_place__country",
+            "parcel__deliveryrequest__delivery_place__parent",
+            "parcel__deliveryrequest__delivery_place__country",
+            "parcel__deliveryrequest__pickup_location",
+            "parcel__deliveryrequest__delivery_location",
+        ).order_by("created_at", "pk"))
+        rows = []
+        for match in matches:
+            parcel = match.parcel.deliveryrequest
+            sender = match.parcel.sender.full_name or match.parcel.sender.email
+            url = _person_link(request, match.parcel.sender, "journeys")
+            if url:
+                sender = format_html('<a class="t-link" href="{}" dir="auto">{}</a>', url, sender)
+            weight = (f", {parcel.actual_weight_kg.normalize():f} kg"
+                      if parcel.actual_weight_kg else "")
+            cells = [
+                lead_cell(
+                    parcel.title or parcel.get_category_display(),
+                    f"{tracking.for_request(parcel)}{weight}", icon=parcel_icon(parcel),
+                    href=reverse("admin_console:request-detail", args=(parcel.pk,))
+                    if may_view_parcels else "",
+                ),
+                text_cell(route(request_route_nodes(parcel)), format_html("From {}", sender)),
+            ]
+            if may_view_parcels:
+                cells.append(money_cell(parcel.traveler_reward_eur_cents, "to the traveler"))
+            rows.append({"cells": (*cells, datetime_cell(match.created_at))})
+        context["table"] = build_table(
+            ("Parcel", "Route and sender", *(("Reward",) if may_view_parcels else ()), "Asked"),
+            rows,
+        )
+        if matches:
+            name = console_trips.first_name(journey.traveler)
+            context["next"] = next_step(
+                "clock",
+                f"{name.capitalize()} answers {'this one' if len(matches) == 1 else 'these'}",
+                f"Staff have nothing to do. If {name} accepts, it becomes a delivery.",
+                waiting=True,
+            )
+    elif tab == "itinerary":
+        context.update(
+            room=console_trips.room_table(legs),
+            stops=console_trips.stops_table(_console_stops(journey, legs)),
+            changes=console_trips.change_blocks(changes),
+        )
     elif tab == "verification":
         may_kyc = has_admin_permission(request.user, "view_kyc")
-        context["may_view_tickets"] = has_admin_permission(request.user, "view_flight_proofs")
-        context["identity_check"] = (KycSubmission.objects.only("id", "status").filter(user_id=journey.traveler_id)
-                                     .order_by("-created_at", "-pk").first() if may_kyc else None)
         context["may_view_identity"] = may_kyc
+        if identity_check:
+            context["identity_rows"] = [record_item(
+                request, "view_kyc", "id", "Identity check",
+                f"Sent {console_trips.said(identity_check.created_at)}", "kyc-detail", identity_check.pk,
+                state=identity_check.get_status_display(), **state_look(identity_check.status),
+            )]
+        if has_admin_permission(request.user, "view_flight_proofs"):
+            context["ticket_rows"] = console_trips.ticket_rows(request, legs)
     elif tab == "audit":
-        context["audits"] = AdminAuditLog.objects.filter(
-            target_type="trips.journey", target_id=str(pk)
-        ).select_related("actor")[:20]
+        context["entries"] = audit_entries(
+            AdminAuditLog.objects.filter(target_type="trips.journey", target_id=str(pk))
+            .select_related("actor")[:20]
+        )
     return _render(request, "admin/console/journey_detail.html", context)
-
-
-def _journey_schedule_changes(journey) -> list:
-    """Each change with the legs it moved, before and after (spec 13 visibility)."""
-
-    from apps.trips.models import JourneyScheduleChange
-
-    changes = list(
-        JourneyScheduleChange.objects.filter(journey=journey).order_by("-created_at", "-pk")
-    )
-    for change in changes:
-        before = {row["leg_id"]: row for row in change.original}
-        change.console_legs = [
-            {
-                "position": row["position"],
-                "before_depart": parse_datetime(before[row["leg_id"]]["depart_at"]),
-                "before_arrive": parse_datetime(before[row["leg_id"]]["arrive_at"] or ""),
-                "after_depart": parse_datetime(row["depart_at"]),
-                "after_arrive": parse_datetime(row["arrive_at"] or ""),
-            }
-            for row in change.proposed
-            if row["leg_id"] in before
-            and (row["depart_at"], row["arrive_at"])
-            != (before[row["leg_id"]]["depart_at"], before[row["leg_id"]]["arrive_at"])
-        ]
-    return changes
 
 
 def _deal_queryset(request):

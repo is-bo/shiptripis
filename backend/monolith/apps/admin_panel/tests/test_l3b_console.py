@@ -345,19 +345,21 @@ class JourneyConsoleTests(ConsoleWorld, TestCase):
             update_fields=["refused_categories", "category_exceptions", "accepts_fragile"]
         )
 
-        body = self.body(self.get(self.ops, self.detail))
+        response = self.get(self.ops, self.detail + "?tab=itinerary")
+        body = self.body(response)
 
-        self.assertIn("Stops and what each accepts", body)
+        self.assertIn("<h2>Stops</h2>", body)
         self.assertIn("Ask for Karim at the kiosk", body)
-        self.assertIn("80 L", body)
-        self.assertIn("3</b> parcels", body)
+        # What the sea leg can take.
+        can_take = response.context["room"]["rows"][1]["cells"][1]
+        self.assertEqual((can_take["primary"], can_take["secondary"]), ("12 kg", "80 L, 3 parcels"))
         self.assertIn("Electronics", body)
-        self.assertIn("Category exceptions", body)
+        self.assertIn("<dt>Exceptions</dt>", body)
         self.assertIn("Perfumes: accepted", body)
         self.assertIn("Cosmetics: declined", body)
         self.assertIn("retired_child: accepted", body)
         self.assertIn("Not accepted", body)
-        self.assertIn("Sea", body)
+        self.assertIn("By boat", body)
 
     def test_a_ferry_leg_reports_its_ticket_not_a_flight_proof(self):
         JourneyLegProof.objects.filter(leg=self.sea_leg).delete()
@@ -365,22 +367,25 @@ class JourneyConsoleTests(ConsoleWorld, TestCase):
         body = self.body(self.get(self.ops, self.detail))
 
         self.assertIn("Ticket missing", body)
-        self.assertIn("Tickets: Missing", body)
+        self.assertRegex(body, r'<p class="late">By boat, [^<]*\. Ticket missing</p>')
         self.assertNotIn("Flight proof", body)
         self.assertIn("Ticket not required", body)  # the road leg
 
     def test_the_list_marks_a_paused_journey(self):
         self.post(self.ops, self.pause, {"reason": "Customer complaint"})
 
-        body = self.body(self.get(self.ops, reverse("admin_console:journeys")))
+        response = self.get(self.ops, reverse("admin_console:journeys"))
 
-        self.assertIn("Paused by staff", body)
-        self.assertIn("Tickets", body)
+        (row,) = response.context["table"]["rows"]
+        state = row["cells"][-1]
+        self.assertEqual(state["primary"], "Paused")
+        self.assertTrue(state["secondary"].startswith("By staff"), state["secondary"])
+        self.assertIn("Tickets", self.body(response))
 
     # -- pause ----------------------------------------------------------------
 
     def test_ops_pause_a_journey_with_a_reason_and_it_is_audited(self):
-        self.assertIn("Pause trip", self.body(self.get(self.ops, self.detail)))
+        self.assertIn("Pause this trip", self.body(self.get(self.ops, self.detail)))
 
         response = self.post(self.ops, self.pause, {"reason": "Ticket looked altered"})
 
@@ -395,6 +400,7 @@ class JourneyConsoleTests(ConsoleWorld, TestCase):
         response = self.post(self.ops, self.pause, {"reason": ""})
 
         self.assertEqual(response.status_code, 200)
+        self.assertIn(f"Pause trip {self.journey.pk}?", self.body(response))
         self.journey.refresh_from_db()
         self.assertIsNone(self.journey.paused_at)
 
@@ -403,7 +409,7 @@ class JourneyConsoleTests(ConsoleWorld, TestCase):
 
         staff_view = self.body(self.get(self.ops, self.detail))
         self.assertIn("Ticket looked altered", staff_view)
-        self.assertIn("Resume trip", staff_view)
+        self.assertIn("Resume this trip", staff_view)
 
         payload = self.traveler_payload()
         self.assertTrue(payload["pause"]["paused_by_staff"])
@@ -425,7 +431,7 @@ class JourneyConsoleTests(ConsoleWorld, TestCase):
 
         body = self.body(self.get(self.ops, self.detail))
         self.assertIn("Paused by the traveler", body)
-        self.assertNotIn("Resume trip", body)
+        self.assertNotIn("Resume this trip", body)
         self.assertIn("Take over the pause", body)
 
         self.post(self.ops, self.resume, {"reason": "Try to lift"})
@@ -440,14 +446,14 @@ class JourneyConsoleTests(ConsoleWorld, TestCase):
     def test_a_finished_journey_offers_no_pause(self):
         Journey.objects.filter(pk=self.journey.pk).update(status=Journey.Status.COMPLETED)
 
-        self.assertNotIn("Pause trip", self.body(self.get(self.ops, self.detail)))
+        self.assertNotIn("Pause this trip", self.body(self.get(self.ops, self.detail)))
         response = self.post(self.ops, self.pause, {"reason": "Too late"})
         self.assertEqual(response.status_code, 200)
         self.journey.refresh_from_db()
         self.assertIsNone(self.journey.paused_at)
 
     def test_only_manage_journeys_may_pause(self):
-        self.assertNotIn("Pause trip", self.body(self.get(self.support, self.detail)))
+        self.assertNotIn("Pause this trip", self.body(self.get(self.support, self.detail)))
         for user in (self.support, self.trust):
             with self.subTest(user.email):
                 self.assertEqual(self.post(user, self.pause, {"reason": "x"}).status_code, 403)
@@ -479,9 +485,9 @@ class JourneyConsoleTests(ConsoleWorld, TestCase):
                 if action == "resume":
                     self.post(self.ops, self.pause, {"reason": "Other staff pause"})
                 body = self.body(self.get(self.traveler, self.detail))
-                self.assertNotIn("Pause trip", body)
+                self.assertNotIn("Pause this trip", body)
                 self.assertNotIn("Take over the pause", body)
-                self.assertNotIn("Resume trip", body)
+                self.assertNotIn("Resume this trip", body)
                 self.assertEqual(self.get(self.traveler, url).status_code, 403)
                 self.assertEqual(self.post(self.traveler, url, {"reason": "Own"}).status_code, 403)
                 self.journey.refresh_from_db()
