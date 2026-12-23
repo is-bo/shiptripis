@@ -1,0 +1,21 @@
+<section class="scene" id="s-way"><div class="say">{{t:h2:c5}}{{t:p:d5:unseen}}</div>
+<div data-s="fly" class="screen s-way" aria-hidden="true">
+  {{bar:=clock}}
+  <div class="heads">
+    <div data-part="boarded"><div class="c-top">{{ic:arrow:24:ink:back}}<em>{{ic:check:18:green}}{{t:span:on_board}}</em>{{ic:map:24:ink}}</div><b class="t30">{{t:span:boarded_t}}</b><p>{{t:span:nothing1}}</p></div>
+    <div data-part="air"><div class="c-top">{{ic:arrow:24:ink:back}}{{t:em:in_air}}{{ic:map:24:ink}}</div><b class="t30">{{t:span:flying_t}}</b><p>{{t:span:nothing2}}</p></div>
+  </div>
+  <div class="card times">{{t:span:times_t}}</div>
+  {{>rows}}
+  <img class="globe" src="/assets/home/app-earth.svg" width="360" height="300" alt="">
+  {{arc:sky1}}
+</div>
+<div data-s="landed" class="screen s-way s-landed" aria-hidden="true">
+  {{bar:@bar_landed}}
+  <div class="heads"><div><div class="c-top">{{ic:arrow:24:ink:back}}<em>{{ic:check:18:green}}{{t:span:arrived_chip}}</em>{{ic:map:24:ink}}</div><b class="t30">{{t:span:is_in}}</b></div></div>
+  <div class="next">{{ic:hand:24:green:green:flip}}{{t:span:next_t}}</div>
+  <div class="card times">{{t:span:times2_t}}</div>
+  {{>rows}}
+  <img class="globe" src="/assets/home/app-earth.svg" width="360" height="300" alt="">
+  {{arc:sky2}}
+</div></section>

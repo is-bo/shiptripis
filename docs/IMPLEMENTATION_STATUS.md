@@ -1,5 +1,12 @@
 # Waçla V1 Implementation Status
 
+## The new home page of the public site (2026-12-23)
+
+`/`, `/en/`, `/fr/` and `/ar/` are the page Ismail approved: the price of a parcel for the visitor's own trip,
+and the app playing that delivery step by step over its dotted Earth. On a phone the back button closes the city
+chooser. The old globe and its code are gone; the legal and support pages are unchanged. Static files written by
+`tools/web/home/build.py`. No migration. No deployment. See the [phase record](PHASE_WH_WEB_HOME.md).
+
 ## Hardening before the release (2026-12-23)
 
 Tighter limits at the public proxy, on images and on realtime connections. A disputed payment funds no

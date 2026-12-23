@@ -1,0 +1,107 @@
+<a class="skip" href="#main">{{skip}}</a>
+<header class="top">
+  <a class="logo" href="/{{lang}}/" aria-label="{{home}}"><img src="/assets/branding/wassla-primary-navy.svg" width="1360" height="346" alt=""></a>
+  <a class="soon" href="#app">{{end_soon}}</a>
+  <nav class="langs" aria-label="{{language}}">
+    {{langs}}
+  </nav>
+</header>
+
+<main id="main" tabindex="-1">
+<div class="stage" id="stage">
+  <div class="fit"></div>
+  <div class="hello">
+    <h1>{{title_now}}</h1>
+    <p class="line">{{line_now}}</p>
+    <div class="plain">{{t:p:example}}</div>
+    <div class="ways">
+      <div class="which" role="group" aria-label="{{side}}">
+        <label><input type="radio" name="mode" value="send" checked><span>{{mode_send}}</span></label>
+        <label><input type="radio" name="mode" value="travel"><span>{{mode_travel}}<i>{{mode_earn}}</i></span></label>
+      </div>
+      <button class="go trip" type="button" aria-expanded="false">{{choose}}</button>
+    </div>
+  </div>
+  <div class="price" id="price" role="group" aria-label="{{dock}}">
+    <div class="route"></div>
+    <p class="sum"><span>{{pay}}</span><b class="amount">{{first_pay}}</b></p>
+    <a class="go how" href="#film">{{follow}}</a>
+    <div class="weigh"><label class="unseen" for="kg">{{weight}}</label>
+    <input id="kg" type="range" min="0.5" max="15" step="0.5" value="1.5" autocomplete="off">
+    <b class="kg">{{first_kg}}</b></div>
+    <p class="note">{{note}}</p>
+    <p class="unseen" id="said" role="status"></p>
+  </div>
+  <div class="film" id="film" role="group" aria-label="{{film}}">
+    <div class="earth">
+      <canvas class="ball" aria-hidden="true"></canvas>
+      <div class="flight" aria-hidden="true"><svg class="way"></svg><div class="lane"><div class="fly"><svg class="trail"></svg><svg class="jet" viewBox="0 0 24 24"></svg></div></div><svg class="spots"></svg></div>
+      <span class="at at-from" aria-hidden="true">{{first_from}}</span><span class="at at-to" aria-hidden="true">{{first_to}}</span>
+    </div>
+    <button class="town town-from" type="button"><small>{{from}}</small> <span>{{first_from}}</span></button>
+    <button class="swap" type="button" aria-label="{{swap}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 8h15M19.5 8l-3.6-3.6M19.5 8l-3.6 3.6M19.5 16h-15M4.5 16l3.6-3.6M4.5 16l3.6 3.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button class="town town-to" type="button"><small>{{to}}</small> <span>{{first_to}}</span></button>
+    <div class="open">
+    <canvas class="back2" aria-hidden="true"></canvas>
+    <canvas class="dots" aria-hidden="true"></canvas>
+    <canvas class="fine" aria-hidden="true"></canvas>
+    <canvas class="air" aria-hidden="true"></canvas>
+    <div class="sky" id="sky"></div>
+    <div class="picker" role="group" aria-label="{{choose}}">
+      <div class="ends">
+        <button class="pick pick-from" type="button" aria-pressed="true"><small>{{from}} <i></i></small><b></b></button>
+        <button class="swap" type="button" aria-label="{{swap}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 8h15M19.5 8l-3.6-3.6M19.5 8l-3.6 3.6M19.5 16h-15M4.5 16l3.6-3.6M4.5 16l3.6 3.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button class="pick pick-to" type="button" aria-pressed="false"><small>{{to}} <i></i></small><b></b></button>
+      </div>
+      <div class="lands" role="radiogroup" aria-label="{{lands}}" dir="ltr">{{lands_row}}</div>
+      <div class="names"></div>
+      <button class="go enough" type="button">{{enough}} <b class="cost"></b></button>
+    </div>
+    </div>
+    <div class="rail">
+      <svg aria-hidden="true"><path class="todo" fill="none" stroke="#7C8894" stroke-width="2" stroke-linecap="round" stroke-dasharray="2.6 6"/></svg>
+      <div class="cut"><div><svg aria-hidden="true"><path class="did" fill="none" stroke="#F2B600" stroke-width="4" stroke-linecap="round"/></svg></div></div>
+      <ol>{{stops}}</ol>
+      <i class="arrival">{{ic:check:18:white}}</i>
+      <i class="craft"><svg viewBox="0 0 24 24" aria-hidden="true">{{plane}}</svg></i>
+    </div>
+    <button class="play" type="button" data-does="pause" aria-label="{{pause}}"><svg class="p-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6v12M15.5 6v12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><svg class="p-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.8v12.4L18.4 12z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><svg class="p-next flip" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13.4M13 6.6l5.4 5.4-5.4 5.4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="p-again" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.4A7.2 7.2 0 1 1 4.8 13M5.6 4.4v4.4H10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="scenes">
+      {{>price}}
+      {{>yes}}
+      {{>held}}
+      {{>code}}
+      {{>way}}
+      {{>given}}
+      {{>paid}}
+      {{>carry}}
+    </div>
+    <div class="phone" id="phone"><div class="glass"></div></div>
+  </div>
+</div>
+<section class="end" id="app" aria-labelledby="end-t">
+  <h2 id="end-t">{{end_soon}}</h2>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="foot-in">
+    <details class="know"><summary>{{know}}</summary>
+      <ul>
+        <li>{{k1}}</li>
+        <li>{{k2}}</li>
+        <li>{{k3}}</li>
+        <li>{{k4}}</li>
+        <li>{{k5}} <a href="/prohibited-items.html">{{k5_l}}</a></li>
+      </ul>
+    </details>
+    <ul class="foot-links">
+      <li><a href="/support.html">{{f_support}}</a></li>
+      <li><a href="/terms.html">{{f_terms}}</a></li>
+      <li><a href="/privacy.html">{{f_privacy}}</a></li>
+      <li><a href="/prohibited-items.html">{{f_items}}</a></li>
+      <li><a href="/delete-account.html{{delete_at}}">{{f_delete}}</a></li>
+    </ul>
+    <p class="small">{{samples}} {{f_draft}} © 2026 Wassla.</p>
+  </div>
+</footer>

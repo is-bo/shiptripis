@@ -68,7 +68,14 @@ class Inspector(html.parser.HTMLParser):
 #: Assets every page must name. A missing favicon is a 404 on every visit and a
 #: missing stylesheet is an unstyled page; both are the kind of regression a
 #: copy-paste of a new page introduces silently.
-REQUIRED_REFERENCES = ("/assets/site.css", "/assets/favicon.svg", "/favicon.ico")
+REQUIRED_REFERENCES = ("/assets/favicon.svg", "/favicon.ico")
+HOME_PAGES = ("index.html", "en/index.html", "fr/index.html", "ar/index.html")
+
+
+def stylesheet_of(page: str) -> str:
+    """The home pages have a sheet of their own; every other page uses the site's."""
+    return "/assets/home/home.css" if page in HOME_PAGES else "/assets/site.css"
+
 
 CSS_URL = re.compile(r"""url\(\s*["']?(/[^"')\s]+)["']?\s*\)""")
 
@@ -208,7 +215,7 @@ def check_edge_routing() -> list[str]:
 def check_scripts() -> list[str]:
     """Follow native module imports and local script-owned assets under the CSP.
 
-    HTML alone cannot catch an import typo or a missing geographic texture.
+    HTML alone cannot catch an import typo or a missing picture.
     Production serves these files directly, without a bundler resolving paths.
     """
     errors: list[str] = []
@@ -239,7 +246,7 @@ def main() -> int:
         inspector = Inspector(source)
         inspector.feed(text)
         errors.extend(f"{source.relative_to(ROOT)}: {error}" for error in inspector.errors)
-        for required in REQUIRED_REFERENCES:
+        for required in (stylesheet_of(source.relative_to(WEB).as_posix()), *REQUIRED_REFERENCES):
             if required not in text:
                 errors.append(f"{source.relative_to(ROOT)}: does not reference {required}")
         if EASTERN_DIGITS.search(text):

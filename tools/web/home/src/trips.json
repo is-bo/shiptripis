@@ -1,0 +1,10 @@
+[
+  {"from": "istanbul", "to": "algiers", "kg": 1.5, "what": "shirts"},
+  {"from": "casablanca", "to": "brussels", "kg": 1.7, "what": "djellaba"},
+  {"from": "dubai", "to": "london", "kg": 0.9, "what": "phones"},
+  {"from": "montreal", "to": "algiers", "kg": 2.3, "what": "baby"},
+  {"from": "lisbon", "to": "geneva", "kg": 3.2, "what": "books"},
+  {"from": "newyork", "to": "rome", "kg": 1.4, "what": "shoes"},
+  {"from": "tunis", "to": "frankfurt", "kg": 0.4, "what": "diploma"},
+  {"from": "shanghai", "to": "paris", "kg": 2.1, "what": "tea"}
+]

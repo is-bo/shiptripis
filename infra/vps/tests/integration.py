@@ -190,7 +190,7 @@ volumes:
         ca = root / "local-ca.crt"
         subprocess.run(["docker", "cp", f"{caddy_id}:/data/caddy/pki/authorities/local/root.crt", str(ca)], check=True)
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=ssl.create_default_context(cafile=str(ca))))
-        for path in ("/", "/en/", "/fr/", "/ar/", "/terms", "/privacy", "/support", "/assets/site.css", "/assets/hero.css", "/assets/site.js", "/assets/hero-globe.mjs", "/static/admin/css/base.css", "/healthz", "/readyz"):
+        for path in ("/", "/en/", "/fr/", "/ar/", "/terms", "/privacy", "/support", "/assets/site.css", "/assets/site.js", "/assets/home/home.css", "/assets/home/home.js", "/static/admin/css/base.css", "/healthz", "/readyz"):
             response = request(path)
             assert response.status == 200, (path, response.status)
             assert response.headers.get("X-Content-Type-Options") == "nosniff"
