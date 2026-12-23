@@ -39,7 +39,7 @@ from apps.finance.models import (
     PayoutInstructionAmendment,
     PayoutProfileReview,
 )
-from apps.finance.payout_domain import active_holds
+from apps.finance.payout_domain import BAN_HOLD, active_holds
 from apps.finance.payout_provider_events import closed_dispute_hold
 from apps.finance.payout_evidence import (
     BANK_DOCUMENT_LABELS,
@@ -276,7 +276,7 @@ HOLD_REASONS: dict[str, str] = {
     "dispute": "A dispute is holding this money",
     "provider_dispute": "The payment provider opened a dispute on the source charge",
     "refund": "A refund against the source payment",
-    "fraud": "A fraud review",
+    "fraud": "The traveler's account is banned",
     "compliance": "A compliance review",
     "treasury": "A treasury hold",
 }
@@ -803,8 +803,8 @@ def timeline_of(payout, profile=None) -> list[dict]:
 def releasable_hold_ids(user, payout) -> set[int]:
     """The holds a payout page offers to release, mirroring `clear_hold`.
 
-    On a case that is not the staff member's own: a hold they opened, or a
-    closed provider dispute's hold. `clear_hold` re-checks every one.
+    On a case that is not the staff member's own: a hold they opened, a hold
+    of the traveler's ban, or a closed provider dispute's hold. `clear_hold` re-checks every one.
     """
 
     if not has_admin_permission(user, "manage_payout_holds") or user.pk in (
@@ -812,7 +812,11 @@ def releasable_hold_ids(user, payout) -> set[int]:
         payout.deal.sender_id,
     ):
         return set()
-    releasable = (Q(opened_by=user) & ~Q(kind="provider_dispute")) | closed_dispute_hold()
+    releasable = (
+        (Q(opened_by=user) & ~Q(kind="provider_dispute"))
+        | Q(kind="fraud", reason_code=BAN_HOLD)
+        | closed_dispute_hold()
+    )
     return set(active_holds(payout).filter(releasable).values_list("pk", flat=True))
 
 

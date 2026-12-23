@@ -82,6 +82,7 @@ from .services import (
     ParcelNotCancellable,
     ParcelNotUpdatable,
     ParcelRouteCountryChanged,
+    ParcelRouteTooFar,
     ParcelUpdateForbidden,
     ParcelUpdateHasDeal,
     cancel_delivery_request,
@@ -638,7 +639,7 @@ class ParcelDetailView(APIView):
                 {"detail": str(exc), "code": exc.code},
                 status=status.HTTP_409_CONFLICT,
             )
-        except ParcelRouteCountryChanged as exc:
+        except (ParcelRouteCountryChanged, ParcelRouteTooFar) as exc:
             return _error(exc.code, str(exc), status.HTTP_400_BAD_REQUEST)
         except ParcelNotUpdatable as exc:
             return Response(

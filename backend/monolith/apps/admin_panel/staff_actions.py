@@ -33,6 +33,7 @@ from apps.core.models import RetentionHold
 from apps.deals.models import Deal
 from apps.disputes.models import Dispute
 from apps.finance.models import ScheduledJob
+from apps.finance.payout_domain import hold_payouts_of_banned, release_ban_holds
 
 from .models import AdminNote
 from .people_links import PROFILE_CAPABILITIES
@@ -390,8 +391,9 @@ def set_account_ban(*, actor, user_id: int, banned: bool, reason: str):
     A ban sets ``is_banned``, clears ``is_active`` and ends every sign-in of
     the person (`end_all_sessions`), so no refresh token of them works again
     and their phones stop receiving pushes; a restore sets the two flags back
-    and the person signs in again. Nothing else moves: no delivery is
-    cancelled, no money is touched, no payout is released.
+    and the person signs in again. A ban also holds the payouts still owed to
+    the person until Finance releases each one, and a restore releases what is
+    still held. No delivery is cancelled and no money moves.
     """
 
     _require(actor, BAN_PERMISSION)
@@ -407,12 +409,15 @@ def set_account_ban(*, actor, user_id: int, banned: bool, reason: str):
         person.save(update_fields=["is_banned", "is_active"])
         if banned:
             end_all_sessions(person)
+            payouts = {"payouts_held": hold_payouts_of_banned(actor=actor, traveler=person)}
+        else:
+            payouts = {"payouts_released": release_ban_holds(actor=actor, traveler=person)}
         record_admin_action(
             actor=actor,
             action="account.banned" if banned else "account.restored",
             target=person,
             before=before,
-            after={"is_banned": person.is_banned, "is_active": person.is_active},
+            after={"is_banned": person.is_banned, "is_active": person.is_active, **payouts},
             reason=reason,
         )
     return person

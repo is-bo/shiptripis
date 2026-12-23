@@ -2,7 +2,7 @@
 
 from django.core.exceptions import ValidationError, PermissionDenied
 from django.db import transaction
-from django.db.models import Sum, Q, Max
+from django.db.models import F, Sum, Q, Max
 from django.utils import timezone
 
 from apps.core.financial_locks import lock_deal_lifecycle
@@ -566,6 +566,45 @@ def wake_held_payouts() -> None:
     ).update(run_at=now, updated_at=now)
 
 
+#: The reason of a hold a ban opened. Only a ban opens a hold of kind `fraud`.
+BAN_HOLD = "account_banned"
+
+
+def hold_payouts_of_banned(*, actor, traveler) -> int:
+    """Hold every unfinished payout of a traveler whose account was just banned.
+
+    Finance decides each one: it releases the hold (`clear_hold`) or leaves the
+    money where it is. No payout can appear later: it is written when the
+    traveler's delivery is funded, and a banned traveler takes none.
+    """
+
+    payouts = Payout.objects.filter(traveler=traveler).exclude(status__in=("paid", "cancelled"))
+    return len(
+        FinanceHold.objects.bulk_create(
+            FinanceHold(
+                payout=payout,
+                kind="fraud",
+                reason_code=BAN_HOLD,
+                source_reference=f"account:{traveler.pk}",
+                opened_by=actor,
+                amount_exposure_eur_cents=committed_exposure_cents(payout),
+            )
+            for payout in payouts
+        )
+    )
+
+
+def release_ban_holds(*, actor, traveler) -> int:
+    """Clear what is left of the ban's holds when the account is restored."""
+
+    released = FinanceHold.objects.filter(
+        payout__traveler=traveler, kind="fraud", reason_code=BAN_HOLD, cleared_at=None
+    ).update(cleared_at=timezone.now(), cleared_by=actor, generation=F("generation") + 1)
+    if released:
+        wake_held_payouts()
+    return released
+
+
 @transaction.atomic
 def open_hold(*, actor, payout_id, kind, reason_code, source_reference):
     require_capabilities(actor, "manage_payout_holds", "view_payouts")
@@ -599,8 +638,8 @@ def clear_hold(*, actor, payout_id, hold_id, expected_generation, reason):
     """Release one hold stopping this payout, always with a reason. Nothing here
     moves money.
 
-    An operator releases a hold they opened on the payout. A provider dispute's
-    hold, which may sit on the Deal or on a source capture, is released by
+    An operator releases a hold they opened on the payout. The hold of a
+    traveler's ban is anyone's in Finance to release. A provider dispute's hold, which may sit on the Deal or on a source capture, is released by
     Finance, and only once that dispute is closed. Never on the staff member's
     own case.
     """
@@ -610,8 +649,13 @@ def clear_hold(*, actor, payout_id, hold_id, expected_generation, reason):
     reason = reason.strip()
     if not dispute and (
         seed.payout_id != payout_id
-        or seed.kind not in ("manual", "treasury", "compliance")
-        or seed.opened_by_id != actor.pk
+        or not (
+            (seed.kind == "fraud" and seed.reason_code == BAN_HOLD)
+            or (
+                seed.kind in ("manual", "treasury", "compliance")
+                and seed.opened_by_id == actor.pk
+            )
+        )
     ):
         raise PermissionDenied("Only the owning operator may clear this hold source.")
     if not reason or len(reason) > 500:

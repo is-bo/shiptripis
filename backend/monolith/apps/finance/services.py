@@ -48,7 +48,11 @@ from django.utils import timezone
 
 from apps.core import channels, redis_bus
 from apps.core.event_resources import payment_resources
-from apps.core.business_settings import NoActiveBusinessSettings, calculate_offer_economics
+from apps.core.business_settings import (
+    NoActiveBusinessSettings,
+    calculate_offer_economics,
+    get_active_business_settings,
+)
 from apps.core.models import BusinessSettingsVersion
 from apps.core.financial_locks import lock_payment_order_aggregate
 from apps.deals.models import Deal
@@ -68,6 +72,7 @@ from .models import (
     LIVE_CHECKOUT,
     OUTSTANDING,
     PAID_AFTER_DISPOSITION,
+    FinanceHold,
     GuestPaymentLink,
     LedgerAccount,
     LedgerTransaction,
@@ -76,6 +81,7 @@ from .models import (
     PaymentProviderEvent,
     PaymentRefund,
     Payout,
+    ProviderDispute,
     ScheduledJob,
 )
 from .policy import InvalidPaymentPolicy, Phase3Policy, phase3_policy
@@ -622,6 +628,19 @@ def posting_price_payload(order: PaymentOrder) -> dict:
     return dict((order.terms_snapshot or {}).get("posting_price") or {})
 
 
+def posting_settings_version(delivery_request: DeliveryRequest) -> BusinessSettingsVersion:
+    """The settings the request's fixed price was computed with; unpaid, today's."""
+
+    return (
+        BusinessSettingsVersion.objects.filter(
+            payment_orders__delivery_request_id=delivery_request.pk,
+            payment_orders__purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
+            payment_orders__status__in=CREDITABLE_POSTING_STATUSES,
+        ).first()
+        or get_active_business_settings()
+    )
+
+
 def posting_payment_economics(delivery_request: DeliveryRequest) -> dict:
     """The offer economics of a request: exactly what its sender paid for.
 
@@ -840,6 +859,10 @@ def apply_posting_deposit_credit(*, order: PaymentOrder, deal: Deal) -> int:
     )
     if deposit_attempt is None:
         raise FundingRefused("funding_route_unavailable", "The posting payment has no verified payment source.")
+
+    # Its bank is taking the money back, or has: it funds no delivery.
+    if FinanceHold.objects.filter(source_attempt__in=sources, cleared_at=None).exists():
+        raise FundingRefused("funding_route_unavailable", "The parcel's payment is on hold.")
 
     methods = order_methods(order, lock=True)
     try:
@@ -3694,6 +3717,16 @@ def mark_refund_succeeded(
     return refund
 
 
+def taken_back_by_bank(refund: PaymentRefund) -> bool:
+    """Whether a card dispute on the refund's payment is open or was lost."""
+
+    return (
+        ProviderDispute.objects.filter(source_attempt_id=refund.attempt_id)
+        .exclude(status__in=("won", "warning_closed"))
+        .exists()
+    )
+
+
 @transaction.atomic
 def settle_refund_manually(
     *,
@@ -3744,6 +3777,11 @@ def settle_refund_manually(
         raise RefundNotPermitted(
             "Only an unresolved refund can be settled by hand "
             f"(status={refund.status})."
+        )
+    if taken_back_by_bank(refund):
+        raise RefundNotPermitted(
+            "The payer's bank opened a dispute on this payment and has taken the money back "
+            "or may still do it. Refunding it by hand would pay them twice."
         )
     if refund.provider != "chargily" and refund.provider_status not in (
         "failed",

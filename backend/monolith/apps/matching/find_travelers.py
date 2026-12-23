@@ -54,7 +54,9 @@ from django.db.models import Count, F, Q
 from django.utils import timezone
 
 from apps.accounts.photos import public_photo
+from apps.core.models import BusinessSettingsVersion
 from apps.deals.models import Deal
+from apps.finance.services import posting_settings_version
 from apps.locations.city_names import card_place, city_name
 from apps.locations.models import AirportLocalityMapping, Place
 from apps.parcels.models import DeliveryRequest, ParcelRequest
@@ -66,6 +68,7 @@ from .compatibility import ADJUSTABLE_CODES, suggested_parcel_update
 from .discovery import CandidateEvaluation, public_route_difference
 from .models import Match, Offer
 from .offer_deadlines import deadline_passed
+from .posting_pricing import paid_reward_covers
 from .public_contract import public_compatibility_payload, public_pricing_payload
 from .v1_services import decline_history_rows
 
@@ -611,6 +614,7 @@ def candidate_payload(
     trust: dict,
     public_compatibility: dict,
     negotiation: dict | None,
+    paid_settings: BusinessSettingsVersion | None,
     at: datetime,
 ) -> dict:
     """One browse row. Route and fit first, person second, money last.
@@ -689,6 +693,15 @@ def candidate_payload(
         compatibility=evaluation.compatibility,
         at=at,
     )
+    difference = evaluation.compatibility.route_difference
+    if parcel_update is not None and difference is not None and not paid_reward_covers(
+        evaluation.delivery_request,
+        pickup_place=difference.pickup_place or evaluation.delivery_request.pickup_place,
+        delivery_place=difference.delivery_place or evaluation.delivery_request.delivery_place,
+        settings_version=paid_settings,
+    ):
+        # `update_delivery_request` refuses that move (`route_too_far`).
+        parcel_update = None
     differences = [
         code
         for code in public_compatibility.get("rejection_codes") or ()
@@ -913,12 +926,18 @@ def find_travelers(
         at=at,
     )
 
+    paid_settings = (
+        posting_settings_version(delivery_request)
+        if any(evaluation.compatibility.route_difference for evaluation in candidates)
+        else None
+    )
     rows = [
         candidate_payload(
             evaluation,
             trust=signals.get(evaluation.journey.traveler_id) or _empty_trust(),
             public_compatibility=compatibility,
             negotiation=negotiations.get(evaluation.journey.pk),
+            paid_settings=paid_settings,
             at=at,
         )
         for evaluation, compatibility, _pricing in projections

@@ -436,9 +436,10 @@ def _handle_dispute_event(payload: dict, event_type: str) -> str:
             updates["source_charge_id"] = charge_id[:255]
         ProviderDispute.objects.filter(pk=dispute.pk).update(**updates)
 
-    if status in DISPUTE_OPEN_STATUSES or event_type in (
-        "charge.dispute.created",
-        "charge.dispute.funds_withdrawn",
+    # An event handled late does not hold money the bank already gave back.
+    if status in DISPUTE_OPEN_STATUSES or (
+        event_type in ("charge.dispute.created", "charge.dispute.funds_withdrawn")
+        and status != "won"
     ):
         _open_source_hold(
             attempt,

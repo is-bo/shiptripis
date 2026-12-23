@@ -120,6 +120,7 @@ from apps.finance.services import (
     refund_capacity_refusal,
     refuse_own_payment,
     settle_refund_manually,
+    taken_back_by_bank,
 )
 from apps.finance.settlement import read_deal_money
 from apps.core.financial_locks import lock_deal_aggregate
@@ -3653,8 +3654,13 @@ def refund_detail(request, pk: int):
     ) else ""
     acting = mode_matches and _finance_can_act(request, refund.provider_mode)
     may_settle = has_admin_permission(request.user, "settle_manual_refunds")
+    taken_back = refund.status in OPEN_REFUNDS and taken_back_by_bank(refund)
     may_act = (
-        may_settle and acting and refund.requires_manual_action and refund.status in OPEN_REFUNDS
+        may_settle
+        and acting
+        and refund.requires_manual_action
+        and refund.status in OPEN_REFUNDS
+        and not taken_back
     )
     amount_sent = format_minor_amount(
         refund.provider_amount_minor,
@@ -3718,6 +3724,7 @@ def refund_detail(request, pk: int):
             "refund_amount": amount_sent,
             "form": form,
             "may_act": may_act,
+            "taken_back": taken_back,
             "read_only": not acting,
             "back_url": admin_url(
                 request, "admin_console:refunds", preserve_query=FINANCE_QUEUE_QUERY

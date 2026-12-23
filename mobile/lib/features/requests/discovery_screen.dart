@@ -1228,7 +1228,8 @@ class _UpdateParcelSheetState extends ConsumerState<_UpdateParcelSheet> {
         await handleEmailVerificationRequired(context, error);
         return;
       }
-      // `route_country_changed` is a 400 too: the suggestion is out of date.
+      // `route_country_changed` and `route_too_far` are 400 too: the suggestion
+      // is out of date.
       final stale = error.statusCode == 400;
       setState(() {
         _notice = switch (error.code) {

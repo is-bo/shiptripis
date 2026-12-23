@@ -14,11 +14,12 @@ from django.urls import reverse
 
 from apps.admin_panel.models import AdminAuditLog
 from apps.admin_panel.permissions import assign_admin_roles
+from apps.admin_panel.staff_actions import set_account_ban
 from apps.admin_panel.tests.two_step_helpers import staff_login
 from apps.discovery.tests.support import STATIC_STORES
-from apps.finance.models import FinanceHold, PaymentAttempt
+from apps.finance.models import FinanceHold, PaymentAttempt, Payout
 from apps.finance.payout_domain import active_holds, clear_hold, open_hold
-from apps.finance.payout_execution import open_execution_hold
+from apps.finance.payout_execution import PayoutBlocked, assert_release_gate, open_execution_hold
 from .factories import deliver_stripe_dispute
 from .payout_execution_harness import H3_SETTINGS, authorise_auto_stripe, build_stripe_payout
 from .test_phase8fh41_console import console_staticfiles  # noqa: F401
@@ -235,3 +236,45 @@ def test_staff_never_open_or_release_a_hold_on_their_own_case(world):
         action__in=("payout.hold_cleared", "payout.hold_opened", "payout.operation_flagged")
     ).exists()
     assert money(payout) == before
+
+
+def ban(world, *, banned, reason="Offered fake identity documents."):
+    scenario, payout, _, _ = world
+    assign_admin_roles(scenario.outsider, ["super_admin"])
+    return set_account_ban(
+        actor=scenario.outsider, user_id=payout.traveler_id, banned=banned, reason=reason
+    )
+
+
+def test_a_ban_holds_the_payout_until_finance_releases_it(world):
+    scenario, payout, _, _ = world
+    ban(world, banned=True)
+    hold = active_holds(payout).get()
+    assert (hold.kind, hold.reason_code) == ("fraud", "account_banned")
+    assert AdminAuditLog.objects.get(action="account.banned").after["payouts_held"] == 1
+    with pytest.raises(PayoutBlocked, match="hold is active"):
+        assert_release_gate(payout)
+
+    # Finance decides, whoever banned the account.
+    client = signed_in(scenario.admin)
+    page = client.get(url(payout)).content.decode()
+    assert "account is banned" in page and offered(hold) in page
+    assert release(client, payout, hold).status_code == 302
+    assert not active_holds(payout).exists()
+    assert_release_gate(payout)
+    assert AdminAuditLog.objects.get(action="payout.hold_cleared").reason == REASON
+
+
+def test_a_restore_releases_only_what_the_ban_still_holds(world):
+    payout = world[1]
+    ban(world, banned=True)
+    review = open_execution_hold(payout, reason="operation_under_review", kind="compliance")
+    ban(world, banned=False, reason="The documents were genuine.")
+    assert list(active_holds(payout)) == [review]
+    assert AdminAuditLog.objects.get(action="account.restored").after["payouts_released"] == 1
+
+
+def test_a_ban_leaves_a_finished_payout_alone(world):
+    Payout.objects.filter(pk=world[1].pk).update(status="cancelled")
+    ban(world, banned=True)
+    assert not FinanceHold.objects.exists()

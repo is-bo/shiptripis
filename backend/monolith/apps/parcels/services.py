@@ -13,10 +13,16 @@ from apps.core.business_settings import get_active_business_settings
 from apps.core.event_resources import match_resources
 from apps.core.financial_locks import lock_request_graph
 from apps.finance.models import PaymentOrder, PaymentRefund, ScheduledJob
-from apps.finance.services import cancel_order, refund_order_in_full, schedule_job
+from apps.finance.services import (
+    cancel_order,
+    posting_settings_version,
+    refund_order_in_full,
+    schedule_job,
+)
 from apps.matching.compatibility import ACTIVE_DEAL_STATUSES
 from apps.matching.models import Match, MatchEvent, Offer
 from apps.matching.policy import Phase2Policy
+from apps.matching.posting_pricing import paid_reward_covers
 
 from .models import DeliveryRequest, ParcelRequest
 from .serializers import validate_ready_window, validate_route_places
@@ -114,6 +120,10 @@ class ParcelUpdateHasDeal(ParcelUpdateError):
 
 class ParcelRouteCountryChanged(ParcelUpdateError):
     code = "route_country_changed"
+
+
+class ParcelRouteTooFar(ParcelUpdateError):
+    code = "route_too_far"
 
 
 class ParcelNotUpdatable(ParcelUpdateError):
@@ -245,7 +255,8 @@ def update_delivery_request(
     The route may move pickup or delivery to another city in the same country
     to fit a trip (a partial match). The fixed price the sender paid at posting
     stays locked: no extra charge and no refund of any difference (Ismail,
-    2026-12-17). A pending proposal was evaluated against the route and dates
+    2026-12-17), so the new route may not be worth much more than that price
+    (Ismail, 2026-12-23; `paid_reward_covers`). A pending proposal was evaluated against the route and dates
     as they were, so the sender's own pending proposals are withdrawn in the
     same commit rather than left for a traveler to accept against terms the
     sender has left behind.
@@ -306,6 +317,13 @@ def update_delivery_request(
             raise ParcelRouteCountryChanged(
                 "A pickup or delivery place can only move within its country."
             )
+    if {"pickup_place", "delivery_place"} & set(changed) and not paid_reward_covers(
+        delivery,
+        pickup_place=delivery.pickup_place,
+        delivery_place=delivery.delivery_place,
+        settings_version=posting_settings_version(delivery),
+    ):
+        raise ParcelRouteTooFar("The new route costs much more than the price paid.")
     validate_ready_window(
         delivery.ready_window_start, delivery.ready_window_end, delivery.deadline_at
     )

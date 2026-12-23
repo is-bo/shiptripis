@@ -140,7 +140,7 @@ class AccountBanTests(TestCase):
         assert self.person.is_banned and not self.person.is_active
         banned = AdminAuditLog.objects.get(action="account.banned")
         assert banned.before == {"is_banned": False, "is_active": True}
-        assert banned.after == {"is_banned": True, "is_active": False}
+        assert banned.after == {"is_banned": True, "is_active": False, "payouts_held": 0}
         assert banned.reason == "Threatened the traveler in chat."
         # A ban changes nothing else.
         assert Deal.objects.get(pk=self.world.deal.pk).status == deal_status
@@ -153,7 +153,9 @@ class AccountBanTests(TestCase):
         self.client.post(self.ban_url(), {"intent": "restore", "reason": "Apologised; agreed with the traveler."})
         self.person.refresh_from_db()
         assert not self.person.is_banned and self.person.is_active
-        assert AdminAuditLog.objects.get(action="account.restored").after == {"is_banned": False, "is_active": True}
+        assert AdminAuditLog.objects.get(action="account.restored").after == {
+            "is_banned": False, "is_active": True, "payouts_released": 0,
+        }
 
     def test_a_banned_account_shows_the_ban_and_offers_restore_only_to_who_may(self):
         staff_actions.set_account_ban(
