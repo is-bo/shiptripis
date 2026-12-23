@@ -146,6 +146,7 @@ class ReportAndBlockTests(AcceptanceWorld, TestCase):
                 "reason": "blocked",
                 "match_id": self.match.pk,
                 "blocked_by_me": True,
+                "staff_can_read": False,
             },
         )
         self.assertFalse(self.eligibility(self.traveler)["blocked_by_me"])

@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from urllib.parse import urlencode
 
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 
 from .permissions import has_admin_permission
 
@@ -105,6 +105,40 @@ def return_crumbs(source: str, user) -> list[dict]:
         {"label": label, "url": reverse(route)} for label, route in trail
         if route in reachable
     ]
+
+
+def support_chat_href(person_id: int, *, deal_id: int | None = None) -> str:
+    """The Wassla Support conversation URL for a member, or empty until routed."""
+
+    try:
+        url = reverse("admin_console:support-chat", args=(person_id,))
+    except NoReverseMatch:
+        return ""
+    return f"{url}?{urlencode({'deal': deal_id})}" if deal_id is not None else url
+
+
+def support_url(actor, person, *, deal_id: int | None = None) -> str:
+    """Link to a member's support chat when this staff member may answer it."""
+
+    if (
+        person is None
+        or actor.pk == person.pk
+        or getattr(person, "is_staff", False)
+        or not has_admin_permission(actor, "answer_support")
+    ):
+        return ""
+    return support_chat_href(person.pk, deal_id=deal_id)
+
+
+def support_links(actor, deal) -> list[dict]:
+    """One `Write to <name>` link per side of a delivery, when permitted."""
+
+    links = []
+    for role, person in (("sender", deal.sender), ("traveler", deal.traveler)):
+        url = support_url(actor, person, deal_id=deal.pk)
+        if url:
+            links.append({"role": role, "name": display_name(person), "url": url})
+    return links
 
 
 def display_name(user) -> str:

@@ -188,7 +188,7 @@ from .health import storage_health
 from .console_notes import notes_panel
 from .models import AdminAuditLog, AdminInvitation, AdminNote, AdminTwoStep, StaffAlertSetting
 from .ops_serializers import AdminSettingsCreateSerializer
-from .people_links import may_open_people, person_href
+from .people_links import may_open_people, person_href, support_links
 from .permissions import (
     AdminRole,
     ROLE_GROUP_NAMES,
@@ -2146,6 +2146,7 @@ def deal_detail(request, pk: int):
         "parcel_url": reverse("admin_console:request-detail", args=(deal.delivery_request_id,))
         if has_admin_permission(request.user, "view_requests") else "",
         "back_url": admin_url(request, "admin_console:deals", preserve_query=DEAL_QUEUE_QUERY),
+        "support_links": support_links(request.user, deal),
         "preservation": preservation_panel(request.user, deal=deal) if tab == "overview" else None,
     }
     if tab == "overview":
@@ -2370,6 +2371,15 @@ def _dispute_context(
         "may_link_deal": may("view_deals"),
         "may_link_trip": may("view_journeys"),
         "may_link_parcel": may("view_requests"),
+        "support_links": support_links(request.user, deal),
+        "dispute_chat_url": (
+            reverse("admin_console:dispute-chat", args=(dispute.pk,))
+            if dispute.is_active
+            and not own_case
+            and may("view_disputes")
+            and may("view_evidence")
+            else ""
+        ),
         "notes": notes_panel(request, AdminNote.TargetType.DISPUTE, dispute.pk),
         "queue_url": admin_url(
             request, "admin_console:disputes", preserve_query=DISPUTE_QUEUE_QUERY

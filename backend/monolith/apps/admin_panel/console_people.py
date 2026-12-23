@@ -109,6 +109,7 @@ from .people_links import (
     initials,
     person_href,
     return_crumbs,
+    support_url,
 )
 from .permissions import ROLE_GROUP_NAMES, has_admin_permission, user_admin_roles
 from .utils import bounded_query_text, parse_positive_id, positive_page
@@ -1522,6 +1523,7 @@ def person_profile(request, pk: int):
             "title": header["name"],
             "preservation": preservation_panel(request.user, person=person),
             "person": person,
+            "support_url": support_url(request.user, person),
             "header": header,
             "tab": tab,
             "tabs": [

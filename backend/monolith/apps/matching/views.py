@@ -345,10 +345,13 @@ class MatchChatEligibilityView(APIView):
     Returned shape is stable so the Go chat-service can call it before
     upgrading a WebSocket without parsing free-form errors:
 
-      { "eligible": bool, "reason": str, "match_id": int, "blocked_by_me": bool }
+      { "eligible": bool, "reason": str, "match_id": int, "blocked_by_me": bool, "staff_can_read": bool }
 
     ``blocked_by_me`` says whether the caller blocks the other party, so the
     app can offer to lift it; it is false for anyone who is not a party.
+    ``staff_can_read`` is true for a party while the deal has an active
+    dispute, so both parties are told that staff can read the conversation;
+    it is false otherwise and for anyone who is not a party.
 
     Reasons (caller may surface verbatim):
       ok                    -- chat allowed
@@ -375,16 +378,26 @@ class MatchChatEligibilityView(APIView):
         # 200 with eligible=false (not 403) -- caller may be the Go chat-service
         # calling on behalf of a user; we want a uniform shape it can cache.
         eligible, reason = chat_eligibility(match, request.user.id)
-        blocked_by_me = is_party(match, request.user.id) and blocks(
+        is_member = is_party(match, request.user.id)
+        blocked_by_me = is_member and blocks(
             request.user.id,
             match.traveler_id if request.user.id == match.sender_id else match.sender_id,
         )
+        staff_can_read = False
+        if is_member:
+            from apps.disputes.models import Dispute
+
+            staff_can_read = Dispute.objects.filter(
+                deal__match_id=match.id,
+                status__in=Dispute.ACTIVE_STATUSES,
+            ).exists()
         return Response(
             {
                 "eligible": eligible,
                 "reason": reason,
                 "match_id": match.id,
                 "blocked_by_me": blocked_by_me,
+                "staff_can_read": staff_can_read,
             }
         )
 

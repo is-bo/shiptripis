@@ -25,6 +25,7 @@ from .console_search import search
 from .console_photos import photo_remove
 from .console_problems import deal_no_show, problem_detail, problems
 from .console_chat_reports import chat_report_detail, chat_report_photo, chat_reports
+from .console_dispute_chat import dispute_chat, dispute_chat_photo
 from .console_listing_reports import listing_report_detail, listing_reports
 from .console_requests import (
     dispute_proof,
@@ -309,6 +310,16 @@ urlpatterns = [
         "disputes/<int:pk>/evidence/<int:evidence_id>/",
         views.dispute_evidence,
         name="dispute-evidence",
+    ),
+    path(
+        "disputes/<int:pk>/chat/",
+        dispute_chat,
+        name="dispute-chat",
+    ),
+    path(
+        "disputes/<int:pk>/chat/photos/<int:message_id>/",
+        dispute_chat_photo,
+        name="dispute-chat-photo",
     ),
     # Private product proof of a disputed parcel. POST only.
     path(
