@@ -794,6 +794,13 @@ html[data-theme="dark"] .ask,html[data-theme="dark"] .me .pop{border:1px solid v
 .care-photo{display:flex;align-items:center;gap:16px}
 .care-photo .doc{flex:none;width:112px;min-height:112px;padding:10px;gap:4px;border-radius:14px}
 
+/* one declared product: its words, then the sender's proof */
+.care-item{padding:18px}
+.care-item>.care-photo{margin-bottom:16px}
+.care-item>.care-photo>div{flex:1;min-width:0}
+.care-item>p{margin-top:14px}
+.care-item+.rows{border-top:1px solid var(--line)}
+
 /* people: the list and the audit of one person */
 @media (min-width:1181px){
   .care-list.six.people th:nth-child(1){width:24%} .care-list.six.people th:nth-child(2){width:10%} .care-list.six.people th:nth-child(3){width:15%}

@@ -1704,6 +1704,10 @@ def delivery_requests(request):
         raise PermissionDenied(
             "Paid parcels awaiting approval require manage_requests."
         )
+    if approval_queue:
+        from .console_requests import parcel_approvals
+
+        return parcel_approvals(request)
     queryset = DeliveryRequest.objects.select_related(
         "sender",
         "pickup_place__parent",

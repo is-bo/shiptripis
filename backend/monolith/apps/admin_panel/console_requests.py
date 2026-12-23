@@ -11,9 +11,12 @@ from __future__ import annotations
 
 import logging
 from functools import partial
+from types import SimpleNamespace
 
 from django import forms
 from django.contrib import messages
+from django.db.models import Case, CharField, F, OuterRef, Q, Subquery, Value, When
+from django.db.models.functions import Cast
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
@@ -21,6 +24,8 @@ from django.utils import timezone
 from django.views.decorators.debug import sensitive_variables
 from django.views.decorators.http import require_POST
 
+from apps.core.admin_display import format_eur
+from apps.core.templatetags.console import CATEGORY_ICONS, day_label, parcel_icon, route, st
 from apps.disputes.models import Dispute
 from apps.parcels import tracking
 from apps.parcels.approval import decide_approval
@@ -29,8 +34,20 @@ from apps.parcels.moderation import PERMISSION as REQUEST_HIDE_PERMISSION
 from apps.parcels.moderation import RequestModerationError, set_request_hidden
 
 from .console_forms import ConsoleForm
-from .console_presenters import parcel_summary, request_route, request_route_nodes
+from .console_presenters import (
+    age_label,
+    build_table,
+    lead_cell,
+    parcel_summary,
+    request_route,
+    request_route_nodes,
+    status_cell,
+    text_cell,
+)
+from .console_records import item as linked_row
+from .console_records import person_item
 from .console_views import capability_required
+from .people_links import display_name
 from .permissions import has_admin_permission
 from .utils import admin_url
 
@@ -243,11 +260,46 @@ def _is_own_approval_party(actor_id, parcel) -> bool:
     return actor_id in (parcel.sender_id, parcel.target_traveler_id)
 
 
+def _categories(parcels) -> dict:
+    """The catalogue rows the declared products of these parcels name."""
+    from apps.parcels.models import ParcelCategory
+
+    keys = {
+        key
+        for parcel in parcels
+        for product in parcel.products or []
+        if isinstance(product, dict)
+        for key in (product.get("category"), product.get("subcategory"))
+        if isinstance(key, str)
+    }
+    return {row.key: row for row in ParcelCategory.objects.filter(key__in=keys)}
+
+
+def _needs_approval(product: dict, categories: dict) -> bool:
+    from apps.parcels.catalogue import effective_approval
+
+    root_key, child_key = product.get("category"), product.get("subcategory")
+    root = categories.get(root_key) if isinstance(root_key, str) else None
+    child = categories.get(child_key) if isinstance(child_key, str) else None
+    return bool(
+        root
+        and (child is None or child.parent_id == root.pk)
+        and effective_approval(root, child)
+    )
+
+
+def _said_when(value) -> str:
+    """"today at 04:10" or "18 Dec at 09:30", for the middle of a sentence."""
+    day = day_label(value)
+    if day in ("Today", "Yesterday"):
+        day = day.lower()
+    return f"{day} at {timezone.localtime(value):%H:%M}"
+
+
 def _approval(request, delivery_request, payment, *, form=None) -> dict | None:
     from apps.admin_panel.models import AdminAuditLog
     from apps.parcels.approval import live_requirements
-    from apps.parcels.catalogue import effective_approval
-    from apps.parcels.models import ParcelCategory, ParcelProof
+    from apps.parcels.models import ParcelProof
 
     if (
         delivery_request.status != DeliveryRequest.Status.PENDING_APPROVAL
@@ -267,21 +319,14 @@ def _approval(request, delivery_request, payment, *, form=None) -> dict | None:
         )
     }
     required, _ = live_requirements(delivery_request)
-    keys = {
-        key
-        for item in delivery_request.products or []
-        if isinstance(item, dict)
-        for key in (item.get("category"), item.get("subcategory"))
-        if isinstance(key, str)
-    }
-    categories = {row.key: row for row in ParcelCategory.objects.filter(key__in=keys)}
-    viewed = set(
+    categories = _categories([delivery_request])
+    viewed = dict(
         AdminAuditLog.objects.filter(
             actor=request.user,
             action="request.proof_viewed",
             target_type="parcels.parcelproof",
             target_id__in=[str(p.pk) for p in proofs.values()],
-        ).values_list("target_id", flat=True)
+        ).order_by("created_at").values_list("target_id", "created_at")
     )
     products = []
     for index, item in enumerate(delivery_request.products or []):
@@ -294,12 +339,15 @@ def _approval(request, delivery_request, payment, *, form=None) -> dict | None:
             proof.prompt if proof is not None and isinstance(proof.prompt, dict) else {}
         )
         description = item.get("description")
-        root_key, child_key = item.get("category"), item.get("subcategory")
-        root = categories.get(root_key) if isinstance(root_key, str) else None
-        child = categories.get(child_key) if isinstance(child_key, str) else None
+        opened_at = viewed.get(str(proof.pk)) if proof is not None else None
         products.append(
             {
                 "category": labels.get("en") or item.get("category") or "—",
+                "other_names": [
+                    (code, labels[code]) for code in ("fr", "ar") if labels.get(code)
+                ],
+                "icon": CATEGORY_ICONS.get(str(item.get("subcategory")))
+                or CATEGORY_ICONS.get(str(item.get("category")), "box"),
                 "description": (
                     description
                     if isinstance(description, str) and description.strip()
@@ -312,12 +360,9 @@ def _approval(request, delivery_request, payment, *, form=None) -> dict | None:
                 ),
                 "quantity": item.get("quantity") or 1,
                 "proof_required": index in required,
-                "approval_required": bool(
-                    root
-                    and (child is None or child.parent_id == root.pk)
-                    and effective_approval(root, child)
-                ),
-                "proof_viewed": proof is not None and str(proof.pk) in viewed,
+                "approval_required": _needs_approval(item, categories),
+                "proof_viewed": opened_at is not None,
+                "opened_said": f"Opened by you {_said_when(opened_at)}" if opened_at else "",
                 "total_weight_kg": item.get("total_weight_kg"),
                 "total_value_eur_cents": item.get("total_value_eur_cents"),
                 "proof": (
@@ -384,10 +429,26 @@ def _review_payment(request, parcel):
     }
 
 
+def _approval_search(request, rows):
+    """The search and sender of the approval list's address, applied to ``rows``."""
+    from . import tracking_search
+    from .console_views import REQUEST_QUEUE_QUERY, _search
+
+    rows = _search(
+        rows,
+        request,
+        ("title", "sender__email", "sender__full_name"),
+        tracking_paths=tracking_search.REQUEST,
+    )
+    user_id = request.GET.get("user_id", "")
+    if REQUEST_QUEUE_QUERY["user_id"](user_id):
+        rows = rows.filter(sender_id=user_id)
+    return rows
+
+
 def _next_review(request, parcel):
     """Find another eligible item in the same filtered approval queue after a decision."""
-    from . import tracking_search, worklist
-    from .console_views import REQUEST_QUEUE_QUERY, _search
+    from . import worklist
 
     if (
         request.session.get("parcel_review_completed") != parcel.pk
@@ -398,20 +459,326 @@ def _next_review(request, parcel):
     ):
         return None
     rows = worklist.rows("parcel_approvals", request.user).exclude(pk=parcel.pk)
-    rows = _search(
-        rows,
-        request,
-        ("title", "sender__email", "sender__full_name"),
-        tracking_paths=tracking_search.REQUEST,
-    )
-    user_id = request.GET.get("user_id", "")
-    if REQUEST_QUEUE_QUERY["user_id"](user_id):
-        rows = rows.filter(sender_id=user_id)
-    next_id = rows.values_list("pk", flat=True).first()
+    next_id = _approval_search(request, rows).values_list("pk", flat=True).first()
     return (
         _request_url(request, "admin_console:request-detail", next_id)
         if next_id
         else None
+    )
+
+
+_APPROVAL_ACTIONS = ("request.approval_approved", "request.approval_rejected")
+
+
+def _posting_orders(parcel_ids) -> dict:
+    """The posting payment of each parcel, the one `_review_payment` reads."""
+    from apps.finance.models import PaymentOrder
+
+    orders = (
+        PaymentOrder.objects.filter(
+            delivery_request_id__in=parcel_ids,
+            purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
+        )
+        .exclude(status=PaymentOrder.Status.CANCELLED)
+        .prefetch_related("refunds")
+        .order_by("pk")
+    )
+    return {order.delivery_request_id: order for order in orders}
+
+
+def _payment_words(order, waiting: bool) -> str:
+    """Where the sender's money is, in words."""
+    from apps.finance.models import PaymentOrder, PaymentRefund
+
+    if order is None:
+        return ""
+    if any(refund.status == PaymentRefund.Status.FAILED for refund in order.refunds.all()):
+        return "Refund failed"
+    if order.status == PaymentOrder.Status.PAID:
+        return "Held by Wassla" if waiting else "Paid"
+    if order.status == PaymentOrder.Status.REFUNDED:
+        return "Given back in full"
+    return order.get_status_display()
+
+
+def parcel_approvals(request):
+    """``requests?status=pending_approval``: paid parcels that wait, then the decisions.
+
+    `delivery_requests` has already required `manage_requests`. Own parcels are
+    left out, as in the work list.
+    """
+    from apps.admin_panel.models import AdminAuditLog
+    from apps.finance.models import PaymentOrder
+    from apps.parcels.approval import live_requirements
+    from apps.parcels.models import ParcelProof
+
+    from .console_views import REQUEST_QUEUE_QUERY, _page, _person_link, _table
+
+    pending = DeliveryRequest.Status.PENDING_APPROVAL
+    paid = PaymentOrder.objects.filter(
+        delivery_request=OuterRef("pk"),
+        purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
+        status=PaymentOrder.Status.PAID,
+        paid_at__isnull=False,
+    )
+    decisions = AdminAuditLog.objects.filter(
+        action__in=_APPROVAL_ACTIONS,
+        target_id=Cast(OuterRef("pk"), output_field=CharField()),
+    ).order_by("-created_at")
+    queryset = (
+        _request_queryset()
+        .exclude(sender=request.user)
+        .exclude(target_traveler=request.user)
+        .annotate(
+            paid_at=Subquery(paid.values("paid_at")[:1]),
+            decided_at=Subquery(decisions.values("created_at")[:1]),
+        )
+        .filter(
+            Q(status=pending, requires_approval=True, paid_at__isnull=False)
+            | Q(decided_at__isnull=False)
+        )
+        # What waits comes first, oldest payment first; then the latest decisions.
+        .order_by(
+            Case(When(status=pending, then=Value(0)), default=Value(1)),
+            Case(When(status=pending, then=F("paid_at"))),
+            F("decided_at").desc(nulls_last=True),
+            "pk",
+        )
+    )
+    page_obj = _page(request, _approval_search(request, queryset))
+    parcels = list(page_obj.object_list)
+    ids = [parcel.pk for parcel in parcels]
+
+    # One read each for the whole page: never one per row.
+    categories = _categories(parcels)
+    lines = [
+        (parcel.pk, index, product)
+        for parcel in parcels
+        for index, product in enumerate(parcel.products or [])
+    ]
+    required_lines, _ = live_requirements(
+        SimpleNamespace(requires_approval=False, products=[line[2] for line in lines])
+    )
+    required = {lines[position][:2] for position in required_lines}
+    owners = {parcel.pk: parcel.sender_id for parcel in parcels}
+    attached = {
+        (parcel_id, index)
+        for parcel_id, index, owner_id in ParcelProof.objects.filter(
+            parcel_id__in=ids, line_index__isnull=False
+        ).values_list("parcel_id", "line_index", "owner_id")
+        if owner_id == owners[parcel_id]
+    }
+    orders = _posting_orders(ids)
+    decided = {
+        entry.target_id: entry
+        for entry in AdminAuditLog.objects.filter(
+            action__in=_APPROVAL_ACTIONS, target_id__in=[str(pk) for pk in ids]
+        ).select_related("actor").order_by("created_at")
+    }
+    may_amounts = has_admin_permission(request.user, "view_payment_orders")
+    may_names = has_admin_permission(request.user, "view_audit_log")
+    columns = (
+        "Parcel",
+        "Sender and route",
+        "Needs approval",
+        "Sender paid" if may_amounts else "Payment",
+        "State",
+    )
+
+    def needs_cell(parcel, waiting):
+        products = [(i, p) for i, p in enumerate(parcel.products or []) if isinstance(p, dict)]
+        # The stored flag can outlive the catalogue: then name everything declared.
+        flagged = [p for _, p in products if _needs_approval(p, categories)]
+        names = []
+        for product in flagged or [p for _, p in products]:
+            name = (product.get("category_labels") or {}).get("en") or product.get("category")
+            child = (product.get("subcategory_labels") or {}).get("en") or product.get(
+                "subcategory"
+            )
+            if name and child:
+                name = f"{name}, {child[:1].lower()}{child[1:]}"
+            if name and name not in names:
+                names.append(name)
+        sent = any((parcel.pk, i) in attached for i, _ in products)
+        missing = any(
+            (parcel.pk, i) in required and (parcel.pk, i) not in attached for i, _ in products
+        )
+        if waiting:
+            words = st("Proof missing", "needs") if missing else (
+                st("Proof sent", "ok") if sent else ""
+            )
+        else:
+            # Retention deletes old proofs, so their absence says nothing here.
+            approved = decided[str(parcel.pk)].action == "request.approval_approved"
+            words = ("Proof seen" if approved else "Proof sent") if sent else ""
+        return text_cell("; ".join(names), words)
+
+    def state_cell(parcel, waiting):
+        if waiting:
+            cell = status_cell(
+                "", f"Waiting {age_label(parcel.paid_at)}", f"Paid {_said_when(parcel.paid_at)}"
+            )
+            return {**cell, "tone": "", "icon": "clock"}
+        entry = decided[str(parcel.pk)]
+        approved = entry.action == "request.approval_approved"
+        said = day_label(entry.created_at)
+        if may_names:
+            said = f"{said}, {display_name(entry.actor)}"
+        return status_cell(
+            "approved" if approved else "rejected", "Approved" if approved else "Rejected", said
+        )
+
+    def row(parcel):
+        waiting = parcel.status == pending
+        order = orders.get(parcel.pk)
+        words = _payment_words(order, waiting)
+        return {"cells": (
+            lead_cell(
+                parcel.title or "Delivery request",
+                tracking.for_request(parcel),
+                href=admin_url(
+                    request, "admin_console:request-detail",
+                    route_kwargs={"pk": parcel.pk}, preserve_query=REQUEST_QUEUE_QUERY,
+                ),
+                icon=parcel_icon(parcel),
+            ),
+            text_cell(
+                display_name(parcel.sender),
+                route(request_route_nodes(parcel)),
+                href=_person_link(request, parcel.sender),
+            ),
+            needs_cell(parcel, waiting),
+            text_cell(format_eur(order.amount_eur_cents), words, kind="money")
+            if may_amounts and order else text_cell(words),
+            state_cell(parcel, waiting),
+        )}
+
+    waiting = [row(parcel) for parcel in parcels if parcel.status == pending]
+    done = [row(parcel) for parcel in parcels if parcel.status != pending]
+    sections = []
+    if waiting or page_obj.number == 1:
+        sections.append({
+            "heading": "Waiting",
+            "note": "A rejected parcel is refunded in full" if waiting else "",
+            "table": build_table(columns, waiting),
+            "empty_title": "No paid parcels awaiting approval",
+            "empty_text": "No paid request you may decide is waiting for approval.",
+        })
+    if done:
+        sections.append({"heading": "Decided", "table": build_table(columns, done)})
+    sections[-1]["pager"] = True
+    return _table(
+        request,
+        title="Parcel approvals",
+        description=(
+            "Paid parcels stay hidden from travelers until you approve them. "
+            "Your own parcels go to a colleague."
+        ),
+        columns=columns,
+        rows=[],
+        page_obj=page_obj,
+        empty_title="",
+        empty_text="",
+        search_placeholder="Tracking number, parcel or sender",
+        kept=("status", "user_id"),
+        template="admin/console/queue.html",
+        context={"list_css": "care-list five even", "sections": sections},
+    )
+
+
+def _approval_place(request, parcel):
+    """Where this parcel stands in what the reviewer may decide, and the next one."""
+    from . import worklist
+
+    rows = _approval_search(request, worklist.rows("parcel_approvals", request.user))
+    ids = list(dict.fromkeys(rows.values_list("pk", flat=True)))
+    place = None
+    next_id = ids[0] if ids else None
+    if parcel.pk in ids:
+        index = ids.index(parcel.pk)
+        place = {"position": index + 1, "total": len(ids)}
+        next_id = ids[(index + 1) % len(ids)] if len(ids) > 1 else None
+    url = _request_url(request, "admin_console:request-detail", next_id) if next_id else ""
+    return place, url
+
+
+def _posting_price(request, parcel) -> dict | None:
+    """What the sender paid to post, for staff who may read payment amounts."""
+    if not has_admin_permission(request.user, "view_payment_orders"):
+        return None
+    order = _posting_orders([parcel.pk]).get(parcel.pk)
+    if order is None:
+        return None
+    frozen = (order.terms_snapshot or {}).get("posting_price") or {}
+    economics = frozen.get("economics") or {}
+    reward = economics.get("traveler_reward_minor")
+    fee = economics.get("platform_fee_minor")
+    adds_up = (
+        isinstance(reward, int) and isinstance(fee, int)
+        and reward + fee == order.amount_eur_cents
+    )
+    return {
+        "amount": order.amount_eur_cents,
+        "split": f"{format_eur(reward)} reward, {format_eur(fee)} fee" if adds_up else "",
+    }
+
+
+def _payment_links(finance) -> list[dict]:
+    """The attempts and refunds `_parcel_finance` lists for this role, as linked rows."""
+    rows = []
+    for order in (finance or {}).get("orders", ()):
+        amount = format_eur(order["amount"])
+        for attempt in order["attempts"]:
+            rows.append(linked_row(
+                "card", "Payment", f"{order['purpose']}: {amount}, {attempt['state']}",
+                attempt["url"],
+            ))
+        if not order["attempts"]:
+            rows.append(linked_row(
+                "card", "Payment", f"{order['purpose']}: {amount}, {order['state']}"
+            ))
+        for refund in order["refunds"]:
+            rows.append(linked_row(
+                "refund", "Refund", f"{format_eur(refund['amount'])}, {refund['state']}",
+                refund["url"],
+            ))
+    return rows
+
+
+def _render_approval(request, parcel, approval, review_payment):
+    """The parcel page while this reviewer can decide it."""
+    from apps.parcels.pricing_api import _auto_refund_at
+
+    from .console_views import _render
+
+    place, next_url = _approval_place(request, parcel)
+    finance = _parcel_finance(request, parcel)
+    from_list = request.GET.get("status") == DeliveryRequest.Status.PENDING_APPROVAL
+    return _render(
+        request,
+        "admin/console/approval.html",
+        {
+            "title": parcel.title or "Delivery request",
+            "delivery_request": parcel,
+            "tracking_number": tracking.for_request(parcel),
+            "route_nodes": request_route_nodes(parcel),
+            "waiting_said": f"Waiting {age_label(review_payment['paid_at'])}",
+            "paid_said": _said_when(review_payment["paid_at"]),
+            "approval": approval,
+            "review_payment": review_payment,
+            "price": _posting_price(request, parcel),
+            "finance": finance,
+            "visibility": _visibility(request, parcel),
+            "handling_notes": (parcel.handling_notes or "").strip(),
+            "photos": _parcel_photos(request, parcel),
+            "linked": [person_item(request, parcel.sender, "Sender"), *_payment_links(finance)],
+            "auto_refund_at": _auto_refund_at(parcel) if parcel.deadline_at else None,
+            "place": place,
+            "next_url": next_url,
+            "next_review_url": _next_review(request, parcel),
+            "queue_url": _request_url(request, "admin_console:requests"),
+            "back_label": "Parcel approvals" if from_list else "Parcels",
+        },
     )
 
 
@@ -446,6 +813,9 @@ def _render_request_detail(request, delivery_request, *, approval_form=None):
 
     deadline_passed = _deadline_passed(delivery_request)
     review_payment = _review_payment(request, delivery_request)
+    approval = _approval(request, delivery_request, review_payment, form=approval_form)
+    if approval:
+        return _render_approval(request, delivery_request, approval, review_payment)
     is_own_review_target = (
         delivery_request.status == DeliveryRequest.Status.PENDING_APPROVAL
         and has_admin_permission(request.user, "manage_requests")
@@ -464,9 +834,7 @@ def _render_request_detail(request, delivery_request, *, approval_form=None):
             "handling_notes": (delivery_request.handling_notes or "").strip(),
             "photos": _parcel_photos(request, delivery_request),
             "visibility": _visibility(request, delivery_request),
-            "approval": _approval(
-                request, delivery_request, review_payment, form=approval_form
-            ),
+            "approval": approval,
             "is_own_review_target": is_own_review_target,
             "review_payment": review_payment,
             "next_review_url": _next_review(request, delivery_request),
