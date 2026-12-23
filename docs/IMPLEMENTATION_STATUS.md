@@ -1,5 +1,14 @@
 # Waçla V1 Implementation Status
 
+## Hardening before the release (2026-12-23)
+
+Tighter limits at the public proxy, on images and on realtime connections. A disputed payment funds no
+delivery, a banned traveler's payouts wait for staff, and a city changed after paying has a price limit.
+Inviting staff or opening a staff account asks for a fresh code; the technical account page no longer adds
+or deletes accounts or sets passwords. A trip, a saved place and an exact address are shown to fewer
+people. One migration, `admin_panel` 0016 (no database change). No deployment; the server's firewall script
+must be installed again with the next one. See the [phase record](PHASE_SH_HARDENING.md).
+
 ## Account deletion, small version (2026-12-23)
 
 A Super Admin can delete a member's account when they ask by email, with the same rules as in the app. A trip

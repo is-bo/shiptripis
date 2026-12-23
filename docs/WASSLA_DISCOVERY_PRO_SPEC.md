@@ -509,7 +509,8 @@ stay valid.
 - A Super Admin can reset another admin's second step, with a reason, audited; that admin enrols again
   at their next sign-in. A server command does it for the last Super Admin.
 - A **fresh code** (entered in the last 10 minutes) is asked before: creating an AI helper key,
-  changing a staff role, resetting someone's second step.
+  changing a staff role, inviting staff or sending a new invitation link, opening or closing a staff
+  account, resetting someone's second step.
 - It cannot be switched off from the console. Only a server setting for local development relaxes it,
   and production refuses to start with that setting off.
 
@@ -846,6 +847,11 @@ a negotiated price, a counter-offer, a raise, a traveler's listed price or a dep
   a trip (a partial match); the price stays exactly what they paid, with no extra charge and no
   refund of any difference (Ismail, 2026-12-17); weight, size and countries never change (cancel and
   post again).
+- **How far a city can move** (Ismail, 2026-12-23). A move is refused (`route_too_far`) when the
+  formula's reward for the new cities is more than 25% above the reward the sender paid for a parcel
+  inside one country, or more than 50% above for a parcel between two countries. The dates never count.
+- **A banned traveler's payouts wait** (Ismail, 2026-12-23). Every payout not yet sent is held when the
+  account is banned, until staff release it or restore the account.
 - **A traveler is paid in the currency the sender paid.** A traveler can carry a paid parcel only if
   they accept that payout currency (`payment_currency_not_accepted` otherwise, shown before the
   sender asks). Section 24's fee-only credit for another currency is gone with the deposit.

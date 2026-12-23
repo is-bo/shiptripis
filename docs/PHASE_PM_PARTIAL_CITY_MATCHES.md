@@ -21,7 +21,8 @@ dead end: no button, and the fallback "We can't work out which part of this jour
 parcel" showed. Now:
 
 - `PATCH /api/parcels/<id>` accepts `pickup_place_id` and `delivery_place_id` again. A place may move
-  only to another city in the same country (`route_country_changed`, 400, otherwise). The reward, the
+  only to another city in the same country (`route_country_changed`, 400, otherwise), and since 2026-12-23
+  not so far that the route would cost much more (`route_too_far`, addendum section 30). The reward, the
   posting payment and the Boost are untouched, so every offer still equals the paid price
   (`posting_payment_economics`). The old city's meeting point is cleared, and the sender's pending
   proposals are withdrawn as for any parcel change.
