@@ -10,7 +10,7 @@ checked again by the domain.
 {% block content %}
 <a class="back" href="{{ queue.url }}">{% icon "back" 17 %}{% if queue.is_register %}All payouts{% else %}Payouts by hand, {{ queue.label|lower }}{% endif %}</a>
 <header class="head"><div class="head-t"><h1>{{ manual.amounts.send_text }} to <span dir="auto">{{ manual.traveler.name }}</span></h1>
-<div class="sub"><span>{% code manual.reference|slice:":8" manual.reference %}</span><span dir="auto">{{ parcel_title }}</span><span>{% route route_nodes %}</span><span>Manual {{ manual.amounts.currency }} transfer</span></div></div><div class="head-end">{% tag manual.tag.label manual.tag.tone manual.tag.icon %}</div></header>
+<div class="sub"><span>{% code manual.reference|slice:":8" manual.reference %}</span><span>{% code manual.tracking_number %}</span><span dir="auto">{{ parcel_title }}</span><span>{% route route_nodes %}</span><span>Manual {{ manual.amounts.currency }} transfer</span></div></div><div class="head-end">{% tag manual.tag.label manual.tag.tone manual.tag.icon %}</div></header>
 {% include "admin/console/_progress.html" with progress=manual.progress %}
 {% include "admin/console/_next.html" %}
 {% if read_only %}<div class="say needs">{% icon "alert" 20 %}<div class="t"><b>This is a {{ payment_environment|upper }} record</b><p>This financial environment is read-only in the console.</p></div></div>{% endif %}
