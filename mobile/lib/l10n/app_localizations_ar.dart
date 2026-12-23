@@ -1833,6 +1833,81 @@ class LAr extends L {
   String get chatNeverShareCodes => 'لا ترسل رمزًا سريًا هنا أبدًا.';
 
   @override
+  String get chatAddPhoto => 'إضافة صورة';
+
+  @override
+  String get chatPhotoSheetTitle => 'إرسال صورة';
+
+  @override
+  String get chatPhotoTake => 'التقاط صورة';
+
+  @override
+  String get chatPhotoChoose => 'اختيار من صورك';
+
+  @override
+  String get chatPhotoLimitHint => 'حتى 5 صور في المرة الواحدة';
+
+  @override
+  String chatPhotoPreviewTo(String name) {
+    return 'إلى $name';
+  }
+
+  @override
+  String get chatPhotoCaptionHint => 'أضف بضع كلمات';
+
+  @override
+  String get chatPhotoRemove => 'إزالة الصورة';
+
+  @override
+  String get chatPhotoAddMore => 'إضافة صور أخرى';
+
+  @override
+  String get chatPhotoExpired => 'لم تعد الصورة متاحة';
+
+  @override
+  String get chatPhotoTapToReload => 'اضغط للتحميل مرة أخرى';
+
+  @override
+  String get chatPhotoLastMessage => 'صورة';
+
+  @override
+  String chatPhotoFrom(String name, String time) {
+    return 'صورة من $name، $time';
+  }
+
+  @override
+  String chatPhotoMine(String time) {
+    return 'صورتك، $time';
+  }
+
+  @override
+  String chatPhotoFromNoTime(String name) {
+    return 'صورة من $name';
+  }
+
+  @override
+  String get chatPhotoMineNoTime => 'صورتك';
+
+  @override
+  String get chatPhotoCloseViewer => 'إغلاق الصورة';
+
+  @override
+  String get chatPhotoInvalid => 'تعذّر إرسال هذه الصورة. اختر صورة أخرى.';
+
+  @override
+  String get chatMessageNotSent => 'لم يُرسل، لكنه ما زال هنا.';
+
+  @override
+  String get chatTryAgain => 'إعادة المحاولة';
+
+  @override
+  String get chatDeletePending => 'حذف';
+
+  @override
+  String get chatOfflineBanner =>
+      'لا يوجد إنترنت. ستُرسل رسائلك عند عودة الاتصال.';
+
+  @override
   String get notificationsTitle => 'الإشعارات';
 
   @override
@@ -6000,18 +6075,9 @@ class LAr extends L {
   String get supportEmailSubject => 'مساعدة بخصوص Wassla';
 
   @override
-  String supportEmailSubjectDelivery(String tracking) {
-    return 'مساعدة بخصوص توصيل Wassla $tracking';
-  }
-
-  @override
   String supportEmailFailed(String email) {
     return 'لم يُفتح أي تطبيق بريد. اكتب إلى $email.';
   }
-
-  @override
-  String get journeyPausedStaffBodyNoContact =>
-      'أوقفت Wassla هذه الرحلة مؤقتًا.';
 
   @override
   String get authVerifyResent =>
@@ -9605,4 +9671,222 @@ class LAr extends L {
 
   @override
   String get pushAskOn => 'تفعيل';
+
+  @override
+  String get supportTitle => 'دعم Wassla';
+
+  @override
+  String get supportVerifiedLabel => 'موثّق';
+
+  @override
+  String get supportRowSubtitle => 'هل لديك سؤال؟ راسلنا.';
+
+  @override
+  String get supportHours => 'نرد كل يوم من 9:00 إلى 22:00';
+
+  @override
+  String get supportHoursAlgeria => 'كل يوم من 9:00 إلى 22:00 (الجزائر)';
+
+  @override
+  String supportDisputeSubtitle(String title) {
+    return 'بخصوص نزاعك، $title';
+  }
+
+  @override
+  String supportGreeting(String name) {
+    return 'مرحبًا $name! أخبرنا بما حدث. الصورة تساعد أيضًا.';
+  }
+
+  @override
+  String get supportGreetingNoName =>
+      'مرحبًا! أخبرنا بما حدث. الصورة تساعد أيضًا.';
+
+  @override
+  String get supportAboutDeliveryPrompt => 'هل الأمر بخصوص أحد هذه؟';
+
+  @override
+  String get supportSomethingElse => 'شيء آخر';
+
+  @override
+  String get supportSeeMore => 'عرض المزيد';
+
+  @override
+  String supportDealOnTheWay(String name) {
+    return 'في الطريق مع $name';
+  }
+
+  @override
+  String supportDealYouCarry(String name) {
+    return 'تنقله لـ $name';
+  }
+
+  @override
+  String supportDealDeliveredWith(String name) {
+    return 'تم التسليم مع $name';
+  }
+
+  @override
+  String supportDealDeliveredFor(String name) {
+    return 'تم التسليم لـ $name';
+  }
+
+  @override
+  String get supportAttached => 'مرفق بالفعل';
+
+  @override
+  String get supportRemoveDelivery => 'إزالة الطلب';
+
+  @override
+  String get supportAboutDelivery => 'بخصوص طلب؟';
+
+  @override
+  String supportRoute(String from, String to) {
+    return 'من $from إلى $to';
+  }
+
+  @override
+  String supportDeliveryLabel(String title, String route) {
+    return '$title، $route';
+  }
+
+  @override
+  String get supportStateReceivedTitle => 'وصلتنا رسالتك';
+
+  @override
+  String get supportStateTodayBody =>
+      'سنجيبك اليوم. يمكنك إغلاق التطبيق وسنُعلمك بالرد.';
+
+  @override
+  String get supportStateTomorrowBody =>
+      'سنجيبك غدًا. يمكنك إغلاق التطبيق وسنُعلمك بالرد.';
+
+  @override
+  String get supportStateClosedTitle => 'نعود الساعة 9:00';
+
+  @override
+  String get supportStateClosedBody =>
+      'رسالتك الأولى في القائمة. سنُعلمك عند الرد.';
+
+  @override
+  String get supportStateLateTitle => 'عذرًا، الأمر يستغرق وقتًا أطول';
+
+  @override
+  String get supportStateLateBody =>
+      'ما زلت في القائمة، لا حاجة للكتابة مرة أخرى. سنُعلمك.';
+
+  @override
+  String get supportDisputeTitle => 'الطرد تالف أو مفقود؟';
+
+  @override
+  String supportDisputeBody(String name, String deadline) {
+    return 'افتح نزاعًا لإيقاف دفع $name مؤقتًا. متاح حتى $deadline.';
+  }
+
+  @override
+  String supportDisputeBodyNoDeadline(String name) {
+    return 'افتح نزاعًا لإيقاف دفع $name مؤقتًا.';
+  }
+
+  @override
+  String supportPrivateBanner(String name) {
+    return 'محادثة خاصة. لا يراها $name.';
+  }
+
+  @override
+  String get supportEvidenceTitle => 'إضافة هذه الصورة إلى الأدلة؟';
+
+  @override
+  String supportEvidenceBody(String name) {
+    return 'سيرى $name الصورة، لا رسائلك.';
+  }
+
+  @override
+  String get supportEvidenceAdd => 'أضفها إلى الأدلة';
+
+  @override
+  String get supportEvidenceKeep => 'أبقها خاصة';
+
+  @override
+  String get supportEvidenceAdded => 'أُضيفت إلى الأدلة';
+
+  @override
+  String get supportEvidenceDeclined => 'أُبقيت خاصة';
+
+  @override
+  String get supportEvidenceDecided => 'تم اتخاذ قرار بشأن هذه الصورة بالفعل.';
+
+  @override
+  String get supportEvidenceUnavailable =>
+      'لا يمكن إضافة هذه الصورة إلى الأدلة.';
+
+  @override
+  String get supportPhotoUnavailable =>
+      'تعذر إرسال الصورة الآن. حاول مرة أخرى.';
+
+  @override
+  String get supportMessageTooLong => 'هذه الرسالة طويلة جدًا.';
+
+  @override
+  String get supportDeliveryUnknown => 'لم يعد هذا الطرد متاحًا.';
+
+  @override
+  String get supportIdempotencyConflict =>
+      'أُرسلت هذه الرسالة سابقًا بمحتوى مختلف.';
+
+  @override
+  String get supportSolved => 'تم الحل';
+
+  @override
+  String get supportSolvedHint => 'لم تُحل المشكلة؟ اكتب لنا من جديد.';
+
+  @override
+  String get supportBtnAddEvidence => 'أضف صورة إلى الأدلة';
+
+  @override
+  String get supportBtnOpenDelivery => 'افتح الطلب';
+
+  @override
+  String get supportSafetyNote => 'لا تطلب منك Wassla رمزك السري أبدًا.';
+
+  @override
+  String get supportOffTitle => 'اكتب لنا عبر البريد الإلكتروني';
+
+  @override
+  String get supportOffBody => 'المحادثة متوقفة حاليًا. يبقى سجل محادثاتك هنا.';
+
+  @override
+  String get supportEmailAction => 'راسلنا بالبريد';
+
+  @override
+  String get supportOtherPerson => 'الطرف الآخر';
+
+  @override
+  String get supportWriteTitle => 'اكتب إلى دعم Wassla';
+
+  @override
+  String get supportDeliveryAttached => 'توصيلك مرفق';
+
+  @override
+  String supportOnlyWeRead(String name) {
+    return 'نحن فقط من يقرأ هذه المحادثة، ولا تظهر لـ $name.';
+  }
+
+  @override
+  String get chatStaffCanReadTitle => 'تستطيع Wassla قراءة هذه المحادثة';
+
+  @override
+  String chatStaffCanReadBody(String name) {
+    return 'هذه المحادثة فقط، وما دام النزاع مفتوحًا فقط. يظهر هذا التنبيه لـ $name أيضًا.';
+  }
+
+  @override
+  String disputeChatReadNotice(String name) {
+    return 'ما دام النزاع مفتوحًا، تستطيع Wassla قراءة محادثتك مع $name.';
+  }
+
+  @override
+  String get nameReserved => 'لا يمكن استخدام هذا الاسم. استخدم اسمك الخاص.';
+
+  @override
+  String get notificationSupportMessage => 'أجابك دعم Wassla';
 }

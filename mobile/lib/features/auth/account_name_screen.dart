@@ -118,7 +118,11 @@ class _AccountNameScreenState extends ConsumerState<AccountNameScreen> {
       if (mounted) _leave();
     } on ApiException catch (error) {
       if (!mounted) return;
-      setState(() => _error = describeFailure(context, error).body);
+      setState(
+        () => _error = error.fieldErrors.containsKey('full_name')
+            ? L.of(context).nameReserved
+            : describeFailure(context, error).body,
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }

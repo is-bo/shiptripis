@@ -34,6 +34,7 @@ enum LiveResourceKind {
   progress,
   dispute,
   chat,
+  supportChat,
   threads,
   notifications,
   unread,
@@ -64,6 +65,7 @@ class LiveResource {
   const LiveResource.progress() : this(LiveResourceKind.progress);
   const LiveResource.dispute(int id) : this(LiveResourceKind.dispute, id);
   const LiveResource.chat(int matchId) : this(LiveResourceKind.chat, matchId);
+  const LiveResource.supportChat() : this(LiveResourceKind.supportChat);
   const LiveResource.threads() : this(LiveResourceKind.threads);
   const LiveResource.notifications() : this(LiveResourceKind.notifications);
   const LiveResource.unread() : this(LiveResourceKind.unread);
@@ -131,6 +133,7 @@ class LiveUpdates {
   DateTime? _reconciledAt;
   Set<LiveResource> _lastReconciled = const {};
   final Map<LiveResource, Set<VoidCallback>> _listeners = {};
+  final Set<VoidCallback> _reconnectListeners = {};
   final LinkedHashMap<String, Set<LiveResource>> _seen = LinkedHashMap();
   final Set<LiveResource> _queued = {};
   Timer? _flushTimer;
@@ -149,6 +152,19 @@ class LiveUpdates {
       final current = _listeners[resource];
       current?.remove(callback);
       if (current?.isEmpty ?? false) _listeners.remove(resource);
+    };
+  }
+
+  /// Registers a callback invoked whenever the connection catches up (socket
+  /// reconnect or foreground resume), independent of the HTTP settle window.
+  LiveUnsubscribe registerReconnect(VoidCallback callback) {
+    if (_disposed) return () {};
+    _reconnectListeners.add(callback);
+    var active = true;
+    return () {
+      if (!active) return;
+      active = false;
+      _reconnectListeners.remove(callback);
     };
   }
 
@@ -206,6 +222,13 @@ class LiveUpdates {
   /// Detail providers elsewhere in an IndexedStack are intentionally skipped.
   void reconcileScope(Iterable<LiveResource> routeResources) {
     if (_disposed || _accountId == null) return;
+    // Notify reconnect listeners before the settle window so queued writes
+    // retry promptly when the network returns.
+    final reconnect = List<VoidCallback>.from(_reconnectListeners);
+    for (final callback in reconnect) {
+      if (_disposed || _accountId == null) return;
+      callback();
+    }
     final resources = <LiveResource>{
       const LiveResource.unread(),
       ...routeResources,
@@ -264,6 +287,7 @@ class LiveUpdates {
     _queued.clear();
     _seen.clear();
     _listeners.clear();
+    _reconnectListeners.clear();
   }
 }
 
@@ -301,6 +325,7 @@ Set<LiveResource> resourcesForLiveEvent(
     'dispute.resolved',
     'payout.status_changed',
     'chat.message.new',
+    'support.message.new',
     // L2A discovery. Both only add a row to the bell inbox: neither changes a
     // deal, a match, a request or a journey, so the base set (inbox and
     // badge) is all they refresh.
@@ -439,6 +464,8 @@ Set<LiveResource> resourcesForLiveEvent(
   } else if (type.startsWith('chat.')) {
     resources.add(const LiveResource.threads());
     if (matchId != null) resources.add(LiveResource.chat(matchId));
+  } else if (type.startsWith('support.')) {
+    resources.add(const LiveResource.supportChat());
   } else if (type.startsWith('kyc.')) {
     resources.add(const LiveResource.account());
   }
@@ -489,10 +516,15 @@ Set<LiveResource> liveResourcesForLocation(String location) {
     },
     ['requests', _, ...] when id != null => {LiveResource.request(id)},
     ['journeys', _, ...] when id != null => {LiveResource.journey(id)},
+    ['chat'] => {
+      const LiveResource.threads(),
+      const LiveResource.supportChat(),
+    },
     ['chat', 'thread', _] when chatMatchId != null => {
       const LiveResource.threads(),
       LiveResource.chat(chatMatchId),
     },
+    ['chat', 'support'] => {const LiveResource.supportChat()},
     ['profile', 'payouts'] => {const LiveResource.payouts()},
     _ => const <LiveResource>{},
   };

@@ -385,7 +385,7 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
             icon: Icons.mail_outline_rounded,
           ),
           const SizedBox(height: AppSpace.md),
-          ContactSupportButton(trackingNumber: deal.trackingNumber),
+          ContactSupportButton(dealId: deal.id),
         ],
       );
     }

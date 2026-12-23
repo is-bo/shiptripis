@@ -49,7 +49,6 @@ class ProfileScreen extends ConsumerWidget {
     }
     final completedDeals = ref.watch(completedDealsCountProvider);
     final rating = ref.watch(ownRatingSummaryProvider);
-    final supportEmail = supportEmailOf(ref);
 
     if (account == null) {
       return const AppScaffold(
@@ -168,7 +167,7 @@ class ProfileScreen extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: AppSpace.lg),
-            AppRowCard(children: _helpRows(context, supportEmail)),
+            AppRowCard(children: _helpRows(context, signedIn: true)),
             const SizedBox(height: AppSpace.lg),
             AppRowCard(
               children: [
@@ -220,10 +219,20 @@ class ProfileScreen extends ConsumerWidget {
     ];
   }
 
-  static List<Widget> _helpRows(BuildContext context, String? supportEmail) {
+  static List<Widget> _helpRows(
+    BuildContext context, {
+    required bool signedIn,
+    String? supportEmail,
+  }) {
     final l = L.of(context);
     return [
-      if (supportEmail != null)
+      if (signedIn)
+        AppRow(
+          icon: Icons.support_agent_rounded,
+          title: l.actionContactSupport,
+          onTap: () => context.openSupport(),
+        )
+      else if (supportEmail != null)
         AppRow(
           icon: Icons.mail_outline_rounded,
           title: l.actionContactSupport,
@@ -405,7 +414,11 @@ class _GuestProfile extends ConsumerWidget {
                 title: l.guestHowItWorks,
                 onTap: () => context.openHowItWorks(),
               ),
-              ...ProfileScreen._helpRows(context, supportEmail),
+              ...ProfileScreen._helpRows(
+                context,
+                signedIn: false,
+                supportEmail: supportEmail,
+              ),
             ],
           ),
           const SizedBox(height: AppSpace.lg),

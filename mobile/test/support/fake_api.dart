@@ -28,6 +28,9 @@ import 'package:shiptrip/core/session/session_core.dart';
 import 'package:shiptrip/core/session/token_store.dart';
 import 'package:shiptrip/core/time/clock.dart';
 import 'package:shiptrip/domain/account.dart';
+import 'package:shiptrip/features/chat/chat_outbox.dart';
+
+import 'chat_outbox_store.dart';
 
 /// One request the client actually made.
 class RecordedRequest {
@@ -91,6 +94,17 @@ class FakeBackend {
     // Answers every screen that offers "contact support" (none set) and the
     // Profile rating (no ratings), so a test about something else need not.
     'GET /api/support': (_) => const FakeResponse(200, {'email': null}),
+    'GET /api/support/chat': (_) => const FakeResponse(200, {
+      'enabled': true,
+      'state': 'none',
+      'unread_count': 0,
+      'last_message': null,
+      'waiting': false,
+      'reply': 'today',
+      'is_open': true,
+      'opens_at': null,
+      'deals': <Object>[],
+    }),
     'GET /api/users/me/ratings/summary': (_) =>
         const FakeResponse(200, {'state': 'new', 'average': null, 'count': 0}),
     // The posting form reads the sender's own requests for its recent-city
@@ -401,6 +415,7 @@ ProviderContainer containerFor(
       sessionCoreProvider.overrideWithValue(core),
       fakeApiClient(backend),
       pendingPickStoreProvider.overrideWithValue(FakePendingPickStore()),
+      chatOutboxStoreProvider.overrideWithValue(MemoryChatOutboxStore()),
       if (now != null) clockProvider.overrideWithValue(now),
     ],
   );

@@ -28,7 +28,9 @@ import 'dart:io' show HttpException;
 import 'dart:math' show Random;
 import 'dart:typed_data';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/painting.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 
 import '../../domain/person_photo.dart';
@@ -53,6 +55,29 @@ String avatarCacheKey(PersonPhoto photo) {
 String versionOf(String key) {
   final at = key.lastIndexOf(_tagSeparator);
   return at < 0 ? key : key.substring(0, at);
+}
+
+/// The key a chat photo goes by while it loads: its conversation and message
+/// id (namespaced so it never collides with a profile photo version) plus a
+/// short tag of its signed address. [AvatarCacheManager] stores the bytes
+/// under `chat:<conversationKey>:<messageId>` only, never the address.
+String chatPhotoCacheKey({
+  required String conversationKey,
+  required int messageId,
+  required String url,
+}) {
+  final tag = sha256.convert(utf8.encode(url)).toString().substring(0, 16);
+  return 'chat:$conversationKey:$messageId$_tagSeparator$tag';
+}
+
+/// Clears cached profile and chat photos on disk and in memory (sign-out).
+Future<void> clearPhotoCache() async {
+  PaintingBinding.instance.imageCache.clear();
+  try {
+    await CachedNetworkImageProvider.defaultCacheManager.emptyCache();
+  } on Object {
+    // Nothing more to clear when the platform cache is unavailable.
+  }
 }
 
 /// Where the request for [url] goes: the seam a test replaces.
@@ -217,7 +242,8 @@ class AvatarCacheManager extends CacheManager {
     return builder.takeBytes();
   }
 
-  static const _maxBytes = 4 * 1024 * 1024;
+  // Matches the server's 10 MB limit for chat photos.
+  static const _maxBytes = 10 * 1024 * 1024;
 
   /// Runs [install] after every install queued before it for [version] has
   /// finished, whether those succeeded or not.

@@ -21,6 +21,7 @@ dependencies:
   dio: ^5.7.0
   flutter_secure_storage: ^9.2.2
   web_socket_channel: ^3.0.1
+  path_provider: ^2.1.6
 
   # Formatting. Money, dates and numerals are locale-sensitive and Arabic
   # needs real numeral/date handling, not string interpolation.

@@ -38,6 +38,7 @@ import '../domain/schedule_change.dart';
 import '../domain/find_travelers.dart';
 import '../domain/rating.dart';
 import '../domain/sea_crossings.dart';
+import '../domain/support.dart';
 import 'app_settings.dart';
 
 /// A token that cancels this provider's read once nothing wants its answer:
@@ -715,6 +716,22 @@ final chatThreadsProvider = Provider.autoDispose<AsyncValue<List<ChatThread>>>(
   (ref) => _projectLiveQuery(ref, _chatThreadsQuery(_watchAccountId(ref))),
 );
 
+final _supportChatQuery = FutureProvider.autoDispose
+    .family<SupportChatSummary, int?>((ref, accountId) async {
+      ref.watch(placeLanguageProvider);
+      final repo = ref.watch(supportRepositoryProvider);
+      return _liveRead(
+        ref,
+        accountId,
+        const LiveResource.supportChat(),
+        (cancel) => repo.chat(cancelToken: cancel),
+      );
+    });
+final supportChatProvider =
+    Provider.autoDispose<AsyncValue<SupportChatSummary>>(
+      (ref) => _projectLiveQuery(ref, _supportChatQuery(_watchAccountId(ref))),
+    );
+
 /// Both badge numbers come from one endpoint, so they come from one read. Two
 /// queries used to read it once each, side by side, every time the inbox was
 /// open and on every catch-up (K5).
@@ -1025,7 +1042,8 @@ final guestLinkAvailabilityProvider = FutureProvider.autoDispose
 
 final unreadChatCountProvider = Provider.autoDispose<int>((ref) {
   final threads = ref.watch(chatThreadsProvider).value ?? const [];
-  var total = 0;
+  final supportUnread = ref.watch(supportChatProvider).value?.unreadCount ?? 0;
+  var total = supportUnread;
   for (final thread in threads) {
     total += thread.unreadCount;
   }
@@ -1452,6 +1470,7 @@ void refreshVolatileState(WidgetRef ref) {
     ..invalidate(journeyProgressProvider)
     ..invalidate(pendingProgressProvider)
     ..invalidate(chatThreadsProvider)
+    ..invalidate(supportChatProvider)
     ..invalidate(unreadNotificationsProvider)
     ..invalidate(postingPaymentProvider)
     ..invalidate(payoutsProvider)

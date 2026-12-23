@@ -31,6 +31,7 @@ enum NotificationChannel {
   paymentRefunded,
   paymentFailed,
   chatMessage,
+  supportMessage,
   deliveryCodeAvailable,
   deliveryConfirmed,
   kycStatusChanged,
@@ -67,6 +68,7 @@ enum NotificationChannel {
     'payment.refunded' => paymentRefunded,
     'payment.failed' => paymentFailed,
     'chat.message.new' => chatMessage,
+    'support.message.new' => supportMessage,
     'handover.delivery_code_available' => deliveryCodeAvailable,
     'handover.delivery_confirmed' => deliveryConfirmed,
     'kyc.status_changed' => kycStatusChanged,
@@ -126,6 +128,10 @@ class OpenRequest extends NotificationDestination {
 class OpenChat extends NotificationDestination {
   const OpenChat(this.matchId);
   final int matchId;
+}
+
+class OpenSupport extends NotificationDestination {
+  const OpenSupport();
 }
 
 class OpenPayments extends NotificationDestination {
@@ -316,6 +322,7 @@ class AppNotification {
       final int id => OpenChat(id),
       _ => null,
     },
+    NotificationChannel.supportMessage => const OpenSupport(),
     NotificationChannel.offerCreated ||
     NotificationChannel.offerUpdated ||
     NotificationChannel.offerResponseReminder ||

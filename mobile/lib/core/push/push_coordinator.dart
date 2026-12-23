@@ -777,6 +777,9 @@ String? pushLocation(Map<String, String> data) {
   if (channel == 'chat.message.new' && matchId != null) {
     return '/chat/thread/$matchId';
   }
+  if (channel == 'support.message.new') {
+    return '/chat/support';
+  }
   if (channel == 'discovery.route_alert') return _routeAlertLocation(data);
   if (channel == 'discovery.traveler_interested') {
     // The sender's own request, with the traveler's trip in focus.

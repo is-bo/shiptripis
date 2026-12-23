@@ -22,7 +22,8 @@ import '../core/api/api_client.dart';
 import '../core/api/api_exception.dart';
 import '../core/api/error_codes.dart';
 import '../core/env/app_config.dart';
-import '../core/media/photo_prepare.dart' show extensionFor, sniffImageType;
+import '../core/media/photo_prepare.dart'
+    show extensionFor, readHead, sniffImageType;
 import '../core/money/money.dart';
 import '../core/session/session.dart';
 import '../domain/boost.dart';
@@ -53,6 +54,7 @@ import '../domain/push.dart';
 import '../domain/rating.dart';
 import '../domain/reviews.dart';
 import '../domain/sea_crossings.dart';
+import '../domain/support.dart';
 
 class GeographyRepository {
   const GeographyRepository(this._api);
@@ -1975,6 +1977,99 @@ class SupportRepository {
     final value = raw is String ? raw.trim() : '';
     return value.isEmpty ? null : value;
   }
+
+  /// Summary for the Messages row and support screen header. Marks nothing read.
+  Future<SupportChatSummary> chat({CancelToken? cancelToken}) async =>
+      SupportChatSummary.fromJson(
+        await _api.getObject('/api/support/chat', cancelToken: cancelToken),
+      );
+
+  /// One page of support history, oldest first within the page. Reading marks
+  /// staff messages as read server-side.
+  Future<ChatMessagePage> messages({
+    int page = 1,
+    int pageSize = 50,
+    bool latest = false,
+    int? afterId,
+    int? beforeId,
+    CancelToken? cancelToken,
+  }) async {
+    assert(
+      [latest, afterId != null, beforeId != null].where((v) => v).length <= 1,
+      'latest, afterId and beforeId are mutually exclusive',
+    );
+    return ChatMessagePage.fromSupportJson(
+      await _api.getObject(
+        '/api/support/messages',
+        query: {
+          if (page > 1 && !latest && afterId == null && beforeId == null)
+            'page': page,
+          'page_size': pageSize,
+          if (latest) 'latest': 1,
+          'after_id': ?afterId,
+          'before_id': ?beforeId,
+        },
+        cancelToken: cancelToken,
+      ),
+    );
+  }
+
+  /// Sends JSON for text-only messages and `multipart/form-data` when
+  /// [photoPath] is supplied.
+  Future<ChatMessage> send({
+    required String body,
+    String? photoPath,
+    String? photoFileName,
+    String? clientMessageId,
+    int? dealId,
+    CancelToken? cancelToken,
+  }) async {
+    const path = '/api/support/messages';
+    if (photoPath == null) {
+      return parseSupportMessage(
+        await _api.postObject(
+          path,
+          body: {
+            'body': body,
+            'client_message_id': ?clientMessageId,
+            'deal_id': ?dealId,
+          },
+          cancelToken: cancelToken,
+        ),
+      );
+    }
+    final contentType =
+        sniffImageType(await readHead(photoPath)) ?? 'image/jpeg';
+    final name = (photoFileName != null && photoFileName.isNotEmpty)
+        ? photoFileName
+        : 'photo.${extensionFor(contentType)}';
+    final form = FormData.fromMap({
+      'photo': await MultipartFile.fromFile(
+        photoPath,
+        filename: name,
+        contentType: DioMediaType.parse(contentType),
+      ),
+      if (body.isNotEmpty) 'body': body,
+      'client_message_id': ?clientMessageId,
+      if (dealId != null) 'deal_id': '$dealId',
+    });
+    return parseSupportMessage(
+      await _api.upload(path, form: form, cancelToken: cancelToken),
+    );
+  }
+
+  /// Answers an evidence offer on the member's own photo message.
+  Future<ChatMessage> decideEvidence({
+    required int messageId,
+    required bool add,
+    CancelToken? cancelToken,
+  }) async => parseSupportMessage(
+    await _api.postObject(
+      '/api/support/messages/$messageId/evidence',
+      body: {'add': add},
+      cancelToken: cancelToken,
+    ),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -2143,18 +2238,45 @@ class ChatRepository {
   /// A `402` here is not a generic failure: it means the deal is unfunded and
   /// the sender can act on it. The reason travels in a `reason` field, which
   /// `ApiException` lifts into `extras`.
+  ///
+  /// Sends JSON for text-only messages and `multipart/form-data` when
+  /// [photoPath] is supplied.
   Future<ChatMessage> send({
     required int matchId,
     required String body,
+    String? photoPath,
+    String? photoFileName,
     String? clientMessageId,
     CancelToken? cancelToken,
-  }) async => ChatMessage.fromJson(
-    await _api.postObject(
-      '/api/matches/$matchId/chat/messages',
-      body: {'body': body, 'client_message_id': ?clientMessageId},
-      cancelToken: cancelToken,
-    ),
-  );
+  }) async {
+    final path = '/api/matches/$matchId/chat/messages';
+    if (photoPath == null) {
+      return ChatMessage.fromJson(
+        await _api.postObject(
+          path,
+          body: {'body': body, 'client_message_id': ?clientMessageId},
+          cancelToken: cancelToken,
+        ),
+      );
+    }
+    final contentType =
+        sniffImageType(await readHead(photoPath)) ?? 'image/jpeg';
+    final name = (photoFileName != null && photoFileName.isNotEmpty)
+        ? photoFileName
+        : 'photo.${extensionFor(contentType)}';
+    final form = FormData.fromMap({
+      'photo': await MultipartFile.fromFile(
+        photoPath,
+        filename: name,
+        contentType: DioMediaType.parse(contentType),
+      ),
+      if (body.isNotEmpty) 'body': body,
+      'client_message_id': ?clientMessageId,
+    });
+    return ChatMessage.fromJson(
+      await _api.upload(path, form: form, cancelToken: cancelToken),
+    );
+  }
 
   /// Reports a message the caller received. A second report of the same
   /// message answers the first one. With [block] the sender is blocked too.

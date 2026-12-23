@@ -284,7 +284,16 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final shown = tester.widget<Image>(find.byType(Image)).image as ResizeImage;
+    // The support row below carries the Wassla mark, an asset, not evidence.
+    final shown =
+        tester
+                .widget<Image>(
+                  find.byWidgetPredicate(
+                    (w) => w is Image && w.image is ResizeImage,
+                  ),
+                )
+                .image
+            as ResizeImage;
     expect(
       (shown.imageProvider as NetworkImage).url,
       'https://storage.invalid/signed/evidence.jpg',

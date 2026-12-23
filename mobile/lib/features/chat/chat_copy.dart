@@ -33,13 +33,20 @@ ItemCategory chatParcelCategory(ChatThread thread) => readEnum(
   fallback: ItemCategory.unknown,
 );
 
-/// The parcel's name as the row names it: title, else its category.
-String chatParcelName(L l, ChatThread thread) {
-  final title = thread.parcelTitle.trim();
+/// The parcel's name as a row names it: title, else its category.
+String parcelDisplayName(L l, String rawTitle, String rawCategory) {
+  final title = rawTitle.trim();
   if (title.isNotEmpty) return title;
-  if (thread.parcelCategory.trim().isEmpty) return l.parcelFallbackName;
-  return itemCategoryLabel(l, chatParcelCategory(thread));
+  if (rawCategory.trim().isEmpty) return l.parcelFallbackName;
+  return itemCategoryLabel(
+    l,
+    readEnum(rawCategory, ItemCategory.values, fallback: ItemCategory.unknown),
+  );
 }
+
+/// The parcel's name as the row names it: title, else its category.
+String chatParcelName(L l, ChatThread thread) =>
+    parcelDisplayName(l, thread.parcelTitle, thread.parcelCategory);
 
 /// Whether there is a route to draw: both cities, or the server's coarse pair.
 bool chatHasRoute(String? pickupCity, String? deliveryCity, String fallback) =>

@@ -34,10 +34,10 @@ import '../../domain/delivery_request.dart' show ItemCategory;
 import '../../domain/problems.dart';
 import '../../domain/public_discovery.dart' show ListingTarget;
 import '../../l10n/app_localizations.dart';
-import '../common/contact_support.dart';
 import '../common/listing_safety.dart';
 import '../common/next_step.dart' show Perspective, dealParcelName;
 import '../common/parcel_context.dart';
+import '../support/support_widgets.dart';
 
 // ---------------------------------------------------------------------------
 // Words
@@ -523,8 +523,7 @@ class _HelpReportPerson extends _HelpResult {
 }
 
 class _HelpSupport extends _HelpResult {
-  const _HelpSupport(this.email);
-  final String email;
+  const _HelpSupport();
 }
 
 /// The delivery's contextual problem entry. Keeps the parcel at the top, asks
@@ -559,12 +558,8 @@ Future<void> showDeliveryHelp(BuildContext context, Deal deal) async {
         name: name,
         repository: repository,
       );
-    case _HelpSupport(:final email):
-      await openSupportEmail(
-        context,
-        email,
-        trackingNumber: deal.trackingNumber,
-      );
+    case _HelpSupport():
+      context.openSupport(dealId: deal.id);
   }
 }
 
@@ -588,7 +583,6 @@ class _DeliveryHelpSheetState extends ConsumerState<_DeliveryHelpSheet> {
     final sending = accountId == null || deal.isSender(accountId);
     final problemsAsync = ref.watch(dealProblemsProvider(deal.id));
     final problems = problemsAsync.value;
-    final supportEmail = ref.watch(supportEmailProvider).value;
 
     Widget? group(String title, List<Widget> rows) {
       if (rows.isEmpty) return null;
@@ -683,13 +677,6 @@ class _DeliveryHelpSheetState extends ConsumerState<_DeliveryHelpSheet> {
     final otherRows = <Widget>[
       if (problems != null && problems.generalKinds.contains(ProblemKind.other))
         reportRow(ProblemKind.other),
-      if (supportEmail != null)
-        actionRow(
-          key: const ValueKey('help-support'),
-          icon: Icons.mail_outline_rounded,
-          label: l.actionContactSupport,
-          result: _HelpSupport(supportEmail),
-        ),
     ];
 
     final groups = [
@@ -739,6 +726,12 @@ class _DeliveryHelpSheetState extends ConsumerState<_DeliveryHelpSheet> {
             )
           else
             ...groups,
+          const SizedBox(height: AppSpace.md),
+          SupportEntryRow(
+            key: const ValueKey('help-support'),
+            subtitle: l.supportDeliveryAttached,
+            onTap: () => Navigator.of(context).pop(const _HelpSupport()),
+          ),
         ],
       ),
     );

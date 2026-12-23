@@ -259,6 +259,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     this.actions = const [],
     this.leading,
     this.titleLeading,
+    this.titleBadge,
     this.onTitleTap,
     this.titleTapHint,
     this.showBack = false,
@@ -285,6 +286,9 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   /// only: the title stays the bar's accessible name, so give it no label of
   /// its own. Keeps the title on the line.
   final Widget? titleLeading;
+
+  /// Optional badge shown immediately after the title text (e.g. verified).
+  final Widget? titleBadge;
 
   /// Makes the avatar and title one tappable target, e.g. to open a person's
   /// profile from a conversation header.
@@ -464,7 +468,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
         child: const ShipTripMark(size: 28),
       );
     } else {
-      heading = named(
+      final textWidget = named(
         Text(
           title,
           style: _lineStyle(context).copyWith(color: ink),
@@ -472,6 +476,16 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
           overflow: TextOverflow.ellipsis,
         ),
       );
+      heading = titleBadge == null
+          ? textWidget
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(child: textWidget),
+                const SizedBox(width: AppSpace.xs),
+                titleBadge!,
+              ],
+            );
     }
 
     Widget onLine = Column(

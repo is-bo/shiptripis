@@ -34,12 +34,14 @@ import 'package:shiptrip/core/push/push_coordinator.dart';
 import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/data/repositories.dart';
 import 'package:shiptrip/design/components/primitives.dart';
+import 'package:shiptrip/features/chat/chat_source.dart';
 import 'package:shiptrip/features/chat/chat_thread_controller.dart';
 import 'package:shiptrip/features/chat/chat_thread_screen.dart';
 import 'package:shiptrip/features/profile/blocked_people_screen.dart';
 import 'package:shiptrip/features/profile/delete_account_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
+import 'support/chat_outbox_store.dart';
 import 'support/fake_api.dart';
 import 'support/fake_social_sign_in.dart';
 import 'support/harness.dart';
@@ -175,10 +177,16 @@ void main() {
       );
       final container = containerFor(server.backend);
       addTearDown(container.dispose);
-      final controller = ChatThreadController(
+      final source = MatchChatSource(
         matchId: 7,
-        accountId: 42,
         repository: container.read(chatRepositoryProvider),
+      );
+      final outbox = outboxOver(source);
+      addTearDown(outbox.dispose);
+      final controller = ChatThreadController(
+        source: source,
+        accountId: 42,
+        outbox: outbox,
         registerLive: (_) => () {},
         invalidateThreads: () {},
       );

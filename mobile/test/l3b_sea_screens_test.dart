@@ -1163,10 +1163,8 @@ void main() {
       final l = _l(tester);
 
       expect(find.text(l.journeyPausedBannerTitle), findsOneWidget);
-      // No support address from the server: no word about contacting anyone
-      // and no button for it.
-      expect(find.text(l.journeyPausedStaffBodyNoContact), findsOneWidget);
-      expect(find.text(l.actionContactSupport), findsNothing);
+      expect(find.text(l.journeyPausedStaffBody), findsOneWidget);
+      expect(find.text(l.actionContactSupport), findsOneWidget);
       expect(find.text(l.journeyResumeAction), findsNothing);
       expect(find.text(l.journeyPauseAction), findsNothing);
     });

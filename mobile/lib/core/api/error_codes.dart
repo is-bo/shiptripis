@@ -79,6 +79,30 @@ class ApiErrorCode {
   static const profilePhotoStorageUnavailable = ApiErrorCode(
     'profile_photo_storage_unavailable',
   );
+  static const chatPhotoInvalid = ApiErrorCode('chat_photo_invalid');
+
+  // ---------------------------------------------------------------------------
+  // Support chat
+  // ---------------------------------------------------------------------------
+  static const supportChatOff = ApiErrorCode('support_chat_off');
+  static const supportMessageEmpty = ApiErrorCode('support_message_empty');
+  static const supportMessageTooLong = ApiErrorCode('support_message_too_long');
+  static const supportPhotoInvalid = ApiErrorCode('support_photo_invalid');
+  static const supportPhotoUnavailable = ApiErrorCode(
+    'support_photo_unavailable',
+  );
+  static const supportDeliveryUnknown = ApiErrorCode(
+    'support_delivery_unknown',
+  );
+  static const supportEvidenceDecided = ApiErrorCode(
+    'support_evidence_decided',
+  );
+  static const supportEvidenceUnavailable = ApiErrorCode(
+    'support_evidence_unavailable',
+  );
+  static const supportIdempotencyConflict = ApiErrorCode(
+    'support_idempotency_conflict',
+  );
 
   // ---------------------------------------------------------------------------
   // Deleting the account (`/api/me/deletion`)

@@ -61,6 +61,7 @@ enum PickPurpose {
   payoutCheque,
   disputeEvidence,
   problemPhoto,
+  chatPhoto,
 }
 
 /// The one `ImagePicker` of the app, as a provider: the seam a test replaces
@@ -156,12 +157,24 @@ class PickGuard {
     PickPurpose purpose,
     Future<XFile?> Function() open, {
     bool Function()? proceed,
+  }) => _runGuarded<XFile>(
+    purpose,
+    open,
+    (picked) => [picked.path],
+    proceed: proceed,
+  );
+
+  Future<T?> _runGuarded<T>(
+    PickPurpose purpose,
+    Future<T?> Function() open,
+    Iterable<String> Function(T value) pathsOf, {
+    bool Function()? proceed,
   }) async {
     if (_taken) return null;
     _taken = true;
     try {
       final ticket = await _begin(purpose);
-      XFile? picked;
+      T? picked;
       bool trusted = false;
       try {
         if (proceed != null && !proceed()) return null;
@@ -186,7 +199,9 @@ class PickGuard {
       if (!trusted) {
         // It may be another pick's file (an identity document, a ticket): it is
         // never kept, shown or sent.
-        await deleteQuietly(picked.path);
+        for (final path in pathsOf(picked)) {
+          await deleteQuietly(path);
+        }
         throw const PickBlockedException(uncertain: true);
       }
       return picked;
@@ -214,6 +229,34 @@ class PickGuard {
     ),
   );
 
+  /// A pick of several images for [purpose], under the same ownership rules as
+  /// [pickImage]. Answers an empty list when nothing was picked or another pick
+  /// holds the guard.
+  Future<List<XFile>> pickImages(
+    PickPurpose purpose, {
+    double? maxWidth,
+    double? maxHeight,
+    int? imageQuality,
+    int? limit,
+    bool Function()? proceed,
+  }) async {
+    final picked = await _runGuarded<List<XFile>>(
+      purpose,
+      () async {
+        final files = await _picker.pickMultiImage(
+          maxWidth: maxWidth,
+          maxHeight: maxHeight,
+          imageQuality: imageQuality,
+          limit: limit,
+        );
+        return files.isEmpty ? null : files;
+      },
+      (files) => files.map((file) => file.path),
+      proceed: proceed,
+    );
+    return picked ?? const [];
+  }
+
   /// A pick of a video for [purpose] (see [run]).
   Future<XFile?> pickVideo(
     PickPurpose purpose, {
@@ -233,8 +276,9 @@ class PickGuard {
       throw const PickBlockedException();
     }
     final lost = await _consumeLost();
-    final lostPath = lost.path;
-    if (lostPath != null) await deleteQuietly(lostPath);
+    for (final path in lost.paths) {
+      await deleteQuietly(path);
+    }
     final tainted = previous != null || lost.found;
     if (tainted) _suspectUntil = _now().add(suspectWindow);
     return _Ticket(marker, tainted: tainted);
@@ -281,15 +325,19 @@ class PickGuard {
   }
 
   /// Reads and so clears the picker's lost result: whether there was one, and
-  /// where its file is.
-  Future<({bool found, String? path})> _consumeLost() async {
+  /// where its files are.
+  Future<({bool found, List<String> paths})> _consumeLost() async {
     try {
       final lost = await _picker.retrieveLostData();
-      if (lost.isEmpty) return (found: false, path: null);
-      return (found: true, path: (lost.file ?? lost.files?.firstOrNull)?.path);
+      if (lost.isEmpty) return (found: false, paths: const <String>[]);
+      final paths = <String>{
+        if (lost.file != null) lost.file!.path,
+        if (lost.files != null) ...lost.files!.map((file) => file.path),
+      }.toList(growable: false);
+      return (found: true, paths: paths);
     } on Object {
       // No plugin (iOS, a test) or a refusal: nothing was lost that can be read.
-      return (found: false, path: null);
+      return (found: false, paths: const <String>[]);
     }
   }
 }
