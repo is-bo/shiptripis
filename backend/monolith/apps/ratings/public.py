@@ -41,6 +41,8 @@ from django.db.models import (
     Value,
 )
 
+from apps.accounts.blocks import not_blocked_with
+
 from .models import Rating, RatingModeration, RatingReport
 
 #: `written_by` values: the side of the delivery the author was on.
@@ -284,8 +286,9 @@ def trip_reviews_access(
 ) -> tuple[str, int | None]:
     """May this viewer read the reviews of this journey's traveler? `(answer, owner id)`.
 
-    In order: the owner, and a viewer who shares a match with the owner,
-    always may. A viewer naming their own open request (`request_id`, sent
+    In order: two members with a block between them are answered as if the
+    journey did not exist. The owner, and a viewer who shares a match with the
+    owner, always may. A viewer naming their own open request (`request_id`, sent
     from Find Travelers) may when the matching engine lists the journey there
     (a direct fit or a labelled alternative), whatever the listings switch says; every failure of
     that path answers exactly as an unknown journey does, so it tells nothing
@@ -302,9 +305,10 @@ def trip_reviews_access(
 
     if viewer_id is None and request_id is not None:
         return ACCESS_NOT_FOUND, None
-    owner_id = (
-        Journey.objects.filter(pk=journey_id).values_list("traveler_id", flat=True).first()
-    )
+    journey = Journey.objects.filter(pk=journey_id)
+    if viewer_id is not None:
+        journey = journey.filter(not_blocked_with(viewer_id, "traveler_id"))
+    owner_id = journey.values_list("traveler_id", flat=True).first()
     if viewer_id is not None:
         if owner_id is not None and (
             owner_id == viewer_id or shares_match(viewer_id, owner_id)

@@ -99,6 +99,8 @@ class ParcelAudienceTests(TestCase):
         self.check_access(self.world.outsider, 403)
         block(blocker=self.world.traveler, blocked_id=self.world.sender.pk)
         self.check_access(self.world.traveler, 200, exact=True)
+        # Since 2026-12-23 a called-off deal keeps the parcel readable, not its
+        # exact addresses.
         Deal.objects.filter(pk=deal.pk).update(status=Deal.Status.CANCELLED)
         for status in Status.values:
             ParcelRequest.objects.filter(pk=self.parcel.pk).update(status=status)
@@ -107,7 +109,6 @@ class ParcelAudienceTests(TestCase):
                 403
                 if status in (Status.PENDING_APPROVAL, Status.REJECTED)
                 else 200,
-                exact=True,
             )
 
     def test_blocks_in_either_direction_suppress_new_access(self):

@@ -91,11 +91,11 @@ def test_login_page_links_to_recovery_and_paths_are_exact(client):
 
 def test_client_ip_trusts_the_first_forwarded_hop_only_behind_the_configured_proxy():
     factory = RequestFactory()
-    assert views._ip(factory.get("/", REMOTE_ADDR="192.0.2.5")) == "192.0.2.5"
+    assert views.client_ip(factory.get("/", REMOTE_ADDR="192.0.2.5")) == "192.0.2.5"
     spoofed = factory.get(
         "/", REMOTE_ADDR="192.0.2.5", HTTP_X_FORWARDED_FOR="203.0.113.9"
     )
-    assert views._ip(spoofed) == "192.0.2.5"
+    assert views.client_ip(spoofed) == "192.0.2.5"
     with override_settings(SECURE_PROXY_SSL_HEADER=("HTTP_X_FORWARDED_PROTO", "https")):
         proxied = factory.get(
             "/",
@@ -103,14 +103,14 @@ def test_client_ip_trusts_the_first_forwarded_hop_only_behind_the_configured_pro
             HTTP_X_FORWARDED_PROTO="https",
             HTTP_X_FORWARDED_FOR="2001:0db8::1, 10.0.0.1",
         )
-        assert views._ip(proxied) == "2001:db8::1"
+        assert views.client_ip(proxied) == "2001:db8::1"
         invalid = factory.get(
             "/",
             REMOTE_ADDR="10.0.0.2",
             HTTP_X_FORWARDED_PROTO="https",
             HTTP_X_FORWARDED_FOR="not-an-ip",
         )
-        assert views._ip(invalid) == "10.0.0.2"
+        assert views.client_ip(invalid) == "10.0.0.2"
 
 
 def test_throttle_keys_do_not_carry_the_email_or_ip():

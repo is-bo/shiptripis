@@ -457,12 +457,18 @@ jobs:
 
       - name: Validate Caddy configurations
         run: |
+          image=mirror.gcr.io/library/$(sed -n 's/^ *image: \(caddy:.*\)/\1/p' infra/vps/compose.yml)
+          docker run --rm \
+            -v "$PWD/infra/vps/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            -e SITE_ADDRESS=wassla.example -e ADMIN_CIDRS=127.0.0.1/32 \
+            -e WEBSOCKET_ORIGINS=https://wassla.example -e ACME_EMAIL=ops@wassla.example \
+            "$image" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
           docker run --rm \
             -v "$PWD/infra/vps/gateway.Caddyfile:/etc/caddy/Caddyfile:ro" \
-            mirror.gcr.io/library/caddy:2.8-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+            "$image" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
           docker run --rm \
             -v "$PWD/backend/gateway/Caddyfile:/etc/caddy/Caddyfile:ro" \
-            mirror.gcr.io/library/caddy:2.8-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+            "$image" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 
   # ── Dependency audit ────────────────────────────────────────────────────
   # The production image installs infra/vps/requirements.lock, so that file is

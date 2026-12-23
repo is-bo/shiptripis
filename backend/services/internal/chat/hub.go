@@ -24,8 +24,9 @@ import (
 // pod subscribes, every pod calls Hub.Send, only the pod holding the
 // socket actually writes.
 type Hub struct {
-	mu    sync.RWMutex
-	conns map[int64]map[*wsproto.Conn]struct{}
+	mu sync.RWMutex
+	// The value is the socket's place in the order of registration.
+	conns map[int64]map[*wsproto.Conn]uint64
 	// sockets and connects feed the periodic ws_stats log line: live
 	// sockets now, and every registration since boot (a reconnect storm
 	// shows up as connects climbing while sockets stays flat).
@@ -34,23 +35,38 @@ type Hub struct {
 }
 
 func NewHub() *Hub {
-	return &Hub{conns: make(map[int64]map[*wsproto.Conn]struct{})}
+	return &Hub{conns: make(map[int64]map[*wsproto.Conn]uint64)}
 }
 
 // Register adds a connection. Safe to call from the WS handler goroutine.
-func (h *Hub) Register(c *wsproto.Conn) {
+// When that puts the user over wsproto.MaxConnsPerUser, their oldest one is
+// removed and returned for the caller to close.
+func (h *Hub) Register(c *wsproto.Conn) (oldest *wsproto.Conn) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	set, ok := h.conns[c.UserID]
 	if !ok {
-		set = make(map[*wsproto.Conn]struct{}, 1)
+		set = make(map[*wsproto.Conn]uint64, 1)
 		h.conns[c.UserID] = set
 	}
-	if _, dup := set[c]; !dup {
-		h.sockets++
-		h.connects++
+	if _, dup := set[c]; dup {
+		return nil
 	}
-	set[c] = struct{}{}
+	h.sockets++
+	h.connects++
+	set[c] = h.connects
+	if len(set) <= wsproto.MaxConnsPerUser {
+		return nil
+	}
+	oldest = c
+	for other, order := range set {
+		if order < set[oldest] {
+			oldest = other
+		}
+	}
+	delete(set, oldest)
+	h.sockets--
+	return oldest
 }
 
 // Unregister removes a connection. Idempotent.

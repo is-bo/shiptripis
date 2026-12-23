@@ -17,9 +17,11 @@ from apps.admin_panel.models import AdminAuditLog
 from apps.admin_panel.permissions import assign_admin_roles
 from apps.admin_panel.tests.two_step_helpers import staff_login
 from apps.deals.models import Deal
-from apps.finance.models import FinanceHold, PaymentAttempt, PaymentOrder, Payout
+from apps.finance.models import FinanceHold, PaymentAttempt, PaymentOrder, PaymentRefund, Payout
 from apps.finance.payout_domain import active_holds, clear_hold
 from apps.finance.payout_release import evaluate_payout_release
+from apps.finance.services import FundingRefused, RefundNotPermitted, settle_refund_manually
+from apps.parcels.services import cancel_delivery_request
 from .factories import (
     build_scenario,
     deliver_stripe_dispute,
@@ -28,6 +30,7 @@ from .factories import (
     posting_order_for,
     reconcile_test_capture,
     refundable_deposit,
+    visible_page_text,
 )
 from .test_fp_payout_paths import _reviewed_dzd_traveler
 from .test_phase8fh41_console import console_staticfiles  # noqa: F401
@@ -205,3 +208,69 @@ def test_payout_page_offers_the_release_only_once_the_dispute_is_closed(configur
     assert released.status_code == 302
     assert not active_holds(payout).exists()
     assert AdminAuditLog.objects.get(action="payout.hold_cleared").reason == REASON
+
+
+def paid_by_card(scenario):
+    """The posting capture of an open request, named as Stripe names it."""
+
+    capture = posting_order_for(scenario.delivery_request).attempts.get(status="succeeded")
+    capture.provider_payment_id, capture.provider_charge_id = f"pi_{capture.pk}", f"ch_{capture.pk}"
+    capture.save(update_fields=["provider_payment_id", "provider_charge_id"])
+    return capture
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("simulated_stripe")
+def test_a_disputed_payment_funds_no_delivery_until_the_dispute_is_won():
+    s = build_scenario(prefix="disputed-funding")
+    capture = paid_by_card(s)
+    deliver_stripe_dispute(Client(), capture, "dp_f", "needs_response", "charge.dispute.created")
+    with pytest.raises(FundingRefused):
+        s.accept()
+    deliver_stripe_dispute(Client(), capture, "dp_f", "won", "charge.dispute.closed")
+    deal = s.accept()
+    deal.refresh_from_db()
+    assert deal.funded_at is not None
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("simulated_stripe")
+def test_an_event_handled_after_the_win_opens_no_hold():
+    s = build_scenario(prefix="late-dispute")
+    capture = paid_by_card(s)
+    deliver_stripe_dispute(Client(), capture, "dp_late", "won", "charge.dispute.closed")
+    deliver_stripe_dispute(Client(), capture, "dp_late", "won", "charge.dispute.created")
+    assert not FinanceHold.objects.exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("simulated_stripe")
+@pytest.mark.parametrize("outcome", ["needs_response", "lost"])
+def test_money_the_bank_takes_back_is_not_refunded_by_hand(console_staticfiles, outcome):  # noqa: F811
+    s = build_scenario(prefix=f"disputed-refund-{outcome}")
+    capture = paid_by_card(s)
+    deliver_stripe_dispute(Client(), capture, "dp_r", outcome, "charge.dispute.created")
+    cancel_delivery_request(request_id=s.delivery_request.pk, actor_id=s.sender.pk)
+    refund = PaymentRefund.objects.get()
+    PaymentRefund.objects.filter(pk=refund.pk).update(
+        status="pending", provider_status="rejected", requires_manual_action=True
+    )
+    settle = {
+        "refund_id": refund.pk,
+        "admin_actor_id": s.admin.pk,
+        "settled_amount_minor": refund.provider_amount_minor,
+        "settlement_reference": "SEPA-1",
+    }
+    with pytest.raises(RefundNotPermitted, match="pay them twice"):
+        settle_refund_manually(**settle)
+    assign_admin_roles(s.admin, ["finance"])
+    client = Client()
+    staff_login(client, s.admin)
+    url = reverse("admin_console:refund-detail", args=(refund.pk,))
+    page = visible_page_text(client.get(url).content.decode())
+    assert "Do not send this money" in page and "Mark refund settled" not in page
+
+    deliver_stripe_dispute(Client(), capture, "dp_r", "won", "charge.dispute.closed")
+    page = visible_page_text(client.get(url).content.decode())
+    assert "Do not send this money" not in page and "Mark refund settled" in page
+    assert settle_refund_manually(**settle).status == "succeeded"

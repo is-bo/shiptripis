@@ -233,8 +233,15 @@ print(json.dumps(statuses))
         assert attempts(True, 6) == [400, 400, 400, 400, 400, 429]
         assert attempts(False, 1) == [400]
         passed.append("Distinct client IP throttles and spoofed forwarded-header rejection through both proxies")
-        # Actual TLS + HTTP/1.1 upgrade; no provider or account write needed.
-        token = jwt.encode({"user_id": "999999", "typ": "access", "role": "sender", "exp": int(time.time()) + 60}, payload["JWT_HS256_SECRET"], algorithm="HS256")
+        # Actual TLS + HTTP/1.1 upgrade, for a member with a live sign-in.
+        # The secrets are files that the entrypoint loads, so an exec loads them too.
+        user_id, sign_in = captured("exec", "-T", "app", "python", "-c",
+            "import sys; sys.path.insert(0, '/opt/vps'); import runtime; runtime.load_secrets(); "
+            "import django; django.setup(); "
+            "from apps.accounts.models import SignInSession, User; "
+            "user = User.objects.create_user('edge-probe', 'edge-probe@example.test'); "
+            "print(user.pk, SignInSession.objects.create(user=user).pk.hex)").split()
+        token = jwt.encode({"user_id": user_id, "sid": sign_in, "typ": "access", "role": "sender", "exp": int(time.time()) + 60}, payload["JWT_HS256_SECRET"], algorithm="HS256")
         context = ssl.create_default_context(cafile=str(ca))
         for path in ("/ws/chat", "/ws/notifications"):
             with socket.create_connection(("127.0.0.1", 18443), timeout=10) as raw:

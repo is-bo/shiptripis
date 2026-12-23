@@ -748,6 +748,9 @@ def create_sender_offer(
             "This private delivery request targets a different traveler."
         )
     _refuse_blocked(sender.id, journey_row.traveler_id)
+    # Before the evaluation: its reasons describe the trip.
+    if journey_row.status not in (Journey.Status.ACTIVE, Journey.Status.IN_PROGRESS):
+        raise JourneyNotActive("The journey is not active.")
     journey_row._matching_legs = list(
         JourneyLeg.objects.select_related("origin", "destination")
         .filter(journey=journey_row)

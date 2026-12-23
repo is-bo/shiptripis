@@ -218,20 +218,22 @@ class StaffHasNoMemberPowersTests(MemberRouteWorld):
 
 
 class StaffMemberSignInTests(TestCase):
-    def test_password_sign_in_of_a_staff_account_is_refused(self):
+    def test_a_right_staff_password_is_answered_as_a_wrong_one(self):
+        # Rewritten 2026-12-23: this route is open to everyone, so its answer
+        # must not confirm a staff password or that the account is staff.
         staff = staff_user("s1-sign-in@example.com")
 
-        response = APIClient().post(
-            reverse("auth-sign-in"),
-            {"email": staff.email, "password": PASSWORD},
-            format="json",
+        right, wrong = (
+            APIClient().post(
+                reverse("auth-sign-in"),
+                {"email": staff.email, "password": password},
+                format="json",
+            )
+            for password in (PASSWORD, "Wrong-pass-123!")
         )
 
-        assert response.status_code == 403
-        assert response.data == {
-            "code": "staff_account",
-            "detail": "Staff accounts sign in to the Wassla console, not the app.",
-        }
+        assert right.status_code == wrong.status_code == 400
+        assert right.data == wrong.data
         assert not SignInSession.objects.filter(user=staff).exists()
 
     def test_google_sign_in_of_a_staff_account_is_refused(self):

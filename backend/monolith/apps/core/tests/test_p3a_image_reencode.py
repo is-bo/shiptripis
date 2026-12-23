@@ -6,6 +6,8 @@ alone. It is upright, a centred square of the asked size, and a JPEG.
 
 from __future__ import annotations
 
+import time
+from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from unittest import mock
 
@@ -140,6 +142,23 @@ class ReencodeTests(SimpleTestCase):
         assert image_bytes_match_extension(bomb, "png") is False
         with self.assertRaises(ImageRejected):
             square_jpeg_without_metadata(bomb, size=512)
+
+    def test_one_image_is_decoded_at_a_time(self):
+        image = BytesIO()
+        Image.new("RGB", (300, 300)).save(image, format="PNG")
+        decoding, most = [], []
+
+        def slow_transpose(*args, **kwargs):
+            decoding.append(1)
+            most.append(len(decoding))
+            time.sleep(0.02)
+            decoding.pop()
+
+        with mock.patch("apps.core.storage.ImageOps.exif_transpose", slow_transpose):
+            with ThreadPoolExecutor(4) as pool:
+                for _ in range(8):
+                    pool.submit(square_jpeg_without_metadata, image.getvalue(), size=64)
+        assert most == [1] * 8
 
     def test_a_webp_declaring_a_huge_canvas_is_refused_before_pillow_opens_it(self):
         # Pillow's WebP decoder allocates the canvas inside `Image.open`, so

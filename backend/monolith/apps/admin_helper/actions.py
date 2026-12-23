@@ -1046,12 +1046,13 @@ def _entries() -> tuple[Action, ...]:
                 summary=(
                     (lambda person, cleaned: (
                         f"Ban the account of {short_name(person)} (person {person.pk}). They are "
-                        "signed out at once; their deliveries, payments and payouts are not changed."
+                        "signed out at once. Payouts still owed to them wait until Finance releases "
+                        "each one; their deliveries and payments are not changed."
                     ))
                     if banned
                     else (lambda person, cleaned: (
                         f"Restore the account of {short_name(person)} (person {person.pk}). "
-                        "They can sign in again."
+                        "They can sign in again, and payouts the ban still holds are released."
                     ))
                 ),
                 run=_ban_run(banned),

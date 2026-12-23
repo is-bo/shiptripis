@@ -9,15 +9,21 @@ another country.
 
 from __future__ import annotations
 
+import copy
+from datetime import timedelta
+
 import pytest
 
 from django.test import TestCase
 from django.urls import reverse
 
+from apps.core.business_settings import activate_business_settings
+from apps.core.models import BusinessSettingsVersion
 from apps.finance.models import PaymentOrder, PaymentRefund
-from apps.finance.services import posting_payment_economics
+from apps.finance.services import posting_payment_economics, posting_settings_version
 from apps.finance.tests.factories import pay_posting_in_full
 from apps.matching.models import Match, MatchEvent, Offer
+from apps.matching.posting_pricing import quote_posting_price
 from apps.matching.tests.test_phase_j7b_route_matching import client_for
 from apps.matching.tests.test_route_alternatives import RouteAlternativeFixture
 from apps.parcels.models import DeliveryRequest
@@ -155,6 +161,105 @@ class PartialCityUpdateApiTests(TestCase):
         self.assertEqual(
             PaymentOrder.objects.filter(pk=self.order.pk).values().get(),
             order_before,
+        )
+
+
+class CityChangeLimitTests(RouteAlternativeFixture, TestCase):
+    """A city may move as far as the paid price reasonably covers (Ismail, 2026-12-23)."""
+
+    def setUp(self):
+        super().setUp()
+        self.sender.is_email_verified = True
+        self.sender.save(update_fields=["is_email_verified"])
+        self.client = client_for(self.sender)
+        self.nice = self._locality("FR", "Nice", "43.7102", "7.2620")
+        self.brest = self._locality("FR", "Brest", "48.3904", "-4.4861")
+        self.lille = self._locality("FR", "Lille", "50.6292", "3.0573")
+        self.annaba = self._locality("DZ", "Annaba", "36.9000", "7.7667")
+        self.tamanrasset = self._locality("DZ", "Tamanrasset", "22.7850", "5.5228")
+
+    def post_and_pay(self, pickup, delivery, weight="1.00"):
+        DeliveryRequest.objects.filter(pk=self.request.pk).update(
+            pickup_place=pickup,
+            delivery_place=delivery,
+            actual_weight_kg=weight,
+            deadline_at=self.request.ready_window_end + timedelta(days=30),
+        )
+        self.request.refresh_from_db()
+        settings = posting_settings_version(self.request)
+        price = quote_posting_price(delivery_request=self.request, settings_version=settings)
+        DeliveryRequest.objects.filter(pk=self.request.pk).update(
+            traveler_reward_eur_cents=price.traveler_reward_eur_cents
+        )
+        self.request.refresh_from_db()
+
+    def move(self, **places):
+        response = self.client.patch(
+            _url(self.request),
+            {f"{side}_place_id": place.pk for side, place in places.items()},
+            format="json",
+        )
+        return response.status_code, response.data.get("code")
+
+    def test_within_a_country_a_much_longer_route_is_refused(self):
+        self.post_and_pay(self.paris, self.lille)
+        before = DeliveryRequest.objects.filter(pk=self.request.pk).values().get()
+        self.assertEqual(self.move(delivery=self.nice), (400, "route_too_far"))
+        self.assertEqual(
+            DeliveryRequest.objects.filter(pk=self.request.pk).values().get(), before
+        )
+
+    def test_within_a_country_a_similar_route_is_allowed(self):
+        self.post_and_pay(self.paris, self.lyon)
+        self.assertEqual(self.move(delivery=self.brest), (200, None))
+
+    def test_small_moves_are_measured_against_the_price_paid_not_the_last_route(self):
+        self.post_and_pay(self.lille, self.paris)
+        DeliveryRequest.objects.filter(pk=self.request.pk).update(traveler_reward_eur_cents=1200)
+        self.assertEqual(self.move(delivery=self.lyon), (200, None))
+        self.assertEqual(self.move(delivery=self.nice), (400, "route_too_far"))
+
+    def test_between_countries_an_ordinary_city_change_is_allowed(self):
+        self.post_and_pay(self.nice, self.annaba)
+        self.assertEqual(self.move(pickup=self.lille, delivery=self.oran), (200, None))
+
+    def test_between_countries_an_extreme_city_change_is_refused(self):
+        self.post_and_pay(self.barcelona, self.algiers, weight="0.50")
+        self.assertEqual(self.move(delivery=self.tamanrasset), (400, "route_too_far"))
+
+    def test_new_dates_alone_and_a_later_price_rise_never_count(self):
+        self.post_and_pay(self.paris, self.lyon)
+        paid_under = posting_settings_version(self.request)
+        dearer = copy.deepcopy(paid_under.policy)
+        for band in dearer["pricing"]["distance_bands"]:
+            band["base_cents"] *= 3
+        activate_business_settings(
+            BusinessSettingsVersion.objects.create(
+                version=paid_under.version + 1,
+                commission_rate_bps=paid_under.commission_rate_bps,
+                pricing_version=paid_under.pricing_version,
+                policy=dearer,
+            )
+        )
+        self.assertEqual(posting_settings_version(self.request), paid_under)
+        self.assertEqual(self.move(delivery=self.brest), (200, None))
+        soon = self.request.ready_window_end + timedelta(hours=1)
+        response = self.client.patch(
+            _url(self.request), {"deadline_at": soon.isoformat()}, format="json"
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+
+    def test_a_trip_that_would_need_too_far_a_move_offers_no_update(self):
+        self.post_and_pay(self.paris, self.algiers)
+        DeliveryRequest.objects.filter(pk=self.request.pk).update(traveler_reward_eur_cents=800)
+        journey, _ = self.trip(self.lyon, self.constantine)
+        payload = self.client.get(reverse(FIND), {"parcel_id": self.request.pk}).data
+        row = next(row for row in payload["results"] if row["journey_id"] == journey.pk)
+        self.assertIsNone(row["parcel_update"])
+        actions = {action["code"]: action for action in row["actions"]}
+        self.assertEqual(
+            actions["update_parcel"],
+            {"code": "update_parcel", "available": False, "reason": "no_update_available"},
         )
 
 

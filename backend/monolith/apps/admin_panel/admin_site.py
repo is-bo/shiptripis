@@ -1,18 +1,43 @@
 """Django's technical admin shares the ShipTrip staff revocation boundary and
 answers the owner only: staff work in the operations console."""
 
+import logging
 from functools import update_wrapper
 
 from django.contrib.admin import AdminSite
+from django.contrib.admin.forms import AdminAuthenticationForm
 from django.contrib.auth.views import PasswordChangeView
+from django.core.exceptions import ValidationError
 from django.urls import path, reverse, reverse_lazy
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 
 from .permissions import has_admin_access
+from .staff_recovery_views import THROTTLED, client_ip, throttled
+
+logger = logging.getLogger(__name__)
+
+
+class StaffSignInForm(AdminAuthenticationForm):
+    """Django's console sign-in with the attempt limit of password recovery;
+    every refusal is logged, without the address that was typed."""
+
+    def clean(self):
+        ip = client_ip(self.request)
+        email = str(self.cleaned_data.get("username") or "").strip().lower()[:254]
+        if throttled("sign-in", email, ip):
+            logger.warning("Console sign-in stopped by the attempt limit from %s", ip)
+            raise ValidationError(THROTTLED, code="throttled")
+        try:
+            return super().clean()
+        except ValidationError:
+            logger.warning("Console sign-in refused from %s", ip)
+            raise
 
 
 class ShipTripAdminSite(AdminSite):
+    login_form = StaffSignInForm
+
     def has_permission(self, request):
         return has_admin_access(request.user) and request.user.is_superuser
 

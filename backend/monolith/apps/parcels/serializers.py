@@ -7,6 +7,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from apps.accounts.blocks import blocked_between
+from apps.deals.models import Deal
 from apps.locations.models import Location, Place
 from apps.locations.serializers import (
     PrivateLocationSerializer,
@@ -17,6 +18,14 @@ from . import tracking
 from .models import DeliveryRequest, ParcelMedia, ParcelRequest
 from .products import ProductsField
 from .projection import traveler_product_lines
+
+#: A deal that ended without a delivery owed to the sender any more.
+_CALLED_OFF = (
+    Deal.Status.CANCELLED,
+    Deal.Status.EXPIRED,
+    Deal.Status.REFUNDED,
+    Deal.Status.PARTIALLY_REFUNDED,
+)
 
 
 class ParcelMediaSerializer(serializers.ModelSerializer):
@@ -490,9 +499,12 @@ class ParcelRequestSerializer(serializers.ModelSerializer):
             may_see_exact = d.sender_id == request.user.id
             if not may_see_exact:
                 # Funding is the privacy boundary. Offer acceptance alone must
-                # never disclose a sender's exact pickup/delivery location.
+                # never disclose a sender's exact pickup/delivery location, and
+                # a deal that was called off no longer does.
                 may_see_exact = any(
-                    deal.traveler_id == request.user.id and deal.funded_at is not None
+                    deal.traveler_id == request.user.id
+                    and deal.funded_at is not None
+                    and deal.status not in _CALLED_OFF
                     for deal in d.deals.all()
                 )
         if may_see_exact:

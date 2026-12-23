@@ -535,6 +535,8 @@ class AdminDisputeSerializer(serializers.ModelSerializer):
     evidence = AdminDisputeEvidenceSerializer(many=True, read_only=True)
     deal_status = serializers.CharField(source="deal.status", read_only=True)
 
+    EVIDENCE_FIELDS = ("evidence", "evidence_bundle", "reason_text")
+
     class Meta:
         model = Dispute
         fields = (
@@ -575,10 +577,19 @@ class AdminDisputeSerializer(serializers.ModelSerializer):
         fields = super().get_fields()
         request = self.context.get("request")
         if not has_admin_permission(getattr(request, "user", None), "view_evidence"):
-            fields.pop("evidence", None)
-            fields.pop("evidence_bundle", None)
-            fields.pop("reason_text", None)
+            for name in self.EVIDENCE_FIELDS:
+                fields.pop(name, None)
         return fields
+
+    def to_representation(self, dispute):
+        data = super().to_representation(dispute)
+        # Staff never read the other side's evidence in their own case; the
+        # console page hides it the same way.
+        reader = getattr(self.context.get("request"), "user", None)
+        if getattr(reader, "pk", None) in (dispute.deal.sender_id, dispute.deal.traveler_id):
+            for name in self.EVIDENCE_FIELDS:
+                data.pop(name, None)
+        return data
 
 
 class AdminPaymentOrderSerializer(serializers.ModelSerializer):

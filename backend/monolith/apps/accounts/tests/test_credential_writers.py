@@ -28,7 +28,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts.admin import ShipTripUserAdmin
 from apps.accounts.models import PasswordResetCode, SignInSession
-from apps.accounts.sessions import SignInInterrupted, start_session
+from apps.accounts.sessions import SignInInterrupted, start_session, write_password
 from apps.accounts.social import sign_in_with_identity
 from apps.accounts.views import PasswordResetConfirmView
 from apps.admin_panel.permissions import AdminRole
@@ -134,22 +134,11 @@ def a_reset_meanwhile(user, password: str = "Reset-password-789!"):
 
     pk = user.pk
     done = []
-    # Public reset excludes staff. A second administrator resets this password.
-    client = APIClient()
-    other = User.objects.create_superuser(
-        username="other-ops@example.com", email="other-ops@example.com", password=OLD,
-    )
-    staff_login(client, other)
 
     def reset(sender, instance, **kwargs):
         if instance.pk == pk and not done:
             done.append(True)
-            response = client.post(
-                f"/admin/accounts/user/{pk}/password/",
-                {"password1": password, "password2": password},
-            )
-            assert response.status_code == 302
-            assert User.objects.get(pk=pk).check_password(password)
+            write_password(User.objects.get(pk=pk), password)
 
     pre_save.connect(reset, sender=User, weak=False)
     try:
@@ -234,28 +223,17 @@ class TechnicalAdminSaveTests(TestCase):
         page = self.client.get(f"/admin/accounts/user/{self.member.pk}/change/").content.decode()
         assert "change on the staff page of the operations console" in page
 
-    def test_the_password_form_ends_every_sign_in(self):
-        before = signed_in(self.member)
+    def test_there_is_no_page_that_sets_someones_password(self):
+        # Rewritten 2026-12-23: the form set anyone's password with no reason
+        # and no audit row. A person resets their own by email.
         url = f"/admin/accounts/user/{self.member.pk}/password/"
 
-        with another_field_changes_meanwhile(self.member):
-            response = self.client.post(url, {"password1": NEW, "password2": NEW})
+        self.client.post(url, {"password1": NEW, "password2": NEW, "usable_password": "true"})
+        self.client.post(url, {"usable_password": "false", "unset-password": "1"})
 
-        assert response.status_code == 302
-        assert _refresh(before["refresh"]).status_code == 401
-        assert _sign_in(self.member.email, NEW).status_code == 200
-        assert _sign_in(self.member.email, OLD).status_code == 400
-        assert User.objects.get(pk=self.member.pk).session_epoch == 1
-
-    def test_disabling_the_password_in_the_form_ends_every_sign_in(self):
-        before = signed_in(self.member)
-        url = f"/admin/accounts/user/{self.member.pk}/password/"
-
-        response = self.client.post(url, {"usable_password": "false", "unset-password": "1"})
-
-        assert response.status_code == 302
-        assert _refresh(before["refresh"]).status_code == 401
-        assert User.objects.get(pk=self.member.pk).has_usable_password() is False
+        assert User.objects.get(pk=self.member.pk).check_password(OLD)
+        page = self.client.get(f"/admin/accounts/user/{self.member.pk}/change/").content.decode()
+        assert "/password/" not in page
 
     # The final review of N1: the admin site's own form (`/admin/password_change/`,
     # an operator changing their own password) saved the whole row through
@@ -279,8 +257,8 @@ class TechnicalAdminSaveTests(TestCase):
         assert response.status_code == 302, response.content[:2000]
         assert _refresh(before["refresh"]).status_code == 401
         # S1: a staff account cannot sign in to the member app at all; the new
-        # password still applied, the member route just refuses the account.
-        assert _sign_in(self.operator.email, NEW).status_code == 403
+        # password still applied, the member route answers as for a wrong one.
+        assert _sign_in(self.operator.email, NEW).status_code == 400
         assert User.objects.get(pk=self.operator.pk).check_password(NEW)
         assert User.objects.get(pk=self.operator.pk).session_epoch == 1
 
@@ -298,7 +276,7 @@ class TechnicalAdminSaveTests(TestCase):
         with self.assertRaises(SignInInterrupted):
             start_session(checked_before)
         # S1: staff sign-ins to the member app are refused whatever the password.
-        assert _sign_in(self.operator.email, NEW).status_code == 403
+        assert _sign_in(self.operator.email, NEW).status_code == 400
         assert User.objects.get(pk=self.operator.pk).check_password(NEW)
 
 

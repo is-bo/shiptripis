@@ -32,7 +32,7 @@ from .permissions import has_admin_permission
 HOLD_KINDS = {
     "dispute": "A dispute",
     "provider_dispute": "A card dispute at the payment provider",
-    "fraud": "A fraud review",
+    "fraud": "The traveler's account is banned",
     "refund": "A refund",
     "compliance": "A Finance review",
     "treasury": "A treasury hold",

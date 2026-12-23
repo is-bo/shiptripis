@@ -35,7 +35,7 @@ class AdminHelperKey(models.Model):
         TWO_STEP_RESET = "two_step_reset", "Two-step sign-in was reset"
         #: Staff access was removed or changed.
         ACCESS_REMOVED = "access_removed", "Staff access removed"
-        #: The admin reset their console password.
+        #: The admin reset or changed their console password.
         PASSWORD_RESET = "password_reset", "Console password was reset"
         #: The AI helper switch was turned off (spec 20.8): every key stops
         #: for good, so turning it back on revives none.

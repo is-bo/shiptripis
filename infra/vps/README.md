@@ -207,8 +207,8 @@ supervisor sends TERM to children and allows its existing 20-second child budget
 Docker grants 40 seconds to the unit and 60 to stateful services. An unfinished
 long finance unit may be reclaimed by the existing durable job recovery; do not
 assume exactly-once network side effects. Provider idempotency and transactions
-remain authoritative. `on-failure:5` bounds consecutive crash retries (Docker can
-reset its retry count after a sufficiently healthy run); unhealthy status alone
+remain authoritative. `unless-stopped` retries a crash for as long as it takes, with
+a growing pause between attempts; unhealthy status alone
 does not restart a container. Monitoring is necessary. The host stack unit is
 linked with `PartOf`/`WantedBy=docker.service` to reactivate after daemon restarts.
 That actual Ubuntu/systemd restart sequence must be rehearsed in V3.
@@ -340,7 +340,7 @@ secrets world-readable. For startup failures inspect bounded dependency health,
 production config and migration status. `depends_on` waits for defined health
 checks only at startup; it does not continuously supervise dependencies. Redis
 outages remain visible as `readyz` degradation while security gates fail closed.
-If restarts exhaust, inspect logs/cause before `start`. Never use `FLUSHDB`,
+If a container keeps restarting, inspect logs/cause before `start`. Never use `FLUSHDB`,
 `FLUSHALL`, `cache.clear()`, schema reset, volume prune or database recreation
 to repair this stack. Failed backup/restore is a release blocker. Keep access
 credentials, certificate private keys and database dumps out of diagnostics.

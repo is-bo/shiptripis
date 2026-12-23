@@ -39,7 +39,7 @@ class AdminAuditLog(models.Model):
         settings.AUTH_USER_MODEL,
         null=True,
         blank=True,
-        on_delete=models.SET_NULL,
+        on_delete=models.PROTECT,
         related_name="admin_audit_actions",
     )
     action = models.CharField(max_length=128, db_index=True)
@@ -75,6 +75,18 @@ class AdminAuditLog(models.Model):
     def __str__(self) -> str:
         target = f" {self.target_type}:{self.target_id}" if self.target_type else ""
         return f"{self.action}{target} ({self.created_at:%Y-%m-%d %H:%M})"
+
+    @classmethod
+    def readable_by(cls, user):
+        """The rows ``user`` may read: a preservation order (its reason names an
+        outside request) stays with the people who may place one."""
+
+        from .permissions import has_admin_permission
+
+        rows = cls.objects.select_related("actor")
+        if has_admin_permission(user, "manage_users"):
+            return rows
+        return rows.exclude(action__startswith="preservation.")
 
     @classmethod
     def record(cls, **kwargs):

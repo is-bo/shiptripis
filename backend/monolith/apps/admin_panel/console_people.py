@@ -1609,7 +1609,7 @@ def build_audit(request, person, caps, header, source, tab_keys):
     current = request.GET.get("view", "")
     if current not in dict(views):
         current = "about"
-    queryset = AdminAuditLog.objects.select_related("actor")
+    queryset = AdminAuditLog.readable_by(request.user)
     queryset = (
         queryset.filter(actor=person)
         if current == "by"

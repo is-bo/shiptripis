@@ -10,7 +10,7 @@ RUN CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags="-s -w" -o /out/chat
     && CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags="-s -w" -o /out/notification ./cmd/notification \
     && CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags="-s -w" -o /out/kyc ./cmd/kyc \
     && CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags="-s -w" -o /out/email ./cmd/email
-FROM caddy:2.10.0-alpine@sha256:ae4458638da8e1a91aafffb231c5f8778e964bca650c8a8cb23a7e8ac557aa3c AS caddy
+FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 AS caddy
 FROM python:3.12.13-slim-bookworm@sha256:4766d8b510c428e595d74b9cc5bbb2fae8e26316fffb4adc89908d79aacd58a2
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 DJANGO_SETTINGS_MODULE=config.settings.prod HOME=/tmp/shiptrip

@@ -31,12 +31,13 @@ import (
 func WSHandler(
 	parentCtx context.Context,
 	validator *auth.Validator,
+	live auth.SignInCheck,
 	hub *Hub,
 	log *slog.Logger,
 	connWG *sync.WaitGroup,
 ) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		conn, err := wsproto.Upgrade(w, r, validator, log)
+		conn, err := wsproto.Upgrade(w, r, validator, live, log)
 		if err != nil {
 			log.Debug("chat ws upgrade failed", "err", err)
 			return
@@ -52,7 +53,10 @@ func WSHandler(
 		ctx, cancel := context.WithCancel(parentCtx)
 		defer cancel()
 
-		hub.Register(conn)
+		if oldest := hub.Register(conn); oldest != nil {
+			// Its close handshake can take seconds; its own handler cleans up.
+			go oldest.Close(websocket.StatusPolicyViolation, "too many connections")
+		}
 		defer func() {
 			hub.Unregister(conn)
 			conn.Close(websocket.StatusNormalClosure, "bye")

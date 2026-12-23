@@ -171,7 +171,8 @@ def account_ban(request, pk: int):
                 ),
                 preview="admin/console/_ask_note.html",
                 note_title="A ban does not stop what is under way",
-                note="Their deliveries, payments and payouts are not changed. " + (
+                note="Their deliveries and payments are not changed. Payouts still owed to them "
+                "wait until Finance releases each one. " + (
                     f"Outstanding obligations: {blockers}."
                     if blockers else "No outstanding deletion blockers were found."
                 ),
@@ -179,7 +180,10 @@ def account_ban(request, pk: int):
         else:
             ask.update(
                 title=f"Restore {name}?",
-                text=f"{name} (account #{person.pk}) becomes active again and can sign in.",
+                text=(
+                    f"{name} (account #{person.pk}) becomes active again and can sign in. "
+                    "Payouts the ban still holds are released."
+                ),
             )
     return person_page(request, person, tab="overview", ask=ask)
 

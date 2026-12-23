@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -74,9 +75,17 @@ func signedToken(t *testing.T, secret string, claims jwt.MapClaims) string {
 // handed to onConn, which owns it for the rest of the request.
 func upgradeServer(t *testing.T, v *auth.Validator, onConn func(*Conn)) *httptest.Server {
 	t.Helper()
+	return upgradeServerWith(t, v, signedIn, onConn)
+}
+
+// signedIn is a sign-in that never ends.
+func signedIn(context.Context, *auth.Claims) (bool, error) { return true, nil }
+
+func upgradeServerWith(t *testing.T, v *auth.Validator, live auth.SignInCheck, onConn func(*Conn)) *httptest.Server {
+	t.Helper()
 	var wg sync.WaitGroup
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		conn, err := Upgrade(w, r, v, testLogger())
+		conn, err := Upgrade(w, r, v, live, testLogger())
 		if err != nil {
 			return // Upgrade already wrote the HTTP error
 		}
@@ -179,12 +188,76 @@ func TestUpgrade_RejectsBadAuth(t *testing.T) {
 	}
 }
 
+// A token outlives its sign-in by up to its own lifetime; a socket must not
+// open with one, and an unreadable sign-in is not a live one.
+func TestUpgrade_RefusesAnEndedOrUnreadableSignIn(t *testing.T) {
+	for name, tt := range map[string]struct {
+		err  error
+		want int
+	}{
+		"ended":      {nil, http.StatusUnauthorized},
+		"unreadable": {errors.New("database down"), http.StatusServiceUnavailable},
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv := upgradeServerWith(t, testValidator(t),
+				func(context.Context, *auth.Claims) (bool, error) { return false, tt.err },
+				func(*Conn) { t.Error("the socket was opened") })
+			_, resp, err := dial(t, srv, "Bearer "+signedToken(t, testSecret, nil))
+			if err == nil || resp == nil || resp.StatusCode != tt.want {
+				t.Fatalf("want %d, got resp=%v err=%v", tt.want, resp, err)
+			}
+		})
+	}
+}
+
+// An open socket closes soon after its sign-in ends, and a failed read of the
+// sign-in alone does not close it.
+func TestConn_ClosesWhenItsSignInEnds(t *testing.T) {
+	previous := signInCheckInterval
+	signInCheckInterval = 10 * time.Millisecond
+	t.Cleanup(func() { signInCheckInterval = previous })
+	var ended, unreadable atomic.Bool
+	closed := make(chan struct{})
+	srv := upgradeServerWith(t, testValidator(t),
+		func(_ context.Context, c *auth.Claims) (bool, error) {
+			if c.SignInID != "sign-in-1" || c.UserID != 42 {
+				return false, nil
+			}
+			if unreadable.Load() {
+				return false, errors.New("database down")
+			}
+			return !ended.Load(), nil
+		},
+		func(c *Conn) {
+			<-c.Done()
+			close(closed)
+		})
+	ws, _, err := dial(t, srv, "Bearer "+signedToken(t, testSecret, jwt.MapClaims{"sid": "sign-in-1"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	drainClient(t, ws)
+	unreadable.Store(true)
+	select {
+	case <-closed:
+		t.Fatal("closed because the sign-in could not be read")
+	case <-time.After(100 * time.Millisecond):
+	}
+	unreadable.Store(false)
+	ended.Store(true)
+	select {
+	case <-closed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("still open after its sign-in ended")
+	}
+}
+
 // TestUpgrade_NilValidatorFailsClosed: a misconfigured service must 500 and
 // refuse the socket, never upgrade unauthenticated. Fail-closed, not open.
 func TestUpgrade_NilValidatorFailsClosed(t *testing.T) {
 	reached := make(chan struct{}, 1)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		conn, err := Upgrade(w, r, nil, testLogger())
+		conn, err := Upgrade(w, r, nil, signedIn, testLogger())
 		if err == nil {
 			reached <- struct{}{}
 			conn.Close(websocket.StatusNormalClosure, "bye")

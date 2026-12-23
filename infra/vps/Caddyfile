@@ -1,6 +1,13 @@
 {
 	admin off
 	email {$ACME_EMAIL}
+	servers {
+		timeouts {
+			read_header 30s
+			# As long as the app keeps sending a photo (`sendTimeout`).
+			read_body 5m
+		}
+	}
 	# No access logs, but the error logger still records the request of a
 	# failed one (a 502 while the app is down), and a guest payment link's path
 	# is its credential, in whatever encoding the client sent. So the URI and
@@ -35,6 +42,19 @@
 	# The only public listener. No raw access logs: URLs may carry guest tokens.
 	@internal path /debug/* /metrics /metrics/*
 	respond @internal 404
+	# No route has it, and the proxies and the services disagree on what it means.
+	@dotted expression `{http.request.uri.path}.contains("..")`
+	respond @dotted 400
+	# Only a multipart form sent to a route that takes files may be large; the
+	# gateway holds the ceilings of those. Every route that takes a file is
+	# listed here and in infra/vps/tests/test_edge_limits.py.
+	@small not {
+		header Content-Type multipart/form-data*
+		path /kyc/* /api/kyc/* /admin/* /api/admin/* /api/me/photo /api/parcels/media /api/parcels/proofs /api/parcels/*/media /api/journeys/*/legs/*/proof /api/payouts/proofs /api/matches/*/chat/messages /api/support/messages /api/disputes/*/evidence /api/deals/*/problems/*/photo
+	}
+	request_body @small {
+		max_size 1MB
+	}
 	@adminDenied {
 		path /admin /admin/* /api/admin /api/admin/*
 		not remote_ip {$ADMIN_CIDRS}
@@ -55,6 +75,8 @@
 		Strict-Transport-Security "max-age=2592000; includeSubDomains"
 	}
 	reverse_proxy app:8080 {
+		# A slowly sent body waits here, not on an application thread.
+		request_buffers 1MB
 		# Set this from the actual transport; never trust client-supplied XFP.
 		header_up X-Forwarded-Proto {scheme}
 		header_up X-Forwarded-Host {host}
