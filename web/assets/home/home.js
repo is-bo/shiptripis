@@ -723,7 +723,10 @@
     E.words.forEach(function (el) { // [data-v]: the same place, said to a traveler
       write(el, fill((travel && el.getAttribute('data-v')) || el.getAttribute('data-t'), f));
     });
-    E.photos.forEach(function (el) { write(el, f.icon); });
+    E.photos.forEach(function (el) {
+      write(el, trip.what === 'shirts' ? '<img src="/assets/home/tshirts.webp" width="220" height="220" alt="">' : f.icon);
+      el.classList.toggle('kind', trip.what !== 'shirts');
+    });
     E.heads.forEach(function (el) { // one line, however long the city's name
       var long = el.textContent.length * (lang === 'ar' ? 11.6 : 15.6), most = lang === 'ar' ? 26 : 30;
       var big = 'calc(var(--u) * ' + Math.max(20, Math.min(most, Math.floor(318 / long * 300) / 10)) + ')';

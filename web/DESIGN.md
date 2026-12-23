@@ -37,7 +37,8 @@ This covers `web/`; the root DESIGN.md covers the app, whose look the home page 
 - **The film** has six named steps for the sender and six for the traveler. It plays by itself in
   view, stops on a tap, and rests on the last step. Nothing moves with reduced motion.
 - **The phone** shows the app's real screens and words (`mobile/lib/l10n`), with the visitor's own
-  trip, weight and price. Example parcels wear the app's icons, never photos.
+  trip, weight and price. The showcase parcel, two T-shirts, has a
+  photo; the other example parcels wear the app's icons.
 - **On a computer** the words, the trip and the phone share the first window. **On a phone** each has
   its own: the words over the Earth, the app, then the trip and its price. Cities are chosen in a sheet
   over the whole window, and the back button closes it.
@@ -53,6 +54,6 @@ rail, one dashed notice while the text is a draft.
 ## Always
 
 - Show only what the app does. Say that people, parcels and prices are examples.
-- No bitmap picture, no hosted asset, no inline style or script: the site's policy is
+- No bitmap picture but the T-shirts' photo, no hosted asset, no inline style or script: the site's policy is
   `default-src 'self'`.
 - Every tap target is a finger wide; every action works from the keyboard.

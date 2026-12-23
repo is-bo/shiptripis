@@ -57,6 +57,11 @@ const whole1 = (p, steps) => {
 // The first screen.
 let p = start(PC); p.run(400);
 ok('a computer opens on Istanbul, Alger, 1,5 kg, 30,00 €, the film playing: ' + say(p), on(p) === 'istanbul,algiers' && amount(p) === '30,00 €' && does(p) === 'pause' && step(p) === 0 && shows(p).join() === 'pay' && plain(p.one('.screen .hero').innerHTML).includes('30,00 €'));
+const worn = q => q.all('[data-photo]').map(e => e.innerHTML.includes('/assets/home/tshirts.webp') && !e.classList.contains('kind'));
+{
+  const q = start(PC); q.run(400); const first = worn(q); q.input('kg', 7); q.run(400);
+  ok('the T-shirts have their photo, the other parcels an icon', first.length > 0 && first.every(Boolean) && !worn(q).some(Boolean) && q.all('[data-photo]').every(e => e.innerHTML.includes('<svg') && e.classList.contains('kind')));
+}
 ok('six steps, named: ' + p.all('.stop b').map(e => e.textContent).join(' / '), p.all('.stop').length === 6 && p.all('.stop b').every(e => e.textContent));
 {
   const at = [plane(p)];

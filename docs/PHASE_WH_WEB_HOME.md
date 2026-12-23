@@ -23,7 +23,8 @@ code, no migration, no deployment.
 - **The back button on a phone.** The sheet where cities are chosen covers the page, so it has one entry in the
   browser's history while it is open. Back closes it. Closed by its button, by Escape or by turning to the wide
   layout, that entry is taken away. On a computer nothing covers the page and no entry is added.
-- **No bitmap.** The Earth in the app's screens is an SVG and the example parcel wears the app's clothes icon.
+- **Pictures.** The Earth in the app's screens is an SVG. The T-shirts of the opening trip have a photo of 2 KB,
+  asked for by Ismail: they are the showcase parcel. The other example parcels wear the app's icons.
 - **Fonts** come from the one script, `tools/web/build_fonts.py`. The home page shares Fraunces and DM Sans with
   the other pages; Arabic has El Messiri (8 KiB) and a small Noto (18 KiB) of its own.
 

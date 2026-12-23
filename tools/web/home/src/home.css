@@ -255,6 +255,7 @@ html:not(.js) .scene h2 { font-size: 30px; }
 .c-top span { display: flex; align-items: center; gap: 9u; }
 .c-top em { display: flex; align-items: center; gap: 6u; height: 26u; padding-inline: 11u; border-radius: 99u; background: var(--mint); color: var(--green); font-size: 14.4u; font-weight: 600; font-style: normal; }
 .thumb { position: relative; flex: none; width: 54u; height: 54u; border-radius: 13u; overflow: hidden; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; }
 .thumb .ic { width: 26u; height: 26u; }
 .times { display: flex; align-items: center; justify-content: space-between; }
 .times > span { flex: 1; display: flex; align-items: flex-start; justify-content: space-between; }
@@ -322,6 +323,7 @@ html:not(.js) .scene h2 { font-size: 30px; }
 .got { top: 90u; }
 .ask, .got { position: absolute; left: 0; right: 0; padding-inline: 14u; text-align: center; }
 .photo { display: grid; place-items: center; width: 110u; height: 110u; margin: 20u auto 22u; border: 3u solid #fff; border-radius: 17u; overflow: hidden; }
+.photo img { width: 100%; height: 100%; object-fit: cover; }
 .photo .ic { width: 50u; height: 50u; color: var(--ink); }
 .s-code p { margin-top: 8u; font-size: 16u; color: #D5E0E8; }
 .got i { display: grid; place-items: center; width: 76u; height: 76u; margin: 20u auto 22u; border-radius: 50%; background: #1C7A6B; }
