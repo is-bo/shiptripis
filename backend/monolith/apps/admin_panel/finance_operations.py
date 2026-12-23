@@ -30,27 +30,29 @@ tightened by one:
   and none of them reaches a service that can move money. `Pay now`, `Mark
   paid`, `Refund` and `Reverse` stay on the audited screens that own them.
 
-One further boundary is worth naming because it is the only place this module
-reads a model directly. A queue needs two facts H5 deliberately does not
-publish — how long a payout has been waiting, and what is blocking it — and
-neither is money. `_operational_facts` reads exactly those two columns for the
-payouts already on screen. It reads no amount, and no figure on any page comes
-from it.
+The three payout lists (by hand, by Stripe, stopped) take their counts and totals from H5's
+`rail_operations`, and their rows from the same payout query those are grouped from
+(`Queries.payouts`), so a heading and its rows cannot disagree. One further read by payout id
+(`_payouts_of`) gives each row its status, dates and holds, and, only for a role that may open
+payouts, the traveler and the parcel. No amount comes from that read.
 """
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import OperationalError
+from django.db.models import F
 from django.urls import reverse
-from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
 from apps.admin_panel import finance_dashboard_labels as words
 from apps.core.admin_display import format_eur
-from apps.finance.control_plane.drilldown import drilldown
+from apps.core.templatetags.console import when
+from apps.finance.control_plane.definitions import OPERATION_STAGES
 from apps.finance.control_plane.filters import Scope
 from apps.finance.control_plane.operations import build_operational_snapshot
 from apps.finance.control_plane.snapshot import (
@@ -58,15 +60,27 @@ from apps.finance.control_plane.snapshot import (
     build_snapshot,
     consistent_read,
 )
+from apps.finance.models import Payout
+from apps.parcels.projection import parcel_title
 
-from .console_presenters import format_minor_amount
+from .console_presenters import (
+    age_label,
+    build_table,
+    datetime_cell,
+    format_minor_amount,
+    lead_cell,
+    money_cell,
+    text_cell,
+)
+from .console_records import next_step
+from .console_views import _payout_state, _with_hold_counts
 from .people_links import display_name
-from .utils import parse_positive_id
 from .finance_dashboard import (
     SCOPE_FIELDS,
     _guard,
     _read_at,
     _render,
+    default_mode,
     scope_params,
     value,
 )
@@ -77,6 +91,13 @@ from .permissions import has_admin_permission, staff_member_required
 #: `Scope.parse`, which refuses a filter it does not recognise rather than
 #: answering a different question from the one that was asked.
 PAGE_FIELDS = (*SCOPE_FIELDS, "cohort")
+
+
+def _narrowed(params) -> bool:
+    """Whether a filter leaves payouts out, so an empty list is not “there are none”."""
+
+    keys = ("provider", "rail", "state", "held", "currency", "operation", "search")
+    return any(params.get(key) for key in keys)
 
 
 def _link(params, **overrides):
@@ -142,30 +163,33 @@ HEADLINE = (
     ("traveler_outstanding", "Owed to travelers", "Outstanding now. Never Wassla’s"),
 )
 
-#: Rail stages as an operator reads them. `words.STAGE_LABELS` remains the
-#: accounting register and is what the drilldown and reconciliation still print.
+#: The stage names of a list's totals, where one heading spans more than one of H5's figures.
 STAGES = {
     **words.STAGE_LABELS,
-    "connected_funds": "Held in Stripe",
+    # The words the rows themselves use, so a total and its rows read alike.
+    "pre_delivery": "Not delivered yet",
+    "protection": "Protection period",
+    "awaiting_release": "Waiting for release",
+    "disputed": "Frozen by a dispute",
+    "claimed": "Claimed",
+    "connected_funds": "At the Stripe account",
     "connected_balance_pending": "Stripe balance not yet available",
-    "bank_processing": "Bank transfer processing",
-    "bank_in_transit": "Sent to bank",
-    "transfer_committed_or_unknown": "Committed, outcome unconfirmed",
-    "transfer_sent": "Sent, awaiting settlement",
+    "bank_processing": "Bank transfer starting",
+    "bank_in_transit": "Sent to the bank",
+    "transfer_committed_or_unknown": "Outcome not confirmed",
+    "transfer_sent": "Sent, not confirmed",
     "failed_or_returned": "Returned by the bank",
     "settled": "Paid",
 }
 
-#: "Rail" is an engineering word for the route money takes. The operator's
-#: question is which method pays this person.
-METHODS = {
-    "stripe_eur": "Stripe EUR",
-    "manual_dzd": "Manual DZD",
-    "manual_eur": "Manual EUR",
-    "legacy_unclassified": "Unclassified method",
-}
-
 MANUAL_RAILS = ("manual_dzd", "manual_eur")
+
+#: What "By Stripe" says when a link opens it for another way of paying.
+OTHER_RAILS = {
+    "manual": "paid by hand",
+    "manual_dzd": "paid by hand in dinars",
+    "manual_eur": "paid by hand in euros",
+}
 
 # ---------------------------------------------------------------------------
 # Operational cohorts
@@ -200,63 +224,21 @@ MOVING_STAGES = (
 NOT_DUE_STAGES = ("pre_delivery", "protection", "awaiting_release")
 PAID_STAGES = ("settled",)
 
-#: `(key, label, blurb, tone, stages)`. Only the first cohort may shout.
+#: `(key, label, stages)`: the tabs of "By Stripe" after "Open", which is all of them but the last.
 PAYOUT_COHORTS = (
-    (
-        "attention",
-        "Needs attention",
-        "Stuck, refused or frozen. A person has to act.",
-        "bad",
-        ATTENTION_STAGES,
-    ),
-    ("ready", "Ready", "Due now, with nothing blocking them.", "attn", READY_STAGES),
-    (
-        "moving",
-        "Processing",
-        "On their way. Worth watching, not worth touching.",
-        "",
-        MOVING_STAGES,
-    ),
-    (
-        "not_due",
-        "Not due yet",
-        "Delivery or the protection window still to run.",
-        "",
-        NOT_DUE_STAGES,
-    ),
-    ("paid", "Paid", "Money has reached the Traveler.", "ok", PAID_STAGES),
+    ("attention", "Stopped", ATTENTION_STAGES),
+    ("ready", "Ready", READY_STAGES),
+    ("moving", "On the way", MOVING_STAGES),
+    ("not_due", "Not due yet", NOT_DUE_STAGES),
+    ("paid", "Paid", PAID_STAGES),
 )
 
-#: The manual dinar queue, in the order one payout travels it.
+#: The tabs of "By hand" after "Open", in the order one payout travels them.
 DZD_COHORTS = (
-    (
-        "waiting",
-        "Waiting for Finance",
-        "Released, and nobody has picked them up.",
-        "attn",
-        ("waiting_for_finance",),
-    ),
-    (
-        "claimed",
-        "Claimed / in progress",
-        "An operator has taken these and is sending them.",
-        "",
-        ("claimed", "transfer_processing"),
-    ),
-    (
-        "sent",
-        "Sent / awaiting settlement",
-        "Recorded as sent, not yet attested as paid.",
-        "",
-        ("transfer_sent",),
-    ),
-    (
-        "completed",
-        "Completed",
-        "Attested as paid. The euro obligation is discharged.",
-        "ok",
-        ("settled",),
-    ),
+    ("waiting", "To send", ("waiting_for_finance",)),
+    ("claimed", "Being sent", ("claimed", "transfer_processing")),
+    ("sent", "Sent, not confirmed", ("transfer_sent",)),
+    ("completed", "Paid", ("settled",)),
 )
 
 #: "Where payouts stand": H5's stages regrouped for one glance. Every stage but the
@@ -461,28 +443,10 @@ def _scope_bar(params, scope, *, here, refine=()):
     }
 
 
-#: Contextual filters, per queue. Each is a filter H5 already validates, placed
-#: where it answers a question the operator is actually asking on that page.
-REFINE_PAYOUTS = (
-    # The two real methods only. `legacy_unclassified` is an anomaly with no
-    # queue of its own, and offering it here would advertise a destination
-    # that is empty by design; those rows are investigated from the
-    # reconciliation split table instead.
-    (
-        "rail",
-        "Payout method",
-        (
-            ("", "Any method"),
-            ("stripe_eur", "Stripe EUR"),
-            ("manual_dzd", "Manual DZD"),
-            ("manual_eur", "Manual EUR"),
-        ),
-    ),
-    ("held", "Holds and disputes", words.HELD_CHOICES),
-)
-REFINE_DZD = (("held", "Holds and disputes", words.HELD_CHOICES),)
+#: Contextual filters, per list. Each is a filter H5 already validates.
+REFINE_HELD = (("held", "Holds and disputes", words.HELD_CHOICES),)
 REFINE_EXCEPTIONS = (
-    ("provider", "Funding provider", (("", "All providers"), *words.PROVIDERS.items())),
+    ("provider", "Paid by the sender through", (("", "All"), *words.PROVIDERS.items())),
 )
 
 
@@ -529,29 +493,22 @@ def _cohorts(snapshot, specs, *, rail=None, here="", params=None):
 
     index = _stage_index(snapshot, rail=rail)
     out = []
-    for key, label, blurb, tone, stages in specs:
+    for key, label, stages in specs:
         rows = _cohort_rows(index, stages)
         singular = rows[0] if len(rows) == 1 else None
         out.append(
             {
                 "key": key,
                 "label": label,
-                "blurb": blurb,
-                "tone": tone,
                 "count": sum(row["count"] for row in rows),
                 # An amount only where exactly one H5 figure backs the cohort.
                 "amount": format_eur(singular["amount_eur_cents"]) if singular else "",
                 "stages": [
                     {
                         "stage": row["operation_stage"],
-                        "label": STAGES.get(row["operation_stage"])
-                        or words.humanise(row["operation_stage"]),
-                        "help": words.STAGE_HELP.get(row["operation_stage"], ""),
                         "count": row["count"],
                         "amount": format_eur(row["amount_eur_cents"]),
                         "rail": row["rail"],
-                        "method": METHODS.get(row["rail"])
-                        or words.humanise(row["rail"]),
                         "dzd": _dzd_text(row),
                         "dzd_missing": row.get("dzd_missing_count") or 0,
                     }
@@ -572,155 +529,276 @@ def _dzd_text(row):
     return format_minor_amount(amount, 0, "DZD") if amount is not None else "Partial"
 
 
-def _pick(cohorts, requested, *, fallback):
-    """The selected tab: the one asked for, else the first with work in it."""
-
-    keys = {row["key"] for row in cohorts}
-    if requested in keys:
-        return requested
-    for row in cohorts:
-        if row["count"]:
-            return row["key"]
-    return fallback
-
-
 # ---------------------------------------------------------------------------
-# Queue rows
+# The rows of a payout list
 # ---------------------------------------------------------------------------
 
-#: The one place this module reads a model. Neither column is money.
-_OPERATIONAL_COLUMNS = ("id", "eligible_at", "created_at")
+#: Rows under one heading; the rest are behind "Behind a figure".
+LIST_LIMIT = 50
+
+#: What a list takes from the control plane's payout query. No name is in it.
+_ROW_COLUMNS = (
+    "pk",
+    "public_reference",
+    "traveler_id",
+    "deal__delivery_request__tracking_number",
+    "rail",
+    "operation_stage",
+    "amount_eur_cents",
+    "payout_amount_minor",
+    "payout_amount_exponent",
+    "has_hold",
+    "has_user_dispute",
+    "has_provider_dispute",
+    "block_reason",
+)
 
 
-def _operational_facts(references):
-    """Waiting time for the payouts already on screen.
+def _read_rows(queries, stages, *, rails=None):
+    """These stages' payouts, the longest due first (the paid: the newest first).
 
-    H5 publishes the authoritative safe blocker, but not the clock.
-    These two columns are operational facts about a
-    payout record, of exactly the kind the Payouts console table has always
-    rendered, and reading them here changes no figure on any page — no amount,
-    count or total below comes from this query.
+    One more than a list shows, so it can say that there are more.
     """
 
-    identifiers = []
-    for reference in references:
-        prefix, _, raw = str(reference or "").partition("-")
-        if prefix == "PAYOUT" and (pk := parse_positive_id(raw)) is not None:
-            identifiers.append(pk)
-    if not identifiers:
-        return {}
-    from apps.finance.models import Payout
+    rows = queries.payouts.filter(operation_stage__in=stages).exclude(status="cancelled")
+    if rails:
+        rows = rows.filter(rail__in=rails)
+    order = (
+        ("-paid_at", "-pk")
+        if stages == PAID_STAGES
+        else (
+            F("eligible_at").asc(nulls_last=True),
+            F("deal__protection_ends_at").asc(nulls_last=True),
+            "pk",
+        )
+    )
+    return list(rows.order_by(*order).values(*_ROW_COLUMNS)[: LIST_LIMIT + 1])
 
-    rows = Payout.objects.filter(pk__in=identifiers).values(*_OPERATIONAL_COLUMNS)
-    return {row["id"]: row for row in rows}
+
+def _groups(snapshot, queries, params, specs, *, rails=None, keep_empty=False):
+    """One group per heading of a list: H5's count and figures, and the rows."""
+
+    index = _stage_index(snapshot, rail=rails)
+    groups = []
+    for key, label, stages in specs:
+        figures = sorted(
+            _cohort_rows(index, stages),
+            key=lambda row: (row["rail"], stages.index(row["operation_stage"])),
+        )
+        count = sum(row["count"] for row in figures)
+        if not count and not keep_empty:
+            continue
+        rows = _read_rows(queries, stages, rails=rails) if count else []
+        per_rail = [row["rail"] for row in figures]
+        groups.append(
+            {
+                "key": key,
+                "label": label,
+                "count": count,
+                "rows": rows[:LIST_LIMIT],
+                "more": len(rows) > LIST_LIMIT,
+                # H5's figures one by one, never added together.
+                "figures": [
+                    {
+                        "stage": STAGES.get(row["operation_stage"])
+                        or words.humanise(row["operation_stage"]),
+                        "named": per_rail.count(row["rail"]) > 1,
+                        "eur": format_eur(row["amount_eur_cents"]),
+                        "dzd": _dzd_text(row),
+                        "dzd_missing": row.get("dzd_missing_count") or 0,
+                        "rows_url": _drilldown_url(
+                            params,
+                            stage=row["operation_stage"],
+                            # H5 has no filter for the unclassified method.
+                            rail=row["rail"] if row["rail"] != "legacy_unclassified" else None,
+                        ),
+                    }
+                    for row in figures
+                ],
+            }
+        )
+    return groups
 
 
-def _age(moment, *, now):
-    if not moment:
-        return ""
-    delta = now - moment
-    seconds = int(delta.total_seconds())
-    if seconds < 0:
-        return "just now"
-    if seconds < 3600:
-        return f"{max(seconds // 60, 1)} min"
-    if seconds < 172800:
-        return f"{seconds // 3600} hr"
-    return f"{seconds // 86400} days"
+def _payouts_of(groups, *, named):
+    """The one further read of a list, by the ids on screen: status, dates and holds; the
+    travelers and parcels only for a role that may open payouts."""
+
+    ids = [row["pk"] for group in groups for row in group["rows"]]
+    related = ("deal", "traveler", "deal__delivery_request") if named else ("deal",)
+    rows = _with_hold_counts(Payout.objects.filter(pk__in=ids)).select_related(*related)
+    return {payout.pk: payout for payout in rows}
+
+
+def _name(payout):
+    return payout.traveler.full_name or payout.traveler.email
 
 
 def _blocker(code):
-    if not code:
+    if not code or code == "connected_balance_pending":
         return ""
     from .console_manual_presenter import BLOCK_REASONS
 
     return BLOCK_REASONS.get(code, (words.humanise(code), ""))[0]
 
 
-def _queue_rows(
-    params,
-    *,
-    stage,
-    user,
-    limit=50,
-    manual=False,
-    rail=None,
-    queries=None,
-):
-    """One H5 drilldown, rendered as a queue rather than as a ledger extract.
+def _state_cell(raw, payout):
+    """The register's words for the state, then every hold, dispute and block beside them."""
 
-    The drilldown is the authority for every reference and every amount here.
-    This adds no column H5 did not return except the two operational facts
-    above, and drops the ledger columns an operator working a queue never reads.
-    """
-
-    overrides = {"operation": stage}
-    if rail:
-        overrides["rail"] = rail
-    result = drilldown(
-        Scope.parse(_scope_only(params, **overrides)),
-        metric="payout_operations",
-        page=1,
-        page_size=limit,
-        queries=queries,
-        as_of=queries.as_of if queries is not None else None,
-        include_totals=False,
-        compact=True,
+    state = _payout_state(
+        payout,
+        holds=payout.payout_holds + payout.deal_holds,
+        stage=raw["operation_stage"],
     )
-    facts = _operational_facts(row.get("row_reference") for row in result["rows"])
-    may_open = has_admin_permission(user, "view_payouts")
-    now = timezone.now()
-    rows = []
-    for raw in result["rows"]:
-        prefix, _, identifier = str(raw.get("row_reference") or "").partition("-")
-        pk = parse_positive_id(identifier) if prefix == "PAYOUT" else None
-        fact = facts.get(pk, {})
-        markers = []
-        if raw.get("has_hold"):
-            markers.append(("Hold", "attn"))
-        if raw.get("has_user_dispute"):
-            markers.append(("Wassla dispute", "bad"))
-        if raw.get("has_provider_dispute"):
-            markers.append(("Provider dispute", "bad"))
-        rows.append(
-            {
-                "payout": raw.get("payout_reference") or "—",
-                "tracking_number": raw.get("tracking_number") or "—",
-                "traveler": raw.get("traveler_reference") or "—",
-                "eur": format_eur(raw["amount_eur_cents"])
-                if raw.get("amount_eur_cents") is not None
-                else "Not available",
-                "dzd": format_minor_amount(
-                    raw["payout_amount_minor"],
-                    raw.get("payout_amount_exponent") or 0,
-                    raw.get("payout_currency") or "",
-                )
-                if manual
-                and raw.get("payout_currency") == "DZD"
-                and raw.get("payout_amount_minor") is not None
-                else "",
-                "send_eur": format_eur(raw["payout_amount_minor"])
-                if manual
-                and raw.get("payout_currency") == "EUR"
-                and raw.get("payout_amount_minor") is not None
-                else "",
-                "method": METHODS.get(raw.get("rail"))
-                or words.humanise(raw.get("rail")),
-                "stage": STAGES.get(raw.get("operation_stage"))
-                or words.humanise(raw.get("operation_stage")),
-                "age": _age(fact.get("eligible_at") or fact.get("created_at"), now=now),
-                "blocker": _blocker(raw.get("block_reason")),
-                "markers": markers,
-                "url": _payout_detail_url(pk, params, manual=manual)
-                if pk and may_open
-                else "",
-            }
+    also = [
+        label
+        for there, label in (
+            (raw["has_user_dispute"], "Wassla dispute"),
+            (raw["has_provider_dispute"], "Provider dispute"),
+            (raw["has_hold"] and state["primary"] != "On hold", "Finance hold"),
         )
-    return {
-        "rows": rows,
-        "more": result["has_next"],
-        "totals": value(result["totals"], "payout_operations"),
-    }
+        if there
+    ]
+    blocker = _blocker(raw["block_reason"])
+    if blocker and blocker != state["primary"]:
+        also.append(blocker)
+    return {**state, "secondary": " · ".join(filter(None, [state["secondary"], *also]))}
+
+
+def _instruction(raw):
+    """The dinars frozen for this payout, or nothing: never a conversion."""
+
+    if raw["rail"] != "manual_dzd" or raw["payout_amount_minor"] is None:
+        return ""
+    return format_minor_amount(
+        raw["payout_amount_minor"], raw["payout_amount_exponent"] or 0, "DZD"
+    )
+
+
+def _traveler_cell(raw, payout, url, *, named):
+    reference = str(raw["public_reference"])[:8]
+    if not named:
+        return lead_cell(f"TR-{raw['traveler_id']}", reference, href="")
+    return lead_cell(_name(payout), reference, href=url, person=payout.traveler)
+
+
+def _parcel_cell(raw, payout, *, named):
+    number = raw["deal__delivery_request__tracking_number"] or ""
+    title = parcel_title(payout.deal.delivery_request) if named else ""
+    return text_cell(title or number, number if title else "")
+
+
+def _amount_cell(raw):
+    eur = format_eur(raw["amount_eur_cents"])
+    if dinars := _instruction(raw):
+        return text_cell(dinars, f"{eur} in the books", kind="money")
+    if raw["rail"] == "manual_dzd":
+        return money_cell(raw["amount_eur_cents"], "No dinar amount stored")
+    sent = raw["payout_amount_minor"]
+    if raw["rail"] == "manual_eur" and sent is not None:
+        return money_cell(
+            sent,
+            "In euros" if sent == raw["amount_eur_cents"] else f"{eur} in the books",
+        )
+    return money_cell(raw["amount_eur_cents"])
+
+
+def _due_cell(payout, key, *, by_hand):
+    ends = payout.deal.protection_ends_at
+    if key in ("paid", "completed"):
+        cell = datetime_cell(payout.paid_at)
+    elif by_hand:
+        since = payout.eligible_at
+        cell = text_cell(age_label(since), when(since)) if since else text_cell("—")
+    else:
+        moment = ends if key == "not_due" else payout.eligible_at or ends
+        cell = datetime_cell(moment) if moment else text_cell("Not known yet")
+    return {**cell, "css": "k"}
+
+
+#: The amount and time headings of each group of a list.
+_HEADINGS = {
+    "waiting": ("Send exactly", "Due for"),
+    "claimed": ("Send exactly", "Due for"),
+    "sent": ("Send exactly", "Due for"),
+    "completed": ("Sent", "Paid"),
+    "attention": ("Owed", "Due"),
+    "ready": ("Owed", "Due since"),
+    "moving": ("Owed", "Due since"),
+    "not_due": ("Owed", "Due on"),
+    "paid": ("Sent", "Paid"),
+    "unclassified": ("Owed", "Due"),
+}
+
+
+def _row_url(raw, params, key, *, named):
+    """The payout's own page; a row paid by hand keeps the tab to come back to."""
+
+    if not named:
+        return ""
+    return _payout_detail_url(
+        raw["pk"],
+        {"mode": params.get("mode", ""), "cohort": key},
+        manual=raw["rail"] in MANUAL_RAILS,
+    )
+
+
+def _add_tables(groups, payouts, params, *, named, by_hand=False):
+    state = "State" if by_hand else "Where the money is"
+    for group in groups:
+        key = group["key"]
+        amount, time = _HEADINGS[key]
+        rows = []
+        for raw in group["rows"]:
+            payout = payouts[raw["pk"]]
+            url = _row_url(raw, params, key, named=named)
+            rows.append(
+                {
+                    "cells": (
+                        _traveler_cell(raw, payout, url, named=named),
+                        _parcel_cell(raw, payout, named=named),
+                        _amount_cell(raw),
+                        _due_cell(payout, key, by_hand=by_hand),
+                        _state_cell(raw, payout),
+                    )
+                }
+            )
+        group["table"] = build_table(("Traveler", "Parcel", amount, time, state), rows)
+
+
+def _may_act(user, params):
+    """A navy "next" block: only for who may open the payout, in this deployment's money."""
+
+    return has_admin_permission(user, "view_payouts") and params.get("mode") == default_mode()
+
+
+def _send_next(groups, payouts, params, *, user):
+    """The payout to send by hand that has been due longest, among those that can be sent."""
+
+    if not (_may_act(user, params) and has_admin_permission(user, "settle_payouts")):
+        return None
+    waiting = next((group for group in groups if group["key"] == "waiting"), None)
+    for place, raw in enumerate(waiting["rows"] if waiting else ()):
+        dinars = _instruction(raw)
+        if raw["block_reason"] or (
+            raw["rail"] == "manual_dzd"
+            and not (settings.PAYOUT_DZD_EXECUTION_ENABLED and dinars)
+        ):
+            continue
+        payout = payouts[raw["pk"]]
+        due = ""
+        if payout.eligible_at:
+            due = f"Due for {age_label(payout.eligible_at)}"
+            if place == 0 and waiting["count"] > 1:
+                due += f", the longest of the {waiting['count']}"
+            due += ". "
+        return next_step(
+            "wallet",
+            f"Send {dinars or format_eur(raw['amount_eur_cents'])} to {_name(payout)}",
+            f"{due}Nobody has claimed it yet.",
+            ("Open the payout", _row_url(raw, params, "waiting", named=True)),
+        )
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -731,7 +809,7 @@ def _queue_rows(
 def _drilldown_url(params, *, stage, rail=None):
     """The H5 drilldown for one stage — the ledger view of the same rows.
 
-    A queue shows the first fifty and says so. Everything beyond that, and every
+    A list shows the first fifty and says so. Everything beyond that, and every
     column a reconciler needs and an operator does not, stays on the drilldown
     the control plane already publishes.
     """
@@ -928,7 +1006,7 @@ def build_overview(snapshot, params, scope, *, user):
         },
         {
             "picture": "wallet",
-            "label": "All payout cohorts",
+            "label": "Payouts by Stripe",
             "url": f"{payouts_url}?{_link(params, cohort='', page='')}",
         },
     ]
@@ -1019,28 +1097,99 @@ def _list_links(user):
     ]
 
 
-def build_payouts(snapshot, params, scope, *, user, requested, queries=None):
-    here = _url("finance-payouts")
-    cohorts = _cohorts(snapshot, PAYOUT_COHORTS, here=here, params=params)
-    selected = _pick(cohorts, requested, fallback="attention")
-    current = next(row for row in cohorts if row["key"] == selected)
-    groups = [
-        {
-            **stage,
-            "rows_url": _drilldown_url(params, stage=stage["stage"], rail=stage["rail"]),
-            # A stage has one entry per rail: each lists its own, or rows show twice.
-            "queue": _queue_rows(
-                params, stage=stage["stage"], rail=stage["rail"], user=user, queries=queries
-            ),
-        }
-        for stage in current["stages"]
+def _stage_tabs(cohorts, *, here, params, selected, done):
+    """"Open" (every tab but the finished one, counts only) and then the cohorts."""
+
+    still_open = sum(row["count"] for row in cohorts if row["key"] != done)
+    tabs = [
+        {"key": "open", "label": "Open", "count": still_open,
+         "url": f"{here}?{_link(params, cohort='', page='')}"},
+        *cohorts,
     ]
+    return [{**tab, "current": tab["key"] == selected} for tab in tabs], still_open
+
+
+def _shown(specs, selected, *, done):
+    """The headings of a list: every open cohort, or the one asked for."""
+
+    return tuple(
+        spec for spec in specs
+        if (spec[0] != done if selected == "open" else spec[0] == selected)
+    )
+
+
+def _requested(requested, specs, *more):
+    return requested if requested in {key for key, *_ in specs} | set(more) else "open"
+
+
+def _stopped_next(groups, payouts, params, *, still_open):
+    """The first stopped payout by Stripe, said with its reason."""
+
+    stopped = next((group for group in groups if group["key"] == "attention"), None)
+    if not stopped or not stopped["rows"]:
+        return None
+    raw = stopped["rows"][0]
+    payout = payouts[raw["pk"]]
+    state = _state_cell(raw, payout)
+    count = stopped["count"]
+    said = f"{_name(payout)}’s {format_eur(raw['amount_eur_cents'])}: {state['primary']}."
+    if state["secondary"]:
+        said += f" {state['secondary']}."
+    if count > 1:
+        said = f"Start with {said}"
+    if still_open > count:
+        said += " Stripe sends the others by itself."
+    return next_step(
+        "wallet",
+        "One payout is stopped" if count == 1 else f"{count} payouts are stopped",
+        said,
+        ("Open the payout", _row_url(raw, params, "attention", named=True)),
+    )
+
+
+def build_payouts(snapshot, params, scope, *, user, requested, queries=None):
+    """Payouts sent by Stripe; another way of paying only when a link asks for it."""
+
+    here = _url("finance-payouts")
+    rail = params.get("rail", "")
+    rails = None if rail else ("stripe_eur",)
+    cohorts = _cohorts(snapshot, PAYOUT_COHORTS, rail=rails, here=here, params=params)
+    selected = _requested(requested, PAYOUT_COHORTS, "unclassified")
+    stages, still_open = _stage_tabs(
+        cohorts, here=here, params=params, selected=selected, done="paid"
+    )
+    specs = _shown(PAYOUT_COHORTS, selected, done="paid")
+    if selected == "unclassified":
+        specs = (("unclassified", "No stored payout method", OPERATION_STAGES),)
+        rails = ("legacy_unclassified",)
+    groups = _groups(
+        snapshot, queries, params, specs, rails=rails, keep_empty=selected != "open"
+    )
+    named = has_admin_permission(user, "view_payouts")
+    payouts = _payouts_of(groups, named=named)
+    _add_tables(groups, payouts, params, named=named)
     return {
-        "cohorts": cohorts,
+        "stages": stages,
         "selected": selected,
-        "current": current,
         "groups": groups,
-        "here": here,
+        "next": _stopped_next(groups, payouts, params, still_open=still_open)
+        if rail in ("", "stripe_eur") and _may_act(user, params)
+        else None,
+        # An old method belongs to no list, so its payouts are counted and linked here.
+        "unclassified": 0
+        if selected == "unclassified"
+        else sum(
+            row["count"]
+            for row in snapshot["rail_operations"]
+            if row["rail"] == "legacy_unclassified"
+        ),
+        "unclassified_url": f"{here}?{_link(params, cohort='unclassified', page='')}",
+        "other_rail": OTHER_RAILS.get(rail, ""),
+        "stripe_url": f"{here}?{_link(params, rail='', cohort='', page='')}",
+        "rows_url": f"{_url('finance-rows')}?"
+        + _scope_only(
+            params, metric="payout_operations", rail=rail or "stripe_eur"
+        ).urlencode(),
         "dzd_url": f"{_url('finance-dzd')}?{_link({'mode': params['mode']}, rail='manual_dzd')}",
         "manual_eur_url": f"{here}?{_link({'mode': params['mode']}, rail='manual_eur')}",
         "accounts_url": f"{reverse('admin_console:payout-accounts')}?{_link({'mode': params['mode']})}"
@@ -1052,41 +1201,128 @@ def build_payouts(snapshot, params, scope, *, user, requested, queries=None):
     }
 
 
+#: What a heading's total is, on the by-hand list.
+DZD_VERBS = {"waiting": "to send", "claimed": "to send", "sent": "sent", "completed": "paid"}
+
+
 def build_dzd(snapshot, params, scope, *, user, requested, queries=None):
+    """Payouts a person sends from the bank, in dinars or in euros."""
+
     here = _url("finance-dzd")
     cohorts = _cohorts(
         snapshot, DZD_COHORTS, rail=MANUAL_RAILS, here=here, params=params
     )
-    selected = _pick(cohorts, requested, fallback="waiting")
-    current = next(row for row in cohorts if row["key"] == selected)
-    groups = [
-        {
-            **stage,
-            "rows_url": _drilldown_url(params, stage=stage["stage"], rail=stage["rail"]),
-            "queue": _queue_rows(
-                params,
-                stage=stage["stage"],
-                user=user,
-                manual=True,
-                rail=stage["rail"],
-                queries=queries,
-            ),
-        }
-        for stage in current["stages"]
-    ]
-    # Blocked, held and disputed manual payouts are not one of the four queue
+    selected = _requested(requested, DZD_COHORTS)
+    stages, _ = _stage_tabs(
+        cohorts, here=here, params=params, selected=selected, done="completed"
+    )
+    groups = _groups(
+        snapshot, queries, params, _shown(DZD_COHORTS, selected, done="completed"),
+        rails=MANUAL_RAILS, keep_empty=selected != "open",
+    )
+    for group in groups:
+        group["verb"] = DZD_VERBS[group["key"]]
+    named = has_admin_permission(user, "view_payouts")
+    payouts = _payouts_of(groups, named=named)
+    _add_tables(groups, payouts, params, named=named, by_hand=True)
+    # Blocked, held and disputed manual payouts are not one of the queue
     # cohorts and must not be quietly missing from the page either.
     index = _stage_index(snapshot, rail=MANUAL_RAILS)
     stuck = _cohort_rows(index, ATTENTION_STAGES)
+    rail = params.get("rail", "")
     return {
-        "cohorts": cohorts,
+        "stages": stages,
         "selected": selected,
-        "current": current,
         "groups": groups,
-        "here": here,
+        "next": _send_next(groups, payouts, params, user=user),
         "stuck": sum(row["count"] for row in stuck),
-        "stuck_url": f"{_url('finance-payouts')}?{_link(params, cohort='attention', rail='manual', page='')}",
+        "stuck_url": f"{_url('finance-exceptions')}?{_link(params, rail='manual', cohort='', page='')}",
+        "only": OTHER_RAILS[rail] if rail in MANUAL_RAILS else "",
+        "all_url": f"{here}?{_link(params, rail='', page='')}",
         "execution_enabled": settings.PAYOUT_DZD_EXECUTION_ENABLED,
+    }
+
+
+#: Who moves a stopped payout on when no dispute says so: ``(who, what they do)``.
+WHO_ACTS = {
+    "held": ("Finance", "Clears the hold"),
+    "failed_or_returned": ("Finance", "Checks the bank’s answer"),
+    "inconsistent": ("Finance lead", "Investigates first"),
+}
+
+
+def _who_acts(raw):
+    if raw["has_user_dispute"]:
+        return "Support / Ops", "Decides the dispute"
+    if raw["has_provider_dispute"]:
+        return "Finance / Risk", "Follows the card network"
+    return WHO_ACTS.get(raw["operation_stage"], ("Finance", "Reviews the payout"))
+
+
+def _stopped(snapshot, queries, params, *, user):
+    """The stopped payouts themselves, whatever way they are paid."""
+
+    groups = _groups(
+        snapshot, queries, params,
+        (("attention", "Why they are stopped", ATTENTION_STAGES),), keep_empty=True,
+    )
+    named = has_admin_permission(user, "view_payouts")
+    payouts = _payouts_of(groups, named=named)
+    disputes_url = (
+        f"{reverse('admin_console:disputes')}?{_link({'mode': params['mode']})}"
+        if has_admin_permission(user, "view_disputes")
+        else ""
+    )
+    rows, first = [], None
+    for raw in groups[0]["rows"]:
+        payout = payouts[raw["pk"]]
+        url = _row_url(raw, params, "attention", named=named)
+        state = _state_cell(raw, payout)
+        who, does = _who_acts(raw)
+        amount = format_eur(raw["amount_eur_cents"])
+        if first is None and _may_act(user, params):
+            first = next_step(
+                "wallet",
+                f"{amount} to {_name(payout)} is stopped",
+                f"{state['primary']}. {who} acts next.",
+                ("Open the payout", url),
+            )
+        how = _instruction(raw) or {
+            "stripe_eur": "By Stripe", "manual_dzd": "By hand", "manual_eur": "By hand",
+        }.get(raw["rail"], "No stored method")
+        rows.append(
+            {
+                "cells": (
+                    _traveler_cell(raw, payout, url, named=named),
+                    _parcel_cell(raw, payout, named=named),
+                    money_cell(raw["amount_eur_cents"], how),
+                    state,
+                    text_cell(who, does, href=disputes_url if raw["has_user_dispute"] else ""),
+                )
+            }
+        )
+    groups[0]["table"] = build_table(
+        ("Traveler", "Parcel", "Owed", "Reason", "Who acts next"), rows
+    )
+    # A link may arrive here already narrowed; the page says to what.
+    only = " and ".join(
+        filter(
+            None,
+            (
+                {
+                    "true": "held or disputed",
+                    "disputed": "in a dispute",
+                    "false": "neither held nor disputed",
+                }.get(params.get("held")),
+                {**OTHER_RAILS, "stripe_eur": "paid by Stripe"}.get(params.get("rail")),
+            ),
+        )
+    )
+    return {
+        "stopped": groups[0],
+        "next": first,
+        "only": only,
+        "all_url": f"{_url('finance-exceptions')}?{_link(params, held='', rail='', page='')}",
     }
 
 
@@ -1159,7 +1395,7 @@ def build_exceptions(snapshot, params, scope, *, user):
                 "Finance froze the payout deliberately. It stays frozen until Finance clears it.",
                 "Finance",
                 "attn",
-                f"{_url('finance-payouts')}?{_link(params, held='true', cohort='attention', page='')}",
+                f"{_url('finance-exceptions')}?{_link(params, held='true', cohort='', page='')}",
             ),
             (
                 "user_disputed_payouts",
@@ -1177,13 +1413,25 @@ def build_exceptions(snapshot, params, scope, *, user):
                 "Raised at the card network against the money that funded the Delivery.",
                 "Finance / Risk",
                 "attn",
-                f"{_url('finance-payouts')}?{_link(params, held='disputed', page='')}",
+                f"{_url('finance-exceptions')}?{_link(params, held='disputed', cohort='', page='')}",
             ),
         )
         if (read(key) or {}).get("count")
     ]
     recover = read("provider_disputes")
     return {
+        # Only what a flag of its own answers: a stage hides the reasons behind a dispute or a hold.
+        # Under a filter “none” would only mean none among those shown, so nothing is claimed.
+        "checked": [] if _narrowed(params) else [
+            label
+            for label, key in (
+                ("Finance hold", "held_payouts"),
+                ("Dispute in Wassla", "user_disputed_payouts"),
+                ("Payment dispute at the card network", "provider_disputed_payouts"),
+                ("Refund that failed", "refunds_failed"),
+            )
+            if (entry := read(key)) is not None and not entry["count"]
+        ],
         "refunds": refunds,
         "blocks": blocks,
         "blocks_open": any(row["value"]["count"] for row in blocks),
@@ -1367,7 +1615,6 @@ def _page(
     template,
     *,
     title,
-    eyebrow="",
     current,
     build,
     refine=(),
@@ -1384,7 +1631,6 @@ def _page(
     base = {
         **(context or {}),
         "title": title,
-        "eyebrow": eyebrow,
         "scope": _scope_bar(params, None, here=_url(current), refine=refine),
     }
     try:
@@ -1431,7 +1677,10 @@ def _page(
             "scope": _scope_bar(params, scope, here=_url(current), refine=refine),
             "in_legacy_mode": scope.mode == "legacy_unknown",
             "legacy_url": f"{_url(current)}?{_link(params, mode='legacy_unknown')}",
+            "narrowed": _narrowed(params),
             "as_of": _read_at(snapshot["as_of"]),
+            # The same moment for the lists, which print it in the console's time zone.
+            "read_at": datetime.fromisoformat(snapshot["as_of"]),
             **page_body,
         },
     )
@@ -1464,10 +1713,9 @@ def finance_payouts(request):
     return _page(
         request,
         "admin/console/finance_payouts.html",
-        title="Payouts",
-        eyebrow="Finance · payout operations",
+        title="Payouts by Stripe",
         current="finance-payouts",
-        refine=REFINE_PAYOUTS,
+        refine=REFINE_HELD,
         operational_metrics=(),
         include_rail_operations=True,
         build=lambda snapshot, params, scope, queries=None: build_payouts(
@@ -1489,10 +1737,9 @@ def finance_dzd(request):
     return _page(
         request,
         "admin/console/finance_dzd.html",
-        title="Manual DZD payouts",
-        eyebrow="Finance · manual dinar queue",
+        title="Payouts by hand",
         current="finance-dzd",
-        refine=REFINE_DZD,
+        refine=REFINE_HELD,
         operational_metrics=(),
         include_rail_operations=True,
         build=lambda snapshot, params, scope, queries=None: build_dzd(
@@ -1513,10 +1760,10 @@ def finance_exceptions(request):
     return _page(
         request,
         "admin/console/finance_exceptions.html",
-        title="Refunds & disputes",
-        eyebrow="Finance · exceptions",
+        title="Stopped payouts",
         current="finance-exceptions",
         refine=REFINE_EXCEPTIONS,
+        context={"period_filter": True},
         operational_metrics=(
             "refunds_failed",
             "refunds_requested",
@@ -1527,9 +1774,11 @@ def finance_exceptions(request):
             "provider_disputed_payouts",
             "provider_disputes",
         ),
-        build=lambda snapshot, params, scope, queries=None: build_exceptions(
-            snapshot, params, scope, user=request.user
-        ),
+        include_rail_operations=True,
+        build=lambda snapshot, params, scope, queries=None: {
+            **build_exceptions(snapshot, params, scope, user=request.user),
+            **_stopped(snapshot, queries, params, user=request.user),
+        },
     )
 
 

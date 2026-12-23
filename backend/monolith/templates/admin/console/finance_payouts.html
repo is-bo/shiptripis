@@ -1,18 +1,20 @@
 {% extends "admin/console/base.html" %}
 {% load console %}
-{% comment %}Every payout grouped by the one question asked of it: stuck, due, moving or done.{% endcomment %}
+{% comment %}Payouts sent by Stripe, by where the money is. Staff only watch, unless one is stopped.{% endcomment %}
 {% block content %}
 {% include "admin/console/_payout_head.html" %}
 {% if not errors and not unavailable %}
-<div class="fin-stages"><nav class="seg" aria-label="Payout cohort">{% for row in cohorts %}<a href="{{ row.url }}"{% if row.key == selected %} aria-current="page"{% endif %}>{{ row.label }}<span class="n">{{ row.count }}</span></a>{% endfor %}</nav></div>
-<div class="stack fin-list"><section><div class="sec-h"><h2>{{ current.label }}</h2>{% if current.amount %}<span class="end"><span class="fin-total"><b>{{ current.amount }}</b></span></span>{% endif %}</div>
-<p class="q">{{ current.blurb }}</p></section>
-{% for group in groups %}<section><div class="sec-h">{% if groups|length > 1 %}<h2>{{ group.label }}, {{ group.method }}</h2>{% endif %}<span class="n">{{ group.count }} payout{{ group.count|pluralize }}{% if groups|length == 1 %} · {{ group.method }}{% endif %}</span><span class="end"><span class="fin-total"><b>{{ group.amount }}</b></span></span></div>
-{% if group.help %}<p class="q s">{{ group.help }}</p>{% endif %}
-{% include "admin/console/_payout_queue.html" with manual=False %}</section>
-{% empty %}<p class="q">No payouts are {{ current.label|lower }} in the {{ scope.mode_label }} environment for this scope.</p>{% endfor %}
-<p class="q s">Read at {{ as_of }}. Opening a payout takes you to its audited screen.</p>
-<nav class="btns" aria-label="Other payout views"><a class="link" href="{{ manual_eur_url }}">Manual EUR payouts</a><a class="link" href="{{ dzd_url }}">Manual DZD payouts</a>{% if accounts_url %}<a class="link" href="{{ accounts_url }}">Stripe payout accounts</a>{% endif %}{% if register_url %}<a class="link" href="{{ register_url }}">All payouts register</a>{% endif %}</nav>
+{% include "admin/console/_next.html" %}
+{% if other_rail %}<div class="say needs" role="status">{% icon "bank" 20 %}<div class="t"><b>These are payouts {{ other_rail }}, not by Stripe</b><p><a class="link" href="{{ stripe_url }}">Show the payouts by Stripe</a></p></div></div><div class="gap"></div>{% endif %}
+{% if unclassified %}<div class="say needs" role="status">{% icon "alert" 20 %}<div class="t"><b>{{ unclassified }} older payout{{ unclassified|pluralize }} ha{{ unclassified|pluralize:"s,ve" }} no stored payout method</b><p>Not in the lists of this page. <a class="link" href="{{ unclassified_url }}">Show {{ unclassified|pluralize:"it,them" }}</a></p></div></div><div class="gap"></div>{% endif %}
+<div class="fin-stages">{% include "admin/console/_tabs.html" with tabs=stages tabs_class="seg" tabs_label="Stage" %}</div>
+{% endif %}
+{% include "admin/console/_payout_filters.html" %}
+{% if not errors and not unavailable %}
+<div class="stack fin-list">
+{% for group in groups %}{% include "admin/console/_payout_queue.html" %}{% empty %}<p class="q">{% if narrowed %}No open payout matches these filters.{% else %}Nothing is open in the {{ scope.mode_label }} environment.{% endif %}</p>{% endfor %}
+<p class="q s">{% if not other_rail and selected != "unclassified" %}Paid means that Stripe confirmed the bank transfer. <a class="link" href="{{ rows_url }}">Every line behind these figures</a>. {% endif %}Read at {{ read_at|clock }}.</p>
+<nav class="btns" aria-label="Other payout views"><a class="link" href="{{ manual_eur_url }}">Euros by hand</a><a class="link" href="{{ dzd_url }}">Dinars by hand</a>{% if accounts_url %}<a class="link" href="{{ accounts_url }}">Stripe payout accounts</a>{% endif %}{% if register_url %}<a class="link" href="{{ register_url }}">All payouts register</a>{% endif %}</nav>
 </div>
 {% endif %}
 {% endblock %}

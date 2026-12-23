@@ -114,7 +114,7 @@ def test_manual_eur_list_and_detail_show_currency_and_reveal(configured_h4):  # 
         listing = client.get("/admin/finance/manual-dzd/", {"mode": "test"})
     assert listing.status_code == 200
     listing_body = listing.content.decode()
-    assert "Manual EUR" in listing_body
+    assert "In euros" in listing_body
     assert format_eur(payout.amount_eur_cents) in listing_body
     assert iban not in listing_body and bic not in listing_body
     assert "Synthetic Bank" not in listing_body

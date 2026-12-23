@@ -1,19 +1,28 @@
 {% extends "admin/console/base.html" %}
 {% load console %}
-{% comment %}Refunds, holds and disputes, each row naming who acts next. Nothing here moves money.{% endcomment %}
+{% comment %}Stopped payouts and refunds, each naming who acts next. Nothing here moves money.{% endcomment %}
 {% block content %}
 {% include "admin/console/_payout_head.html" %}
+{% if not errors and not unavailable %}{% include "admin/console/_next.html" %}{% endif %}
+{% include "admin/console/_payout_filters.html" %}
 {% if not errors and not unavailable %}
-<div class="stack">
-<section><div class="sec-h"><h2>Why a payout is blocked</h2>{% if disputes_url %}<span class="end"><a class="link" href="{{ disputes_url }}">All disputes</a></span>{% endif %}</div>
+<div class="stack fin-list">
+<section><div class="sec-h"><h2>{{ stopped.label }}</h2><span class="n">{{ stopped.count }} payout{{ stopped.count|pluralize }}</span>{% if disputes_url %}<span class="end"><a class="link" href="{{ disputes_url }}">All disputes</a></span>{% endif %}</div>
+{% if only %}<p class="q">Only payouts {{ only }} are shown. <a class="link" href="{{ all_url }}">Show every stopped payout</a></p>{% endif %}
+<div class="card">{% if stopped.rows %}{% include "admin/console/_table.html" with table=stopped.table %}{% if stopped.more %}{% include "admin/console/_payout_more.html" with group=stopped %}{% endif %}{% else %}<p class="q in-card">{% if narrowed %}No stopped payout matches these filters.{% else %}No payout is stopped in the {{ scope.mode_label }} environment.{% endif %}</p>{% endif %}</div></section>
+<div class="cols"><div class="stack">
+<section><div class="sec-h"><h2>By reason</h2></div>
 <div class="card">{% if blocks_open %}<div class="rows">{% for row in blocks %}{% if row.url %}<a href="{{ row.url }}">{% else %}<div>{% endif %}{% tile "pause" %}<div class="t"><b>{{ row.label }}</b><p>{{ row.says }}</p></div><div class="e long"><b{% if not row.value.available %} data-unknown{% endif %}>{{ row.value.text }}</b><br><span class="q">{{ row.value.count }} · {{ row.owner }} acts next</span></div>{% if row.url %}{% icon "go" 18 %}</a>{% else %}</div>{% endif %}{% endfor %}</div>
-{% else %}<p class="q in-card">No payout is held or disputed in the {{ scope.mode_label }} environment.</p>{% endif %}
-{% if recover and recover.count %}<div class="foot">Provider disputes to recover: <b{% if not recover.available %} data-unknown{% endif %}>{{ recover.text }}</b> across {{ recover.count }}.{% if not recover.available %} The canonical amount is only known where the provider reported one, and an unknown amount stays unknown rather than being counted as zero.{% endif %}</div>{% endif %}</div></section>
-<section><div class="sec-h"><h2>Refunds</h2>{% if refunds_url %}<span class="end"><a class="link" href="{{ refunds_url }}">Open the refund queue</a></span>{% endif %}</div>
-<div class="card">{% if refunds %}<div class="rows">{% for row in refunds %}<div>{% tile "refund" %}<div class="t"><b>{{ row.label }}</b><p>{{ row.says }}</p></div><div class="e long"><b{% if not row.value.available %} data-unknown{% endif %}>{{ row.value.text }}</b><br><span class="q">{{ row.value.count }} · {{ row.owner }}{% if row.owner != "—" %} acts next{% endif %}</span></div></div>{% endfor %}</div>
+{% else %}<p class="q in-card">{% if narrowed %}No held or disputed payout matches these filters.{% else %}No payout is held or disputed in the {{ scope.mode_label }} environment.{% endif %}</p>{% endif %}
+{% if recover and recover.count %}<div class="foot">Provider disputes to recover: <b{% if not recover.available %} data-unknown{% endif %}>{{ recover.text }}</b> across {{ recover.count }}.{% if not recover.available %} The amount is only known where the provider reported one, and an unknown amount stays unknown rather than being counted as zero.{% endif %}</div>{% endif %}</div></section>
+<section><div class="sec-h"><h2>Refunds</h2>{% if refunds_url %}<span class="end"><a class="link" href="{{ refunds_url }}">All refunds</a></span>{% endif %}</div>
+<div class="card">{% if refunds %}<div class="rows">{% for row in refunds %}{% if refunds_url %}<a href="{{ refunds_url }}">{% else %}<div>{% endif %}{% tile "refund" %}<div class="t"><b>{{ row.label }}</b><p>{{ row.says }}</p></div><div class="e long"><b{% if not row.value.available %} data-unknown{% endif %}>{{ row.value.text }}</b><br><span class="q">{{ row.value.count }} · {{ row.owner }}{% if row.owner != "—" %} acts next{% endif %}</span></div>{% if refunds_url %}{% icon "go" 18 %}</a>{% else %}</div>{% endif %}{% endfor %}</div>
 {% else %}<p class="q in-card">No refund activity in this scope.</p>{% endif %}
 <div class="foot">A refund is raised and settled on the refund queue, and a payment that arrived without being applied is resolved from {% if payments_url %}<a class="link" href="{{ payments_url }}">Payments</a>{% else %}Payments{% endif %}. Nothing on this page moves money.</div></div></section>
-<p class="q s">Read at {{ as_of }}. Refund amounts are canonical euros. Only refunds finalised against applied funding are subtracted from funded volume, and they are subtracted once; the reconciliation page carries that comparison.</p>
+<p class="q s">Refund amounts are in euros. A finished refund is taken off “Paid by senders” once; the books page compares the two. Read at {{ read_at|clock }}.</p>
+</div><div class="stack side-col">
+{% if checked %}<section><div class="sec-h"><h2>Checked, none found</h2><span class="n">{{ checked|length }}</span></div><div class="card pad"><ul class="clear">{% for label in checked %}<li>{% icon "check" 17 %}<div>{{ label }}</div></li>{% endfor %}</ul></div></section>{% endif %}
+</div></div>
 </div>
 {% endif %}
 {% endblock %}

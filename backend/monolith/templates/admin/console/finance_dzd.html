@@ -7,16 +7,17 @@ money. Dinar amounts are the instruction frozen at funding, never a conversion a
 {% block content %}
 {% include "admin/console/_payout_head.html" %}
 {% if not errors and not unavailable %}
-{% if not execution_enabled %}<div class="say needs" role="status">{% icon "alert" 20 %}<div class="t"><b>Dinar execution is switched off in this environment</b><p>The queue below is real and readable; the controls that commit or release a DZD transfer stay disabled on each payout. Manual EUR payouts are not gated by this switch.</p></div></div>{% endif %}
-<div class="fin-stages"><nav class="seg" aria-label="Dinar queue">{% for row in cohorts %}<a href="{{ row.url }}"{% if row.key == selected %} aria-current="page"{% endif %}>{{ row.label }}<span class="n">{{ row.count }}</span></a>{% endfor %}</nav></div>
-{% if stuck %}<div class="say needs" role="alert">{% icon "alert" 20 %}<div class="t"><b>{{ stuck }} dinar payout{{ stuck|pluralize }} cannot move</b><p>Blocked, held or disputed, so {{ stuck|pluralize:"it is,they are" }} in none of the four queues below. <a class="link" href="{{ stuck_url }}">Open them</a></p></div></div>{% endif %}
-<div class="stack fin-list"><section><div class="sec-h"><h2>{{ current.label }}</h2>{% if current.amount %}<span class="end"><span class="fin-total"><b>{{ current.amount }}</b></span></span>{% endif %}</div>
-<p class="q">{{ current.blurb }}</p></section>
-{% for group in groups %}<section><div class="sec-h">{% if groups|length > 1 %}<h2>{{ group.method }}</h2>{% endif %}<span class="n">{{ group.count }} payout{{ group.count|pluralize }}</span><span class="end"><span class="fin-total">{% if group.dzd %}<b>{{ group.dzd }}</b> · {% endif %}{{ group.amount }} canonical</span></span></div>
-{% if group.dzd_missing %}<p class="q s">{{ group.dzd_missing }} instruction{{ group.dzd_missing|pluralize }} in this stage has no stored dinar amount, so the dinar figure above is partial.</p>{% endif %}
-{% include "admin/console/_payout_queue.html" with manual=True %}</section>
-{% empty %}<p class="q">Nothing is {{ current.label|lower }} in the {{ scope.mode_label }} environment.</p>{% endfor %}
-<p class="q s">Read at {{ as_of }}. This queue covers manual DZD and manual EUR payouts. Dinar amounts are the settlement instructions as they were frozen when each one was created, never a conversion of the euro column at today’s rate, and euros and dinars are never added together. Manual EUR payouts are sent as the euro amount shown with Wassla paying the sending fee (SHA). Account details for a transfer stay on that payout’s own authorised screen, and opening one is recorded.</p>
+{% if not execution_enabled %}<div class="say needs" role="status">{% icon "alert" 20 %}<div class="t"><b>Sending dinars is switched off in this environment</b><p>The list below is real, but starting or releasing a dinar transfer stays disabled on each payout. Euros by hand are not affected.</p></div></div><div class="gap"></div>{% endif %}
+{% include "admin/console/_next.html" %}
+<div class="fin-stages">{% include "admin/console/_tabs.html" with tabs=stages tabs_class="seg" tabs_label="Stage" %}</div>
+{% if only %}<p class="q">Only payouts {{ only }} are shown. <a class="link" href="{{ all_url }}">Show every payout by hand</a></p><div class="gap"></div>{% endif %}
+{% endif %}
+{% include "admin/console/_payout_filters.html" %}
+{% if not errors and not unavailable %}
+<div class="stack fin-list">
+{% for group in groups %}{% include "admin/console/_payout_queue.html" %}{% empty %}<p class="q">{% if narrowed %}No open payout matches these filters.{% else %}Nothing is open in the {{ scope.mode_label }} environment.{% endif %}</p>{% endfor %}
+{% if stuck %}<div class="say needs" role="alert">{% icon "alert" 20 %}<div class="t"><b>{{ stuck }} more payout{{ stuck|pluralize }} cannot move</b><p>Blocked, held or disputed, so {{ stuck|pluralize:"it is,they are" }} in none of these lists. <a class="link" href="{{ stuck_url }}">See why</a></p></div></div>{% endif %}
+<p class="q s">Dinar amounts are the ones fixed when the sender paid, never converted at today’s rate. Euros and dinars are never added together. Euros by hand are sent as the amount shown, and Wassla pays the sending fee (SHA). Account details stay on each payout’s own screen, and opening them is recorded. Read at {{ read_at|clock }}.</p>
 </div>
 {% endif %}
 {% endblock %}

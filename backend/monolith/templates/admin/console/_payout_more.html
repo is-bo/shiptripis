@@ -1,0 +1,1 @@
+<div class="foot">Showing the first 50. {% if group.figures|length == 1 %}<a class="link" href="{{ group.figures.0.rows_url }}">Open every row behind this stage</a>{% else %}Every row: {% for figure in group.figures %}<a class="link" href="{{ figure.rows_url }}">{{ figure.stage }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}{% endif %}</div>

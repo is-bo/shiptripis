@@ -216,14 +216,14 @@ def test_rail_stages_and_frozen_dinars_come_from_the_snapshot(world):
     with override_settings(**ENABLED):
         page = body(client.get(DZD, {"mode": "test", "cohort": "waiting"}))
         audit = body(client.get(AUDIT, {"mode": "test"}))
-    assert "Manual DZD" in page
+    assert "in the books" in page
     for row in manual_groups:
         assert format_eur(row["amount_eur_cents"]) in page
         if row.get("amount_dzd") is not None:
             assert f"{row['amount_dzd']:,} DZD" in page
     assert manual.payout_currency == "DZD"
     # Euro stays the canonical accounting currency; dinars are an instruction.
-    assert "never a conversion of the euro column at today" in page
+    assert "never converted at today’s rate" in page
     # The frozen settlement column itself moved to the audit surface intact.
     assert "To send" in audit
 
@@ -377,7 +377,7 @@ def test_filters_reach_the_backend_and_are_shown_in_words(world):
                 },
             )
         )
-    assert "Stripe EUR" in page
+    assert re.search(r'aria-current="page"[^>]*>\s*By Stripe', page)
     assert "Not held and not disputed" in page
     # Operators are never shown the stored enum.
     assert "stripe_eur<" not in page
@@ -602,17 +602,13 @@ def test_both_known_rails_are_present_even_when_one_is_idle(world):
         dinars = body(client.get(DZD, {"mode": "test"}))
     # A missing cohort reads as a page that failed to load; an empty one reads
     # as a queue that was checked. Every cohort renders at every count.
-    for label in ("Needs attention", "Ready", "Processing", "Not due yet", "Paid"):
-        assert label in hub, label
-    for label in (
-        "Waiting for Finance",
-        "Claimed / in progress",
-        "Sent / awaiting settlement",
-        "Completed",
-    ):
-        assert label in dinars, label
+    for label in ("Stopped", "Ready", "On the way", "Not due yet", "Paid"):
+        assert f">{label}<span" in hub, label
+    for label in ("To send", "Being sent", "Sent, not confirmed", "Paid"):
+        assert f">{label}<span" in dinars, label
     # The anomaly rail stays out of the way until it actually holds something.
     assert "Unclassified method" not in hub
+    assert "no stored payout method" not in hub
 
 
 def test_no_two_filter_options_share_a_label(world):

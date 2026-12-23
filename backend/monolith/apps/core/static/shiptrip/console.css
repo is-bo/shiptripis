@@ -834,6 +834,8 @@ html[data-theme="dark"] .ask,html[data-theme="dark"] .me .pop{border:1px solid v
 .fin-q th:nth-child(3){width:15%}
 .fin-q th:nth-child(4){width:14%}
 .fin-q th:last-child{width:44px}
+/* a long reason wraps inside its column instead of running under the arrow */
+.fin-q td .st{white-space:normal} .fin-q td .st svg{flex:none}
 .fin-total{color:var(--ink-2);font-weight:400}
 .fin-total b{color:var(--ink)}
 

@@ -519,7 +519,7 @@ TASKS: tuple[Task, ...] = (
         asks=("Which refunds and disputes hold money?",),
         steps=(
             "Open Finance, then Payouts, the Stopped tab.",
-            "Open a row to go to its refund or dispute. Nothing on this page moves money.",
+            "Open a payout to see why it is stopped. A refund line opens the refunds. Nothing on this page moves money.",
         ),
         permission=("view_finance_summary",),
         route="admin_console:finance-exceptions",

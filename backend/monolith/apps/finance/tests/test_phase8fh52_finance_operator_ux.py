@@ -30,10 +30,12 @@ import re
 import pytest
 from django.db import connection
 from django.test import Client, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils.html import escape
 
 from apps.parcels import tracking
+from apps.parcels.projection import parcel_title
 from apps.admin_panel import finance_operations as ops
 from apps.admin_panel.permissions import assign_admin_roles
 from apps.core.admin_display import format_eur
@@ -148,7 +150,7 @@ def hold(payout, reference):
 
 
 def test_every_h5_stage_lands_in_exactly_one_payout_cohort():
-    covered = [stage for _, _, _, _, stages in ops.PAYOUT_COHORTS for stage in stages]
+    covered = [stage for _, _, stages in ops.PAYOUT_COHORTS for stage in stages]
     assert len(covered) == len(set(covered)), "a stage appears in two cohorts"
     assert set(covered) == set(OPERATION_STAGES), set(OPERATION_STAGES) ^ set(covered)
 
@@ -476,8 +478,8 @@ def test_payout_hub_groups_by_what_an_operator_asks_and_opens_the_real_screen(wo
     assert f'href="{PAYOUTS}?mode=test&amp;rail=manual_eur"' in markup
     assert f'href="{reverse("admin_console:payouts")}?mode=test"' in markup
     assert "All payouts register" in markup
-    for label in ("Needs attention", "Ready", "Processing", "Not due yet", "Paid"):
-        assert label in markup, label
+    for label in ("Open", "Stopped", "Ready", "On the way", "Not due yet", "Paid"):
+        assert f">{label}<span" in markup, label
     # Nobody should need H5's eleven-bucket taxonomy to find a payout.
     assert "Funded, not yet delivered" not in markup
 
@@ -491,10 +493,13 @@ def test_payout_hub_groups_by_what_an_operator_asks_and_opens_the_real_screen(wo
     # so it must never reach `Scope.parse`.
     assert get(client, PAYOUTS, cohort="attention").status_code == 200
 
-    # And the hub opens on work when there is some.
+    # And the hub opens on the open work, the stopped ones first.
     payout.status = Payout.Status.FAILED
     payout.save(update_fields=["status"])
-    assert get(client, PAYOUTS).context["selected"] == "attention"
+    opened = get(client, PAYOUTS)
+    assert opened.context["selected"] == "open"
+    assert [group["key"] for group in opened.context["groups"]] == ["attention"]
+    assert reverse("admin_console:payout-detail", args=[payout.pk]) in main(opened)
 
 
 # ---------------------------------------------------------------------------
@@ -509,19 +514,15 @@ def test_dzd_queue_shows_four_cohorts_with_safe_rows_and_names_what_cannot_move(
     client = signed_in(s.admin)
     markup = main(get(client, DZD, cohort="waiting"))
 
-    for label in (
-        "Waiting for Finance",
-        "Claimed / in progress",
-        "Sent / awaiting settlement",
-        "Completed",
-    ):
-        assert label in markup, label
+    for label in ("To send", "Being sent", "Sent, not confirmed", "Paid"):
+        assert f">{label}<span" in markup, label
 
     # The row carries what an operator needs and nothing they must not have.
     # Once: a stage holds one entry per rail and each lists only its own.
-    assert markup.count(f'title="{payout.public_reference}"') == 1
+    assert markup.count(f">{str(payout.public_reference)[:8]}<") == 1
     assert tracking.for_deal(payout.deal) in markup
-    assert f"TR-{payout.traveler_id}" in markup
+    assert payout.traveler.full_name or payout.traveler.email
+    assert (payout.traveler.full_name or payout.traveler.email) in markup
     assert format_eur(payout.amount_eur_cents) in markup
     assert "DZD" in markup
     for field in SENSITIVE:
@@ -544,7 +545,7 @@ def test_exceptions_page_names_the_owner_and_stays_calm_when_there_is_nothing(wo
     client = signed_in(s.admin)
 
     calm = main(get(client, EXCEPTIONS))
-    assert "Why a payout is blocked" in calm
+    assert "Why they are stopped" in calm
     assert "Refunds" in calm
     # "Nothing to do" and "not checked" must never look the same, and a zero is
     # not an exception worth a card every morning.
@@ -555,6 +556,147 @@ def test_exceptions_page_names_the_owner_and_stays_calm_when_there_is_nothing(wo
     raised = main(get(client, EXCEPTIONS))
     assert "Finance hold" in raised
     assert "Finance acts next" in raised
+    # The stopped payout is listed, and its table is a list on a phone too.
+    assert reverse("admin_console:payout-detail", args=[payout.pk]) in raised
+    tables = re.findall(r"<table[^>]*>", raised)
+    assert tables and all('class="stackable' in table for table in tables)
+
+
+# ---------------------------------------------------------------------------
+# The rows of the three payout lists
+# ---------------------------------------------------------------------------
+
+
+def summary_only():
+    """A role of its own: it may read the Finance figures and open no payout."""
+
+    from django.contrib.auth import get_user_model
+    from django.contrib.auth.models import Group, Permission
+
+    from apps.admin_panel.permissions import admin_permission
+
+    user = get_user_model().objects.create_user(
+        username="h52summary@example.com", email="h52summary@example.com", is_staff=True
+    )
+    group = Group.objects.create(name="h52-summary-only")
+    app_label, codename = admin_permission("view_finance_summary").split(".")
+    group.permissions.add(
+        Permission.objects.get(content_type__app_label=app_label, codename=codename)
+    )
+    user.groups.add(group)
+    client = Client()
+    staff_login(client, user)
+    return client
+
+
+def test_names_and_titles_need_view_payouts(configured_h4):  # noqa: F811
+    s, payout, _ = build_manual(prefix="h52names")
+    name = payout.traveler.full_name or payout.traveler.email
+    title = parcel_title(payout.deal.delivery_request)
+    detail = reverse("admin_console:payout-detail", args=[payout.pk])
+    finance, summary = signed_in(s.admin), summary_only()
+    assert name and title
+
+    def rows():
+        for path, params in (
+            (DZD, {}),
+            (PAYOUTS, {"rail": "manual_dzd"}),
+            (EXCEPTIONS, {}),
+        ):
+            yield path, params
+
+    def check():
+        for path, params in rows():
+            seen = main(get(finance, path, **params))
+            assert name in seen and title in seen and detail in seen, path
+            hidden = body(get(summary, path, **params))
+            assert f"TR-{payout.traveler_id}" in hidden, path
+            assert tracking.for_deal(payout.deal) in hidden, path
+            for private in (name, title, payout.traveler.email, detail):
+                assert private not in hidden, (path, private)
+
+    # On its way out it is in the first two lists; held, it is also on "Stopped".
+    for path, params in list(rows())[:2]:
+        assert detail in main(get(finance, path, **params)), path
+    hold(payout, "h52-names")
+    for path, params in ((PAYOUTS, {"rail": "manual_dzd"}), (EXCEPTIONS, {})):
+        seen = main(get(finance, path, **params))
+        assert name in seen and title in seen and detail in seen, path
+        hidden = body(get(summary, path, **params))
+        assert f"TR-{payout.traveler_id}" in hidden, path
+        for private in (name, title, payout.traveler.email, detail):
+            assert private not in hidden, (path, private)
+
+
+def test_the_lists_do_not_query_once_per_row(configured_h4):  # noqa: F811
+    s, _, _ = build_manual(prefix="h52q1")
+    client = signed_in(s.admin)
+    pages = ((DZD, {}), (PAYOUTS, {"rail": "manual_dzd"}))
+
+    def queries():
+        counts = []
+        for path, params in pages:
+            with CaptureQueriesContext(connection) as captured:
+                assert get(client, path, **params).status_code == 200
+            counts.append(len(captured))
+        return counts
+
+    queries()  # The first render also fills Django's own caches.
+    one = queries()
+    build_manual(prefix="h52q2")
+    assert len(get(client, DZD).context["groups"][0]["rows"]) == 2
+    assert queries() == one
+
+
+def test_by_stripe_keeps_to_stripe_and_counts_the_old_records_it_leaves_out(
+    configured_h4,  # noqa: F811
+):
+    s, payout, _ = build_manual(prefix="h52old")
+    client = signed_in(s.admin)
+    detail = reverse("admin_console:payout-detail", args=[payout.pk])
+
+    # A payout paid by hand is not "By Stripe"; a link that asks for it says so.
+    assert detail not in main(get(client, PAYOUTS))
+    linked = main(get(client, PAYOUTS, rail="manual_dzd"))
+    assert detail in linked and "paid by hand in dinars, not by Stripe" in linked
+    assert "older payout" not in main(get(client, PAYOUTS))
+
+    # An old record with no usable method is in no list: it is counted and linked.
+    # Such a record has no frozen snapshot, which the database no longer lets a payout lose,
+    # so its guard is lifted to stand one up.
+    with connection.cursor() as cursor:
+        cursor.execute("ALTER TABLE finance_payout DISABLE TRIGGER payout_snapshot_immutable")
+        try:
+            Payout.objects.filter(pk=payout.pk).update(snapshot_version=0, payout_currency="")
+        finally:
+            cursor.execute("ALTER TABLE finance_payout ENABLE TRIGGER payout_snapshot_immutable")
+    page = get(client, PAYOUTS)
+    assert page.context["unclassified"] == 1
+    assert detail not in main(page)
+    assert "1 older payout has no stored payout method" in main(page)
+    assert "cohort=unclassified" in page.context["unclassified_url"]
+    assert detail in main(get(client, PAYOUTS, cohort="unclassified"))
+
+
+def test_the_next_block_names_the_first_thing_to_do_or_is_absent(
+    configured_h4,  # noqa: F811
+):
+    s, payout, _ = build_manual(prefix="h52next")
+    client = signed_in(s.admin)
+
+    with override_settings(PAYOUT_DZD_EXECUTION_ENABLED=True):
+        ready = get(client, DZD)
+        assert ready.context["next"] and 'class="next"' in main(ready)
+        # Not for another environment's money, nor for a role that cannot send.
+        assert get(client, DZD, mode="live").context["next"] is None
+        assert get(summary_only(), DZD).context["next"] is None
+    assert get(client, PAYOUTS).context["next"] is None
+    assert get(client, EXCEPTIONS).context["next"] is None
+
+    hold(payout, "h52-next")
+    with override_settings(PAYOUT_DZD_EXECUTION_ENABLED=True):
+        assert get(client, DZD).context["next"] is None
+    assert get(client, EXCEPTIONS).context["next"]
 
 
 def test_finance_exception_links_respect_capabilities_and_environment():

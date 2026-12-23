@@ -1,16 +1,7 @@
 {% load console %}{% comment %}
-One stage of payouts. Every reference and amount is the snapshot’s own; dinars lead on the
-by-hand list because that is what is typed into a bank, and are never added to euros.
+One heading of a payout list: H5’s count and figures, then the rows. Dinars lead on the by-hand
+list because that is what is typed into a bank; they keep their own totals and are never added to euros.
 {% endcomment %}
-<div class="fin-q"><div class="card">
-{% if group.queue.rows %}<div class="box"><table class="stackable flow opens"><thead><tr><th scope="col">Traveler</th><th scope="col">Parcel</th><th scope="col" class="r">{% if manual %}Send exactly{% else %}Owed{% endif %}</th><th scope="col">Waiting</th><th scope="col">State</th><th><span class="hid">Open</span></th></tr></thead><tbody>
-{% for row in group.queue.rows %}<tr{% if row.url %} data-row-link{% endif %}><td><div class="lead"><div>{% if row.url %}<a class="t-link" href="{{ row.url }}" data-row-primary><b>{{ row.traveler }}</b></a>{% else %}<b>{{ row.traveler }}</b>{% endif %}<span class="t2" title="{{ row.payout }}">{{ row.payout|slice:":8" }}</span></div></div></td>
-<td><span class="lb">Parcel </span><div>{{ row.tracking_number }}</div></td>
-<td class="r a"><span class="lb">{% if manual %}Send exactly{% else %}Owed{% endif %} </span><div>{% if manual and row.dzd %}<b class="num">{{ row.dzd }}</b><span class="dt"> · </span><span class="t2">{{ row.eur }} canonical</span>{% elif manual and row.send_eur %}<b class="num">{{ row.send_eur }}</b><span class="dt"> · </span><span class="t2">{{ row.method }} · {{ row.eur }} canonical</span>{% else %}<b class="num">{{ row.eur }}</b>{% if not manual %}<span class="dt"> · </span><span class="t2">{{ row.method }}</span>{% endif %}{% endif %}</div></td>
-<td class="k"><span class="lb">Waiting </span><div>{{ row.age|default:"—" }}</div></td>
-<td class="s"><span class="lb">State </span><div>{% if row.markers %}{% for label, tone in row.markers %}{% st label tone %} {% endfor %}{% endif %}<span class="t2">{{ row.stage }}{% if row.blocker %} · {{ row.blocker }}{% endif %}</span></div></td>
-<td class="go">{% if row.url %}{% icon "go" 18 %}{% endif %}</td></tr>
-{% endfor %}</tbody></table></div>
-{% if group.queue.more %}<div class="foot">Showing the first 50. <a class="link" href="{{ group.rows_url }}">Open every row behind this stage</a></div>{% endif %}
-{% else %}<p class="q in-card">Nothing is {{ group.label|lower }} right now.</p>{% endif %}
-</div></div>
+<section><div class="sec-h"><h2>{{ group.label }}</h2><span class="n">{{ group.count }} payout{{ group.count|pluralize }}</span>{% if group.figures %}<span class="end"><span class="fin-total">{% for figure in group.figures %}{% if not forloop.first %} · {% endif %}{% if figure.named %}{{ figure.stage }}: {% endif %}{% if figure.dzd %}<b class="num">{{ figure.dzd }}</b>{% if group.verb %} {{ group.verb }}{% endif %}, {{ figure.eur }} in the books{% else %}<b class="num">{{ figure.eur }}</b>{% if group.verb %} {{ group.verb }} in euros{% endif %}{% endif %}{% endfor %}</span></span>{% endif %}</div>
+{% for figure in group.figures %}{% if figure.dzd_missing %}<p class="q s">{{ figure.dzd_missing }} instruction{{ figure.dzd_missing|pluralize }} here ha{{ figure.dzd_missing|pluralize:"s,ve" }} no stored dinar amount, so the dinar figure is partial.</p>{% endif %}{% endfor %}
+<div class="fin-q"><div class="card">{% if group.rows %}{% include "admin/console/_table.html" with table=group.table %}{% if group.more %}{% include "admin/console/_payout_more.html" %}{% endif %}{% else %}<p class="q in-card">{% if narrowed %}No payout here matches these filters.{% else %}No payout here in the {{ scope.mode_label }} environment.{% endif %}</p>{% endif %}</div></div></section>

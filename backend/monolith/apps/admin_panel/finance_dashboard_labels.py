@@ -190,35 +190,6 @@ STAGE_LABELS = {
     **{key: label for key, label in LIABILITY_LABELS.items() if key != "blocked"},
 }
 
-STAGE_HELP = {
-    "settled": (
-        "Money has reached the Traveler. This is a current-state count, not the "
-        "period's paid flow."
-    ),
-    "failed_or_returned": (
-        "The bank refused or returned the payout. The Traveler is still owed."
-    ),
-    "transfer_sent": "A person recorded the dinar transfer as sent.",
-    "transfer_processing": "A person is sending the dinar transfer now.",
-    "claimed": "A Finance operator has taken this instruction.",
-    "waiting_for_finance": "Released, and no operator has picked it up yet.",
-    "bank_in_transit": "The bank holds the money and is moving it.",
-    "bank_processing": "The bank payout exists and has not started moving.",
-    "connected_balance_pending": (
-        "The transfer landed, and the connected balance is not yet available to "
-        "pay out."
-    ),
-    "connected_funds": (
-        "Wassla's euros are at the Traveler's connected account. The Traveler "
-        "has not been paid."
-    ),
-    "transfer_committed_or_unknown": (
-        "An instruction was accepted, or its outcome is unknown. Nothing new "
-        "will be sent for it."
-    ),
-    **LIABILITY_HELP,
-}
-
 #: `integrity.comparisons`.
 COMPARISON_LABELS = {
     "traveler_state_to_ledger": "Unpaid payouts, one by one",
