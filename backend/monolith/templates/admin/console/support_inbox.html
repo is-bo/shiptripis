@@ -1,107 +1,12 @@
-{% extends "admin/base_site.html" %}
-{% load shiptrip_admin %}
-
-{% block breadcrumbs %}
-<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Overview</a> &rsaquo; Messages</div>
-{% endblock %}
-
+{% extends "admin/console/base.html" %}
+{% load console %}
 {% block content %}
-<main class="st-console">
-  <header class="st-page-head">
-    <div>
-      <p class="st-eyebrow">Support</p>
-      <h1>Messages</h1>
-      <p>Member conversations with Wassla Support. Reply promise: the same day, 9:00 to 22:00 Algeria time.</p>
-    </div>
-  </header>
-
-  <nav class="st-review-tabs st-inbox-tabs" aria-label="Message state">
-    {% for tab in tabs %}
-    <a href="{{ tab.url }}" class="st-review-tab is-primary{% if tab.current %} is-current{% endif %}{% if tab.count %} has-work{% endif %}"{% if tab.current %} aria-current="page"{% endif %}>
-      <span>{{ tab.label }}</span>{% if tab.count is not None %}<b>{{ tab.count }}<span class="st-visually-hidden"> waiting</span></b>{% endif %}
-    </a>
-    {% endfor %}
-  </nav>
-
-  <form method="get" class="st-filters" role="search">
-    <input type="hidden" name="state" value="{{ state }}">
-    <div class="st-filter">
-      <label for="st-search">Search</label>
-      <input id="st-search" type="search" name="q" value="{{ q }}" placeholder="Search name, email or tracking number">
-    </div>
-    <button class="button" type="submit">Apply</button>
-    {% if q %}<a class="button st-button-quiet st-filter-clear" href="{% url 'admin_console:support' %}?state={{ state }}">Clear search</a>{% endif %}
-  </form>
-
-  <section class="st-table-card" aria-label="Support conversations">
-    {% if rows %}
-    <div class="st-table-scroll">
-      <table class="st-data-table st-responsive-table" role="table">
-        <thead role="rowgroup">
-          <tr role="row">
-            <th scope="col">Member</th>
-            <th scope="col">Last message</th>
-            <th scope="col">Topic</th>
-            <th scope="col">Waiting</th>
-            <th scope="col">Owner</th>
-          </tr>
-        </thead>
-        <tbody role="rowgroup">
-          {% for row in rows %}
-          <tr role="row" data-row-link>
-            <td role="cell" data-label="Member">
-              <a href="{{ row.url }}" data-row-primary><span dir="auto">{{ row.name }}</span></a>
-              <span class="st-chip st-mute">{{ row.language_label }}</span>
-            </td>
-            <td role="cell" data-label="Last message">
-              {% if row.from_staff %}<span class="st-muted">Wassla:</span> {% endif %}{% if row.preview %}<span dir="auto">{{ row.preview }}</span>{% endif %}{% if row.has_photo %} <span class="st-chip st-info">Photo</span>{% endif %}
-              <small class="st-muted">{{ row.last_message_at|date:"d M Y, H:i" }}</small>
-            </td>
-            <td role="cell" data-label="Topic">
-              {% if row.topic %}
-              <span class="st-chip {% if row.topic.kind == 'dispute_open' %}st-bad{% elif row.topic.kind == 'on_the_way' or row.topic.kind == 'dispute_possible' %}st-attn{% else %}st-mute{% endif %}">{{ row.topic.label }}</span>
-              {% if row.topic.deadline %}<small class="st-muted">Deadline {{ row.topic.deadline|date:"d M Y, H:i" }}</small>{% endif %}
-              {% else %}&mdash;{% endif %}
-            </td>
-            <td role="cell" data-label="Waiting">
-              {% if row.waiting_since %}
-              {{ row.waiting_label }}
-              {% if row.late %}<span class="st-chip st-bad">Late</span>{% endif %}
-              {% else %}&mdash;{% endif %}
-            </td>
-            <td role="cell" data-label="Owner">
-              {% if row.assignee %}{% if row.mine %}<span class="st-chip st-ok">You</span>{% else %}{{ row.assignee }}{% endif %}{% else %}<span class="st-muted">Unassigned</span>{% endif %}
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    {% if page_obj and page_obj.paginator.num_pages > 1 %}
-    <nav class="st-pagination" aria-label="Messages pagination">
-      <span class="st-pagination-summary">{{ page_obj.paginator.count }} conversation{{ page_obj.paginator.count|pluralize }}</span>
-      <div class="st-pagination-actions">
-        {% if page_obj.has_previous %}
-        <a class="button st-button-quiet" rel="prev" href="?{% if page_query %}{{ page_query }}&amp;{% endif %}page={{ page_obj.previous_page_number }}">Previous</a>
-        {% else %}
-        <span class="button st-button-quiet is-disabled" aria-disabled="true">Previous</span>
-        {% endif %}
-        <span class="st-pagination-current" aria-current="page">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
-        {% if page_obj.has_next %}
-        <a class="button st-button-quiet" rel="next" href="?{% if page_query %}{{ page_query }}&amp;{% endif %}page={{ page_obj.next_page_number }}">Next</a>
-        {% else %}
-        <span class="button st-button-quiet is-disabled" aria-disabled="true">Next</span>
-        {% endif %}
-      </div>
-    </nav>
-    {% endif %}
-    {% else %}
-    <div class="st-empty">
-      <span aria-hidden="true">&#10003;</span>
-      <h2>No conversations here</h2>
-      <p>{% if q %}No conversations match your search.{% else %}No conversations in this tab right now.{% endif %}</p>
-    </div>
-    {% endif %}
-  </section>
-</main>
+<div class="msg-lists">
+<header class="head"><div class="head-t"><h1>Messages</h1><div class="sub"><span>We answer the same day, {{ promise_hours }}.</span>{% if late %}<span><a class="msg-late" href="{{ late.url }}">{% icon "alert" 17 %}{{ late.count }} late: <span dir="auto">{{ late.name }}</span>{% icon "go" 15 %}</a></span>{% endif %}{% if due_today %}<span>{{ due_today }} to answer before 22:00</span>{% endif %}</div></div></header>
+<nav class="tabs" aria-label="Chats">{% for tab in tabs %}<a href="{{ tab.url }}"{% if tab.current %} aria-current="page"{% endif %}>{% if tab.state == "waiting_member" %}<span class="wide">{{ tab.label }}</span><span class="slim">For them</span>{% else %}{{ tab.label }}{% endif %}{% if tab.count is not None %}<span class="n">{{ tab.count }}</span>{% endif %}</a>{% endfor %}</nav>
+<details class="fold"{% if q %} open{% endif %}><summary>{% icon "search" 18 %}<span>Search this list</span>{% icon "down" 18 %}</summary><form class="tools" method="get" role="search"><input type="hidden" name="state" value="{{ state }}"><div class="field grow"><label class="lbl" for="q">Search</label><input class="in" id="q" type="search" name="q" value="{{ q }}" placeholder="Name, email or tracking number"></div><button class="btn sec" type="submit">Apply</button>{% if q %}<a class="btn sec" href="?state={{ state }}">Clear</a>{% endif %}</form></details>
+{% if sections %}<div class="stack">{% for section in sections %}<section{% if not section.title %} aria-label="Chats"{% endif %}>{% if section.title %}<div class="sec-h care-h"><h2>{{ section.title }}</h2><span class="n">{{ section.note }}</span></div>{% endif %}<div class="card"><div class="msg-list">{% for line in section.lines %}{% with row=line.row %}<a href="{{ row.url }}"{% if row.late %} class="late"{% endif %}>{% avatar line.member verified=line.member.is_kyc_verified %}<div class="n"><b dir="auto">{{ row.name }}</b> <span class="q"><span class="wide">{{ row.language_label }}</span><abbr title="{{ row.language_label }}">{{ row.language|upper }}</abbr></span></div><p class="w">{% if line.button_only %}<span class="q">{{ line.who|default:row.name }} sent a button</span>{% else %}{% if line.who %}<span class="q">{{ line.who }}:</span> {% endif %}<span dir="auto" lang="{{ row.language }}">{{ line.words }}</span>{% if line.photo %} <span class="q">{% icon "photo" 15 %} Photo</span>{% endif %}{% endif %}</p><div class="a">{% if line.request %}{% if row.topic.kind == "dispute_open" %}{% icon "scales" 17 %}{% else %}{% icon line.request|parcel_icon 17 %}{% endif %}<span><span dir="auto">{{ line.parcel }}</span> <span class="q">{{ line.tracking_number }}</span></span>{% endif %}</div><div class="d">{% if line.status %}{% st line.status.2 line.status.0 line.status.1 %}{% elif line.after_hours %}<span class="q">Came after hours, not late</span>{% endif %}</div><div class="s">{% if row.late %}<span class="st needs">{% icon "alert" 17 %}<span>Late<span class="wide">, waiting {{ row.waiting_label }}</span></span></span>{% elif row.waiting_since %}<b><span class="wide">Waiting </span>{{ row.waiting_label }}</b>{% elif state == "solved" %}<span class="wide">Solved </span>{{ line.answered }}{% else %}<span class="wide">Answered </span>{{ line.answered }}{% endif %}</div><div class="h">{% if state == "solved" %}{{ line.solved_by }}{% else %}{{ line.holder }}{% endif %}</div><span class="go">{% icon "go" 18 %}</span></a>{% endwith %}{% endfor %}</div></div></section>{% endfor %}</div>
+{% include "admin/console/_pagination.html" with pagination_aria_label="Messages pages" %}
+{% else %}<div class="card">{% if q %}{% include "admin/console/_empty.html" with plain=True heading="No conversations found" text="No conversations match your search." %}{% elif state == "waiting_us" %}{% include "admin/console/_empty.html" with heading="Nobody is waiting" text="Every message has an answer. New ones come here." %}{% else %}{% include "admin/console/_empty.html" with heading="No conversations here" text="No conversations in this tab right now." %}{% endif %}</div>{% endif %}
+</div>
 {% endblock %}

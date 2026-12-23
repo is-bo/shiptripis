@@ -49,10 +49,19 @@ from apps.parcels import tracking
 from apps.support import hours, services, topics
 from apps.support.models import SupportMessage, SupportThread
 
-from . import tracking_search
+from . import console_records, tracking_search
 from .console_forms import ConsoleForm
 from .console_notes import notes_panel
 from .console_presenters import age_label
+from .console_support_page import (
+    at_words,
+    bands,
+    inbox_line,
+    short_name,
+    solver_words,
+    state_tag,
+    talk,
+)
 from .console_views import _query_without_page, _render, capability_required
 from .models import AdminNote
 from .people_links import display_name, may_open_people, person_href
@@ -96,10 +105,10 @@ class SupportReplyForm(ConsoleForm):
         label="Answer",
         widget=forms.Textarea(
             attrs={
-                "rows": 3,
+                "class": "in",
+                "rows": 2,
                 "dir": "auto",
                 "maxlength": services.MAX_BODY,
-                "placeholder": "Write your answer…",
             }
         ),
     )
@@ -184,6 +193,16 @@ def _inbox_queryset(request, *, state: str, query: str, now):
         ).order_by("priority", "waiting_since", "pk")
     else:
         queryset = queryset.order_by("-last_message_at", "-pk")
+    if state == SupportThread.State.SOLVED:
+        # The last words said, before the "Solved" line.
+        queryset = queryset.annotate(
+            last_said_id=Subquery(
+                SupportMessage.objects.filter(thread_id=OuterRef("pk"))
+                .exclude(kind=SupportMessage.Kind.SOLVED)
+                .order_by("-id")
+                .values("pk")[:1]
+            )
+        )
     return queryset
 
 
@@ -237,12 +256,15 @@ def _topic_for_deal(deal: Deal | None, disputes: list[Dispute], member_id: int, 
     }
 
 
-def _build_rows(request, threads: list[SupportThread], now) -> list[dict]:
+def _build_rows(request, threads: list[SupportThread], now) -> tuple[list[dict], list[dict]]:
+    """The contract's rows, and what the list shows beside each one."""
+
     msg_ids = [thread.last_msg_id for thread in threads if thread.last_msg_id]
+    msg_ids += [said for thread in threads if (said := getattr(thread, "last_said_id", None))]
     last_messages = (
         {
             msg.pk: msg
-            for msg in SupportMessage.objects.filter(pk__in=msg_ids)
+            for msg in SupportMessage.objects.filter(pk__in=msg_ids).select_related("author")
         }
         if msg_ids
         else {}
@@ -263,7 +285,7 @@ def _build_rows(request, threads: list[SupportThread], now) -> list[dict]:
         for dispute in Dispute.objects.filter(deal_id__in=deal_ids).order_by("pk"):
             disputes_by_deal.setdefault(dispute.deal_id, []).append(dispute)
 
-    rows = []
+    rows, lines = [], []
     for thread in threads:
         last_msg = last_messages.get(thread.last_msg_id)
         lang_code, lang_label = _language(thread.member)
@@ -293,7 +315,19 @@ def _build_rows(request, threads: list[SupportThread], now) -> list[dict]:
                 ),
             }
         )
-    return rows
+        said = last_messages.get(getattr(thread, "last_said_id", None)) or last_msg
+        lines.append(
+            inbox_line(
+                thread,
+                rows[-1],
+                last=last_msg,
+                said=said,
+                deal=deal,
+                viewer_id=request.user.pk,
+                preview=_preview(said),
+            )
+        )
+    return rows, lines
 
 
 def _inbox_tabs_and_counts(request, *, state: str, query: str) -> tuple[list[dict], dict]:
@@ -306,7 +340,6 @@ def _inbox_tabs_and_counts(request, *, state: str, query: str) -> tuple[list[dic
             ),
         )
     )
-    request._support_waiting = counts["waiting_us"]
     base = reverse("admin_console:support")
     tabs = []
     for tab_state, label in TAB_LABELS:
@@ -330,8 +363,45 @@ def _inbox_data(request, *, state: str, query: str, page_number, now):
     page_obj = Paginator(
         _inbox_queryset(request, state=state, query=query, now=now), INBOX_PAGE_SIZE
     ).get_page(page_number)
-    rows = _build_rows(request, list(page_obj.object_list), now)
-    return tabs, rows, page_obj
+    rows, lines = _build_rows(request, list(page_obj.object_list), now)
+    return tabs, rows, lines, page_obj
+
+
+def _promises(request, now) -> tuple[dict | None, int]:
+    """Who is late, and how many answers are still due today."""
+
+    waiting = list(
+        SupportThread.objects.filter(state=SupportThread.State.WAITING_US)
+        .exclude(member=request.user)
+        .select_related("member")
+        .order_by("waiting_since")
+    )
+    late = [thread for thread in waiting if now >= hours.answer_due(thread.waiting_since)]
+    today = now.astimezone(hours.ZONE).date()
+    due_today = sum(
+        1
+        for thread in waiting[len(late):]
+        if hours.answer_due(thread.waiting_since).astimezone(hours.ZONE).date() == today
+    )
+    if not late:
+        return None, due_today
+    return {
+        "count": len(late),
+        "name": display_name(late[0].member),
+        "url": reverse("admin_console:support-chat", args=(late[0].member_id,)),
+    }, due_today
+
+
+def _sections(lines: list[dict], waiting_tab: bool) -> list[dict]:
+    """The waiting list is split where the order changes: urgent, then everyone else."""
+
+    if not waiting_tab:
+        return [{"title": "", "note": "", "lines": lines}] if lines else []
+    split = (
+        ("Parcel moving or deadline running", "", [line for line in lines if line["urgent"]]),
+        ("Everyone else", "Longest wait first", [line for line in lines if not line["urgent"]]),
+    )
+    return [{"title": title, "note": note, "lines": part} for title, note, part in split if part]
 
 
 @require_GET
@@ -340,13 +410,16 @@ def support_inbox(request):
     raw_state = request.GET.get("state", SupportThread.State.WAITING_US.value)
     state = raw_state if raw_state in VALID_STATES else SupportThread.State.WAITING_US.value
     query = request.GET.get("q", "").strip()[:200]
-    tabs, rows, page_obj = _inbox_data(
+    now = timezone.now()
+    tabs, rows, lines, page_obj = _inbox_data(
         request,
         state=state,
         query=query,
         page_number=request.GET.get("page"),
-        now=timezone.now(),
+        now=now,
     )
+    waiting_tab = state == SupportThread.State.WAITING_US.value
+    late, due_today = _promises(request, now) if waiting_tab else (None, 0)
     return _render(
         request,
         "admin/console/support_inbox.html",
@@ -354,6 +427,10 @@ def support_inbox(request):
             "title": "Messages",
             "tabs": tabs,
             "rows": rows,
+            "sections": _sections(lines, waiting_tab),
+            "promise_hours": f"{hours.OPENS.hour}:00 to {hours.CLOSES.hour}:00",
+            "late": late,
+            "due_today": due_today,
             "page_obj": page_obj,
             "page_query": _query_without_page(request),
             "q": query,
@@ -475,7 +552,10 @@ def _refusal_for(code: str, *, member, thread: SupportThread | None) -> dict:
         "support_taken": f"{assignee} is answering. Take over to reply.",
         "support_button_unavailable": "This button no longer applies.",
         "support_message_empty": "Write something or add a photo.",
-        "support_photo_invalid": "This photo can't be used.",
+        "support_photo_invalid": (
+            "Not sent: this photo cannot be used. Your words are kept. "
+            "Choose an image under 10 MB."
+        ),
         "support_member_unavailable": "This account was deleted.",
         "support_message_too_long": f"Keep the message under {services.MAX_BODY} characters.",
         "support_delivery_unknown": "This delivery isn't theirs.",
@@ -510,6 +590,7 @@ def _render_chat(
     refusal: dict | None = None,
     selected_deal_id: int | None = None,
     status: int = 200,
+    photo_chosen: bool = False,
 ):
     now = timezone.now()
     thread = (
@@ -616,6 +697,15 @@ def _render_chat(
             "assigned_to_other": thread.assignee_id not in (None, request.user.pk),
         }
 
+    # A reply refused because the member wrote meanwhile: show what they wrote.
+    new_ids: set[int] = set()
+    held = None
+    if refusal is not None and refusal["code"] == "support_newer_message":
+        seen = _parse_nonnegative_int(request.POST.get("seen", "0")) or 0
+        newer = [msg for msg in raw_messages if not msg.from_staff and msg.pk > seen]
+        new_ids = {msg.pk for msg in newer}
+        held = newer[-1] if newer else None
+
     if form is None:
         form = SupportReplyForm(
             initial={
@@ -631,13 +721,58 @@ def _render_chat(
             data["client_message_id"] = str(uuid4())
         form = SupportReplyForm(data)
 
-    tabs, rows, _page_obj = _inbox_data(
+    tabs, rows, _lines, _page_obj = _inbox_data(
         request,
         state=SupportThread.State.WAITING_US.value,
         query="",
         page_number=1,
         now=now,
     )
+
+    first = short_name(member)
+    other = None
+    if deal is not None:
+        other = deal.traveler if deal.sender_id == member.pk else deal.sender
+    dispute_opened = None
+    if deal_info and deal_info["dispute"] and deal_info["dispute"]["active"]:
+        dispute_opened = (
+            Dispute.objects.filter(pk=deal_info["dispute"]["id"])
+            .values_list("opened_at", flat=True)
+            .first()
+        )
+    payee = (
+        first
+        if deal is None or deal.traveler_id == member.pk
+        else short_name(deal.traveler)
+    )
+    chat_bands = bands(
+        chat and {**chat, "age": age_label(chat["waiting_since"]) if chat["late"] else ""},
+        deal_info,
+        payee=payee,
+        dispute_opened=dispute_opened,
+        now=now,
+    )
+    may_write = person["is_deleted"] is False and request.user.pk != member.pk
+    open_chat = chat is not None and chat["state"] != SupportThread.State.SOLVED
+    if person["is_deleted"]:
+        mode = "deleted"
+    elif request.user.pk == member.pk:
+        mode = "own"
+    elif refusal is None and chat and chat["state"] == "solved" and not request.GET.get("write"):
+        mode = "solved"
+    elif refusal is None and open_chat and chat["assigned_to_other"]:
+        mode = "taken"
+    else:
+        mode = "reply"
+    last_answer = next(
+        (
+            msg.created_at
+            for msg in reversed(raw_messages)
+            if msg.from_staff and msg.kind != SupportMessage.Kind.SOLVED
+        ),
+        None,
+    )
+    form.fields["body"].widget.attrs["placeholder"] = f"Write to {first}"
     return _render(
         request,
         "admin/console/support_chat.html",
@@ -658,9 +793,124 @@ def _render_chat(
             "notes_panel": notes_panel(request, AdminNote.TargetType.PERSON, member.pk),
             "tabs": tabs,
             "rows": rows,
+            "first": first,
+            "other_first": short_name(other) if other else "",
+            "next_chat": _next_chat(rows, tabs, chat_url),
+            "talk": talk(
+                raw_messages,
+                messages_list,
+                viewer_id=request.user.pk,
+                member=member,
+                new_ids=new_ids,
+                button_help={code: help_text for code, (_label, help_text) in BUTTON_COPY.items()},
+            ),
+            "may_view_deals": has_admin_permission(request.user, "view_deals"),
+            "last_said": next(
+                (msg.body for msg in reversed(raw_messages) if not msg.from_staff), ""
+            ),
+            "bands": chat_bands,
+            "head_tag": state_tag(chat, deleted=person["is_deleted"], member_name=first),
+            "head_facts": _head_facts(person, chat, deal_info, raw_messages, request.user.pk),
+            "linked": _linked(request, member, person, other, deal_info),
+            "mode": mode,
+            "may_solve": bool(may_write and open_chat and not chat["assigned_to_other"]),
+            "may_take": bool(may_write and open_chat and not chat["mine"]),
+            "may_send_button": bool(may_write and mode == "reply" and deal_info and buttons),
+            "evidence_locked": bool(
+                deal_info
+                and not (deal_info["dispute"] and deal_info["dispute"]["active"])
+            ),
+            "held": held,
+            "photo_chosen": photo_chosen,
+            "last_answer": at_words(last_answer) if last_answer else "",
+            "chat_url": chat_url,
+            "max_photo_bytes": stored_photos.MAX_UPLOAD_BYTES,
         },
         status=status,
     )
+
+
+def _next_chat(rows: list[dict], tabs: list[dict], chat_url: str) -> dict:
+    """Where this chat stands in the waiting list, and the one after it."""
+
+    total = tabs[0]["count"]
+    here = next((index for index, row in enumerate(rows) if row["url"] == chat_url), None)
+    if here is None:
+        words = f"{total} waiting for us" if total else "Nobody is waiting"
+        following = rows[0] if rows else None
+    else:
+        words = f"{here + 1} of {total} waiting"
+        following = rows[(here + 1) % len(rows)] if len(rows) > 1 else None
+    return {
+        "words": words,
+        "name": following["name"].split()[0] if following else "",
+        "url": following["url"] if following else "",
+    }
+
+
+def _head_facts(person, chat, deal_info, raw_messages, viewer_id) -> list[str]:
+    facts = [deal_info["role"].title()] if deal_info else []
+    facts.append(f"Writes in {person['language_label']}")
+    if chat is None:
+        return facts
+    if chat["state"] == SupportThread.State.SOLVED:
+        line = next(
+            (m for m in reversed(raw_messages) if m.kind == SupportMessage.Kind.SOLVED), None
+        )
+        if line is not None:
+            facts.append(f"Solved {solver_words(line, viewer_id)}")
+    elif chat["mine"]:
+        facts.append("You have this chat")
+    elif chat["assignee"]:
+        facts.append(f"{chat['assignee']} has this chat")
+        if chat["waiting_since"]:
+            facts.append(f"Waiting {age_label(chat['waiting_since'])}")
+    else:
+        facts.append("Nobody has this chat yet")
+    return facts
+
+
+def _linked(request, member, person, other, deal_info) -> list[dict]:
+    """Person, the other side, delivery, dispute: only what this role may open."""
+
+    count = person["deliveries_count"]
+    words = [deal_info["role"].title() if deal_info else "Member"]
+    if person["verified"]:
+        words.append("Verified")
+    words.append(f"{count} deliver{'y' if count == 1 else 'ies'}")
+    rows = [
+        {
+            "person": member,
+            "verified": person["verified"],
+            "label": person["name"],
+            "text": " · ".join(words),
+            "small": person["email"],
+            "url": person["url"],
+        }
+    ]
+    if other is not None:
+        role = "Traveler" if deal_info["role"] == "sender" else "Sender"
+        rows.append(console_records.person_item(request, other, role, source="support"))
+    if deal_info:
+        rows.append(
+            console_records.item(
+                "box",
+                "Delivery",
+                ", ".join(filter(None, (deal_info["title"], deal_info["route"])))
+                or deal_info["tracking_number"],
+                deal_info["url"],
+            )
+        )
+        if deal_info["dispute"]:
+            rows.append(
+                console_records.item(
+                    "scales",
+                    "Dispute",
+                    deal_info["dispute"]["status_label"],
+                    deal_info["dispute"]["url"],
+                )
+            )
+    return rows
 
 
 def _chat_redirect(member_id: int, deal_id: int | None):
@@ -683,6 +933,7 @@ def _refuse(request, member, code: str, *, status: int, deal_id: int | None):
         refusal=_refusal_for(code, member=member, thread=thread),
         selected_deal_id=deal_id,
         status=status,
+        photo_chosen=bool(request.FILES.get("photo")),
     )
 
 
@@ -770,11 +1021,15 @@ def support_chat(request, person_id: int):
             .filter(member_id=member.pk)
             .first()
         )
+        # The upload was cut off while it was read, so the typed words are gone too.
+        refusal = _refusal_for("support_photo_invalid", member=member, thread=thread)
+        refusal["message"] = refusal["message"].replace(" Your words are kept.", "")
         return _render_chat(
             request,
             member,
-            refusal=_refusal_for("support_photo_invalid", member=member, thread=thread),
+            refusal=refusal,
             status=400,
+            photo_chosen=True,
         )
 
 

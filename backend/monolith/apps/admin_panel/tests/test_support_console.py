@@ -18,13 +18,12 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.admin_panel import staff_alerts, worklist
+from apps.admin_panel import console_menu, staff_alerts, worklist
 from apps.admin_panel.models import AdminAuditLog, StaffAlertSetting
 from apps.admin_panel.permissions import AdminRole, assign_admin_roles
 from apps.admin_panel.tests.two_step_helpers import staff_login
 from apps.core import stored_photos
 from apps.core.stored_photos import PhotoStorageUnavailable
-from apps.core.templatetags.shiptrip_admin import _navigation_sections
 from apps.core.tests.business_settings_seed import seed_business_settings
 from apps.deals.tests.phase4_factories import delivered_scenario, fund_scenario
 from apps.disputes.models import Dispute
@@ -792,11 +791,14 @@ class SupportInboxNavAndAlertsTests(TestCase):
 
         # Navigation badge shows 4 waiting (excludes own).
         nav_sections = {
-            s["label"]: {item["label"]: item for item in s["items"]}
-            for s in _navigation_sections(response.wsgi_request)
+            s["heading"]: {item["label"]: item for item in s["items"]}
+            for s in console_menu.menu(response.wsgi_request)["sections"]
         }
-        assert nav_sections["Support"]["Messages"]["waiting"] == 4
-        assert 'class="st-nav-count">4<' in response.content.decode()
+        assert nav_sections["Support"]["Messages"]["count"] == 4
+        assert (
+            '<span class="t">Messages</span><span class="n">4<span class="hid"> waiting</span></span>'
+            in response.content.decode()
+        )
 
         # Paging & bounded query budget for a full page of 25.
         for idx in range(25):
