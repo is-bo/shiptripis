@@ -22,7 +22,9 @@ from apps.disputes.models import Dispute
 from apps.parcels import tracking
 from apps.parcels.projection import parcel_title
 
-from .people_links import display_name, support_url
+from .console_presenters import request_route_nodes
+from .console_records import item, record_item
+from .people_links import display_name, support_links, support_url
 from .permissions import has_all_admin_permissions, refuse_own_subject, staff_member_required
 from .services import record_admin_action
 from .utils import parse_positive_id
@@ -125,6 +127,22 @@ def dispute_chat(request, pk: int):
             "messages_list": messages_list,
             "older_url": older_url,
             "opened_at": timezone.now(),
+            "viewer": display_name(request.user),
+            "sender_user": deal.sender,
+            "traveler_user": deal.traveler,
+            "route_nodes": request_route_nodes(deal.delivery_request),
+            "support_links": support_links(request.user, deal),
+            "linked": [
+                item(
+                    "scales", "Dispute",
+                    f"{dispute.get_category_display()}, {dispute.get_status_display().lower()}",
+                    reverse("admin_console:dispute-detail", args=(dispute.pk,)),
+                ),
+                record_item(
+                    request, "view_deals", "box", "Delivery",
+                    deal.get_status_display(), "deal-detail", deal.pk,
+                ),
+            ],
         },
     )
 

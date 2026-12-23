@@ -1,61 +1,15 @@
-{% extends "admin/base_site.html" %}
-
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a> &rsaquo; <a href="{% url 'admin_console:disputes' %}">Disputes</a> &rsaquo; <a href="{{ dispute.url }}">Dispute {{ dispute.id }}</a> &rsaquo; Conversation</div>{% endblock %}
-
+{% extends "admin/console/base.html" %}
+{% load console %}
 {% block content %}
-<main class="st-console st-dispute-chat">
-  <header class="st-page-head">
-    <div>
-      <p class="st-eyebrow">Dispute conversation &middot; parcel <span class="st-tracking-number">{{ dispute.tracking_number }}</span></p>
-      <h1 dir="auto">{{ dispute.title|default:"Delivery conversation" }}</h1>
-      <p>Read-only view of the conversation between {{ sender.name }} (sender) and {{ traveler.name }} (traveler).</p>
-    </div>
-    <div class="st-page-aside">
-      <a class="button st-button-quiet" href="{{ dispute.url }}">Back to dispute</a>
-    </div>
-  </header>
-
-  <div class="st-alert st-alert-info" role="status">
-    <strong>Opened by you, recorded</strong>
-    <span>Opened on {{ opened_at|date:"d M Y, H:i" }}. Every page load and photo opening is recorded in the audit log. Both members are told in the app that the team can read this chat while the dispute is open.</span>
-  </div>
-
-  <section class="st-card" aria-label="Participants">
-    <dl class="st-facts">
-      <div>
-        <dt>Sender</dt>
-        <dd>{{ sender.name }}{% if sender.support_url %} &middot; <a href="{{ sender.support_url }}">Write to {{ sender.name }}</a>{% endif %}</dd>
-      </div>
-      <div>
-        <dt>Traveler</dt>
-        <dd>{{ traveler.name }}{% if traveler.support_url %} &middot; <a href="{{ traveler.support_url }}">Write to {{ traveler.name }}</a>{% endif %}</dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="st-card" aria-labelledby="st-dispute-chat-heading">
-    <div class="st-card-head">
-      <h2 id="st-dispute-chat-heading">Messages</h2>
-      {% if older_url %}<a class="button st-button-quiet" href="{{ older_url }}">Earlier messages</a>{% endif %}
-    </div>
-    <ol class="st-timeline" aria-label="Conversation messages">
-      {% for msg in messages_list %}
-      <li data-message-id="{{ msg.id }}" data-side="{{ msg.side }}">
-        <strong>{{ msg.author }}</strong>
-        <span class="st-muted"> &middot; {{ msg.side|title }} &middot; {{ msg.at|date:"d M Y, H:i" }}</span>
-        {% if msg.removed %}<span class="st-chip st-bad">Removed by Wassla</span>{% endif %}
-        {% if msg.body %}<p dir="auto">{{ msg.body }}</p>{% endif %}
-        {% if msg.photo_url %}<p><img src="{{ msg.photo_url }}" alt="Photo from {{ msg.author }}, {{ msg.at|date:'H:i' }}" width="320" height="240" style="width: auto; max-width: 100%; height: auto;" referrerpolicy="no-referrer"></p>{% elif msg.photo_expired %}<p class="st-muted">Photo expired</p>{% endif %}
-      </li>
-      {% empty %}
-      <li class="is-empty st-muted">No messages in this conversation yet.</li>
-      {% endfor %}
-    </ol>
-    {% if older_url %}
-    <div class="st-split-actions">
-      <a class="button st-button-quiet" href="{{ older_url }}">Earlier messages</a>
-    </div>
-    {% endif %}
-  </section>
-</main>
+{% include "admin/console/_back.html" with url=dispute.url label="Dispute" %}
+<header class="head"><div class="head-t"><h1><span dir="auto">{{ sender.name }}</span> and <span dir="auto">{{ traveler.name }}</span>’s chat</h1><div class="sub"><span>{% code dispute.tracking_number %}</span><span>{% route route_nodes %}</span>{% if dispute.title %}<span dir="auto">{{ dispute.title }}</span>{% endif %}<span>About this delivery only</span></div></div><div class="head-end">{% tag "Read only" "" "eye" %}</div></header>
+<div class="say" role="status">{% icon "eye" 20 %}<div class="t"><b>Your view is recorded: {{ viewer }}, {{ opened_at|when }}</b><p>Both are told in the app that the team can read this chat while the dispute is open. Access ends when it is decided.</p></div></div>
+<div class="gap"></div>
+<div class="cols"><div class="stack">
+<section><div class="sec-h care-h"><h2>The chat</h2><span class="n">{{ sender.name }} sends the parcel, {{ traveler.name }} travels</span></div><div class="card">
+{% if older_url %}<div class="in-card"><a class="link" href="{{ older_url }}">Earlier messages</a></div>{% endif %}
+<ol class="care-talk" aria-label="Messages">{% for msg in messages_list %}<li data-message-id="{{ msg.id }}" data-side="{{ msg.side }}">{% if msg.side == "sender" %}{% avatar sender_user %}{% else %}{% avatar traveler_user %}{% endif %}<div class="t"><div class="care-line"><span class="w"><b dir="auto">{{ msg.author }}</b> <span class="q">· {{ msg.side|capfirst }} · {{ msg.at|when }}</span></span>{% if msg.removed %}{% st "Removed by Wassla" "bad" %}{% endif %}</div>{% if msg.body %}<p dir="auto">{{ msg.body|linebreaksbr }}</p>{% endif %}{% if msg.photo_url %}<span class="msg-photo"><img src="{{ msg.photo_url }}" alt="Photo from {{ msg.author }}, {{ msg.at|date:'H:i' }}" width="240" height="180" referrerpolicy="no-referrer"></span>{% elif msg.photo_expired %}<p class="q">Photo expired</p>{% endif %}</div></li>{% empty %}<li><p class="q">No messages in this conversation yet.</p></li>{% endfor %}</ol>
+<div class="foot">Every page load and photo opening is recorded in the audit log. Nothing here goes into the evidence by itself: ask them to add it to the dispute.</div>
+</div></section>
+</div><div class="stack side-col">{% include "admin/console/_support_chats.html" %}{% include "admin/console/_linked.html" %}</div></div>
 {% endblock %}

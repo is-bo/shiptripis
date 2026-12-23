@@ -59,7 +59,7 @@ class DisputeDetailTests(ConsoleHttpMixin, TestCase):
         restricted = self.dispatch(self.url, user=support).content.decode()
         assert "Private claim for review." not in restricted
         assert f'href="{evidence_url}"' not in restricted
-        assert "Preview consequence" not in restricted
+        assert 'value="preview-resolution"' not in restricted
         assert self.dispatch(self.url, "post", {"action": "preview-resolution",
             "resolution": "full_sender_refund", "note": "Checked."}, support).status_code == 403
 
@@ -107,7 +107,7 @@ class DisputeDetailTests(ConsoleHttpMixin, TestCase):
         staff_login(self.client, sender)
         body = self.client.get(self.url).content.decode()
         assert "Private claim for review." not in body
-        assert "Preview consequence" not in body
+        assert 'value="preview-resolution"' not in body
         assert self.client.post(self.url, {"action": "preview-resolution",
             "resolution": "full_sender_refund", "note": "Own case."}).status_code == 403
         evidence_url = reverse("admin_console:dispute-evidence", args=(self.dispute.pk, self.evidence.pk))
@@ -201,3 +201,63 @@ class DisputeDetailTests(ConsoleHttpMixin, TestCase):
         assert len(logs) == 1
         assert logs[0].actor_id == finance_a.pk
         assert logs[0].reason == "A refunds."
+
+    def test_the_list_opens_exactly_the_tab_it_counts(self):
+        deal, sender = self.scenario.deal, self.scenario.sender
+        Dispute.objects.bulk_create(
+            Dispute(
+                deal=deal, opened_by=sender, opened_by_role=Dispute.OpenedByRole.SENDER,
+                status=Dispute.Status.CLOSED, category=Dispute.Category.OTHER,
+                reason_text=f"Old case {index}",
+            )
+            for index in range(2)
+        )
+        listing = reverse("admin_console:disputes")
+        for query in ("", f"?user_id={sender.pk}", f"?q={sender.email}", "?q=nobody"):
+            tabs = self.dispatch(listing + query).context["tabs"]
+            assert [tab["label"] for tab in tabs] == ["All", "Open", "Decided"]
+            assert tabs[0]["count"] == tabs[1]["count"] + tabs[2]["count"]
+            for tab in tabs:
+                page = self.dispatch(listing + tab["url"])
+                rows = [row for section in page.context["sections"] for row in section["table"]["rows"]]
+                assert len(rows) == tab["count"], (query, tab["label"])
+        assert [tab["count"] for tab in self.dispatch(listing).context["tabs"]] == [3, 1, 2]
+        sections = self.dispatch(listing).context["sections"]
+        assert [section["title"] for section in sections] == ["Open", "Decided"]
+        assert sections[0]["note"].startswith("Oldest ")
+        only_closed = self.dispatch(listing + "?attention=0&status=closed").context["sections"]
+        assert [section["title"] for section in only_closed] == ["Decided"]
+
+    def test_sides_keep_each_persons_words_apart_and_only_for_evidence_staff(self):
+        DisputeEvidence.objects.create(
+            dispute=self.dispute, submitted_by=self.scenario.traveler,
+            kind=DisputeEvidence.Kind.TEXT, text="It was dented at pickup.",
+        )
+        page = self.dispatch(self.url)
+        sender, traveler = page.context["sides"]
+        assert sender["role"] == "Sender" and sender["statements"] == ["Private claim for review."]
+        assert [file["kind"] for file in sender["files"]] == ["Photo"]
+        assert traveler["statements"] == ["It was dented at pickup."] and not traveler["files"]
+        assert "Both have answered" in page.content.decode()
+        ops = self.dispatch(self.url, user=self.staff_user(AdminRole.OPS))
+        assert ops.context["sides"] == []
+        assert "It was dented at pickup." not in ops.content.decode()
+
+    def test_the_result_is_shown_before_it_is_decided_and_after(self):
+        data = {"action": "preview-resolution", "resolution": "partial_split",
+                "sender_refund_eur": "1.00", "note": "Shared fault."}
+        body = self.dispatch(self.url, "post", data).content.decode()
+        assert "If you confirm" in body and "Change it" in body
+        assert 'name="sender_refund_eur" value="1.00"' in body
+        assert 'name="note" value="Shared fault."' in body
+        finance = self.staff_user(AdminRole.FINANCE)
+        self.dispatch(self.url, "post", {
+            **data, "action": "confirm-resolution", "confirm_resolution": "yes",
+        }, finance)
+        self.dispute.refresh_from_db()
+        body = self.dispatch(self.url).content.decode()
+        assert "The money was split today" in body and "This is final." in body
+        assert "What both people read" in body and "Shared fault." in body
+        assert 'value="preview-resolution"' not in body and 'value="status"' not in body
+        assert "Access has ended" in body
+        assert reverse("admin_console:dispute-chat", args=(self.dispute.pk,)) not in body

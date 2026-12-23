@@ -887,12 +887,13 @@ class ConsoleDisputeFinanceTests(ConsoleHttpMixin, TestCase):
             "Wassla fee",
             "Pickup confirmed",
             "Delivery confirmed",
-            "Preview consequence",
+            "See the result",
+            'value="preview-resolution"',
         ):
             self.assertIn(label, body)
         support = self.staff_user(AdminRole.SUPPORT)
         body = self.dispatch(self.path, user=support).content.decode()
-        self.assertNotIn("Preview consequence", body)
+        self.assertNotIn('value="preview-resolution"', body)
         self.assertNotIn(self.dispute.reason_text, body)
         self.assertEqual(
             self.dispatch(
