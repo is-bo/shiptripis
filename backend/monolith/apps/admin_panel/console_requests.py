@@ -14,6 +14,8 @@ from functools import partial
 
 from django import forms
 from django.contrib import messages
+from django.core.exceptions import PermissionDenied
+from django.db.models import Count, Prefetch
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
@@ -21,6 +23,7 @@ from django.utils import timezone
 from django.views.decorators.debug import sensitive_variables
 from django.views.decorators.http import require_POST
 
+from apps.core.templatetags.console import parcel_icon
 from apps.disputes.models import Dispute
 from apps.parcels import tracking
 from apps.parcels.approval import decide_approval
@@ -28,13 +31,147 @@ from apps.parcels.models import DeliveryRequest, ParcelMedia
 from apps.parcels.moderation import PERMISSION as REQUEST_HIDE_PERMISSION
 from apps.parcels.moderation import RequestModerationError, set_request_hidden
 
+from . import tracking_search
 from .console_forms import ConsoleForm
-from .console_presenters import parcel_summary, request_route, request_route_nodes
-from .console_views import capability_required
+from .console_presenters import (
+    datetime_cell,
+    lead_cell,
+    money_cell,
+    parcel_summary,
+    request_route,
+    request_route_nodes,
+    route_cell,
+    status_cell,
+    text_cell,
+)
+from .console_views import (
+    REQUEST_QUEUE_QUERY,
+    _choice_tabs,
+    _filter_choice,
+    _page,
+    _person_link,
+    _search,
+    _table,
+    capability_required,
+)
 from .permissions import has_admin_permission
 from .utils import admin_url
 
 logger = logging.getLogger(__name__)
+
+_S = DeliveryRequest.Status
+#: The tabs of the parcel list: every status stands under exactly one.
+PARCEL_STAGES = {
+    "unpaid": ("Not paid yet", (_S.AWAITING_DEPOSIT,), "", "clock"),
+    "approval": ("Waiting for approval", (_S.PENDING_APPROVAL,), "needs", "alert"),
+    "looking": ("Looking for a traveler", (_S.OPEN,), "on", "search"),
+    "matched": ("Has a traveler", (_S.MATCHED,), "on", "person"),
+    "on_the_way": ("On the way", (_S.IN_TRANSIT,), "on", "plane"),
+    "delivered": ("Delivered", (_S.DELIVERED, _S.COMPLETED), "ok", "done"),
+    "closed": ("Closed", (_S.CANCELLED, _S.EXPIRED, _S.REJECTED), "", "off"),
+}
+
+
+def parcel_stage(parcel) -> tuple[str, str, str]:
+    """The words and look of where a parcel stands."""
+
+    for label, statuses, tone, name in PARCEL_STAGES.values():
+        if parcel.status in statuses:
+            return label, tone, name
+    raise ValueError(parcel.status)
+
+
+def parcel_list(request):
+    """Every parcel, by stage. The approval queue is its own page on the same address."""
+
+    from apps.finance.models import PaymentOrder
+    from apps.parcels.pricing_api import _deadline_passed
+
+    may_approve = has_admin_permission(request.user, "manage_requests")
+    stage = request.GET.get("stage", "")
+    if stage == "approval" and not may_approve:
+        raise PermissionDenied("Paid parcels awaiting approval require manage_requests.")
+    queryset = _search(
+        _request_queryset().order_by("-created_at"),
+        request,
+        ("title", "sender__email", "sender__full_name"),
+        tracking_paths=tracking_search.REQUEST,
+    )
+    counts = dict(queryset.order_by().values_list("status").annotate(n=Count("pk")))
+    tabs = [("", "All", sum(counts.values()))] + [
+        (key, label, sum(counts.get(status, 0) for status in statuses))
+        for key, (label, statuses, *_) in PARCEL_STAGES.items()
+        if key != "approval" or may_approve
+    ]
+    if stage:
+        queryset = queryset.filter(status__in=PARCEL_STAGES.get(stage, ("", ()))[1])
+    queryset = _filter_choice(queryset, request)
+    if REQUEST_QUEUE_QUERY["user_id"](request.GET.get("user_id", "")):
+        queryset = queryset.filter(sender_id=request.GET["user_id"])
+    may_order = has_admin_permission(request.user, "view_payment_orders")
+    if may_order:
+        queryset = queryset.prefetch_related(Prefetch(
+            "payment_orders",
+            queryset=PaymentOrder.objects.filter(purpose=PaymentOrder.Purpose.POSTING_DEPOSIT)
+            .exclude(status=PaymentOrder.Status.CANCELLED).order_by("pk"),
+            to_attr="console_posting",
+        ))
+    page_obj = _page(request, queryset)
+    rows = []
+    for parcel in page_obj.object_list:
+        label, tone, name = parcel_stage(parcel)
+        notes = [
+            parcel.get_status_display() if parcel.get_status_display() != label
+            and parcel.status in (_S.COMPLETED, _S.CANCELLED, _S.EXPIRED, _S.REJECTED) else "",
+            "Hidden by staff" if parcel.hidden_at else "",
+            "Deadline passed" if _deadline_passed(parcel) else "",
+        ]
+        number = tracking.for_request(parcel)
+        weight = parcel.actual_weight_kg
+        cells = [
+            lead_cell(
+                parcel.title or parcel.get_category_display(),
+                number if weight is None else f"{number}, {weight.normalize():f} kg",
+                href=_request_url(request, "admin_console:request-detail", parcel.pk),
+                icon=parcel_icon(parcel),
+            ),
+            text_cell(
+                parcel.sender.full_name or parcel.sender.email,
+                parcel.sender.email,
+                href=_person_link(request, parcel.sender),
+            ),
+            route_cell(request_route_nodes(parcel)),
+            {**status_cell(parcel.status, label, ", ".join(filter(None, notes))),
+             "tone": tone, "icon": name},
+        ]
+        if may_order:
+            order = parcel.console_posting[-1] if parcel.console_posting else None
+            cells.append(
+                money_cell(order.amount_eur_cents, order.get_status_display())
+                if order else money_cell(None)
+            )
+        rows.append({"cells": (*cells, datetime_cell(parcel.created_at))})
+    return _table(
+        request,
+        title="Parcels",
+        description="Everything senders posted, with or without a traveler.",
+        columns=(
+            "Parcel", "Sender", "Route", "State",
+            *(("Posting payment",) if may_order else ()), "Posted",
+        ),
+        rows=rows,
+        page_obj=page_obj,
+        tabs=_choice_tabs(request, "stage", tabs),
+        kept=("stage", "user_id"),
+        empty_title="No parcel here",
+        empty_text="There are no parcels in this state or search.",
+        filter_choices=tuple(
+            choice for choice in DeliveryRequest.Status.choices
+            if choice[0] != _S.PENDING_APPROVAL or may_approve
+        ),
+        search_placeholder="Tracking number, parcel or sender",
+        context={"list_css": "ops-list ops-when"},
+    )
 
 
 def _products(parcel):

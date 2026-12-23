@@ -231,6 +231,9 @@ KYC_QUEUE_QUERY = {
 REQUEST_QUEUE_QUERY = {
     "q": bounded_query_text,
     "status": frozenset(value for value, _ in DeliveryRequest.Status.choices),
+    "stage": frozenset(
+        {"unpaid", "approval", "looking", "matched", "on_the_way", "delivered", "closed"}
+    ),
     "page": positive_page,
     "user_id": lambda value: parse_positive_id(value) is not None,
 }
@@ -1527,6 +1530,10 @@ def delivery_requests(request):
         raise PermissionDenied(
             "Paid parcels awaiting approval require manage_requests."
         )
+    if not approval_queue:
+        from .console_requests import parcel_list
+
+        return parcel_list(request)
     queryset = DeliveryRequest.objects.select_related(
         "sender",
         "pickup_place__parent",
