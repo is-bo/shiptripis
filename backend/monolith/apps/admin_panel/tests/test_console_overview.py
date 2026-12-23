@@ -8,6 +8,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.accounts.models import User
+from apps.admin_helper.tests.world import build_world
 from apps.admin_panel import console_menu, console_views, worklist
 from apps.admin_panel.console_presenters import age_label
 from apps.admin_panel.permissions import assign_admin_roles
@@ -70,6 +71,40 @@ def test_overview_isolates_failed_and_missing_sources_without_faking_clear():
     # The menu shows no number for a queue nobody could read, never a zero.
     assert not {"id_checks", "tickets"} & set(console_menu.waiting(request))
     assert User.objects.exists()
+
+
+def test_the_menu_counts_every_queue_in_one_statement_and_equals_the_work_list():
+    request = request_for("super_admin")
+    build_world(prefix="menu-counts")
+    expected = {
+        queue.code: worklist._measure(queue, request.user, ())[0] or 0
+        for queue in worklist.QUEUES
+        if queue.code in console_menu.QUEUES
+    }
+    with CaptureQueriesContext(connection) as queries:
+        assert worklist.counts(request.user, console_menu.QUEUES) == expected
+    assert sum(" COUNT(*) FROM (" in query["sql"] for query in queries) == 1
+    assert any(expected.values())
+
+
+def test_a_queue_that_cannot_be_read_costs_the_menu_only_its_own_number():
+    request = request_for("super_admin")
+    every = worklist.counts(request.user, console_menu.QUEUES)
+    with (
+        patch.object(worklist, "_count_together", side_effect=worklist.DatabaseError),
+        patch.object(worklist, "_measure", side_effect=_measure_without("disputes")),
+    ):
+        found = worklist.counts(request.user, console_menu.QUEUES)
+    assert found == {code: count for code, count in every.items() if code != "disputes"}
+
+
+def _measure_without(code):
+    def measure(queue, *args):
+        if queue.code == code:
+            raise worklist.DatabaseError
+        return 0, None
+
+    return measure
 
 
 def test_overview_only_measures_authorized_queues():

@@ -126,12 +126,13 @@ MENU: tuple[tuple[str, tuple[Line, ...]], ...] = (
             "payment-detail", "payment-reconcile", "payment-resolve", queue="payments",
         ),
         Line("Payouts", "wallet", (
-            Page("By hand", "finance-dzd", ("view_finance_summary",), queue="payouts", **_FINANCE),
+            Page("By hand", "finance-dzd", ("view_finance_summary",), **_FINANCE),
             Page("By Stripe", "finance-payouts", ("view_finance_summary",),
                  queue="unresolved_payouts", **_FINANCE),
             Page("Stopped", "finance-exceptions", ("view_finance_summary",), **_FINANCE),
             Page("All", "payouts", ("view_payouts",),
-                 ("payout-detail", "payout-approve-destination", "payout-evidence")),
+                 ("payout-detail", "payout-approve-destination", "payout-evidence"),
+                 queue="payouts"),
         )),
         _line(
             "Refunds", "refund", "refunds", ("issue_refunds", "settle_manual_refunds"),

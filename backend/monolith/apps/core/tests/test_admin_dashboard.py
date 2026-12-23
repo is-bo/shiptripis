@@ -48,6 +48,10 @@ UNHASHED_STATIC = override_settings(
 )
 
 
+def raised(response) -> dict[str, int]:
+    return {item.code: item.count for item in response.context["items"] if item.raised}
+
+
 @UNHASHED_STATIC
 class QueuePanelTests(TestCase):
     def setUp(self):
@@ -61,10 +65,10 @@ class QueuePanelTests(TestCase):
         body = response.content.decode()
         assert response.status_code == 200
         assert "What needs attention" in body
-        assert "Every queue is empty right now." in body
+        assert "Nothing is waiting" in body and "every one is empty" in body
         # A queue at zero stays on the page: an operator has to be able to see
         # that it was checked.
-        assert "ID checks to review" in body
+        assert ">ID checks</a>" in body.split("Checked and clear", 1)[1]
 
     def test_a_waiting_submission_is_counted_and_announced(self):
         applicant = User.objects.create_user(
@@ -77,8 +81,10 @@ class QueuePanelTests(TestCase):
             front_image_key="kyc/pending/front.jpg",
             status=KycSubmission.Status.PENDING,
         )
-        body = self.client.get("/admin/").content.decode()
-        assert "1 queue with work waiting" in body
+        response = self.client.get("/admin/")
+        body = response.content.decode()
+        assert raised(response) == {"id_checks": 1}
+        assert "Nothing is waiting" not in body
         assert "/admin/verification/kyc/?status=pending" in body
 
     def test_every_queue_link_lands_on_a_changelist_filtered_to_its_own_rows(self):
@@ -114,8 +120,9 @@ class QueuePanelTests(TestCase):
             status=OutboundMessage.Status.FAILED,
             last_error="SMTP 550",
         )
-        body = self.client.get("/admin/").content.decode()
-        assert "2 queues with work waiting" in body
+        response = self.client.get("/admin/")
+        body = response.content.decode()
+        assert raised(response) == {"jobs": 1, "email": 1}
         assert "/admin/system/jobs/?status=failed" in body
         assert "/admin/system/email/?status=failed" in body
 
@@ -139,7 +146,7 @@ class QueuePanelTests(TestCase):
         )
         staff_login(self.client, limited)
         body = self.client.get("/admin/").content.decode()
-        assert "Needs attention" not in body
+        assert "What needs attention" not in body
 
 
 @UNHASHED_STATIC
@@ -170,7 +177,7 @@ class DisputeQueueCountTests(TestCase):
         )
         staff_login(self.client, admin_user)
         body = self.client.get("/admin/").content.decode()
-        assert "Every queue is empty right now." in body
+        assert "Nothing is waiting" in body and "every one is empty" in body
 
 
 class PolicyReadingTests(TestCase):

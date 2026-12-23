@@ -100,8 +100,8 @@ def test_shared_pagination_replaces_only_page_and_encodes_values():
             request=request,
         )
     )
-    assert 'aria-label="Next page, page 2"' in html
-    href = html.split('aria-label="Next page, page 2" href="', 1)[1].split('"', 1)[0]
+    assert "1 to 25 of 60" in html
+    href = html.split('rel="next" href="', 1)[1].split('"', 1)[0]
     assert parse_qs(urlsplit(href).query)["page"] == ["2"]
     assert parse_qs(urlsplit(href).query)["bucket"] == ["ready"]
 
@@ -282,7 +282,7 @@ def test_console_permission_denied_is_friendly_and_remains_403():
     assert response.status_code == 403
     body = response.content.decode()
     assert "This area is not available to your role" in body
-    assert "Return to Admin" in body
+    assert 'href="/admin/">Back to Overview</a>' in body
     assert "manage_settings" not in body
 
 

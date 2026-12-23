@@ -30,6 +30,7 @@ from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from django.core.exceptions import EmptyResultSet
 from django.db import DatabaseError, connection, transaction
 from django.db.models import (
     CharField,
@@ -234,6 +235,15 @@ def _measure_listing_reports(admin=None):
         oldest=Min("created_at"),
     )
     return totals["count"], totals["oldest"]
+
+
+#: What one row is, in the queues that list no rows.
+_COUNTED = {
+    "chat_reports": lambda: _chat_reports().values("message_id").distinct(),
+    "listing_reports": lambda: ListingReport.objects.filter(status=ListingReport.Status.OPEN)
+    .values("kind", "target_id")
+    .distinct(),
+}
 
 
 def _support(admin=None):
@@ -893,20 +903,45 @@ def work_item(code: str, admin, *, now: datetime | None = None) -> WorkItem | No
 def counts(admin, codes) -> dict[str, int]:
     """How many rows wait in each of these queues the admin may see, for the menu.
 
-    A queue that cannot be read is left out, so a page never fails over a number
-    beside its menu.
+    The menu is on every page, so the queues are counted in one statement. When it
+    fails they are counted one by one, and a queue that cannot be read is left out:
+    a page never fails over a number beside its menu.
     """
 
+    queues = [queue for queue in map(_BY_CODE.__getitem__, codes) if visible(queue, admin)]
+    try:
+        return _count_together(queues, admin)
+    except DatabaseError:
+        logger.exception("admin_console.menu_counts_failed")
     found = {}
-    for code in codes:
-        queue = _BY_CODE[code]
-        if not visible(queue, admin):
-            continue
+    for queue in queues:
         try:
-            with transaction.atomic() if connection.in_atomic_block else nullcontext():
-                found[code] = int(_measure(queue, admin, ())[0] or 0)
+            with _savepoint():
+                found[queue.code] = int(_measure(queue, admin, ())[0] or 0)
         except DatabaseError:
-            logger.exception("admin_console.menu_count_failed queue=%s", code)
+            logger.exception("admin_console.menu_count_failed queue=%s", queue.code)
+    return found
+
+
+def _savepoint():
+    return transaction.atomic() if connection.in_atomic_block else nullcontext()
+
+
+def _count_together(queues, admin) -> dict[str, int]:
+    found, selects, params = {}, [], []
+    for queue in queues:
+        rows = _COUNTED[queue.code]() if queue.rows is None else queue.rows(admin).values("pk")
+        try:
+            sql, values = rows.order_by().query.sql_with_params()
+        except EmptyResultSet:
+            found[queue.code] = 0
+            continue
+        selects.append((queue.code, f"(SELECT COUNT(*) FROM ({sql}) waiting)"))
+        params.extend(values)
+    if selects:
+        with _savepoint(), connection.cursor() as cursor:
+            cursor.execute("SELECT " + ", ".join(sql for _code, sql in selects), params)
+            found.update(zip((code for code, _sql in selects), cursor.fetchone(), strict=True))
     return found
 
 

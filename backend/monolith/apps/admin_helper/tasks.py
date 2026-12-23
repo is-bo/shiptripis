@@ -568,7 +568,7 @@ TASKS: tuple[Task, ...] = (
         asks=("How do I invite a new admin?", "How do I remove someone's access?"),
         steps=(
             "Open Administration, then Staff and access.",
-            "To invite someone, fill in Invite someone and press Send the invitation.",
+            "To invite someone, write their email and role under Invite someone and press Send the invitation.",
             "To change a role, open the person, choose the role and press Set the role.",
             "To block their sign-in, open the person and press Block sign-in.",
             "An invitation can be cancelled or sent again from the Invitations list.",

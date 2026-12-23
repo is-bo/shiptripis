@@ -292,13 +292,12 @@ def test_finance_and_super_reach_every_destination_and_the_flag_governs_all_five
 
 
 def test_finance_navigation_and_custom_role_fallbacks():
-    from types import SimpleNamespace
-
     from django.contrib.auth import get_user_model
     from django.contrib.auth.models import Group, Permission
+    from django.test import RequestFactory
 
+    from apps.admin_panel import console_menu
     from apps.admin_panel.permissions import admin_permission
-    from apps.core.templatetags.shiptrip_admin import _navigation_sections
 
     def operator(name, capabilities):
         user = get_user_model().objects.create_user(
@@ -315,12 +314,13 @@ def test_finance_navigation_and_custom_role_fallbacks():
         user.groups.add(group)
         return user
 
-    def destinations(user):
-        sections = _navigation_sections(SimpleNamespace(user=user))
+    def finance(user):
+        request = RequestFactory().get("/admin/")
+        request.user = user
         return {
-            item["label"]: item["url"]
-            for section in sections
-            if section["label"] == "Finance"
+            item["label"]: {page.label: page.url for page in item["pages"]}
+            for section in console_menu.menu(request)["sections"]
+            if section["heading"] == "Finance"
             for item in section["items"]
         }
 
@@ -339,30 +339,35 @@ def test_finance_navigation_and_custom_role_fallbacks():
     limited = operator("finance-nav-limited", ("view_payouts", "issue_refunds"))
     summary = operator("finance-nav-summary", ("view_finance_summary",))
     with override_settings(**ENABLED):
-        nav = destinations(full)
-        assert list(nav)[:6] == [
-            "Overview",
+        nav = finance(full)
+        assert list(nav) == [
+            "Finance overview",
             "Payments",
             "Payouts",
             "Refunds",
             "Payout methods",
-            "Reconciliation",
+            "Accounting",
         ]
-        assert len(set(nav.values())) == len(nav)
-        assert nav["Manual DZD payouts"] == DZD
-        assert nav["Ledger"] == reverse("admin_console:ledger")
-        assert nav["Exports"] == reverse("admin_console:finance-exports")
-        assert destinations(limited) == {
-            "Payouts": reverse("admin_console:payouts"),
-            "Refunds": reverse("admin_console:refunds"),
+        urls = [url for pages in nav.values() for url in pages.values()]
+        assert len(set(urls)) == len(urls)
+        assert nav["Payouts"]["By hand"] == DZD
+        assert nav["Payouts"]["Stopped"] == EXCEPTIONS
+        assert nav["Accounting"]["Do the books agree?"] == RECONCILIATION
+        assert nav["Accounting"]["Ledger"] == reverse("admin_console:ledger")
+        assert nav["Accounting"]["Exports"] == reverse("admin_console:finance-exports")
+        assert finance(limited) == {
+            "Payouts": {"All": reverse("admin_console:payouts")},
+            "Refunds": {"Refunds": reverse("admin_console:refunds")},
         }
-        assert destinations(summary)["Refunds"] == EXCEPTIONS
+        # Without the refund register, stopped refunds are still one tab away.
+        assert "Refunds" not in finance(summary)
+        assert finance(summary)["Payouts"]["Stopped"] == EXCEPTIONS
     with override_settings(FINANCE_DASHBOARD_ENABLED=False):
-        nav = destinations(full)
-        assert "Overview" not in nav and "Reconciliation" not in nav
-        assert nav["Payouts"] == reverse("admin_console:payouts")
-        assert nav["Refunds"] == reverse("admin_console:refunds")
-        assert "Manual DZD payouts" not in nav
+        nav = finance(full)
+        assert "Finance overview" not in nav
+        assert nav["Payouts"] == {"All": reverse("admin_console:payouts")}
+        assert nav["Refunds"] == {"Refunds": reverse("admin_console:refunds")}
+        assert list(nav["Accounting"]) == ["Ledger", "Exports"]
 
 
 # ---------------------------------------------------------------------------

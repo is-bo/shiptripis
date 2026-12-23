@@ -16,6 +16,14 @@ from apps.admin_panel.tests.two_step_helpers import staff_login
 URL = "/admin/invitations/accept?language=fr"
 
 
+@pytest.fixture(autouse=True)
+def unhashed_static(settings):
+    settings.STORAGES = {
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
+
+
 def invite(email="new-staff@example.invalid", language="fr"):
     actor = User.objects.create_superuser(
         username="inviter", email="owner@example.invalid", password=None
