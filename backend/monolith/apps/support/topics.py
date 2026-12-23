@@ -12,6 +12,7 @@ from apps.disputes.models import Dispute
 from apps.disputes.services import can_open_dispute
 from apps.locations.city_names import request_city
 from apps.locations.models import attach_served_mappings
+from apps.matching.find_travelers import first_name
 from apps.parcels import tracking
 from apps.parcels.projection import parcel_category, parcel_title
 
@@ -68,6 +69,7 @@ def cards(deals: list[Deal], member_id: int, now: datetime | None = None) -> dic
     for deal in deals:
         request = deal.delivery_request
         dispute = disputes.get(deal.pk)
+        is_sender = deal.sender_id == member_id
         openable = can_open_dispute(
             deal=deal,
             viewer_id=member_id,
@@ -82,7 +84,8 @@ def cards(deals: list[Deal], member_id: int, now: datetime | None = None) -> dic
             "pickup_city": request_city(request, "pickup_place", "pickup_location"),
             "delivery_city": request_city(request, "delivery_place", "delivery_location"),
             "status": deal.status,
-            "role": "sender" if deal.sender_id == member_id else "traveler",
+            "role": "sender" if is_sender else "traveler",
+            "other_name": first_name((deal.traveler if is_sender else deal.sender).full_name),
             "delivered_at": deal.delivery_confirmed_at,
             "can_open_dispute": openable,
             "dispute_deadline": deal.protection_ends_at if openable else None,

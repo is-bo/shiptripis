@@ -10,6 +10,7 @@ from unittest.mock import patch
 import pytest
 from django.core.cache import cache
 from django.test import TestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import User
@@ -29,7 +30,6 @@ from .world import (
     make_deal,
     make_member,
     make_staff,
-    patch_chat_url,
     seed_support_roles,
 )
 
@@ -179,58 +179,58 @@ class SupportWaitingEmailTests(SupportEmailsTestBase):
             (disputed.sender, disputed.deal, True, "In a dispute"),
             (expired.sender, expired.deal, False, "No delivery"),
         )
-        with patch_chat_url():
-            for member, deal, reminder, expected_about in cases:
-                with self.subTest(expected_about=expected_about, reminder=reminder):
-                    OutboundMessage.objects.all().delete()
-                    services.send_from_member(
-                        member,
-                        draft("Secret body text", deal_id=deal.pk if deal else None),
-                    )
-                    mail = _waiting_emails().first()
-                    # Forced English even if language were set to Arabic.
-                    mail.language = "ar"
-                    if reminder:
-                        mail.context = {**mail.context, "reminder": True}
-                    subject, text, html = outbox.render_parts(mail)
-                    expected_subject = (
-                        "Still waiting for Wassla Support"
-                        if reminder
-                        else "Someone is waiting for Wassla Support"
-                    )
-                    self.assertEqual(subject, expected_subject)
-                    url = f"https://wassla.example/admin/support/{member.pk}/"
-                    footnote = (
-                        "Page doesn't open? Turn on Tailscale, then tap again. "
-                        "No names or messages in this email, on purpose."
-                    )
-                    for part, expected_footnote in (
-                        (text, footnote),
-                        (html, escape(footnote, quote=True)),
+        for member, deal, reminder, expected_about in cases:
+            with self.subTest(expected_about=expected_about, reminder=reminder):
+                OutboundMessage.objects.all().delete()
+                services.send_from_member(
+                    member,
+                    draft("Secret body text", deal_id=deal.pk if deal else None),
+                )
+                mail = _waiting_emails().first()
+                # Forced English even if language were set to Arabic.
+                mail.language = "ar"
+                if reminder:
+                    mail.context = {**mail.context, "reminder": True}
+                subject, text, html = outbox.render_parts(mail)
+                expected_subject = (
+                    "Still waiting for Wassla Support"
+                    if reminder
+                    else "Someone is waiting for Wassla Support"
+                )
+                self.assertEqual(subject, expected_subject)
+                url = "https://wassla.example" + reverse(
+                    "admin_console:support-chat", args=(member.pk,)
+                )
+                footnote = (
+                    "Page doesn't open? Turn on Tailscale, then tap again. "
+                    "No names or messages in this email, on purpose."
+                )
+                for part, expected_footnote in (
+                    (text, footnote),
+                    (html, escape(footnote, quote=True)),
+                ):
+                    self.assertIn("Waiting since", part)
+                    self.assertIn("About", part)
+                    self.assertIn(expected_about, part)
+                    self.assertIn("Open the chat", part)
+                    self.assertIn(url, part)
+                    self.assertIn(expected_footnote, part)
+                    for secret in (
+                        "Secret body text",
+                        member.full_name,
+                        member.email,
+                        "Lina Staffname",
+                        "Omar Staffname",
+                        "Sara Staffname",
                     ):
-                        self.assertIn("Waiting since", part)
-                        self.assertIn("About", part)
-                        self.assertIn(expected_about, part)
-                        self.assertIn("Open the chat", part)
-                        self.assertIn(url, part)
-                        self.assertIn(expected_footnote, part)
-                        for secret in (
-                            "Secret body text",
-                            member.full_name,
-                            member.email,
-                            "Lina Staffname",
-                            "Omar Staffname",
-                            "Sara Staffname",
-                        ):
-                            self.assertNotIn(secret, part)
-                    self.assertNotIn("Secret body text", json.dumps(mail.context))
+                        self.assertNotIn(secret, part)
+                self.assertNotIn("Secret body text", json.dumps(mail.context))
 
         # No link when FRONTEND_BASE_URL is not HTTPS.
-        with override_settings(FRONTEND_BASE_URL="http://wassla.example"), patch_chat_url() as mocked:
+        with override_settings(FRONTEND_BASE_URL="http://wassla.example"):
             _, text, html = outbox.render_parts(_waiting_emails().first())
-            mocked.assert_not_called()
-            self.assertNotIn("/admin/support/", text)
-            self.assertNotIn("/admin/support/", html)
+            for part in (text, html):
+                self.assertNotIn(reverse("admin_console:support"), part)
 
     def test_send_time_refusals_and_direct_dispatch(self):
         services.send_from_member(self.member, draft("Need help"))
@@ -243,7 +243,6 @@ class SupportWaitingEmailTests(SupportEmailsTestBase):
                 TRANSACTIONAL_EMAIL_ENABLED=True,
                 FRONTEND_BASE_URL="https://wassla.example",
             ),
-            patch_chat_url(),
             patch.object(outbox, "_xadd_email") as stream,
             patch.object(outbox, "_send_email_via_provider") as send,
         ):

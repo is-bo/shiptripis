@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from urllib.parse import urlencode
 
-from django.urls import NoReverseMatch, reverse
+from django.urls import reverse
 
 from .permissions import has_admin_permission
 
@@ -108,12 +108,9 @@ def return_crumbs(source: str, user) -> list[dict]:
 
 
 def support_chat_href(person_id: int, *, deal_id: int | None = None) -> str:
-    """The Wassla Support conversation URL for a member, or empty until routed."""
+    """A member's Wassla Support conversation, opened on one delivery when given."""
 
-    try:
-        url = reverse("admin_console:support-chat", args=(person_id,))
-    except NoReverseMatch:
-        return ""
+    url = reverse("admin_console:support-chat", args=(person_id,))
     return f"{url}?{urlencode({'deal': deal_id})}" if deal_id is not None else url
 
 

@@ -343,7 +343,7 @@ QUERY_CEILINGS = {
     "shared.dispute_detail": 16,
     "admin.overview": 26,  # K3; +1 each for the Work list rows "Reported listings" (A2) and "Account deletion requests" (A3); +1 own work-email setting; +1 Unresolved payout operations (review A2)
     "admin.people": 8,  # K3
-    "admin.person_detail": 30,  # K3
+    "admin.person_detail": 31,  # K3; +1 for the "Messages" count in the menu (support chat)
     "admin.finance_overview": 35,  # K3
     "admin.payouts_hub": 30,  # K3
     "admin.payout_detail": 28,  # K3 manual DZD detail

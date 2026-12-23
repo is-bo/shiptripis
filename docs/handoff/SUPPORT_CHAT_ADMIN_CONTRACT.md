@@ -8,7 +8,7 @@ and audit to the server. If a page needs data that is not listed here, ask for i
 Screens drawn for reference: https://claude.ai/artifact/AmwyPyPgjTMFyRfPwM1HW4 (staff screens 15 to 22).
 Where a drawing and this file differ, this file is right. The differences are listed at the end.
 
-Status: updated for the Wassla Support staff pages implementation (text limit, button `done` rule, refusal codes, empty-thread defaults). Worker D adds the dispute chat routes.
+Status: built. The pages exist with plain templates; this file describes what they really receive.
 
 ## Words on screen
 

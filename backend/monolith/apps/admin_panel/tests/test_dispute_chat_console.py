@@ -41,11 +41,6 @@ ALL_ROLES = (
 )
 
 
-def _fake_support_href(person_id: int, *, deal_id: int | None = None) -> str:
-    url = f"/admin/support/{person_id}/"
-    return f"{url}?deal={deal_id}" if deal_id is not None else url
-
-
 def _api(user) -> APIClient:
     client = APIClient()
     client.force_authenticate(user=user)
@@ -164,24 +159,20 @@ class DisputeChatConsoleTests(ConsoleHttpMixin, TestCase):
         self.assertTrue(resp_photo_2fa["Location"].startswith(reverse("admin_console:two-step")))
 
         # Only Trust and Super Admin may open; Ops, Support, Finance get 403.
-        with patch(
-            "apps.admin_panel.people_links.support_chat_href",
-            side_effect=_fake_support_href,
-        ):
-            for role, user in self.staff.items():
-                client = self._staff_client(user)
-                expected = 200 if role in (AdminRole.TRUST, AdminRole.SUPER_ADMIN) else 403
-                self.assertEqual(client.get(self.chat_url).status_code, expected, role)
-                with patch(
-                    "apps.admin_panel.console_dispute_chat.staff_url",
-                    return_value=f"https://storage.example/{self.photo_key}",
-                ):
-                    photo_resp = client.get(self.photo_url)
-                self.assertEqual(
-                    photo_resp.status_code,
-                    302 if expected == 200 else 403,
-                    role,
-                )
+        for role, user in self.staff.items():
+            client = self._staff_client(user)
+            expected = 200 if role in (AdminRole.TRUST, AdminRole.SUPER_ADMIN) else 403
+            self.assertEqual(client.get(self.chat_url).status_code, expected, role)
+            with patch(
+                "apps.admin_panel.console_dispute_chat.staff_url",
+                return_value=f"https://storage.example/{self.photo_key}",
+            ):
+                photo_resp = client.get(self.photo_url)
+            self.assertEqual(
+                photo_resp.status_code,
+                302 if expected == 200 else 403,
+                role,
+            )
 
         # Read-only: POST is refused.
         trust_client = self._staff_client(self.staff[AdminRole.TRUST])
@@ -261,12 +252,8 @@ class DisputeChatConsoleTests(ConsoleHttpMixin, TestCase):
 
     def test_audit_metadata_removed_photo_expired_headers_and_contract_keys(self):
         trust = self._staff_client(self.staff[AdminRole.TRUST])
-        with patch(
-            "apps.admin_panel.people_links.support_chat_href",
-            side_effect=_fake_support_href,
-        ):
-            first = trust.get(self.chat_url)
-            second = trust.get(self.chat_url)
+        first = trust.get(self.chat_url)
+        second = trust.get(self.chat_url)
 
         self.assertEqual(first.status_code, 200)
         self.assertEqual(second.status_code, 200)
@@ -424,90 +411,81 @@ class DisputeChatConsoleTests(ConsoleHttpMixin, TestCase):
         traveler_deal_url = f"/admin/support/{self.traveler.pk}/?deal={self.deal.pk}"
         sender_plain_url = f"/admin/support/{self.sender.pk}/"
 
-        # Unpatched (worker C route absent): returns empty cleanly without error.
         super_client = self._staff_client(self.staff[AdminRole.SUPER_ADMIN])
-        unpatched = super_client.get(dispute_page)
-        self.assertEqual(unpatched.status_code, 200)
-        self.assertEqual(unpatched.context["support_links"], [])
-        self.assertEqual(unpatched.context["dispute_chat_url"], self.chat_url)
 
-        with patch(
-            "apps.admin_panel.people_links.support_chat_href",
-            side_effect=_fake_support_href,
-        ):
-            for role, user in self.staff.items():
-                client = self._staff_client(user)
-                can_answer = role in (AdminRole.SUPPORT, AdminRole.TRUST, AdminRole.SUPER_ADMIN)
-                can_read_chat = role in (AdminRole.TRUST, AdminRole.SUPER_ADMIN)
+        for role, user in self.staff.items():
+            client = self._staff_client(user)
+            can_answer = role in (AdminRole.SUPPORT, AdminRole.TRUST, AdminRole.SUPER_ADMIN)
+            can_read_chat = role in (AdminRole.TRUST, AdminRole.SUPER_ADMIN)
 
-                d_resp = client.get(dispute_page)
-                self.assertEqual(d_resp.status_code, 200, role)
-                self.assertEqual(
-                    d_resp.context["dispute_chat_url"],
-                    self.chat_url if can_read_chat else "",
-                    role,
-                )
-                if can_read_chat:
-                    self.assertContains(d_resp, f'href="{self.chat_url}"')
-                else:
-                    self.assertNotContains(d_resp, f'href="{self.chat_url}"')
-                expected_links = (
-                    [
-                        {"role": "sender", "name": "Amina Sender", "url": sender_deal_url},
-                        {"role": "traveler", "name": "Karim Traveler", "url": traveler_deal_url},
-                    ]
-                    if can_answer
-                    else []
-                )
-                self.assertEqual(d_resp.context["support_links"], expected_links, role)
-                if can_answer:
-                    self.assertContains(d_resp, f'href="{sender_deal_url}"')
-                    self.assertContains(d_resp, "Write to Amina Sender")
-                else:
-                    self.assertNotContains(d_resp, sender_deal_url)
-
-                deal_resp = client.get(deal_page)
-                self.assertEqual(deal_resp.status_code, 200, role)
-                self.assertEqual(deal_resp.context["support_links"], expected_links, role)
-
-                p_resp = client.get(person_page)
-                self.assertEqual(p_resp.status_code, 200, role)
-                self.assertEqual(
-                    p_resp.context["support_url"],
-                    sender_plain_url if can_answer else "",
-                    role,
-                )
-                if can_answer:
-                    self.assertContains(p_resp, f'href="{sender_plain_url}"')
-                    self.assertContains(p_resp, "Messages with Wassla Support")
-                else:
-                    self.assertNotContains(p_resp, "Messages with Wassla Support")
-
-            # Resolved dispute hides dispute_chat_url even for Super Admin.
-            self._set_dispute_status(Dispute.Status.RESOLVED)
-            resolved_resp = super_client.get(dispute_page)
-            self.assertEqual(resolved_resp.context["dispute_chat_url"], "")
-            self.assertNotContains(resolved_resp, f'href="{self.chat_url}"')
-            self.assertEqual(len(resolved_resp.context["support_links"]), 2)
-
-            # Never link to the staff member themself (or another staff account).
-            self._set_dispute_status(Dispute.Status.OPEN)
-            self.sender.is_staff = True
-            self.sender.save(update_fields=["is_staff"])
-            assign_admin_roles(self.sender, [AdminRole.SUPPORT])
-            self_client = self._staff_client(self.sender)
-            own_deal = self_client.get(deal_page)
+            d_resp = client.get(dispute_page)
+            self.assertEqual(d_resp.status_code, 200, role)
             self.assertEqual(
-                [item["role"] for item in own_deal.context["support_links"]],
-                ["traveler"],
+                d_resp.context["dispute_chat_url"],
+                self.chat_url if can_read_chat else "",
+                role,
             )
-            own_profile = self_client.get(person_page)
-            self.assertEqual(own_profile.context["support_url"], "")
-            self.assertNotContains(own_profile, "Messages with Wassla Support")
+            if can_read_chat:
+                self.assertContains(d_resp, f'href="{self.chat_url}"')
+            else:
+                self.assertNotContains(d_resp, f'href="{self.chat_url}"')
+            expected_links = (
+                [
+                    {"role": "sender", "name": "Amina Sender", "url": sender_deal_url},
+                    {"role": "traveler", "name": "Karim Traveler", "url": traveler_deal_url},
+                ]
+                if can_answer
+                else []
+            )
+            self.assertEqual(d_resp.context["support_links"], expected_links, role)
+            if can_answer:
+                self.assertContains(d_resp, f'href="{sender_deal_url}"')
+                self.assertContains(d_resp, "Write to Amina Sender")
+            else:
+                self.assertNotContains(d_resp, sender_deal_url)
 
-            # Another staff member's profile has no support link either.
-            other_staff_profile = super_client.get(person_page)
-            self.assertEqual(other_staff_profile.context["support_url"], "")
+            deal_resp = client.get(deal_page)
+            self.assertEqual(deal_resp.status_code, 200, role)
+            self.assertEqual(deal_resp.context["support_links"], expected_links, role)
+
+            p_resp = client.get(person_page)
+            self.assertEqual(p_resp.status_code, 200, role)
+            self.assertEqual(
+                p_resp.context["support_url"],
+                sender_plain_url if can_answer else "",
+                role,
+            )
+            if can_answer:
+                self.assertContains(p_resp, f'href="{sender_plain_url}"')
+                self.assertContains(p_resp, "Messages with Wassla Support")
+            else:
+                self.assertNotContains(p_resp, "Messages with Wassla Support")
+
+        # Resolved dispute hides dispute_chat_url even for Super Admin.
+        self._set_dispute_status(Dispute.Status.RESOLVED)
+        resolved_resp = super_client.get(dispute_page)
+        self.assertEqual(resolved_resp.context["dispute_chat_url"], "")
+        self.assertNotContains(resolved_resp, f'href="{self.chat_url}"')
+        self.assertEqual(len(resolved_resp.context["support_links"]), 2)
+
+        # Never link to the staff member themself (or another staff account).
+        self._set_dispute_status(Dispute.Status.OPEN)
+        self.sender.is_staff = True
+        self.sender.save(update_fields=["is_staff"])
+        assign_admin_roles(self.sender, [AdminRole.SUPPORT])
+        self_client = self._staff_client(self.sender)
+        own_deal = self_client.get(deal_page)
+        self.assertEqual(
+            [item["role"] for item in own_deal.context["support_links"]],
+            ["traveler"],
+        )
+        own_profile = self_client.get(person_page)
+        self.assertEqual(own_profile.context["support_url"], "")
+        self.assertNotContains(own_profile, "Messages with Wassla Support")
+
+        # Another staff member's profile has no support link either.
+        other_staff_profile = super_client.get(person_page)
+        self.assertEqual(other_staff_profile.context["support_url"], "")
 
     def test_helper_refuses_dispute_chat_routes(self):
         covered = {name for task in helper_tasks.TASKS for name in task.covers}

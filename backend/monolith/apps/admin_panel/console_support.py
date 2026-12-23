@@ -44,6 +44,7 @@ from apps.core.stored_photos import (
 from apps.deals import lifecycle
 from apps.deals.models import Deal
 from apps.disputes.models import Dispute
+from apps.disputes.services import can_open_dispute
 from apps.parcels import tracking
 from apps.support import hours, services, topics
 from apps.support.models import SupportMessage, SupportThread
@@ -199,7 +200,7 @@ def _preview(message: SupportMessage | None) -> str:
     return ""
 
 
-def _topic_for_deal(deal: Deal | None, disputes: list[Dispute], now) -> dict | None:
+def _topic_for_deal(deal: Deal | None, disputes: list[Dispute], member_id: int, now) -> dict | None:
     if deal is None:
         return None
     number = tracking.for_deal(deal)
@@ -221,12 +222,7 @@ def _topic_for_deal(deal: Deal | None, disputes: list[Dispute], now) -> dict | N
             "tracking_number": number,
             "deadline": None,
         }
-    resolved = any(dispute.status == Dispute.Status.RESOLVED for dispute in disputes)
-    if (
-        deal.delivery_confirmed_at is not None
-        and lifecycle.delivery_protection_open(deal, at=now)
-        and not resolved
-    ):
+    if can_open_dispute(deal=deal, viewer_id=member_id, at=now, disputes=disputes):
         return {
             "label": f"Dispute window open · {number}",
             "kind": "dispute_possible",
@@ -293,7 +289,7 @@ def _build_rows(request, threads: list[SupportThread], now) -> list[dict]:
                 "assignee": display_name(thread.assignee) if thread.assignee_id else "",
                 "mine": thread.assignee_id == request.user.pk,
                 "topic": _topic_for_deal(
-                    deal, disputes_by_deal.get(thread.topic_deal_id, []), now
+                    deal, disputes_by_deal.get(thread.topic_deal_id, []), thread.member_id, now
                 ),
             }
         )

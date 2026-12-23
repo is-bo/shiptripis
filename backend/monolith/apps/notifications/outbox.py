@@ -526,6 +526,7 @@ def _staff_alert(context: dict) -> EmailDocument:
 def _support_waiting(context: dict) -> EmailDocument:
     """Staff alert for a waiting Wassla Support chat: no names, no messages."""
 
+    from apps.admin_panel.people_links import support_chat_href
     from apps.support import follow_ups
     from apps.support.models import SupportThread
 
@@ -554,7 +555,7 @@ def _support_waiting(context: dict) -> EmailDocument:
         about = _("No delivery")
     base = _console_base_url()
     action = (
-        (_("Open the chat"), f"{base}{follow_ups.chat_url(thread.member_id)}")
+        (_("Open the chat"), f"{base}{support_chat_href(thread.member_id)}")
         if thread is not None and base
         else None
     )

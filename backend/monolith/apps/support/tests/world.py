@@ -6,7 +6,6 @@ import hashlib
 import uuid
 from copy import deepcopy
 from importlib import import_module
-from unittest.mock import patch
 
 from django.apps import apps as registry
 from django.contrib.auth.models import Group
@@ -149,13 +148,4 @@ def mark_dispute_resolved(dispute: Dispute, actor: User) -> None:
         resolution=Dispute.Resolution.FULL_TRAVELER_PAYOUT,
         resolved_at=timezone.now(),
         resolved_by=actor,
-    )
-
-
-def patch_chat_url():
-    """Patch the console URL helper while admin_console:support-chat is built elsewhere."""
-
-    return patch(
-        "apps.support.follow_ups.chat_url",
-        side_effect=lambda member_id: f"/admin/support/{member_id}/",
     )

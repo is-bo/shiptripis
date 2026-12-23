@@ -159,12 +159,6 @@ class SupportMessagesView(ConversationView):
         return response
 
     def post(self, request: Request) -> Response:
-        if not marketplace_policy().support_chat_enabled:
-            return _error(
-                "support_chat_off",
-                "Please write to us by email.",
-                http.HTTP_409_CONFLICT,
-            )
         try:
             photo = self.received_photo()
         except PhotoInvalid as exc:

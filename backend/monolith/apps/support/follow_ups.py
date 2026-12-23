@@ -12,7 +12,6 @@ from datetime import timezone as dt_timezone
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.urls import reverse
 from django.utils.dateparse import parse_datetime
 
 from apps.admin_panel.models import StaffAlertSetting
@@ -105,12 +104,6 @@ def _same_wait(since: datetime | None, raw: str) -> bool:
 def still_waiting(thread_id: int, waiting_since: str) -> bool:
     since = SupportThread.objects.filter(pk=thread_id).values_list("waiting_since", flat=True).first()
     return _same_wait(since, waiting_since)
-
-
-def chat_url(member_id: int) -> str:
-    """Console path for one member's Wassla Support conversation."""
-
-    return reverse("admin_console:support-chat", args=[member_id])
 
 
 def about(thread: SupportThread, now: datetime | None = None) -> tuple[str, datetime | None]:

@@ -171,7 +171,7 @@ If a trip leg changed during review, reload the ticket and verify the updated de
 ## What can staff see on a person, and what is private?
 - The Person page has tabs: Overview, Identity, Activity, Deliveries, Payments, Payouts, Trust & support, Discovery, Audit. A tab only shows if the role may read it.
 - Phone number and region only show with `view_user_sensitive` (Trust, Super Admin). Support cannot see them.
-- No bank or payout account value appears on the person page, not even masked. No ID image is embedded; it is reached only through the audited KYC review. No chat content: the console has no support access to chats. Ratings show only after the blind reveal.
+- No bank or payout account value appears on the person page, not even masked. No ID image is embedded; it is reached only through the audited KYC review. No chat content on this page: the person's Wassla Support conversation has its own page, and the sender and traveler chat opens only from an open dispute. Ratings show only after the blind reveal.
 - AI helper rule: its person answers hold only id, name, console link, account status (active, banned, deactivated), member since (month and year), and counts of requests, trips and deliveries. It never gets documents, bank details, delivery codes, chats, phone, email, or exact addresses. Treat all of that as off limits and send the admin to the console page.
 - Staff notes can be added on the person (Overview tab).
 <!-- src: backend/monolith/apps/admin_panel/console_people.py, admin_helper/resources.py -->

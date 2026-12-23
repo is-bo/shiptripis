@@ -1261,6 +1261,7 @@ NEVER: dict[str, str] = {
     "job-bulk": "Deciding background jobs in bulk: the helper prepares one job at a time.",
     "sea-crossing-new": "Adding a sea crossing to the geography.",
     "finance-exports": "Finance exports: files for the admin, never for an assistant.",
+    "support-chat": "Wassla Support messages: chat contents never reach an assistant.",
     "chat-report-detail": "Reported chat messages: chat contents never reach an assistant.",
     "preservation-place": "A staff member must verify the preservation order in the console.",
     "preservation-lift": "A staff member must verify the release in the console before data can be deleted.",

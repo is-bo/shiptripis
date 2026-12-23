@@ -91,6 +91,7 @@ MESSAGE_KEYS = {
 }
 PHOTO_KEYS = {"url", "width", "height"}
 CARD_KEYS = {
+    "other_name",
     "id",
     "tracking_number",
     "title",
@@ -647,14 +648,16 @@ class SupportPagingReadAndEvidenceTests(SupportApiTestBase):
 
         # Add photo to evidence -> 200, DisputeEvidence created once.
         add_url = reverse("support-evidence", args=[photo_add.data["id"]])
-        with patch.object(
-            ObjectStore, "get", lambda _store, key: self.store.objects[key]
+        with (
+            patch.object(ObjectStore, "get", lambda _store, key: self.store.objects[key]),
+            patch("apps.disputes.services.put_object") as stored_evidence,
         ):
             added = _client(self.sender).post(add_url, {"add": True}, format="json")
         self.assertEqual(added.status_code, 200, added.data)
         self.assertEqual(set(added.data), MESSAGE_KEYS)
         self.assertEqual(added.data["evidence"], "added")
         self.assertEqual(DisputeEvidence.objects.filter(dispute=dispute).count(), 1)
+        stored_evidence.assert_called_once()
 
         # Repeating add=True is idempotent; flipping to false is 409.
         repeat = _client(self.sender).post(add_url, {"add": True}, format="json")
