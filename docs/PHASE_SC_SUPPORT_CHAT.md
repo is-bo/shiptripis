@@ -34,7 +34,7 @@ Plan: [SUPPORT_CHAT_PLAN.md](SUPPORT_CHAT_PLAN.md). Staff page contract:
 
 | Test | Change |
 | --- | --- |
-| `test_phase_k7_certification_profile` | person page 30 to 31 queries: the "Messages" count in the menu, one constant query |
+| `test_phase_k7_certification_profile`, `test_phase_k3_finance_admin_performance` | person page 30 to 31 queries: the "Messages" count in the menu, one constant query |
 | `test_l15_api` guide | the `support` queue is listed, as a count only |
 | `test_sender_net` | the new direct email kind is in the expected set |
 | `test_marketplace_policy` | the new switch is in the expected set |
