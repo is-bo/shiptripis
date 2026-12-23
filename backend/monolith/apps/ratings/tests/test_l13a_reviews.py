@@ -805,9 +805,9 @@ class ConsoleTests(ReviewsWorld, TestCase):
 
     def test_the_overview_counts_reviews_waiting(self):
         response = self.client.get(reverse("admin_console:overview"))
-        item = next(i for i in response.context["attention"] if i["title"] == "Reported reviews")
-        self.assertEqual(item["count"], 1)
-        self.assertTrue(item["url"].endswith("?status=open"))
+        item = next(i for i in response.context["items"] if i.title == "Reported reviews")
+        self.assertEqual(item.count, 1)
+        self.assertTrue(item.url.endswith("?status=open"))
 
     def test_staff_without_the_capability_cannot_open_the_pages(self):
         assign_admin_roles(self.staff, [AdminRole.OPS])
@@ -819,7 +819,7 @@ class ConsoleTests(ReviewsWorld, TestCase):
                 self.assertEqual(self.client.get(url).status_code, 403)
         overview = self.client.get(reverse("admin_console:overview"))
         self.assertNotIn(
-            "Reported reviews", [item["title"] for item in overview.context["attention"]]
+            "Reported reviews", [item.title for item in overview.context["items"]]
         )
 
     def test_the_person_page_shows_the_countable_rating(self):

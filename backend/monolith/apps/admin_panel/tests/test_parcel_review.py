@@ -201,7 +201,7 @@ def test_review_shows_payment_and_next_eligible_filtered_parcel(decision):
     assert handled.context["review_payment"]["refunds"] == (
         ["Pending"] if decision == "reject" else []
     )
-    assert handled.context["approval"] is None
+    assert handled.context.get("approval") is None
     assert client.get(detail + "?status=open").context["next_review_url"] is None
 
 
@@ -213,7 +213,7 @@ def test_review_payment_and_proof_are_withheld_from_non_reviewers():
     page = client.get(
         reverse("admin_console:request-detail", args=(scenario.delivery_request.pk,))
     )
-    assert page.context["approval"] is None
+    assert page.context.get("approval") is None
     assert page.context["review_payment"] is None
     assert page.context["next_review_url"] is None
     assert "Decide on this parcel" not in page.content.decode()
@@ -227,11 +227,11 @@ def test_review_requires_a_paid_posting_and_approval_flag():
     detail = reverse("admin_console:request-detail", args=(scenario.delivery_request.pk,))
     PaymentOrder.objects.filter(pk=order.pk).update(paid_at=None)
     page = client.get(detail)
-    assert page.context["approval"] is None
+    assert page.context.get("approval") is None
     assert page.context["review_payment"]["paid"] is False
     ParcelRequest.objects.filter(pk=scenario.delivery_request.pk).update(requires_approval=False)
     page = client.get(detail)
-    assert page.context["approval"] is None
+    assert page.context.get("approval") is None
     assert page.context["review_payment"] is None
 
 

@@ -377,13 +377,13 @@ class BriefingTests(TestCase):
             console = Client()
             staff_login(console, admin)
             overview = console.get(reverse("admin_console:overview"))
-            rows = overview.context["attention"]
+            rows = overview.context["items"]
             body = Client().get(API + "briefing", **bearer(new_key(admin))).json()
             assert [(item["code"], item["count"]) for item in body["items"]] == [
-                (row["code"], row["count"]) for row in rows if row["count"]
+                (row.code, row.count) for row in rows if row.count
             ], role
             assert [item["code"] for item in body["clear"]] == [
-                row["code"] for row in rows if not row["count"]
+                row.code for row in rows if not row.count
             ], role
             assert all(item["severity"] in ("urgent", "today") for item in body["items"])
 

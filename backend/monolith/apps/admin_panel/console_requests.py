@@ -852,11 +852,11 @@ def parcel_approvals(request):
             return {**cell, "tone": "", "icon": "clock"}
         entry = decided[str(parcel.pk)]
         approved = entry.action == "request.approval_approved"
-        said = day_label(entry.created_at)
+        decided_on = day_label(entry.created_at)
         if may_names:
-            said = f"{said}, {display_name(entry.actor)}"
+            decided_on = f"{decided_on}, {display_name(entry.actor)}"
         return status_cell(
-            "approved" if approved else "rejected", "Approved" if approved else "Rejected", said
+            "approved" if approved else "rejected", "Approved" if approved else "Rejected", decided_on
         )
 
     def row(parcel):

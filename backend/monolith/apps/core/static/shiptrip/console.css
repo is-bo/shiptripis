@@ -1007,7 +1007,6 @@ html[data-theme="dark"]{--note:#2C2A22;--note-line:#5B5441}
 .msg-write label.msg-tool{display:inline-flex;margin:0}
 .msg-file{min-width:0;max-width:240px;font:inherit;font-size:13px;color:var(--ink-2)}
 .msg-file.tucked{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
-.msg-file.tucked+*{margin-left:0}
 .msg-write:has(.msg-file:focus-visible) label.msg-tool{outline:2px solid var(--focus);outline-offset:2px}
 .msg-write .help{margin:8px 0 0}
 

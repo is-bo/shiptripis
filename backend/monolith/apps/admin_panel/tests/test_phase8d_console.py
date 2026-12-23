@@ -104,10 +104,12 @@ class ConsoleAccessTests(ConsoleHttpMixin, TestCase):
         self.assertEqual(response.status_code, 200)
         body = response.content.decode()
         self.assertIn("What needs attention", body)
-        self.assertIn("Action queues", body)
-        self.assertIn("Business settings", body)
-        self.assertIn("System", body)
-        self.assertIn("Technical records", body)
+        self.assertIn("Checked and clear", body)
+        self.assertIn("Administration", body)
+        self.assertIn('href="/admin/settings/"', body)
+        administration = self.dispatch("/admin/settings/").content.decode()
+        self.assertIn('href="/admin/system/"', administration)
+        self.assertIn("Technical records", administration)
 
     def test_support_navigation_does_not_expose_private_verification_or_finance(self):
         support = User.objects.create_user(
@@ -118,11 +120,11 @@ class ConsoleAccessTests(ConsoleHttpMixin, TestCase):
         assign_admin_roles(support, (AdminRole.SUPPORT,))
         staff_login(self.client, support)
         body = self.dispatch("/admin/", user=support).content.decode()
-        self.assertIn("Users", body)
+        self.assertIn("People", body)
         self.assertIn("Disputes", body)
         self.assertNotIn('href="/admin/verification/"', body)
         self.assertNotIn("ID checks to review", body)
-        self.assertNotIn("Business settings", body)
+        self.assertNotIn("/admin/settings/", body)
         self.assertNotIn("Payments", body)
         self.assertEqual(
             self.dispatch("/admin/verification/kyc/", user=support).status_code, 403
@@ -851,8 +853,12 @@ class ConsoleOwnerWorkflowTests(ConsoleHttpMixin, TestCase):
             secret_ref="never-render-mail-secret",
             context={"token": "never-render-context"},
         )
-        body = self.dispatch("/admin/").content.decode()
-        self.assertIn("2 queues with work waiting", body)
+        overview = self.dispatch("/admin/")
+        body = overview.content.decode()
+        self.assertEqual(
+            {item.code for item in overview.context["items"] if item.raised},
+            {"jobs", "email"},
+        )
         for path in (
             "/admin/system/jobs/?status=failed",
             "/admin/system/email/?status=failed",

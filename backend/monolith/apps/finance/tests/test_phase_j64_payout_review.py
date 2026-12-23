@@ -113,18 +113,18 @@ def test_the_pending_method_is_on_both_overviews_and_clears_when_approved(
     main = client.get(reverse("admin_console:overview"))
     body = main.content.decode()
     assert main.status_code == 200
-    raised = {item["title"]: item for item in main.context["raised_items"]}
+    raised = {item.title: item for item in main.context["items"] if item.raised}
     item = raised["Payout methods awaiting approval"]
-    assert item["count"] == 1 == awaiting_review_count()
-    assert item["url"] == reverse("admin_console:payout-reviews")
-    assert "Travelers submitted DZD payout details that need review." in body
+    assert item.count == 1 == awaiting_review_count()
+    assert item.url == reverse("admin_console:payout-reviews")
+    assert item.label in body and f'href="{item.url}"' in body
 
     finance_row = next(
         row for row in finance_attention(scenario.admin)
         if row.get("label") == "Payout methods awaiting approval"
     )
-    assert finance_row["count"] == item["count"]
-    assert finance_row["url"] == item["url"]
+    assert finance_row["count"] == item.count
+    assert finance_row["url"] == item.url
 
     # One click on Approve, and no manual database step, clears both.
     client.post(detail_url(profile), {"action": "decide", "decision": "approved"})
@@ -133,7 +133,7 @@ def test_the_pending_method_is_on_both_overviews_and_clears_when_approved(
 
     after = client.get(reverse("admin_console:overview"))
     assert "Payout methods awaiting approval" not in {
-        row["title"] for row in after.context["raised_items"]
+        row.title for row in after.context["items"] if row.raised
     }
     assert "Payout methods awaiting approval" not in [
         row.get("label") for row in finance_attention(scenario.admin)
@@ -147,10 +147,10 @@ def test_roles_without_review_access_do_not_see_the_payout_item(
     scenario, _ = build_profile("j64-overview-roles")
     assign_admin_roles(scenario.outsider, ["support"])
     titles = {
-        item["title"]
+        item.title
         for item in client_for(scenario.outsider)
         .get(reverse("admin_console:overview"))
-        .context["attention"]
+        .context["items"]
     }
     assert "Payout methods awaiting approval" not in titles
     assert "Payout methods awaiting approval" not in [
@@ -414,10 +414,10 @@ def test_finance_is_told_whose_move_it_is_and_trust_finishes_the_check(
     trust = client_for(scenario.outsider)
     overview = trust.get(reverse("admin_console:overview"))
     item = next(
-        row for row in overview.context["attention"]
-        if row["title"] == "Payout identity checks assigned to you"
+        row for row in overview.context["items"]
+        if row.title == "Payout identity checks assigned to you"
     )
-    assert item["count"] == 1
+    assert item.count == 1
     queue = trust.get(reverse("admin_console:identity-checks")).content.decode()
     assert scenario.traveler.email in queue and "Confirm the name" in queue
 
@@ -434,9 +434,9 @@ def test_finance_is_told_whose_move_it_is_and_trust_finishes_the_check(
         traveler=scenario.traveler, attested_by=scenario.outsider
     ).exists()
     assert next(
-        row for row in trust.get(reverse("admin_console:overview")).context["attention"]
-        if row["title"] == "Payout identity checks assigned to you"
-    )["count"] == 0
+        row for row in trust.get(reverse("admin_console:overview")).context["items"]
+        if row.title == "Payout identity checks assigned to you"
+    ).count == 0
 
     # And Finance can now simply approve.
     decided = finance.get(detail_url(profile))

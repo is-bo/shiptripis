@@ -4988,7 +4988,6 @@ def background_jobs(request):
                         job.run_at
                         if job.status == ScheduledJob.Status.PENDING
                         else None,
-                        relative=True,
                     ),
                     text_cell(category or "None"),
                     open_cell(
