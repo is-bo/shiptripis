@@ -966,7 +966,7 @@ html[data-theme="dark"]{--note:#2C2A22;--note-line:#5B5441}
 .msg-photo{display:block;margin-bottom:6px}
 .msg-photo .doc{width:232px;min-height:148px;border-radius:16px;padding:12px;gap:6px}
 .msg-photo img{display:block;width:232px;max-width:100%;height:auto;max-height:320px;border:1px solid var(--line);border-radius:16px;background:var(--tile);object-fit:contain}
-.msg-fail[hidden]{display:none}
+.msg-photo[hidden],.msg-fail[hidden]{display:none}
 .msg-sent{width:340px;max-width:100%;border:1px solid var(--line-strong);border-radius:16px;background:var(--surface)}
 .msg-sent .b{display:flex;gap:12px;padding:12px 16px}
 .msg-sent .b svg{margin-top:1px;color:var(--heading)}
@@ -994,7 +994,7 @@ html[data-theme="dark"]{--note:#2C2A22;--note-line:#5B5441}
 .msg-tool{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 12px 0 8px;border:0;border-radius:10px;background:transparent;color:var(--ink-2);font-weight:600;font-size:14px;white-space:nowrap}
 .msg-tool:hover{background:var(--sunken);color:var(--ink)}
 /* the chosen photo: the browser's own control without the script, the Photo button alone with it */
-.msg-write label.msg-tool{margin:0}
+.msg-write label.msg-tool{display:inline-flex;margin:0}
 .msg-file{min-width:0;max-width:240px;font:inherit;font-size:13px;color:var(--ink-2)}
 .msg-file.tucked{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
 .msg-file.tucked+*{margin-left:0}
@@ -1031,7 +1031,7 @@ html[data-theme="dark"]{--note:#2C2A22;--note-line:#5B5441}
 .msg-page:has(.msg-notewrite[open]) .msg-shut.on-note{display:flex}
 
 /* someone wrote while this page was open */
-.msg-news{position:fixed;left:50%;bottom:calc(16px + var(--kb,0px));transform:translateX(-50%);z-index:30;width:min(440px,calc(100% - 24px));align-items:center;box-shadow:0 14px 28px rgba(2,30,51,.2)}
+.msg-news{position:fixed;left:50%;top:calc(12px + var(--vt,0px));transform:translateX(-50%);z-index:30;width:min(440px,calc(100% - 24px));align-items:center;box-shadow:0 14px 28px rgba(2,30,51,.2)}
 .msg-news[hidden]{display:none}
 
 /* what "solved" does, in the question before it */

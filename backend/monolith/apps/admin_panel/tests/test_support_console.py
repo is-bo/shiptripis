@@ -853,3 +853,115 @@ class SupportInboxNavAndAlertsTests(TestCase):
         )
         assert staff_alerts.run_due(nine_algiers) == 0
         assert not OutboundMessage.objects.filter(kind=OutboundMessage.Kind.STAFF_ALERT).exists()
+
+
+@override_settings(STORAGES=STATIC_STORES)
+class SupportConsolePageTests(TestCase):
+    """What the pages say beyond the contract's rows: figures, modes and the held reply."""
+
+    def setUp(self):
+        seed_business_settings()
+        self.lina = make_staff("page-lina@example.test", AdminRole.SUPPORT, full_name="Lina Support")
+        self.omar = make_staff("page-omar@example.test", AdminRole.TRUST, full_name="Omar Trust")
+        self.client = Client()
+        staff_login(self.client, self.lina)
+        self.inbox_url = reverse("admin_console:support")
+
+    def chat_url(self, member):
+        return reverse("admin_console:support-chat", args=(member.pk,))
+
+    def test_late_and_due_today_and_sections(self):
+        # 14:00 in Algiers: two days ago is late, this morning is due at 22:00.
+        now = datetime(2026, 12, 14, 13, 0, tzinfo=dt_timezone.utc)
+        late = make_member("late@example.test", full_name="Samir Haddad")
+        make_thread(late, waiting_since=now - timedelta(days=2))
+        due = make_member("due@example.test", full_name="Nadia")
+        make_thread(due, waiting_since=now - timedelta(hours=2))
+        with patch("apps.admin_panel.console_support.timezone.now", return_value=now):
+            response = self.client.get(self.inbox_url)
+        assert response.context["late"] == {
+            "count": 1,
+            "name": "Samir Haddad",
+            "url": self.chat_url(late),
+        }
+        assert response.context["due_today"] == 1
+        assert [s["title"] for s in response.context["sections"]] == ["Everyone else"]
+        html = response.content.decode()
+        assert "1 to answer before 22:00" in html
+        assert "We answer the same day, 9:00 to 22:00." in html
+        # The figures belong to the waiting list only.
+        them = self.client.get(self.inbox_url, {"state": "waiting_member"})
+        assert them.context["late"] is None and them.context["due_today"] == 0
+
+    def test_solved_row_shows_the_last_words_and_who_solved(self):
+        member = make_member("done@example.test", full_name="Sami")
+        thread = make_thread(member, state=SupportThread.State.SOLVED)
+        make_message(thread, body="Thank you, that works")
+        make_message(
+            thread, author=self.lina, from_staff=True, kind=SupportMessage.Kind.SOLVED, body=""
+        )
+        response = self.client.get(self.inbox_url, {"state": "solved"})
+        line = response.context["sections"][0]["lines"][0]
+        assert line["words"] == "Thank you, that works"
+        assert line["solved_by"] == "by you"
+
+    def test_solved_chat_opens_closed_and_can_be_written_again(self):
+        member = make_member("again@example.test", full_name="Yasmine Cherfi")
+        thread = make_thread(member, state=SupportThread.State.SOLVED)
+        make_message(thread, body="Hello")
+        make_message(
+            thread, author=self.omar, from_staff=True, kind=SupportMessage.Kind.SOLVED, body=""
+        )
+        closed = self.client.get(self.chat_url(member))
+        assert closed.context["mode"] == "solved"
+        assert "Write to Yasmine again" in closed.content.decode()
+        assert 'name="action" value="reply"' not in closed.content.decode()
+        opened = self.client.get(self.chat_url(member), {"write": "1"})
+        assert opened.context["mode"] == "reply"
+        assert 'name="action" value="reply"' in opened.content.decode()
+        assert opened.context["may_solve"] is False
+
+    def test_a_colleagues_chat_is_closed_until_taken_over(self):
+        member = make_member("held@example.test", full_name="Sofia Marchetti")
+        thread = make_thread(member, assignee=self.omar)
+        make_message(thread, body="Can we meet at 18:00?")
+        page = self.client.get(self.chat_url(member))
+        assert page.context["mode"] == "taken"
+        assert page.context["may_solve"] is False
+        html = page.content.decode()
+        assert 'name="action" value="reply"' not in html
+        assert "Take over this chat" in html
+        assert 'name="action" value="take"' in html
+
+    def test_a_reply_crossing_a_new_message_is_held_with_what_they_wrote(self):
+        member = make_member("cross@example.test", full_name="Camille Roussel")
+        thread = make_thread(member)
+        first = make_message(thread, body="Is my parcel fine?")
+        newer = make_message(thread, body="The mirror is cracked too")
+        response = self.client.post(
+            self.chat_url(member),
+            {"action": "reply", "body": "Yes", "seen": first.pk, "client_message_id": str(uuid4())},
+        )
+        assert response.status_code == 409
+        assert response.context["held"] == newer
+        html = response.content.decode()
+        assert "The mirror is cracked too" in html
+        assert "I have read it, send to Camille" in html
+        assert response.context["form"]["seen"].value() == str(newer.pk)
+
+    def test_where_the_chat_stands_in_the_waiting_list(self):
+        now = timezone.now()
+        first = make_member("q1@example.test", full_name="Nadia Benali")
+        second = make_member("q2@example.test", full_name="Karim Mansouri")
+        make_thread(first, waiting_since=now - timedelta(hours=2))
+        make_thread(second, waiting_since=now - timedelta(hours=1))
+        page = self.client.get(self.chat_url(first))
+        assert page.context["next_chat"] == {
+            "words": "1 of 2 waiting",
+            "name": "Karim",
+            "url": self.chat_url(second),
+        }
+        elsewhere = make_member("q3@example.test", full_name="Sami")
+        page = self.client.get(self.chat_url(elsewhere))
+        assert page.context["next_chat"]["words"] == "2 waiting for us"
+        assert page.context["next_chat"]["url"] == self.chat_url(first)

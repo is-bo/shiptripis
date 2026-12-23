@@ -157,17 +157,16 @@ def talk(
             when = f"{day_label(message.created_at)}, {clock}" if past else clock
             if message.from_staff:
                 who = "You" if message.author_id == viewer_id else short_name(message.author)
-                sent = " sent a button" if message.kind == SupportMessage.Kind.BUTTON else ""
-                line = f"{who}{sent}, {when}"
             else:
                 who = short_name(member)
-                line = f"{who}, {when}"
+            sent = " sent a button" if message.kind == SupportMessage.Kind.BUTTON else ""
             entries.append(
                 {
                     "type": "message",
                     "side": "us" if message.from_staff else "them",
                     "message": data,
-                    "by": line,
+                    "who": who,
+                    "when": f"{sent}, {when}",
                     "alt": f"Photo from {who}, {clock}",
                     "width": message.photo_width or 320,
                     "height": message.photo_height or 240,
