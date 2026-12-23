@@ -1829,6 +1829,82 @@ class LEn extends L {
   String get chatNeverShareCodes => 'Never send a secret code here.';
 
   @override
+  String get chatAddPhoto => 'Add a photo';
+
+  @override
+  String get chatPhotoSheetTitle => 'Send a photo';
+
+  @override
+  String get chatPhotoTake => 'Take a photo';
+
+  @override
+  String get chatPhotoChoose => 'Choose from your photos';
+
+  @override
+  String get chatPhotoLimitHint => 'Up to 5 at once';
+
+  @override
+  String chatPhotoPreviewTo(String name) {
+    return 'To $name';
+  }
+
+  @override
+  String get chatPhotoCaptionHint => 'Add a few words';
+
+  @override
+  String get chatPhotoRemove => 'Remove photo';
+
+  @override
+  String get chatPhotoAddMore => 'Add more photos';
+
+  @override
+  String get chatPhotoExpired => 'Photo no longer available';
+
+  @override
+  String get chatPhotoTapToReload => 'Tap to load again';
+
+  @override
+  String get chatPhotoLastMessage => 'Photo';
+
+  @override
+  String chatPhotoFrom(String name, String time) {
+    return 'Photo from $name, $time';
+  }
+
+  @override
+  String chatPhotoMine(String time) {
+    return 'Your photo, $time';
+  }
+
+  @override
+  String chatPhotoFromNoTime(String name) {
+    return 'Photo from $name';
+  }
+
+  @override
+  String get chatPhotoMineNoTime => 'Your photo';
+
+  @override
+  String get chatPhotoCloseViewer => 'Close photo';
+
+  @override
+  String get chatPhotoInvalid =>
+      'This photo couldn\'t be sent. Choose another one.';
+
+  @override
+  String get chatMessageNotSent => 'Not sent. It\'s still here.';
+
+  @override
+  String get chatTryAgain => 'Try again';
+
+  @override
+  String get chatDeletePending => 'Delete';
+
+  @override
+  String get chatOfflineBanner =>
+      'No internet. Your messages will be sent when you\'re back online.';
+
+  @override
   String get notificationsTitle => 'Notifications';
 
   @override
@@ -5998,17 +6074,9 @@ class LEn extends L {
   String get supportEmailSubject => 'Help with Wassla';
 
   @override
-  String supportEmailSubjectDelivery(String tracking) {
-    return 'Help with Wassla delivery $tracking';
-  }
-
-  @override
   String supportEmailFailed(String email) {
     return 'No email app opened. Write to $email.';
   }
-
-  @override
-  String get journeyPausedStaffBodyNoContact => 'Wassla paused this journey.';
 
   @override
   String get authVerifyResent =>
@@ -9560,4 +9628,225 @@ class LEn extends L {
 
   @override
   String get pushAskOn => 'Turn on';
+
+  @override
+  String get supportTitle => 'Wassla Support';
+
+  @override
+  String get supportVerifiedLabel => 'Verified';
+
+  @override
+  String get supportRowSubtitle => 'A question? Write to us.';
+
+  @override
+  String get supportHours => 'Answers every day, 9:00 to 22:00';
+
+  @override
+  String get supportHoursAlgeria => 'Every day, 9:00 to 22:00 (Algeria)';
+
+  @override
+  String supportDisputeSubtitle(String title) {
+    return 'About your dispute, $title';
+  }
+
+  @override
+  String supportGreeting(String name) {
+    return 'Hello $name! Tell us what’s wrong. A photo helps too.';
+  }
+
+  @override
+  String get supportGreetingNoName =>
+      'Hello! Tell us what’s wrong. A photo helps too.';
+
+  @override
+  String get supportAboutDeliveryPrompt => 'Is it about one of these?';
+
+  @override
+  String get supportSomethingElse => 'Something else';
+
+  @override
+  String get supportSeeMore => 'See more';
+
+  @override
+  String supportDealOnTheWay(String name) {
+    return 'On its way with $name';
+  }
+
+  @override
+  String supportDealYouCarry(String name) {
+    return 'You carry it for $name';
+  }
+
+  @override
+  String supportDealDeliveredWith(String name) {
+    return 'Delivered with $name';
+  }
+
+  @override
+  String supportDealDeliveredFor(String name) {
+    return 'Delivered for $name';
+  }
+
+  @override
+  String get supportAttached => 'Already attached';
+
+  @override
+  String get supportRemoveDelivery => 'Remove delivery';
+
+  @override
+  String get supportAboutDelivery => 'About a delivery?';
+
+  @override
+  String supportRoute(String from, String to) {
+    return '$from → $to';
+  }
+
+  @override
+  String supportDeliveryLabel(String title, String route) {
+    return '$title, $route';
+  }
+
+  @override
+  String get supportStateReceivedTitle => 'We got your message';
+
+  @override
+  String get supportStateTodayBody =>
+      'We’ll answer today. You can close the app, we’ll notify you.';
+
+  @override
+  String get supportStateTomorrowBody =>
+      'We’ll answer tomorrow. You can close the app, we’ll notify you.';
+
+  @override
+  String get supportStateClosedTitle => 'We’re back at 9:00';
+
+  @override
+  String get supportStateClosedBody =>
+      'Your message is first in line. We’ll notify you when we answer.';
+
+  @override
+  String get supportStateLateTitle => 'Sorry, this is taking longer';
+
+  @override
+  String get supportStateLateBody =>
+      'You’re still in line, no need to write again. We’ll notify you.';
+
+  @override
+  String get supportDisputeTitle => 'Damaged or missing?';
+
+  @override
+  String supportDisputeBody(String name, String deadline) {
+    return 'Open a dispute to pause $name’s payment. Possible until $deadline.';
+  }
+
+  @override
+  String supportDisputeBodyNoDeadline(String name) {
+    return 'Open a dispute to pause $name’s payment.';
+  }
+
+  @override
+  String supportPrivateBanner(String name) {
+    return 'Private. $name can’t see this chat.';
+  }
+
+  @override
+  String get supportEvidenceTitle => 'Add this photo to the evidence?';
+
+  @override
+  String supportEvidenceBody(String name) {
+    return '$name will see the photo, not your messages.';
+  }
+
+  @override
+  String get supportEvidenceAdd => 'Add it to the evidence';
+
+  @override
+  String get supportEvidenceKeep => 'Keep it private';
+
+  @override
+  String get supportEvidenceAdded => 'Added to the evidence';
+
+  @override
+  String get supportEvidenceDeclined => 'Kept private';
+
+  @override
+  String get supportEvidenceDecided =>
+      'A decision was already made for this photo.';
+
+  @override
+  String get supportEvidenceUnavailable =>
+      'This photo can’t be added to the evidence.';
+
+  @override
+  String get supportPhotoUnavailable =>
+      'The photo couldn’t be sent right now. Try again.';
+
+  @override
+  String get supportMessageTooLong => 'This message is too long.';
+
+  @override
+  String get supportDeliveryUnknown => 'That delivery is no longer available.';
+
+  @override
+  String get supportIdempotencyConflict =>
+      'This message was already sent with different content.';
+
+  @override
+  String get supportSolved => 'Solved';
+
+  @override
+  String get supportSolvedHint => 'Not fixed? Just write again.';
+
+  @override
+  String get supportBtnAddEvidence => 'Add a photo to the evidence';
+
+  @override
+  String get supportBtnOpenDelivery => 'Open the delivery';
+
+  @override
+  String get supportSafetyNote => 'Wassla never asks for your secret code.';
+
+  @override
+  String get supportOffTitle => 'Please write to us by email';
+
+  @override
+  String get supportOffBody =>
+      'The chat is closed for now. Your history stays here.';
+
+  @override
+  String get supportEmailAction => 'Email us';
+
+  @override
+  String get supportOtherPerson => 'The other person';
+
+  @override
+  String get supportWriteTitle => 'Write to Wassla Support';
+
+  @override
+  String get supportDeliveryAttached => 'Your delivery is attached';
+
+  @override
+  String supportOnlyWeRead(String name) {
+    return 'Only we read it. $name doesn\'t.';
+  }
+
+  @override
+  String get chatStaffCanReadTitle => 'Wassla can read this chat';
+
+  @override
+  String chatStaffCanReadBody(String name) {
+    return 'Only this chat, and only while the dispute is open. $name sees this notice too.';
+  }
+
+  @override
+  String disputeChatReadNotice(String name) {
+    return 'While the dispute is open, Wassla can read your chat with $name.';
+  }
+
+  @override
+  String get nameReserved =>
+      'This name can\'t be used. Please use your own name.';
+
+  @override
+  String get notificationSupportMessage => 'Wassla Support answered you';
 }

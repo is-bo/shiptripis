@@ -24,8 +24,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart' show ImageSource, XFile;
 import 'package:url_launcher/url_launcher.dart';
 
-import '../common/contact_support.dart';
-import '../deals/deal_parts.dart' show ParcelRow;
+import '../deals/deal_parts.dart' show ParcelRow, otherPerson;
+import '../support/support_widgets.dart';
 import '../../app/app_state.dart';
 import '../../app/router.dart';
 import '../../core/api/api_exception.dart';
@@ -311,7 +311,8 @@ class _DisputeDetailScreenState extends ConsumerState<DisputeDetailScreen> {
                   _Timeline(dispute: data),
                   const SizedBox(height: AppSpace.lg),
                   _CaseDelivery(dealId: data.dealId),
-                  ContactSupportButton(trackingNumber: data.trackingNumber),
+                  const SizedBox(height: AppSpace.md),
+                  _DisputeSupportRow(dealId: data.dealId),
                 ],
               ),
             );
@@ -331,6 +332,31 @@ bool? _viewerIsSender(Dispute dispute, int? accountId) {
     'traveler' => accountId != dispute.openedById,
     _ => null,
   };
+}
+
+/// The support chat, private from the other party in the dispute.
+class _DisputeSupportRow extends ConsumerWidget {
+  const _DisputeSupportRow({required this.dealId});
+
+  final int dealId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = L.of(context);
+    final deal = ref.watch(dealDetailProvider(dealId)).value;
+    final accountId = ref.watch(accountProvider.select((a) => a?.id));
+    final name = deal == null
+        ? l.supportOtherPerson
+        : otherPerson(
+            l,
+            deal,
+            isSender: accountId != null && deal.isSender(accountId),
+          );
+    return SupportEntryRow(
+      subtitle: l.supportOnlyWeRead(name),
+      onTap: () => context.openSupport(dealId: dealId),
+    );
+  }
 }
 
 /// The delivery this case belongs to, once its read has arrived.

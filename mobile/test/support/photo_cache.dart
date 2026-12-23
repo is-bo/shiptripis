@@ -98,6 +98,14 @@ class FakePhotoCache extends Fake implements BaseCacheManager {
   /// The address of every image requested, in order.
   final List<String> urls = [];
 
+  /// How many times the cache was emptied (sign-out).
+  int emptyCacheCalls = 0;
+
+  @override
+  Future<void> emptyCache() async {
+    emptyCacheCalls++;
+  }
+
   late final File _file = () {
     final dir = Directory.systemTemp.createTempSync('shiptrip-photo-cache');
     return File('${dir.path}${Platform.pathSeparator}photo.png')

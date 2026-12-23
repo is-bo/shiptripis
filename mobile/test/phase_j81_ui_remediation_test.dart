@@ -549,14 +549,14 @@ void main() {
       },
     );
 
-    testWidgets('Contact Support is hidden awaiting authoritative destination', (
+    testWidgets('Contact Support is always offered to a signed-in member', (
       tester,
     ) async {
       await _pumpProfileScreen(tester, locale: const Locale('en'));
 
-      // Contact Support must not appear as an interactive row with no destination
-      expect(find.byIcon(Icons.support_agent_rounded), findsNothing);
-      expect(find.text('Contact support'), findsNothing);
+      await tester.scrollUntilVisible(find.text('Contact support'), 200);
+      expect(find.text('Contact support'), findsOneWidget);
+      expect(find.byIcon(Icons.support_agent_rounded), findsOneWidget);
     });
 
     testWidgets('Interactive legal rows meet 48dp minimum tap target floor', (

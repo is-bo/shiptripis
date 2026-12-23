@@ -1,20 +1,24 @@
-/// Session-bound state and reconciliation for one chat thread.
+/// Source-independent state and reconciliation for one chat thread.
 library;
 
 import 'dart:async';
-import 'dart:math';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart' show ChangeNotifierProvider;
+import 'package:image_picker/image_picker.dart';
 
 import '../../app/app_state.dart';
 import '../../core/api/api_exception.dart';
+import '../../core/api/error_codes.dart';
 import '../../core/live/live_updates.dart';
 import '../../core/session/session.dart';
 import '../../data/repositories.dart';
 import '../../domain/chat.dart';
+import 'chat_outbox.dart';
+import 'chat_photo.dart';
+import 'chat_source.dart';
 
 typedef ChatLiveRegistrar = VoidCallback Function(VoidCallback callback);
 
@@ -25,10 +29,14 @@ final chatThreadControllerProvider = ChangeNotifierProvider.autoDispose
           (session) => session is SessionSignedIn ? session.account.id : null,
         ),
       );
+      final outbox = ref.read(chatOutboxProvider);
       return ChatThreadController(
-        matchId: matchId,
+        source: MatchChatSource(
+          matchId: matchId,
+          repository: ref.watch(chatRepositoryProvider),
+        ),
         accountId: accountId,
-        repository: ref.watch(chatRepositoryProvider),
+        outbox: outbox,
         registerLive: (callback) => ref
             .read(liveUpdatesProvider)
             .register(LiveResource.chat(matchId), callback),
@@ -42,25 +50,53 @@ final chatThreadControllerProvider = ChangeNotifierProvider.autoDispose
       );
     });
 
-/// Owns both delivered and optimistic messages for one account and match.
+final supportChatSourceProvider = Provider.autoDispose<SupportChatSource>(
+  (ref) => SupportChatSource(repository: ref.watch(supportRepositoryProvider)),
+);
+
+final supportThreadControllerProvider =
+    ChangeNotifierProvider.autoDispose<ChatThreadController>((ref) {
+      final accountId = ref.watch(
+        sessionProvider.select(
+          (session) => session is SessionSignedIn ? session.account.id : null,
+        ),
+      );
+      final outbox = ref.read(chatOutboxProvider);
+      return ChatThreadController(
+        source: ref.watch(supportChatSourceProvider),
+        accountId: accountId,
+        outbox: outbox,
+        registerLive: (callback) => ref
+            .read(liveUpdatesProvider)
+            .register(const LiveResource.supportChat(), callback),
+        invalidateThreads: () => ref
+          ..invalidate(supportChatProvider)
+          ..invalidate(unreadNotificationsProvider),
+      );
+    });
+
+/// Owns delivered messages and reconciliation for one account and [ChatSource],
+/// delegating outgoing messages and retries to [ChatOutbox].
 ///
 /// Delivered messages are keyed only by their server id. This makes replayed
 /// websocket notifications and HTTP pages harmless while preserving two
 /// legitimate messages that happen to have the same sender, body and time.
 class ChatThreadController extends ChangeNotifier {
   ChatThreadController({
-    required this.matchId,
+    required this.source,
     required this.accountId,
-    required ChatRepository repository,
+    required ChatOutbox outbox,
     required ChatLiveRegistrar registerLive,
     required VoidCallback invalidateThreads,
-  }) : _repository = repository,
+  }) : _outbox = outbox,
        _invalidateThreads = invalidateThreads {
     if (accountId == null) {
       _initialLoading = false;
       initialLoad = Future<void>.value();
       return;
     }
+    _outbox.addListener(_onOutboxChanged);
+    _outcomeSub = _outbox.outcomes.listen(_onOutboxOutcome);
     _unsubscribeLive = registerLive(_onLiveChanged);
     initialLoad = _loadInitial();
   }
@@ -68,18 +104,18 @@ class ChatThreadController extends ChangeNotifier {
   static const int latestWindowSize = 50;
   static const int deltaPageSize = 200;
 
-  final int matchId;
+  final ChatSource source;
   final int? accountId;
-  final ChatRepository _repository;
+  final ChatOutbox _outbox;
   final VoidCallback _invalidateThreads;
 
   final Map<int, ChatMessage> _delivered = <int, ChatMessage>{};
-  final List<PendingChatMessage> _pending = <PendingChatMessage>[];
   final List<ChatMessagePage> _deferredPages = <ChatMessagePage>[];
   final Set<CancelToken> _readTokens = <CancelToken>{};
-  final Set<CancelToken> _sendTokens = <CancelToken>{};
+  final Map<String, Completer<Object?>> _sendWaiters = {};
 
   VoidCallback? _unsubscribeLive;
+  StreamSubscription<ChatOutboxOutcome>? _outcomeSub;
   late final Future<void> initialLoad;
   Future<void>? _reconcileFuture;
   bool _reconcileQueued = false;
@@ -87,18 +123,19 @@ class ChatThreadController extends ChangeNotifier {
   bool _initialLoading = true;
   bool _loadingOlder = false;
   bool _hasMoreOlder = false;
-  int _unresolvedSends = 0;
   int _reconcileCursor = 0;
   Object? _initialError;
   ChatEligibility? _eligibility;
   ChatBlockReason _sendBlock = ChatBlockReason.ok;
 
+  String get conversationKey => source.conversationKey;
   ChatEligibility? get eligibility => _eligibility;
   Object? get initialError => _initialError;
   bool get isInitialLoading => _initialLoading;
   bool get isLoadingOlder => _loadingOlder;
   bool get hasMoreOlder => _hasMoreOlder;
-  bool get isSending => _unresolvedSends > 0;
+  bool get isSending => _outbox.hasInFlight(conversationKey);
+  bool get hasOfflineWaiting => _outbox.hasOfflineWaiting(conversationKey);
   ChatBlockReason get sendBlock => _sendBlock;
   bool get canSend =>
       _eligibility?.eligible == true && _sendBlock == ChatBlockReason.ok;
@@ -111,7 +148,9 @@ class ChatThreadController extends ChangeNotifier {
   }
 
   List<PendingChatMessage> get pendingMessages =>
-      List<PendingChatMessage>.unmodifiable(_pending);
+      List<PendingChatMessage>.unmodifiable(
+        _outbox.pendingFor(conversationKey),
+      );
 
   int get _highestId =>
       _delivered.isEmpty ? 0 : _delivered.keys.reduce((a, b) => a > b ? a : b);
@@ -136,10 +175,7 @@ class ChatThreadController extends ChangeNotifier {
     final token = CancelToken();
     _readTokens.add(token);
     try {
-      final eligibility = await _repository.eligibility(
-        matchId: matchId,
-        cancelToken: token,
-      );
+      final eligibility = await source.eligibility(cancelToken: token);
       if (!_accepts(token)) return;
 
       _eligibility = eligibility;
@@ -153,8 +189,7 @@ class ChatThreadController extends ChangeNotifier {
         return;
       }
 
-      final page = await _repository.messages(
-        matchId: matchId,
+      final page = await source.messages(
         latest: true,
         pageSize: latestWindowSize,
         cancelToken: token,
@@ -184,7 +219,7 @@ class ChatThreadController extends ChangeNotifier {
   /// race without running concurrent page walks.
   Future<void> reconcile() {
     if (!_active || accountId == null) return Future<void>.value();
-    if (_unresolvedSends > 0 || _initialLoading) {
+    if (isSending || _initialLoading) {
       _reconcileQueued = true;
       return _reconcileFuture ?? Future<void>.value();
     }
@@ -206,8 +241,7 @@ class ChatThreadController extends ChangeNotifier {
       final eligibilityToken = CancelToken();
       currentToken = eligibilityToken;
       _readTokens.add(eligibilityToken);
-      final eligibility = await _repository.eligibility(
-        matchId: matchId,
+      final eligibility = await source.eligibility(
         cancelToken: eligibilityToken,
       );
       if (!_accepts(eligibilityToken)) return;
@@ -231,8 +265,7 @@ class ChatThreadController extends ChangeNotifier {
         final token = CancelToken();
         currentToken = token;
         _readTokens.add(token);
-        final page = await _repository.messages(
-          matchId: matchId,
+        final page = await source.messages(
           afterId: cursor,
           pageSize: deltaPageSize,
           cancelToken: token,
@@ -243,7 +276,7 @@ class ChatThreadController extends ChangeNotifier {
         _invalidateThreads();
         _initialError = null;
 
-        if (_unresolvedSends > 0) {
+        if (isSending) {
           _deferredPages.add(page);
           _reconcileQueued = true;
         } else {
@@ -275,8 +308,8 @@ class ChatThreadController extends ChangeNotifier {
       if (currentToken != null) _readTokens.remove(currentToken);
       if (_active) {
         _reconcileFuture = null;
-        final repeat = _reconcileQueued && _unresolvedSends == 0;
-        if (_unresolvedSends == 0) _reconcileQueued = false;
+        final repeat = _reconcileQueued && !isSending;
+        if (!isSending) _reconcileQueued = false;
         if (repeat) unawaited(reconcile());
       }
     }
@@ -297,8 +330,7 @@ class ChatThreadController extends ChangeNotifier {
     final token = CancelToken();
     _readTokens.add(token);
     try {
-      final page = await _repository.messages(
-        matchId: matchId,
+      final page = await source.messages(
         beforeId: beforeId,
         pageSize: latestWindowSize,
         cancelToken: token,
@@ -318,154 +350,159 @@ class ChatThreadController extends ChangeNotifier {
     }
   }
 
+  /// Re-reads one message to obtain a fresh signed photo URL after expiration.
+  Future<void> refreshMessage(int messageId) async {
+    if (!_active || accountId == null || messageId <= 0) return;
+    final token = CancelToken();
+    _readTokens.add(token);
+    try {
+      final page = await source.messages(
+        afterId: messageId - 1,
+        pageSize: 1,
+        cancelToken: token,
+      );
+      if (!_accepts(token)) return;
+      _merge(page.messages);
+      notifyListeners();
+    } on Object {
+      // Keep the existing message; the bubble offers "Tap to load again".
+    } finally {
+      _readTokens.remove(token);
+    }
+  }
+
   /// Whether [send] would take this message rather than silently drop it.
   ///
-  /// Synchronous and side-effect free, so a caller can check it in the same
-  /// turn it sends and only then clear its composer. [send] refuses when the
-  /// conversation is not sendable, and a caller that clears regardless
-  /// destroys the user's typed text with nothing on screen to explain it.
+  /// The member can keep writing while earlier messages wait in the outbox.
   bool canAcceptSend(String rawBody) =>
-      _active &&
-      accountId != null &&
-      rawBody.trim().isNotEmpty &&
-      !isSending &&
-      canSend;
+      _active && accountId != null && rawBody.trim().isNotEmpty && canSend;
 
-  /// Inserts the pending bubble synchronously, before the returned future can
-  /// yield to HTTP. The result is the error to present, or null on success.
-  Future<Object?> send(String rawBody) {
+  /// Inserts or replaces a single delivered message returned by a mutation
+  /// (such as answering an evidence offer) so the UI reflects it at once.
+  void upsertMessage(ChatMessage message) {
+    if (!_active || !source.acceptsMessage(message)) return;
+    _delivered[message.id] = message;
+    notifyListeners();
+  }
+
+  /// Queues a text message in the outbox immediately. The returned future
+  /// resolves to `null` once acknowledged or disposed, or to the refusal error.
+  Future<Object?> send(String rawBody, {int? dealId}) {
     final body = rawBody.trim();
     if (!canAcceptSend(rawBody)) {
       return Future<Object?>.value(null);
     }
-    final pending = PendingChatMessage(
-      localId: _newMessageId(),
+    final pending = _outbox.enqueue(
+      conversationKey: conversationKey,
       body: body,
-      createdAt: DateTime.now(),
+      dealId: dealId,
     );
-    _pending.add(pending);
-    notifyListeners();
-    return _deliver(pending);
+    return _waitFor(pending.localId);
   }
 
+  /// Queues one message per photo, attaching [caption] to the first one only.
+  Future<void> sendPhotos(
+    List<XFile> files, {
+    String caption = '',
+    int? dealId,
+  }) async {
+    if (!_active || accountId == null || !canSend || files.isEmpty) return;
+    final trimmedCaption = caption.trim();
+    for (var i = 0; i < files.length; i++) {
+      final file = files[i];
+      final dims = await readImageDimensions(file.path);
+      // Also when the member has left the screen since: they pressed Send.
+      _outbox.enqueue(
+        conversationKey: conversationKey,
+        body: i == 0 ? trimmedCaption : '',
+        dealId: dealId,
+        sourcePhotoPath: file.path,
+        photoWidth: dims.width > 0 ? dims.width : null,
+        photoHeight: dims.height > 0 ? dims.height : null,
+      );
+    }
+  }
+
+  /// Retries a refused pending message, keeping its original `localId`.
   Future<Object?> retry(PendingChatMessage failed) {
-    if (!_active ||
-        accountId == null ||
-        isSending ||
-        !canSend ||
-        !failed.hasFailed) {
+    if (!_active || accountId == null || !canSend || !failed.hasFailed) {
       return Future<Object?>.value(null);
     }
-    final index = _pending.indexWhere((m) => m.localId == failed.localId);
-    if (index < 0) return Future<Object?>.value(null);
-    final retrying = failed.retrying();
-    _pending[index] = retrying;
-    notifyListeners();
-    return _deliver(retrying);
+    final waiter = _waitFor(failed.localId);
+    unawaited(_outbox.retry(failed.localId));
+    return waiter;
   }
 
-  Future<Object?> _deliver(PendingChatMessage pending) async {
-    final token = CancelToken();
-    _sendTokens.add(token);
-    _unresolvedSends++;
-    notifyListeners();
-    try {
-      final acknowledged = await _repository.send(
-        matchId: matchId,
-        body: pending.body,
-        clientMessageId: pending.localId,
-        cancelToken: token,
-      );
-      if (!_active || token.isCancelled) return null;
-      if (acknowledged.id <= 0 || acknowledged.matchId != matchId) {
-        throw StateError('chat send returned an invalid message identity');
-      }
+  /// Deletes a pending message from the outbox and removes its local photo.
+  Future<void> deletePending(PendingChatMessage message) async {
+    if (!_active || accountId == null) return;
+    _resolveWaiter(message.localId, null);
+    await _outbox.delete(message.localId);
+  }
 
-      _pending.removeWhere((m) => m.localId == pending.localId);
-      _finishSend();
-      _merge(<ChatMessage>[acknowledged]);
-      _flushDeferredPages();
-      _sendBlock = ChatBlockReason.ok;
-      // The ACK may have a higher id than an inbound message that this
-      // controller has not fetched yet. Reconcile from the independent HTTP
-      // cursor after every successful write; the ACK itself never advances it.
-      _reconcileQueued = true;
-      _invalidateThreads();
-      notifyListeners();
-      return null;
-    } on Object catch (error) {
-      if (!_active || token.isCancelled) return null;
-      final index = _pending.indexWhere((m) => m.localId == pending.localId);
-      if (index >= 0) _pending[index] = _pending[index].failed();
-      _finishSend();
-      _flushDeferredPages();
-      if (error is ApiException && _refusesSending(error)) {
-        _sendBlock = ChatBlockReason.parse(error.extras['reason']);
-        // Who blocked whom is on the eligibility, so read it again.
-        if (_sendBlock == ChatBlockReason.blocked) _reconcileQueued = true;
-      }
-      notifyListeners();
-      return error;
-    } finally {
-      _sendTokens.remove(token);
-      if (_active && _unresolvedSends == 0 && _reconcileQueued) {
-        unawaited(reconcile());
-      }
+  Future<Object?> _waitFor(String localId) {
+    final existing = _sendWaiters[localId];
+    if (existing != null) return existing.future;
+    final completer = Completer<Object?>();
+    _sendWaiters[localId] = completer;
+    return completer.future;
+  }
+
+  void _resolveWaiter(String localId, Object? result) {
+    final completer = _sendWaiters.remove(localId);
+    if (completer != null && !completer.isCompleted) {
+      completer.complete(result);
+    }
+  }
+
+  void _onOutboxChanged() {
+    if (_active) notifyListeners();
+  }
+
+  void _onOutboxOutcome(ChatOutboxOutcome outcome) {
+    if (!_active || outcome.conversationKey != conversationKey) return;
+    switch (outcome) {
+      case ChatOutboxDelivered(:final localId, :final message):
+        if (!source.acceptsMessage(message)) {
+          _resolveWaiter(
+            localId,
+            StateError('chat send returned an invalid message identity'),
+          );
+          return;
+        }
+        _merge(<ChatMessage>[message]);
+        _flushDeferredPages();
+        _sendBlock = ChatBlockReason.ok;
+        // The ACK may have a higher id than an inbound message not yet fetched.
+        _reconcileQueued = true;
+        _invalidateThreads();
+        _resolveWaiter(localId, null);
+        notifyListeners();
+        if (!isSending) unawaited(reconcile());
+      case ChatOutboxRefused(:final localId, :final error):
+        _flushDeferredPages();
+        if (error is ApiException && _refusesSending(error)) {
+          _sendBlock = error.code == ApiErrorCode.supportChatOff
+              ? ChatBlockReason.supportChatOff
+              : ChatBlockReason.parse(error.extras['reason']);
+          if (_sendBlock == ChatBlockReason.blocked ||
+              _sendBlock == ChatBlockReason.supportChatOff) {
+            _reconcileQueued = true;
+          }
+        }
+        _resolveWaiter(localId, error);
+        notifyListeners();
+        if (!isSending && _reconcileQueued) unawaited(reconcile());
     }
   }
 
   /// A refusal that says the conversation is not sendable: 402 while the
-  /// deal is not funded, 403 once one member blocks the other.
+  /// deal is not funded, 403 once one member blocks the other, or 409 when
+  /// support chat is switched off.
   static bool _refusesSending(ApiException error) =>
       error.statusCode == 402 ||
-      (error.statusCode == 403 && error.extras['reason'] == 'blocked');
-
-  /// Blocks the other member. Sending stops both ways; history stays.
-  Future<void> block() => _changeBlock(() => _repository.block(matchId));
-
-  /// Lifts the viewer's block of the other member.
-  Future<void> unblock() => _changeBlock(() => _repository.unblock(matchId));
-
-  /// Reports [message], which the other member sent. With [alsoBlock] the
-  /// server blocks them in the same request.
-  Future<void> report(
-    ChatMessage message, {
-    required ChatReportReason reason,
-    String note = '',
-    bool alsoBlock = false,
-  }) async {
-    await _repository.report(
-      messageId: message.id,
-      reason: reason,
-      note: note,
-      block: alsoBlock,
-    );
-    if (alsoBlock) await _afterBlockChange();
-  }
-
-  Future<void> _changeBlock(Future<void> Function() change) async {
-    await change();
-    await _afterBlockChange();
-  }
-
-  Future<void> _afterBlockChange() async {
-    if (!_active) return;
-    _invalidateThreads();
-    await reconcile();
-  }
-
-  void _finishSend() {
-    if (_unresolvedSends > 0) _unresolvedSends--;
-  }
-
-  static String _newMessageId() {
-    final random = Random.secure();
-    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
-    bytes[6] = (bytes[6] & 0x0f) | 0x40;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
-  }
+      (error.statusCode == 403 && error.extras['reason'] == 'blocked') ||
+      (error.statusCode == 409 && error.code == ApiErrorCode.supportChatOff);
 
   void _flushDeferredPages() {
     for (final page in _deferredPages) {
@@ -475,15 +512,19 @@ class ChatThreadController extends ChangeNotifier {
   }
 
   void _merge(Iterable<ChatMessage> incoming) {
+    final echoedClientIds = <String>[];
     for (final message in incoming) {
-      if (message.id > 0 && message.matchId == matchId) {
+      if (source.acceptsMessage(message)) {
         _delivered[message.id] = message;
-        if (message.senderId == accountId && message.clientMessageId != null) {
-          _pending.removeWhere(
-            (pending) => pending.localId == message.clientMessageId,
-          );
+        if (source.isOwnMessage(message, accountId) &&
+            message.clientMessageId != null) {
+          echoedClientIds.add(message.clientMessageId!);
+          _resolveWaiter(message.clientMessageId!, null);
         }
       }
+    }
+    if (echoedClientIds.isNotEmpty) {
+      _outbox.acknowledgeClientIds(conversationKey, echoedClientIds);
     }
   }
 
@@ -499,16 +540,17 @@ class ChatThreadController extends ChangeNotifier {
     if (!_active) return;
     _active = false;
     _unsubscribeLive?.call();
+    _outcomeSub?.cancel();
+    _outbox.removeListener(_onOutboxChanged);
     for (final token in _readTokens) {
       token.cancel('chat controller disposed');
     }
     _readTokens.clear();
-    for (final token in _sendTokens) {
-      token.cancel('chat controller disposed');
-    }
-    _sendTokens.clear();
     _deferredPages.clear();
-    _pending.clear();
+    for (final waiter in _sendWaiters.values) {
+      if (!waiter.isCompleted) waiter.complete(null);
+    }
+    _sendWaiters.clear();
     super.dispose();
   }
 }

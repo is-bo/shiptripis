@@ -6,7 +6,6 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -26,32 +25,21 @@ import 'support/discovery_harness.dart';
 import 'support/fake_api.dart';
 import 'support/harness.dart';
 
-void _stubMail(WidgetTester tester, List<String> opened) {
-  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-    const MethodChannel('plugins.flutter.io/url_launcher'),
-    (call) async {
-      if (call.method == 'launch') {
-        opened.add((call.arguments as Map)['url'] as String);
-      }
-      return true;
-    },
-  );
-  addTearDown(
-    () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('plugins.flutter.io/url_launcher'),
-      null,
-    ),
-  );
-}
-
 L _l(WidgetTester tester) => L.of(tester.element(find.byType(Scaffold).first));
 
 Future<void> _pumpProfile(
   WidgetTester tester,
   FakeBackend backend, {
   Locale locale = const Locale('en'),
+  List<RouteBase> extraRoutes = const [],
 }) async {
-  await pumpDiscovery(tester, const ProfileScreen(), backend, locale: locale);
+  await pumpDiscovery(
+    tester,
+    const ProfileScreen(),
+    backend,
+    locale: locale,
+    extraRoutes: extraRoutes,
+  );
   await tester.pumpAndSettle();
 }
 
@@ -94,36 +82,40 @@ void main() {
   });
 
   group('contact support', () {
-    testWidgets('Profile offers it only when the server has an address', (
+    testWidgets('Profile opens the support chat for a signed-in member', (
       tester,
     ) async {
-      final opened = <String>[];
-      _stubMail(tester, opened);
-      final backend = discoveryBackend()
-        ..on(
-          'GET',
-          '/api/support',
-          const FakeResponse(200, {'email': 'help@example.test'}),
-        );
-      await _pumpProfile(tester, backend);
+      final backend = discoveryBackend();
+      await _pumpProfile(
+        tester,
+        backend,
+        extraRoutes: [marker(Routes.supportChat, '/chat/support')],
+      );
       final l = _l(tester);
       await tester.scrollUntilVisible(find.text(l.actionContactSupport), 200);
       await tester.tap(find.text(l.actionContactSupport));
       await tester.pumpAndSettle();
-      expect(opened, hasLength(1));
-      expect(opened.single, startsWith('mailto:help@example.test?subject='));
+      expect(find.textContaining('at ${Routes.supportChat}'), findsOneWidget);
+      expect(find.textContaining('dealId'), findsNothing);
     });
 
-    testWidgets('with no address there is no action at all', (tester) async {
-      await _pumpProfile(tester, discoveryBackend());
-      expect(find.text(_l(tester).actionContactSupport), findsNothing);
-    });
-
-    testWidgets('from a delivery the tracking number is in the subject', (
+    testWidgets('the chat action stays without a loaded support address', (
       tester,
     ) async {
-      final opened = <String>[];
-      _stubMail(tester, opened);
+      final backend = discoveryBackend();
+      await _pumpProfile(
+        tester,
+        backend,
+        extraRoutes: [marker(Routes.supportChat, '/chat/support')],
+      );
+      final l = _l(tester);
+      await tester.scrollUntilVisible(find.text(l.actionContactSupport), 200);
+      expect(find.text(l.actionContactSupport), findsOneWidget);
+    });
+
+    testWidgets('from a delivery the support chat opens with it attached', (
+      tester,
+    ) async {
       final backend = discoveryBackend()
         ..on('GET', '/api/me', FakeResponse(200, meFixture()))
         ..on(
@@ -158,17 +150,13 @@ void main() {
             'tracking_number': null,
             'change': null,
           }),
-        )
-        ..on(
-          'GET',
-          '/api/support',
-          const FakeResponse(200, {'email': 'help@example.test'}),
         );
       await pumpDiscovery(
         tester,
         const DealScreen(dealId: 7),
         backend,
         device: DeviceProfile.android,
+        extraRoutes: [marker(Routes.supportChat, '/chat/support')],
       );
       await tester.pumpAndSettle();
       final l = _l(tester);
@@ -176,12 +164,13 @@ void main() {
       await tester.scrollUntilVisible(problemHeader, 200);
       await tester.tap(problemHeader);
       await tester.pumpAndSettle();
-      final button = find.text(l.actionContactSupport);
-      await tester.ensureVisible(button);
+      final row = find.text(l.supportWriteTitle);
+      await tester.ensureVisible(row);
       await tester.pumpAndSettle();
-      await tester.tap(button);
+      await tester.tap(row);
       await tester.pumpAndSettle();
-      expect(opened.single, contains('WSL-3NZ5FHHQ'));
+      expect(find.textContaining('at ${Routes.supportChat}'), findsOneWidget);
+      expect(find.textContaining('{dealId: 7}'), findsOneWidget);
     });
   });
 

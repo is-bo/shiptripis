@@ -978,7 +978,8 @@ void main() {
       expect(inSheet(l.deliveryHelpReportPerson), findsOneWidget);
       expect(inSheet(l.deliveryHelpOther), findsOneWidget);
       expect(inSheet(l.deliveryHelpOtherProblem), findsOneWidget);
-      expect(inSheet(l.actionContactSupport), findsOneWidget);
+      expect(inSheet(l.supportWriteTitle), findsOneWidget);
+      expect(inSheet(l.supportDeliveryAttached), findsOneWidget);
 
       // Not offered before pickup or not allowed by this delivery.
       expect(inSheet(l.dealActionDispute), findsNothing);

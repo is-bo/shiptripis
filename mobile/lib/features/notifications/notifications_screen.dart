@@ -46,6 +46,7 @@ import '../common/next_step.dart';
 import '../journeys/progress_actions.dart';
 import '../offers/offer_deadline.dart';
 import '../requests/request_labels.dart';
+import '../support/support_widgets.dart';
 
 class _Inbox {
   const _Inbox(this.items, this.nextPage, {this.loading = false, this.error});
@@ -263,6 +264,8 @@ class NotificationsScreen extends ConsumerWidget {
     switch (destination) {
       case OpenChat(:final matchId):
         context.openChatThread(matchId);
+      case OpenSupport():
+        context.openSupport();
       case OpenMatch(:final matchId):
         context.openNegotiation(matchId);
       case OpenDeal(:final dealId):
@@ -792,8 +795,11 @@ class _Row extends StatelessWidget {
                     child: Center(
                       child:
                           notification.channel ==
-                                  NotificationChannel.chatMessage &&
-                              name.isNotEmpty
+                              NotificationChannel.supportMessage
+                          ? const SupportAvatar(size: 40)
+                          : notification.channel ==
+                                    NotificationChannel.chatMessage &&
+                                name.isNotEmpty
                           ? AppAvatar(initials: initialsFor(name), name: name)
                           : switch (notification.channel) {
                               NotificationChannel.offerAccepted =>
@@ -949,6 +955,10 @@ class _Row extends StatelessWidget {
             ? l.notificationChat
             : personSentence(l.notificationChatFrom(named)),
         Icons.forum_rounded,
+      ),
+      NotificationChannel.supportMessage => (
+        l.notificationSupportMessage,
+        Icons.support_agent_rounded,
       ),
       NotificationChannel.parcelCreated => (
         l.notificationParcelCreated,

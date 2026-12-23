@@ -15,6 +15,7 @@ library;
 
 import 'json.dart';
 import 'person_photo.dart';
+import 'support.dart';
 
 /// Why the server refused a send.
 enum ChatBlockReason {
@@ -31,13 +32,19 @@ enum ChatBlockReason {
   /// One of the two members blocks the other. The conversation stays
   /// readable; only sending stops.
   blocked,
+
+  /// Support chat is switched off. History stays readable and email is offered.
+  supportChatOff,
   unknown;
 
   static ChatBlockReason parse(Object? raw) => readEnum(
     raw,
     ChatBlockReason.values,
     fallback: ChatBlockReason.unknown,
-    aliases: const {'v1_payment_unavailable': ChatBlockReason.paymentPending},
+    aliases: const {
+      'v1_payment_unavailable': ChatBlockReason.paymentPending,
+      'support_chat_off': ChatBlockReason.supportChatOff,
+    },
   );
 
   /// The one block a sender can act on themselves.
@@ -66,6 +73,7 @@ class ChatEligibility {
     required this.reason,
     required this.matchId,
     this.blockedByMe = false,
+    this.staffCanRead = false,
   });
 
   factory ChatEligibility.fromJson(Map<String, dynamic> json) =>
@@ -74,6 +82,7 @@ class ChatEligibility {
         reason: ChatBlockReason.parse(json['reason']),
         matchId: readInt(json['match_id']) ?? 0,
         blockedByMe: readBool(json['blocked_by_me']),
+        staffCanRead: readBool(json['staff_can_read']),
       );
 
   final bool eligible;
@@ -83,12 +92,16 @@ class ChatEligibility {
   /// The viewer blocks the other member, so the app offers to unblock.
   final bool blockedByMe;
 
-  /// Closed and blocked conversations remain readable even though they are
-  /// not writable. All other refused states have no history before funding.
+  /// Staff may read this chat while the deal has an open dispute.
+  final bool staffCanRead;
+
+  /// Closed, blocked, and disabled-support conversations remain readable even
+  /// though they are not writable.
   bool get canReadHistory =>
       eligible ||
       reason == ChatBlockReason.matchClosed ||
-      reason == ChatBlockReason.blocked;
+      reason == ChatBlockReason.blocked ||
+      reason == ChatBlockReason.supportChatOff;
 }
 
 class ChatThread {
@@ -104,6 +117,7 @@ class ChatThread {
     this.lastMessage,
     this.lastMessageAt,
     this.lastMessageRemoved = false,
+    this.lastMessageHasPhoto = false,
     this.counterpartyPhoto,
     this.counterpartyProfileId,
     this.viewerRole,
@@ -136,6 +150,7 @@ class ChatThread {
       lastMessage: readString(json['last_message']),
       lastMessageAt: readDate(json['last_message_at']),
       lastMessageRemoved: readBool(json['last_message_removed']),
+      lastMessageHasPhoto: readBool(json['last_message_has_photo']),
       unreadCount: readInt(json['unread_count']) ?? 0,
       counterpartyDeleted: readBool(json['counterparty_deleted']),
       blockedByMe: readBool(json['blocked_by_me']),
@@ -179,6 +194,9 @@ class ChatThread {
 
   /// Wassla removed the last message; its text is never sent.
   final bool lastMessageRemoved;
+
+  /// The last message carries a photo.
+  final bool lastMessageHasPhoto;
   final int unreadCount;
 
   /// The other member deleted their account; the app names them so.
@@ -190,6 +208,34 @@ class ChatThread {
   bool get hasUnread => unreadCount > 0;
 }
 
+/// A photo attached to a chat message. [url] is short-lived and never stored
+/// on disk or logged.
+class ChatPhoto {
+  const ChatPhoto({
+    required this.url,
+    required this.width,
+    required this.height,
+  });
+
+  static ChatPhoto? maybe(Object? raw) {
+    final json = readObject(raw);
+    if (json == null) return null;
+    final url = readString(json['url']);
+    final width = readInt(json['width']);
+    final height = readInt(json['height']);
+    if (url == null || url.isEmpty) return null;
+    return ChatPhoto(
+      url: url,
+      width: (width != null && width > 0) ? width : 0,
+      height: (height != null && height > 0) ? height : 0,
+    );
+  }
+
+  final String url;
+  final int width;
+  final int height;
+}
+
 class ChatMessage {
   const ChatMessage({
     required this.id,
@@ -197,9 +243,17 @@ class ChatMessage {
     required this.senderId,
     required this.body,
     this.removed = false,
+    this.photo,
+    this.photoExpired = false,
     this.createdAt,
     this.readAt,
     this.clientMessageId,
+    this.fromStaff = false,
+    this.kind = SupportMessageKind.text,
+    this.button = SupportButtonAction.none,
+    this.dealId,
+    this.evidence,
+    this.buttonDone = false,
   });
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) => ChatMessage(
@@ -208,6 +262,8 @@ class ChatMessage {
     senderId: readInt(json['sender_id']) ?? 0,
     body: readText(json['body']),
     removed: readBool(json['removed']),
+    photo: ChatPhoto.maybe(json['photo']),
+    photoExpired: readBool(json['photo_expired']),
     createdAt: readDate(json['created_at']),
     readAt: readDate(json['read_at']),
     clientMessageId: readString(json['client_message_id']),
@@ -220,9 +276,23 @@ class ChatMessage {
 
   /// Wassla removed this message after a report; [body] is empty.
   final bool removed;
+
+  /// Short-lived signed photo info, or null when there is no photo.
+  final ChatPhoto? photo;
+
+  /// True when the photo aged out past retention and is no longer available.
+  final bool photoExpired;
   final DateTime? createdAt;
   final DateTime? readAt;
   final String? clientMessageId;
+
+  /// Support chat fields; unused by match chat.
+  final bool fromStaff;
+  final SupportMessageKind kind;
+  final SupportButtonAction button;
+  final int? dealId;
+  final SupportEvidenceState? evidence;
+  final bool buttonDone;
 
   bool isMine(int viewerId) => senderId == viewerId;
 }
@@ -236,12 +306,27 @@ class ChatMessagePage {
     this.oldestId,
     this.latestId,
     this.next,
+    this.support,
   });
 
-  factory ChatMessagePage.fromJson(Map<String, dynamic> json) {
+  factory ChatMessagePage.fromJson(Map<String, dynamic> json) =>
+      _parsePage(json, ChatMessage.fromJson);
+
+  factory ChatMessagePage.fromSupportJson(Map<String, dynamic> json) =>
+      _parsePage(
+        json,
+        parseSupportMessage,
+        support: SupportPageMeta.fromJson(json),
+      );
+
+  static ChatMessagePage _parsePage(
+    Map<String, dynamic> json,
+    ChatMessage Function(Map<String, dynamic>) decode, {
+    SupportPageMeta? support,
+  }) {
     final messages = readObjectList(
       json['results'],
-    ).map(ChatMessage.fromJson).toList(growable: false);
+    ).map(decode).toList(growable: false);
     return ChatMessagePage(
       count: readInt(json['count']) ?? messages.length,
       messages: messages,
@@ -257,6 +342,7 @@ class ChatMessagePage {
           readInt(json['latest_id']) ??
           (messages.isEmpty ? null : messages.last.id),
       next: readString(json['next']),
+      support: support,
     );
   }
 
@@ -266,35 +352,91 @@ class ChatMessagePage {
   final int? oldestId;
   final int? latestId;
   final String? next;
+  final SupportPageMeta? support;
 }
+
+/// The persistent outbox state of an unsent message.
+enum PendingMessageState { waiting, refused }
 
 /// A message the user wrote that has not been acknowledged by the server yet.
 ///
 /// Kept separate from [ChatMessage] so an optimistic bubble can never be
 /// mistaken for a delivered one — it has no server id and renders with its own
-/// pending or failed affordance.
+/// pending or refused affordance.
 class PendingChatMessage {
   const PendingChatMessage({
     required this.localId,
     required this.body,
     required this.createdAt,
-    this.hasFailed = false,
+    this.conversationKey = '',
+    this.dealId,
+    this.photoFileName,
+    this.photoPath,
+    this.photoWidth,
+    this.photoHeight,
+    this.state = PendingMessageState.waiting,
+    this.offline = false,
+    this.lastError,
   });
 
+  final String conversationKey;
   final String localId;
   final String body;
-  final DateTime createdAt;
-  final bool hasFailed;
 
-  PendingChatMessage failed() => PendingChatMessage(
+  /// Delivery id attached to a support message; persisted across restarts.
+  final int? dealId;
+  final String? photoFileName;
+
+  /// Resolved path on disk for display/sending; never persisted in the index.
+  final String? photoPath;
+  final int? photoWidth;
+  final int? photoHeight;
+  final DateTime createdAt;
+  final PendingMessageState state;
+
+  /// True when the latest attempt failed because there was no connection.
+  final bool offline;
+
+  /// In-memory error from the latest refusal (e.g. `chat_photo_invalid`).
+  final Object? lastError;
+
+  bool get hasPhoto => photoFileName != null || photoPath != null;
+  bool get hasFailed => state == PendingMessageState.refused;
+
+  PendingChatMessage copyWith({
+    PendingMessageState? state,
+    String? photoPath,
+    bool? offline,
+    Object? lastError,
+    bool clearError = false,
+  }) => PendingChatMessage(
+    conversationKey: conversationKey,
     localId: localId,
     body: body,
+    dealId: dealId,
+    photoFileName: photoFileName,
+    photoPath: photoPath ?? this.photoPath,
+    photoWidth: photoWidth,
+    photoHeight: photoHeight,
     createdAt: createdAt,
-    hasFailed: true,
+    state: state ?? this.state,
+    offline: offline ?? this.offline,
+    lastError: clearError ? null : (lastError ?? this.lastError),
   );
 
-  PendingChatMessage retrying() =>
-      PendingChatMessage(localId: localId, body: body, createdAt: createdAt);
+  PendingChatMessage failed([Object? error]) => copyWith(
+    state: PendingMessageState.refused,
+    offline: false,
+    lastError: error,
+  );
+
+  PendingChatMessage waiting({bool offline = false}) => copyWith(
+    state: PendingMessageState.waiting,
+    offline: offline,
+    clearError: true,
+  );
+
+  PendingChatMessage retrying() => waiting(offline: false);
 }
 
 /// Someone the viewer blocks, as Profile lists them.
