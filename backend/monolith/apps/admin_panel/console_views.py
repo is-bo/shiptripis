@@ -515,10 +515,10 @@ def _search(
 #: point: "kyc" is a bucket name, "Identity evidence" is what breaks when it is
 #: unreachable.
 _STORAGE_LABELS = {
-    "parcel": ("Parcel photos and private media", "Item photos senders upload."),
-    "proof": ("Ticket proofs", "Flight and ferry tickets awaiting review."),
-    "dispute": ("Dispute evidence", "Files parties attach to a dispute."),
-    "kyc": ("Identity evidence", "KYC documents and selfies awaiting review."),
+    "parcel": ("Parcel photos and private media", "Item photos senders upload.", "photo"),
+    "proof": ("Ticket proofs", "Flight and ferry tickets awaiting review.", "ticket"),
+    "dispute": ("Dispute evidence", "Files parties attach to a dispute.", "scales"),
+    "kyc": ("Identity evidence", "KYC documents and selfies awaiting review.", "id"),
 }
 
 
@@ -536,7 +536,7 @@ def _storage_rows() -> list[dict]:
     classes = health.get("classes", {}) if isinstance(health, dict) else {}
     for name in ("parcel", "proof", "dispute", "kyc"):
         entry = classes.get(name) or {}
-        label, purpose = _STORAGE_LABELS[name]
+        label, purpose, picture = _STORAGE_LABELS[name]
         credential = entry.get("credential", "")
         if not entry.get("bucket_configured"):
             state, tone, detail = (
@@ -557,7 +557,7 @@ def _storage_rows() -> list[dict]:
                 f"{purpose} The {credential} credential was refused or the store "
                 "did not answer; evidence will show as temporarily unavailable.",
             )
-        rows.append({"name": label, "label": state, "tone": tone, "detail": detail})
+        rows.append({"name": label, "label": state, "tone": tone, "detail": detail, "icon": picture})
     return rows
 
 
@@ -4906,33 +4906,30 @@ def system_status(request):
             "tone": "attn",
             "detail": "Configure the shared limiter before running more than one replica.",
         }
+    services = [
+        {"icon": icon, "name": name, **signal}
+        for icon, name, signal in (
+            ("records", "Database", _database_status()),
+            ("pulse", "Live updates", _redis_status()),
+            ("place", "Routes and distances", routing_signal),
+            ("id", "Limit on ID uploads", limiter_signal),
+        )
+    ]
+    storage = _storage_rows()
     release = getattr(settings, "RELEASE_ID", "") or ""
-    release_signal = (
-        {"label": release, "tone": "ok", "detail": "Deployed build identifier."}
-        if release and release != "unknown"
-        else {
-            "label": "Unknown",
-            "tone": "mute",
-            "detail": "No release identifier is set for this deployment.",
-        }
-    )
     return _render(
         request,
         "admin/console/system.html",
         {
-            "title": "System & operations",
-            "release": getattr(settings, "RELEASE_ID", "unknown"),
-            "release_signal": release_signal,
-            "database": _database_status(),
-            "redis": _redis_status(),
-            "kyc_limiter": limiter,
-            "limiter_signal": limiter_signal,
-            "routing_signal": routing_signal,
-            "storage": _storage_rows(),
+            "title": "System",
+            "release": "" if release == "unknown" else release,
+            "services": services,
+            "storage": storage,
+            "troubles": [row for row in (*services, *storage) if row.get("tone") != "ok"],
             "providers": _provider_rows() if may("view_provider_health") else [],
+            "may_settings": may("view_settings"),
             "may_geography": may("view_operational_incidents", "view_journeys"),
             "finance_mode": mode,
-            "routing": routing,
             "jobs": jobs_summary,
             "email": email_summary,
             "finance": finance,
