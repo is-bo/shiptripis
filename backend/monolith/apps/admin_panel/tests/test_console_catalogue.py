@@ -57,6 +57,15 @@ def verify_url(back: str) -> str:
     return f"{reverse('admin_console:two-step-verify')}?{urlencode({'next': back})}"
 
 
+def row_html(body: str, row: ParcelCategory) -> str:
+    """One category's line of the list."""
+    return body.split(f'<tr id="st-category-{row.pk}"')[1].split("</tr>")[0]
+
+
+def section_html(body: str, anchor: str) -> str:
+    return body.split(f'id="{anchor}"')[1].split("</section>")[0]
+
+
 def approval_wire(value) -> str:
     if value is True:
         return "on"
@@ -448,9 +457,8 @@ class CatalogueConsoleTests(TestCase):
         for section in ("place", "names", "availability", "approval", "proof", "weight", "save"):
             self.assertContains(page, f'href="#st-cat-{section}"')
             self.assertContains(page, f'id="st-cat-{section}"')
-        self.assertContains(page, 'class="st-cat-switch-state"', count=1)
-        self.assertContains(page, 'role="switch"')
-        self.assertContains(page, "Parent blocks still apply")
+        self.assertContains(page, 'role="switch"', count=1)
+        self.assertContains(page, "Where the group is blocked, it is blocked too")
 
     def test_list_shows_ordered_parents_children_disabled_and_arabic(self):
         ParcelCategory.objects.filter(key="clothing").update(active=False)
@@ -465,11 +473,15 @@ class CatalogueConsoleTests(TestCase):
         self.assertIn("Shoes", body)
         self.assertIn("shoes", body)
         self.assertIn("Off", body)
-        self.assertIn("France (FR)", body)
+        self.assertIn("Not to France", body)
         # Parent before its children, children before the next root.
-        positions = [body.index(key) for key in ("documents", "clothing", "clothes", "shoes", "electronics")]
+        table = body.split("</table>")[0]
+        positions = [
+            table.index(f"<b>{name}</b>")
+            for name in ("Documents", "Clothing", "Clothes", "Shoes", "Electronics")
+        ]
         self.assertEqual(positions, sorted(positions))
-        self.assertIn("st-cat-child", body)
+        self.assertIn('<div class="adm-kid">', body)
 
     # --- add, edit, flags, audit -----------------------------------------
 
@@ -524,7 +536,7 @@ class CatalogueConsoleTests(TestCase):
         self.assertEqual((plain.active, plain.requires_approval), (False, False))
         page = self.client.get(CATALOGUE).content.decode()
         self.assertIn("fragile_goods", page)
-        self.assertIn("Needs staff approval", page)
+        self.assertIn("Staff approve", row_html(page, row))
 
     def test_new_form_starts_inactive_until_the_operator_enables_it(self):
         staff_login(self.client, self.owner)
@@ -782,7 +794,7 @@ class CatalogueConsoleTests(TestCase):
         self.assertEqual(response.status_code, 200)
         form = response.context["form"]
         choices = dict(form.fields["blocked_destination_countries"].choices)
-        self.assertIn("India (IN) — inactive", choices["IN"])
+        self.assertIn("India (inactive)", choices["IN"])
         self.assertIn("not in the country catalogue", choices["ZZ"])
         nonce = response.context["form_nonce"]
         expected = response.context["expected_state"]
@@ -798,25 +810,22 @@ class CatalogueConsoleTests(TestCase):
         self.assertEqual(row.blocked_destination_countries, ["FR", "IN", "ZZ"])
         self.assertEqual(row.label_en, "Apparel & wear")
 
-    def test_country_block_options_render_individual_switches(self):
+    def test_country_block_options_render_individual_tick_boxes(self):
         row = ParcelCategory.objects.get(key="clothing")
         staff_login(self.client, self.owner)
         page = self.client.get(edit_url(row))
         self.assertEqual(page.status_code, 200)
-        form = page.context["form"]
-        widget = form.fields["blocked_destination_countries"].widget
+        widget = page.context["form"].fields["blocked_destination_countries"].widget
         self.assertEqual(widget.attrs, {})
-        html = str(form["blocked_destination_countries"])
-        self.assertTrue(html.startswith('<div id="id_blocked_destination_countries">'))
+        ticks = page.content.decode().split('<div class="adm-ticks"')[1].split("</div>")[0]
         inputs = re.findall(
-            r'<input[^>]*name="blocked_destination_countries"[^>]*>', html
+            r'<input[^>]*name="blocked_destination_countries"[^>]*>', ticks
         )
         self.assertEqual(len(inputs), 3)
+        self.assertEqual(ticks.count('<label class="check">'), 3)
         for tag in inputs:
             self.assertIn('type="checkbox"', tag)
-            self.assertIn('role="switch"', tag)
-            self.assertIn('class="st-cat-switch-input"', tag)
-        self.assertNotIn("required", html)
+            self.assertNotIn("required", tag)
 
     def test_child_shows_inherited_restrictions_and_cannot_bypass_parent(self):
         root = ParcelCategory.objects.get(key="clothing")
@@ -827,10 +836,10 @@ class CatalogueConsoleTests(TestCase):
         staff_login(self.client, self.viewer)
         page = self.client.get(CATALOGUE)
         body = page.content.decode()
-        self.assertIn("Parent blocks destinations: DZ.", body)
-        self.assertIn("Follows parent “clothing”.", body)
-        self.assertIn("Needs staff approval", body)
-        self.assertIn("Inherited from parent:", body)
+        line = row_html(body, child)
+        self.assertIn("The group blocks Algeria.", line)
+        self.assertIn("As its group", line)
+        self.assertIn("Staff approve", line)
         self.assertTrue(effective_approval(root, child))
         # The authority posting reads agrees: DZ has no clothing branch.
         self.assertNotIn("clothing", {r.key for r, _ in category_tree(country_code="DZ")})
@@ -838,9 +847,12 @@ class CatalogueConsoleTests(TestCase):
 
         staff_login(self.client, self.owner)
         edit_page = self.client.get(edit_url(child)).content.decode()
-        self.assertIn("Parent blocks DZ", edit_page)
-        self.assertIn("Parent needs approval", edit_page)
-        self.assertIn("Follows parent “clothing”.", edit_page)
+        group_card = section_html(edit_page, "st-cat-group")
+        self.assertIn("<dt>Blocked in</dt><dd>Algeria</dd>", group_card)
+        self.assertIn("<dt>Approval</dt><dd>Staff approve", group_card)
+        in_use = section_html(edit_page, "st-cat-in-use")
+        self.assertIn("<dt>Blocked in</dt><dd>Algeria</dd>", in_use)
+        self.assertIn("<small>Follows the group</small>", in_use)
 
         # Switching the parent off hides the active child too.
         nonce, expected = self.open_edit(root)
@@ -876,8 +888,10 @@ class CatalogueConsoleTests(TestCase):
         self.assertNotIn("clothes", public_keys)
         staff_login(self.client, self.viewer)
         body = self.client.get(CATALOGUE).content.decode()
-        self.assertIn("Not offered — parent is off", body)
-        self.assertIn("is off, so this child cannot be offered", body)
+        line = row_html(body, child)
+        self.assertIn("Off</span>", line)
+        self.assertNotIn("Offered", line)
+        self.assertIn("Switched on, but its group is off.", line)
 
     # --- historical declarations -----------------------------------------
 
@@ -976,25 +990,27 @@ class CatalogueConsoleTests(TestCase):
         groups = {group["root"]["key"]: group for group in page.context["groups"]}
         docs_row = groups["documents"]["root"]
         books_row = groups["documents"]["children"][0]
-        self.assertEqual(docs_row["availability"], "Selectable today")
+        self.assertEqual(docs_row["availability"], "Offered")
         self.assertFalse(docs_row["is_group"])
         self.assertEqual(docs_row["effective"]["weight_mode"], "envelope")
         self.assertEqual(
             docs_row["effective"]["weight_label"],
-            "Envelope — marketplace default weight",
+            "Counted as an envelope, usual weight",
         )
-        self.assertEqual(books_row["availability"], "Selectable today")
+        self.assertEqual(books_row["availability"], "Offered")
         self.assertEqual(books_row["effective"]["weight_mode"], "actual")
-        self.assertEqual(books_row["effective"]["weight_label"], "Actual weight")
-        self.assertEqual(
-            books_row["effective"]["weight_note"],
-            "Set here, replacing the parent's rule.",
-        )
+        self.assertEqual(books_row["effective"]["weight_label"], "Weighed")
+        self.assertEqual(books_row["effective"]["weight_note"], "Set here")
+        self.assertEqual(books_row["effective"]["approval_label"], "Not needed")
+        self.assertEqual(books_row["effective"]["proof_label"], "Not needed")
         body = page.content.decode()
-        self.assertIn("Weight: Envelope — marketplace default weight", body)
-        self.assertIn("Weight: Actual weight", body)
-        self.assertIn("No approval needed", body)
-        self.assertIn("No proof required", body)
+        self.assertIn(
+            "Counted as an envelope, usual weight", row_html(body, documents)
+        )
+        line = row_html(body, books)
+        self.assertIn("Weighed, unlike its group", line)
+        # No approval and no proof: the rule column says nothing is asked.
+        self.assertIn('<span class="hid">Nothing</span>', line)
 
     # --- explicit approval choice, null vs false --------------------------
 
@@ -1006,7 +1022,7 @@ class CatalogueConsoleTests(TestCase):
         page = self.client.get(edit_url(child))
         self.assertEqual(page.status_code, 200)
         self.assertEqual(page.context["form"].initial["requires_approval"], "inherit")
-        self.assertIn("Follow the parent", page.content.decode())
+        self.assertIn("Follow the group", page.content.decode())
         root_form = self.client.get(edit_url(root)).context["form"]
         self.assertEqual(root_form.initial["requires_approval"], "off")
         new_page = self.client.get(NEW)
@@ -1076,7 +1092,7 @@ class CatalogueConsoleTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(ParcelCategory.objects.filter(key="fragile_goods").exists())
         self.assertIn(
-            "top-level category has no parent to follow", response.content.decode()
+            "category on its own has no group to follow", response.content.decode()
         )
 
     def test_root_edit_approval_switch_hidden_off_fallback_and_refusals(self):
@@ -1090,11 +1106,11 @@ class CatalogueConsoleTests(TestCase):
         self.assertEqual(form.initial["requires_approval"], "off")
         self.assertEqual(
             dict(form.fields["proof_mode"].choices)["inherit"],
-            "Default (off)",
+            "Usual rule, no proof",
         )
         self.assertEqual(
             dict(form.fields["weight_mode"].choices)["inherit"],
-            "Default (actual weight)",
+            "Usual rule, weighed",
         )
         html = str(form["requires_approval"])
         self.assertIn(
@@ -1102,7 +1118,6 @@ class CatalogueConsoleTests(TestCase):
         )
         self.assertIn('type="checkbox"', html)
         self.assertIn('role="switch"', html)
-        self.assertIn('class="st-cat-switch-input"', html)
         self.assertIn('value="on"', html)
         self.assertNotIn("checked", html)
         self.assertNotIn("required", html)
@@ -1113,7 +1128,7 @@ class CatalogueConsoleTests(TestCase):
         )
         checkboxes = [tag for tag in tags if 'type="checkbox"' in tag]
         self.assertEqual(len(checkboxes), 1)
-        for attr in ('role="switch"', 'class="st-cat-switch-input"', 'value="on"'):
+        for attr in ('role="switch"', 'value="on"'):
             self.assertIn(attr, checkboxes[0])
 
         ParcelCategory.objects.filter(pk=root.pk).update(requires_approval=True)
@@ -1129,7 +1144,7 @@ class CatalogueConsoleTests(TestCase):
         child_html = str(child_form["requires_approval"])
         self.assertIn('type="radio"', child_html)
         self.assertNotIn('type="checkbox"', child_html)
-        self.assertIn("Follow the parent", child_html)
+        self.assertIn("Follow the group", child_html)
 
         # Missing or invalid values are refused, never read as off.
         root.requires_approval = False
@@ -1200,9 +1215,10 @@ class CatalogueConsoleTests(TestCase):
         page = self.client.get(CATALOGUE)
         self.assertEqual(page.status_code, 200)
         body = page.content.decode()
-        self.assertIn("Needs staff approval", body)
-        self.assertIn("Proof required", body)
-        self.assertIn("A required proof always needs approval.", body)
+        line = row_html(body, medicine)
+        self.assertIn("Staff approve", line)
+        self.assertIn("Proof needed", line)
+        self.assertIn("A needed proof always means approval too.", body)
         self.assertIn("أظهر العلبة وتاريخ الانتهاء", body)
         self.assertIn('dir="rtl"', body)
 
@@ -1210,8 +1226,11 @@ class CatalogueConsoleTests(TestCase):
         edit_page = self.client.get(edit_url(medicine))
         edit_body = edit_page.content.decode()
         self.assertEqual(edit_page.status_code, 200)
-        self.assertIn("Effective rules", edit_body)
-        self.assertIn("A required proof always needs approval.", edit_body)
+        self.assertIn("Rules in use", edit_body)
+        self.assertIn(
+            "A needed proof always means approval.",
+            section_html(edit_body, "st-cat-in-use"),
+        )
         self.assertIn("Montrez la boîte et la date", edit_body)
         self.assertIn('lang="ar"', edit_body)
         self.assertIn("أظهر العلبة وتاريخ الانتهاء", edit_body)
@@ -1321,7 +1340,9 @@ class CatalogueConsoleTests(TestCase):
             {"en": "Show the box", "fr": "Montrez la boîte", "ar": "أظهر العلبة"},
         )
         self.assertTrue(effective_approval(medicine, child))
-        self.assertIn("Needs staff approval", self.client.get(CATALOGUE).content.decode())
+        line = row_html(self.client.get(CATALOGUE).content.decode(), child)
+        self.assertIn("Staff approve", line)
+        self.assertIn("Proof needed", line)
 
         # Turning the child's proof off cancels it and its forced approval.
         nonce, expected = self.open_edit(child)
@@ -1389,7 +1410,8 @@ class CatalogueConsoleTests(TestCase):
         self.assertEqual(form.initial["weight_mode"], "envelope")
         self.assertIsNone(form.initial["default_weight_kg"])
         self.assertIn(
-            "Weight: Envelope — marketplace default weight", page.content.decode()
+            "Counted as an envelope, usual weight",
+            section_html(page.content.decode(), "st-cat-in-use"),
         )
 
         nonce, expected = self.open_edit(documents)
@@ -1411,8 +1433,10 @@ class CatalogueConsoleTests(TestCase):
         )
         body = page.content.decode()
         self.assertIn('value="0.50"', body)
-        self.assertIn("Weight: Envelope — 0.50 kg default", body)
-        self.assertIn("Effective rules", body)
+        self.assertIn(
+            "Counted as an envelope, 0.50 kg", section_html(body, "st-cat-in-use")
+        )
+        self.assertIn("Rules in use", body)
 
         # Identical Decimal again is a no-op.
         nonce, expected = self.open_edit(documents)
@@ -1551,17 +1575,17 @@ class CatalogueConsoleTests(TestCase):
         response = self.client.get(edit_url(documents))
         self.assertEqual(response.status_code, 200)
         body = response.content.decode()
-        for legend in (
-            "Names and display",
-            "Availability",
-            "Approval before publishing",
-            "Proof before review",
+        for heading in (
+            "Names",
+            "Who can choose it",
+            "Approval before it goes live",
+            "Proof from the sender",
             "Weight",
         ):
-            self.assertIn(f"<legend>{legend}</legend>", body)
+            self.assertIn(f">{heading}</h2>", body)
         self.assertIn('role="switch"', body)
         self.assertIn('for="id_active"', body)
-        self.assertIn("Active — offered to senders", body)
+        self.assertIn(">Offered to senders</b>", body)
         self.assertIn('name="proof_prompt_ar"', body)
         self.assertIn('dir="rtl"', body)
         self.assertIn('maxlength="240"', body)

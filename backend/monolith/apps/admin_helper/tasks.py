@@ -607,7 +607,7 @@ TASKS: tuple[Task, ...] = (
         title="Look at the parcel catalogue, or learn how to edit it",
         asks=("Which parcel categories can senders pick?", "How do I change a parcel category?"),
         steps=(
-            "Open Administration, then Business settings, and press Open parcel catalogue.",
+            "Open Administration, then Parcel catalogue.",
             "Reading the catalogue needs view_settings. Adding or editing a category stays in the console: "
             "it needs both view_settings and manage_settings, a recent two-step code and a written reason.",
             "The helper only explains the catalogue and never offers to add or edit a category.",

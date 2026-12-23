@@ -1,69 +1,33 @@
-{% extends "admin/base_site.html" %}
-
-{% block extrastyle %}{{ block.super }}{% include "admin/console/_catalogue_style.html" %}{% endblock %}
-
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a> &rsaquo; <a href="{% url 'admin_console:settings' %}">Business settings</a> &rsaquo; Parcel catalogue</div>{% endblock %}
+{% extends "admin/console/base.html" %}
+{% load console %}
 
 {% block content %}
-<main class="st-console st-catalogue">
-  <header class="st-page-head">
-    <div>
-      <p class="st-eyebrow">Parcel catalogue</p>
-      <h1>Parcel categories</h1>
-      <p>Categories senders can declare, including parent and child categories that are off. Editing a category never rewrites an existing parcel declaration or a funded delivery.</p>
-    </div>
-    {% if may_manage %}
-      <div class="st-page-aside"><a class="button" href="{% url 'admin_console:catalogue-new' %}">Add a category</a></div>
-    {% endif %}
-  </header>
-
-  {% if not may_manage %}
-    <div class="st-readonly-note">Your role can read the parcel catalogue but cannot edit it. Editing needs both manage settings and view settings.</div>
-  {% endif %}
-
-  <details class="st-cat-panel" id="st-catalogue-rules">
-    <summary>How the rules fit together</summary>
-    <div class="st-cat-panel-body">
-      <ul class="st-cat-rules">
-        <li><strong>Children can override.</strong> A child can follow its parent or set its own approval, proof and weight rule. Each explicit choice replaces the parent's rule on its own.</li>
-        <li><strong>Proof before payment.</strong> A category that requires proof asks the sender for it before payment and always needs staff approval. When staff review is required, a paid parcel stays hidden until approved. If rejected, the sender gets a full refund.</li>
-        <li><strong>Parents gate children.</strong> A child cannot be offered while its parent is off and inherits the parent's destination blocks. A top-level category with children is a grouping and not offered itself, unless its weight rule is Envelope, such as Documents. Then it stays selectable alongside its children.</li>
-        <li><strong>Fixed and audited.</strong> Keys and parents never change after creation. Each change needs a fresh two-step code and a reason. Each change writes one audit row, and there is no delete.</li>
-      </ul>
-    </div>
-  </details>
-
-  <section class="st-card" id="st-catalogue-list" tabindex="-1">
-    <div class="st-card-head">
-      <div>
-        <p class="st-eyebrow">Ordered catalogue</p>
-        <h2>Parents and children</h2>
-      </div>
-      <span class="st-chip st-info">{{ total_count }} categories</span>
-    </div>
-    <div class="st-table-scroll">
-      <table class="st-data-table st-cat-table">
-        <thead>
-          <tr>
-            <th scope="col">Category</th>
-            <th scope="col" class="is-numeric">Order</th>
-            <th scope="col">Availability</th>
-            <th scope="col">Destination blocks</th>
-            {% if may_manage %}<th scope="col"><span class="st-visually-hidden">Edit</span></th>{% endif %}
-          </tr>
-        </thead>
-        <tbody>
-          {% for group in groups %}
-            {% include "admin/console/_catalogue_row.html" with row=group.root %}
-            {% for child in group.children %}
-              {% include "admin/console/_catalogue_row.html" with row=child %}
-            {% endfor %}
-          {% empty %}
-            <tr><td colspan="{% if may_manage %}5{% else %}4{% endif %}">No parcel categories exist yet.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </section>
-</main>
+<header class="head"><div class="head-t"><h1>Parcel catalogue</h1><div class="sub"><span>What senders can say is in their parcel. A change never rewrites a parcel already posted or paid.</span></div></div>
+{% if may_manage %}<div class="head-end"><a class="btn" href="{% url 'admin_console:catalogue-new' %}">{% icon "add" 18 %}Add a category</a></div>{% endif %}</header>
+{% if not may_manage %}<div class="say">{% icon "info" 20 %}<div class="t"><p>Your role can read the parcel catalogue but cannot edit it. Editing needs both manage settings and view settings.</p></div></div><div class="adm-gap"></div>{% endif %}
+<div class="adm-tight"><div class="card"><div class="box"><table class="stackable flow pic{% if may_manage %} opens{% endif %}"><thead><tr><th scope="col">Category</th><th scope="col">French</th><th scope="col" class="r">Arabic</th><th scope="col">For senders</th><th scope="col">Before it goes live</th><th scope="col">Other rules</th>{% if may_manage %}<th><span class="hid">Open</span></th>{% endif %}</tr></thead><tbody>
+{% for row in catalogue_rows %}<tr id="st-category-{{ row.pk }}"{% if row.edit_url %} data-row-link{% endif %}>
+<td><div class="lead">{% if row.parent_label %}<div class="adm-kid"><div>{% if row.edit_url %}<a class="t-link" href="{{ row.edit_url }}" data-row-primary><b>{{ row.labels.en }}</b></a>{% else %}<b>{{ row.labels.en }}</b>{% endif %}</div><span class="t2 adm-small">In {{ row.parent_label }}</span></div>{% else %}{% tile row.tile %}<div>{% if row.edit_url %}<a class="t-link" href="{{ row.edit_url }}" data-row-primary><b>{{ row.labels.en }}</b></a>{% else %}<b>{{ row.labels.en }}</b>{% endif %}<span class="t2">{% if row.children %}{{ row.children }} inside{% else %}On its own{% endif %}</span></div>{% endif %}</div></td>
+<td><span class="lb">French </span><div><span lang="fr">{{ row.labels.fr }}</span></div></td>
+<td class="r a"><span class="lb">Arabic </span><div><span class="adm-ar" dir="rtl" lang="ar">{{ row.labels.ar }}</span></div></td>
+<td class="{% if row.is_group and not row.availability_note %}x{% else %}s{% endif %}"><span class="lb">For senders </span><div>{% if row.availability == "Group only" %}<span class="q">Group&nbsp;only</span>{% else %}{% st row.availability row.tone row.mark %}{% endif %}{% if row.availability_note %}<span class="t2">{{ row.availability_note }}</span>{% endif %}</div></td>
+<td{% if not row.effective.approval and not row.gate_note %} class="x"{% endif %}><span class="lb">Before it goes live </span><div>{% if row.effective.approval %}{% st "Staff approve" "" "approve-box" %}{% if row.effective.proof_required %}<span class="dt"> · </span><span class="t2">Proof needed</span>{% endif %}{% else %}<span class="q" aria-hidden="true">–</span><span class="hid">Nothing</span>{% endif %}{% if row.gate_note %}<span class="t2">{{ row.gate_note }}</span>{% endif %}</div></td>
+<td{% if not row.rules %} class="x"{% endif %}><span class="lb">Other rules </span><div>{% for rule in row.rules %}{% if forloop.first %}{{ rule }}{% else %}<span class="t2">{{ rule }}</span>{% endif %}{% empty %}<span class="q" aria-hidden="true">–</span><span class="hid">None</span>{% endfor %}</div></td>
+{% if may_manage %}<td class="go"><a href="{{ row.edit_url }}" tabindex="-1" aria-hidden="true">{% icon "go" 18 %}</a></td>{% endif %}</tr>
+{% empty %}<tr><td colspan="7">No parcel categories exist yet.</td></tr>{% endfor %}
+</tbody></table></div><div class="foot">{{ total_count }} categories, in the order senders see. A dash is the normal rule: no approval, weighed, sent everywhere. Senders pick inside a group, not the group.</div></div></div>
+<div class="adm-gap"></div>
+<div class="card">
+<details class="more" id="st-catalogue-rules"><summary>How the rules work together</summary><div class="in-more"><ul class="adm-rules"><li><b>Inside a group.</b> Each category follows its group for approval, proof and weight, or sets its own. It cannot be offered while its group is off, and where the group is blocked, it is blocked too.</li>
+<li><b>Approval.</b> A paid parcel stays hidden until staff approve it. If it is rejected, the sender gets everything back.</li>
+<li><b>Proof.</b> The sender adds it before paying. A needed proof always means approval too.</li>
+<li><b>Groups.</b> Senders pick a category inside the group, not the group itself. A group counted as an envelope, such as Documents, can be picked too.</li>
+<li><b>For good.</b> The stored name and the group never change after the first save, and nothing is deleted. Every change asks for a reason and a two-step code.</li></ul></div></details>
+<details class="more"><summary>What senders are asked to show<span class="q">Proof instructions</span></summary><div class="in-more">{% if proof_rows %}<div class="card"><div class="box"><table class="stackable flow"><thead><tr><th scope="col">Category</th><th scope="col">English</th><th scope="col">French</th><th scope="col" class="r">Arabic</th></tr></thead><tbody>
+{% for row in proof_rows %}<tr><td><div class="lead"><div><div><b>{{ row.labels.en }}</b></div></div></div></td><td><span class="lb">English </span><div><span lang="en">{{ row.effective.prompt.en }}</span></div></td><td><span class="lb">French </span><div><span lang="fr">{{ row.effective.prompt.fr }}</span></div></td><td class="r a"><span class="lb">Arabic </span><div><span class="adm-ar" dir="rtl" lang="ar">{{ row.effective.prompt.ar }}</span></div></td></tr>{% endfor %}
+</tbody></table></div></div>{% else %}<p class="q">No category asks for a proof.</p>{% endif %}</div></details>
+<details class="more"><summary>Technical details<span class="q">Stored names, icons and order</span></summary><div class="in-more"><div class="card"><div class="box"><table class="stackable flow"><thead><tr><th scope="col">Category</th><th scope="col">Stored name</th><th scope="col">Icon in the app</th><th scope="col" class="r">Order</th></tr></thead><tbody>
+{% for row in catalogue_rows %}<tr><td><div class="lead"><div><div><b>{{ row.labels.en }}</b></div></div></div></td><td><span class="lb">Stored name </span><div><span class="adm-code" translate="no">{{ row.key }}</span></div></td><td><span class="lb">Icon in the app </span><div>{% if row.icon %}<span class="adm-code" translate="no">{{ row.icon }}</span>{% else %}No icon{% endif %}</div></td><td class="r k"><span class="lb">Order </span><div>{{ row.sort_order }}</div></td></tr>{% endfor %}
+</tbody></table></div></div></div></details>
+</div>
 {% endblock %}
