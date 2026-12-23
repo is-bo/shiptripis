@@ -671,7 +671,8 @@ class ChatOutbox extends ChangeNotifier with WidgetsBindingObserver {
             cancelToken: token,
           );
           _cancelTokens.remove(next.localId);
-          if (_stopped || _disposed || token.isCancelled) return;
+          if (_stopped || _disposed) return;
+          if (token.isCancelled) continue; // deleted while being sent
 
           _retryAttempts = 0;
           _retryTimer?.cancel();
@@ -706,7 +707,8 @@ class ChatOutbox extends ChangeNotifier with WidgetsBindingObserver {
           }
         } on Object catch (error) {
           _cancelTokens.remove(next.localId);
-          if (_stopped || _disposed || token.isCancelled) return;
+          if (_stopped || _disposed) return;
+          if (token.isCancelled) continue; // deleted while being sent
 
           final retryable = _isRetryable(error);
           if (retryable) {

@@ -365,6 +365,43 @@ void main() {
     expect(remaining.single.state, PendingMessageState.refused);
   });
 
+  test('deleting the message being sent lets the next one go', () async {
+    final sent = <String>[];
+    final started = Completer<void>();
+    final outbox = ChatOutbox(
+      accountId: 42,
+      store: makeStore(),
+      sender:
+          ({
+            required conversationKey,
+            required body,
+            photoPath,
+            photoFileName,
+            required clientMessageId,
+            dealId,
+            cancelToken,
+          }) async {
+            if (body == 'oops') {
+              started.complete();
+              throw await cancelToken!.whenCancel;
+            }
+            sent.add(body);
+            return _delivered(2, body: body, clientMessageId: clientMessageId);
+          },
+    );
+    addTearDown(outbox.dispose);
+    await outbox.ready;
+
+    final oops = outbox.enqueue(conversationKey: 'match:7', body: 'oops');
+    outbox.enqueue(conversationKey: 'match:7', body: 'next');
+    await started.future;
+    await outbox.delete(oops.localId);
+
+    await _eventually(() => sent.isNotEmpty);
+    expect(sent, ['next']);
+    await _eventually(() => outbox.allEntries.isEmpty);
+  });
+
   test(
     'sign-out stops sending immediately and deletes the account folder',
     () async {
