@@ -1061,7 +1061,7 @@ Recommended:
 The sender can pay extra reward for their own published, unmatched delivery request before
 its deadline. The traveler receives the entire Boost. Wassla adds its separate commission
 to the sender's payment. The server quotes the total increase, fee, currency and resulting
-traveler reward. Default limits for the total Boost are EUR 1 to EUR 1,000,000.
+traveler reward. Default limits for the total Boost are EUR 1 to EUR 500.
 
 - Each increase has its own payment order in the posting currency, at the posting exchange rate.
   Only a verified payment increases the reward and ranking. Compatibility checks always run first.

@@ -413,8 +413,7 @@ class NestedControlTests(ConsoleRowsMixin, TestCase):
         for route in ("job-retry", "job-resolve"):
             url = reverse(f"admin_console:{route}", args=(self.job.pk,))
             self.assertIn(f'action="{url}"', detail)
-        # A retried email job does not send a failed email, so then closing leads.
-        self.assertNotIn("This email failed", detail)
+        self.assertNotIn("This email was not sent", detail)
         email = OutboundMessage.objects.create(
             key="phase8fg2-mail",
             kind=OutboundMessage.Kind.KYC_STATUS,
@@ -426,9 +425,18 @@ class NestedControlTests(ConsoleRowsMixin, TestCase):
         detail = self.html(
             reverse("admin_console:job-detail", args=(self.job.pk,))
         )
+        self.assertIn("This email was not sent", detail)
+        self.assertIn('<button class="btn" type="submit">Try again</button>', detail)
+        # Too old to go out again: the page says so, and closing leads.
+        OutboundMessage.objects.filter(pk=email.pk).update(
+            created_at=timezone.now() - timedelta(days=3)
+        )
+        detail = self.html(
+            reverse("admin_console:job-detail", args=(self.job.pk,))
+        )
+        self.assertIn("This email is too old to be sent again.", detail)
         self.assertIn('<button class="btn sec" type="submit">Try again</button>', detail)
         self.assertIn('<button class="btn" type="submit">Close without trying again</button>', detail)
-        self.assertIn("This email failed", detail)
 
         # Any other job: retry leads.
         other = ScheduledJob.objects.create(
@@ -440,7 +448,7 @@ class NestedControlTests(ConsoleRowsMixin, TestCase):
         detail = self.html(reverse("admin_console:job-detail", args=(other.pk,)))
         self.assertIn('<button class="btn" type="submit">Try again</button>', detail)
         self.assertIn('<button class="btn sec" type="submit">Close without trying again</button>', detail)
-        self.assertNotIn("This email failed", detail)
+        self.assertNotIn("This email was not sent", detail)
 
     def test_the_history_slice_marks_which_one_is_being_shown(self):
         """View switches, not actions: the one being shown carries the mark."""

@@ -32,7 +32,10 @@ from apps.deals.tests.phase4_factories import (
     record_recipient,
     release_delivery_code,
 )
+from apps.finance.jobs import run_job
 from apps.finance.models import ScheduledJob
+from apps.finance.operations import FinanceOperationsError, retry_failed_job
+from apps.finance.tests.factories import claim
 from apps.handover.models import DealHandoverCode, HandoverCodeAccess
 from apps.notifications import outbox
 from apps.notifications.models import OutboundMessage
@@ -129,6 +132,82 @@ class RecipientDeliveryCodeMessageTests(TestCase):
                 == "already_dispatched"
             )
         assert fake.entries == []
+
+    def _stopped_job(self, message, error):
+        """A job and its email that both used up their tries."""
+        OutboundMessage.objects.filter(pk=message.pk).update(
+            status=OutboundMessage.Status.FAILED, attempts=10, last_error=error
+        )
+        job = ScheduledJob.objects.get(key=f"outbound_message:{message.pk}")
+        ScheduledJob.objects.filter(pk=job.pk).update(
+            status=ScheduledJob.Status.FAILED, attempts=10, completed_at=timezone.now()
+        )
+        return job
+
+    def test_trying_a_stopped_job_again_sends_its_failed_email_once(self):
+        job = self._stopped_job(self.message, "provider_transient")
+        retry_failed_job(job_id=job.pk)
+        self.message.refresh_from_db()
+        assert self.message.status == OutboundMessage.Status.PENDING
+        assert self.message.attempts == 0
+        with mock.patch.object(outbox, "_send_email_via_provider") as send:
+            assert run_job(claim(job)) == "dispatched"
+            assert outbox.dispatch_message(message_id=self.message.pk) == "already_dispatched"
+        send.assert_called_once()
+        self.message.refresh_from_db()
+        assert self.message.status == OutboundMessage.Status.DISPATCHED
+
+    def test_trying_again_never_resends_an_email_whose_receipt_came_late(self):
+        message = OutboundMessage.objects.create(
+            key="late-receipt",
+            kind=OutboundMessage.Kind.KYC_STATUS,
+            to_email="person@example.invalid",
+            transport_event_id="late-receipt-event",
+        )
+        PublishedEvent.objects.create(
+            event_id="late-receipt-event", channel="email", payload_hash="x",
+            delivered_at=timezone.now(),
+        )
+        job = ScheduledJob.objects.create(
+            key=f"outbound_message:{message.pk}",
+            kind=ScheduledJob.Kind.OUTBOUND_MESSAGE,
+            payload={"message_id": message.pk},
+            run_at=timezone.now(),
+        )
+        self._stopped_job(message, "Email delivery receipt was not confirmed.")
+        retry_failed_job(job_id=job.pk)
+        fake = _FakeRedis()
+        with patched_transport(fake):
+            assert run_job(claim(job)) == "dispatched"
+        assert fake.entries == []
+
+    def test_an_email_that_can_no_longer_go_out_is_refused_and_nothing_changes(self):
+        job = self._stopped_job(self.message, "provider_transient")
+        for change, undo in (
+            (
+                lambda: OutboundMessage.objects.filter(pk=self.message.pk).update(
+                    created_at=timezone.now() - timedelta(days=3)
+                ),
+                lambda: OutboundMessage.objects.filter(pk=self.message.pk).update(
+                    created_at=timezone.now()
+                ),
+            ),
+            (
+                lambda: OutboundMessage.objects.filter(pk=self.message.pk).update(
+                    to_email="someone-else@example.invalid"
+                ),
+                lambda: None,
+            ),
+        ):
+            change()
+            with self.assertRaises(FinanceOperationsError) as caught:
+                retry_failed_job(job_id=job.pk)
+            assert caught.exception.code == "email_not_resendable"
+            job.refresh_from_db()
+            self.message.refresh_from_db()
+            assert job.status == ScheduledJob.Status.FAILED
+            assert self.message.status == OutboundMessage.Status.FAILED
+            undo()
 
     @override_settings(TRANSACTIONAL_EMAIL_ENABLED=False)
     def test_disabled_email_never_reaches_the_direct_smtp_boundary(self):

@@ -19,12 +19,13 @@ Important for the assistant: the helper has NO endpoint that reads business sett
 - Exactly one version is active at any time. A retired version can never be activated again.
 - A saved version can never be edited or deleted. Values are frozen at creation.
 - Each console form copies the active version, changes only its own keys, validates the whole result, then saves. Every form needs a reason (max 500 characters) and a confirm tick.
+- A form remembers the version it was opened on. If a colleague saved in the meantime, nothing is saved and the page says "Settings changed. Reload this page and review the current values."
 - Validation runs all the strict readers (matching, payments, lifecycle, marketplace, data retention, AI helper). A bad value is refused and nothing is saved.
 - The staff API refuses any setting name containing secret, password, token, private_key or webhook ("Provider credentials and secrets are environment-only."). The console forms only write fixed names.
 - Activation also refuses pricing distance bands finer than the public distance privacy ladder (100, 300, 750, 1500, 3000, 5000 km maxima, then open). Finer bands would leak location.
 - Audit: one audit entry "settings.version_created" with who, reason, before and after values.
 - Pricing changes apply to requests posted from then on. Prices already frozen on a posting payment, and funded deliveries' handover, protection, cancellation and review terms, keep their values. Retention changes also apply to existing data at the next cleanup.
-- A staff API also exists: list the last 50 versions (`view_settings`) and create a version (`manage_settings`). Create takes a full policy object, a commission in basis points, a pricing version label, "activate" and a reason (max 500). Sent without "activate", the version is saved as a draft, and no route activates a draft later.
+- A staff API also exists: list the last 50 versions (`view_settings`) and create a version (`manage_settings`). Create takes a full policy object, a commission in basis points, a pricing version label, "activate", "expected_version" (needed with "activate": the version in use that the change starts from) and a reason (max 500). Sent without "activate", the version is saved as a draft, and no route activates a draft later.
 - A missing or unreadable active version makes money and lifecycle actions refuse (fail closed, a 503-style "settings unavailable" answer).
 <!-- src: core/models.py, core/business_settings.py, admin_panel/console_views.py (_save_settings_revision), admin_panel/ops_serializers.py, admin_panel/views.py -->
 
@@ -121,7 +122,7 @@ Rank only orders results after compatibility. A boost never bypasses compatibili
 
 ## Boost settings (section "boost")
 - The traveler receives the full Boost. Wassla adds its commission on top (default 25%, 2500 bps). The console sets the rate on new Boosts between 0 and 100%. The first paid Boost fixes the rate for later increases on that request.
-- Smallest non-zero boost 1.00 EUR (limits 0.01 to 1,000 EUR); largest 1,000,000.00 EUR (the ceiling). Zero means no boost.
+- Smallest non-zero boost 1.00 EUR (limits 0.01 to 1,000 EUR); largest 500.00 EUR. Zero means no boost.
 - Ranking weight: weight = boost amount divided by 5.00 EUR (rounded up, at least 1), capped at 30 (max allowed 100). Only affects ranking, after compatibility.
 - The stored visibility packages and traveler share settings are inactive. Paid Boosts use the extra reward and commission rules above.
 <!-- src: core/phase4_policy.py, migrations 0009, 0010, console_forms.py -->

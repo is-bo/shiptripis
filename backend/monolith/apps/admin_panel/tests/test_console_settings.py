@@ -74,6 +74,7 @@ class SettingsConsoleTests(TestCase):
         active = get_active_business_settings()
         pricing = {
             "action": "pricing",
+            "expected_version": active.version,
             "commission_percent": "10",
             "global_floor_eur": "8",
             "weight_rate_eur": "2.50",
@@ -85,13 +86,19 @@ class SettingsConsoleTests(TestCase):
             ("pricing", pricing, ("Sender pays", "€33.00")),
             (
                 "boost",
-                {"action": "boost_economics", "boost_commission_percent": "10", "preview": "1"},
+                {
+                    "action": "boost_economics", "boost_commission_percent": "10",
+                    "expected_version": active.version, "preview": "1",
+                },
                 ("Sender adds", "€11.00"),
             ),
             (
                 "rate",
                 # Over 10%: the second check is asked for when saving, not for the example.
-                {"action": "fx", "eur_dzd_rate": "400", "preview": "1"},
+                {
+                    "action": "fx", "eur_dzd_rate": "400",
+                    "expected_version": active.version, "preview": "1",
+                },
                 None,
             ),
         ):
@@ -119,6 +126,7 @@ class SettingsConsoleTests(TestCase):
             "/admin/settings/",
             {
                 "action": "boost_economics",
+                "expected_version": active.version,
                 "boost_commission_percent": "12.5",
                 "reason": "Winter boost offer",
                 "confirm": "on",
@@ -146,13 +154,46 @@ class SettingsConsoleTests(TestCase):
         self.assertNotContains(page, "Winter boost offer")
         self.assertNotContains(page, "<th scope=\"col\">Reason</th>")
 
+    def test_no_form_saves_over_a_version_it_was_not_opened_on(self):
+        forms = {
+            "pricing": ("pricing", "pricing_form"),
+            "boost": ("boost_economics", "boost_form"),
+            "rate": ("fx", "fx_form"),
+            "providers": ("providers", "provider_form"),
+            "payout": ("payout", "payout_form"),
+            "marketplace": ("marketplace", "marketplace_form"),
+            "retention": ("retention", "retention_form"),
+            "helper": ("admin_helper", "helper_form"),
+        }
+        opened = {}
+        for section, (action, name) in forms.items():
+            page = self.section("providers" if section == "payout" else section)
+            version = get_active_business_settings().version
+            self.assertContains(page, f'name="expected_version" value="{version}"')
+            initial = {k: v for k, v in page.context[name].initial.items() if v is not False}
+            opened[section] = {**initial, "action": action, "reason": "Mine", "confirm": "on"}
+        colleague = self.client.post("/admin/settings/", {**opened["payout"], "reason": "Theirs"})
+        self.assertEqual(colleague.status_code, 302)
+        saved = get_active_business_settings()
+        for section, data in opened.items():
+            with self.subTest(section=section):
+                stale = self.client.post("/admin/settings/", data)
+                self.assertContains(stale, "Settings changed. Reload this page")
+                self.assertEqual(get_active_business_settings(), saved)
+                fresh = self.client.post(
+                    "/admin/settings/",
+                    {**data, "expected_version": get_active_business_settings().version},
+                )
+                self.assertEqual(fresh.status_code, 302)
+                saved = get_active_business_settings()
+
     def test_all_rules_reads_in_plain_words_and_keeps_the_stored_names(self):
         page = self.section("all")
         for text in (
             "48 hours",
             "30 minutes",
             "payments.payout.protection_window_seconds",
-            "€1.00 to €1,000,000.00",
+            "€1.00 to €500.00",
         ):
             self.assertContains(page, text)
 

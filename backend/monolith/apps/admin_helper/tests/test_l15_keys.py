@@ -455,6 +455,7 @@ class SettingsFormTests(TestCase):
     def save(self, **overrides):
         data = {
             "action": "admin_helper",
+            "expected_version": get_active_business_settings().version,
             "enabled": "on",
             "read_key_hours": 8,
             "change_key_minutes": 30,

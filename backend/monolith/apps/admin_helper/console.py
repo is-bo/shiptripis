@@ -31,7 +31,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
-from apps.admin_panel.console_forms import ConsoleForm, SettingsSwitch
+from apps.admin_panel.console_forms import ConsoleForm, SettingsForm, SettingsSwitch
 from apps.admin_panel.permissions import has_admin_permission
 
 from . import policy as helper_policy
@@ -312,7 +312,7 @@ def stop(request, pk):
     return redirect("admin_console:ai-helper")
 
 
-class AdminHelperSettingsForm(ConsoleForm):
+class AdminHelperSettingsForm(SettingsForm):
     """Spec 20.8: the switch, the key durations, the validity of prepared
     actions and the rate limit, saved as one audited settings revision."""
 
