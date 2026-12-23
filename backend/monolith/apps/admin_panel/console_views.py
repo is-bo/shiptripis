@@ -13,6 +13,7 @@ from copy import deepcopy
 from contextlib import nullcontext
 from datetime import timedelta
 from functools import wraps
+from urllib.parse import urlencode
 
 import redis
 from django.conf import settings
@@ -26,20 +27,27 @@ from django.core.exceptions import (
 from django.core.paginator import Paginator
 from django.db import DatabaseError, connection, transaction
 from django.db.models import (
+    Case,
     Count,
+    Exists,
+    F,
     IntegerField,
     OuterRef,
     Prefetch,
     Q,
     Subquery,
     Value,
+    When,
 )
 from django.db.models.functions import Coalesce
 from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.defaultfilters import filesizeformat
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
+from django.utils.html import format_html
+from django.utils.text import Truncator
 
 from apps.core.admin_display import (
     format_eur,
@@ -50,17 +58,17 @@ from apps.core.admin_display import (
 from apps.core.business_settings import (
     NoActiveBusinessSettings,
     activate_business_settings,
-    calculate_offer_economics,
     get_active_business_settings,
 )
 from apps.core.marketplace_policy import MarketplacePolicy
 from apps.core.models import BusinessSettingsVersion
-from apps.core.policy_display import boost_packages, policy_rows
+from apps.core.policy_display import boost_packages
 from apps.core.retention_policy import (
     RETENTION_CLASSES,
     InvalidRetentionPolicy,
     parse_retention_days,
 )
+from apps.core.templatetags.console import day_label, parcel_icon, route, when
 from apps.core.storage import readable_many, store_for_bucket, storage_for
 from apps.deals.models import Deal
 from apps.disputes.models import Dispute, DisputeEvidence, DisputeEvent
@@ -91,7 +99,13 @@ from apps.finance.operations import (
     resolve_payment_attention,
     retry_failed_job,
 )
-from apps.finance.policy import InvalidPaymentPolicy, Phase3Policy, phase3_policy
+from apps.finance.policy import (
+    MAX_EUR_DZD_RATE,
+    MIN_EUR_DZD_RATE,
+    InvalidPaymentPolicy,
+    Phase3Policy,
+    phase3_policy,
+)
 from apps.finance.providers import (
     MODE_LIVE,
     MODE_NOT_CONFIGURED,
@@ -99,8 +113,12 @@ from apps.finance.providers import (
     MODE_UNKNOWN,
     available_providers,
 )
+from apps.finance.money import format_rate
 from apps.finance.services import (
     complete_manual_payout,
+    deal_backing_refusal,
+    refund_capacity_refusal,
+    refuse_own_payment,
     settle_refund_manually,
 )
 from apps.finance.settlement import read_deal_money
@@ -115,22 +133,26 @@ from apps.locations.models import (
 from apps.notifications.delivery_policy import email_transport_configured
 from apps.notifications.models import OutboundMessage
 from apps.parcels import tracking
+from apps.parcels.projection import parcel_title
 from apps.parcels.models import DeliveryRequest, ParcelCategory, ParcelRequest
 from apps.routing.providers import route_provider_status
 from apps.trips.models import Journey, JourneyLeg, JourneyLegProof, JourneyLegProgress
-from .finance_dashboard_labels import PURPOSES, TRANSACTION_KINDS
+from .finance_dashboard_labels import PURPOSES, TRANSACTION_KINDS, provider_word
 from apps.trips.proofs import STATE_MISSING as PROOF_STATE_MISSING
 from apps.trips.proofs import STATE_PENDING as PROOF_STATE_PENDING
 from apps.trips.proofs import STATE_REJECTED as PROOF_STATE_REJECTED
 from apps.trips.proofs import leg_proof_state, leg_requires_proof
 from apps.trips.stops import effective_stops
 
+from . import console_delivery
+from . import console_dispute_page
 from .console_account import preservation_panel
 from .console_forms import (
     BoostEconomicsSettingsForm,
     DisputeResolutionForm,
     DisputeStatusForm,
     FxSettingsForm,
+    InvitationActionForm,
     InvitationForm,
     JobBulkActionForm,
     JobResolutionForm,
@@ -150,29 +172,34 @@ from .console_forms import (
     TicketReviewForm,
     RoleChangeForm,
     StaffAccessForm,
-    StaffReasonForm,
     TwoStepResetForm,
 )
 from .console_presenters import (
     age_label,
+    build_table,
     datetime_cell,
+    day_in_a_sentence,
     decimal_eur,
     decimal_micros,
     format_minor_amount,
     journey_route_nodes,
+    lead_cell,
     money_cell,
-    money_pair_cell,
-    open_cell,
-    parcel_summary,
     percent_from_bps,
     place_label,
     place_node,
-    ref_cell,
     request_route_nodes,
     route_cell,
+    state_look,
+    state_cell,
     status_cell,
     text_cell,
 )
+from . import console_menu
+from . import console_settings
+from . import console_staff
+from .console_operations import STAGES as DELIVERY_STAGES
+from .console_operations import stage_counts, with_delivery_state
 from . import staff_actions
 from . import tracking_search
 from . import two_step
@@ -180,22 +207,30 @@ from . import worklist
 from . import verification_inbox as inbox
 from .console_two_step import require_fresh_two_step
 from apps.admin_helper.console import AdminHelperSettingsForm
+from apps.admin_helper.models import AdminHelperKey
 from apps.admin_helper.policy import AdminHelperPolicy, InvalidAdminHelperPolicy
 from .console_journey_pause import pause_state
 from .staff_actions import can_manage_job
-from .console_sea import crossing_rows, may_manage_crossings, sea_switch_state
+from .console_sea import SeaCrossingForm, crossing_lines, may_manage_crossings, sea_switch_state
 from .health import storage_health
 from .console_notes import notes_panel
-from .models import AdminAuditLog, AdminInvitation, AdminNote, AdminTwoStep, StaffAlertSetting
+from .models import AdminAuditLog, AdminInvitation, AdminNote, StaffAlertSetting
 from .ops_serializers import AdminSettingsCreateSerializer
-from .people_links import may_open_people, person_href, support_links
+from .people_links import display_name, may_open_people, person_href, support_links
+from .console_records import (
+    audit_entries,
+    case_records,
+    item as linked_row,
+    next_step,
+    person_item,
+    queue_place,
+    queue_sections,
+    record_item,
+)
 from .permissions import (
-    AdminRole,
-    ROLE_GROUP_NAMES,
-    ROLE_PERMISSIONS,
+    has_admin_access,
     has_admin_permission,
     staff_member_required,
-    user_admin_roles,
 )
 from .services import (
     change_admin_role,
@@ -220,12 +255,15 @@ KYC_QUEUE_QUERY = {
 REQUEST_QUEUE_QUERY = {
     "q": bounded_query_text,
     "status": frozenset(value for value, _ in DeliveryRequest.Status.choices),
+    "stage": frozenset(
+        {"unpaid", "approval", "looking", "matched", "on_the_way", "delivered", "closed"}
+    ),
     "page": positive_page,
     "user_id": lambda value: parse_positive_id(value) is not None,
 }
 PROOF_MODES = (
-    (JourneyLeg.Mode.FLIGHT.value, "Flight"),
-    (JourneyLeg.Mode.SEA.value, "Sea"),
+    (JourneyLeg.Mode.FLIGHT.value, "Plane"),
+    (JourneyLeg.Mode.SEA.value, "Boat"),
 )
 PROOF_QUEUE_QUERY = {
     "q": bounded_query_text,
@@ -236,33 +274,9 @@ PROOF_QUEUE_QUERY = {
 DISPUTE_QUEUE_QUERY = {
     "q": bounded_query_text,
     "status": frozenset(value for value, _ in Dispute.Status.choices),
-    "attention": frozenset({"1"}),
+    "attention": frozenset({"1", "0"}),
     "user_id": lambda value: parse_positive_id(value) is not None,
     "page": positive_page,
-}
-
-
-ROLE_DESCRIPTIONS = {
-    AdminRole.OPS: (
-        "Runs marketplace operations: parcel requests, trips, deliveries, "
-        "lifecycle incidents, ratings and boosts."
-    ),
-    AdminRole.SUPPORT: (
-        "Answers Wassla Support messages and views users, deliveries and disputes "
-        "for support. Cannot review private verification evidence or change finance "
-        "settings."
-    ),
-    AdminRole.FINANCE: (
-        "Handles payments, refunds, payouts, reconciliation and finance jobs. "
-        "Can review authorized payout evidence."
-    ),
-    AdminRole.TRUST: (
-        "Reviews KYC, ticket proofs, dispute evidence and Wassla Support messages, "
-        "with relevant user and delivery context."
-    ),
-    AdminRole.SUPER_ADMIN: (
-        "Owner access to every console area, staff roles and business settings."
-    ),
 }
 
 
@@ -286,8 +300,6 @@ def capability_required(*codes: str):
 
 def _render(request, template: str, context: dict | None = None, *, status=200):
     payload = {
-        **admin.site.each_context(request),
-        "is_console": True,
         "request_id": getattr(request, "request_id", ""),
         # Every console page may print a person's name; this is what decides
         # whether that name is a link to their profile or plain text.
@@ -309,7 +321,9 @@ def permission_denied(request, exception=None):
     if request.path.startswith("/admin/"):
         return _render(
             request,
-            "admin/console/403.html",
+            "admin/console/403.html"
+            if has_admin_access(request.user)
+            else "admin/gate/no_access.html",
             {
                 "title": "Permission required",
                 "permission_message": (
@@ -371,82 +385,67 @@ def _table(
     filter_choices: tuple[tuple[str, str], ...] = (),
     search_placeholder: str = "Search",
     actions: tuple[dict, ...] = (),
-    eyebrow: str = "Operations",
-    bulk_action_url: str = "",
-    bulk_form=None,
     extra_filters: tuple[dict, ...] = (),
     tabs: list[dict] = (),
+    kept: tuple[str, ...] = (),
+    template: str = "admin/console/table.html",
+    context: dict | None = None,
 ):
-    # A column of amounts has to line up under a header that agrees with it, or
-    # the alignment reads as an accident. The cell kind already says which
-    # columns hold money, so nothing has to be declared twice.
-    numeric_kinds = {"money", "money-lead", "money-pair"}
-    # A row that stands for one record is clickable across its whole width.
-    # The declaration lives on the cell that already carries the link
-    # (`opens_row=True`), so a list cannot end up with a click surface that
-    # opens something other than the anchor an operator can see and tab to.
-    has_row_links = False
-    for row in rows:
-        primaries = [cell for cell in row["cells"] if cell.get("is_primary")]
-        if len(primaries) > 1:
-            raise ValueError(
-                f"{title}: a row declared {len(primaries)} primary cells; "
-                "exactly one cell may open the row."
-            )
-        # An `open_cell` is a control, not data: it is lifted out of the row's
-        # columns and into the pinned affordance at the row's edge, so a wide
-        # table cannot scroll its own primary target off the screen.
-        opener = next(
-            (cell for cell in row["cells"] if cell.get("kind") == "open"), None
-        )
-        if opener is not None:
-            row["cells"] = tuple(cell for cell in row["cells"] if cell is not opener)
-        row["cells"] = tuple(
-            {**cell, "label": columns[index] if index < len(columns) else ""}
-            for index, cell in enumerate(row["cells"])
-        )
-        row["open"] = opener
-        row["openable"] = bool(primaries)
-        has_row_links = has_row_links or row["openable"]
-    first = rows[0]["cells"] if rows else ()
-    column_specs = [
-        {
-            "label": label,
-            "numeric": index < len(first)
-            and first[index].get("kind", "") in numeric_kinds,
-        }
-        for index, label in enumerate(columns)
-    ]
+    """One list page. ``tabs`` come from `_choice_tabs`; ``kept`` names the address
+    keys the search form must carry along (the tab it was opened from)."""
+
+    filters = list(extra_filters)
+    if filter_choices:
+        filters.insert(0, {
+            "name": "status",
+            "label": "Exact state",
+            "all_label": "All states",
+            "choices": filter_choices,
+            "current": request.GET.get("status", ""),
+        })
+    kept_values = [(name, request.GET[name]) for name in kept if request.GET.get(name)]
     return _render(
         request,
-        "admin/console/table.html",
+        template,
         {
             "title": title,
-            "eyebrow": eyebrow,
             "description": description,
-            "columns": column_specs,
-            "rows": rows,
-            "has_row_links": has_row_links,
+            "table": build_table(columns, rows),
             "page_obj": page_obj,
-            "query_without_page": _query_without_page(request),
             "empty_title": empty_title,
             "empty_text": empty_text,
-            "filter_choices": filter_choices,
-            "extra_filters": extra_filters,
+            "extra_filters": filters,
             "has_filter": bool(
-                request.GET.get("q")
-                or request.GET.get("status")
-                or any(item["current"] for item in extra_filters)
+                request.GET.get("q") or any(item["current"] for item in filters)
             ),
-            "current_status": request.GET.get("status", ""),
+            "kept": kept_values,
+            "clear_url": f"?{urlencode(kept_values)}" if kept_values else "",
             "query": request.GET.get("q", ""),
             "search_placeholder": search_placeholder,
             "actions": actions,
-            "bulk_action_url": bulk_action_url,
-            "bulk_form": bulk_form,
             "tabs": tabs,
+            **(context or {}),
         },
     )
+
+
+def _choice_tabs(request, name: str, choices, *, keep: tuple[str, ...] = ("q",)) -> list[dict]:
+    """Tabs that narrow one list: ``(value, label, count or None)`` for the address key
+    ``name``. An empty value is the whole list. Changing tab keeps the ``keep`` keys."""
+
+    current = request.GET.get(name, "")
+    kept = [(key, request.GET.get(key, "")) for key in keep]
+    return [
+        {
+            "label": label,
+            "count": count,
+            "current": value == current,
+            "url": "?" + urlencode(
+                {key: item for key, item in ((name, value), *kept) if item}
+            ),
+        }
+        for value, label, count in choices
+    ]
 
 
 def _leg_route_nodes(leg) -> list[dict]:
@@ -500,10 +499,10 @@ def _search(
 #: point: "kyc" is a bucket name, "Identity evidence" is what breaks when it is
 #: unreachable.
 _STORAGE_LABELS = {
-    "parcel": ("Parcel photos and private media", "Item photos senders upload."),
-    "proof": ("Ticket proofs", "Flight and ferry tickets awaiting review."),
-    "dispute": ("Dispute evidence", "Files parties attach to a dispute."),
-    "kyc": ("Identity evidence", "KYC documents and selfies awaiting review."),
+    "parcel": ("Parcel photos and private media", "Item photos senders upload.", "photo"),
+    "proof": ("Ticket proofs", "Flight and ferry tickets awaiting review.", "ticket"),
+    "dispute": ("Dispute evidence", "Files parties attach to a dispute.", "scales"),
+    "kyc": ("Identity evidence", "KYC documents and selfies awaiting review.", "id"),
 }
 
 
@@ -521,7 +520,7 @@ def _storage_rows() -> list[dict]:
     classes = health.get("classes", {}) if isinstance(health, dict) else {}
     for name in ("parcel", "proof", "dispute", "kyc"):
         entry = classes.get(name) or {}
-        label, purpose = _STORAGE_LABELS[name]
+        label, purpose, picture = _STORAGE_LABELS[name]
         credential = entry.get("credential", "")
         if not entry.get("bucket_configured"):
             state, tone, detail = (
@@ -542,7 +541,7 @@ def _storage_rows() -> list[dict]:
                 f"{purpose} The {credential} credential was refused or the store "
                 "did not answer; evidence will show as temporarily unavailable.",
             )
-        rows.append({"name": label, "label": state, "tone": tone, "detail": detail})
+        rows.append({"name": label, "label": state, "tone": tone, "detail": detail, "icon": picture})
     return rows
 
 
@@ -661,46 +660,20 @@ def _provider_rows(settings_version=None) -> list[dict]:
     return rows
 
 
-#: How a work item's severity reads on the overview (spec 20.5).
-_SEVERITY_TONE = {worklist.URGENT: "bad", worklist.TODAY: "attn", worklist.INFO: "mute"}
-_SEVERITY_LABEL = {worklist.URGENT: "Urgent", worklist.TODAY: "Today", worklist.INFO: ""}
-
-
-def _work_rows(items) -> list[dict]:
-    """The shared work list (`worklist.work_items`) as overview rows."""
-
-    return [
-        {
-            "code": item.code,
-            "title": item.title,
-            "hint": item.hint,
-            "count": item.count,
-            "url": item.url,
-            "tone": _SEVERITY_TONE[item.severity],
-            "severity": _SEVERITY_LABEL[item.severity],
-            "oldest": age_label(item.oldest_waiting_since) if item.oldest_waiting_since else "",
-        }
-        for item in items
-    ]
-
-
 def overview_context(request) -> dict:
-    """The overview's context. The AI helper's key creation renders the same
-    page, with the new key on its card, from this."""
-
-    from apps.admin_helper import console as helper_console
+    """The overview: one read of the work list, shared with the menu beside it."""
 
     from django.core.cache import cache
     from apps.core.retention import MEDIA_BACKLOG_KEY
 
-    try:
-        settings_version = get_active_business_settings()
-    except NoActiveBusinessSettings:
-        settings_version = None
+    from . import console_start
+
     unavailable = {}
     provider_rows = []
     if worklist.sees_providers(request.user):
-        if settings_version is None:
+        try:
+            settings_version = get_active_business_settings()
+        except NoActiveBusinessSettings:
             unavailable["providers"] = "Unavailable"
         else:
             try:
@@ -708,45 +681,29 @@ def overview_context(request) -> dict:
                     provider_rows = _provider_rows(settings_version)
             except DatabaseError:
                 unavailable["providers"] = "Failed to load"
-    attention = _work_rows(
-        worklist.work_items(request.user, provider_rows=provider_rows, unavailable=unavailable)
+    now = timezone.now()
+    items = worklist.work_items(
+        request.user, provider_rows=provider_rows, unavailable=unavailable, now=now
     )
-    verification_codes = {"id_checks": "id", "tickets": "tickets"}
-    request._verification_waiting = (
-        {} if any(code in unavailable for code in verification_codes) else {
-            verification_codes[item["code"]]: item["count"]
-            for item in attention if item["code"] in verification_codes
-        }
-    )
-    if "support" in unavailable:
-        request._support_waiting = 0
-    else:
-        support_row = next((item for item in attention if item["code"] == "support"), None)
-        if support_row is not None:
-            request._support_waiting = support_row["count"]
-    # "Nothing to do" and "not checked" must never look the same, so a cleared
-    # queue stays on the page - filed below the work rather than mixed into it.
-    raised_items = [item for item in attention if item["count"]]
-    clear_items = [item for item in attention if not item["count"]]
-    raised = len(raised_items)
-    alert_setting = StaffAlertSetting.objects.filter(user=request.user).first()
+    request._console_waiting = {item.code: item.count for item in items}
+    raised = [item for item in items if item.raised]
     return {
         "title": "What needs attention",
-        "alert_modes": StaffAlertSetting.Mode.choices,
-        "alert_mode": alert_setting.mode if alert_setting else StaffAlertSetting.default_mode(request.user),
+        "now": now,
         "media_backlog": has_admin_permission(request.user, "view_settings")
         and cache.get(MEDIA_BACKLOG_KEY, False),
-        "attention": attention,
-        "raised_items": raised_items,
-        "clear_items": clear_items,
-        "urgent_items": [item for item in raised_items if item["tone"] == "bad"],
-        "routine_items": [item for item in raised_items if item["tone"] != "bad"],
+        "items": items,
+        "start": console_start.first(request.user, raised, now),
+        "urgent_items": [item for item in raised if item.severity == worklist.URGENT],
+        "today_items": [item for item in raised if item.severity != worklist.URGENT],
+        # "Nothing to do" and "not checked" must never look the same, so a cleared
+        # queue stays on the page, beside the work.
+        "clear_items": [item for item in items if not item.raised],
         "unavailable_items": [
-            {"code": queue.code, "title": queue.title, "state": unavailable[queue.code]}
+            {"code": queue.code, "label": queue.label, "url": queue.url,
+             "state": unavailable[queue.code]}
             for queue in worklist.QUEUES if queue.code in unavailable
         ],
-        "raised": raised,
-        "helper": helper_console.card(request, settings_version=settings_version),
     }
 
 
@@ -757,31 +714,38 @@ def overview(request):
 
 @capability_required("view_dashboard")
 def staff_alerts(request):
-    """Save the admin's own choice of work emails (`apps.admin_panel.staff_alerts`)."""
+    """The admin's own choice of work emails (`apps.admin_panel.staff_alerts`)."""
 
-    if request.method != "POST":
-        return redirect("admin_console:overview")
-    mode = request.POST.get("mode", "")
-    if mode not in StaffAlertSetting.Mode.values:
-        messages.error(request, "Choose one of the email options. Nothing was changed.")
-    else:
-        with transaction.atomic():
-            setting, _ = StaffAlertSetting.objects.select_for_update().get_or_create(user=request.user)
-            if setting.mode != mode:
-                setting.mode = mode
-                setting.notified = {}
-                setting.last_checked_at = None
-                setting.save(update_fields=("mode", "notified", "last_checked_at"))
-        messages.success(request, "Your work emails are saved.")
-    return redirect(f"{reverse('admin_console:overview')}#st-work-emails")
+    if request.method == "POST":
+        mode = request.POST.get("mode", "")
+        if mode not in StaffAlertSetting.Mode.values:
+            messages.error(request, "Choose one of the email options. Nothing was changed.")
+        else:
+            with transaction.atomic():
+                setting, _ = StaffAlertSetting.objects.select_for_update().get_or_create(user=request.user)
+                if setting.mode != mode:
+                    setting.mode = mode
+                    setting.notified = {}
+                    setting.last_checked_at = None
+                    setting.save(update_fields=("mode", "notified", "last_checked_at"))
+            messages.success(request, "Your work emails are saved.")
+        return redirect("admin_console:staff-alerts")
+    setting = StaffAlertSetting.objects.filter(user=request.user).first()
+    return _render(request, "admin/console/work_emails.html", {
+        "title": "Work emails",
+        "alert_mode": setting.mode if setting else StaffAlertSetting.default_mode(request.user),
+        "answers_support": has_admin_permission(request.user, "answer_support"),
+    })
 
 
 @capability_required("view_users")
 def users(request):
-    from urllib.parse import urlencode
+    """The People list, and who has asked to delete their account."""
 
     from apps.accounts.models import AccountDeletionRequest
     from apps.deals.activity import ACTIVE, activity_q
+
+    from .console_account import blocker_words
 
     def related_count(model, field):
         rows = (
@@ -809,102 +773,137 @@ def users(request):
         return Coalesce(Subquery(rows.order_by().values(field).annotate(total=Count("pk"))
                                  .values("total")[:1], output_field=IntegerField()), Value(0))
 
-    queryset = _search(
-        User.objects.annotate(
+    states = {
+        "active": Q(is_active=True, is_banned=False),
+        "restricted": Q(is_active=False) | Q(is_banned=True),
+        "deletion": Q(leaving=True),
+    }
+    searched = _search(User.objects.all(), request, ("email", "full_name"))
+    # One query for the four tab counts.
+    totals = searched.annotate(leaving=Exists(open_deletion)).aggregate(
+        everyone=Count("pk"),
+        **{name: Count("pk", filter=condition) for name, condition in states.items()},
+    )
+    account = request.GET.get("status", "")
+    if account not in states:
+        account = ""
+    leaving_tab = account == "deletion"
+    queryset = searched.annotate(leaving=Exists(open_deletion)).order_by("-date_joined")
+    if account:
+        queryset = queryset.filter(states[account])
+    if not leaving_tab:
+        queryset = queryset.annotate(
             request_count=related_count(ParcelRequest, "sender_id"),
             journey_count=related_count(Journey, "traveler_id"),
             sent_deal_count=related_count(Deal, "sender_id"),
             carried_deal_count=related_count(Deal, "traveler_id"),
             active_sent=active_deliveries("sender_id"),
             active_carried=active_deliveries("traveler_id"),
-            deletion_open=Subquery(open_deletion.values("reference")[:1]),
             latest_kyc_status=Subquery(latest_kyc.values("status")[:1]),
-        ).order_by("-date_joined"),
-        request,
-        ("email", "full_name"),
-    )
-    account = request.GET.get("status")
-    if account == "active":
-        queryset = queryset.filter(is_active=True, is_banned=False)
-    elif account == "restricted":
-        queryset = queryset.filter(Q(is_active=False) | Q(is_banned=True))
-    elif account == "deletion":
-        queryset = queryset.filter(deletion_requests__status="open")
+            latest_kyc_at=Subquery(latest_kyc.values("created_at")[:1]),
+        )
     page_obj = _page(request, queryset)
-    rows = []
-    kyc_labels = dict(KycSubmission.Status.choices)
+    # The requests behind the "asked to leave" rows of this page, in one query.
+    leaving = {
+        record.user_id: record
+        for record in AccountDeletionRequest.objects.filter(
+            status=AccountDeletionRequest.Status.OPEN,
+            user_id__in=[user.pk for user in page_obj.object_list if user.leaving],
+        )
+    } if any(user.leaving for user in page_obj.object_list) else {}
+
     directory = {"from": "users"}
     if bounded_query_text(request.GET.get("q", "")):
         directory["uq"] = request.GET["q"]
-    if account in ("active", "restricted", "deletion"):
+    if account:
         directory["us"] = account
     if positive_page(request.GET.get("page", "")):
         directory["up"] = request.GET["page"]
+
+    kyc_labels = dict(KycSubmission.Status.choices)
+    rows = []
     for user in page_obj.object_list:
-        latest_status = user.latest_kyc_status
+        href = reverse("admin_console:user-detail", args=(user.pk,)) + "?" + urlencode(directory)
+        person = lead_cell(
+            user.full_name or "Name not provided", user.email, href=href, person=user
+        )
         account_value = (
             "banned" if user.is_banned else ("active" if user.is_active else "disabled")
         )
-        deal_count = user.sent_deal_count + user.carried_deal_count
+        record = leaving.get(user.pk)
+        # The deletion tab already names the request in its own column.
+        state = status_cell(
+            account_value,
+            secondary=f"#{user.pk}, asked to leave ({record.reference})"
+            if record and not leaving_tab else f"#{user.pk}",
+        )
+        if leaving_tab:
+            blockers = [blocker_words(code) for code in record.blockers]
+            count = len(blockers)
+            blocks = status_cell(
+                "pending" if count else "completed",
+                f"{count} thing{'' if count == 1 else 's'}" if count else "Nothing",
+                (", ".join(blockers).capitalize() + ". " if blockers else "")
+                + f"As checked {when(record.updated_at)}",
+            )
+            rows.append({"cells": (
+                person,
+                state,
+                {**text_cell(when(record.created_at), record.reference), "css": "k"},
+                blocks,
+            )})
+            continue
+        latest_status = user.latest_kyc_status
+        identity = status_cell(
+            latest_status or "none",
+            f"Waiting {age_label(user.latest_kyc_at)}" if latest_status == "pending"
+            else kyc_labels.get(latest_status, "Not sent"),
+        )
         counted = [
             f"{count} {singular if count == 1 else plural}"
             for count, singular, plural in (
                 (user.request_count, "parcel", "parcels"),
                 (user.journey_count, "trip", "trips"),
-                (deal_count, "delivery", "deliveries"),
+                (user.sent_deal_count + user.carried_deal_count, "delivery", "deliveries"),
             )
             if count
         ]
-        activity = " · ".join(counted) if counted else "No marketplace activity"
-        profile_url = reverse("admin_console:user-detail", args=(user.pk,)) + "?" + urlencode(directory)
+        under_way = user.active_sent + user.active_carried
+        rows.append({"cells": (
+            person,
+            state,
+            {**identity, "css": "k"},
+            text_cell("Sender and traveler" if user.role == User.Role.BOTH
+                      else user.get_role_display()),
+            text_cell(", ".join(counted) if counted else "No activity yet",
+                      f"{under_way} under way" if under_way else ""),
+            {**datetime_cell(user.date_joined), "css": "x k"},
+        )})
 
-        rows.append(
-            {
-                "cells": (
-                    text_cell(
-                        user.full_name or "Name not provided",
-                        f"{user.email} · Account #{user.pk}",
-                        href=profile_url,
-                        opens_row=True,
-                        kind="strong",
-                    ),
-                    text_cell(user.get_role_display()),
-                    status_cell(account_value),
-                    status_cell(
-                        latest_status or "none",
-                        kyc_labels.get(latest_status, "Not submitted"),
-                    ),
-                    text_cell(activity, f"{user.active_sent + user.active_carried} active "
-                              + ("delivery" if user.active_sent + user.active_carried == 1 else "deliveries")),
-                    text_cell(user.deletion_open or "No open request"),
-                    datetime_cell(user.date_joined, relative=True),
-                )
-            }
-        )
     return _table(
         request,
-        title="Users",
-        description="Identity, marketplace role, verification state and account restrictions.",
-        eyebrow="People",
-        columns=(
-            "Person",
-            "Marketplace role",
-            "Account",
-            "Identity",
-            "Activity",
-            "Deletion request",
-            "Joined",
-        ),
+        title="People",
+        description="Everyone with an account.",
+        columns=("Person", "Account", "Asked", "What still blocks it") if leaving_tab
+        else ("Person", "Account", "ID", "Role", "Activity", "Joined"),
         rows=rows,
         page_obj=page_obj,
-        empty_title="No users found",
-        empty_text="Try a different name, email or account filter.",
-        filter_choices=(
-            ("active", "Active"),
-            ("restricted", "Restricted"),
-            ("deletion", "Deletion requested"),
-        ),
-        search_placeholder="Search name or email",
+        empty_title="Nobody has asked to leave" if leaving_tab else "Nobody found",
+        empty_text="Try a different name or email." if not leaving_tab else
+        "A member who asks to delete their account shows here until it is done.",
+        tabs=_choice_tabs(request, "status", (
+            ("", "All", totals["everyone"]),
+            ("active", "Active", totals["active"]),
+            ("restricted", "Restricted", totals["restricted"]),
+            ("deletion", "Asked to leave", totals["deletion"]),
+        )),
+        kept=("status",),
+        search_placeholder="Name or email",
+        template="admin/console/people.html",
+        context={
+            "list_css": "care-list flat free" if leaving_tab else "care-list flat six people",
+            "leaving_tab": leaving_tab,
+        },
     )
 
 
@@ -1001,85 +1000,187 @@ def _kyc_queryset(request):
 def verification(request):
     """Spec 13's one inbox entry: open the first tab with work waiting, else ID."""
 
-    return redirect(inbox.landing_url(request))
+    return redirect(console_menu.ids_and_tickets_url(request))
+
+
+_DECIDED_LOOKS = {
+    "approved": ("ok", ""),
+    "rejected": ("bad", ""),
+    inbox.RESUBMISSION_REQUESTED: ("", "upload"),
+    "expired": ("", "off"),
+}
+
+
+def _wait_limit(queue: str):
+    return worklist.queue_definition(queue).severity.urgent_after
+
+
+def _decision_look(record, requested, limit) -> dict:
+    """The state of a verification record: how long it has waited, or what was decided."""
+
+    if record.status == inbox.WAITING_STATUS:
+        return {
+            "label": f"Waiting {age_label(record.created_at)}",
+            "tone": "needs" if timezone.now() - record.created_at > limit else "",
+            "icon": "clock",
+        }
+    key, label = inbox.decision_label(record, requested)
+    tone, icon = _DECIDED_LOOKS.get(key, ("", ""))
+    return {"label": label, "tone": tone, "icon": icon}
+
+
+def _verification_state_cell(look: dict, secondary: str) -> dict:
+    cell = status_cell("", look["label"], secondary)
+    return {**cell, "tone": look["tone"], "icon": look["icon"]}
+
+
+def _reviewer_names(request, ids) -> dict:
+    """Who decided, for a role that may read the audit log (where it is written)."""
+
+    if not has_admin_permission(request.user, "view_audit_log"):
+        return {}
+    wanted = {pk for pk in ids if pk}
+    return {user.pk: display_name(user) for user in User.objects.filter(pk__in=wanted)}
+
+
+def _longest_wait_first(queryset):
+    """What waits, oldest first; then the decided rows, newest first."""
+
+    waiting = Q(status=inbox.WAITING_STATUS)
+    return queryset.order_by(
+        Case(When(waiting, then=Value(0)), default=Value(1)),
+        Case(When(waiting, then=F("created_at"))),
+        "-created_at",
+        "-pk",
+    )
+
+
+def _verification_sections(request, page_obj, columns, row_for, *, waiting_empty, empty):
+    """One page of a verification list, as the sections Waiting and Decided."""
+
+    status = request.GET.get("status", "")
+    records = list(page_obj.object_list)
+    every_state = request.GET.copy()
+    every_state.pop("status", None)
+    every_state.pop("page", None)
+    return queue_sections(
+        columns,
+        records,
+        row_for,
+        is_waiting=lambda record: record.status == inbox.WAITING_STATUS,
+        show_waiting=status == inbox.WAITING_STATUS
+        or (not status and bool(records) and page_obj.number == 1),
+        note="Longest wait first",
+        waiting_empty=waiting_empty,
+        empty=empty,
+        every_state_url=f"?{every_state.urlencode()}" if status else "",
+    )
+
+
+def _state_filter(request, choices) -> dict:
+    return {
+        "name": "status",
+        "label": "State",
+        "all_label": "All states",
+        "choices": tuple(choices),
+        "current": request.GET.get("status", ""),
+    }
 
 
 @capability_required("view_kyc")
 def kyc_queue(request):
-    page_obj = _page(request, _kyc_queryset(request))
-    pairs = []
-    for submission in page_obj.object_list:
-        previous = next(
+    page_obj = _page(request, _longest_wait_first(_kyc_queryset(request)))
+    previous_of = {
+        submission.pk: next(
             (
-                item
-                for item in sorted(
+                other
+                for other in sorted(
                     submission.user.kyc_submissions.all(),
                     key=lambda row: row.created_at,
                     reverse=True,
                 )
-                if item.pk != submission.pk and item.created_at < submission.created_at
+                if other.created_at < submission.created_at
             ),
             None,
         )
-        pairs.append((submission, previous))
+        for submission in page_obj.object_list
+    }
     requested = inbox.resubmission_requested(
         KycSubmission,
-        [row.pk for pair in pairs for row in pair if row is not None],
+        [
+            *(submission.pk for submission in page_obj.object_list),
+            *(other.pk for other in previous_of.values() if other),
+        ],
     )
-    rows = []
-    for submission, previous in pairs:
-        rows.append(
-            {
-                "cells": (
-                    text_cell(
-                        submission.user.full_name or submission.user.email,
-                        submission.user.email,
-                        href=admin_url(
-                            request,
-                            "admin_console:kyc-detail",
-                            route_kwargs={"pk": submission.pk},
-                            preserve_query=KYC_QUEUE_QUERY,
-                        ),
-                        opens_row=True,
-                        kind="strong",
-                    ),
-                    text_cell(submission.get_document_type_display()),
-                    status_cell(*inbox.decision_label(submission, requested)),
-                    text_cell(
-                        inbox.decision_label(previous, requested)[1]
-                        if previous
-                        else "First submission",
-                        (
-                            timezone.localtime(previous.created_at).strftime("%d %b %Y")
-                            if previous
-                            else ""
-                        ),
-                    ),
-                    datetime_cell(submission.created_at, relative=True),
-                )
-            }
-        )
+    reviewers = _reviewer_names(
+        request, [submission.reviewed_by_id for submission in page_obj.object_list]
+    )
+    limit = _wait_limit("id_checks")
+    hours = int(limit.total_seconds() // 3600)
+
+    def row_for(submission):
+        look = _decision_look(submission, requested, limit)
+        if submission.status == inbox.WAITING_STATUS:
+            note = f"The limit is {hours} hours" if look["tone"] else f"Within {hours} hours"
+        else:
+            note = ", ".join(filter(None, (
+                day_label(submission.reviewed_at) if submission.reviewed_at else "",
+                reviewers.get(submission.reviewed_by_id, ""),
+            )))
+        previous = previous_of[submission.pk]
+        earlier = text_cell("First try")
+        if previous:
+            earlier = text_cell(
+                inbox.decision_label(previous, requested)[1],
+                ", ".join(filter(None, (
+                    day_label(previous.created_at),
+                    Truncator(previous.rejection_reason or "").chars(60),
+                ))),
+            )
+        return {"cells": (
+            lead_cell(
+                submission.user.full_name or submission.user.email,
+                submission.user.email,
+                href=admin_url(
+                    request,
+                    "admin_console:kyc-detail",
+                    route_kwargs={"pk": submission.pk},
+                    preserve_query=KYC_QUEUE_QUERY,
+                ),
+                person=submission.user,
+            ),
+            text_cell(submission.get_document_type_display()),
+            _verification_state_cell(look, note),
+            earlier,
+            datetime_cell(submission.created_at),
+        )}
+
     return _table(
         request,
-        title="Verification",
-        description="Review a Traveler's identity evidence without leaving the submission.",
-        eyebrow="Trust",
-        columns=("Applicant", "Document", "State", "Previous attempt", "Submitted"),
-        rows=rows,
+        title="IDs and tickets",
+        description="A traveler cannot publish a trip until the ID is approved.",
+        columns=(),
+        rows=[],
         page_obj=page_obj,
-        empty_title=(
-            "No ID checks waiting"
-            if request.GET.get("status") == inbox.WAITING_STATUS
-            else "No ID checks"
-        ),
-        empty_text=(
-            "Nothing is waiting on an identity decision right now."
-            if request.GET.get("status") == inbox.WAITING_STATUS
-            else "No submission matches these filters."
-        ),
-        filter_choices=tuple(KycSubmission.Status.choices),
-        search_placeholder="Search applicant",
-        tabs=inbox.inbox_header(request, "id"),
+        empty_title="",
+        empty_text="",
+        extra_filters=(_state_filter(request, KycSubmission.Status.choices),),
+        search_placeholder="Name or email",
+        template="admin/console/queue.html",
+        context={
+            "list_css": "care-list five",
+            "sections": _verification_sections(
+                request,
+                page_obj,
+                ("Person", "Document", "State", "Earlier try", "Sent"),
+                row_for,
+                waiting_empty=(
+                    "No ID checks waiting",
+                    "Nothing is waiting on an identity decision right now.",
+                ),
+                empty=("No ID checks", "No submission matches these filters."),
+            ),
+        },
     )
 
 
@@ -1111,19 +1212,26 @@ def _handle_review(request, form, *, kind: str, object_id: int):
     return True
 
 
-def _verification_next(request, record, *, kind):
+def _waiting_place(request, record, *, kind):
+    """Where `record` stands in what this reviewer may decide, longest wait first,
+    and the address of the next one."""
+
     if kind == "kyc":
-        queryset = _kyc_queryset(request).filter(status=inbox.WAITING_STATUS).exclude(
-            user_id=request.user.pk
-        )
+        queryset = _kyc_queryset(request).exclude(user_id=request.user.pk)
         route, rules = "admin_console:kyc-detail", KYC_QUEUE_QUERY
     else:
-        queryset = _proof_queryset(request).filter(status=inbox.WAITING_STATUS).exclude(
+        queryset = _proof_queryset(request).exclude(
             leg__journey__traveler_id=request.user.pk
         )
         route, rules = "admin_console:proof-detail", PROOF_QUEUE_QUERY
-    next_pk = queryset.exclude(pk=record.pk).order_by("-created_at", "-pk").values_list("pk", flat=True).first()
-    return admin_url(request, route, route_kwargs={"pk": next_pk}, preserve_query=rules) if next_pk else ""
+    place, next_pk = queue_place(
+        queryset.filter(status=inbox.WAITING_STATUS)
+        .order_by("created_at", "pk")
+        .values_list("pk", flat=True),
+        record.pk,
+    )
+    url = admin_url(request, route, route_kwargs={"pk": next_pk}, preserve_query=rules)         if next_pk else ""
+    return place, url
 
 
 @capability_required("view_kyc")
@@ -1166,46 +1274,77 @@ def kyc_detail(request, pk: int):
         )[:8]
     )
     requested = inbox.resubmission_requested(
-        KycSubmission, [submission.pk, *(item.pk for item in previous)]
+        KycSubmission, [submission.pk, *(other.pk for other in previous)]
     )
+    limit = _wait_limit("id_checks")
+    may_review = not own_case and has_admin_permission(request.user, "review_kyc")
+    place, next_url = (
+        _waiting_place(request, submission, kind="kyc") if may_review else (None, "")
+    )
+    newer = None
+    if submission.status != inbox.WAITING_STATUS:
+        newer = next(
+            (
+                other
+                for other in previous
+                if other.status == inbox.WAITING_STATUS
+                and other.created_at > submission.created_at
+            ),
+            None,
+        )
+    earlier = []
+    for other in previous:
+        look = _decision_look(other, requested, limit)
+        text = f"Sent {when(other.created_at)}."
+        if other.rejection_reason:
+            text += f" “{other.rejection_reason}”"
+        earlier.append(linked_row(
+            "id",
+            other.get_document_type_display(),
+            text,
+            reverse("admin_console:kyc-detail", args=(other.pk,)),
+            state=look["label"],
+            tone=look["tone"],
+            icon=look["icon"],
+        ))
+    applicant = submission.user
     return _render(
         request,
         "admin/console/verification_detail.html",
         {
-            "title": submission.user.full_name or submission.user.email,
+            "title": f"{applicant.full_name or applicant.email}’s ID",
             "kind": "kyc",
-            "subject": "Identity verification",
             "record": submission,
-            "applicant": submission.user,
-            "waiting_for": age_label(submission.created_at),
+            "applicant": applicant,
+            "first_name": (applicant.full_name or "").split()[:1],
             "evidence": evidence,
             "evidence_unavailable": evidence_unavailable,
             "evidence_reference": getattr(request, "request_id", ""),
+            "alt_suffix": ", submitted for review",
             "form": form,
-            "may_review": not own_case and has_admin_permission(request.user, "review_kyc"),
+            "may_review": may_review,
             "own_case": own_case,
-            "next_url": _verification_next(request, submission, kind="kyc")
-            if not own_case and submission.status != "pending" and has_admin_permission(request.user, "review_kyc") else "",
             "may_view_evidence": may_view_evidence,
+            "place": place,
+            "next_url": next_url,
             "queue_url": admin_url(
                 request,
                 "admin_console:kyc-queue",
                 preserve_query=KYC_QUEUE_QUERY,
             ),
-            "state": _decision_state(submission, requested),
-            "previous": [
-                {"record": item, "state": _decision_state(item, requested)}
-                for item in previous
-            ],
+            "state": _decision_look(submission, requested, limit),
+            "decided_by": _reviewer_names(request, [submission.reviewed_by_id]).get(
+                submission.reviewed_by_id, ""
+            ),
+            "newer": newer,
+            "newer_url": reverse("admin_console:kyc-detail", args=(newer.pk,)) if newer else "",
+            "earlier": earlier,
+            "earlier_heading": "Other tries"
+            if any(other.created_at > submission.created_at for other in previous)
+            else "Earlier tries",
+            "linked": [person_item(request, applicant, "Applicant", "kyc")],
         },
     )
-
-
-def _decision_state(record, requested) -> dict:
-    """The state chip of a verification record, "ask for more" included."""
-
-    key, label = inbox.decision_label(record, requested)
-    return {"key": key, "label": label}
 
 
 def _evidence_unavailable(request, *, target, action: str):
@@ -1360,77 +1499,83 @@ def _ticket_reference(proof) -> str:
 
     leg = proof.leg
     if leg.mode == JourneyLeg.Mode.FLIGHT:
-        return leg.flight_number or "Flight number not provided"
-    return _document_kind(proof)
+        return f"Flight {leg.flight_number}" if leg.flight_number else "Flight number not provided"
+    return f"Ferry, {_document_kind(proof).lower()}"
 
 
 @capability_required("view_flight_proofs")
 def flight_proof_queue(request):
-    page_obj = _page(request, _proof_queryset(request))
+    page_obj = _page(request, _longest_wait_first(_proof_queryset(request)))
     requested = inbox.resubmission_requested(
         JourneyLegProof, [proof.pk for proof in page_obj.object_list]
     )
-    rows = []
-    for proof in page_obj.object_list:
+    reviewers = _reviewer_names(
+        request, [proof.reviewer_id for proof in page_obj.object_list]
+    )
+    limit = _wait_limit("tickets")
+
+    def row_for(proof):
         leg = proof.leg
-        rows.append(
-            {
-                "cells": (
-                    text_cell(
-                        leg.journey.traveler.full_name or leg.journey.traveler.email,
-                        leg.journey.traveler.email,
-                        href=admin_url(
-                            request,
-                            "admin_console:proof-detail",
-                            route_kwargs={"pk": proof.pk},
-                            preserve_query=PROOF_QUEUE_QUERY,
-                        ),
-                        opens_row=True,
-                        kind="strong",
-                    ),
-                    route_cell(_leg_route_nodes(leg)),
-                    text_cell(leg.get_mode_display(), kind="strong"),
-                    text_cell(
-                        _ticket_reference(proof),
-                        f"Departs {leg.depart_at.strftime('%d %b %Y, %H:%M')}",
-                    ),
-                    status_cell(*inbox.decision_label(proof, requested)),
-                    datetime_cell(proof.created_at, relative=True),
-                )
-            }
-        )
+        traveler = leg.journey.traveler
+        note = ""
+        if proof.status != inbox.WAITING_STATUS:
+            note = ", ".join(filter(None, (
+                day_label(proof.reviewed_at) if proof.reviewed_at else "",
+                reviewers.get(proof.reviewer_id, ""),
+            )))
+        return {"cells": (
+            lead_cell(
+                traveler.full_name or traveler.email,
+                traveler.email,
+                href=admin_url(
+                    request,
+                    "admin_console:proof-detail",
+                    route_kwargs={"pk": proof.pk},
+                    preserve_query=PROOF_QUEUE_QUERY,
+                ),
+                person=traveler,
+            ),
+            {**route_cell(_leg_route_nodes(leg)), "secondary": f"Leaves {when(leg.depart_at)}"},
+            text_cell(_ticket_reference(proof)),
+            _verification_state_cell(_decision_look(proof, requested, limit), note),
+            datetime_cell(proof.created_at),
+        )}
+
     return _table(
         request,
-        title="Verification",
-        description=(
-            "Review each flight or ferry ticket next to its Traveler, route and date."
-        ),
-        eyebrow="Trust",
-        columns=("Traveler", "Leg route", "Mode", "Ticket", "State", "Submitted"),
-        rows=rows,
+        title="IDs and tickets",
+        description="A leg cannot be matched with parcels until its ticket is approved.",
+        columns=(),
+        rows=[],
         page_obj=page_obj,
-        empty_title=(
-            "No tickets waiting"
-            if request.GET.get("status") == inbox.WAITING_STATUS
-            else "No tickets"
-        ),
-        empty_text=(
-            "No flight or ferry leg is waiting on a ticket decision."
-            if request.GET.get("status") == inbox.WAITING_STATUS
-            else "No ticket matches these filters."
-        ),
-        tabs=inbox.inbox_header(request, "tickets"),
-        filter_choices=tuple(JourneyLegProof.Status.choices),
+        empty_title="",
+        empty_text="",
         extra_filters=(
+            _state_filter(request, JourneyLegProof.Status.choices),
             {
                 "name": "mode",
-                "label": "Mode",
-                "all_label": "All modes",
+                "label": "How",
+                "all_label": "Plane and boat",
                 "choices": PROOF_MODES,
                 "current": request.GET.get("mode", ""),
             },
         ),
         search_placeholder="Traveler or flight number",
+        template="admin/console/queue.html",
+        context={
+            "list_css": "care-list five",
+            "sections": _verification_sections(
+                request,
+                page_obj,
+                ("Traveler", "Leg of the trip", "Ticket", "State", "Sent"),
+                row_for,
+                waiting_empty=(
+                    "No tickets waiting",
+                    "No flight or ferry leg is waiting on a ticket decision.",
+                ),
+                empty=("No tickets", "No ticket matches these filters."),
+            ),
+        },
     )
 
 
@@ -1471,69 +1616,70 @@ def flight_proof_detail(request, pk: int):
             proof.pk,
             getattr(request, "request_id", ""),
         )
+    leg = proof.leg
+    traveler = leg.journey.traveler
+    flight = leg.mode == JourneyLeg.Mode.FLIGHT
+    nodes = _leg_route_nodes(leg)
+    may_review = not own_case and has_admin_permission(request.user, "review_flight_proofs")
+    place, next_url = (
+        _waiting_place(request, proof, kind="proof") if may_review else (None, "")
+    )
+    requested = inbox.resubmission_requested(JourneyLegProof, (proof.pk,))
+    size = filesizeformat(proof.bytes or 0)
     return _render(
         request,
         "admin/console/verification_detail.html",
         {
-            "title": proof.leg.journey.traveler.full_name
-            or proof.leg.journey.traveler.email,
+            "title": f"{traveler.full_name or traveler.email}’s ticket",
             "kind": "proof",
-            "subject": "Ticket verification",
-            "leg_noun": "flight" if proof.leg.mode == JourneyLeg.Mode.FLIGHT else "ferry crossing",
-            "ticket_label": (
-                "Flight ticket"
-                if proof.leg.mode == JourneyLeg.Mode.FLIGHT
-                else "Ferry ticket"
-            ),
+            "leg_noun": "flight" if flight else "ferry crossing",
             "document_kind": _document_kind(proof),
+            "how": {"FLIGHT": "Plane", "SEA": "Boat"}.get(leg.mode, leg.get_mode_display()),
             "record": proof,
-            "applicant": proof.leg.journey.traveler,
-            "leg": proof.leg,
-            "waiting_for": age_label(proof.created_at),
-            "route_nodes": _leg_route_nodes(proof.leg),
-            "route": " → ".join(
-                (
-                    place_label(
-                        proof.leg.origin_place,
-                        getattr(proof.leg.origin, "public_label", ""),
-                    ),
-                    place_label(
-                        proof.leg.destination_place,
-                        getattr(proof.leg.destination, "public_label", ""),
-                    ),
-                )
-            ),
-            "evidence": (
-                {
-                    "slot": "proof",
-                    "label": (
-                        "Flight ticket"
-                        if proof.leg.mode == JourneyLeg.Mode.FLIGHT
-                        else "Ferry ticket"
-                    ),
-                    "previewable": proof.content_type
-                    in ("image/jpeg", "image/png", "image/webp"),
-                    "available": proof_available,
-                    "deleted": proof_deleted,
-                },
-            ),
+            "applicant": traveler,
+            "first_name": (traveler.full_name or "").split()[:1],
+            "leg": leg,
+            "leg_count": leg.journey.legs.count(),
+            "route_nodes": nodes,
+            "evidence": ({
+                "slot": "proof",
+                "label": "Flight ticket" if flight else "Ferry ticket",
+                "note": f"{proof.content_type or 'Type not recorded'}, {size}",
+                "previewable": proof.content_type
+                in ("image/jpeg", "image/png", "image/webp"),
+                "available": proof_available,
+                "deleted": proof_deleted,
+                "url": reverse("admin_console:proof-evidence", args=(proof.pk,)),
+            },),
             "evidence_unavailable": not proof_deleted and not proof_available,
             "evidence_reference": getattr(request, "request_id", ""),
+            "alt_suffix": ", submitted for review",
             "form": form,
-            "may_review": not own_case and has_admin_permission(request.user, "review_flight_proofs"),
+            "may_review": may_review,
             "own_case": own_case,
-            "may_link_trip": has_admin_permission(request.user, "view_journeys"),
-            "next_url": _verification_next(request, proof, kind="proof")
-            if not own_case and proof.status != "pending" and has_admin_permission(request.user, "review_flight_proofs") else "",
             "may_view_evidence": may_view_evidence,
-            "state": _decision_state(
-                proof, inbox.resubmission_requested(JourneyLegProof, (proof.pk,))
-            ),
+            "may_link_trip": has_admin_permission(request.user, "view_journeys"),
+            "place": place,
+            "next_url": next_url,
+            "state": _decision_look(proof, requested, _wait_limit("tickets")),
+            "decided_by": _reviewer_names(request, [proof.reviewer_id]).get(proof.reviewer_id, ""),
             "queue_url": admin_url(
                 request,
                 "admin_console:proof-queue",
                 preserve_query=PROOF_QUEUE_QUERY,
             ),
+            "linked": [
+                person_item(request, traveler, "Traveler", "kyc"),
+                record_item(
+                    request,
+                    "view_journeys",
+                    "trip",
+                    f"Trip {leg.journey_id}",
+                    f"{nodes[0]['name']} to {nodes[1]['name']}, {day_label(leg.depart_at)}",
+                    "journey-detail",
+                    leg.journey_id,
+                ),
+            ],
         },
     )
 
@@ -1568,103 +1714,15 @@ def delivery_requests(request):
         raise PermissionDenied(
             "Paid parcels awaiting approval require manage_requests."
         )
-    queryset = DeliveryRequest.objects.select_related(
-        "sender",
-        "pickup_place__parent",
-        "pickup_place__country",
-        "delivery_place__parent",
-        "delivery_place__country",
-        "pickup_location",
-        "delivery_location",
-    ).order_by("-created_at")
-    if approval_queue:
-        from apps.finance.models import PaymentOrder
+    from .console_requests import parcel_approvals, parcel_list
 
-        queryset = (
-            queryset.filter(
-                requires_approval=True,
-                payment_orders__purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
-                payment_orders__status=PaymentOrder.Status.PAID,
-                payment_orders__paid_at__isnull=False,
-            )
-            .exclude(sender=request.user)
-            .exclude(target_traveler=request.user)
-            .distinct()
-        )
-    queryset = _filter_choice(queryset, request)
-    queryset = _search(
-        queryset,
-        request,
-        ("title", "sender__email", "sender__full_name"),
-        tracking_paths=tracking_search.REQUEST,
-    )
-    if REQUEST_QUEUE_QUERY["user_id"](request.GET.get("user_id", "")):
-        queryset = queryset.filter(sender_id=request.GET["user_id"])
-    page_obj = _page(request, queryset)
-    rows = [
-        {
-            "cells": (
-                ref_cell(
-                    tracking.for_request(item),
-                    parcel_summary(item),
-                    href=admin_url(
-                        request, "admin_console:request-detail",
-                        route_kwargs={"pk": item.pk}, preserve_query=REQUEST_QUEUE_QUERY,
-                    ),
-                    opens_row=True,
-                ),
-                text_cell(
-                    item.sender.full_name or item.sender.email,
-                    item.sender.email,
-                    href=_person_link(request, item.sender),
-                ),
-                route_cell(request_route_nodes(item)),
-                status_cell(item.status, item.get_status_display()),
-                datetime_cell(item.created_at, relative=True),
-            )
-        }
-        for item in page_obj.object_list
-    ]
-    return _table(
-        request,
-        title=(
-            "Paid parcels awaiting approval"
-            if approval_queue
-            else "Parcels"
-        ),
-        description=(
-            "Paid requests whose declared categories need staff approval. "
-            "Requests you posted yourself are left out; another staff member decides them."
-            if approval_queue
-            else "Parcel requests and their routes."
-        ),
-        eyebrow="Trust & safety" if approval_queue else "Marketplace",
-        columns=("Tracking number", "Sender", "Route", "State", "Created"),
-        rows=rows,
-        page_obj=page_obj,
-        empty_title=(
-            "No paid parcels awaiting approval"
-            if approval_queue
-            else "No delivery requests found"
-        ),
-        empty_text=(
-            "No paid request you may decide is waiting for approval."
-            if approval_queue
-            else "There are no requests in this state or search."
-        ),
-        filter_choices=tuple(
-            choice
-            for choice in DeliveryRequest.Status.choices
-            if choice[0] != DeliveryRequest.Status.PENDING_APPROVAL
-            or has_admin_permission(request.user, "manage_requests")
-        ),
-        search_placeholder="Search parcels",
-    )
+    return parcel_approvals(request) if approval_queue else parcel_list(request)
 
 
 JOURNEY_QUEUE_QUERY = {
     "q": bounded_query_text,
     "status": frozenset(Journey.Status.values),
+    "stage": frozenset({"issue", "on_the_way", "open", "paused", "over"}),
     "user_id": REQUEST_QUEUE_QUERY["user_id"],
     "page": positive_page,
 }
@@ -1720,10 +1778,10 @@ def _proof_summary(journey) -> tuple[str, str]:
         leg_proof_state(leg) for leg in journey.legs.all() if leg_requires_proof(leg)
     }
     if not states:
-        return "Not required", "mute"
+        return "Not needed", ""
     for state, label, tone in (
         (PROOF_STATE_MISSING, "Missing", "bad"),
-        (PROOF_STATE_PENDING, "Pending review", "attn"),
+        (PROOF_STATE_PENDING, "To check", "needs"),
         (PROOF_STATE_REJECTED, "Rejected", "bad"),
     ):
         if state in states:
@@ -1731,75 +1789,83 @@ def _proof_summary(journey) -> tuple[str, str]:
     return "Approved", "ok"
 
 
-def _journey_state_cell(journey) -> dict:
-    """The journey's status, with a pause shown ahead of it: it is what an
-    operator scanning the list most needs to see."""
-
-    if journey.paused_at is None:
-        return status_cell(journey.status, journey.get_status_display())
-    label = "Paused by staff" if journey.paused_by_staff else "Paused by traveler"
-    return {
-        "primary": f"{label} · {journey.get_status_display()}",
-        "kind": "status",
-        "tone": "attn",
-    }
-
-
 @capability_required("view_journeys")
 def journeys(request):
-    from .console_trips import journey_metrics
+    from . import console_trips
 
     may_view_deliveries = has_admin_permission(request.user, "view_deals")
-    queryset = _journey_queryset(request)
-    page_obj = _page(request, journey_metrics(queryset) if may_view_deliveries else queryset)
+    stage = request.GET.get("stage", "")
+    queryset = console_trips.in_trip_tab(
+        console_trips.with_trip_stage(_journey_queryset(request)), stage
+    )
+    page_obj = _page(
+        request,
+        console_trips.journey_metrics(queryset) if may_view_deliveries else queryset,
+    )
     rows = []
     for journey in page_obj.object_list:
         legs = list(journey.legs.all())
         proof_text, proof_tone = _proof_summary(journey)
-        rows.append(
-            {
-                "cells": (
-                    text_cell(
-                        f"Trip {journey.pk}",
-                        journey.traveler.full_name or journey.traveler.email,
-                        href=admin_url(request, "admin_console:journey-detail",
-                                       route_kwargs={"pk": journey.pk}, preserve_query=JOURNEY_QUEUE_QUERY),
-                        secondary_href=_person_link(request, journey.traveler),
-                        opens_row=True,
-                        kind="strong",
-                    ),
-                    route_cell(journey_route_nodes(journey)),
-                    *((text_cell(f"{journey.delivery_count} " + ("delivery" if journey.delivery_count == 1 else "deliveries"),
-                                  f"{journey.issue_count} " + ("with issue" if journey.issue_count == 1 else "with issues")),)
-                      if may_view_deliveries else ()),
-                    text_cell(
-                        legs[0].depart_at.strftime("%d %b %Y") if legs else "—",
-                        f"{sum(any(r.kind == 'arrived' for r in leg.console_live_reports) for leg in legs)} of {len(legs)} arrivals" if any(any(r.kind == "arrived" for r in leg.console_live_reports) for leg in legs) else "No arrival reported",
-                    ),
-                    {"primary": proof_text, "kind": "status", "tone": proof_tone},
-                    _journey_state_cell(journey),
-                )
-            }
+        traveler = journey.traveler.full_name or journey.traveler.email
+        link = _person_link(request, journey.traveler)
+        if link:
+            traveler = format_html('<a class="t-link" href="{}" dir="auto">{}</a>', link, traveler)
+        arrived = sum(
+            any(report.kind == "arrived" for report in leg.console_live_reports) for leg in legs
         )
+        state = console_trips.trip_state(journey)
+        cells = [
+            lead_cell(
+                f"Trip {journey.pk}", traveler, icon="trip",
+                href=admin_url(request, "admin_console:journey-detail",
+                               route_kwargs={"pk": journey.pk},
+                               preserve_query=JOURNEY_QUEUE_QUERY),
+            ),
+            route_cell(journey_route_nodes(journey)),
+            text_cell(
+                day_label(legs[0].depart_at) if legs else "—",
+                f"{arrived} of {len(legs)} arrived" if arrived else "No arrival reported",
+            ),
+        ]
+        if may_view_deliveries:
+            count = journey.delivery_count
+            cells.append(text_cell(
+                f"{count} deliver{'y' if count == 1 else 'ies'}" if count else "None yet",
+                console_trips.issue_mark(journey.issue_count) if journey.issue_count
+                else "No issue" if count else "",
+            ))
+        elif journey.has_issue:
+            state["secondary"] = " · ".join(
+                filter(None, (state["secondary"], "A delivery has an issue"))
+            )
+        cells.append({"primary": proof_text, "kind": "status", "tone": proof_tone, "css": "x"
+                      if proof_tone in ("", "ok") else ""})
+        cells.append({**state, "kind": "status"})
+        rows.append({"cells": tuple(cells)})
+    searched = console_trips.with_trip_stage(
+        _search(Journey.objects.all(), request, ("traveler__email", "traveler__full_name"))
+    )
     return _table(
         request,
         title="Trips",
-        description="Ordered flight, road and sea legs, segment capacity and ticket readiness in one queue.",
-        eyebrow="Operations",
+        description="Every trip, drafts included. One with an issue is also in its own stage.",
         columns=(
-            "Trip / Traveler",
+            "Trip and traveler",
             "Route",
-            *(("Deliveries",) if may_view_deliveries else ()),
-            "Departure",
+            "Leaves",
+            *(("On board",) if may_view_deliveries else ()),
             "Tickets",
             "State",
         ),
         rows=rows,
         page_obj=page_obj,
+        tabs=_choice_tabs(request, "stage", console_trips.trip_tabs(searched)),
+        kept=("stage", "user_id"),
         empty_title="No trips found",
         empty_text="There are no trips in this state or search.",
         filter_choices=tuple(Journey.Status.choices),
-        search_placeholder="Search Traveler",
+        search_placeholder="Traveler’s name or email",
+        context={"list_css": "ops-list"},
     )
 
 
@@ -1814,9 +1880,8 @@ def _console_stops(journey, legs) -> list[dict]:
         )
         window = ""
         if stop["window_start"] and stop["window_end"]:
-            start = timezone.localtime(parse_datetime(stop["window_start"]))
-            end = timezone.localtime(parse_datetime(stop["window_end"]))
-            window = f"{start:%d %b %H:%M} to {end:%d %b %H:%M}"
+            window = (f"{when(parse_datetime(stop['window_start']))} to "
+                      f"{when(parse_datetime(stop['window_end']))}")
         rows.append(
             {
                 "position": position + 1,
@@ -1884,11 +1949,20 @@ def _traveler_accepts(journey, legs) -> dict:
 
 @capability_required("view_journeys")
 def journey_detail(request, pk: int):
+    return _journey_page(request, pk)
+
+
+def _journey_page(request, pk: int, *, tab: str = "", ask: dict | None = None):
+    """The page of one trip. ``ask`` puts a question over it (the pause and the resume)."""
+
     from apps.matching.compatibility import leg_reservations
     from apps.matching.models import Match
-    from .console_trips import journey_deliveries
 
-    journey = get_object_or_404(_journey_queryset(request, filtered=False), pk=pk)
+    from . import console_trips
+
+    journey = get_object_or_404(
+        console_trips.with_trip_stage(_journey_queryset(request, filtered=False)), pk=pk
+    )
     legs = list(journey.legs.all())
     for leg in legs:
         leg.console_route_nodes = _leg_route_nodes(leg)
@@ -1901,7 +1975,7 @@ def journey_detail(request, pk: int):
                             for cap in ("view_flight_proofs", "view_kyc")),
         "audit": has_admin_permission(request.user, "view_audit_log"),
     }
-    tab = request.GET.get("tab", "deliveries" if gates["deliveries"] else "itinerary")
+    tab = tab or request.GET.get("tab", "deliveries" if gates["deliveries"] else "itinerary")
     if tab not in gates:
         raise Http404
     if not gates[tab]:
@@ -1911,14 +1985,9 @@ def journey_detail(request, pk: int):
         leg = next((item for item in legs if str(item.pk) == request.GET["leg"]), None)
         if leg is None:
             raise Http404
-    query = JOURNEY_QUEUE_QUERY
     base = admin_url(request, "admin_console:journey-detail", route_kwargs={"pk": pk},
-                     preserve_query=query)
-    tabs = [{"key": key, "label": label,
-             "url": base + ("&" if "?" in base else "?") + "tab=" + key + (f"&leg={leg.pk}" if leg else "")}
-            for key, label in (("deliveries", "Deliveries"), ("requests", "Requests to carry"),
-                               ("itinerary", "Itinerary"), ("verification", "Verification"),
-                               ("audit", "Audit")) if gates[key]]
+                     preserve_query=JOURNEY_QUEUE_QUERY)
+    base += "&" if "?" in base else "?"
     reservations = leg_reservations(legs, at=timezone.now())
     for item in legs:
         item.console_reserved = reservations[item.pk]
@@ -1927,84 +1996,167 @@ def journey_detail(request, pk: int):
                                          if item.capacity_volume_l is not None else None)
         item.console_available_parcels = (item.capacity_parcels - item.console_reserved.parcels
                                           if item.capacity_parcels is not None else None)
-    leg_links = [{"label": "All legs", "url": base + ("&" if "?" in base else "?") + "tab=deliveries",
-                  "selected": leg is None}]
-    for item in legs:
-        nodes = item.console_route_nodes
-        label = " → ".join(node["name"] for node in nodes)
-        leg_links.append({"label": label, "url": base + ("&" if "?" in base else "?")
-                          + f"tab=deliveries&leg={item.pk}", "selected": leg == item})
+    matches = Match.objects.filter(journey=journey, status=Match.Status.PENDING,
+                                   parcel__deliveryrequest__isnull=False)
+    counts = {}
+    if gates["deliveries"]:
+        counts["deliveries"] = Deal.objects.filter(journey=journey).count()
+    if gates["requests"]:
+        counts["requests"] = matches.count()
+    tabs = [{"label": label, "count": counts.get(key), "current": key == tab,
+             "url": base + "tab=" + key + (f"&leg={leg.pk}" if leg else "")}
+            for key, label in (("deliveries", "Deliveries"), ("requests", "Requests to carry"),
+                               ("itinerary", "Itinerary"), ("verification", "Verification"),
+                               ("audit", "Audit")) if gates[key]]
     may_manage = (
         has_admin_permission(request.user, "manage_journeys")
         and journey.traveler_id != request.user.pk
     )
+    changes = console_trips.schedule_changes(journey)
+    identity_check = (
+        KycSubmission.objects.only("id", "status", "created_at")
+        .filter(user_id=journey.traveler_id).order_by("-created_at", "-pk").first()
+        if has_admin_permission(request.user, "view_kyc") else None
+    )
+    state = console_trips.trip_state(journey)
+    pause = pause_state(journey, may_manage=may_manage)
+    state_words = state["primary"]
+    if journey.trip_stage == "paused":
+        state_words = "Paused by staff" if journey.paused_by_staff else "Paused by the traveler"
+    nodes = journey_route_nodes(journey)
+    dates = ""
+    if legs:
+        first, last = day_label(legs[0].depart_at), day_label(
+            legs[-1].arrive_at or legs[-1].depart_at
+        )
+        dates = first if first == last else f"{first} to {'today' if last == 'Today' else last}"
+    may_view_cases = has_admin_permission(request.user, "view_disputes")
     context = {
-        "title": f"Trip {journey.pk}", "journey": journey, "tab": tab, "tabs": tabs,
-        "back_url": admin_url(request, "admin_console:journeys", preserve_query=query),
-        "route_nodes": journey_route_nodes(journey), "proof_summary": _proof_summary(journey),
-        "stops": _console_stops(journey, legs), "pause": pause_state(journey, may_manage=may_manage),
-        "reported_arrived": sum(any(r.kind == "arrived" for r in leg.console_live_reports) for leg in legs),
-        "traveler_accepts": _traveler_accepts(journey, legs),
-        "schedule_changes": _journey_schedule_changes(journey), "leg_links": leg_links,
+        "title": f"Trip {journey.pk}",
+        "route_heading": console_trips.route_label((nodes[0], nodes[-1])),
+        "journey": journey, "dates": dates, "tab": tab, "tabs": tabs, "ask": ask,
+        "back_url": admin_url(request, "admin_console:journeys",
+                              preserve_query=JOURNEY_QUEUE_QUERY),
+        "traveler_url": _person_link(request, journey.traveler, "journeys"),
+        "traveler_name": console_trips.first_name(journey.traveler),
+        "state": state, "state_words": state_words, "pause": pause,
+        "legs": console_trips.leg_cards(journey, legs, changes),
+        "linked": console_trips.trip_links(
+            request, journey, legs, identity_check=identity_check),
+        "accepts": _traveler_accepts(journey, legs),
     }
+    if tab == "deliveries" or (tab == "itinerary" and not gates["deliveries"]):
+        context["next"] = console_trips.issue_step(
+            journey, may_view_deals=gates["deliveries"], may_view_cases=may_view_cases)
     if tab == "deliveries":
-        groups = journey_deliveries(journey, leg,
-            may_view_cases=has_admin_permission(request.user, "view_disputes"))
-        for _, rows in groups:
-            for deal in rows:
-                deal.console_route_nodes = request_route_nodes(deal.delivery_request)
-                deal.console_sender_url = _person_link(request, deal.sender, "deals")
-                deal.console_tracking = tracking.for_deal(deal)
-        context["delivery_groups"] = groups
-        context["delivery_count"] = sum(len(rows) for _, rows in groups)
+        rows = []
+        for _stage, deals_in_stage in console_trips.journey_deliveries(
+            journey, leg, may_view_cases=may_view_cases
+        ):
+            for deal in deals_in_stage:
+                sender = deal.sender.full_name or deal.sender.email
+                url = _person_link(request, deal.sender, "deals")
+                if url:
+                    sender = format_html(
+                        '<a class="t-link" href="{}" dir="auto">{}</a>', url, sender)
+                stage = _stage_cell(deal)
+                stage["secondary"] = console_trips.case_words(deal) or stage["secondary"]
+                rows.append({"cells": (
+                    lead_cell(
+                        deal.delivery_request.title
+                        or deal.delivery_request.get_category_display(),
+                        tracking.for_deal(deal), icon=parcel_icon(deal.delivery_request),
+                        href=reverse("admin_console:deal-detail", args=(deal.pk,)),
+                    ),
+                    text_cell(route(request_route_nodes(deal.delivery_request)),
+                              format_html("From {}", sender)),
+                    stage,
+                    console_trips.handover_cell(deal),
+                )})
+        context["table"] = build_table(
+            ("Parcel", "Route and sender", "Stage", "Handover"), rows)
+        if len(legs) > 1:
+            on_leg = dict(
+                Deal.objects.filter(journey=journey, leg_allocations__journey_leg__in=legs)
+                .order_by().values_list("leg_allocations__journey_leg_id")
+                .annotate(n=Count("pk", distinct=True))
+            )
+            context["leg_links"] = [
+                {"label": "All legs", "url": base + "tab=deliveries",
+                 "current": leg is None, "count": counts["deliveries"]},
+                *({"label": console_trips.route_label(item.console_route_nodes),
+                   "url": base + f"tab=deliveries&leg={item.pk}", "current": leg == item,
+                   "count": on_leg.get(item.pk, 0)} for item in legs),
+            ]
     elif tab == "requests":
-        matches = Match.objects.filter(journey=journey, status=Match.Status.PENDING,
-                                       parcel__deliveryrequest__isnull=False).select_related(
-            "parcel__deliveryrequest")
-        context["matches"] = matches
-        context["may_view_parcels"] = has_admin_permission(request.user, "view_requests")
+        may_view_parcels = has_admin_permission(request.user, "view_requests")
+        matches = list(matches.select_related(
+            "parcel__sender", "parcel__deliveryrequest__pickup_place__parent",
+            "parcel__deliveryrequest__pickup_place__country",
+            "parcel__deliveryrequest__delivery_place__parent",
+            "parcel__deliveryrequest__delivery_place__country",
+            "parcel__deliveryrequest__pickup_location",
+            "parcel__deliveryrequest__delivery_location",
+        ).order_by("created_at", "pk"))
+        rows = []
+        for match in matches:
+            parcel = match.parcel.deliveryrequest
+            sender = match.parcel.sender.full_name or match.parcel.sender.email
+            url = _person_link(request, match.parcel.sender, "journeys")
+            if url:
+                sender = format_html('<a class="t-link" href="{}" dir="auto">{}</a>', url, sender)
+            weight = (f", {parcel.actual_weight_kg.normalize():f} kg"
+                      if parcel.actual_weight_kg else "")
+            cells = [
+                lead_cell(
+                    parcel.title or parcel.get_category_display(),
+                    f"{tracking.for_request(parcel)}{weight}", icon=parcel_icon(parcel),
+                    href=reverse("admin_console:request-detail", args=(parcel.pk,))
+                    if may_view_parcels else "",
+                ),
+                text_cell(route(request_route_nodes(parcel)), format_html("From {}", sender)),
+            ]
+            if may_view_parcels:
+                cells.append(money_cell(parcel.traveler_reward_eur_cents, "to the traveler"))
+            rows.append({"cells": (*cells, datetime_cell(match.created_at))})
+        context["table"] = build_table(
+            ("Parcel", "Route and sender", *(("Reward",) if may_view_parcels else ()), "Asked"),
+            rows,
+        )
+        if matches:
+            name = console_trips.first_name(journey.traveler)
+            context["next"] = next_step(
+                "clock",
+                f"{name.capitalize()} answers {'this one' if len(matches) == 1 else 'these'}",
+                f"Staff have nothing to do. If {name} accepts, it becomes a delivery.",
+                waiting=True,
+            )
+    elif tab == "itinerary":
+        context.update(
+            room=console_trips.room_table(legs),
+            stops=console_trips.stops_table(_console_stops(journey, legs)),
+            changes=console_trips.change_blocks(changes),
+        )
     elif tab == "verification":
         may_kyc = has_admin_permission(request.user, "view_kyc")
-        context["may_view_tickets"] = has_admin_permission(request.user, "view_flight_proofs")
-        context["identity_check"] = (KycSubmission.objects.only("id", "status").filter(user_id=journey.traveler_id)
-                                     .order_by("-created_at", "-pk").first() if may_kyc else None)
         context["may_view_identity"] = may_kyc
+        if identity_check:
+            context["identity_rows"] = [record_item(
+                request, "view_kyc", "id", "Identity check",
+                f"Sent {console_trips.said(identity_check.created_at)}", "kyc-detail", identity_check.pk,
+                state=identity_check.get_status_display(), **state_look(identity_check.status),
+            )]
+        if has_admin_permission(request.user, "view_flight_proofs"):
+            context["ticket_rows"] = console_trips.ticket_rows(request, legs)
     elif tab == "audit":
-        context["audits"] = AdminAuditLog.objects.filter(
-            target_type="trips.journey", target_id=str(pk)
-        ).select_related("actor")[:20]
+        context["entries"] = audit_entries(
+            AdminAuditLog.objects.filter(target_type="trips.journey", target_id=str(pk))
+            .select_related("actor")[:20]
+        )
     return _render(request, "admin/console/journey_detail.html", context)
 
 
-def _journey_schedule_changes(journey) -> list:
-    """Each change with the legs it moved, before and after (spec 13 visibility)."""
-
-    from apps.trips.models import JourneyScheduleChange
-
-    changes = list(
-        JourneyScheduleChange.objects.filter(journey=journey).order_by("-created_at", "-pk")
-    )
-    for change in changes:
-        before = {row["leg_id"]: row for row in change.original}
-        change.console_legs = [
-            {
-                "position": row["position"],
-                "before_depart": parse_datetime(before[row["leg_id"]]["depart_at"]),
-                "before_arrive": parse_datetime(before[row["leg_id"]]["arrive_at"] or ""),
-                "after_depart": parse_datetime(row["depart_at"]),
-                "after_arrive": parse_datetime(row["arrive_at"] or ""),
-            }
-            for row in change.proposed
-            if row["leg_id"] in before
-            and (row["depart_at"], row["arrive_at"])
-            != (before[row["leg_id"]]["depart_at"], before[row["leg_id"]]["arrive_at"])
-        ]
-    return changes
-
-
 def _deal_queryset(request):
-    from .console_operations import with_delivery_state
-
     queryset = with_delivery_state(Deal.objects.select_related(
         "sender", "traveler",
         "delivery_request__pickup_place__parent",
@@ -2026,26 +2178,47 @@ def _deal_queryset(request):
 DEAL_QUEUE_QUERY = {
     "q": bounded_query_text,
     "status": frozenset(Deal.Status.values),
+    "stage": frozenset(DELIVERY_STAGES),
     "user_id": REQUEST_QUEUE_QUERY["user_id"],
     "page": positive_page,
 }
 
 
+#: A stage in the colour and drawing of who moves next.
+STAGE_LOOK = {
+    "Issue": {"tone": "bad", "icon": "failed"},
+    "Awaiting confirmation": {"tone": "", "icon": "clock"},
+    "To collect": {"tone": "on", "icon": "clock"},
+    "With the traveler": {"tone": "on", "icon": "plane"},
+    "Delivered": {"tone": "ok", "icon": "done"},
+    "Closed": {"tone": "", "icon": "off"},
+}
+
+
+def _stage_cell(deal) -> dict:
+    reason = deal.get_status_display()
+    if deal.stage == "Issue":
+        reason = "Dispute open" if deal.has_open_dispute else "Problem reported"
+    return {
+        **status_cell(deal.status, deal.stage, "" if reason == deal.stage else reason),
+        **STAGE_LOOK[deal.stage],
+    }
+
+
 @capability_required("view_deals")
 def deals(request):
-    from .console_operations import delivery_stage
-
     queryset = _deal_queryset(request)
+    stage = request.GET.get("stage", "")
+    if stage:
+        queryset = queryset.filter(stage=stage)
     summary = has_admin_permission(request.user, "view_finance_summary")
-    payout_access = has_admin_permission(request.user, "view_payouts")
     if summary:
         queryset = queryset.select_related("terms")
-    if payout_access:
-        queryset = queryset.select_related("payout")
     page_obj = _page(request, queryset)
-    rows = []
-    finance = any(has_admin_permission(request.user, cap) for cap in
-                  ("view_payment_attempts", "view_payment_orders", "view_finance_summary"))
+    finance = summary or any(
+        has_admin_permission(request.user, cap)
+        for cap in ("view_payment_attempts", "view_payment_orders")
+    )
     deals_on_page = list(page_obj.object_list)
     if finance:
         from apps.finance.models import PaymentOrder
@@ -2055,63 +2228,74 @@ def deals(request):
             "payment_orders", queryset=PaymentOrder.objects.only("id", "deal_id", "status"),
             to_attr="console_payment_states",
         ))
+    rows = []
     for deal in deals_on_page:
-        url = admin_url(request, "admin_console:deal-detail", route_kwargs={"pk": deal.pk},
-                        preserve_query=DEAL_QUEUE_QUERY)
-        payment = "Restricted"
+        payment = ""
         if finance:
-            payment = ", ".join(dict.fromkeys(order.get_status_display() for order in deal.console_payment_states)) or "No order"
+            payment = ", ".join(dict.fromkeys(
+                order.get_status_display() for order in deal.console_payment_states
+            )) or "No order"
             if deal.has_open_dispute:
-                payment += " · Payout frozen"
+                payment += ", payout frozen"
             elif deal.protection_ends_at and deal.protection_ends_at > timezone.now():
-                payment += " · Protected"
+                payment += ", protected"
         terms = getattr(deal, "terms", None) if summary else None
-        payout = getattr(deal, "payout", None) if payout_access else None
-        payout_state = payout.get_status_display() if payout else "No payout"
-        breakdown = []
-        if terms:
-            breakdown.extend([
-                ("Traveler reward", money_cell(terms.traveler_total_minor)["primary"]),
-                ("Wassla fee", money_cell(terms.platform_total_minor)["primary"]),
-            ])
-        if payout_access:
-            breakdown.append(("Payout", payout_state))
-        payment_cell = {
-            "kind": "delivery-payment",
-            "primary": payment,
-            "total": money_cell(terms.sender_total_with_boost_minor)["primary"] if terms else "",
-            "breakdown": breakdown,
-        } if summary or payout_access else text_cell(payment)
-        stage = delivery_stage(deal)
-        stage_cell = status_cell(deal.status, stage)
-        if stage == "Issue":
-            stage_cell["tone"] = "bad"
-        elif stage == "Awaiting confirmation":
-            stage_cell["tone"] = "wait"
-        rows.append({"cells": (
-            ref_cell(tracking.for_deal(deal), parcel_summary(deal.delivery_request),
-                     href=url, opens_row=True),
-            text_cell(deal.sender.full_name or deal.sender.email,
-                      f"to {deal.traveler.full_name or deal.traveler.email}",
-                      href=_person_link(request, deal.sender, "deals"),
-                      secondary_href=_person_link(request, deal.traveler, "deals")),
+        cells = [
+            lead_cell(
+                deal.delivery_request.title or deal.delivery_request.get_category_display(),
+                tracking.for_deal(deal),
+                href=admin_url(request, "admin_console:deal-detail",
+                               route_kwargs={"pk": deal.pk}, preserve_query=DEAL_QUEUE_QUERY),
+                icon=parcel_icon(deal.delivery_request),
+            ),
+            text_cell(
+                deal.sender.full_name or deal.sender.email,
+                deal.traveler.full_name or deal.traveler.email,
+                href=_person_link(request, deal.sender, "deals"),
+                secondary_before="to ",
+                secondary_href=_person_link(request, deal.traveler, "deals"),
+            ),
             route_cell(request_route_nodes(deal.delivery_request)),
-            stage_cell,
-            payment_cell,
-            datetime_cell(deal.updated_at, relative=True),
-        )})
-    return _table(request, title="Deliveries", description="Delivery stage, route and latest update.",
-                  eyebrow="Operations", columns=("Tracking number", "Sender to Traveler", "Route",
-                  "Stage", "Payment", "Updated"), rows=rows, page_obj=page_obj,
-                  empty_title="No deliveries found", empty_text="There are no deliveries in this state or search.",
-                  filter_choices=tuple((key, "Request to carry accepted" if key == Deal.Status.OFFER_ACCEPTED else label)
-                                       for key, label in Deal.Status.choices),
-                  search_placeholder="Search tracking number, Sender or Traveler")
+            _stage_cell(deal),
+        ]
+        if summary:
+            cells.append(money_cell(terms.sender_total_with_boost_minor if terms else None, payment))
+        elif finance:
+            cells.append(text_cell(payment))
+        rows.append({"cells": (*cells, datetime_cell(deal.updated_at))})
+    counts = stage_counts()
+    return _table(
+        request,
+        title="Deliveries",
+        description="Every parcel that has a traveler.",
+        columns=(
+            "Parcel", "People", "Route", "Stage",
+            *(("Sender pays",) if summary else ("Payment",) if finance else ()),
+            "Updated",
+        ),
+        rows=rows,
+        page_obj=page_obj,
+        tabs=_choice_tabs(request, "stage", [
+            ("", "All", sum(counts.values())),
+            *((name, name, counts.get(name, 0)) for name in DELIVERY_STAGES),
+        ]),
+        kept=("stage", "user_id"),
+        empty_title="No deliveries found",
+        empty_text="There are no deliveries in this state or search.",
+        filter_choices=tuple(
+            (key, "Request to carry accepted" if key == Deal.Status.OFFER_ACCEPTED else label)
+            for key, label in Deal.Status.choices
+        ),
+        search_placeholder="Tracking number, sender or traveler",
+        context={"list_css": "ops-list ops-when"},
+    )
 
 
 @capability_required("view_deals")
 def deal_detail(request, pk: int):
-    from .console_operations import delivery_stage, handover_actions, with_delivery_state
+    from apps.trips.schedule_changes import applied_pickup_shift
+
+    from .console_operations import handover_actions
     from .console_problems import no_show_recordable
 
     tab = request.GET.get("tab", "overview")
@@ -2132,50 +2316,71 @@ def deal_detail(request, pk: int):
         "delivery_request__pickup_place__country", "delivery_request__delivery_place__parent",
         "delivery_request__delivery_place__country", "delivery_request__pickup_location",
         "delivery_request__delivery_location",
-    )), pk=pk)
+        "journey__start_place", "journey__destination_place",
+    ).prefetch_related("journey__legs__origin_place", "journey__legs__destination_place")
+        .annotate(applied_pickup_shift=applied_pickup_shift())), pk=pk)
     base = admin_url(request, "admin_console:deal-detail", route_kwargs={"pk": pk},
                      preserve_query=DEAL_QUEUE_QUERY)
-    tabs = [{"label": label, "key": key, "url": base + ("&" if "?" in base else "?") + "tab=" + key}
-            for key, label in (("overview", "Overview"), ("tracking", "Tracking"),
-                               ("payments", "Payments"), ("cases", "Cases"), ("audit", "Audit"))
-            if gates[key]]
+    # Without the cases capability the page says that a case is open, never what it is.
+    problems = list(deal.problems.order_by("-created_at", "-pk")) if gates["cases"] else []
+    disputes = list(deal.disputes.order_by("-created_at", "-pk")) if gates["cases"] else []
+    tabs = [
+        {
+            "label": label, "url": base + ("&" if "?" in base else "?") + "tab=" + key,
+            "current": key == tab,
+            "count": len(problems) + len(disputes) if key == "cases" else None,
+        }
+        for key, label in (("overview", "Overview"), ("tracking", "Tracking"),
+                           ("payments", "Payments"), ("cases", "Cases"), ("audit", "Audit"))
+        if gates[key]
+    ]
+    finance = console_delivery.finance_records(request, deal)
+    no_show = has_admin_permission(request.user, "record_no_show") and no_show_recordable(deal)
     context = {
-        "title": tracking.for_deal(deal), "deal": deal, "tracking_number": tracking.for_deal(deal),
-        "tab": tab, "tabs": tabs, "stage": delivery_stage(deal),
+        "title": deal.delivery_request.title or deal.delivery_request.get_category_display(),
+        "deal": deal, "tracking_number": tracking.for_deal(deal),
+        "tab": tab, "tabs": tabs, "stage": deal.stage, "stage_look": STAGE_LOOK[deal.stage],
         "route_nodes": request_route_nodes(deal.delivery_request),
-        "parcel_url": reverse("admin_console:request-detail", args=(deal.delivery_request_id,))
-        if has_admin_permission(request.user, "view_requests") else "",
+        "progress": console_delivery.progress(deal),
         "back_url": admin_url(request, "admin_console:deals", preserve_query=DEAL_QUEUE_QUERY),
+        "linked": console_delivery.linked_records(request, deal, finance),
         "support_links": support_links(request.user, deal),
-        "preservation": preservation_panel(request.user, deal=deal) if tab == "overview" else None,
     }
-    if tab == "overview":
+    if tab in ("overview", "cases"):
         context.update(
-            handover=handover_actions(deal),
-            problems=deal.problems.order_by("-created_at", "-pk") if gates["cases"] else (),
-            schedule_changes=_deal_schedule_changes(deal),
-            notes=notes_panel(request, AdminNote.TargetType.DEAL, deal.pk),
-            may_record_no_show=has_admin_permission(request.user, "record_no_show")
-            and no_show_recordable(deal),
+            next=console_delivery.next_action(
+                request, deal, disputes=disputes, problems=problems, no_show=no_show),
+            cases=console_delivery.case_items(request, disputes, problems),
             may_view_cases=gates["cases"],
         )
+    if tab == "overview":
+        context.update(
+            preservation=preservation_panel(request.user, deal=deal),
+            handover=handover_actions(deal),
+            schedule_changes=_deal_schedule_changes(deal),
+            notes=notes_panel(request, AdminNote.TargetType.DEAL, deal.pk),
+        )
     elif tab == "tracking":
-        context.update(events=deal.events.select_related("actor").order_by("created_at", "pk"),
-                       schedule_changes=_deal_schedule_changes(deal),
-                       allocations=deal.leg_allocations.select_related("journey_leg")
-                       .prefetch_related("journey_leg__progress_reports")
-                       .order_by("journey_leg__position"),
-                       arrival_reports=deal.arrival_reports.all())
+        allocations = (
+            deal.leg_allocations.select_related(
+                "journey_leg__origin_place", "journey_leg__destination_place")
+            .prefetch_related("journey_leg__progress_reports")
+            .order_by("journey_leg__position")
+        )
+        context.update(
+            table=console_delivery.times_table(deal, allocations),
+            allocations=allocations,
+            events=console_delivery.event_log(deal),
+            schedule_changes=_deal_schedule_changes(deal),
+            arrival_reports=deal.arrival_reports.all(),
+        )
     elif tab == "payments":
-        from .console_operations import delivery_finance
-        context.update(delivery_finance(request, deal))
-    elif tab == "cases":
-        context.update(problems=deal.problems.order_by("-created_at", "-pk"),
-                       disputes=deal.disputes.all())
+        context.update(finance)
     elif tab == "audit":
-        context["audits"] = AdminAuditLog.objects.filter(
-            target_type="deals.deal", target_id=str(deal.pk)
-        ).select_related("actor")[:20]
+        context["entries"] = audit_entries(
+            AdminAuditLog.objects.filter(target_type="deals.deal", target_id=str(deal.pk))
+            .select_related("actor")[:20]
+        )
     return _render(request, "admin/console/deal_detail.html", context)
 
 
@@ -2208,6 +2413,8 @@ def _deal_schedule_changes(deal) -> list[dict]:
 
 
 def _dispute_queryset(request=None):
+    """Every case; with a request, the person and the search of the address (not the tab)."""
+
     queryset = (
         Dispute.objects.select_related(
             "deal__delivery_request",
@@ -2223,10 +2430,6 @@ def _dispute_queryset(request=None):
     )
     if request is None:
         return queryset
-    if request.GET.get("attention") == "1":
-        queryset = queryset.filter(status__in=Dispute.ACTIVE_STATUSES)
-    else:
-        queryset = _filter_choice(queryset, request)
     if (user_id := parse_positive_id(request.GET.get("user_id", ""))) is not None:
         queryset = queryset.filter(
             Q(deal__sender_id=user_id)
@@ -2241,77 +2444,80 @@ def _dispute_queryset(request=None):
     )
 
 
-def _money_at_stake(dispute) -> int:
-    if dispute.collected_total_eur_cents is not None:
-        return dispute.collected_total_eur_cents
-    terms = getattr(dispute.deal, "terms", None)
-    return int(terms.sender_total_with_boost_minor) if terms else 0
-
-
 @capability_required("view_disputes")
 def disputes(request):
-    page_obj = _page(request, _dispute_queryset(request))
-    rows = []
+    matching = _dispute_queryset(request)
+    active = Q(status__in=Dispute.ACTIVE_STATUSES)
+    # One rule for a tab's number and for its list: ``attention`` 1 is open, 0 is decided.
+    counts = matching.aggregate(
+        open=Count("pk", filter=active), decided=Count("pk", filter=~active)
+    )
+    group = request.GET.get("attention", "")
+    queryset = matching
+    if group in ("1", "0"):
+        queryset = queryset.filter(active if group == "1" else ~active)
+    # Open cases first, the longest wait on top; then the latest decisions.
+    queryset = _filter_choice(queryset, request).order_by(
+        Case(When(active, then=Value(0)), default=Value(1), output_field=IntegerField()),
+        Case(When(active, then=F("opened_at"))).asc(),
+        Coalesce("resolved_at", "closed_at", "opened_at").desc(),
+        "pk",
+    )
+    page_obj = _page(request, queryset)
+
+    def person_link(user):
+        return _person_link(request, user, "disputes")
+
+    rows, grouped = [], {True: [], False: []}
     for dispute in page_obj.object_list:
-        evidence_count = len(dispute.evidence.all())
-        rows.append(
-            {
-                "cells": (
-                    ref_cell(
-                        tracking.for_deal(dispute.deal),
-                        str(dispute.public_reference),
-                        href=admin_url(
-                            request,
-                            "admin_console:dispute-detail",
-                            route_kwargs={"pk": dispute.pk},
-                            preserve_query=DISPUTE_QUEUE_QUERY,
-                        ),
-                        opens_row=True,
-                    ),
-                    text_cell(
-                        dispute.deal.sender.full_name or dispute.deal.sender.email,
-                        f"against {dispute.deal.traveler.full_name or dispute.deal.traveler.email}",
-                        href=_person_link(request, dispute.deal.sender, "disputes"),
-                        secondary_href=_person_link(
-                            request, dispute.deal.traveler, "disputes"
-                        ),
-                    ),
-                    text_cell(
-                        dispute.get_category_display(),
-                        f"{dispute.get_opened_by_role_display()} · {evidence_count} "
-                        f"evidence item{'s' if evidence_count != 1 else ''}",
-                    ),
-                    text_cell(f"{age_label(dispute.opened_at)} open"),
-                    {**status_cell(dispute.status, dispute.get_status_display()),
-                     "secondary": ("Payout frozen" if dispute.is_active and
-                                   getattr(dispute.deal, "payout", None) and
-                                   dispute.deal.payout.status == Payout.Status.FROZEN
-                                   else "Review needed" if dispute.is_active else "Decision recorded")},
-                    money_cell(_money_at_stake(dispute), emphasis=True),
-                )
-            }
+        row = console_dispute_page.list_row(
+            dispute,
+            href=admin_url(
+                request,
+                "admin_console:dispute-detail",
+                route_kwargs={"pk": dispute.pk},
+                preserve_query=DISPUTE_QUEUE_QUERY,
+            ),
+            person_link=person_link,
         )
+        rows.append(row)
+        grouped[dispute.is_active].append((dispute, row))
+    columns = ("Dispute", "People", "State", "Files", "At stake")
+    sections = []
+    for is_active, title, last in ((True, "Open", "Open for"), (False, "Decided", "Decided")):
+        if not grouped[is_active]:
+            continue
+        note = ""
+        if is_active and page_obj.number == 1:
+            note = f"Oldest {age_label(grouped[is_active][0][0].opened_at)}"
+        sections.append({
+            "title": title,
+            "note": note,
+            "table": build_table((*columns, last), [row for _, row in grouped[is_active]]),
+        })
     return _table(
         request,
         title="Disputes",
-        description="One queue for age, participants, claim, evidence and the money held against it.",
-        eyebrow="Disputes",
-        columns=(
-            "Tracking number",
-            "Sender against Traveler",
-            "Claim",
-            "Age",
-            "State",
-            "Collected / agreed",
-        ),
+        description="A payout stays frozen until its dispute is decided.",
+        columns=(*columns, "Open for"),
         rows=rows,
         page_obj=page_obj,
-        empty_title="No open disputes"
-        if request.GET.get("attention") == "1"
-        else "No disputes found",
-        empty_text="No case is waiting on a decision.",
+        empty_title={"1": "No open disputes", "0": "No decided disputes"}.get(
+            group, "No disputes found"
+        ),
+        empty_text="No case has been decided."
+        if group == "0"
+        else "No case is waiting on a decision.",
         filter_choices=tuple(Dispute.Status.choices),
-        search_placeholder="Search tracking number, reference or participant",
+        search_placeholder="Tracking number, reference or email",
+        tabs=_choice_tabs(request, "attention", [
+            ("", "All", counts["open"] + counts["decided"]),
+            ("1", "Open", counts["open"]),
+            ("0", "Decided", counts["decided"]),
+        ], keep=("q", "user_id")),
+        kept=("attention", "user_id"),
+        template="admin/console/case_list.html",
+        context={"sections": sections, "list_css": "six"},
     )
 
 
@@ -2345,8 +2551,28 @@ def _dispute_context(
         refunds = PaymentRefund.objects.filter(
             idempotency_key__startswith=f"settlement:dispute_resolution:{dispute.pk}:attempt:"
         ).order_by("pk")
+    may_view_evidence = may("view_evidence") and not own_case
+    media_expired = delivery_media_expired(deal=deal, staff_review=True)
+    decided = not dispute.is_active
+    frozen = bool(dispute.is_active and payout and payout.status == Payout.Status.FROZEN)
     return {
         "title": f"{dispute.get_category_display()} · {tracking.for_deal(deal)}",
+        "head": console_dispute_page.head_tag(dispute, preview),
+        "opened_line": console_dispute_page.opened_line(dispute),
+        "answered_line": console_dispute_page.answered_line(dispute),
+        "route_nodes": request_route_nodes(deal.delivery_request),
+        "decided": console_dispute_page.decided_block(dispute) if decided else None,
+        "resolver": console_dispute_page.resolver(dispute) if decided else None,
+        "frozen": frozen,
+        "sides": console_dispute_page.sides(dispute, media_expired=media_expired)
+        if may_view_evidence else [],
+        "money_rows": console_dispute_page.money_rows(
+            refunds, orders, payout if may("view_payouts") else None
+        ),
+        "history": console_dispute_page.history(dispute, audits),
+        "linked": case_records(request, deal, "disputes"),
+        "sender_name": display_name(deal.sender),
+        "traveler_name": display_name(deal.traveler),
         "dispute": dispute,
         "preservation": preservation_panel(request.user, deal=deal),
         "tracking_number": tracking.for_deal(deal),
@@ -2358,19 +2584,13 @@ def _dispute_context(
         "may_manage": may("manage_disputes") and not own_case,
         "may_resolve": may("resolve_disputes") and not own_case,
         "own_case": own_case,
-        "may_view_evidence": may("view_evidence") and not own_case,
+        "may_view_evidence": may_view_evidence,
         "proof_lines": dispute_proof_lines(request.user, dispute),
-        "media_expired": delivery_media_expired(deal=deal, staff_review=True),
         "audits": audits,
         "terms": getattr(deal, "terms", None),
         "money": money,
-        "payout": payout if may("view_payouts") else None,
         "refunds": refunds,
-        "orders": orders,
         "may_view_refunds": may("issue_refunds") or may("settle_manual_refunds"),
-        "may_link_deal": may("view_deals"),
-        "may_link_trip": may("view_journeys"),
-        "may_link_parcel": may("view_requests"),
         "support_links": support_links(request.user, deal),
         "dispute_chat_url": (
             reverse("admin_console:dispute-chat", args=(dispute.pk,))
@@ -2398,7 +2618,13 @@ def _dispute_money(dispute):
 @capability_required("view_disputes")
 def dispute_detail(request, pk: int):
     dispute = get_object_or_404(
-        _dispute_queryset().prefetch_related(
+        _dispute_queryset()
+        .select_related(*(
+            f"deal__delivery_request__{end}_{part}"
+            for end in ("pickup", "delivery")
+            for part in ("place__country", "place__parent", "location")
+        ))
+        .prefetch_related(
             Prefetch("events", queryset=DisputeEvent.objects.select_related("actor")),
         ),
         pk=pk,
@@ -2590,10 +2816,73 @@ FINANCE_QUEUE_QUERY = {
     ),
     "mode": frozenset(("test", "live", "legacy_unknown")),
     "attention": frozenset({"1"}),
+    "group": frozenset({"open", "ended", "provider"}),
     "manual": frozenset({"1"}),
     "unresolved": frozenset({"1"}),
     "page": positive_page,
 }
+
+
+#: The list's tabs: the words staff use, and the address that shows each.
+PAYMENT_TABS = (
+    ("All", {}),
+    ("To check", {"attention": "1"}),
+    ("Paid", {"status": "succeeded"}),
+    ("Not finished", {"group": "open"}),
+    ("Failed", {"status": "failed"}),
+    ("Expired or cancelled", {"group": "ended"}),
+)
+PAYMENT_GROUPS = {"open": PaymentAttempt.OPEN_STATUSES, "ended": ("expired", "cancelled")}
+PAYMENT_WORDS = {
+    "checkout_pending": "Payment page open",
+    "processing": "Being processed",
+    "succeeded": "Paid",
+}
+
+
+def _payment_word(attempt) -> str:
+    return PAYMENT_WORDS.get(attempt.status, attempt.get_status_display())
+
+
+def _payment_parcel(order):
+    if order.delivery_request_id:
+        return order.delivery_request
+    return order.deal.delivery_request if order.deal_id else None
+
+
+def _parcel_name(parcel) -> str:
+    return (parcel.title or parcel.get_category_display()) if parcel else ""
+
+
+def _payer_name(attempt) -> str:
+    return display_name(attempt.payer) if attempt.payer_id else "Guest payer"
+
+
+def _payment_url(request, attempt, route: str = "admin_console:payment-detail") -> str:
+    return admin_url(
+        request, route, route_kwargs={"pk": attempt.pk}, preserve_query=FINANCE_QUEUE_QUERY
+    )
+
+
+def _payment_next(request, to_check: list[int]) -> dict | None:
+    """The oldest payment that waits for a decision, over the list."""
+
+    if not to_check:
+        return None
+    first = PaymentAttempt.objects.select_related("order", "payer").get(pk=to_check[0])
+    held = PaymentAttempt.objects.filter(HELD_PAYMENT, pk=first.pk).exists()
+    name = _payer_name(first) if first.payer_id else "a guest payer"
+    return next_step(
+        "card",
+        f"Check one payment from {name}"
+        if len(to_check) == 1
+        else f"{len(to_check)} payments need a decision, the oldest from {name}",
+        "The provider reported a payment that could not be verified. "
+        "The order takes no new payment until you decide."
+        if held
+        else "Check the linked refunds and provider state before resolving the unapplied capture.",
+        ("Check it", _payment_url(request, first)),
+    )
 
 
 @capability_required("view_payment_attempts", "view_payment_orders")
@@ -2605,10 +2894,19 @@ def payments(request):
         "payer",
     ).order_by("-created_at")
     queryset = _finance_scope(queryset, request)
-    if request.GET.get("attention") == "1":
+    # The tabs count the whole environment, whatever is searched for.
+    by_status = dict(queryset.order_by().values_list("status").annotate(Count("pk")))
+    to_check = list(
+        payment_attention_queryset(queryset).order_by("created_at").values_list("pk", flat=True)
+    )
+    attention = request.GET.get("attention") == "1"
+    group = "" if attention else request.GET.get("group", "")
+    if attention:
         queryset = payment_attention_queryset(queryset)
     else:
         queryset = _filter_choice(queryset, request)
+        if group:
+            queryset = queryset.filter(status__in=PAYMENT_GROUPS.get(group, ()))
     queryset = _search(
         queryset,
         request,
@@ -2621,87 +2919,93 @@ def payments(request):
         tracking_paths=tracking_search.ATTEMPT,
     )
     page_obj = _page(request, queryset)
+    needs = set(to_check)
     rows = []
     for attempt in page_obj.object_list:
-        payer = (
-            attempt.payer.email
-            if attempt.payer_id
-            else (attempt.guest_email or "Guest payer")
-        )
-        actions = admin_url(
-            request,
-            "admin_console:payment-detail",
-            route_kwargs={"pk": attempt.pk},
-            preserve_query=FINANCE_QUEUE_QUERY,
-        )
-        settlement = format_minor_amount(
-            attempt.provider_amount_minor,
-            attempt.provider_amount_exponent,
-            attempt.payment_currency,
+        order = attempt.order
+        parcel = _payment_parcel(order)
+        email = attempt.payer.email if attempt.payer_id else attempt.guest_email
+        name = _parcel_name(parcel) or f"Payment {attempt.pk}"
+        # Only a payment for something else than the parcel itself says what it is for.
+        if order.purpose != PaymentOrder.Purpose.POSTING_DEPOSIT:
+            name += f", {PURPOSES.get(order.purpose, order.get_purpose_display()).lower()}"
+        dzd = (
+            format_minor_amount(
+                attempt.provider_amount_minor,
+                attempt.provider_amount_exponent,
+                attempt.payment_currency,
+            )
+            if attempt.payment_currency != "EUR"
+            else ""
         )
         rows.append(
             {
                 "cells": (
-                    ref_cell(
-                        attempt.order.tracking_number,
-                        f"{PURPOSES.get(attempt.order.purpose, attempt.order.get_purpose_display())} · "
-                        f"{attempt.order.public_reference}",
-                    ),
-                    text_cell(
-                        attempt.get_provider_display(),
-                        payer,
-                        secondary_href=_person_link(request, attempt.payer),
-                    ),
-                    money_pair_cell(
-                        attempt.amount_eur_cents,
-                        f"order expects {format_eur(attempt.order.amount_eur_cents)}",
-                    ),
-                    text_cell(
-                        settlement
-                        if attempt.payment_currency != "EUR"
-                        else "Charged in EUR",
-                        "provider settlement"
-                        if attempt.payment_currency != "EUR"
-                        else "",
-                    ),
-                    status_cell(attempt.status, attempt.get_status_display()),
-                    ref_cell(
-                        attempt.provider_payment_id
-                        or attempt.provider_session_id
-                        or "—"
-                    ),
-                    datetime_cell(attempt.updated_at, relative=True),
-                    open_cell(
-                        "Review",
-                        href=actions,
+                    lead_cell(
+                        name,
+                        order.tracking_number,
+                        href=_payment_url(request, attempt),
+                        icon=parcel_icon(parcel),
                         aria_label=f"Review payment attempt {attempt.pk}",
                     ),
+                    text_cell(
+                        _payer_name(attempt),
+                        ", ".join(filter(None, (
+                            f"Through {provider_word(attempt.provider, in_sentence=True)}", email
+                        ))),
+                        href=_person_link(request, attempt.payer),
+                    ),
+                    {**money_cell(order.amount_eur_cents), "css": "r k"},
+                    {
+                        **money_cell(attempt.amount_eur_cents, f"{dzd} at the provider" if dzd else ""),
+                        "css": "r k",
+                    },
+                    status_cell(
+                        "needs_review" if attempt.pk in needs else attempt.status,
+                        "Needs finance review" if attempt.pk in needs else _payment_word(attempt),
+                        attempt.provider_payment_id or attempt.provider_session_id,
+                    ),
+                    datetime_cell(attempt.updated_at),
                 )
             }
         )
+    chosen = {key: request.GET[key] for key in ("attention", "status", "group") if request.GET.get(key)}
+    kept = {key: request.GET[key] for key in ("q", "mode") if request.GET.get(key)}
+    counts = (
+        sum(by_status.values()),
+        len(to_check),
+        by_status.get("succeeded", 0),
+        sum(by_status.get(state, 0) for state in PAYMENT_GROUPS["open"]),
+        by_status.get("failed", 0),
+        sum(by_status.get(state, 0) for state in PAYMENT_GROUPS["ended"]),
+    )
     return _table(
         request,
         title="Payments",
-        description="The canonical EUR obligation leads; what a provider actually moved sits beside it.",
-        eyebrow="Finance",
-        columns=(
-            "Tracking number",
-            "Provider / payer",
-            "Canonical EUR",
-            "Provider settlement",
-            "State",
-            "Provider reference",
-            "Updated",
-        ),
+        description="Every time a sender tried to pay, newest first.",
+        columns=("Parcel", "Paid by", "Order expects", "This try", "State", "Updated"),
         rows=rows,
         page_obj=page_obj,
-        empty_title="No payments require attention"
-        if request.GET.get("attention") == "1"
-        else "No payments found",
+        empty_title="No payments require attention" if attention else "No payments found",
         empty_text="No payment attempt matches this view.",
-        filter_choices=tuple(PaymentAttempt.Status.choices),
+        filter_choices=tuple(
+            (value, PAYMENT_WORDS.get(value, label))
+            for value, label in PaymentAttempt.Status.choices
+        ),
         extra_filters=_finance_filters(request),
-        search_placeholder="Search tracking number, payer or reference",
+        search_placeholder="Tracking number, payer or reference",
+        tabs=[
+            {
+                "label": label,
+                "count": count,
+                "current": params == chosen,
+                "url": "?" + urlencode({**params, **kept}),
+            }
+            for (label, params), count in zip(PAYMENT_TABS, counts)
+        ],
+        kept=("attention", "group"),
+        template="admin/console/payments.html",
+        context={"next": _payment_next(request, to_check)},
     )
 
 
@@ -2724,9 +3028,8 @@ def _finance_related(request, *, order=None, deal=None, person=None):
     return links
 
 
-@capability_required("view_payment_attempts", "view_payment_orders")
-def payment_detail(request, pk: int):
-    attempt = get_object_or_404(
+def _payment(pk: int) -> PaymentAttempt:
+    return get_object_or_404(
         PaymentAttempt.objects.select_related(
             "order__delivery_request",
             "order__deal__delivery_request",
@@ -2735,148 +3038,206 @@ def payment_detail(request, pk: int):
         ),
         pk=pk,
     )
+
+
+def _resolution_form(data, attempt, held: bool):
+    if not held:
+        return PaymentAttentionResolutionForm(data)
+    form = PaymentDispositionForm(
+        data,
+        initial={"failure_code": attempt.failure_code},
+        returned_only=attempt.failure_code == PAID_AFTER_DISPOSITION,
+    )
+    unit = "EUR cents" if attempt.payment_currency == "EUR" else "DZD"
+    form.fields["returned_amount_minor"].label = f"Amount returned in {unit} (if returned)"
+    return form
+
+
+def _render_payment(request, attempt, *, panel: str = "", form=None):
+    """The page of one payment. ``panel`` names the action whose own address was asked for
+    (``reconcile`` or ``resolve``); ``form`` is its form, bound after a refusal."""
+
+    order = attempt.order
     is_actionable = payment_attention_queryset(
         PaymentAttempt.objects.filter(pk=attempt.pk)
     ).exists()
     held = PaymentAttempt.objects.filter(HELD_PAYMENT, pk=attempt.pk).exists()
     if attempt.operational_resolution:
-        payment_state = attempt.get_operational_resolution_display()
-        payment_state_code = attempt.operational_resolution
+        state = attempt.get_operational_resolution_display()
+        state_code = attempt.operational_resolution
     elif is_actionable:
-        payment_state = "Needs finance review"
-        payment_state_code = "needs_review"
+        state, state_code = "Needs finance review", "needs_review"
     else:
-        payment_state = attempt.get_status_display()
-        payment_state_code = attempt.status
-    actions = []
-    if _finance_can_act(request, attempt.provider_mode) and has_admin_permission(
-        request.user, "reconcile_finance"
+        state, state_code = _payment_word(attempt), attempt.status
+    acting = _finance_can_act(request, attempt.provider_mode)
+    reconciling = acting and has_admin_permission(request.user, "reconcile_finance")
+    reconcile_form = resolve_form = None
+    if panel == "reconcile":
+        reconcile_form = form
+    elif reconciling and (
+        attempt.status != PaymentAttempt.Status.SUCCEEDED or attempt.is_unapplied
     ):
-        if attempt.status != PaymentAttempt.Status.SUCCEEDED or attempt.is_unapplied:
-            actions.append(
-                {
-                    "label": "Retry reconciliation",
-                    "url": admin_url(
-                        request,
-                        "admin_console:payment-reconcile",
-                        route_kwargs={"pk": attempt.pk},
-                        preserve_query=FINANCE_QUEUE_QUERY,
-                    ),
-                }
+        # Its own ids: the resolution form on the same page also has a reason and a tick.
+        reconcile_form = PaymentReconcileForm(auto_id="reconcile_%s")
+    if panel == "resolve":
+        resolve_form = form
+    elif reconciling and is_actionable:
+        resolve_form = _resolution_form(None, attempt, held)
+
+    refund_url = refund_refused = ""
+    if acting and has_admin_permission(request.user, "issue_refunds") and refund_offered(attempt):
+        refund_refused = refund_refusal(request.user, attempt)
+        if not refund_refused:
+            refund_url = admin_url(
+                request,
+                "admin_console:refund-new",
+                route_kwargs={"attempt_id": attempt.pk},
+                preserve_query=FINANCE_QUEUE_QUERY,
             )
-        if is_actionable:
-            actions.append(
-                {
-                    "label": "Close held payment" if held else "Resolve attention item",
-                    "url": admin_url(
-                        request,
-                        "admin_console:payment-resolve",
-                        route_kwargs={"pk": attempt.pk},
-                        preserve_query=FINANCE_QUEUE_QUERY,
-                    ),
-                    "variant": "quiet",
-                }
-            )
-    if (
-        _finance_can_act(request, attempt.provider_mode)
-        and has_admin_permission(request.user, "issue_refunds")
-        and refund_offered(attempt)
-    ):
-        actions.append(
-            {
-                "label": "Request refund",
-                "url": admin_url(
-                    request,
-                    "admin_console:refund-new",
-                    route_kwargs={"attempt_id": attempt.pk},
-                    preserve_query=FINANCE_QUEUE_QUERY,
+    refunds = []
+    if any(has_admin_permission(request.user, cap) for cap in
+           ("issue_refunds", "settle_manual_refunds")):
+        refunds = [
+            linked_row(
+                "refund",
+                f"Refund {refund.pk}",
+                refund.get_status_display(),
+                admin_url(request, "admin_console:refund-detail",
+                          route_kwargs={"pk": refund.pk}, preserve_query=FINANCE_QUEUE_QUERY),
+                end=format_minor_amount(
+                    refund.provider_amount_minor,
+                    attempt.provider_amount_exponent,
+                    attempt.payment_currency,
                 ),
-                "variant": "quiet",
-            }
+            )
+            for refund in attempt.refunds.filter(provider_mode=attempt.provider_mode).order_by("-created_at")
+        ]
+    attempts = list(
+        order.attempts.filter(provider_mode=attempt.provider_mode).order_by("-created_at")
+    )
+    tries = [
+        linked_row(
+            "card",
+            _payment_word(other),
+            f"{when(other.created_at)}, through {provider_word(other.provider, in_sentence=True)}"
+            + (", this page" if other.pk == attempt.pk else ""),
+            "" if other.pk == attempt.pk else _payment_url(request, other),
+            end=format_eur(other.amount_eur_cents),
         )
+        for other in attempts
+    ] if len(attempts) > 1 else []
+
+    parcel = _payment_parcel(order)
+    related = _finance_related(request, order=order, person=attempt.payer)
+    if attempt.payer_id:
+        payer_row = person_item(request, attempt.payer, "Payer")
+    else:
+        payer_row = linked_row("person", "Guest payer", attempt.guest_email or "Email unavailable")
+    linked = [payer_row] + [
+        linked_row(
+            "box" if label == "Delivery" else parcel_icon(parcel),
+            label,
+            _parcel_name(parcel),
+            url,
+        )
+        for label, url in related
+        if label != "Person profile"
+    ]
+
+    dzd = attempt.payment_currency != "EUR"
+    facts = [
+        ("Order expects", format_eur(order.amount_eur_cents)),
+        ("This try", format_eur(attempt.amount_eur_cents)),
+        ("Provider amount", format_minor_amount(
+            attempt.provider_amount_minor, attempt.provider_amount_exponent, attempt.payment_currency
+        )),
+        ("Paid by", _payer_name(attempt)),
+        ("Provider", provider_word(attempt.provider)),
+        ("Capture state", attempt.get_status_display()),
+        ("Order paid so far", format_eur(order.paid_eur_cents)),
+        ("Order refunded so far", format_eur(order.refunded_eur_cents)),
+        ("Order", f"{PURPOSES.get(order.purpose, order.get_purpose_display())}, "
+                  f"{order.get_status_display().lower()}"),
+    ]
+    if dzd and attempt.fx_rate_micros:
+        facts.insert(3, ("Rate", f"{format_rate(attempt.fx_rate_micros)} DZD per euro"))
+
+    if held and is_actionable:
+        next_ = next_step("alert", "Decide what became of this payment",
+                          "Check the provider for a debit before closing this held payment.")
+    elif attempt.is_unapplied and is_actionable:
+        next_ = next_step("alert", "Check the money that matched no order",
+                          "Check the linked refunds and provider state before resolving the unapplied capture.")
+    elif is_actionable:
+        next_ = next_step("alert", "Review this payment", "Review the provider state.")
+    else:
+        next_ = next_step("done", "Nothing to decide",
+                          "This payment has no outstanding finance decision.", waiting=True)
+
     return _render(
         request,
-        "admin/console/operations_detail.html",
+        "admin/console/payment_detail.html",
         {
-            "title": f"Payment attempt {attempt.pk}",
-            "tracking_number": attempt.order.tracking_number,
-            "eyebrow": "Finance recovery",
-            "description": (
-                "Provider reconciliation may discover money, but this screen "
-                "cannot mark an order paid."
-            ),
-            "state": payment_state,
-            "state_tone": tone_for(payment_state_code),
-            "related_links": _finance_related(
-                request, order=attempt.order, person=attempt.payer
-            ),
-            "next_step": (
-                "Check the provider for a debit before closing this held payment."
-                if held and is_actionable else
-                "Check the linked refunds and provider state before resolving the unapplied capture."
-                if attempt.is_unapplied and is_actionable else
-                "This payment has no outstanding finance decision."
-                if not is_actionable else "Review the provider state."
-            ),
-            "refund_links": [
-                (
-                    f"Refund {refund.pk} · {refund.get_status_display()} · "
-                    f"{format_minor_amount(refund.provider_amount_minor, attempt.provider_amount_exponent, attempt.payment_currency)}",
-                    admin_url(request, "admin_console:refund-detail",
-                              route_kwargs={"pk": refund.pk}, preserve_query=FINANCE_QUEUE_QUERY),
-                )
-                for refund in attempt.refunds.filter(provider_mode=attempt.provider_mode).order_by("-created_at")
-            ] if any(has_admin_permission(request.user, cap) for cap in
-                     ("issue_refunds", "settle_manual_refunds")) else [],
-            "facts": (
-                ("Provider", attempt.get_provider_display()),
-                ("Provider amount", format_minor_amount(
-                    attempt.provider_amount_minor, attempt.provider_amount_exponent, attempt.payment_currency
-                )),
-                ("Canonical amount", format_eur(attempt.amount_eur_cents)),
-                ("Payer", (attempt.payer.full_name or attempt.payer.email)
-                 if attempt.payer_id else f"Guest payer · {attempt.guest_email or 'Email unavailable'}"),
-                ("Order", f"{PURPOSES.get(attempt.order.purpose, attempt.order.get_purpose_display())} · {attempt.order.get_status_display()}"),
-                ("Capture state", attempt.get_status_display()),
-                ("Order reference", str(attempt.order.public_reference)),
-                ("Attention reason", attempt.failure_code or ("Held payment" if held else "Unapplied capture"))
-                if is_actionable else ("Attention state", "Historical / clear"),
-                ("Unapplied capture", "Yes" if attempt.is_unapplied else "No"),
-                (
-                    "Resolution reason",
-                    attempt.operational_resolution_reason or "Not resolved",
-                ),
-                (
-                    "Resolved by",
-                    attempt.operational_resolved_by.get_username()
-                    if attempt.operational_resolved_by_id
-                    else "Not resolved",
-                ),
-                (
-                    "Resolved at",
-                    attempt.operational_resolved_at or "Not resolved",
-                ),
-            ),
-            "technical_facts": (
+            "title": f"{format_eur(attempt.amount_eur_cents)} from "
+                     + (_payer_name(attempt) if attempt.payer_id else "a guest payer"),
+            "attempt": attempt,
+            "provider": provider_word(attempt.provider, in_sentence=True),
+            "tracking_number": order.tracking_number,
+            "parcel_name": _parcel_name(parcel),
+            "purpose": PURPOSES.get(order.purpose, order.get_purpose_display()),
+            "state": state,
+            "state_tone": tone_for(state_code),
+            "next": next_,
+            "facts": facts,
+            # The provider's own words about a payment that could not be verified.
+            "reported": attempt.failure_message if held else "",
+            "tries": tries,
+            "refunds": refunds,
+            "refund_url": refund_url,
+            "refund_refused": refund_refused,
+            "related_links": related,
+            "linked": linked,
+            "details": (
                 ("Failure category", attempt.failure_code or "None"),
                 ("Provider reference", attempt.provider_payment_id
                  or attempt.provider_session_id or "Not assigned"),
+                ("Order reference", str(order.public_reference)),
+                ("Attention reason", attempt.failure_code or ("Held payment" if held else "Unapplied capture"))
+                if is_actionable else ("Attention state", "Historical / clear"),
+                ("Unapplied capture", "Yes" if attempt.is_unapplied else "No"),
+                ("Resolution reason", attempt.operational_resolution_reason or "Not resolved"),
+                ("Resolved by", attempt.operational_resolved_by.get_username()
+                 if attempt.operational_resolved_by_id else "Not resolved"),
+                ("Resolved at", when(attempt.operational_resolved_at)
+                 if attempt.operational_resolved_at else "Not resolved"),
             ),
-            "actions": actions,
+            "held": held,
+            "panel": panel,
+            "reconcile_form": reconcile_form,
+            "resolve_form": resolve_form,
+            "reconcile_url": _payment_url(request, attempt, "admin_console:payment-reconcile"),
+            "resolve_url": _payment_url(request, attempt, "admin_console:payment-resolve"),
+            "detail_url": _payment_url(request, attempt),
             "back_url": admin_url(
                 request, "admin_console:payments", preserve_query=FINANCE_QUEUE_QUERY
             ),
             "environment": attempt.provider_mode,
-            "read_only": not _finance_can_act(request, attempt.provider_mode),
+            "read_only": not acting,
         },
     )
 
 
+@capability_required("view_payment_attempts", "view_payment_orders")
+def payment_detail(request, pk: int):
+    return _render_payment(request, _payment(pk))
+
+
+@capability_required("view_payment_attempts", "view_payment_orders")
 @capability_required("reconcile_finance")
 def payment_reconcile(request, pk: int):
-    attempt = get_object_or_404(PaymentAttempt.objects.select_related("order"), pk=pk)
+    attempt = _payment(pk)
     _require_finance_mode(request, attempt.provider_mode)
-    form = PaymentReconcileForm(request.POST or None)
+    form = PaymentReconcileForm(request.POST or None, auto_id="reconcile_%s")
     if request.method == "POST" and form.is_valid():
         try:
             with transaction.atomic():
@@ -2900,44 +3261,16 @@ def payment_reconcile(request, pk: int):
             )
         except Exception as exc:
             _operation_error(request, "Payment reconciliation", exc)
-    return _render(
-        request,
-        "admin/console/action_form.html",
-        {
-            "title": "Retry payment reconciliation",
-            "description": (
-                f"Attempt {attempt.pk} · {attempt.get_provider_display()} · "
-                "the worker will re-check provider and financial state."
-            ),
-            "form": form,
-            "submit_label": "Queue reconciliation",
-            "back_url": admin_url(
-                request,
-                "admin_console:payment-detail",
-                route_kwargs={"pk": attempt.pk},
-                preserve_query=FINANCE_QUEUE_QUERY,
-            ),
-        },
-    )
+    return _render_payment(request, attempt, panel="reconcile", form=form)
 
 
+@capability_required("view_payment_attempts", "view_payment_orders")
 @capability_required("reconcile_finance")
 def payment_resolve(request, pk: int):
-    attempt = get_object_or_404(PaymentAttempt, pk=pk)
+    attempt = _payment(pk)
     _require_finance_mode(request, attempt.provider_mode)
     held = PaymentAttempt.objects.filter(HELD_PAYMENT, pk=attempt.pk).exists()
-    if held:
-        form = PaymentDispositionForm(
-            request.POST or None,
-            initial={"failure_code": attempt.failure_code},
-            returned_only=attempt.failure_code == PAID_AFTER_DISPOSITION,
-        )
-        unit = "EUR cents" if attempt.payment_currency == "EUR" else "DZD"
-        form.fields[
-            "returned_amount_minor"
-        ].label = f"Amount returned in {unit} (if returned)"
-    else:
-        form = PaymentAttentionResolutionForm(request.POST or None)
+    form = _resolution_form(request.POST or None, attempt, held)
     if request.method == "POST" and form.is_valid():
         try:
             # One transaction: the attempt's row lock, the decision and its
@@ -2995,30 +3328,7 @@ def payment_resolve(request, pk: int):
             )
         except Exception as exc:
             _operation_error(request, "Payment attention resolution", exc)
-    return _render(
-        request,
-        "admin/console/action_form.html",
-        {
-            "title": "Close held payment" if held else "Resolve payment attention item",
-            "description": (
-                "The provider reported this payment but it could not be verified, "
-                "so the order takes no payment until you record what became of "
-                "the money. Check at the provider first; this calls no provider."
-                if held
-                else "This changes only the operations queue. Unapplied money "
-                "cannot be dismissed until its full refund has succeeded."
-            ),
-            "form": form,
-            "submit_label": "Record outcome" if held else "Archive attention item",
-            "danger": True,
-            "back_url": admin_url(
-                request,
-                "admin_console:payment-detail",
-                route_kwargs={"pk": attempt.pk},
-                preserve_query=FINANCE_QUEUE_QUERY,
-            ),
-        },
-    )
+    return _render_payment(request, attempt, panel="resolve", form=form)
 
 
 def refund_offered(attempt: PaymentAttempt) -> bool:
@@ -3028,10 +3338,28 @@ def refund_offered(attempt: PaymentAttempt) -> bool:
     return attempt.status == PaymentAttempt.Status.SUCCEEDED and not attempt.is_unapplied
 
 
+def refund_refusal(user, attempt: PaymentAttempt) -> str:
+    """Why the server would refuse every refund of this payment by this person, "" if it
+    would not. `request_refund` decides again under its locks; one cent asks whether
+    anything at all can go back."""
+
+    try:
+        refuse_own_payment(user.pk, attempt)
+    except PermissionDenied as exc:
+        return str(exc)
+    refusal = refund_capacity_refusal(attempt, 1) or deal_backing_refusal(attempt, 1)
+    return str(refusal) if refusal else ""
+
+
 @capability_required("issue_refunds")
 def refund_request(request, attempt_id: int):
     attempt = get_object_or_404(
-        PaymentAttempt.objects.select_related("order__owner", "order__deal"),
+        PaymentAttempt.objects.select_related(
+            "order__owner",
+            "order__delivery_request",
+            "order__deal__delivery_request",
+            "payer",
+        ),
         pk=attempt_id,
     )
     _require_finance_mode(request, attempt.provider_mode)
@@ -3057,22 +3385,96 @@ def refund_request(request, attempt_id: int):
             )
         except Exception as exc:
             _operation_error(request, "Refund request", exc)
+    order = attempt.order
+    parcel = _payment_parcel(order)
+    may_open = any(
+        has_admin_permission(request.user, cap)
+        for cap in ("view_payment_attempts", "view_payment_orders")
+    )
+    linked = [
+        linked_row(
+            "card",
+            "Payment",
+            f"{format_eur(attempt.amount_eur_cents)}, {_payment_word(attempt).lower()}",
+            _payment_url(request, attempt) if may_open else "",
+        )
+    ]
+    if parcel:
+        linked.append(
+            record_item(
+                request, "view_requests", parcel_icon(parcel), "Parcel",
+                _parcel_name(parcel), "request-detail", parcel.pk,
+            )
+        )
     return _render(
         request,
-        "admin/console/action_form.html",
+        "admin/console/refund_new.html",
         {
-            "title": "Request refund",
-            "description": (
-                f"Payment {attempt.pk} · {format_eur(attempt.amount_eur_cents)} "
-                f"canonical EUR · {attempt.get_provider_display()}"
+            "title": "New refund",
+            "tracking_number": order.tracking_number,
+            "parcel_name": _parcel_name(parcel),
+            "environment": attempt.provider_mode,
+            # The page stops offering what `request_refund` would refuse.
+            "refused": refund_refusal(request.user, attempt)
+            if refund_offered(attempt)
+            else "",
+            "facts": (
+                ("Paid by", _payer_name(attempt)),
+                ("Amount", format_eur(attempt.amount_eur_cents)),
+                ("Provider amount", format_minor_amount(
+                    attempt.provider_amount_minor,
+                    attempt.provider_amount_exponent,
+                    attempt.payment_currency,
+                )),
+                ("Provider", provider_word(attempt.provider)),
+                ("Capture state", attempt.get_status_display()),
+                ("Order refunded so far", format_eur(order.refunded_eur_cents)),
             ),
+            "linked": linked,
             "form": form,
-            "submit_label": "Request refund",
-            "danger": True,
             "back_url": admin_url(
                 request, "admin_console:payments", preserve_query=FINANCE_QUEUE_QUERY
             ),
         },
+    )
+
+
+#: The list's tabs, as on Payments.
+REFUND_TABS = (
+    ("All", {}),
+    ("To finish by hand", {"manual": "1"}),
+    ("With the provider", {"group": "provider"}),
+    ("Returned", {"status": "succeeded"}),
+    ("Failed", {"status": "failed"}),
+)
+REFUND_WORDS = {"succeeded": "Returned"}
+OPEN_REFUNDS = (PaymentRefund.Status.PENDING, PaymentRefund.Status.PROCESSING)
+
+
+def _refund_url(request, refund) -> str:
+    return admin_url(
+        request, "admin_console:refund-detail",
+        route_kwargs={"pk": refund.pk}, preserve_query=FINANCE_QUEUE_QUERY,
+    )
+
+
+def _refund_next(request, by_hand) -> dict | None:
+    """The oldest refund the system could not return, over the list."""
+
+    count = by_hand.count()
+    if not count:
+        return None
+    first = by_hand.select_related("attempt__payer").order_by("created_at").first()
+    name = _payer_name(first.attempt) if first.attempt.payer_id else "a guest payer"
+    amount = format_eur(first.amount_eur_cents)
+    return next_step(
+        "refund",
+        f"Send {amount} back to {name}"
+        if count == 1
+        else f"{count} refunds to finish by hand, the oldest {amount} to {name}",
+        f"{first.failure_message or 'The system could not return this money.'} "
+        f"Asked {when(first.created_at)}.",
+        ("Open the refund", _refund_url(request, first)),
     )
 
 
@@ -3082,19 +3484,34 @@ def refunds(request):
         "order__owner",
         "order__delivery_request",
         "order__deal__delivery_request",
-        "attempt",
+        "attempt__payer",
     ).order_by("-created_at")
     queryset = _finance_scope(queryset, request)
+    # The tabs count the whole environment, whatever is searched for.
+    by_state = {
+        (row["status"], row["requires_manual_action"]): row["n"]
+        for row in queryset.order_by()
+        .values("status", "requires_manual_action")
+        .annotate(n=Count("pk"))
+    }
+    by_hand = queryset.filter(requires_manual_action=True, status__in=OPEN_REFUNDS)
     queryset = _filter_choice(queryset, request)
     queryset = _search(queryset, request, (), tracking_paths=tracking_search.REFUND)
-    if request.GET.get("manual") == "1":
-        queryset = queryset.filter(
-            requires_manual_action=True,
-            status__in=(PaymentRefund.Status.PENDING, PaymentRefund.Status.PROCESSING),
+    manual = request.GET.get("manual") == "1"
+    if manual:
+        queryset = queryset.filter(requires_manual_action=True, status__in=OPEN_REFUNDS)
+    group = request.GET.get("group", "")
+    if group:
+        queryset = (
+            queryset.filter(requires_manual_action=False, status__in=OPEN_REFUNDS)
+            if group == "provider"
+            else queryset.none()
         )
     page_obj = _page(request, queryset)
     rows = []
     for refund in page_obj.object_list:
+        order, attempt = refund.order, refund.attempt
+        parcel = _payment_parcel(order)
         returned = (
             refund.amount_eur_cents
             if refund.status == PaymentRefund.Status.SUCCEEDED
@@ -3103,54 +3520,71 @@ def refunds(request):
         rows.append(
             {
                 "cells": (
-                    ref_cell(
-                        refund.order.tracking_number,
-                        str(refund.order.public_reference),
-                        href=admin_url(
-                            request,
-                            "admin_console:refund-detail",
-                            route_kwargs={"pk": refund.pk},
-                            preserve_query=FINANCE_QUEUE_QUERY,
+                    lead_cell(
+                        _parcel_name(parcel) or f"Refund {refund.pk}",
+                        order.tracking_number,
+                        href=_refund_url(request, refund),
+                        icon=parcel_icon(parcel),
+                        aria_label=f"Open refund {refund.pk}",
+                    ),
+                    text_cell(
+                        _payer_name(attempt),
+                        f"Paid through {provider_word(refund.provider, in_sentence=True)}",
+                        href=_person_link(request, attempt.payer),
+                    ),
+                    {**money_cell(refund.amount_eur_cents), "css": "r k"},
+                    {
+                        **money_cell(
+                            returned,
+                            "Manual required" if refund.requires_manual_action else "Automatic",
                         ),
-                        opens_row=True,
-                    ),
-                    text_cell(refund.get_reason_display()),
-                    money_cell(refund.amount_eur_cents, emphasis=True),
-                    money_cell(returned),
-                    text_cell(refund.get_provider_display()),
+                        "css": "r k",
+                    },
                     status_cell(
-                        "manual_required" if refund.requires_manual_action else "none",
-                        "Manual required"
-                        if refund.requires_manual_action
-                        else "Automatic",
+                        refund.status,
+                        REFUND_WORDS.get(refund.status, refund.get_status_display()),
+                        refund.get_reason_display(),
                     ),
-                    status_cell(refund.status, refund.get_status_display()),
+                    datetime_cell(refund.created_at),
                 )
             }
         )
+    chosen = {key: request.GET[key] for key in ("manual", "status", "group") if request.GET.get(key)}
+    kept = {key: request.GET[key] for key in ("q", "mode") if request.GET.get(key)}
+    counts = (
+        sum(by_state.values()),
+        sum(by_state.get((state, True), 0) for state in OPEN_REFUNDS),
+        sum(by_state.get((state, False), 0) for state in OPEN_REFUNDS),
+        by_state.get(("succeeded", False), 0) + by_state.get(("succeeded", True), 0),
+        by_state.get(("failed", False), 0) + by_state.get(("failed", True), 0),
+    )
     return _table(
         request,
         title="Refunds",
-        description="Requested and returned amounts, provider capability and what an operator still has to do.",
-        eyebrow="Finance",
-        columns=(
-            "Tracking number",
-            "Reason",
-            "Requested",
-            "Returned",
-            "Provider",
-            "Settlement",
-            "State",
-        ),
+        description="Money going back to senders.",
+        columns=("Parcel", "Goes back to", "Asked", "Returned", "State", "Asked on"),
         rows=rows,
         page_obj=page_obj,
-        empty_title="No refunds requiring action"
-        if request.GET.get("manual") == "1"
-        else "No refunds found",
+        empty_title="No refunds requiring action" if manual else "No refunds found",
         empty_text="No money is waiting to go back to a Sender.",
-        filter_choices=tuple(PaymentRefund.Status.choices),
+        filter_choices=tuple(
+            (value, REFUND_WORDS.get(value, label))
+            for value, label in PaymentRefund.Status.choices
+        ),
         extra_filters=_finance_filters(request),
-        search_placeholder="Search tracking number",
+        search_placeholder="Tracking number",
+        tabs=[
+            {
+                "label": label,
+                "count": count,
+                "current": params == chosen,
+                "url": "?" + urlencode({**params, **kept}),
+            }
+            for (label, params), count in zip(REFUND_TABS, counts)
+        ],
+        kept=("manual", "group"),
+        template="admin/console/payments.html",
+        context={"next": _refund_next(request, by_hand)},
     )
 
 
@@ -3206,153 +3640,223 @@ def refund_detail(request, pk: int):
                 )
             except Exception as exc:
                 _operation_error(request, "Manual refund settlement", exc)
+    attempt = refund.attempt
+    parcel = _payment_parcel(refund.order)
+    same_mode = attempt.provider_mode == refund.provider_mode
+    payment_url = _payment_url(request, attempt) if same_mode and any(
+        has_admin_permission(request.user, cap)
+        for cap in ("view_payment_attempts", "view_payment_orders")
+    ) else ""
+    acting = mode_matches and _finance_can_act(request, refund.provider_mode)
+    may_settle = has_admin_permission(request.user, "settle_manual_refunds")
+    may_act = (
+        may_settle and acting and refund.requires_manual_action and refund.status in OPEN_REFUNDS
+    )
+    amount_sent = format_minor_amount(
+        refund.provider_amount_minor,
+        attempt.provider_amount_exponent,
+        attempt.payment_currency,
+    )
+    returned = refund.status == PaymentRefund.Status.SUCCEEDED
+    if returned:
+        settlement = "Returned"
+    elif refund.status == PaymentRefund.Status.FAILED:
+        settlement = "Failed"
+    else:
+        settlement = "Manual settlement required" if refund.requires_manual_action else "Automatic"
+    facts = [
+        ("Payer", (attempt.payer.full_name or attempt.payer.email)
+         if attempt.payer_id else f"Guest payer · {attempt.guest_email or 'Email unavailable'}"),
+        ("Reason", refund.get_reason_display()),
+        ("Provider", provider_word(refund.provider)),
+        ("Settlement", settlement),
+        ("Amount", format_eur(refund.amount_eur_cents)),
+        ("Provider amount", amount_sent),
+        ("Settlement state", "Returned" if returned else "Return not confirmed"),
+        ("Order reference", str(refund.order.public_reference)),
+    ]
+    if may_settle:
+        if refund.settlement_reference:
+            facts.append(("Settlement reference", refund.settlement_reference))
+        if refund.settled_by_id:
+            facts.append(("Recorded by", str(refund.settled_by)))
+        if refund.settlement_note:
+            facts.append(("Settlement note", refund.settlement_note))
+    if refund.succeeded_at:
+        facts.append(("Returned at", when(refund.succeeded_at)))
+    if refund.failure_message:
+        facts.append(("What went wrong", refund.failure_message))
+    related = _finance_related(request, order=refund.order, person=attempt.payer)
+    linked = [linked_row("card", "Original payment", format_eur(attempt.amount_eur_cents), payment_url)] + [
+        linked_row(
+            {"Delivery": "box", "Person profile": "person"}.get(label, parcel_icon(parcel)),
+            label,
+            _payer_name(attempt) if label == "Person profile" else _parcel_name(parcel),
+            url,
+        )
+        for label, url in related
+    ]
     return _render(
         request,
-        "admin/console/finance_detail.html",
+        "admin/console/refund_detail.html",
         {
-            "title": f"Refund {refund.pk}",
-            "kind": "refund",
+            "title": f"{format_eur(refund.amount_eur_cents)} back to "
+            + (_payer_name(attempt) if attempt.payer_id else "a guest payer"),
             "record": refund,
-            "related_links": _finance_related(request, order=refund.order, person=refund.attempt.payer),
-            "payment_url": admin_url(
-                request, "admin_console:payment-detail",
-                route_kwargs={"pk": refund.attempt_id}, preserve_query=FINANCE_QUEUE_QUERY,
-            ) if refund.attempt.provider_mode == refund.provider_mode and any(has_admin_permission(request.user, cap) for cap in
-                     ("view_payment_attempts", "view_payment_orders")) else "",
-            "payer_label": (refund.attempt.payer.full_name or refund.attempt.payer.email)
-            if refund.attempt.payer_id else f"Guest payer · {refund.attempt.guest_email or 'Email unavailable'}",
-            "may_view_settlement": has_admin_permission(request.user, "settle_manual_refunds"),
-            "refund_amount": format_minor_amount(
-                refund.provider_amount_minor,
-                refund.attempt.provider_amount_exponent,
-                refund.attempt.payment_currency,
-            ),
             "tracking_number": refund.order.tracking_number,
+            "parcel_name": _parcel_name(parcel),
+            "state": REFUND_WORDS.get(refund.status, refund.get_status_display()),
+            "state_tone": tone_for(refund.status),
+            "facts": facts,
+            "related_links": related,
+            "linked": linked,
+            "payment_url": payment_url,
+            "refund_amount": amount_sent,
             "form": form,
+            "may_act": may_act,
+            "read_only": not acting,
             "back_url": admin_url(
                 request, "admin_console:refunds", preserve_query=FINANCE_QUEUE_QUERY
             ),
-            "read_only": not mode_matches or not _finance_can_act(request, refund.provider_mode),
-            "may_act": has_admin_permission(request.user, "settle_manual_refunds")
-            and mode_matches
-            and _finance_can_act(request, refund.provider_mode)
-            and refund.requires_manual_action
-            and refund.status
-            in (PaymentRefund.Status.PENDING, PaymentRefund.Status.PROCESSING),
         },
     )
 
 
-def _payout_readiness(payout, *, holds: int) -> tuple[str, str, bool]:
-    """What a payout row is waiting for, and whether *a person* is what it waits for.
+#: Where a payout’s money is, when the Finance control plane’s stage says more than the
+#: stored status can: ``(words, tone, icon, why)``.
+_STAGE_STATES = {
+    "held": ("On hold", "needs", "pause", "On the account or the payment"),
+    "failed_or_returned": ("Returned by the bank", "bad", "failed", "Still owed to the traveler"),
+    "connected_balance_pending": ("At the Stripe account", "on", "clock", "Not yet available to pay out"),
+    "connected_funds": ("At the Stripe account", "on", "clock", "Not paid yet"),
+    "bank_processing": ("Bank transfer starting", "on", "clock", "Stripe is preparing it"),
+    "bank_in_transit": ("Sent to the bank", "on", "clock", "Not confirmed yet"),
+    "transfer_committed_or_unknown": ("Outcome not confirmed", "on", "clock", "Nothing new is sent for it"),
+    "inconsistent": ("Books and payout disagree", "bad", "failed", "Check before acting"),
+}
 
-    The boolean is the point of the column. An operator scanning this queue is
-    looking for the rows that will not move unless they move them, and every
-    other row is noise until those are done.
+
+def _with_holds(payouts):
+    """Each payout with its active holds, read with the page rather than once per row.
+
+    Deal-scoped holds count too: a dispute hold is written against the Deal, and a row
+    that does not show it reads as ready when it is not.
+    """
+    return payouts.annotate(
+        payout_holds=Count("holds", filter=Q(holds__cleared_at__isnull=True), distinct=True),
+        deal_holds=Count(
+            "deal__finance_holds",
+            filter=Q(deal__finance_holds__cleared_at__isnull=True),
+            distinct=True,
+        ),
+    )
+
+
+def _payout_how(payout) -> str:
+    """How the traveler is paid, as every payout list says it."""
+
+    if payout.method == Payout.Method.MANUAL and payout.payout_currency in ("DZD", "EUR"):
+        return ("Dinar" if payout.payout_currency == "DZD" else "Euro") + ", by hand"
+    if payout.method == Payout.Method.STRIPE_TRANSFER:
+        return "Euro, by Stripe"
+    return payout.get_method_display()
+
+
+def _payout_state(payout, *, holds: int, stage: str = "") -> dict:
+    """The state cell of a payout row: a word, its colour and what it waits for.
+
+    ``stage`` is the Finance control plane’s stage of the payout, for the lists that have it:
+    a dispute or a hold kept elsewhere, and the bank’s part of the money.
     """
 
-    from .console_manual_presenter import BLOCK_REASONS
+    from .console_manual_presenter import BLOCK_REASONS, TAG_LOOKS
 
+    status = payout.status
     manual = payout.method == Payout.Method.MANUAL and payout.payout_currency in ("DZD", "EUR")
-    manual_label = f"Manual {payout.payout_currency} transfer"
-    if holds:
-        return (
-            "On hold",
-            "%d active hold%s stop progression" % (holds, "s" if holds > 1 else ""),
-            True,
-        )
-    if payout.status == Payout.Status.FROZEN:
-        return "Frozen by a dispute", "Resolve the dispute first", False
-    if payout.status == Payout.Status.NOT_ELIGIBLE:
-        return "Protection period", "48-hour window has not closed", False
-    if payout.status == Payout.Status.BLOCKED:
-        title = BLOCK_REASONS.get(
+    stripe = payout.method == Payout.Method.STRIPE_TRANSFER
+    tone, icon = TAG_LOOKS.get(status, ("", "clock"))
+    if stage == "disputed":
+        tone, icon = "bad", "lock"
+        label, why = "Frozen by a dispute", "Decide the dispute first"
+    elif holds:
+        tone, icon = "needs", "pause"
+        label, why = "On hold", "%d active hold%s" % (holds, "s" if holds > 1 else "")
+    elif stage in _STAGE_STATES:
+        label, tone, icon, why = _STAGE_STATES[stage]
+    elif status == Payout.Status.FROZEN:
+        label, why = "Frozen by a dispute", "Decide the dispute first"
+    elif status == Payout.Status.NOT_ELIGIBLE:
+        deal = payout.deal
+        ends = deal.protection_ends_at
+        if deal.delivery_confirmed_at is None and payout.eligibility_basis in ("", "delivery_protection"):
+            label, why = "Not delivered yet", ""
+        elif ends and ends > timezone.now():
+            label = "Protection period"
+            why = f"Ends {day_in_a_sentence(ends)}, {timezone.localtime(ends):%H:%M}"
+        else:
+            label, why = "Waiting for release", "Not released yet"
+    elif status == Payout.Status.BLOCKED or stage == "blocked":
+        tone, icon = "needs", "alert"
+        label = BLOCK_REASONS.get(
             payout.block_reason,
             (payout.block_reason.replace("_", " ").capitalize() or "Blocked", ""),
         )[0]
-        return title, "Blocked before eligibility", True
-    if payout.status == Payout.Status.ELIGIBLE:
-        return (
-            "Ready - claim and send" if manual else "Ready for settlement",
-            manual_label if manual else "Awaiting the payout rail",
-            manual,
-        )
-    if payout.status == Payout.Status.SCHEDULED:
-        return "Claimed, not started", "An operator owns the instruction", True
-    if payout.status == Payout.Status.PROCESSING:
-        return (
-            "Transfer in progress" if manual else "With the provider",
-            "Receipt still owed" if manual else "Awaiting the provider",
-            manual,
-        )
-    if payout.status == Payout.Status.SENT:
-        return "Transfer sent", "Settlement not yet confirmed", manual
-    if payout.status == Payout.Status.PAID:
-        return "Paid", "Settled against the ledger", False
-    if payout.status == Payout.Status.FAILED:
-        return "Failed", "Needs recovery review", True
-    return payout.get_status_display(), "", False
+        why = "Blocked before release"
+    elif status == Payout.Status.ELIGIBLE:
+        label = "Ready to send" if manual else "Ready"
+        why = "Nobody has claimed it" if manual else "Old manual record"
+        if stripe:
+            why, tone, icon = "Waiting for Stripe", "on", "clock"
+    elif status == Payout.Status.SCHEDULED:
+        label, why = ("Scheduled", "Waiting for Stripe") if stripe else ("Claimed", "Not started")
+    elif status == Payout.Status.PROCESSING:
+        label = "Being sent"
+        why = "Waiting for the receipt" if manual else "With Stripe" if stripe else ""
+        if manual:
+            tone, icon = "needs", "alert"
+    elif status == Payout.Status.SENT:
+        label, why = "Sent, not confirmed", ""
+    else:
+        label, why = payout.get_status_display(), ""
+        if status == Payout.Status.FAILED:
+            why = "Needs recovery review"
+    return {"primary": label, "secondary": why, "kind": "status", "tone": tone, "icon": icon}
 
 
 @capability_required("view_payouts")
 def payouts(request):
-    queryset = (
-        Payout.objects.select_related("traveler", "deal__delivery_request")
-        # One query for the page rather than a hold lookup per row. Deal-scoped
-        # holds count too: a dispute hold is written against the Deal, and a row
-        # that does not show it reads as ready when it is not.
-        .annotate(
-            payout_holds=Count(
-                "holds", filter=Q(holds__cleared_at__isnull=True), distinct=True
-            ),
-            deal_holds=Count(
-                "deal__finance_holds",
-                filter=Q(deal__finance_holds__cleared_at__isnull=True),
-                distinct=True,
-            ),
-        )
-        .order_by("-created_at")
+    scoped = _finance_scope(Payout.objects.all(), request)
+    needs_person = Q(status=Payout.Status.FAILED) | Q(
+        status=Payout.Status.ELIGIBLE, method=Payout.Method.MANUAL
     )
-    queryset = _finance_scope(queryset, request)
-    if request.GET.get("attention") == "1":
-        queryset = queryset.filter(
-            Q(status=Payout.Status.FAILED)
-            | Q(status=Payout.Status.ELIGIBLE, method=Payout.Method.MANUAL)
-        )
-    elif request.GET.get("unresolved") == "1":
-        queryset = queryset.filter(
-            pk__in=worklist.unresolved_payouts().values("pk")
-        )
+    unanswered = Q(pk__in=worklist.unresolved_payouts().values("pk"))
+    view = next((key for key in ("attention", "unresolved") if request.GET.get(key) == "1"), "")
+    queryset = _finance_scope(
+        _with_holds(Payout.objects.select_related("traveler", "deal__delivery_request"))
+        .order_by("-created_at"),
+        request,
+    )
+    if view:
+        queryset = queryset.filter(needs_person if view == "attention" else unanswered)
     else:
         queryset = _filter_choice(queryset, request)
     queryset = _search(queryset, request, (), tracking_paths=tracking_search.PAYOUT)
     page_obj = _page(request, queryset)
     rows = []
     for payout in page_obj.object_list:
-        readiness, why, actionable = _payout_readiness(
-            payout, holds=payout.payout_holds + payout.deal_holds
-        )
-        # The rail, not the enum: "Manual settlement" is equally true of a legacy
-        # EUR payout, and the operator's next move there is a different one.
-        rail = (
-            f"Manual {payout.payout_currency} transfer"
-            if payout.method == Payout.Method.MANUAL
-            and payout.payout_currency in ("DZD", "EUR")
-            else payout.get_method_display()
-        )
         settlement = (
             format_minor_amount(payout.payout_amount_minor, 0, payout.payout_currency)
             if payout.payout_currency and payout.payout_currency != "EUR"
             else ""
         )
+        number = tracking.for_deal(payout.deal)
+        title = parcel_title(payout.deal.delivery_request)
         rows.append(
             {
                 "cells": (
-                    # The tracking number is how an operator finds the parcel
-                    # behind a payout; the payout reference is what they quote
-                    # to a bank. Both, in one column.
-                    ref_cell(
-                        tracking.for_deal(payout.deal),
+                    # The payout reference is what staff quote to a bank.
+                    lead_cell(
+                        payout.traveler.full_name or payout.traveler.email,
                         str(payout.public_reference)[:8],
                         href=admin_url(
                             request,
@@ -3360,46 +3864,47 @@ def payouts(request):
                             route_kwargs={"pk": payout.pk},
                             preserve_query=FINANCE_QUEUE_QUERY,
                         ),
-                        opens_row=True,
+                        person=payout.traveler,
                     ),
-                    text_cell(
-                        payout.traveler.full_name or payout.traveler.email,
-                        payout.traveler.email,
-                    ),
-                    # EUR stays the larger line even on the DZD rail: the
-                    # settlement figure is what gets typed into a bank, but the
+                    text_cell(title or number, number if title else ""),
+                    # EUR stays the larger line on the DZD rail too: the
                     # obligation is euros and always was.
-                    money_pair_cell(payout.amount_eur_cents, settlement),
-                    text_cell(rail),
-                    status_cell(payout.status, payout.get_status_display()),
-                    text_cell(readiness, why, kind="strong" if actionable else ""),
-                    datetime_cell(payout.paid_at or payout.eligible_at, relative=True),
+                    money_cell(payout.amount_eur_cents, settlement),
+                    text_cell(_payout_how(payout)),
+                    _payout_state(payout, holds=payout.payout_holds + payout.deal_holds),
+                    datetime_cell(payout.paid_at or payout.eligible_at),
                 )
             }
         )
+    keep = [(key, request.GET[key]) for key in ("mode", "q") if request.GET.get(key)]
+    tabs = [
+        {
+            "label": label,
+            "count": (scoped.filter(where) if where else scoped).count(),
+            "current": view == key,
+            "url": "?" + urlencode(keep + ([(key, "1")] if key else [])),
+        }
+        for key, label, where in (
+            ("", "Every payout", None),
+            ("attention", "Needs a person", needs_person),
+            ("unresolved", "No answer from Stripe", unanswered),
+        )
+    ]
     return _table(
         request,
         title="Payouts",
-        description="What Wassla owes each Traveler, whether it can move yet, and what is holding it.",
-        eyebrow="Finance",
-        columns=(
-            "Tracking number",
-            "Traveler",
-            "Owed",
-            "Rail",
-            "State",
-            "Waiting on",
-            "Relevant time",
-        ),
+        description="What Wassla owes travelers, and where each amount is now.",
+        columns=("Traveler", "Parcel", "Amount", "How", "State", "Date"),
         rows=rows,
         page_obj=page_obj,
-        empty_title="No payouts requiring action"
-        if request.GET.get("attention") == "1"
-        else "No payouts found",
+        empty_title="No payouts requiring action" if view == "attention" else "No payouts found",
         empty_text="No Traveler settlement is waiting.",
         filter_choices=tuple(Payout.Status.choices),
         extra_filters=_finance_filters(request),
         search_placeholder="Search tracking number",
+        tabs=tabs,
+        kept=(view,) if view else (),
+        context={"tabs_class": "seg"},
     )
 
 
@@ -3439,7 +3944,7 @@ def _stripe_payout_panel(payout: Payout) -> dict | None:
         .select_related("disbursement")
         .order_by("pk")
     )
-    holds = list(active_holds(payout).order_by("pk"))
+    holds = list(active_holds(payout).select_related("opened_by").order_by("pk"))
     return {
         "account_reference": masked_destination(account) if account else None,
         "account_status": account.status if account else "",
@@ -3494,6 +3999,7 @@ def _stripe_payout_panel(payout: Payout) -> dict | None:
                 "kind": hold.kind,
                 "reason": hold.reason_code,
                 "opened_at": hold.opened_at,
+                "opened_by": hold.opened_by.full_name or hold.opened_by.email if hold.opened_by else "",
                 "generation": hold.generation,
             }
             for hold in holds
@@ -3542,6 +4048,7 @@ def payout_detail(request, pk: int):
         return manual_detail(request, payout)
     from .console_manual_presenter import releasable_hold_ids
     from .console_payout_account import destination_review
+    from .console_payout_detail import payout_page
 
     stripe_panel = _stripe_payout_panel(payout)
     form = ManualPayoutForm(
@@ -3584,31 +4091,29 @@ def payout_detail(request, pk: int):
                 return redirect("admin_console:payout-detail", pk=payout.pk)
             except Exception as exc:
                 _operation_error(request, "Manual payout", exc)
+    # Read only where holds are listed: it costs a query.
+    releasable = (
+        releasable_hold_ids(request.user, payout)
+        if can_act and stripe_panel and stripe_panel["holds"]
+        else ()
+    )
     return _render(
         request,
-        "admin/console/finance_detail.html",
+        "admin/console/payout_detail.html",
         {
-            "title": f"Payout {payout.pk}",
-            "kind": "payout",
+            **payout_page(request, payout, stripe_panel, releasable),
             "record": payout,
-            "related_links": _finance_related(request, deal=payout.deal, person=payout.traveler),
             "payout_provider_amount": format_minor_amount(
                 payout.payout_amount_minor, payout.payout_amount_exponent, payout.payout_currency
             ) if payout.payout_amount_minor is not None and payout.payout_amount_exponent is not None else "",
-            "tracking_number": tracking.for_deal(payout.deal),
             "form": form,
-            "stripe": stripe_panel,
             "destination": destination_review(request.user, payout)
             if stripe_panel and can_act
             else None,
-            "environment": payout.provider_mode,
             "read_only": not can_act,
             "back_url": admin_url(
                 request, "admin_console:payouts", preserve_query=FINANCE_QUEUE_QUERY
             ),
-            "history": payout.events.order_by("-sequence")[:30]
-            if not stripe_panel
-            else (),
             # The legacy manual-evidence form. On the Stripe rail there is no
             # "Mark paid": the provider says paid or nobody does. On the DZD
             # rail there is none either — reaching `paid` there requires a
@@ -3631,11 +4136,6 @@ def payout_detail(request, pk: int):
             "may_flag": can_act
             and bool(stripe_panel)
             and has_admin_permission(request.user, "manage_payout_holds"),
-            # Read only where holds are listed: it costs a query.
-            "releasable_holds": can_act
-            and stripe_panel
-            and stripe_panel["holds"]
-            and releasable_hold_ids(request.user, payout),
         },
     )
 
@@ -3709,6 +4209,16 @@ def _payout_recovery_action(request, payout: Payout, action: str):
     return redirect("admin_console:payout-detail", pk=payout.pk)
 
 
+#: A Stripe account's readiness in staff words, with its colour and drawing.
+ACCOUNT_STATES = {
+    "setup_required": ("Setup not finished", "on", "clock"),
+    "pending_review": ("Stripe is checking", "on", "clock"),
+    "ready": ("Ready", "ok", "done"),
+    "needs_attention": ("Needs attention", "needs", "alert"),
+    "unavailable": ("Not possible", "bad", "failed"),
+}
+
+
 @capability_required("view_finance_summary")
 def payout_accounts(request):
     """Read-only Stripe Connect setup, for Finance and Super Admin only.
@@ -3720,6 +4230,12 @@ def payout_accounts(request):
     on the account. This is not the H5 Finance dashboard.
     """
 
+    return _payout_accounts_page(request)
+
+
+def _payout_accounts_page(request, ask: dict | None = None):
+    """The list; ``ask`` puts the question of retiring one account over it."""
+
     queryset = (
         StripePayoutAccount.objects.select_related("traveler")
         # One query for the whole page rather than a hold lookup per row: the
@@ -3728,63 +4244,65 @@ def payout_accounts(request):
         .order_by("-created_at")
     )
     queryset = _finance_scope(queryset, request)
+    # The retire question is guarded by another capability than the list.
+    if not has_admin_permission(request.user, "view_finance_summary"):
+        queryset = queryset.none()
     if request.GET.get("attention") == "1":
         queryset = queryset.exclude(status="ready")
     else:
         queryset = _filter_choice(queryset, request)
+    queryset = _search(queryset, request, ("traveler__full_name", "traveler__email"))
     page_obj = _page(request, queryset)
     rows = []
     for account in page_obj.object_list:
         verdict = evaluate_readiness(account, holds_exist=account.open_holds > 0)
+        label, tone, icon = ACCOUNT_STATES[verdict.status]
+        why = [verdict.reason.replace("_", " ")] if verdict.reason else []
         rows.append(
             {
                 "cells": (
-                    text_cell(
+                    lead_cell(
                         account.traveler.full_name or account.traveler.email,
                         account.traveler.email,
                         href=_person_link(request, account.traveler, "payouts"),
-                        kind="strong",
+                        person=account.traveler,
                     ),
-                    ref_cell(
+                    text_cell(
                         mask_account(account.provider_account_id),
-                        f"{account.provider_mode} · {account.verified_country or account.declared_country}",
+                        f"{account.provider_mode.upper()}, "
+                        f"{account.verified_country or account.declared_country}",
                     ),
-                    status_cell(
-                        verdict.status, verdict.status.replace("_", " ").title()
-                    ),
+                    {
+                        "primary": label,
+                        "secondary": " · ".join(why + account.requirement_codes[:3])
+                        or "Nothing missing",
+                        "kind": "status",
+                        "tone": tone,
+                        "icon": icon,
+                    },
                     text_cell(
-                        verdict.reason.replace("_", " ") if verdict.reason else "—",
-                        ", ".join(account.requirement_codes[:3]) or "",
-                    ),
-                    text_cell(
-                        account.transfers_status,
+                        account.transfers_status.replace("_", " ").capitalize(),
                         "payouts enabled" if account.payouts_enabled else "payouts off",
                     ),
                     text_cell(
-                        "EUR bank on file"
-                        if account.eur_bank_present
-                        else "No EUR bank",
+                        "On file" if account.eur_bank_present else "None",
                         account.payout_schedule_interval or "schedule unknown",
                     ),
-                    datetime_cell(account.readiness_checked_at, relative=True),
+                    datetime_cell(account.readiness_checked_at),
                 )
             }
         )
     return _table(
         request,
-        title="Payout accounts",
-        description=(
-            "Stripe Connect setup for Traveler EUR payouts. Setup state only — "
-            "no money moves from this page, and no bank details are held here."
-        ),
-        eyebrow="Finance",
+        title="Payout methods",
+        description="Whether Stripe can pay each traveler. No bank details are kept here, "
+        "and no money moves from this page.",
         columns=(
             "Traveler",
-            "Connected account",
-            "Readiness",
-            "Reason",
+            "Stripe account",
+            "Can be paid?",
             "Transfers",
-            "Destination",
+            "Euro bank",
             "Last checked",
         ),
         rows=rows,
@@ -3792,14 +4310,13 @@ def payout_accounts(request):
         empty_title="No Stripe payout accounts",
         empty_text="No Traveler has started Stripe payout setup yet.",
         extra_filters=_finance_filters(request),
-        filter_choices=(
-            ("setup_required", "Setup required"),
-            ("pending_review", "Pending review"),
-            ("ready", "Ready"),
-            ("needs_attention", "Needs attention"),
-            ("unavailable", "Unavailable"),
-        ),
+        filter_choices=tuple((value, look[0]) for value, look in ACCOUNT_STATES.items()),
+        search_placeholder="Name or email",
+        context={"ask": ask} if ask else None,
     )
+
+
+LEDGER_ICONS = {"customer_payment": "card", "refund": "refund", "payout": "wallet"}
 
 
 @capability_required("reconcile_finance")
@@ -3826,37 +4343,58 @@ def ledger(request):
         rows.append(
             {
                 "cells": (
-                    text_cell(TRANSACTION_KINDS.get(item.kind, item.get_kind_display()), item.key, kind="strong"),
-                    money_cell(amount, emphasis=True),
-                    text_cell(
-                        f"{len(entries)} entries",
+                    {
+                        **text_cell(
+                            TRANSACTION_KINDS.get(item.kind, item.get_kind_display()),
+                            item.key,
+                            kind="lead",
+                        ),
+                        "icon": LEDGER_ICONS.get(item.kind, "book"),
+                    },
+                    money_cell(amount),
+                    status_cell(
+                        "succeeded" if balanced else "needs_review",
                         "Balances" if balanced else "Balance not established",
+                        f"{len(entries)} entries",
                     ),
                     text_cell(
                         f"Reverses {item.reverses_id}"
                         if item.reverses_id
                         else "Original transaction"
                     ),
-                    datetime_cell(item.created_at, relative=True),
+                    datetime_cell(item.created_at),
                 )
             }
         )
-    return _table(
+    return _render(
         request,
-        title="Ledger & reconciliation",
-        description="Append-only accounting transactions first; technical entries remain available by transaction.",
-        eyebrow="Finance",
-        columns=("Transaction", "Economic amount", "Entries", "Correction", "Created"),
-        rows=rows,
-        page_obj=page_obj,
-        empty_title="No ledger transactions",
-        empty_text="No financial facts have been posted yet.",
-        extra_filters=_finance_filters(request),
+        "admin/console/ledger.html",
+        {
+            "title": "Ledger",
+            "table": build_table(
+                ("Transaction", "Amount", "Entries", "Correction", "Written"), rows
+            ),
+            "page_obj": page_obj,
+            "mode": _finance_mode(request),
+            "modes": _finance_filters(request)[0]["choices"],
+        },
     )
 
 
 @capability_required("manage_admins")
 def staff(request):
+    """The list and the invitation form; `?edit=<pk>` is one colleague's page."""
+
+    if request.method == "GET":
+        member = User.objects.filter(
+            pk=parse_positive_id(request.GET.get("edit")), is_staff=True
+        ).first()
+        if member is not None:
+            return _render(
+                request,
+                "admin/console/staff_member.html",
+                console_staff.member_context(request, member),
+            )
     form = InvitationForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         try:
@@ -3870,7 +4408,7 @@ def staff(request):
             )
             messages.success(
                 request,
-                "Invitation created. The one-time link is in the durable email queue; it is never shown in the browser.",
+                "Invitation created. The link goes by email and is never shown here.",
             )
             return admin_redirect(
                 request,
@@ -3879,51 +4417,8 @@ def staff(request):
             )
         except Exception as exc:
             _operation_error(request, "Staff invitation", exc)
-    staff_users = list(
-        User.objects.filter(is_staff=True).prefetch_related("groups").order_by("email")
-    )
-    enrolled = set(
-        AdminTwoStep.objects.filter(
-            user__in=staff_users, confirmed_at__isnull=False
-        ).values_list("user_id", flat=True)
-    )
-    for member in staff_users:
-        member.two_step_enrolled = member.pk in enrolled
-        roles = (
-            (AdminRole.SUPER_ADMIN,)
-            if member.is_superuser
-            else user_admin_roles(member)
-        )
-        # Fixed-role accounts normally have one role; retaining an empty value
-        # keeps legacy/unassigned staff visibly actionable without guessing.
-        member.console_role = roles[0] if roles else ""
-        member.console_open = request.GET.get("edit") == str(member.pk)
-    invitations = AdminInvitation.objects.select_related(
-        "invited_by", "accepted_by"
-    ).order_by("-created_at")[:100]
     return _render(
-        request,
-        "admin/console/staff.html",
-        {
-            "title": "Staff",
-            "form": form,
-            "staff_users": staff_users,
-            "invitations": invitations,
-            # Spec 19.1: role changes and resets need a code from the last
-            # ten minutes. The page says whether one is open, and until when.
-            "fresh_until": two_step.fresh_until(request),
-            "fresh_minutes": two_step.FRESH_MINUTES,
-            "two_step_required": two_step.required(),
-            "roles": [
-                {
-                    "slug": slug,
-                    "name": ROLE_GROUP_NAMES[slug],
-                    "description": ROLE_DESCRIPTIONS[slug],
-                    "permissions": len(ROLE_PERMISSIONS[slug]),
-                }
-                for slug in ROLE_GROUP_NAMES
-            ],
-        },
+        request, "admin/console/staff.html", console_staff.list_context(request, form)
     )
 
 
@@ -3933,10 +4428,7 @@ def staff_role(request, pk: int):
     if request.method != "POST":
         return redirect("admin_console:staff")
     back = admin_url(
-        request,
-        "admin_console:staff",
-        fragment=f"staff-{member.pk}",
-        preserve_query={"edit": {str(member.pk)}},
+        request, "admin_console:staff", preserve_query={"edit": {str(member.pk)}}
     )
     if (refused := require_fresh_two_step(request, back)) is not None:
         return refused
@@ -3955,10 +4447,7 @@ def staff_role(request, pk: int):
     else:
         messages.error(request, "Give a reason and confirm the role change.")
     return admin_redirect(
-        request,
-        "admin_console:staff",
-        fragment=f"staff-{member.pk}",
-        preserve_query={"edit": {str(member.pk)}},
+        request, "admin_console:staff", preserve_query={"edit": {str(member.pk)}}
     )
 
 
@@ -3984,10 +4473,7 @@ def staff_access(request, pk: int):
     else:
         messages.error(request, "Give a reason and confirm the access change.")
     return admin_redirect(
-        request,
-        "admin_console:staff",
-        fragment=f"staff-{member.pk}",
-        preserve_query={"edit": {str(member.pk)}},
+        request, "admin_console:staff", preserve_query={"edit": {str(member.pk)}}
     )
 
 
@@ -3999,10 +4485,7 @@ def staff_two_step_reset(request, pk: int):
     if request.method != "POST":
         return redirect("admin_console:staff")
     back = admin_url(
-        request,
-        "admin_console:staff",
-        fragment=f"staff-{member.pk}",
-        preserve_query={"edit": {str(member.pk)}},
+        request, "admin_console:staff", preserve_query={"edit": {str(member.pk)}}
     )
     if (refused := require_fresh_two_step(request, back)) is not None:
         return refused
@@ -4032,25 +4515,53 @@ def staff_two_step_reset(request, pk: int):
 
 @capability_required("manage_admins")
 def staff_invitation_action(request, pk, action: str):
-    if request.method != "POST":
+    """The address asks the question on GET and does it on POST."""
+
+    if action not in ("revoke", "replace"):
+        raise Http404
+    if request.method not in ("GET", "POST"):
         return redirect("admin_console:staff")
     invitation = get_object_or_404(AdminInvitation, pk=pk)
-    form = StaffReasonForm(request.POST)
-    if request.POST.get("confirm") != "yes" or not form.is_valid():
-        messages.error(request, "Give a reason and confirm the invitation action.")
-        return admin_redirect(
-            request,
-            "admin_console:staff",
-            fragment=f"invitation-{invitation.pk}",
-        )
-    reason = form.cleaned_data["reason"]
+    back = admin_redirect(
+        request, "admin_console:staff", fragment=f"invitation-{invitation.pk}"
+    )
+    # Nothing left to ask about: an accepted link, or one that no longer works.
+    if request.method == "GET" and (
+        invitation.used_at or (action == "revoke" and not invitation.is_active)
+    ):
+        return back
+    # Its own id prefix: the invitation form under the question also has a reason.
+    form = InvitationActionForm(
+        request.POST or None,
+        auto_id="ask-%s",
+        confirm_label="Make this link stop working."
+        if action == "revoke"
+        else "Send a new link and cancel the old one.",
+    )
+    if request.method == "POST" and form.is_valid():
+        if request.POST.get("confirm") != "yes":
+            form.add_error("confirm", "Tick the box to go on.")
+        else:
+            _act_on_invitation(request, invitation, action, form.cleaned_data["reason"])
+            return back
+    return _render(
+        request,
+        "admin/console/staff.html",
+        {
+            **console_staff.list_context(request, InvitationForm()),
+            "ask": console_staff.invitation_question(request, invitation, action, form),
+        },
+    )
+
+
+def _act_on_invitation(request, invitation, action: str, reason: str) -> None:
     try:
         if action == "revoke":
             revoke_admin_invitation(actor=request.user, invitation_id=invitation.pk, reason=reason)
-            messages.success(request, "The invitation was revoked.")
-        elif action == "replace":
+            messages.success(request, "The invitation was cancelled.")
+        else:
             with transaction.atomic():
-                invitation = AdminInvitation.objects.select_for_update().get(pk=pk)
+                invitation = AdminInvitation.objects.select_for_update().get(pk=invitation.pk)
                 if invitation.used_at:
                     raise ValidationError("An accepted invitation cannot be replaced.")
                 if invitation.is_active:
@@ -4064,37 +4575,20 @@ def staff_invitation_action(request, pk, action: str):
                     email=invitation.email,
                     role=invitation.role,
                     reason=reason,
+                    ttl=console_staff.REPLACEMENT_LIFE,
                     communication_language=language,
                 )
             messages.success(
                 request,
-                "A replacement invitation was queued and the old one cannot be used.",
+                "A new link is on its way by email, and the old one cannot be used.",
             )
-        else:
-            raise Http404
     except Exception as exc:
         _operation_error(request, "Invitation action", exc)
-    return admin_redirect(
-        request,
-        "admin_console:staff",
-        fragment=f"invitation-{invitation.pk}",
-    )
 
 
 def _dig(policy: dict, path: str):
     node = policy
     for part in path.split("."):
-        node = node[part]
-    return node
-
-
-def _peek(policy: dict, path: str):
-    """`_dig` for a path a revision may not carry yet: absent reads as None."""
-
-    node = policy
-    for part in path.split("."):
-        if not isinstance(node, dict) or part not in node:
-            return None
         node = node[part]
     return node
 
@@ -4129,7 +4623,7 @@ def _save_settings_revision(
             .first()
         )
         policy = deepcopy(active.policy)
-        before = {path: _peek(policy, path) for path in path_updates}
+        before = {path: console_settings.peek(policy, path) for path in path_updates}
         if "retention_days" in path_updates:
             try:
                 before["retention_days"] = parse_retention_days(policy)
@@ -4173,12 +4667,6 @@ def _save_settings_revision(
             reason=reason,
         )
     return revision
-
-
-def _percent_label(bps) -> str:
-    """Render basis points as a trimmed percentage for an operator to read."""
-
-    return f"{percent_from_bps(bps):.2f}".rstrip("0").rstrip(".") + "%"
 
 
 def _settings_initial(active):
@@ -4225,6 +4713,14 @@ def business_settings(request):
     active = get_active_business_settings()
     initial = _settings_initial(active)
     action = request.POST.get("action") if request.method == "POST" else ""
+    section = console_settings.SECTION_OF_ACTION.get(action) or request.GET.get(
+        "section", "pricing"
+    )
+    if section not in console_settings.SECTIONS:
+        raise Http404
+    # "Show the new price": the server checks the typed value and saves nothing.
+    preview = "preview" in request.POST
+    saved = redirect(f"{reverse('admin_console:settings')}?section={section}")
     pricing_form = PricingSettingsForm(
         request.POST if action == "pricing" else None,
         initial=initial["pricing"],
@@ -4249,7 +4745,8 @@ def business_settings(request):
         request.POST if action == "payout" else None,
         initial={
             "manual_eur_enabled": (
-                _peek(active.policy, "payments.payout.manual_eur_enabled") is not False
+                console_settings.peek(active.policy, "payments.payout.manual_eur_enabled")
+                is not False
             )
         },
         auto_id="id_payout_%s",
@@ -4304,11 +4801,42 @@ def business_settings(request):
         ):
             for field in form.fields.values():
                 field.disabled = True
+    pricing_form.fields["commission_percent"].help_text = (
+        f"Now {console_settings.percent_label(active.commission_rate_bps)}. "
+        "Added on top of the traveler’s reward."
+    )
+    boost_form.fields["boost_commission_percent"].help_text = (
+        f"Now {console_settings.percent_label(_dig(active.policy, 'boost.commission_rate_bps'))}. "
+        "Added on top of the boost."
+    )
+    fx_form.fields["eur_dzd_rate"].help_text = (
+        f"Now {initial['fx']['eur_dzd_rate']:f}. "
+        f"From {MIN_EUR_DZD_RATE} to {MAX_EUR_DZD_RATE} DZD."
+    )
+    if console_menu.may_open(request.user, "geography"):
+        places = format_html(
+            '<a class="link" href="{}">Places and routes</a>',
+            reverse("admin_console:geography"),
+        )
+    else:
+        places = "Places and routes"
+    marketplace_form.fields["sea_legs_enabled"].help_text = format_html(
+        "On the crossings that are on, in {}. Off: no sea leg can be added, published "
+        "or matched. Paid deliveries are never touched. The owner confirms the legal "
+        "and customs rules for parcels by sea before this goes on.",
+        places,
+    )
     if request.method == "POST":
         if not may_manage:
             raise PermissionDenied(
                 "Business settings management permission is required."
             )
+        if preview:
+            for form in (pricing_form, boost_form, fx_form):
+                for name, field in form.fields.items():
+                    if name == "reason" or name.startswith("confirm"):
+                        field.required = False
+    if request.method == "POST" and not preview:
         try:
             if action == "pricing" and pricing_form.is_valid():
                 values = pricing_form.scaled_values()
@@ -4330,11 +4858,7 @@ def business_settings(request):
                 messages.success(
                     request, "Pricing settings were saved as a new audited version."
                 )
-                return admin_redirect(
-                    request,
-                    "admin_console:settings",
-                    fragment="st-settings-pricing",
-                )
+                return saved
             if action == "boost_economics" and boost_form.is_valid():
                 _save_settings_revision(
                     request,
@@ -4351,11 +4875,7 @@ def business_settings(request):
                     "The boost commission was saved as a new audited version. "
                     "Paid Boosts keep their original rate for any increase.",
                 )
-                return admin_redirect(
-                    request,
-                    "admin_console:settings",
-                    fragment="st-settings-boost",
-                )
+                return saved
             if action == "fx" and fx_form.is_valid():
                 _save_settings_revision(
                     request,
@@ -4369,11 +4889,7 @@ def business_settings(request):
                 messages.success(
                     request, "The Chargily FX rate was saved for future attempts."
                 )
-                return admin_redirect(
-                    request,
-                    "admin_console:settings",
-                    fragment="st-settings-fx",
-                )
+                return saved
             if action == "retention" and retention_form.is_valid():
                 data = retention_form.cleaned_data
                 if data["expected_version"] != active.version:
@@ -4391,9 +4907,7 @@ def business_settings(request):
                         expected_version=data["expected_version"],
                     )
                     messages.success(request, "Retention periods saved for the next cleanup.")
-                    return admin_redirect(
-                        request, "admin_console:settings", fragment="st-settings-retention"
-                    )
+                    return saved
             if action == "marketplace" and marketplace_form.is_valid():
                 data = marketplace_form.cleaned_data
                 _save_settings_revision(
@@ -4435,11 +4949,7 @@ def business_settings(request):
                     "Marketplace features were saved as a new audited version. "
                     "They apply from the next request.",
                 )
-                return admin_redirect(
-                    request,
-                    "admin_console:settings",
-                    fragment="st-settings-marketplace",
-                )
+                return saved
             if action == "admin_helper" and helper_form.is_valid():
                 _save_settings_revision(
                     request,
@@ -4453,11 +4963,7 @@ def business_settings(request):
                     "AI helper settings were saved as a new audited version."
                     + (" The AI helper is off: every key stopped." if switched_off else ""),
                 )
-                return admin_redirect(
-                    request,
-                    "admin_console:settings",
-                    fragment="st-settings-helper",
-                )
+                return saved
             if action == "providers" and provider_form.is_valid():
                 _save_settings_revision(
                     request,
@@ -4478,11 +4984,7 @@ def business_settings(request):
                 messages.success(
                     request, "Provider availability was saved as a new audited version."
                 )
-                return admin_redirect(
-                    request,
-                    "admin_console:settings",
-                    fragment="st-settings-providers",
-                )
+                return saved
             if action == "payout" and payout_form.is_valid():
                 _save_settings_revision(
                     request,
@@ -4497,92 +4999,66 @@ def business_settings(request):
                 messages.success(
                     request, "Payout settings were saved as a new audited version."
                 )
-                return admin_redirect(
-                    request,
-                    "admin_console:settings",
-                    fragment="st-settings-payout",
-                )
+                return saved
         except Exception as exc:
             _operation_error(request, "Business settings change", exc)
     active = get_active_business_settings()
-    # The commission is the number the owner is most likely to change and the
-    # one a percentage field explains least. The worked example comes from the
-    # same pricing engine the marketplace uses, so it cannot drift from it.
-    example_raw = calculate_offer_economics(3_000, active)
-    example = {
-        "traveler_reward": format_eur(example_raw["traveler_reward_minor"]),
-        "platform_fee": format_eur(example_raw["platform_fee_minor"]),
-        "sender_total": format_eur(example_raw["sender_total_minor"]),
+    latest = BusinessSettingsVersion.objects.order_by("-version").first()
+    may_see_reasons = has_admin_permission(request.user, "view_audit_log")
+    author = active.created_by
+    context = {
+        "title": "Business settings",
+        "active": active,
+        "saved_at": active.activated_at or active.created_at,
+        "saved_by": (author.full_name or author.email) if author else "",
+        "next_version": latest.version + 1,
+        "section": section,
+        "sections": console_settings.SECTIONS,
+        "may_manage": may_manage,
+        # Each page reads the form it shows; the others stay unused.
+        "pricing_form": pricing_form,
+        "boost_form": boost_form,
+        "fx_form": fx_form,
+        "provider_form": provider_form,
+        "payout_form": payout_form,
+        "retention_form": retention_form,
+        "marketplace_form": marketplace_form,
+        "helper_form": helper_form,
     }
-    commission = {
-        "percent": f"{percent_from_bps(active.commission_rate_bps):.2f}".rstrip(
-            "0"
-        ).rstrip(".")
-        + "%",
-        "example": example,
-    }
-    fx_rate = decimal_micros(
-        _dig(active.policy, "payments.chargily.eur_dzd_rate_micros")
-    )
-    fx = {"reads": f"1 EUR = {fx_rate:f} DZD"}
-    protection_labels = {
-        "Delivery-code buffer after pickup",
-        "Payout protection window",
-        "Payment grace after acceptance",
-        "Sender free-cancellation cutoff",
-        "Late-cancellation compensation",
-        "Late-cancellation compensation cap",
-        "Rating review window",
-        "Dispute evidence limit",
-    }
-    return _render(
-        request,
-        "admin/console/settings.html",
-        {
-            "title": "Business settings",
-            "active": active,
-            "pricing_form": pricing_form,
-            "boost_form": boost_form,
-            "fx_form": fx_form,
-            "provider_form": provider_form,
-            "payout_form": payout_form,
-            "retention_form": retention_form,
-            "invalid_retention": not days,
-            "marketplace_form": marketplace_form,
-            "helper_form": helper_form,
-            "may_manage": may_manage,
-            "rows": policy_rows(
-                active.policy, commission_rate_bps=active.commission_rate_bps
-            ),
-            "protection_rows": [
-                row
-                for row in policy_rows(
-                    active.policy, commission_rate_bps=active.commission_rate_bps
-                )
-                if row.label in protection_labels
-            ],
-            "boost_packages": boost_packages(active.policy),
-            # J2. The Traveler receives the whole boost; Wassla's commission
-            # is charged on top of it. The retired package's Traveler/platform
-            # split is not shown, because nothing new is sold under it.
-            "boost_economics": {
-                "minimum": format_eur(
-                    _dig(active.policy, "boost.minimum_intent_eur_cents")
-                ),
-                "maximum": format_eur(
-                    _dig(active.policy, "boost.maximum_intent_eur_cents")
-                ),
-                "commission": _percent_label(
-                    _dig(active.policy, "boost.commission_rate_bps")
-                ),
-                "traveler_share": _percent_label(10_000),
-            },
-            "providers": _provider_rows(),
-            "example": example,
-            "commission": commission,
-            "fx": fx,
-        },
-    )
+    if section != "all":
+        context["versions"] = console_settings.earlier_versions(
+            section, may_see_reasons=may_see_reasons
+        )
+        context["may_see_reasons"] = may_see_reasons
+    if section in ("pricing", "boost", "rate"):
+        form = {"pricing": pricing_form, "boost": boost_form, "rate": fx_form}[section]
+        context["example"] = console_settings.price_example(section, active, form)
+    if section == "boost":
+        context["boost"] = {
+            "minimum": format_eur(_dig(active.policy, "boost.minimum_intent_eur_cents")),
+            "maximum": format_eur(_dig(active.policy, "boost.maximum_intent_eur_cents")),
+        }
+        context["boost_packages"] = boost_packages(active.policy)
+    elif section == "rate":
+        context["fx_check"] = next(
+            (fx_form[name] for name in fx_form.fields if name.startswith("confirm_fx_")),
+            None,
+        )
+    elif section == "providers":
+        context["providers"] = _provider_rows()
+        context["may_open_system"] = console_menu.may_open(request.user, "system")
+    elif section == "retention":
+        context["invalid_retention"] = not days
+    elif section == "helper":
+        live = AdminHelperKey.objects.filter(
+            revoked_at__isnull=True, expires_at__gt=timezone.now()
+        )
+        context["keys"] = live.count()
+        context["own_keys"] = live.filter(admin=request.user).count()
+        context["may_open_helper"] = console_menu.may_open(request.user, "ai-helper")
+    elif section == "all":
+        context["rules"] = console_settings.all_rules(active)
+    return _render(request, "admin/console/settings.html", context)
 
 
 def _database_status():
@@ -4707,33 +5183,30 @@ def system_status(request):
             "tone": "attn",
             "detail": "Configure the shared limiter before running more than one replica.",
         }
+    services = [
+        {"icon": icon, "name": name, **signal}
+        for icon, name, signal in (
+            ("records", "Database", _database_status()),
+            ("pulse", "Live updates", _redis_status()),
+            ("place", "Routes and distances", routing_signal),
+            ("id", "Limit on ID uploads", limiter_signal),
+        )
+    ]
+    storage = _storage_rows()
     release = getattr(settings, "RELEASE_ID", "") or ""
-    release_signal = (
-        {"label": release, "tone": "ok", "detail": "Deployed build identifier."}
-        if release and release != "unknown"
-        else {
-            "label": "Unknown",
-            "tone": "mute",
-            "detail": "No release identifier is set for this deployment.",
-        }
-    )
     return _render(
         request,
         "admin/console/system.html",
         {
-            "title": "System & operations",
-            "release": getattr(settings, "RELEASE_ID", "unknown"),
-            "release_signal": release_signal,
-            "database": _database_status(),
-            "redis": _redis_status(),
-            "kyc_limiter": limiter,
-            "limiter_signal": limiter_signal,
-            "routing_signal": routing_signal,
-            "storage": _storage_rows(),
+            "title": "System",
+            "release": "" if release == "unknown" else release,
+            "services": services,
+            "storage": storage,
+            "troubles": [row for row in (*services, *storage) if row.get("tone") != "ok"],
             "providers": _provider_rows() if may("view_provider_health") else [],
+            "may_settings": may("view_settings"),
             "may_geography": may("view_operational_incidents", "view_journeys"),
             "finance_mode": mode,
-            "routing": routing,
             "jobs": jobs_summary,
             "email": email_summary,
             "finance": finance,
@@ -4744,18 +5217,21 @@ def system_status(request):
 @capability_required("view_scheduled_jobs", "view_operational_incidents")
 def background_jobs(request):
     queryset = ScheduledJob.objects.order_by("run_at", "pk")
-    attention = request.GET.get("attention") == "1"
+    status = request.GET.get("status", "").strip()
     history = request.GET.get("history", "")
-    if attention:
-        queryset = queryset.filter(status=ScheduledJob.Status.FAILED, resolution="")
+    if request.GET.get("attention") == "1":
+        current = "attention"
     elif history == "resolved":
-        queryset = queryset.filter(status=ScheduledJob.Status.FAILED).exclude(
-            resolution=""
-        )
+        current = "resolved"
+    else:
+        current = "attention" if status == ScheduledJob.Status.FAILED else status
+    failed = Q(status=ScheduledJob.Status.FAILED)
+    if current == "attention":
+        queryset = queryset.filter(failed, resolution="")
+    elif current == "resolved":
+        queryset = queryset.filter(failed).exclude(resolution="")
     else:
         queryset = _filter_choice(queryset, request)
-        if request.GET.get("status") == ScheduledJob.Status.FAILED:
-            queryset = queryset.filter(resolution="")
     query = request.GET.get("q", "").strip()[:200]
     if query:
         queryset = queryset.filter(
@@ -4764,88 +5240,102 @@ def background_jobs(request):
             | Q(last_result__icontains=query)
         )
     page_obj = _page(request, queryset)
+    may_bulk = current == "attention" and (
+        has_admin_permission(request.user, "reconcile_finance")
+        or has_admin_permission(request.user, "manage_lifecycle")
+    )
+    with_state = current != "attention"
+    with_next = current in ("", ScheduledJob.Status.PENDING)
     rows = []
     for job in page_obj.object_list:
         related_label, related_url = _job_related_object(job, request.user)
-        state, state_code = _job_operational_state(job)
-        category = _job_error_category(job)
-        rows.append(
-            {
-                "select_id": (
-                    job.pk
-                    if job.status == ScheduledJob.Status.FAILED and not job.resolution
-                    else None
-                ),
-                "cells": (
-                    text_cell(_job_kind_label(job), kind="strong"),
-                    text_cell(related_label, href=related_url),
-                    status_cell(state_code, state),
-                    text_cell(f"{job.attempts} / {job.max_attempts}"),
-                    datetime_cell(job.last_attempt_at, relative=True),
-                    datetime_cell(
-                        job.run_at
-                        if job.status == ScheduledJob.Status.PENDING
-                        else None,
-                        relative=True,
-                    ),
-                    text_cell(category or "None"),
-                    open_cell(
-                        "Review",
-                        href=reverse("admin_console:job-detail", args=(job.pk,)),
-                        aria_label=f"Review background job {job.pk}",
-                    ),
-                ),
-            }
+        kind = _job_kind_label(job)
+        first = lead_cell(
+            kind,
+            f"Job {job.pk}",
+            href=reverse("admin_console:job-detail", args=(job.pk,)),
+            aria_label=f"{kind}, job {job.pk}",
         )
-    return _table(
+        first["select"] = job.pk if may_bulk and staff_actions.needs_decision(job) else None
+        about = "" if related_label == f"Job {job.pk}" else related_label
+        cells = [first, {**text_cell(about, href=related_url), "css": "" if about else "x"}]
+        if with_state:
+            cells.append(state_cell(*_job_operational_state(job)))
+        cells.append({**text_cell(
+            when(job.last_attempt_at) if job.last_attempt_at else "Never",
+            f"Tries {job.attempts} of {job.max_attempts}",
+        ), "css": "k"})
+        if with_next:
+            pending = job.status == ScheduledJob.Status.PENDING
+            cells.append({**datetime_cell(job.run_at if pending else None), "css": "k" if pending else "x"})
+        words = _job_error_words(job)
+        # "x": on a phone an empty cell is not drawn as a lone dash.
+        cells.append({**text_cell(words), "css": "" if words else "x"})
+        rows.append({"cells": tuple(cells)})
+    counts = ScheduledJob.objects.aggregate(
+        attention=Count("pk", filter=failed & Q(resolution="")),
+        resolved=Count("pk", filter=failed & ~Q(resolution="")),
+        **{
+            state: Count("pk", filter=Q(status=state))
+            for state in ("pending", "running", "succeeded", "cancelled")
+        },
+    )
+    tabs = [
+        {
+            "label": label,
+            "count": counts.get(key),
+            "current": key == current,
+            "url": "?" + urlencode({**params, **({"q": query} if query else {})}),
+        }
+        for key, label, params in (
+            ("attention", "Need a decision", {"attention": "1"}),
+            ("pending", "Waiting", {"status": "pending"}),
+            ("running", "Running", {"status": "running"}),
+            ("succeeded", "Done", {"status": "succeeded"}),
+            ("cancelled", "Cancelled", {"status": "cancelled"}),
+            ("resolved", "Closed by staff", {"history": "resolved"}),
+            ("", "All", {}),
+        )
+    ]
+    kept = [
+        (name, request.GET[name])
+        for name in ("attention", "history", "status")
+        if request.GET.get(name)
+    ]
+    return _render(
         request,
-        title="Background jobs",
-        description="Durable obligations with safe error categories. Raw payloads and provider errors stay private.",
-        columns=(
-            "Work",
-            "Related object",
-            "Operational state",
-            "Attempts",
-            "Last attempt",
-            "Next attempt",
-            "Error category",
-        ),
-        rows=rows,
-        page_obj=page_obj,
-        empty_title="No background jobs in this state",
-        empty_text="No durable work matches the selected filter.",
-        filter_choices=tuple(ScheduledJob.Status.choices),
-        # These switch which slice of the queue is listed; neither commits
-        # anything. Rendering both as primary buttons made the page look like
-        # it was asking for a decision it is not asking for.
-        actions=(
-            {
-                "label": "Actionable failures",
-                "url": f'{reverse("admin_console:jobs")}?attention=1',
-                "variant": "quiet",
-                "current": attention,
-            },
-            {
-                "label": "Resolved history",
-                "url": f'{reverse("admin_console:jobs")}?history=resolved',
-                "variant": "quiet",
-                "current": request.GET.get("history") == "resolved",
-            },
-        ),
-        bulk_action_url=(
-            reverse("admin_console:job-bulk")
-            if (attention or request.GET.get("status") == ScheduledJob.Status.FAILED)
-            and (
-                has_admin_permission(request.user, "reconcile_finance")
-                or has_admin_permission(request.user, "manage_lifecycle")
-            )
-            else ""
-        ),
-        bulk_form=JobBulkActionForm(),
+        "admin/console/jobs.html",
+        {
+            "title": "Background jobs",
+            "tabs": tabs,
+            "table": build_table(
+                (
+                    "Job",
+                    "About",
+                    *(("State",) if with_state else ()),
+                    "Last try",
+                    *(("Next try",) if with_next else ()),
+                    "What went wrong",
+                ),
+                rows,
+            ),
+            "page_obj": page_obj,
+            "query": query,
+            "kept": kept,
+            "has_filter": bool(query),
+            "clear_url": f"?{urlencode(kept)}",
+            "needs_decision": current == "attention",
+            "bulk_form": JobBulkActionForm() if may_bulk else None,
+            "has_email_jobs": any(
+                job.kind == ScheduledJob.Kind.OUTBOUND_MESSAGE for job in page_obj.object_list
+            ),
+        },
     )
 
 
 def _job_kind_label(job: ScheduledJob) -> str:
+    if job.kind == ScheduledJob.Kind.OUTBOUND_MESSAGE:
+        return "Send an email"
     if job.kind == ScheduledJob.Kind.OFFER_RESPONSE_REMINDER:
         return "Request to carry response reminder"
     if job.kind == ScheduledJob.Kind.OFFER_EXPIRY:
@@ -4913,97 +5403,102 @@ def _job_related_object(job: ScheduledJob, user) -> tuple[str, str]:
 
 
 def _job_operational_state(job: ScheduledJob) -> tuple[str, str]:
+    """What the job is doing, in words, and the tone of that state."""
+
     if job.resolution:
-        return job.get_resolution_display(), "resolved"
+        return job.get_resolution_display(), ""
     if job.status == ScheduledJob.Status.FAILED:
-        return "Needs attention", "failed"
+        return "Needs a decision", "needs"
     if job.status == ScheduledJob.Status.PENDING and job.last_result.startswith(
         "deferred:"
     ):
-        return "Deferred", "deferred"
+        return "On hold", "on"
     if job.status == ScheduledJob.Status.PENDING and job.attempts:
-        return "Retrying", "retrying"
-    return job.get_status_display(), job.status
+        return "Trying again", "on"
+    return {
+        ScheduledJob.Status.PENDING: ("Waiting", "on"),
+        ScheduledJob.Status.RUNNING: ("Running", "on"),
+        ScheduledJob.Status.SUCCEEDED: ("Done", "ok"),
+    }.get(job.status, (job.get_status_display(), ""))
 
 
 def _job_error_category(job: ScheduledJob) -> str:
+    """The stored, safe error code; never the raw error or the payload."""
+
     if job.last_error_code:
         return job.last_error_code
     if job.last_result.startswith("deferred:"):
         return job.last_result.partition(":")[2]
     if job.status == ScheduledJob.Status.FAILED:
         return "legacy_failure"
-    return "None"
+    return ""
+
+
+def _job_error_words(job: ScheduledJob) -> str:
+    code = _job_error_category(job)
+    if code == "legacy_failure":
+        return "No reason was recorded"
+    if code == "outbound_EmailDeliveryError":
+        return "The email could not be sent"
+    words = code.replace("_", " ")
+    return words[:1].upper() + words[1:]
+
+
+def _job_page(request, job: ScheduledJob, *, retry_form=None, resolve_form=None):
+    """The job, with both decisions on it. `job-retry` and `job-resolve` draw it too,
+    so their refusals come back beside the field they are about."""
+
+    if not any(
+        has_admin_permission(request.user, code)
+        for code in ("view_scheduled_jobs", "view_operational_incidents")
+    ):
+        raise PermissionDenied("You do not have permission to use this operations area.")
+    related_label, related_url = _job_related_object(job, request.user)
+    state, tone = _job_operational_state(job)
+    may_act = staff_actions.needs_decision(job) and can_manage_job(request.user, job)
+    # A retried email job does not send a message that already failed
+    # (`outbox.dispatch_message`), so the page says so before anyone tries.
+    message_id = (job.payload or {}).get("message_id")
+    email_failed = bool(
+        may_act
+        and job.kind == ScheduledJob.Kind.OUTBOUND_MESSAGE
+        and isinstance(message_id, int)
+        and OutboundMessage.objects.filter(
+            pk=message_id, status=OutboundMessage.Status.FAILED
+        ).exists()
+    )
+    return _render(
+        request,
+        "admin/console/job_detail.html",
+        {
+            "title": f"Background job {job.pk}",
+            "job": job,
+            "kind": _job_kind_label(job),
+            "state": state,
+            "state_tone": tone,
+            "related_label": "" if related_label == f"Job {job.pk}" else related_label,
+            "related_url": related_url,
+            "pending": job.status == ScheduledJob.Status.PENDING,
+            "error_words": _job_error_words(job),
+            "error_code": _job_error_category(job),
+            "closed_by": (
+                job.resolved_by.get_username()
+                if job.resolved_by_id
+                else ("System" if job.resolution else "")
+            ),
+            "email_failed": email_failed,
+            "may_act": may_act,
+            "retry_form": retry_form or JobRetryForm(auto_id="retry_%s"),
+            "resolve_form": resolve_form or JobResolutionForm(auto_id="resolve_%s"),
+        },
+    )
 
 
 @capability_required("view_scheduled_jobs", "view_operational_incidents")
 def background_job_detail(request, pk: int):
-    job = get_object_or_404(ScheduledJob.objects.select_related("resolved_by"), pk=pk)
-    related_label, related_url = _job_related_object(job, request.user)
-    state, state_code = _job_operational_state(job)
-    may_act = staff_actions.needs_decision(job) and can_manage_job(request.user, job)
-    actions = []
-    if related_url:
-        actions.append(
-            {
-                "label": "View related object",
-                "url": related_url,
-                "variant": "quiet",
-            }
-        )
-    if may_act:
-        actions.extend(
-            (
-                {
-                    "label": "Retry now",
-                    "url": reverse("admin_console:job-retry", args=(job.pk,)),
-                },
-                # Closing a failure without re-running it is the deliberate
-                # second choice, and reads as one.
-                {
-                    "label": "Resolve or dismiss",
-                    "url": reverse("admin_console:job-resolve", args=(job.pk,)),
-                    "variant": "quiet",
-                },
-            )
-        )
-    return _render(
+    return _job_page(
         request,
-        "admin/console/operations_detail.html",
-        {
-            "title": f"Background job {job.pk}",
-            "eyebrow": "Durable work",
-            "description": (
-                "Payloads and raw errors are intentionally hidden. Retry invokes "
-                "the same idempotent handler used by the worker."
-            ),
-            "state": state,
-            "state_tone": tone_for(state_code),
-            "facts": (
-                ("Work", _job_kind_label(job)),
-                ("Related object", related_label),
-                ("Attempts", f"{job.attempts} / {job.max_attempts}"),
-                ("Error category", _job_error_category(job)),
-                ("Last attempt", job.last_attempt_at or "Not recorded"),
-                (
-                    "Next attempt",
-                    job.run_at
-                    if job.status == ScheduledJob.Status.PENDING
-                    else "Not scheduled",
-                ),
-                ("Resolution reason", job.resolution_reason or "Not resolved"),
-                (
-                    "Resolved by",
-                    job.resolved_by.get_username()
-                    if job.resolved_by_id
-                    else ("System" if job.resolution else "Not resolved"),
-                ),
-                ("Resolved at", job.resolved_at or "Not resolved"),
-            ),
-            "actions": actions,
-            "related_url": related_url,
-            "back_url": reverse("admin_console:jobs"),
-        },
+        get_object_or_404(ScheduledJob.objects.select_related("resolved_by"), pk=pk),
     )
 
 
@@ -5012,7 +5507,7 @@ def background_job_retry(request, pk: int):
     job = get_object_or_404(ScheduledJob, pk=pk)
     if not can_manage_job(request.user, job):
         raise PermissionDenied("Your role cannot retry this kind of job.")
-    form = JobRetryForm(request.POST or None)
+    form = JobRetryForm(request.POST or None, auto_id="retry_%s")
     if request.method == "POST" and form.is_valid():
         try:
             staff_actions.retry_job(
@@ -5022,20 +5517,7 @@ def background_job_retry(request, pk: int):
             return redirect("admin_console:job-detail", pk=job.pk)
         except Exception as exc:
             _operation_error(request, "Background job retry", exc)
-    return _render(
-        request,
-        "admin/console/action_form.html",
-        {
-            "title": "Retry background job",
-            "description": (
-                f"Job {job.pk} · {_job_kind_label(job)}. The worker will "
-                "re-check authoritative state before doing any work."
-            ),
-            "form": form,
-            "submit_label": "Queue retry",
-            "back_url": reverse("admin_console:job-detail", args=(job.pk,)),
-        },
-    )
+    return _job_page(request, job, retry_form=form)
 
 
 @capability_required("reconcile_finance", "manage_lifecycle")
@@ -5043,7 +5525,7 @@ def background_job_resolve(request, pk: int):
     job = get_object_or_404(ScheduledJob, pk=pk)
     if not can_manage_job(request.user, job):
         raise PermissionDenied("Your role cannot resolve this kind of job.")
-    form = JobResolutionForm(request.POST or None)
+    form = JobResolutionForm(request.POST or None, auto_id="resolve_%s")
     if request.method == "POST" and form.is_valid():
         try:
             staff_actions.resolve_job(
@@ -5058,22 +5540,7 @@ def background_job_resolve(request, pk: int):
             return redirect("admin_console:job-detail", pk=job.pk)
         except Exception as exc:
             _operation_error(request, "Background job resolution", exc)
-    return _render(
-        request,
-        "admin/console/action_form.html",
-        {
-            "title": "Resolve background job",
-            "description": (
-                "This archives the terminal failure from the active queue. It "
-                "does not delete the job or any related record. Dismissing an "
-                "email job cancels its still-pending message obligation."
-            ),
-            "form": form,
-            "submit_label": "Archive failure",
-            "danger": True,
-            "back_url": reverse("admin_console:job-detail", args=(job.pk,)),
-        },
-    )
+    return _job_page(request, job, resolve_form=form)
 
 
 @capability_required("reconcile_finance", "manage_lifecycle")
@@ -5144,6 +5611,15 @@ def background_job_bulk(request):
     return redirect(f'{reverse("admin_console:jobs")}?attention=1')
 
 
+#: A message state as staff say it: tabs and rows.
+_EMAIL_STATES = {
+    OutboundMessage.Status.PENDING: ("Waiting", "on"),
+    OutboundMessage.Status.DISPATCHED: ("Sent", "ok"),
+    OutboundMessage.Status.FAILED: ("Failed", "bad"),
+    OutboundMessage.Status.CANCELLED: ("Cancelled", ""),
+}
+
+
 @capability_required("view_provider_health")
 def email_queue(request):
     queryset = _filter_choice(OutboundMessage.objects.order_by("-created_at"), request)
@@ -5154,68 +5630,100 @@ def email_queue(request):
             condition |= Q(pk=message_id)
         queryset = queryset.filter(condition)
     page_obj = _page(request, queryset)
+    counts = dict(
+        OutboundMessage.objects.values_list("status").annotate(total=Count("pk"))
+    )
     return _table(
         request,
-        title="Transactional email",
-        description="Durable email obligations and transport state. Message bodies, tokens and raw transport errors are not displayed.",
-        columns=(
-            "Message",
-            "State",
-            "Attempts",
-            "Next attempt",
-            "Created",
-            "Reference",
-        ),
+        title="Email queue",
+        description="Every email Wassla must send. The words inside are never shown.",
+        columns=("Email", "State", "Tries", "Next try", "Asked for"),
         rows=[
             {
                 "cells": (
-                    text_cell(message.get_kind_display(), kind="strong"),
-                    status_cell(message.status, message.get_status_display()),
-                    text_cell(f"{message.attempts} / {message.max_attempts}"),
-                    datetime_cell(message.next_attempt_at),
-                    datetime_cell(message.created_at),
-                    text_cell(f"Message {message.pk}"),
+                    lead_cell(
+                        message.get_kind_display(), f"Message {message.pk}", href="", icon="mail"
+                    ),
+                    state_cell(*_EMAIL_STATES[message.status]),
+                    {**text_cell(f"{message.attempts} of {message.max_attempts}"), "css": "k"},
+                    {
+                        **datetime_cell(message.next_attempt_at),
+                        "css": "k" if message.next_attempt_at else "x",
+                    },
+                    {**datetime_cell(message.created_at), "css": "k"},
                 )
             }
             for message in page_obj.object_list
         ],
         page_obj=page_obj,
+        tabs=_choice_tabs(request, "status", [
+            ("", "All", sum(counts.values())),
+            *(
+                (state, label, counts.get(state, 0))
+                for state, (label, _tone) in _EMAIL_STATES.items()
+            ),
+        ]),
+        kept=("status",),
         empty_title="No email in this state",
-        empty_text="No email obligations match the selected filter.",
-        filter_choices=tuple(OutboundMessage.Status.choices),
-        search_placeholder="Search message reference or kind",
+        empty_text="No email obligations match this tab or search.",
+        search_placeholder="Message number or kind of email",
     )
 
 
 @capability_required("view_operational_incidents", "view_journeys")
 def geography(request):
-    countries = Country.objects.annotate(
-        place_count=Count("places"),
-        active_place_count=Count("places", filter=Q(places__active=True)),
-    ).order_by("name")
+    return _geography_page(request)
+
+
+def _geography_page(request, *, add_form=None, ask=None):
+    """Places and routes. The sea views show their form or their question over it."""
+
+    countries = [
+        {
+            "code": country.code,
+            "name": country.name,
+            "places": f"{country.place_count:,}",
+            "selectable": ""
+            if country.active_place_count == country.place_count
+            else f"{country.active_place_count:,}",
+        }
+        for country in Country.objects.annotate(
+            place_count=Count("places"),
+            active_place_count=Count("places", filter=Q(places__active=True)),
+        ).order_by("name")
+    ]
+    half = (len(countries) + 1) // 2
+    places = Place.objects.count()
+    active_places = Place.objects.filter(active=True).count()
+    primary_mappings = AirportLocalityMapping.objects.filter(
+        active=True,
+        is_primary=True,
+        relationship_type=AirportLocalityMapping.RelationshipType.SERVED,
+    ).count()
+    airports = Place.objects.filter(place_type=Place.PlaceType.AIRPORT, active=True).count()
+    lines = crossing_lines(request.user)
+    if add_form is None and may_manage_crossings(request.user):
+        add_form = SeaCrossingForm(auto_id="sea_%s")
     return _render(
         request,
         "admin/console/geography.html",
         {
-            "title": "Geography catalogue",
-            "countries": countries,
-            "places": Place.objects.count(),
-            "active_places": Place.objects.filter(active=True).count(),
-            "airports": Place.objects.filter(
-                place_type=Place.PlaceType.AIRPORT, active=True
-            ).count(),
-            "primary_mappings": AirportLocalityMapping.objects.filter(
-                active=True,
-                is_primary=True,
-                relationship_type=AirportLocalityMapping.RelationshipType.SERVED,
-            ).count(),
+            "title": "Places and routes",
+            "country_columns": [countries[:half], countries[half:]] if countries else [],
+            "places": f"{places:,}",
+            "selectable_places": "" if active_places == places else f"{active_places:,}",
+            "airports": f"{airports:,}",
+            "primary_mappings": f"{primary_mappings:,}",
             # Which reviewed manifest this database actually holds. Counts alone
             # cannot answer "is this the catalogue the release shipped?" after a
             # partial or a superseded import; the digest can.
             "catalogue_import": GeographyCatalogueImport.objects.first(),
             "sea_switch": sea_switch_state(),
-            "sea_crossings": crossing_rows(request.user),
-            "may_manage_crossings": may_manage_crossings(request.user),
+            "lines_on": [line for line in lines if line["is_on"]],
+            "lines_off": [line for line in lines if not line["is_on"]],
+            "add_form": add_form,
+            "may_settings": has_admin_permission(request.user, "view_settings"),
+            "ask": ask,
         },
     )
 
@@ -5231,33 +5739,80 @@ def audit_log(request):
         ("action", "target_type", "target_id", "reason", "reference", "actor__email"),
     )
     page_obj = _page(request, queryset)
-    rows = [
-        {
+    rows = []
+    records = []
+    for item in page_obj.object_list:
+        rows.append({
             "cells": (
-                text_cell(item.actor.email if item.actor else "System", kind="strong"),
-                text_cell(humanize_action(item.action), item.action),
+                lead_cell(
+                    humanize_action(item.action),
+                    display_name(item.actor),
+                    href="",
+                    person=item.actor,
+                    icon="" if item.actor else "sliders",
+                ),
                 text_cell(
                     humanize_object(item.target_type),
                     f"#{item.target_id}" if item.target_id else "",
                 ),
-                text_cell(item.reason or "—", item.reference),
-                datetime_cell(item.created_at, relative=True),
+                {
+                    **text_cell(item.reason, item.reference),
+                    "css": "" if item.reason or item.reference else "x",
+                },
+                datetime_cell(item.created_at),
             )
-        }
-        for item in page_obj.object_list
-    ]
+        })
+        records.append({"cells": (
+            datetime_cell(item.created_at),
+            text_cell(item.actor.email if item.actor else "System"),
+            text_cell(item.action),
+            text_cell(f"{item.target_type} {item.target_id}".strip()),
+        )})
     return _table(
         request,
         title="Audit log",
-        description="Who did what, to which record, and when. The immutable log keeps the safe before/after context behind each row.",
-        eyebrow="Reference",
-        columns=("Who", "Action", "Object", "Reason / reference", "When"),
+        description="Who did what, on which record, when and why. Nothing here can be changed or deleted.",
+        columns=("What was done", "On", "Reason", "When"),
         rows=rows,
         page_obj=page_obj,
         empty_title="No administrative actions",
         empty_text="No audited operator action matches this search.",
-        search_placeholder="Search actor, action or reference",
+        search_placeholder="Staff email, record number or reason",
+        template="admin/console/audit.html",
+        context={"records": build_table(("When", "Who", "Stored action", "Record"), records)},
     )
+
+
+#: Django app: its name here, and the console page to try before its raw lists.
+_TECHNICAL_AREAS = {
+    "accounts": ("Accounts", "users"),
+    "admin_panel": ("Staff and audit", "audit"),
+    "boosts": ("Boosts", "requests"),
+    "core": ("Settings and events", "settings"),
+    "deals": ("Deliveries", "deals"),
+    "disputes": ("Disputes", "disputes"),
+    "finance": ("Money", "finance-dashboard"),
+    "handover": ("Handover codes", "deals"),
+    "kyc": ("ID checks", "kyc-queue"),
+    "locations": ("Places", "geography"),
+    "matching": ("Matching", "requests"),
+    "notifications": ("Notifications", "email"),
+    "parcels": ("Parcels", "requests"),
+    "ratings": ("Ratings", "reviews"),
+    "token_blacklist": ("Sign-in tokens", ""),
+    "trips": ("Trips", "journeys"),
+}
+
+#: Lists whose name Django builds wrongly from the model's class name.
+_TECHNICAL_LISTS = {
+    "Country": "Countries",
+    "DisputeEvidence": "Dispute evidence",
+    "HandoverCodeAccess": "Handover code views",
+    "KycSubmission": "KYC submissions",
+    "LedgerEntry": "Ledger entries",
+    "Match": "Matches",
+    "OAuthIdentity": "Sign-in identities",
+}
 
 
 @staff_member_required
@@ -5266,11 +5821,25 @@ def technical_records(request):
         raise PermissionDenied(
             "Technical records are limited to the owner/Super Admin."
         )
+    areas = []
+    for app in admin.site.get_app_list(request):
+        name, route = _TECHNICAL_AREAS.get(app["app_label"], (app["name"], ""))
+        line = console_menu.line_of(route) if route else None
+        areas.append(
+            {
+                "name": name,
+                "models": [
+                    {**model, "name": _TECHNICAL_LISTS.get(model["object_name"], model["name"])}
+                    for model in app["models"]
+                ],
+                "icon": line.icon if line else "records",
+                "first": {"label": line.label, "url": reverse(f"admin_console:{route}")}
+                if line and console_menu.may_open(request.user, route)
+                else None,
+            }
+        )
     return _render(
         request,
         "admin/console/technical.html",
-        {
-            "title": "Technical records",
-            "apps": admin.site.get_app_list(request),
-        },
+        {"title": "Technical records", "areas": areas},
     )

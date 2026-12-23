@@ -1,0 +1,6 @@
+{% load console %}{% comment %}The rules of one category as they are saved. `entry` is a row of the catalogue.{% endcomment %}
+<dl class="lines"><div><dt>For senders</dt><dd>{% if entry.availability == "Group only" %}Group only{% else %}{% st entry.availability entry.tone entry.mark %}{% endif %}{% if entry.availability_note %}<small>{{ entry.availability_note }}</small>{% endif %}</dd></div>
+<div><dt>Approval</dt><dd>{{ entry.effective.approval_label }}{% if entry.effective.approval_note %}<small>{{ entry.effective.approval_note }}</small>{% endif %}</dd></div>
+<div><dt>Proof</dt><dd>{{ entry.effective.proof_label }}{% if entry.effective.proof_note %}<small>{{ entry.effective.proof_note }}</small>{% endif %}</dd></div>
+<div><dt>Weight</dt><dd>{{ entry.effective.weight_label }}{% if entry.effective.weight_note %}<small>{{ entry.effective.weight_note }}</small>{% endif %}</dd></div>
+<div><dt>Blocked in</dt><dd>{{ entry.blocked|join:", "|default:"Nowhere" }}</dd></div></dl>

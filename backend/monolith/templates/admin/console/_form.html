@@ -1,0 +1,4 @@
+{% load console %}{% comment %}A whole form: what is wrong with it, then its fields in their own order.{% endcomment %}
+{% include "admin/console/_form_errors.html" %}
+{% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
+{% for bound in form.visible_fields %}{% field bound %}{% endfor %}

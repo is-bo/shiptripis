@@ -24,11 +24,7 @@ def _measure(client, urls):
         with CaptureQueriesContext(connection) as captured:
             page = client.get(url)
         assert page.status_code == 200
-        rows = (
-            sum(len(group) for _, group in page.context["delivery_groups"])
-            if name == "trip"
-            else len(page.context["rows"])
-        )
+        rows = len(page.context["table"]["rows"])
         counts[name] = (rows, len(captured), [query["sql"] for query in captured])
     return counts
 

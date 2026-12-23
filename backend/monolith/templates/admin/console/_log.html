@@ -1,0 +1,2 @@
+{% load console %}{% comment %}`entries`: at, title, text, note. Newest first.{% endcomment %}
+{% if entries %}<ol class="log">{% for entry in entries %}<li><time datetime="{{ entry.at|date:'c' }}">{{ entry.at|when }}</time><div><b>{{ entry.title }}</b>{% if entry.text %}<p>{{ entry.text }}</p>{% endif %}{% if entry.note %}<p dir="auto">{{ entry.note }}</p>{% endif %}</div></li>{% endfor %}</ol>{% else %}{% include "admin/console/_empty.html" with name="history" plain=True heading=empty_heading|default:"Nothing yet" text=empty_text %}{% endif %}

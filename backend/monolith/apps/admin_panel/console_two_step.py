@@ -19,7 +19,7 @@ from __future__ import annotations
 from urllib.parse import urlencode
 
 from django import forms
-from django.contrib import admin, messages
+from django.contrib import messages
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.http import HttpResponseRedirect
 from django.shortcuts import redirect, render
@@ -47,7 +47,7 @@ class CodeForm(ConsoleForm):
                 "autofocus": True,
                 "spellcheck": "false",
                 "dir": "ltr",
-                "class": "st-code-input",
+                "class": "digits",
             }
         ),
     )
@@ -65,7 +65,6 @@ class RecoveryCodeForm(ConsoleForm):
                 "autofocus": True,
                 "spellcheck": "false",
                 "dir": "ltr",
-                "class": "st-code-input",
                 "placeholder": "xxxx-xxxx-xxxx-xxxx",
             }
         ),
@@ -114,7 +113,6 @@ def _render(request, template: str, context: dict, *, status: int = 200):
         request,
         template,
         {
-            **admin.site.each_context(request),
             "next_url": _next_url(request),
             **context,
         },
@@ -187,7 +185,7 @@ def enrol(request):
         request,
         "admin/two_step/enrol.html",
         {
-            "title": "Set up two-step sign-in",
+            "title": "Too many wrong codes" if locked_until else "Set up two-step sign-in",
             "form": form,
             "error": error,
             "locked_until": locked_until,
@@ -234,7 +232,9 @@ def verify(request):
         request,
         "admin/two_step/verify.html",
         {
-            "title": "Confirm it's you" if confirming else "Two-step sign-in",
+            "title": "Too many wrong codes" if locked_until
+            else "Confirm it’s you" if confirming
+            else "Enter your code",
             "confirming": confirming,
             "form": form,
             "error": error,
@@ -276,7 +276,7 @@ def recovery(request):
         request,
         "admin/two_step/recovery.html",
         {
-            "title": "Use a recovery code",
+            "title": "Too many wrong codes" if locked_until else "Use a recovery code",
             "form": form,
             "error": error,
             "locked_until": locked_until,

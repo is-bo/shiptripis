@@ -104,10 +104,12 @@ class ConsoleAccessTests(ConsoleHttpMixin, TestCase):
         self.assertEqual(response.status_code, 200)
         body = response.content.decode()
         self.assertIn("What needs attention", body)
-        self.assertIn("Action queues", body)
-        self.assertIn("Business settings", body)
-        self.assertIn("System", body)
-        self.assertIn("Technical records", body)
+        self.assertIn("Checked and clear", body)
+        self.assertIn("Administration", body)
+        self.assertIn('href="/admin/settings/"', body)
+        administration = self.dispatch("/admin/settings/").content.decode()
+        self.assertIn('href="/admin/system/"', administration)
+        self.assertIn("Technical records", administration)
 
     def test_support_navigation_does_not_expose_private_verification_or_finance(self):
         support = User.objects.create_user(
@@ -118,11 +120,11 @@ class ConsoleAccessTests(ConsoleHttpMixin, TestCase):
         assign_admin_roles(support, (AdminRole.SUPPORT,))
         staff_login(self.client, support)
         body = self.dispatch("/admin/", user=support).content.decode()
-        self.assertIn("Users", body)
+        self.assertIn("People", body)
         self.assertIn("Disputes", body)
         self.assertNotIn('href="/admin/verification/"', body)
         self.assertNotIn("ID checks to review", body)
-        self.assertNotIn("Business settings", body)
+        self.assertNotIn("/admin/settings/", body)
         self.assertNotIn("Payments", body)
         self.assertEqual(
             self.dispatch("/admin/verification/kyc/", user=support).status_code, 403
@@ -155,6 +157,20 @@ class ConsoleAccessTests(ConsoleHttpMixin, TestCase):
                 self.assertEqual(
                     self.dispatch(path, method="post", user=support).status_code, 403
                 )
+
+    def test_technical_records_point_to_the_checked_page_first(self):
+        def areas():
+            response = self.dispatch("/admin/technical/")
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("Try this page first", response.content.decode())
+            return {area["name"]: area for area in response.context["areas"]}
+
+        self.assertEqual(areas()["ID checks"]["first"]["url"], "/admin/verification/kyc/")
+        # A page whose switch is off is not suggested.
+        with override_settings(FINANCE_DASHBOARD_ENABLED=False):
+            self.assertIsNone(areas()["Money"]["first"])
+        with override_settings(FINANCE_DASHBOARD_ENABLED=True):
+            self.assertEqual(areas()["Money"]["first"]["url"], "/admin/finance/dashboard/")
 
 
 @UNHASHED_STATIC
@@ -192,7 +208,9 @@ class ConsoleVerificationTests(ConsoleHttpMixin, TestCase):
         response = self.dispatch(f"/admin/verification/kyc/{self.submission.pk}/")
         self.assertEqual(response.status_code, 200)
         body = response.content.decode()
-        self.assertIn("View evidence, full size", body)
+        front = f"/admin/verification/kyc/{self.submission.pk}/evidence/front/"
+        self.assertIn(f'src="{front}"', body)
+        self.assertIn(f'href="{front}" target="_blank" rel="noreferrer">Full size', body)
         self.assertNotIn("Evidence is temporarily unavailable", body)
         self.assertIn("Approve", body)
         self.assertIn("Reject", body)
@@ -471,9 +489,7 @@ class ConsoleOwnerWorkflowTests(ConsoleHttpMixin, TestCase):
             ("/admin/finance/ledger/", "Ledger"),
             ("/admin/staff/", "Staff"),
             ("/admin/settings/", "Business settings"),
-            # Escaped, because the console now emits a well-formed entity for
-            # the ampersand instead of a raw one.
-            ("/admin/system/", "System &amp; operations"),
+            ("/admin/system/", "<h1>System</h1>"),
         )
         with override_settings(REDIS_URL="redis://127.0.0.1:6399/0"):
             for path, heading in surfaces:
@@ -510,21 +526,25 @@ class ConsoleOwnerWorkflowTests(ConsoleHttpMixin, TestCase):
         )
 
     def test_settings_use_human_units_and_validate_before_save(self):
-        response = self.dispatch("/admin/settings/")
-        self.assertEqual(response.status_code, 200)
-        body = response.content.decode()
-        self.assertIn("Wassla commission", body)
-        self.assertIn("DZD for €1", body)
-        self.assertIn("Payout protection window", body)
-        self.assertIn("Volumetric divisor", body)
-        self.assertIn("Traveler receives", body)
-        # J2 renamed the boost panel: it prices a commission on extra reward,
-        # not a package with a minimum sender purchase.
-        self.assertIn("Boost commission", body)
-        self.assertIn("Smallest boost", body)
-        self.assertIn("Wassla commission on boosts", body)
-        for secret_name in ("STRIPE_SECRET_KEY", "CHARGILY_API_KEY", "SMTP_PASSWORD"):
-            self.assertNotIn(secret_name, body)
+        pages = {}
+        for section in ("pricing", "boost", "rate", "providers", "all"):
+            response = self.dispatch(f"/admin/settings/?section={section}")
+            self.assertEqual(response.status_code, 200)
+            pages[section] = response.content.decode()
+            for secret_name in ("STRIPE_SECRET_KEY", "CHARGILY_API_KEY", "SMTP_PASSWORD"):
+                self.assertNotIn(secret_name, pages[section])
+        for section, words in (
+            ("pricing", "Wassla fee"),
+            ("pricing", "Size counted as weight"),
+            ("pricing", "Traveler receives"),
+            ("rate", "Dinars for 1 euro"),
+            ("all", "Payout waits after delivery"),
+            # J2: the boost page prices a commission on extra reward, not a
+            # package with a minimum sender purchase.
+            ("boost", "Wassla fee on boosts"),
+            ("boost", "Smallest boost"),
+        ):
+            self.assertIn(words, pages[section])
 
         # FP: the fixed price is never below Wassla's minimum.
         invalid = PricingSettingsForm(
@@ -797,7 +817,9 @@ class ConsoleOwnerWorkflowTests(ConsoleHttpMixin, TestCase):
         )
         invitation = AdminInvitation.objects.get(email="invite-task@example.com")
         body = self.dispatch("/admin/staff/").content.decode()
-        self.assertIn("Pending acceptance", body)
+        line = body.split(f'<tr id="invitation-{invitation.pk}">')[1].split("</tr>")[0]
+        self.assertIn("Waiting</span>", line)
+        self.assertIn("Until ", line)
         self.assertNotIn(invitation.token_hash, body)
         path = f"/admin/staff/invitations/{invitation.pk}/revoke/"
         self.dispatch(path, "post", {"reason": "Invitation expired"})
@@ -849,8 +871,12 @@ class ConsoleOwnerWorkflowTests(ConsoleHttpMixin, TestCase):
             secret_ref="never-render-mail-secret",
             context={"token": "never-render-context"},
         )
-        body = self.dispatch("/admin/").content.decode()
-        self.assertIn("2 queues with work waiting", body)
+        overview = self.dispatch("/admin/")
+        body = overview.content.decode()
+        self.assertEqual(
+            {item.code for item in overview.context["items"] if item.raised},
+            {"jobs", "email"},
+        )
         for path in (
             "/admin/system/jobs/?status=failed",
             "/admin/system/email/?status=failed",
@@ -887,12 +913,13 @@ class ConsoleDisputeFinanceTests(ConsoleHttpMixin, TestCase):
             "Wassla fee",
             "Pickup confirmed",
             "Delivery confirmed",
-            "Preview consequence",
+            "See the result",
+            'value="preview-resolution"',
         ):
             self.assertIn(label, body)
         support = self.staff_user(AdminRole.SUPPORT)
         body = self.dispatch(self.path, user=support).content.decode()
-        self.assertNotIn("Preview consequence", body)
+        self.assertNotIn('value="preview-resolution"', body)
         self.assertNotIn(self.dispute.reason_text, body)
         self.assertEqual(
             self.dispatch(
@@ -959,7 +986,7 @@ class ConsoleDisputeFinanceTests(ConsoleHttpMixin, TestCase):
         finance = self.staff_user(AdminRole.FINANCE)
         response = self.dispatch("/admin/finance/payments/", user=finance)
         self.assertEqual(response.status_code, 200)
-        self.assertIn("Canonical EUR", response.content.decode())
+        self.assertIn("Order expects", response.content.decode())
         self.assertIn("€", response.content.decode())
         payout = self.scenario.deal.payout
         response = self.dispatch(f"/admin/finance/payouts/{payout.pk}/", user=finance)

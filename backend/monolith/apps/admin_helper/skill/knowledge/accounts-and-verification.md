@@ -65,10 +65,10 @@ Related files: admin-console.md, money.md, trips-and-matching.md, deliveries.md,
 |---|---|
 | Active | Can sign in and use the app. |
 | Banned | Staff banned them. Cannot sign in. |
-| Sign-in disabled | Account switched off without a ban: a staff account disabled on Staff & access, or any account switched off in the technical Django admin. Cannot sign in. |
+| Sign-in disabled | Account switched off without a ban: a staff account disabled on Staff and access, or any account switched off in the technical Django admin. Cannot sign in. |
 - A banned or disabled person who tries to sign in with a password sees "Incorrect email or password." The server refuses inactive accounts before its own "This account is disabled." check, so that message does not appear for a password. With Google or Apple they get `account_disabled` "This account is disabled." (see sign-in methods).
 - A member can delete their own account (see "How does a member delete their account?"). A deleted account shows as Sign-in disabled. The helper reports `deactivated` for an inactive non-banned account.
-- Users list filters: Active, Restricted (banned or disabled).
+- People list filters: Active, Restricted (banned or disabled).
 <!-- src: backend/monolith/apps/admin_panel/console_people.py (_header), console_views.py, admin_helper/resources.py, apps/accounts/deletion.py -->
 
 ## How does a member delete their account?
@@ -124,7 +124,7 @@ Related files: admin-console.md, money.md, trips-and-matching.md, deliveries.md,
 <!-- src: backend/monolith/apps/kyc/models.py, accounts/serializers.py, console_people.py (_kyc_summary) -->
 
 ## Who reviews IDs, and how?
-- Console: Verification (inbox) with two tabs, ID and Tickets. The nav total and tab counters count only rows in `pending`. Opening Verification lands on the first tab that has work.
+- Console: IDs and tickets, with the tabs ID checks, Tickets and Names for payouts. The nav total and tab counters count only rows in `pending`. Opening IDs and tickets lands on the first tab that has work.
 - Tabs show only if the role has the right: ID tab needs `view_kyc`, Tickets tab needs `view_flight_proofs`.
 - Roles: Trust & Verification and Super Admin can view and review. Ops, Support, Finance cannot review IDs. Support "cannot review private verification evidence". Finance "cannot read private evidence".
 - Review page: shows the photos (front, back, selfie) with a preview, the person, how long it has waited, and earlier submissions. Decisions:
@@ -148,7 +148,7 @@ If a trip leg changed during review, reload the ticket and verify the updated de
 - Proof states shown per leg: Not uploaded (`missing`), Being reviewed (`pending`), Approved, Not accepted (`rejected`, with reason). Approved wins over pending, pending over rejected.
 - Publish refusal if a leg lacks an approved proof: `flight_proof_not_approved` "Every flight leg requires a currently approved ticket proof." or `sea_proof_not_approved` (same, "sea leg"). Rechecked on offers and acceptance.
 - If the traveler changes what the ticket proves (mode, from/to place, flight number, departure or arrival time) an approved or pending proof goes back to pending and must be reviewed again. Changing only capacity does not. A rejected proof stays rejected.
-- Staff: Verification, Tickets tab. Filters: status, mode (Flight, Sea), search traveler or flight number. Same three decisions, same reason rule, permission `review_flight_proofs`. The page shows route nodes and "Flight ticket" or "Ferry ticket".
+- Staff: IDs and tickets, Tickets tab. Filters: status, mode (Flight, Sea), search traveler or flight number. Same three decisions, same reason rule, permission `review_flight_proofs`. The page shows route nodes and "Flight ticket" or "Ferry ticket".
 <!-- src: backend/monolith/apps/trips/proofs.py, views.py, services.py, console_views.py, admin_panel/services.py -->
 
 ## What does "verified" unlock and show?
@@ -160,7 +160,7 @@ If a trip leg changed during review, reload the ticket and verify the updated de
 ## What is a payout identity check?
 - It is a Trust step before a Traveler's DZD payout method can be approved by Finance.
 - Finance assigns the check to a reviewer (needs `review_payout_profiles` and `view_payout_sensitive`; the reviewer must have `attest_payout_identity`, i.e. Trust or Super Admin). The traveler must have a current approved ID: "This Traveler has no current approved ID. Their KYC submission has to be approved first."
-- Console page: Payout identity checks (tab "mine" or "all"). The assigned reviewer opens the ID photos next to a two-field form: legal first name(s) and last name exactly as on the ID, optionally up to 10 other spellings. Only the assigned reviewer can confirm: "Only the assigned reviewer can confirm this identity."
+- Console page: IDs and tickets, Names for payouts tab ("Asked of you" or "All open"). The assigned reviewer opens the ID photos next to a two-field form: legal first name(s) and last name exactly as on the ID, optionally up to 10 other spellings. Only the assigned reviewer can confirm: "Only the assigned reviewer can confirm this identity."
 - After confirming: "Identity confirmed for NAME. Finance can now approve or reject their payout method."
 - The legal name is stored encrypted and is never shown back. Finance only sees a comparison with the payout account holder name: consistent, review alias or spelling, mismatch, or insufficient attestation. A person always makes the final decision.
 - The attesting reviewer can revoke their own confirmation. A newer confirmation replaces the older one.
@@ -192,7 +192,7 @@ If a trip leg changed during review, reload the ticket and verify the updated de
 - Everyone who sees the person's first name sees the photo, people without an account included: trip and parcel cards, people cards and the person page, trip details, Find Travelers, route alerts and proposals. The chat list and the chat header show the other person's photo too, also on a blocked or closed thread (it shows their name), but the "Blocked people" list shows none and messages carry none. A photo of a banned or deleted account is never shown, and a banned or deactivated account cannot add one (it can still remove it).
 - Nobody checks a photo first: it is visible as soon as it is saved. Staff remove an unsuitable one afterwards (see admin-console, "How do I remove a member's profile photo?").
 - The server never keeps the uploaded file. It turns the picture upright, crops the centred square, makes it 512 x 512 and saves a new JPEG with no hidden data (no location, camera or date). Accepted: JPEG, PNG or WebP up to 10 MB; anything else is refused.
-- Photos are shown through links that stop working after 30 minutes; the app fetches fresh ones. A removed or replaced photo's image is deleted by a background job (`profile_photo_object_delete`) that keeps retrying until storage confirms; a failed one shows in System > Background jobs and can be retried there.
+- Photos are shown through links that stop working after 30 minutes; the app fetches fresh ones. A removed or replaced photo's image is deleted by a background job (`profile_photo_object_delete`) that keeps retrying until storage confirms; a failed one shows in Administration > Background jobs and can be retried there.
 - There is no "report this photo" button. A member can block someone from the chat or write to support; staff can remove the photo.
 <!-- src: backend/monolith/apps/accounts/photos.py, apps/core/storage.py (square_jpeg_without_metadata), mobile profile_photo_section.dart, l10n profilePhoto* -->
 
@@ -222,7 +222,7 @@ If a trip leg changed during review, reload the ticket and verify the updated de
 - Browsing: a visitor without an account can look around the app (see "How does browsing without an account work?" above).
 - Recipient: has no account. The sender records their name, email, optional phone and a delivery note (note up to 1,000 characters), only after funding and before pickup is confirmed. Errors: `pickup_already_confirmed`, `deal_not_funded` "Recipient details are collected once the delivery is funded.", only the sender may do it. Saving the recipient is what moves the deal from `funded` to `pickup_ready`. The traveler sees only the recipient's name and note, and only once the parcel is with them. Nobody else sees the recipient details. The recipient gets the delivery code by email in the language chosen (sender's language by default).
 - Guest payer: someone with no account who pays a sender's order from a link (for example a relative in Algiers). The order owner creates the link in the app (one live link per order; making a new one cancels the old one; can be shown again to share; can be revoked). Optional private label such as "Dad".
-- The link lasts 3 days by default (`payments.guest.link_ttl_seconds`, 259,200 s; allowed 10 minutes to 30 days). Settings > Business settings shows it read only ("Guest payment link lifetime"); it changes only through a full new settings version on the staff API.
+- The link lasts 3 days by default (`payments.guest.link_ttl_seconds`, 259,200 s; allowed 10 minutes to 30 days). Business settings shows it read only ("Guest payment link lifetime"); it changes only through a full new settings version on the staff API.
 - The guest sees only: amount in EUR, a generic description, expiry, and the payment methods that allow guests. Not sender, traveler, recipient, addresses, parcel, or deal. Chargily is not offered to guests. A guest email may be asked only so Wassla can send a receipt, failure or refund notice. A guest cannot see the result inside the app after paying; the sender sees it. Paying does not make them a party: no chat, no disputes, no deal access. Invalid links give `guest_link_invalid`. Guest payment limit 20 per minute.
 <!-- src: backend/monolith/apps/deals/recipient.py, finance/models.py (GuestPaymentLink), finance/services.py, finance/policy.py, finance/views.py, mobile/lib/features/guest/guest_pay_screen.dart -->
 

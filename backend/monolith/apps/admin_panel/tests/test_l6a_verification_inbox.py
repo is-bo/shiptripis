@@ -1,13 +1,15 @@
 """L6A: the staff verification inbox (spec 13).
 
-One inbox with two tabs, ID and Tickets, under one header with counters; one
-navigation entry with the total; one review screen for both kinds with three
+One menu line, IDs and tickets, with the total; its tabs carry their own counters; one review screen for both kinds with three
 decisions: approve, ask for a new upload, reject.
 """
 
 from __future__ import annotations
 
 import json
+import re
+from datetime import timedelta
+from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -19,6 +21,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework.test import APIClient
 
+from apps.admin_panel import console_menu
 from apps.admin_panel import verification_inbox as inbox
 from apps.admin_panel.models import AdminAuditLog
 from apps.admin_panel.permissions import has_admin_permission
@@ -46,6 +49,16 @@ from .test_l3b_console import ConsoleWorld
 from apps.admin_panel.tests.two_step_helpers import staff_login
 
 ASK = inbox.RESUBMISSION_REQUESTED
+
+
+def shown_decision(html: str) -> str:
+    """The words of the state in a decided record's Decision card."""
+
+    return re.search(
+        r'<dt>Decision</dt><dd><span class="st[^"]*"><svg[^>]*>.*?</svg>([^<]+)</span></dd>',
+        html,
+        re.S,
+    ).group(1)
 
 
 class InboxWorld(ConsoleWorld):
@@ -116,55 +129,61 @@ class InboxCountTests(InboxWorld, TestCase):
         response = self.get(user, reverse(route), status=inbox.WAITING_STATUS)
         return self.body(response).count("data-row-link")
 
+    def menu_line(self, user):
+        request = self.request_for(user)
+        for section in console_menu.menu(request)["sections"]:
+            for item in section["items"]:
+                if item["label"] == "IDs and tickets":
+                    return item, console_menu.waiting(request)
+        return None, console_menu.waiting(request)
+
     def test_each_counter_and_the_total_equal_the_queues_own_rows_for_every_role(self):
         for user, expected in (
-            (self.trust, {"id": 3, "tickets": 1}),
-            (self.root, {"id": 3, "tickets": 1}),
-            (self.kyc_only, {"id": 3}),
+            (self.trust, {"id_checks": 3, "tickets": 1}),
+            (self.root, {"id_checks": 3, "tickets": 1}),
+            (self.kyc_only, {"id_checks": 3}),
             (self.tickets_only, {"tickets": 1}),
             (self.support, {}),
             (self.ops, {}),
         ):
             with self.subTest(user.email):
-                request = self.request_for(user)
-                counts = inbox.waiting_counts(request)
-                self.assertEqual(counts, expected)
+                line, counts = self.menu_line(user)
                 self.assertEqual(
-                    inbox.waiting_total(request),
-                    sum(expected.values()) if expected else None,
+                    {code: counts[code] for code in ("id_checks", "tickets") if code in counts},
+                    expected,
                 )
-                for tab in inbox.TABS:
-                    if tab.key in counts:
-                        self.assertEqual(self.queue_rows(user, tab.route), counts[tab.key])
+                if expected:
+                    self.assertEqual(line["count"], sum(expected.values()))
+                else:
+                    self.assertIsNone(line)
+                for code, tab in zip(("id_checks", "tickets"), inbox.TABS):
+                    if code in expected:
+                        self.assertEqual(self.queue_rows(user, tab.route), counts[code])
 
-    def test_the_navigation_has_one_verification_entry_with_the_total(self):
+    def test_the_menu_has_one_line_with_the_total(self):
         body = self.body(self.get(self.trust, reverse("admin_console:overview")))
 
         self.assertNotIn("KYC review", body)
         self.assertNotIn(">Ticket proofs<", body)
         self.assertIn(
-            '<span>Verification</span><span class="st-nav-count">4<span class="st-visually-hidden"> waiting</span></span>',
+            '<span class="t">IDs and tickets</span><span class="n">4<span class="hid"> waiting</span></span>',
             body,
         )
-        # Payout identity checks stay their own entry (a step of dinar payouts).
-        self.assertIn("Payout identity checks", body)
 
-    def test_the_navigation_total_falls_when_a_decision_is_saved(self):
+    def test_the_menu_total_falls_when_a_decision_is_saved(self):
         pending = KycSubmission.objects.filter(status="pending").first()
         review_kyc_submission(actor=self.trust, submission_id=pending.pk, decision="approved")
 
-        body = self.body(self.get(self.trust, reverse("admin_console:overview")))
-
-        self.assertIn('<span class="st-nav-count">3<span', body)
+        self.assertEqual(self.menu_line(self.trust)[0]["count"], 3)
 
     def test_a_role_with_one_capability_sees_only_that_tab(self):
         body = self.body(self.get(self.kyc_only, reverse("admin_console:kyc-queue")))
-        self.assertIn("><span>ID</span><b>3", body)
-        self.assertNotIn("><span>Tickets</span>", body)
+        self.assertNotIn('aria-label="Sections"', body)
+        self.assertNotIn(reverse("admin_console:proof-queue"), body)
 
         body = self.body(self.get(self.tickets_only, reverse("admin_console:proof-queue")))
-        self.assertIn("><span>Tickets</span><b>1", body)
-        self.assertNotIn("><span>ID</span>", body)
+        self.assertNotIn('aria-label="Sections"', body)
+        self.assertNotIn(reverse("admin_console:kyc-queue"), body)
         self.assertEqual(
             self.get(self.tickets_only, reverse("admin_console:kyc-queue")).status_code, 403
         )
@@ -178,7 +197,8 @@ class InboxCountTests(InboxWorld, TestCase):
 
         self.assertIn('href="/admin/verification/kyc/?status=pending"', body)
         self.assertIn('href="/admin/verification/flight-proofs/?status=pending"', body)
-        self.assertIn('aria-current="page"><span>Tickets</span>', body)
+        self.assertIn('ID checks<span class="n">3</span>', body)
+        self.assertIn('aria-current="page">Tickets<span class="n">1</span>', body)
 
     def test_opening_verification_lands_on_the_first_tab_with_work(self):
         landing = reverse("admin_console:verification")
@@ -214,21 +234,23 @@ class InboxCountTests(InboxWorld, TestCase):
     def test_the_overview_keeps_one_work_item_per_tab_from_the_same_counts(self):
         body = self.body(self.get(self.trust, reverse("admin_console:overview")))
 
-        self.assertIn("ID checks to review", body)
-        self.assertIn("Tickets to review", body)
-        self.assertNotIn("KYC submissions to review", body)
+        self.assertEqual(body.count("<b>ID checks</b>"), 1)
+        self.assertEqual(body.count("<b>Tickets</b>"), 1)
+        self.assertNotIn("KYC", body)
 
-    def test_the_inbox_header_costs_one_query_per_visible_tab_whatever_reads_it(self):
-        request = self.request_for(self.trust)
+    def test_the_counts_cost_one_measure_whatever_reads_them(self):
+        request = self.request_for(self.kyc_only)
+        request.resolver_match = SimpleNamespace(url_name="kyc-queue")
         # The user's permission cache is warm on every real console request
         # (the view's own guard reads it first), so it is not counted here.
-        self.assertTrue(has_admin_permission(self.trust, "view_kyc"))
+        self.assertTrue(has_admin_permission(self.kyc_only, "view_kyc"))
         with CaptureQueriesContext(connection) as queries:
-            inbox.inbox_header(request, "id")
-            inbox.waiting_total(request)
-            inbox.landing_url(request)
-            inbox.inbox_header(request, "tickets")
-        self.assertEqual(len(queries.captured_queries), 2)
+            console_menu.waiting(request)
+        with self.assertNumQueries(0):
+            console_menu.menu(request)
+            console_menu.tabs(request)
+            console_menu.ids_and_tickets_url(request)
+        self.assertLessEqual(len(queries.captured_queries), 4)
 
     def test_the_queue_page_costs_the_same_however_many_rows_wait(self):
         def cost() -> int:
@@ -424,7 +446,7 @@ class ResubmissionTests(InboxWorld, TestCase):
         self.assertTrue(response.created)
         again = KycSubmission.objects.get(pk=response.submission_id)
         self.assertEqual(again.status, "pending")
-        self.assertEqual(inbox.waiting_counts(self.request_for(self.trust))["id"], 1)
+        self.assertEqual(console_menu.waiting(self.request_for(self.trust))["id_checks"], 1)
 
     def test_a_traveler_can_upload_a_new_ticket_after_ask_for_more(self):
         from apps.trips.tests.test_phase8fa_journey_editing import PNG_2x2
@@ -492,7 +514,8 @@ class ReviewScreenTests(InboxWorld, TestCase):
         assert parse_qs(urlsplit(next_url).query) == {"q": ["l6a"], "status": ["pending"], "page": ["2"]}
         assert str(own.pk) != str(other.pk)
         assert unescape(next_url) in unescape(page.content.decode())
-        assert "Next waiting item" in page.content.decode()
+        # The same link, now named for the queue it walks.
+        assert "Next ID" in page.content.decode()
 
     def test_ticket_next_keeps_mode_and_own_review_is_denied(self):
         from urllib.parse import parse_qs, urlsplit
@@ -558,7 +581,13 @@ class ReviewScreenTests(InboxWorld, TestCase):
                 self.assertIn('name="decision" value="rejected"', body)
                 self.assertIn("Ask for a new upload", body)
                 self.assertIn("Reason, required unless you approve", body)
-                self.assertIn(">Verification</a>", body)
+                # The way back to the queue the record belongs to.
+                label = "ID checks" if url == self.kyc_url else "Tickets"
+                queue = reverse(
+                    "admin_console:kyc-queue" if url == self.kyc_url
+                    else "admin_console:proof-queue"
+                )
+                self.assertRegex(body, rf'<a class="back" href="{queue}"><svg.*?</svg>{label}</a>')
 
     def test_ask_for_more_from_the_screen_needs_a_reason_and_then_reads_as_such(self):
         refused = self.post(
@@ -582,7 +611,8 @@ class ReviewScreenTests(InboxWorld, TestCase):
 
         detail = self.body(self.get(self.trust, self.proof_url))
         self.assertIn("New upload requested", detail)
-        self.assertIn("Already decided: <strong>new upload requested</strong>", detail)
+        self.assertEqual(shown_decision(detail), "New upload requested")
+        self.assertIn("It cannot be decided again.", detail)
         queue = self.body(
             self.get(self.trust, reverse("admin_console:proof-queue"), status="rejected")
         )
@@ -596,7 +626,8 @@ class ReviewScreenTests(InboxWorld, TestCase):
         )
         detail = self.body(self.get(self.trust, self.kyc_url))
 
-        self.assertIn("Already decided: <strong>rejected</strong>", detail)
+        self.assertEqual(shown_decision(detail), "Rejected")
+        self.assertIn("It cannot be decided again.", detail)
         self.assertNotIn("New upload requested", detail)
 
     def test_a_viewer_without_review_rights_sees_no_decision_buttons(self):
@@ -614,6 +645,86 @@ class ReviewScreenTests(InboxWorld, TestCase):
 # ---------------------------------------------------------------------------
 # What the person reads: email and push, three languages
 # ---------------------------------------------------------------------------
+
+
+@override_settings(STORAGES=STATIC_STORES)
+class QueueShapeTests(InboxWorld, TestCase):
+    """The lists (Waiting, longest first, then Decided) and a record's place in them."""
+
+    def setUp(self):
+        self.build_inbox_world()
+        KycSubmission.objects.filter(status="pending").delete()
+        self.older = self.submission(self.applicants[0])
+        self.newer = self.submission(self.applicants[1])
+        KycSubmission.objects.filter(pk=self.older.pk).update(
+            created_at=self.now - timedelta(days=3)
+        )
+        self.queue = reverse("admin_console:kyc-queue")
+
+    def detail(self, submission) -> str:
+        return reverse("admin_console:kyc-detail", args=(submission.pk,))
+
+    def sections(self, **query) -> list[str]:
+        response = self.get(self.trust, self.queue, **query)
+        return [section.get("heading", "") for section in response.context["sections"]]
+
+    def test_the_longest_wait_comes_first_and_decided_rows_after_it(self):
+        review_kyc_submission(actor=self.trust, submission_id=self.newer.pk, decision="approved")
+        waiting = self.submission(self.applicants[2])
+
+        body = self.body(self.get(self.trust, self.queue, q="l6a-applicant"))
+
+        places = [body.index(f'href="{self.detail(row)}') for row in (self.older, waiting, self.newer)]
+        self.assertEqual(places, sorted(places))
+        self.assertIn("The limit is 24 hours", body)
+        self.assertIn("Within 24 hours", body)
+        self.assertEqual(self.sections(q="l6a-applicant"), ["Waiting", "Decided"])
+
+    def test_a_state_filter_keeps_only_its_part(self):
+        review_kyc_submission(actor=self.trust, submission_id=self.newer.pk, decision="approved")
+
+        pending = self.body(self.get(self.trust, self.queue, status="pending", q="l6a"))
+
+        self.assertEqual(self.sections(status="pending"), ["Waiting"])
+        self.assertIn('href="?q=l6a">Every state</a>', pending)
+        self.assertEqual(self.sections(status="approved", q="l6a"), ["Decided"])
+        self.assertEqual(self.sections(status="expired"), [""])
+
+    def test_the_review_page_says_where_the_record_stands(self):
+        own = self.submission(self.trust)
+
+        page = self.get(self.trust, self.detail(self.older))
+
+        self.assertEqual(page.context["place"], {"position": 1, "total": 2})
+        self.assertEqual(page.context["next_url"], self.detail(self.newer))
+        self.assertNotIn(self.detail(own), page.content.decode())
+
+    def test_a_decided_id_points_at_the_newer_upload(self):
+        review_kyc_submission(
+            actor=self.trust, submission_id=self.older.pk,
+            decision=ASK, reason="The page is cut off.",
+        )
+        again = self.submission(self.applicants[0])
+
+        body = self.body(self.get(self.trust, self.detail(self.older)))
+
+        self.assertIn("has sent a new ID", body)
+        self.assertIn(f'href="{self.detail(again)}"', body)
+        self.assertIn("The page is cut off.", body)
+        self.assertNotIn("has sent a new ID", self.body(self.get(self.trust, self.detail(again))))
+
+    def test_who_decided_is_named_only_to_a_reader_of_the_audit_log(self):
+        self.trust.full_name = "Lydia Reviewer"
+        self.trust.save(update_fields=["full_name"])
+        review_kyc_submission(actor=self.trust, submission_id=self.older.pk, decision="approved")
+        viewer = self.only("l6a-viewer@example.com", "view_kyc")
+
+        self.assertIn("Lydia Reviewer", self.body(self.get(self.trust, self.detail(self.older))))
+        unnamed = self.body(self.get(viewer, self.detail(self.older)))
+
+        self.assertNotIn("Lydia Reviewer", unnamed)
+        self.assertNotIn("Decided by", unnamed)
+        self.assertNotIn("Lydia Reviewer", self.body(self.get(viewer, self.queue)))
 
 
 def _email(kind, language, **context):

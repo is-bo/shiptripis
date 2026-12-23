@@ -3,15 +3,15 @@
 Covers: every business setting an admin can see or change (names, meanings, defaults, limits, who may change them, how a change is saved) and how the admin AI helper works (keys, what it reads, the 21 actions, confirmation, expiry, errors).
 Related files: money.md, pricing.md, deliveries.md, problems-and-disputes.md, trips-and-matching.md, admin-console.md, reviews.md
 
-Important for the assistant: the helper has NO endpoint that reads business settings. Values below are the defaults seeded by the migrations. An admin may have changed them since. For a live value say "the default is X; check Settings, then Business settings on the console".
+Important for the assistant: the helper has NO endpoint that reads business settings. Values below are the defaults seeded by the migrations. An admin may have changed them since. For a live value say "the default is X; check Business settings, under Administration on the console".
 
 ## Who can see and change business settings?
-- Console page: Settings, then Business settings. Page name in the task list: "Change the business settings".
+- Console page: Administration, then Business settings. Page name in the task list: "Change the business settings".
 - Seeing the page needs the permission `view_settings`. Changing anything needs `manage_settings`.
 - Only the Super Admin role holds these two permissions. Ops, Support, Finance and Trust / Verification do not.
 - Without `manage_settings` the forms are shown greyed out, and a save is refused: "Business settings management permission is required."
 - The AI helper can never change settings (not even the AI helper switch). Settings is on its "never" list.
-- Sea crossings (Geography catalogue) also need `manage_settings`.
+- Sea crossings (Places and routes) also need `manage_settings`.
 <!-- src: backend/monolith/apps/admin_panel/permissions.py, admin_panel/console_views.py, admin_helper/actions.py, locations/sea_crossings.py -->
 
 ## How is a settings change saved, activated and audited?
@@ -173,7 +173,7 @@ Section `admin_helper`, form "Admins' own AI assistants". Absent means defaults.
 <!-- src: admin_helper/keys.py, models.py, views.py -->
 
 ## How does an admin create, copy and stop a key?
-- Where: the "AI helper" card on the console Overview, or the AI helper page. Buttons: "Create read key (8 hours)", "Create change key (30 minutes)" (the numbers follow the settings), "Stop key".
+- Where: Administration, then AI helper. Under "Make a new key", press "Make one" beside "Read key, 8 hours" or "Change key, 30 minutes" (the numbers follow the settings). "Stop" ends a key.
 - Anyone with console access (staff, active, not banned) can create their own keys. A key is always the creator's own.
 - Creating needs a fresh two-step code entered in the last 10 minutes. If not: "Creating a key needs a two-step code entered in the last 10 minutes." and the admin is sent to enter a code, then must press again.
 - After creating, the page shows once a single line `/wassla <helper address> <key>` with a Copy button and the expiry time. It is never shown again, stored or logged. If lost, create a new key.
@@ -209,7 +209,7 @@ Examples of what a record shows: request (tracking number, status, from/to city 
 ## What are the 21 actions?
 Direct = done at once with a change key. Prepared = stored for the admin to confirm on the console. Each needs the same permission as the console page, checked fresh. The helper is refused what the console would refuse.
 Direct (2):
-1. `note.add`: internal note on a delivery (`view_deals`), dispute (`view_disputes`) or person. Param body, max 2,000 characters. Staff-only.
+1. `note.add`: staff note on a delivery (`view_deals`), dispute (`view_disputes`) or person. Param body, max 2,000 characters. Staff-only.
 2. `problem.acknowledge`: acknowledge a reported problem so both people see staff are on it (`manage_disputes`). Only if waiting for staff.
 Prepared (19):
 3. `refund.request`: refund a captured payment (`issue_refunds`). Params amount in euro cents (at least 1) and refund reason code. Not above what can still be refunded. Use `admin`. A new confirmation can refund more of the same payment within the remaining limit.

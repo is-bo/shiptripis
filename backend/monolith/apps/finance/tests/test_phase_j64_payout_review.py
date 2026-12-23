@@ -41,7 +41,7 @@ from apps.finance.models import (
     PayoutProfileReview,
     TravelerPayoutMethod,
 )
-from apps.finance.payout_profiles import assign_identity_review
+from apps.finance.payout_profiles import assign_identity_review, attest_identity
 
 from .test_phase8fh4_manual import configured_h4  # noqa: F401
 from .test_phase_j12_finance_route_performance import (
@@ -113,18 +113,18 @@ def test_the_pending_method_is_on_both_overviews_and_clears_when_approved(
     main = client.get(reverse("admin_console:overview"))
     body = main.content.decode()
     assert main.status_code == 200
-    raised = {item["title"]: item for item in main.context["raised_items"]}
+    raised = {item.title: item for item in main.context["items"] if item.raised}
     item = raised["Payout methods awaiting approval"]
-    assert item["count"] == 1 == awaiting_review_count()
-    assert item["url"] == reverse("admin_console:payout-reviews")
-    assert "Travelers submitted DZD payout details that need review." in body
+    assert item.count == 1 == awaiting_review_count()
+    assert item.url == reverse("admin_console:payout-reviews")
+    assert item.label in body and f'href="{item.url}"' in body
 
     finance_row = next(
         row for row in finance_attention(scenario.admin)
-        if row.get("label") == "Payout methods awaiting approval"
+        if row.get("label") == "Payout methods to approve"
     )
-    assert finance_row["count"] == item["count"]
-    assert finance_row["url"] == item["url"]
+    assert finance_row["count"] == item.count
+    assert finance_row["url"] == item.url
 
     # One click on Approve, and no manual database step, clears both.
     client.post(detail_url(profile), {"action": "decide", "decision": "approved"})
@@ -133,9 +133,9 @@ def test_the_pending_method_is_on_both_overviews_and_clears_when_approved(
 
     after = client.get(reverse("admin_console:overview"))
     assert "Payout methods awaiting approval" not in {
-        row["title"] for row in after.context["raised_items"]
+        row.title for row in after.context["items"] if row.raised
     }
-    assert "Payout methods awaiting approval" not in [
+    assert "Payout methods to approve" not in [
         row.get("label") for row in finance_attention(scenario.admin)
     ]
 
@@ -147,13 +147,13 @@ def test_roles_without_review_access_do_not_see_the_payout_item(
     scenario, _ = build_profile("j64-overview-roles")
     assign_admin_roles(scenario.outsider, ["support"])
     titles = {
-        item["title"]
+        item.title
         for item in client_for(scenario.outsider)
         .get(reverse("admin_console:overview"))
-        .context["attention"]
+        .context["items"]
     }
     assert "Payout methods awaiting approval" not in titles
-    assert "Payout methods awaiting approval" not in [
+    assert "Payout methods to approve" not in [
         row.get("label") for row in finance_attention(scenario.outsider)
     ]
 
@@ -204,11 +204,12 @@ def test_approve_is_one_click_and_the_page_leads_with_it(configured_h4):  # noqa
     assert 'name="decision" value="approved"' in body
     assert "Reject" in body
     # Correction is reachable but deliberately not a third primary button.
-    assert "Ask the Traveler for a correction" in body
-    assert body.index('value="approved"') < body.index("Ask the Traveler for a correction")
+    correction = 'confirm=correction#decision">Ask for a correction</a>'
+    assert correction in body
+    assert body.index('value="approved"') < body.index(correction)
     # Secondary information is collapsed rather than in the primary flow.
-    assert "Review history (0)" in body
-    assert "<summary>Details</summary>" in body
+    assert '<span class="n">0 decisions</span>' in body
+    assert "<summary>Technical details</summary>" in body
 
     response = client.post(
         detail_url(profile), {"action": "decide", "decision": "approved"}, follow=True
@@ -226,9 +227,11 @@ def test_reject_and_correction_confirm_then_record_the_domain_review(
     client = finance_client(scenario)
 
     # The confirmation is reachable without script, already open.
+    assert 'role="dialog"' not in client.get(detail_url(profile)).content.decode()
     confirm = client.get(detail_url(profile) + "?confirm=reject").content.decode()
-    assert 'id="st-dialog-reject"' in confirm
-    assert 'aria-labelledby="st-dialog-reject-title" open' in confirm
+    assert 'role="dialog" aria-modal="true" aria-labelledby="ask-title"' in confirm
+    assert '<h2 id="ask-title" tabindex="-1">Reject this payout method?</h2>' in confirm
+    assert 'name="decision" value="rejected"' in confirm
 
     rejected = client.post(
         detail_url(profile), {"action": "decide", "decision": "rejected"}, follow=True
@@ -247,7 +250,8 @@ def test_reject_and_correction_confirm_then_record_the_domain_review(
     assert method.status_reason == "profile_correction_required"
 
     history = client.get(detail_url(profile)).content.decode()
-    assert "Review history (2)" in history
+    assert '<span class="n">2 decisions</span>' in history
+    history = history.split("What happened")[1]
     # Immutable: both decisions remain, newest first.
     assert history.index("Correction requested") < history.rindex("Rejected")
 
@@ -256,8 +260,6 @@ def test_reject_and_correction_confirm_then_record_the_domain_review(
 def test_an_approval_over_a_name_difference_asks_for_explicit_acceptance(
     configured_h4,  # noqa: F811
 ):
-    from apps.finance.payout_profiles import attest_identity
-
     scenario, profile = build_profile("j64-names", attested=False)
     assign_admin_roles(scenario.outsider, ["trust_verification"])
     assignment = assign_identity_review(
@@ -276,9 +278,10 @@ def test_an_approval_over_a_name_difference_asks_for_explicit_acceptance(
     body = page.content.decode()
     assert page.context["review"]["needs_name_acceptance"] is True
     assert "Name check:" in body
-    # Approve opens a confirmation whose acceptance box is required.
-    assert 'data-dialog-open="st-dialog-approve"' in body
+    # Approving takes the acceptance box, which the browser and the server both require.
     assert 'name="accept_name_difference" required' in body
+    client.post(detail_url(profile), {"action": "decide", "decision": "approved"})
+    assert latest_status(profile) is None
 
     client.post(
         detail_url(profile),
@@ -381,7 +384,7 @@ def test_super_admin_identity_check_stops_before_approving_a_different_name(
     assert latest_status(profile) is None
     assert response.context["review"]["stage"] == "decide"
     assert response.context["review"]["needs_name_acceptance"] is True
-    assert 'data-dialog-open="st-dialog-approve"' in body
+    assert 'name="accept_name_difference" required' in body
 
 
 @pytest.mark.django_db
@@ -416,17 +419,18 @@ def test_finance_is_told_whose_move_it_is_and_trust_finishes_the_check(
     trust = client_for(scenario.outsider)
     overview = trust.get(reverse("admin_console:overview"))
     item = next(
-        row for row in overview.context["attention"]
-        if row["title"] == "Payout identity checks assigned to you"
+        row for row in overview.context["items"]
+        if row.title == "Payout identity checks assigned to you"
     )
-    assert item["count"] == 1
+    assert item.count == 1
     queue = trust.get(reverse("admin_console:identity-checks")).content.decode()
-    assert scenario.traveler.email in queue and "Check identity" in queue
+    assert scenario.traveler.email in queue and "Confirm the name" in queue
 
     assignment = PayoutIdentityReviewAssignment.objects.get(traveler=scenario.traveler)
     check_url = reverse("admin_console:identity-check-detail", args=[assignment.public_reference])
     with patch("apps.admin_panel.console_views.storage_for", return_value=kyc_store()):
-        assert "Confirm the legal name on the approved ID" in trust.get(check_url).content.decode()
+        offered = trust.get(check_url).content.decode()
+        assert "Type the name on the ID" in offered and 'name="given_name"' in offered
         trust.post(
             check_url,
             {"given_name": "QA", "family_name": "Synthetic", "confirm_checked": "on"},
@@ -435,9 +439,9 @@ def test_finance_is_told_whose_move_it_is_and_trust_finishes_the_check(
         traveler=scenario.traveler, attested_by=scenario.outsider
     ).exists()
     assert next(
-        row for row in trust.get(reverse("admin_console:overview")).context["attention"]
-        if row["title"] == "Payout identity checks assigned to you"
-    )["count"] == 0
+        row for row in trust.get(reverse("admin_console:overview")).context["items"]
+        if row.title == "Payout identity checks assigned to you"
+    ).count == 0
 
     # And Finance can now simply approve.
     decided = finance.get(detail_url(profile))
@@ -575,3 +579,33 @@ def test_identity_assignment_navigation_and_private_boundaries(configured_h4):  
         docs.assert_not_called()
         assert own.post(next_url, {"given_name": "QA", "family_name": "Synthetic",
                                   "confirm_checked": "on"}).status_code == 403
+
+
+@pytest.mark.django_db
+def test_the_names_queue_lists_what_was_confirmed_without_opening_it(configured_h4):  # noqa: F811
+    scenario, _profile = build_profile("j64-confirmed", attested=False)
+    assign_admin_roles(scenario.outsider, ["trust_verification"])
+    reviewer = client_for(scenario.outsider)
+    assignment = assign_identity_review(
+        actor=scenario.admin, traveler_id=scenario.traveler.pk, reviewer_id=scenario.outsider.pk
+    )
+    queue = reverse("admin_console:identity-checks")
+    url = reverse("admin_console:identity-check-detail", args=(assignment.public_reference,))
+    assert [section["heading"] for section in reviewer.get(queue).context["sections"]] == ["Waiting"]
+
+    attest_identity(
+        actor=scenario.outsider, assignment_reference=assignment.public_reference,
+        given_name="Zyxwv", family_name="Qponm",
+    )
+    page = reviewer.get(queue)
+    body = page.content.decode()
+
+    assert [section["heading"] for section in page.context["sections"]] == ["Waiting", "Decided"]
+    assert scenario.traveler.email in body and "Confirmed" in body
+    assert url not in body and "Zyxwv" not in body and "Qponm" not in body
+    assert reviewer.get(url).status_code == 404
+    # Somebody else's confirmation is not among what was asked of you, but is under all.
+    owner = client_for(scenario.admin)
+    assign_admin_roles(scenario.admin, ["finance", "trust_verification"])
+    assert scenario.traveler.email not in owner.get(queue).content.decode()
+    assert scenario.traveler.email in owner.get(queue + "?scope=all").content.decode()

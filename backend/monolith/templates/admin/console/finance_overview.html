@@ -1,164 +1,38 @@
-{% extends "admin/base_site.html" %}
-
+{% extends "admin/console/base.html" %}
+{% load console %}
 {% comment %}
-  The Finance operator's homepage. Four zones, in the order the questions get
-  asked: does anything need me, what is queued, what are the totals, what just
-  happened. Comprehensive reconciliation is explicit on its dedicated page;
-  opening this operational summary does not run it implicitly.
-
-  What is deliberately *not* here: the liability-by-state table, the rail and
-  funding permutations, the Stripe stage table, the manual stage table, the
-  seven-card refund lifecycle, the provider cards, the six-comparison table,
-  ledger conservation, the metric dictionary and the stated-limitations block.
-  None of it was deleted. All of it is on the reconciliation page, which is
-  where its readers — a Finance lead, a CFO, an auditor, an engineer mid
-  investigation — were always going to open it.
-
-  Nothing on this page can move money, and nothing on it is computed here.
+Does anything need me, where do payouts stand, what are the three totals, what just happened.
+The accounting detail is on the reconciliation page. Nothing here moves money.
 {% endcomment %}
 
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a> &rsaquo; Finance</div>{% endblock %}
-
 {% block content %}
-<main class="st-console st-finops">
-  {% include "admin/console/_finance_head.html" %}
-
-  {% if not errors and not unavailable %}
-
-  {# ---- Zone 2. Needs attention. The strongest thing on the page. ---- #}
-  <section class="st-zone" aria-labelledby="attention-title">
-    <div class="st-zone-head">
-      <h2 id="attention-title">Needs attention</h2>
-      {% if attention_available and attention_total %}<span class="st-zone-count is-bad">{{ attention_total }} payout{{ attention_total|pluralize }}</span>{% endif %}
-    </div>
-
-    {% if not attention_available %}<p class="st-calm">Payout attention is unavailable. Review the payout queue.</p>{% endif %}
-    {% if attention %}
-    <ul class="st-attn-list">
-      {% for row in attention %}
-      <li class="st-attn is-{{ row.tone }}">
-        <a href="{{ row.url }}">
-          <span class="st-attn-count">{{ row.count }}</span>
-          <span class="st-attn-body">
-            <strong>{{ row.label }}</strong>
-            <span>{{ row.says }}</span>
-          </span>
-          <span class="st-attn-side">
-            {% if row.amount %}<span class="st-money">{{ row.amount }}</span>{% endif %}
-            {% if row.owner %}<span class="st-attn-owner">{{ row.owner }} acts</span>{% endif %}
-          </span>
-        </a>
-      </li>
-      {% endfor %}
-    </ul>
-    {% elif attention_available %}
-    <p class="st-calm">No payout actions or failed refunds were found in this scope. Check the other review queues below.</p>
-    {% endif %}
-  </section>
-
-  <section class="st-zone" aria-labelledby="review-title">
-    <div class="st-zone-head"><h2 id="review-title">Review queues</h2></div>
-    <ul class="st-lane-list">
-      {% for link in review_links %}
-      <li><a href="{{ link.url }}">{{ link.label }}</a></li>
-      {% endfor %}
-      <li><a href="{{ exceptions_url }}">Refunds, holds and disputes</a></li>
-      <li><a href="{{ payouts_url }}">All payout cohorts</a></li>
-    </ul>
-  </section>
-
-  {# ---- Zone 3. Work queues. ---- #}
-  <section class="st-zone" aria-labelledby="queues-title">
-    <h2 id="queues-title" class="st-visually-hidden">Work queues</h2>
-    <div class="st-lanes">
-
-      <section class="st-lane is-primary" aria-labelledby="dzd-title">
-        <div class="st-lane-head">
-          <h3 id="dzd-title">Manual DZD</h3>
-          <p>Dinar transfers a person sends by hand.</p>
-        </div>
-        <ul class="st-lane-list">
-          {% for row in dzd.cohorts %}{% if row.key != 'completed' %}
-          <li{% if row.key == 'waiting' and row.count %} class="is-live"{% endif %}>
-            <span class="st-lane-label">{{ row.label }}</span>
-            <span class="st-lane-count{% if row.key == 'waiting' and row.count %} is-attn{% endif %}">{{ row.count }}</span>
-          </li>
-          {% endif %}{% endfor %}
-        </ul>
-        {% if dzd.stuck %}<p class="st-lane-warn"><a href="{{ dzd.url }}">{{ dzd.stuck }} dinar payout{{ dzd.stuck|pluralize }} blocked, held or disputed</a></p>{% endif %}
-        <a class="button st-lane-go" href="{{ dzd.url }}">Open DZD queue</a>
-      </section>
-
-      <section class="st-lane" aria-labelledby="stripe-title">
-        <div class="st-lane-head">
-          <h3 id="stripe-title">Stripe EUR</h3>
-          <p>Automatic. Monitored, not worked.</p>
-        </div>
-        <ul class="st-lane-list">
-          <li>
-            <span class="st-lane-label">Processing normally</span>
-            <span class="st-lane-count">{% if stripe.moving %}{{ stripe.moving.count }}{% else %}0{% endif %}</span>
-          </li>
-          <li>
-            <span class="st-lane-label">Ready to send</span>
-            <span class="st-lane-count">{% if stripe.ready %}{{ stripe.ready.count }}{% else %}0{% endif %}</span>
-          </li>
-          <li{% if stripe.attention.count %} class="is-live"{% endif %}>
-            <span class="st-lane-label">Action required</span>
-            <span class="st-lane-count{% if stripe.attention.count %} is-bad{% endif %}">{% if stripe.attention %}{{ stripe.attention.count }}{% else %}0{% endif %}</span>
-          </li>
-        </ul>
-        <a class="button st-button-quiet st-lane-go" href="{{ stripe.url }}">Open Stripe payouts</a>
-      </section>
-
-    </div>
-  </section>
-
-  {# ---- Zone 4. The three amounts that are not the same thing. ---- #}
-  {% if headline %}
-  <section class="st-zone" aria-labelledby="totals-title">
-    <div class="st-zone-head">
-      <h2 id="totals-title">Money</h2>
-      <a class="st-zone-link" href="{{ reconciliation_url }}">Full accounting detail</a>
-    </div>
-    <dl class="st-totals">
-      {% for item in headline %}
-      <div>
-        <dt>{{ item.label }}</dt>
-        <dd>
-          <span class="st-total-value{% if not item.value.available %} is-unknown{% endif %}">{{ item.value.text }}</span>
-          {% if item.value.count_text %}<span class="st-total-meta">{{ item.value.count_text }}</span>{% endif %}
-          <span class="st-total-says">{{ item.says }}</span>
-        </dd>
-      </div>
-      {% endfor %}
-    </dl>
-  </section>
-  {% endif %}
-
-  {# ---- Zone 5. What just happened. ---- #}
-  {% if activity %}
-  <section class="st-zone" aria-labelledby="activity-title">
-    <div class="st-zone-head">
-      <h2 id="activity-title">Recent Finance activity</h2>
-      <a class="st-zone-link" href="{% url 'admin_console:audit' %}">Full audit log</a>
-    </div>
-    <ul class="st-activity">
-      {% for row in activity %}
-      <li>
-        <span class="st-activity-what">{{ row.label }}</span>
-        {% if row.reference %}<span class="st-activity-ref">{{ row.reference }}</span>{% endif %}
-        <span class="st-activity-who">{{ row.actor }}</span>
-        <span class="st-activity-age">{{ row.age }} ago</span>
-      </li>
-      {% endfor %}
-    </ul>
-  </section>
-  {% endif %}
-
-  <footer class="st-finops-foot">
-    <p>Read at {{ as_of }} under one short, consistent database snapshot. Full accounting verification runs on <a href="{{ reconciliation_url }}">Reconciliation</a>. This page observes and navigates; payouts, refunds, transfers and holds are acted on from their own authorised screens.</p>
-  </footer>
-  {% endif %}
-</main>
+{% include "admin/console/_money_head.html" %}
+{% if errors %}
+<div class="cols"><div class="stack">{% include "admin/console/_money_find.html" with heading="Find a payout" %}</div></div>
+{% elif unavailable %}
+<div class="cols"><div class="stack"><div class="card"><div class="empty" role="alert"><span class="i plain">{% icon "alert" 26 %}</span><h2>These figures could not be read</h2><p>The Finance snapshot is temporarily unavailable. The figures are unknown, not zero, and nothing was changed. Try again, or choose a shorter period.</p><a class="btn" href="{{ scope.refresh_url }}">{% icon "again" 18 %}Try again</a></div></div></div>
+<div class="stack side-col">{% if list_links %}<section aria-labelledby="lists"><div class="sec-h"><h2 id="lists">Look one by one</h2></div><p class="sec-n">These lists do not need the totals.</p><div class="card">{% include "admin/console/_rows.html" with rows=list_links tight=True %}</div></section>{% endif %}</div></div>
+{% else %}
+<div class="cols"><div class="stack">
+<section aria-labelledby="needs"><div class="sec-h"><h2 id="needs">Needs you</h2>{% if attention_available and attention_total %}<span class="n">{{ attention_total }} payout{{ attention_total|pluralize }}</span>{% endif %}</div>
+{% if not attention_available %}<div class="say needs" role="alert">{% icon "alert" 20 %}<div class="t"><b>Payout attention is unavailable. Review the payout queue.</b></div></div><div class="gap"></div>{% endif %}
+{% if attention %}<div class="card"><div class="work">{% for row in attention %}<a href="{{ row.url }}"><span class="c">{{ row.count }}</span><div class="t"><b>{{ row.label }}</b><p>{{ row.says }}</p></div><span class="w">{% if row.owner %}{{ row.owner }} acts{% endif %}{% if row.amount %}<br>{{ row.amount }}{% endif %}</span><span class="do"><span>Review</span>{% icon "go" 18 %}</span></a>{% endfor %}</div></div>
+{% elif attention_available %}<div class="card"><div class="empty"><span class="i">{% icon "check" 26 %}</span><p>No payout actions or failed refunds were found in this scope. Check the other review queues.</p></div></div>{% endif %}
+</section>
+<section aria-labelledby="stand"><div class="sec-h"><h2 id="stand">Where payouts stand</h2></div>
+<div class="card"><div class="box"><table class="stackable nums"><thead><tr><th scope="col">How it is paid</th>{% for label in stand_columns %}<th scope="col" class="r">{{ label }}</th>{% endfor %}</tr></thead><tbody>
+{% for row in stand %}<tr><td><div class="lead">{% tile row.picture %}<div><a class="t-link" href="{{ row.url }}"><b>{{ row.name }}</b></a><span class="t2">{{ row.says }}</span></div></div></td>{% for cell in row.cells %}<td class="r{% if not cell.count %} x{% endif %}"><span class="lb">{{ cell.label }} </span><div>{% if cell.url %}<a class="t-link" href="{{ cell.url }}"><b>{{ cell.count }}</b></a>{% elif cell.count %}<b>{{ cell.count }}</b>{% else %}<span class="q">0</span>{% endif %}</div></td>{% endfor %}</tr>
+{% endfor %}</tbody></table></div></div></section>
+{% if headline %}<section aria-labelledby="money"><div class="sec-h"><h2 id="money">Money</h2><span class="end"><a class="link" href="{{ reconciliation_url }}">Check the books</a></span></div>
+<div class="card"><ul class="rows big">{% for item in headline %}<li><div class="t"><b>{{ item.label }}</b><p>{{ item.says }}{% if item.value.count_text %}, {{ item.value.count_text }}{% endif %}</p></div><div class="money">{{ item.value.text }}</div></li>{% endfor %}</ul>
+<div class="foot">Euro amounts, {% if in_legacy_mode %}old records{% else %}{{ scope.mode_label }}{% endif %} only.{% if to_send_dzd == "Partial" %} Not every dinar amount ready to send by hand is known.{% elif to_send_dzd %} Ready to send by hand: {{ to_send_dzd }}, already counted above in euros.{% endif %}</div></div></section>{% endif %}
+</div>
+<div class="stack side-col">
+{% include "admin/console/_money_find.html" with heading="Find a payout" %}
+<section aria-labelledby="queues"><div class="sec-h"><h2 id="queues">Queues</h2></div><div class="card">{% include "admin/console/_rows.html" with rows=queues tight=True %}</div></section>
+{% if activity %}<section aria-labelledby="done"><div class="sec-h"><h2 id="done">Just done</h2></div><div class="card">{% include "admin/console/_log.html" with entries=activity %}<div class="foot"><a class="link" href="{% url 'admin_console:audit' %}">Full audit log</a></div></div></section>{% endif %}
+</div></div>
+<div class="gap"></div>
+<p class="help">Nothing on this page moves money. Payouts, refunds, transfers and holds are acted on from their own screens.</p>
+{% endif %}
 {% endblock %}

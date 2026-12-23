@@ -1,27 +1,11 @@
 {% extends "admin/two_step/base.html" %}
-
-{% block eyebrow %}First sign-in · Step 2 of 2{% endblock %}
-
-{% block card %}
-<p>Wassla asks for a code from an authenticator app every time you sign in. Set it up once:</p>
-<ol class="st-two-step-steps">
-  <li>Open an authenticator app on your phone (for example Google Authenticator, Microsoft Authenticator or 1Password).</li>
-  <li>Scan this code with it.</li>
-</ol>
-<figure class="st-two-step-qr">
-  <div role="img" aria-label="QR code for your authenticator app">{{ qr_svg|safe }}</div>
-  <figcaption>
-    <span>Can't scan it? Type this key into the app instead:</span>
-    <code class="st-two-step-key" dir="ltr">{{ secret_grouped }}</code>
-  </figcaption>
-</figure>
-<form method="post" novalidate>{% csrf_token %}
-  <input type="hidden" name="next" value="{{ next_url }}">
-  <div class="form-row">
-    <label for="{{ form.code.id_for_label }}">3. Enter the 6-digit code the app shows</label>
-    {{ form.code }}
-    {% for err in form.code.errors %}<p class="st-field-error">{{ err }}</p>{% endfor %}
-  </div>
-  <div class="submit-row"><input type="submit" value="Confirm and continue"></div>
-</form>
+{% load console %}
+{% block gate_class %} ops-wide{% endblock %}
+{% block step %}
+<p class="lead-p">Wassla asks for a code from this app at every sign-in. You set it up once.</p>
+<form method="post" novalidate>{% csrf_token %}<input type="hidden" name="next" value="{{ next_url }}">
+<ol class="todo"><li><span class="no" aria-hidden="true">1</span><div><h3>Open an authenticator app on your phone</h3><p class="q s">For example Google Authenticator, Microsoft Authenticator or 1Password.</p></div></li>
+<li><span class="no" aria-hidden="true">2</span><div><h3>Scan this code with it</h3><div class="ops-scan"><div class="ops-qr" role="img" aria-label="QR code for your authenticator app">{{ qr_svg|safe }}</div><div class="ops-key"><span class="q s">You cannot scan it? Type this key into the app instead.</span><b dir="ltr">{{ secret_grouped }}</b></div></div></div></li>
+<li><span class="no" aria-hidden="true">3</span><div>{% field form.code label="Type the 6-digit code the app shows" %}</div></li></ol>
+<button class="btn wide" type="submit">Confirm and continue</button></form>
 {% endblock %}

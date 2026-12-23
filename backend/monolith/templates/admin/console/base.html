@@ -1,0 +1,16 @@
+{% extends "admin/console/_document.html" %}
+{% load console %}
+{% comment %}
+Every page of the console. A page fills `content`; a record page may also open one
+question over itself by passing `ask` (see `_ask.html`).
+{% endcomment %}
+{% block body %}{% console_shell as shell %}{% with menu=shell.menu %}
+<a class="skip" href="#content">Skip to the page</a>
+{% if not shell.live %}<div class="env-band">{% icon "flask" 16 %}<span><b>TEST.</b> Practice data. No real money moves here.</span></div>{% endif %}
+<div class="small-bar"><details class="menu"><summary class="small-top"><span class="logo">{% include "admin/console/_logo.html" %}</span>{% include "admin/console/_environment.html" with live=shell.live %}<span class="open">{% icon "menu" 24 %}<span class="hid">Menu</span></span></summary><div class="menu-in"><nav class="nav" aria-label="Main">{% include "admin/console/_menu.html" %}</nav>{% if not menu.in_administration and menu.administration_url %}<div class="nav nav-foot"><a href="{{ menu.administration_url }}"><span class="i">{% icon "sliders" %}</span><span class="t">Administration</span>{% icon "go" 16 %}</a></div>{% endif %}<div class="me-small"><div class="lead">{% avatar user %}<div><b>{{ user.full_name|default:user.email }}</b><span class="q s">{{ shell.roles }}</span></div></div>{% include "admin/console/_account.html" %}</div></div></details></div>
+<div class="frame{% if ask %} asked{% endif %}"><aside class="side"><div class="side-in"><a class="logo" href="{% url 'admin_console:overview' %}" aria-label="Wassla, staff console">{% include "admin/console/_logo.html" %}</a><nav class="nav" aria-label="Main">{% include "admin/console/_menu.html" %}</nav>{% if not menu.in_administration and menu.administration_url %}<div class="nav nav-foot"><a href="{{ menu.administration_url }}"><span class="i">{% icon "sliders" %}</span><span class="t">Administration</span>{% icon "go" 16 %}</a></div>{% endif %}</div></aside>
+<div class="main"><header class="bar">{% if shell.may_search %}{% include "admin/console/_find.html" %}{% endif %}<div class="bar-end">{% include "admin/console/_environment.html" with live=shell.live words=True %}<details class="me"><summary aria-label="Your account">{% avatar user "sm" %}<span class="who"><b>{{ user.full_name|default:user.email }}</b><span>{{ shell.roles }}</span></span>{% icon "down" 16 %}</summary>{% include "admin/console/_account.html" %}</details></div></header>
+{% if shell.may_search %}<div class="small-find">{% include "admin/console/_find.html" %}</div>{% endif %}
+<main class="page" id="content">{% include "admin/console/_messages.html" %}{% block content %}{% endblock %}</main></div></div>
+{% if ask %}{% include "admin/console/_ask.html" %}{% endif %}
+{% endwith %}{% endblock %}

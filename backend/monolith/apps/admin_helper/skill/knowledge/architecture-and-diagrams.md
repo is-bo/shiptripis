@@ -285,13 +285,13 @@ flowchart LR
 - Home discovery (public profiles, route alerts, "I can carry this") never creates a match or moves money.
 <!-- src: apps/trips/models.py, apps/trips/lifecycle.py, apps/trips/services.py, apps/matching/models.py, apps/matching/v1_services.py, apps/discovery/models.py, trips-and-matching.md -->
 ## How does verification work?
-Short answer: travelers need an approved ID before publishing; every flight or ferry leg needs an approved ticket proof; recipients and guest payers need no account. Staff decide in the console Verification inbox. Details: accounts-and-verification.md.
+Short answer: travelers need an approved ID before publishing; every flight or ferry leg needs an approved ticket proof; recipients and guest payers need no account. Staff decide on the console's IDs and tickets page. Details: accounts-and-verification.md.
 ```
  TRAVELER app                 GO kyc service          STAFF (Trust role)
  Identity check ---photos---> stores in private   
    (front, back, selfie)      bucket, tells Django
                                     |
-                             submission pending ---> Verification > ID tab
+                             submission pending ---> IDs and tickets > ID checks
                                                       Approve / new upload
                                                       / Reject (+ reason)
  <---- email + live notice ----- approved | rejected (can resubmit)
@@ -384,7 +384,7 @@ flowchart TD
     G -->|confirm| H["Server re-checks rights and record, runs action, audits via ai_helper"]
     G -->|reject or 24 h pass| I["Nothing changes"]
 ```
-- Console pages by area: Overview, Operations (Deliveries, Trips, Parcels), Support (Disputes, Problems), Trust & safety (Verification, Payout identity checks, Reported reviews, Reported chat messages, Reported listings, Paid parcels awaiting approval), People (Users), Finance (Overview, Payments, Payouts, Refunds, Payout methods, Reconciliation, Payout accounts, Ledger, Manual DZD payouts, Refund exceptions, Exports), Administration (Staff & access, Business settings, System, Background jobs, Email queue, Geography catalogue, Audit log, Technical records, Work emails, AI helper). Roles: `ops`, `support`, `finance`, `trust_verification`, `super_admin`.
+- Console pages by area: Overview, People, Operations (Deliveries, Trips, Parcels), Support (Messages, Disputes, Problems), Trust & safety (IDs and tickets, Parcel approvals, Member reports), Finance (Finance overview, Payments, Payouts, Refunds, Payout methods, Accounting), Administration (Business settings, Parcel catalogue, Staff and access, Audit log, System, Background jobs, Email queue, Places and routes, Technical records, Work emails, AI helper). Roles: `ops`, `support`, `finance`, `trust_verification`, `super_admin`.
 <!-- src: apps/admin_panel/permissions.py, console_urls.py, apps/admin_helper/*, settings-and-helper.md -->
 ## Where does data live, and what is private?
 | Data | Where | Who can see it |
@@ -398,7 +398,7 @@ flowchart TD
 - Backups: a daily encrypted database backup to an offsite restic repository (timer at 02:15 UTC). How many daily, weekly and monthly copies are kept is owner configuration, not in the code: the backup script refuses to run until the operator sets the three counts (`BACKUP_KEEP_DAILY`, `BACKUP_KEEP_WEEKLY`, `BACKUP_KEEP_MONTHLY`), and the example file only says "REPLACE_WITH_COUNT".
 <!-- src: infra/vps/compose.yml, infra/vps/ENVIRONMENT.md, infra/vps/backup/backup.sh, infra/vps/backup.env.example, infra/vps/systemd/*.timer, apps/admin_helper/skill/knowledge/accounts-and-verification.md -->
 ## Which scheduled jobs run, and what do they do?
-Jobs are durable rows in the database (status `pending`, `running`, `succeeded`, `failed`, `cancelled`), so a restart or a Redis flush loses nothing. One finance worker checks them every 30 seconds; one reservation releaser polls every 60 seconds. Staff see failures in System > Background jobs. These are the job kinds:
+Jobs are durable rows in the database (status `pending`, `running`, `succeeded`, `failed`, `cancelled`), so a restart or a Redis flush loses nothing. One finance worker checks them every 30 seconds; one reservation releaser polls every 60 seconds. Staff see failures in Administration > Background jobs. These are the job kinds:
 - Money: `deposit_expiry_refund` (shown "Deadline check and refund": tell the sender at the deadline, then refund all remaining posting and Boost payments with fees after 7 days without a choice), `payment_grace_release` (free the space and expire the deal if its balance is unpaid), `attempt_expiry` (close an old checkout), `provider_reconcile` and `provider_event_process` (re-check payments, apply stored webhooks), `refund_reconcile` (check refund results).
 - Payout: `payout_release_check` (at protection end: `eligible`, `blocked` or `frozen`), `payout_execute`, `payout_reconcile`, `payout_account_refresh`, `payout_sweep` (automatic EUR payout steps, execution off by default).
 - Deal lifecycle: `delivery_code_release` (after the 30 min buffer, emails the recipient), `protection_expiry` (ends the 48 h and completes the deal), `rating_reveal`.

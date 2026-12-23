@@ -1,0 +1,2 @@
+{% comment %}`support_links`: only for staff who may answer members.{% endcomment %}
+{% if support_links %}<section><div class="sec-h"><h2>Private chats with us</h2></div><div class="card"><div class="rows tight">{% load console %}{% for link in support_links %}<a href="{{ link.url }}">{% tile "chat" %}<div class="t"><b dir="auto">Write to {{ link.name }}</b><p>{{ link.role|capfirst }}</p></div><span class="go">{% icon "go" 18 %}</span></a>{% endfor %}</div><div class="foot">The sender and the traveler never see each other’s chat with us.</div></div></section>{% endif %}

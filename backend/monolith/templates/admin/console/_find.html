@@ -1,0 +1,1 @@
+{% load console %}<form class="find" role="search" action="{% url 'admin_console:search' %}">{% icon "search" 18 %}<input type="search" name="q" value="{{ shell.query }}" maxlength="200" aria-label="Search the console" placeholder="Name, email or tracking number"></form>

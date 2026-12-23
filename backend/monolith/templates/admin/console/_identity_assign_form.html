@@ -1,15 +1,9 @@
-{% if reviewers %}
-<form method="post" class="st-form st-idcheck-assign" data-once>{% csrf_token %}
-  <input type="hidden" name="action" value="assign">
-  <div class="st-field">
-    <label for="st-reviewer">Ask</label>
-    <select name="reviewer" id="st-reviewer" required>
-      <option value="">Choose a reviewer…</option>
-      {% for person in reviewers %}<option value="{{ person.pk }}">{{ person.full_name|default:person.email }} &middot; {{ person.email }}</option>{% endfor %}
-    </select>
-  </div>
-  <button type="submit">Request identity check</button>
+{% load console %}{% if reviewers %}
+<form method="post" data-once>{% csrf_token %}
+<input type="hidden" name="action" value="assign">
+<div class="field"><label for="st-reviewer">Ask</label><div class="pick"><select class="in" name="reviewer" id="st-reviewer" required><option value="">Choose a person</option>{% for person in reviewers %}<option value="{{ person.pk }}">{{ person.full_name|default:person.email }} · {{ person.email }}</option>{% endfor %}</select>{% icon "down" 18 %}</div></div>
+<div class="btns"><button class="btn sec" type="submit">Request identity check</button></div>
 </form>
 {% else %}
-<p class="st-review-note st-tone-attn"><strong>Nobody can do this yet.</strong> No active operator holds identity-review access. A Super Admin has to invite someone to Trust &amp; Verification.</p>
+<div class="say needs" role="status">{% icon "alert" 20 %}<div class="t"><b>Nobody can do this yet</b><p>No active operator holds identity-review access. A Super Admin has to invite someone to Trust &amp; Verification.</p></div></div>
 {% endif %}

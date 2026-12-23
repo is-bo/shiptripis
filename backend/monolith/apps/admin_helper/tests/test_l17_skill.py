@@ -113,8 +113,8 @@ class SkillConsoleTests(TestCase):
         self.client = Client()
         staff_login(self.client, self.admin)
 
-    def test_the_card_has_both_buttons(self):
-        page = self.client.get(reverse("admin_console:overview")).content.decode()
+    def test_the_page_has_both_buttons(self):
+        page = self.client.get(reverse("admin_console:ai-helper")).content.decode()
         assert "Download the skill" in page and "Copy the instructions" in page
         assert reverse("admin_console:ai-helper-skill") in page
         assert reverse("admin_console:ai-helper-instructions") in page

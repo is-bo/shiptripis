@@ -52,11 +52,14 @@ ITEM = worklist.WorkItem(
     code="disputes",
     permission=("view_disputes",),
     title="Open disputes",
+    label="Disputes",
     hint="",
+    verb="Decide",
     next_step="",
     count=1,
     oldest_waiting_since=MORNING - timedelta(hours=1),
     severity=worklist.URGENT,
+    late=False,
     route="admin_console:disputes",
     query="",
     queue_type=None,
@@ -1060,15 +1063,14 @@ def test_the_console_saves_the_admins_own_choice():
     staff = make_staff()
     client = Client()
     staff_login(client, staff)
-    page = client.get(reverse("admin_console:overview"))
-    assert b'id="st-work-emails"' in page.content
-    assert page.context["alert_mode"] == StaffAlertSetting.Mode.IMMEDIATE_DAILY
     url = reverse("admin_console:staff-alerts")
+    page = client.get(url)
+    assert page.context["alert_mode"] == StaffAlertSetting.Mode.IMMEDIATE_DAILY
     assert client.post(url, {"mode": "urgent"}).status_code == 302
     assert StaffAlertSetting.objects.get(user=staff).mode == "urgent"
     client.post(url, {"mode": "everything"})
     assert StaffAlertSetting.objects.get(user=staff).mode == "urgent"
-    assert client.get(url).status_code == 302
+    assert client.get(url).context["alert_mode"] == "urgent"
 
 
 def test_one_failing_staff_member_does_not_stop_the_others_or_send_duplicates(caplog):

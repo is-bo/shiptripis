@@ -59,6 +59,22 @@ def _url(payout):
     return reverse("admin_console:payout-detail", args=[payout.pk])
 
 
+def _ask(client, url):
+    """The question before an unsent payout is cancelled: the same page, asked."""
+
+    response = client.get(url, {"ask": "cancel"})
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def _owed_line(payout):
+    first = (payout.traveler.full_name or payout.traveler.email).split()[0]
+    return (
+        f"<dt>Owed to {first} (EUR)</dt>"
+        f"<dd>{format_eur(payout.amount_eur_cents)}</dd>"
+    )
+
+
 def _payload(payout, **overrides):
     attempt = payout.attempts.order_by("-sequence").first()
     data = {
@@ -110,21 +126,29 @@ def test_dzd_console_shows_the_controls_and_cancels_with_a_visible_outcome(
     page = client.get(url)
     assert page.status_code == 200
     body = page.content.decode()
-    assert f"<h1>{format_minor_amount(payout.payout_amount_minor, 0, 'DZD')}</h1>" in body
-    assert "Ledger obligation (EUR)" in body
-    assert "View delivery" in body
+    amount = format_minor_amount(payout.payout_amount_minor, 0, "DZD")
+    name = payout.traveler.full_name or payout.traveler.email
+    assert f'<h1>{amount} to <span dir="auto">{name}</span></h1>' in body
+    assert _owed_line(payout) in body
+    assert f'href="{reverse("admin_console:deal-detail", args=[payout.deal_id])}"' in body
     assert "Cancel unsent payout" in body
-    assert f"<strong>{format_minor_amount(payout.payout_amount_minor, 0, 'DZD')}</strong>" in body
+    assert f'href="{url}?ask=cancel"' in body
     assert "DZD DZD" not in body
-    assert ALERT in body
-    assert CONFIRM in body
-    assert OWED in body
-    assert ATTESTATION in body
-    assert '<input type="checkbox" name="unsent" id="st-cancel-unsent" required>' in body
-    assert 'name="csrfmiddlewaretoken"' in body
-    assert 'minlength="1"' in body and 'maxlength="500"' in body
-    assert f'name="state_version" value="{payout.state_version}"' in body
-    assert 'name="sequence" value="1"' in body
+    # Nothing can be cancelled from the page itself: the form is in the question.
+    assert 'value="cancel_unsent"' not in body and 'name="unsent"' not in body
+    asked = _ask(client, url)
+    assert 'role="dialog"' in asked
+    assert f"<strong>{amount}</strong>" in asked
+    assert "DZD DZD" not in asked
+    assert ALERT in asked
+    assert CONFIRM in asked
+    assert OWED in asked
+    assert ATTESTATION in asked
+    assert '<input type="checkbox" name="unsent" id="st-cancel-unsent" required>' in asked
+    assert 'name="csrfmiddlewaretoken"' in asked
+    assert 'minlength="1"' in asked and 'maxlength="500"' in asked
+    assert f'name="state_version" value="{payout.state_version}"' in asked
+    assert 'name="sequence" value="1"' in asked
 
     version = payout.state_version
     query = urlencode(
@@ -170,9 +194,9 @@ def test_dzd_console_shows_the_controls_and_cancels_with_a_visible_outcome(
     assert "Unsent payout cancelled." in shown
     assert "Transfer cancelled" in shown
     assert "Payout returned to the queue" in shown
-    assert "Ready for payout" in shown
-    assert "The traveler is still owed this money" in shown
-    assert "Back to Payouts" in shown
+    assert "Ready to send" in shown
+    assert f'<a class="back" href="{reverse("admin_console:payouts")}' in shown
+    assert "All payouts</a>" in shown
     assert "Cancel unsent payout" not in shown
 
 
@@ -193,14 +217,17 @@ def test_eur_paid_console_cancels_and_reverses_the_settlement(
     assert page.status_code == 200
     body = page.content.decode()
     assert "Settlement recorded" in body
-    assert "Payout amount" in body
+    assert _owed_line(payout) in body
+    total = f"<dt>Sent</dt><dd>{format_eur(payout.payout_amount_minor)}</dd>"
+    assert total in body
     assert "Send exactly this amount" not in body
     assert "data-copy-label=\"destination amount\"" not in body
     assert "Cancel unsent payout" in body
-    assert f"<strong>{format_eur(payout.payout_amount_minor)} EUR</strong>" in body
-    assert ATTESTATION in body
-    assert OWED in body
-    assert "the recorded settlement is reversed in the ledger" in body
+    asked = _ask(client, url)
+    assert f"<strong>{format_eur(payout.payout_amount_minor)} EUR</strong>" in asked
+    assert ATTESTATION in asked
+    assert OWED in asked
+    assert "the recorded settlement is reversed in the ledger" in asked
 
     response = client.post(url, _payload(payout), follow=True)
     assert response.status_code == 200
@@ -341,6 +368,9 @@ def test_bad_attestation_or_reason_is_refused_visibly(configured_h4):  # noqa: F
         assert refused.status_code == 200
         body = refused.content.decode()
         assert REFUSED in body and detail in body
+        # Refused inside the question, which stays open.
+        dialog = body[body.index('role="dialog"'):]
+        assert REFUSED in dialog and detail in dialog
         assert "Cancel unsent payout" in body
         assert _state(payout) == before
 
@@ -409,6 +439,9 @@ def test_reading_without_a_recent_code_offers_a_link_instead_of_the_cancel_field
     assert 'name="unsent"' not in body
     assert 'id="st-cancel-reason"' not in body
     assert 'value="cancel_unsent"' not in body
+    # Asking for the question by address opens nothing without a recent code.
+    asked = _ask(client, url)
+    assert 'role="dialog"' not in asked and 'value="cancel_unsent"' not in asked
     # The code pages accept that return address, query and anchor included.
     followed = client.get(
         f"{reverse('admin_console:two-step-verify')}?{urlencode({'next': back})}",
@@ -419,7 +452,7 @@ def test_reading_without_a_recent_code_offers_a_link_instead_of_the_cancel_field
     verify_session(client, s.admin)
     body = client.get(url).content.decode()
     assert CODE_LINK not in body
-    assert 'value="cancel_unsent"' in body
+    assert 'value="cancel_unsent"' in _ask(client, url)
 
 
 def test_code_running_out_keeps_only_the_reason_and_never_the_confirmation(
@@ -455,8 +488,9 @@ def test_code_running_out_keeps_only_the_reason_and_never_the_confirmation(
 
     verify_session(client, s.admin)
     body = client.get(url).content.decode()
+    assert 'role="dialog"' in body
     assert KEPT in body
-    assert f'maxlength="500" value="{REASON}"' in body
+    assert f'maxlength="500">{REASON}</textarea>' in body
     assert '<input type="checkbox" name="unsent" id="st-cancel-unsent" required>' in body
     assert KEPT_FORM_KEY not in client.session
     assert _state(payout) == before

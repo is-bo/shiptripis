@@ -337,7 +337,7 @@ def test_a_download_is_audited_before_it_streams_and_listed_afterwards():
     live = client.post(url, form(mode="live"))
     assert read(b"".join(live.streaming_content).decode("utf-8")) == []
     listed = client.get(url).content.decode()
-    assert "<small>Test money</small>" in listed and "<small>Live money</small>" in listed
+    assert '<span class="t2">Test money</span>' in listed and '<span class="t2">Live money</span>' in listed
 
 
 @PLAIN_STATIC

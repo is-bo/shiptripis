@@ -178,6 +178,7 @@ pending approvals, migrations and app compatibility.
 | Audit fixes | Fixes from the branch audit and the design review, server data for the new screens | Opus + Helium | high, extra-high for money | in review | `claude/project-thread-05w6df` | [#260](https://github.com/is-bo/shiptripis/pull/260) | | [Audit fixes](PHASE_AUDIT_FIXES.md) |
 | SC server | Wassla Support chat, photos in chat, staff pages | Opus + Helium | extra-high | merged | `claude/project-thread-mox5go` | [#263](https://github.com/is-bo/shiptripis/pull/263) | `405d8818` | [Support chat](PHASE_SC_SUPPORT_CHAT.md) |
 | SC app | Wassla Support chat, photos and offline messages in the app | Opus + Helium + DeepSeek | high | merged | `claude/project-thread-mox5go` | [#264](https://github.com/is-bo/shiptripis/pull/264) | `b8f27c0c` | [Support chat](PHASE_SC_SUPPORT_CHAT.md) |
+| AD | The staff console in its new design | Opus + Sonnet | high, extra-high for money and rights | in_review | `claude/project-thread-upuavr` | [#266](https://github.com/is-bo/shiptripis/pull/266) | | [Admin console](PHASE_AD_ADMIN_CONSOLE_DESIGN.md) |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and

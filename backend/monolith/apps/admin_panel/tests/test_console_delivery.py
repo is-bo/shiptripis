@@ -1,51 +1,19 @@
-from types import SimpleNamespace
-
 import pytest
 
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from apps.admin_panel.console_operations import delivery_stage, with_delivery_state
+from apps.admin_panel.console_operations import STAGES, with_delivery_state
 from apps.admin_panel.tests.two_step_helpers import staff_login
 from apps.deals.models import Deal
 from apps.discovery.tests.support import STATIC_STORES
 from apps.finance.models import PaymentAttempt
 from apps.finance.tests.payout_execution_harness import H3_SETTINGS
+from apps.problems.models import ShipmentProblem
 from apps.problems.tests.test_l9a_problems import ProblemWorld
 
 
 pytestmark = pytest.mark.usefixtures("simulated_stripe")
-
-
-def test_delivery_stages():
-    for status, expected in (
-        ("offer_accepted", "Awaiting confirmation"),
-        ("payment_required", "Awaiting confirmation"),
-        ("payment_failed", "Awaiting confirmation"),
-        ("funded", "Awaiting confirmation"),
-        ("pickup_ready", "To collect"),
-        ("picked_up", "With the traveler"),
-        ("in_transit", "With the traveler"),
-        ("delivery_ready", "With the traveler"),
-        ("delivery_confirmed", "Delivered"),
-        ("protection_window", "Delivered"),
-        ("completed", "Delivered"),
-        ("disputed", "Issue"),
-        ("cancelled", "Closed"),
-        ("expired", "Closed"),
-        ("refunded", "Closed"),
-        ("partially_refunded", "Closed"),
-    ):
-        deal = SimpleNamespace(
-            status=status,
-            has_live_problem=False,
-            has_open_dispute=False,
-            pickup_confirmed_at=None,
-            delivery_confirmed_at=None,
-        )
-        assert delivery_stage(deal) == expected
-        deal.has_live_problem = True
-        assert delivery_stage(deal) == ("Closed" if expected == "Closed" else "Issue")
 
 
 @override_settings(STORAGES=STATIC_STORES)
@@ -101,14 +69,54 @@ class DeliveryConsoleTests(ProblemWorld, TestCase):
         for code in deal.prefetched_live_handover_codes:
             assert "code_hash" in code.get_deferred_fields()
             assert "sealed_code" in code.get_deferred_fields()
-        assert delivery_stage(deal) in {
-            "Awaiting confirmation",
-            "To collect",
-            "With the traveler",
-            "Delivered",
-            "Issue",
-            "Closed",
-        }
+        assert deal.stage in STAGES
+
+    def test_delivery_stages(self):
+        def stage():
+            return with_delivery_state(Deal.objects.filter(pk=self.deal.pk)).get().stage
+
+        ShipmentProblem.objects.filter(deal=self.deal).delete()
+        Deal.objects.filter(pk=self.deal.pk).update(
+            delivery_confirmed_at=None, protection_ends_at=None
+        )
+        for status, expected in (
+            ("offer_accepted", "Awaiting confirmation"),
+            ("payment_required", "Awaiting confirmation"),
+            ("payment_failed", "Awaiting confirmation"),
+            ("funded", "Awaiting confirmation"),
+            ("pickup_ready", "To collect"),
+            ("picked_up", "With the traveler"),
+            ("in_transit", "With the traveler"),
+            ("delivery_ready", "With the traveler"),
+            ("delivery_confirmed", "Delivered"),
+            ("protection_window", "Delivered"),
+            ("completed", "Delivered"),
+            ("disputed", "Issue"),
+            ("cancelled", "Closed"),
+            ("expired", "Closed"),
+            ("refunded", "Closed"),
+            ("partially_refunded", "Closed"),
+        ):
+            with self.subTest(status):
+                Deal.objects.filter(pk=self.deal.pk).update(status=status)
+                assert stage() == expected
+                problem = ShipmentProblem.objects.create(
+                    deal=self.deal, reported_by=self.sender,
+                    reporter_role=ShipmentProblem.Role.SENDER,
+                    kind=ShipmentProblem.Kind.PARCEL_DAMAGED,
+                )
+                assert stage() == ("Closed" if expected == "Closed" else "Issue")
+                problem.delete()
+
+    def test_the_list_opens_exactly_the_stage_it_counts(self):
+        staff_login(self.client, self.ops)
+        listing = reverse("admin_console:deals")
+        tabs = self.client.get(listing).context["tabs"]
+        assert [tab["label"] for tab in tabs] == ["All", *STAGES]
+        assert tabs[0]["count"] == Deal.objects.count() == sum(tab["count"] for tab in tabs[1:])
+        for tab in tabs:
+            page = self.client.get(listing + tab["url"])
+            assert len(page.context["table"]["rows"]) == tab["count"], tab["label"]
 
 
 @pytest.mark.django_db
@@ -156,5 +164,5 @@ def test_paid_boost_delivery_parity(client):
     assert reverse("admin_console:dispute-detail", args=(dispute.pk,)) in cases
     listing = client.get(reverse("admin_console:deals"))
     assert listing.status_code == 200
-    for amount in (terms.traveler_total_minor, terms.platform_total_minor, terms.sender_total_with_boost_minor):
-        assert format_eur(amount) in listing.content.decode()
+    # The list shows what the sender pays; the split is on the Payments tab above.
+    assert format_eur(terms.sender_total_with_boost_minor) in listing.content.decode()

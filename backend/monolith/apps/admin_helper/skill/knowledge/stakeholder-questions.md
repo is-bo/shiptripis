@@ -6,9 +6,9 @@ Related files: pricing.md, money.md, problems-and-disputes.md, deliveries.md, ac
 Rule for the assistant: every answer here is what the CODE and shipped defaults say. Live values (current settings, which providers are switched on, user numbers) must be read on the console. When a stakeholder asks for something in the last section, say it is not in the app.
 
 ## How does Wassla make money?
-- One source in the code: a commission added ON TOP of the traveler's reward. Shipped rate 25%, rounded up to the next cent. The Super Admin can change it (Settings, form "Commission and the fixed price", 0 to 100%).
+- One source in the code: a commission added ON TOP of the traveler's reward. Shipped rate 25%, rounded up to the next cent. The Super Admin can change it (Business settings, form "Commission and the fixed price", 0 to 100%).
 - Example: traveler reward 20.00 EUR, commission 5.00 EUR, the sender pays 25.00 EUR, the traveler receives 20.00 EUR, Wassla keeps 5.00 EUR.
-- A Boost (extra reward the sender adds after publishing) carries its own commission, shipped at 25% (Settings, form "Boost commission"). Boost 10.00 EUR: sender pays 12.50 EUR extra, traveler gets 10.00 EUR extra, Wassla keeps 2.50 EUR.
+- A Boost (extra reward the sender adds after publishing) carries its own commission, shipped at 25% (Business settings, form "Boost commission"). Boost 10.00 EUR: sender pays 12.50 EUR extra, traveler gets 10.00 EUR extra, Wassla keeps 2.50 EUR.
 - The commission is frozen on each posting payment when the request is posted, and the same numbers carry into the deal. Later changes only affect requests posted from then on.
 - Wassla keeps the commission only if the delivery completes. If a deal is refunded in full, Wassla keeps nothing. Late cancellation by the sender: the platform fee on it is 0% by default (the traveler gets compensation, the rest returns to the sender). In a disputed partial split the platform can keep a remainder (see problems-and-disputes.md).
 - No subscription, listing fee, advertising, data sale or visibility package exists in the code. The old paid visibility packages are retired.
@@ -42,14 +42,14 @@ See pricing.md and money.md for the full formulas.
 ## What is switched on or off in the shipped settings, and where do I change it?
 | Thing | Shipped state | Where to change it |
 |---|---|---|
-| Stripe (EUR cards) | OFF in the pre-launch settings | Settings, "Provider availability" |
-| Chargily (Algerian cards) | OFF | Settings, "Provider availability" (two switches: allow, and accept new checkouts) |
+| Stripe (EUR cards) | OFF in the pre-launch settings | Business settings, "Provider availability" |
+| Chargily (Algerian cards) | OFF | Business settings, "Provider availability" (two switches: allow, and accept new checkouts) |
 | Automatic Stripe payouts | OFF (payouts wait) | Setting `auto_stripe_enabled`; full settings version only, no console form |
-| Sea legs | OFF | Settings, "Discovery, routes and proposals" |
+| Sea legs | OFF | Business settings, "Discovery, routes and proposals" |
 | Home discovery (trips and requests) and public profiles | ON (each member's own profile stays off until they opt in) | same form |
 | Proposal answer deadline | ON, 6 hours | same form |
 | Trip-fit alerts | ON | same form |
-| AI helper for admins | ON | Settings, "Admins' own AI assistants" |
+| AI helper for admins | ON | Business settings, "Admins' own AI assistants" |
 | Fixed price paid in full before publishing | Always on | No setting; no deposit, no payment timing mode |
 | Finance dashboard pages, payout method reviews, manual DZD payout, Stripe Connect payouts | OFF by default in code | Server environment flags (`FINANCE_DASHBOARD_ENABLED`, `PAYOUT_PROFILES_ENABLED`, `PAYOUT_DZD_EXECUTION_ENABLED`, `STRIPE_CONNECT_*`), set by whoever runs the server, not on the console |
 | Transactional email | OFF by default (`EMAIL_ENABLED`) | Server environment |
@@ -57,7 +57,7 @@ See pricing.md and money.md for the full formulas.
 | Payments mode | TEST by default (`PAYMENTS_ENVIRONMENT`) | Server environment |
 - Staff two-step sign-in cannot be switched off in production (the server refuses to start).
 - The test payment provider cannot run in production.
-- The code only knows shipped defaults. For what is live today: Settings page (Super Admin) and the Health page (providers).
+- The code only knows shipped defaults. For what is live today: the Business settings page (Super Admin) and the System page (providers).
 - Every settings change is a new numbered version with a reason and an audit row. Provider keys and webhooks are never in settings.
 See settings-and-helper.md for every setting.
 <!-- src: apps/core/migrations/0005, 0008; apps/core/marketplace_policy.py; infra/vps/stack.env.example; config/settings/prod.py -->
@@ -162,12 +162,12 @@ See problems-and-disputes.md and money.md.
 | Parcel weight | 0.01 to 100 kg | Fixed |
 | Parcel side length | 0.01 to 500 cm | Fixed |
 | Declared value | 0 to 1,000,000.00 EUR (100,000,000 cents) | Fixed |
-| Fixed price | Set by the server: Wassla minimum (global floor 7.00 EUR) x fixed price multiplier + urgency, plus commission; paid in full before publishing | Floor and multiplier: Settings |
-| Boost | 1.00 EUR minimum when used; ceiling 1,000,000.00 EUR | Settings (minimum) |
+| Fixed price | Set by the server: Wassla minimum (global floor 7.00 EUR) x fixed price multiplier + urgency, plus commission; paid in full before publishing | Floor and multiplier: Business settings |
+| Boost | 1.00 EUR minimum when used; ceiling 1,000,000.00 EUR | Business settings (minimum) |
 | Choice after a missed deadline | 7 days to extend the deadline or cancel for a full refund | Fixed |
 | Legs per journey | 20 | Fixed |
 | Leg capacity | 0.01 to 20,000 kg (typo guard, not a business cap) | Fixed |
-| Proposal answer time | 6 hours, or until pickup if sooner | Settings (1 to 168 h) |
+| Proposal answer time | 6 hours, or until pickup if sooner | Business settings (1 to 168 h) |
 | Payment grace after acceptance | 1 hour | Full version only |
 | Checkout attempt life | 1 hour | Full version only |
 | Guest payment link | 3 days | Full version only |
@@ -200,9 +200,9 @@ See problems-and-disputes.md and money.md.
 
 ## How reliable is the system and how is it run?
 - Design: one Django system holds all rules and money; three small Go services (notifications, chat, ID check) plus an email worker; PostgreSQL is the source of truth. If the Go services are down, the core still works.
-- Background jobs (stored in the database, with retries): refunds on expiry, payment grace release, attempt expiry, provider reconciliation, refund and payout checks, payout release, protection expiry, delivery-code release, reminders, review reveal. Failed jobs show on the Overview and System, Background jobs pages for Finance or Ops to retry or resolve with a reason.
-- Reconciliation: Finance, Reconciliation page (when its flag is on) and Payments page compare Wassla's records with Stripe and Chargily. The ledger states "Finance data reconciles", "Reconciled, with a stated limitation", or "Finance data does not reconcile".
-- Monitoring: Health page (database, cache, storage, providers, jobs, email). On the server a check runs every 60 seconds (app, web edge, database, cache healthy; disk under 80%; memory; load; cache saving; error rates in logs). In the shipped setup an alert is only a system log line; no external pager is connected.
+- Background jobs (stored in the database, with retries): refunds on expiry, payment grace release, attempt expiry, provider reconciliation, refund and payout checks, payout release, protection expiry, delivery-code release, reminders, review reveal. Failed jobs show on the Overview and Background jobs pages for Finance or Ops to retry or resolve with a reason.
+- Reconciliation: Finance, Accounting, the Do the books agree? tab (when its flag is on) and Payments page compare Wassla's records with Stripe and Chargily. The ledger states "Finance data reconciles", "Reconciled, with a stated limitation", or "Finance data does not reconcile".
+- Monitoring: System page (database, cache, storage, providers, jobs, email). On the server a check runs every 60 seconds (app, web edge, database, cache healthy; disk under 80%; memory; load; cache saving; error rates in logs). In the shipped setup an alert is only a system log line; no external pager is connected.
 - Backups: a daily encrypted copy of the database at 02:15 UTC to an offsite storage, checked after upload; restore is rehearsed on a separate database, never over the live one. How many daily, weekly and monthly copies are kept is an owner decision (no number in code).
 - Updates cause a short maintenance window (not zero downtime); rollback does not reverse database changes.
 - Single server design: one application unit on one server (4 vCPU, 8 GB RAM), deliberately one copy.
@@ -231,9 +231,9 @@ See problems-and-disputes.md and money.md.
   - Payouts: created date, tracking number, payout reference, method, status, amount, currency, dinar amount, eligible date, paid date, failure reason, traveler id and name.
   - Amounts are recorded values in EUR. No emails, phones, addresses, bank or card details.
   - Dates belong to a row by UTC date: payment by capture, refund by request, commission by funding, payout by creation.
-- Finance dashboard pages (Overview, Payouts, Manual DZD payouts, Refund exceptions, Reconciliation): show liabilities, health and integrity, only when the server flag is on.
-- Overview (all staff): work waiting, provider status, latest audit rows.
-- Lists with filters: Users, Parcels, Trips, Deliveries, Disputes, Payments, Refunds, Payouts, Ledger, Audit log, Background jobs.
+- Finance dashboard pages (Finance overview; Payouts by hand, by Stripe and stopped; Do the books agree?): show liabilities, health and integrity, only when the server flag is on.
+- Overview (all staff): work waiting, including provider warnings, and the queues that are clear.
+- Lists with filters: People, Parcels, Trips, Deliveries, Disputes, Payments, Refunds, Payouts, Ledger, Audit log, Background jobs.
 - Not in the app: user growth charts, conversion funnels, revenue-over-time charts, a count of active users. Counts must be taken from lists or from the exports.
 <!-- src: apps/admin_panel/exports.py, console_exports.py, console_urls.py, worklist.py, apps/finance/finance_dashboard.py -->
 
@@ -248,7 +248,7 @@ Business facts that are not in the code. Do not guess; say "that is not in the a
 - Company data: legal entity name, registration number, address, directors, shareholders (the home page footer says only "Wassla"; older docs say the platform entity is in France, not confirmed in code).
 - Revenue, profit, costs, cash, funding, valuation, runway.
 - User counts, delivery counts, growth, retention, churn, ratings averages across the platform.
-- Whether any payment provider is live today and the live commission, rate or switches (read the Settings page).
+- Whether any payment provider is live today and the live commission, rate or switches (read the Business settings page).
 - Provider fees (Stripe, Chargily), foreign-exchange spread, who bears payment fees.
 - VAT, sales tax, income tax treatment, invoicing, accounting rules, tax reporting for travelers.
 - Licences: payment institution or e-money licence, money transmitter status, courier or transport licence, customs authority approval. The terms only say funds are held pending delivery and this is not a regulatory or custody guarantee.
@@ -262,6 +262,6 @@ Business facts that are not in the code. Do not guess; say "that is not in the a
 - Incident history, complaints, fraud or dispute rates.
 
 ## Not covered here
-- Exact live Settings values and deployment flags (read on the console or ask the operator).
+- Exact live business settings values and deployment flags (read on the console or ask the operator).
 - The ledger account postings per event and the full audit action list (see money.md and admin-console.md).
 - Contract or custody classification of held funds (a legal question).

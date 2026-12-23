@@ -38,9 +38,9 @@ _PAGES = {
 class NoteForm(ConsoleForm):
     body = forms.CharField(
         max_length=AdminNote.BODY_MAX_LENGTH,
-        label="Add an internal note",
+        label="Add a note",
         widget=forms.Textarea(attrs={"rows": 3}),
-        help_text="Only staff see notes. A note cannot be edited or deleted, so write what a colleague needs to know.",
+        help_text="Only staff see it. It cannot be edited or deleted.",
     )
 
 

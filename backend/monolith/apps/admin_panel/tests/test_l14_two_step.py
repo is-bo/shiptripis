@@ -526,7 +526,8 @@ class TwoStepPagesTests(TestCase):
         for _ in range(5):
             response = self.client.post(reverse("admin_console:two-step-verify"), {"code": "000000"})
         assert response.status_code == 400
-        assert "locked until" in response.content.decode()
+        assert "Locked until<b>" in response.content.decode()
+        assert 'name="code"' not in response.content.decode()
 
     def test_recovery_code_page_signs_in_and_warns(self):
         enrol(self.user, now=timezone.now() - timedelta(minutes=2))

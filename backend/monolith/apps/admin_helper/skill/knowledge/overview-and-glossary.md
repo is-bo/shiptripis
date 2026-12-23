@@ -55,7 +55,7 @@ Staff roles (slugs in brackets):
 
 A worked example. Sender in Paris wants a parcel carried to Algiers. A traveler flies Paris to Algiers.
 
-1. Traveler publishes a journey (legs, dates, optional stops). Publishing needs an approved identity check (KYC) and an approved ticket for every flight and ferry leg, so staff review those first (Verification pages). A published journey goes straight from `draft` to `active`.
+1. Traveler publishes a journey (legs, dates, optional stops). Publishing needs an approved identity check (KYC) and an approved ticket for every flight and ferry leg, so staff review those first (IDs and tickets). A published journey goes straight from `draft` to `active`.
 2. Sender posts a delivery request. The server fixes one price: a traveler reward (say 16.50 EUR) plus Wassla's commission on top (25%, 2,500 bps, rounded up to a cent = 4.13 EUR), sender total 20.63 EUR. The sender sees price, fee and total before posting and cannot change them. The request starts `awaiting_deposit` ("Payment needed") and is not visible until the whole amount is paid.
 3. Sender pays the full posting payment by Stripe (EUR) or Chargily (DZD shown, converted from EUR at a frozen rate). The request becomes `open` after provider confirmation and any required staff approval. The price is frozen on that payment.
 4. Match and offer. Sender asks a traveler to carry the parcel at the fixed price. Offers wait for an answer for 6 hours by default (or until pickup time if sooner). The traveler accepts or declines; there is no counter-offer, and a decline closes that parcel for that trip.
@@ -104,7 +104,7 @@ Other statuses:
 - Journey: the traveler's whole trip, made of ordered legs (at most 20). Statuses: `draft`, `pending_verification` (in the list, but current code never moves a journey into it), `active` (live), `in_progress`, `completed`, `cancelled`, `expired`.
 - Leg: one hop of a journey. Mode: `FLIGHT`, `DRIVE` or `SEA` (sea is off by default; refusal wording "sea legs are not available at the moment").
 - Leg progress report: `at_port`, `departed`, `arrived`, given by the traveler or staff. It moves no money and no deal status; it is copied to the deal timeline.
-- Proof (flight proof): evidence a leg is real. Status `pending`, `approved`, `rejected`; resubmitting keeps history. Reviewed in the console at Verification > flight proofs.
+- Proof (flight proof): evidence a leg is real. Status `pending`, `approved`, `rejected`; resubmitting keeps history. Reviewed in the console at IDs and tickets, Tickets tab.
 - Schedule change: the traveler changes times. Statuses `pending_senders`, `applied`, `withdrawn`. Each sender answers `pending`, `accepted`, `declined`. Needed when the new arrival misses the deadline (`deadline`), moves the arrival by more than 360 minutes (`shift`), or moves the pickup (`pickup`). 360 min is a Settings value (marketplace > route change).
 - Leg reminders: traveler nudged 30 min after planned departure, 60 min after planned arrival, repeat every 180 min, max 2 repeats (Settings: marketplace > reminders). Only for legs carrying a funded parcel.
 <!-- src: apps/trips/models.py, apps/trips/services.py, apps/trips/progress.py, apps/core/marketplace_policy.py -->
@@ -181,7 +181,7 @@ Stripe disbursement (the bank leg of a Stripe payout): `planned`, `committed`, `
 - Go services: three small helpers (notifications, chat, KYC), plus an email worker. They listen to events Django publishes through Redis; if they are down, Django still works.
 - Flutter app: iOS and Android, three languages. Main tabs: Home, Deliveries, Chat, Profile. Notifications live in the header bell. Travelers see My Trips and Carrying inside Deliveries.
 - Landing site: static pages (home, terms, privacy, prohibited items, support) in en, fr, ar.
-- Admin console: Django pages organized into Overview, Operations, Support, Trust & safety, People, Finance and Administration. Staff see destinations and search results allowed by their role. See admin-console.md for tabs, return links and access boundaries.
+- Admin console: Django pages organized into Overview, People, Operations, Support, Trust & safety, Finance and Administration. Staff see destinations and search results allowed by their role. See admin-console.md for tabs, return links and access boundaries.
 <!-- src: ARCHITECTURE.md, apps/trips/transport_rules.py, apps/matching/pricing.py, backend/services/HANDOVER.md, backend/monolith/config/urls.py, apps/admin_panel/console_urls.py, mobile/lib/features, CLAUDE.md -->
 
 ## Not covered here

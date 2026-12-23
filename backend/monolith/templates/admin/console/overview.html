@@ -1,88 +1,23 @@
-{% extends "admin/base_site.html" %}
-
-{% block breadcrumbs %}{% endblock %}
+{% extends "admin/console/base.html" %}
+{% load console %}
 
 {% block content %}
-<main class="st-console st-overview">
-  <header class="st-page-head">
-    <div>
-      <p class="st-eyebrow">Wassla Operations</p>
-      <h1>What needs attention</h1>
-      <p>Live work queues for your role, most urgent first. Every count opens the records behind it.</p>
-    </div>
-    {% if raised or not unavailable_items %}
-    <div class="st-page-aside">
-      <div class="st-head-signal{% if raised %} has-alerts{% endif %}">
-        <span>{{ raised }} queue{{ raised|pluralize }} with work waiting</span>
-      </div>
-    </div>
-    {% endif %}
-  </header>
-
-  {% if media_backlog %}
-  <div class="st-alert st-alert-bad" role="alert">
-    <strong>Media cleanup is incomplete.</strong>
-    The next hourly run will retry. If this continues, check retention settings and storage errors.
-  </div>
-  {% endif %}
-
-  <section class="st-attention" aria-labelledby="attention-title">
-    <div class="st-attention-head">
-      <h2 id="attention-title">Action queues</h2>
-    </div>
-    {% if unavailable_items %}
-    <div class="st-queue-unavailable" role="alert">
-      <strong>Some queues could not be checked.</strong>
-      <ul>{% for item in unavailable_items %}<li>{{ item.title }} · {{ item.state }}</li>{% endfor %}</ul>
-    </div>
-    {% endif %}
-    {% if urgent_items %}
-    <section class="st-queue-group" aria-labelledby="urgent-title">
-      <h3 id="urgent-title">Urgent</h3>
-      {% include "admin/console/_queue_rows.html" with items=urgent_items %}
-    </section>
-    {% endif %}
-    {% if routine_items %}
-    <section class="st-queue-group" aria-labelledby="routine-title">
-      <h3 id="routine-title">Routine</h3>
-      {% include "admin/console/_queue_rows.html" with items=routine_items %}
-    </section>
-    {% endif %}
-    {% if not raised and not unavailable_items %}
-    <p class="st-queue-empty">Every queue is empty right now.</p>
-    {% endif %}
-    {% if clear_items %}
-    <details class="st-queue-clear">
-      <summary>Checked and clear ({{ clear_items|length }})</summary>
-      <ul class="st-clear-list">{% for item in clear_items %}<li><a href="{{ item.url }}">{{ item.title }}</a></li>{% endfor %}</ul>
-    </details>
-    {% endif %}
-  </section>
-
-  {% if helper.issued %}
-    {% include "admin/console/_ai_helper_card.html" with from="overview" %}
-  {% endif %}
-  <details class="st-overview-admin">
-    <summary>Administration</summary>
-  <section class="st-card" id="st-work-emails" aria-labelledby="st-work-emails-title">
-    <div class="st-card-head">
-      <div><p class="st-eyebrow">Email</p><h2 id="st-work-emails-title">Work emails to {{ request.user.email }}</h2></div>
-    </div>
-    <p>Immediate emails group new work, including ID checks and tickets, on the next worker pass (normally within 30 seconds). Urgent emails wait for the urgency threshold and arrive at most once every 30 minutes.</p>
-    <p>The daily summary lists work still waiting at 9:00, Algeria time. Emails show only queue names, counts and waiting times.</p>
-    <form method="post" action="{% url 'admin_console:staff-alerts' %}" class="st-split-actions">{% csrf_token %}
-      <div class="st-field">
-        <label for="st-work-emails-mode">Email me</label>
-        <select id="st-work-emails-mode" name="mode">
-          {% for value, label in alert_modes %}<option value="{{ value }}"{% if value == alert_mode %} selected{% endif %}>{{ label }}</option>{% endfor %}
-        </select>
-      </div>
-      <button type="submit">Save</button>
-    </form>
-  </section>
-
-
-    {% if helper and not helper.issued %}{% include "admin/console/_ai_helper_card.html" with from="overview" %}{% endif %}
-  </details>
-</main>
+<header class="head"><div class="head-t"><h1>{{ title }}</h1><div class="sub"><span>{{ now|date:"l j F Y" }}</span><span>Checked at {{ now|clock }}</span></div></div>{% if unavailable_items %}<div class="head-end"><a class="btn sec" href="{% url 'admin_console:overview' %}">{% icon "again" 18 %}Check again</a></div>{% endif %}</header>
+{% if unavailable_items %}<div class="say needs" role="alert">{% icon "alert" 20 %}<div class="t"><b>{{ unavailable_items|length }} queue{{ unavailable_items|pluralize }} could not be checked</b><p>{% for item in unavailable_items %}{{ item.label }}: {{ item.state|lower }}. {% endfor %}Work may be waiting there.</p></div></div>{% endif %}
+{% if media_backlog %}<div class="say" role="status">{% icon "info" 20 %}<div class="t"><b>Old files are not all deleted yet</b><p>The next hourly run will try again. If this stays, check the retention settings and storage errors.</p></div><a class="link" href="{% url 'admin_console:settings' %}?section=retention">Data retention</a></div>{% endif %}
+{% if start %}<section class="next" aria-label="What to do next"><span class="i">{% icon start.icon 26 %}</span><div class="t"><b>{{ start.title }}</b><p>{{ start.text }}</p></div><div class="btns"><a class="btn" href="{{ start.url }}">Open it</a></div></section>{% endif %}
+{% if urgent_items or today_items or unavailable_items %}
+<div class="cols"><div class="stack">
+{% if urgent_items %}<section aria-labelledby="urgent"><div class="sec-h"><h2 id="urgent">Urgent</h2><span class="n">{{ urgent_items|length }} queue{{ urgent_items|pluralize }}</span></div>{% include "admin/console/_queue_rows.html" with items=urgent_items %}</section>{% endif %}
+{% if today_items %}<section aria-labelledby="today"><div class="sec-h"><h2 id="today">Today</h2><span class="n">{{ today_items|length }} queue{{ today_items|pluralize }}</span></div>{% include "admin/console/_queue_rows.html" with items=today_items %}</section>{% endif %}
+{% if not urgent_items and not today_items %}<div class="card">{% include "admin/console/_empty.html" with plain=True name="alert" heading="No work in the queues that were checked" text="Check again to see the others." %}</div>{% endif %}
+</div><div class="stack side-col">
+{% if clear_items %}<section aria-labelledby="clear"><div class="sec-h"><h2 id="clear">Checked and clear</h2><span class="n">{{ clear_items|length }}</span></div><div class="card pad"><ul class="clear">{% for item in clear_items %}<li>{% icon "check" 17 %}<a href="{{ item.url }}">{{ item.label }}</a></li>{% endfor %}</ul></div></section>{% endif %}
+{% if unavailable_items %}<section aria-labelledby="unchecked"><div class="sec-h"><h2 id="unchecked">Not checked</h2><span class="n">{{ unavailable_items|length }}</span></div><div class="card pad"><ul class="clear">{% for item in unavailable_items %}<li class="no">{% icon "alert" 17 %}<a href="{{ item.url }}">{{ item.label }}</a></li>{% endfor %}</ul></div></section>{% endif %}
+</div></div>
+{% else %}
+<div class="card"><div class="empty"><span class="i">{% icon "check" 26 %}</span><h2>Nothing is waiting</h2><p>All {{ clear_items|length }} of your queues were checked at {{ now|clock }} and every one is empty.</p></div></div>
+<div class="gap"></div>
+<section aria-labelledby="clear"><div class="sec-h"><h2 id="clear">Checked and clear</h2><span class="n">{{ clear_items|length }}</span></div><div class="card pad"><ul class="clear three">{% for item in clear_items %}<li>{% icon "check" 17 %}<a href="{{ item.url }}">{{ item.label }}</a></li>{% endfor %}</ul></div></section>
+{% endif %}
 {% endblock %}

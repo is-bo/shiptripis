@@ -1,0 +1,13 @@
+{% load console %}{% comment %}
+Which money, which one reference and what narrows it: the filters of the three payout lists.
+`period_filter` only where the period changes what is listed (returned refunds, on “Stopped”).
+{% endcomment %}
+<details class="fold" open><summary>{% icon "search" 18 %}<span>Search and filter</span>{% icon "down" 18 %}</summary><form method="get" class="tools" action="{{ scope.action }}" role="search" aria-label="Finance scope">
+{% for name, value in scope.hidden %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+{% if not period_filter %}<input type="hidden" name="period" value="{{ scope.period }}">{% endif %}
+<div class="field grow"><label class="lbl" for="fin-search">Search</label><input class="in" id="fin-search" type="search" name="search" value="{{ scope.search }}" placeholder="WSL-7K3M9QXD, TR-14 or a full payout reference"></div>
+<div class="field"><label for="fin-mode">Environment</label><div class="pick"><select class="in" id="fin-mode" name="mode" title="{{ scope.mode_help }}">{% for value, label in scope.mode_choices %}<option value="{{ value }}"{% if scope.mode == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% icon "down" 18 %}</div></div>
+{% for item in scope.refine %}<div class="field"><label for="fin-{{ item.name }}">{{ item.label }}</label><div class="pick"><select class="in" id="fin-{{ item.name }}" name="{{ item.name }}">{% for value, label in item.choices %}<option value="{{ value }}"{% if item.value == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% icon "down" 18 %}</div></div>{% endfor %}
+{% if period_filter %}<div class="field"><label for="fin-period">Refunds returned in</label><div class="pick"><select class="in" id="fin-period" name="period">{% for item in scope.periods %}<option value="{{ item.value }}"{% if item.current %} selected{% endif %}>{{ item.label }}</option>{% endfor %}</select>{% icon "down" 18 %}</div></div>{% endif %}
+{% if scope.custom %}<div class="field"><label for="fin-start">From</label><input class="in" id="fin-start" type="date" name="start" value="{{ scope.start }}"></div><div class="field"><label for="fin-end">To</label><input class="in" id="fin-end" type="date" name="end" value="{{ scope.end }}"></div>{% endif %}
+<button class="btn sec" type="submit">Apply</button>{% if scope.search or scope.refine %}<a class="btn sec" href="{{ scope.reset_url }}">Reset</a>{% endif %}</form></details>

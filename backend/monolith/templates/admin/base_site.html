@@ -11,9 +11,6 @@
   <link rel="preload" as="font" type="font/woff2" href="{% static 'shiptrip/fonts/dmsans.woff2' %}" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="{% static 'shiptrip/fonts/fraunces.woff2' %}" crossorigin>
   <link rel="stylesheet" href="{% static 'shiptrip/admin.css' %}">
-  {% comment %}Whole-row activation. The rows carry real anchors, so this is
-  purely the pointer affordance and the page works without it.{% endcomment %}
-  <script src="{% static 'shiptrip/console.js' %}" defer></script>
 {% endblock %}
 
 {% block branding %}
@@ -28,46 +25,5 @@
 {% endif %}
 {% endblock %}
 
-{% block header %}
-{% if is_console and user.is_authenticated %}
-  {% load shiptrip_admin %}
-  {% console_header as shell %}
-  <header id="header" class="st-console-header">
-    <aside class="st-sidebar">
-      <div class="st-sidebar-brand">
-        <img src="{% static 'shiptrip/branding/wassla-primary-ivory.svg' %}" width="1360" height="346" alt="Wassla">
-        <span>Operations</span>
-      </div>
-      <details class="st-menu" open>
-        <summary>Menu</summary>
-        {% operations_navigation %}
-      </details>
-    </aside>
-    <div class="st-toolbar">
-      {% if shell.search_url %}
-        <form class="st-shell-search" method="get" action="{{ shell.search_url }}" role="search">
-          <label class="st-visually-hidden" for="shell-search">{{ shell.search_label }}</label>
-          <input id="shell-search" name="q" type="search" maxlength="200" placeholder="{{ shell.search_label }}" value="{{ shell.search_query }}">
-          <button type="submit">Search</button>
-        </form>
-      {% endif %}
-      <span class="st-mode">{{ shell.mode }}</span>
-      <details class="st-account">
-        <summary><span>{{ shell.name }}</span><small>{{ shell.roles|default:"Staff" }}</small></summary>
-        <div class="st-account-menu">
-          {% if site_url %}<a href="{{ site_url }}">View site</a>{% endif %}
-          {% if user.has_usable_password %}<a href="{% url 'admin:password_change' %}">Change password</a>{% endif %}
-          <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button type="submit">Sign out</button></form>
-        </div>
-      </details>
-      {% include "admin/color_theme_toggle.html" %}
-    </div>
-  </header>
-{% else %}
-  {{ block.super }}
-{% endif %}
-{% endblock %}
-
 {% block nav-sidebar %}{% endblock %}
 
-{% block content_title %}{% if not is_console %}{{ block.super }}{% endif %}{% endblock %}

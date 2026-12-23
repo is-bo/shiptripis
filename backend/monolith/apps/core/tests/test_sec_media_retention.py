@@ -582,9 +582,9 @@ class ConsoleDeletedKycTests(TestCase):
             assert purge_expired_media(now=NOW, limit=1) == 1
         assert "retention.media_backlog" in str(logs.output)
         url = reverse("admin_console:overview")
-        self.assertContains(self.client.get(url), "Media cleanup is incomplete.")
+        self.assertContains(self.client.get(url), "Old files are not all deleted yet")
         assert purge_expired_media(now=NOW, limit=1) == 1
-        self.assertNotContains(self.client.get(url), "Media cleanup is incomplete.")
+        self.assertNotContains(self.client.get(url), "Old files are not all deleted yet")
 
     def test_the_console_says_deleted_and_signs_nothing(self):
         staff_login(self.client, self.owner)

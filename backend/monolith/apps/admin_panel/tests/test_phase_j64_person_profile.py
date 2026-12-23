@@ -35,6 +35,7 @@ from apps.disputes.services import open_dispute
 from apps.finance.tests.factories import make_user
 from apps.notifications.models import Notification
 from apps.parcels.models import DeliveryRequest, ParcelRequest
+from apps.problems.models import ShipmentProblem
 from apps.ratings.models import Rating
 from apps.ratings.services import submit_rating
 from apps.trips.models import Journey, JourneyLeg
@@ -113,8 +114,8 @@ def test_directory_return_and_ban_obligations(world):
     action = next(a for a in page.context["header"]["actions"] if a["label"] == "Ban account")
     ban = client.get(action["url"])
     assert ban.status_code == 200
-    assert "open disputes" in ban.context["description"]
-    assert "https://example.org" not in ban.context["back_url"]
+    assert "an open dispute" in ban.context["ask"]["note"]
+    assert "https://example.org" not in ban.context["ask"]["cancel_url"]
 
 
 @pytest.mark.django_db
@@ -128,22 +129,24 @@ def test_profile_return_context_and_deletion_follow_permissions(world):
         assert page.status_code == 200
         assert bool(page.context["body"]["deletion"]) is allowed
         assert (record.reference in page.content.decode()) is allowed
-        assert bool(page.context["header"]["crumbs"]) is allowed
+        assert bool(page.context["header"]["back"]) is allowed
         assert page.context["directory_url"] == (reverse("admin_console:users") if allowed else "")
     ops = client_for(staff("j64-crumb-forged@example.com", "ops"))
     forged = ops.get(profile_url(world.traveler, **{"from": "payout-reviews"}))
-    assert not forged.context["header"]["crumbs"]
+    assert forged.context["header"]["back"] is None
     delivery = ops.get(profile_url(world.traveler, **{"from": "deals"}))
-    assert [c["label"] for c in delivery.context["header"]["crumbs"]] == ["Deliveries"]
+    assert delivery.context["header"]["back"]["label"] == "Deliveries"
 
-    from apps.admin_panel.people_links import return_crumbs
+    from apps.admin_panel.people_links import return_link
 
-    with patch("apps.admin_panel.people_links.has_admin_permission", side_effect=lambda _, cap: cap == "view_finance_summary"):
-        crumbs = return_crumbs("payouts", world.admin)
-    assert all(c["url"] != reverse("admin_console:payouts") for c in crumbs)
-    with patch("apps.admin_panel.people_links.has_admin_permission", side_effect=lambda _, cap: cap == "view_payouts"):
-        crumbs = return_crumbs("payouts", world.admin)
-    assert [c["url"] for c in crumbs] == [reverse("admin_console:payouts")]
+    for held, there in (("view_finance_summary", False), ("view_payouts", True)):
+        with patch(
+            "apps.admin_panel.console_menu.has_admin_permission",
+            side_effect=lambda _, cap: cap == held,
+        ):
+            back = return_link("payouts", world.admin)
+        assert (back is not None) is there
+        assert back is None or back["url"] == reverse("admin_console:payouts")
 
 
 @pytest.fixture
@@ -186,7 +189,7 @@ def test_a_super_admin_sees_the_whole_person_from_one_page(world):
     body = page.content.decode()
     header = page.context["header"]
     assert header["email"] == traveler.email
-    assert f"account #{traveler.pk}" in body
+    assert f"Account #{traveler.pk}" in body
     assert "ID approved" in body
     assert [tab["key"] for tab in page.context["tabs"]] == list(TABS)
 
@@ -225,16 +228,22 @@ def test_a_super_admin_sees_the_whole_person_from_one_page(world):
     sending = tab(sender, "deliveries", role="sending", state="completed").context["body"]
     carrying = tab(sender, "deliveries", role="carrying").context["body"]
     assert sending["segments"][0]["url"].endswith("role=sending")
-    assert all(row["cells"][6]["primary"] == "—" for row in sending["list"]["rows"])
     assert not carrying["list"]["rows"]
     payout = deal.payout
+    # The Money column never shows the Sender the Traveler's payout.
+    with patch("apps.admin_panel.console_people.default_mode", return_value=payout.provider_mode):
+        sent = tab(sender, "deliveries", role="sending", state="completed").context["body"]
+    for row in sent["list"]["rows"]:
+        money = row["cells"][4]
+        assert money["label"] == "Money" and not money["secondary"]
+        assert not money["primary"].startswith(("TEST", "LIVE"))
     with patch("apps.admin_panel.console_people.default_mode", return_value=payout.provider_mode):
         rows = tab(traveler, "deliveries", role="carrying").context["body"]["list"]["rows"]
-        assert rows[0]["cells"][6]["primary"].startswith(payout.provider_mode.upper())
+        assert rows[0]["cells"][4]["primary"].startswith(payout.provider_mode.upper())
     other_mode = "live" if payout.provider_mode == "test" else "test"
     with patch("apps.admin_panel.console_people.default_mode", return_value=other_mode):
         rows = tab(traveler, "deliveries", role="carrying").context["body"]["list"]["rows"]
-        assert rows[0]["cells"][6]["primary"] == "—"
+        assert not rows[0]["cells"][4]["primary"].startswith(("TEST", "LIVE"))
 
     payments = tab(sender, "payments").context["body"]["list"]["rows"]
     assert any(row["cells"][0]["primary"] == "Delivery payment" for row in payments)
@@ -243,7 +252,7 @@ def test_a_super_admin_sees_the_whole_person_from_one_page(world):
     disputes = tab(traveler, "trust", view="disputes").context["body"]["list"]["rows"]
     assert len(disputes) == 1
     ratings = tab(traveler, "trust", view="ratings").context["body"]["list"]["rows"]
-    assert {row["cells"][0]["primary"] for row in ratings} == {"Received", "Given"}
+    assert {row["cells"][0]["secondary"] for row in ratings} == {"Received", "Given"}
     tab(traveler, "trust", view="notifications")
 
     audit = tab(traveler, "audit").context["body"]["list"]["rows"]
@@ -296,7 +305,9 @@ def test_every_role_sees_only_the_tabs_its_capabilities_own(world):
     assert overview["payout"] is None and overview["issues"] is None
     deliveries = support.get(profile_url(traveler, tab="deliveries")).context["body"]["list"]["rows"]
     assert deliveries
-    assert all(cell["primary"] == "—" for cell in deliveries[0]["cells"][-3:])
+    money = deliveries[0]["cells"][4:6]
+    assert [cell["label"] for cell in money] == ["Money", "Amount"]
+    assert all(cell["primary"] == "—" and not cell["secondary"] for cell in money)
 
     # A signed-in non-staff user is not an operator.
     assert client_for(world.sender).get(profile_url(traveler)).status_code == 302
@@ -338,6 +349,28 @@ def test_ratings_inside_the_blind_window_stay_hidden(client):
     overview = owner.get(profile_url(scenario.traveler)).context["body"]
     assert next(f for f in overview["facts"] if f["label"] == "Rating received")["value"] == "New"
     assert Rating.objects.filter(ratee=scenario.traveler).count() == 1
+
+
+@pytest.mark.django_db
+def test_a_problem_waiting_for_staff_is_shown_only_to_those_who_read_cases(world):
+    ShipmentProblem.objects.create(
+        deal=world.deal, reported_by=world.sender, reporter_role="sender",
+        kind=ShipmentProblem.Kind.PARCEL_DAMAGED,
+        status=ShipmentProblem.Status.ESCALATED, escalated_at=timezone.now(),
+    )
+    support = client_for(staff("j64-problem@example.com", "support"))
+    attention = support.get(profile_url(world.traveler)).context["body"]["attention"]
+    assert any(row["label"] == "1 problem waiting for staff" for row in attention)
+    cases = support.get(profile_url(world.traveler, tab="trust")).context["body"]["sections"][0]["rows"]
+    assert any(row["label"] == "Problem: parcel damaged" for row in cases)
+
+    # Trust holds `view_disputes` too; a role without it is told nothing.
+    with patch(
+        "apps.admin_panel.console_people.has_admin_permission",
+        side_effect=lambda _, cap: cap != "view_disputes",
+    ):
+        page = support.get(profile_url(world.traveler))
+    assert not any("problem" in row["label"] for row in page.context["body"]["attention"])
 
 
 # ---------------------------------------------------------------------------

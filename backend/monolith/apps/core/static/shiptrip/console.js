@@ -1,4 +1,4 @@
-/* ShipTrip operations console — whole-row and whole-card activation.
+/* The staff console: whole-row and whole-card activation.
  *
  * One delegated listener for every list in the console. There is deliberately
  * no per-page script and no per-row handler: a queue can hold fifty rows, and
@@ -87,7 +87,7 @@
 
 // Make horizontally scrolling tables reachable by keyboard only while needed.
 (function () {
-  var regions = Array.from(document.querySelectorAll(".st-table-scroll:not([tabindex])"));
+  var regions = Array.from(document.querySelectorAll(".box:not([tabindex])"));
   if (!regions.length) return;
   var owned = new WeakMap();
   function sync(region) {
@@ -135,12 +135,55 @@
   }
 })();
 
-// Keep the desktop sidebar open and the mobile menu collapsed on entry.
+// A page is complete without this: the account menu, the theme, copy, and one question.
 (function () {
-  var menu = document.querySelector(".st-menu");
-  if (!menu) return;
-  var desktop = window.matchMedia("(min-width: 1025px)");
-  function sync() { menu.open = desktop.matches; }
-  sync();
-  desktop.addEventListener("change", sync);
+  "use strict";
+  var root = document.documentElement;
+
+  // On a phone the search and filters of a list start closed.
+  if (window.matchMedia("(max-width: 899px)").matches) {
+    document.querySelectorAll("details.fold").forEach(function (fold) { fold.open = false; });
+  }
+
+  // A question over the page: the page behind is inert, Escape leaves it.
+  var ask = document.querySelector("[data-ask]");
+  if (ask) {
+    document.querySelectorAll(".frame, .small-bar, .env-band").forEach(function (part) {
+      part.inert = true;
+    });
+    var first = ask.querySelector(".wrong .in") || ask.querySelector("h2");
+    if (first) first.focus();
+    document.addEventListener("keydown", function (event) {
+      var cancel = ask.querySelector("[data-cancel]");
+      if (event.key === "Escape" && cancel) window.location.assign(cancel.href);
+    });
+  }
+
+  function said(words) {
+    var note = document.createElement("div");
+    note.className = "copied";
+    note.setAttribute("role", "status");
+    document.body.appendChild(note);
+    note.textContent = words;
+    setTimeout(function () { note.remove(); }, 1800);
+  }
+
+  document.addEventListener("click", function (event) {
+    var copy = event.target.closest("[data-copy]");
+    if (copy && navigator.clipboard) {
+      navigator.clipboard.writeText(copy.getAttribute("data-copy")).then(
+        function () { said("Copied"); },
+        function () { said("Not copied. Select the text and copy it."); }
+      );
+    }
+    if (event.target.closest("[data-theme-toggle]")) {
+      var theme = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      root.setAttribute("data-theme", theme);
+      // The key and values Django's own admin pages read.
+      try { localStorage.setItem("theme", theme); } catch (error) { /* private window */ }
+    }
+    document.querySelectorAll("details.me[open]").forEach(function (menu) {
+      if (!menu.contains(event.target)) menu.open = false;
+    });
+  });
 })();

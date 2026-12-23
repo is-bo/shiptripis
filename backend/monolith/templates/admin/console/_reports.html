@@ -1,0 +1,7 @@
+{% load console shiptrip_admin %}{% comment %}
+The reports about one thing, newest first. Staff only: nobody is told who reported.
+`reports`, `source` (where a profile returns to), `footnote`.
+{% endcomment %}
+<section><div class="sec-h"><h2>Reports</h2>{% if reports|length > 1 %}<span class="n">{{ reports|length }} in total</span>{% endif %}</div><div class="card">
+<ol class="log">{% for report in reports %}<li><time datetime="{{ report.created_at|date:'c' }}">{{ report.created_at|when }}</time><div><div class="care-line"><b>{{ report.get_reason_display }}</b>{% if report.status == "open" %}{% st "Open" "needs" %}{% else %}{% st report.get_status_display "" "done" %}{% endif %}</div><p>{% person_link report.reporter source %}, {{ report.reporter.email }}</p>{% if report.note %}<p class="own" dir="auto">“{{ report.note }}”</p>{% endif %}{% if report.decided_at %}<p>Decided {{ report.decided_at|when }} by {{ report.decided_by.email|default:"—" }}</p>{% if report.decision_reason %}<p dir="auto">Reason: “{{ report.decision_reason }}”</p>{% endif %}{% endif %}</div></li>{% empty %}<li><time></time><div><p>Nobody has reported this.</p></div></li>{% endfor %}</ol>
+<div class="foot">{{ footnote }}</div></div></section>

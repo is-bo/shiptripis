@@ -124,6 +124,14 @@ def _require_console_profiles(request, *capabilities):
 
 BUCKET_TONES = {key: tone for key, _, tone in BUCKETS}
 
+#: A bucket's, a decision's or a name comparison's tone as the console's colour and drawing.
+LOOKS = {
+    "ok": ("ok", "done"),
+    "attn": ("needs", "alert"),
+    "bad": ("bad", "failed"),
+    "mute": ("", "clock"),
+}
+
 #: A decision as a verb on its button, and as a fact once it is recorded.
 DECISIONS = {
     "approved": ("Approve", "Approved", "ok"),
@@ -265,8 +273,11 @@ def reviewable_methods():
     ).annotate(latest_review=_LATEST_REVIEW, bucket=_BUCKET)
 
 
-def queue_page(bucket, *, page_number, page_size=25):
-    """One page of one bucket, with everything a row needs already joined."""
+def queue_page(bucket, *, page_number, page_size=25, count=None):
+    """One page of one bucket, with everything a row needs already joined.
+
+    ``count`` is the bucket's size when the caller has just read it.
+    """
 
     rows = (
         reviewable_methods()
@@ -280,7 +291,10 @@ def queue_page(bucket, *, page_number, page_size=25):
         .prefetch_related(_reviews_prefetch())
         .order_by("-current_version__created_at", "-pk")
     )
-    return Paginator(rows, page_size).get_page(page_number)
+    paginator = Paginator(rows, page_size)
+    if count is not None:
+        paginator.count = count
+    return paginator.get_page(page_number)
 
 
 def bucket_counts() -> dict:
@@ -411,7 +425,8 @@ def queue_rows(methods, *, user=None):
                 ),
                 "bucket": method.bucket,
                 "bucket_label": BUCKET_LABELS[method.bucket],
-                "bucket_tone": BUCKET_TONES[method.bucket],
+                "look": LOOKS[BUCKET_TONES[method.bucket]],
+                "person": method.traveler,
                 "traveler": {
                     "id": method.traveler_id,
                     "name": display_name(method.traveler),
@@ -766,6 +781,89 @@ def review_view(profile, *, user, revealed=None, request=None):
 # ---------------------------------------------------------------------------
 
 
+def _head_tag(review) -> dict:
+    if review["stage"] in ("confirm", "assign", "waiting"):
+        return {"words": "Name to confirm", "tone": "needs", "icon": "id"}
+    if review["bucket"] == "waiting":
+        return {
+            "words": f"Waiting {age_label(review['submitted_at'])}",
+            "tone": "needs",
+            "icon": "clock",
+        }
+    tone, icon = LOOKS[BUCKET_TONES[review["bucket"]]]
+    return {"words": review["bucket_label"], "tone": tone, "icon": icon}
+
+
+def _log(review) -> list[dict]:
+    """What happened to this submission, newest first."""
+
+    identity = review["identity"]
+    items = [
+        {
+            "at": row["at"],
+            "title": row["label"],
+            "text": row["reviewer"]
+            + (f". Name: {row['name_note'].lower()}" if row["name_note"] else ""),
+        }
+        for row in review["history"]
+    ]
+    if identity["attested"]:
+        items.append(
+            {
+                "at": identity["attested_at"],
+                "title": "Legal name confirmed",
+                "text": f"{identity['attested_by']}, from the approved ID",
+            }
+        )
+    items += [
+        {
+            "at": row["assigned_at"],
+            "title": "Name check asked for",
+            "text": f"{row['reviewer']} was asked",
+        }
+        for row in identity["assignments"]
+    ]
+    items.append(
+        {
+            "at": review["submitted_at"],
+            "title": "Account and document sent",
+            "text": review["traveler"]["name"],
+        }
+    )
+    return sorted(items, key=lambda item: item["at"], reverse=True)
+
+
+def _question(review, confirm: str, cancel_url: str) -> dict | None:
+    """The question over the page before a refusal is recorded."""
+
+    if review["stage"] != "decide" or confirm not in ("reject", "correction"):
+        return None
+    name = review["traveler"]["name"]
+    account = "bank account was" if review["is_eur"] else "CCP account was"
+    ask = {
+        "body": "admin/console/_payout_decide.html",
+        "once": True,
+        "cancel_url": f"{cancel_url}#decision",
+    }
+    if confirm == "reject":
+        return ask | {
+            "title": "Reject this payout method?",
+            "text": f"{name} is told this {account} refused and asked to add a "
+            "different one. They are not told why.",
+            "decision": "rejected",
+            "submit": "Reject",
+            "danger": True,
+        }
+    return ask | {
+        "title": "Ask for a correction?",
+        "text": "Use this when the account is probably right but something is fixable, "
+        f"like an unreadable photo or a wrong digit. {name} is asked to submit their "
+        "payout details again.",
+        "decision": "needs_attention",
+        "submit": "Ask for a correction",
+    }
+
+
 def _profile_or_404(reference):
     profile = (
         DzdPayoutProfileRevision.objects.select_related(
@@ -787,6 +885,20 @@ def _profile_or_404(reference):
     return profile
 
 
+def _next_review(rows, page, user) -> dict | None:
+    """The longest wait that can be decided now; only when one page holds them all."""
+
+    if page.has_other_pages() or not has_admin_permission(user, "view_payout_sensitive"):
+        return None
+    ready = [
+        row for row in rows if not row["blocker"] and row["traveler"]["id"] != user.pk
+    ]
+    if not ready:
+        return None
+    row = min(ready, key=lambda item: item["submitted_at"])
+    return {"row": row, "first": row["traveler"]["name"].split(" ")[0]}
+
+
 def payout_reviews(request):
     """The queue. Waiting first; decided profiles are history, one click away."""
 
@@ -800,7 +912,9 @@ def payout_reviews(request):
     requested = request.GET.get("bucket", "")
     if requested not in counts:
         requested = "waiting"
-    page = queue_page(requested, page_number=request.GET.get("page"))
+    page = queue_page(
+        requested, page_number=request.GET.get("page"), count=counts[requested]
+    )
     rows = queue_rows(page.object_list, user=request.user)
     for row in rows:
         row["review_url"] = admin_url(
@@ -814,28 +928,20 @@ def payout_reviews(request):
         "admin/console/payout_reviews.html",
         {
             "title": "Payout method reviews",
-            "waiting": {
-                "key": "waiting",
-                "label": BUCKET_LABELS["waiting"],
-                "count": counts["waiting"],
-                "selected": requested == "waiting",
-            },
-            "history": [
+            "tabs": [
                 {
-                    "key": key,
-                    "label": label,
-                    "tone": tone,
+                    "label": "Waiting" if key == "waiting" else label,
                     "count": counts[key],
-                    "selected": key == requested,
+                    "current": key == requested,
+                    "url": f"?bucket={key}",
                 }
-                for key, label, tone in BUCKETS
-                if key != "waiting"
+                for key, label, _ in BUCKETS
             ],
+            "next": _next_review(rows, page, request.user) if requested == "waiting" else None,
             "rows": rows,
             "page_obj": page,
             "selected": requested,
             "selected_label": BUCKET_LABELS[requested],
-            "total": sum(counts.values()),
         },
     )
 
@@ -1017,7 +1123,11 @@ def payout_review_detail(request, reference):
         {
             "title": f"{review['traveler']['name']} · payout method review",
             "review": review,
-            "decisions": {key: label for key, (label, _, _) in DECISIONS.items()},
+            "head": _head_tag(review),
+            "log": _log(review),
+            "name_look": LOOKS[review["identity"]["comparison_tone"]],
+            "person": profile.method.traveler,
+            "ask": _question(review, request.GET.get("confirm", ""), detail_url),
             "reviewers": reviewer_choices()
             if review["stage"] in ("assign", "waiting")
             else [],
@@ -1025,7 +1135,6 @@ def payout_review_detail(request, reference):
             "detail_url": detail_url,
             "confirm_prefix": "?" + (detail_url.partition("?")[2] + "&" if "?" in detail_url else ""),
             "queue_url": queue_url,
-            "confirm": request.GET.get("confirm", ""),
             "waiting_count": (
                 awaiting_review_count() if review["bucket"] != "waiting" else None
             ),

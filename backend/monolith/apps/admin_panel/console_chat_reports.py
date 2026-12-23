@@ -33,9 +33,21 @@ from apps.core.stored_photos import PhotoStorageUnavailable, staff_url
 from apps.parcels import tracking
 
 from . import tracking_search
-from .console_presenters import age_label, ref_cell, text_cell
-from .console_reviews import DecisionForm
+from .console_presenters import age_label, lead_cell, text_cell
+from .console_records import audit_entries, person_item, queue_place, record_item
+from .console_records import item as linked_row
+from .console_reviews import (
+    DecisionForm,
+    counted,
+    decided_state,
+    grouped_reports,
+    linked_words,
+    open_state,
+    reason_summary,
+    report_queue_page,
+)
 from .models import AdminAuditLog
+from .people_links import display_name, may_open_people, person_href
 from .permissions import has_admin_permission, refuse_own_subject
 from .services import record_admin_action
 from .utils import admin_redirect, admin_url, bounded_query_text, positive_page
@@ -86,7 +98,9 @@ def _queue(request):
     )
     queryset = (
         ChatMessage.objects.filter(reports__isnull=False)
-        .select_related("sender", "match__parcel", "match__sender", "match__traveler")
+        .select_related(
+            "sender", "removed_by", "match__parcel", "match__sender", "match__traveler"
+        )
         .annotate(
             report_count=Count("reports", distinct=True),
             open_report_count=Coalesce(
@@ -110,37 +124,16 @@ def _queue(request):
     )
 
 
-def _reasons_by_message(message_ids) -> dict[int, list[str]]:
-    """Each message's report reasons, most frequent first, in one query."""
-
-    labels = dict(ChatMessageReport.Reason.choices)
-    reasons: dict[int, list[str]] = {}
-    rows = (
-        ChatMessageReport.objects.filter(message_id__in=message_ids)
-        .values("message_id", "reason")
-        .annotate(n=Count("pk"))
-        .order_by("message_id", "-n", "reason")
-    )
-    for row in rows:
-        label = labels[row["reason"]]
-        reasons.setdefault(row["message_id"], []).append(
-            f"{label} ×{row['n']}" if row["n"] > 1 else label
-        )
-    return reasons
-
-
-def _state_cell(message) -> dict:
+def _state_cell(message, reports) -> dict:
     if message.open_report_count:
-        count = message.open_report_count
-        return {
-            "primary": f"{count} open report{'s' if count != 1 else ''}",
-            "secondary": "Removed" if message.removed_at else "",
-            "kind": "status",
-            "tone": "attn",
-        }
+        return open_state(
+            message.open_report_count, "Removed" if message.removed_at else "Act within a day"
+        )
     if message.removed_at:
-        return {"primary": "Message removed", "kind": "status", "tone": "bad"}
-    return {"primary": "Reports dismissed", "kind": "status", "tone": "mute"}
+        return decided_state(
+            "Message removed", "bad", reports, at=message.removed_at, by=message.removed_by
+        )
+    return decided_state("Reports dismissed", "", reports)
 
 
 def _excerpt(message: ChatMessage, limit: int = 90) -> str:
@@ -162,70 +155,66 @@ def _context_messages(message: ChatMessage) -> list[ChatMessage]:
     return [*reversed(before), message, *after]
 
 
-def _name(user) -> str:
-    return user.full_name or user.email
-
-
 def chat_reports(request):
-    from .console_views import _page, _person_link, _table
+    from .console_views import _page, _person_link
 
     page_obj = _page(request, _queue(request))
-    reasons = _reasons_by_message([message.pk for message in page_obj.object_list])
-    rows = []
-    for message in page_obj.object_list:
+    reported = list(page_obj.object_list)
+    reports = grouped_reports(
+        ChatMessageReport.objects.filter(message_id__in=[message.pk for message in reported]),
+        lambda report: report.message_id,
+    )
+
+    def row(message):
         match = message.match
         recipient = match.traveler if message.sender_id == match.sender_id else match.sender
-        rows.append(
-            {
-                "cells": (
-                    text_cell(
-                        _excerpt(message),
-                        message.created_at.strftime("%d %b %Y, %H:%M"),
-                        href=admin_url(
-                            request,
-                            "admin_console:chat-report-detail",
-                            route_kwargs={"pk": message.pk},
-                            preserve_query=QUEUE_QUERY,
-                        ),
-                        opens_row=True,
-                        aria_label=f"Open the reported message {message.pk}",
-                    ),
-                    text_cell(
-                        _name(message.sender),
-                        f"to {_name(recipient)}",
-                        href=_person_link(request, message.sender, "chat-reports"),
-                        secondary_href=_person_link(request, recipient, "chat-reports"),
-                    ),
-                    ref_cell(tracking.for_request(match.parcel)),
-                    text_cell(
-                        f"{message.report_count} report{'s' if message.report_count != 1 else ''}",
-                        ", ".join(reasons.get(message.pk, ())),
-                    ),
-                    text_cell(f"{age_label(message.last_reported_at)} ago"),
-                    _state_cell(message),
-                )
-            }
-        )
-    status = request.GET.get("status", "")
-    return _table(
+        about = reports[message.pk]
+        excerpt = _excerpt(message)
+        return {"cells": (
+            lead_cell(
+                f"“{excerpt}”" if (message.body or "").strip() else excerpt,
+                tracking.for_request(match.parcel),
+                href=admin_url(
+                    request, "admin_console:chat-report-detail",
+                    route_kwargs={"pk": message.pk}, preserve_query=QUEUE_QUERY,
+                ),
+                icon="chat",
+                aria_label=f"Open the reported message {message.pk}",
+            ),
+            text_cell(
+                display_name(message.sender),
+                linked_words(
+                    "to ",
+                    display_name(recipient),
+                    _person_link(request, recipient, "chat-reports"),
+                ),
+                href=_person_link(request, message.sender, "chat-reports"),
+            ),
+            text_cell(reason_summary(about), counted(message.report_count, "report")),
+            _state_cell(message, about),
+            text_cell(f"{age_label(message.last_reported_at)} ago"),
+        )}
+
+    return report_queue_page(
         request,
-        title="Reported chat messages",
+        title="Member reports",
         description=(
-            "Messages members reported. Open reports come first; act on each within a "
-            "day. The sender is never told who reported."
+            "Act on each report within a day. The sender of a message is never told "
+            "who reported it."
         ),
-        eyebrow="Trust",
-        columns=("Message", "Sent by", "Tracking number", "Reports", "Last report", "State"),
-        rows=rows,
+        columns=("Message", "Sent by", "Why it was reported", "State", "Last report"),
         page_obj=page_obj,
-        empty_title=(
-            "No message is waiting"
-            if status == STATE_OPEN
-            else "No reported messages found"
+        records=reported,
+        row_for=row,
+        is_waiting=lambda message: message.open_report_count > 0,
+        waiting_empty=(
+            "No message is waiting", "When a member reports a chat message, it appears here."
         ),
-        empty_text="When a member reports a chat message, it appears here.",
-        filter_choices=((STATE_OPEN, "Open reports"), (STATE_DECIDED, "Decided")),
-        search_placeholder="Search tracking number, participant or message",
+        empty=(
+            "No reported messages found",
+            "When a member reports a chat message, it appears here.",
+        ),
+        search_placeholder="Tracking number, person or words",
     )
 
 
@@ -295,6 +284,16 @@ def chat_report_detail(request, pk: int):
         for key in ACTIONS
         if may_moderate and not own_case and available[key]
     ]
+    place = None
+    if may_moderate and not own_case:
+        place, _ = queue_place(
+            _queue(request).filter(open_report_count__gt=0)
+            .exclude(match__sender=request.user)
+            .exclude(match__traveler=request.user)
+            .exclude(reports__reporter=request.user)
+            .values_list("pk", flat=True),
+            message.pk,
+        )
     next_url = None
     if (
         may_moderate and not own_case
@@ -314,29 +313,71 @@ def chat_report_detail(request, pk: int):
                 request, "admin_console:chat-report-detail",
                 route_kwargs={"pk": next_id}, preserve_query=QUEUE_QUERY,
             )
-    audits = []
+    audits = None
     if has_admin_permission(request.user, "view_audit_log"):
-        audits = AdminAuditLog.objects.filter(
+        audits = audit_entries(AdminAuditLog.objects.filter(
             target_type="chat.chatmessage", target_id=str(message.pk)
-        ).select_related("actor")[:20]
+        ).select_related("actor")[:20])
+    if message.removed_at:
+        state = {"label": "Removed", "tone": "bad", "icon": ""}
+    elif open_reports:
+        state = {"label": counted(open_reports, "open report"), "tone": "needs", "icon": "report"}
+    else:
+        state = {"label": "Shown as written", "tone": "", "icon": "done"}
+    wrote_as = "sender" if message.sender_id == match.sender_id else "traveler"
+    recipient = match.traveler if wrote_as == "sender" else match.sender
+    linked = [
+        person_item(request, message.sender, f"Wrote it, {wrote_as}", "chat-reports"),
+        person_item(
+            request,
+            recipient,
+            f"Received it, {'traveler' if wrote_as == 'sender' else 'sender'}",
+            "chat-reports",
+        ),
+    ]
     deal = getattr(match, "deal", None)
+    if deal is not None:
+        linked.append(record_item(
+            request, "view_deals", "box", "Delivery", deal.delivery_request.title or "",
+            "deal-detail", deal.pk,
+        ))
+        linked += [
+            record_item(
+                request, "view_disputes", "scales", "Dispute", dispute.get_category_display(),
+                "dispute-detail", dispute.pk,
+            )
+            for dispute in deal.disputes.order_by("pk")
+        ]
+    sender_url = (
+        person_href(message.sender_id, source="chat-reports")
+        if may_open_people(request.user) else ""
+    )
     return _render(
         request,
         "admin/console/chat_report_detail.html",
         {
-            "title": f"Reported message · {tracking.for_request(match.parcel)}",
+            "title": f"Message from {display_name(message.sender)}",
             "message": message,
             "conversation": conversation,
             "reports": reports,
             "open_reports": open_reports,
-            "deal": deal,
+            "recipient_name": display_name(recipient),
+            "sender_name": display_name(match.sender),
+            "traveler_name": display_name(match.traveler),
+            "state": state,
             "tracking_number": tracking.for_request(match.parcel),
             "may_moderate": may_moderate,
             "decisions": decisions,
             "own_case": own_case,
+            "place": place,
             "next_url": next_url,
             "audits": audits,
-            "may_view_deal": deal is not None and has_admin_permission(request.user, "view_deals"),
+            "linked": linked,
+            "stop": [linked_row(
+                "off", "Ban the account",
+                "From the person’s page. Removing a message does not stop new ones.",
+                sender_url,
+            )],
             "queue_url": admin_url(
                 request, "admin_console:chat-reports", preserve_query=QUEUE_QUERY
             ),

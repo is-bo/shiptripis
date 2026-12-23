@@ -1,0 +1,58 @@
+{% load console %}{% comment %}
+The account this payout is frozen to. Masked until an audited reveal with a reason:
+the full values are never in the page before that, and no link, title or button carries
+them. A revealed value is copied from its own text (payout.js) and hidden after five minutes.
+{% endcomment %}
+{% if manual.destination.present %}
+{% if manual.revealed %}
+<div class="fin-secret" data-reveal-panel data-hide-after="300">
+<header>{% icon "eye" 18 %}<span data-reveal-countdown>Hidden again in 5:00</span><form method="get"><button class="btn sec sm" type="submit">{% icon "eye-off" 18 %}Hide now</button></form></header>
+<ul>
+<li><span>Account holder</span><b id="st-secret-name" dir="auto">{{ manual.revealed.first_name }} {{ manual.revealed.last_name }}</b><button class="btn sec sm" type="button" data-copy-from="st-secret-name" data-copy-label="account holder name" aria-label="Copy the account holder name">{% icon "copy" 18 %}<span>Copy</span></button></li>
+{% if manual.destination.is_eur %}
+<li><span>IBAN / account number</span><b id="st-secret-iban">{{ manual.revealed.iban }}</b><button class="btn sec sm" type="button" data-copy-from="st-secret-iban" data-copy-label="IBAN or account number" aria-label="Copy the IBAN or account number">{% icon "copy" 18 %}<span>Copy</span></button></li>
+<li><span>SWIFT/BIC</span><b id="st-secret-bic">{{ manual.revealed.bic }}</b><button class="btn sec sm" type="button" data-copy-from="st-secret-bic" data-copy-label="SWIFT/BIC" aria-label="Copy the SWIFT/BIC">{% icon "copy" 18 %}<span>Copy</span></button></li>
+<li><span>Bank name</span><b id="st-secret-bank-name" dir="auto">{{ manual.revealed.bank_name }}</b><button class="btn sec sm" type="button" data-copy-from="st-secret-bank-name" data-copy-label="bank name" aria-label="Copy the bank name">{% icon "copy" 18 %}<span>Copy</span></button></li>
+<li><span>Bank country</span><b>{{ manual.revealed.bank_country }}</b></li>
+{% else %}
+<li><span>CCP account number</span><b id="st-secret-ccp">{{ manual.revealed.ccp_number }}</b><button class="btn sec sm" type="button" data-copy-from="st-secret-ccp" data-copy-label="CCP account number" aria-label="Copy the CCP account number">{% icon "copy" 18 %}<span>Copy</span></button></li>
+<li><span>CCP key</span><b id="st-secret-key">{{ manual.revealed.ccp_key }}</b><button class="btn sec sm" type="button" data-copy-from="st-secret-key" data-copy-label="CCP key" aria-label="Copy the CCP key">{% icon "copy" 18 %}<span>Copy</span></button></li>
+<li><span>RIP</span><b id="st-secret-rip">{{ manual.revealed.rip }}</b><button class="btn sec sm" type="button" data-copy-from="st-secret-rip" data-copy-label="RIP" aria-label="Copy the RIP">{% icon "copy" 18 %}<span>Copy</span></button></li>
+{% endif %}
+</ul></div>
+<p class="help">Revealed, and this open was audited. To see the numbers again later, give a reason again.</p>
+{% else %}
+<dl class="facts">
+{% if manual.destination.is_eur %}
+<div><dt>IBAN / account</dt><dd>{{ manual.destination.iban_masked }}</dd></div>
+<div><dt>SWIFT/BIC</dt><dd><span class="q">Hidden until shown</span></dd></div>
+<div><dt>Bank</dt><dd><span class="q">Hidden until shown</span></dd></div>
+<div><dt>Bank country</dt><dd>{% flag manual.destination.bank_country %} {{ manual.destination.bank_country_name }}</dd></div>
+{% else %}
+<div><dt>CCP account</dt><dd>{{ manual.destination.ccp_masked }}</dd></div>
+<div><dt>CCP key</dt><dd>{{ manual.destination.key_masked }}</dd></div>
+<div><dt>RIP</dt><dd>{{ manual.destination.rip_masked }}</dd></div>
+{% endif %}
+</dl>
+{% if manual.may.reveal %}
+<form method="post" action="#st-destination-head" data-once>{% csrf_token %}
+<div class="field"><label for="st-reveal-reason">Why you need the full numbers</label><input class="in" id="st-reveal-reason" name="reason" required maxlength="500"><p class="help">Only to process or check this payout. Shown for five minutes, on this page only. Your name and this reason go in the audit log.</p></div>
+<div class="gap"><button class="btn sec" name="action" value="reveal" type="submit">{% icon "eye" 18 %}Show the full account</button></div>
+</form>
+{% endif %}
+{% endif %}
+<p class="q s gap">Version #{{ manual.destination.version_sequence }}.
+{% if manual.destination.initial_setup_reconciled %}The funding snapshot had no destination; this approved initial setup was attached through an audited reconciliation.{% elif manual.destination.unapproved_profile_replaced %}The funding snapshot’s destination was never approved; this approved corrected account was attached through an audited reconciliation.{% else %}This destination was locked when the shipment was funded{% if manual.destination.locked_at %} ({{ manual.destination.locked_at|day }}){% endif %}.{% endif %}
+It is the only account this payout may be sent to.</p>
+<p class="q s">Submitted: {{ manual.destination.submitted_at|when }}. {% if manual.destination.review.decided_at %}Profile {{ manual.destination.review.label|lower }} by {{ manual.destination.review.reviewer }}, {{ manual.destination.review.decided_at|when }}.{% else %}Profile {{ manual.destination.review.label|lower }}.{% endif %}</p>
+{% if manual.destination.newer_version %}
+<div class="say needs gap" role="status">{% icon "alert" 20 %}<div class="t"><b>The Traveler has since changed their payout details</b><p>Version #{{ manual.destination.newer_version.sequence }} was submitted{% if manual.destination.newer_version.submitted_at %} ({{ manual.destination.newer_version.submitted_at|day }}){% endif %} and applies to future payouts only. This payout remains bound to version #{{ manual.destination.version_sequence }}.</p></div></div>
+{% elif manual.destination.setup_followup %}
+<div class="say needs gap" role="status">{% icon "alert" 20 %}<div class="t"><b>Traveler’s current {{ manual.amounts.currency }} method: version #{{ manual.destination.setup_followup.sequence }}</b><p>{{ manual.destination.setup_followup.status }}. Because version #{{ manual.destination.version_sequence }} was never approved and nothing has been sent, this payout moves to the new version once Finance approves it.</p></div></div>
+{% endif %}
+{% else %}
+<div class="say bad" role="status">{% icon "alert" 20 %}<div class="t"><b>Destination setup was incomplete when this payout was funded</b><p>There is no account bound to this payout yet, and no instruction can be prepared.</p></div></div>
+{% if manual.destination.setup_followup %}
+<div class="say gap" role="status">{% icon "info" 20 %}<div class="t"><b>Traveler’s current {{ manual.amounts.currency }} method: version #{{ manual.destination.setup_followup.sequence }}</b><p>{{ manual.destination.setup_followup.status }}. This is context only; it is not this payout’s destination. An approved initial setup is attached only by the audited reconciliation transition. If it remains blocked after approval, Finance must run the dry-run reconciliation command and review its refusal reason.</p></div></div>
+{% endif %}
+{% endif %}

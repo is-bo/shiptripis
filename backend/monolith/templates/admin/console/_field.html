@@ -1,0 +1,15 @@
+{% load console %}{% if kind == "check" and switch %}
+<div class="switch{% if bound.errors %} wrong{% endif %}"><div class="t"><label for="{{ bound.id_for_label }}"><b>{{ label }}</b></label>{% if help %}<p id="{{ bound.id_for_label }}_helptext">{{ help }}</p>{% endif %}{% if bound.errors %}<div id="{{ bound.id_for_label }}_error">{% for error in bound.errors %}<p class="err">{% icon "alert" 17 %}{{ error }}</p>{% endfor %}</div>{% endif %}</div>
+<span class="sw">{{ control }}<i></i></span></div>
+{% elif row %}
+<div class="switch adm-set{% if bound.errors %} wrong{% endif %}"><div class="t"><label for="{{ bound.id_for_label }}">{{ label }}</label>{% if help %}<p id="{{ bound.id_for_label }}_helptext">{{ help }}</p>{% endif %}{% if bound.errors %}<div id="{{ bound.id_for_label }}_error">{% for error in bound.errors %}<p class="err">{% icon "alert" 17 %}{{ error }}</p>{% endfor %}</div>{% endif %}</div>
+<div class="unit">{{ control }}<span>{{ unit }}</span></div></div>
+{% elif kind == "check" %}
+<div class="field"><label class="check" for="{{ bound.id_for_label }}">{{ control }}<span>{{ label }}</span></label>{% if help %}<p class="help" id="{{ bound.id_for_label }}_helptext">{{ help }}</p>{% endif %}{% if bound.errors %}<div id="{{ bound.id_for_label }}_error">{% for error in bound.errors %}<p class="err">{% icon "alert" 17 %}{{ error }}</p>{% endfor %}</div>{% endif %}</div>
+{% elif kind == "radio" %}
+<fieldset class="field{% if bound.errors %} wrong{% endif %}"><legend>{{ label }}</legend><div class="opts">{% for radio in bound %}<label for="{{ radio.id_for_label }}">{{ radio.tag }}<div><b>{{ radio.choice_label }}</b></div></label>{% endfor %}</div>{% if help %}<p class="help" id="{{ bound.id_for_label }}_helptext">{{ help }}</p>{% endif %}{% if bound.errors %}<div id="{{ bound.id_for_label }}_error">{% for error in bound.errors %}<p class="err">{% icon "alert" 17 %}{{ error }}</p>{% endfor %}</div>{% endif %}</fieldset>
+{% else %}
+<div class="field{% if bound.errors %} wrong{% endif %}"><label for="{{ bound.id_for_label }}">{{ label }}{% if optional and not bound.field.required %} <span class="opt">optional</span>{% endif %}</label>
+{% if kind == "select" %}<div class="pick">{{ control }}{% icon "down" 18 %}</div>{% elif unit %}<div class="unit{% if unit|length == 1 %} short{% endif %}">{{ control }}<span>{{ unit }}</span></div>{% else %}{{ control }}{% endif %}
+{% if help %}<p class="help" id="{{ bound.id_for_label }}_helptext">{{ help }}</p>{% endif %}{% if bound.errors %}<div id="{{ bound.id_for_label }}_error">{% for error in bound.errors %}<p class="err">{% icon "alert" 17 %}{{ error }}</p>{% endfor %}</div>{% endif %}</div>
+{% endif %}

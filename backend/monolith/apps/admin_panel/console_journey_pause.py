@@ -23,7 +23,8 @@ from apps.trips.services import (
 )
 
 from .console_forms import ConsoleForm
-from .permissions import refuse_own_subject
+from .console_trips import said
+from .permissions import has_admin_permission, refuse_own_subject
 
 
 class JourneyPauseForm(ConsoleForm):
@@ -50,15 +51,15 @@ def pause_state(journey: Journey, *, may_manage: bool) -> dict:
     action = None
     if may_manage:
         if state == "staff":
-            action = {"name": "resume", "label": "Resume trip"}
+            action = {"name": "resume", "label": "Resume this trip"}
         elif journey.status in STAFF_PAUSABLE_JOURNEY_STATUSES:
             action = {
                 "name": "pause",
-                "label": "Take over the pause" if state == "owner" else "Pause trip",
+                "label": "Take over the pause" if state == "owner" else "Pause this trip",
             }
     return {
         "state": state,
-        "since": journey.paused_at,
+        "since": said(journey.paused_at) if journey.paused_at else "",
         "reason": journey.pause_reason if state == "staff" else "",
         "action": action,
     }
@@ -67,12 +68,16 @@ def pause_state(journey: Journey, *, may_manage: bool) -> dict:
 def journey_pause_action(request, pk: int, action: str):
     """`manage_journeys` only; the guard is on the URL, the domain re-checks it."""
 
+    from django.core.exceptions import PermissionDenied
     from django.http import Http404
 
-    from .console_views import _operation_error, _render
+    from .console_views import _journey_page, _operation_error
 
     if action not in ("pause", "resume"):
         raise Http404
+    # The question is asked over the trip's page, which is `view_journeys` to read.
+    if not has_admin_permission(request.user, "view_journeys"):
+        raise PermissionDenied
     journey = get_object_or_404(Journey, pk=pk)
     refuse_own_subject(request.user.pk, journey.traveler_id)
     pausing = action == "pause"
@@ -96,21 +101,17 @@ def journey_pause_action(request, pk: int, action: str):
                 else "The trip is no longer paused.",
             )
             return redirect(back)
-    return _render(
-        request,
-        "admin/console/action_form.html",
-        {
-            "title": f"{'Pause' if pausing else 'Resume'} trip {journey.pk}",
-            "description": (
-                "The trip leaves discovery and cannot receive new requests to carry. "
-                "Pending requests to carry cannot be accepted until it is resumed. "
-                "Funded deliveries are not affected."
-                if pausing
-                else "The trip can appear in discovery and receive requests to carry again."
-            ),
-            "form": form,
-            "submit_label": "Pause trip" if pausing else "Resume trip",
-            "danger": pausing,
-            "back_url": back,
-        },
-    )
+    ask = {
+        "title": f"{'Pause' if pausing else 'Resume'} trip {journey.pk}?",
+        "text": (
+            "It leaves search and cannot receive new requests to carry. Requests already "
+            "waiting cannot be accepted until it is resumed. Paid deliveries are not affected."
+            if pausing
+            else "It can appear in search and receive requests to carry again."
+        ),
+        "form": form,
+        "submit": "Pause the trip" if pausing else "Resume the trip",
+        "danger": pausing,
+        "cancel_url": back,
+    }
+    return _journey_page(request, journey.pk, tab="itinerary", ask=ask)

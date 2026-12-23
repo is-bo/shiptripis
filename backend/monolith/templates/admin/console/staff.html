@@ -1,153 +1,39 @@
-{% extends "admin/base_site.html" %}
-{% load shiptrip_admin %}
-
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Overview</a> &rsaquo; Staff &amp; access</div>{% endblock %}
+{% extends "admin/console/base.html" %}
+{% load console %}
 
 {% block content %}
-<main class="st-console st-staff-page">
-  <header class="st-page-head">
-    <div>
-      <p class="st-eyebrow">Owner controls</p>
-      <h1>Staff &amp; access</h1>
-      <p>Invite someone, give them exactly one role, and switch their access off when they leave. There are no permission lists to edit.</p>
-    </div>
-  </header>
+<header class="head"><div class="head-t"><h1>Staff and access</h1><div class="sub"><span>One person, one role. Block a person when they leave.</span></div></div></header>
+<div class="adm-stack"><div class="cols review"><div class="stack">
+<section><div class="sec-h"><h2>Staff</h2><span class="n">{{ staff_users|length }}</span></div>
+<div class="card"><div class="box"><table class="stackable flow pic opens"><thead><tr><th scope="col">Person</th><th scope="col">Role</th><th scope="col">Access</th><th scope="col">Two-step</th><th><span class="hid">Open</span></th></tr></thead><tbody>
+{% for member in staff_users %}<tr id="staff-{{ member.pk }}" data-row-link>
+<td><div class="lead">{% avatar member %}<div><a class="t-link" href="?edit={{ member.pk }}" data-row-primary><b dir="auto">{{ member.shown_name }}</b></a><span class="t2">{{ member.email }}</span></div></div></td>
+<td><span class="lb">Role </span><div>{{ member.role_name }}</div></td>
+<td class="s"><span class="lb">Access </span><div>{% st member.access.words member.access.tone member.access.icon %}</div></td>
+<td class="k"><span class="lb">Two-step </span><div>{% if member.two_step_enrolled %}{% st "Set up" "ok" %}{% else %}{% st "At next sign-in" %}{% endif %}</div></td>
+<td class="go"><a href="?edit={{ member.pk }}" tabindex="-1" aria-hidden="true">{% icon "go" 18 %}</a></td></tr>
+{% empty %}<tr><td colspan="5">No staff accounts yet.</td></tr>{% endfor %}
+</tbody></table></div></div></section>
 
-  <div class="st-grid st-grid-2">
-    <section class="st-card" id="st-invite-head">
-      <p class="st-eyebrow">Step 1</p>
-      <h2>Invite a staff member</h2>
-      <p>Wassla emails them a one-time link through the durable email queue. The link never appears in this browser and cannot be recovered from this page.</p>
-      <form method="post" class="st-form">{% csrf_token %}
-        {{ form.as_p }}
-        <div class="st-split-actions"><button type="submit">Send the invitation</button></div>
-      </form>
-    </section>
+<section><div class="sec-h"><h2 id="st-invitations-head">Invitations</h2></div>
+<div class="card"><div class="box"><table class="stackable flow"><thead><tr><th scope="col">Email</th><th scope="col">Role</th><th scope="col">State</th><th scope="col">Change</th></tr></thead><tbody>
+{% for invitation in invitations %}<tr id="invitation-{{ invitation.pk }}">
+<td><div class="lead"><div><div><b>{{ invitation.email }}</b></div></div></div></td>
+<td><span class="lb">Role </span><div>{{ invitation.get_role_display }}</div></td>
+<td class="s"><span class="lb">State </span><div>{% if invitation.is_active %}{% st "Waiting" "on" %}<span class="t2">Until {{ invitation.expires_at|when }}</span>{% elif invitation.used_at %}{% st "Accepted" "ok" %}<span class="t2">{{ invitation.used_at|when }}</span>{% elif invitation.revoked_at %}{% st "Cancelled" "" "close" %}<span class="t2">{{ invitation.revoked_at|when }}</span>{% else %}{% st "Ran out" %}<span class="t2">{{ invitation.expires_at|when }}</span>{% endif %}</div></td>
+<td class="{% if invitation.used_at %}x{% else %}b{% endif %}"><span class="lb">Change </span><div>{% if invitation.used_at %}<span class="q">Nothing to do</span>{% else %}<div class="btns"><a class="btn sec sm" href="{% url 'admin_console:staff-invitation-action' invitation.pk 'replace' %}">New link</a>{% if invitation.is_active %}<a class="btn sec sm" href="{% url 'admin_console:staff-invitation-action' invitation.pk 'revoke' %}">Cancel</a>{% endif %}</div>{% endif %}</div></td></tr>
+{% empty %}<tr><td colspan="4">No invitations have been sent.</td></tr>{% endfor %}
+</tbody></table></div></div></section>
+</div>
 
-    <section class="st-card">
-      <p class="st-eyebrow">Step 2</p>
-      <h2>What each role can do</h2>
-      <p>One role per person. Open a role to see what it covers.</p>
-      <div class="st-role-list">
-        {% for role in roles %}
-        <details>
-          <summary><strong>{{ role.name }}</strong><span>{{ role.permissions }} things they can do</span></summary>
-          <p>{{ role.description }}</p>
-        </details>
-        {% endfor %}
-      </div>
-    </section>
-  </div>
-
-  <section class="st-card" aria-labelledby="st-staff-head">
-    <div class="st-card-head">
-      <div><p class="st-eyebrow">Current access</p><h2 id="st-staff-head">People who can sign in</h2></div>
-      <span class="st-muted">{{ staff_users|length }} shown</span>
-    </div>
-    {% if two_step_required %}
-    <div class="st-fresh-note{% if fresh_until %} is-open{% endif %}" id="st-fresh-note">
-      {% if fresh_until %}
-      <p><strong>Confirmed with a code.</strong> Role changes and two-step resets are open until {{ fresh_until|date:"H:i" }} ({{ fresh_until|date:"e" }}).</p>
-      {% else %}
-      <p>Changing a role or resetting someone's two-step sign-in needs a code entered in the last {{ fresh_minutes }} minutes.</p>
-      <a class="button" href="{% url 'admin_console:two-step-verify' %}?next={{ request.get_full_path|urlencode }}">Enter a code</a>
-      {% endif %}
-    </div>
-    {% endif %}
-    <div class="st-table-scroll">
-      <table class="st-data-table st-staff-table">
-        <thead><tr><th scope="col">Person</th><th scope="col">Role</th><th scope="col">Sign-in</th><th scope="col">Two-step</th><th scope="col">Joined</th><th scope="col">Change</th></tr></thead>
-        <tbody>
-        {% for member in staff_users %}
-        <tr id="staff-{{ member.pk }}">
-          <td data-label="Person"><strong>{{ member.full_name|default:"Name not provided" }}</strong><small>{{ member.email }}</small></td>
-          <td data-label="Role">{% if member.is_superuser %}<span class="st-chip st-info">Super Admin</span>{% else %}{% for group in member.groups.all %}<span class="st-chip st-info">{{ group.name }}</span>{% empty %}<span class="st-chip st-mute">No fixed role</span>{% endfor %}{% endif %}</td>
-          <td data-label="Sign-in"><span class="st-chip {% if member.is_active %}st-ok">Enabled{% else %}st-bad">Blocked{% endif %}</span></td>
-          <td data-label="Two-step">{% if member.two_step_enrolled %}<span class="st-chip st-ok">Set up</span>{% else %}<span class="st-chip st-wait">At next sign-in</span>{% endif %}</td>
-          <td data-label="Joined" class="st-staff-date">{{ member.date_joined|date:"d M Y" }}</td>
-          <td data-label="Change" class="st-staff-change">
-            <details class="st-disclosure"{% if member.console_open %} open{% endif %}>
-              <summary>Change role, access or two-step</summary>
-              <div class="st-staff-actions">
-                <form method="post" action="{% url 'admin_console:staff-role' member.pk %}?edit={{ member.pk }}#staff-{{ member.pk }}" class="st-form">{% csrf_token %}
-                  <label for="role-{{ member.pk }}">Role</label>
-                  <select id="role-{{ member.pk }}" name="role">{% for role in roles %}<option value="{{ role.slug }}"{% if role.slug == member.console_role %} selected{% endif %}>{{ role.name }}</option>{% endfor %}</select>
-                  <label for="role-reason-{{ member.pk }}">Reason</label>
-                  <textarea id="role-reason-{{ member.pk }}" name="reason" rows="2" maxlength="500" required></textarea>
-                  <div class="st-check"><input id="confirm-role-{{ member.pk }}" type="checkbox" name="confirm" required><label for="confirm-role-{{ member.pk }}">Replace the role and end sessions and helper keys if permissions are lost.</label></div>
-                  <div class="st-split-actions"><button type="submit">Set role</button></div>
-                </form>
-                <form method="post" action="{% url 'admin_console:staff-access' member.pk %}?edit={{ member.pk }}#staff-{{ member.pk }}" class="st-form">{% csrf_token %}
-                  <input type="hidden" name="enabled" value="{% if member.is_active %}False{% else %}True{% endif %}">
-                  <label for="access-reason-{{ member.pk }}">Reason</label>
-                  <textarea id="access-reason-{{ member.pk }}" name="reason" rows="2" maxlength="500" required></textarea>
-                  <div class="st-check"><input id="confirm-access-{{ member.pk }}" type="checkbox" name="confirm" required><label for="confirm-access-{{ member.pk }}">{% if member.is_active %}Block sign-in, end sessions and stop helper keys.{% else %}Let this person sign in again.{% endif %}</label></div>
-                  <div class="st-split-actions"><button type="submit"{% if member.is_active %} class="st-button-danger"{% endif %}{% if member.pk == request.user.pk and member.is_active %} disabled title="You cannot block your own account"{% endif %}>{% if member.is_active %}Block sign-in{% else %}Restore sign-in{% endif %}</button></div>
-                </form>
-                {% if member.pk != request.user.pk %}
-                <form method="post" action="{% url 'admin_console:staff-two-step-reset' member.pk %}?edit={{ member.pk }}#staff-{{ member.pk }}" class="st-form">{% csrf_token %}
-                  <label for="reset-reason-{{ member.pk }}">Reset two-step sign-in</label>
-                  <textarea id="reset-reason-{{ member.pk }}" name="reason" rows="2" maxlength="500" required placeholder="Reason, saved in the audit log"></textarea>
-                  <div class="st-check"><input id="confirm-reset-{{ member.pk }}" type="checkbox" name="confirm" required><label for="confirm-reset-{{ member.pk }}">Sign this person out everywhere; they set up two-step sign-in again.</label></div>
-                  <div class="st-split-actions"><button type="submit" class="st-button-danger">Reset two-step</button></div>
-                </form>
-                {% endif %}
-              </div>
-            </details>
-          </td>
-        </tr>
-        {% empty %}
-        <tr><td colspan="6">No staff accounts yet.</td></tr>
-        {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <section class="st-card" aria-labelledby="st-invitations-head">
-    <div class="st-card-head">
-      <div><p class="st-eyebrow">Not yet accepted</p><h2 id="st-invitations-head">Invitations</h2></div>
-    </div>
-    <div class="st-table-scroll">
-      <table class="st-data-table st-staff-table">
-        <thead><tr><th scope="col">Email</th><th scope="col">Role</th><th scope="col">State</th><th scope="col">Expires</th><th scope="col">Action</th></tr></thead>
-        <tbody>
-        {% for invitation in invitations %}
-        <tr id="invitation-{{ invitation.pk }}">
-          <td data-label="Email"><strong>{{ invitation.email }}</strong></td>
-          <td data-label="Role">{{ invitation.get_role_display }}</td>
-          <td data-label="State">{% if invitation.is_active %}<span class="st-chip st-wait">Pending acceptance</span>{% elif invitation.used_at %}<span class="st-chip st-ok">Accepted</span>{% elif invitation.revoked_at %}<span class="st-chip st-bad">Revoked</span>{% else %}<span class="st-chip st-mute">Expired</span>{% endif %}</td>
-          <td data-label="Expires" class="st-staff-date">{{ invitation.expires_at|date:"d M Y, H:i" }}</td>
-          <td data-label="Action" class="st-staff-change">
-            {% if not invitation.used_at %}
-            <details class="st-disclosure">
-              <summary>Manage invitation</summary>
-              <div class="st-staff-actions">
-                {% if invitation.is_active %}
-                <form method="post" action="{% url 'admin_console:staff-invitation-action' invitation.pk 'revoke' %}" class="st-form">{% csrf_token %}
-                  <label for="revoke-reason-{{ invitation.pk }}">Reason</label>
-                  <textarea id="revoke-reason-{{ invitation.pk }}" name="reason" rows="2" maxlength="500" required></textarea>
-                  <div class="st-check"><input id="revoke-{{ invitation.pk }}" type="checkbox" name="confirm" value="yes" required><label for="revoke-{{ invitation.pk }}">Make this link stop working.</label></div>
-                  <div class="st-split-actions"><button class="st-button-danger" type="submit">Revoke</button></div>
-                </form>
-                {% endif %}
-                <form method="post" action="{% url 'admin_console:staff-invitation-action' invitation.pk 'replace' %}" class="st-form">{% csrf_token %}
-                  <label for="replace-reason-{{ invitation.pk }}">Reason</label>
-                  <textarea id="replace-reason-{{ invitation.pk }}" name="reason" rows="2" maxlength="500" required></textarea>
-                  <div class="st-check"><input id="replace-{{ invitation.pk }}" type="checkbox" name="confirm" value="yes" required><label for="replace-{{ invitation.pk }}">Send a new link and cancel the old one.</label></div>
-                  <div class="st-split-actions"><button type="submit">Replace invitation</button></div>
-                </form>
-              </div>
-            </details>
-            {% else %}&mdash;{% endif %}
-          </td>
-        </tr>
-        {% empty %}
-        <tr><td colspan="5">No invitations have been sent.</td></tr>
-        {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </section>
-</main>
+<div class="stack side-col">
+<section class="card panel" id="st-invite-head"><h2>Invite someone</h2><p class="lead-p">They get an email with a link that works once. The link is never shown here.</p>
+<form method="post" action="{% url 'admin_console:staff' %}">{% csrf_token %}
+{% include "admin/console/_form_errors.html" %}
+{% field form.email placeholder="name@example.org" %}{% field form.role %}{% field form.communication_language optional=False %}{% field form.expires_in_hours "hours" %}{% field form.reason %}
+<div class="btns"><button class="btn wide" type="submit">Send the invitation</button></div></form></section>
+<section><div class="sec-h"><h2>What each role can do</h2></div>
+<div class="card"><ul class="rows tight">{% for role in roles %}<li><div class="t"><b>{{ role.name }}</b><p>{{ role.description }}</p></div><div class="e">{{ role.permissions }} rights</div></li>{% endfor %}</ul></div></section>
+</div>
+</div></div>
 {% endblock %}

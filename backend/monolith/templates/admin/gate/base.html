@@ -1,0 +1,10 @@
+{% extends "admin/console/_document.html" %}
+{% load static console %}
+{% comment %}
+The pages before the console: sign-in, the second step, a password, an invitation. One
+card over the Earth and no menu, because nothing is open yet.
+{% endcomment %}
+{% block body %}{% environment as mode %}<main class="gate{% block gate_class %}{% endblock %}"><div class="gate-env">{% if mode == "live" %}{% include "admin/console/_environment.html" with live=True %}{% else %}{% include "admin/console/_environment.html" %}{% endif %}</div>
+<div class="logo">{% include "admin/console/_logo.html" %}<span class="hid">Wassla</span></div>
+<div class="gate-card"><h1>{% block heading %}{{ title }}{% endblock %}</h1>{% block card %}{% endblock %}</div>
+<img class="earth" src="{% static 'shiptrip/branding/earth.svg' %}" width="1500" height="330" alt=""></main>{% endblock %}

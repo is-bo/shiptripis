@@ -12,7 +12,7 @@ phase doc `docs/PHASE_L17_ADMIN_HELPER_SKILL.md`.
 - `INSTRUCTIONS.txt`: **generated**, never edited by hand. `manage.py build_helper_instructions`
   rewrites it from `SKILL.md` and `knowledge/`; a test fails when it is stale.
 
-The console serves them: the AI helper card's "Download the skill" (a zip of the folder `wassla/`) and
+The console serves them: the AI helper page's "Download the skill" (a zip of the folder `wassla/`) and
 "Copy the instructions" (`INSTRUCTIONS.txt`'s text). Neither holds a key or an address; the line the
 console copies supplies both.
 

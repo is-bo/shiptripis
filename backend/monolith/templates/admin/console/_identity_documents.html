@@ -1,0 +1,8 @@
+{% load console %}{% comment %}
+The approved ID, for the person who must read a name off it. `documents` are the
+audited staff addresses (`kyc_evidence_slots`).
+{% endcomment %}
+{% if documents_unavailable %}<div class="say needs" role="status">{% icon "alert" 20 %}<div class="t"><b>The ID document is temporarily unavailable</b><p>The file store could not be reached. Do not confirm an identity you cannot see. Try again shortly.</p></div></div><div class="gap"></div>{% endif %}
+{% if documents_deleted %}<div class="say" role="status">{% icon "photo-off" 20 %}<div class="t"><b>Deleted after the retention period</b><p>The identity check decision is kept; the ID photos and selfie were deleted 90 days after it, or when the account was deleted.</p></div></div>
+{% elif documents %}{% include "admin/console/_evidence.html" with evidence=documents alt_suffix=" of the approved ID" %}<div class="gap"></div><p class="q s">{% if submission %}{{ submission.get_document_type_display }}{% if submission.reviewed_at %}, approved {{ submission.reviewed_at|date:"j M Y" }}{% endif %}. {% endif %}Every file you open is recorded in the audit log.</p>
+{% elif not documents_unavailable %}<div class="say">{% icon "lock" 20 %}<div class="t"><p>No ID image can be shown here.{% if submission %} Open the KYC submission to see it.{% endif %}</p></div></div>{% endif %}

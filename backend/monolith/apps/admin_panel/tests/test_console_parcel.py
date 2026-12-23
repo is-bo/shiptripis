@@ -107,6 +107,16 @@ def test_funded_and_refunded_boost_use_frozen_orders_and_terms():
     data = console_requests._parcel_finance(request, expired.delivery_request)
     assert data["settlement"] is None
     assert sorted(refund["amount"] for row in data["orders"] for refund in row["refunds"]) == [625, 625, 2500]
+    # The page draws each refund with its amount and a link to it.
+    root = make_staff("parcel-refunds@example.test", AdminRole.SUPER_ADMIN)
+    with override_settings(STORAGES=TEST_STORAGES):
+        html = signed_in(root).get(
+            reverse("admin_console:request-detail", args=(expired.delivery_request.pk,))
+        ).content.decode()
+    for row in data["orders"]:
+        for refund in row["refunds"]:
+            assert f'href="{refund["url"]}"' in html
+    assert "€25.00" in html and "€6.25" in html
 
 
 @override_settings(STORAGES=TEST_STORAGES)
@@ -135,4 +145,46 @@ def test_super_admin_sees_description_deadline_boost_and_real_links():
     assert "Active Boost" in html and "Pending increase" in html
     assert reverse("admin_console:journey-detail", args=(world.journey.pk,)) in html
     assert reverse("admin_console:payment-detail", args=(attempt.pk,)) in html
-    assert "Requests to carry" in html
+    assert "Who asked to carry it" in html
+
+
+def test_every_status_stands_under_exactly_one_tab():
+    grouped = [
+        status for _, statuses, *_ in console_requests.PARCEL_STAGES.values() for status in statuses
+    ]
+    assert sorted(grouped) == sorted(DeliveryRequest.Status.values)
+
+
+@override_settings(STORAGES=TEST_STORAGES)
+def test_the_list_opens_exactly_the_stage_it_counts():
+    for index, status in enumerate(DeliveryRequest.Status.values):
+        world = factories.build_scenario(prefix=f"console-stage-{index}")
+        DeliveryRequest.objects.filter(pk=world.delivery_request.pk).update(status=status)
+    client = signed_in(make_staff("parcel-stages@example.test", AdminRole.OPS))
+    listing = reverse("admin_console:requests")
+    tabs = client.get(listing).context["tabs"]
+    assert [tab["label"] for tab in tabs] == [
+        "All", "Not paid yet", "Waiting for approval", "Looking for a traveler",
+        "Has a traveler", "On the way", "Delivered", "Closed",
+    ]
+    assert [tab["count"] for tab in tabs] == [10, 1, 1, 1, 1, 1, 2, 3]
+    for tab in tabs:
+        page = client.get(listing + tab["url"])
+        assert len(page.context["table"]["rows"]) == tab["count"], tab["label"]
+    # The approval stage stays with those who may approve.
+    support = signed_in(make_staff("parcel-stages-support@example.test", AdminRole.SUPPORT))
+    assert "Waiting for approval" not in [tab["label"] for tab in support.get(listing).context["tabs"]]
+    assert support.get(listing, {"stage": "approval"}).status_code == 403
+    assert support.get(listing, {"status": "pending_approval"}).status_code == 403
+
+
+@override_settings(STORAGES=TEST_STORAGES)
+def test_the_posting_payment_column_needs_the_payment_capability():
+    factories.build_scenario(prefix="console-column")
+    listing = reverse("admin_console:requests")
+    ops = signed_in(make_staff("parcel-column-ops@example.test", AdminRole.OPS))
+    finance_and_ops = signed_in(
+        make_staff("parcel-column-root@example.test", AdminRole.SUPER_ADMIN)
+    )
+    assert "Posting payment" not in ops.get(listing).content.decode()
+    assert "Posting payment" in finance_and_ops.get(listing).content.decode()

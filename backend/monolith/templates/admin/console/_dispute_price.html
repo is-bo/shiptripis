@@ -1,0 +1,7 @@
+{% load console shiptrip_admin %}{% comment %}The agreed price of the delivery and what has moved of it, in euro.{% endcomment %}
+{% if terms %}<dl class="sum">
+<div><dt>Traveler reward{% if frozen %}<small>Frozen, not paid to {{ traveler_name }}</small>{% endif %}</dt><dd>{{ terms.traveler_total_minor|eur }}</dd></div>
+<div><dt>Wassla fee</dt><dd>{{ terms.platform_total_minor|eur }}</dd></div>
+<div class="total"><dt>Sender total</dt><dd>{{ terms.sender_total_with_boost_minor|eur }}</dd></div></dl>
+<dl class="lines"><div><dt>Net collected</dt><dd>{{ money.collected_eur_cents|eur }}</dd></div><div><dt>Posting payment credited</dt><dd>{{ money.credited_eur_cents|eur }}</dd></div><div><dt>Paid or committed to the traveler</dt><dd>{{ money.paid_out_eur_cents|eur }}</dd></div></dl>
+{% else %}<p class="q">No terms snapshot recorded.</p>{% endif %}

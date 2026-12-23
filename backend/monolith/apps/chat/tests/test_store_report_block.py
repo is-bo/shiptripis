@@ -344,6 +344,30 @@ class ReportAndBlockTests(AcceptanceWorld, TestCase):
             AdminAuditLog.objects.filter(action="chat.reports_dismissed").count(), 1
         )
 
+    def test_the_report_page_links_both_members_and_how_to_stop_the_writer(self):
+        message_id = self.send(self.traveler, "Pay me cash or else").data["id"]
+        self.report(self.sender, message_id)
+        client = self.console(self.trust)
+        detail = reverse("admin_console:chat-report-detail", args=(message_id,))
+        page = client.get(detail)
+        self.assertEqual(page.context["place"], {"position": 1, "total": 1})
+        writer = reverse("admin_console:user-detail", args=(self.traveler.pk,))
+        [stop] = page.context["stop"]
+        self.assertEqual(stop["url"], f"{writer}?from=chat-reports")
+        self.assertEqual(
+            [row["text"] for row in page.context["linked"][:2]],
+            ["Wrote it, traveler", "Received it, sender"],
+        )
+
+        self.decide(client, message_id, "remove")
+        queue = client.get(reverse("admin_console:chat-reports"))
+        waiting, decided = queue.context["sections"]
+        self.assertEqual(waiting["table"]["rows"], [])
+        [row] = decided["table"]["rows"]
+        state = row["cells"][3]
+        self.assertEqual((decided["heading"], state["primary"]), ("Decided", "Message removed"))
+        self.assertIn(self.trust.full_name or self.trust.email, state["secondary"])
+
     def test_decision_preserves_filtered_queue_and_links_next_open_message(self):
         first = self.send(self.traveler, "Queue test first").data["id"]
         second = self.send(self.traveler, "Queue test second").data["id"]

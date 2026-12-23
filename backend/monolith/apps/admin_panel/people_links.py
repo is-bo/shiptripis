@@ -42,36 +42,20 @@ def may_open_people(user) -> bool:
     return any(has_admin_permission(user, code) for code in PROFILE_CAPABILITIES)
 
 
-#: Where a profile was opened from, as breadcrumbs. Each entry is a label and a
-#: route name; `None` as the route means "the current page's own crumb".
-RETURN_CONTEXTS: dict[str, tuple[tuple[str, str], ...]] = {
-    "users": (("People", "admin_console:users"),),
-    "payout-reviews": (
-        ("Finance", "admin_console:finance-dashboard"),
-        ("Payout method reviews", "admin_console:payout-reviews"),
-    ),
-    "identity-checks": (
-        ("Trust & safety", "admin_console:verification"),
-        ("Payout identity checks", "admin_console:identity-checks"),
-    ),
-    "deals": (("Deliveries", "admin_console:deals"),),
-    "disputes": (("Disputes", "admin_console:disputes"),),
-    "problems": (("Disputes", "admin_console:disputes"), ("Problems", "admin_console:problems")),
-    "support": (("Messages", "admin_console:support"),),
-    "kyc": (("Trust & safety", "admin_console:verification"), ("ID", "admin_console:kyc-queue")),
-    "reviews": (
-        ("Trust & safety", "admin_console:verification"),
-        ("Reported reviews", "admin_console:reviews"),
-    ),
-    "chat-reports": (
-        ("Trust & safety", "admin_console:verification"),
-        ("Reported chat messages", "admin_console:chat-reports"),
-    ),
-    "listing-reports": (
-        ("Trust & safety", "admin_console:verification"),
-        ("Reported listings", "admin_console:listing-reports"),
-    ),
-    "payouts": (("Finance", "admin_console:finance-dashboard"), ("Payouts", "admin_console:payouts")),
+#: Where a profile was opened from: the page its back link returns to.
+RETURN_CONTEXTS: dict[str, tuple[str, str]] = {
+    "users": ("People", "users"),
+    "payout-reviews": ("Payout methods", "payout-reviews"),
+    "identity-checks": ("Names for payouts", "identity-checks"),
+    "deals": ("Deliveries", "deals"),
+    "disputes": ("Disputes", "disputes"),
+    "problems": ("Problems", "problems"),
+    "support": ("Messages", "support"),
+    "kyc": ("ID checks", "kyc-queue"),
+    "reviews": ("Reviews", "reviews"),
+    "chat-reports": ("Reported messages", "chat-reports"),
+    "listing-reports": ("Reported listings", "listing-reports"),
+    "payouts": ("Payouts", "payouts"),
 }
 
 
@@ -87,24 +71,15 @@ def person_href(user_id, *, source: str = "", tab: str = "") -> str:
     return f"{url}?{urlencode(query)}" if query else url
 
 
-def return_crumbs(source: str, user) -> list[dict]:
-    """Use the console navigation permissions for each return destination."""
-    from apps.core.templatetags.shiptrip_admin import NAVIGATION, _is_enabled
+def return_link(source: str, user) -> dict | None:
+    """The back link of a profile; none to a page this role may not open."""
 
-    trail = RETURN_CONTEXTS.get(source) or RETURN_CONTEXTS["users"]
-    reachable = {
-        route for _, entries in NAVIGATION for _, route, caps, _ in entries
-        if any(has_admin_permission(user, cap) for cap in caps)
-        and _is_enabled(route)
-    }
-    if has_admin_permission(user, "view_kyc"):
-        reachable.add("admin_console:kyc-queue")
-    if has_admin_permission(user, "view_payouts"):
-        reachable.add("admin_console:payouts")
-    return [
-        {"label": label, "url": reverse(route)} for label, route in trail
-        if route in reachable
-    ]
+    from .console_menu import may_open
+
+    label, route = RETURN_CONTEXTS.get(source) or RETURN_CONTEXTS["users"]
+    if not may_open(user, route):
+        return None
+    return {"label": label, "url": reverse(f"admin_console:{route}")}
 
 
 def support_chat_href(person_id: int, *, deal_id: int | None = None) -> str:

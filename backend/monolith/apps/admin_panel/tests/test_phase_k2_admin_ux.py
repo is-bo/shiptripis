@@ -100,8 +100,8 @@ def test_shared_pagination_replaces_only_page_and_encodes_values():
             request=request,
         )
     )
-    assert 'aria-label="Next page, page 2"' in html
-    href = html.split('aria-label="Next page, page 2" href="', 1)[1].split('"', 1)[0]
+    assert "1 to 25 of 60" in html
+    href = html.split('rel="next" href="', 1)[1].split('"', 1)[0]
     assert parse_qs(urlsplit(href).query)["page"] == ["2"]
     assert parse_qs(urlsplit(href).query)["bucket"] == ["ready"]
 
@@ -109,7 +109,7 @@ def test_shared_pagination_replaces_only_page_and_encodes_values():
 def test_finance_scope_uses_canonical_controls():
     request = RequestFactory().get("/admin/finance/dashboard/")
     html = render_to_string(
-        "admin/console/_finance_scope.html",
+        "admin/console/_payout_filters.html",
         {
             "scope": {
                 "periods": (),
@@ -129,9 +129,9 @@ def test_finance_scope_uses_canonical_controls():
         },
         request=request,
     )
-    assert '<form method="get"' in html and 'class="st-scope-form"' in html
-    assert '<button class="button" type="submit">Apply</button>' in html
-    assert 'class="st-scope-field"' in html
+    assert '<form method="get" class="tools"' in html
+    assert '<button class="btn sec" type="submit">Apply</button>' in html
+    assert '<div class="field"><label for="fin-mode">Environment</label>' in html
     assert 'type="date"' in html
 
 
@@ -282,7 +282,7 @@ def test_console_permission_denied_is_friendly_and_remains_403():
     assert response.status_code == 403
     body = response.content.decode()
     assert "This area is not available to your role" in body
-    assert "Return to Admin" in body
+    assert 'href="/admin/">Back to Overview</a>' in body
     assert "manage_settings" not in body
 
 
@@ -305,9 +305,9 @@ def test_staff_role_return_keeps_the_edited_row_open():
     split = urlsplit(response["Location"])
     assert split.path == reverse("admin_console:staff")
     assert parse_qs(split.query) == {"edit": [str(member.pk)]}
-    assert split.fragment == f"staff-{member.pk}"
+    assert split.fragment == ""
     page = client.get(response["Location"])
     assert page.status_code == 200
     body = page.content.decode()
-    assert f'<tr id="staff-{member.pk}">' in body
-    assert '<details class="st-disclosure" open>' in body
+    assert f'action="{reverse("admin_console:staff-role", args=(member.pk,))}?edit={member.pk}"' in body
+    assert f'value="{AdminRole.FINANCE}" checked' in body

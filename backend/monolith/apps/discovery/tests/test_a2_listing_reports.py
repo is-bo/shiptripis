@@ -451,7 +451,11 @@ class ListingReportConsoleTests(ListingWorld, TestCase):
 
         queue = client.get(reverse("admin_console:listing-reports"))
         self.assertEqual(queue.status_code, 200)
-        self.assertContains(queue, "Reported listings")
+        self.assertContains(queue, "<h1>Member reports</h1>")
+        self.assertContains(
+            queue,
+            f'href="{reverse("admin_console:listing-reports")}" aria-current="page">Listings',
+        )
         self.assertContains(queue, f"Trip {self.journey.pk}")
         self.assertContains(queue, f"Parcel {tracking.for_request(self.request)}")
 
@@ -478,6 +482,34 @@ class ListingReportConsoleTests(ListingWorld, TestCase):
             detail,
             f"{reverse('admin_console:user-detail', args=(self.traveler.pk,))}?tab=discovery",
         )
+
+    def test_the_report_page_offers_only_the_actions_this_role_may_open(self):
+        self.report(self.sender, "profile", public_id=self.traveler_profile.public_id)
+        url = self.detail_url(kind="profile", target_id=self.traveler_profile.pk)
+        ban = reverse("admin_console:user-ban", args=(self.traveler.pk,))
+
+        page = self.console(self.owner).get(url)
+        self.assertIn(ban, [row["url"] for row in page.context["actions"]])
+
+        trust = make_staff("a2-report-noban@example.test", "trust_verification")
+        page = self.console(trust).get(url)
+        self.assertNotIn(ban, [row["url"] for row in page.context["actions"]])
+
+    def test_a_decided_listing_says_how_it_ended_and_that_it_is_hidden(self):
+        client = self.console(self.owner)
+        url = self.detail_url(kind="request", target_id=self.request.pk)
+        self.assertEqual(
+            self.decide(client, "actioned", kind="request", target_id=self.request.pk).status_code,
+            302,
+        )
+        DeliveryRequest.objects.filter(pk=self.request.pk).update(hidden_at=timezone.now())
+
+        self.assertContains(client.get(url), "Hidden by staff")
+        queue = client.get(reverse("admin_console:listing-reports"), {"status": "decided"})
+        [decided] = queue.context["sections"]
+        [row] = decided["table"]["rows"]
+        self.assertEqual(row["cells"][3]["primary"], "Marked as actioned")
+        self.assertIn(self.owner.email, row["cells"][3]["secondary"])
 
     def test_dismiss_closes_all_open_reports_of_one_target_with_one_audit_row(self):
         other = api(self.other).post(
@@ -692,7 +724,8 @@ class RequestVisibilityConsoleTests(ListingWorld, TestCase):
         client = self.console(self.ops)
         page = client.get(self.detail_url())
         self.assertEqual(page.status_code, 200)
-        self.assertContains(page, "Hide request")
+        self.assertContains(page, "Hide this parcel")
+        self.assertContains(page, self.action_url("hide"))
 
         hidden = client.post(self.action_url("hide"), {"reason": "Prohibited item"})
         self.assertEqual(hidden.status_code, 302)
@@ -708,7 +741,8 @@ class RequestVisibilityConsoleTests(ListingWorld, TestCase):
 
         page = client.get(self.detail_url())
         self.assertContains(page, "Hidden by staff")
-        self.assertContains(page, "Show request again")
+        self.assertContains(page, "Show it again")
+        self.assertContains(page, self.action_url("show"))
 
         shown = client.post(self.action_url("show"), {"reason": "Reviewed"})
         self.assertEqual(shown.status_code, 302)
@@ -726,6 +760,9 @@ class RequestVisibilityConsoleTests(ListingWorld, TestCase):
         client = self.console(self.ops)
         response = client.post(self.action_url("hide"), {"reason": ""})
         self.assertEqual(response.status_code, 200)
+        # The question stands over the parcel's page, with the field's own error.
+        self.assertContains(response, "Hide this parcel?")
+        self.assertContains(response, "This field is required.")
         self.assertIsNone(DeliveryRequest.objects.get(pk=self.request.pk).hidden_at)
         self.assertFalse(AdminAuditLog.objects.filter(action="request.hidden").exists())
 
@@ -743,7 +780,8 @@ class RequestVisibilityConsoleTests(ListingWorld, TestCase):
         client = self.console(self.sender)
 
         page = client.get(self.detail_url())
-        self.assertNotContains(page, "Hide request")
+        self.assertNotContains(page, "Hide this parcel")
+        self.assertNotContains(page, self.action_url("hide"))
         self.assertEqual(
             client.post(self.action_url("hide"), {"reason": "Mine"}).status_code, 403
         )

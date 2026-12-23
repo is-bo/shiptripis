@@ -30,11 +30,12 @@ from django.utils import timezone
 
 from apps.admin_panel.console_views import _table
 from apps.admin_panel.permissions import AdminRole, assign_admin_roles
+from apps.admin_panel.tests.two_step_helpers import staff_login
 from apps.finance.models import ScheduledJob
 from apps.finance.tests.factories import two_cities
 from apps.kyc.models import KycSubmission
+from apps.notifications.models import OutboundMessage
 from apps.trips.models import Journey, JourneyLeg, JourneyLegProof
-from apps.admin_panel.tests.two_step_helpers import staff_login
 
 User = get_user_model()
 
@@ -175,15 +176,16 @@ class OpenableRowContractTests(ConsoleRowsMixin, TestCase):
         """The chevron column is a mark for the eye and silent to a reader.
 
         Its header carries the word. On a queue whose link lives in a column,
-        the per-row cell is `aria-hidden`, because a reader that heard "Open"
-        on every row would be hearing the same link twice.
+        the per-row cell holds only a drawing hidden from readers, because a
+        reader that heard "Open" on every row would be hearing the same link
+        twice.
         """
 
         html = self.html(reverse("admin_console:kyc-queue"))
 
-        self.assertIn('<th scope="col" class="st-row-go">', html)
-        self.assertIn('<span class="st-visually-hidden">Open</span>', html)
-        self.assertIn('<td class="st-row-go" aria-hidden="true">', html)
+        self.assertIn('<th><span class="hid">Open</span></th>', html)
+        self.assertRegex(html, r'<td class="go"><svg [^>]*aria-hidden="true">')
+        self.assertNotRegex(html, r'<td class="go"><a ')
 
     def test_the_primary_target_is_a_real_anchor_a_keyboard_can_reach(self):
         """No `role="button"`, no div, no JavaScript-only target.
@@ -230,7 +232,7 @@ class OpenableRowContractTests(ConsoleRowsMixin, TestCase):
                 html = self.html(path)
                 self.assertNotIn("data-row-link", html)
                 self.assertNotIn("data-row-primary", html)
-                self.assertNotIn('class="st-row-go"', html)
+                self.assertNotIn('<td class="go"><a', html)
 
     def test_a_row_may_declare_only_one_primary_cell(self):
         """Two click targets on one surface is a bug, not a preference.
@@ -331,48 +333,39 @@ class NestedControlTests(ConsoleRowsMixin, TestCase):
             self.assertNotEqual(link["href"], row["primaries"][0]["href"])
 
     def test_the_pinned_link_names_its_record_to_a_reader(self):
-        """The mark is a chevron; the name must not be.
+        """The link that opens the job names the work and the record.
 
-        The link's visible label is a graphic, so its accessible name has to
-        carry the record. "Review" alone, read out of context in a list of
-        links, names nothing.
+        "Send an email" alone, read out of context in a list of links, does not
+        say which job.
         """
 
         html = self.html(f'{reverse("admin_console:jobs")}?attention=1')
         primary = body_rows(html)[0]["primaries"][0]
 
-        self.assertEqual(
-            primary["aria_label"], f"Review background job {self.job.pk}"
-        )
+        self.assertEqual(primary["aria_label"], f"Send an email, job {self.job.pk}")
         self.assertEqual(
             primary["href"],
             reverse("admin_console:job-detail", args=(self.job.pk,)),
         )
 
-    def test_the_row_target_is_pinned_rather_than_given_a_column(self):
+    def test_the_row_target_is_the_job_name_rather_than_an_action_column(self):
         """A control does not get a column of its own in a wide table.
 
-        Payments and Background jobs have no identity column to hang the link
-        on, so they used to carry a trailing `Action` column holding the word
-        "Review". On production that column, plus one-line timestamps, pushed
-        the payments table past the viewport — and the first thing to scroll
-        off the right edge was the row's own primary target, underneath the
-        pinned mark. The link now lives in the pinned cell: one target, always
-        visible, and one fewer column of width.
+        The job's own name in the first column is the link, so there is one
+        target and no trailing `Action` column.
         """
 
         html = self.html(f'{reverse("admin_console:jobs")}?attention=1')
 
-        # The column is gone from the header...
         self.assertNotIn('<th scope="col">Action</th>', html)
-        # ...and the link is in the pinned cell, still named after its record.
         self.assertIn(
-            '<td class="st-row-go"><a href="'
+            '<a class="t-link" href="'
             f'{reverse("admin_console:job-detail", args=(self.job.pk,))}"'
-            f' aria-label="Review background job {self.job.pk}"'
-            " data-row-primary></a></td>",
+            f' aria-label="Send an email, job {self.job.pk}" data-row-primary>',
             html,
         )
+        # The trailing cell is only the chevron, never a second link.
+        self.assertNotIn('<td class="go"><a', html)
         row = body_rows(html)[0]
         self.assertTrue(row["openable"])
         self.assertEqual(len(row["primaries"]), 1)
@@ -381,18 +374,19 @@ class NestedControlTests(ConsoleRowsMixin, TestCase):
         """Only the control was removed; no information was hidden."""
 
         html = self.html(f'{reverse("admin_console:jobs")}?attention=1')
-        for column in (
-            "Work",
-            "Related object",
-            "Operational state",
-            "Attempts",
-            "Last attempt",
-            "Next attempt",
-            "Error category",
-        ):
+        for column in ("Job", "About", "Last try", "What went wrong"):
             with self.subTest(column=column):
                 self.assertIn(f'<th scope="col">{column}</th>', html)
+        self.assertIn("Tries 8 of 8", html)
+        self.assertIn("Permanent failure", html)
         self.assertNotIn('<th scope="col">Action</th>', html)
+
+        # The other tabs mix states, so the state and the next try are columns.
+        everything = self.html(reverse("admin_console:jobs"))
+        for column in ("Job", "About", "State", "Last try", "Next try", "What went wrong"):
+            with self.subTest(column=column):
+                self.assertIn(f'<th scope="col">{column}</th>', everything)
+        self.assertIn("Needs a decision", everything)
 
     def test_g1_recovery_controls_and_history_filters_are_unchanged(self):
         """Phase 8F-G1 semantics survive a visual pass.
@@ -403,49 +397,71 @@ class NestedControlTests(ConsoleRowsMixin, TestCase):
 
         html = self.html(f'{reverse("admin_console:jobs")}?attention=1')
 
-        self.assertIn("Actionable failures", html)
-        self.assertIn("Resolved history", html)
-        self.assertIn("Act on selected terminal jobs", html)
-        self.assertIn('name="reason"', html)
-        self.assertIn('name="confirm"', html)
-        self.assertIn("Apply audited action", html)
+        self.assertIn("Need a decision", html)
+        self.assertIn("Closed by staff", html)
+        self.assertIn("With the selected jobs", html)
+        self.assertIn(f'action="{reverse("admin_console:job-bulk")}"', html)
+        self.assertIn('name="action" value="retry"', html)
+        self.assertIn('name="action" value="dismiss"', html)
+        self.assertRegex(html, r'<textarea[^>]*name="reason"[^>]*required')
+        self.assertRegex(html, r'<input[^>]*name="confirm"[^>]*required')
+        self.assertIn("Apply to the selected jobs", html)
 
         detail = self.html(
             reverse("admin_console:job-detail", args=(self.job.pk,))
         )
-        self.assertIn("Retry now", detail)
-        self.assertIn("Resolve or dismiss", detail)
-        # Retry leads and closing without re-running follows; both are present.
-        self.assertIn("st-button-quiet", detail)
+        for route in ("job-retry", "job-resolve"):
+            url = reverse(f"admin_console:{route}", args=(self.job.pk,))
+            self.assertIn(f'action="{url}"', detail)
+        # A retried email job does not send a failed email, so then closing leads.
+        self.assertNotIn("This email failed", detail)
+        email = OutboundMessage.objects.create(
+            key="phase8fg2-mail",
+            kind=OutboundMessage.Kind.KYC_STATUS,
+            to_email="person@example.com",
+            status=OutboundMessage.Status.FAILED,
+        )
+        self.job.payload = {"message_id": email.pk}
+        self.job.save(update_fields=["payload"])
+        detail = self.html(
+            reverse("admin_console:job-detail", args=(self.job.pk,))
+        )
+        self.assertIn('<button class="btn sec" type="submit">Try again</button>', detail)
+        self.assertIn('<button class="btn" type="submit">Close without trying again</button>', detail)
+        self.assertIn("This email failed", detail)
+
+        # Any other job: retry leads.
+        other = ScheduledJob.objects.create(
+            kind=ScheduledJob.Kind.PROVIDER_RECONCILE,
+            key="phase8fg2-job-2",
+            run_at=timezone.now(),
+            status=ScheduledJob.Status.FAILED,
+        )
+        detail = self.html(reverse("admin_console:job-detail", args=(other.pk,)))
+        self.assertIn('<button class="btn" type="submit">Try again</button>', detail)
+        self.assertIn('<button class="btn sec" type="submit">Close without trying again</button>', detail)
+        self.assertNotIn("This email failed", detail)
 
     def test_the_history_slice_marks_which_one_is_being_shown(self):
-        """Two view switches, not two primary actions.
-
-        Both are quiet; the one already showing carries the selected mark. The
-        page previously rendered them as two equally weighted dark buttons,
-        which read as a decision the page is not asking for.
-        """
+        """View switches, not actions: the one being shown carries the mark."""
 
         history = self.html(f'{reverse("admin_console:jobs")}?history=resolved')
         self.assertIn(
-            '<a class="button st-button-quiet is-current" '
-            'href="/admin/system/jobs/?history=resolved" aria-current="page">'
-            "Resolved history</a>",
+            '<a href="?history=resolved" aria-current="page">Closed by staff<span class="n">0</span></a>',
             history,
         )
-        self.assertIn(
-            '<a class="button st-button-quiet" '
-            'href="/admin/system/jobs/?attention=1">Actionable failures</a>',
-            history,
-        )
+        self.assertIn('<a href="?attention=1">Need a decision<span class="n">1</span></a>', history)
 
         attention = self.html(f'{reverse("admin_console:jobs")}?attention=1')
         self.assertIn(
-            '<a class="button st-button-quiet is-current" '
-            'href="/admin/system/jobs/?attention=1" aria-current="page">'
-            "Actionable failures</a>",
+            '<a href="?attention=1" aria-current="page">Need a decision<span class="n">1</span></a>',
             attention,
         )
+        self.assertIn('<a href="?history=resolved">Closed by staff<span class="n">0</span></a>', attention)
+
+        # The overview and System link to the failed jobs by status; that is the same tab.
+        by_status = self.html(f'{reverse("admin_console:jobs")}?status=failed')
+        self.assertIn('aria-current="page">Need a decision<span class="n">1</span></a>', by_status)
 
 
 @UNHASHED_STATIC

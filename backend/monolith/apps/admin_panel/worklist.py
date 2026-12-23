@@ -24,11 +24,13 @@ admin's own confirmation (L16) are a count and a link only.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from django.core.exceptions import EmptyResultSet
 from django.db import DatabaseError, connection, transaction
 from django.db.models import (
     CharField,
@@ -68,6 +70,8 @@ from apps.support.models import SupportThread
 from . import verification_inbox as inbox
 from .permissions import has_admin_permission
 
+logger = logging.getLogger(__name__)
+
 URGENT = "urgent"
 TODAY = "today"
 INFO = "info"
@@ -97,13 +101,19 @@ class WorkItem:
     #: the item, exactly as any of them opens that page.
     permission: tuple[str, ...]
     title: str
+    #: The queue's short name on the console.
+    label: str
     #: Why it matters, in one sentence.
     hint: str
+    #: What staff do with one row, on the console's link.
+    verb: str
     #: What to do, in one plain sentence (the helper's ``next_step``).
     next_step: str
     count: int
     oldest_waiting_since: datetime | None
     severity: str
+    #: Its oldest row waited longer than the queue's own limit.
+    late: bool
     route: str
     query: str
     #: The record type of the rows `rows()` lists, or ``None`` for a count only.
@@ -124,7 +134,9 @@ class _Queue:
     #: The gate of the console page at ``route`` (its `capability_required`).
     permission: tuple[str, ...]
     title: str
+    label: str
     hint: str
+    verb: str
     next_step: str
     route: str
     query: str
@@ -223,6 +235,15 @@ def _measure_listing_reports(admin=None):
         oldest=Min("created_at"),
     )
     return totals["count"], totals["oldest"]
+
+
+#: What one row is, in the queues that list no rows.
+_COUNTED = {
+    "chat_reports": lambda: _chat_reports().values("message_id").distinct(),
+    "listing_reports": lambda: ListingReport.objects.filter(status=ListingReport.Status.OPEN)
+    .values("kind", "target_id")
+    .distinct(),
+}
 
 
 def _support(admin=None):
@@ -336,7 +357,9 @@ QUEUES: tuple[_Queue, ...] = (
         code="id_checks",
         permission=(inbox.TABS[0].permission,),
         title="ID checks to review",
-        hint="Travelers remain blocked from publishing until these are decided.",
+        label="ID checks",
+        hint="The traveler cannot publish a trip until you decide.",
+        verb="Review",
         next_step="Open each ID check, look at the document, then approve, ask for a new upload or reject.",
         route=inbox.TABS[0].route,
         query=f"status={inbox.WAITING_STATUS}",
@@ -348,7 +371,9 @@ QUEUES: tuple[_Queue, ...] = (
         code="tickets",
         permission=(inbox.TABS[1].permission,),
         title="Tickets to review",
-        hint="Flight and ferry legs are not matchable until their ticket is approved.",
+        label="Tickets",
+        hint="The leg cannot be matched until its ticket is approved.",
+        verb="Review",
         next_step="Open each ticket, compare it with the trip, then approve, ask for a new upload or reject.",
         route=inbox.TABS[1].route,
         query=f"status={inbox.WAITING_STATUS}",
@@ -360,7 +385,9 @@ QUEUES: tuple[_Queue, ...] = (
         code="disputes",
         permission=("view_disputes",),
         title="Open disputes",
-        hint="Payout stays frozen while an active dispute needs a decision.",
+        label="Disputes",
+        hint="The traveler’s payout stays frozen until you decide.",
+        verb="Decide",
         next_step="Open each dispute, read both sides and the evidence, then decide it.",
         route="admin_console:disputes",
         query="attention=1",
@@ -373,7 +400,9 @@ QUEUES: tuple[_Queue, ...] = (
         code="problems",
         permission=("view_disputes",),
         title="Problems to look at",
-        hint="Damaged or mismatched parcels and no-show reports waiting for staff.",
+        label="Problems",
+        hint="A parcel may be moving right now.",
+        verb="Look into it",
         next_step="Open each report and acknowledge it, or record the no-show it describes.",
         route="admin_console:problems",
         query="attention=1",
@@ -386,7 +415,9 @@ QUEUES: tuple[_Queue, ...] = (
         code="support",
         permission=("answer_support",),
         title="Members waiting for an answer",
+        label="Messages to answer",
         hint="Members wrote to Wassla Support and are waiting for a reply.",
+        verb="Answer",
         next_step="Open each conversation, read what the member wrote and answer or solve it.",
         route="admin_console:support",
         query="state=waiting_us",
@@ -399,7 +430,9 @@ QUEUES: tuple[_Queue, ...] = (
         code="reviews",
         permission=("moderate_ratings",),
         title="Reported reviews",
-        hint="Members reported these reviews. Dismiss, hide the comment or remove the rating.",
+        label="Reported reviews",
+        hint="Dismiss the report, hide the comment or remove the rating.",
+        verb="Review",
         next_step="Open each reported review, read it and the reports, then dismiss, hide the comment or remove it.",
         route="admin_console:reviews",
         query="status=open",
@@ -413,7 +446,9 @@ QUEUES: tuple[_Queue, ...] = (
         code="chat_reports",
         permission=("moderate_chat",),
         title="Reported chat messages",
-        hint="Members reported these messages. Dismiss the reports or remove the message.",
+        label="Reported messages",
+        hint="Dismiss the report or remove the message.",
+        verb="Review",
         next_step="Open each reported message, read it in its conversation, then dismiss the reports or remove it.",
         route="admin_console:chat-reports",
         query="status=open",
@@ -426,7 +461,9 @@ QUEUES: tuple[_Queue, ...] = (
         code="listing_reports",
         permission=("review_safety",),
         title="Reported listings",
-        hint="Members reported public profiles, trips or requests.",
+        label="Reported listings",
+        hint="Public profiles, trips or requests that members reported.",
+        verb="Review",
         next_step="Open each reported listing, read the reports, then dismiss them or mark them actioned.",
         route="admin_console:listing-reports",
         query="status=open",
@@ -439,7 +476,9 @@ QUEUES: tuple[_Queue, ...] = (
         code="parcel_approvals",
         permission=("manage_requests",),
         title="Paid parcels awaiting approval",
-        hint="Paid requests whose declared categories need approval before publication.",
+        label="Paid parcels to approve",
+        hint="Paid, but hidden from travelers until you approve.",
+        verb="Review",
         next_step="Open each paid parcel, read its product declaration and deadline, then approve or reject with a reason.",
         route="admin_console:requests",
         query="status=pending_approval",
@@ -451,7 +490,9 @@ QUEUES: tuple[_Queue, ...] = (
         code="deletion_requests",
         permission=("view_users",),
         title="Account deletion requests",
-        hint="Members asked to delete their accounts while something open still stands in the way.",
+        label="Account deletion requests",
+        hint="Something open still stands in the way of their deletion.",
+        verb="Open",
         next_step="Open each person, read what blocks the deletion, and see it through so they can delete the account.",
         route="admin_console:users",
         query="status=deletion",
@@ -464,7 +505,9 @@ QUEUES: tuple[_Queue, ...] = (
         code="payout_methods",
         permission=("review_payout_profiles",),
         title="Payout methods awaiting approval",
-        hint="Travelers submitted DZD payout details that need review.",
+        label="Payout methods to approve",
+        hint="The traveler cannot be paid by hand until this is approved.",
+        verb="Review",
         next_step="Open each payout method, check the details against the documents, then decide.",
         route="admin_console:payout-reviews",
         query="",
@@ -476,7 +519,9 @@ QUEUES: tuple[_Queue, ...] = (
         code="payout_identity",
         permission=("attest_payout_identity",),
         title="Payout identity checks assigned to you",
-        hint="Confirm a Traveler's legal name so their payout method can be decided.",
+        label="Names to confirm for payouts",
+        hint="Finance waits for you to confirm the legal name.",
+        verb="Confirm",
         next_step="Open each check assigned to you and confirm the legal name on the approved ID.",
         route="admin_console:identity-checks",
         query="",
@@ -488,7 +533,9 @@ QUEUES: tuple[_Queue, ...] = (
         code="payments",
         permission=("view_payment_attempts", "view_payment_orders"),
         title="Payments needing finance review",
-        hint="Unapplied captures and amount/currency anomalies need a decision.",
+        label="Payments to check",
+        hint="Money that does not match its order.",
+        verb="Check",
         next_step="Open each payment and reconcile it or record how it was resolved.",
         route="admin_console:payments",
         query="attention=1",
@@ -501,7 +548,9 @@ QUEUES: tuple[_Queue, ...] = (
         code="refunds",
         permission=("issue_refunds", "settle_manual_refunds"),
         title="Refunds requiring operator action",
-        hint="Automatic settlement is blocked or has exhausted retries.",
+        label="Refunds to finish by hand",
+        hint="The system could not return this money.",
+        verb="Settle",
         next_step="Open each refund and settle it by hand, or fix what blocks it.",
         route="admin_console:refunds",
         query="manual=1",
@@ -514,7 +563,9 @@ QUEUES: tuple[_Queue, ...] = (
         code="payouts",
         permission=("view_payouts",),
         title="Payouts requiring action",
-        hint="Eligible manual payouts and failed releases are waiting.",
+        label="Payouts to send",
+        hint="Due by hand, or a payout that failed.",
+        verb="Send",
         next_step="Open each payout and send it, or fix why it failed.",
         route="admin_console:payouts",
         query="attention=1",
@@ -527,7 +578,9 @@ QUEUES: tuple[_Queue, ...] = (
         code="unresolved_payouts",
         permission=("view_payouts",),
         title="Unresolved payout operations",
-        hint="Stripe may already have moved this money, and automatic recovery cannot confirm it yet.",
+        label="Stripe payouts without an answer",
+        hint="Stripe may already have moved this money. Check it before anything else.",
+        verb="Check",
         next_step=(
             "Open each payout and check its operations at Stripe. Fix the Stripe keys or "
             "settings that stop recovery; a payout held because Stripe's answer did not "
@@ -547,7 +600,9 @@ QUEUES: tuple[_Queue, ...] = (
         code="email",
         permission=("view_provider_health",),
         title="Failed transactional email",
-        hint="The obligation is durable, but delivery has not succeeded.",
+        label="Emails that failed",
+        hint="Kept, and can be sent again once the cause is fixed.",
+        verb="Open",
         next_step="Open the email queue and check why sending failed.",
         route="admin_console:email",
         query="status=failed",
@@ -559,7 +614,9 @@ QUEUES: tuple[_Queue, ...] = (
         code="jobs",
         permission=("view_scheduled_jobs", "view_operational_incidents"),
         title="Background jobs needing attention",
-        hint="Terminal, unresolved work needs retry or an audited resolution.",
+        label="Background jobs that stopped",
+        hint="Work that will not finish without a retry or a decision.",
+        verb="Decide",
         next_step="Open each job, read its error category, then retry it or resolve it with a reason.",
         route="admin_console:jobs",
         query="status=failed",
@@ -572,7 +629,9 @@ QUEUES: tuple[_Queue, ...] = (
         code="helper_changes",
         permission=("view_dashboard",),
         title="Changes waiting for your confirmation",
-        hint="Your AI helper prepared them. Nothing happens until you confirm one on the console.",
+        label="Changes prepared by your AI helper",
+        hint="Nothing happens until you confirm.",
+        verb="Read",
         next_step="Open AI helper, read each change and confirm or reject it.",
         route="admin_console:ai-helper",
         query="#st-helper-waiting",
@@ -585,7 +644,9 @@ QUEUES: tuple[_Queue, ...] = (
         code="providers",
         permission=("view_provider_health", "view_operational_incidents", "view_scheduled_jobs"),
         title="Provider configuration warnings",
-        hint="A provider is enabled without the configuration required to operate.",
+        label="Payment and email providers",
+        hint="A provider is switched on without all of its settings.",
+        verb="Open",
         next_step="Open System health and fix the provider marked in red.",
         route="admin_console:system",
         query="#providers",
@@ -747,15 +808,19 @@ class WorkSourceUnavailable(LookupError):
 
 
 def _work_item(queue: _Queue, count: int, oldest: datetime | None, now: datetime) -> WorkItem:
+    severity = queue.severity.level(count, oldest, now)
     return WorkItem(
         code=queue.code,
         permission=queue.permission,
         title=queue.title,
+        label=queue.label,
         hint=queue.hint,
+        verb=queue.verb,
         next_step=queue.next_step,
         count=count,
         oldest_waiting_since=oldest if count else None,
-        severity=queue.severity.level(count, oldest, now),
+        severity=severity,
+        late=severity == URGENT and queue.severity.base != URGENT,
         route=queue.route,
         query=queue.query,
         queue_type=queue.queue_type,
@@ -835,6 +900,51 @@ def work_item(code: str, admin, *, now: datetime | None = None) -> WorkItem | No
     return _item(queue, admin, _providers(queue, None), now or timezone.now())
 
 
+def counts(admin, codes) -> dict[str, int]:
+    """How many rows wait in each of these queues the admin may see, for the menu.
+
+    The menu is on every page, so the queues are counted in one statement. When it
+    fails they are counted one by one, and a queue that cannot be read is left out:
+    a page never fails over a number beside its menu.
+    """
+
+    queues = [queue for queue in map(_BY_CODE.__getitem__, codes) if visible(queue, admin)]
+    try:
+        return _count_together(queues, admin)
+    except DatabaseError:
+        logger.exception("admin_console.menu_counts_failed")
+    found = {}
+    for queue in queues:
+        try:
+            with _savepoint():
+                found[queue.code] = int(_measure(queue, admin, ())[0] or 0)
+        except DatabaseError:
+            logger.exception("admin_console.menu_count_failed queue=%s", queue.code)
+    return found
+
+
+def _savepoint():
+    return transaction.atomic() if connection.in_atomic_block else nullcontext()
+
+
+def _count_together(queues, admin) -> dict[str, int]:
+    found, selects, params = {}, [], []
+    for queue in queues:
+        rows = _COUNTED[queue.code]() if queue.rows is None else queue.rows(admin).values("pk")
+        try:
+            sql, values = rows.order_by().query.sql_with_params()
+        except EmptyResultSet:
+            found[queue.code] = 0
+            continue
+        selects.append((queue.code, f"(SELECT COUNT(*) FROM ({sql}) waiting)"))
+        params.extend(values)
+    if selects:
+        with _savepoint(), connection.cursor() as cursor:
+            cursor.execute("SELECT " + ", ".join(sql for _code, sql in selects), params)
+            found.update(zip((code for code, _sql in selects), cursor.fetchone(), strict=True))
+    return found
+
+
 def sees_providers(admin) -> bool:
     """Whether the admin's work list holds the provider item, so whoever
     renders it should build the provider rows once and pass them in."""
@@ -857,3 +967,10 @@ def rows(code: str, admin) -> QuerySet:
     if queue.rows is None:
         raise LookupError(f"Work item {code!r} has no rows.")
     return queue.rows(admin).order_by("waiting_since", "pk")
+
+
+def oldest_row(code: str, admin, related: tuple[str, ...]):
+    """The row of one queue that has waited longest and is not the admin's own case."""
+
+    queryset = _without_own_cases(rows(code, admin), code, admin)
+    return queryset.select_related(*related).first()

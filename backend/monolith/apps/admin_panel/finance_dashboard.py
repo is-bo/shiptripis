@@ -26,6 +26,8 @@ Three rules hold the boundary:
 
 from __future__ import annotations
 
+from dataclasses import asdict
+from datetime import datetime
 from urllib.parse import urlencode
 
 from django.conf import settings
@@ -33,17 +35,29 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import OperationalError
 from django.http import Http404
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
 from apps.admin_panel import finance_dashboard_labels as words
 from apps.core.admin_display import format_eur
+from apps.core.templatetags.console import when
 from apps.finance.control_plane.drilldown import drilldown
 from apps.finance.control_plane.filters import Scope
 from apps.finance.control_plane.snapshot import FinanceSnapshotUnavailable
-from apps.finance.models import Payout
+from apps.finance.models import PaymentRefund, Payout
 
-from .console_presenters import decimal_micros, format_minor_amount
+from .console_presenters import (
+    build_table,
+    datetime_cell,
+    day_in_a_sentence,
+    decimal_micros,
+    format_minor_amount,
+    lead_cell,
+    money_cell,
+    status_cell,
+    text_cell,
+)
 from .permissions import (
     has_admin_permission,
     has_all_admin_permissions,
@@ -67,37 +81,6 @@ SCOPE_FIELDS = (
     "search",
 )
 
-_DRILLDOWN_COLUMN_ORDER = (
-    "payout_reference",
-    "tracking_number",
-    "traveler_reference",
-    "order_reference",
-    "source_attempt_order_reference",
-    "row_reference",
-    "amount_eur_cents",
-    "settlement",
-    "status",
-    "bucket",
-    "operation_stage",
-    "rail",
-    "funding_mix",
-    "account",
-    "transaction_kind",
-    "provider",
-    "purpose",
-    "markers",
-    "connected",
-    "transit",
-    "attempt_succeeded_at",
-    "succeeded_at",
-    "settlement_at",
-    "recognition_at",
-    "effective_at",
-    "transaction_created_at",
-    "fx_rate_micros",
-    "fx_snapshot_at",
-)
-
 _NUMERIC_FIELDS = frozenset({"amount_eur_cents", "connected", "transit", "settlement"})
 
 _TIME_FIELDS = frozenset(
@@ -111,6 +94,67 @@ _TIME_FIELDS = frozenset(
         "fx_snapshot_at",
     }
 )
+
+#: The order the technical details list a row's fields in; any other follows by name.
+_FIELD_ORDER = (
+    "payout_reference",
+    "order_reference",
+    "source_attempt_order_reference",
+    "tracking_number",
+    "traveler_reference",
+    "amount_eur_cents",
+    "settlement",
+    "fx_rate_micros",
+    "fx_snapshot_at",
+    "connected",
+    "transit",
+    "status",
+    "operation_stage",
+    "bucket",
+    "rail",
+    "funding_mix",
+    "provider",
+    "purpose",
+    "needs_attention",
+    "attention_owner",
+    "block_reason",
+    "account",
+    "transaction_kind",
+    "transaction_created_at",
+    "attempt_succeeded_at",
+    "succeeded_at",
+    "settlement_at",
+    "recognition_at",
+    "effective_at",
+    "markers",
+)
+
+#: Stages that say more than the state word: where the money is, or who has the payout.
+_STAGE_ADDS = (
+    "claimed",
+    "blocked",
+    "failed_or_returned",
+    "connected_balance_pending",
+    "connected_funds",
+    "bank_processing",
+    "bank_in_transit",
+    "transfer_committed_or_unknown",
+)
+
+#: What the "Figure" filter offers. A link may ask for any other H5 metric,
+#: which is then listed under its own name.
+_ROW_FIGURES = {
+    key: words.FIGURES[key][0]
+    for key in (
+        "traveler_outstanding",
+        "gross_funded",
+        "recognized_revenue",
+        "pending_earnings",
+        "payouts_settled",
+        "refunds_finalized",
+        "payout_attention",
+    )
+}
 
 _ENUM_FIELDS = {
     "bucket": words.LIABILITY_LABELS,
@@ -248,12 +292,12 @@ def _filter_state(params, scope):
         "range_text": _range_text(scope),
         "mode_choices": tuple(words.MODES.items()),
         "period_choices": words.PERIODS,
-        "provider_choices": (("", "All providers"), *words.PROVIDERS.items()),
-        "rail_choices": (("", "All rails"), *words.RAILS.items()),
-        "state_choices": (("", "All payout states"), *Payout.Status.choices),
+        "provider_choices": (("", "All"), *words.PROVIDERS.items()),
+        "rail_choices": (("", "All"), *words.RAILS.items()),
+        "state_choices": (("", "All"), *Payout.Status.choices),
         "held_choices": words.HELD_CHOICES,
-        "currency_choices": (("", "Any currency"), ("EUR", "EUR"), ("DZD", "DZD")),
-        "operation_choices": (("", "All stages"), *_operation_choices()),
+        "currency_choices": (("", "All"), ("EUR", "EUR"), ("DZD", "DZD")),
+        "operation_choices": (("", "All"), *_operation_choices()),
     }
 
 
@@ -273,7 +317,6 @@ def _operation_choices():
 def _read_at(value):
     """A snapshot timestamp in the reporting timezone an operator works in."""
 
-    from datetime import datetime
     from zoneinfo import ZoneInfo
 
     from apps.finance.control_plane.definitions import REPORTING_TIMEZONE
@@ -361,7 +404,8 @@ def _format_field(field, raw):
     if field in _NUMERIC_FIELDS:
         return format_eur(raw) if raw is not None else "Not available"
     if field in _TIME_FIELDS:
-        return str(raw).replace("T", " ")[:16] if raw else "—"
+        # The template's `when` shows it in the console's time zone.
+        return datetime.fromisoformat(str(raw)) if raw else "—"
     if field in _ENUM_FIELDS:
         return _ENUM_FIELDS[field].get(raw) or words.humanise(raw)
     if field == "status":
@@ -373,108 +417,298 @@ def _format_field(field, raw):
     return str(raw)
 
 
-def _ordered(row):
-    ranking = {field: index for index, field in enumerate(_DRILLDOWN_COLUMN_ORDER)}
-    return sorted(row, key=lambda field: (ranking.get(field, len(ranking)), field))
+def _field_label(field):
+    return words.FIELD_LABELS.get(field) or words.humanise(field).replace(" eur cents", "")
 
 
-def _kind(field):
-    if field in _NUMERIC_FIELDS:
-        return "money"
-    if field in _TIME_FIELDS:
-        return "time"
-    if field.endswith("_reference"):
-        return "ref"
-    if field in ("status", "bucket", "operation_stage"):
-        return "status"
-    return "text"
+def _moment(raw):
+    return datetime.fromisoformat(str(raw)) if raw else None
 
 
-def build_rows(result, params, *, user):
-    """H5 drilldown rows as a table, plus a safe link to operational detail."""
+def _technical(raw, *, with_bucket):
+    """Every stored fact of one row as ``(label, text)``; an absent one is left out."""
 
-    payout_detail = has_admin_permission(user, "view_payouts")
-    refund_detail = any(
+    row = dict(raw)
+    del row["row_reference"]  # it is the line's heading
+    if not with_bucket:
+        row.pop("bucket", None)
+    derived = {
+        key: row.pop(key, None)
+        for key in (
+            "payout_amount_minor",
+            "payout_amount_exponent",
+            "payout_currency",
+            "has_hold",
+            "has_user_dispute",
+            "has_provider_dispute",
+            "exposed",
+        )
+    }
+    words_of = {}
+    if derived["payout_currency"] or derived["payout_amount_minor"] is not None:
+        words_of["settlement"] = _settlement_cell(derived)
+    if "fx_rate_micros" in row:
+        words_of["fx_rate_micros"] = _rate_cell({**derived, **raw})
+    if any(key in raw for key in ("has_hold", "has_user_dispute")):
+        words_of["markers"] = ", ".join(_marker_cell(derived)) or "None"
+    row.update(words_of)
+    facts = []
+    for field in sorted(
+        row,
+        key=lambda name: (
+            _FIELD_ORDER.index(name) if name in _FIELD_ORDER else len(_FIELD_ORDER),
+            name,
+        ),
+    ):
+        text = words_of[field] if field in words_of else _format_field(field, row[field])
+        if isinstance(text, datetime):
+            text = when(text)
+        if text != "—":
+            facts.append((_field_label(field), text))
+    return facts
+
+
+def _money(cents, secondary=""):
+    if cents is None:
+        return text_cell("Not available", secondary, kind="money")
+    return money_cell(cents, secondary)
+
+
+def _payout_table(rows, *, user):
+    """Payout rows as the drawing has them, in the payout register's own state words."""
+
+    from .console_views import _payout_how, _payout_state, _with_holds
+
+    # One query for the whole page: the state words need the payout itself.
+    payouts = {
+        payout.pk: payout
+        for payout in _with_holds(
+            Payout.objects.filter(pk__in=[_row_pk(raw, "PAYOUT") for raw in rows])
+            .select_related("traveler", "deal")
+        )
+    }
+    may_open = has_admin_permission(user, "view_payouts")
+    built = []
+    for raw in rows:
+        pk = _row_pk(raw, "PAYOUT")
+        payout = payouts[pk]
+        # The state as the figure's own read saw it.
+        payout.status = raw["status"]
+        state = _payout_state(payout, holds=payout.payout_holds + payout.deal_holds)
+
+        # A second line says only what the state word does not.
+        notes = []
+        said, stage = state["primary"], raw["operation_stage"]
+        if stage in _STAGE_ADDS and not words.STAGE_LABELS[stage].startswith(said):
+            notes.append(words.STAGE_LABELS[stage])
+        reason = raw.get("block_reason")
+        repeated = {
+            "dispute_active": raw["has_user_dispute"] or said == "Frozen by a dispute",
+            "payout_on_hold": raw["has_hold"]
+            or stage == "blocked"
+            or payout.status in ("blocked", "frozen"),
+            "payout_failed": said == "Failed",
+            "connected_balance_pending": stage == "connected_balance_pending",
+        }.get(reason, False)
+        if reason and not repeated:
+            notes.append(words.ATTENTION_REASONS.get(reason) or words.humanise(reason))
+        if owner := words.ATTENTION_OWNERS.get(raw.get("attention_owner")):
+            notes.append(owner)
+
+        marks = _marker_cell(raw)
+        marks += [
+            f"{format_eur(raw[key])} {place}"
+            for key, place in (("connected", "at the Stripe account"), ("transit", "in bank transit"))
+            if raw.get(key)
+        ]
+        if raw.get("bucket") == "inconsistent":
+            marks.append("Inconsistent, needs review")
+
+        # The frozen amount under the euros only where it says something else.
+        amount, minor, currency = (
+            raw["amount_eur_cents"], raw["payout_amount_minor"], raw["payout_currency"]
+        )
+        sent = ""
+        if minor is not None and currency and currency != "EUR":
+            sent = format_minor_amount(minor, raw.get("payout_amount_exponent") or 0, currency)
+        elif minor is not None and currency == "EUR" and minor != amount:
+            sent = f"{format_eur(minor)} frozen to send"
+        rate = ""
+        if raw.get("fx_rate_micros"):
+            rate = _rate_cell(raw)
+            if frozen := _moment(raw.get("fx_snapshot_at")):
+                rate += f", set {day_in_a_sentence(frozen)} {timezone.localtime(frozen):%H:%M}"
+
+        reference = str(raw["payout_reference"])[:8]
+        number = raw.get("tracking_number") or ""
+        built.append(
+            {
+                "cells": (
+                    {
+                        **lead_cell(
+                            reference,
+                            number,
+                            href=reverse("admin_console:payout-detail", args=[pk]) if may_open else "",
+                            aria_label=f"{reference}, open the payout of {number or 'this traveler'}",
+                        ),
+                        "nowrap": True,
+                    },
+                    {
+                        **text_cell(
+                            (may_open and payout.traveler.full_name) or raw["traveler_reference"]
+                        ),
+                        "member": True,
+                    },
+                    {**_money(amount, sent), "nowrap": True},
+                    {**text_cell(_payout_how(payout), rate), "nowrap": True},
+                    {**state, "secondary": " · ".join(notes)},
+                    {**text_cell(words.FUNDING_MIX.get(raw["funding_mix"], "Not known")), "css": "x"},
+                    # An empty mark is not worth a line on a phone.
+                    {**text_cell(", ".join(marks) or "None"), "css": "" if marks else "x"},
+                )
+            }
+        )
+    columns = (
+        "Payout", "Traveler", "Amount", "How it is paid", "State", "Sender paid by", "Marks"
+    )
+    return columns, built
+
+
+def _ledger_table(rows, *, user):
+    built = []
+    for raw in rows:
+        reference = next(
+            (
+                f"{name} {str(raw[key])[:8]}"
+                for key, name in (("payout_reference", "Payout"), ("order_reference", "Order"))
+                if raw.get(key)
+            ),
+            "",
+        )
+        dated = next(
+            (
+                raw[key]
+                for key in (
+                    "effective_at",
+                    "settlement_at",
+                    "attempt_succeeded_at",
+                    "transaction_created_at",
+                )
+                if raw.get(key)
+            ),
+            None,
+        )
+        built.append(
+            {
+                "cells": (
+                    text_cell(raw.get("tracking_number") or "No parcel", reference, kind="lead"),
+                    _money(raw["amount_eur_cents"]),
+                    text_cell(_format_field("account", raw.get("account"))),
+                    text_cell(_format_field("transaction_kind", raw.get("transaction_kind"))),
+                    datetime_cell(_moment(dated)),
+                )
+            }
+        )
+    return ("Delivery", "Amount", "Account", "Entry", "Dated"), built
+
+
+def _refund_table(rows, *, user):
+    from .console_views import REFUND_WORDS
+
+    may_open = any(
         has_admin_permission(user, code)
         for code in ("issue_refunds", "settle_manual_refunds")
     )
+    built = []
+    for raw in rows:
+        pk = _row_pk(raw, "REFUND")
+        order = f"Order {str(raw.get('order_reference') or '')[:8]}"
+        number = raw.get("tracking_number") or ""
+        built.append(
+            {
+                "cells": (
+                    lead_cell(
+                        number or order,
+                        order if number else "",
+                        href=reverse("admin_console:refund-detail", args=[pk]) if may_open else "",
+                        aria_label=f"{number or order}, open the refund",
+                    ),
+                    _money(raw["amount_eur_cents"]),
+                    status_cell(
+                        raw["status"],
+                        REFUND_WORDS.get(raw["status"])
+                        or PaymentRefund.Status(raw["status"]).label,
+                    ),
+                    text_cell(words.provider_word(raw["provider"])),
+                    datetime_cell(_moment(raw.get("succeeded_at"))),
+                )
+            }
+        )
+    return ("Refund", "Amount", "State", "Sent back through", "Returned"), built
+
+
+def _allocation_table(rows, *, user):
+    built = [
+        {
+            "cells": (
+                text_cell(str(raw.get("payout_reference") or "")[:8], kind="lead"),
+                _money(raw["amount_eur_cents"]),
+                text_cell(words.provider_word(raw.get("provider"))),
+                text_cell(_format_field("purpose", raw.get("purpose"))),
+                text_cell(str(raw.get("source_attempt_order_reference") or "")[:8]),
+            )
+        }
+        for raw in rows
+    ]
+    return ("Payout", "Amount", "Paid through", "For", "Source order"), built
+
+
+def _provider_dispute_table(rows, *, user):
+    built = [
+        {
+            "cells": (
+                text_cell(str(raw.get("source_attempt_order_reference") or "")[:8], kind="lead"),
+                _money(raw["amount_eur_cents"]),
+                text_cell(words.provider_word(raw.get("provider"))),
+                status_cell(raw["status"], words.humanise(raw["status"])),
+            )
+        }
+        for raw in rows
+    ]
+    return ("Order", "Amount", "Provider", "State"), built
+
+
+#: By the kind H5 stamps on every row reference (`<KIND>-<key>`).
+_TABLES = {
+    "PAYOUT": _payout_table,
+    "LEDGER": _ledger_table,
+    "REFUND": _refund_table,
+    "ALLOCATION": _allocation_table,
+    "PROVIDER_DISPUTE": _provider_dispute_table,
+}
+
+
+def build_rows(result, params, *, user):
+    """H5's drilldown rows as a short table, and every stored fact of them beside it."""
+
+    rows = result["rows"]
     # The exclusive liability bucket classifies *outstanding* payable. The
     # operational cohort deliberately includes settled awards, whose payable is
     # zero, so their bucket is not a statement about liability at all — and
     # "Processing or externally committed" beside a stage of "Paid" reads as a
-    # contradiction. The stage is the authoritative column there.
-    liability_bucket = result["metric"] not in ("payout_operations", "payout_attention")
-    fields, rows = [], []
-    for raw in result["rows"]:
-        row = dict(raw)
-        if not liability_bucket:
-            row.pop("bucket", None)
-        derived = {
-            key: row.pop(key, None)
-            for key in (
-                "payout_amount_minor",
-                "payout_amount_exponent",
-                "payout_currency",
-                "has_hold",
-                "has_user_dispute",
-                "has_provider_dispute",
-                "exposed",
-            )
-        }
-        if derived["payout_currency"] or derived["payout_amount_minor"] is not None:
-            row["settlement"] = _settlement_cell(derived)
-        if "fx_rate_micros" in row:
-            row["fx_rate_micros"] = _rate_cell({**derived, **raw})
-        markers = _marker_cell(derived)
-        if any(key in raw for key in ("has_hold", "has_user_dispute")):
-            row["markers"] = markers
-        cells = []
-        for field in _ordered(row):
-            if field == "markers":
-                cells.append({"field": field, "kind": "markers", "markers": markers})
-                continue
-            cells.append(
-                {
-                    "field": field,
-                    "kind": _kind(field),
-                    "text": row[field]
-                    if field in ("settlement", "fx_rate_micros")
-                    else _format_field(field, row[field]),
-                }
-            )
-        payout_pk = _row_pk(raw, "PAYOUT")
-        refund_pk = _row_pk(raw, "REFUND")
-        link = ""
-        if payout_pk and payout_detail:
-            link = reverse("admin_console:payout-detail", args=[payout_pk])
-        elif refund_pk and refund_detail:
-            link = reverse("admin_console:refund-detail", args=[refund_pk])
-        rows.append(
-            {
-                "cells": cells,
-                "open_url": link,
-                # Fifty rows whose only link says "open this row" is fifty
-                # identical stops for a screen reader. The tracking number is
-                # already on the row and is short enough to be heard.
-                "open_label": "Open the operational record for "
-                + (raw.get("tracking_number") or raw.get("row_reference") or "this row"),
-            }
-        )
-        if not fields:
-            fields = _ordered(row)
-    columns = [
-        {
-            "field": field,
-            "label": words.FIELD_LABELS.get(field)
-            or words.humanise(field).replace(" eur cents", ""),
-            "numeric": field in _NUMERIC_FIELDS,
-        }
-        for field in fields
-    ]
+    # contradiction. The stage is the authoritative fact there.
+    with_bucket = result["metric"] not in ("payout_operations", "payout_attention")
+    table = None
+    if rows:
+        columns, built = _TABLES[rows[0]["row_reference"].rpartition("-")[0]](rows, user=user)
+        table = build_table(columns, built)
     page = result["page"]
     return {
-        "columns": columns,
-        "rows": rows,
+        "table": table,
+        "technical": [
+            {"reference": raw["row_reference"], "facts": _technical(raw, with_bucket=with_bucket)}
+            for raw in rows
+        ],
         "page": page,
         "page_size": result["page_size"],
         "has_next": result["has_next"],
@@ -482,7 +716,7 @@ def build_rows(result, params, *, user):
         "previous_url": _rows_url(params, page - 1) if page > 1 else "",
         "next_url": _rows_url(params, page + 1) if result["has_next"] else "",
         "totals": value(result["totals"], result["metric"]),
-        "as_of": _read_at(result["as_of"]),
+        "read_at": _moment(result["as_of"]),
         "version": result["definition_version"],
     }
 
@@ -519,11 +753,8 @@ def _render(request, template, context, *, status=200):
 
 def _page_context(request, params, scope=None):
     return {
-        "title": "Finance control plane",
-        "eyebrow": "Finance · read-only",
+        "title": "Accounting",
         "filters": _filter_state(params, scope),
-        "query": _query(params),
-        "dashboard_url": reverse("admin_console:finance-dashboard"),
         "rows_url": reverse("admin_console:finance-rows"),
         "reset_url": reverse("admin_console:finance-dashboard"),
     }
@@ -537,13 +768,15 @@ def finance_rows(request):
 
     _guard(request)
     params = scope_params(request)
-    metric = params.get("metric", "")
+    # The "Behind a figure" tab names no figure: it opens on what is owed.
+    metric = params["metric"] = params.get("metric") or "traveler_outstanding"
     dashboard = reverse("admin_console:finance-dashboard")
     back_url = f"{dashboard}?{_query(params, metric='', page='')}"
     context = {
         **_page_context(request, params),
         "metric": metric,
         "metric_label": "",
+        "figures": _ROW_FIGURES.items(),
         "back_url": back_url,
     }
     try:
@@ -571,13 +804,17 @@ def finance_rows(request):
     from apps.finance.control_plane.definitions import DEFINITIONS
 
     definition = DEFINITIONS.get(metric)
+    label, counts, leaves_out, dated_by = words.figure_words(
+        metric, asdict(definition) if definition else None
+    )
     context.update(
         _page_context(request, params, scope),
         metric=metric,
-        metric_label=definition.name if definition else words.humanise(metric),
-        metric_definition=definition.definition if definition else "",
-        metric_time_basis=definition.time_basis if definition else "",
-        metric_exclusion=definition.exclusion if definition else "",
+        metric_label=label,
+        figures={**_ROW_FIGURES, metric: label}.items(),
+        metric_definition=counts,
+        metric_time_basis=dated_by,
+        metric_exclusion=leaves_out,
         back_url=back_url,
         **build_rows(result, params, user=request.user),
     )

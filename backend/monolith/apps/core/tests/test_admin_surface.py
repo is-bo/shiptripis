@@ -154,8 +154,8 @@ class AdminShellTests(TestCase):
         response = self.client.get("/admin/")
         assert response.status_code == 200
         body = response.content.decode()
-        assert "Wassla Operations" in body
-        assert "shiptrip/admin.css" in body
+        assert "Wassla staff console" in body
+        assert "shiptrip/console.css" in body
 
     def test_a_money_column_renders_a_chip_free_aligned_amount(self):
         from apps.finance.admin import PaymentRefundAdmin

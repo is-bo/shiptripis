@@ -268,9 +268,10 @@ class MarketplaceFormTests(TestCase):
         self._grant("super_admin")
         staff_login(self.client, self.admin)
 
-        body = self.client.get(reverse("admin_console:settings")).content.decode()
+        url = reverse("admin_console:settings") + "?section=marketplace"
+        body = self.client.get(url).content.decode()
 
-        self.assertIn("Allow sea legs", body)
+        self.assertIn("Allow trips by sea", body)
         self.assertIn("customs", body)
 
     def test_a_viewer_without_manage_settings_cannot_save(self):
@@ -290,7 +291,9 @@ class MarketplaceFormTests(TestCase):
         self._grant("super_admin")
         staff_login(self.client, self.admin)
 
-        response = self.client.get(reverse("admin_console:settings"))
+        response = self.client.get(
+            reverse("admin_console:settings"), {"section": "marketplace"}
+        )
 
         self.assertContains(response, 'id="st-settings-marketplace"')
         self.assertContains(response, 'name="interest_daily_cap"')

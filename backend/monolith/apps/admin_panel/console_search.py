@@ -6,8 +6,11 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db.models import Exists, OuterRef, Q
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_GET
 
+from apps.core.admin_display import format_eur
+from apps.core.templatetags.console import day_label, parcel_icon
 from apps.deals.models import Deal
 from apps.disputes.models import Dispute
 from apps.finance.models import PaymentAttempt, Payout
@@ -16,7 +19,9 @@ from apps.support.models import SupportMessage, SupportThread
 from apps.trips.models import Journey
 
 from . import tracking_search
-from .console_views import _render, _search, capability_required
+from .console_operations import with_delivery_state
+from .console_presenters import state_look
+from .console_views import STAGE_LOOK, _render, _search, capability_required
 from .finance_dashboard import default_mode
 from .permissions import has_admin_permission
 
@@ -31,7 +36,7 @@ def may_search(user):
     return any(has_admin_permission(user, cap) for cap in SEARCH_CAPABILITIES)
 
 
-def _matches(queryset, request, fields=(), paths=(), references=(), numeric=False, identifiers=()):
+def _matches(queryset, request, *, fields=(), paths=(), references=(), numeric=False, identifiers=()):
     query = request.GET["q"].strip()
     digits = query.isascii() and query.isdigit()
     matched = _search(queryset, request, () if digits else fields, tracking_paths=paths)
@@ -50,70 +55,117 @@ def _matches(queryset, request, fields=(), paths=(), references=(), numeric=Fals
     return queryset.filter(exact)
 
 
+def _name(user):
+    return user.full_name or user.email
+
+
+def _on(value):
+    return f"{day_label(value)} at {timezone.localtime(value):%H:%M}"
+
+
+#: "Trip 2841" is that trip only.
+PREFIXES = {
+    "trip": "Trips",
+    "delivery": "Deliveries",
+    "dispute": "Disputes",
+    "payment": "Payments",
+    "payout": "Payouts",
+}
+
+
 @require_GET
 @capability_required(*SEARCH_CAPABILITIES)
 def search(request):
-    query = request.GET.get("q", "").strip()
+    typed = query = request.GET.get("q", "").strip()
     groups = []
-    prefixes = {"trip": "Trips", "delivery": "Deliveries", "dispute": "Disputes",
-                "payment": "Payments", "payout": "Payouts"}
     typed_group = None
     parts = query.split()
-    if len(parts) == 2 and parts[0].lower() in prefixes and parts[1].isascii() and parts[1].isdigit():
-        typed_group = prefixes[parts[0].lower()]
+    if len(parts) == 2 and parts[0].lower() in PREFIXES and parts[1].isascii() and parts[1].isdigit():
+        typed_group = PREFIXES[parts[0].lower()]
         query = parts[1]
-    valid = len(request.GET.get("q", "").strip()) <= 200 and not (
-        query.isascii() and query.isdigit() and len(query) > 18
-    ) and (
-        2 <= len(query) or (query.isascii() and query.isdigit())
-    )
+    number = query.isascii() and query.isdigit()
+    valid = len(typed) <= 200 and (len(query) <= 18 if number else len(query) >= 2)
     if valid:
-        def add(label, cap, queryset, route, display, *, fields=(), paths=(), references=(), numeric=False, identifiers=()):
+        def add(label, cap, queryset, route, display, **by):
             if typed_group and label != typed_group:
                 return
             caps = (cap,) if isinstance(cap, str) else cap
             if not any(has_admin_permission(request.user, code) for code in caps):
                 return
-            if typed_group:
-                rows = queryset.filter(pk=int(query)) if len(query) <= 18 else queryset.none()
-            else:
-                rows = _matches(queryset, request, fields, paths, references, numeric, identifiers)
-            rows = rows.order_by("-pk")[:LIMIT]
+            rows = queryset.filter(pk=int(query)) if typed_group else _matches(queryset, request, **by)
             results = [
-                {"label": display(row), "url": reverse("admin_console:" + route, args=(row.pk,))}
-                for row in rows
+                {**display(row), "url": reverse("admin_console:" + route, args=(row.pk,))}
+                for row in rows.order_by("-pk")[:LIMIT]
             ]
             if results:
                 groups.append({"label": label, "results": results})
 
-        add("People", "view_users", get_user_model().objects.only("pk", "full_name", "email"), "user-detail",
-            lambda row: f"{row.full_name} · {row.email}" if row.full_name else row.email,
+        add("People", "view_users",
+            get_user_model().objects.only("pk", "full_name", "email", "is_kyc_verified"),
+            "user-detail",
+            lambda row: {
+                "person": row, "verified": row.is_kyc_verified, "label": _name(row),
+                "text": row.email if row.full_name else "",
+            },
             fields=("email", "full_name"))
-        add("Parcels", "view_requests", DeliveryRequest.objects.only("pk", "tracking_number"), "request-detail",
-            lambda row: row.tracking_number, fields=("sender__email",), paths=tracking_search.REQUEST)
-        add("Trips", "view_journeys", Journey.objects.only("pk"), "journey-detail",
-            lambda row: f"Trip {row.pk}", fields=("traveler__email",), numeric=True)
-        add("Deliveries", "view_deals", Deal.objects.select_related("delivery_request").only("pk", "delivery_request__tracking_number"), "deal-detail",
-            lambda row: f"Delivery {row.pk} · {row.delivery_request.tracking_number}",
+        add("Parcels", "view_requests", DeliveryRequest.objects.select_related("sender"),
+            "request-detail",
+            lambda row: {
+                "picture": parcel_icon(row), "label": row.title or row.get_category_display(),
+                "text": f"From {_name(row.sender)}, {row.tracking_number}",
+                "state": row.get_status_display(), **state_look(row.status),
+            },
+            fields=("sender__email",), paths=tracking_search.REQUEST)
+        add("Trips", "view_journeys",
+            Journey.objects.select_related("traveler", "start_place", "destination_place"),
+            "journey-detail",
+            lambda row: {
+                "picture": "plane", "label": f"Trip {row.pk}", "text": f"By {_name(row.traveler)}",
+                "state": row.get_status_display(), **state_look(row.status),
+            },
+            fields=("traveler__email",), numeric=True)
+        add("Deliveries", "view_deals",
+            with_delivery_state(Deal.objects.select_related("sender", "traveler", "delivery_request")),
+            "deal-detail",
+            lambda row: {
+                "picture": "box", "label": f"{_name(row.sender)} to {_name(row.traveler)}",
+                "text": f"Delivery {row.pk}, {row.delivery_request.tracking_number}",
+                "state": row.stage, **STAGE_LOOK[row.stage],
+            },
             fields=("sender__email", "traveler__email"), paths=tracking_search.DEAL, numeric=True)
         add("Disputes", "view_disputes",
-            Dispute.objects.exclude(Q(deal__sender=request.user) | Q(deal__traveler=request.user)).only("pk", "public_reference"),
-            "dispute-detail", lambda row: f"Dispute {row.pk} · {row.public_reference}",
+            Dispute.objects.exclude(Q(deal__sender=request.user) | Q(deal__traveler=request.user)),
+            "dispute-detail",
+            lambda row: {
+                "picture": "scales", "label": row.get_category_display(),
+                "text": f"Dispute {row.pk}, {row.public_reference}",
+                "state": row.get_status_display(), **state_look(row.status),
+            },
             paths=tracking_search.DISPUTE, references=("public_reference",), numeric=True)
         add("Payments", ("view_payment_attempts", "view_payment_orders"),
-            PaymentAttempt.objects.filter(provider_mode=default_mode()).select_related("order").only("pk", "order__public_reference"),
-            "payment-detail", lambda row: f"Payment {row.pk} · {row.order.public_reference}",
+            PaymentAttempt.objects.filter(provider_mode=default_mode()).select_related("order", "payer"),
+            "payment-detail",
+            lambda row: {
+                "picture": "card",
+                "label": format_eur(row.amount_eur_cents) + (f" from {_name(row.payer)}" if row.payer else ""),
+                "text": f"Payment {row.pk} by {row.get_provider_display()}, {_on(row.created_at)}",
+                "state": row.get_status_display(), **state_look(row.status),
+            },
             fields=("payer__email",), paths=tracking_search.ATTEMPT,
             references=("order__public_reference",), numeric=True,
             identifiers=("provider_payment_id", "provider_session_id", "provider_charge_id"))
-        payouts = Payout.objects.filter(provider_mode=default_mode()).only("pk", "public_reference")
+        payouts = Payout.objects.filter(provider_mode=default_mode()).select_related("traveler")
         if not settings.PAYOUT_PROFILES_ENABLED or not all(
             has_admin_permission(request.user, cap)
             for cap in ("view_payout_sensitive", "view_payout_evidence")
         ):
             payouts = payouts.exclude(method=Payout.Method.MANUAL, snapshot_version__gt=0)
-        add("Payouts", "view_payouts", payouts,
-            "payout-detail", lambda row: f"Payout {row.pk} · {row.public_reference}",
+        add("Payouts", "view_payouts", payouts, "payout-detail",
+            lambda row: {
+                "picture": "wallet", "label": f"{format_eur(row.amount_eur_cents)} to {_name(row.traveler)}",
+                "text": f"Payout {row.pk}, {row.public_reference}",
+                "state": row.get_status_display(), **state_look(row.status),
+            },
             paths=tracking_search.PAYOUT, references=("public_reference",), numeric=True)
         if not typed_group and has_admin_permission(request.user, "answer_support"):
             threads = (
@@ -132,11 +184,9 @@ def search(request):
             rows = threads.filter(condition).order_by("-last_message_at", "-pk")[:LIMIT]
             results = [
                 {
-                    "label": (
-                        f"{row.member.full_name} · {row.member.email}"
-                        if row.member.full_name
-                        else row.member.email
-                    ),
+                    "person": row.member,
+                    "label": _name(row.member),
+                    "text": row.member.email if row.member.full_name else "",
                     "url": reverse("admin_console:support-chat", args=(row.member_id,)),
                 }
                 for row in rows
@@ -144,7 +194,10 @@ def search(request):
             if results:
                 groups.append({"label": "Support messages", "results": results})
     return _render(request, "admin/console/search.html", {
-        "title": "Console search", "query": request.GET.get("q", "").strip()[:200], "groups": groups,
+        "title": f"Results for {typed[:200]}" if typed else "Search",
+        "query": typed[:200],
+        "groups": groups,
+        "found": sum(len(group["results"]) for group in groups),
         "valid_query": valid,
         "may_search_people": has_admin_permission(request.user, "view_users"),
     })

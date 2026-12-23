@@ -241,7 +241,7 @@ class FinanceOperationsTests(TestCase):
         ).content.decode()
 
         self.assertIn("Needs finance review", body)
-        self.assertIn("st-attn", body)
+        self.assertIn('class="tag needs"', body)
 
     def test_retry_and_resolution_are_row_locked_state_changes_only(self):
         job = ScheduledJob.objects.create(
@@ -432,8 +432,10 @@ class OperationsConsoleRecoveryTests(TestCase):
             resolution_reason="Reviewed",
         )
         staff_login(self.client, self.owner)
-        overview = self.client.get("/admin/").content.decode()
-        self.assertIn("Background jobs needing attention", overview)
+        overview = self.client.get("/admin/")
+        [jobs] = [item for item in overview.context["items"] if item.code == "jobs"]
+        self.assertEqual(jobs.count, 1)
+        self.assertIn(jobs.label, overview.content.decode())
         response = self.client.get("/admin/system/jobs/?status=failed")
         self.assertEqual(response.context["page_obj"].paginator.count, 1)
         detail = self.client.get(f"/admin/system/jobs/{active.pk}/").content.decode()

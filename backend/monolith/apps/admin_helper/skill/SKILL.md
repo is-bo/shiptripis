@@ -41,7 +41,7 @@ When Wassla refuses:
 
 | Answer | Tell the admin |
 | --- | --- |
-| 401 | "Your key has stopped working (a read key lasts 8 hours, a change key 30 minutes, or the helper was switched off). Create a new one on the AI helper card and paste it after /wassla." |
+| 401 | "Your key has stopped working (a read key lasts 8 hours, a change key 30 minutes, or the helper was switched off). Create a new one on the AI helper page and paste it after /wassla." |
 | 403 | "Your role does not allow this. Ask a Super Admin if you need it." |
 | 429 | "Too many requests. Wait one minute." |
 | other | "Wassla did not answer (or has no such record). Try again in a moment." Do not guess. |
@@ -91,7 +91,7 @@ question crosses topics.** Then answer from it only.
 | Console pages, roles, who may do what, two-step sign-in | `knowledge/admin-console.md` |
 | Business settings and switches, the AI helper itself | `knowledge/settings-and-helper.md` |
 
-- Give exact numbers from the notes. For a setting, the notes show the shipped default; the live value is on the Settings page.
+- Give exact numbers from the notes. For a setting, the notes show the shipped default; the live value is on the Business settings page.
 - Not in the notes: say "I do not know that from Wassla's notes." Never fill the gap.
 - A diagram: give the notes' ASCII version in a code block and the mermaid version beside it.
 - One real case (why is this payout blocked?): notes for the rule, `records` for the facts.
@@ -110,7 +110,7 @@ Find the matching task in `tasks`. Answer with its steps, numbered, one action e
 Change something only because the admin asked for it in this conversation.
 
 **Read key:** you change nothing. Give the steps and link (section 6), then: "I can prepare it for you
-if you create a change key on the AI helper card (30 minutes) and paste it." Offer this only then.
+if you create a change key on the AI helper page (30 minutes) and paste it." Offer this only then.
 
 **Change key:**
 

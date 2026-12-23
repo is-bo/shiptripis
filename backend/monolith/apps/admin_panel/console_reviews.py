@@ -10,6 +10,8 @@ required reason that is audited and stays internal. The rules live in
 
 from __future__ import annotations
 
+from collections import Counter, defaultdict
+
 from django import forms
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
@@ -17,7 +19,9 @@ from django.db.models import Count, IntegerField, Max, OuterRef, Subquery, Value
 from django.db.models.functions import Coalesce
 from django.http import Http404
 from django.shortcuts import get_object_or_404
+from django.utils.html import format_html
 
+from apps.core.templatetags.console import day_label, parcel_icon
 from apps.parcels import tracking
 from apps.ratings.models import Rating, RatingModeration, RatingReport
 from apps.ratings.moderation import (
@@ -34,8 +38,10 @@ from apps.ratings.services import is_revealed
 
 from . import tracking_search
 from .console_forms import ConsoleForm
-from .console_presenters import age_label, ref_cell, text_cell
+from .console_presenters import age_label, lead_cell, status_cell, text_cell
+from .console_records import audit_entries, person_item, queue_place, queue_sections, record_item
 from .models import AdminAuditLog
+from .people_links import display_name
 from .permissions import has_admin_permission, refuse_own_subject
 from .utils import admin_redirect, admin_url, bounded_query_text, positive_page
 
@@ -96,7 +102,9 @@ def _queue(request):
     )
     queryset = (
         Rating.objects.filter(reports__isnull=False)
-        .select_related("deal__delivery_request", "rater", "ratee", "moderation")
+        .select_related(
+            "deal__delivery_request", "rater", "ratee", "moderation__decided_by"
+        )
         .annotate(
             report_count=Count("reports", distinct=True),
             open_report_count=Coalesce(
@@ -120,27 +128,107 @@ def _queue(request):
     )
 
 
-def _reasons_by_rating(rating_ids) -> dict[int, list[str]]:
-    """Each review's report reasons, most frequent first, in one query."""
+# --- what the three report queues share ---------------------------------------
 
-    labels = dict(RatingReport.Reason.choices)
-    reasons: dict[int, list[str]] = {}
-    rows = (
-        RatingReport.objects.filter(rating_id__in=rating_ids)
-        .values("rating_id", "reason")
-        .annotate(n=Count("pk"))
-        .order_by("rating_id", "-n", "reason")
+
+def grouped_reports(reports, key) -> dict:
+    """Every report behind one page of a queue, by what it is about, in one query."""
+
+    grouped = defaultdict(list)
+    for report in reports.select_related("decided_by").order_by("created_at", "pk"):
+        grouped[key(report)].append(report)
+    return grouped
+
+
+def reason_summary(reports) -> str:
+    """The reasons given, most frequent first: "Offensive ×2, Untrue"."""
+
+    labels = {report.reason: report.get_reason_display() for report in reports}
+    counts = Counter(report.reason for report in reports)
+    return ", ".join(
+        f"{labels[reason]} ×{n}" if n > 1 else labels[reason]
+        for reason, n in sorted(counts.items(), key=lambda item: (-item[1], item[0]))
     )
-    for row in rows:
-        label = labels[row["reason"]]
-        reasons.setdefault(row["rating_id"], []).append(
-            f"{label} ×{row['n']}" if row["n"] > 1 else label
-        )
-    return reasons
+
+
+def counted(n: int, word: str) -> str:
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+def open_state(count: int, note: str = "") -> dict:
+    cell = status_cell("", counted(count, "open report"), note)
+    return {**cell, "tone": "needs", "icon": "report"}
+
+
+def decided_state(label: str, tone: str, reports, *, at=None, by=None) -> dict:
+    """A closed case: the outcome, then when and who (by default, the last decision)."""
+
+    last = max(
+        (report for report in reports if report.decided_at),
+        key=lambda report: report.decided_at,
+        default=None,
+    )
+    if at is None and last is not None:
+        at, by = last.decided_at, last.decided_by
+    said = f"{day_label(at)}, {display_name(by)}" if at else ""
+    return {**status_cell("", label, said), "tone": tone, "icon": "" if tone else "done"}
+
+
+def linked_words(before: str, name: str, href: str, after: str = ""):
+    """"by Julien Moreau, sender", with the name as a link when there is one."""
+
+    if href:
+        return format_html('{}<a class="t-link" href="{}">{}</a>{}', before, href, name, after)
+    return format_html("{}{}{}", before, name, after)
+
+
+def report_queue_page(
+    request, *, title, description, columns, page_obj, records, row_for, is_waiting,
+    waiting_empty, empty, search_placeholder,
+):
+    """One of the three "Member reports" queues."""
+
+    from .console_views import _table
+
+    status = request.GET.get("status", "")
+    sections = queue_sections(
+        columns,
+        records,
+        row_for,
+        is_waiting=is_waiting,
+        show_waiting=status == STATE_OPEN
+        or (not status and bool(records) and page_obj.number == 1),
+        note="Most reported first",
+        waiting_empty=waiting_empty,
+        empty=empty,
+    )
+    return _table(
+        request,
+        title=title,
+        description=description,
+        columns=columns,
+        rows=[],
+        page_obj=page_obj,
+        empty_title="",
+        empty_text="",
+        extra_filters=({
+            "name": "status",
+            "label": "State",
+            "all_label": "All reports",
+            "choices": ((STATE_OPEN, "Open reports"), (STATE_DECIDED, "Decided")),
+            "current": status,
+        },),
+        search_placeholder=search_placeholder,
+        template="admin/console/queue.html",
+        context={"list_css": "care-list five reports", "sections": sections},
+    )
+
+
+# --- reviews -------------------------------------------------------------------
 
 
 _MODERATION_CHIPS = {
-    RatingModeration.State.COMMENT_HIDDEN: ("Comment hidden", "info"),
+    RatingModeration.State.COMMENT_HIDDEN: ("Comment hidden", "ok"),
     RatingModeration.State.REMOVED: ("Rating removed", "bad"),
 }
 
@@ -154,19 +242,19 @@ def _moderation_of(rating) -> RatingModeration | None:
         return None
 
 
-def _state_cell(rating) -> dict:
+def _state_cell(rating, reports) -> dict:
     moderation = _moderation_of(rating)
     decided = _MODERATION_CHIPS[moderation.state] if moderation else None
     if rating.open_report_count:
-        count = rating.open_report_count
-        return {
-            "primary": f"{count} open report{'s' if count != 1 else ''}",
-            "secondary": decided[0] if decided else "",
-            "kind": "status",
-            "tone": "attn",
-        }
-    primary, tone = decided or ("Reports dismissed", "mute")
-    return {"primary": primary, "kind": "status", "tone": tone}
+        return open_state(
+            rating.open_report_count, decided[0] if decided else "Shown as written"
+        )
+    label, tone = decided or ("Reports dismissed", "")
+    return decided_state(
+        label, tone, reports,
+        at=moderation.decided_at if moderation else None,
+        by=moderation.decided_by if moderation else None,
+    )
 
 
 def _excerpt(text: str, limit: int = 90) -> str:
@@ -175,64 +263,59 @@ def _excerpt(text: str, limit: int = 90) -> str:
 
 
 def reviews(request):
-    from .console_views import _page, _person_link, _table
+    from .console_views import _page, _person_link
 
     page_obj = _page(request, _queue(request))
-    reasons = _reasons_by_rating([rating.pk for rating in page_obj.object_list])
-    rows = []
-    for rating in page_obj.object_list:
-        rows.append(
-            {
-                "cells": (
-                    text_cell(
-                        f"{'★' * rating.score}{'☆' * (5 - rating.score)} {rating.score}/5",
-                        _excerpt(rating.comment) or "No comment",
-                        href=admin_url(
-                            request,
-                            "admin_console:review-detail",
-                            route_kwargs={"pk": rating.pk},
-                            preserve_query=REVIEW_QUEUE_QUERY,
-                        ),
-                        opens_row=True,
-                        aria_label=f"Open the review {rating.pk}",
-                    ),
-                    text_cell(
-                        rating.ratee.full_name or rating.ratee.email,
-                        f"rated by the {rating.get_rater_role_display().split()[0].lower()}, "
-                        f"{rating.rater.full_name or rating.rater.email}",
-                        href=_person_link(request, rating.ratee, "reviews"),
-                        secondary_href=_person_link(request, rating.rater, "reviews"),
-                    ),
-                    ref_cell(tracking.for_deal(rating.deal)),
-                    text_cell(
-                        f"{rating.report_count} report{'s' if rating.report_count != 1 else ''}",
-                        ", ".join(reasons.get(rating.pk, ())),
-                    ),
-                    text_cell(f"{age_label(rating.last_reported_at)} ago"),
-                    _state_cell(rating),
-                )
-            }
-        )
-    status = request.GET.get("status", "")
-    return _table(
+    ratings = list(page_obj.object_list)
+    reports = grouped_reports(
+        RatingReport.objects.filter(rating_id__in=[rating.pk for rating in ratings]),
+        lambda report: report.rating_id,
+    )
+
+    def row(rating):
+        about = reports[rating.pk]
+        comment = _excerpt(rating.comment)
+        return {"cells": (
+            lead_cell(
+                f"{rating.score} of 5",
+                f"“{comment}”" if comment else "No comment",
+                href=admin_url(
+                    request, "admin_console:review-detail",
+                    route_kwargs={"pk": rating.pk}, preserve_query=REVIEW_QUEUE_QUERY,
+                ),
+                icon="star",
+                aria_label=f"Open the review {rating.pk}",
+            ),
+            text_cell(
+                display_name(rating.ratee),
+                linked_words(
+                    "by ",
+                    display_name(rating.rater),
+                    _person_link(request, rating.rater, "reviews"),
+                    f", {rating.get_rater_role_display().split()[0].lower()}",
+                ),
+                href=_person_link(request, rating.ratee, "reviews"),
+            ),
+            text_cell(
+                reason_summary(about),
+                f"{tracking.for_deal(rating.deal)}, {counted(rating.report_count, 'report')}",
+            ),
+            _state_cell(rating, about),
+            text_cell(f"{age_label(rating.last_reported_at)} ago"),
+        )}
+
+    return report_queue_page(
         request,
-        title="Reported reviews",
-        description=(
-            "Reviews members reported. Open reports come first. Decide each with a "
-            "reason; the author is never told who reported."
-        ),
-        eyebrow="Trust",
-        columns=("Review", "About", "Tracking number", "Reports", "Last report", "State"),
-        rows=rows,
+        title="Member reports",
+        description="The author of a review is never told who reported it.",
+        columns=("Review", "About", "Why it was reported", "State", "Last report"),
         page_obj=page_obj,
-        empty_title=(
-            "No review is waiting"
-            if status == STATE_OPEN
-            else "No reported reviews found"
-        ),
-        empty_text="When a member reports a review, it appears here.",
-        filter_choices=((STATE_OPEN, "Open reports"), (STATE_DECIDED, "Decided")),
-        search_placeholder="Search tracking number, participant or comment",
+        records=ratings,
+        row_for=row,
+        is_waiting=lambda rating: rating.open_report_count > 0,
+        waiting_empty=("No review is waiting", "When a member reports a review, it appears here."),
+        empty=("No reported reviews found", "When a member reports a review, it appears here."),
+        search_placeholder="Tracking number, person or words",
     )
 
 
@@ -314,6 +397,16 @@ def review_detail(request, pk: int):
         for key in ACTIONS
         if may_moderate and not own_case and available[key]
     ]
+    place = None
+    if may_moderate and not own_case:
+        place, _ = queue_place(
+            _queue(request).filter(open_report_count__gt=0)
+            .exclude(rater=request.user)
+            .exclude(ratee=request.user)
+            .exclude(reports__reporter=request.user)
+            .values_list("pk", flat=True),
+            rating.pk,
+        )
     next_url = None
     if (
         may_moderate and not own_case
@@ -333,31 +426,52 @@ def review_detail(request, pk: int):
                 request, "admin_console:review-detail",
                 route_kwargs={"pk": next_id}, preserve_query=REVIEW_QUEUE_QUERY,
             )
-    audits = []
+    audits = None
     if has_admin_permission(request.user, "view_audit_log"):
-        audits = AdminAuditLog.objects.filter(
+        audits = audit_entries(AdminAuditLog.objects.filter(
             target_type="ratings.rating", target_id=str(rating.pk)
-        ).select_related("actor")[:20]
+        ).select_related("actor")[:20])
     deal = rating.deal
+    written_by = "sender" if rating.rater_role == Rating.RaterRole.SENDER else "traveler"
+    rated_as = "traveler" if written_by == "sender" else "sender"
+    if moderation:
+        label, tone = _MODERATION_CHIPS[moderation.state]
+        state = {"label": label, "tone": tone, "icon": ""}
+    elif open_reports:
+        state = {"label": counted(open_reports, "open report"), "tone": "needs", "icon": "report"}
+    else:
+        state = {"label": "Shown as written", "tone": "", "icon": "done"}
+    ratee_name = display_name(rating.ratee)
     return _render(
         request,
         "admin/console/review_detail.html",
         {
-            "title": f"Review · {tracking.for_deal(deal)}",
+            "title": f"{rating.score} of 5, about {ratee_name}",
             "rating": rating,
-            "written_by": "sender" if rating.rater_role == Rating.RaterRole.SENDER else "traveler",
+            "rater_name": display_name(rating.rater),
+            "ratee_name": ratee_name,
+            "stars": range(5),
+            "written_by": written_by,
             "revealed": is_revealed(rating, deal=deal),
             "moderation": moderation,
+            "state": state,
             "reports": reports,
             "open_reports": open_reports,
-            "deal": deal,
             "tracking_number": tracking.for_deal(deal),
             "may_moderate": may_moderate,
             "decisions": decisions,
             "own_case": own_case,
+            "place": place,
             "next_url": next_url,
             "audits": audits,
-            "may_view_deal": has_admin_permission(request.user, "view_deals"),
+            "linked": [
+                person_item(request, rating.rater, f"Wrote it, {written_by}", "reviews"),
+                person_item(request, rating.ratee, f"Rated, {rated_as}", "reviews"),
+                record_item(
+                    request, "view_deals", parcel_icon(deal.delivery_request), "Delivery",
+                    deal.delivery_request.title or "", "deal-detail", deal.pk,
+                ),
+            ],
             "queue_url": admin_url(
                 request, "admin_console:reviews", preserve_query=REVIEW_QUEUE_QUERY
             ),

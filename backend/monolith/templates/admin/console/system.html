@@ -1,119 +1,36 @@
-{% extends "admin/base_site.html" %}
-{% load shiptrip_admin %}
-
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Overview</a> &rsaquo; System &amp; operations</div>{% endblock %}
-
+{% extends "admin/console/base.html" %}
+{% load console %}
+{% comment %}Safe status signals only: no credential, payload or stored error is ever on this page.{% endcomment %}
 {% block content %}
-<main class="st-console st-system-page">
-  <header class="st-page-head">
-    <div>
-      <p class="st-eyebrow">Operational health</p>
-      <h1>System &amp; operations</h1>
-      <p>Safe status signals only. Credentials, payloads and stored errors are never rendered on this page.</p>
-    </div>
-    <div class="st-page-aside">
-      <div class="st-head-signal"><strong>{{ release_signal.label }}</strong><span>release</span></div>
-    </div>
-  </header>
-
-  <div class="st-health-grid">
-    <section class="st-health-card{% if database.tone == 'attn' %} is-attn{% elif database.tone == 'bad' %} is-bad{% endif %}">
-      <span>Database</span>
-      <strong class="st-tone-{{ database.tone }}">{{ database.label }}</strong>
-      <small>{{ database.detail }}</small>
-    </section>
-    <section class="st-health-card{% if redis.tone == 'attn' %} is-attn{% elif redis.tone == 'bad' %} is-bad{% endif %}">
-      <span>Redis</span>
-      <strong class="st-tone-{{ redis.tone }}">{{ redis.label }}</strong>
-      <small>{{ redis.detail }}</small>
-    </section>
-    <section class="st-health-card{% if routing_signal.tone == 'attn' %} is-attn{% elif routing_signal.tone == 'bad' %} is-bad{% endif %}">
-      <span>Routing provider</span>
-      <strong class="st-tone-{{ routing_signal.tone }}">{{ routing_signal.label }}</strong>
-      <small>{{ routing_signal.detail }}</small>
-    </section>
-    <section class="st-health-card{% if limiter_signal.tone == 'attn' %} is-attn{% elif limiter_signal.tone == 'bad' %} is-bad{% endif %}">
-      <span>KYC rate limiter</span>
-      <strong class="st-tone-{{ limiter_signal.tone }}">{{ limiter_signal.label }}</strong>
-      <small>{{ limiter_signal.detail }} <em>({{ kyc_limiter }})</em></small>
-    </section>
-  </div>
-
-  <div class="st-grid st-grid-2">
-    {% if jobs %}<section class="st-card" id="jobs">
-      <div class="st-card-head">
-        <div><p class="st-eyebrow">Durable work</p><h2>Background jobs</h2></div>
-        <a href="{% url 'admin_console:jobs' %}?status=failed">Open failed jobs</a>
-      </div>
-      <div class="st-stat-grid st-stat-grid-small">
-        <div><strong>{{ jobs.pending }}</strong><span>Pending</span></div>
-        <div><strong>{{ jobs.running }}</strong><span>Running</span></div>
-        <div><strong>{{ jobs.retrying }}</strong><span>Retrying</span></div>
-        <div><strong>{{ jobs.deferred }}</strong><span>Deferred</span></div>
-        <div><strong class="{% if jobs.failed %}st-tone-bad{% endif %}">{{ jobs.failed }}</strong><span>Needs attention</span></div>
-        <div><strong>{{ jobs.resolved }}</strong><span>Resolved history</span></div>
-      </div>
-      <p class="st-muted">Oldest pending job: {{ jobs.oldest_age }}. Deferred work is waiting on an intentional gate and does not consume retries. Resolved failures retain their execution history.</p>
-    </section>{% endif %}
-
-    {% if email %}<section class="st-card" id="email">
-      <div class="st-card-head">
-        <div><p class="st-eyebrow">Outbound email</p><h2>Transactional delivery</h2></div>
-        <a href="{% url 'admin_console:email' %}?status=failed">Open failed email</a>
-      </div>
-      <div class="st-stat-grid st-stat-grid-small">
-        <div><strong>{{ email.pending }}</strong><span>Pending</span></div>
-        <div><strong class="{% if email.failed %}st-tone-bad{% endif %}">{{ email.failed }}</strong><span>Failed</span></div>
-        <div><strong>{{ email.dispatched }}</strong><span>Dispatched</span></div>
-      </div>
-      <p class="st-muted">The obligation to send is durable. A failed row means delivery has not succeeded, not that the message was lost.</p>
-    </section>{% endif %}
-
-    <section class="st-card" id="storage">
-      <p class="st-eyebrow">Private object storage</p>
-      <h2>Evidence stores</h2>
-      <ul class="st-reading-list">
-        {% for store in storage %}
-        <li>
-          <div><strong>{{ store.name }}</strong><small>{{ store.detail }}</small></div>
-          <span class="st-chip st-{{ store.tone }}">{{ store.label }}</span>
-        </li>
-        {% endfor %}
-      </ul>
-      <p class="st-muted">Each store is checked with the credential that owns it, because they are not all the same key. A configured bucket name proves nothing, and neither does a signed URL: signing happens locally and succeeds even where the key has no grant.</p>
-    </section>
-
-    {% if providers %}<section class="st-card" id="providers">
-      <p class="st-eyebrow">Provider state</p>
-      <h2>Payment provider availability</h2>
-      <ul class="st-reading-list">
-        {% for provider in providers %}
-        <li>
-          <div><strong>{{ provider.name }}</strong><small>{{ provider.detail }}</small></div>
-          <span class="st-chip st-{{ provider.tone }}">{{ provider.label }}</span>
-        </li>
-        {% endfor %}
-      </ul>
-    </section>{% endif %}
-
-    {% comment %}Five cards in two columns leave one alone on the last row; the four counters would rather have the width anyway.{% endcomment %}
-    {% if finance %}<section class="st-card st-span-2">
-      <p class="st-eyebrow">Finance queues</p>
-      <h2>Finance queues · {{ finance_mode }}</h2>
-      <dl class="st-facts">
-        {% if 'provider_retryable' in finance %}
-        <div><dt>Provider events retryable</dt><dd>{{ finance.provider_retryable }}</dd></div>
-        <div><dt>Provider events failed</dt><dd>{{ finance.provider_failed }}</dd></div>
-        {% endif %}
-        {% if 'manual_refunds' in finance %}<div><dt><a href="{% url 'admin_console:refunds' %}?mode={{ finance_mode }}&amp;manual=1">Refunds needing a person</a></dt><dd>{{ finance.manual_refunds }}</dd></div>{% endif %}
-        {% if 'eligible_payouts' in finance %}<div><dt><a href="{% url 'admin_console:payouts' %}?mode={{ finance_mode }}&amp;status=eligible">Payouts eligible to send</a></dt><dd>{{ finance.eligible_payouts }}</dd></div>{% endif %}
-      </dl>
-    </section>{% endif %}
-    {% if may_geography %}<section class="st-card"><h2>Geography</h2><a href="{% url 'admin_console:geography' %}">Open geography catalogue</a></section>{% endif %}
-  </div>
-
-  <div class="st-readonly-note">
-    <span>A queue count is not a worker heartbeat. This platform does not record reliable per-worker liveness, so nothing on this page claims a worker is running. Pending work alone cannot prove it.</span>
-  </div>
-</main>
+<header class="head"><div class="head-t"><h1>System</h1><div class="sub"><span>Checked at {% now "H:i" %}</span><span>{% if release %}Release {{ release }}{% else %}No release identifier is set{% endif %}</span></div></div><div class="head-end"><a class="btn sec" href="{% url 'admin_console:system' %}">{% icon "again" 18 %}Check again</a></div></header>
+{% for row in troubles %}<div class="say {% if row.tone == "bad" %}bad{% else %}needs{% endif %}">{% icon "alert" 20 %}<div class="t"><b>{{ row.name }}: {{ row.label }}</b><p>{{ row.detail }}</p></div></div>{% endfor %}
+{% if troubles %}<div class="gap"></div>{% endif %}
+<div class="cols"><div class="stack">
+<section><div class="sec-h"><h2>Services</h2></div><div class="card"><ul class="rows">{% for row in services %}<li>{% tile row.icon %}<div class="t"><b>{{ row.name }}</b><p>{{ row.detail }}</p></div><div class="e long">{% st row.label row.tone %}</div></li>{% endfor %}</ul></div></section>
+<section id="storage"><div class="sec-h"><h2>Private files</h2></div><div class="card"><ul class="rows">{% for row in storage %}<li>{% tile row.icon %}<div class="t"><b>{{ row.name }}</b><p>{{ row.detail }}</p></div><div class="e long">{% st row.label row.tone %}</div></li>{% endfor %}</ul><div class="foot">Each store is checked with the key that owns it. A configured bucket name proves nothing.</div></div></section>
+{% if providers %}<section id="providers"><div class="sec-h"><h2>Payments and email</h2>{% if may_settings %}<span class="end"><a class="link" href="{% url 'admin_console:settings' %}">Change</a></span>{% endif %}</div><div class="card"><ul class="rows">{% for row in providers %}<li>{% if row.name == "Email" %}{% tile "mail" %}{% else %}{% tile "card" %}{% endif %}<div class="t"><b>{{ row.name }}</b><p>{{ row.detail }}</p></div><div class="e long">{% st row.label row.tone %}</div></li>{% endfor %}</ul></div></section>{% endif %}
+</div><div class="stack side-col">
+{% if jobs %}<section id="jobs"><div class="sec-h"><h2>Background jobs</h2><span class="end"><a class="link" href="{% url 'admin_console:jobs' %}?status=failed">Open failed jobs</a></span></div><div class="card pad"><dl class="lines">
+<div><dt>Need a decision</dt><dd>{{ jobs.failed }}</dd></div>
+<div><dt>Waiting</dt><dd>{{ jobs.pending }}</dd></div>
+<div><dt>Running</dt><dd>{{ jobs.running }}</dd></div>
+<div><dt>Trying again</dt><dd>{{ jobs.retrying }}</dd></div>
+<div><dt>On hold for a reason</dt><dd>{{ jobs.deferred }}</dd></div>
+<div><dt>Closed by staff</dt><dd>{{ jobs.resolved }}</dd></div>
+<div><dt>Oldest waiting</dt><dd>{{ jobs.oldest_age }}</dd></div>
+</dl></div></section>{% endif %}
+{% if email %}<section id="email"><div class="sec-h"><h2>Emails</h2><span class="end"><a class="link" href="{% url 'admin_console:email' %}?status=failed">Open failed email</a></span></div><div class="card pad"><dl class="lines">
+<div><dt>Failed</dt><dd>{{ email.failed }}</dd></div>
+<div><dt>Waiting</dt><dd>{{ email.pending }}</dd></div>
+<div><dt>Sent</dt><dd>{{ email.dispatched }}</dd></div>
+</dl><div class="foot">A failed email is kept.</div></div></section>{% endif %}
+{% if finance %}<section><div class="sec-h"><h2>Money</h2><span class="n">{{ finance_mode|capfirst }} money</span></div><div class="card pad"><dl class="lines">
+{% if "manual_refunds" in finance %}<div><dt><a class="link" href="{% url 'admin_console:refunds' %}?mode={{ finance_mode }}&amp;manual=1">Refunds to finish by hand</a></dt><dd>{{ finance.manual_refunds }}</dd></div>{% endif %}
+{% if "eligible_payouts" in finance %}<div><dt><a class="link" href="{% url 'admin_console:payouts' %}?mode={{ finance_mode }}&amp;status=eligible">Payouts to send</a></dt><dd>{{ finance.eligible_payouts }}</dd></div>{% endif %}
+{% if "provider_retryable" in finance %}<div><dt>Stripe and Chargily messages to retry</dt><dd>{{ finance.provider_retryable }}</dd></div>
+<div><dt>Stripe and Chargily messages that failed</dt><dd>{{ finance.provider_failed }}</dd></div>{% endif %}
+</dl></div></section>{% endif %}
+{% if may_geography %}<p><a class="link" href="{% url 'admin_console:geography' %}">Open places and routes</a></p>{% endif %}
+<p class="q s">These numbers show work that waits. They do not prove that a worker is running.</p>
+</div></div>
 {% endblock %}

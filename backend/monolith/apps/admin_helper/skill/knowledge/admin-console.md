@@ -24,12 +24,12 @@ Five roles: Super Admin, Ops, Support, Finance, Trust / Verification. (No others
 | Super Admin | Owner | Every capability, including the ones only Super Admin holds |
 
 Capabilities only Super Admin holds: manage_users (account ban, hide profile), view_settings, manage_settings (settings, sea crossings), manage_admins and manage_permissions (staff management), plus technical records.
-Staff & access describes Ops as running marketplace operations, Support as helping with users, Deliveries and disputes, Finance as handling payments, refunds, payouts, reconciliation and finance queues, and Trust as reviewing identity checks, tickets and dispute evidence. Finance can open authorized payout evidence with view_payout_evidence. Private dispute evidence requires view_evidence. Super Admin manages staff roles and business settings.
-Important gaps: Finance cannot change a dispute's review state (no manage_disputes) but can resolve one. Ops and Trust can change a dispute's state but cannot resolve it. Only Trust and Super can open private dispute evidence (view_evidence). Ops has no view_users, so no Users list (Ops can still open a person page from a Delivery).
+Staff and access describes Ops as running marketplace operations, Support as helping with users, Deliveries and disputes, Finance as handling payments, refunds, payouts, reconciliation and finance queues, and Trust as reviewing identity checks, tickets and dispute evidence. Finance can open authorized payout evidence with view_payout_evidence. Private dispute evidence requires view_evidence. Super Admin manages staff roles and business settings.
+Important gaps: Finance cannot change a dispute's review state (no manage_disputes) but can resolve one. Ops and Trust can change a dispute's state but cannot resolve it. Only Trust and Super can open private dispute evidence (view_evidence). Ops has no view_users, so no People list (Ops can still open a person page from a Delivery).
 <!-- src: backend/monolith/apps/admin_panel/permissions.py, console_views.py (ROLE_DESCRIPTIONS) -->
 
 ## Where do I do X, and who can? (page map)
-Navigation has seven destinations, shown according to role. Overview shows work needing attention. Operations contains Deliveries, Trips and Parcels. Support contains Disputes and Problems. Trust & safety contains Verification, Payout identity checks, reported reviews, chat messages, listings and paid parcels awaiting approval. People contains Users. Finance contains payment, payout, refund, reconciliation and export tools. Administration contains Staff & access, Business settings, System, Audit log, Work emails and AI helper where permitted. On narrow screens use Menu. The header shows the environment and staff identity.
+The console has two menus, each line shown according to role. Daily work: Overview and People; Operations (Deliveries, Trips, Parcels); Support (Messages, Disputes, Problems); Trust & safety (IDs and tickets, Parcel approvals, Member reports); Finance (Finance overview, Payments, Payouts, Refunds, Payout methods, Accounting). Administration: Rules (Business settings, Parcel catalogue); Team (Staff and access, Audit log); Health (System, Background jobs, Email queue, Places and routes, Technical records); Just for you (Work emails, AI helper). Some lines have tabs: IDs and tickets (ID checks, Tickets, Names for payouts); Member reports (Reviews, Messages, Listings); Payouts (By hand, By Stripe, Stopped, All); Payout methods (Paid by hand, Stripe accounts); Accounting (Do the books agree?, Behind a figure, Ledger, Exports). On narrow screens use Menu. The header shows the environment and staff identity.
 
 Use the current staff labels Trip, Parcel, Delivery, Request to carry, Identity check and Tracking number. The route names and paths below remain available for bookmarks. Open linked records and use the tabs shown for the current role. Delivery tabs include Tracking, Cases and, when permitted, Payments and Audit. Trip legs link to their allocated deliveries. Return links preserve validated list filters and pagination.
 
@@ -39,39 +39,39 @@ Global search is read only and filters results by role. It returns up to ten mat
 |---|---|---|---|---|
 | Overview ("What needs attention") | `` (empty) | view_dashboard | all | See the work list and permitted queues; use Administration for Work emails and AI helper |
 | AI helper | `ai-helper/` | view_dashboard | all | Own helper keys, changes waiting for confirmation (see ai-helper) |
-| Users | `users/` | view_users | Support, Trust, Super | Search/filter members, open a person |
+| People | `users/` | view_users | Support, Trust, Super | Search/filter members, open a person |
 | Person profile | `users/<id>/` | any of view_users, view_kyc, view_deals, view_disputes, view_payouts, view_finance_summary, review_payout_profiles, attest_payout_identity, view_payment_orders, view_payment_attempts | most roles | One page per member (tabs below) |
-| Verification (ID tab) | `verification/kyc/` | view_kyc | Trust, Super | Decide ID checks |
-| Verification (Tickets tab) | `verification/flight-proofs/` | view_flight_proofs | Trust, Super | Decide flight and ferry ticket proofs |
-| Payout identity checks | `verification/payout-identity/` | attest_payout_identity | Trust, Super | Confirm a traveler's legal name for DZD payout approval |
-| Reported reviews | `trust/reviews/` | moderate_ratings | Trust, Super | Decide reported reviews |
-| Reported chat messages | `trust/chat-reports/` | moderate_chat | Trust, Super | Dismiss reports, remove or restore a reported message |
+| IDs and tickets, ID checks tab | `verification/kyc/` | view_kyc | Trust, Super | Decide ID checks |
+| IDs and tickets, Tickets tab | `verification/flight-proofs/` | view_flight_proofs | Trust, Super | Decide flight and ferry ticket proofs |
+| IDs and tickets, Names for payouts tab | `verification/payout-identity/` | attest_payout_identity | Trust, Super | Confirm a traveler's legal name for DZD payout approval |
+| Member reports, Reviews tab | `trust/reviews/` | moderate_ratings | Trust, Super | Decide reported reviews |
+| Member reports, Messages tab | `trust/chat-reports/` | moderate_chat | Trust, Super | Dismiss reports, remove or restore a reported message |
 | Parcels | `marketplace/requests/` | view_requests | Ops, Support, Super | Read only list |
 | Trips | `marketplace/journeys/` | view_journeys | Ops, Support, Super | Read; pause/resume needs manage_journeys (Ops, Super) |
 | Deliveries | `marketplace/deals/` | view_deals | Ops, Support, Finance, Trust, Super | Read; record no-show (Ops, Trust, Super); notes |
 | Disputes | `disputes/` | view_disputes | Ops, Support, Finance, Trust, Super | Read; change state; resolve |
 | Dispute chat | `disputes/<id>/chat/` | view_disputes and view_evidence | Trust, Super | Read the sender and traveler's chat while the dispute is active (read-only, audited, never own case) |
-| Messages (Wassla Support) | `support/` | answer_support | Support, Trust, Super | Answer member support conversations, take over, send buttons, mark as solved (never own chat) |
+| Messages | `support/` | answer_support | Support, Trust, Super | Answer member support conversations, take over, send buttons, mark as solved (never own chat) |
 | Problems | `disputes/problems/` | view_disputes | same | Acknowledge or close reports (manage_disputes) |
-| Finance Overview, Payouts, Manual DZD payouts, Refund exceptions, Reconciliation | `finance/dashboard/`, `finance/payouts-hub/`, `finance/manual-dzd/`, `finance/exceptions/`, `finance/reconciliation/` | view_finance_summary AND the server flag FINANCE_DASHBOARD_ENABLED | Finance, Super | Read-only workspace; the flag defaults to off (page then answers 404 and is hidden from the menu) |
-| Payout methods | `finance/payout-reviews/` | review_payout_profiles; always in the menu, but works only when the server flag PAYOUT_PROFILES_ENABLED is on (default off; the page then says "Payout method reviews are not enabled") | Finance, Super | Approve, reject, ask correction |
-| Exports | `finance/exports/` | export_finance | Finance, Super | Download CSV |
+| Finance overview; Payouts (By hand, By Stripe, Stopped tabs); Accounting (Do the books agree? tab) | `finance/dashboard/`, `finance/payouts-hub/`, `finance/manual-dzd/`, `finance/exceptions/`, `finance/reconciliation/` | view_finance_summary AND the server flag FINANCE_DASHBOARD_ENABLED | Finance, Super | Read-only workspace; the flag defaults to off (page then answers 404 and is hidden from the menu) |
+| Payout methods, Paid by hand tab | `finance/payout-reviews/` | review_payout_profiles; always in the menu, but works only when the server flag PAYOUT_PROFILES_ENABLED is on (default off; the page then says "Payout method reviews are not enabled") | Finance, Super | Approve, reject, ask correction |
+| Accounting, Exports tab | `finance/exports/` | export_finance | Finance, Super | Download CSV |
 | Payments | `finance/payments/` | view_payment_attempts or view_payment_orders | Finance, Super | Read; reconcile, resolve |
 | Refunds | `finance/refunds/` | issue_refunds or settle_manual_refunds | Finance, Super | Request; settle by hand |
-| Payouts (raw list) | `finance/payouts/` | view_payouts | Finance, Super | Open a payout; recovery actions |
-| Payout accounts | `finance/payout-accounts/` | view_finance_summary | Finance, Super | Read-only Stripe setup state |
-| Ledger | `finance/ledger/` | reconcile_finance | Finance, Super | Read ledger transactions |
-| Staff & access | `staff/` | manage_admins | Super | Invite, change role, enable/disable, reset two-step |
+| Payouts, All tab | `finance/payouts/` | view_payouts | Finance, Super | Open a payout; recovery actions |
+| Payout methods, Stripe accounts tab | `finance/payout-accounts/` | view_finance_summary | Finance, Super | Read-only Stripe setup state |
+| Accounting, Ledger tab | `finance/ledger/` | reconcile_finance | Finance, Super | Read ledger transactions |
+| Staff and access | `staff/` | manage_admins | Super | Invite, change role, enable/disable, reset two-step |
 | Business settings | `settings/` | view_settings | Super | Read and change settings |
 | Parcel catalogue | `settings/catalogue/` | view_settings | Super | Inspect categories. Adding or editing also requires manage_settings. |
-| Health | `system/` | view_provider_health, view_operational_incidents or view_scheduled_jobs | Ops, Finance, Super | Status of database, Redis, storage, providers, jobs, email |
+| System | `system/` | view_provider_health, view_operational_incidents or view_scheduled_jobs | Ops, Finance, Super | Status of database, Redis, storage, providers, jobs, email |
 | Background jobs | `system/jobs/` | view_scheduled_jobs or view_operational_incidents | Ops, Finance, Super | Retry or resolve failed jobs |
 | Email queue | `system/email/` | view_provider_health | Ops, Finance, Super | See failed or pending email |
-| Geography catalogue | `system/geography/` | view_operational_incidents or view_journeys | Ops, Support, Super | Read; sea crossings (Super) |
+| Places and routes | `system/geography/` | view_operational_incidents or view_journeys | Ops, Support, Super | Read; sea crossings (Super) |
 | Audit log | `audit/` | view_audit_log | Ops, Support, Finance, Trust, Super | Search who did what |
 | Technical records | `technical/` | Super Admin (superuser) only | Super | Django model admin |
-When the Finance flag is off, the raw Payouts, Refunds, Payout accounts and Ledger pages appear in the menu instead; when on, the five Finance workspace pages replace them in the menu (the raw pages still work by URL).
-<!-- src: backend/monolith/apps/admin_panel/console_urls.py, apps/core/templatetags/shiptrip_admin.py, config/settings/base.py -->
+When the Finance flag is off, the menu leaves out Finance overview, the By hand, By Stripe and Stopped tabs of Payouts, and the Do the books agree? and Behind a figure tabs of Accounting.
+<!-- src: backend/monolith/apps/admin_panel/console_urls.py, apps/admin_panel/console_menu.py, config/settings/base.py -->
 
 ## How does staff password recovery work?
 Use the password recovery link on staff sign-in. The response is neutral regardless of account existence. Enter the latest emailed 8-digit code within 30 minutes. A successful reset ends existing sessions and records the security event. If the authenticator is lost, ask a Super Admin to reset two-step sign-in. Signing in with the new password still requires the authenticator. Recovery does not grant staff access or reset two-step verification.
@@ -101,7 +101,7 @@ Use the password recovery link on staff sign-in. The response is neutral regardl
 <!-- src: backend/monolith/apps/admin_panel/two_step.py, management/commands/reset_admin_two_step.py -->
 
 ## How are staff invited, and how is an invitation accepted?
-- Staff & access page, invitation form (Super Admin only): work email, role, email language (English, French, Arabic), valid for 1 to 168 hours (default 24, max 7 days), and a reason for the audit log.
+- Staff and access page, invitation form (Super Admin only): work email, role, email language (English, French, Arabic), valid for 1 to 168 hours (default 24, max 7 days), and a reason for the audit log.
 - The one-time link is queued as an email. It is never shown in the browser. Only a hash of it is stored.
 - Only a Super Admin can invite the Super Admin role.
 - The invited person opens the link (`/admin/invitations/accept`), sets a password and optional name (a new account), or signs in first if the email belongs to an active member. Staff role and access changes use the Staff page, never an invitation. Then the role is assigned, staff access is set, and they enrol in two-step at first sign-in.
@@ -141,23 +141,23 @@ Items are shown only if the staff member can open the page the item links to. Ra
 | Background jobs needing attention | Failed, unresolved jobs | Always Urgent |
 | Changes waiting for your confirmation | AI helper changes prepared for this admin | Today (never urgent; they expire) |
 | Provider configuration warnings | Providers shown in red (enabled without valid configuration) | Always Urgent |
-Use Administration → System for provider status, Audit log for authorized audit rows, and AI helper for keys and prepared changes. Work emails opens the Overview preferences. Unavailable queues do not appear as cleared.
+Under Administration, use System for provider status, Audit log for authorized audit rows, Work emails for your email choice and AI helper for keys and prepared changes. Unavailable queues do not appear as cleared.
 <!-- src: backend/monolith/apps/admin_panel/worklist.py -->
 
 ## How do I review a paid parcel?
-Open **Paid parcels awaiting approval** on Overview. Ops or Super Admin staff with `manage_requests` can review another member's request. Check the declared products, quantity, weight, value and deadline on the request page. Use **Open proof** for each attached file before approval. Every access is checked and audited. Only the reviewer who opened every file can approve. If required proof is missing, reject the request for a full refund. Keep private details out of chat, email and audit reasons. Enter an internal reason before approving or rejecting the whole parcel. Only staff can make this decision. The helper cannot submit it. Work emails contain queue counts and waiting times only.
+Open **Parcel approvals** under Trust & safety, or follow the work list on Overview. Ops or Super Admin staff with `manage_requests` can review another member's request. Check the declared products, quantity, weight, value and deadline on the request page. Use **Open proof** for each attached file before approval. Every access is checked and audited. Only the reviewer who opened every file can approve. If required proof is missing, reject the request for a full refund. Keep private details out of chat, email and audit reasons. Enter an internal reason before approving or rejecting the whole parcel. Only staff can make this decision. The helper cannot submit it. Work emails contain queue counts and waiting times only.
 
 Payment is confirmed before review. Approval publishes the request once. A missed deadline blocks approval until the sender extends it. Rejection starts a full refund to the original payment source, including the fee. Check refund progress in Finance. Dinar refunds require manual settlement. Neither the internal reason nor the reviewer's name goes to the sender.
 <!-- src: backend/monolith/apps/parcels/approval.py, apps/admin_panel/console_requests.py, apps/admin_panel/worklist.py -->
 
 ## How can I get an email as soon as an ID, ticket or paid parcel needs review?
-On Overview, under Work emails, choose **New work immediately, and a daily summary**. This is the default for Super Admins. The worker checks all queues you can open on each pass, normally every 30 seconds. The Urgent thresholds above still apply to the dashboard and to the two Urgent email options. The daily summary covers work still waiting at 09:00 Algeria time. Choose Off to stop work emails.
-<!-- src: backend/monolith/apps/admin_panel/staff_alerts.py, backend/monolith/templates/admin/console/overview.html -->
+Under Administration, open Work emails and choose **New work right away, and a daily summary**. This is the default for Super Admins. The worker checks all queues you can open on each pass, normally every 30 seconds. The Urgent thresholds above still apply to the dashboard and to the two Urgent email options. The daily summary covers work still waiting at 09:00 Algeria time. Choose No emails to stop work emails.
+<!-- src: backend/monolith/apps/admin_panel/staff_alerts.py, backend/monolith/templates/admin/console/work_emails.html -->
 
 ## How does search and filtering work in the console lists?
 - Each list has a search box (max 200 characters) and a state filter. Lists show 50 rows per page.
-- Searches match: Users by name or email; Tickets by traveler name, email or flight number; Trips by traveler name or email; Parcels by sender email or tracking number; Deliveries by sender or traveler email or tracking number; Disputes by dispute reference, party emails or tracking number; Payments by order reference, payer email, guest email, provider reference or tracking number; Refunds, Payouts by tracking number; Problems by participant email or tracking number; Audit log by action, record type, record id, reason, reference or actor email; Jobs by key, error code or result; Email by message key, kind or number.
-- Users filter: Active or Restricted (disabled or banned). Disputes have an "attention" filter (active disputes only). Payments, Payouts, Refunds, Problems, Jobs have an attention view of what needs a person.
+- Searches match: People by name or email; Tickets by traveler name, email or flight number; Trips by traveler name or email; Parcels by sender email or tracking number; Deliveries by sender or traveler email or tracking number; Disputes by dispute reference, party emails or tracking number; Payments by order reference, payer email, guest email, provider reference or tracking number; Refunds, Payouts by tracking number; Problems by participant email or tracking number; Audit log by action, record type, record id, reason, reference or actor email; Jobs by key, error code or result; Email by message key, kind or number.
+- People filter: Active or Restricted (disabled or banned). Disputes have an "attention" filter (active disputes only). Payments, Payouts, Refunds, Problems, Jobs have an attention view of what needs a person.
 <!-- src: backend/monolith/apps/admin_panel/console_views.py, console_problems.py -->
 
 ## What does the Person profile show?
@@ -182,7 +182,7 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 - Audit action `profile_photo.removed`, on the person, with the photo's version before and after. The AI helper never removes a photo and never sees one.
 <!-- src: backend/monolith/apps/admin_panel/console_photos.py, apps/accounts/photos.py -->
 
-## What are internal notes?
+## What are staff notes?
 - A card on the Delivery, Dispute and Person pages. Staff only, never shown to members and never read by the AI helper.
 - Append only: a note cannot be edited or deleted. Max 2000 characters. The newest 50 are shown.
 - Who may add: anyone who may open that page (Deal: view_deals; Dispute: view_disputes; Person: any profile capability). Each note writes an audit row `admin_note.added`.
@@ -190,7 +190,7 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 <!-- src: backend/monolith/apps/admin_panel/console_notes.py, staff_actions.py, models.py -->
 
 ## How do ID checks and ticket checks work in the console?
-- Verification inbox, two tabs: ID and Tickets (flight and ferry). Counters show items with state pending (the only "waiting" state). Landing opens the first tab with work.
+- IDs and tickets has the tabs ID checks, Tickets (flight and ferry) and Names for payouts. Counters show items with state pending (the only "waiting" state). Landing opens the first tab with work.
 - Three decisions: Approve; Ask for a new upload (stored as rejected, shown as "New upload requested"); Reject. Ask and Reject need a reason; the person reads it exactly as written ("Say what is wrong, so the person knows what to send next time."). A confirm tick is required.
 - Only a pending item can be decided. Repeating the same decision is accepted silently; a different decision on a decided item is refused ("Only a pending KYC submission may be reviewed." / "Only a pending ticket proof may be reviewed.").
 - Capabilities: view to open, review_kyc / review_flight_proofs to decide (Trust, Super). Seeing the document images needs view_evidence; if storage cannot be reached the page shows evidence "temporarily unavailable".
@@ -225,13 +225,13 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 <!-- src: docs/SUPPORT_CHAT_PLAN.md, backend/monolith/apps/support/ -->
 
 ## How do reported reviews work?
-- Reported reviews page (moderate_ratings: Trust, Super): reviews with reports, open ones first. Report reasons: Offensive, Contains personal information, Not about this delivery, Untrue, Other.
+- Member reports, Reviews tab (moderate_ratings: Trust, Super): reviews with reports, open ones first. Report reasons: Offensive, Contains personal information, Not about this delivery, Untrue, Other.
 - Four decisions, each with a required reason (max 500, internal): Dismiss the reports (review unchanged); Hide the comment (score still counts; text replaced by "Comment removed by Wassla"); Remove the rating (leaves public averages and lists; the rated person still sees it marked "Removed by Wassla, not counted"); Lift the decision (review shown as written again).
 - The reporter's identity is visible to staff only; the author is never told who reported.
 <!-- src: backend/monolith/apps/admin_panel/console_reviews.py, apps/ratings/moderation.py -->
 
 ## How do reported chat messages work?
-- Reported chat messages page (moderate_chat: Trust, Super): messages members reported, open ones first. Only reported messages and the 5 before and after each are shown. See messages-and-notices for reasons and blocking.
+- Member reports, Messages tab (moderate_chat: Trust, Super): messages members reported, open ones first. Only reported messages and the 5 before and after each are shown. See messages-and-notices for reasons and blocking.
 - Three decisions, each with a required internal reason (max 500, audited as `chat.reports_dismissed`, `chat.message_removed`, `chat.message_restored`): Dismiss the reports; Remove the message (members see "Removed by Wassla"); Restore the message.
 <!-- src: backend/monolith/apps/admin_panel/console_chat_reports.py, apps/chat/moderation.py -->
 
@@ -249,9 +249,9 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 <!-- src: backend/monolith/apps/admin_panel/console_views.py, console_manual_payout.py, console_payout_reviews.py, console_exports.py, exports.py, apps/finance/payout_manual.py -->
 
 ## How do background jobs, email and health work?
-- Health page: database, Redis, release id, routing provider, storage per kind (parcel photos, ticket proofs, dispute evidence, ID evidence: Reachable, Unreachable, Not configured), payment providers (Enabled; Enabled but unavailable; Configuration incomplete; Configured but disabled; New checkouts disabled; Disabled; with test or LIVE credentials noted), email, job and email counters.
-- Background jobs: durable tasks with attempts "n / max". States shown: Pending, Running, Succeeded, Cancelled, Needs attention (failed), Retrying (pending after a failed try), Deferred, or the archive outcome (Resolved, Dismissed, Superseded). Failed ones: "Retry now" or "Resolve or dismiss" with a reason (max 500). Money-related job kinds (deadline check and refund, payment grace release, attempt expiry, provider reconcile, provider event processing, refund reconcile, payout release check) need reconcile_finance (Finance, Super); other kinds need manage_lifecycle (Ops) or reconcile_finance. Bulk retry or dismiss: 1 to 100 selected failed jobs. Dismissing an email job cancels its pending message.
-- Email queue shows kind, state (Pending, Dispatched to the transport, Failed, Cancelled), attempts and next attempt. Bodies, tokens and raw errors are never shown.
+- System page: database, Redis, release id, routing provider, storage per kind (parcel photos, ticket proofs, dispute evidence, ID evidence: Reachable, Unreachable, Not configured), payment providers (Enabled; Enabled but unavailable; Configuration incomplete; Configured but disabled; New checkouts disabled; Disabled; with test or LIVE credentials noted), email, job and email counters.
+- Background jobs: durable tasks with attempts "n / max". Tabs: Need a decision (opens first), Waiting, Running, Done, Cancelled, Closed by staff, All. States shown: Waiting, Running, Done, Cancelled, Needs a decision (failed), Trying again (waiting after a failed try), On hold, or how staff closed it (Resolved, Dismissed, Superseded). Failed ones: "Try again" or "Close without trying again" with a reason (max 500). Money-related job kinds (deadline check and refund, payment grace release, attempt expiry, provider reconcile, provider event processing, refund reconcile, payout release check) need reconcile_finance (Finance, Super); other kinds need manage_lifecycle (Ops) or reconcile_finance. Several at once (Try again, or Close without trying again): 1 to 100 selected failed jobs on Need a decision. Dismissing an email job cancels its pending message.
+- Email queue shows kind, state (Waiting, Sent, Failed, Cancelled), tries, next try and when it was asked for. Bodies, tokens and raw errors are never shown.
 <!-- src: backend/monolith/apps/admin_panel/console_views.py, staff_actions.py -->
 
 ## How do I change business settings? (settings revisions)
@@ -271,7 +271,7 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 <!-- src: backend/monolith/apps/admin_panel/console_views.py (business_settings), console_forms.py, apps/admin_helper/policy.py, apps/core/business_settings.py -->
 
 ## How do I change the categories senders can declare?
-- Open Business settings → Parcel catalogue. A Super Admin can add a category or edit its English, French and Arabic labels, icon, order and rules. Save each independent switch explicitly. The editor never opens submitted proof. The form asks for a recent two-step code when it opens, and each change needs a reason. If the code runs out before saving, what was typed comes back after the new code. The server records who changed what.
+- Open Parcel catalogue under Administration. A Super Admin can add a category or edit its English, French and Arabic labels, icon, order and rules. Save each independent switch explicitly. The editor never opens submitted proof. The form asks for a recent two-step code when it opens, and each change needs a reason. If the code runs out before saving, what was typed comes back after the new code. The server records who changed what.
 - Keys and parents stay fixed. Turn a category off to retire it. Existing declarations keep their labels. A disabled or destination-blocked parent also blocks its children.
 - A child can inherit its parent's approval, proof and weight rules or set each separately. Follow the parent uses the effective parent rule. At the top level the defaults are no proof and actual weight. Off cancels inherited proof; separately enabled approval still applies. Required proof always implies review. Only one envelope may be declared per parcel, with quantity one. Actual weight is the combined product line weight. For example, set Medicine to require proof and specify the prescription instruction in all three languages. These instructions are public. Leave private details out.
 - The sender supplies any required proof before payment. Paid parcels needing review stay private until approved. Rejection triggers a full refund. Use the paid review queue to decide cases.
@@ -279,7 +279,7 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 <!-- src: backend/monolith/apps/admin_panel/console_catalogue.py, backend/monolith/apps/parcels/catalogue.py -->
 
 ## How do sea crossings work in the console?
-- Geography catalogue page lists crossings (one direction of a ferry line between two catalogue cities, with kilometres) and the "Sea legs" switch state (set in Business settings, off by default).
+- The Places and routes page lists crossings (one direction of a ferry line between two catalogue cities, with kilometres) and the "Sea legs" switch state (set in Business settings, off by default).
 - Add, turn on, turn off need manage_settings (Super only) and a reason (max 500). Add: from and to country and city (catalogue names), optional "turn it on straight away" (otherwise saved off). Add the return direction as its own crossing. Refusals include identical ports, missing coordinates, an existing crossing.
 - Turning a crossing off stops new sea legs and new Requests to carry on Trips using it, from the next request; funded deliveries are never touched. Nothing changes for members until the crossing is on and the Sea legs switch is on.
 <!-- src: backend/monolith/apps/admin_panel/console_sea.py, apps/locations/sea_crossings.py -->

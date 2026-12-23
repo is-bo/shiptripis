@@ -553,6 +553,12 @@ msgstr "Administrateur principal"
 msgid "A Wassla administrator invited you to join the operations team."
 msgstr "Un administrateur Wassla vous a invité à rejoindre l’équipe des opérations."
 
+msgid "Join the Wassla team"
+msgstr "Rejoignez l’équipe Wassla"
+
+msgid "You were invited to the staff console."
+msgstr "Vous êtes invité à rejoindre la console de l’équipe."
+
 msgid "Accept your invitation"
 msgstr "Accepter votre invitation"
 

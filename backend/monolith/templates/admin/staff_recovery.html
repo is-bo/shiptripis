@@ -1,68 +1,26 @@
-{% extends "admin/base_site.html" %}
-{% comment %}
-Admin console phase 2. Pre-login password recovery wears the same card as the
-two-step sign-in pages (admin/two_step/base.html): no navigation and no
-sign-out, because nobody is signed in yet.
-{% endcomment %}
-
-{% block bodyclass %}{{ block.super }} login st-auth st-two-step{% endblock %}
-{% block usertools %}{% endblock %}
-{% block nav-global %}{% endblock %}
-{% block nav-sidebar %}{% endblock %}
-{% block content_title %}{% endblock %}
-{% block nav-breadcrumbs %}{% endblock %}
-{% block messages %}{% endblock %}
-
-{% block content %}
-<div id="content-main" class="st-two-step-card">
-  <p class="st-eyebrow">Staff password recovery</p>
-  <h1>{{ title }}</h1>
-  {% if error %}<p class="errornote" role="alert" id="recovery-error" tabindex="-1" autofocus>{{ error }}</p>{% endif %}
-  {% if stage == "sent" %}
-  <p>If an active staff account matches that email, we have sent an 8-digit code. It expires in 30 minutes.</p>
-  <p>After you choose a new password, sign in with it and your two-step code as usual.</p>
-  <div class="submit-row"><a class="st-two-step-continue" href="{% url 'admin-password-recovery-confirm' %}">Enter your code</a></div>
-  {% elif stage == "request" %}
-  <p>Enter your work email. Your one-time code expires in 30 minutes.</p>
-  <form method="post" action="{% url 'admin-password-recovery' %}" novalidate>{% csrf_token %}
-    <div class="form-row">
-      <label for="id_email">Work email</label>
-      <input type="email" name="email" id="id_email" value="{{ form.email.value|default_if_none:'' }}" maxlength="254" autocomplete="email" autocapitalize="none" required{% if form.email.errors %} aria-invalid="true" aria-describedby="error-email" autofocus{% elif not form.is_bound and not error %} autofocus{% endif %}>
-      {% if form.email.errors %}<div id="error-email">{% for err in form.email.errors %}<p class="st-field-error" role="alert">{{ err }}</p>{% endfor %}</div>{% endif %}
-    </div>
-    <div class="submit-row"><input type="submit" value="Send reset code"></div>
-  </form>
-  {% else %}
-  <p>Use the same email address you entered when you requested the code.</p>
-  <form method="post" action="{% url 'admin-password-recovery-confirm' %}" novalidate>{% csrf_token %}
-    <div class="form-row">
-      <label for="id_email">Work email</label>
-      <input type="email" name="email" id="id_email" value="{{ form.email.value|default_if_none:'' }}" maxlength="254" autocomplete="email" autocapitalize="none" required{% if form.email.errors %} aria-invalid="true" aria-describedby="error-email" autofocus{% elif not form.is_bound and not error %} autofocus{% endif %}>
-      {% if form.email.errors %}<div id="error-email">{% for err in form.email.errors %}<p class="st-field-error" role="alert">{{ err }}</p>{% endfor %}</div>{% endif %}
-    </div>
-    <div class="form-row">
-      <label for="id_code">8-digit code</label>
-      <input type="text" name="code" id="id_code" class="st-code-input" maxlength="8" inputmode="numeric" pattern="[0-9]{8}" autocomplete="one-time-code" autocapitalize="none" required{% if form.code.errors %} aria-invalid="true" aria-describedby="error-code"{% if not form.email.errors and not error %} autofocus{% endif %}{% endif %}>
-      {% if form.code.errors %}<div id="error-code">{% for err in form.code.errors %}<p class="st-field-error" role="alert">{{ err }}</p>{% endfor %}</div>{% endif %}
-    </div>
-    <div class="form-row">
-      <label for="id_password">New password</label>
-      <input type="password" name="password" id="id_password" maxlength="256" autocomplete="new-password" required{% if form.password.errors %} aria-invalid="true" aria-describedby="error-password"{% if not form.email.errors and not form.code.errors and not error %} autofocus{% endif %}{% endif %}>
-      {% if form.password.errors %}<div id="error-password">{% for err in form.password.errors %}<p class="st-field-error" role="alert">{{ err }}</p>{% endfor %}</div>{% endif %}
-    </div>
-    <div class="form-row">
-      <label for="id_password_confirm">Repeat new password</label>
-      <input type="password" name="password_confirm" id="id_password_confirm" maxlength="256" autocomplete="new-password" required{% if form.password_confirm.errors %} aria-invalid="true" aria-describedby="error-password-confirm"{% if not form.email.errors and not form.code.errors and not form.password.errors and not error %} autofocus{% endif %}{% endif %}>
-      {% if form.password_confirm.errors %}<div id="error-password-confirm">{% for err in form.password_confirm.errors %}<p class="st-field-error" role="alert">{{ err }}</p>{% endfor %}</div>{% endif %}
-    </div>
-    <div class="submit-row"><input type="submit" value="Change password"></div>
-  </form>
-  {% endif %}
-  <div class="st-two-step-foot">
-    {% if stage == "request" %}<a href="{% url 'admin-password-recovery-confirm' %}">Already have a code? Enter it</a>{% endif %}
-    {% if stage == "sent" %}<a href="{% url 'admin-password-recovery' %}">Use a different email</a>{% endif %}
-    {% if stage == "confirm" %}<a href="{% url 'admin-password-recovery' %}">Request a new code</a>{% endif %}
-    <a href="{% url 'admin:login' %}">Back to sign in</a>
-  </div>
-</div>
+{% extends "admin/gate/base.html" %}
+{% load console %}
+{% comment %}A lost password, before sign-in: ask for a code, then choose a new password with it.{% endcomment %}
+{% block card %}
+{% if error %}<div class="say bad" role="alert" id="recovery-error" tabindex="-1" autofocus>{% icon "alert" 20 %}<div class="t"><p>{{ error }}</p></div></div>{% endif %}
+{% if stage == "sent" %}
+<p class="lead-p">If an active staff account has that email, we have sent it an 8-digit code. It works for 30 minutes.</p>
+<p>After you choose a new password, sign in with it and your two-step code, as usual.</p>
+<a class="btn wide" href="{% url 'admin-password-recovery-confirm' %}">Enter the code</a>
+<div class="gate-links"><a class="link" href="{% url 'admin-password-recovery' %}">Use another email</a><a class="link" href="{% url 'admin:login' %}">Back to sign in</a></div>
+{% elif stage == "request" %}
+<p class="lead-p">We email you a code. It works for 30 minutes.</p>
+<form method="post" action="{% url 'admin-password-recovery' %}" novalidate>{% csrf_token %}
+{% field form.email %}
+<button class="btn wide" type="submit">Send the code</button></form>
+<div class="gate-links"><a class="link" href="{% url 'admin-password-recovery-confirm' %}">I have a code</a><a class="link" href="{% url 'admin:login' %}">Back to sign in</a></div>
+{% else %}
+<form method="post" action="{% url 'admin-password-recovery-confirm' %}" novalidate>{% csrf_token %}
+{% field form.email help="The same address you asked the code with." %}
+{% field form.code %}
+{% field form.password help="At least 8 characters, not only numbers, and not a common one." %}
+{% field form.password_confirm %}
+<button class="btn wide" type="submit">Change password</button></form>
+<div class="gate-links"><a class="link" href="{% url 'admin-password-recovery' %}">Send a new code</a><a class="link" href="{% url 'admin:login' %}">Back to sign in</a></div>
+{% endif %}
 {% endblock %}

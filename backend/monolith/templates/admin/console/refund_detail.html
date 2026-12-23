@@ -1,0 +1,16 @@
+{% extends "admin/console/base.html" %}
+{% load console %}
+{% block content %}
+{% include "admin/console/_back.html" with url=back_url label="Refunds" %}
+<header class="head"><div class="head-t"><h1>{{ title }}</h1><div class="sub">{% if tracking_number %}<span>{% code tracking_number %}</span>{% endif %}{% if parcel_name %}<span dir="auto">{{ parcel_name }}</span>{% endif %}<span>{{ record.provider_mode|upper }} record. Confirm this environment before any action.</span></div></div><div class="head-end">{% tag state state_tone %}</div></header>
+{% if read_only %}<div class="say needs">{% icon "lock" 20 %}<div class="t"><p>This financial environment is read-only in the console.</p></div></div><div class="gap"></div>{% endif %}
+<div class="cols{% if may_act %} review{% endif %}"><div class="stack">
+<section><div class="sec-h"><h2>Why this refund exists</h2></div><div class="card pad"><dl class="facts">{% for label, value in facts %}<div><dt>{{ label }}</dt><dd dir="auto">{{ value }}</dd></div>{% endfor %}</dl></div></section>
+<div class="card"><details class="more"><summary>Provider details</summary><div class="in-more"><dl class="facts"><div><dt>Provider reference</dt><dd>{{ record.provider_refund_id|default:"Not assigned" }}</dd></div><div><dt>Provider state</dt><dd>{{ record.provider_status|default:"No response recorded" }}</dd></div></dl></div></details></div>
+{% if not may_act %}<p class="help">No manual action is available in this state, or your role cannot take it.</p>{% endif %}
+</div>
+<div class="stack side-col">
+{% if may_act %}<section class="card panel"><h2>Record external payment evidence</h2><p class="lead-p">Record this only after sending {{ refund_amount }}. This form saves the amount and reference. It does not transfer money.</p><form method="post">{% csrf_token %}{% include "admin/console/_form.html" %}<div class="btns"><button class="btn wide" type="submit">Mark refund settled</button></div></form></section>{% endif %}
+{% include "admin/console/_linked.html" %}
+</div></div>
+{% endblock %}
