@@ -675,3 +675,46 @@ msgstr "Saisissez ce code supplémentaire sur l’écran où vous l’avez deman
 
 msgid "Never share this code. If you did not request it, secure your account."
 msgstr "Ne communiquez jamais ce code. Si vous ne l’avez pas demandé, sécurisez votre compte."
+
+msgid "Wassla Support answered you"
+msgstr "Le support Wassla vous a répondu"
+
+msgid "Open the app to read the answer."
+msgstr "Ouvrez l'application pour lire la réponse."
+
+msgid "Someone is waiting for Wassla Support"
+msgstr "Quelqu'un attend le support Wassla"
+
+msgid "Still waiting for Wassla Support"
+msgstr "Toujours en attente du support Wassla"
+
+msgid "A member is waiting in Wassla Support."
+msgstr "Un membre attend dans le support Wassla."
+
+msgid "Open the chat in the console to answer."
+msgstr "Ouvrez la discussion dans la console pour répondre."
+
+msgid "Open the chat"
+msgstr "Ouvrir la discussion"
+
+msgid "Waiting since"
+msgstr "En attente depuis"
+
+msgid "About"
+msgstr "À propos"
+
+msgid "In a dispute"
+msgstr "En litige"
+
+#, python-format
+msgid "Delivered, dispute possible until %(moment)s"
+msgstr "Livré, litige possible jusqu'au %(moment)s"
+
+msgid "On its way"
+msgstr "En cours d'acheminement"
+
+msgid "No delivery"
+msgstr "Aucune livraison"
+
+msgid "Page doesn't open? Turn on Tailscale, then tap again. No names or messages in this email, on purpose."
+msgstr "La page ne s'ouvre pas ? Activez Tailscale, puis appuyez de nouveau. Aucun nom ni message dans cet e-mail, volontairement."

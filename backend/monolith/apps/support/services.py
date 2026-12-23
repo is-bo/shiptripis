@@ -181,7 +181,7 @@ def decide_evidence(member, message_id: int, *, add: bool) -> SupportMessage:
             message.evidence = add_evidence(
                 dispute_id=dispute.pk,
                 actor_id=member.pk,
-                kind=DisputeEvidence.Kind.IMAGE,
+                kind=DisputeEvidence.Kind.PHOTO,
                 upload=InMemoryUploadedFile(
                     BytesIO(body), "file", "photo.jpg", "image/jpeg", len(body), None
                 ),

@@ -576,6 +576,12 @@ _BY_CODE = {queue.code: queue for queue in QUEUES}
 _BY_TITLE = {queue.title: queue for queue in QUEUES}
 CODES = tuple(_BY_CODE)
 
+#: Alert emails whose failures must not loop back into another alert email.
+_ALERT_MAIL_KINDS = (
+    OutboundMessage.Kind.STAFF_ALERT,
+    OutboundMessage.Kind.SUPPORT_WAITING,
+)
+
 #: The lookups of rows about the admin's own account (S6): alert emails never
 #: ask staff to decide a case about themselves.
 _OWN_CASE_LOOKUPS: dict[str, tuple[str, ...]] = {
@@ -659,12 +665,12 @@ def _alert_rows(
         ]
     queryset = queue.rows(admin)
     if queue.code == "email":
-        queryset = queryset.exclude(kind=OutboundMessage.Kind.STAFF_ALERT)
+        queryset = queryset.exclude(kind__in=_ALERT_MAIL_KINDS)
     elif queue.code == "jobs":
         staff_alert_mail = OutboundMessage.objects.annotate(
             identity_text=Cast("pk", TextField())
         ).filter(
-            kind=OutboundMessage.Kind.STAFF_ALERT,
+            kind__in=_ALERT_MAIL_KINDS,
             identity_text=Cast(OuterRef("payload__message_id"), TextField()),
         )
         queryset = queryset.exclude(
