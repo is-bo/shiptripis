@@ -1,0 +1,13 @@
+{% extends "admin/console/base.html" %}
+{% load console %}
+{% comment %}
+A review list in two parts: what waits, then what was decided. `sections`: heading, note, link,
+table, empty_title, empty_text, pager (the page's pager sits under this part).
+{% endcomment %}
+{% block content %}
+<header class="head"><div class="head-t"><h1>{{ title }}</h1><div class="sub"><span>{{ description }}</span></div></div></header>
+{% section_tabs %}
+{% include "admin/console/_tabs.html" with tabs_label="Show" %}
+{% include "admin/console/_tools.html" with filters=extra_filters %}
+<div class="{{ list_css }} stack">{% for section in sections %}<section>{% if section.heading %}<div class="sec-h"><h2>{{ section.heading }}</h2>{% if section.note %}<span class="n">{{ section.note }}</span>{% endif %}{% if section.link %}<a class="link end" href="{{ section.link.url }}">{{ section.link.label }}</a>{% endif %}</div>{% endif %}<div class="card">{% if section.table.rows %}{% include "admin/console/_table.html" with table=section.table %}{% elif has_filter or section.heading %}{% include "admin/console/_empty.html" with plain=True heading=section.empty_title text=section.empty_text %}{% else %}{% include "admin/console/_empty.html" with heading=section.empty_title text=section.empty_text %}{% endif %}{% if section.pager %}{% include "admin/console/_pagination.html" with pagination_aria_label=title|add:" pages" %}{% endif %}</div></section>{% endfor %}</div>
+{% endblock %}

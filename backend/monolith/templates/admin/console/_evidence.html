@@ -1,0 +1,16 @@
+{% load console %}{% comment %}
+Private files beside a decision. `evidence`: label, url (the audited staff address), previewable,
+available, deleted, and optionally a note. `alt_suffix` finishes each picture's description.
+{% endcomment %}
+<div class="evs">{% for file in evidence %}
+<figure class="ev{% if forloop.first and not evidence|length|divisibleby:"2" %} span{% endif %}">{% if file.deleted %}
+<div class="doc">{% icon "photo-off" 40 %}<span class="mark">Deleted after the retention period</span></div>
+<figcaption><b>{{ file.label }}</b></figcaption>{% elif not file.available %}
+<div class="doc">{% icon "alert" 40 %}<span class="mark">Cannot be opened right now</span></div>
+<figcaption><b>{{ file.label }}</b><a class="link s" href="{{ file.url }}" target="_blank" rel="noreferrer">Try again{% icon "again" 15 %}</a></figcaption>{% elif file.previewable %}
+<div class="doc"><a href="{{ file.url }}" target="_blank" rel="noreferrer"><img loading="lazy" referrerpolicy="no-referrer" src="{{ file.url }}" alt="{{ file.label }}{{ alt_suffix }}"></a></div>
+<figcaption><b>{{ file.label }}</b>{% if file.note %}<span class="q s">{{ file.note }}</span>{% endif %}<a class="link s" href="{{ file.url }}" target="_blank" rel="noreferrer">Full size{% icon "out" 15 %}</a></figcaption>{% else %}
+<div class="doc">{% icon "file" 40 %}<span class="mark">Cannot be shown on this page</span></div>
+<figcaption><b>{{ file.label }}</b>{% if file.note %}<span class="q s">{{ file.note }}</span>{% endif %}<a class="link s" href="{{ file.url }}" target="_blank" rel="noreferrer">View evidence{% icon "out" 15 %}</a></figcaption>{% endif %}
+</figure>{% endfor %}
+</div>

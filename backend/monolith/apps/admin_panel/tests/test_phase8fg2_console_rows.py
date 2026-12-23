@@ -175,15 +175,16 @@ class OpenableRowContractTests(ConsoleRowsMixin, TestCase):
         """The chevron column is a mark for the eye and silent to a reader.
 
         Its header carries the word. On a queue whose link lives in a column,
-        the per-row cell is `aria-hidden`, because a reader that heard "Open"
-        on every row would be hearing the same link twice.
+        the per-row cell holds only a drawing hidden from readers, because a
+        reader that heard "Open" on every row would be hearing the same link
+        twice.
         """
 
         html = self.html(reverse("admin_console:kyc-queue"))
 
-        self.assertIn('<th scope="col" class="st-row-go">', html)
-        self.assertIn('<span class="st-visually-hidden">Open</span>', html)
-        self.assertIn('<td class="st-row-go" aria-hidden="true">', html)
+        self.assertIn('<th><span class="hid">Open</span></th>', html)
+        self.assertRegex(html, r'<td class="go"><svg [^>]*aria-hidden="true">')
+        self.assertNotRegex(html, r'<td class="go"><a ')
 
     def test_the_primary_target_is_a_real_anchor_a_keyboard_can_reach(self):
         """No `role="button"`, no div, no JavaScript-only target.

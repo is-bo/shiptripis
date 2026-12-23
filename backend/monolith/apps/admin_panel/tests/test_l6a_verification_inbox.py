@@ -7,6 +7,7 @@ decisions: approve, ask for a new upload, reject.
 from __future__ import annotations
 
 import json
+import re
 from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import uuid4
@@ -47,6 +48,16 @@ from .test_l3b_console import ConsoleWorld
 from apps.admin_panel.tests.two_step_helpers import staff_login
 
 ASK = inbox.RESUBMISSION_REQUESTED
+
+
+def shown_decision(html: str) -> str:
+    """The words of the state in a decided record's Decision card."""
+
+    return re.search(
+        r'<dt>Decision</dt><dd><span class="st[^"]*"><svg[^>]*>.*?</svg>([^<]+)</span></dd>',
+        html,
+        re.S,
+    ).group(1)
 
 
 class InboxWorld(ConsoleWorld):
@@ -502,7 +513,8 @@ class ReviewScreenTests(InboxWorld, TestCase):
         assert parse_qs(urlsplit(next_url).query) == {"q": ["l6a"], "status": ["pending"], "page": ["2"]}
         assert str(own.pk) != str(other.pk)
         assert unescape(next_url) in unescape(page.content.decode())
-        assert "Next waiting item" in page.content.decode()
+        # The same link, now named for the queue it walks.
+        assert "Next ID" in page.content.decode()
 
     def test_ticket_next_keeps_mode_and_own_review_is_denied(self):
         from urllib.parse import parse_qs, urlsplit
@@ -568,7 +580,13 @@ class ReviewScreenTests(InboxWorld, TestCase):
                 self.assertIn('name="decision" value="rejected"', body)
                 self.assertIn("Ask for a new upload", body)
                 self.assertIn("Reason, required unless you approve", body)
-                self.assertIn(">Verification</a>", body)
+                # The way back to the queue the record belongs to.
+                label = "ID checks" if url == self.kyc_url else "Tickets"
+                queue = reverse(
+                    "admin_console:kyc-queue" if url == self.kyc_url
+                    else "admin_console:proof-queue"
+                )
+                self.assertRegex(body, rf'<a class="back" href="{queue}"><svg.*?</svg>{label}</a>')
 
     def test_ask_for_more_from_the_screen_needs_a_reason_and_then_reads_as_such(self):
         refused = self.post(
@@ -592,7 +610,8 @@ class ReviewScreenTests(InboxWorld, TestCase):
 
         detail = self.body(self.get(self.trust, self.proof_url))
         self.assertIn("New upload requested", detail)
-        self.assertIn("Already decided: <strong>new upload requested</strong>", detail)
+        self.assertEqual(shown_decision(detail), "New upload requested")
+        self.assertIn("It cannot be decided again.", detail)
         queue = self.body(
             self.get(self.trust, reverse("admin_console:proof-queue"), status="rejected")
         )
@@ -606,7 +625,8 @@ class ReviewScreenTests(InboxWorld, TestCase):
         )
         detail = self.body(self.get(self.trust, self.kyc_url))
 
-        self.assertIn("Already decided: <strong>rejected</strong>", detail)
+        self.assertEqual(shown_decision(detail), "Rejected")
+        self.assertIn("It cannot be decided again.", detail)
         self.assertNotIn("New upload requested", detail)
 
     def test_a_viewer_without_review_rights_sees_no_decision_buttons(self):
