@@ -1,0 +1,114 @@
+{% extends "admin/console/base.html" %}
+{% load console shiptrip_admin %}
+{% comment %}
+A payout on the Stripe rail, or the old record made before accounts and rates were fixed.
+There is no “Mark paid” on the Stripe rail: the provider says paid or nobody does.
+{% endcomment %}
+{% block content %}
+<a class="back" href="{{ back_url }}">{% icon "back" 17 %}All payouts</a>
+<header class="head"><div class="head-t"><h1>{{ amount }} to <span dir="auto">{{ name }}</span></h1>
+<div class="sub"><span>{% code record.public_reference|stringformat:"s"|slice:":8" record.public_reference %}</span><span>{% code tracking_number %}</span><span dir="auto">{{ parcel_title }}</span><span>{% route route_nodes %}</span></div></div><div class="head-end">{% tag tag.label tag.tone tag.icon %}</div></header>
+{% if progress %}{% include "admin/console/_progress.html" %}{% endif %}
+{% include "admin/console/_next.html" %}
+{% if read_only %}<div class="say needs">{% icon "alert" 20 %}<div class="t"><b>This is a {{ record.provider_mode|upper }} record</b><p>This financial environment is read-only in the console.</p></div></div>{% endif %}
+<div class="cols review has-rest"><div class="stack">
+
+{% if stripe.unresolved %}<div class="say bad" role="status">{% icon "alert" 20 %}<div class="t"><b>An external operation’s outcome is unknown</b><p>The money may already have moved. Nothing new will be sent for this payout, and no action on this page can resolve it. Only a provider read can.</p></div></div>{% endif %}
+
+{% if holds or destination %}
+<section><div class="sec-h"><h2>What is stopping it</h2></div><div class="card"><ul class="rows">
+{% for hold in holds %}<li{% if hold.releasable %} class="fin-form"{% endif %}>{% tile "pause" %}<div class="t"><b>{{ hold.title }}</b><p>{{ hold.why }}. Placed by {{ hold.opened_by|default:"Wassla" }}, {{ hold.opened_at|when }}</p>
+{% if hold.releasable %}<form method="post">{% csrf_token %}
+<input type="hidden" name="action" value="clear_hold">
+<input type="hidden" name="hold_id" value="{{ hold.id }}">
+<input type="hidden" name="generation" value="{{ hold.generation }}">
+<div class="field gap"><label for="st-release-{{ hold.id }}">{% if hold.kind == "provider_dispute" %}The payment provider has closed this dispute. {% endif %}Why you release the hold</label><input class="in" id="st-release-{{ hold.id }}" name="reason" required maxlength="500"><p class="help">Saved in the audit log.</p></div>
+<div class="gap"><button class="btn sec" type="submit">Release this hold</button></div>
+</form>{% endif %}</div></li>{% endfor %}
+{% if destination %}<li>{% tile "bank" %}<div class="t"><b>{{ first }} changed payout account</b><p>Confirmed {{ destination.confirmed_at|when }}. This payout is still tied to the retired one</p></div><div class="e"><a class="btn sec sm" href="#new-account">Compare and approve</a></div></li>{% endif %}
+</ul>{% if holds %}<div class="foot">Releasing one hold releases only that one. Each has its own authority.</div>{% endif %}</div></section>
+{% endif %}
+
+{% if stripe %}
+<section><div class="sec-h"><h2>Source funding</h2></div><div class="card">{% if stripe.allocations %}<div class="box"><table class="stackable flow"><thead><tr><th scope="col">Source</th><th scope="col">Charge</th><th scope="col" class="r">Amount</th><th scope="col">State</th></tr></thead><tbody>
+{% for row in stripe.allocations %}<tr><td><b>{{ row.source }}</b></td><td class="k"><span class="lb">Charge </span><div class="code">{{ row.charge|default:"—" }}</div></td><td class="r k"><span class="lb">Amount </span><div>{{ row.amount_eur_cents|eur }}</div></td><td><span class="lb">State </span><div>{% if row.released %}Released{% else %}Reserved{% endif %}</div></td></tr>{% endfor %}
+</tbody></table></div>{% else %}<p class="q in-card">No source funds have been reserved yet.</p>{% endif %}</div></section>
+
+<section><div class="sec-h"><h2>Moves at Stripe</h2></div><div class="card">{% if stripe.operations %}<div class="box"><table class="stackable flow"><thead><tr><th scope="col">Operation</th><th scope="col">State</th><th scope="col">Provider reference</th><th scope="col" class="r">Amount</th><th scope="col">First sent</th></tr></thead><tbody>
+{% for row in stripe.operations %}<tr><td><b>{{ row.title }}</b></td><td><span class="lb">State </span><div>{{ row.status|capfirst }}{% if row.failure %} · {{ row.failure }}{% endif %}</div></td><td class="k"><span class="lb">Provider reference </span><div class="code">{{ row.reference|default:"—" }}</div></td><td class="r k"><span class="lb">Amount </span><div>{{ row.amount_eur_cents|eur }}{% if row.reversed_eur_cents %} (reversed {{ row.reversed_eur_cents|eur }}){% endif %}</div></td><td><span class="lb">First sent </span><div>{{ row.first_request_at|when }}</div></td></tr>{% endfor %}
+</tbody></table></div>{% else %}<p class="q in-card">No external instruction has been issued.</p>{% endif %}
+<div class="foot">A platform transfer moves Wassla’s euros into the Traveler’s connected account. It is not a bank payment, and it never means the Traveler has been paid.</div></div></section>
+
+<section><div class="sec-h"><h2>Bank transfers</h2></div><div class="card">{% if stripe.disbursements %}<div class="box"><table class="stackable flow"><thead><tr><th scope="col">Reference</th><th scope="col">State</th><th scope="col" class="r">Amount</th><th scope="col">Submitted</th><th scope="col">Paid</th><th scope="col">Expected arrival</th></tr></thead><tbody>
+{% for row in stripe.disbursements %}<tr><td><b class="code">{{ row.reference|default:"—" }}</b></td><td><span class="lb">State </span><div>{{ row.status|capfirst }}{% if row.failure %} · {{ row.failure }}{% endif %}</div></td><td class="r k"><span class="lb">Amount </span><div>{{ row.amount_eur_cents|eur }}{% if row.bank_amount %} · {{ row.bank_amount }} to the bank{% endif %}</div></td><td class="k"><span class="lb">Submitted </span><div>{{ row.submitted_at|when }}</div></td><td class="k"><span class="lb">Paid </span><div>{{ row.paid_at|when }}</div></td><td><span class="lb">Expected arrival </span><div>{{ row.arrival_estimate|day }}</div></td></tr>{% endfor %}
+</tbody></table></div>{% else %}<p class="q in-card">No bank payout has been created.</p>{% endif %}</div></section>
+{% endif %}
+
+{% if may_act %}
+<section class="card panel"><h2>Record what was sent</h2><p class="lead-p">This does not send money. Use it only after the transfer has already completed outside Wassla, to record what was sent and its reference.</p>
+<form method="post">{% csrf_token %}{% include "admin/console/_form.html" %}
+<div class="btns"><button class="btn" type="submit">Mark payout paid</button><a class="btn sec" href="{{ back_url }}">Back without saving</a></div></form></section>
+{% elif not stripe %}<div class="say">{% icon "info" 20 %}<div class="t"><p>No manual action is available in this state, or your role cannot take it.</p></div></div>{% endif %}
+
+{% if may_refresh or may_retry_bank or may_flag %}
+<section><div class="sec-h"><h2>If something is wrong</h2></div><div class="card">
+{% if may_refresh %}<details class="more"><summary>Ask Stripe for the latest state<span class="q">Last checked {{ stripe.account_checked_at|when }}</span></summary><div class="in-more"><p class="q">Reads the payout again at Stripe. It sends no money.</p><form method="post">{% csrf_token %}<input type="hidden" name="action" value="refresh"><div class="gap"><button class="btn sec" type="submit">{% icon "again" 18 %}Re-read Stripe state</button></div></form></div></details>{% endif %}
+{% if may_retry_bank %}<details class="more" open><summary>Send the bank transfer again</summary><div class="in-more"><p class="q">A failed bank payout is retried as a bank payout only. The move to the Stripe account is never sent again, because its money is already there.</p><form method="post">{% csrf_token %}<input type="hidden" name="action" value="retry_bank"><input type="hidden" name="expected_state_version" value="{{ record.state_version }}"><div class="field"><label for="st-retry-reason">What was corrected</label><input class="in" id="st-retry-reason" name="reason" required maxlength="500"><p class="help">Saved in the audit log.</p></div><div class="gap"><button class="btn" type="submit">Retry bank payout</button></div></form></div></details>{% endif %}
+{% if may_flag %}<details class="more"><summary>Hold it for a check by Finance</summary><div class="in-more"><p class="q">Stops every next step. The money that is set aside does not change.</p><form method="post">{% csrf_token %}<input type="hidden" name="action" value="flag"><input type="hidden" name="reason" value="operation_under_review"><div class="gap"><button class="btn sec" type="submit">Hold for Finance review</button></div></form></div></details>{% endif %}
+<div class="foot">There is no “Mark paid” here. A Traveler is paid when Stripe reports the bank payout as paid.</div>
+</div></section>
+{% endif %}
+</div>
+
+<div class="stack side-col">
+{% if destination %}
+<section class="card panel" id="new-account"><h2>Review the new payout account</h2><p class="lead-p">{{ first }} confirmed this account after the payout was made.</p>
+<dl class="lines">
+<div><dt>Retired account</dt><dd>{{ destination.old_destination }}</dd></div>
+<div><dt>New account</dt><dd>{{ destination.new_destination }}</dd></div>
+<div><dt>Account holder country</dt><dd>{% flag destination.holder_country %} {{ destination.holder_country }}</dd></div>
+<div><dt>New account readiness</dt><dd>{% if destination.needs_refresh %}Recheck required on approval{% else %}{% st "Ready" "ok" %}{% endif %}</dd></div>
+<div><dt>Last checked</dt><dd>{{ destination.checked_at|when }}</dd></div>
+<div><dt>Traveler confirmed</dt><dd>{{ destination.confirmed_at|when }}</dd></div>
+</dl>
+<hr><form method="post" action="{% url 'admin_console:payout-approve-destination' record.pk destination.confirmation_reference %}">{% csrf_token %}
+{% include "admin/console/_form.html" with form=destination.form %}
+<div class="btns"><button class="btn wide" type="submit">Approve new destination</button></div></form>
+<p class="help">Approval changes only this payout’s destination. The amount and release date stay the same.</p>
+</section>
+{% endif %}
+{% if stripe %}
+<section><div class="sec-h"><h2>Account this payout is tied to</h2></div><div class="card pad"><dl class="lines">
+<div><dt>Stripe account</dt><dd>{{ stripe.account_reference|default:"Not bound" }}</dd></div>
+<div><dt>Mode</dt><dd>{{ stripe.provider_mode|upper }}</dd></div>
+<div><dt>State</dt><dd>{{ stripe.state_words }}</dd></div>
+<div><dt>Euro bank on file</dt><dd>{% if stripe.account_bank_present %}Yes{% else %}No{% endif %}</dd></div>
+<div><dt>Bank transfers start</dt><dd>{{ stripe.schedule_words }}</dd></div>
+<div><dt>Last checked</dt><dd>{% if stripe.account_checked_at %}{{ stripe.account_checked_at|when }}{% else %}Never{% endif %}</dd></div>
+<div><dt>Committed externally</dt><dd>{{ stripe.committed_exposure_eur_cents|eur }}</dd></div>
+</dl></div></section>
+{% endif %}
+<section><div class="sec-h"><h2>This payout</h2></div><div class="card pad"><dl class="lines">
+<div><dt>Reward owed</dt><dd>{{ amount }}</dd></div>
+{% if payout_provider_amount %}<div><dt>Provider amount</dt><dd>{{ payout_provider_amount }}</dd></div>{% endif %}
+<div><dt>How</dt><dd>{{ record.get_method_display }}</dd></div>
+<div><dt>Due since</dt><dd>{% if record.eligible_at %}{{ record.eligible_at|when }}{% else %}Not yet{% endif %}</dd></div>
+<div><dt>Protection period</dt><dd>{% if record.status == "frozen" %}{% st "Frozen by a dispute" "needs" %}{% elif record.status == "not_eligible" %}{% st "48-hour window still open" "on" "clock" %}{% else %}{% st "Window has passed" "ok" %}{% endif %}</dd></div>
+{% if record.reference %}<div><dt>Settlement reference</dt><dd>{{ record.reference }}</dd></div>{% endif %}
+</dl></div></section>
+{% include "admin/console/_linked.html" %}
+</div>
+
+<div class="stack rest">
+<section><div class="sec-h"><h2>What happened</h2></div><div class="card">{% include "admin/console/_log.html" with entries=log empty_heading="No payout events are recorded" %}
+<div class="foot"><details class="more"><summary>Technical details</summary><div class="in-more"><dl class="facts">
+<div><dt>Payout reference</dt><dd>{{ record.public_reference }}</dd></div>
+<div><dt>Payout state</dt><dd>{{ record.status }}</dd></div>
+<div><dt>Method</dt><dd>{{ record.method }}</dd></div>
+{% for hold in holds %}<div><dt>Hold</dt><dd>{{ hold.kind }} · {{ hold.reason }}</dd></div>{% endfor %}
+{% for row in stripe.operations %}{% if row.failure_code %}<div><dt>Failure</dt><dd>{{ row.kind }} · {{ row.failure_code }}</dd></div>{% endif %}{% endfor %}
+{% for row in stripe.disbursements %}{% if row.failure_code %}<div><dt>Failure</dt><dd>bank payout · {{ row.failure_code }}</dd></div>{% endif %}{% endfor %}
+{% for event in events %}<div><dt>Change {{ event.sequence }}</dt><dd>{{ event.previous_state|default:"—" }} → {{ event.new_state }} · {{ event.reason }}</dd></div>{% endfor %}
+</dl></div></details></div></div></section>
+</div></div>
+{% endblock %}

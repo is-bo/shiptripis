@@ -3643,7 +3643,7 @@ def _stripe_payout_panel(payout: Payout) -> dict | None:
         .select_related("disbursement")
         .order_by("pk")
     )
-    holds = list(active_holds(payout).order_by("pk"))
+    holds = list(active_holds(payout).select_related("opened_by").order_by("pk"))
     return {
         "account_reference": masked_destination(account) if account else None,
         "account_status": account.status if account else "",
@@ -3698,6 +3698,7 @@ def _stripe_payout_panel(payout: Payout) -> dict | None:
                 "kind": hold.kind,
                 "reason": hold.reason_code,
                 "opened_at": hold.opened_at,
+                "opened_by": hold.opened_by.full_name or hold.opened_by.email if hold.opened_by else "",
                 "generation": hold.generation,
             }
             for hold in holds
@@ -3746,6 +3747,7 @@ def payout_detail(request, pk: int):
         return manual_detail(request, payout)
     from .console_manual_presenter import releasable_hold_ids
     from .console_payout_account import destination_review
+    from .console_payout_detail import payout_page
 
     stripe_panel = _stripe_payout_panel(payout)
     form = ManualPayoutForm(
@@ -3788,31 +3790,29 @@ def payout_detail(request, pk: int):
                 return redirect("admin_console:payout-detail", pk=payout.pk)
             except Exception as exc:
                 _operation_error(request, "Manual payout", exc)
+    # Read only where holds are listed: it costs a query.
+    releasable = (
+        releasable_hold_ids(request.user, payout)
+        if can_act and stripe_panel and stripe_panel["holds"]
+        else ()
+    )
     return _render(
         request,
-        "admin/console/finance_detail.html",
+        "admin/console/payout_detail.html",
         {
-            "title": f"Payout {payout.pk}",
-            "kind": "payout",
+            **payout_page(request, payout, stripe_panel, releasable),
             "record": payout,
-            "related_links": _finance_related(request, deal=payout.deal, person=payout.traveler),
             "payout_provider_amount": format_minor_amount(
                 payout.payout_amount_minor, payout.payout_amount_exponent, payout.payout_currency
             ) if payout.payout_amount_minor is not None and payout.payout_amount_exponent is not None else "",
-            "tracking_number": tracking.for_deal(payout.deal),
             "form": form,
-            "stripe": stripe_panel,
             "destination": destination_review(request.user, payout)
             if stripe_panel and can_act
             else None,
-            "environment": payout.provider_mode,
             "read_only": not can_act,
             "back_url": admin_url(
                 request, "admin_console:payouts", preserve_query=FINANCE_QUEUE_QUERY
             ),
-            "history": payout.events.order_by("-sequence")[:30]
-            if not stripe_panel
-            else (),
             # The legacy manual-evidence form. On the Stripe rail there is no
             # "Mark paid": the provider says paid or nobody does. On the DZD
             # rail there is none either — reaching `paid` there requires a
@@ -3835,11 +3835,6 @@ def payout_detail(request, pk: int):
             "may_flag": can_act
             and bool(stripe_panel)
             and has_admin_permission(request.user, "manage_payout_holds"),
-            # Read only where holds are listed: it costs a query.
-            "releasable_holds": can_act
-            and stripe_panel
-            and stripe_panel["holds"]
-            and releasable_hold_ids(request.user, payout),
         },
     )
 
