@@ -183,7 +183,7 @@ pending approvals, migrations and app compatibility.
 | AG | Account deletion, small version | Opus | extra-high | merged | `claude/project-thread-h0qiwf` | [#271](https://github.com/is-bo/shiptripis/pull/271) | `7e8097f4` | [Account deletion](PHASE_AG_ACCOUNT_DELETION_SMALL.md) |
 | UP | New version message and forced update | Opus | high | merged | `claude/project-thread-cnbkuy` | [#269](https://github.com/is-bo/shiptripis/pull/269) | `a68664f2` | [App update](PHASE_UP_APP_UPDATE.md) |
 | SH | Hardening before the release | Opus | high, extra-high for money and rights | merged | `claude/project-thread-withqd` | [#275](https://github.com/is-bo/shiptripis/pull/275) | `eba6a77e` | [Hardening](PHASE_SH_HARDENING.md) |
-| WH | The new home page of the public site | Opus | high | in review | `web/home-page-v7` | [#277](https://github.com/is-bo/shiptripis/pull/277) | | [Web home](PHASE_WH_WEB_HOME.md) |
+| WH | The new home page of the public site | Opus | high | in review | `claude/project-thread-xh6ejw` | [#278](https://github.com/is-bo/shiptripis/pull/278) | | [Web home](PHASE_WH_WEB_HOME.md) |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
