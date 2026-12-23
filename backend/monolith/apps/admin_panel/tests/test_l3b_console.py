@@ -77,10 +77,10 @@ class SeaCrossingConsoleTests(ConsoleWorld, TestCase):
     def test_the_geography_page_lists_every_crossing_and_the_switch(self):
         body = self.body(self.get(self.root, self.geography))
 
-        self.assertIn("Sea crossings", body)
+        self.assertIn("Ferry crossings that are on", body)
         self.assertIn("Marseille", body)
         self.assertIn("Barcelona", body)
-        self.assertIn("Sea legs: off", body)
+        self.assertIn("Sea legs are off", body)
         self.assertIn("Add a crossing", body)
         self.assertIn("Turn off", body)  # an active line
         self.assertIn("Turn on", body)  # the switched-off Barcelona line
@@ -88,7 +88,17 @@ class SeaCrossingConsoleTests(ConsoleWorld, TestCase):
     def test_the_page_shows_the_switch_being_on(self):
         self.set_sea_switch(True)
 
-        self.assertIn("Sea legs: on", self.body(self.get(self.root, self.geography)))
+        self.assertIn("Sea legs are on", self.body(self.get(self.root, self.geography)))
+
+    def test_both_ways_of_a_line_share_one_row_and_off_lines_are_folded(self):
+        context = self.get(self.root, self.geography).context
+
+        (on,) = context["lines_on"]
+        self.assertEqual(on["this_way"]["name"], "Marseille to Algiers")
+        self.assertEqual(on["way_back"]["name"], "Algiers to Marseille")
+        (off,) = context["lines_off"]
+        self.assertEqual(off["this_way"]["name"], "Barcelona to Oran")
+        self.assertIsNone(off["way_back"])
 
     def test_staff_who_may_only_look_get_no_controls(self):
         body = self.body(self.get(self.ops, self.geography))
@@ -123,7 +133,7 @@ class SeaCrossingConsoleTests(ConsoleWorld, TestCase):
     def test_the_form_asks_for_no_distance(self):
         body = self.body(self.get(self.root, self.new))
 
-        self.assertIn("From: city", body)
+        self.assertIn("From, city", body)
         self.assertNotIn("kilometres", body)
 
     def test_a_city_without_coordinates_is_refused(self):
@@ -172,7 +182,11 @@ class SeaCrossingConsoleTests(ConsoleWorld, TestCase):
     def test_turning_a_line_off_asks_for_a_reason_and_is_audited(self):
         url = reverse("admin_console:sea-crossing-toggle", args=(self.marseille_algiers.pk, "deactivate"))
 
-        self.assertIn("Funded deliveries are never touched", self.body(self.get(self.root, url)))
+        asked = self.body(self.get(self.root, url))
+        self.assertIn("Turn off Marseille to Algiers?", asked)
+        self.assertIn("Funded deliveries are never touched", asked)
+        # The question is asked over the page it belongs to.
+        self.assertIn("Ferry crossings that are on", asked)
         self.assertEqual(self.post(self.root, url, {"reason": ""}).status_code, 200)
         self.marseille_algiers.refresh_from_db()
         self.assertTrue(self.marseille_algiers.is_active)

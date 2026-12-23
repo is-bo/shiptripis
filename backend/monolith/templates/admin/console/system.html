@@ -24,7 +24,7 @@
 <div><dt>Waiting</dt><dd>{{ email.pending }}</dd></div>
 <div><dt>Sent</dt><dd>{{ email.dispatched }}</dd></div>
 </dl><div class="foot">A failed email is kept.</div></div></section>{% endif %}
-{% if finance %}<section><div class="sec-h"><h2>Money</h2></div><div class="card pad"><dl class="lines">
+{% if finance %}<section><div class="sec-h"><h2>Money</h2><span class="n">{{ finance_mode|capfirst }} money</span></div><div class="card pad"><dl class="lines">
 {% if "manual_refunds" in finance %}<div><dt><a class="link" href="{% url 'admin_console:refunds' %}?mode={{ finance_mode }}&amp;manual=1">Refunds to finish by hand</a></dt><dd>{{ finance.manual_refunds }}</dd></div>{% endif %}
 {% if "eligible_payouts" in finance %}<div><dt><a class="link" href="{% url 'admin_console:payouts' %}?mode={{ finance_mode }}&amp;status=eligible">Payouts to send</a></dt><dd>{{ finance.eligible_payouts }}</dd></div>{% endif %}
 {% if "provider_retryable" in finance %}<div><dt>Stripe and Chargily messages to retry</dt><dd>{{ finance.provider_retryable }}</dd></div>

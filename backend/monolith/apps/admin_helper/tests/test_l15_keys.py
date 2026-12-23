@@ -348,12 +348,13 @@ class ConsoleTests(TestCase):
     def create(self, **data):
         return self.client.post(reverse("admin_console:ai-helper-create"), data)
 
-    def test_the_card_offers_both_keys_and_none_exists(self):
-        # L15 held the change key off the card until L16 built it; L16 offers it.
-        page = self.client.get(reverse("admin_console:overview")).content.decode()
-        assert "AI helper" in page and "Create read key (8 hours)" in page
-        assert "Create change key (30 minutes)" in page
-        assert "None" in page and "Stop key" not in page
+    def test_the_page_offers_both_keys_and_none_exists(self):
+        # L15 held the change key back until L16 built it; L16 offers it.
+        page = self.client.get(reverse("admin_console:ai-helper")).content.decode()
+        assert "AI helper" in page and reverse("admin_console:ai-helper-create") in page
+        assert "Read key, 8 hours" in page and 'aria-label="Make a read key"' in page
+        assert "Change key, 30 minutes" in page and 'aria-label="Make a change key"' in page
+        assert "You have not made a key yet" in page and "Stop the " not in page
 
     def test_creating_shows_the_line_once(self):
         response = self.create()
@@ -368,10 +369,10 @@ class ConsoleTests(TestCase):
         assert "It will not be shown again." in page
         # The key works, and no later page shows it.
         assert Client().get(GUIDE, **bearer(plain)).status_code == 200
-        for url in (reverse("admin_console:overview"), reverse("admin_console:ai-helper")):
-            later = self.client.get(url).content.decode()
-            assert plain not in later
-            assert "Active until" in later and key.hint in later
+        assert plain not in self.client.get(reverse("admin_console:overview")).content.decode()
+        later = self.client.get(reverse("admin_console:ai-helper")).content.decode()
+        assert plain not in later
+        assert "Works until" in later and key.hint in later
         assert plain not in str(dict(self.client.session))
 
     def test_creating_from_a_stale_session_asks_for_a_code_first(self):
@@ -384,7 +385,7 @@ class ConsoleTests(TestCase):
     def test_creating_is_post_only(self):
         assert self.client.get(reverse("admin_console:ai-helper-create")).status_code == 405
 
-    def test_stopping_from_the_card(self):
+    def test_stopping_from_the_page(self):
         self.create()
         key = AdminHelperKey.objects.get(admin=self.admin)
         response = self.client.post(reverse("admin_console:ai-helper-stop", args=[key.pk]))
@@ -392,9 +393,9 @@ class ConsoleTests(TestCase):
         key.refresh_from_db()
         assert key.revoked_reason == AdminHelperKey.StopReason.STOPPED
 
-    def test_switched_off_the_card_says_so_and_offers_nothing(self):
+    def test_switched_off_the_page_says_so_and_offers_nothing(self):
         set_helper_policy(enabled=False)
-        page = self.client.get(reverse("admin_console:overview")).content.decode()
+        page = self.client.get(reverse("admin_console:ai-helper")).content.decode()
         assert "The AI helper is switched off" in page
         assert reverse("admin_console:ai-helper-create") not in page
         response = self.create()
@@ -421,14 +422,14 @@ class ConsoleTests(TestCase):
         staff_login(client, owner)
         page = client.get(reverse("admin_console:ai-helper")).content.decode()
         key = AdminHelperKey.objects.get(admin=self.admin)
-        assert "Other admins' live keys" in page and key.hint in page and plain not in page
-        refused = client.post(reverse("admin_console:ai-helper-stop", args=[key.pk]), {"from": "page"})
+        assert "Keys of other staff" in page and key.hint in page and plain not in page
+        refused = client.post(reverse("admin_console:ai-helper-stop", args=[key.pk]))
         assert refused.status_code == 302
         key.refresh_from_db()
         assert key.revoked_at is None
         client.post(
             reverse("admin_console:ai-helper-stop", args=[key.pk]),
-            {"from": "page", "reason": "Left the company."},
+            {"reason": "Left the company."},
         )
         key.refresh_from_db()
         assert key.revoked_reason == AdminHelperKey.StopReason.STOPPED_BY_SUPER_ADMIN
@@ -438,7 +439,7 @@ class ConsoleTests(TestCase):
         new_key(owner)
         key = AdminHelperKey.objects.get(admin=owner)
         page = self.client.get(reverse("admin_console:ai-helper")).content.decode()
-        assert "Other admins' live keys" not in page and key.hint not in page
+        assert "Keys of other staff" not in page and key.hint not in page
         self.client.post(reverse("admin_console:ai-helper-stop", args=[key.pk]), {"reason": "x"})
         key.refresh_from_db()
         assert key.revoked_at is None

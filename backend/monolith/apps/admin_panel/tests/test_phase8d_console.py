@@ -158,6 +158,20 @@ class ConsoleAccessTests(ConsoleHttpMixin, TestCase):
                     self.dispatch(path, method="post", user=support).status_code, 403
                 )
 
+    def test_technical_records_point_to_the_checked_page_first(self):
+        def areas():
+            response = self.dispatch("/admin/technical/")
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("Try this page first", response.content.decode())
+            return {area["name"]: area for area in response.context["areas"]}
+
+        self.assertEqual(areas()["ID checks"]["first"]["url"], "/admin/verification/kyc/")
+        # A page whose switch is off is not suggested.
+        with override_settings(FINANCE_DASHBOARD_ENABLED=False):
+            self.assertIsNone(areas()["Money"]["first"])
+        with override_settings(FINANCE_DASHBOARD_ENABLED=True):
+            self.assertEqual(areas()["Money"]["first"]["url"], "/admin/finance/dashboard/")
+
 
 @UNHASHED_STATIC
 class ConsoleVerificationTests(ConsoleHttpMixin, TestCase):
@@ -475,9 +489,7 @@ class ConsoleOwnerWorkflowTests(ConsoleHttpMixin, TestCase):
             ("/admin/finance/ledger/", "Ledger"),
             ("/admin/staff/", "Staff"),
             ("/admin/settings/", "Business settings"),
-            # Escaped, because the console now emits a well-formed entity for
-            # the ampersand instead of a raw one.
-            ("/admin/system/", "System &amp; operations"),
+            ("/admin/system/", "<h1>System</h1>"),
         )
         with override_settings(REDIS_URL="redis://127.0.0.1:6399/0"):
             for path, heading in surfaces:

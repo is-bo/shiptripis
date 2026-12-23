@@ -44,10 +44,10 @@ class SystemConsoleTests(TestCase):
         page = self.page()
         self.assertEqual(page.status_code, 200)
         self.assertContains(page, "Background jobs")
-        self.assertNotContains(page, "Transactional delivery")
-        self.assertNotContains(page, "Finance queues")
+        self.assertNotContains(page, "<h2>Emails</h2>")
+        self.assertNotContains(page, "<h2>Money</h2>")
         self.assertNotContains(page, "/admin/system/email/")
-        self.assertNotContains(page, "Open geography catalogue")
+        self.assertNotContains(page, "Open places and routes")
 
     def test_finance_counts_use_default_environment_and_capabilities(self):
         self.operator("view_provider_health", "view_finance_summary", "view_provider_events")
@@ -59,9 +59,9 @@ class SystemConsoleTests(TestCase):
         with patch("apps.admin_panel.finance_dashboard.default_mode", return_value="test"):
             page = self.page()
         self.assertEqual(page.context["finance"], {"provider_retryable": 1, "provider_failed": 0})
-        self.assertContains(page, "Finance queues · test")
-        self.assertNotContains(page, "Refunds needing a person")
-        self.assertNotContains(page, "Payouts eligible to send")
+        self.assertContains(page, '<h2>Money</h2><span class="n">Test money</span>')
+        self.assertNotContains(page, "Refunds to finish by hand")
+        self.assertNotContains(page, "Payouts to send")
 
     def job_cases(self):
         cases = (
