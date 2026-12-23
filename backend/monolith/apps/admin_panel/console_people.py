@@ -1602,7 +1602,7 @@ def build_audit(request, person, caps, header, source, tab_keys):
     for entry in page.object_list:
         rows.append({
             "cells": (
-                datetime_cell(entry.created_at),
+                text_cell(when(entry.created_at)),
                 text_cell(humanize_action(entry.action), entry.reason[:120] if entry.reason else "", kind="strong"),
                 (_person_cell(entry.actor, self_id=person.pk) if entry.actor_id else text_cell("System")),
                 text_cell(
