@@ -107,6 +107,16 @@ def test_funded_and_refunded_boost_use_frozen_orders_and_terms():
     data = console_requests._parcel_finance(request, expired.delivery_request)
     assert data["settlement"] is None
     assert sorted(refund["amount"] for row in data["orders"] for refund in row["refunds"]) == [625, 625, 2500]
+    # The page draws each refund with its amount and a link to it.
+    root = make_staff("parcel-refunds@example.test", AdminRole.SUPER_ADMIN)
+    with override_settings(STORAGES=TEST_STORAGES):
+        html = signed_in(root).get(
+            reverse("admin_console:request-detail", args=(expired.delivery_request.pk,))
+        ).content.decode()
+    for row in data["orders"]:
+        for refund in row["refunds"]:
+            assert f'href="{refund["url"]}"' in html
+    assert "€25.00" in html and "€6.25" in html
 
 
 @override_settings(STORAGES=TEST_STORAGES)
@@ -135,7 +145,7 @@ def test_super_admin_sees_description_deadline_boost_and_real_links():
     assert "Active Boost" in html and "Pending increase" in html
     assert reverse("admin_console:journey-detail", args=(world.journey.pk,)) in html
     assert reverse("admin_console:payment-detail", args=(attempt.pk,)) in html
-    assert "Requests to carry" in html
+    assert "Who asked to carry it" in html
 
 
 def test_every_status_stands_under_exactly_one_tab():

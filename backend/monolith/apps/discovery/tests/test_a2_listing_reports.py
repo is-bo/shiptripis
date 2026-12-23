@@ -692,7 +692,8 @@ class RequestVisibilityConsoleTests(ListingWorld, TestCase):
         client = self.console(self.ops)
         page = client.get(self.detail_url())
         self.assertEqual(page.status_code, 200)
-        self.assertContains(page, "Hide request")
+        self.assertContains(page, "Hide this parcel")
+        self.assertContains(page, self.action_url("hide"))
 
         hidden = client.post(self.action_url("hide"), {"reason": "Prohibited item"})
         self.assertEqual(hidden.status_code, 302)
@@ -708,7 +709,8 @@ class RequestVisibilityConsoleTests(ListingWorld, TestCase):
 
         page = client.get(self.detail_url())
         self.assertContains(page, "Hidden by staff")
-        self.assertContains(page, "Show request again")
+        self.assertContains(page, "Show it again")
+        self.assertContains(page, self.action_url("show"))
 
         shown = client.post(self.action_url("show"), {"reason": "Reviewed"})
         self.assertEqual(shown.status_code, 302)
@@ -726,6 +728,9 @@ class RequestVisibilityConsoleTests(ListingWorld, TestCase):
         client = self.console(self.ops)
         response = client.post(self.action_url("hide"), {"reason": ""})
         self.assertEqual(response.status_code, 200)
+        # The question stands over the parcel's page, with the field's own error.
+        self.assertContains(response, "Hide this parcel?")
+        self.assertContains(response, "This field is required.")
         self.assertIsNone(DeliveryRequest.objects.get(pk=self.request.pk).hidden_at)
         self.assertFalse(AdminAuditLog.objects.filter(action="request.hidden").exists())
 
@@ -743,7 +748,8 @@ class RequestVisibilityConsoleTests(ListingWorld, TestCase):
         client = self.console(self.sender)
 
         page = client.get(self.detail_url())
-        self.assertNotContains(page, "Hide request")
+        self.assertNotContains(page, "Hide this parcel")
+        self.assertNotContains(page, self.action_url("hide"))
         self.assertEqual(
             client.post(self.action_url("hide"), {"reason": "Mine"}).status_code, 403
         )

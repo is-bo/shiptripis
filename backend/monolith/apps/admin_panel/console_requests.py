@@ -23,6 +23,7 @@ from django.utils import timezone
 from django.views.decorators.debug import sensitive_variables
 from django.views.decorators.http import require_POST
 
+from apps.core.admin_display import format_eur
 from apps.core.templatetags.console import parcel_icon
 from apps.disputes.models import Dispute
 from apps.parcels import tracking
@@ -37,13 +38,14 @@ from .console_presenters import (
     datetime_cell,
     lead_cell,
     money_cell,
-    parcel_summary,
-    request_route,
     request_route_nodes,
     route_cell,
+    state_look,
     status_cell,
     text_cell,
 )
+from .console_records import item as list_row, next_step, person_item, record_item
+from .console_trips import first_name, said
 from .console_views import (
     REQUEST_QUEUE_QUERY,
     _choice_tabs,
@@ -54,6 +56,7 @@ from .console_views import (
     _table,
     capability_required,
 )
+from .people_links import display_name
 from .permissions import has_admin_permission
 from .utils import admin_url
 
@@ -210,14 +213,24 @@ def _relationships(request, parcel):
     from apps.matching.models import Match
 
     def row(record, deal=None):
+        trip_url = (reverse("admin_console:journey-detail", args=(record.journey_id,))
+                    if may_trip else None)
+        deal_url = (reverse("admin_console:deal-detail", args=(deal.pk,))
+                    if may_deal and deal else None)
+        waiting = not deal and record.status == Match.Status.PENDING
         return {
-            "state": record.get_status_display(),
+            "person": record.traveler,
+            "verified": record.traveler.is_kyc_verified,
+            "label": display_name(record.traveler),
+            "text": f"Trip {record.journey_id}. Asked {said(record.created_at)}",
+            "url": deal_url or trip_url,
+            # The sender proposes first, so a pending request waits for the traveler.
+            "state": "Waiting for the traveler" if waiting else record.get_status_display(),
+            **({"tone": "on", "icon": "clock"} if waiting else state_look(record.status)),
             "traveler": record.traveler,
-            "trip_url": reverse("admin_console:journey-detail", args=(record.journey_id,))
-            if may_trip else None,
+            "trip_url": trip_url,
             "trip_id": record.journey_id,
-            "deal_url": reverse("admin_console:deal-detail", args=(deal.pk,))
-            if may_deal and deal else None,
+            "deal_url": deal_url,
             "deal_id": deal.pk if may_deal and deal else None,
         }
 
@@ -267,17 +280,20 @@ def _parcel_finance(request, parcel):
         is_boost = order.purpose == PaymentOrder.Purpose.BOOST
         rows.append({
             "purpose": order.get_purpose_display(),
+            "status": order.status,
             "state": order.get_status_display(),
             "amount": order.amount_eur_cents,
             "increment": boost_increase(terms) if is_boost else None,
             "fee": terms.get("platform_fee_eur_cents") if is_boost else None,
             "attempts": [{
+                "status": attempt.status,
                 "state": attempt.get_status_display(),
                 "url": reverse("admin_console:payment-detail", args=(attempt.pk,)),
             } for attempt in order.attempts.all()]
             if may_attempt else [],
             "refunds": [{
                 "amount": refund.amount_eur_cents, "state": refund.get_status_display(),
+                "status": refund.status,
                 "url": reverse("admin_console:refund-detail", args=(refund.pk,)),
             }
                         for refund in order.refunds.all()] if may_refund else [],
@@ -297,6 +313,97 @@ def _parcel_finance(request, parcel):
                 "boost_fee": terms.boost_platform_fee_minor,
             }
     return {"boost": boost, "orders": rows, "settlement": settlement, "may_order": may_order}
+
+
+def _money_rows(finance) -> list[dict]:
+    """`_parcel_finance` as rows: the Boost as it stands, then each order."""
+
+    if not finance:
+        return []
+    rows = []
+    boost = finance["boost"]
+    if boost["active"]:
+        rows.append(list_row("star", "Active Boost", "Added to the reward now",
+                         end=format_eur(boost["amount"])))
+    if boost["pending"]:
+        pending = boost["pending"]
+        rows.append(list_row(
+            "star", "Pending increase",
+            f"{format_eur(pending['increment'])} to the reward, "
+            f"{format_eur(pending['fee'])} fee",
+            end=format_eur(pending["amount"]), state="Not paid yet", tone="needs", icon="clock",
+        ))
+
+    def attempt_row(attempt):
+        return list_row("card", "Payment attempt", url=attempt["url"], state=attempt["state"],
+                    **state_look(attempt["status"]))
+
+    for order in finance["orders"]:
+        parts = []
+        if order["increment"] is not None:
+            parts.append(f"{format_eur(order['increment'])} to the reward")
+        if order["fee"] is not None:
+            parts.append(f"{format_eur(order['fee'])} fee")
+        only = order["attempts"][0] if len(order["attempts"]) == 1 else None
+        if only:
+            parts.append(f"Payment attempt: {only['state'].lower()}")
+        rows.append(list_row(
+            "card", order["purpose"], ", ".join(parts), only["url"] if only else "",
+            end=format_eur(order["amount"]), state=order["state"], **state_look(order["status"]),
+        ))
+        if not only:
+            rows.extend(attempt_row(attempt) for attempt in order["attempts"])
+        rows.extend(
+            list_row("refund", "Refund", url=refund["url"], end=format_eur(refund["amount"]),
+                 state=refund["state"], **state_look(refund["status"]))
+            for refund in order["refunds"]
+        )
+    return rows
+
+
+def _linked(request, parcel, deliveries) -> list[dict]:
+    rows = [person_item(request, parcel.sender, "Sender", "deals")]
+    for row in deliveries:
+        if row["deal_id"]:
+            rows.append(record_item(request, "view_deals", "box", "Delivery", row["state"],
+                                    "deal-detail", row["deal_id"]))
+        rows.append(record_item(
+            request, "view_journeys", "plane", f"Trip {row['trip_id']}",
+            f"With {row['label']}", "journey-detail", row["trip_id"],
+        ))
+    return rows
+
+
+def _next_block(parcel, deliveries, deadline_passed, auto_refund_at) -> dict | None:
+    if deadline_passed:
+        return next_step(
+            "clock", "Deadline passed",
+            "The sender can extend free of charge. After seven days, an unmatched parcel "
+            f"receives an automatic full refund on {said(auto_refund_at)}.",
+            waiting=True,
+        )
+    if deliveries and parcel.status in (_S.MATCHED, _S.IN_TRANSIT, _S.DELIVERED, _S.COMPLETED):
+        latest = deliveries[0]
+        return next_step(
+            "box", "This parcel is a delivery now",
+            f"{latest['label']} carries it. The delivery reads: {latest['state'].lower()}.",
+            *((("Open the delivery", latest["deal_url"]),) if latest["deal_url"] else ()),
+            waiting=True,
+        )
+    return None
+
+
+def _in_search(parcel) -> str:
+    """Whether travelers can find it now, by the rule the public list uses."""
+
+    from apps.discovery.listings import listable_requests
+
+    found = listable_requests(
+        at=timezone.now(), viewer_id=parcel.target_traveler_id
+    ).filter(pk=parcel.pk).exists()
+    if not found:
+        return "No"
+    return "Only for the traveler it was sent to" if parcel.target_traveler_id else "Yes"
 
 
 def _request_url(request, route, pk=None, **kwargs):
@@ -362,11 +469,16 @@ def _visibility(request, delivery_request) -> dict:
     ):
         action = {
             "name": "show" if hidden else "hide",
-            "label": "Show request again" if hidden else "Hide request",
+            "label": "Show it again" if hidden else "Hide this parcel",
         }
     return {
+        # A button beside the title while hiding or showing matters now; else a fold below.
+        "button": bool(action) and (
+            hidden or delivery_request.status == DeliveryRequest.Status.OPEN
+        ),
         "hidden": hidden,
         "at": delivery_request.hidden_at,
+        "since": said(delivery_request.hidden_at) if hidden else "",
         "by": delivery_request.hidden_by.email if delivery_request.hidden_by else "—",
         "reason": delivery_request.hidden_reason,
         "action": action,
@@ -577,7 +689,9 @@ def _parcel_photos(request, delivery_request) -> list[dict]:
     ]
 
 
-def _render_request_detail(request, delivery_request, *, approval_form=None):
+def _render_request_detail(request, delivery_request, *, approval_form=None, ask=None):
+    """The page of one parcel. ``ask`` puts a question over it (hiding and showing)."""
+
     from .console_views import _render
     from apps.parcels.pricing_api import _auto_refund_at, _deadline_passed
 
@@ -588,19 +702,27 @@ def _render_request_detail(request, delivery_request, *, approval_form=None):
         and has_admin_permission(request.user, "manage_requests")
         and _is_own_approval_party(request.user.pk, delivery_request)
     )
+    relationships = _relationships(request, delivery_request)
+    finance = _parcel_finance(request, delivery_request)
+    auto_refund_at = _auto_refund_at(delivery_request) if deadline_passed else None
+    visibility = _visibility(request, delivery_request)
     return _render(
         request,
         "admin/console/request_detail.html",
         {
-            "title": f"Request {tracking.for_request(delivery_request)}",
+            "title": f"Parcel {tracking.for_request(delivery_request)}",
             "delivery_request": delivery_request,
             "tracking_number": tracking.for_request(delivery_request),
-            "summary": parcel_summary(delivery_request),
-            "route": request_route(delivery_request),
+            "stage": parcel_stage(delivery_request),
+            "posted": said(delivery_request.created_at),
+            "sender_name": first_name(delivery_request.sender, "the sender"),
             "route_nodes": request_route_nodes(delivery_request),
             "handling_notes": (delivery_request.handling_notes or "").strip(),
             "photos": _parcel_photos(request, delivery_request),
-            "visibility": _visibility(request, delivery_request),
+            "visibility": visibility,
+            "in_search": _in_search(delivery_request)
+            if visibility["hidden"] or delivery_request.status == _S.OPEN else "",
+            "ask": ask,
             "approval": _approval(
                 request, delivery_request, review_payment, form=approval_form
             ),
@@ -608,12 +730,14 @@ def _render_request_detail(request, delivery_request, *, approval_form=None):
             "review_payment": review_payment,
             "next_review_url": _next_review(request, delivery_request),
             "products": _products(delivery_request),
-            "relationships": _relationships(request, delivery_request),
-            "finance": _parcel_finance(request, delivery_request),
-            "deadline_passed": deadline_passed,
-            "auto_refund_at": _auto_refund_at(delivery_request)
-            if deadline_passed
-            else None,
+            "relationships": relationships,
+            "carriers": relationships["deliveries"] + relationships["requests"],
+            "finance": finance,
+            "money_rows": _money_rows(finance),
+            "linked": _linked(request, delivery_request, relationships["deliveries"]),
+            "next": _next_block(
+                delivery_request, relationships["deliveries"], deadline_passed, auto_refund_at
+            ),
             "queue_url": _request_url(request, "admin_console:requests"),
         },
     )
@@ -974,10 +1098,13 @@ def dispute_proof(request, pk: int, line_index: int):
 def request_visibility(request, pk: int, action: str):
     """`manage_requests` only; the guard is on the URL, the domain re-checks it."""
 
-    from .console_views import _operation_error, _render
+    from .console_views import _operation_error
 
     if action not in ("hide", "show"):
         raise Http404
+    # The question is asked over the parcel's page, which is `view_requests` to read.
+    if not has_admin_permission(request.user, "view_requests"):
+        raise PermissionDenied
     delivery_request = get_object_or_404(_request_queryset(), pk=pk)
     hiding = action == "hide"
     form = RequestVisibilityForm(request.POST or None)
@@ -1000,20 +1127,20 @@ def request_visibility(request, pk: int, action: str):
                 else "The parcel request can be found in discovery again.",
             )
             return redirect(back)
-    return _render(
-        request,
-        "admin/console/action_form.html",
-        {
-            "title": f"{'Hide' if hiding else 'Show'} request {tracking.for_request(delivery_request)}",
-            "description": (
-                "The parcel request disappears from discovery at once and cannot receive new "
-                "requests to carry, interest or matches. Its status and payments are unchanged. Funded deliveries are unaffected."
-                if hiding
-                else "The parcel request can be found in discovery again from the next search."
-            ),
-            "form": form,
-            "submit_label": "Hide request" if hiding else "Show request again",
-            "danger": hiding,
-            "back_url": back,
-        },
+    ask = {
+        "title": f"{'Hide' if hiding else 'Show'} this parcel?",
+        "text": (
+            "It disappears from search at once and cannot receive new requests to carry, "
+            "interest or matches. Its state and payments stay the same. Paid deliveries "
+            "are not affected."
+            if hiding
+            else "It can be found in search again from the next search."
+        ),
+        "form": form,
+        "submit": "Hide the parcel" if hiding else "Show it again",
+        "danger": hiding,
+        "cancel_url": back,
+    }
+    return _render_request_detail(
+        request, get_object_or_404(_request_queryset(), pk=pk), ask=ask
     )

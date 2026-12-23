@@ -192,11 +192,11 @@ def schedule_changes(journey) -> list:
     return changes
 
 
-def first_name(user) -> str:
+def first_name(user, role: str = "the traveler") -> str:
     """How a heading names a person: their first name, or what they are."""
 
     words = (user.full_name or "").split()
-    return words[0] if words else "the traveler"
+    return words[0] if words else role
 
 
 def said(value) -> str:

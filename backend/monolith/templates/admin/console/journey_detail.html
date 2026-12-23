@@ -8,8 +8,8 @@
 {% include "admin/console/_tabs.html" with tabs_label="Trip sections" %}
 {% include "admin/console/_next.html" %}
 <div class="cols"><div class="stack">
-{% if pause.state == "staff" %}{% if tab == "deliveries" or tab == "itinerary" %}<div class="say needs">{% icon "pause" 20 %}<div class="t"><b>Paused by staff since {{ pause.since|when }}</b><p>Out of search, and it takes no new requests to carry. {{ traveler_name|capfirst }} is told only to contact support. Paid deliveries are not affected.<br><span class="q">Reason, seen by staff only:</span> <span dir="auto">“{{ pause.reason }}”</span></p></div></div>{% endif %}
-{% elif pause.state == "owner" %}{% if tab == "deliveries" or tab == "itinerary" %}<div class="say">{% icon "pause" 20 %}<div class="t"><b>Paused by the traveler since {{ pause.since|when }}</b><p>Only the traveler can resume it. Taking over the pause makes it a staff pause that only staff can lift.</p></div></div>{% endif %}
+{% if pause.state == "staff" %}{% if tab == "deliveries" or tab == "itinerary" %}<div class="say needs">{% icon "pause" 20 %}<div class="t"><b>Paused by staff since {{ pause.since }}</b><p>Out of search, and it takes no new requests to carry. {{ traveler_name|capfirst }} is told only to contact support. Paid deliveries are not affected.<br><span class="q">Reason, seen by staff only:</span> <span dir="auto">“{{ pause.reason }}”</span></p></div></div>{% endif %}
+{% elif pause.state == "owner" %}{% if tab == "deliveries" or tab == "itinerary" %}<div class="say">{% icon "pause" 20 %}<div class="t"><b>Paused by the traveler since {{ pause.since }}</b><p>Only the traveler can resume it. Taking over the pause makes it a staff pause that only staff can lift.</p></div></div>{% endif %}
 {% elif tab == "itinerary" and pause.action %}<div class="say">{% icon "done" 20 %}<div class="t"><b>Open to new requests to carry</b><p>A pause takes the trip out of search and refuses new requests until it is lifted. Paid deliveries are not affected.</p></div></div>
 {% endif %}
 {% if tab == "deliveries" %}

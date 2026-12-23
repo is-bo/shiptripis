@@ -23,6 +23,7 @@ from apps.trips.services import (
 )
 
 from .console_forms import ConsoleForm
+from .console_trips import said
 from .permissions import has_admin_permission, refuse_own_subject
 
 
@@ -58,7 +59,7 @@ def pause_state(journey: Journey, *, may_manage: bool) -> dict:
             }
     return {
         "state": state,
-        "since": journey.paused_at,
+        "since": said(journey.paused_at) if journey.paused_at else "",
         "reason": journey.pause_reason if state == "staff" else "",
         "action": action,
     }
