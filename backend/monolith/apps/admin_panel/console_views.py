@@ -127,6 +127,7 @@ from apps.trips.proofs import STATE_REJECTED as PROOF_STATE_REJECTED
 from apps.trips.proofs import leg_proof_state, leg_requires_proof
 from apps.trips.stops import effective_stops
 
+from . import console_delivery
 from .console_account import preservation_panel
 from .console_forms import (
     BoostEconomicsSettingsForm,
@@ -195,6 +196,7 @@ from .console_notes import notes_panel
 from .models import AdminAuditLog, AdminInvitation, AdminNote, AdminTwoStep, StaffAlertSetting
 from .ops_serializers import AdminSettingsCreateSerializer
 from .people_links import may_open_people, person_href, support_links
+from .console_records import audit_entries
 from .permissions import (
     has_admin_access,
     AdminRole,
@@ -2092,6 +2094,8 @@ def deals(request):
 
 @capability_required("view_deals")
 def deal_detail(request, pk: int):
+    from apps.trips.schedule_changes import applied_pickup_shift
+
     from .console_operations import handover_actions
     from .console_problems import no_show_recordable
 
@@ -2113,50 +2117,71 @@ def deal_detail(request, pk: int):
         "delivery_request__pickup_place__country", "delivery_request__delivery_place__parent",
         "delivery_request__delivery_place__country", "delivery_request__pickup_location",
         "delivery_request__delivery_location",
-    )), pk=pk)
+        "journey__start_place", "journey__destination_place",
+    ).prefetch_related("journey__legs__origin_place", "journey__legs__destination_place")
+        .annotate(applied_pickup_shift=applied_pickup_shift())), pk=pk)
     base = admin_url(request, "admin_console:deal-detail", route_kwargs={"pk": pk},
                      preserve_query=DEAL_QUEUE_QUERY)
-    tabs = [{"label": label, "key": key, "url": base + ("&" if "?" in base else "?") + "tab=" + key}
-            for key, label in (("overview", "Overview"), ("tracking", "Tracking"),
-                               ("payments", "Payments"), ("cases", "Cases"), ("audit", "Audit"))
-            if gates[key]]
+    # Without the cases capability the page says that a case is open, never what it is.
+    problems = list(deal.problems.order_by("-created_at", "-pk")) if gates["cases"] else []
+    disputes = list(deal.disputes.order_by("-created_at", "-pk")) if gates["cases"] else []
+    tabs = [
+        {
+            "label": label, "url": base + ("&" if "?" in base else "?") + "tab=" + key,
+            "current": key == tab,
+            "count": len(problems) + len(disputes) if key == "cases" else None,
+        }
+        for key, label in (("overview", "Overview"), ("tracking", "Tracking"),
+                           ("payments", "Payments"), ("cases", "Cases"), ("audit", "Audit"))
+        if gates[key]
+    ]
+    finance = console_delivery.finance_records(request, deal)
+    no_show = has_admin_permission(request.user, "record_no_show") and no_show_recordable(deal)
     context = {
-        "title": tracking.for_deal(deal), "deal": deal, "tracking_number": tracking.for_deal(deal),
-        "tab": tab, "tabs": tabs, "stage": deal.stage,
+        "title": deal.delivery_request.title or deal.delivery_request.get_category_display(),
+        "deal": deal, "tracking_number": tracking.for_deal(deal),
+        "tab": tab, "tabs": tabs, "stage": deal.stage, "stage_look": STAGE_LOOK[deal.stage],
         "route_nodes": request_route_nodes(deal.delivery_request),
-        "parcel_url": reverse("admin_console:request-detail", args=(deal.delivery_request_id,))
-        if has_admin_permission(request.user, "view_requests") else "",
+        "progress": console_delivery.progress(deal),
         "back_url": admin_url(request, "admin_console:deals", preserve_query=DEAL_QUEUE_QUERY),
+        "linked": console_delivery.linked_records(request, deal, finance),
         "support_links": support_links(request.user, deal),
-        "preservation": preservation_panel(request.user, deal=deal) if tab == "overview" else None,
     }
-    if tab == "overview":
+    if tab in ("overview", "cases"):
         context.update(
-            handover=handover_actions(deal),
-            problems=deal.problems.order_by("-created_at", "-pk") if gates["cases"] else (),
-            schedule_changes=_deal_schedule_changes(deal),
-            notes=notes_panel(request, AdminNote.TargetType.DEAL, deal.pk),
-            may_record_no_show=has_admin_permission(request.user, "record_no_show")
-            and no_show_recordable(deal),
+            next=console_delivery.next_action(
+                request, deal, disputes=disputes, problems=problems, no_show=no_show),
+            cases=console_delivery.case_items(request, disputes, problems),
             may_view_cases=gates["cases"],
         )
+    if tab == "overview":
+        context.update(
+            preservation=preservation_panel(request.user, deal=deal),
+            handover=handover_actions(deal),
+            schedule_changes=_deal_schedule_changes(deal),
+            notes=notes_panel(request, AdminNote.TargetType.DEAL, deal.pk),
+        )
     elif tab == "tracking":
-        context.update(events=deal.events.select_related("actor").order_by("created_at", "pk"),
-                       schedule_changes=_deal_schedule_changes(deal),
-                       allocations=deal.leg_allocations.select_related("journey_leg")
-                       .prefetch_related("journey_leg__progress_reports")
-                       .order_by("journey_leg__position"),
-                       arrival_reports=deal.arrival_reports.all())
+        allocations = (
+            deal.leg_allocations.select_related(
+                "journey_leg__origin_place", "journey_leg__destination_place")
+            .prefetch_related("journey_leg__progress_reports")
+            .order_by("journey_leg__position")
+        )
+        context.update(
+            table=console_delivery.times_table(deal, allocations),
+            allocations=allocations,
+            events=console_delivery.event_log(deal),
+            schedule_changes=_deal_schedule_changes(deal),
+            arrival_reports=deal.arrival_reports.all(),
+        )
     elif tab == "payments":
-        from .console_operations import delivery_finance
-        context.update(delivery_finance(request, deal))
-    elif tab == "cases":
-        context.update(problems=deal.problems.order_by("-created_at", "-pk"),
-                       disputes=deal.disputes.all())
+        context.update(finance)
     elif tab == "audit":
-        context["audits"] = AdminAuditLog.objects.filter(
-            target_type="deals.deal", target_id=str(deal.pk)
-        ).select_related("actor")[:20]
+        context["entries"] = audit_entries(
+            AdminAuditLog.objects.filter(target_type="deals.deal", target_id=str(deal.pk))
+            .select_related("actor")[:20]
+        )
     return _render(request, "admin/console/deal_detail.html", context)
 
 

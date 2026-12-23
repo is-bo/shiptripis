@@ -223,6 +223,18 @@ def _reachable(user, page: Page) -> bool:
     return test(has_admin_permission(user, code) for code in page.capabilities)
 
 
+def may_open(user, route: str) -> bool:
+    """Whether the page of the menu named ``route`` is there for this user."""
+
+    return any(
+        page.route == route and _reachable(user, page)
+        for menu in (MENU, ADMINISTRATION)
+        for _heading, lines in menu
+        for line in lines
+        for page in line.pages
+    )
+
+
 def _current(request) -> str:
     match = getattr(request, "resolver_match", None)
     name = getattr(match, "url_name", "") or ""

@@ -107,7 +107,7 @@ from .people_links import (
     display_name,
     initials,
     person_href,
-    return_crumbs,
+    return_link,
     support_url,
 )
 from .permissions import ROLE_GROUP_NAMES, has_admin_permission, user_admin_roles
@@ -387,7 +387,7 @@ def _header(request, person, caps, *, source):
         "kyc": kyc,
         "payout_review": payout_review,
         "actions": actions,
-        "crumbs": return_crumbs(source, request.user),
+        "back": return_link(source, request.user),
     }
 
 

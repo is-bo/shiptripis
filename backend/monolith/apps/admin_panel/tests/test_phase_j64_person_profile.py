@@ -128,22 +128,24 @@ def test_profile_return_context_and_deletion_follow_permissions(world):
         assert page.status_code == 200
         assert bool(page.context["body"]["deletion"]) is allowed
         assert (record.reference in page.content.decode()) is allowed
-        assert bool(page.context["header"]["crumbs"]) is allowed
+        assert bool(page.context["header"]["back"]) is allowed
         assert page.context["directory_url"] == (reverse("admin_console:users") if allowed else "")
     ops = client_for(staff("j64-crumb-forged@example.com", "ops"))
     forged = ops.get(profile_url(world.traveler, **{"from": "payout-reviews"}))
-    assert not forged.context["header"]["crumbs"]
+    assert forged.context["header"]["back"] is None
     delivery = ops.get(profile_url(world.traveler, **{"from": "deals"}))
-    assert [c["label"] for c in delivery.context["header"]["crumbs"]] == ["Deliveries"]
+    assert delivery.context["header"]["back"]["label"] == "Deliveries"
 
-    from apps.admin_panel.people_links import return_crumbs
+    from apps.admin_panel.people_links import return_link
 
-    with patch("apps.admin_panel.people_links.has_admin_permission", side_effect=lambda _, cap: cap == "view_finance_summary"):
-        crumbs = return_crumbs("payouts", world.admin)
-    assert all(c["url"] != reverse("admin_console:payouts") for c in crumbs)
-    with patch("apps.admin_panel.people_links.has_admin_permission", side_effect=lambda _, cap: cap == "view_payouts"):
-        crumbs = return_crumbs("payouts", world.admin)
-    assert [c["url"] for c in crumbs] == [reverse("admin_console:payouts")]
+    for held, there in (("view_finance_summary", False), ("view_payouts", True)):
+        with patch(
+            "apps.admin_panel.console_menu.has_admin_permission",
+            side_effect=lambda _, cap: cap == held,
+        ):
+            back = return_link("payouts", world.admin)
+        assert (back is not None) is there
+        assert back is None or back["url"] == reverse("admin_console:payouts")
 
 
 @pytest.fixture

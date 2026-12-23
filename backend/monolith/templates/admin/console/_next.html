@@ -1,0 +1,2 @@
+{% load console %}{% comment %}`next` from `console_records.next_step`: at most one a page, under its tabs.{% endcomment %}
+{% if next %}<section class="next{% if next.waiting %} wait{% endif %}" aria-label="What to do next"><span class="i">{% icon next.icon 26 %}</span><div class="t"><b>{{ next.title }}</b><p>{{ next.text }}</p></div>{% if next.buttons %}<div class="btns">{% for label, url in next.buttons %}<a class="btn{% if not forloop.first %} sec{% endif %}" href="{{ url }}">{{ label }}</a>{% endfor %}</div>{% endif %}</section>{% endif %}

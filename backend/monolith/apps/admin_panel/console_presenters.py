@@ -305,8 +305,12 @@ def datetime_cell(value) -> dict:
 _CELL_CSS = {"status": "s", "time": "w", "money": "r a"}
 
 
-def build_table(columns: tuple[str, ...], rows: list[dict]) -> dict:
-    """A list for ``admin/console/_table.html``. Each row is ``{"cells": (...)}``."""
+def build_table(columns: tuple[str, ...], rows: list[dict], *, labelled: bool = False) -> dict:
+    """A list for ``admin/console/_table.html``. Each row is ``{"cells": (...)}``.
+
+    ``labelled``: on a phone every cell stands under the name of its column, for a table
+    of facts to compare instead of a list to open.
+    """
 
     has_row_links = has_pictures = False
     built = []
@@ -349,6 +353,7 @@ def build_table(columns: tuple[str, ...], rows: list[dict]) -> dict:
         "rows": built,
         "has_row_links": has_row_links,
         "has_pictures": has_pictures,
+        "labelled": labelled,
     }
 
 

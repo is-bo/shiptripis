@@ -121,6 +121,9 @@ html[data-theme="dark"] .logo .on-light{display:none}
 .skip{position:absolute;left:12px;top:-60px;z-index:50;padding:10px 16px;border-radius:10px;background:var(--btn);color:var(--on-btn)}
 .skip:focus{top:12px}
 .notice{margin-bottom:18px}
+.in-card{padding:16px 18px 18px} .in-card+form.in-card{padding-top:0}
+.ruled{border-top:1px solid var(--line)}
+.log .own{color:var(--ink)}
 .copied{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;padding:10px 16px;border-radius:12px;background:var(--heading);color:var(--page);font-size:14px;pointer-events:none}
 
 /* ------------------------------------------------------------------ head of a page */
@@ -212,8 +215,8 @@ h3{font-family:var(--sans);font-weight:650;font-size:14.5px;line-height:21px;col
 .txt.bad{color:var(--bad)}
 
 /* ------------------------------------------------------------------ rows in one card */
-.rows>li,.rows>a{display:flex;align-items:center;gap:14px;padding:13px 18px;min-height:60px}
-.rows>li+li,.rows>a+a,.rows>li+a,.rows>a+li{border-top:1px solid var(--line)}
+.rows>*{display:flex;align-items:center;gap:14px;padding:13px 18px;min-height:60px}
+.rows>*+*{border-top:1px solid var(--line)}
 .rows>a:hover{background:var(--sunken)}
 .rows>a:first-child:hover{border-radius:15px 15px 0 0} .rows>a:last-child:hover{border-radius:0 0 15px 15px}
 .rows .t{flex:1;min-width:0}
@@ -223,7 +226,7 @@ h3{font-family:var(--sans);font-weight:650;font-size:14.5px;line-height:21px;col
 .rows .e{white-space:nowrap;text-align:right;color:var(--ink-2);font-size:13.5px;line-height:19px}
 .rows .e b{color:var(--ink);font-size:14.5px}
 .rows .go{color:var(--ink-3)}
-.rows.tight>li,.rows.tight>a{padding:10px 16px;min-height:52px;gap:12px}
+.rows.tight>*{padding:10px 16px;min-height:52px;gap:12px}
 .tile{display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:11px;background:var(--tile);color:var(--heading);flex:none}
 .tile.bad{color:var(--bad)} .tile.needs{color:var(--needs)}
 .av{position:relative;display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;font-family:var(--serif);font-weight:600;font-size:15px;color:var(--heading);flex:none}
@@ -542,7 +545,7 @@ html[data-theme="dark"] .check input:checked{background-image:url("data:image/sv
   .stack>*+*{margin-top:24px}
   .next{flex-wrap:wrap;gap:12px;padding:18px;margin-bottom:22px}
   .next .btns,.next .btns .btn{width:100%}
-  .rows>li,.rows>a{padding:13px 16px;flex-wrap:wrap;gap:4px 14px}
+  .rows>*{padding:13px 16px;flex-wrap:wrap;gap:4px 14px}
   .rows .t{flex:1 1 40%}
   .rows .e.long{order:3;flex:0 0 100%;padding-left:52px;text-align:left}
   .work>a{grid-template-columns:34px minmax(0,1fr) 20px;gap:4px 12px;padding:14px 14px 14px 12px;align-items:start}

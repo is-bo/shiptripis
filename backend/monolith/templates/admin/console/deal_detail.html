@@ -1,149 +1,46 @@
-{% extends "admin/base_site.html" %}
-{% load shiptrip_admin %}
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Overview</a> &rsaquo; <a href="{{ back_url }}">Deliveries</a> &rsaquo; {{ tracking_number }}</div>{% endblock %}
+{% extends "admin/console/base.html" %}
+{% load console shiptrip_admin %}
 {% block content %}
-<main class="st-console st-delivery-detail">
-  <header class="st-page-head">
-    <div>
-      <p class="st-eyebrow">Delivery</p>
-      <h1 class="st-tracking-number">{{ tracking_number }}</h1>
-      <p>{% if parcel_url %}<a href="{{ parcel_url }}">{{ deal.delivery_request.title }}</a>{% else %}{{ deal.delivery_request.title }}{% endif %} · {{ deal.get_status_display }}</p>
-    </div>
-    <div class="st-page-aside"><span class="st-chip {% if stage == 'Issue' %}st-bad{% else %}st-info{% endif %}">{{ stage }}</span></div>
-  </header>
-  <div class="st-delivery-route">{% include "admin/console/_route.html" with nodes=route_nodes variant="line" %}</div>
-  <nav class="st-person-tabs" aria-label="Delivery sections">
-    {% for item in tabs %}<a class="st-person-tab{% if tab == item.key %} is-current{% endif %}" href="{{ item.url }}"{% if tab == item.key %} aria-current="page"{% endif %}>{{ item.label }}</a>{% endfor %}
-  </nav>
-  {% if tab == "overview" %}
-  {% include "admin/console/_preservation.html" %}
-  {% if deal.has_open_dispute %}
-  <section class="st-card st-decision-card">
-    <h2>Active dispute</h2>
-    <p>Payout is frozen while the dispute is open.
-      {% if may_view_cases %}{% for item in tabs %}{% if item.key == "cases" %}<a href="{{ item.url }}">Open Cases</a>{% endif %}{% endfor %}{% endif %}
-    </p>
-  </section>
-  {% endif %}
-  <section class="st-card">
-    <h2>People and route</h2>
-    <dl class="st-facts">
-      <div><dt>Sender</dt><dd>{% person_link deal.sender "deals" %}<small class="st-row-ref">{{ deal.sender.email }}</small></dd></div>
-      <div><dt>Traveler</dt><dd>{% person_link deal.traveler "deals" %}<small class="st-row-ref">{{ deal.traveler.email }}</small></dd></div>
-      <div><dt>Parcel</dt><dd>{% if parcel_url %}<a href="{{ parcel_url }}">{{ deal.delivery_request.title }}</a>{% else %}{{ deal.delivery_request.title }}{% endif %}<small>Parcel {{ deal.delivery_request_id }}</small></dd></div>
-      <div><dt>Trip</dt><dd>{% if perms.admin_panel.view_journeys %}<a href="{% url 'admin_console:journey-detail' deal.journey_id %}">Trip {{ deal.journey_id }}</a>{% else %}Trip {{ deal.journey_id }}{% endif %}</dd></div>
-    </dl>
-    {% if support_links %}
-    <div class="st-split-actions">
-      {% for link in support_links %}<a class="button st-button-quiet" href="{{ link.url }}">Write to {{ link.name }}</a>{% endfor %}
-    </div>
-    {% endif %}
-  </section>
-  <div class="st-grid st-grid-2">
-    <section class="st-card">
-      <div class="st-card-head">
-        <div><p class="st-eyebrow">Reported by the parties</p><h2>Problems</h2></div>
-        {% if may_record_no_show %}<a class="button st-button-quiet" href="{% url 'admin_console:deal-no-show' deal.pk %}">Record a no-show</a>{% endif %}
-      </div>
-      {% for problem in problems %}
-      <div class="st-record-block">
-        <strong>{% if may_view_cases %}<a href="{% url 'admin_console:problem-detail' problem.pk %}">{{ problem.get_kind_display }}</a>{% else %}{{ problem.get_kind_display }}{% endif %}</strong>
-        <span class="st-chip st-{{ problem.status|status_tone }}">{{ problem.get_status_display }}</span>
-        <small>By the {{ problem.get_reporter_role_display|lower }} &middot; {{ problem.created_at|date:"d M Y, H:i" }}</small>
-      </div>
-      {% empty %}
-      <p class="st-muted">{% if may_view_cases %}Neither party has reported a problem on this delivery.{% else %}Problem details are restricted.{% endif %}</p>
-      {% endfor %}
-    </section>
-
-    <section class="st-card">
-      <p class="st-eyebrow">Times changed by the traveler</p>
-      <h2>Route changes</h2>
-      {% for row in schedule_changes %}
-      <div class="st-record-block">
-        <strong>Arrival {{ row.arrival_before|date:"d M Y, H:i" }} &rarr; {{ row.arrival_after|date:"d M Y, H:i" }}</strong>
-        <span class="st-chip st-{{ row.change.status|status_tone }}">{{ row.change.get_status_display }}</span>
-        <small>{% if row.material %}Needed the sender's answer ({{ row.reasons|join:", "|lower }}): {{ row.consent.get_state_display|default:"not asked yet" }}{% elif row.informed %}Already collected: the sender was told, not asked{% else %}Within the threshold: applied without asking{% endif %}</small>
-      </div>
-      {% empty %}
-      <p class="st-muted">The traveler has not changed the times of this delivery.</p>
-      {% endfor %}
-    </section>
-  </div>
-  <section class="st-card">
-    <h2>Handover and payout hold</h2>
-    <dl class="st-facts">
-      <div><dt>Agreed pickup</dt><dd>{{ deal.agreed_pickup_at|date:"d M Y, H:i"|default:"Not scheduled" }}</dd></div>
-      <div><dt>Rating window ends</dt><dd>{{ deal.rating_window_ends_at|date:"d M Y, H:i"|default:"Not scheduled" }}</dd></div>
-      <div><dt>Funded</dt><dd>{{ deal.funded_at|date:"d M Y, H:i"|default:"Not funded" }}</dd></div>
-      <div><dt>Pickup confirmed</dt><dd>{{ deal.pickup_confirmed_at|date:"d M Y, H:i"|default:"Not yet" }}</dd></div>
-      <div><dt>Delivery confirmed</dt><dd>{{ deal.delivery_confirmed_at|date:"d M Y, H:i"|default:"Not yet" }}</dd></div>
-      <div><dt>Protection ends</dt><dd>{{ deal.protection_ends_at|date:"d M Y, H:i"|default:"Not scheduled" }}</dd></div>
-    </dl>
-    <details><summary>Code permissions</summary>
-      <dl class="st-facts">{% for label, allowed in handover %}<div><dt>{{ label }}</dt><dd>{{ allowed|yesno:"Yes,No" }}</dd></div>{% endfor %}</dl>
-    </details>
-  </section>
-  {% include "admin/console/_notes.html" %}
-  {% elif tab == "tracking" %}
-  <section class="st-card">
-    <h2>Allocated legs</h2>
-    {% for allocation in allocations %}
-    <div class="st-record-block">
-      <strong>Leg {{ allocation.journey_leg.position|add:"1" }} · {{ allocation.get_status_display }}</strong>
-      <p>Scheduled {{ allocation.journey_leg.depart_at|date:"d M Y, H:i" }} – {{ allocation.journey_leg.arrive_at|date:"d M Y, H:i"|default:"Not scheduled" }}</p>
-      {% if allocation.journey_leg.expected_depart_at or allocation.journey_leg.expected_arrive_at %}<p>Latest estimate {{ allocation.journey_leg.expected_depart_at|date:"d M Y, H:i"|default:"—" }} – {{ allocation.journey_leg.expected_arrive_at|date:"d M Y, H:i"|default:"—" }}</p>{% endif %}
-      {% for report in allocation.journey_leg.progress_reports.all %}{% if not report.retracted_at %}
-      <small>Report by {{ report.get_source_display }} · {{ report.get_kind_display }} · {{ report.reported_at|date:"d M Y, H:i" }}</small>
-      {% endif %}{% endfor %}
-    </div>
-    {% empty %}<p>No allocated legs.</p>{% endfor %}
-    {% for report in arrival_reports %}<p>Arrival report · {{ report.get_status_display }} · {{ report.reported_at|date:"d M Y, H:i" }}</p>{% endfor %}
-  </section>
-  <section class="st-card">
-    <h2>Confirmed events</h2>
-    <ol class="st-timeline">{% for event in events %}<li><strong>{{ event.get_kind_display }}</strong><span>{{ event.created_at|date:"d M Y, H:i" }} · {{ event.actor.email|default:"System" }}</span></li>{% empty %}<li>No events recorded.</li>{% endfor %}</ol>
-  </section>
-  <section class="st-card">
-    <h2>Route changes</h2>
-    {% for row in schedule_changes %}<div class="st-record-block">
-      <strong>Arrival {{ row.arrival_before|date:"d M Y, H:i" }} &rarr; {{ row.arrival_after|date:"d M Y, H:i" }}</strong>
-      <span>{{ row.change.get_status_display }}</span>
-      <small>{% if row.material %}Sender answer required: {{ row.consent.get_state_display|default:"not asked yet" }}{% elif row.informed %}Sender informed{% else %}Applied without asking{% endif %}</small>
-    </div>{% empty %}<p>No route changes recorded.</p>{% endfor %}
-  </section>
-  {% elif tab == "payments" %}
-  <section class="st-card">
-    <h2>Payments</h2>
-    {% if terms %}<div class="st-money-strip">
-      <div><span>Traveler reward</span><strong>{{ terms.traveler_total_minor|eur }}</strong></div>
-      <div><span>Wassla fee</span><strong>{{ terms.platform_total_minor|eur }}</strong></div>
-      <div><span>Sender total</span><strong>{{ terms.sender_total_with_boost_minor|eur }}</strong></div>
-    </div>
-    <p>Boost {{ terms.boost_amount_minor|eur }} · Boost fee {{ terms.boost_platform_fee_minor|eur }}</p>
-    <p>Pricing version {{ terms.pricing_version }} · Settings version {{ terms.business_settings_version_id }}</p>
-    {% endif %}
-    {% for order in orders %}<div class="st-record-block">
-      <strong>{{ order.label }} · {{ order.amount|eur }}</strong>
-      <span>{{ order.status }}</span><small class="st-row-ref">{{ order.reference }}</small>
-      {% if order.is_balance %}<p>Credited from earlier payments: {{ order.credited|eur }}. This credit is not another charge.</p>{% endif %}
-      {% if order.captured %}<p>Captured: {{ order.captured|eur }}</p>{% endif %}
-      {% for attempt in order.attempts %}<p><a href="{{ attempt.url }}">{{ attempt.label }} · {{ attempt.amount|eur }}</a></p>{% endfor %}
-    </div>{% empty %}<p>No payment orders.</p>{% endfor %}
-    {% for refund in refunds %}<p><a href="{{ refund.url }}">Refund · {{ refund.label }}</a></p>{% endfor %}
-    {% if payout %}<p><a href="{{ payout.url }}">Payout · {{ payout.label }}</a></p>{% endif %}
-  </section>
-  {% elif tab == "cases" %}
-  <section class="st-card">
-    <h2>Problems</h2>
-    {% for problem in problems %}<p><a href="{% url 'admin_console:problem-detail' problem.pk %}">{{ problem.get_kind_display }}</a> · {{ problem.get_status_display }}</p>{% empty %}<p>No problems reported.</p>{% endfor %}
-    <h2>Disputes</h2>
-    {% for dispute in disputes %}<p><a href="{% url 'admin_console:dispute-detail' dispute.pk %}">{{ dispute.get_category_display }}</a> · {{ dispute.get_status_display }} · <span class="st-row-ref">{{ dispute.public_reference }}</span></p>{% empty %}<p>No disputes opened.</p>{% endfor %}
-  </section>
-  {% elif tab == "audit" %}
-  <section class="st-card"><h2>Staff audit</h2>
-    <ol class="st-timeline">{% for audit in audits %}<li><strong>{{ audit.action|admin_action }}</strong><span>{{ audit.created_at|date:"d M Y, H:i" }} · {{ audit.actor.email|default:"System" }} · {{ audit.reason }}</span></li>{% empty %}<li>No staff actions recorded.</li>{% endfor %}</ol>
-  </section>
-  {% endif %}
-</main>
+{% include "admin/console/_back.html" with url=back_url label="Deliveries" %}
+<header class="head"><div class="head-t"><h1 dir="auto">{{ title }}</h1><div class="sub"><span>{% code tracking_number %}</span><span>{% route route_nodes %}</span>{% if deal.delivery_request.actual_weight_kg %}<span>{{ deal.delivery_request.actual_weight_kg.normalize }} kg</span>{% endif %}</div></div><div class="head-end">{% tag stage stage_look.tone stage_look.icon %}</div></header>
+{% include "admin/console/_progress.html" %}
+{% include "admin/console/_tabs.html" with tabs_label="Delivery sections" %}
+{% include "admin/console/_next.html" %}
+{% if tab == "overview" %}{% include "admin/console/_preservation.html" %}{% endif %}
+<div class="cols"><div class="stack">
+{% if tab == "overview" %}
+{% if cases %}<section><div class="sec-h"><h2>Cases</h2></div><div class="card">{% include "admin/console/_rows.html" with rows=cases %}</div></section>{% elif not may_view_cases and stage == "Issue" %}<section><div class="sec-h"><h2>Cases</h2></div><div class="card pad"><p>A case is open. Your role cannot read its details.</p></div></section>{% endif %}
+<section><div class="sec-h"><h2>Handover</h2></div>
+<div class="card pad"><dl class="facts">
+<div><dt>Agreed pickup</dt><dd>{% if deal.effective_pickup_at %}{{ deal.effective_pickup_at|when }}{% else %}<span class="q">Not agreed yet</span>{% endif %}</dd></div>
+<div><dt>Pickup confirmed</dt><dd>{% if deal.pickup_confirmed_at %}{{ deal.pickup_confirmed_at|when }}{% else %}<span class="q">Not yet</span>{% endif %}</dd></div>
+<div><dt>Delivery confirmed</dt><dd>{% if deal.delivery_confirmed_at %}{{ deal.delivery_confirmed_at|when }}{% else %}<span class="q">Not yet</span>{% endif %}</dd></div>
+<div><dt>Paid</dt><dd>{% if deal.funded_at %}{{ deal.funded_at|when }}{% else %}<span class="q">Not yet</span>{% endif %}</dd></div>
+<div><dt>Protection ends</dt><dd>{% if deal.protection_ends_at %}{{ deal.protection_ends_at|when }}{% else %}<span class="q">48 hours after delivery</span>{% endif %}</dd></div>
+<div><dt>Rating window ends</dt><dd>{% if deal.rating_window_ends_at %}{{ deal.rating_window_ends_at|when }}{% else %}<span class="q">Not set yet</span>{% endif %}</dd></div>
+</dl></div>
+<div class="gap"></div>
+<div class="card"><details class="more"><summary>Who can use the handover codes now</summary><div class="in-more"><dl class="lines">{% for label, allowed in handover %}<div><dt>{{ label }}</dt><dd>{{ allowed|yesno:"Yes,No" }}</dd></div>{% endfor %}</dl></div></details>
+<details class="more"{% if schedule_changes %} open{% endif %}><summary>Times changed by the traveler<span class="q">{% if schedule_changes %}{{ schedule_changes|length }} change{{ schedule_changes|length|pluralize }}{% else %}None{% endif %}</span></summary><div class="in-more">{% include "admin/console/_changed_times.html" %}</div></details></div></section>
+{% include "admin/console/_notes.html" %}
+{% elif tab == "tracking" %}
+<section><div class="sec-h"><h2>Times</h2></div><div class="card">{% include "admin/console/_table.html" %}</div></section>
+<section><div class="sec-h"><h2>Room on the trip</h2></div><div class="card">{% if allocations %}<div class="rows">{% for allocation in allocations %}<div>{% tile "trip" %}<div class="t"><b>Leg {{ allocation.journey_leg.position|add:"1" }}, {{ allocation.journey_leg.origin_place.name }} to {{ allocation.journey_leg.destination_place.name }}</b><p>{{ allocation.allocated_weight_kg.normalize }} kg for this parcel</p></div><div class="e long">{% st allocation.get_status_display allocation.status|status_tone %}</div></div>{% endfor %}</div>{% else %}<p class="q in-card">No room is reserved on the trip.</p>{% endif %}</div>
+{% if arrival_reports %}<div class="gap"></div><div class="card"><details class="more"><summary>Arrived early, reported by the traveler</summary><div class="in-more"><dl class="lines">{% for report in arrival_reports %}<div><dt>{{ report.reported_at|when }}</dt><dd>{{ report.get_status_display }}</dd></div>{% endfor %}</dl></div></details></div>{% endif %}</section>
+<section><div class="sec-h"><h2>What happened</h2></div><div class="card">{% include "admin/console/_log.html" with entries=events empty_text="Every step of the delivery is written here." %}</div></section>
+<section><div class="sec-h"><h2>Changed times</h2></div><div class="card pad">{% include "admin/console/_changed_times.html" %}</div></section>
+{% elif tab == "payments" %}
+{% if terms %}<section><div class="sec-h"><h2>Price of this delivery</h2></div><div class="card pad"><dl class="sum">
+<div><dt>Traveler reward<small>Goes to the traveler in full{% if terms.boost_traveler_bonus_minor %}, with a {{ terms.boost_traveler_bonus_minor|eur }} boost{% endif %}</small></dt><dd>{{ terms.traveler_total_minor|eur }}</dd></div>
+<div><dt>Wassla fee<small>On top of the reward{% if terms.boost_platform_fee_minor %}, with {{ terms.boost_platform_fee_minor|eur }} for the boost{% endif %}</small></dt><dd>{{ terms.platform_total_minor|eur }}</dd></div>
+<div class="total"><dt>The sender pays</dt><dd>{{ terms.sender_total_with_boost_minor|eur }}</dd></div></dl>{% if not terms.boost_amount_minor %}<div class="foot">No boost was added.</div>{% endif %}</div></section>{% endif %}
+<section><div class="sec-h"><h2>Money in</h2></div><div class="card">{% if orders %}{% include "admin/console/_rows.html" with rows=orders %}{% else %}<p class="q in-card">No payment that your role can read.</p>{% endif %}</div></section>
+<section><div class="sec-h"><h2>Money out</h2></div><div class="card">{% if money_out %}{% include "admin/console/_rows.html" with rows=money_out %}{% else %}<p class="q in-card">No payout or refund that your role can read.</p>{% endif %}</div></section>
+{% if terms or order_references %}<div class="card"><details class="more"><summary>Technical details<span class="q">Pricing version and order references</span></summary><div class="in-more"><dl class="facts two">{% if terms %}<div><dt>Pricing version</dt><dd>{{ terms.pricing_version }}</dd></div><div><dt>Settings version</dt><dd>{{ terms.business_settings_version_id }}</dd></div>{% endif %}{% for name, reference in order_references %}<div><dt>{{ name }}</dt><dd>{% code reference|slice:":8" reference %}</dd></div>{% endfor %}</dl></div></details></div>{% endif %}
+{% elif tab == "cases" %}
+<section><div class="sec-h"><h2>Disputes and problems</h2></div><p class="sec-n">A problem is a report. By itself it changes nothing on the delivery or its money.</p><div class="card">{% if cases %}{% include "admin/console/_rows.html" with rows=cases %}{% else %}{% include "admin/console/_empty.html" with heading="No case on this delivery" text="Neither person has reported a problem or opened a dispute." %}{% endif %}</div></section>
+{% elif tab == "audit" %}
+<section><div class="sec-h"><h2>What staff did</h2></div><div class="card">{% include "admin/console/_log.html" with empty_heading="Nothing on this delivery yet" empty_text="A recorded no-show appears here, with who decided and why. Staff notes are on the Overview tab." %}</div></section>
+{% endif %}
+</div><div class="stack side-col">{% include "admin/console/_linked.html" %}{% include "admin/console/_support_chats.html" %}</div></div>
 {% endblock %}

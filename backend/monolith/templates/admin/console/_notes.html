@@ -1,33 +1,7 @@
-{% comment %}
-Internal notes on one record (plan L16). `notes` comes from
-`apps.admin_panel.console_notes.notes_panel`. Notes are staff only and append
-only: there is no edit and no delete.
+{% load console %}{% comment %}
+Staff notes on one record (plan L16), from `console_notes.notes_panel`. Staff only and
+append only: there is no edit and no delete.
 {% endcomment %}
-<section class="st-card st-notes" id="st-notes" aria-labelledby="st-notes-title">
-  <div class="st-card-head">
-    <div><p class="st-eyebrow">Staff only</p><h2 id="st-notes-title">Internal notes</h2></div>
-  </div>
-  {% if notes.notes %}
-  <ol class="st-note-list">
-    {% for note in notes.notes %}
-    <li>
-      <p class="st-note-meta"><strong>{{ note.author }}</strong> <span>{{ note.at|date:"d M Y, H:i" }}</span>{% if note.via_helper %} <span class="st-chip st-info">Added by their AI helper</span>{% endif %}</p>
-      <p class="st-note-body">{{ note.body|linebreaksbr }}</p>
-    </li>
-    {% endfor %}
-  </ol>
-  {% if notes.more %}<p class="st-muted">Showing the 50 newest notes.</p>{% endif %}
-  {% else %}
-  <p class="st-muted">No staff note on this {{ notes.what }} yet.</p>
-  {% endif %}
-  {% if notes.may_add %}
-  <form method="post" action="{{ notes.action }}" class="st-form st-note-form">{% csrf_token %}
-    <p>
-      <label for="{{ notes.form.body.id_for_label }}">{{ notes.form.body.label }}</label>
-      {{ notes.form.body }}
-      <small>{{ notes.form.body.help_text }}</small>
-    </p>
-    <div class="st-split-actions"><button type="submit">Add note</button></div>
-  </form>
-  {% endif %}
-</section>
+<section id="st-notes"><div class="sec-h"><h2>Staff notes</h2></div><div class="card">
+{% if notes.notes %}<ol class="log">{% for note in notes.notes %}<li><time datetime="{{ note.at|date:'c' }}">{{ note.at|when }}</time><div><b>{{ note.author }}</b>{% if note.via_helper %} <span class="q s">Added by their AI helper</span>{% endif %}<p class="own" dir="auto">{{ note.body|linebreaksbr }}</p></div></li>{% endfor %}</ol>{% if notes.more %}<div class="foot">Showing the 50 newest notes.</div>{% endif %}{% else %}<p class="q in-card">No staff note on this {{ notes.what }} yet.</p>{% endif %}
+{% if notes.may_add %}<form method="post" action="{{ notes.action }}" class="in-card{% if notes.notes %} ruled{% endif %}">{% csrf_token %}{% field notes.form.body %}<div class="gap"><button class="btn sec sm" type="submit">Add note</button></div></form>{% endif %}</div></section>

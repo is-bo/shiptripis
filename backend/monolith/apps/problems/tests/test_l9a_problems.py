@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -380,7 +381,7 @@ class StaffTests(ProblemWorld, TestCase):
         )
         assert "Customs delay" not in attention.content.decode()
         overview = self.client.get(reverse("admin_console:overview")).content.decode()
-        assert "Problems to look at" in overview
+        assert "A parcel may be moving right now." in overview
 
     def test_the_queue_finds_a_report_by_tracking_number(self):
         staff_login(self.client, self.support)
@@ -674,7 +675,9 @@ class StaffNoShowWindowTests(ProblemWorld, TestCase):
         html = self.client.get(
             reverse("admin_console:problem-detail", args=(problem.pk,))
         ).content.decode()
-        assert date_format(timezone.localtime(effective), "d M Y, H:i") in html
+        # The console speaks Algeria time.
+        local = timezone.localtime(effective, ZoneInfo("Africa/Algiers"))
+        assert date_format(local, "d M Y, H:i") in html
         detail = self.api.get(reverse("admin-deal-detail", args=(self.deal.pk,))).json()
         assert datetime.fromisoformat(detail["agreed_pickup_at"]) == effective
 

@@ -9,7 +9,7 @@
   this page; each lives behind its own audited screen, linked from here.
 {% endcomment %}
 
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a>{% for crumb in header.crumbs %} &rsaquo; <a href="{{ crumb.url }}">{{ crumb.label }}</a>{% endfor %} &rsaquo; {{ header.name }}</div>{% endblock %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a>{% if header.back %} &rsaquo; <a href="{{ header.back.url }}">{{ header.back.label }}</a>{% endif %} &rsaquo; {{ header.name }}</div>{% endblock %}
 
 {% block content %}
 <main class="st-console st-person">
