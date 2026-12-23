@@ -235,7 +235,7 @@ class InvitationForm(StaffReasonForm):
     field_order = ("email", "role", "communication_language", "expires_in_hours", "reason")
     communication_language = forms.ChoiceField(
         choices=(("en", "English"), ("fr", "Français"), ("ar", "العربية")),
-        initial="en", required=False, label="Email language",
+        initial="en", required=False, label="Language of the email",
     )
     email = forms.EmailField(label="Work email")
     role = forms.ChoiceField(choices=ROLE_CHOICES, label="Role")
@@ -243,12 +243,22 @@ class InvitationForm(StaffReasonForm):
         min_value=1,
         max_value=168,
         initial=24,
-        label="Invitation valid for",
-        help_text="Hours. The default is 24; the maximum is 7 days.",
+        label="The link works for",
+        help_text="From 1 hour to 7 days (168).",
     )
 
     def clean_email(self):
         return self.cleaned_data["email"].strip().lower()
+
+
+class InvitationActionForm(StaffReasonForm):
+    """Cancel or replace one invitation. The view also wants the box's own value."""
+
+    confirm = forms.BooleanField(widget=forms.CheckboxInput(attrs={"value": "yes"}))
+
+    def __init__(self, *args, confirm_label: str, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["confirm"].label = confirm_label
 
 
 class RoleChangeForm(StaffReasonForm):

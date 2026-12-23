@@ -805,7 +805,9 @@ class ConsoleOwnerWorkflowTests(ConsoleHttpMixin, TestCase):
         )
         invitation = AdminInvitation.objects.get(email="invite-task@example.com")
         body = self.dispatch("/admin/staff/").content.decode()
-        self.assertIn("Pending acceptance", body)
+        line = body.split(f'<tr id="invitation-{invitation.pk}">')[1].split("</tr>")[0]
+        self.assertIn("Waiting</span>", line)
+        self.assertIn("Until ", line)
         self.assertNotIn(invitation.token_hash, body)
         path = f"/admin/staff/invitations/{invitation.pk}/revoke/"
         self.dispatch(path, "post", {"reason": "Invitation expired"})

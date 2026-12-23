@@ -146,6 +146,7 @@ from .console_forms import (
     DisputeResolutionForm,
     DisputeStatusForm,
     FxSettingsForm,
+    InvitationActionForm,
     InvitationForm,
     JobBulkActionForm,
     JobResolutionForm,
@@ -165,7 +166,6 @@ from .console_forms import (
     TicketReviewForm,
     RoleChangeForm,
     StaffAccessForm,
-    StaffReasonForm,
     TwoStepResetForm,
 )
 from .console_presenters import (
@@ -191,6 +191,7 @@ from .console_presenters import (
 )
 from . import console_menu
 from . import console_settings
+from . import console_staff
 from .console_operations import STAGES as DELIVERY_STAGES
 from .console_operations import stage_counts, with_delivery_state
 from . import staff_actions
@@ -207,7 +208,7 @@ from .staff_actions import can_manage_job
 from .console_sea import crossing_rows, may_manage_crossings, sea_switch_state
 from .health import storage_health
 from .console_notes import notes_panel
-from .models import AdminAuditLog, AdminInvitation, AdminNote, AdminTwoStep, StaffAlertSetting
+from .models import AdminAuditLog, AdminInvitation, AdminNote, StaffAlertSetting
 from .ops_serializers import AdminSettingsCreateSerializer
 from .people_links import display_name, may_open_people, person_href, support_links
 from .console_records import (
@@ -222,12 +223,8 @@ from .console_records import (
 )
 from .permissions import (
     has_admin_access,
-    AdminRole,
-    ROLE_GROUP_NAMES,
-    ROLE_PERMISSIONS,
     has_admin_permission,
     staff_member_required,
-    user_admin_roles,
 )
 from .services import (
     change_admin_role,
@@ -274,30 +271,6 @@ DISPUTE_QUEUE_QUERY = {
     "attention": frozenset({"1", "0"}),
     "user_id": lambda value: parse_positive_id(value) is not None,
     "page": positive_page,
-}
-
-
-ROLE_DESCRIPTIONS = {
-    AdminRole.OPS: (
-        "Runs marketplace operations: parcel requests, trips, deliveries, "
-        "lifecycle incidents, ratings and boosts."
-    ),
-    AdminRole.SUPPORT: (
-        "Answers Wassla Support messages and views users, deliveries and disputes "
-        "for support. Cannot review private verification evidence or change finance "
-        "settings."
-    ),
-    AdminRole.FINANCE: (
-        "Handles payments, refunds, payouts, reconciliation and finance jobs. "
-        "Can review authorized payout evidence."
-    ),
-    AdminRole.TRUST: (
-        "Reviews KYC, ticket proofs, dispute evidence and Wassla Support messages, "
-        "with relevant user and delivery context."
-    ),
-    AdminRole.SUPER_ADMIN: (
-        "Owner access to every console area, staff roles and business settings."
-    ),
 }
 
 
@@ -4066,6 +4039,18 @@ def ledger(request):
 
 @capability_required("manage_admins")
 def staff(request):
+    """The list and the invitation form; `?edit=<pk>` is one colleague's page."""
+
+    if request.method == "GET":
+        member = User.objects.filter(
+            pk=parse_positive_id(request.GET.get("edit")), is_staff=True
+        ).first()
+        if member is not None:
+            return _render(
+                request,
+                "admin/console/staff_member.html",
+                console_staff.member_context(request, member),
+            )
     form = InvitationForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         try:
@@ -4079,7 +4064,7 @@ def staff(request):
             )
             messages.success(
                 request,
-                "Invitation created. The one-time link is in the durable email queue; it is never shown in the browser.",
+                "Invitation created. The link goes by email and is never shown here.",
             )
             return admin_redirect(
                 request,
@@ -4088,51 +4073,8 @@ def staff(request):
             )
         except Exception as exc:
             _operation_error(request, "Staff invitation", exc)
-    staff_users = list(
-        User.objects.filter(is_staff=True).prefetch_related("groups").order_by("email")
-    )
-    enrolled = set(
-        AdminTwoStep.objects.filter(
-            user__in=staff_users, confirmed_at__isnull=False
-        ).values_list("user_id", flat=True)
-    )
-    for member in staff_users:
-        member.two_step_enrolled = member.pk in enrolled
-        roles = (
-            (AdminRole.SUPER_ADMIN,)
-            if member.is_superuser
-            else user_admin_roles(member)
-        )
-        # Fixed-role accounts normally have one role; retaining an empty value
-        # keeps legacy/unassigned staff visibly actionable without guessing.
-        member.console_role = roles[0] if roles else ""
-        member.console_open = request.GET.get("edit") == str(member.pk)
-    invitations = AdminInvitation.objects.select_related(
-        "invited_by", "accepted_by"
-    ).order_by("-created_at")[:100]
     return _render(
-        request,
-        "admin/console/staff.html",
-        {
-            "title": "Staff",
-            "form": form,
-            "staff_users": staff_users,
-            "invitations": invitations,
-            # Spec 19.1: role changes and resets need a code from the last
-            # ten minutes. The page says whether one is open, and until when.
-            "fresh_until": two_step.fresh_until(request),
-            "fresh_minutes": two_step.FRESH_MINUTES,
-            "two_step_required": two_step.required(),
-            "roles": [
-                {
-                    "slug": slug,
-                    "name": ROLE_GROUP_NAMES[slug],
-                    "description": ROLE_DESCRIPTIONS[slug],
-                    "permissions": len(ROLE_PERMISSIONS[slug]),
-                }
-                for slug in ROLE_GROUP_NAMES
-            ],
-        },
+        request, "admin/console/staff.html", console_staff.list_context(request, form)
     )
 
 
@@ -4142,10 +4084,7 @@ def staff_role(request, pk: int):
     if request.method != "POST":
         return redirect("admin_console:staff")
     back = admin_url(
-        request,
-        "admin_console:staff",
-        fragment=f"staff-{member.pk}",
-        preserve_query={"edit": {str(member.pk)}},
+        request, "admin_console:staff", preserve_query={"edit": {str(member.pk)}}
     )
     if (refused := require_fresh_two_step(request, back)) is not None:
         return refused
@@ -4164,10 +4103,7 @@ def staff_role(request, pk: int):
     else:
         messages.error(request, "Give a reason and confirm the role change.")
     return admin_redirect(
-        request,
-        "admin_console:staff",
-        fragment=f"staff-{member.pk}",
-        preserve_query={"edit": {str(member.pk)}},
+        request, "admin_console:staff", preserve_query={"edit": {str(member.pk)}}
     )
 
 
@@ -4193,10 +4129,7 @@ def staff_access(request, pk: int):
     else:
         messages.error(request, "Give a reason and confirm the access change.")
     return admin_redirect(
-        request,
-        "admin_console:staff",
-        fragment=f"staff-{member.pk}",
-        preserve_query={"edit": {str(member.pk)}},
+        request, "admin_console:staff", preserve_query={"edit": {str(member.pk)}}
     )
 
 
@@ -4208,10 +4141,7 @@ def staff_two_step_reset(request, pk: int):
     if request.method != "POST":
         return redirect("admin_console:staff")
     back = admin_url(
-        request,
-        "admin_console:staff",
-        fragment=f"staff-{member.pk}",
-        preserve_query={"edit": {str(member.pk)}},
+        request, "admin_console:staff", preserve_query={"edit": {str(member.pk)}}
     )
     if (refused := require_fresh_two_step(request, back)) is not None:
         return refused
@@ -4241,25 +4171,51 @@ def staff_two_step_reset(request, pk: int):
 
 @capability_required("manage_admins")
 def staff_invitation_action(request, pk, action: str):
-    if request.method != "POST":
+    """The address asks the question on GET and does it on POST."""
+
+    if action not in ("revoke", "replace"):
+        raise Http404
+    if request.method not in ("GET", "POST"):
         return redirect("admin_console:staff")
     invitation = get_object_or_404(AdminInvitation, pk=pk)
-    form = StaffReasonForm(request.POST)
-    if request.POST.get("confirm") != "yes" or not form.is_valid():
-        messages.error(request, "Give a reason and confirm the invitation action.")
-        return admin_redirect(
-            request,
-            "admin_console:staff",
-            fragment=f"invitation-{invitation.pk}",
-        )
-    reason = form.cleaned_data["reason"]
+    back = admin_redirect(
+        request, "admin_console:staff", fragment=f"invitation-{invitation.pk}"
+    )
+    # Nothing left to ask about: an accepted link, or one that no longer works.
+    if request.method == "GET" and (
+        invitation.used_at or (action == "revoke" and not invitation.is_active)
+    ):
+        return back
+    form = InvitationActionForm(
+        request.POST or None,
+        confirm_label="Make this link stop working."
+        if action == "revoke"
+        else "Send a new link and cancel the old one.",
+    )
+    if request.method == "POST" and form.is_valid():
+        if request.POST.get("confirm") != "yes":
+            form.add_error("confirm", "Tick the box to go on.")
+        else:
+            _act_on_invitation(request, invitation, action, form.cleaned_data["reason"])
+            return back
+    return _render(
+        request,
+        "admin/console/staff.html",
+        {
+            **console_staff.list_context(request, InvitationForm()),
+            "ask": console_staff.invitation_question(request, invitation, action, form),
+        },
+    )
+
+
+def _act_on_invitation(request, invitation, action: str, reason: str) -> None:
     try:
         if action == "revoke":
             revoke_admin_invitation(actor=request.user, invitation_id=invitation.pk, reason=reason)
-            messages.success(request, "The invitation was revoked.")
-        elif action == "replace":
+            messages.success(request, "The invitation was cancelled.")
+        else:
             with transaction.atomic():
-                invitation = AdminInvitation.objects.select_for_update().get(pk=pk)
+                invitation = AdminInvitation.objects.select_for_update().get(pk=invitation.pk)
                 if invitation.used_at:
                     raise ValidationError("An accepted invitation cannot be replaced.")
                 if invitation.is_active:
@@ -4273,21 +4229,15 @@ def staff_invitation_action(request, pk, action: str):
                     email=invitation.email,
                     role=invitation.role,
                     reason=reason,
+                    ttl=console_staff.REPLACEMENT_LIFE,
                     communication_language=language,
                 )
             messages.success(
                 request,
-                "A replacement invitation was queued and the old one cannot be used.",
+                "A new link is on its way by email, and the old one cannot be used.",
             )
-        else:
-            raise Http404
     except Exception as exc:
         _operation_error(request, "Invitation action", exc)
-    return admin_redirect(
-        request,
-        "admin_console:staff",
-        fragment=f"invitation-{invitation.pk}",
-    )
 
 
 def _dig(policy: dict, path: str):
