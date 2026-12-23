@@ -4261,6 +4261,26 @@ class LAr extends L {
   String get setupVerifyIdentity => 'تحقق من هويتي';
 
   @override
+  String get updateOfferTitle => 'إصدار جديد متاح';
+
+  @override
+  String get updateOfferBody => 'حدّث Wassla للحصول على آخر التحسينات.';
+
+  @override
+  String get updateAction => 'تحديث';
+
+  @override
+  String get updateRequiredTitle => 'حدّث Wassla للمتابعة';
+
+  @override
+  String get updateRequiredBody =>
+      'لم يعد هذا الإصدار يعمل. حسابك وطرودك ورحلاتك محفوظة وستجدها في الإصدار الجديد.';
+
+  @override
+  String get updateOpenFailed =>
+      'تعذّر فتح Google Play. افتحه بنفسك وابحث عن Wassla.';
+
+  @override
   String get browseTripsTitle => 'مسافرون ينطلقون قريبًا';
 
   @override

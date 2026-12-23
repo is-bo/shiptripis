@@ -105,6 +105,9 @@ class FakeBackend {
       'opens_at': null,
       'deals': <Object>[],
     }),
+    // The whole app asks at launch whether its build may still be used.
+    'GET /api/app/version': (_) =>
+        const FakeResponse(200, {'minimum_android_build': 0}),
     'GET /api/users/me/ratings/summary': (_) =>
         const FakeResponse(200, {'state': 'new', 'average': null, 'count': 0}),
     // The posting form reads the sender's own requests for its recent-city

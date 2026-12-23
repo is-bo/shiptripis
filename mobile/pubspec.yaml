@@ -63,6 +63,8 @@ dependencies:
   sign_in_with_apple: ^8.2.0
   crypto: ^3.0.8
   package_info_plus: ^9.0.1
+  # Google Play's own update screen (Android).
+  in_app_update: ^5.0.0
   timezone: ^0.11.2
   # Buttons on the trip reminder (Android). 23.x needs AGP 9 and compileSdk 37,
   # which this app's Android build does not use yet.

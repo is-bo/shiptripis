@@ -34,12 +34,14 @@ import 'support/harness.dart';
 /// section on the first frame, so people, the opt-in card and the member's own
 /// requests are read up front instead of on first scroll, and none of them is
 /// ever read again on the way back. One more for the hours of the one parcel
-/// on its way. It is a budget, not a per-row fan-out allowance.
-const _coldStartBudget = 12;
+/// on its way, and one for whether this build may still be used. It is a
+/// budget, not a per-row fan-out allowance.
+const _coldStartBudget = 13;
 
 /// A resume after a real absence. Measured at 5 after K5. One more for the
-/// support chat's unread count, which the Messages badge adds up.
-const _resumeBudget = 7;
+/// support chat's unread count, which the Messages badge adds up, and one for
+/// whether this build may still be used.
+const _resumeBudget = 8;
 
 /// Sign-out asks the keystore for the installation id; a widget test has no
 /// keystore to answer, so this one does.

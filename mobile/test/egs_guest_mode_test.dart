@@ -411,6 +411,7 @@ void _expectOnlyPublicReads(_Server server) {
     RegExp(r'^/api/support$'),
     RegExp(r'^/api/geography/(countries|places)$'),
     RegExp(r'^/api/parcels/categories$'),
+    RegExp(r'^/api/app/version$'),
   ];
   final private = [
     for (final r in server.backend.requests)

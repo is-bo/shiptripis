@@ -1,5 +1,12 @@
 # Waçla V1 Implementation Status
 
+## New version message and forced update (2026-12-23)
+
+The Android app offers a new version once when Google Play has one, and shows only "Update Wassla to
+continue" when its build is lower than the number staff set in Business settings (`minimum_android_build`,
+0 by default: nobody is stopped). New public read `GET /api/app/version`, one new package `in_app_update`.
+No migration. No deployment or build. See the [phase record](PHASE_UP_APP_UPDATE.md).
+
 ## Six faults of the staff console (2026-12-23)
 
 Trying a stopped email job again really sends its email. No settings form saves over a version it was not

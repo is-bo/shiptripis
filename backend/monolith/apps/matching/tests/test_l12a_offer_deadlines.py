@@ -646,6 +646,7 @@ class ConsoleFormTests(TestCase):
             "trip_fit_alerts_enabled": "on",
             "trip_fit_max_travelers": "12",
             "trip_fit_daily_cap": "3",
+            "minimum_android_build": "0",
             "response_deadline_enabled": "on",
             "response_hours": "4",
             "reminder_before_hours": "2",

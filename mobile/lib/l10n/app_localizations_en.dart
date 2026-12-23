@@ -4254,6 +4254,26 @@ class LEn extends L {
   String get setupVerifyIdentity => 'Verify my identity';
 
   @override
+  String get updateOfferTitle => 'A new version is ready';
+
+  @override
+  String get updateOfferBody => 'Update Wassla to get the latest improvements.';
+
+  @override
+  String get updateAction => 'Update';
+
+  @override
+  String get updateRequiredTitle => 'Update Wassla to continue';
+
+  @override
+  String get updateRequiredBody =>
+      'This version no longer works. Your account, parcels and trips are waiting in the new one.';
+
+  @override
+  String get updateOpenFailed =>
+      'Google Play did not open. Open it yourself and search for Wassla.';
+
+  @override
   String get browseTripsTitle => 'Travelers leaving soon';
 
   @override
