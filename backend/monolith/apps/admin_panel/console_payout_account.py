@@ -35,7 +35,7 @@ class PayoutAccountReasonForm(ConsoleForm):
 def payout_account_retire(request, pk: int):
     """`retry_payouts` only; the guard is on the URL, the domain re-checks it."""
 
-    from .console_views import _render, _require_finance_mode
+    from .console_views import _payout_accounts_page, _require_finance_mode
 
     account = get_object_or_404(
         StripePayoutAccount.objects.select_related("traveler"), pk=pk
@@ -51,9 +51,7 @@ def payout_account_retire(request, pk: int):
                 reason=form.cleaned_data["reason"],
             )
         except (ValidationError, PermissionDenied) as exc:
-            messages.error(
-                request, " ".join(getattr(exc, "messages", None) or [str(exc)])
-            )
+            form.add_error(None, " ".join(getattr(exc, "messages", None) or [str(exc)]))
         else:
             messages.success(
                 request,
@@ -61,22 +59,21 @@ def payout_account_retire(request, pk: int):
                 "opens a new account for the country they declare.",
             )
             return redirect(back)
-    return _render(
+    name = (account.traveler.full_name or "").split(" ")[0] or "the traveler"
+    return _payout_accounts_page(
         request,
-        "admin/console/action_form.html",
-        {
-            "title": f"Retire Stripe payout account {mask_account(account.provider_account_id)}",
-            "description": (
-                f"Opened for {account_country(account)} in {account.provider_mode} mode. "
-                "The account stops receiving payouts here and the traveler is offered "
-                "payout setup again. Payouts already funded keep their instructions, "
-                "and a payout still in progress to this account blocks the retirement. "
-                "Nothing changes at Stripe."
+        ask={
+            "title": f"Retire {name}’s Stripe account?",
+            "text": (
+                f"Account {mask_account(account.provider_account_id)}, opened for "
+                f"{account_country(account)} in {account.provider_mode} mode. "
+                "Stripe cannot change the country of an account."
             ),
+            "preview": "admin/console/_retire_effects.html",
             "form": form,
-            "submit_label": "Retire account",
+            "submit": "Retire account",
             "danger": True,
-            "back_url": back,
+            "cancel_url": back,
         },
     )
 

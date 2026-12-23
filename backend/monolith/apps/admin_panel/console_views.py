@@ -3898,6 +3898,16 @@ def _payout_recovery_action(request, payout: Payout, action: str):
     return redirect("admin_console:payout-detail", pk=payout.pk)
 
 
+#: A Stripe account's readiness in staff words, with its colour and drawing.
+ACCOUNT_STATES = {
+    "setup_required": ("Setup not finished", "on", "clock"),
+    "pending_review": ("Stripe is checking", "on", "clock"),
+    "ready": ("Ready", "ok", "done"),
+    "needs_attention": ("Needs attention", "needs", "alert"),
+    "unavailable": ("Not possible", "bad", "failed"),
+}
+
+
 @capability_required("view_finance_summary")
 def payout_accounts(request):
     """Read-only Stripe Connect setup, for Finance and Super Admin only.
@@ -3909,6 +3919,12 @@ def payout_accounts(request):
     on the account. This is not the H5 Finance dashboard.
     """
 
+    return _payout_accounts_page(request)
+
+
+def _payout_accounts_page(request, ask: dict | None = None):
+    """The list; ``ask`` puts the question of retiring one account over it."""
+
     queryset = (
         StripePayoutAccount.objects.select_related("traveler")
         # One query for the whole page rather than a hold lookup per row: the
@@ -3917,42 +3933,48 @@ def payout_accounts(request):
         .order_by("-created_at")
     )
     queryset = _finance_scope(queryset, request)
+    # The retire question is guarded by another capability than the list.
+    if not has_admin_permission(request.user, "view_finance_summary"):
+        queryset = queryset.none()
     if request.GET.get("attention") == "1":
         queryset = queryset.exclude(status="ready")
     else:
         queryset = _filter_choice(queryset, request)
+    queryset = _search(queryset, request, ("traveler__full_name", "traveler__email"))
     page_obj = _page(request, queryset)
     rows = []
     for account in page_obj.object_list:
         verdict = evaluate_readiness(account, holds_exist=account.open_holds > 0)
+        label, tone, icon = ACCOUNT_STATES[verdict.status]
+        why = [verdict.reason.replace("_", " ")] if verdict.reason else []
         rows.append(
             {
                 "cells": (
-                    text_cell(
+                    lead_cell(
                         account.traveler.full_name or account.traveler.email,
                         account.traveler.email,
                         href=_person_link(request, account.traveler, "payouts"),
-                        kind="strong",
+                        person=account.traveler,
                     ),
-                    ref_cell(
+                    text_cell(
                         mask_account(account.provider_account_id),
-                        f"{account.provider_mode} · {account.verified_country or account.declared_country}",
+                        f"{account.provider_mode.upper()}, "
+                        f"{account.verified_country or account.declared_country}",
                     ),
-                    status_cell(
-                        verdict.status, verdict.status.replace("_", " ").title()
-                    ),
+                    {
+                        "primary": label,
+                        "secondary": " · ".join(why + account.requirement_codes[:3])
+                        or "Nothing missing",
+                        "kind": "status",
+                        "tone": tone,
+                        "icon": icon,
+                    },
                     text_cell(
-                        verdict.reason.replace("_", " ") if verdict.reason else "—",
-                        ", ".join(account.requirement_codes[:3]) or "",
-                    ),
-                    text_cell(
-                        account.transfers_status,
+                        account.transfers_status.replace("_", " ").capitalize(),
                         "payouts enabled" if account.payouts_enabled else "payouts off",
                     ),
                     text_cell(
-                        "EUR bank on file"
-                        if account.eur_bank_present
-                        else "No EUR bank",
+                        "On file" if account.eur_bank_present else "None",
                         account.payout_schedule_interval or "schedule unknown",
                     ),
                     datetime_cell(account.readiness_checked_at),
@@ -3961,18 +3983,15 @@ def payout_accounts(request):
         )
     return _table(
         request,
-        title="Payout accounts",
-        description=(
-            "Stripe Connect setup for Traveler EUR payouts. Setup state only — "
-            "no money moves from this page, and no bank details are held here."
-        ),
+        title="Payout methods",
+        description="Whether Stripe can pay each traveler. No bank details are kept here, "
+        "and no money moves from this page.",
         columns=(
             "Traveler",
-            "Connected account",
-            "Readiness",
-            "Reason",
+            "Stripe account",
+            "Can be paid?",
             "Transfers",
-            "Destination",
+            "Euro bank",
             "Last checked",
         ),
         rows=rows,
@@ -3980,13 +3999,9 @@ def payout_accounts(request):
         empty_title="No Stripe payout accounts",
         empty_text="No Traveler has started Stripe payout setup yet.",
         extra_filters=_finance_filters(request),
-        filter_choices=(
-            ("setup_required", "Setup required"),
-            ("pending_review", "Pending review"),
-            ("ready", "Ready"),
-            ("needs_attention", "Needs attention"),
-            ("unavailable", "Unavailable"),
-        ),
+        filter_choices=tuple((value, look[0]) for value, look in ACCOUNT_STATES.items()),
+        search_placeholder="Name or email",
+        context={"ask": ask} if ask else None,
     )
 
 
