@@ -137,7 +137,7 @@ from apps.parcels.projection import parcel_title
 from apps.parcels.models import DeliveryRequest, ParcelCategory, ParcelRequest
 from apps.routing.providers import route_provider_status
 from apps.trips.models import Journey, JourneyLeg, JourneyLegProof, JourneyLegProgress
-from .finance_dashboard_labels import PURPOSES, TRANSACTION_KINDS
+from .finance_dashboard_labels import PURPOSES, TRANSACTION_KINDS, provider_word
 from apps.trips.proofs import STATE_MISSING as PROOF_STATE_MISSING
 from apps.trips.proofs import STATE_PENDING as PROOF_STATE_PENDING
 from apps.trips.proofs import STATE_REJECTED as PROOF_STATE_REJECTED
@@ -2925,6 +2925,10 @@ def payments(request):
         order = attempt.order
         parcel = _payment_parcel(order)
         email = attempt.payer.email if attempt.payer_id else attempt.guest_email
+        name = _parcel_name(parcel) or f"Payment {attempt.pk}"
+        # Only a payment for something else than the parcel itself says what it is for.
+        if order.purpose != PaymentOrder.Purpose.POSTING_DEPOSIT:
+            name += f", {PURPOSES.get(order.purpose, order.get_purpose_display()).lower()}"
         dzd = (
             format_minor_amount(
                 attempt.provider_amount_minor,
@@ -2938,17 +2942,17 @@ def payments(request):
             {
                 "cells": (
                     lead_cell(
-                        _parcel_name(parcel) or f"Payment {attempt.pk}",
-                        f"{order.tracking_number} · "
-                        f"{PURPOSES.get(order.purpose, order.get_purpose_display())} · "
-                        f"{order.public_reference}",
+                        name,
+                        order.tracking_number,
                         href=_payment_url(request, attempt),
                         icon=parcel_icon(parcel),
                         aria_label=f"Review payment attempt {attempt.pk}",
                     ),
                     text_cell(
                         _payer_name(attempt),
-                        ", ".join(filter(None, (f"Through {attempt.get_provider_display()}", email))),
+                        ", ".join(filter(None, (
+                            f"Through {provider_word(attempt.provider, in_sentence=True)}", email
+                        ))),
                         href=_person_link(request, attempt.payer),
                     ),
                     {**money_cell(order.amount_eur_cents), "css": "r k"},
@@ -3115,7 +3119,7 @@ def _render_payment(request, attempt, *, panel: str = "", form=None):
         linked_row(
             "card",
             _payment_word(other),
-            f"{when(other.created_at)}, through {other.get_provider_display()}"
+            f"{when(other.created_at)}, through {provider_word(other.provider, in_sentence=True)}"
             + (", this page" if other.pk == attempt.pk else ""),
             "" if other.pk == attempt.pk else _payment_url(request, other),
             end=format_eur(other.amount_eur_cents),
@@ -3148,7 +3152,7 @@ def _render_payment(request, attempt, *, panel: str = "", form=None):
             attempt.provider_amount_minor, attempt.provider_amount_exponent, attempt.payment_currency
         )),
         ("Paid by", _payer_name(attempt)),
-        ("Provider", attempt.get_provider_display()),
+        ("Provider", provider_word(attempt.provider)),
         ("Capture state", attempt.get_status_display()),
         ("Order paid so far", format_eur(order.paid_eur_cents)),
         ("Order refunded so far", format_eur(order.refunded_eur_cents)),
@@ -3177,6 +3181,7 @@ def _render_payment(request, attempt, *, panel: str = "", form=None):
             "title": f"{format_eur(attempt.amount_eur_cents)} from "
                      + (_payer_name(attempt) if attempt.payer_id else "a guest payer"),
             "attempt": attempt,
+            "provider": provider_word(attempt.provider, in_sentence=True),
             "tracking_number": order.tracking_number,
             "parcel_name": _parcel_name(parcel),
             "purpose": PURPOSES.get(order.purpose, order.get_purpose_display()),
@@ -3421,7 +3426,7 @@ def refund_request(request, attempt_id: int):
                     attempt.provider_amount_exponent,
                     attempt.payment_currency,
                 )),
-                ("Provider", attempt.get_provider_display()),
+                ("Provider", provider_word(attempt.provider)),
                 ("Capture state", attempt.get_status_display()),
                 ("Order refunded so far", format_eur(order.refunded_eur_cents)),
             ),
@@ -3517,14 +3522,14 @@ def refunds(request):
                 "cells": (
                     lead_cell(
                         _parcel_name(parcel) or f"Refund {refund.pk}",
-                        f"{order.tracking_number} · {order.public_reference}",
+                        order.tracking_number,
                         href=_refund_url(request, refund),
                         icon=parcel_icon(parcel),
                         aria_label=f"Open refund {refund.pk}",
                     ),
                     text_cell(
                         _payer_name(attempt),
-                        f"Paid through {refund.get_provider_display()}",
+                        f"Paid through {provider_word(refund.provider, in_sentence=True)}",
                         href=_person_link(request, attempt.payer),
                     ),
                     {**money_cell(refund.amount_eur_cents), "css": "r k"},
@@ -3663,7 +3668,7 @@ def refund_detail(request, pk: int):
         ("Payer", (attempt.payer.full_name or attempt.payer.email)
          if attempt.payer_id else f"Guest payer · {attempt.guest_email or 'Email unavailable'}"),
         ("Reason", refund.get_reason_display()),
-        ("Provider", refund.get_provider_display()),
+        ("Provider", provider_word(refund.provider)),
         ("Settlement", settlement),
         ("Amount", format_eur(refund.amount_eur_cents)),
         ("Provider amount", amount_sent),
