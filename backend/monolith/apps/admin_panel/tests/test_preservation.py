@@ -54,7 +54,7 @@ class PreservationTests(TestCase):
             ("dispute", self.world.dispute), ("problem", self.world.problem),
         ):
             response = self.client.get(reverse("admin_console:" + page + "-detail", args=[obj.pk]))
-            self.assertContains(response, "Preservation order active")
+            self.assertContains(response, "A preservation order is active")
             self.assertContains(response, "R9")
         self.client.post(self.lift(order), {"reason": "  "})
         self.client.post(self.lift(order, self.world.traveler), {"reason": "Wrong member"})
@@ -68,7 +68,7 @@ class PreservationTests(TestCase):
         assert release.before == audit.after and release.after == audit.before
         assert release.reason == "Order withdrawn"
         page = self.client.get(reverse("admin_console:user-detail", args=[self.member.pk]))
-        self.assertNotContains(page, "Preservation order active")
+        self.assertNotContains(page, "A preservation order is active")
 
     def test_fresh_authority_and_both_parties_are_checked_for_both_actions(self):
         order = RetentionHold.objects.create(user=self.member, reference="R8")

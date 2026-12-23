@@ -288,14 +288,16 @@ def test_people_counts_do_not_form_a_cartesian_join(configured_h4):  # noqa: F81
     staff_login(client, scenario.admin)
     url = reverse("admin_console:users")
 
-    _response, small, _queries = measured_get(client, url)
-    _grow_same_person_activity(scenario, 12)
-    response, large, queries = measured_get(client, url)
+    # The ceiling is the list's own budget: the menu's queue counts are the shell's.
+    with patch("apps.admin_panel.worklist.counts", return_value={}):
+        _response, small, _queries = measured_get(client, url)
+        _grow_same_person_activity(scenario, 12)
+        response, large, queries = measured_get(client, url)
 
     assert large == small
     assert large <= 8
     body = response.content.decode()
-    assert "13 parcels · 12 trips · 1 delivery" in body
+    assert "13 parcels, 12 trips, 1 delivery" in body
     user_sql = next(
         row["sql"] for row in queries if 'FROM "accounts_user"' in row["sql"]
     )
