@@ -47,6 +47,7 @@ from django.utils import timezone  # noqa: E402
 from rest_framework_simplejwt.tokens import AccessToken  # noqa: E402
 
 from apps.accounts.models import User  # noqa: E402
+from apps.accounts.sessions import start_session  # noqa: E402
 from apps.admin_panel.permissions import AdminRole, assign_admin_roles  # noqa: E402
 from apps.chat.models import ChatMessage  # noqa: E402
 from apps.deals.models import Deal  # noqa: E402
@@ -457,7 +458,9 @@ def seed_world(args: argparse.Namespace) -> int:
         journeys_by_traveler.setdefault(row["journey"].traveler_id, []).append(row["journey"].pk)
 
     def token(user: User) -> str:
-        return str(AccessToken.for_user(user))
+        access = AccessToken.for_user(user)
+        access["sid"] = start_session(user).pk.hex  # the realtime services require a live one
+        return str(access)
 
     world = {
         "generated_at": now.isoformat(),
