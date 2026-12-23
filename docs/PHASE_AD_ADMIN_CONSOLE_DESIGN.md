@@ -75,4 +75,4 @@ thing they name moved ("card" became "page"). Query ceilings are the ones of `ma
 | A question asked on its own page state instead of a dialog in every page | `test_parcel_review`, `test_phase_j64_payout_review`, `test_preservation`, `test_r4_staff_access` |
 | Two lists and the overview may hold a table | `test_phase8fh52_finance_operator_ux` |
 
-About 80 new tests cover the lists, the counts, the menu, what each role sees, and refunds that must not be offered.
+About 70 new tests cover the lists, the counts, the menu, what each role sees, and refunds that must not be offered.
