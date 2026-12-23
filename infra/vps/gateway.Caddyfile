@@ -99,6 +99,12 @@
 		# Fonts are kept 30 days: give a changed one a new name.
 		@still path /assets/fonts/* /assets/home/fonts/*
 		header @still Cache-Control "public, max-age=2592000"
+		# The home page names its script and styles by their content.
+		@named {
+			path /assets/home/home.css /assets/home/home.js
+			query v=*
+		}
+		header @named Cache-Control "public, max-age=31536000, immutable"
 		root * /web
 		rewrite /terms /terms.html
 		rewrite /terms/ /terms.html

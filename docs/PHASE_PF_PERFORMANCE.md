@@ -28,3 +28,13 @@ bug, no break and no change of price, match, status, right or look. It must run 
 - A repeated city or airport search answers from the worker's memory for 10 minutes. It is the public catalogue only,
   keyed by language and address, never in Redis.
 - The public proxy compresses the API's answers and the pages; fonts stay 30 days on the device.
+
+**The new home page of the public site**
+
+- 205 KB on a first visit becomes 135 KB in French and English, 166 KB becomes 138 KB in Arabic: fonts cut to the
+  weights and letters the page sets, script and styles without their comments. On a slow phone (1.6 Mb/s, processor
+  slowed four times) the first text shows after 1.1 s instead of 1.4 to 1.5 s.
+- The script and the styles carry their content in their address and stay a year on the device; a changed file has
+  another address.
+- Same look: full-page pictures in the three languages at 360, 844 and 1280 px differ only by the rounding of
+  letter edges.
