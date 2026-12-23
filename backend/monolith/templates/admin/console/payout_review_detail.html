@@ -1,322 +1,130 @@
-{% extends "admin/base_site.html" %}
-{% load static %}
-
+{% extends "admin/console/base.html" %}
+{% load static console %}
 {% comment %}
-  One Traveler's DZD payout destination, arranged around the one decision it
-  needs: who is this, what account, what does the cheque show — Approve or
-  Reject.
-
-  Everything else is secondary and collapsed: identifiers, codes and history
-  sit under Details and Review history. The only thing allowed to interrupt the
-  decision is a prerequisite that genuinely blocks it (`review.stage`), and it
-  says whose move it is.
-
-  Security is unchanged by the simplification: the account values are masked
-  until a deliberate, audited reveal; every cheque load is audited by
-  `read_evidence`; every decision is the domain's immutable review.
+One Traveler's manual payout destination: the document, the account, and the one decision.
+The values are masked until an audited reveal with a reason, every document load is audited
+by `read_evidence`, and every decision is the domain's immutable review. A prerequisite that
+blocks the decision (`review.stage`) says whose move it is.
 {% endcomment %}
-
-{% block extrastyle %}{{ block.super }}
-  <script src="{% static 'shiptrip/payout.js' %}" defer></script>
-{% endblock %}
-
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Overview</a> &rsaquo; {% if from_person and review.traveler.href %}<a href="{{ review.traveler.href }}"><bdi dir="auto">{{ review.traveler.name }}</bdi></a> &rsaquo; Payout method{% else %}<a href="{% url 'admin_console:finance-dashboard' %}">Finance</a> &rsaquo; <a href="{{ queue_url }}">Payout method reviews</a> &rsaquo; <bdi dir="auto">{{ review.traveler.name }}</bdi>{% endif %}</div>{% endblock %}
-
+{% block head %}<script src="{% static 'shiptrip/payout.js' %}" defer{% if nonce %} nonce="{{ nonce }}"{% endif %}></script>{% endblock %}
 {% block content %}
-<main class="st-console st-review">
-  <header class="st-page-head st-review-head">
-    <div>
-      <p class="st-eyebrow">Payout method review &middot; {% if review.is_eur %}Manual EUR{% else %}Algerian CCP{% endif %}</p>
-      <h1><bdi dir="auto">{{ review.traveler.name }}</bdi></h1>
-      <p>Submitted {{ review.submitted_at|date:"d M Y, H:i" }}</p>
-    </div>
-    <div class="st-page-aside">
-      <span class="st-chip st-{{ review.bucket_tone }}">{{ review.bucket_label }}</span>
-      {% if from_person and review.traveler.href %}<a class="button st-button-quiet" href="{{ review.traveler.href }}">Back to profile</a>{% else %}<a class="button st-button-quiet" href="{{ queue_url }}">Back to queue</a>{% endif %}
-    </div>
-  </header>
-
-  {% if not review.is_current %}
-  <div class="st-alert st-alert-info" role="status">
-    <strong>This is an older submission.</strong>
-    <span>The Traveler has sent newer payout details since. A decision here does not change where future payouts go.</span>
-  </div>
-  {% endif %}
-
-  <div class="st-review-grid">
-
-    {# ------------------------------------------------------------ Person #}
-    <section class="st-card st-review-person" aria-labelledby="st-person-head">
-      <p class="st-eyebrow" id="st-person-head">Person</p>
-      <div class="st-identity">
-        <span class="st-avatar" aria-hidden="true">{{ review.traveler.initials }}</span>
-        <div class="st-identity-body">
-          <strong>{% if review.traveler.href %}<a href="{{ review.traveler.href }}"><bdi dir="auto">{{ review.traveler.name }}</bdi></a>{% else %}<bdi dir="auto">{{ review.traveler.name }}</bdi>{% endif %}</strong>
-          <span><bdi dir="auto">{{ review.traveler.email }}</bdi></span>
-        </div>
-      </div>
-      <dl class="st-review-facts">
-        <div><dt>ID</dt><dd>{% if review.identity.kyc_state == "approved" %}<span class="st-chip st-ok">Approved</span>{% elif review.identity.kyc_state == "pending" %}<span class="st-chip st-attn">Waiting for an ID check</span>{% elif review.identity.kyc_state == "expired" %}<span class="st-chip st-bad">Expired</span>{% else %}<span class="st-chip st-bad">Not approved</span>{% endif %}</dd></div>
-        <div><dt>Name on account</dt><dd><span class="st-chip st-{{ review.identity.comparison_tone }}">{{ review.identity.comparison_label }}</span></dd></div>
-        <div><dt>Member since</dt><dd>{{ review.traveler.joined|date:"d M Y" }}</dd></div>
-      </dl>
-    </section>
-
-    {# ---------------------------------------------------- Payout method #}
-    <section class="st-card st-review-payout" aria-labelledby="st-payout-head">
-      <p class="st-eyebrow" id="st-payout-head">Payout method</p>
-      {% if review.revealed %}
-      <div class="st-reveal is-open" data-reveal-panel data-hide-after="300">
-        <dl class="st-secret-list st-review-values">
-          <div><dt>Account holder</dt><dd><span id="st-secret-name"><bdi dir="auto">{{ review.revealed.first_name }}</bdi> <bdi dir="auto">{{ review.revealed.last_name }}</bdi></span>
-            <button type="button" class="st-copy" data-copy="st-secret-name" data-copy-label="account holder name" aria-label="Copy the account holder name">Copy</button></dd></div>
-          {% if review.is_eur %}
-          <div><dt>IBAN / account number</dt><dd><span id="st-secret-iban" class="st-secret-value"><bdi dir="auto">{{ review.revealed.iban }}</bdi></span>
-            <button type="button" class="st-copy" data-copy="st-secret-iban" data-copy-label="IBAN or account number" aria-label="Copy the IBAN or account number">Copy</button></dd></div>
-          <div><dt>SWIFT/BIC</dt><dd><span id="st-secret-bic" class="st-secret-value"><bdi dir="auto">{{ review.revealed.bic }}</bdi></span>
-            <button type="button" class="st-copy" data-copy="st-secret-bic" data-copy-label="SWIFT/BIC" aria-label="Copy the SWIFT/BIC">Copy</button></dd></div>
-          <div><dt>Bank name</dt><dd><span id="st-secret-bank-name" class="st-secret-value"><bdi dir="auto">{{ review.revealed.bank_name }}</bdi></span>
-            <button type="button" class="st-copy" data-copy="st-secret-bank-name" data-copy-label="bank name" aria-label="Copy the bank name">Copy</button></dd></div>
-          <div><dt>Bank country</dt><dd><span id="st-secret-bank-country"><bdi dir="auto">{{ review.revealed.bank_country }}</bdi></span></dd></div>
-          {% else %}
-          <div><dt>CCP account</dt><dd><span id="st-secret-ccp" class="st-secret-value"><bdi dir="auto">{{ review.revealed.ccp_number }}</bdi></span>
-            <button type="button" class="st-copy" data-copy="st-secret-ccp" data-copy-label="CCP account number" aria-label="Copy the CCP account number">Copy</button></dd></div>
-          <div><dt>CCP key</dt><dd><span id="st-secret-key" class="st-secret-value"><bdi dir="auto">{{ review.revealed.ccp_key }}</bdi></span>
-            <button type="button" class="st-copy" data-copy="st-secret-key" data-copy-label="CCP key" aria-label="Copy the CCP key">Copy</button></dd></div>
-          <div><dt>RIP</dt><dd><span id="st-secret-rip" class="st-secret-value"><bdi dir="auto">{{ review.revealed.rip }}</bdi></span>
-            <button type="button" class="st-copy" data-copy="st-secret-rip" data-copy-label="RIP" aria-label="Copy the RIP">Copy</button></dd></div>
-          {% endif %}
-        </dl>
-        <div class="st-review-reveal-foot">
-          <p class="st-muted" data-reveal-countdown>Shown because you asked — this open was audited. Hidden again after five minutes.</p>
-          <a class="button st-button-quiet" href="{{ detail_url }}">Hide</a>
-        </div>
-      </div>
-      <p id="st-copy-status" class="st-visually-hidden" role="status" aria-live="polite"></p>
-      {% else %}
-      <dl class="st-review-values">
-        {% if review.is_eur %}
-        <div><dt>Bank country</dt><dd><bdi dir="auto">{{ review.masked.bank_country }}</bdi></dd></div>
-        <div><dt>IBAN / account</dt><dd class="st-masked"><bdi dir="auto">{{ review.masked.iban }}</bdi></dd></div>
-        <div><dt>SWIFT/BIC</dt><dd class="st-review-hidden">Hidden until shown</dd></div>
-        <div><dt>Bank name</dt><dd class="st-review-hidden">Hidden until shown</dd></div>
-        {% else %}
-        <div><dt>CCP account</dt><dd class="st-masked"><bdi dir="auto">{{ review.masked.ccp }}</bdi></dd></div>
-        <div><dt>CCP key</dt><dd class="st-masked"><bdi dir="auto">{{ review.masked.key }}</bdi></dd></div>
-        <div><dt>RIP</dt><dd class="st-masked"><bdi dir="auto">{{ review.masked.rip }}</bdi></dd></div>
-        {% endif %}
-        <div><dt>Account holder</dt><dd class="st-review-hidden">Hidden until shown</dd></div>
-      </dl>
-      {% if review.may.reveal %}
-      <form method="post" class="st-review-reveal" data-once>{% csrf_token %}
-        <label>Reason for access <input name="reason" required maxlength="500"></label>
-        <button name="action" value="reveal" type="submit" class="st-button-quiet">Show full details</button>
-        <span class="st-muted">Recorded in the audit log.</span>
-      </form>
-      {% endif %}
-      {% endif %}
-    </section>
-
-    {# --------------------------------------------------------- Cheque #}
-    <section class="st-card st-review-cheque" aria-labelledby="st-cheque-head">
-      <div class="st-card-head">
-        <p class="st-eyebrow" id="st-cheque-head">{% if review.is_eur %}Bank account document{% else %}Crossed cheque{% endif %}</p>
-        {% if review.evidence.present and review.may.evidence %}<a href="{% url 'admin_console:payout-review-evidence' review.reference %}" target="_blank" rel="noreferrer">{% if review.evidence.mime == "application/pdf" %}Open PDF document{% else %}Open full size image{% endif %}</a>{% endif %}
-      </div>
-      {% if review.evidence.present and review.may.evidence %}
-      {% if review.evidence.mime == "application/pdf" %}
-      <p class="st-muted">The Traveler uploaded a PDF bank document. Each view is audited.</p>
-      {% else %}
-      <figure class="st-cheque-frame">
-        <img src="{% url 'admin_console:payout-review-evidence' review.reference %}" alt="{% if review.is_eur %}Bank account document submitted by{% else %}Photo of the crossed cheque submitted by{% endif %} {{ review.traveler.name }}" referrerpolicy="no-referrer" decoding="async">
-      </figure>
-      <p class="st-muted">{% if review.is_eur %}Check that the name, bank account and bank document match the payout method.{% else %}Check that the name, CCP account and key on the cheque match the payout method.{% endif %} Each view is audited.</p>
-      {% endif %}
-      {% elif review.evidence.present %}
-      <p class="st-privacy-note">A payout document is attached, but your role cannot open payout evidence.</p>
-      {% else %}
-      <div class="st-cheque-missing" role="status">
-        <strong>{{ review.evidence.label }}</strong>
-        <span>The Traveler has to submit their payout details again with {% if review.is_eur %}a readable bank document{% else %}a photo of the whole cheque{% endif %}.</span>
-      </div>
-      {% endif %}
-    </section>
-
-    {# ------------------------------------------------------- Decision #}
-    <section class="st-card st-review-decision" id="decision" aria-labelledby="st-decision-head">
-
-      {% if review.stage == "decide" %}
-        <p class="st-eyebrow">Decision</p>
-        <h2 id="st-decision-head">{% if review.latest %}{{ review.latest.label }}{% else %}Approve this payout method?{% endif %}</h2>
-        {% if review.latest %}
-        <p class="st-review-latest">{{ review.latest.reviewer }} &middot; {{ review.latest.at|date:"d M Y, H:i" }}{% if waiting_count %} &middot; <a href="{{ queue_url }}">{{ waiting_count }} more waiting</a>{% endif %}</p>
-        {% else %}
-        <p>{% if review.is_eur %}Approve if the bank document shows this Traveler's name and the same bank account. Reject if it does not.{% else %}Approve if the cheque shows this Traveler's name and the same CCP account. Reject if it does not.{% endif %}</p>
-        {% endif %}
-
-        {% if review.needs_name_acceptance %}
-        <p class="st-review-note st-tone-attn"><strong>Name check:</strong> the name on the account is {{ review.identity.comparison_label|lower }}. {% if review.is_eur %}Look at the bank document before approving.{% else %}Look at the cheque before approving.{% endif %}</p>
-        {% endif %}
-        <p class="st-muted">Approval makes this method available for future payouts. Existing funded payouts keep their recorded destination.</p>
-
-        {% if review.latest %}
-        <details class="st-review-change">
-          <summary>Change decision</summary>
-          <div class="st-review-actions">
-            {% if review.latest.status != "approved" %}
-              {% if review.needs_name_acceptance %}
-              <a class="button st-button-ok" href="{{ confirm_prefix }}confirm=approve#decision" data-dialog-open="st-dialog-approve">Approve</a>
-              {% else %}
-              <form method="post" data-once>{% csrf_token %}<input type="hidden" name="action" value="decide"><button name="decision" value="approved" type="submit" class="st-button-ok">Approve</button></form>
-              {% endif %}
-            {% endif %}
-            {% if review.latest.status != "rejected" %}<a class="button st-button-danger" href="{{ confirm_prefix }}confirm=reject#decision" data-dialog-open="st-dialog-reject">Reject</a>{% endif %}
-            {% if review.latest.status != "needs_attention" %}<a class="button st-button-quiet" href="{{ confirm_prefix }}confirm=correction#decision" data-dialog-open="st-dialog-correction">Ask for a correction</a>{% endif %}
-          </div>
-        </details>
-        {% else %}
-        <div class="st-review-actions">
-          {% if review.needs_name_acceptance %}
-          <a class="button st-button-ok st-button-large" href="{{ confirm_prefix }}confirm=approve#decision" data-dialog-open="st-dialog-approve">Approve</a>
-          {% else %}
-          <form method="post" data-once>{% csrf_token %}<input type="hidden" name="action" value="decide"><button name="decision" value="approved" type="submit" class="st-button-ok st-button-large">Approve</button></form>
-          {% endif %}
-          <a class="button st-button-danger st-button-large" href="{{ confirm_prefix }}confirm=reject#decision" data-dialog-open="st-dialog-reject">Reject</a>
-          <details class="st-review-more">
-            <summary>More</summary>
-            <div class="st-review-menu">
-              <a href="{{ confirm_prefix }}confirm=correction#decision" data-dialog-open="st-dialog-correction">Ask the Traveler for a correction</a>
-            </div>
-          </details>
-        </div>
-        {% endif %}
-
-        {# Confirmations. Rendered open without script when reached by link. #}
-        <dialog class="st-confirm-dialog" id="st-dialog-reject" aria-labelledby="st-dialog-reject-title"{% if confirm == "reject" %} open{% endif %}>
-          <form method="post" data-once>{% csrf_token %}
-            <input type="hidden" name="action" value="decide">
-            <h2 id="st-dialog-reject-title">Reject this payout method?</h2>
-            <p><bdi dir="auto">{{ review.traveler.name }}</bdi> is told this {% if review.is_eur %}bank account was{% else %}CCP account was{% endif %} refused and asked to add a different one. They are not told why.</p>
-            <div class="st-review-actions">
-              <button name="decision" value="rejected" type="submit" class="st-button-danger">Reject</button>
-              <a class="button st-button-quiet" href="{{ detail_url }}#decision" data-dialog-close>Cancel</a>
-            </div>
-          </form>
-        </dialog>
-        <dialog class="st-confirm-dialog" id="st-dialog-correction" aria-labelledby="st-dialog-correction-title"{% if confirm == "correction" %} open{% endif %}>
-          <form method="post" data-once>{% csrf_token %}
-            <input type="hidden" name="action" value="decide">
-            <h2 id="st-dialog-correction-title">Ask for a correction?</h2>
-            <p>Use this when the account is probably right but something is fixable — an unreadable photo or a wrong digit. <bdi dir="auto">{{ review.traveler.name }}</bdi> is asked to submit their payout details again.</p>
-            <div class="st-review-actions">
-              <button name="decision" value="needs_attention" type="submit">Ask for a correction</button>
-              <a class="button st-button-quiet" href="{{ detail_url }}#decision" data-dialog-close>Cancel</a>
-            </div>
-          </form>
-        </dialog>
-        {% if review.needs_name_acceptance %}
-        <dialog class="st-confirm-dialog" id="st-dialog-approve" aria-labelledby="st-dialog-approve-title"{% if confirm == "approve" %} open{% endif %}>
-          <form method="post" data-once>{% csrf_token %}
-            <input type="hidden" name="action" value="decide">
-            <h2 id="st-dialog-approve-title">Approve with a name difference?</h2>
-            <p>The name on the account is {{ review.identity.comparison_label|lower }}. Approve only if the {% if review.is_eur %}bank document{% else %}cheque{% endif %} shows this is the Traveler's own account.</p>
-            <div class="st-check"><input type="checkbox" id="st-accept-name" name="accept_name_difference" required><label for="st-accept-name">I checked the {% if review.is_eur %}bank document{% else %}cheque{% endif %} and accept the name difference.</label></div>
-            <div class="st-review-actions">
-              <button name="decision" value="approved" type="submit" class="st-button-ok">Approve</button>
-              <a class="button st-button-quiet" href="{{ detail_url }}#decision" data-dialog-close>Cancel</a>
-            </div>
-          </form>
-        </dialog>
-        {% endif %}
-
-      {% elif review.stage == "confirm" %}
-        <p class="st-eyebrow">Before you decide</p>
-        <h2 id="st-decision-head">Identity check required</h2>
-        <p>Nobody has confirmed this Traveler's legal name yet. Compare it with their approved ID, then confirm — you can approve in the same step.</p>
-        {% include "admin/console/_identity_check_form.html" with documents=review.identity.documents documents_unavailable=review.identity.documents_unavailable documents_deleted=review.identity.documents_deleted submission=review.identity.kyc_submission combined=True %}
-
-      {% elif review.stage == "assign" or review.stage == "waiting" %}
-        <p class="st-eyebrow">Before this can be decided</p>
-        <h2 id="st-decision-head">Identity check required</h2>
-        <p>Someone with identity-review access has to confirm this Traveler's legal name against their approved ID. <strong>Who can do this:</strong> Trust &amp; Verification or a Super Admin.</p>
-        {% if review.stage == "waiting" %}
-          {% for check in review.identity.assignments %}
-          <p class="st-review-note st-tone-wait"><strong>Waiting on {{ check.reviewer }}</strong> &middot; asked {{ check.assigned_at|date:"d M Y, H:i" }}</p>
-          {% endfor %}
-          <details class="st-review-change">
-            <summary>Ask someone else</summary>
-            {% include "admin/console/_identity_assign_form.html" %}
-          </details>
-        {% else %}
-          {% include "admin/console/_identity_assign_form.html" %}
-        {% endif %}
-
-      {% elif review.stage == "kyc" %}
-        <p class="st-eyebrow">Before this can be decided</p>
-        <h2 id="st-decision-head">ID not approved yet</h2>
-        {% if review.identity.kyc_state == "pending" %}
-        <p>This Traveler's ID is still waiting for a decision in Verification. Their legal name can only be confirmed against an approved ID.</p>
-        {% if review.identity.kyc_url %}<div class="st-review-actions"><a class="button" href="{{ review.identity.kyc_url }}">Open the ID check</a></div>{% endif %}
-        {% elif review.identity.kyc_state == "expired" %}
-        <p>This Traveler's approved ID has expired. They have to submit a current ID before their payout method can be decided.</p>
-        {% else %}
-        <p>This Traveler has no approved ID. They have to complete identity verification before their payout method can be decided.</p>
-        {% endif %}
-
-      {% elif review.stage == "no_evidence" %}
-        <p class="st-eyebrow">Decision</p>
-        <h2 id="st-decision-head">Nothing to decide yet</h2>
-        <p>No complete {% if review.is_eur %}bank document{% else %}crossed-cheque photo{% endif %} is attached, so this payout method cannot be approved or rejected. The Traveler has to submit their details again.</p>
-
-      {% elif review.stage == "own" %}
-        <p class="st-eyebrow">Decision</p>
-        <h2 id="st-decision-head">Your own payout method</h2>
-        <p>You cannot review or access evidence for your own account.</p>
-      {% elif review.stage == "historical" %}
-        <p class="st-eyebrow">Decision</p>
-        <h2 id="st-decision-head">{% if review.latest %}{{ review.latest.label }}{% else %}Older submission{% endif %}</h2>
-        <p>This submission was replaced. Review the current payout method to make a decision.</p>
-      {% else %}
-        <p class="st-eyebrow">Decision</p>
-        <h2 id="st-decision-head">{% if review.latest %}{{ review.latest.label }}{% else %}Waiting for review{% endif %}</h2>
-        <p class="st-privacy-note">Your role can read this payout method but cannot record a decision.</p>
-      {% endif %}
-    </section>
-  </div>
-
-  {# ------------------------------------------------- Secondary, collapsed #}
-  <div class="st-review-secondary">
-    <details class="st-disclosure">
-      <summary>Review history ({{ review.history|length }})</summary>
-      {% if review.history %}
-      <ol class="st-review-history">
-        {% for row in review.history %}
-        <li>
-          <span class="st-chip st-{{ row.tone }}">{{ row.label }}</span>
-          <span>{{ row.reviewer }}</span>
-          <time datetime="{{ row.at|date:'c' }}">{{ row.at|date:"d M Y, H:i" }}</time>
-          {% if row.name_note %}<small>Name: {{ row.name_note|lower }}</small>{% endif %}
-        </li>
-        {% endfor %}
-      </ol>
-      {% else %}
-      <p class="st-muted">No decision has been recorded yet.</p>
-      {% endif %}
-    </details>
-
-    <details class="st-disclosure">
-      <summary>Details</summary>
-      <dl class="st-facts">
-        <div><dt>Payout method status</dt><dd>{{ review.method.status_label }}<small><code>{{ review.method.status }}{% if review.method.status_reason %} &middot; {{ review.method.status_reason }}{% endif %}</code></small></dd></div>
-        <div><dt>Submission</dt><dd>Revision #{{ review.revision }} of payout method version #{{ review.method.version }}<small><code>{{ review.reference }}</code></small></dd></div>
-        <div><dt>Identity confirmed</dt><dd>{% if review.identity.attested %}{{ review.identity.attested_by }} &middot; {{ review.identity.attested_at|date:"d M Y, H:i" }}{% else %}Not yet{% endif %}{% if review.identity.comparison %}<small><code>name check: {{ review.identity.comparison }}</code></small>{% endif %}</dd></div>
-        <div><dt>Cheque</dt><dd>{{ review.evidence.label }}{% if review.evidence.uploaded_at %} &middot; uploaded {{ review.evidence.uploaded_at|date:"d M Y, H:i" }}{% endif %}</dd></div>
-        <div class="st-fact-wide"><dt>Document the Traveler was asked for</dt><dd>
-          <span lang="fr">{{ review.evidence.labels.fr }}</span> &middot; <span lang="ar" dir="rtl">{{ review.evidence.labels.ar }}</span> &middot; <span lang="en">{{ review.evidence.labels.en }}</span>
-        </dd></div>
-      </dl>
-      <p class="st-muted">Approving makes this account usable for payouts funded after the approval; it never repoints a payout that is already funded. Full-detail reveals and {% if review.is_eur %}bank document{% else %}cheque{% endif %} views are recorded in the audit log, not here.</p>
-    </details>
-  </div>
-</main>
+{% if from_person and review.traveler.href %}{% include "admin/console/_back.html" with url=review.traveler.href label="Back to profile" %}{% else %}{% include "admin/console/_back.html" with url=queue_url label="Payout methods" %}{% endif %}
+<header class="head"><div class="head-t"><h1><span dir="auto">{{ review.traveler.name }}</span>’s {% if review.is_eur %}bank account{% else %}CCP account{% endif %}</h1><div class="sub"><span>{% if review.is_eur %}Manual EUR bank account{% else %}Algerian CCP{% endif %}</span><span dir="auto">{{ review.traveler.email }}</span><span>Sent {{ review.submitted_at|when }}</span></div></div><div class="head-end">{% tag head.words head.tone head.icon %}</div></header>
+{% if not review.is_current %}<div class="say" role="status">{% icon "info" 20 %}<div class="t"><b>This is an older submission</b><p>The Traveler has sent newer payout details since. A decision here does not change where future payouts go.</p></div></div><div class="gap"></div>{% endif %}
+<div class="cols review has-rest">
+<div class="stack">
+{% if review.stage == "confirm" %}<section><div class="sec-h"><h2>The approved ID</h2></div>{% include "admin/console/_identity_documents.html" with documents=review.identity.documents documents_unavailable=review.identity.documents_unavailable documents_deleted=review.identity.documents_deleted submission=review.identity.kyc_submission %}</section>{% endif %}
+<section><div class="sec-h"><h2>{% if review.is_eur %}Bank account document{% else %}The cheque{% endif %}</h2></div>
+<div class="card pad">
+{% if review.evidence.present and review.may.evidence %}{% url 'admin_console:payout-review-evidence' review.reference as evidence_url %}
+{% if review.evidence.mime == "application/pdf" %}<p class="q">The Traveler uploaded a PDF bank document. Each view is audited.</p><p class="gap"><a class="link" href="{{ evidence_url }}" target="_blank" rel="noreferrer">Open PDF document{% icon "out" 15 %}</a></p>
+{% else %}<div class="fin-cheque"><figure class="ev"><div class="doc"><img src="{{ evidence_url }}" alt="{% if review.is_eur %}Bank account document submitted by{% else %}Photo of the crossed cheque submitted by{% endif %} {{ review.traveler.name }}" referrerpolicy="no-referrer" decoding="async"></div>
+<figcaption><b>{% if review.is_eur %}Bank account document{% else %}Crossed cheque{% endif %}</b>{% if review.evidence.uploaded_at %}<span class="q s">{{ review.evidence.uploaded_at|when }}</span>{% endif %}<a class="link s" href="{{ evidence_url }}" target="_blank" rel="noreferrer">Open full size image{% icon "out" 15 %}</a></figcaption></figure></div>{% endif %}
+<div class="foot">{% if review.is_eur %}Check that the name, bank account and bank document match the payout method.{% else %}Check that the name, CCP account and key on the cheque match the payout method.{% endif %} Each view is audited.</div>
+{% elif review.evidence.present %}<div class="say">{% icon "lock" 20 %}<div class="t"><p>A payout document is attached, but your role cannot open payout evidence.</p></div></div>
+{% else %}<div class="say needs" role="status">{% icon "alert" 20 %}<div class="t"><b>{{ review.evidence.label }}</b><p>The Traveler has to submit their payout details again with {% if review.is_eur %}a readable bank document{% else %}a photo of the whole cheque{% endif %}.</p></div></div>{% endif %}
+<p class="q s gap">Asked for as: <span lang="en">{{ review.evidence.labels.en }}</span> · <span lang="fr">{{ review.evidence.labels.fr }}</span> · <span lang="ar" dir="rtl">{{ review.evidence.labels.ar }}</span></p>
+</div></section>
+<section id="st-account-head"><div class="sec-h"><h2>The account</h2></div><div class="card pad">
+{% if review.revealed %}
+<div class="fin-secret" data-reveal-panel data-hide-after="300">
+<header>{% icon "eye" 18 %}<span data-reveal-countdown>Hidden again in 5:00</span><a class="btn sec sm" href="{{ detail_url }}">{% icon "eye-off" 18 %}Hide now</a></header>
+<ul>
+<li><span>Account holder</span><b id="st-secret-name" dir="auto">{{ review.revealed.first_name }} {{ review.revealed.last_name }}</b><button class="btn sec sm" type="button" data-copy-from="st-secret-name" data-copy-label="account holder name" aria-label="Copy the account holder name">{% icon "copy" 18 %}<span>Copy</span></button></li>
+{% if review.is_eur %}
+<li><span>IBAN / account number</span><b id="st-secret-iban">{{ review.revealed.iban }}</b><button class="btn sec sm" type="button" data-copy-from="st-secret-iban" data-copy-label="IBAN or account number" aria-label="Copy the IBAN or account number">{% icon "copy" 18 %}<span>Copy</span></button></li>
+<li><span>SWIFT/BIC</span><b id="st-secret-bic">{{ review.revealed.bic }}</b><button class="btn sec sm" type="button" data-copy-from="st-secret-bic" data-copy-label="SWIFT/BIC" aria-label="Copy the SWIFT/BIC">{% icon "copy" 18 %}<span>Copy</span></button></li>
+<li><span>Bank name</span><b id="st-secret-bank-name" dir="auto">{{ review.revealed.bank_name }}</b><button class="btn sec sm" type="button" data-copy-from="st-secret-bank-name" data-copy-label="bank name" aria-label="Copy the bank name">{% icon "copy" 18 %}<span>Copy</span></button></li>
+<li><span>Bank country</span><b>{{ review.revealed.bank_country }}</b></li>
+{% else %}
+<li><span>CCP account</span><b id="st-secret-ccp">{{ review.revealed.ccp_number }}</b><button class="btn sec sm" type="button" data-copy-from="st-secret-ccp" data-copy-label="CCP account number" aria-label="Copy the CCP account number">{% icon "copy" 18 %}<span>Copy</span></button></li>
+<li><span>CCP key</span><b id="st-secret-key">{{ review.revealed.ccp_key }}</b><button class="btn sec sm" type="button" data-copy-from="st-secret-key" data-copy-label="CCP key" aria-label="Copy the CCP key">{% icon "copy" 18 %}<span>Copy</span></button></li>
+<li><span>RIP</span><b id="st-secret-rip">{{ review.revealed.rip }}</b><button class="btn sec sm" type="button" data-copy-from="st-secret-rip" data-copy-label="RIP" aria-label="Copy the RIP">{% icon "copy" 18 %}<span>Copy</span></button></li>
+{% endif %}
+</ul></div>
+<p class="help">Shown because you asked, and this open was audited.</p>
+<p id="st-copy-status" class="hid" role="status" aria-live="polite"></p>
+{% else %}
+<dl class="facts fin-four">
+{% if review.is_eur %}
+<div><dt>Bank country</dt><dd>{{ review.masked.bank_country }}</dd></div>
+<div><dt>IBAN / account</dt><dd>{{ review.masked.iban }}</dd></div>
+<div><dt>SWIFT/BIC</dt><dd><span class="q">Hidden until shown</span></dd></div>
+<div><dt>Bank name</dt><dd><span class="q">Hidden until shown</span></dd></div>
+{% else %}
+<div><dt>CCP account</dt><dd>{{ review.masked.ccp }}</dd></div>
+<div><dt>CCP key</dt><dd>{{ review.masked.key }}</dd></div>
+<div><dt>RIP</dt><dd>{{ review.masked.rip }}</dd></div>
+{% endif %}
+<div><dt>Account holder</dt><dd><span class="q">Hidden until shown</span></dd></div>
+</dl>
+{% if review.may.reveal %}<div class="gap"></div><form method="post" action="#st-account-head" data-once>{% csrf_token %}
+<div class="field"><label for="st-reveal-reason">Why you need the full numbers</label><input class="in" id="st-reveal-reason" name="reason" required maxlength="500"><p class="help">Shown for five minutes, on this page only. Your name and this reason go in the audit log.</p></div>
+<div class="gap"><button class="btn sec" name="action" value="reveal" type="submit">{% icon "eye" 18 %}Show the full account</button></div></form>{% endif %}
+{% endif %}
+</div></section>
+</div>
+<div class="stack side-col" id="decision">
+{% if review.stage == "confirm" %}
+<section class="card panel"><h2>Identity check required</h2><p class="lead-p">Nobody has confirmed this Traveler’s legal name yet. Compare it with their approved ID, then confirm. You can approve in the same step.</p>
+{% include "admin/console/_identity_check_form.html" with documents_elsewhere=True submission=review.identity.kyc_submission combined=True %}</section>
+{% elif review.stage == "assign" or review.stage == "waiting" %}
+<section class="card panel"><h2>Identity check required</h2><p class="lead-p">Someone with identity-review access has to confirm this Traveler’s legal name against their approved ID. Who can do this: Trust &amp; Verification or a Super Admin.</p>
+{% if review.stage == "waiting" %}{% for check in review.identity.assignments %}<p>{% st "Waiting on "|add:check.reviewer "on" "clock" %} <span class="q s">asked {{ check.assigned_at|when }}</span></p>{% endfor %}
+<details class="more"><summary>Ask someone else</summary><div class="in-more">{% include "admin/console/_identity_assign_form.html" %}</div></details>
+{% else %}{% include "admin/console/_identity_assign_form.html" %}{% endif %}</section>
+{% else %}
+<section class="card panel">
+{% if review.stage == "decide" %}<h2>{% if review.latest %}{{ review.latest.label }}{% else %}Approve this account?{% endif %}</h2>{% if review.latest %}<p class="lead-p"><span dir="auto">{{ review.latest.reviewer }}</span>, {{ review.latest.at|when }}.</p>{% endif %}
+{% elif review.stage == "kyc" %}<h2>ID not approved yet</h2>
+{% elif review.stage == "no_evidence" %}<h2>Nothing to decide yet</h2>
+{% elif review.stage == "own" %}<h2>Your own payout method</h2>
+{% elif review.stage == "historical" %}<h2>{% if review.latest %}{{ review.latest.label }}{% else %}Older submission{% endif %}</h2>
+{% else %}<h2>{% if review.latest %}{{ review.latest.label }}{% else %}Waiting for review{% endif %}</h2>{% endif %}
+<dl class="lines">
+<div><dt>ID</dt><dd>{% if review.identity.kyc_state == "approved" %}{% st "Approved" "ok" "done" %}{% elif review.identity.kyc_state == "pending" %}{% st "Waiting for an ID check" "on" "clock" %}{% elif review.identity.kyc_state == "expired" %}{% st "Expired" "bad" "failed" %}{% else %}{% st "Not approved" "bad" "failed" %}{% endif %}</dd></div>
+<div><dt>Legal name</dt><dd>{% if review.identity.attested %}Confirmed<small><span dir="auto">{{ review.identity.attested_by }}</span>, {{ review.identity.attested_at|day }}</small>{% else %}Not yet{% endif %}</dd></div>
+<div><dt>Name on the account</dt><dd>{% st review.identity.comparison_label name_look.0 name_look.1 %}</dd></div>
+<div><dt>Member since</dt><dd>{{ review.traveler.joined|date:"j M Y" }}</dd></div>
+</dl>
+<hr>
+{% if review.stage == "decide" %}
+{% if not review.latest %}<p>Approve if {% if review.is_eur %}the bank document shows this Traveler’s name and the same bank account{% else %}the cheque shows this Traveler’s name and the same CCP account{% endif %}.</p>{% endif %}
+{% if review.needs_name_acceptance %}<p><b>Name check:</b> the name on the account is {{ review.identity.comparison_label|lower }}. Look at the {% if review.is_eur %}bank document{% else %}cheque{% endif %} before approving.</p>{% endif %}
+<p class="help">Approval makes this method available for future payouts. Existing funded payouts keep their recorded destination.</p>
+{% if review.latest %}<div class="fin-in"><details class="more"><summary>Change decision</summary><div class="in-more">
+{% if review.latest.status != "approved" %}{% include "admin/console/_payout_approve.html" %}{% endif %}
+<div class="btns two">{% if review.latest.status != "needs_attention" %}<a class="btn sec" href="{{ confirm_prefix }}confirm=correction#decision">Ask for a correction</a>{% endif %}{% if review.latest.status != "rejected" %}<a class="btn danger" href="{{ confirm_prefix }}confirm=reject#decision">Reject</a>{% endif %}</div></div></details></div>
+{% if waiting_count %}<p class="gap"><a class="link" href="{{ queue_url }}">{{ waiting_count }} more waiting{% icon "go" 15 %}</a></p>{% endif %}
+{% else %}{% include "admin/console/_payout_approve.html" %}
+<div class="btns two"><a class="btn sec" href="{{ confirm_prefix }}confirm=correction#decision">Ask for a correction</a><a class="btn danger" href="{{ confirm_prefix }}confirm=reject#decision">Reject</a></div>{% endif %}
+{% elif review.stage == "kyc" %}
+{% if review.identity.kyc_state == "pending" %}<p>This Traveler’s ID is still waiting for a decision in Verification. Their legal name can only be confirmed against an approved ID.</p>{% if review.identity.kyc_url %}<div class="btns"><a class="btn" href="{{ review.identity.kyc_url }}">Open the ID check</a></div>{% endif %}
+{% elif review.identity.kyc_state == "expired" %}<p>This Traveler’s approved ID has expired. They have to submit a current ID before their payout method can be decided.</p>
+{% else %}<p>This Traveler has no approved ID. They have to complete identity verification before their payout method can be decided.</p>{% endif %}
+{% elif review.stage == "no_evidence" %}<p>No complete {% if review.is_eur %}bank document{% else %}crossed-cheque photo{% endif %} is attached, so this payout method cannot be approved or rejected. The Traveler has to submit their details again.</p>
+{% elif review.stage == "own" %}<p>You cannot review or access evidence for your own account.</p>
+{% elif review.stage == "historical" %}<p>This submission was replaced. Review the current payout method to make a decision.</p>
+{% else %}<p>Your role can read this payout method but cannot record a decision.</p>{% endif %}
+</section>
+{% endif %}
+<section><div class="sec-h"><h2>Linked records</h2></div><div class="card"><div class="rows tight">
+{% if review.traveler.href %}<a href="{{ review.traveler.href }}">{% avatar person %}<div class="t"><b dir="auto">{{ review.traveler.name }}</b><p>Traveler<span class="t3" dir="auto">{{ review.traveler.email }}</span></p></div><span class="go">{% icon "go" 18 %}</span></a>{% else %}<div>{% avatar person %}<div class="t"><b dir="auto">{{ review.traveler.name }}</b><p>Traveler<span class="t3" dir="auto">{{ review.traveler.email }}</span></p></div></div>{% endif %}
+{% if review.identity.kyc_url %}<a href="{{ review.identity.kyc_url }}">{% tile "id" %}<div class="t"><b>ID check</b><p>{{ review.identity.kyc_submission.get_document_type_display }}{% if review.identity.kyc_submission.reviewed_at %}, {{ review.identity.kyc_submission.reviewed_at|day }}{% endif %}</p></div><span class="go">{% icon "go" 18 %}</span></a>{% endif %}
+</div></div></section>
+</div>
+<div class="stack rest">
+<section><div class="sec-h"><h2>What happened</h2><span class="n">{{ review.history|length }} decision{{ review.history|length|pluralize }}</span></div>
+<div class="card"><ol class="log">{% for item in log %}<li><time datetime="{{ item.at|date:'c' }}">{{ item.at|when }}</time><div><b>{{ item.title }}</b><p dir="auto">{{ item.text }}</p></div></li>{% endfor %}</ol></div></section>
+<div class="card"><details class="more"><summary>Technical details</summary><div class="in-more"><dl class="facts">
+<div><dt>Payout method status</dt><dd>{{ review.method.status_label }}</dd></div>
+<div><dt>State code</dt><dd>{{ review.method.status }}{% if review.method.status_reason %} · {{ review.method.status_reason }}{% endif %}</dd></div>
+<div><dt>Submission</dt><dd>Revision #{{ review.revision }} of payout method version #{{ review.method.version }}</dd></div>
+<div><dt>Submission reference</dt><dd>{% code review.reference %}</dd></div>
+{% if review.identity.comparison %}<div><dt>Name check</dt><dd>{{ review.identity.comparison }}</dd></div>{% endif %}
+<div><dt>{% if review.is_eur %}Bank account document{% else %}Cheque{% endif %}</dt><dd>{{ review.evidence.label }}{% if review.evidence.uploaded_at %}, uploaded {{ review.evidence.uploaded_at|when }}{% endif %}</dd></div>
+</dl>
+<p class="help">Approving makes this account usable for payouts funded after the approval; it never repoints a payout that is already funded. Full-detail reveals and {% if review.is_eur %}bank document{% else %}cheque{% endif %} views are recorded in the audit log, not here.</p></div></details></div>
+</div>
+</div>
 {% endblock %}

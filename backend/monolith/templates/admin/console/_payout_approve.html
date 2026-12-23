@@ -1,0 +1,3 @@
+{% comment %}Approving. A name difference needs its own tick before the button works.{% endcomment %}{% load console %}<form method="post" data-once>{% csrf_token %}<input type="hidden" name="action" value="decide">
+{% if review.needs_name_acceptance %}<label class="check"><input type="checkbox" name="accept_name_difference" required><span>I checked the {% if review.is_eur %}bank document{% else %}cheque{% endif %} and accept the name difference.</span></label>{% endif %}
+<div class="btns"><button class="btn wide" name="decision" value="approved" type="submit">{% icon "check" 18 %}Approve</button></div></form>

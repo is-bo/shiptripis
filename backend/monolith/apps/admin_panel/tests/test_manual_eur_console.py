@@ -170,7 +170,7 @@ def test_manual_eur_profile_review_shows_bank_document_and_reveals(configured_h4
     assert queue.status_code == 200
     queue_body = queue.content.decode()
     assert scenario.traveler.email in queue_body
-    assert "EUR" in queue_body
+    assert "Euro, bank account" in queue_body
     assert iban not in queue_body and bic not in queue_body
 
     review_url = reverse(

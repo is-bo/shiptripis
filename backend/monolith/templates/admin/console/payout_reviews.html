@@ -1,81 +1,25 @@
-{% extends "admin/base_site.html" %}
-
+{% extends "admin/console/base.html" %}
+{% load console %}
 {% comment %}
-  Payout methods waiting on a person.
-
-  The default view answers one question: what do I need to review now? Decided
-  profiles are history, one click away and deliberately quieter.
-
-  No account value appears on this page — not the CCP number, not the RIP, not
-  the last four of either. A list is read over shoulders and screenshotted into
-  chat; the destination lives on the one screen that audits every look at it.
+Payout methods waiting on a person; decided ones are one tab away. No account value appears
+here, not even masked: the destination lives on the one screen that audits every look at it.
 {% endcomment %}
-
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a> &rsaquo; <a href="{% url 'admin_console:finance-dashboard' %}">Finance</a> &rsaquo; Payout method reviews</div>{% endblock %}
-
 {% block content %}
-<main class="st-console st-reviews">
-  <header class="st-page-head">
-    <div>
-      <p class="st-eyebrow">Finance</p>
-      <h1>Payout method reviews</h1>
-      <p>Manual payout details (Algerian CCP for DZD and bank accounts for EUR) submitted by Travelers. A Traveler cannot be paid on a manual rail until theirs is approved.</p>
-    </div>
-  </header>
-
-  <nav class="st-review-tabs" aria-label="Review queues">
-    <a href="?bucket=waiting" class="st-review-tab is-primary{% if waiting.selected %} is-current{% endif %}{% if waiting.count %} has-work{% endif %}"{% if waiting.selected %} aria-current="page"{% endif %}>
-      <span>{{ waiting.label }}</span><b>{{ waiting.count }}</b>
-    </a>
-    <span class="st-review-tabs-label" id="st-history-label">History</span>
-    <span class="st-review-history" role="group" aria-labelledby="st-history-label">
-      {% for bucket in history %}
-      <a href="?bucket={{ bucket.key }}" class="st-review-tab{% if bucket.selected %} is-current{% endif %}"{% if bucket.selected %} aria-current="page"{% endif %}>
-        <span>{{ bucket.label }}</span><b>{{ bucket.count }}</b>
-      </a>
-      {% endfor %}
-    </span>
-  </nav>
-
-  <section class="st-review-list" aria-labelledby="st-bucket-title">
-    <h2 id="st-bucket-title" class="st-visually-hidden">{{ selected_label }}</h2>
-    {% if rows %}
-    <div class="st-review-rows-head" aria-hidden="true">
-      <span>Traveler</span>
-      <span>Submitted</span>
-      <span>{% if selected == "waiting" %}Status{% else %}Decision{% endif %}</span>
-      <span></span>
-    </div>
-    <ul class="st-review-rows">
-      {% for row in rows %}
-      <li class="st-review-row" data-row-link>
-        <span class="st-review-who">
-          <strong>{% if row.traveler.href %}<a href="{{ row.traveler.href }}" class="st-person-link"><bdi dir="auto">{{ row.traveler.name }}</bdi></a>{% else %}<bdi dir="auto">{{ row.traveler.name }}</bdi>{% endif %}</strong>
-          <small><bdi dir="auto">{{ row.traveler.email }}</bdi></small>
-        </span>
-        <span class="st-review-when">
-          <time datetime="{{ row.submitted_at|date:'c' }}">{{ row.submitted_at|date:"d M Y" }}</time>
-          <small>{{ row.currency }} &middot; {{ row.submitted_age }} ago</small>
-        </span>
-        <span class="st-review-state">
-          <span class="st-chip st-{{ row.bucket_tone }}">{{ row.bucket_label }}</span>
-          {% if row.blocker %}<small class="st-review-blocker">{{ row.blocker }}</small>{% endif %}
-          {% if row.decided_by and selected != "waiting" %}<small>{{ row.decided_by }} &middot; {{ row.decided_at|date:"d M Y" }}</small>{% endif %}
-        </span>
-        <span class="st-review-go">
-          <a class="button{% if selected != 'waiting' %} st-button-quiet{% endif %}" href="{{ row.review_url }}" data-row-primary aria-label="Review {{ row.traveler.name }}'s payout method">{% if selected == "waiting" %}Review{% else %}Open{% endif %}</a>
-        </span>
-      </li>
-      {% endfor %}
-    </ul>
-    {% include "admin/console/_pagination.html" with pagination_aria_label="Payout reviews pagination" %}
-    {% else %}
-    <div class="st-empty">
-      <span aria-hidden="true">&#10003;</span>
-      <h2>{% if selected == "waiting" %}Nothing is waiting for review.{% else %}No {{ selected_label|lower }} payout methods.{% endif %}</h2>
-      <p>{% if selected == "waiting" %}New payout method submissions appear here and on the Overview as soon as a Traveler sends them.{% else %}Decided payout methods are kept here for reference.{% endif %}</p>
-    </div>
-    {% endif %}
-  </section>
-</main>
+<header class="head"><div class="head-t"><h1>Payout methods</h1><div class="sub"><span>Where travelers want their money. By hand, nobody is paid before you approve the account.</span></div></div></header>
+{% section_tabs %}
+{% if next %}<section class="next" aria-label="What to do next"><span class="i">{% icon "bank" 26 %}</span><div class="t"><b>Review <span dir="auto">{{ next.first }}</span>’s {% if next.row.currency == "EUR" %}bank account{% else %}CCP account{% endif %}</b><p>Sent {{ next.row.submitted_age }} ago, the longest wait you can decide now.</p></div><div class="btns"><a class="btn" href="{{ next.row.review_url }}">Review it</a></div></section>{% endif %}
+<div class="fin-stages">{% include "admin/console/_tabs.html" with tabs_class="seg" tabs_label="State" %}</div>
+<section><div class="sec-h"><h2>{{ selected_label }}</h2></div>
+<div class="card">{% if rows %}<div class="box"><table class="stackable flow pic opens"><thead><tr><th scope="col">Traveler</th><th scope="col">Kind</th><th scope="col">Sent</th><th scope="col">{% if selected == "waiting" %}What it needs{% else %}Decision{% endif %}</th><th><span class="hid">Open</span></th></tr></thead><tbody>
+{% for row in rows %}<tr data-row-link>
+<td><div class="lead">{% avatar row.person %}<div>{% if row.traveler.href %}<a class="t-link" href="{{ row.traveler.href }}"><b dir="auto">{{ row.traveler.name }}</b></a>{% else %}<b dir="auto">{{ row.traveler.name }}</b>{% endif %}<span class="t2" dir="auto">{{ row.traveler.email }}</span></div></div></td>
+<td><span class="lb">Kind </span><div>{% if row.currency == "EUR" %}Euro, bank account{% else %}Dinar, Algerian CCP{% endif %}</div></td>
+<td class="k"><span class="lb">Sent </span><div>{{ row.submitted_at|when }}<span class="dt"> · </span><span class="t2">{{ row.submitted_age }} ago</span></div></td>
+<td class="s"><span class="lb">{% if selected == "waiting" %}What it needs{% else %}Decision{% endif %} </span><div>{% if selected != "waiting" %}{% st row.bucket_label row.look.0 row.look.1 %}{% if row.decided_by %}<span class="t2"><span dir="auto">{{ row.decided_by }}</span>, {{ row.decided_at|day }}</span>{% endif %}{% elif not row.blocker %}{% st "Your decision" "needs" "alert" %}{% elif "Identity check" in row.blocker %}{% st "The legal name first" "on" "clock" %}<span class="t2" dir="auto">{{ row.blocker }}</span>{% else %}{% st "Cannot be decided yet" "on" "clock" %}<span class="t2">{{ row.blocker }}</span>{% endif %}</div></td>
+<td class="r"><a class="btn sm{% if selected != "waiting" %} sec{% endif %}" href="{{ row.review_url }}" data-row-primary aria-label="Review {{ row.traveler.name }}’s payout method">{% if selected == "waiting" %}Review{% else %}Open{% endif %}</a></td>
+</tr>
+{% endfor %}</tbody></table></div>
+{% include "admin/console/_pagination.html" with pagination_aria_label="Payout reviews pagination" %}
+{% elif selected == "waiting" %}{% include "admin/console/_empty.html" with heading="Nothing is waiting for review" text="New payout method submissions appear here and on the Overview as soon as a Traveler sends them." %}
+{% else %}{% include "admin/console/_empty.html" with heading="No "|add:selected_label|add:" payout methods" text="Decided payout methods are kept here for reference." %}{% endif %}</div></section>
 {% endblock %}
