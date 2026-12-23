@@ -46,3 +46,10 @@ legal answer, before public launch.
 | `test_r4_parcel_audience.py`, `test_phase8fb_item_photo.py`, unposted photos | Purged by the command | Purged by the hourly pass |
 
 New: `test_account_delete.py`, `test_deletion_after_delivery.py`, `test_unpaid_request_expiry.py`.
+
+## The live server (checked read-only on 2026-12-23)
+
+The database part of a deletion works. Two things around it did not: the storage kept the contents of every
+deleted file as a hidden version with no end date, and no automatic backup was enabled. Ismail decided the same
+day: hidden files are erased after 7 days, a backup runs every day, backups are kept about 3 months. The public
+privacy and deletion pages now say so in three languages, and `infra/vps/README.md` keeps the settings.

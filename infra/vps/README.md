@@ -227,6 +227,12 @@ runs only after successful upload and repository check; do not share the
 restore/admin credentials and bucket object-lock/versioning to protect against
 an attacker with repository delete permission. Set and test the bucket's policy.
 
+The public privacy and deletion pages promise that a deleted file is gone after about a
+week and that backups are kept about 3 months (Ismail, 2026-12-23). So `BACKUP_KEEP_MONTHLY`
+is 3, the backup timer is enabled, and every private media bucket that keeps versions has a
+lifecycle rule that deletes hidden versions after 7 days. Without that rule a deleted file is
+only hidden. The rule must never expire current files.
+
 `verify ID` reads all repository data, authenticates it, and checks the archive TOC.
 `restore ID` exports the verified archive into an independently created Compose
 project whose only network is internal and whose database name/user are fixed to
