@@ -19,21 +19,26 @@ def _locations_queryset():
     return Location.objects.select_related("airport", "created_by", "owner")
 
 
+def _address_book(user):
+    """The member's own points and the shared airports: an address book, not an
+    enumerable place directory. Someone else's point is shown, coarse, only
+    inside the journey or request it belongs to."""
+
+    return _locations_queryset().filter(
+        Q(owner=user)
+        | Q(
+            owner__isnull=True,
+            kind=Location.Kind.AIRPORT,
+            coordinates_trusted=True,
+        )
+    )
+
+
 class LocationListCreateView(APIView):
     permission_classes = (IsAuthenticated,)
 
     def get(self, request: Request) -> Response:
-        # This collection is an address book, not a globally enumerable place
-        # directory. Public route serializers expose other users' coarse
-        # locations only in the context of a Journey or DeliveryRequest.
-        locations = _locations_queryset().filter(
-            Q(owner=request.user)
-            | Q(
-                owner__isnull=True,
-                kind=Location.Kind.AIRPORT,
-                coordinates_trusted=True,
-            )
-        ).order_by("-created_at", "-pk")
+        locations = _address_book(request.user).order_by("-created_at", "-pk")
         return paginated_array_response(
             request,
             locations,
@@ -60,6 +65,6 @@ class LocationDetailView(APIView):
     permission_classes = (IsAuthenticated, IsLocationCreatorOrReadOnly)
 
     def get(self, request: Request, pk: int) -> Response:
-        location = get_object_or_404(_locations_queryset(), pk=pk)
+        location = get_object_or_404(_address_book(request.user), pk=pk)
         self.check_object_permissions(request, location)
         return Response(serialize_location_for_user(location, request.user))

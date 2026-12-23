@@ -20,6 +20,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 
+from apps.accounts.blocks import not_blocked_with
 from apps.accounts.permissions import TermsAcceptedToWrite
 from apps.admin_panel.permissions import CanViewMatches
 from apps.admin_panel.staff_api import StaffAPIView
@@ -29,6 +30,7 @@ from apps.core.phase4_policy import InvalidPhase4Policy
 from apps.core.marketplace_policy import InvalidMarketplacePolicy
 from apps.deals.serializers import DealSerializer
 from apps.parcels.models import DeliveryRequest
+from apps.trips.lifecycle import discoverable
 from apps.trips.models import Journey
 
 from .discovery import (
@@ -352,8 +354,10 @@ class PricingQuoteV1View(APIView):
                 pk=serializer.validated_data["parcel_id"],
                 user=request.user,
             )
+            # Only a trip this sender could find: never a draft, a closed or
+            # paused one, or one of someone who blocked them (or they blocked).
             journey = get_object_or_404(
-                Journey.objects.select_related("traveler"),
+                discoverable(Journey.objects.filter(not_blocked_with(request.user.pk, "traveler_id"))),
                 pk=serializer.validated_data["journey_id"],
             )
             evaluation = explain_candidate(

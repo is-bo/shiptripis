@@ -127,7 +127,9 @@ class SignInSerializer(serializers.Serializer):
             username=email,
             password=attrs["password"],
         )
-        if user is None:
+        # A staff account has no sign-in here, and the answer never confirms
+        # that a staff password is right.
+        if user is None or user.is_staff:
             raise serializers.ValidationError(
                 {"detail": "Incorrect email or password."}
             )

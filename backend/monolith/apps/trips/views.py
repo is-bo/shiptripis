@@ -37,6 +37,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 
+from apps.accounts.blocks import not_blocked_with
 from apps.accounts.permissions import TermsAcceptedToWrite
 from apps.core.pagination import paginated_array_response
 from apps.core.storage import (
@@ -231,7 +232,9 @@ class JourneyDetailView(APIView):
 
         journey = get_object_or_404(
             with_lifecycle(_journey_queryset()).filter(
-                Q(traveler=request.user) | Q(status__in=[Journey.Status.ACTIVE, Journey.Status.IN_PROGRESS])
+                Q(traveler=request.user)
+                | Q(status__in=[Journey.Status.ACTIVE, Journey.Status.IN_PROGRESS])
+                & not_blocked_with(request.user.pk, "traveler_id")
             ),
             pk=pk,
         )

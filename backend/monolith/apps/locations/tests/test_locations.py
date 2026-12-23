@@ -89,16 +89,14 @@ class LocationApiPrivacyTests(APITestCase):
             "12 rue"
         )
 
-    def test_non_owner_detail_contains_only_coarse_fields(self):
+    def test_someone_elses_point_is_not_found(self):
+        # Rewritten 2026-12-23: the detail route answers for the points the
+        # list route shows, so nobody can count through everyone's places.
         response = _client(self.other).get(
             reverse("locations-detail", kwargs={"pk": self.location.pk})
         )
 
-        assert response.status_code == 200
-        assert PRIVATE_FIELDS.isdisjoint(response.data)
-        assert response.data["public_label"] == "Paris, FR"
-        assert response.data["coarse_latitude"] == "48.900000"
-        assert response.data["coarse_longitude"] == "2.400000"
+        assert response.status_code == 404
 
     def test_list_selects_visibility_for_each_object(self):
         other_location = Location.objects.create(

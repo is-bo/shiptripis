@@ -62,7 +62,8 @@ GOOGLE_SIGN_IN_UNAVAILABLE = "google_sign_in_unavailable"
 APPLE_SIGN_IN_UNAVAILABLE = "apple_sign_in_unavailable"
 #: Every sign-in of the account ended twice while this one was being issued.
 SIGN_IN_INTERRUPTED = "sign_in_interrupted"
-#: A staff account tried to sign in to the member app (403).
+#: A staff account came to the member app with Google or Apple (403); a
+#: password is answered as a wrong one (`SignInSerializer`).
 STAFF_ACCOUNT = "staff_account"
 #: A sign-out whose refresh token this server cannot verify as its own (400).
 SIGN_OUT_PROOF_INVALID = "sign_out_proof_invalid"
