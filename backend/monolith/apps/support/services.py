@@ -193,9 +193,31 @@ def decide_evidence(member, message_id: int, *, add: bool) -> SupportMessage:
 
 
 def mark_read(member_id: int, message_ids: list[int]) -> None:
+    if not message_ids:
+        return
     SupportMessage.objects.filter(
         thread__member_id=member_id, pk__in=message_ids, from_staff=True, read_at__isnull=True
     ).update(read_at=timezone.now())
+
+
+def clear_message(message: SupportMessage, *, now=None) -> None:
+    """Clear a message's text and photo while keeping its size for photo_expired.
+
+    The caller holds the row lock inside a transaction.
+    """
+
+    if not message.body and not message.photo_key:
+        return
+    if message.photo_key:
+        stored_photos.release_object(message.photo_bucket, message.photo_key)
+    message.body = ""
+    message.photo_bucket = ""
+    message.photo_key = ""
+    message.photo_sha256 = ""
+    message.cleared_at = message.cleared_at or (now or timezone.now())
+    message.save(
+        update_fields=("body", "photo_bucket", "photo_key", "photo_sha256", "cleared_at")
+    )
 
 
 # --- staff --------------------------------------------------------------------

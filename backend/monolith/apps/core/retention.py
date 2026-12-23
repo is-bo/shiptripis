@@ -338,7 +338,7 @@ def _due_dispute_evidence(cutoff):
 
 def purge_case_data(*, now=None, limit=100):
     """Independent bounded passes keep one unavailable store from blocking the rest."""
-    from apps.core.contact_retention import purge_chat, purge_contacts
+    from apps.core.contact_retention import purge_chat, purge_contacts, purge_support
     from apps.finance.payout_evidence_retention import purge_payment_evidence
 
     now = now or timezone.now()
@@ -347,6 +347,12 @@ def purge_case_data(*, now=None, limit=100):
         (
             "chat",
             lambda: purge_chat(
+                now=now, cutoff=now - timedelta(days=days["chat"]), limit=limit
+            ),
+        ),
+        (
+            "support",
+            lambda: purge_support(
                 now=now, cutoff=now - timedelta(days=days["chat"]), limit=limit
             ),
         ),

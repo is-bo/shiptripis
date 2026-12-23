@@ -286,6 +286,7 @@ REST_FRAMEWORK = {
         "media_upload": env.str("DRF_MEDIA_UPLOAD_THROTTLE_RATE", default="20/hour"),
         "media_read": env.str("DRF_MEDIA_READ_THROTTLE_RATE", default="120/min"),
         "chat_message": env.str("DRF_CHAT_MESSAGE_THROTTLE_RATE", default="60/min"),
+        "support_message": env.str("DRF_SUPPORT_MESSAGE_THROTTLE_RATE", default="60/min"),
         "chat_photo": env.str("DRF_CHAT_PHOTO_THROTTLE_RATE", default="60/hour"),
         "admin_invitation": env.str(
             "DRF_ADMIN_INVITATION_THROTTLE_RATE", default="20/hour"

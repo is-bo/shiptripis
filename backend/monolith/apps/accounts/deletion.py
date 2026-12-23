@@ -341,15 +341,31 @@ def _erase(user) -> None:
     )
     from apps.kyc.models import KycSubmission
     from apps.notifications.outbox import cancel_message
+    from apps.support.models import SupportThread
+    from apps.support.services import clear_message
 
+    now = timezone.now()
     sessions.write_password(user, None)
     AccountDeletionRequest.objects.filter(
         user=user, status=AccountDeletionRequest.Status.OPEN
     ).update(
         status=AccountDeletionRequest.Status.COMPLETED,
-        completed_at=timezone.now(),
-        updated_at=timezone.now(),
+        completed_at=now,
+        updated_at=now,
     )
+    thread = SupportThread.objects.select_for_update().filter(member=user).first()
+    if thread is not None:
+        for message in (
+            thread.messages.select_for_update(of=("self",))
+            .filter(from_staff=False, deal__isnull=True)
+            .exclude(body="", photo_key="")
+        ):
+            clear_message(message, now=now)
+        if thread.state != SupportThread.State.SOLVED or thread.assignee_id is not None:
+            thread.state = SupportThread.State.SOLVED
+            thread.waiting_since = None
+            thread.assignee = None
+            thread.save(update_fields=("state", "waiting_since", "assignee"))
     PushDevice.objects.filter(user=user).delete()
     Notification.objects.filter(recipient=user).delete()
     NotificationPreference.objects.filter(user=user).delete()
