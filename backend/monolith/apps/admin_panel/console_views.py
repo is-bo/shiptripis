@@ -4186,8 +4186,10 @@ def staff_invitation_action(request, pk, action: str):
         invitation.used_at or (action == "revoke" and not invitation.is_active)
     ):
         return back
+    # Its own id prefix: the invitation form under the question also has a reason.
     form = InvitationActionForm(
         request.POST or None,
+        auto_id="ask-%s",
         confirm_label="Make this link stop working."
         if action == "revoke"
         else "Send a new link and cancel the old one.",
