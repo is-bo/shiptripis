@@ -7,7 +7,8 @@ table, empty_title, empty_text, pager (the page's pager sits under this part).
 {% block content %}
 <header class="head"><div class="head-t"><h1>{{ title }}</h1><div class="sub"><span>{{ description }}</span></div></div></header>
 {% section_tabs %}
+{% if next_url %}<div class="btns"><a class="btn" href="{{ next_url }}">Next waiting item</a></div><div class="gap"></div>{% endif %}
 {% include "admin/console/_tabs.html" with tabs_label="Show" %}
-{% include "admin/console/_tools.html" with filters=extra_filters %}
+{% if search_placeholder %}{% include "admin/console/_tools.html" with filters=extra_filters %}{% endif %}
 <div class="{{ list_css }} stack">{% for section in sections %}<section>{% if section.heading %}<div class="sec-h"><h2>{{ section.heading }}</h2>{% if section.note %}<span class="n">{{ section.note }}</span>{% endif %}{% if section.link %}<a class="link end" href="{{ section.link.url }}">{{ section.link.label }}</a>{% endif %}</div>{% endif %}<div class="card">{% if section.table.rows %}{% include "admin/console/_table.html" with table=section.table %}{% elif has_filter or section.heading %}{% include "admin/console/_empty.html" with plain=True heading=section.empty_title text=section.empty_text %}{% else %}{% include "admin/console/_empty.html" with heading=section.empty_title text=section.empty_text %}{% endif %}{% if section.pager %}{% include "admin/console/_pagination.html" with pagination_aria_label=title|add:" pages" %}{% endif %}</div></section>{% endfor %}</div>
 {% endblock %}

@@ -1,54 +1,29 @@
-{% extends "admin/base_site.html" %}
-
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a> &rsaquo; <a href="{{ queue_url }}">Payout identity checks</a> &rsaquo; {{ check.traveler }}</div>{% endblock %}
-
+{% extends "admin/console/base.html" %}
+{% load console %}
 {% block content %}
-<main class="st-console st-review st-identity-check-detail">
-  <header class="st-page-head">
-    <div>
-      <p class="st-eyebrow">Payout identity check</p>
-      <h1>{% if check.traveler_href %}<a href="{{ check.traveler_href }}">{{ check.traveler }}</a>{% else %}{{ check.traveler }}{% endif %}</h1>
-      <p>{{ check.email }} &middot; asked by {{ check.assigned_by }} on {{ check.assigned_at|date:"d M Y, H:i" }}</p>
-    </div>
-    <div class="st-page-aside">
-      {% if check.confirmed %}<span class="st-chip st-mute">Already confirmed</span>{% elif check.is_mine %}<span class="st-chip st-bad">Waiting on you</span>{% else %}<span class="st-chip st-wait">With {{ check.reviewer }}</span>{% endif %}
-    </div>
-  </header>
-
-  <nav class="st-split-actions" aria-label="Identity check navigation">
-    <a class="button st-button-quiet" href="{{ queue_url }}">Back to queue</a>
-  </nav>
-  <section class="st-card">
-    <p class="st-eyebrow">Assignment</p>
-    <h2>Identity check details</h2>
-    <dl class="st-facts">
-      <div><dt>Traveler</dt><dd>{{ check.traveler }}</dd></div>
-      <div><dt>Reviewer</dt><dd>{{ check.reviewer }}</dd></div>
-      <div><dt>Assigned by</dt><dd>{{ check.assigned_by }}</dd></div>
-      <div><dt>Assigned</dt><dd>{{ check.assigned_at|date:"d M Y, H:i" }}</dd></div>
-    </dl>
-    {% if check.confirmed %}
-      <h2>No action needed</h2>
-      <p>This Traveler's legal name was confirmed after this check was requested.{% if review_url %} <a href="{{ review_url }}">Open the payout method review</a>.{% endif %}</p>
-    {% elif check.own_case %}
-      <h2>Review unavailable</h2>
-      <p>You cannot confirm your own identity.</p>
-    {% elif not check.is_mine %}
-      <h2>Assigned to {{ check.reviewer }}</h2>
-      <p>Only the assigned reviewer can confirm it.</p>
-    {% elif not check.submission_usable %}
-      <h2>The ID is no longer approved</h2>
-      <p>Finance has to request a new check once the Traveler has a current approved ID.{% if check.kyc_url %} <a href="{{ check.kyc_url }}">Open the KYC submission</a>.{% endif %}</p>
-    {% else %}
-      <div class="st-identity-check-layout">
-        <div class="st-identity-check-heading">
-          <p class="st-eyebrow">What to do</p>
-          <h2>Confirm the legal name on the approved ID</h2>
-          <p>Type the names exactly as the ID shows them. Wassla compares the names with the payout account.</p>
-        </div>
-        {% include "admin/console/_identity_check_form.html" with submission=check.submission combined=False %}
-      </div>
-    {% endif %}
-  </section>
-</main>
+{% include "admin/console/_back.html" with url=queue_url label="Names for payouts" %}
+<header class="head"><div class="head-t"><h1 dir="auto">{{ title }}</h1><div class="sub"><span>{{ check.email }}</span><span>Asked by {{ check.assigned_by }}</span><span>{{ check.assigned_at|when }}</span></div></div><div class="head-end">{% if check.confirmed %}{% tag "Already confirmed" "" "done" %}{% elif check.is_mine %}{% tag "Waiting for you" "needs" "alert" %}{% else %}{% tag "With "|add:check.reviewer "on" "clock" %}{% endif %}</div></header>
+<div class="cols review"><div class="stack">
+{% if offered %}<div>{% include "admin/console/_identity_documents.html" with submission=check.submission %}</div>{% endif %}
+<section><div class="sec-h"><h2>This request</h2></div><div class="card pad"><dl class="facts">
+<div><dt>Traveler</dt><dd dir="auto">{{ check.traveler }}</dd></div>
+<div><dt>Asked by</dt><dd dir="auto">{{ check.assigned_by }}</dd></div>
+<div><dt>Asked</dt><dd>{{ check.assigned_at|when }}</dd></div>
+<div><dt>Given to</dt><dd dir="auto">{{ check.reviewer }}</dd></div>
+{% if check.submission_usable and check.submission.reviewed_at %}<div><dt>ID approved</dt><dd>{{ check.submission.reviewed_at|day }}</dd></div>{% endif %}
+<div><dt>Document</dt><dd>{{ check.submission.get_document_type_display }}</dd></div>
+</dl><div class="foot">Finance can ask any Trust colleague or a Super Admin. Nobody confirms their own name.</div></div></section>
+</div>
+<div class="stack side-col">
+<section class="card panel">
+{% if check.confirmed %}<h2>No action needed</h2><p>This Traveler’s legal name was confirmed after this check was requested.</p>{% if review_url %}<div class="btns"><a class="btn sec" href="{{ review_url }}">Open the payout method review</a></div>{% endif %}
+{% elif check.own_case %}<h2>Review unavailable</h2><p>You cannot confirm your own identity.</p>
+{% elif not check.is_mine %}<h2>Assigned to {{ check.reviewer }}</h2><p>Only the assigned reviewer can confirm it.</p>
+{% elif not check.submission_usable %}<h2>The ID is no longer approved</h2><p>Finance has to request a new check once the Traveler has a current approved ID.</p>{% if check.kyc_url %}<div class="btns"><a class="btn sec" href="{{ check.kyc_url }}">Open the KYC submission</a></div>{% endif %}
+{% else %}<h2>Type the name on the ID</h2><p class="lead-p">Read it from the ID, not from the profile. Type the names exactly as the ID shows them.</p>
+{% include "admin/console/_identity_check_form.html" with documents_elsewhere=True combined=False %}{% endif %}
+</section>
+{% include "admin/console/_linked.html" %}
+</div>
+</div>
 {% endblock %}

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import uuid4
@@ -644,6 +645,86 @@ class ReviewScreenTests(InboxWorld, TestCase):
 # ---------------------------------------------------------------------------
 # What the person reads: email and push, three languages
 # ---------------------------------------------------------------------------
+
+
+@override_settings(STORAGES=STATIC_STORES)
+class QueueShapeTests(InboxWorld, TestCase):
+    """The lists (Waiting, longest first, then Decided) and a record's place in them."""
+
+    def setUp(self):
+        self.build_inbox_world()
+        KycSubmission.objects.filter(status="pending").delete()
+        self.older = self.submission(self.applicants[0])
+        self.newer = self.submission(self.applicants[1])
+        KycSubmission.objects.filter(pk=self.older.pk).update(
+            created_at=self.now - timedelta(days=3)
+        )
+        self.queue = reverse("admin_console:kyc-queue")
+
+    def detail(self, submission) -> str:
+        return reverse("admin_console:kyc-detail", args=(submission.pk,))
+
+    def sections(self, **query) -> list[str]:
+        response = self.get(self.trust, self.queue, **query)
+        return [section.get("heading", "") for section in response.context["sections"]]
+
+    def test_the_longest_wait_comes_first_and_decided_rows_after_it(self):
+        review_kyc_submission(actor=self.trust, submission_id=self.newer.pk, decision="approved")
+        waiting = self.submission(self.applicants[2])
+
+        body = self.body(self.get(self.trust, self.queue, q="l6a-applicant"))
+
+        places = [body.index(f'href="{self.detail(row)}') for row in (self.older, waiting, self.newer)]
+        self.assertEqual(places, sorted(places))
+        self.assertIn("The limit is 24 hours", body)
+        self.assertIn("Within 24 hours", body)
+        self.assertEqual(self.sections(q="l6a-applicant"), ["Waiting", "Decided"])
+
+    def test_a_state_filter_keeps_only_its_part(self):
+        review_kyc_submission(actor=self.trust, submission_id=self.newer.pk, decision="approved")
+
+        pending = self.body(self.get(self.trust, self.queue, status="pending", q="l6a"))
+
+        self.assertEqual(self.sections(status="pending"), ["Waiting"])
+        self.assertIn('href="?q=l6a">Every state</a>', pending)
+        self.assertEqual(self.sections(status="approved", q="l6a"), ["Decided"])
+        self.assertEqual(self.sections(status="expired"), [""])
+
+    def test_the_review_page_says_where_the_record_stands(self):
+        own = self.submission(self.trust)
+
+        page = self.get(self.trust, self.detail(self.older))
+
+        self.assertEqual(page.context["place"], {"position": 1, "total": 2})
+        self.assertEqual(page.context["next_url"], self.detail(self.newer))
+        self.assertNotIn(self.detail(own), page.content.decode())
+
+    def test_a_decided_id_points_at_the_newer_upload(self):
+        review_kyc_submission(
+            actor=self.trust, submission_id=self.older.pk,
+            decision=ASK, reason="The page is cut off.",
+        )
+        again = self.submission(self.applicants[0])
+
+        body = self.body(self.get(self.trust, self.detail(self.older)))
+
+        self.assertIn("has sent a new ID", body)
+        self.assertIn(f'href="{self.detail(again)}"', body)
+        self.assertIn("The page is cut off.", body)
+        self.assertNotIn("has sent a new ID", self.body(self.get(self.trust, self.detail(again))))
+
+    def test_who_decided_is_named_only_to_a_reader_of_the_audit_log(self):
+        self.trust.full_name = "Lydia Reviewer"
+        self.trust.save(update_fields=["full_name"])
+        review_kyc_submission(actor=self.trust, submission_id=self.older.pk, decision="approved")
+        viewer = self.only("l6a-viewer@example.com", "view_kyc")
+
+        self.assertIn("Lydia Reviewer", self.body(self.get(self.trust, self.detail(self.older))))
+        unnamed = self.body(self.get(viewer, self.detail(self.older)))
+
+        self.assertNotIn("Lydia Reviewer", unnamed)
+        self.assertNotIn("Decided by", unnamed)
+        self.assertNotIn("Lydia Reviewer", self.body(self.get(viewer, self.queue)))
 
 
 def _email(kind, language, **context):
