@@ -193,6 +193,7 @@ class MarketplaceFormTests(TestCase):
         staff_login(self.client, self.admin)
         data = {
             "action": "marketplace",
+            "expected_version": BusinessSettingsVersion.objects.get(status="active").version,
             "listings_enabled": "on",
             "interest_daily_cap": "4",
             # L12A put trip-fit alerts and the proposal deadline in the same form.

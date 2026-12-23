@@ -38,11 +38,12 @@ class RetentionSettingsTests(TestCase):
             "confirm": "on",
         }
 
-    def post_api(self, policy):
+    def post_api(self, policy, expected_version=None):
         return self.client.post(
             "/api/admin/settings",
             {
                 "activate": True,
+                "expected_version": expected_version or get_active_business_settings().version,
                 "commission_rate_bps": self.active.commission_rate_bps,
                 "pricing_version": self.active.pricing_version,
                 "policy": policy,
@@ -84,6 +85,13 @@ class RetentionSettingsTests(TestCase):
             self.assertContains(
                 self.post_api(policy), "Confirm retention changes", status_code=400
             )
+        self.assertContains(
+            self.post_api(
+                get_active_business_settings().policy, expected_version=self.active.version
+            ),
+            "expected_version",
+            status_code=400,
+        )
         assert retention_days() == PERIODS
         assert (
             AdminAuditLog.objects.filter(action="settings.version_created").count() == 1

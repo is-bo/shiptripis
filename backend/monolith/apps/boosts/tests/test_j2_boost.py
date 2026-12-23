@@ -105,8 +105,8 @@ class BoostEconomicsTests(TestCase):
         assert odd.traveler_bonus_eur_cents == 333
         assert odd.platform_fee_eur_cents == 84  # ceil(333 * 0.25) == 83.25 -> 84
 
-        high = calculate_boost_reward(amount_eur_cents=100_000_000, policy=policy)
-        assert high.platform_fee_eur_cents == 25_000_000
+        high = calculate_boost_reward(amount_eur_cents=50_000, policy=policy)
+        assert high.platform_fee_eur_cents == 12_500
 
         set_boost_commission(0)
         free = calculate_boost_reward(amount_eur_cents=777, policy=phase4_policy())
@@ -287,7 +287,7 @@ class BoostIntentEditingTests(TestCase):
         pay_boost(
             delivery_request_id=request.pk,
             actor_id=scenario.sender.pk,
-            amount_eur_cents=100_000_000,
+            amount_eur_cents=50_000,
         )
         request.refresh_from_db()
         assert request.ranking_boost_weight == policy.boost.ranking_weight_max
@@ -302,7 +302,7 @@ class BoostIntentEditingTests(TestCase):
         pay_boost(
             delivery_request_id=scenario.delivery_request.pk,
             actor_id=scenario.sender.pk,
-            amount_eur_cents=100_000_000,
+            amount_eur_cents=50_000,
         )
         scenario.delivery_request.refresh_from_db()
         policy = Phase2Policy.from_settings(scenario.policy.settings_version)

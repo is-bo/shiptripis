@@ -41,6 +41,8 @@ Builds 1 to 6 (up to 1.0.5) do not have this check and cannot be stopped by it.
 | Test | Change |
 | --- | --- |
 | `test_marketplace_policy` | the form posts the new field and the saved section contains it |
+| `test_l12a_offer_deadlines` | the form posts the new field |
+| App: `egs_guest_mode` | the exact list of public addresses a guest may read gains the version read |
 | App: `k5_request_budget` | cold start 12 to 13 and return 7 to 8 requests: the one version read |
 | App: `handover_isolation` | the list of what the phone may store gains one key: the newest version already offered, a number |
 | App: `support/fake_api` | answers the version read, with "nobody is stopped" |

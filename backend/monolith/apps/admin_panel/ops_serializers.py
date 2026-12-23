@@ -842,6 +842,8 @@ class AdminSettingsCreateSerializer(serializers.Serializer):
     pricing_version = serializers.CharField(max_length=32)
     policy = serializers.JSONField()
     activate = serializers.BooleanField(required=False, default=False)
+    #: The version this change was written against; needed to activate it.
+    expected_version = serializers.IntegerField(required=False)
     reason = serializers.CharField(max_length=500, trim_whitespace=True)
 
     def validate_policy(self, value):

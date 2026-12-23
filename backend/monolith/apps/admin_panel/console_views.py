@@ -115,7 +115,7 @@ from apps.finance.providers import (
 )
 from apps.finance.money import format_rate
 from apps.finance.services import (
-    complete_manual_payout,
+    awaiting_approval_refusal,
     deal_backing_refusal,
     refund_capacity_refusal,
     refuse_own_payment,
@@ -130,6 +130,7 @@ from apps.locations.models import (
     GeographyCatalogueImport,
     Place,
 )
+from apps.notifications.backlog import resend_refusal
 from apps.notifications.delivery_policy import email_transport_configured
 from apps.notifications.models import OutboundMessage
 from apps.parcels import tracking
@@ -157,7 +158,6 @@ from .console_forms import (
     JobBulkActionForm,
     JobResolutionForm,
     JobRetryForm,
-    ManualPayoutForm,
     MarketplaceFeaturesForm,
     ManualRefundForm,
     PaymentAttentionResolutionForm,
@@ -3347,7 +3347,11 @@ def refund_refusal(user, attempt: PaymentAttempt) -> str:
         refuse_own_payment(user.pk, attempt)
     except PermissionDenied as exc:
         return str(exc)
-    refusal = refund_capacity_refusal(attempt, 1) or deal_backing_refusal(attempt, 1)
+    refusal = (
+        awaiting_approval_refusal(attempt)
+        or refund_capacity_refusal(attempt, 1)
+        or deal_backing_refusal(attempt, 1)
+    )
     return str(refusal) if refusal else ""
 
 
@@ -4051,46 +4055,13 @@ def payout_detail(request, pk: int):
     from .console_payout_detail import payout_page
 
     stripe_panel = _stripe_payout_panel(payout)
-    form = ManualPayoutForm(
-        request.POST or None,
-        initial={
-            "payout_currency": "EUR",
-            "payout_amount": decimal_eur(payout.amount_eur_cents),
-        },
-    )
-    action = request.POST.get("action", "manual") if request.method == "POST" else ""
+    action = request.POST.get("action", "")
     if action in ("refresh", "retry_bank", "flag", "clear_hold"):
         return _payout_recovery_action(request, payout, action)
     if request.method == "POST":
-        if not has_admin_permission(request.user, "settle_payouts"):
-            raise PermissionDenied("Payout settlement permission is required.")
-        if form.is_valid():
-            try:
-                with transaction.atomic():
-                    updated = complete_manual_payout(
-                        payout_id=payout.pk,
-                        admin_actor_id=request.user.pk,
-                        **form.service_values(),
-                    )
-                    record_admin_action(
-                        actor=request.user,
-                        action="payout.manually_completed",
-                        target=updated,
-                        after={
-                            "status": updated.status,
-                            "payout_currency": updated.payout_currency,
-                            "payout_amount_minor": updated.payout_amount_minor,
-                            "fx_rate_micros": updated.fx_rate_micros,
-                            "method": updated.method,
-                        },
-                        reference=updated.reference,
-                    )
-                messages.success(
-                    request, "The payout evidence was recorded and audited."
-                )
-                return redirect("admin_console:payout-detail", pk=payout.pk)
-            except Exception as exc:
-                _operation_error(request, "Manual payout", exc)
+        # Nobody marks a payout as paid here: Stripe says so, or a transfer by hand
+        # with its own steps (`manual_detail`).
+        raise PermissionDenied("This payout has no such action.")
     # Read only where holds are listed: it costs a query.
     releasable = (
         releasable_hold_ids(request.user, payout)
@@ -4106,7 +4077,6 @@ def payout_detail(request, pk: int):
             "payout_provider_amount": format_minor_amount(
                 payout.payout_amount_minor, payout.payout_amount_exponent, payout.payout_currency
             ) if payout.payout_amount_minor is not None and payout.payout_amount_exponent is not None else "",
-            "form": form,
             "destination": destination_review(request.user, payout)
             if stripe_panel and can_act
             else None,
@@ -4114,18 +4084,6 @@ def payout_detail(request, pk: int):
             "back_url": admin_url(
                 request, "admin_console:payouts", preserve_query=FINANCE_QUEUE_QUERY
             ),
-            # The legacy manual-evidence form. On the Stripe rail there is no
-            # "Mark paid": the provider says paid or nobody does. On the DZD
-            # rail there is none either — reaching `paid` there requires a
-            # claim, a committed instruction, a receipt and an explicit
-            # settlement attestation — so a DZD payout must never fall back to
-            # this one-click form, even if it somehow arrives here without a
-            # snapshot version.
-            "may_act": can_act
-            and has_admin_permission(request.user, "settle_payouts")
-            and payout.status == Payout.Status.ELIGIBLE
-            and payout.method == Payout.Method.MANUAL
-            and payout.payout_currency not in ("DZD", "EUR"),
             "may_refresh": can_act
             and bool(stripe_panel)
             and has_admin_permission(request.user, "reconcile_finance"),
@@ -4609,13 +4567,13 @@ def _save_settings_revision(
     path_updates: dict,
     commission_rate_bps: int | None,
     reason: str,
-    expected_version: int | None = None,
+    expected_version: int,
 ):
     with transaction.atomic():
         active = BusinessSettingsVersion.objects.select_for_update(no_key=True).get(
             status=BusinessSettingsVersion.Status.ACTIVE
         )
-        if expected_version is not None and active.version != expected_version:
+        if active.version != expected_version:
             raise ValueError("Business settings changed during confirmation.")
         latest = (
             BusinessSettingsVersion.objects.select_for_update(no_key=True)
@@ -4712,6 +4670,7 @@ def _settings_initial(active):
 def business_settings(request):
     active = get_active_business_settings()
     initial = _settings_initial(active)
+    opened = {"expected_version": active.version}
     action = request.POST.get("action") if request.method == "POST" else ""
     section = console_settings.SECTION_OF_ACTION.get(action) or request.GET.get(
         "section", "pricing"
@@ -4723,27 +4682,29 @@ def business_settings(request):
     saved = redirect(f"{reverse('admin_console:settings')}?section={section}")
     pricing_form = PricingSettingsForm(
         request.POST if action == "pricing" else None,
-        initial=initial["pricing"],
+        initial={**opened, **initial["pricing"]},
         auto_id="id_pricing_%s",
     )
     boost_form = BoostEconomicsSettingsForm(
         request.POST if action == "boost_economics" else None,
-        initial=initial["boost"],
+        initial={**opened, **initial["boost"]},
         auto_id="id_boost_%s",
     )
     fx_form = FxSettingsForm(
         request.POST if action == "fx" else None,
+        initial=opened,
         current_rate=initial["fx"]["eur_dzd_rate"],
         auto_id="id_fx_%s",
     )
     provider_form = ProviderSettingsForm(
         request.POST if action == "providers" else None,
-        initial=initial["providers"],
+        initial={**opened, **initial["providers"]},
         auto_id="id_providers_%s",
     )
     payout_form = PayoutSettingsForm(
         request.POST if action == "payout" else None,
         initial={
+            **opened,
             "manual_eur_enabled": (
                 console_settings.peek(active.policy, "payments.payout.manual_eur_enabled")
                 is not False
@@ -4757,13 +4718,14 @@ def business_settings(request):
         days = {}
     retention_form = RetentionSettingsForm(
         request.POST if action == "retention" else None,
-        initial={"expected_version": active.version, **days},
+        initial={**opened, **days},
         auto_id="id_retention_%s",
     )
     marketplace = MarketplacePolicy.from_settings(active)
     marketplace_form = MarketplaceFeaturesForm(
         request.POST if action == "marketplace" else None,
         initial={
+            **opened,
             "listings_enabled": marketplace.discovery.listings_enabled,
             "profiles_enabled": marketplace.discovery.profiles_enabled,
             "interest_daily_cap": marketplace.discovery.interest_daily_cap,
@@ -4785,21 +4747,22 @@ def business_settings(request):
         helper_now = AdminHelperPolicy.from_section(None)
     helper_form = AdminHelperSettingsForm(
         request.POST if action == "admin_helper" else None,
-        initial=AdminHelperSettingsForm.initial_from(helper_now),
+        initial={**opened, **AdminHelperSettingsForm.initial_from(helper_now)},
         auto_id="id_helper_%s",
+    )
+    settings_forms = (
+        pricing_form,
+        boost_form,
+        fx_form,
+        provider_form,
+        payout_form,
+        retention_form,
+        marketplace_form,
+        helper_form,
     )
     may_manage = has_admin_permission(request.user, "manage_settings")
     if not may_manage:
-        for form in (
-            pricing_form,
-            boost_form,
-            fx_form,
-            provider_form,
-            payout_form,
-            retention_form,
-            marketplace_form,
-            helper_form,
-        ):
+        for form in settings_forms:
             for field in form.fields.values():
                 field.disabled = True
     pricing_form.fields["commission_percent"].help_text = (
@@ -4838,6 +4801,11 @@ def business_settings(request):
                     if name == "reason" or name.startswith("confirm"):
                         field.required = False
     if request.method == "POST" and not preview:
+        for form in settings_forms:
+            if form.is_valid() and form.cleaned_data["expected_version"] != active.version:
+                form.add_error(
+                    None, "Settings changed. Reload this page and review the current values."
+                )
         try:
             if action == "pricing" and pricing_form.is_valid():
                 values = pricing_form.scaled_values()
@@ -4855,6 +4823,7 @@ def business_settings(request):
                     },
                     commission_rate_bps=values["commission_rate_bps"],
                     reason=pricing_form.cleaned_data["reason"],
+                    expected_version=pricing_form.cleaned_data["expected_version"],
                 )
                 messages.success(
                     request, "Pricing settings were saved as a new audited version."
@@ -4870,6 +4839,7 @@ def business_settings(request):
                     },
                     commission_rate_bps=None,
                     reason=boost_form.cleaned_data["reason"],
+                    expected_version=boost_form.cleaned_data["expected_version"],
                 )
                 messages.success(
                     request,
@@ -4885,7 +4855,7 @@ def business_settings(request):
                     },
                     commission_rate_bps=None,
                     reason=fx_form.cleaned_data["reason"],
-                    expected_version=active.version,
+                    expected_version=fx_form.cleaned_data["expected_version"],
                 )
                 messages.success(
                     request, "The Chargily FX rate was saved for future attempts."
@@ -4893,22 +4863,17 @@ def business_settings(request):
                 return saved
             if action == "retention" and retention_form.is_valid():
                 data = retention_form.cleaned_data
-                if data["expected_version"] != active.version:
-                    retention_form.add_error(
-                        None, "Settings changed. Reload this page and review the current periods."
-                    )
-                else:
-                    _save_settings_revision(
-                        request,
-                        path_updates={
-                            "retention_days": {key: data[key] for key in RETENTION_CLASSES}
-                        },
-                        commission_rate_bps=None,
-                        reason=data["reason"],
-                        expected_version=data["expected_version"],
-                    )
-                    messages.success(request, "Retention periods saved for the next cleanup.")
-                    return saved
+                _save_settings_revision(
+                    request,
+                    path_updates={
+                        "retention_days": {key: data[key] for key in RETENTION_CLASSES}
+                    },
+                    commission_rate_bps=None,
+                    reason=data["reason"],
+                    expected_version=data["expected_version"],
+                )
+                messages.success(request, "Retention periods saved for the next cleanup.")
+                return saved
             if action == "marketplace" and marketplace_form.is_valid():
                 data = marketplace_form.cleaned_data
                 _save_settings_revision(
@@ -4945,6 +4910,7 @@ def business_settings(request):
                     },
                     commission_rate_bps=None,
                     reason=data["reason"],
+                    expected_version=data["expected_version"],
                 )
                 messages.success(
                     request,
@@ -4958,6 +4924,7 @@ def business_settings(request):
                     path_updates=helper_form.path_updates(),
                     commission_rate_bps=None,
                     reason=helper_form.cleaned_data["reason"],
+                    expected_version=helper_form.cleaned_data["expected_version"],
                 )
                 switched_off = helper_now.enabled and not helper_form.cleaned_data["enabled"]
                 messages.success(
@@ -4982,6 +4949,7 @@ def business_settings(request):
                     },
                     commission_rate_bps=None,
                     reason=provider_form.cleaned_data["reason"],
+                    expected_version=provider_form.cleaned_data["expected_version"],
                 )
                 messages.success(
                     request, "Provider availability was saved as a new audited version."
@@ -4997,6 +4965,7 @@ def business_settings(request):
                     },
                     commission_rate_bps=None,
                     reason=payout_form.cleaned_data["reason"],
+                    expected_version=payout_form.cleaned_data["expected_version"],
                 )
                 messages.success(
                     request, "Payout settings were saved as a new audited version."
@@ -5458,16 +5427,13 @@ def _job_page(request, job: ScheduledJob, *, retry_form=None, resolve_form=None)
     related_label, related_url = _job_related_object(job, request.user)
     state, tone = _job_operational_state(job)
     may_act = staff_actions.needs_decision(job) and can_manage_job(request.user, job)
-    # A retried email job does not send a message that already failed
-    # (`outbox.dispatch_message`), so the page says so before anyone tries.
     message_id = (job.payload or {}).get("message_id")
-    email_failed = bool(
-        may_act
-        and job.kind == ScheduledJob.Kind.OUTBOUND_MESSAGE
-        and isinstance(message_id, int)
-        and OutboundMessage.objects.filter(
+    failed_email = (
+        OutboundMessage.objects.filter(
             pk=message_id, status=OutboundMessage.Status.FAILED
-        ).exists()
+        ).first()
+        if job.kind == ScheduledJob.Kind.OUTBOUND_MESSAGE and isinstance(message_id, int)
+        else None
     )
     return _render(
         request,
@@ -5488,7 +5454,8 @@ def _job_page(request, job: ScheduledJob, *, retry_form=None, resolve_form=None)
                 if job.resolved_by_id
                 else ("System" if job.resolution else "")
             ),
-            "email_failed": email_failed,
+            "email_failed": failed_email is not None,
+            "resend_refusal": resend_refusal(failed_email) if failed_email else "",
             "may_act": may_act,
             "retry_form": retry_form or JobRetryForm(auto_id="retry_%s"),
             "resolve_form": resolve_form or JobResolutionForm(auto_id="resolve_%s"),

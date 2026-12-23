@@ -81,7 +81,7 @@ Server-side, per parcel and route. At posting no journey exists yet, so the dist
 
 ## What is a boost, and how is it priced?
 - A boost is extra reward the sender adds on a request. The traveler receives 100% of it. Wassla's fee on the boost is charged on top to the sender, at its own rate (default 25%, separate from the delivery commission), rounded up to the cent.
-- Smallest boost 1.00 EUR, largest 1,000,000.00 EUR (100,000,000 cents). 0 means no boost. Refusals: `boost_amount_below_minimum`, `boost_amount_above_maximum` ("That boost is below the minimum." / "above the maximum.").
+- Smallest boost 1.00 EUR, largest 500.00 EUR (50,000 cents). 0 means no boost. Refusals: `boost_amount_below_minimum`, `boost_amount_above_maximum` ("That boost is below the minimum." / "above the maximum.").
 - Worked example: reward 24.00 EUR, boost 5.00 EUR. Boost fee = 1.25. Traveler gets 24.00 + 5.00 = 29.00. Sender pays 30.00 (reward + fee) + 5.00 + 1.25 = 36.25.
 - Only verified payment activates a Boost. Its ranking lasts while the request is open and before its deadline. Extending the deadline keeps the paid amount for free.
 - The sender can only increase the paid Boost while the request is open before its deadline. An equal or lower total, including zero, is refused with `boost_increase_required`. After acceptance the refusal is `boost_request_not_active`, after the deadline `boost_request_expired`, and when switched off `boost_disabled`.

@@ -16,7 +16,7 @@ from django import forms
 from apps.core.retention_policy import MAX_RETENTION_DAYS, MIN_RETENTION_DAYS
 from apps.disputes.models import Dispute
 from apps.finance.models import PaymentAttempt, PaymentRefund, ScheduledJob
-from apps.finance.money import CURRENCY_EXPONENTS, FX_RATE_SCALE, format_rate
+from apps.finance.money import FX_RATE_SCALE, format_rate
 from apps.finance.policy import (
     MAX_EUR_DZD_RATE,
     MIN_EUR_DZD_RATE,
@@ -52,6 +52,13 @@ class ConsoleForm(forms.Form):
     def __init__(self, *args, **kwargs):
         kwargs.setdefault("label_suffix", "")
         super().__init__(*args, **kwargs)
+
+
+class SettingsForm(ConsoleForm):
+    """A form of the settings page. It sends back the version it was opened on, so a
+    save never undoes what a colleague saved in the meantime."""
+
+    expected_version = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
 
 
 class SettingsSwitch(forms.CheckboxInput):
@@ -319,7 +326,7 @@ def _why(label="Why you change it", note=""):
     )
 
 
-class BoostEconomicsSettingsForm(ConsoleForm):
+class BoostEconomicsSettingsForm(SettingsForm):
     """Wassla's commission on the Boost portion of a delivery.
 
     Separate from the ordinary delivery commission on purpose: a Boost is the
@@ -352,7 +359,7 @@ class BoostEconomicsSettingsForm(ConsoleForm):
         )
 
 
-class PricingSettingsForm(ConsoleForm):
+class PricingSettingsForm(SettingsForm):
     commission_percent = forms.DecimalField(
         min_value=Decimal("0"),
         max_value=Decimal("100"),
@@ -414,7 +421,7 @@ class PricingSettingsForm(ConsoleForm):
         }
 
 
-class FxSettingsForm(ConsoleForm):
+class FxSettingsForm(SettingsForm):
     eur_dzd_rate = forms.DecimalField(
         min_value=Decimal(MIN_EUR_DZD_RATE),
         max_value=Decimal(MAX_EUR_DZD_RATE),
@@ -426,7 +433,8 @@ class FxSettingsForm(ConsoleForm):
     confirm = forms.BooleanField(label="Use this rate for new Chargily payments.")
 
     def __init__(self, *args, current_rate: Decimal, **kwargs):
-        super().__init__(*args, initial={"eur_dzd_rate": current_rate}, **kwargs)
+        super().__init__(*args, **kwargs)
+        self.initial = {**self.initial, "eur_dzd_rate": current_rate}
         if not self.is_bound:
             return
         try:
@@ -460,7 +468,7 @@ class FxSettingsForm(ConsoleForm):
         )
 
 
-class ProviderSettingsForm(ConsoleForm):
+class ProviderSettingsForm(SettingsForm):
     stripe_enabled = forms.BooleanField(
         required=False, label="Accept new Stripe payments", widget=SettingsSwitch,
         help_text=(
@@ -488,7 +496,7 @@ class ProviderSettingsForm(ConsoleForm):
     )
 
 
-class PayoutSettingsForm(ConsoleForm):
+class PayoutSettingsForm(SettingsForm):
     manual_eur_enabled = forms.BooleanField(
         required=False,
         widget=SettingsSwitch,
@@ -507,8 +515,7 @@ class PayoutSettingsForm(ConsoleForm):
     )
 
 
-class RetentionSettingsForm(ConsoleForm):
-    expected_version = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
+class RetentionSettingsForm(SettingsForm):
     delivery_media = forms.IntegerField(
         label="Delivery photos",
         help_text="Photos of parcels and proofs, and those added to a problem or a dispute.",
@@ -542,7 +549,7 @@ class RetentionSettingsForm(ConsoleForm):
     )
 
 
-class MarketplaceFeaturesForm(ConsoleForm):
+class MarketplaceFeaturesForm(SettingsForm):
     """The L-series switches, saved as one audited settings revision.
 
     Each field is read by the server at the moment of the action it governs,
@@ -772,73 +779,3 @@ class ManualRefundForm(ConsoleForm):
     confirm = forms.BooleanField(
         label="I confirm the refund was sent outside Wassla and the reference is correct."
     )
-
-
-class ManualPayoutForm(ConsoleForm):
-    payout_currency = forms.ChoiceField(
-        choices=(("EUR", "EUR — euro"), ("DZD", "DZD — whole dinars")),
-        label="Currency",
-    )
-    payout_amount = forms.DecimalField(
-        min_value=Decimal("0.01"),
-        max_digits=12,
-        decimal_places=2,
-        label="Amount actually sent",
-    )
-    reference = forms.CharField(max_length=128, label="Bank/provider reference")
-    fx_rate = forms.DecimalField(
-        required=False,
-        min_value=Decimal("0.000001"),
-        max_digits=12,
-        decimal_places=6,
-        label="FX rate used",
-        help_text="Required by the service when the payout currency is not EUR.",
-    )
-    receipt_url = forms.URLField(required=False, label="Receipt URL")
-    notes = forms.CharField(
-        required=False,
-        max_length=2_000,
-        label="Notes",
-        widget=forms.Textarea(attrs={"rows": 3}),
-    )
-    confirm = forms.BooleanField(
-        label="I confirm this payout has been sent and the evidence is accurate."
-    )
-
-    def clean(self):
-        cleaned = super().clean()
-        amount = cleaned.get("payout_amount")
-        currency = cleaned.get("payout_currency")
-        if amount is not None and currency in CURRENCY_EXPONENTS:
-            try:
-                decimal_to_scaled_integer(
-                    amount, 10 ** CURRENCY_EXPONENTS[currency], label="Payout amount"
-                )
-            except forms.ValidationError as exc:
-                self.add_error("payout_amount", exc)
-        if currency and currency != "EUR" and cleaned.get("fx_rate") is None:
-            self.add_error(
-                "fx_rate", "Record the exchange rate used for this settlement."
-            )
-        return cleaned
-
-    def service_values(self) -> dict:
-        currency = self.cleaned_data["payout_currency"]
-        amount = decimal_to_scaled_integer(
-            self.cleaned_data["payout_amount"],
-            10 ** CURRENCY_EXPONENTS[currency],
-            label="Payout amount",
-        )
-        rate = self.cleaned_data.get("fx_rate")
-        return {
-            "payout_currency": currency,
-            "payout_amount_minor": amount,
-            "reference": self.cleaned_data["reference"].strip(),
-            "fx_rate_micros": (
-                decimal_to_scaled_integer(rate, 1_000_000, label="FX rate")
-                if rate is not None
-                else None
-            ),
-            "receipt_url": self.cleaned_data.get("receipt_url", ""),
-            "notes": self.cleaned_data.get("notes", ""),
-        }
