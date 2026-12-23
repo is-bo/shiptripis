@@ -57,12 +57,11 @@ from apps.core.admin_display import (
 from apps.core.business_settings import (
     NoActiveBusinessSettings,
     activate_business_settings,
-    calculate_offer_economics,
     get_active_business_settings,
 )
 from apps.core.marketplace_policy import MarketplacePolicy
 from apps.core.models import BusinessSettingsVersion
-from apps.core.policy_display import boost_packages, policy_rows
+from apps.core.policy_display import boost_packages
 from apps.core.retention_policy import (
     RETENTION_CLASSES,
     InvalidRetentionPolicy,
@@ -99,7 +98,13 @@ from apps.finance.operations import (
     resolve_payment_attention,
     retry_failed_job,
 )
-from apps.finance.policy import InvalidPaymentPolicy, Phase3Policy, phase3_policy
+from apps.finance.policy import (
+    MAX_EUR_DZD_RATE,
+    MIN_EUR_DZD_RATE,
+    InvalidPaymentPolicy,
+    Phase3Policy,
+    phase3_policy,
+)
 from apps.finance.providers import (
     MODE_LIVE,
     MODE_NOT_CONFIGURED,
@@ -185,6 +190,7 @@ from .console_presenters import (
     text_cell,
 )
 from . import console_menu
+from . import console_settings
 from .console_operations import STAGES as DELIVERY_STAGES
 from .console_operations import stage_counts, with_delivery_state
 from . import staff_actions
@@ -194,6 +200,7 @@ from . import worklist
 from . import verification_inbox as inbox
 from .console_two_step import require_fresh_two_step
 from apps.admin_helper.console import AdminHelperSettingsForm
+from apps.admin_helper.models import AdminHelperKey
 from apps.admin_helper.policy import AdminHelperPolicy, InvalidAdminHelperPolicy
 from .console_journey_pause import pause_state
 from .staff_actions import can_manage_job
@@ -4290,17 +4297,6 @@ def _dig(policy: dict, path: str):
     return node
 
 
-def _peek(policy: dict, path: str):
-    """`_dig` for a path a revision may not carry yet: absent reads as None."""
-
-    node = policy
-    for part in path.split("."):
-        if not isinstance(node, dict) or part not in node:
-            return None
-        node = node[part]
-    return node
-
-
 def _set_path(policy: dict, path: str, value) -> None:
     # An optional section (`marketplace`) may be absent from the active
     # revision; writing a key creates its parents rather than failing.
@@ -4331,7 +4327,7 @@ def _save_settings_revision(
             .first()
         )
         policy = deepcopy(active.policy)
-        before = {path: _peek(policy, path) for path in path_updates}
+        before = {path: console_settings.peek(policy, path) for path in path_updates}
         if "retention_days" in path_updates:
             try:
                 before["retention_days"] = parse_retention_days(policy)
@@ -4375,12 +4371,6 @@ def _save_settings_revision(
             reason=reason,
         )
     return revision
-
-
-def _percent_label(bps) -> str:
-    """Render basis points as a trimmed percentage for an operator to read."""
-
-    return f"{percent_from_bps(bps):.2f}".rstrip("0").rstrip(".") + "%"
 
 
 def _settings_initial(active):
@@ -4427,6 +4417,14 @@ def business_settings(request):
     active = get_active_business_settings()
     initial = _settings_initial(active)
     action = request.POST.get("action") if request.method == "POST" else ""
+    section = console_settings.SECTION_OF_ACTION.get(action) or request.GET.get(
+        "section", "pricing"
+    )
+    if section not in console_settings.SECTIONS:
+        raise Http404
+    # "Show the new price": the server checks the typed value and saves nothing.
+    preview = "preview" in request.POST
+    saved = redirect(f"{reverse('admin_console:settings')}?section={section}")
     pricing_form = PricingSettingsForm(
         request.POST if action == "pricing" else None,
         initial=initial["pricing"],
@@ -4451,7 +4449,8 @@ def business_settings(request):
         request.POST if action == "payout" else None,
         initial={
             "manual_eur_enabled": (
-                _peek(active.policy, "payments.payout.manual_eur_enabled") is not False
+                console_settings.peek(active.policy, "payments.payout.manual_eur_enabled")
+                is not False
             )
         },
         auto_id="id_payout_%s",
@@ -4506,11 +4505,42 @@ def business_settings(request):
         ):
             for field in form.fields.values():
                 field.disabled = True
+    pricing_form.fields["commission_percent"].help_text = (
+        f"Now {console_settings.percent_label(active.commission_rate_bps)}. "
+        "Added on top of the traveler’s reward."
+    )
+    boost_form.fields["boost_commission_percent"].help_text = (
+        f"Now {console_settings.percent_label(_dig(active.policy, 'boost.commission_rate_bps'))}. "
+        "Added on top of the boost."
+    )
+    fx_form.fields["eur_dzd_rate"].help_text = (
+        f"Now {initial['fx']['eur_dzd_rate']:f}. "
+        f"From {MIN_EUR_DZD_RATE} to {MAX_EUR_DZD_RATE} DZD."
+    )
+    if console_menu.may_open(request.user, "geography"):
+        places = format_html(
+            '<a class="link" href="{}">Places and routes</a>',
+            reverse("admin_console:geography"),
+        )
+    else:
+        places = "Places and routes"
+    marketplace_form.fields["sea_legs_enabled"].help_text = format_html(
+        "On the crossings that are on, in {}. Off: no sea leg can be added, published "
+        "or matched. Paid deliveries are never touched. The owner confirms the legal "
+        "and customs rules for parcels by sea before this goes on.",
+        places,
+    )
     if request.method == "POST":
         if not may_manage:
             raise PermissionDenied(
                 "Business settings management permission is required."
             )
+        if preview:
+            for form in (pricing_form, boost_form, fx_form):
+                for name, field in form.fields.items():
+                    if name == "reason" or name.startswith("confirm"):
+                        field.required = False
+    if request.method == "POST" and not preview:
         try:
             if action == "pricing" and pricing_form.is_valid():
                 values = pricing_form.scaled_values()
@@ -4532,11 +4562,7 @@ def business_settings(request):
                 messages.success(
                     request, "Pricing settings were saved as a new audited version."
                 )
-                return admin_redirect(
-                    request,
-                    "admin_console:settings",
-                    fragment="st-settings-pricing",
-                )
+                return saved
             if action == "boost_economics" and boost_form.is_valid():
                 _save_settings_revision(
                     request,
@@ -4553,11 +4579,7 @@ def business_settings(request):
                     "The boost commission was saved as a new audited version. "
                     "Paid Boosts keep their original rate for any increase.",
                 )
-                return admin_redirect(
-                    request,
-                    "admin_console:settings",
-                    fragment="st-settings-boost",
-                )
+                return saved
             if action == "fx" and fx_form.is_valid():
                 _save_settings_revision(
                     request,
@@ -4571,11 +4593,7 @@ def business_settings(request):
                 messages.success(
                     request, "The Chargily FX rate was saved for future attempts."
                 )
-                return admin_redirect(
-                    request,
-                    "admin_console:settings",
-                    fragment="st-settings-fx",
-                )
+                return saved
             if action == "retention" and retention_form.is_valid():
                 data = retention_form.cleaned_data
                 if data["expected_version"] != active.version:
@@ -4593,9 +4611,7 @@ def business_settings(request):
                         expected_version=data["expected_version"],
                     )
                     messages.success(request, "Retention periods saved for the next cleanup.")
-                    return admin_redirect(
-                        request, "admin_console:settings", fragment="st-settings-retention"
-                    )
+                    return saved
             if action == "marketplace" and marketplace_form.is_valid():
                 data = marketplace_form.cleaned_data
                 _save_settings_revision(
@@ -4637,11 +4653,7 @@ def business_settings(request):
                     "Marketplace features were saved as a new audited version. "
                     "They apply from the next request.",
                 )
-                return admin_redirect(
-                    request,
-                    "admin_console:settings",
-                    fragment="st-settings-marketplace",
-                )
+                return saved
             if action == "admin_helper" and helper_form.is_valid():
                 _save_settings_revision(
                     request,
@@ -4655,11 +4667,7 @@ def business_settings(request):
                     "AI helper settings were saved as a new audited version."
                     + (" The AI helper is off: every key stopped." if switched_off else ""),
                 )
-                return admin_redirect(
-                    request,
-                    "admin_console:settings",
-                    fragment="st-settings-helper",
-                )
+                return saved
             if action == "providers" and provider_form.is_valid():
                 _save_settings_revision(
                     request,
@@ -4680,11 +4688,7 @@ def business_settings(request):
                 messages.success(
                     request, "Provider availability was saved as a new audited version."
                 )
-                return admin_redirect(
-                    request,
-                    "admin_console:settings",
-                    fragment="st-settings-providers",
-                )
+                return saved
             if action == "payout" and payout_form.is_valid():
                 _save_settings_revision(
                     request,
@@ -4699,92 +4703,66 @@ def business_settings(request):
                 messages.success(
                     request, "Payout settings were saved as a new audited version."
                 )
-                return admin_redirect(
-                    request,
-                    "admin_console:settings",
-                    fragment="st-settings-payout",
-                )
+                return saved
         except Exception as exc:
             _operation_error(request, "Business settings change", exc)
     active = get_active_business_settings()
-    # The commission is the number the owner is most likely to change and the
-    # one a percentage field explains least. The worked example comes from the
-    # same pricing engine the marketplace uses, so it cannot drift from it.
-    example_raw = calculate_offer_economics(3_000, active)
-    example = {
-        "traveler_reward": format_eur(example_raw["traveler_reward_minor"]),
-        "platform_fee": format_eur(example_raw["platform_fee_minor"]),
-        "sender_total": format_eur(example_raw["sender_total_minor"]),
+    latest = BusinessSettingsVersion.objects.order_by("-version").first()
+    may_see_reasons = has_admin_permission(request.user, "view_audit_log")
+    author = active.created_by
+    context = {
+        "title": "Business settings",
+        "active": active,
+        "saved_at": active.activated_at or active.created_at,
+        "saved_by": (author.full_name or author.email) if author else "",
+        "next_version": latest.version + 1,
+        "section": section,
+        "sections": console_settings.SECTIONS,
+        "may_manage": may_manage,
+        # Each page reads the form it shows; the others stay unused.
+        "pricing_form": pricing_form,
+        "boost_form": boost_form,
+        "fx_form": fx_form,
+        "provider_form": provider_form,
+        "payout_form": payout_form,
+        "retention_form": retention_form,
+        "marketplace_form": marketplace_form,
+        "helper_form": helper_form,
     }
-    commission = {
-        "percent": f"{percent_from_bps(active.commission_rate_bps):.2f}".rstrip(
-            "0"
-        ).rstrip(".")
-        + "%",
-        "example": example,
-    }
-    fx_rate = decimal_micros(
-        _dig(active.policy, "payments.chargily.eur_dzd_rate_micros")
-    )
-    fx = {"reads": f"1 EUR = {fx_rate:f} DZD"}
-    protection_labels = {
-        "Delivery-code buffer after pickup",
-        "Payout protection window",
-        "Payment grace after acceptance",
-        "Sender free-cancellation cutoff",
-        "Late-cancellation compensation",
-        "Late-cancellation compensation cap",
-        "Rating review window",
-        "Dispute evidence limit",
-    }
-    return _render(
-        request,
-        "admin/console/settings.html",
-        {
-            "title": "Business settings",
-            "active": active,
-            "pricing_form": pricing_form,
-            "boost_form": boost_form,
-            "fx_form": fx_form,
-            "provider_form": provider_form,
-            "payout_form": payout_form,
-            "retention_form": retention_form,
-            "invalid_retention": not days,
-            "marketplace_form": marketplace_form,
-            "helper_form": helper_form,
-            "may_manage": may_manage,
-            "rows": policy_rows(
-                active.policy, commission_rate_bps=active.commission_rate_bps
-            ),
-            "protection_rows": [
-                row
-                for row in policy_rows(
-                    active.policy, commission_rate_bps=active.commission_rate_bps
-                )
-                if row.label in protection_labels
-            ],
-            "boost_packages": boost_packages(active.policy),
-            # J2. The Traveler receives the whole boost; Wassla's commission
-            # is charged on top of it. The retired package's Traveler/platform
-            # split is not shown, because nothing new is sold under it.
-            "boost_economics": {
-                "minimum": format_eur(
-                    _dig(active.policy, "boost.minimum_intent_eur_cents")
-                ),
-                "maximum": format_eur(
-                    _dig(active.policy, "boost.maximum_intent_eur_cents")
-                ),
-                "commission": _percent_label(
-                    _dig(active.policy, "boost.commission_rate_bps")
-                ),
-                "traveler_share": _percent_label(10_000),
-            },
-            "providers": _provider_rows(),
-            "example": example,
-            "commission": commission,
-            "fx": fx,
-        },
-    )
+    if section != "all":
+        context["versions"] = console_settings.earlier_versions(
+            section, may_see_reasons=may_see_reasons
+        )
+        context["may_see_reasons"] = may_see_reasons
+    if section in ("pricing", "boost", "rate"):
+        form = {"pricing": pricing_form, "boost": boost_form, "rate": fx_form}[section]
+        context["example"] = console_settings.price_example(section, active, form)
+    if section == "boost":
+        context["boost"] = {
+            "minimum": format_eur(_dig(active.policy, "boost.minimum_intent_eur_cents")),
+            "maximum": format_eur(_dig(active.policy, "boost.maximum_intent_eur_cents")),
+        }
+        context["boost_packages"] = boost_packages(active.policy)
+    elif section == "rate":
+        context["fx_check"] = next(
+            (fx_form[name] for name in fx_form.fields if name.startswith("confirm_fx_")),
+            None,
+        )
+    elif section == "providers":
+        context["providers"] = _provider_rows()
+        context["may_open_system"] = console_menu.may_open(request.user, "system")
+    elif section == "retention":
+        context["invalid_retention"] = not days
+    elif section == "helper":
+        live = AdminHelperKey.objects.filter(
+            revoked_at__isnull=True, expires_at__gt=timezone.now()
+        )
+        context["keys"] = live.count()
+        context["own_keys"] = live.filter(admin=request.user).count()
+        context["may_open_helper"] = console_menu.may_open(request.user, "ai-helper")
+    elif section == "all":
+        context["rules"] = console_settings.all_rules(active)
+    return _render(request, "admin/console/settings.html", context)
 
 
 def _database_status():

@@ -595,7 +595,8 @@ TASKS: tuple[Task, ...] = (
         asks=("How do I change the commission?", "How do I switch the AI helper off?"),
         steps=(
             "Open Administration, then Business settings.",
-            "Change the form you need and press its save button. Each save makes a new settings version.",
+            "Open the subject in the list at the left, change it, give the reason, tick the box and press "
+            "Save as version. Each save makes a new settings version.",
         ),
         permission=("view_settings",),
         route="admin_console:settings",

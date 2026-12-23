@@ -33,7 +33,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
-from apps.admin_panel.console_forms import ConsoleForm
+from apps.admin_panel.console_forms import ConsoleForm, SettingsSwitch
 from apps.admin_panel.permissions import has_admin_permission
 
 from . import policy as helper_policy
@@ -360,45 +360,52 @@ class AdminHelperSettingsForm(ConsoleForm):
 
     enabled = forms.BooleanField(
         required=False,
-        label="AI helper is on",
+        widget=SettingsSwitch,
+        label="The AI helper is on",
         help_text=(
-            "Off: every key stops at once and for good, and no key can be created. "
-            "Turning it on again revives none of them."
+            "Off: every key stops at once and for good, and no new key can be made. "
+            "Turning it on again brings none of them back."
         ),
     )
     read_key_hours = forms.IntegerField(
         min_value=helper_policy.bounds("read_key_hours")[0],
         max_value=helper_policy.bounds("read_key_hours")[1],
-        label="A read key lasts, in hours",
-        help_text="From its creation, even while it is used. Applies to keys created from now on.",
+        label="A read key lasts",
+        help_text="From the moment it is made, even while it is used. From {} to {}.".format(
+            *helper_policy.bounds("read_key_hours")
+        ),
     )
     change_key_minutes = forms.IntegerField(
         min_value=helper_policy.bounds("change_key_minutes")[0],
         max_value=helper_policy.bounds("change_key_minutes")[1],
-        label="A change key lasts, in minutes",
+        label="A change key lasts",
         help_text=(
-            "From its creation. A change key adds notes, acknowledges problems and prepares "
-            "other changes for its admin to confirm. Applies to keys created from now on."
+            "It can add notes, acknowledge problems and prepare other changes. "
+            "From {} to {}.".format(*helper_policy.bounds("change_key_minutes"))
         ),
     )
     prepared_action_valid_hours = forms.IntegerField(
         min_value=helper_policy.bounds("prepared_action_valid_hours")[0],
         max_value=helper_policy.bounds("prepared_action_valid_hours")[1],
-        label="A prepared change waits for its admin, in hours",
-        help_text="Then it expires unconfirmed. Applies to changes prepared from now on.",
+        label="A prepared change waits",
+        help_text="For its own admin to confirm. Then it runs out. From {} to {}.".format(
+            *helper_policy.bounds("prepared_action_valid_hours")
+        ),
     )
     requests_per_minute = forms.IntegerField(
         min_value=helper_policy.bounds("requests_per_minute")[0],
         max_value=helper_policy.bounds("requests_per_minute")[1],
-        label="Calls one key may make per minute",
+        label="Calls one key may make",
+        help_text="From {} to {}.".format(*helper_policy.bounds("requests_per_minute")),
     )
     reason = forms.CharField(
         max_length=500,
-        label="Reason for change",
+        label="Why you change it",
+        help_text="Saved in the audit log.",
         widget=forms.Textarea(attrs={"rows": 3}),
     )
     confirm = forms.BooleanField(
-        label="I understand this applies to every admin's AI helper from the next call."
+        label="I understand this applies to every admin’s AI helper from the next call."
     )
 
     @staticmethod

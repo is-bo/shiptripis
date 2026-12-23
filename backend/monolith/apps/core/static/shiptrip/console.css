@@ -679,6 +679,7 @@ html[data-theme="dark"] .ask,html[data-theme="dark"] .me .pop{border:1px solid v
 .adm-sets>.switch:last-child{padding-bottom:0}
 .adm-set .unit{flex:none;width:148px}
 .adm-set .t label{font-weight:650;line-height:21px}
+.adm-set.wrong .in{border-color:var(--bad)}
 .adm-gap{margin-top:16px}
 
 /* what a change does and does not touch */

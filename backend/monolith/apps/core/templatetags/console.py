@@ -239,11 +239,13 @@ def field(
     label: str = "",
     help: str | None = None,
     optional: bool = True,
+    row: bool = False,
 ):
     """One form field: its label, its control, its help and its own error.
 
     ``label`` and ``help`` replace the form's words where a page says them better.
     ``optional=False`` drops the "optional" mark, for a field the view itself requires.
+    ``row`` sets a short number on the right of its words, among a list of switches.
     """
 
     widget = bound.field.widget
@@ -279,6 +281,7 @@ def field(
         "label": label or bound.label,
         "help": help,
         "optional": optional,
+        "row": row,
     }
 
 
