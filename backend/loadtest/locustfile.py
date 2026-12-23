@@ -144,10 +144,7 @@ class _AppUser(FastHttpUser):
         # user taps is their own request or Journey.
         if self.account.get("deal_ids"):
             deal_id = random.choice(self.account["deal_ids"])
-            self._get(
-                (f"/api/deals/{deal_id}", "deals detail"),
-                (f"/api/deals/{deal_id}/schedule-change", "deals schedule-change"),
-            )
+            self._get((f"/api/deals/{deal_id}", "deals detail"))
         else:
             self.own_detail()
 
