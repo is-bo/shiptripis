@@ -152,6 +152,65 @@ def test_every_h5_stage_lands_in_exactly_one_payout_cohort():
     assert set(covered) == set(OPERATION_STAGES), set(OPERATION_STAGES) ^ set(covered)
 
 
+def test_every_open_stage_is_in_exactly_one_column_of_where_payouts_stand():
+    covered = [stage for _, stages in ops.STAND_COLUMNS for stage in stages]
+    assert len(covered) == len(set(covered)), "a stage appears in two columns"
+    assert set(covered) == set(OPERATION_STAGES) - {"settled"}
+
+
+def test_where_payouts_stand_counts_each_method_and_links_the_tab_that_holds_them():
+    def row(rail, stage, count):
+        return {
+            "rail": rail,
+            "operation_stage": stage,
+            "count": count,
+            "amount_eur_cents": 100 * count,
+        }
+
+    params = {"mode": "test"}
+    stand = ops._stand(
+        {
+            "rail_operations": [
+                row("manual_dzd", "claimed", 2),
+                row("manual_eur", "claimed", 1),
+                row("manual_eur", "transfer_processing", 1),
+                row("stripe_eur", "blocked", 3),
+                row("stripe_eur", "settled", 9),
+            ]
+        },
+        params,
+    )
+    assert [line["name"] for line in stand] == [
+        "Dinar, by hand",
+        "Euro, by hand",
+        "Euro, by Stripe",
+    ]
+    cells = {
+        line["name"]: {cell["label"]: cell for cell in line["cells"]} for line in stand
+    }
+    assert cells["Dinar, by hand"]["Being sent"]["count"] == 2
+    assert cells["Dinar, by hand"]["Being sent"]["url"] == f"{DZD}?mode=test&cohort=claimed"
+    # Claimed and processing sit on two tabs, so the link is the method's whole list.
+    assert cells["Euro, by hand"]["Being sent"]["count"] == 2
+    assert cells["Euro, by hand"]["Being sent"]["url"] == f"{PAYOUTS}?mode=test&rail=manual_eur"
+    assert cells["Euro, by Stripe"]["Stuck"]["url"] == (
+        f"{PAYOUTS}?mode=test&rail=stripe_eur&cohort=attention"
+    )
+    # Paid is not an open stage, and nothing is invented for an empty cell.
+    assert sum(cell["count"] for cell in cells["Euro, by Stripe"].values()) == 3
+    assert cells["Euro, by Stripe"]["Not due yet"] == {
+        "label": "Not due yet",
+        "count": 0,
+        "url": "",
+    }
+    unclassified = ops._stand(
+        {"rail_operations": [row("legacy_unclassified", "held", 1)]}, params
+    )[-1]
+    assert unclassified["name"] == "Unclassified method"
+    assert unclassified["url"] == f"{RECONCILIATION}?mode=test"
+    assert not any(cell["url"] for cell in unclassified["cells"])
+
+
 def test_no_cohort_invents_an_amount_h5_did_not_publish():
     """Adding two of H5's amounts together would publish a total H5 did not."""
 
@@ -316,8 +375,9 @@ def test_overview_is_five_calm_zones_in_operator_words(world):
     markup = main(get(client, OVERVIEW))
     snapshot = build_snapshot(Scope.parse({"mode": "test"}))
 
-    # At most five primary sections.
-    assert len(re.findall(r'<section class="st-zone"', markup)) <= 5
+    # Six calm sections: the work, the open payouts, the money, and beside them
+    # the reference search, the queues and what was just done.
+    assert len(re.findall(r"<section", markup)) <= 6
 
     # Level-3 detail moved; it did not get a smaller font on the homepage.
     for banned in (
@@ -330,7 +390,8 @@ def test_overview_is_five_calm_zones_in_operator_words(world):
         "Transactions that do not balance",
     ):
         assert banned not in markup, banned
-    assert "<table" not in markup
+    # One table only, the open payouts by method. No reconciliation table.
+    assert markup.count("<table") == 1 and "Where payouts stand" in markup
 
     # Three scope controls, not eleven.
     controls = re.findall(r"<(?:select|input)(?![^>]*type=\"hidden\")", markup)
@@ -340,15 +401,14 @@ def test_overview_is_five_calm_zones_in_operator_words(world):
 
     # The dinar queue is one click away.
     assert (
-        f'href="{DZD}?mode=test&amp;period=30d"' in markup
-        and "Open DZD queue" in markup
+        f'href="{DZD}?mode=test&amp;period=30d"><b>Dinar, by hand</b>' in markup
     )
 
     # The three amounts that are routinely confused, named as different things.
     for key, label in (
-        ("gross_funded", "Money processed"),
-        ("recognized_revenue", "Wassla earned"),
-        ("traveler_outstanding", "Owed to Travelers"),
+        ("gross_funded", "Paid by senders"),
+        ("recognized_revenue", "Earned by Wassla"),
+        ("traveler_outstanding", "Owed to travelers"),
     ):
         assert label in markup
         assert format_eur(snapshot["metrics"][key]["amount_eur_cents"]) in markup
@@ -358,14 +418,14 @@ def test_overview_is_five_calm_zones_in_operator_words(world):
     # K3 does not claim a reconciliation verdict it did not compute. The
     # operational page makes the comprehensive audit an explicit destination.
     assert "Finance reconciled" not in markup
-    assert "Full accounting detail" in markup
+    assert "Check the books" in markup
     assert f'href="{RECONCILIATION}?mode=test&amp;period=30d"' in markup
 
     # Nothing to do is a stated sentence, not an absence and not empty cards.
     assert "No payout actions or failed refunds were found in this scope" in markup
     for queue in ("Unresolved payments", "Manual refunds", "Payout method reviews"):
         assert queue in markup
-    assert "st-attn-list" not in markup
+    assert 'class="work"' not in markup
 
     # Nothing on this page can move money.
     assert "<form" not in markup.replace('<form method="get"', "")
@@ -374,9 +434,9 @@ def test_overview_is_five_calm_zones_in_operator_words(world):
 
     # At 375px the DOM order is the reading order, so it is the contract.
     assert (
-        markup.index("Needs attention")
-        < markup.index("Open DZD queue")
-        < markup.index("Money processed")
+        markup.index("Needs you")
+        < markup.index("Dinar, by hand")
+        < markup.index("Paid by senders")
     )
 
     # One snapshot per view. No timer, no fetch loop, no per-figure request.
@@ -390,8 +450,9 @@ def test_a_raised_state_is_drawn_more_strongly_and_names_its_owner(world):
 
     assert "Finance review required" in markup
     assert "Nothing needs Finance right now" not in markup
-    # Severity is a class, not a paragraph of the same beige as paid history.
-    assert re.search(r'class="st-attn is-(attn|bad)"', markup)
+    # It is a row of the work list, not a paragraph among the paid history.
+    work = markup[markup.index('class="work"') : markup.index("Where payouts stand")]
+    assert "Finance review required" in work
     assert "Finance acts" in markup
 
 
@@ -598,7 +659,7 @@ def test_reconciliation_keeps_every_comparison_and_a_mismatch_escalates(
     overview = main(get(client, OVERVIEW))
     assert "investigation required" not in overview
     assert "Rows that disagree" not in overview
-    assert "Full accounting detail" in overview
+    assert "Check the books" in overview
 
 
 # ---------------------------------------------------------------------------
@@ -617,9 +678,11 @@ def test_no_destination_leaks_a_sensitive_field_or_explodes_into_tables(
         for field in SENSITIVE:
             assert not re.search(field, text, re.I), f"{field} in {path}"
 
-    # Wide tables are the audit surface's answer, never a queue's.
-    for path in (OVERVIEW, PAYOUTS, DZD, EXCEPTIONS):
+    # Wide tables are the audit surface's answer, never a queue's. The Overview has
+    # one small table of counts.
+    for path in (PAYOUTS, DZD, EXCEPTIONS):
         assert "<table" not in main(get(client, path)), path
+    assert main(get(client, OVERVIEW)).count("<table") == 1
     assert "<table" in main(get(client, RECONCILIATION))
 
     # A bad filter is answered, not raised, and leaves no stale figure behind.
@@ -636,7 +699,7 @@ def test_recent_activity_lists_manual_payout_actions(configured_h4):  # noqa: F8
     payout = _drive(payout, s.admin, "paid")
     _cancel(payout, s.admin, expected_version=payout.state_version)
 
-    labels = [row["label"] for row in ops._activity(20, mode="test")]
+    labels = [row["title"] for row in ops._activity(20, mode="test")]
     for expected in (
         "Manual payout claimed",
         "Manual transfer started",

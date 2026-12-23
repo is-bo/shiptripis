@@ -166,10 +166,10 @@ def test_dashboard_is_read_only(world):
         content = main(response)
         assert 'method="post"' not in content.lower()
         assert "csrfmiddlewaretoken" not in content
-        # A GET-only scope Apply button is navigation, not a money action.
+        # A GET-only scope button is navigation, not a money action.
         assert "<button" not in content.lower().replace(
-            '<button class="button" type="submit">apply</button>', ""
-        )
+            '<button class="btn sec" type="submit">show</button>', ""
+        ).replace('<button class="button" type="submit">apply</button>', "")
         assert "no-store" in response["Cache-Control"]
 
 
@@ -190,8 +190,8 @@ def test_every_headline_figure_is_the_snapshot_value(world):
     for key in ("gross_funded", "recognized_revenue", "traveler_outstanding"):
         assert format_eur(snapshot["metrics"][key]["amount_eur_cents"]) in page, key
     assert format_eur(capture.amount_eur_cents) in page
-    assert "Money processed" in page and "Wassla earned" in page
-    assert "Owed to Travelers" in page
+    assert "Paid by senders" in page and "Earned by Wassla" in page
+    assert "Owed to travelers" in page
     # The accounting decomposition is not gone; it is on the audit surface.
     for key in ("liability_eligible", "pending_earnings", "net_funded"):
         assert format_eur(snapshot["metrics"][key]["amount_eur_cents"]) in audit, key
@@ -272,7 +272,7 @@ def test_integrity_is_explicit_on_the_reconciliation_surface(world):
     # K3 makes the operational Overview a narrow read. It links to the
     # comprehensive proof without claiming that proof was run implicitly.
     assert "Finance reconciled" not in overview
-    assert "Full accounting detail" in overview
+    assert "Check the books" in overview
     assert "Payout state vs ledger payable" not in overview
     assert "is-ok" in healthy
     assert "Payout state vs ledger payable" in healthy
@@ -311,7 +311,7 @@ def test_integrity_is_explicit_on_the_reconciliation_surface(world):
     assert "investigation required" not in broken
     assert "Disagrees" not in broken
     # And the page keeps working: a mismatch is disclosed, not a dead console.
-    assert "Money processed" in broken
+    assert "Paid by senders" in broken
 
 
 def test_holds_and_disputes_are_counted_separately(world):
@@ -402,7 +402,7 @@ def test_a_bad_filter_is_answered_not_raised(world, query):
     assert "These filters could not be used" in page
     assert "Traceback" not in page
     # No stale figure is left on screen next to the refusal.
-    assert "Money processed" not in page
+    assert "Paid by senders" not in page
 
 
 def test_drilldown_rows_page_and_link_to_the_operational_record(world):

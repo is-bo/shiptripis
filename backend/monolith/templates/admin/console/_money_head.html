@@ -1,0 +1,14 @@
+{% load console %}{% comment %}
+The head of a Finance summary page: what is counted, for which money, and when it was read.
+`scope` is `finance_operations._scope_bar`. Refused filters are said here too.
+{% endcomment %}{% environment as deployed %}
+<header class="head"><div class="head-t"><h1>{{ title }}</h1><div class="sub">{% if scope.range_text %}<span>{{ scope.range_text }}</span>{% endif %}{% if as_of %}<span>Read at {{ as_of }}</span>{% endif %}<span>{{ scope.mode_label }} only</span>{% if scope.search %}<span>Reference {{ scope.search }} only</span>{% endif %}</div></div>
+<div class="head-end"><nav class="seg" aria-label="Reporting period">{% for item in scope.periods %}<a href="{{ item.url }}"{% if item.current %} aria-current="true"{% endif %}>{{ item.label }}</a>{% endfor %}</nav><a class="btn sec" href="{{ scope.refresh_url }}">{% icon "again" 18 %}Refresh</a></div></header>
+{% if scope.custom %}<form class="tools" method="get" action="{{ scope.action }}">
+{% for name, value in scope.hidden %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}<input type="hidden" name="mode" value="{{ scope.mode }}"><input type="hidden" name="period" value="custom">{% if scope.search %}<input type="hidden" name="search" value="{{ scope.search }}">{% endif %}
+<div class="field"><label for="fin-start">From</label><input class="in" id="fin-start" type="date" name="start" value="{{ scope.start }}"></div>
+<div class="field"><label for="fin-end">To</label><input class="in" id="fin-end" type="date" name="end" value="{{ scope.end }}"></div>
+<button class="btn sec" type="submit">Use these dates</button></form>{% endif %}
+{% if errors %}<div class="say bad" role="alert">{% icon "alert" 20 %}<div class="t"><b>These filters could not be used</b><p>{% for error in errors %}{{ error }} {% endfor %}Nothing was read, so no figure is shown. <a href="{{ scope.reset_url }}">Start again from the default view</a>.</p></div></div><div class="gap"></div>
+{% elif in_legacy_mode %}<div class="say needs" role="status">{% icon "history" 20 %}<div class="t"><b>This is the legacy / unknown cohort</b><p>These rows were never recorded as TEST or LIVE. They belong to neither and are reported separately on purpose, so no figure here is part of either environment’s totals.</p></div></div><div class="gap"></div>
+{% elif scope.mode != deployed %}<div class="say needs" role="status">{% icon "flask" 20 %}<div class="t"><b>These are {{ scope.mode_label }} figures</b><p>This deployment runs on {{ deployed|upper }}. TEST and LIVE money are never added together.</p></div></div><div class="gap"></div>{% endif %}

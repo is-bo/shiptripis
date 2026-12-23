@@ -60,6 +60,7 @@ from apps.finance.control_plane.snapshot import (
 )
 
 from .console_presenters import format_minor_amount
+from .people_links import display_name
 from .utils import parse_positive_id
 from .finance_dashboard import (
     SCOPE_FIELDS,
@@ -136,9 +137,9 @@ def _scope_only(params, **overrides):
 #: The three amounts the Overview leads with. H5's own definition sentence
 #: stays available on the reconciliation surface, not on the card face.
 HEADLINE = (
-    ("gross_funded", "Money processed", "Funded through Wassla in this period"),
-    ("recognized_revenue", "Wassla earned", "Platform revenue earned in this period"),
-    ("traveler_outstanding", "Owed to Travelers", "Outstanding now. Never Wassla's"),
+    ("gross_funded", "Paid by senders", "Funded through Wassla in this period"),
+    ("recognized_revenue", "Earned by Wassla", "Platform revenue earned in this period"),
+    ("traveler_outstanding", "Owed to travelers", "Outstanding now. Never Wassla’s"),
 )
 
 #: Rail stages as an operator reads them. `words.STAGE_LABELS` remains the
@@ -276,6 +277,27 @@ DZD_COHORTS = (
         "ok",
         ("settled",),
     ),
+)
+
+#: "Where payouts stand": H5's stages regrouped for one glance. Every stage but the
+#: paid one is in exactly one column, so no payout that is still open is left out.
+STAND_COLUMNS = (
+    ("Not due yet", NOT_DUE_STAGES),
+    ("Ready to send", ("waiting_for_finance", "eligible", "scheduled")),
+    (
+        "Being sent",
+        ("claimed", *(s for s in MOVING_STAGES if s not in ("transfer_sent", "sent"))),
+    ),
+    ("Sent, not confirmed", ("transfer_sent", "sent")),
+    ("Stuck", ATTENTION_STAGES),
+)
+
+#: `(rail, picture, name, what it means)`. The unclassified row shows only when it holds something.
+STAND_ROWS = (
+    ("manual_dzd", "bank", "Dinar, by hand", "Staff send it from the bank"),
+    ("manual_eur", "bank", "Euro, by hand", "For banks Stripe does not reach"),
+    ("stripe_eur", "again", "Euro, by Stripe", "Sent by itself. Staff only watch"),
+    ("legacy_unclassified", "alert", "Unclassified method", "Older payouts with no stored method"),
 )
 
 #: The Overview's needs-attention list. Each row is one authoritative H5 value,
@@ -803,16 +825,19 @@ def _activity(limit=6, *, mode="test"):
         )
     except Exception:  # pragma: no cover - the feed must never break a page
         return []
-    now = timezone.now()
-    return [
-        {
-            "label": ACTIVITY.get(entry.action) or words.humanise(entry.action),
-            "reference": entry.reference or "",
-            "actor": getattr(entry.actor, "email", "") or "System",
-            "age": _age(entry.created_at, now=now),
-        }
-        for entry in entries
-    ]
+    rows = []
+    for entry in entries:
+        label = ACTIVITY.get(entry.action) or words.humanise(entry.action)
+        rows.append(
+            {
+                "at": entry.created_at,
+                "title": label,
+                "text": " · ".join(
+                    part for part in (entry.reference, display_name(entry.actor)) if part
+                ),
+            }
+        )
+    return rows
 
 
 # ---------------------------------------------------------------------------
@@ -843,7 +868,7 @@ def build_overview(snapshot, params, scope, *, user):
                 "label": label,
                 "owner": owner,
                 "count": group["count"],
-                "says": "Review the payout's next required action.",
+                "says": "Review the payout’s next required action.",
                 "tone": "bad",
                 "amount": "",
                 "url": f"{_url('finance-rows')}?{_link(params, metric='payout_attention', operation='', page='')}",
@@ -903,11 +928,7 @@ def build_overview(snapshot, params, scope, *, user):
             {
                 "key": "payout_reviews",
                 "label": "Payout methods awaiting approval",
-                "says": (
-                    "Travelers submitted manual payout details that need review. "
-                    "The submitted methods require approval before use. "
-                    "This queue covers all environments."
-                ),
+                "says": "No payment by hand until approved. This queue covers all environments.",
                 "owner": "Finance",
                 "tone": "bad",
                 "count": awaiting,
@@ -916,17 +937,48 @@ def build_overview(snapshot, params, scope, *, user):
             },
         )
 
-    dzd = _cohorts(snapshot, DZD_COHORTS, rail="manual_dzd")
-    stripe = _cohorts(snapshot, PAYOUT_COHORTS, rail="stripe_eur")
-    # Blocked, held and disputed dinar payouts are in none of the four queue
-    # cohorts. Without this the lane reads 0 / 0 / 0 while a transfer is stuck,
-    # which is the most misleading thing this page could say.
-    dzd_stuck = sum(
-        row["count"]
-        for row in _cohort_rows(
-            _stage_index(snapshot, rail="manual_dzd"), ATTENTION_STAGES
-        )
+    waiting = _cohort_rows(
+        _stage_index(snapshot, rail="manual_dzd"), ("waiting_for_finance",)
     )
+    queues = [
+        {"picture": picture, "label": label, "url": reverse(route) + query}
+        for picture, label, route, capabilities, query in (
+            (
+                "card",
+                "Unresolved payments",
+                "admin_console:payments",
+                ("view_payment_attempts", "view_payment_orders"),
+                f"?attention=1&{_link({'mode': params['mode']})}",
+            ),
+            (
+                "refund",
+                "Manual refunds",
+                "admin_console:refunds",
+                ("issue_refunds", "settle_manual_refunds"),
+                f"?manual=1&{_link({'mode': params['mode']})}",
+            ),
+            (
+                "bank",
+                "Payout method reviews · all environments",
+                "admin_console:payout-reviews",
+                ("review_payout_profiles",),
+                "",
+            ),
+        )
+        if any(has_admin_permission(user, cap) for cap in capabilities)
+    ]
+    queues += [
+        {
+            "picture": "scales",
+            "label": "Refunds, holds and disputes",
+            "url": f"{exceptions_url}?{_link(params, cohort='', page='')}",
+        },
+        {
+            "picture": "wallet",
+            "label": "All payout cohorts",
+            "url": f"{payouts_url}?{_link(params, cohort='', page='')}",
+        },
+    ]
     return {
         "attention": attention,
         "attention_total": payout_attention["count"]
@@ -934,22 +986,8 @@ def build_overview(snapshot, params, scope, *, user):
         else None,
         "attention_available": payout_attention is not None
         and payout_attention.get("status") == "available",
-        "dzd": {
-            "cohorts": dzd,
-            "waiting": next((row for row in dzd if row["key"] == "waiting"), None),
-            "total": sum(row["count"] for row in dzd),
-            "stuck": dzd_stuck,
-            "url": f"{_url('finance-dzd')}?{_link(params, cohort='', page='')}",
-        },
-        "stripe": {
-            "moving": next((row for row in stripe if row["key"] == "moving"), None),
-            "attention": next(
-                (row for row in stripe if row["key"] == "attention"), None
-            ),
-            "ready": next((row for row in stripe if row["key"] == "ready"), None),
-            "total": sum(row["count"] for row in stripe),
-            "url": f"{payouts_url}?{_link(params, cohort='moving', page='')}",
-        },
+        "stand_columns": [label for label, _ in STAND_COLUMNS],
+        "stand": _stand(snapshot, params),
         "headline": [
             {
                 "key": key,
@@ -960,37 +998,72 @@ def build_overview(snapshot, params, scope, *, user):
             for key, label, says in HEADLINE
             if key in metrics
         ],
+        # H5's one figure for this method and stage; never a sum of its own.
+        "to_send_dzd": _dzd_text(waiting[0]) if waiting else "",
         "activity": _activity(mode=params.get("mode", "test"))
         if has_admin_permission(user, "view_audit_log")
         else [],
-        "review_links": [
-            {"label": label, "url": reverse(route) + query}
-            for label, route, caps, query in (
-                (
-                    "Unresolved payments",
-                    "admin_console:payments",
-                    ("view_payment_attempts", "view_payment_orders"),
-                    f"?attention=1&{_link({'mode': params['mode']})}",
-                ),
-                (
-                    "Manual refunds",
-                    "admin_console:refunds",
-                    ("issue_refunds", "settle_manual_refunds"),
-                    f"?manual=1&{_link({'mode': params['mode']})}",
-                ),
-                (
-                    "Payout method reviews · all environments",
-                    "admin_console:payout-reviews",
-                    ("review_payout_profiles",),
-                    "",
-                ),
-            )
-            if any(has_admin_permission(user, cap) for cap in caps)
-        ],
-        "payouts_url": f"{payouts_url}?{_link(params, cohort='', page='')}",
-        "exceptions_url": f"{exceptions_url}?{_link(params, cohort='', page='')}",
+        "queues": queues,
         "reconciliation_url": f"{_url('finance-reconciliation')}?{_link(params, cohort='', page='')}",
     }
+
+
+def _stand_url(rail, stages, params):
+    """The page that holds these payouts: one tab if it holds them all, else the method's list."""
+
+    if rail == "manual_dzd":
+        for key, *_, members in DZD_COHORTS:
+            if stages <= set(members):
+                return f"{_url('finance-dzd')}?{_link(params, cohort=key, page='')}"
+    cohort = next(
+        (key for key, *_, members in PAYOUT_COHORTS if stages <= set(members)), ""
+    )
+    return f"{_url('finance-payouts')}?{_link(params, rail=rail, cohort=cohort, page='')}"
+
+
+def _stand(snapshot, params):
+    """Open payouts by method and by how far they are. Counts only."""
+
+    rows = []
+    for rail, picture, name, says in STAND_ROWS:
+        index = _stage_index(snapshot, rail=rail)
+        unclassified = rail == "legacy_unclassified"
+        cells = []
+        for label, stages in STAND_COLUMNS:
+            found = _cohort_rows(index, stages)
+            count = sum(row["count"] for row in found)
+            url = ""
+            if count and not unclassified:
+                url = _stand_url(rail, {row["operation_stage"] for row in found}, params)
+            cells.append({"label": label, "count": count, "url": url})
+        if unclassified:
+            # No queue of its own: it is investigated on the reconciliation page.
+            if not any(cell["count"] for cell in cells):
+                continue
+            url = f"{_url('finance-reconciliation')}?{_link(params, cohort='', page='')}"
+        elif rail == "manual_dzd":
+            url = f"{_url('finance-dzd')}?{_link(params, cohort='', page='')}"
+        else:
+            url = f"{_url('finance-payouts')}?{_link(params, rail=rail, cohort='', page='')}"
+        rows.append(
+            {"picture": picture, "name": name, "says": says, "url": url, "cells": cells}
+        )
+    return rows
+
+
+def _list_links(user):
+    """The lists that need no total, for when the figures cannot be read."""
+
+    return [
+        {"picture": picture, "label": label, "url": _url(route)}
+        for picture, label, route, capabilities in (
+            ("card", "All payments", "payments", ("view_payment_attempts", "view_payment_orders")),
+            ("wallet", "All payouts", "payouts", ("view_payouts",)),
+            ("refund", "All refunds", "refunds", ("issue_refunds", "settle_manual_refunds")),
+            ("bank", "Payout methods", "payout-reviews", ("review_payout_profiles",)),
+        )
+        if any(has_admin_permission(user, cap) for cap in capabilities)
+    ]
 
 
 def build_payouts(snapshot, params, scope, *, user, requested, queries=None):
@@ -1327,10 +1400,11 @@ def _page(
     template,
     *,
     title,
-    eyebrow,
+    eyebrow="",
     current,
     build,
     refine=(),
+    context=None,
     status_on_error=400,
     operational_metrics=None,
     include_rail_operations=False,
@@ -1341,6 +1415,7 @@ def _page(
     _guard(request)
     params = scope_params(request)
     base = {
+        **(context or {}),
         "title": title,
         "eyebrow": eyebrow,
         "scope": _scope_bar(params, None, here=_url(current), refine=refine),
@@ -1408,8 +1483,8 @@ def finance_overview(request):
         request,
         "admin/console/finance_overview.html",
         title="Finance",
-        eyebrow="Finance · operations",
         current="finance-dashboard",
+        context={"list_links": _list_links(request.user)},
         operational_metrics=(*[key for key, *_ in HEADLINE], "refunds_failed"),
         include_rail_operations=True,
         include_payout_attention=True,
