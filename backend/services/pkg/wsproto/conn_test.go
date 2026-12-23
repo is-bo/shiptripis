@@ -765,7 +765,12 @@ func TestUpgrade_ClosesWhenTheTokenExpires(t *testing.T) {
 // The app hears a minute ahead that the connection ends with its token, and
 // not before: a token renewed early would be renewed for nothing.
 func TestConn_AnnouncesTheEndOfItsToken(t *testing.T) {
-	srv := upgradeServer(t, testValidator(t), func(c *Conn) { <-c.Done() })
+	opened, hold := make(chan struct{}), make(chan struct{})
+	srv := upgradeServer(t, testValidator(t), func(*Conn) {
+		opened <- struct{}{}
+		<-hold
+	})
+	defer close(hold)
 	for _, tc := range []struct {
 		name string
 		left time.Duration // until ValidUntil, 30s after exp
@@ -781,7 +786,7 @@ func TestConn_AnnouncesTheEndOfItsToken(t *testing.T) {
 			if err != nil {
 				t.Fatalf("dial: %v", err)
 			}
-			defer func() { _ = ws.CloseNow() }()
+			<-opened
 			ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 			defer cancel()
 			var env Envelope
