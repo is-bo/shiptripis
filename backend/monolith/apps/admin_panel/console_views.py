@@ -198,7 +198,7 @@ from apps.admin_helper.console import AdminHelperSettingsForm
 from apps.admin_helper.policy import AdminHelperPolicy, InvalidAdminHelperPolicy
 from .console_journey_pause import pause_state
 from .staff_actions import can_manage_job
-from .console_sea import crossing_rows, may_manage_crossings, sea_switch_state
+from .console_sea import SeaCrossingForm, crossing_lines, may_manage_crossings, sea_switch_state
 from .health import storage_health
 from .console_notes import notes_panel
 from .models import AdminAuditLog, AdminInvitation, AdminNote, AdminTwoStep, StaffAlertSetting
@@ -5393,33 +5393,58 @@ def email_queue(request):
 
 @capability_required("view_operational_incidents", "view_journeys")
 def geography(request):
-    countries = Country.objects.annotate(
-        place_count=Count("places"),
-        active_place_count=Count("places", filter=Q(places__active=True)),
-    ).order_by("name")
+    return _geography_page(request)
+
+
+def _geography_page(request, *, add_form=None, ask=None):
+    """Places and routes. The sea views show their form or their question over it."""
+
+    countries = [
+        {
+            "code": country.code,
+            "name": country.name,
+            "places": f"{country.place_count:,}",
+            "selectable": ""
+            if country.active_place_count == country.place_count
+            else f"{country.active_place_count:,}",
+        }
+        for country in Country.objects.annotate(
+            place_count=Count("places"),
+            active_place_count=Count("places", filter=Q(places__active=True)),
+        ).order_by("name")
+    ]
+    half = (len(countries) + 1) // 2
+    places = Place.objects.count()
+    active_places = Place.objects.filter(active=True).count()
+    primary_mappings = AirportLocalityMapping.objects.filter(
+        active=True,
+        is_primary=True,
+        relationship_type=AirportLocalityMapping.RelationshipType.SERVED,
+    ).count()
+    airports = Place.objects.filter(place_type=Place.PlaceType.AIRPORT, active=True).count()
+    lines = crossing_lines(request.user)
+    if add_form is None and may_manage_crossings(request.user):
+        add_form = SeaCrossingForm(auto_id="sea_%s")
     return _render(
         request,
         "admin/console/geography.html",
         {
-            "title": "Geography catalogue",
-            "countries": countries,
-            "places": Place.objects.count(),
-            "active_places": Place.objects.filter(active=True).count(),
-            "airports": Place.objects.filter(
-                place_type=Place.PlaceType.AIRPORT, active=True
-            ).count(),
-            "primary_mappings": AirportLocalityMapping.objects.filter(
-                active=True,
-                is_primary=True,
-                relationship_type=AirportLocalityMapping.RelationshipType.SERVED,
-            ).count(),
+            "title": "Places and routes",
+            "country_columns": [countries[:half], countries[half:]] if countries else [],
+            "places": f"{places:,}",
+            "selectable_places": "" if active_places == places else f"{active_places:,}",
+            "airports": f"{airports:,}",
+            "primary_mappings": f"{primary_mappings:,}",
             # Which reviewed manifest this database actually holds. Counts alone
             # cannot answer "is this the catalogue the release shipped?" after a
             # partial or a superseded import; the digest can.
             "catalogue_import": GeographyCatalogueImport.objects.first(),
             "sea_switch": sea_switch_state(),
-            "sea_crossings": crossing_rows(request.user),
-            "may_manage_crossings": may_manage_crossings(request.user),
+            "lines_on": [line for line in lines if line["is_on"]],
+            "lines_off": [line for line in lines if not line["is_on"]],
+            "add_form": add_form,
+            "may_settings": has_admin_permission(request.user, "view_settings"),
+            "ask": ask,
         },
     )
 

@@ -55,71 +55,73 @@ def sea_switch_state() -> bool | None:
         return None
 
 
-def crossing_rows(user) -> list[dict]:
-    """Every crossing for the Geography page, with the action that fits it."""
+def crossing_lines(user) -> list[dict]:
+    """One entry per ferry line: the way that starts outside Algeria, then back."""
 
     may_manage = may_manage_crossings(user)
     crossings = SeaCrossing.objects.select_related(
         "origin_locality__country", "destination_locality__country"
     ).order_by("origin_locality__name", "destination_locality__name", "pk")
-    rows = []
-    for crossing in crossings:
-        action = None
-        if may_manage:
-            name = "deactivate" if crossing.is_active else "activate"
-            action = {
-                "label": "Turn off" if crossing.is_active else "Turn on",
-                "url": reverse(
-                    "admin_console:sea-crossing-toggle", args=(crossing.pk, name)
-                ),
-            }
-        rows.append(
+    lines: dict[frozenset, dict] = {}
+    for crossing in sorted(crossings, key=lambda c: c.origin_locality.country_id == "DZ"):
+        origin, destination = crossing.origin_locality, crossing.destination_locality
+        line = lines.setdefault(
+            frozenset((origin.pk, destination.pk)),
             {
-                "origin": crossing.origin_locality,
-                "destination": crossing.destination_locality,
+                "nodes": [
+                    {"name": origin.name, "country": origin.country_id},
+                    {"name": destination.name, "country": destination.country_id, "mode": "SEA"},
+                ],
+                "start": origin.pk,
                 "kilometres": round(crossing.distance_meters / 1000),
-                "is_active": crossing.is_active,
-                "action": action,
-            }
+                "this_way": None,
+                "way_back": None,
+                "is_on": False,
+            },
         )
-    return rows
+        action = "deactivate" if crossing.is_active else "activate"
+        line["this_way" if origin.pk == line["start"] else "way_back"] = {
+            "is_on": crossing.is_active,
+            "name": f"{origin.name} to {destination.name}",
+            "url": reverse("admin_console:sea-crossing-toggle", args=(crossing.pk, action))
+            if may_manage
+            else "",
+        }
+        line["is_on"] = line["is_on"] or crossing.is_active
+    return list(lines.values())
 
 
 class SeaCrossingForm(ConsoleForm):
     origin_country = forms.ModelChoiceField(
         queryset=Country.objects.order_by("name"),
-        label="From: country",
+        label="From, country",
         empty_label=None,
     )
     origin_city = forms.CharField(
         max_length=200,
-        label="From: city",
+        label="From, city",
         help_text="The catalogue name, for example Marseille.",
     )
     destination_country = forms.ModelChoiceField(
         queryset=Country.objects.order_by("name"),
-        label="To: country",
+        label="To, country",
         empty_label=None,
     )
     destination_city = forms.CharField(
         max_length=200,
-        label="To: city",
+        label="To, city",
         help_text="The catalogue name, for example Algiers.",
     )
     start_active = forms.BooleanField(
         required=False,
         label="Turn it on straight away",
-        help_text=(
-            "Left unchecked, the crossing is saved switched off. A sea leg can "
-            "use a crossing only while it is on and the Sea legs switch in "
-            "Settings is on."
-        ),
+        help_text="Without this it is saved switched off.",
     )
     reason = forms.CharField(
         max_length=500,
         label="Reason",
         widget=forms.Textarea(attrs={"rows": 3}),
-        help_text="Recorded in the audit log.",
+        help_text="Saved in the audit log.",
     )
 
     origin = None
@@ -144,7 +146,7 @@ class CrossingReasonForm(ConsoleForm):
         max_length=500,
         label="Reason",
         widget=forms.Textarea(attrs={"rows": 3}),
-        help_text="Recorded in the audit log.",
+        help_text="Saved in the audit log.",
     )
 
 
@@ -157,9 +159,9 @@ def crossing_line(crossing: SeaCrossing) -> str:
 
 
 def sea_crossing_new(request):
-    from .console_views import _operation_error, _render
+    from .console_views import _geography_page, _operation_error
 
-    form = SeaCrossingForm(request.POST or None)
+    form = SeaCrossingForm(request.POST or None, auto_id="sea_%s")
     back = reverse(BACK_URL_NAME) + ANCHOR
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
@@ -183,26 +185,11 @@ def sea_crossing_new(request):
                 f"{' and is on' if crossing.is_active else ', switched off'}.",
             )
             return redirect(back)
-    return _render(
-        request,
-        "admin/console/action_form.html",
-        {
-            "title": "Add a sea crossing",
-            "description": (
-                "One direction of a ferry line between two catalogue cities. Add the "
-                "return direction as its own crossing. Nothing changes for members "
-                "until the crossing is on and the Sea legs switch is on."
-            ),
-            "form": form,
-            "submit_label": "Add crossing",
-            "danger": False,
-            "back_url": back,
-        },
-    )
+    return _geography_page(request, add_form=form)
 
 
 def sea_crossing_toggle(request, pk: int, action: str):
-    from .console_views import _operation_error, _render
+    from .console_views import _geography_page, _operation_error
 
     if action not in ("activate", "deactivate"):
         raise Http404
@@ -213,7 +200,7 @@ def sea_crossing_toggle(request, pk: int, action: str):
         pk=pk,
     )
     turning_on = action == "activate"
-    form = CrossingReasonForm(request.POST or None)
+    form = CrossingReasonForm(request.POST or None, auto_id="ask_%s")
     back = reverse(BACK_URL_NAME) + ANCHOR
     line = crossing_line(crossing)
     if request.method == "POST" and form.is_valid():
@@ -229,20 +216,19 @@ def sea_crossing_toggle(request, pk: int, action: str):
         else:
             messages.success(request, f"{line} is now {'on' if turning_on else 'off'}.")
             return redirect(back)
-    return _render(
-        request,
-        "admin/console/action_form.html",
-        {
-            "title": f"{'Turn on' if turning_on else 'Turn off'} {line}",
-            "description": (
-                "Travelers can use this line for sea legs again, from the next request."
-                if turning_on
-                else "New sea legs and new requests to carry on every trip that uses this line "
-                "stop from the next request. Funded deliveries are never touched."
-            ),
-            "form": form,
-            "submit_label": "Turn on" if turning_on else "Turn off",
-            "danger": not turning_on,
-            "back_url": back,
-        },
-    )
+    verb = "Turn on" if turning_on else "Turn off"
+    ask = {
+        "title": f"{verb} {crossing.origin_locality.name} to "
+        f"{crossing.destination_locality.name}?",
+        "text": (
+            "Travelers can use this line for sea legs again, from the next request."
+            if turning_on
+            else "From the next request, no new sea leg and no new request to carry on trips "
+            "that use this line. Funded deliveries are never touched."
+        ),
+        "form": form,
+        "submit": verb,
+        "danger": not turning_on,
+        "cancel_url": back,
+    }
+    return _geography_page(request, ask=ask)
