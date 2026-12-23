@@ -59,7 +59,7 @@ TASKS: tuple[Task, ...] = (
         title="Find a person and see their activity",
         asks=("Who is this sender?", "What has this traveler done on Wassla?"),
         steps=(
-            "Open People, then Users.",
+            "Open People.",
             "Search by name or email, or follow the person's name from any delivery, dispute or payment.",
             "Their page shows what needs attention first, then their requests, trips, deliveries and payments.",
         ),
@@ -72,7 +72,7 @@ TASKS: tuple[Task, ...] = (
         title="Hide or show a person's public profile",
         asks=("How do I hide someone's public profile?", "How do I show a hidden profile again?"),
         steps=(
-            "Open the person's page from People, then Users.",
+            "Open the person's page from People.",
             "In the Discovery section, press Hide profile (or Show profile again on a hidden one).",
             "Write the reason, then confirm with the same button.",
         ),
@@ -85,7 +85,7 @@ TASKS: tuple[Task, ...] = (
         title="Ban a member's account, or restore it",
         asks=("How do I ban this account?", "How do I let a banned member sign in again?"),
         steps=(
-            "Open the person's page from People, then Users.",
+            "Open the person's page from People.",
             "Press Ban account at the top (Restore account on a banned one).",
             "Write the reason. It stays internal. Then press the same button.",
             "A ban signs the person out at once. Their deliveries, payments and payouts are not changed: "
@@ -100,7 +100,7 @@ TASKS: tuple[Task, ...] = (
         title="Place or lift a preservation order",
         asks=("How do I preserve case evidence?", "How do I lift a preservation order?"),
         steps=(
-            "Open the member in People, then Users. If you are a party to the case, another Super Admin must act.",
+            "Open the member in People. If you are a party to the case, another Super Admin must act.",
             "To protect the account and its linked cases, select Place a preservation order and enter its reference.",
             "To end one order, verify the release and select Lift order beside the matching reference.",
             "Enter the reason and confirm in the console. Other active orders continue to protect the records.",
@@ -114,7 +114,7 @@ TASKS: tuple[Task, ...] = (
         title="Remove a member's profile photo",
         asks=("How do I remove an offensive profile photo?", "Can a member add a new photo after I removed one?"),
         steps=(
-            "Open the person's page from People, then Users. Their photo is at the top, in place of their initials.",
+            "Open the person's page from People. Their photo is at the top, in place of their initials.",
             "Press Remove photo, look at the photo shown, and write the reason. The member sees this reason.",
             "Press Remove photo again. Nobody sees the photo any more and the stored image is deleted.",
             "If the member changed their photo while the page was open, nothing is removed: look at the new one.",
@@ -130,7 +130,7 @@ TASKS: tuple[Task, ...] = (
         title="Review an ID check",
         asks=("How do I approve a traveler's ID?", "What do I do with an ID check?"),
         steps=(
-            "Open Trust & safety, then Verification, and open the ID tab. The oldest check is first.",
+            "Open Trust & safety, then IDs and tickets, the ID checks tab. The oldest check is first.",
             "Open a check and look at the document and the selfie.",
             "Press Approve, Ask for a new upload (say what is wrong) or Reject.",
         ),
@@ -144,7 +144,7 @@ TASKS: tuple[Task, ...] = (
         title="Review a ticket",
         asks=("How do I approve a flight ticket?", "Why can't a traveler's flight be matched?"),
         steps=(
-            "Open Trust & safety, then Verification, and open the Tickets tab. The oldest ticket is first.",
+            "Open Trust & safety, then IDs and tickets, the Tickets tab. The oldest ticket is first.",
             "Open a ticket and compare it with the trip leg: date, route and the traveler's name.",
             "Press Approve, Ask for a new upload (say what is wrong) or Reject.",
         ),
@@ -158,9 +158,9 @@ TASKS: tuple[Task, ...] = (
         title="Confirm a traveler's legal name for their payout method",
         asks=("What is a payout identity check?", "How do I confirm a legal name?"),
         steps=(
-            "Open Trust & safety, then Payout identity checks. Only the checks assigned to you are listed.",
+            "Open Trust & safety, then IDs and tickets, the Names for payouts tab. It opens on the checks asked of you.",
             "Open a check and compare the name on the payout method with the approved ID.",
-            "Press Confirm identity, or the option that also approves the payout method when the page offers it.",
+            "Press Confirm the name. On a payout method's own page, Confirm identity and approve also approves the method.",
         ),
         permission=("attest_payout_identity",),
         route="admin_console:identity-checks",
@@ -172,7 +172,7 @@ TASKS: tuple[Task, ...] = (
         title="Decide a reported review",
         asks=("Someone reported a review. What do I do?", "How do I remove a rating?"),
         steps=(
-            "Open Trust & safety, then Reported reviews. The oldest report is first.",
+            "Open Trust & safety, then Member reports, the Reviews tab. The oldest report is first.",
             "Open a review and read it as written and the reports about it.",
             "Choose Dismiss the reports, Hide the comment or Remove the rating, write the reason and confirm.",
             "A decision can be undone later with Lift the decision.",
@@ -186,7 +186,7 @@ TASKS: tuple[Task, ...] = (
         title="Decide a reported chat message",
         asks=("Someone reported a chat message. What do I do?", "How do I remove an abusive message?"),
         steps=(
-            "Open Trust & safety, then Reported chat messages. The oldest report is first; act within a day.",
+            "Open Trust & safety, then Member reports, the Messages tab. The oldest report is first; act within a day.",
             "Open a message and read it with the messages around it and the reports about it.",
             "Choose Dismiss the reports or Remove the message, write the reason and confirm. A removed message can be restored.",
             "If the sender keeps sending abuse, suspend them from their person page.",
@@ -203,7 +203,7 @@ TASKS: tuple[Task, ...] = (
             "How do I close reports about a trip?",
         ),
         steps=(
-            "Open Trust & safety, then Reported listings. The targets with open reports are first; act within a day.",
+            "Open Trust & safety, then Member reports, the Listings tab. The targets with open reports are first; act within a day.",
             "Open a listing and read the reports about it. The person reported is never told who reported.",
             "Choose Dismiss the reports or Mark actioned, write the reason and confirm. Every open report of that listing closes together.",
             "If the listing itself must come down, hide the profile or the request, or pause the trip, on its own console page.",
@@ -235,7 +235,7 @@ TASKS: tuple[Task, ...] = (
         ),
         steps=(
             "Open the request from Operations, then Parcels.",
-            "Press Hide request (or Show request again on a request staff hid).",
+            "Press Hide this parcel (or Show it again on a parcel staff hid).",
             "Write the reason: the sender does not see it. The request's status, deposit and payments are not changed, and paid deliveries are not affected.",
         ),
         permission=("manage_requests",),
@@ -250,7 +250,7 @@ TASKS: tuple[Task, ...] = (
             "What do I do with a paid request whose declared categories need approval?",
         ),
         steps=(
-            "Open Trust & safety, then Paid parcels awaiting approval. "
+            "Open Trust & safety, then Parcel approvals. "
             "The Overview work list opens the same queue.",
             "Open the request and read its product declaration and deadline.",
             "Choose approve or reject, write the reason and confirm. The reason is kept internal: "
@@ -280,7 +280,7 @@ TASKS: tuple[Task, ...] = (
         asks=("How do I stop a trip taking new offers?", "How do I resume a paused trip?"),
         steps=(
             "Open the trip from Operations, then Trips.",
-            "Press Pause trip (or Resume trip on a trip staff paused).",
+            "Press Pause this trip (or Resume this trip on a trip staff paused).",
             "Write the reason: the traveler does not see it. Deliveries already paid are not affected.",
         ),
         permission=("manage_journeys",),
@@ -302,11 +302,11 @@ TASKS: tuple[Task, ...] = (
     ),
     Task(
         code="add_note",
-        title="Leave an internal note for other staff",
+        title="Leave a staff note for other staff",
         asks=("How do I leave a note on this delivery?", "Where do staff write down what they found?"),
         steps=(
             "Open the deal, the dispute or the person's page.",
-            "Under Internal notes, write what other staff should know and press Add note.",
+            "Under Staff notes, write what other staff should know and press Add note.",
             "Notes are for staff only and cannot be edited or deleted. Members never see them.",
         ),
         permission=("view_deals",),
@@ -335,7 +335,7 @@ TASKS: tuple[Task, ...] = (
             "Open Support, then Disputes. Open the dispute.",
             "Read Money at stake, what each side says and the evidence.",
             "To ask for evidence or start the review, use Move the review along and press Update state.",
-            "To decide, use Resolve this dispute: choose the outcome, press Preview consequence, read it, then Confirm resolution.",
+            "To decide, use Decide: choose the outcome, press See the result, read it, then press Confirm the decision.",
         ),
         permission=("view_disputes",),
         route="admin_console:disputes",
@@ -348,8 +348,8 @@ TASKS: tuple[Task, ...] = (
         steps=(
             "Open Support, then Problems. The reports waiting for staff are first.",
             "Open a report and read it in the reporter's words.",
-            "Press Acknowledge with a short reason so the people know staff are on it.",
-            "When it is settled, press Close report with a reason. Money moves only through a dispute, a cancellation or a no-show.",
+            "Press I am looking into it with a short reason so the people know staff are on it.",
+            "When it is settled, press Close the report with a reason. Money moves only through a dispute, a cancellation or a no-show.",
         ),
         permission=("view_disputes",),
         route="admin_console:problems",
@@ -413,7 +413,7 @@ TASKS: tuple[Task, ...] = (
         title="Follow a traveler's payout",
         asks=("When will this traveler be paid?", "Why is this payout blocked?"),
         steps=(
-            "Open Finance, then Payouts, and open the payout.",
+            "Open Finance, then Payouts, the All tab, and open the payout.",
             "What is stopping this payout says what it waits for.",
             "A failed bank payout has Retry bank payout; Hold for Finance review stops it until a person releases the hold.",
         ),
@@ -426,7 +426,7 @@ TASKS: tuple[Task, ...] = (
         title="See every payout by stage",
         asks=("Which payouts are waiting?",),
         steps=(
-            "Open Finance, then Payouts.",
+            "Open Finance, then Payouts, the By Stripe tab.",
             "Each stage lists its payouts; open one to see what it waits for.",
         ),
         permission=("view_finance_summary",),
@@ -438,7 +438,7 @@ TASKS: tuple[Task, ...] = (
         title="Send a dinar payout by hand",
         asks=("How do I pay a traveler in dinars?",),
         steps=(
-            "Open Finance, then Manual DZD payouts (under More Finance views).",
+            "Open Finance, then Payouts, the By hand tab.",
             "Press Claim and prepare transfer on a payout, so nobody else sends it too.",
             "Follow the steps on the page: reveal the details, send the transfer from the bank, then record the transfer evidence.",
             "If you cannot finish, press Release the claim.",
@@ -452,7 +452,7 @@ TASKS: tuple[Task, ...] = (
         title="Review a traveler's payout method",
         asks=("How do I approve a payout method?",),
         steps=(
-            "Open Finance, then Payout methods.",
+            "Open Finance, then Payout methods, the Paid by hand tab.",
             "Open a method and check the details against the documents.",
             "Approve it, ask for a correction, or reject it. A name that needs confirming goes to a payout identity check first.",
         ),
@@ -466,7 +466,7 @@ TASKS: tuple[Task, ...] = (
         title="Check travelers' payout accounts",
         asks=("Can this traveler receive payouts?",),
         steps=(
-            "Open Finance, then Payout accounts.",
+            "Open Finance, then Payout methods, the Stripe accounts tab.",
             "Each traveler's row says whether their account can receive a payout and what is missing.",
         ),
         permission=("view_finance_summary",),
@@ -478,7 +478,7 @@ TASKS: tuple[Task, ...] = (
         title="Retire a traveler's Stripe payout account",
         asks=("A traveler's Stripe account is for the wrong country. What do I do?",),
         steps=(
-            "Open the person's page from People, then Users, and open the Payouts tab.",
+            "Open the person's page from People, and open the Payouts tab.",
             "Press Retire Stripe account and write the reason. A payout still in progress to the account blocks it.",
             "The traveler is offered payout setup again, and their next setup opens a new account for the country they declare.",
         ),
@@ -492,7 +492,7 @@ TASKS: tuple[Task, ...] = (
         asks=("What happens to a payout owed to a retired Stripe account?",),
         steps=(
             "Ask the traveler to confirm the new account on the affected payout.",
-            "Open Finance, then Payouts, and open that payout.",
+            "Open Finance, then Payouts, the All tab, and open that payout.",
             "Check the masked accounts and the traveler's confirmation. Only independent Finance staff can approve the change in the console with a reason.",
             "The original amount and release rules still apply.",
         ),
@@ -506,7 +506,7 @@ TASKS: tuple[Task, ...] = (
         title="See where the money is",
         asks=("How much money is held right now?",),
         steps=(
-            "Open Finance, then Overview.",
+            "Open Finance, then Finance overview.",
             "It shows what needs Finance first, then the money held, owed and paid out.",
         ),
         permission=("view_finance_summary",),
@@ -518,7 +518,7 @@ TASKS: tuple[Task, ...] = (
         title="See refunds and disputes that hold money",
         asks=("Which refunds and disputes hold money?",),
         steps=(
-            "Open Finance, then Refund exceptions (under More Finance views).",
+            "Open Finance, then Payouts, the Stopped tab.",
             "Open a row to go to its refund or dispute. Nothing on this page moves money.",
         ),
         permission=("view_finance_summary",),
@@ -530,7 +530,7 @@ TASKS: tuple[Task, ...] = (
         title="Reconcile the books",
         asks=("Do the books balance?",),
         steps=(
-            "Open Finance, then Reconciliation.",
+            "Open Finance, then Accounting, the Do the books agree? tab.",
             "Each check says whether it matches; open a row that does not to see the records behind it.",
         ),
         permission=("view_finance_summary",),
@@ -542,7 +542,7 @@ TASKS: tuple[Task, ...] = (
         title="Download a finance export",
         asks=("How do I export the transactions?", "How do I get the commissions for a month?"),
         steps=(
-            "Open Finance, then Exports.",
+            "Open Finance, then Accounting, the Exports tab.",
             "Choose the export and the dates, then press Download CSV.",
         ),
         permission=("export_finance",),
@@ -554,7 +554,7 @@ TASKS: tuple[Task, ...] = (
         title="Read the ledger",
         asks=("Show me the ledger entries for this payment.",),
         steps=(
-            "Open Finance, then Ledger.",
+            "Open Finance, then Accounting, the Ledger tab.",
             "Filter by reference to see every entry one payment or payout made.",
         ),
         permission=("reconcile_finance",),
@@ -567,8 +567,8 @@ TASKS: tuple[Task, ...] = (
         title="Invite staff and change their access",
         asks=("How do I invite a new admin?", "How do I remove someone's access?"),
         steps=(
-            "Open Administration, then Staff & access.",
-            "To invite someone, fill in Invite a staff member and press Send the invitation.",
+            "Open Administration, then Staff and access.",
+            "To invite someone, use Invite a staff member and press Send the invitation.",
             "To change a role, choose it on their row and press Set role.",
             "An invitation can be revoked or replaced from the Invitations list.",
         ),
@@ -581,7 +581,7 @@ TASKS: tuple[Task, ...] = (
         title="Reset a staff member's two-step sign-in",
         asks=("A colleague lost their phone. How do they sign in?",),
         steps=(
-            "Open Administration, then Staff & access.",
+            "Open Administration, then Staff and access.",
             "On their row press Reset two-step and write the reason.",
             "They set it up again at their next sign-in. Their AI helper keys stop too.",
         ),
@@ -606,7 +606,7 @@ TASKS: tuple[Task, ...] = (
         title="Look at the parcel catalogue, or learn how to edit it",
         asks=("Which parcel categories can senders pick?", "How do I change a parcel category?"),
         steps=(
-            "Open Administration, then Business settings, and press Open parcel catalogue.",
+            "Open Administration, then Parcel catalogue.",
             "Reading the catalogue needs view_settings. Adding or editing a category stays in the console: "
             "it needs both view_settings and manage_settings, a recent two-step code and a written reason.",
             "The helper only explains the catalogue and never offers to add or edit a category.",
@@ -634,7 +634,8 @@ TASKS: tuple[Task, ...] = (
         asks=("Did any background job fail?",),
         steps=(
             "Open Administration, then Background jobs.",
-            "Open a job to see what it does, its state and its error category.",
+            "It opens on Need a decision; the other tabs show the rest.",
+            "Open a job to see what it is about, when it was tried and what went wrong.",
         ),
         permission=("view_scheduled_jobs", "view_operational_incidents"),
         route="admin_console:jobs",
@@ -646,8 +647,8 @@ TASKS: tuple[Task, ...] = (
         asks=("How do I retry a failed job?",),
         steps=(
             "Open the job from Administration, then Background jobs.",
-            "Press Queue retry to run it again, or Archive failure with a reason when it must not run again.",
-            "Several jobs can be handled at once from the list with Apply audited action.",
+            "Press Try again with a reason to run it again, or choose how it ends and press Close without trying again when it must not run.",
+            "Several jobs can be handled at once: tick them on the list and press Apply to the selected jobs.",
         ),
         permission=("reconcile_finance", "manage_lifecycle"),
         route="admin_console:jobs",
@@ -658,8 +659,8 @@ TASKS: tuple[Task, ...] = (
         title="Check failed email",
         asks=("Why did a person not get our email?",),
         steps=(
-            "Open Administration, then Email queue, and filter on failed.",
-            "Each row says why sending failed. The message is kept and is sent again.",
+            "Open Administration, then Email queue, and open the Failed tab.",
+            "Each row shows the kind of email, the tries made and when it was asked for. The page does not show why sending failed.",
         ),
         permission=("view_provider_health",),
         route="admin_console:email",
@@ -671,8 +672,8 @@ TASKS: tuple[Task, ...] = (
         title="Look up a city, airport or sea crossing",
         asks=("Which airports does Wassla know in Spain?",),
         steps=(
-            "Open Administration, then Geography catalogue.",
-            "Search by name; sea crossings are listed in their own section.",
+            "Open Administration, then Places and routes.",
+            "Places are counted by country; ferry crossings are listed in their own section.",
         ),
         permission=("view_operational_incidents", "view_journeys"),
         route="admin_console:geography",
@@ -683,9 +684,9 @@ TASKS: tuple[Task, ...] = (
         title="Add, turn on or turn off a sea crossing",
         asks=("How do I add a ferry crossing?",),
         steps=(
-            "Open Administration, then Geography catalogue.",
-            "To add one, press Add a crossing, fill it in and press Add crossing.",
-            "To change one, press Turn on or Turn off on its row, write the reason and confirm.",
+            "Open Administration, then Places and routes.",
+            "To add one, use Add a crossing and press Add the crossing.",
+            "To change one, press Turn on or Turn off beside it, write the reason and confirm with the same button.",
         ),
         permission=("manage_settings",),
         route="admin_console:geography",
@@ -697,7 +698,7 @@ TASKS: tuple[Task, ...] = (
         asks=("Who changed this setting?", "What did this admin do today?"),
         steps=(
             "Open Administration, then Audit log.",
-            "Filter by person, action or record. Every staff action is there, with its reason.",
+            "Search by staff email, record number or reason. Every staff action is there, with its reason.",
         ),
         permission=("view_audit_log",),
         route="admin_console:audit",
@@ -718,10 +719,10 @@ NO_TASK: dict[str, str] = {
     "ai-helper": "The helper's own keys are handled by the admin on the console, never through it.",
     "ai-helper-create": "The helper's own keys are handled by the admin on the console, never through it.",
     "ai-helper-stop": "The helper's own keys are handled by the admin on the console, never through it.",
-    "ai-helper-skill": "The skill's own download, on the helper card.",
-    "ai-helper-instructions": "The skill's own pasted text, on the helper card.",
+    "ai-helper-skill": "The skill's own download, on the AI helper page.",
+    "ai-helper-instructions": "The skill's own pasted text, on the AI helper page.",
     "ai-helper-change": "Confirming what the helper prepared is the admin's own click on the console.",
-    "staff-alerts": "The admin's own work-email choice, a card on the overview.",
+    "staff-alerts": "The admin's own work-email choice, under Administration.",
     "chat-report-photo": "Reported chat messages: chat contents never reach an assistant.",
     "support": "Wassla Support messages: chat contents never reach an assistant.",
     "support-chat": "Wassla Support messages: chat contents never reach an assistant.",

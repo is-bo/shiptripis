@@ -484,25 +484,35 @@ class TaskCoverageTests(TestCase):
             assert task.asks and task.steps, task.code
 
     def test_step_menu_names_match_console_navigation(self):
-        from apps.core.templatetags.shiptrip_admin import NAVIGATION
+        from apps.admin_panel.console_menu import ADMINISTRATION, MENU
 
-        pairs = {
-            (section, item[0])
-            for section, entries in NAVIGATION
-            for item in entries
-        }
-        pattern = re.compile(
-            r"(?:Open|from|in) ([A-Z][A-Za-z& ]+?), then (?:the )?"
-            r"([A-Z][A-Za-z& ]+?)(?:\s*[.,(]| tab| and)"
-        )
+        # "Heading, then Line", or a line of the unnamed section; Administration is one heading.
+        named = [(f"{heading}, then ", lines) for heading, lines in MENU if heading]
+        named.append(("Administration, then ", [line for _h, lines in ADMINISTRATION for line in lines]))
+        named += [("", lines) for heading, lines in MENU if not heading]
         missing = []
         matched = 0
         for task in tasks.TASKS:
             for step in task.steps:
-                for section, item in pattern.findall(step):
+                for opening in re.finditer(r"\b(?:Open|open|from|From|in|In) (?=[A-Z])", step):
                     matched += 1
-                    if (section, item) not in pairs:
-                        missing.append((task.code, section, item))
+                    rest = step[opening.end():]
+                    # The line's whole name: "People, then Users" is not "People".
+                    hits = [
+                        (line, tail)
+                        for prefix, lines in named
+                        for line in lines
+                        if rest.startswith(prefix + line.label)
+                        and re.match(r"$|[.;:]|, (?!then )| (?![A-Z])",
+                                     tail := rest[len(prefix + line.label):])
+                    ]
+                    if not hits:
+                        missing.append((task.code, rest))
+                        continue
+                    line, tail = hits[0]
+                    tab = re.match(r", the (.+?) tab\b", tail)
+                    if tab and tab[1] not in {page.label for page in line.pages}:
+                        missing.append((task.code, line.label, tab[1]))
         assert matched >= 40, matched
         assert not missing, missing
 

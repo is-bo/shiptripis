@@ -113,7 +113,7 @@ Two endpoints, 20 reviews per page by default, at most 50 per page, offset up to
 <!-- src: backend/monolith/apps/ratings/views.py, moderation.py, models.py, mobile/lib/features/reviews/report_review_sheet.dart, l10n/app_en.arb -->
 
 ## Where do staff handle reported reviews?
-- Console page "Reported reviews" (menu group "Verification", URL path trust/reviews/). Needs the permission `moderate_ratings` ("Can moderate ratings"); roles that have it: Trust and Super admin. Both the list and each review page need it; staff without it get no page.
+- Console page Member reports, Reviews tab (menu group Trust & safety, URL path trust/reviews/). Needs the permission `moderate_ratings` ("Can moderate ratings"); roles that have it: Trust and Super admin. Both the list and each review page need it; staff without it get no page.
 - Work list queue "reviews" (Reported reviews): same permission; due today, urgent after 72 hours of waiting (nothing is blocked while it waits).
 - Queue columns: Review (stars, score/5, comment excerpt), About (rated person, rated by the sender or traveler), Tracking number, Reports (count and reasons, most frequent first, like "Untrue x2"), Last report (age), State.
 - Order: open reports first, longest waiting at the top, then decided ones. Filters: "Open reports", "Decided". Search: tracking number, participant email, comment text. Empty: "No review is waiting" / "No reported reviews found".

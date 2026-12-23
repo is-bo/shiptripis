@@ -87,7 +87,7 @@ Statuses: `pending`, `processing`, `succeeded`, `failed`.
 - Stripe: the refund is sent to Stripe right away. Provider unreachable: retried with growing waits (1 min, doubling, at most 6 h apart). After 8 tries it is flagged as needing manual action. A refund the provider reports as still pending is re-checked after 5 minutes.
 - Chargily has NO refund API. Its refund stays `pending` with "Manual required" until staff send the money back outside Wassla (bank transfer) and record it. Re-checked every 6 hours.
 - A provider refusal does not cancel the sender's right to the money: it becomes pending with manual action required.
-- Manual settlement: open the refund (Finance > Refunds, or "Refund exceptions" when the finance dashboard flag is on), enter the exact amount sent in EUR cents or whole dinars, "Settlement reference" (required, max 128 chars), optional "Note", tick "I confirm the refund was sent outside Wassla and the reference is correct." Needs capability `settle_manual_refunds` (Finance, Super Admin). Allowed on a pending, processing or failed refund ("Only an unresolved refund can be settled by hand"). Without a reference: "A manual refund settlement requires a reference."
+- Manual settlement: open the refund (Finance > Refunds, or Payouts, Stopped tab, when the finance dashboard flag is on), enter the exact amount sent in EUR cents or whole dinars, "Settlement reference" (required, max 128 chars), optional "Note", tick "I confirm the refund was sent outside Wassla and the reference is correct." Needs capability `settle_manual_refunds` (Finance, Super Admin). Allowed on a pending, processing or failed refund ("Only an unresolved refund can be settled by hand"). Without a reference: "A manual refund settlement requires a reference."
 - Order status follows: refund in progress = `refund_pending`; some back = `partially_refunded`; all back = `refunded`.
 - Sender gets refund status emails (pending / done).
 <!-- src: finance/services.py _settle_refund_with_provider, settle_refund_manually, providers/chargily.py -->
@@ -186,23 +186,23 @@ Before a DZD profile can be approved, a reviewer with `attest_payout_identity` (
 
 ## Which console pages exist for money and who can open them?
 All are in the console's Finance menu (path under the console).
-| Menu item (path) | Purpose | Capability |
+| Menu line or tab (path) | Purpose | Capability |
 |---|---|---|
-| Overview (finance/dashboard) | Landing: liabilities, health, integrity | view_finance_summary + flag |
-| Payouts (finance/payouts-hub) | Payout queues | view_finance_summary + flag |
-| Manual DZD payouts (finance/manual-dzd) | Manual DZD and EUR payouts waiting for a person | view_finance_summary + flag |
-| Payout methods (finance/payout-reviews) | DZD payout profile queue | review_payout_profiles (always shown) |
-| Refund exceptions (finance/exceptions) | Refund and dispute exceptions | view_finance_summary + flag |
-| Reconciliation (finance/reconciliation) | Integrity checks | view_finance_summary + flag |
-| Exports (finance/exports) | CSV: transactions, commissions, payouts | export_finance (always shown) |
+| Finance overview (finance/dashboard) | Landing: liabilities, health, integrity | view_finance_summary + flag |
+| Payouts, By Stripe tab (finance/payouts-hub) | Payout queues | view_finance_summary + flag |
+| Payouts, By hand tab (finance/manual-dzd) | Manual DZD and EUR payouts waiting for a person | view_finance_summary + flag |
+| Payout methods, Paid by hand tab (finance/payout-reviews) | DZD payout profile queue | review_payout_profiles (always shown) |
+| Payouts, Stopped tab (finance/exceptions) | Refund and dispute exceptions | view_finance_summary + flag |
+| Accounting, Do the books agree? tab (finance/reconciliation) | Integrity checks | view_finance_summary + flag |
+| Accounting, Exports tab (finance/exports) | CSV: transactions, commissions, payouts | export_finance (always shown) |
 | Payments (finance/payments) | Every payment attempt; reconcile, resolve, refund | view_payment_attempts or view_payment_orders |
 | Refunds (finance/refunds) | Refund list | issue_refunds or settle_manual_refunds |
-| Payouts (finance/payouts) | Raw payout list and detail | view_payouts |
-| Payout accounts (finance/payout-accounts) | Stripe account state | view_finance_summary |
-| Ledger (finance/ledger) | Double-entry records | reconcile_finance |
-"+ flag" = only when the deployment flag `FINANCE_DASHBOARD_ENABLED` is on (default off; the page then answers "not found"). When that flag is on, the raw Refunds, Payouts, Payout accounts and Ledger items leave the menu (the new pages front them); when it is off they are the way in. Background jobs live under System > Background jobs (system/jobs; view_scheduled_jobs or view_operational_incidents). Payout identity checks are a Trust page (attest_payout_identity).
+| Payouts, All tab (finance/payouts) | Raw payout list and detail | view_payouts |
+| Payout methods, Stripe accounts tab (finance/payout-accounts) | Stripe account state | view_finance_summary |
+| Accounting, Ledger tab (finance/ledger) | Double-entry records | reconcile_finance |
+"+ flag" = only when the deployment flag `FINANCE_DASHBOARD_ENABLED` is on (default off; the page then answers "not found"). When that flag is off, those lines and tabs are not in the menu. Background jobs are under Administration > Background jobs (system/jobs; view_scheduled_jobs or view_operational_incidents). Payout identity checks are the Names for payouts tab of IDs and tickets (attest_payout_identity).
 Payments search: tracking number, order reference, payer email, guest email, provider payment id. "Attention" filter shows items needing action.
-<!-- src: admin_panel/console_urls.py, console_views.py, core/templatetags/shiptrip_admin.py NAVIGATION, FLAG_GATED_ROUTES, finance_dashboard.py -->
+<!-- src: admin_panel/console_urls.py, console_views.py, admin_panel/console_menu.py, finance_dashboard.py -->
 
 ## Which roles may do which finance actions?
 Roles: Ops, Support, Finance, Trust / Verification, Super Admin (all codes).

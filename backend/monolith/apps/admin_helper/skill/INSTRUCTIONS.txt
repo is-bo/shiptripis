@@ -41,7 +41,7 @@ When Wassla refuses:
 
 | Answer | Tell the admin |
 | --- | --- |
-| 401 | "Your key has stopped working (a read key lasts 8 hours, a change key 30 minutes, or the helper was switched off). Create a new one on the AI helper card and paste it after /wassla." |
+| 401 | "Your key has stopped working (a read key lasts 8 hours, a change key 30 minutes, or the helper was switched off). Create a new one on the AI helper page and paste it after /wassla." |
 | 403 | "Your role does not allow this. Ask a Super Admin if you need it." |
 | 429 | "Too many requests. Wait one minute." |
 | other | "Wassla did not answer (or has no such record). Try again in a moment." Do not guess. |
@@ -91,7 +91,7 @@ question crosses topics.** Then answer from it only.
 | Console pages, roles, who may do what, two-step sign-in | `knowledge/admin-console.md` |
 | Business settings and switches, the AI helper itself | `knowledge/settings-and-helper.md` |
 
-- Give exact numbers from the notes. For a setting, the notes show the shipped default; the live value is on the Settings page.
+- Give exact numbers from the notes. For a setting, the notes show the shipped default; the live value is on the Business settings page.
 - Not in the notes: say "I do not know that from Wassla's notes." Never fill the gap.
 - A diagram: give the notes' ASCII version in a code block and the mermaid version beside it.
 - One real case (why is this payout blocked?): notes for the rule, `records` for the facts.
@@ -110,7 +110,7 @@ Find the matching task in `tasks`. Answer with its steps, numbered, one action e
 Change something only because the admin asked for it in this conversation.
 
 **Read key:** you change nothing. Give the steps and link (section 6), then: "I can prepare it for you
-if you create a change key on the AI helper card (30 minutes) and paste it." Offer this only then.
+if you create a change key on the AI helper page (30 minutes) and paste it." Offer this only then.
 
 **Change key:**
 
@@ -202,10 +202,10 @@ Related files: admin-console.md, money.md, trips-and-matching.md, deliveries.md,
 |---|---|
 | Active | Can sign in and use the app. |
 | Banned | Staff banned them. Cannot sign in. |
-| Sign-in disabled | Account switched off without a ban: a staff account disabled on Staff & access, or any account switched off in the technical Django admin. Cannot sign in. |
+| Sign-in disabled | Account switched off without a ban: a staff account disabled on Staff and access, or any account switched off in the technical Django admin. Cannot sign in. |
 - A banned or disabled person who tries to sign in with a password sees "Incorrect email or password." The server refuses inactive accounts before its own "This account is disabled." check, so that message does not appear for a password. With Google or Apple they get `account_disabled` "This account is disabled." (see sign-in methods).
 - A member can delete their own account (see "How does a member delete their account?"). A deleted account shows as Sign-in disabled. The helper reports `deactivated` for an inactive non-banned account.
-- Users list filters: Active, Restricted (banned or disabled).
+- People list filters: Active, Restricted (banned or disabled).
 
 ## How does a member delete their account?
 - In the app: Profile > "Delete account" (under Sign out). On the web: the page /delete-account (English, French, Arabic) gives the steps and the email route (contact@wassla.eu, subject "Delete my account").
@@ -255,7 +255,7 @@ Related files: admin-console.md, money.md, trips-and-matching.md, deliveries.md,
 - Staff person page shows: "ID approved", "ID waiting for review", "ID rejected", "ID expired", "No ID submitted".
 
 ## Who reviews IDs, and how?
-- Console: Verification (inbox) with two tabs, ID and Tickets. The nav total and tab counters count only rows in `pending`. Opening Verification lands on the first tab that has work.
+- Console: IDs and tickets, with the tabs ID checks, Tickets and Names for payouts. The nav total and tab counters count only rows in `pending`. Opening IDs and tickets lands on the first tab that has work.
 - Tabs show only if the role has the right: ID tab needs `view_kyc`, Tickets tab needs `view_flight_proofs`.
 - Roles: Trust & Verification and Super Admin can view and review. Ops, Support, Finance cannot review IDs. Support "cannot review private verification evidence". Finance "cannot read private evidence".
 - Review page: shows the photos (front, back, selfie) with a preview, the person, how long it has waited, and earlier submissions. Decisions:
@@ -278,7 +278,7 @@ If a trip leg changed during review, reload the ticket and verify the updated de
 - Proof states shown per leg: Not uploaded (`missing`), Being reviewed (`pending`), Approved, Not accepted (`rejected`, with reason). Approved wins over pending, pending over rejected.
 - Publish refusal if a leg lacks an approved proof: `flight_proof_not_approved` "Every flight leg requires a currently approved ticket proof." or `sea_proof_not_approved` (same, "sea leg"). Rechecked on offers and acceptance.
 - If the traveler changes what the ticket proves (mode, from/to place, flight number, departure or arrival time) an approved or pending proof goes back to pending and must be reviewed again. Changing only capacity does not. A rejected proof stays rejected.
-- Staff: Verification, Tickets tab. Filters: status, mode (Flight, Sea), search traveler or flight number. Same three decisions, same reason rule, permission `review_flight_proofs`. The page shows route nodes and "Flight ticket" or "Ferry ticket".
+- Staff: IDs and tickets, Tickets tab. Filters: status, mode (Flight, Sea), search traveler or flight number. Same three decisions, same reason rule, permission `review_flight_proofs`. The page shows route nodes and "Flight ticket" or "Ferry ticket".
 
 ## What does "verified" unlock and show?
 - ID verified: travelers can publish and match journeys (see above).
@@ -288,7 +288,7 @@ If a trip leg changed during review, reload the ticket and verify the updated de
 ## What is a payout identity check?
 - It is a Trust step before a Traveler's DZD payout method can be approved by Finance.
 - Finance assigns the check to a reviewer (needs `review_payout_profiles` and `view_payout_sensitive`; the reviewer must have `attest_payout_identity`, i.e. Trust or Super Admin). The traveler must have a current approved ID: "This Traveler has no current approved ID. Their KYC submission has to be approved first."
-- Console page: Payout identity checks (tab "mine" or "all"). The assigned reviewer opens the ID photos next to a two-field form: legal first name(s) and last name exactly as on the ID, optionally up to 10 other spellings. Only the assigned reviewer can confirm: "Only the assigned reviewer can confirm this identity."
+- Console page: IDs and tickets, Names for payouts tab ("Asked of you" or "All open"). The assigned reviewer opens the ID photos next to a two-field form: legal first name(s) and last name exactly as on the ID, optionally up to 10 other spellings. Only the assigned reviewer can confirm: "Only the assigned reviewer can confirm this identity."
 - After confirming: "Identity confirmed for NAME. Finance can now approve or reject their payout method."
 - The legal name is stored encrypted and is never shown back. Finance only sees a comparison with the payout account holder name: consistent, review alias or spelling, mismatch, or insufficient attestation. A person always makes the final decision.
 - The attesting reviewer can revoke their own confirmation. A newer confirmation replaces the older one.
@@ -317,7 +317,7 @@ If a trip leg changed during review, reload the ticket and verify the updated de
 - Everyone who sees the person's first name sees the photo, people without an account included: trip and parcel cards, people cards and the person page, trip details, Find Travelers, route alerts and proposals. The chat list and the chat header show the other person's photo too, also on a blocked or closed thread (it shows their name), but the "Blocked people" list shows none and messages carry none. A photo of a banned or deleted account is never shown, and a banned or deactivated account cannot add one (it can still remove it).
 - Nobody checks a photo first: it is visible as soon as it is saved. Staff remove an unsuitable one afterwards (see admin-console, "How do I remove a member's profile photo?").
 - The server never keeps the uploaded file. It turns the picture upright, crops the centred square, makes it 512 x 512 and saves a new JPEG with no hidden data (no location, camera or date). Accepted: JPEG, PNG or WebP up to 10 MB; anything else is refused.
-- Photos are shown through links that stop working after 30 minutes; the app fetches fresh ones. A removed or replaced photo's image is deleted by a background job (`profile_photo_object_delete`) that keeps retrying until storage confirms; a failed one shows in System > Background jobs and can be retried there.
+- Photos are shown through links that stop working after 30 minutes; the app fetches fresh ones. A removed or replaced photo's image is deleted by a background job (`profile_photo_object_delete`) that keeps retrying until storage confirms; a failed one shows in Administration > Background jobs and can be retried there.
 - There is no "report this photo" button. A member can block someone from the chat or write to support; staff can remove the photo.
 
 ## What trust signals do people see?
@@ -343,7 +343,7 @@ If a trip leg changed during review, reload the ticket and verify the updated de
 - Browsing: a visitor without an account can look around the app (see "How does browsing without an account work?" above).
 - Recipient: has no account. The sender records their name, email, optional phone and a delivery note (note up to 1,000 characters), only after funding and before pickup is confirmed. Errors: `pickup_already_confirmed`, `deal_not_funded` "Recipient details are collected once the delivery is funded.", only the sender may do it. Saving the recipient is what moves the deal from `funded` to `pickup_ready`. The traveler sees only the recipient's name and note, and only once the parcel is with them. Nobody else sees the recipient details. The recipient gets the delivery code by email in the language chosen (sender's language by default).
 - Guest payer: someone with no account who pays a sender's order from a link (for example a relative in Algiers). The order owner creates the link in the app (one live link per order; making a new one cancels the old one; can be shown again to share; can be revoked). Optional private label such as "Dad".
-- The link lasts 3 days by default (`payments.guest.link_ttl_seconds`, 259,200 s; allowed 10 minutes to 30 days). Settings > Business settings shows it read only ("Guest payment link lifetime"); it changes only through a full new settings version on the staff API.
+- The link lasts 3 days by default (`payments.guest.link_ttl_seconds`, 259,200 s; allowed 10 minutes to 30 days). Business settings shows it read only ("Guest payment link lifetime"); it changes only through a full new settings version on the staff API.
 - The guest sees only: amount in EUR, a generic description, expiry, and the payment methods that allow guests. Not sender, traveler, recipient, addresses, parcel, or deal. Chargily is not offered to guests. A guest email may be asked only so Wassla can send a receipt, failure or refund notice. A guest cannot see the result inside the app after paying; the sender sees it. Paying does not make them a party: no chat, no disputes, no deal access. Invalid links give `guest_link_invalid`. Guest payment limit 20 per minute.
 
 ## What does staff see in the audit log for these actions?
@@ -382,11 +382,11 @@ Five roles: Super Admin, Ops, Support, Finance, Trust / Verification. (No others
 | Super Admin | Owner | Every capability, including the ones only Super Admin holds |
 
 Capabilities only Super Admin holds: manage_users (account ban, hide profile), view_settings, manage_settings (settings, sea crossings), manage_admins and manage_permissions (staff management), plus technical records.
-Staff & access describes Ops as running marketplace operations, Support as helping with users, Deliveries and disputes, Finance as handling payments, refunds, payouts, reconciliation and finance queues, and Trust as reviewing identity checks, tickets and dispute evidence. Finance can open authorized payout evidence with view_payout_evidence. Private dispute evidence requires view_evidence. Super Admin manages staff roles and business settings.
-Important gaps: Finance cannot change a dispute's review state (no manage_disputes) but can resolve one. Ops and Trust can change a dispute's state but cannot resolve it. Only Trust and Super can open private dispute evidence (view_evidence). Ops has no view_users, so no Users list (Ops can still open a person page from a Delivery).
+Staff and access describes Ops as running marketplace operations, Support as helping with users, Deliveries and disputes, Finance as handling payments, refunds, payouts, reconciliation and finance queues, and Trust as reviewing identity checks, tickets and dispute evidence. Finance can open authorized payout evidence with view_payout_evidence. Private dispute evidence requires view_evidence. Super Admin manages staff roles and business settings.
+Important gaps: Finance cannot change a dispute's review state (no manage_disputes) but can resolve one. Ops and Trust can change a dispute's state but cannot resolve it. Only Trust and Super can open private dispute evidence (view_evidence). Ops has no view_users, so no People list (Ops can still open a person page from a Delivery).
 
 ## Where do I do X, and who can? (page map)
-Navigation has seven destinations, shown according to role. Overview shows work needing attention. Operations contains Deliveries, Trips and Parcels. Support contains Disputes and Problems. Trust & safety contains Verification, Payout identity checks, reported reviews, chat messages, listings and paid parcels awaiting approval. People contains Users. Finance contains payment, payout, refund, reconciliation and export tools. Administration contains Staff & access, Business settings, System, Audit log, Work emails and AI helper where permitted. On narrow screens use Menu. The header shows the environment and staff identity.
+The console has two menus, each line shown according to role. Daily work: Overview and People; Operations (Deliveries, Trips, Parcels); Support (Messages, Disputes, Problems); Trust & safety (IDs and tickets, Parcel approvals, Member reports); Finance (Finance overview, Payments, Payouts, Refunds, Payout methods, Accounting). Administration: Rules (Business settings, Parcel catalogue); Team (Staff and access, Audit log); Health (System, Background jobs, Email queue, Places and routes, Technical records); Just for you (Work emails, AI helper). Some lines have tabs: IDs and tickets (ID checks, Tickets, Names for payouts); Member reports (Reviews, Messages, Listings); Payouts (By hand, By Stripe, Stopped, All); Payout methods (Paid by hand, Stripe accounts); Accounting (Do the books agree?, Behind a figure, Ledger, Exports). On narrow screens use Menu. The header shows the environment and staff identity.
 
 Use the current staff labels Trip, Parcel, Delivery, Request to carry, Identity check and Tracking number. The route names and paths below remain available for bookmarks. Open linked records and use the tabs shown for the current role. Delivery tabs include Tracking, Cases and, when permitted, Payments and Audit. Trip legs link to their allocated deliveries. Return links preserve validated list filters and pagination.
 
@@ -396,38 +396,38 @@ Global search is read only and filters results by role. It returns up to ten mat
 |---|---|---|---|---|
 | Overview ("What needs attention") | `` (empty) | view_dashboard | all | See the work list and permitted queues; use Administration for Work emails and AI helper |
 | AI helper | `ai-helper/` | view_dashboard | all | Own helper keys, changes waiting for confirmation (see ai-helper) |
-| Users | `users/` | view_users | Support, Trust, Super | Search/filter members, open a person |
+| People | `users/` | view_users | Support, Trust, Super | Search/filter members, open a person |
 | Person profile | `users/<id>/` | any of view_users, view_kyc, view_deals, view_disputes, view_payouts, view_finance_summary, review_payout_profiles, attest_payout_identity, view_payment_orders, view_payment_attempts | most roles | One page per member (tabs below) |
-| Verification (ID tab) | `verification/kyc/` | view_kyc | Trust, Super | Decide ID checks |
-| Verification (Tickets tab) | `verification/flight-proofs/` | view_flight_proofs | Trust, Super | Decide flight and ferry ticket proofs |
-| Payout identity checks | `verification/payout-identity/` | attest_payout_identity | Trust, Super | Confirm a traveler's legal name for DZD payout approval |
-| Reported reviews | `trust/reviews/` | moderate_ratings | Trust, Super | Decide reported reviews |
-| Reported chat messages | `trust/chat-reports/` | moderate_chat | Trust, Super | Dismiss reports, remove or restore a reported message |
+| IDs and tickets, ID checks tab | `verification/kyc/` | view_kyc | Trust, Super | Decide ID checks |
+| IDs and tickets, Tickets tab | `verification/flight-proofs/` | view_flight_proofs | Trust, Super | Decide flight and ferry ticket proofs |
+| IDs and tickets, Names for payouts tab | `verification/payout-identity/` | attest_payout_identity | Trust, Super | Confirm a traveler's legal name for DZD payout approval |
+| Member reports, Reviews tab | `trust/reviews/` | moderate_ratings | Trust, Super | Decide reported reviews |
+| Member reports, Messages tab | `trust/chat-reports/` | moderate_chat | Trust, Super | Dismiss reports, remove or restore a reported message |
 | Parcels | `marketplace/requests/` | view_requests | Ops, Support, Super | Read only list |
 | Trips | `marketplace/journeys/` | view_journeys | Ops, Support, Super | Read; pause/resume needs manage_journeys (Ops, Super) |
 | Deliveries | `marketplace/deals/` | view_deals | Ops, Support, Finance, Trust, Super | Read; record no-show (Ops, Trust, Super); notes |
 | Disputes | `disputes/` | view_disputes | Ops, Support, Finance, Trust, Super | Read; change state; resolve |
 | Dispute chat | `disputes/<id>/chat/` | view_disputes and view_evidence | Trust, Super | Read the sender and traveler's chat while the dispute is active (read-only, audited, never own case) |
-| Messages (Wassla Support) | `support/` | answer_support | Support, Trust, Super | Answer member support conversations, take over, send buttons, mark as solved (never own chat) |
+| Messages | `support/` | answer_support | Support, Trust, Super | Answer member support conversations, take over, send buttons, mark as solved (never own chat) |
 | Problems | `disputes/problems/` | view_disputes | same | Acknowledge or close reports (manage_disputes) |
-| Finance Overview, Payouts, Manual DZD payouts, Refund exceptions, Reconciliation | `finance/dashboard/`, `finance/payouts-hub/`, `finance/manual-dzd/`, `finance/exceptions/`, `finance/reconciliation/` | view_finance_summary AND the server flag FINANCE_DASHBOARD_ENABLED | Finance, Super | Read-only workspace; the flag defaults to off (page then answers 404 and is hidden from the menu) |
-| Payout methods | `finance/payout-reviews/` | review_payout_profiles; always in the menu, but works only when the server flag PAYOUT_PROFILES_ENABLED is on (default off; the page then says "Payout method reviews are not enabled") | Finance, Super | Approve, reject, ask correction |
-| Exports | `finance/exports/` | export_finance | Finance, Super | Download CSV |
+| Finance overview; Payouts (By hand, By Stripe, Stopped tabs); Accounting (Do the books agree? tab) | `finance/dashboard/`, `finance/payouts-hub/`, `finance/manual-dzd/`, `finance/exceptions/`, `finance/reconciliation/` | view_finance_summary AND the server flag FINANCE_DASHBOARD_ENABLED | Finance, Super | Read-only workspace; the flag defaults to off (page then answers 404 and is hidden from the menu) |
+| Payout methods, Paid by hand tab | `finance/payout-reviews/` | review_payout_profiles; always in the menu, but works only when the server flag PAYOUT_PROFILES_ENABLED is on (default off; the page then says "Payout method reviews are not enabled") | Finance, Super | Approve, reject, ask correction |
+| Accounting, Exports tab | `finance/exports/` | export_finance | Finance, Super | Download CSV |
 | Payments | `finance/payments/` | view_payment_attempts or view_payment_orders | Finance, Super | Read; reconcile, resolve |
 | Refunds | `finance/refunds/` | issue_refunds or settle_manual_refunds | Finance, Super | Request; settle by hand |
-| Payouts (raw list) | `finance/payouts/` | view_payouts | Finance, Super | Open a payout; recovery actions |
-| Payout accounts | `finance/payout-accounts/` | view_finance_summary | Finance, Super | Read-only Stripe setup state |
-| Ledger | `finance/ledger/` | reconcile_finance | Finance, Super | Read ledger transactions |
-| Staff & access | `staff/` | manage_admins | Super | Invite, change role, enable/disable, reset two-step |
+| Payouts, All tab | `finance/payouts/` | view_payouts | Finance, Super | Open a payout; recovery actions |
+| Payout methods, Stripe accounts tab | `finance/payout-accounts/` | view_finance_summary | Finance, Super | Read-only Stripe setup state |
+| Accounting, Ledger tab | `finance/ledger/` | reconcile_finance | Finance, Super | Read ledger transactions |
+| Staff and access | `staff/` | manage_admins | Super | Invite, change role, enable/disable, reset two-step |
 | Business settings | `settings/` | view_settings | Super | Read and change settings |
 | Parcel catalogue | `settings/catalogue/` | view_settings | Super | Inspect categories. Adding or editing also requires manage_settings. |
-| Health | `system/` | view_provider_health, view_operational_incidents or view_scheduled_jobs | Ops, Finance, Super | Status of database, Redis, storage, providers, jobs, email |
+| System | `system/` | view_provider_health, view_operational_incidents or view_scheduled_jobs | Ops, Finance, Super | Status of database, Redis, storage, providers, jobs, email |
 | Background jobs | `system/jobs/` | view_scheduled_jobs or view_operational_incidents | Ops, Finance, Super | Retry or resolve failed jobs |
 | Email queue | `system/email/` | view_provider_health | Ops, Finance, Super | See failed or pending email |
-| Geography catalogue | `system/geography/` | view_operational_incidents or view_journeys | Ops, Support, Super | Read; sea crossings (Super) |
+| Places and routes | `system/geography/` | view_operational_incidents or view_journeys | Ops, Support, Super | Read; sea crossings (Super) |
 | Audit log | `audit/` | view_audit_log | Ops, Support, Finance, Trust, Super | Search who did what |
 | Technical records | `technical/` | Super Admin (superuser) only | Super | Django model admin |
-When the Finance flag is off, the raw Payouts, Refunds, Payout accounts and Ledger pages appear in the menu instead; when on, the five Finance workspace pages replace them in the menu (the raw pages still work by URL).
+When the Finance flag is off, the menu leaves out Finance overview, the By hand, By Stripe and Stopped tabs of Payouts, and the Do the books agree? and Behind a figure tabs of Accounting.
 
 ## How does staff password recovery work?
 Use the password recovery link on staff sign-in. The response is neutral regardless of account existence. Enter the latest emailed 8-digit code within 30 minutes. A successful reset ends existing sessions and records the security event. If the authenticator is lost, ask a Super Admin to reset two-step sign-in. Signing in with the new password still requires the authenticator. Recovery does not grant staff access or reset two-step verification.
@@ -454,7 +454,7 @@ Use the password recovery link on staff sign-in. The response is neutral regardl
 - Last Super Admin (nobody to reset for them): a server command `reset_admin_two_step <email> --reason "..."` does the same with no actor.
 
 ## How are staff invited, and how is an invitation accepted?
-- Staff & access page, invitation form (Super Admin only): work email, role, email language (English, French, Arabic), valid for 1 to 168 hours (default 24, max 7 days), and a reason for the audit log.
+- Staff and access page, invitation form (Super Admin only): work email, role, email language (English, French, Arabic), valid for 1 to 168 hours (default 24, max 7 days), and a reason for the audit log.
 - The one-time link is queued as an email. It is never shown in the browser. Only a hash of it is stored.
 - Only a Super Admin can invite the Super Admin role.
 - The invited person opens the link (`/admin/invitations/accept`), sets a password and optional name (a new account), or signs in first if the email belongs to an active member. Staff role and access changes use the Staff page, never an invitation. Then the role is assigned, staff access is set, and they enrol in two-step at first sign-in.
@@ -492,20 +492,20 @@ Items are shown only if the staff member can open the page the item links to. Ra
 | Background jobs needing attention | Failed, unresolved jobs | Always Urgent |
 | Changes waiting for your confirmation | AI helper changes prepared for this admin | Today (never urgent; they expire) |
 | Provider configuration warnings | Providers shown in red (enabled without valid configuration) | Always Urgent |
-Use Administration → System for provider status, Audit log for authorized audit rows, and AI helper for keys and prepared changes. Work emails opens the Overview preferences. Unavailable queues do not appear as cleared.
+Under Administration, use System for provider status, Audit log for authorized audit rows, Work emails for your email choice and AI helper for keys and prepared changes. Unavailable queues do not appear as cleared.
 
 ## How do I review a paid parcel?
-Open **Paid parcels awaiting approval** on Overview. Ops or Super Admin staff with `manage_requests` can review another member's request. Check the declared products, quantity, weight, value and deadline on the request page. Use **Open proof** for each attached file before approval. Every access is checked and audited. Only the reviewer who opened every file can approve. If required proof is missing, reject the request for a full refund. Keep private details out of chat, email and audit reasons. Enter an internal reason before approving or rejecting the whole parcel. Only staff can make this decision. The helper cannot submit it. Work emails contain queue counts and waiting times only.
+Open **Parcel approvals** under Trust & safety, or follow the work list on Overview. Ops or Super Admin staff with `manage_requests` can review another member's request. Check the declared products, quantity, weight, value and deadline on the request page. Use **Open proof** for each attached file before approval. Every access is checked and audited. Only the reviewer who opened every file can approve. If required proof is missing, reject the request for a full refund. Keep private details out of chat, email and audit reasons. Enter an internal reason before approving or rejecting the whole parcel. Only staff can make this decision. The helper cannot submit it. Work emails contain queue counts and waiting times only.
 
 Payment is confirmed before review. Approval publishes the request once. A missed deadline blocks approval until the sender extends it. Rejection starts a full refund to the original payment source, including the fee. Check refund progress in Finance. Dinar refunds require manual settlement. Neither the internal reason nor the reviewer's name goes to the sender.
 
 ## How can I get an email as soon as an ID, ticket or paid parcel needs review?
-On Overview, under Work emails, choose **New work immediately, and a daily summary**. This is the default for Super Admins. The worker checks all queues you can open on each pass, normally every 30 seconds. The Urgent thresholds above still apply to the dashboard and to the two Urgent email options. The daily summary covers work still waiting at 09:00 Algeria time. Choose Off to stop work emails.
+Under Administration, open Work emails and choose **New work right away, and a daily summary**. This is the default for Super Admins. The worker checks all queues you can open on each pass, normally every 30 seconds. The Urgent thresholds above still apply to the dashboard and to the two Urgent email options. The daily summary covers work still waiting at 09:00 Algeria time. Choose No emails to stop work emails.
 
 ## How does search and filtering work in the console lists?
 - Each list has a search box (max 200 characters) and a state filter. Lists show 50 rows per page.
-- Searches match: Users by name or email; Tickets by traveler name, email or flight number; Trips by traveler name or email; Parcels by sender email or tracking number; Deliveries by sender or traveler email or tracking number; Disputes by dispute reference, party emails or tracking number; Payments by order reference, payer email, guest email, provider reference or tracking number; Refunds, Payouts by tracking number; Problems by participant email or tracking number; Audit log by action, record type, record id, reason, reference or actor email; Jobs by key, error code or result; Email by message key, kind or number.
-- Users filter: Active or Restricted (disabled or banned). Disputes have an "attention" filter (active disputes only). Payments, Payouts, Refunds, Problems, Jobs have an attention view of what needs a person.
+- Searches match: People by name or email; Tickets by traveler name, email or flight number; Trips by traveler name or email; Parcels by sender email or tracking number; Deliveries by sender or traveler email or tracking number; Disputes by dispute reference, party emails or tracking number; Payments by order reference, payer email, guest email, provider reference or tracking number; Refunds, Payouts by tracking number; Problems by participant email or tracking number; Audit log by action, record type, record id, reason, reference or actor email; Jobs by key, error code or result; Email by message key, kind or number.
+- People filter: Active or Restricted (disabled or banned). Disputes have an "attention" filter (active disputes only). Payments, Payouts, Refunds, Problems, Jobs have an attention view of what needs a person.
 
 ## What does the Person profile show?
 Tabs appear only if the role may read that data: Overview; Identity (view_users, view_kyc, review_payout_profiles or attest_payout_identity); Activity (Sending · Parcels, Carrying · Trips, Requests to carry); Deliveries (view_deals); Payments (view_payment_orders or attempts); Payouts (view_payouts, view_finance_summary or review_payout_profiles); Trust & support (disputes, ratings, notifications); Discovery (view_users); Audit (view_audit_log). Lists load separately, with 20 rows per page. Deliveries can be filtered by sending or carrying role and state.
@@ -526,14 +526,14 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 - If the member changed their photo after the page was opened, nothing is removed ("The member changed their photo after this page was opened. Nothing was removed: look at the new photo.").
 - Audit action `profile_photo.removed`, on the person, with the photo's version before and after. The AI helper never removes a photo and never sees one.
 
-## What are internal notes?
+## What are staff notes?
 - A card on the Delivery, Dispute and Person pages. Staff only, never shown to members and never read by the AI helper.
 - Append only: a note cannot be edited or deleted. Max 2000 characters. The newest 50 are shown.
 - Who may add: anyone who may open that page (Deal: view_deals; Dispute: view_disputes; Person: any profile capability). Each note writes an audit row `admin_note.added`.
 - Notes added through the AI helper are marked as via helper.
 
 ## How do ID checks and ticket checks work in the console?
-- Verification inbox, two tabs: ID and Tickets (flight and ferry). Counters show items with state pending (the only "waiting" state). Landing opens the first tab with work.
+- IDs and tickets has the tabs ID checks, Tickets (flight and ferry) and Names for payouts. Counters show items with state pending (the only "waiting" state). Landing opens the first tab with work.
 - Three decisions: Approve; Ask for a new upload (stored as rejected, shown as "New upload requested"); Reject. Ask and Reject need a reason; the person reads it exactly as written ("Say what is wrong, so the person knows what to send next time."). A confirm tick is required.
 - Only a pending item can be decided. Repeating the same decision is accepted silently; a different decision on a decided item is refused ("Only a pending KYC submission may be reviewed." / "Only a pending ticket proof may be reviewed.").
 - Capabilities: view to open, review_kyc / review_flight_proofs to decide (Trust, Super). Seeing the document images needs view_evidence; if storage cannot be reached the page shows evidence "temporarily unavailable".
@@ -564,12 +564,12 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 - The AI helper never receives chat or support message content; it knows only the queue's waiting count.
 
 ## How do reported reviews work?
-- Reported reviews page (moderate_ratings: Trust, Super): reviews with reports, open ones first. Report reasons: Offensive, Contains personal information, Not about this delivery, Untrue, Other.
+- Member reports, Reviews tab (moderate_ratings: Trust, Super): reviews with reports, open ones first. Report reasons: Offensive, Contains personal information, Not about this delivery, Untrue, Other.
 - Four decisions, each with a required reason (max 500, internal): Dismiss the reports (review unchanged); Hide the comment (score still counts; text replaced by "Comment removed by Wassla"); Remove the rating (leaves public averages and lists; the rated person still sees it marked "Removed by Wassla, not counted"); Lift the decision (review shown as written again).
 - The reporter's identity is visible to staff only; the author is never told who reported.
 
 ## How do reported chat messages work?
-- Reported chat messages page (moderate_chat: Trust, Super): messages members reported, open ones first. Only reported messages and the 5 before and after each are shown. See messages-and-notices for reasons and blocking.
+- Member reports, Messages tab (moderate_chat: Trust, Super): messages members reported, open ones first. Only reported messages and the 5 before and after each are shown. See messages-and-notices for reasons and blocking.
 - Three decisions, each with a required internal reason (max 500, audited as `chat.reports_dismissed`, `chat.message_removed`, `chat.message_restored`): Dismiss the reports; Remove the message (members see "Removed by Wassla"); Restore the message.
 
 ## How do payments, refunds and payouts work in the console?
@@ -585,9 +585,9 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 - Finance exports (export_finance): kinds Transactions, Commissions, Payouts; money mode Live, Test or Unknown (never mixed); date range up to 366 days, end not in the future. Streamed CSV with only ids and names, no emails or bank data. Each download is audited with kind, range and line count before sending.
 
 ## How do background jobs, email and health work?
-- Health page: database, Redis, release id, routing provider, storage per kind (parcel photos, ticket proofs, dispute evidence, ID evidence: Reachable, Unreachable, Not configured), payment providers (Enabled; Enabled but unavailable; Configuration incomplete; Configured but disabled; New checkouts disabled; Disabled; with test or LIVE credentials noted), email, job and email counters.
-- Background jobs: durable tasks with attempts "n / max". States shown: Pending, Running, Succeeded, Cancelled, Needs attention (failed), Retrying (pending after a failed try), Deferred, or the archive outcome (Resolved, Dismissed, Superseded). Failed ones: "Retry now" or "Resolve or dismiss" with a reason (max 500). Money-related job kinds (deadline check and refund, payment grace release, attempt expiry, provider reconcile, provider event processing, refund reconcile, payout release check) need reconcile_finance (Finance, Super); other kinds need manage_lifecycle (Ops) or reconcile_finance. Bulk retry or dismiss: 1 to 100 selected failed jobs. Dismissing an email job cancels its pending message.
-- Email queue shows kind, state (Pending, Dispatched to the transport, Failed, Cancelled), attempts and next attempt. Bodies, tokens and raw errors are never shown.
+- System page: database, Redis, release id, routing provider, storage per kind (parcel photos, ticket proofs, dispute evidence, ID evidence: Reachable, Unreachable, Not configured), payment providers (Enabled; Enabled but unavailable; Configuration incomplete; Configured but disabled; New checkouts disabled; Disabled; with test or LIVE credentials noted), email, job and email counters.
+- Background jobs: durable tasks with attempts "n / max". Tabs: Need a decision (opens first), Waiting, Running, Done, Cancelled, Closed by staff, All. States shown: Waiting, Running, Done, Cancelled, Needs a decision (failed), Trying again (waiting after a failed try), On hold, or how staff closed it (Resolved, Dismissed, Superseded). Failed ones: "Try again" or "Close without trying again" with a reason (max 500). Money-related job kinds (deadline check and refund, payment grace release, attempt expiry, provider reconcile, provider event processing, refund reconcile, payout release check) need reconcile_finance (Finance, Super); other kinds need manage_lifecycle (Ops) or reconcile_finance. Several at once (Try again, or Close without trying again): 1 to 100 selected failed jobs on Need a decision. Dismissing an email job cancels its pending message.
+- Email queue shows kind, state (Waiting, Sent, Failed, Cancelled), tries, next try and when it was asked for. Bodies, tokens and raw errors are never shown.
 
 ## How do I change business settings? (settings revisions)
 - Page `settings/`, Super Admin only (others cannot open it). Every save creates a new numbered, immutable version and activates it; the previous one is retired and never reactivated. Each save needs a reason (max 500) and a confirm tick, and writes the audit row `settings.version_created` with before and after values.
@@ -605,14 +605,14 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 - The page shows a worked example of the commission using a 30.00 EUR traveler reward from the live engine.
 
 ## How do I change the categories senders can declare?
-- Open Business settings → Parcel catalogue. A Super Admin can add a category or edit its English, French and Arabic labels, icon, order and rules. Save each independent switch explicitly. The editor never opens submitted proof. The form asks for a recent two-step code when it opens, and each change needs a reason. If the code runs out before saving, what was typed comes back after the new code. The server records who changed what.
+- Open Parcel catalogue under Administration. A Super Admin can add a category or edit its English, French and Arabic labels, icon, order and rules. Save each independent switch explicitly. The editor never opens submitted proof. The form asks for a recent two-step code when it opens, and each change needs a reason. If the code runs out before saving, what was typed comes back after the new code. The server records who changed what.
 - Keys and parents stay fixed. Turn a category off to retire it. Existing declarations keep their labels. A disabled or destination-blocked parent also blocks its children.
 - A child can inherit its parent's approval, proof and weight rules or set each separately. Follow the parent uses the effective parent rule. At the top level the defaults are no proof and actual weight. Off cancels inherited proof; separately enabled approval still applies. Required proof always implies review. Only one envelope may be declared per parcel, with quantity one. Actual weight is the combined product line weight. For example, set Medicine to require proof and specify the prescription instruction in all three languages. These instructions are public. Leave private details out.
 - The sender supplies any required proof before payment. Paid parcels needing review stay private until approved. Rejection triggers a full refund. Use the paid review queue to decide cases.
 - A parent with children normally requires a child selection. An envelope parent such as Documents stays selectable on its own. Its weight defaults to the marketplace increment unless an explicit weight is set. A Books child can require actual weight.
 
 ## How do sea crossings work in the console?
-- Geography catalogue page lists crossings (one direction of a ferry line between two catalogue cities, with kilometres) and the "Sea legs" switch state (set in Business settings, off by default).
+- The Places and routes page lists crossings (one direction of a ferry line between two catalogue cities, with kilometres) and the "Sea legs" switch state (set in Business settings, off by default).
 - Add, turn on, turn off need manage_settings (Super only) and a reason (max 500). Add: from and to country and city (catalogue names), optional "turn it on straight away" (otherwise saved off). Add the return direction as its own crossing. Refusals include identical ports, missing coordinates, an existing crossing.
 - Turning a crossing off stops new sea legs and new Requests to carry on Trips using it, from the next request; funded deliveries are never touched. Nothing changes for members until the crossing is on and the Sea legs switch is on.
 
@@ -1107,13 +1107,13 @@ flowchart LR
 - Status words. Journey: `draft`, `pending_verification` (listed, never used), `active`, `in_progress`, `completed`, `cancelled`, `expired`. Match: `pending`, `accepted`, `in_transit`, `delivered`, `completed`, `cancelled`, `expired`. Offer: `pending`, `accepted`, `declined`, `withdrawn`, `expired`.
 - Home discovery (public profiles, route alerts, "I can carry this") never creates a match or moves money.
 ## How does verification work?
-Short answer: travelers need an approved ID before publishing; every flight or ferry leg needs an approved ticket proof; recipients and guest payers need no account. Staff decide in the console Verification inbox. Details: accounts-and-verification.md.
+Short answer: travelers need an approved ID before publishing; every flight or ferry leg needs an approved ticket proof; recipients and guest payers need no account. Staff decide on the console's IDs and tickets page. Details: accounts-and-verification.md.
 ```
  TRAVELER app                 GO kyc service          STAFF (Trust role)
  Identity check ---photos---> stores in private   
    (front, back, selfie)      bucket, tells Django
                                     |
-                             submission pending ---> Verification > ID tab
+                             submission pending ---> IDs and tickets > ID checks
                                                       Approve / new upload
                                                       / Reject (+ reason)
  <---- email + live notice ----- approved | rejected (can resubmit)
@@ -1204,7 +1204,7 @@ flowchart TD
     G -->|confirm| H["Server re-checks rights and record, runs action, audits via ai_helper"]
     G -->|reject or 24 h pass| I["Nothing changes"]
 ```
-- Console pages by area: Overview, Operations (Deliveries, Trips, Parcels), Support (Disputes, Problems), Trust & safety (Verification, Payout identity checks, Reported reviews, Reported chat messages, Reported listings, Paid parcels awaiting approval), People (Users), Finance (Overview, Payments, Payouts, Refunds, Payout methods, Reconciliation, Payout accounts, Ledger, Manual DZD payouts, Refund exceptions, Exports), Administration (Staff & access, Business settings, System, Background jobs, Email queue, Geography catalogue, Audit log, Technical records, Work emails, AI helper). Roles: `ops`, `support`, `finance`, `trust_verification`, `super_admin`.
+- Console pages by area: Overview, People, Operations (Deliveries, Trips, Parcels), Support (Messages, Disputes, Problems), Trust & safety (IDs and tickets, Parcel approvals, Member reports), Finance (Finance overview, Payments, Payouts, Refunds, Payout methods, Accounting), Administration (Business settings, Parcel catalogue, Staff and access, Audit log, System, Background jobs, Email queue, Places and routes, Technical records, Work emails, AI helper). Roles: `ops`, `support`, `finance`, `trust_verification`, `super_admin`.
 ## Where does data live, and what is private?
 | Data | Where | Who can see it |
 |---|---|---|
@@ -1216,7 +1216,7 @@ flowchart TD
 - Exact addresses stay hidden until the deal is `funded`. Chat text is not readable by staff in the console (messages-and-notices.md).
 - Backups: a daily encrypted database backup to an offsite restic repository (timer at 02:15 UTC). How many daily, weekly and monthly copies are kept is owner configuration, not in the code: the backup script refuses to run until the operator sets the three counts (`BACKUP_KEEP_DAILY`, `BACKUP_KEEP_WEEKLY`, `BACKUP_KEEP_MONTHLY`), and the example file only says "REPLACE_WITH_COUNT".
 ## Which scheduled jobs run, and what do they do?
-Jobs are durable rows in the database (status `pending`, `running`, `succeeded`, `failed`, `cancelled`), so a restart or a Redis flush loses nothing. One finance worker checks them every 30 seconds; one reservation releaser polls every 60 seconds. Staff see failures in System > Background jobs. These are the job kinds:
+Jobs are durable rows in the database (status `pending`, `running`, `succeeded`, `failed`, `cancelled`), so a restart or a Redis flush loses nothing. One finance worker checks them every 30 seconds; one reservation releaser polls every 60 seconds. Staff see failures in Administration > Background jobs. These are the job kinds:
 - Money: `deposit_expiry_refund` (shown "Deadline check and refund": tell the sender at the deadline, then refund all remaining posting and Boost payments with fees after 7 days without a choice), `payment_grace_release` (free the space and expire the deal if its balance is unpaid), `attempt_expiry` (close an old checkout), `provider_reconcile` and `provider_event_process` (re-check payments, apply stored webhooks), `refund_reconcile` (check refund results).
 - Payout: `payout_release_check` (at protection end: `eligible`, `blocked` or `frozen`), `payout_execute`, `payout_reconcile`, `payout_account_refresh`, `payout_sweep` (automatic EUR payout steps, execution off by default).
 - Deal lifecycle: `delivery_code_release` (after the 30 min buffer, emails the recipient), `protection_expiry` (ends the 48 h and completes the deal), `rating_reveal`.
@@ -1541,7 +1541,7 @@ Staff cannot unlock chat for an unfunded deal from the chat itself; the rule fol
 - No automatic moderation or word filter. Members report and block (App Store rule 1.2).
 - Report: in a conversation, the member presses and holds a message they received and picks a reason: Spam or advertising, Harassment or threats, A scam or a request to pay outside Wassla, Offensive or inappropriate, Something else; an optional note (up to 500 characters); and "Also block this member". Only the recipient can report a message, once (a second report answers the first). The sender is never told who reported.
 - Block: from the conversation's menu ("Block"), or with the report. Either member blocking stops, both ways: sending chat messages (403, reason `blocked`), new proposals and accepting a pending offer (403 `party_blocked`), and "I can carry this" (403 `party_blocked`). The two also stop finding each other's trips and requests in matching, a request cannot name the other as its traveler, and route alerts leave the other's listings out. The conversation stays readable to both. A delivery already paid goes on as agreed (codes, progress, payout are unchanged). Only the blocker can unblock: from the conversation's notice ("Unblock") or Profile > Blocked people.
-- Staff read chat only through reports: console page "Reported chat messages" (Trust menu, `trust/chat-reports/`, capability `moderate_chat`: Trust and Super Admin). Only reported messages are shown, each with the 5 messages before and after it, every report with its reporter, reason and note. Decisions, each with a required internal reason (audited): Dismiss the reports (message unchanged), Remove the message (both members see "Removed by Wassla" instead, and the text also leaves the recipient's notifications; the text stays for staff), Restore the message. Every decision closes the message's open reports. A member who keeps sending abuse is banned from their person page (Super Admin).
+- Staff read chat only through reports: Member reports, Messages tab (under Trust & safety, `trust/chat-reports/`, capability `moderate_chat`: Trust and Super Admin). Only reported messages are shown, each with the 5 messages before and after it, every report with its reporter, reason and note. Decisions, each with a required internal reason (audited): Dismiss the reports (message unchanged), Remove the message (both members see "Removed by Wassla" instead, and the text also leaves the recipient's notifications; the text stays for staff), Restore the message. Every decision closes the message's open reports. A member who keeps sending abuse is banned from their person page (Super Admin).
 - The work list shows open chat reports ("Reported chat messages"), urgent after 24 hours. The AI helper sees only that count; chat contents never reach the helper, and it cannot decide a report.
 - Dispute evidence bundles only record that a conversation existed (message count, first and last message time), not the text.
 - While a dispute is active (`open`, `awaiting_evidence` or `under_review`), staff with both `view_disputes` and `view_evidence` (Trust / Verification and Super Admin, never on their own case) can read that delivery's chat read-only (`disputes/<id>/chat/`). Every page load and photo opening is audited (`dispute.chat_viewed`) without message text, and the app tells both parties (`staff_can_read` on chat eligibility). Once the dispute is closed or resolved, the page answers 404.
@@ -1813,7 +1813,7 @@ Statuses: `pending`, `processing`, `succeeded`, `failed`.
 - Stripe: the refund is sent to Stripe right away. Provider unreachable: retried with growing waits (1 min, doubling, at most 6 h apart). After 8 tries it is flagged as needing manual action. A refund the provider reports as still pending is re-checked after 5 minutes.
 - Chargily has NO refund API. Its refund stays `pending` with "Manual required" until staff send the money back outside Wassla (bank transfer) and record it. Re-checked every 6 hours.
 - A provider refusal does not cancel the sender's right to the money: it becomes pending with manual action required.
-- Manual settlement: open the refund (Finance > Refunds, or "Refund exceptions" when the finance dashboard flag is on), enter the exact amount sent in EUR cents or whole dinars, "Settlement reference" (required, max 128 chars), optional "Note", tick "I confirm the refund was sent outside Wassla and the reference is correct." Needs capability `settle_manual_refunds` (Finance, Super Admin). Allowed on a pending, processing or failed refund ("Only an unresolved refund can be settled by hand"). Without a reference: "A manual refund settlement requires a reference."
+- Manual settlement: open the refund (Finance > Refunds, or Payouts, Stopped tab, when the finance dashboard flag is on), enter the exact amount sent in EUR cents or whole dinars, "Settlement reference" (required, max 128 chars), optional "Note", tick "I confirm the refund was sent outside Wassla and the reference is correct." Needs capability `settle_manual_refunds` (Finance, Super Admin). Allowed on a pending, processing or failed refund ("Only an unresolved refund can be settled by hand"). Without a reference: "A manual refund settlement requires a reference."
 - Order status follows: refund in progress = `refund_pending`; some back = `partially_refunded`; all back = `refunded`.
 - Sender gets refund status emails (pending / done).
 
@@ -1902,21 +1902,21 @@ Before a DZD profile can be approved, a reviewer with `attest_payout_identity` (
 
 ## Which console pages exist for money and who can open them?
 All are in the console's Finance menu (path under the console).
-| Menu item (path) | Purpose | Capability |
+| Menu line or tab (path) | Purpose | Capability |
 |---|---|---|
-| Overview (finance/dashboard) | Landing: liabilities, health, integrity | view_finance_summary + flag |
-| Payouts (finance/payouts-hub) | Payout queues | view_finance_summary + flag |
-| Manual DZD payouts (finance/manual-dzd) | Manual DZD and EUR payouts waiting for a person | view_finance_summary + flag |
-| Payout methods (finance/payout-reviews) | DZD payout profile queue | review_payout_profiles (always shown) |
-| Refund exceptions (finance/exceptions) | Refund and dispute exceptions | view_finance_summary + flag |
-| Reconciliation (finance/reconciliation) | Integrity checks | view_finance_summary + flag |
-| Exports (finance/exports) | CSV: transactions, commissions, payouts | export_finance (always shown) |
+| Finance overview (finance/dashboard) | Landing: liabilities, health, integrity | view_finance_summary + flag |
+| Payouts, By Stripe tab (finance/payouts-hub) | Payout queues | view_finance_summary + flag |
+| Payouts, By hand tab (finance/manual-dzd) | Manual DZD and EUR payouts waiting for a person | view_finance_summary + flag |
+| Payout methods, Paid by hand tab (finance/payout-reviews) | DZD payout profile queue | review_payout_profiles (always shown) |
+| Payouts, Stopped tab (finance/exceptions) | Refund and dispute exceptions | view_finance_summary + flag |
+| Accounting, Do the books agree? tab (finance/reconciliation) | Integrity checks | view_finance_summary + flag |
+| Accounting, Exports tab (finance/exports) | CSV: transactions, commissions, payouts | export_finance (always shown) |
 | Payments (finance/payments) | Every payment attempt; reconcile, resolve, refund | view_payment_attempts or view_payment_orders |
 | Refunds (finance/refunds) | Refund list | issue_refunds or settle_manual_refunds |
-| Payouts (finance/payouts) | Raw payout list and detail | view_payouts |
-| Payout accounts (finance/payout-accounts) | Stripe account state | view_finance_summary |
-| Ledger (finance/ledger) | Double-entry records | reconcile_finance |
-"+ flag" = only when the deployment flag `FINANCE_DASHBOARD_ENABLED` is on (default off; the page then answers "not found"). When that flag is on, the raw Refunds, Payouts, Payout accounts and Ledger items leave the menu (the new pages front them); when it is off they are the way in. Background jobs live under System > Background jobs (system/jobs; view_scheduled_jobs or view_operational_incidents). Payout identity checks are a Trust page (attest_payout_identity).
+| Payouts, All tab (finance/payouts) | Raw payout list and detail | view_payouts |
+| Payout methods, Stripe accounts tab (finance/payout-accounts) | Stripe account state | view_finance_summary |
+| Accounting, Ledger tab (finance/ledger) | Double-entry records | reconcile_finance |
+"+ flag" = only when the deployment flag `FINANCE_DASHBOARD_ENABLED` is on (default off; the page then answers "not found"). When that flag is off, those lines and tabs are not in the menu. Background jobs are under Administration > Background jobs (system/jobs; view_scheduled_jobs or view_operational_incidents). Payout identity checks are the Names for payouts tab of IDs and tickets (attest_payout_identity).
 Payments search: tracking number, order reference, payer email, guest email, provider payment id. "Attention" filter shows items needing action.
 
 ## Which roles may do which finance actions?
@@ -2002,7 +2002,7 @@ Staff roles (slugs in brackets):
 
 A worked example. Sender in Paris wants a parcel carried to Algiers. A traveler flies Paris to Algiers.
 
-1. Traveler publishes a journey (legs, dates, optional stops). Publishing needs an approved identity check (KYC) and an approved ticket for every flight and ferry leg, so staff review those first (Verification pages). A published journey goes straight from `draft` to `active`.
+1. Traveler publishes a journey (legs, dates, optional stops). Publishing needs an approved identity check (KYC) and an approved ticket for every flight and ferry leg, so staff review those first (IDs and tickets). A published journey goes straight from `draft` to `active`.
 2. Sender posts a delivery request. The server fixes one price: a traveler reward (say 16.50 EUR) plus Wassla's commission on top (25%, 2,500 bps, rounded up to a cent = 4.13 EUR), sender total 20.63 EUR. The sender sees price, fee and total before posting and cannot change them. The request starts `awaiting_deposit` ("Payment needed") and is not visible until the whole amount is paid.
 3. Sender pays the full posting payment by Stripe (EUR) or Chargily (DZD shown, converted from EUR at a frozen rate). The request becomes `open` after provider confirmation and any required staff approval. The price is frozen on that payment.
 4. Match and offer. Sender asks a traveler to carry the parcel at the fixed price. Offers wait for an answer for 6 hours by default (or until pickup time if sooner). The traveler accepts or declines; there is no counter-offer, and a decline closes that parcel for that trip.
@@ -2049,7 +2049,7 @@ Other statuses:
 - Journey: the traveler's whole trip, made of ordered legs (at most 20). Statuses: `draft`, `pending_verification` (in the list, but current code never moves a journey into it), `active` (live), `in_progress`, `completed`, `cancelled`, `expired`.
 - Leg: one hop of a journey. Mode: `FLIGHT`, `DRIVE` or `SEA` (sea is off by default; refusal wording "sea legs are not available at the moment").
 - Leg progress report: `at_port`, `departed`, `arrived`, given by the traveler or staff. It moves no money and no deal status; it is copied to the deal timeline.
-- Proof (flight proof): evidence a leg is real. Status `pending`, `approved`, `rejected`; resubmitting keeps history. Reviewed in the console at Verification > flight proofs.
+- Proof (flight proof): evidence a leg is real. Status `pending`, `approved`, `rejected`; resubmitting keeps history. Reviewed in the console at IDs and tickets, Tickets tab.
 - Schedule change: the traveler changes times. Statuses `pending_senders`, `applied`, `withdrawn`. Each sender answers `pending`, `accepted`, `declined`. Needed when the new arrival misses the deadline (`deadline`), moves the arrival by more than 360 minutes (`shift`), or moves the pickup (`pickup`). 360 min is a Settings value (marketplace > route change).
 - Leg reminders: traveler nudged 30 min after planned departure, 60 min after planned arrival, repeat every 180 min, max 2 repeats (Settings: marketplace > reminders). Only for legs carrying a funded parcel.
 
@@ -2122,7 +2122,7 @@ Stripe disbursement (the bank leg of a Stripe payout): `planned`, `committed`, `
 - Go services: three small helpers (notifications, chat, KYC), plus an email worker. They listen to events Django publishes through Redis; if they are down, Django still works.
 - Flutter app: iOS and Android, three languages. Main tabs: Home, Deliveries, Chat, Profile. Notifications live in the header bell. Travelers see My Trips and Carrying inside Deliveries.
 - Landing site: static pages (home, terms, privacy, prohibited items, support) in en, fr, ar.
-- Admin console: Django pages organized into Overview, Operations, Support, Trust & safety, People, Finance and Administration. Staff see destinations and search results allowed by their role. See admin-console.md for tabs, return links and access boundaries.
+- Admin console: Django pages organized into Overview, People, Operations, Support, Trust & safety, Finance and Administration. Staff see destinations and search results allowed by their role. See admin-console.md for tabs, return links and access boundaries.
 
 ## Not covered here
 
@@ -2149,7 +2149,7 @@ All money is stored in EUR cents. The numbers below are the defaults of the seed
 
 ## How is the Wassla fee calculated?
 - Fee = reward x 25% (2,500 basis points), rounded UP to the next cent. Sender total = reward + fee.
-- The 25% is the "commission" setting (Settings > "Commission and the fixed price" > "Wassla commission (%)"). Changing it affects requests posted from then on only.
+- The 25% is the "commission" setting (Business settings > "Commission and the fixed price" > "Wassla commission (%)"). Changing it affects requests posted from then on only.
 - Example: reward 13.33 EUR (1333 cents): fee = 333.25 -> 334 cents. Sender pays 16.67 EUR.
 - Example: reward 30.00 EUR: fee 7.50, sender pays 37.50.
 
@@ -2243,7 +2243,7 @@ Server-side, per parcel and route. At posting no journey exists yet, so the dist
 - The rate comes only from Wassla settings (admin types it, with a source or reason); there is no automatic rate feed. The seeded 150 DZD is a placeholder an operator must set before real use. Enter 100 to 500 DZD per euro. Confirm any change over 10% in the console.
 - A new rate applies only to Chargily attempts started afterwards. Each attempt keeps its own frozen rate and DZD amount; refunds use that frozen rate (full refund returns the exact dinars charged).
 - Minimum Chargily charge 75 DZD; below that: "The converted amount is below the provider's minimum charge." (`amount_below_provider_minimum`).
-- Default state: the shipped seed settings have Stripe, Chargily and new Chargily checkouts switched OFF until an admin enables them. The live values are on Settings > "Provider availability" (admins can change them: "Accept new Stripe payments", "Allow Chargily", "Accept new Chargily checkouts").
+- Default state: the shipped seed settings have Stripe, Chargily and new Chargily checkouts switched OFF until an admin enables them. The live values are on Business settings > "Provider availability" (admins can change them: "Accept new Stripe payments", "Allow Chargily", "Accept new Chargily checkouts").
 - DZD payouts to travelers also use a rate frozen at payout creation (rounded up whole dinars). For a parcel paid with Chargily, the whole posting payment, every Boost payment and the DZD payout use that posting attempt's frozen rate.
 
 ## What does each person see, and where?
@@ -2254,7 +2254,7 @@ Server-side, per parcel and route. At posting no journey exists yet, so the dist
 - Staff: the console deal and export pages show traveler total, platform total, and sender total with boost; the posting order shows as "Posting payment".
 
 ## Which price settings can an admin change, and where?
-All in the admin console, Settings page. Each save creates a new audited settings version (needs a reason), affecting prices posted from then on only.
+All in the admin console, Business settings page. Each save creates a new audited settings version (needs a reason), affecting prices posted from then on only.
 | Setting | Default | Where |
 |---|---|---|
 | Wassla commission | 25% | "Commission and the fixed price" |
@@ -2353,7 +2353,7 @@ Related files: money.md (payout protection, how payouts are released, refunds), 
 - Acknowledging and closing send only a silent screen refresh, no push.
 
 ## How does staff handle a problem report? (console)
-- Console page: Disputes, then "Problems" (path `disputes/problems/`). Detail page shows the report, the delivery, and the audit trail.
+- Console page: Support, then Problems (path `disputes/problems/`). Detail page shows the report, the delivery, and the audit trail.
 - The queue requires `view_disputes`. Ops, Trust and Super Admin can handle reports with `manage_disputes`. A member of staff cannot handle their own case.
 - Only a case manager with `view_evidence` may choose "View private photo". The console records the action and issues a short-lived link. The helper cannot see the photo.
 - The queue shows escalated first, then open, acknowledged, closed; oldest first inside each. The "attention" filter shows only `escalated`. It can be searched by tracking number or participant email.
@@ -2485,7 +2485,7 @@ Three outcomes. All amounts are in EUR cents; every cent collected is refunded, 
 ## What can the AI helper do in this area?
 | Action | Mode | Needs | What it does |
 |---|---|---|---|
-| `note.add` | Direct (runs at once) | `view_deals` for a delivery, `view_disputes` for a dispute, a person-page capability for a person | Adds an internal note, up to 2,000 characters. Notes cannot be edited or deleted. Staff only. |
+| `note.add` | Direct (runs at once) | `view_deals` for a delivery, `view_disputes` for a dispute, a person-page capability for a person | Adds a staff note, up to 2,000 characters. Notes cannot be edited or deleted. Staff only. |
 | `problem.acknowledge` | Direct | `manage_disputes` | Acknowledges a report that is `open` or `escalated`; needs a reason (max 500). Both people then see that staff are on it. |
 | `dispute.set_status` | Prepared: admin confirms on the console | `manage_disputes` | Moves an active dispute to open, awaiting evidence or under review. |
 | `dispute.resolve` | Prepared | `resolve_disputes` | Resolution `full_sender_refund`, `full_traveler_payout` or `partial_split` (with `sender_refund_eur_cents`, optional `traveler_payout_eur_cents`). Shows the planner preview; if amounts change by the time of confirmation it says "This no longer applies". |
@@ -2608,7 +2608,7 @@ Two endpoints, 20 reviews per page by default, at most 50 per page, offset up to
 - A sender who reached a traveler's review from Find Travelers through their own open request can report it even when public listings are off (the app sends the trip and the request together).
 
 ## Where do staff handle reported reviews?
-- Console page "Reported reviews" (menu group "Verification", URL path trust/reviews/). Needs the permission `moderate_ratings` ("Can moderate ratings"); roles that have it: Trust and Super admin. Both the list and each review page need it; staff without it get no page.
+- Console page Member reports, Reviews tab (menu group Trust & safety, URL path trust/reviews/). Needs the permission `moderate_ratings` ("Can moderate ratings"); roles that have it: Trust and Super admin. Both the list and each review page need it; staff without it get no page.
 - Work list queue "reviews" (Reported reviews): same permission; due today, urgent after 72 hours of waiting (nothing is blocked while it waits).
 - Queue columns: Review (stars, score/5, comment excerpt), About (rated person, rated by the sender or traveler), Tracking number, Reports (count and reasons, most frequent first, like "Untrue x2"), Last report (age), State.
 - Order: open reports first, longest waiting at the top, then decided ones. Filters: "Open reports", "Decided". Search: tracking number, participant email, comment text. Empty: "No review is waiting" / "No reported reviews found".
@@ -2681,15 +2681,15 @@ Four decisions; each needs a written reason (required, up to 500 characters) tha
 Covers: every business setting an admin can see or change (names, meanings, defaults, limits, who may change them, how a change is saved) and how the admin AI helper works (keys, what it reads, the 21 actions, confirmation, expiry, errors).
 Related files: money.md, pricing.md, deliveries.md, problems-and-disputes.md, trips-and-matching.md, admin-console.md, reviews.md
 
-Important for the assistant: the helper has NO endpoint that reads business settings. Values below are the defaults seeded by the migrations. An admin may have changed them since. For a live value say "the default is X; check Settings, then Business settings on the console".
+Important for the assistant: the helper has NO endpoint that reads business settings. Values below are the defaults seeded by the migrations. An admin may have changed them since. For a live value say "the default is X; check Business settings, under Administration on the console".
 
 ## Who can see and change business settings?
-- Console page: Settings, then Business settings. Page name in the task list: "Change the business settings".
+- Console page: Administration, then Business settings. Page name in the task list: "Change the business settings".
 - Seeing the page needs the permission `view_settings`. Changing anything needs `manage_settings`.
 - Only the Super Admin role holds these two permissions. Ops, Support, Finance and Trust / Verification do not.
 - Without `manage_settings` the forms are shown greyed out, and a save is refused: "Business settings management permission is required."
 - The AI helper can never change settings (not even the AI helper switch). Settings is on its "never" list.
-- Sea crossings (Geography catalogue) also need `manage_settings`.
+- Sea crossings (Places and routes) also need `manage_settings`.
 
 ## How is a settings change saved, activated and audited?
 - Settings are versions. Each save creates a NEW version (version number = latest + 1) and activates it at once. The old active one becomes retired.
@@ -2839,7 +2839,7 @@ Section `admin_helper`, form "Admins' own AI assistants". Absent means defaults.
 - Wassla stores only a fingerprint of the key and its last four characters. The key itself is shown once.
 
 ## How does an admin create, copy and stop a key?
-- Where: the "AI helper" card on the console Overview, or the AI helper page. Buttons: "Create read key (8 hours)", "Create change key (30 minutes)" (the numbers follow the settings), "Stop key".
+- Where: Administration, then AI helper. Under "Make a new key", press "Make one" beside "Read key, 8 hours" or "Change key, 30 minutes" (the numbers follow the settings). "Stop" ends a key.
 - Anyone with console access (staff, active, not banned) can create their own keys. A key is always the creator's own.
 - Creating needs a fresh two-step code entered in the last 10 minutes. If not: "Creating a key needs a two-step code entered in the last 10 minutes." and the admin is sent to enter a code, then must press again.
 - After creating, the page shows once a single line `/wassla <helper address> <key>` with a Copy button and the expiry time. It is never shown again, stored or logged. If lost, create a new key.
@@ -2872,7 +2872,7 @@ Examples of what a record shows: request (tracking number, status, from/to city 
 ## What are the 21 actions?
 Direct = done at once with a change key. Prepared = stored for the admin to confirm on the console. Each needs the same permission as the console page, checked fresh. The helper is refused what the console would refuse.
 Direct (2):
-1. `note.add`: internal note on a delivery (`view_deals`), dispute (`view_disputes`) or person. Param body, max 2,000 characters. Staff-only.
+1. `note.add`: staff note on a delivery (`view_deals`), dispute (`view_disputes`) or person. Param body, max 2,000 characters. Staff-only.
 2. `problem.acknowledge`: acknowledge a reported problem so both people see staff are on it (`manage_disputes`). Only if waiting for staff.
 Prepared (19):
 3. `refund.request`: refund a captured payment (`issue_refunds`). Params amount in euro cents (at least 1) and refund reason code. Not above what can still be refunded. Use `admin`. A new confirmation can refund more of the same payment within the remaining limit.
@@ -2939,9 +2939,9 @@ Related files: pricing.md, money.md, problems-and-disputes.md, deliveries.md, ac
 Rule for the assistant: every answer here is what the CODE and shipped defaults say. Live values (current settings, which providers are switched on, user numbers) must be read on the console. When a stakeholder asks for something in the last section, say it is not in the app.
 
 ## How does Wassla make money?
-- One source in the code: a commission added ON TOP of the traveler's reward. Shipped rate 25%, rounded up to the next cent. The Super Admin can change it (Settings, form "Commission and the fixed price", 0 to 100%).
+- One source in the code: a commission added ON TOP of the traveler's reward. Shipped rate 25%, rounded up to the next cent. The Super Admin can change it (Business settings, form "Commission and the fixed price", 0 to 100%).
 - Example: traveler reward 20.00 EUR, commission 5.00 EUR, the sender pays 25.00 EUR, the traveler receives 20.00 EUR, Wassla keeps 5.00 EUR.
-- A Boost (extra reward the sender adds after publishing) carries its own commission, shipped at 25% (Settings, form "Boost commission"). Boost 10.00 EUR: sender pays 12.50 EUR extra, traveler gets 10.00 EUR extra, Wassla keeps 2.50 EUR.
+- A Boost (extra reward the sender adds after publishing) carries its own commission, shipped at 25% (Business settings, form "Boost commission"). Boost 10.00 EUR: sender pays 12.50 EUR extra, traveler gets 10.00 EUR extra, Wassla keeps 2.50 EUR.
 - The commission is frozen on each posting payment when the request is posted, and the same numbers carry into the deal. Later changes only affect requests posted from then on.
 - Wassla keeps the commission only if the delivery completes. If a deal is refunded in full, Wassla keeps nothing. Late cancellation by the sender: the platform fee on it is 0% by default (the traveler gets compensation, the rest returns to the sender). In a disputed partial split the platform can keep a remainder (see problems-and-disputes.md).
 - No subscription, listing fee, advertising, data sale or visibility package exists in the code. The old paid visibility packages are retired.
@@ -2972,14 +2972,14 @@ See pricing.md and money.md for the full formulas.
 ## What is switched on or off in the shipped settings, and where do I change it?
 | Thing | Shipped state | Where to change it |
 |---|---|---|
-| Stripe (EUR cards) | OFF in the pre-launch settings | Settings, "Provider availability" |
-| Chargily (Algerian cards) | OFF | Settings, "Provider availability" (two switches: allow, and accept new checkouts) |
+| Stripe (EUR cards) | OFF in the pre-launch settings | Business settings, "Provider availability" |
+| Chargily (Algerian cards) | OFF | Business settings, "Provider availability" (two switches: allow, and accept new checkouts) |
 | Automatic Stripe payouts | OFF (payouts wait) | Setting `auto_stripe_enabled`; full settings version only, no console form |
-| Sea legs | OFF | Settings, "Discovery, routes and proposals" |
+| Sea legs | OFF | Business settings, "Discovery, routes and proposals" |
 | Home discovery (trips and requests) and public profiles | ON (each member's own profile stays off until they opt in) | same form |
 | Proposal answer deadline | ON, 6 hours | same form |
 | Trip-fit alerts | ON | same form |
-| AI helper for admins | ON | Settings, "Admins' own AI assistants" |
+| AI helper for admins | ON | Business settings, "Admins' own AI assistants" |
 | Fixed price paid in full before publishing | Always on | No setting; no deposit, no payment timing mode |
 | Finance dashboard pages, payout method reviews, manual DZD payout, Stripe Connect payouts | OFF by default in code | Server environment flags (`FINANCE_DASHBOARD_ENABLED`, `PAYOUT_PROFILES_ENABLED`, `PAYOUT_DZD_EXECUTION_ENABLED`, `STRIPE_CONNECT_*`), set by whoever runs the server, not on the console |
 | Transactional email | OFF by default (`EMAIL_ENABLED`) | Server environment |
@@ -2987,7 +2987,7 @@ See pricing.md and money.md for the full formulas.
 | Payments mode | TEST by default (`PAYMENTS_ENVIRONMENT`) | Server environment |
 - Staff two-step sign-in cannot be switched off in production (the server refuses to start).
 - The test payment provider cannot run in production.
-- The code only knows shipped defaults. For what is live today: Settings page (Super Admin) and the Health page (providers).
+- The code only knows shipped defaults. For what is live today: the Business settings page (Super Admin) and the System page (providers).
 - Every settings change is a new numbered version with a reason and an audit row. Provider keys and webhooks are never in settings.
 See settings-and-helper.md for every setting.
 
@@ -3084,12 +3084,12 @@ See problems-and-disputes.md and money.md.
 | Parcel weight | 0.01 to 100 kg | Fixed |
 | Parcel side length | 0.01 to 500 cm | Fixed |
 | Declared value | 0 to 1,000,000.00 EUR (100,000,000 cents) | Fixed |
-| Fixed price | Set by the server: Wassla minimum (global floor 7.00 EUR) x fixed price multiplier + urgency, plus commission; paid in full before publishing | Floor and multiplier: Settings |
-| Boost | 1.00 EUR minimum when used; ceiling 1,000,000.00 EUR | Settings (minimum) |
+| Fixed price | Set by the server: Wassla minimum (global floor 7.00 EUR) x fixed price multiplier + urgency, plus commission; paid in full before publishing | Floor and multiplier: Business settings |
+| Boost | 1.00 EUR minimum when used; ceiling 1,000,000.00 EUR | Business settings (minimum) |
 | Choice after a missed deadline | 7 days to extend the deadline or cancel for a full refund | Fixed |
 | Legs per journey | 20 | Fixed |
 | Leg capacity | 0.01 to 20,000 kg (typo guard, not a business cap) | Fixed |
-| Proposal answer time | 6 hours, or until pickup if sooner | Settings (1 to 168 h) |
+| Proposal answer time | 6 hours, or until pickup if sooner | Business settings (1 to 168 h) |
 | Payment grace after acceptance | 1 hour | Full version only |
 | Checkout attempt life | 1 hour | Full version only |
 | Guest payment link | 3 days | Full version only |
@@ -3120,9 +3120,9 @@ See problems-and-disputes.md and money.md.
 
 ## How reliable is the system and how is it run?
 - Design: one Django system holds all rules and money; three small Go services (notifications, chat, ID check) plus an email worker; PostgreSQL is the source of truth. If the Go services are down, the core still works.
-- Background jobs (stored in the database, with retries): refunds on expiry, payment grace release, attempt expiry, provider reconciliation, refund and payout checks, payout release, protection expiry, delivery-code release, reminders, review reveal. Failed jobs show on the Overview and System, Background jobs pages for Finance or Ops to retry or resolve with a reason.
-- Reconciliation: Finance, Reconciliation page (when its flag is on) and Payments page compare Wassla's records with Stripe and Chargily. The ledger states "Finance data reconciles", "Reconciled, with a stated limitation", or "Finance data does not reconcile".
-- Monitoring: Health page (database, cache, storage, providers, jobs, email). On the server a check runs every 60 seconds (app, web edge, database, cache healthy; disk under 80%; memory; load; cache saving; error rates in logs). In the shipped setup an alert is only a system log line; no external pager is connected.
+- Background jobs (stored in the database, with retries): refunds on expiry, payment grace release, attempt expiry, provider reconciliation, refund and payout checks, payout release, protection expiry, delivery-code release, reminders, review reveal. Failed jobs show on the Overview and Background jobs pages for Finance or Ops to retry or resolve with a reason.
+- Reconciliation: Finance, Accounting, the Do the books agree? tab (when its flag is on) and Payments page compare Wassla's records with Stripe and Chargily. The ledger states "Finance data reconciles", "Reconciled, with a stated limitation", or "Finance data does not reconcile".
+- Monitoring: System page (database, cache, storage, providers, jobs, email). On the server a check runs every 60 seconds (app, web edge, database, cache healthy; disk under 80%; memory; load; cache saving; error rates in logs). In the shipped setup an alert is only a system log line; no external pager is connected.
 - Backups: a daily encrypted copy of the database at 02:15 UTC to an offsite storage, checked after upload; restore is rehearsed on a separate database, never over the live one. How many daily, weekly and monthly copies are kept is an owner decision (no number in code).
 - Updates cause a short maintenance window (not zero downtime); rollback does not reverse database changes.
 - Single server design: one application unit on one server (4 vCPU, 8 GB RAM), deliberately one copy.
@@ -3149,9 +3149,9 @@ See problems-and-disputes.md and money.md.
   - Payouts: created date, tracking number, payout reference, method, status, amount, currency, dinar amount, eligible date, paid date, failure reason, traveler id and name.
   - Amounts are recorded values in EUR. No emails, phones, addresses, bank or card details.
   - Dates belong to a row by UTC date: payment by capture, refund by request, commission by funding, payout by creation.
-- Finance dashboard pages (Overview, Payouts, Manual DZD payouts, Refund exceptions, Reconciliation): show liabilities, health and integrity, only when the server flag is on.
-- Overview (all staff): work waiting, provider status, latest audit rows.
-- Lists with filters: Users, Parcels, Trips, Deliveries, Disputes, Payments, Refunds, Payouts, Ledger, Audit log, Background jobs.
+- Finance dashboard pages (Finance overview; Payouts by hand, by Stripe and stopped; Do the books agree?): show liabilities, health and integrity, only when the server flag is on.
+- Overview (all staff): work waiting, including provider warnings, and the queues that are clear.
+- Lists with filters: People, Parcels, Trips, Deliveries, Disputes, Payments, Refunds, Payouts, Ledger, Audit log, Background jobs.
 - Not in the app: user growth charts, conversion funnels, revenue-over-time charts, a count of active users. Counts must be taken from lists or from the exports.
 
 ## What is parked, and what is a future item?
@@ -3165,7 +3165,7 @@ Business facts that are not in the code. Do not guess; say "that is not in the a
 - Company data: legal entity name, registration number, address, directors, shareholders (the home page footer says only "Wassla"; older docs say the platform entity is in France, not confirmed in code).
 - Revenue, profit, costs, cash, funding, valuation, runway.
 - User counts, delivery counts, growth, retention, churn, ratings averages across the platform.
-- Whether any payment provider is live today and the live commission, rate or switches (read the Settings page).
+- Whether any payment provider is live today and the live commission, rate or switches (read the Business settings page).
 - Provider fees (Stripe, Chargily), foreign-exchange spread, who bears payment fees.
 - VAT, sales tax, income tax treatment, invoicing, accounting rules, tax reporting for travelers.
 - Licences: payment institution or e-money licence, money transmitter status, courier or transport licence, customs authority approval. The terms only say funds are held pending delivery and this is not a regulatory or custody guarantee.
@@ -3179,7 +3179,7 @@ Business facts that are not in the code. Do not guess; say "that is not in the a
 - Incident history, complaints, fraud or dispute rates.
 
 ## Not covered here
-- Exact live Settings values and deployment flags (read on the console or ask the operator).
+- Exact live business settings values and deployment flags (read on the console or ask the operator).
 - The ledger account postings per event and the full audit action list (see money.md and admin-console.md).
 - Contract or custody classification of held funds (a legal question).
 
@@ -3244,7 +3244,7 @@ Journey statuses (field `status`):
 - Sea legs need a ticket proof like flights. The sea leg distance is the great-circle distance between the two port cities, stored at write time.
 - Turning the switch off, or deactivating a crossing, closes the whole journey that uses it to new offers and removes it from listings (not only parcels that would sail). Funded deals are untouched.
 - Seeded crossings (reviewed list, each in both directions). Active, 12 lines: Marseille to Algiers, Bejaia, Skikda, Oran, Annaba; Valencia to Mostaganem, Algiers, Oran; Almeria to Oran, Ghazaouet; Alicante to Algiers; Barcelona to Algiers. Seeded but inactive (7 lines, waiting for staff confirmation): Sete to Algiers, Bejaia, Oran, Skikda, Annaba; Alicante to Oran; Barcelona to Oran. Live state is in the database, so staff may have changed it.
-- Staff manage crossings in the console under System, Geography, Sea crossings (add, activate/deactivate). Needs the `manage_settings` permission and a reason; each change is audited. There is no edit: add a new crossing and deactivate the wrong one. The AI helper can prepare `sea_crossing.activate` / `sea_crossing.deactivate` for an admin with `manage_settings` to confirm.
+- Staff manage crossings in the console under Administration, Places and routes (add, turn on, turn off). Needs the `manage_settings` permission and a reason; each change is audited. There is no edit: add a new crossing and deactivate the wrong one. The AI helper can prepare `sea_crossing.activate` / `sea_crossing.deactivate` for an admin with `manage_settings` to confirm.
 - The app reads `GET /api/geography/sea-crossings` (enabled flag plus active crossings).
 
 ## What countries and places can be used?
@@ -3259,7 +3259,7 @@ Journey statuses (field `status`):
 - Upload: photo field, JPEG, PNG or WebP only, max 10 MiB. Kinds: `ticket`, `boarding_pass`, `booking_confirmation`. The server never keeps the uploaded file: it stores a new JPEG made from the pixels, upright, at most 2560 px on the longer side, with no hidden data (no location, camera or date). An animated image is refused. Upload only while the journey is `draft` or `pending_verification` (`journey_proof_upload_closed`: "Proof can only be added before journey publication.").
 - Errors: `proof_file_too_large` (413, "File exceeds 10 MiB."), `proof_media_type_unsupported` (415), `proof_not_required` (drive leg), `proof_kind_unknown`, `proof_storage_unavailable` (503). A retry with the same idempotency key does not create a duplicate.
 - Proof statuses: `pending`, `approved`, `rejected`. Per leg the app shows `proof_state`: `not_required`, `missing`, `pending`, `approved`, `rejected` (approved beats pending beats rejected).
-- Staff review in the console: Verification, Tickets tab (page "Verification", flight-proofs queue). Decisions: Approve, "Ask for a new upload", Reject. A reason (max 2,000 characters) is required for the last two and the traveler reads it exactly. "Ask for a new upload" stores the proof as `rejected` too; the audit records that a new upload was asked for. Needs `view_flight_proofs` to see and `review_flight_proofs` to decide. The traveler gets an email and an in-app update.
+- Staff review in the console: IDs and tickets, Tickets tab (flight-proofs queue). Decisions: Approve, "Ask for a new upload", Reject. A reason (max 2,000 characters) is required for the last two and the traveler reads it exactly. "Ask for a new upload" stores the proof as `rejected` too; the audit records that a new upload was asked for. Needs `view_flight_proofs` to see and `review_flight_proofs` to decide. The traveler gets an email and an in-app update.
 - Editing a draft route: changing mode, places, flight number or times of a ticket leg sends its approved/pending proofs back to `pending` (history kept). Rejected proofs stay rejected. Removed legs lose their proofs. The edit response says how many were reset.
 
 ## Can a traveler edit a journey?
@@ -3276,7 +3276,7 @@ Journey statuses (field `status`):
 ## How does pausing a journey work?
 - Pausing hides the journey from discovery and refuses new offers. Offers already pending cannot be accepted while paused. Funded deals continue untouched.
 - Traveler: pause/resume own journey (statuses `active`, `in_progress` only; else `journey_not_pausable`). No reason needed. Idempotent.
-- Staff: console, Operations, Trips, trip page, "Pause trip" / "Resume trip" ("Take over the pause" if the traveler already paused). Needs `manage_journeys` and a reason (max 500 characters, audited, never shown to the traveler). Staff may also pause drafts.
+- Staff: console, Operations, Trips, trip page, "Pause this trip" / "Resume this trip" ("Take over the pause" if the traveler already paused). Needs `manage_journeys` and a reason (max 500 characters, audited, never shown to the traveler). Staff may also pause drafts.
 - A staff pause can only be lifted by staff. The traveler sees: "Wassla staff paused this journey; contact support to resume it." (`journey_paused_by_staff`). Staff cannot lift a traveler's own pause: "The traveler paused this journey; only they can resume it."
 - The AI helper can prepare `journey.pause` / `journey.resume` (an admin with `manage_journeys` confirms it on the console; a reason is required).
 
@@ -3411,7 +3411,7 @@ Settings (console Business settings, "Marketplace features" card; stored under `
 
 ## Which places can a traveler's Home "route" search find, and what can staff see?
 - A city filter matches the city and every airport serving it.
-- Console Operations, Trips list (needs `view_journeys`): columns Journey, Traveler, Ordered route, Capacity (smallest leg), Departs, Tickets, State; filter by stored journey status; search by traveler. Each trip page shows stops, pause state and status. Ticket proofs are decided on Trust & safety, Verification (Tickets tab).
+- Console Operations, Trips list (needs `view_journeys`): columns Journey, Traveler, Ordered route, Capacity (smallest leg), Departs, Tickets, State; filter by stored journey status; search by traveler. Each trip page shows stops, pause state and status. Ticket proofs are decided on Trust & safety, IDs and tickets, Tickets tab.
 
 ## Not covered here
 - Live sea crossing on/off state and current catalogue counts (database-dependent).
