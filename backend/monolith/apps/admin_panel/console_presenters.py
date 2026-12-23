@@ -397,3 +397,10 @@ def age_label(value) -> str:
         return "1 hour" if hours == 1 else f"{hours} hours"
     days = seconds // 86_400
     return "1 day" if days == 1 else f"{days} days"
+
+
+def day_in_a_sentence(value) -> str:
+    """"today", "yesterday" or "20 Dec", to stand in the middle of a sentence."""
+
+    label = day_label(value)
+    return label.lower() if label in ("Today", "Yesterday") else label

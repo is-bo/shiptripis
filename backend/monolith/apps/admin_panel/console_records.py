@@ -9,7 +9,10 @@ from __future__ import annotations
 from django.urls import reverse
 
 from apps.core.admin_display import humanize_action
+from apps.core.templatetags.console import parcel_icon
+from apps.parcels.projection import parcel_title
 
+from .console_presenters import request_route_nodes
 from .people_links import display_name, may_open_people, person_href
 from .permissions import has_admin_permission
 
@@ -44,6 +47,30 @@ def record_item(request, capability, picture, label, text, route: str, pk, **mor
     allowed = any(has_admin_permission(request.user, code) for code in codes)
     url = reverse(f"admin_console:{route}", args=(pk,)) if allowed else ""
     return item(picture, label, text, url, **more)
+
+
+def case_records(request, deal, source: str) -> list[dict]:
+    """The records around a dispute or a problem: the two people, what moves, the trip."""
+
+    parcel = deal.delivery_request
+    nodes = request_route_nodes(parcel)
+    between = f"{nodes[0]['name']} to {nodes[-1]['name']}"
+    return [
+        person_item(request, deal.sender, "Sender", source),
+        person_item(request, deal.traveler, "Traveler", source),
+        record_item(
+            request, "view_requests", parcel_icon(parcel), "Parcel", parcel_title(parcel),
+            "request-detail", parcel.pk,
+        ),
+        record_item(
+            request, "view_deals", "box", "Delivery",
+            f"{between}, {deal.get_status_display().lower()}", "deal-detail", deal.pk,
+        ),
+        record_item(
+            request, "view_journeys", "trip", f"Trip {deal.journey_id}", "",
+            "journey-detail", deal.journey_id,
+        ),
+    ]
 
 
 def next_step(icon: str, title: str, text: str, *buttons, waiting: bool = False) -> dict:

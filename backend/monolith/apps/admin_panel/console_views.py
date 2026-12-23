@@ -27,13 +27,16 @@ from django.core.exceptions import (
 from django.core.paginator import Paginator
 from django.db import DatabaseError, connection, transaction
 from django.db.models import (
+    Case,
     Count,
+    F,
     IntegerField,
     OuterRef,
     Prefetch,
     Q,
     Subquery,
     Value,
+    When,
 )
 from django.db.models.functions import Coalesce
 from django.http import Http404, HttpResponseRedirect
@@ -129,6 +132,7 @@ from apps.trips.proofs import leg_proof_state, leg_requires_proof
 from apps.trips.stops import effective_stops
 
 from . import console_delivery
+from . import console_dispute_page
 from .console_account import preservation_panel
 from .console_forms import (
     BoostEconomicsSettingsForm,
@@ -197,8 +201,8 @@ from .health import storage_health
 from .console_notes import notes_panel
 from .models import AdminAuditLog, AdminInvitation, AdminNote, AdminTwoStep, StaffAlertSetting
 from .ops_serializers import AdminSettingsCreateSerializer
-from .people_links import may_open_people, person_href, support_links
-from .console_records import audit_entries, next_step, record_item
+from .people_links import display_name, may_open_people, person_href, support_links
+from .console_records import audit_entries, case_records, next_step, record_item
 from .permissions import (
     has_admin_access,
     AdminRole,
@@ -250,7 +254,7 @@ PROOF_QUEUE_QUERY = {
 DISPUTE_QUEUE_QUERY = {
     "q": bounded_query_text,
     "status": frozenset(value for value, _ in Dispute.Status.choices),
-    "attention": frozenset({"1"}),
+    "attention": frozenset({"1", "0"}),
     "user_id": lambda value: parse_positive_id(value) is not None,
     "page": positive_page,
 }
@@ -434,19 +438,19 @@ def _table(
     )
 
 
-def _choice_tabs(request, name: str, choices) -> list[dict]:
+def _choice_tabs(request, name: str, choices, *, keep: tuple[str, ...] = ("q",)) -> list[dict]:
     """Tabs that narrow one list: ``(value, label, count or None)`` for the address key
-    ``name``. An empty value is the whole list. Changing tab keeps the search."""
+    ``name``. An empty value is the whole list. Changing tab keeps the ``keep`` keys."""
 
     current = request.GET.get(name, "")
-    search = request.GET.get("q", "")
+    kept = [(key, request.GET.get(key, "")) for key in keep]
     return [
         {
             "label": label,
             "count": count,
             "current": value == current,
             "url": "?" + urlencode(
-                {key: item for key, item in ((name, value), ("q", search)) if item}
+                {key: item for key, item in ((name, value), *kept) if item}
             ),
         }
         for value, label, count in choices
@@ -2321,6 +2325,8 @@ def _deal_schedule_changes(deal) -> list[dict]:
 
 
 def _dispute_queryset(request=None):
+    """Every case; with a request, the person and the search of the address (not the tab)."""
+
     queryset = (
         Dispute.objects.select_related(
             "deal__delivery_request",
@@ -2336,10 +2342,6 @@ def _dispute_queryset(request=None):
     )
     if request is None:
         return queryset
-    if request.GET.get("attention") == "1":
-        queryset = queryset.filter(status__in=Dispute.ACTIVE_STATUSES)
-    else:
-        queryset = _filter_choice(queryset, request)
     if (user_id := parse_positive_id(request.GET.get("user_id", ""))) is not None:
         queryset = queryset.filter(
             Q(deal__sender_id=user_id)
@@ -2354,76 +2356,80 @@ def _dispute_queryset(request=None):
     )
 
 
-def _money_at_stake(dispute) -> int:
-    if dispute.collected_total_eur_cents is not None:
-        return dispute.collected_total_eur_cents
-    terms = getattr(dispute.deal, "terms", None)
-    return int(terms.sender_total_with_boost_minor) if terms else 0
-
-
 @capability_required("view_disputes")
 def disputes(request):
-    page_obj = _page(request, _dispute_queryset(request))
-    rows = []
+    matching = _dispute_queryset(request)
+    active = Q(status__in=Dispute.ACTIVE_STATUSES)
+    # One rule for a tab's number and for its list: ``attention`` 1 is open, 0 is decided.
+    counts = matching.aggregate(
+        open=Count("pk", filter=active), decided=Count("pk", filter=~active)
+    )
+    group = request.GET.get("attention", "")
+    queryset = matching
+    if group in ("1", "0"):
+        queryset = queryset.filter(active if group == "1" else ~active)
+    # Open cases first, the longest wait on top; then the latest decisions.
+    queryset = _filter_choice(queryset, request).order_by(
+        Case(When(active, then=Value(0)), default=Value(1), output_field=IntegerField()),
+        Case(When(active, then=F("opened_at"))).asc(),
+        Coalesce("resolved_at", "closed_at", "opened_at").desc(),
+        "pk",
+    )
+    page_obj = _page(request, queryset)
+
+    def person_link(user):
+        return _person_link(request, user, "disputes")
+
+    rows, grouped = [], {True: [], False: []}
     for dispute in page_obj.object_list:
-        evidence_count = len(dispute.evidence.all())
-        rows.append(
-            {
-                "cells": (
-                    ref_cell(
-                        tracking.for_deal(dispute.deal),
-                        str(dispute.public_reference),
-                        href=admin_url(
-                            request,
-                            "admin_console:dispute-detail",
-                            route_kwargs={"pk": dispute.pk},
-                            preserve_query=DISPUTE_QUEUE_QUERY,
-                        ),
-                        opens_row=True,
-                    ),
-                    text_cell(
-                        dispute.deal.sender.full_name or dispute.deal.sender.email,
-                        f"against {dispute.deal.traveler.full_name or dispute.deal.traveler.email}",
-                        href=_person_link(request, dispute.deal.sender, "disputes"),
-                        secondary_href=_person_link(
-                            request, dispute.deal.traveler, "disputes"
-                        ),
-                    ),
-                    text_cell(
-                        dispute.get_category_display(),
-                        f"{dispute.get_opened_by_role_display()} · {evidence_count} "
-                        f"evidence item{'s' if evidence_count != 1 else ''}",
-                    ),
-                    text_cell(f"{age_label(dispute.opened_at)} open"),
-                    {**status_cell(dispute.status, dispute.get_status_display()),
-                     "secondary": ("Payout frozen" if dispute.is_active and
-                                   getattr(dispute.deal, "payout", None) and
-                                   dispute.deal.payout.status == Payout.Status.FROZEN
-                                   else "Review needed" if dispute.is_active else "Decision recorded")},
-                    money_cell(_money_at_stake(dispute)),
-                )
-            }
+        row = console_dispute_page.list_row(
+            dispute,
+            href=admin_url(
+                request,
+                "admin_console:dispute-detail",
+                route_kwargs={"pk": dispute.pk},
+                preserve_query=DISPUTE_QUEUE_QUERY,
+            ),
+            person_link=person_link,
         )
+        rows.append(row)
+        grouped[dispute.is_active].append((dispute, row))
+    columns = ("Dispute", "People", "State", "Files", "At stake")
+    sections = []
+    for is_active, title, last in ((True, "Open", "Open for"), (False, "Decided", "Decided")):
+        if not grouped[is_active]:
+            continue
+        note = ""
+        if is_active and page_obj.number == 1:
+            note = f"Oldest {age_label(grouped[is_active][0][0].opened_at)}"
+        sections.append({
+            "title": title,
+            "note": note,
+            "table": build_table((*columns, last), [row for _, row in grouped[is_active]]),
+        })
     return _table(
         request,
         title="Disputes",
-        description="One queue for age, participants, claim, evidence and the money held against it.",
-        columns=(
-            "Tracking number",
-            "Sender against Traveler",
-            "Claim",
-            "Age",
-            "State",
-            "Collected / agreed",
-        ),
+        description="A payout stays frozen until its dispute is decided.",
+        columns=(*columns, "Open for"),
         rows=rows,
         page_obj=page_obj,
-        empty_title="No open disputes"
-        if request.GET.get("attention") == "1"
-        else "No disputes found",
-        empty_text="No case is waiting on a decision.",
+        empty_title={"1": "No open disputes", "0": "No decided disputes"}.get(
+            group, "No disputes found"
+        ),
+        empty_text="No case has been decided."
+        if group == "0"
+        else "No case is waiting on a decision.",
         filter_choices=tuple(Dispute.Status.choices),
-        search_placeholder="Search tracking number, reference or participant",
+        search_placeholder="Tracking number, reference or email",
+        tabs=_choice_tabs(request, "attention", [
+            ("", "All", counts["open"] + counts["decided"]),
+            ("1", "Open", counts["open"]),
+            ("0", "Decided", counts["decided"]),
+        ], keep=("q", "user_id")),
+        kept=("attention", "user_id"),
+        template="admin/console/case_list.html",
+        context={"sections": sections, "list_css": "six"},
     )
 
 
@@ -2457,8 +2463,28 @@ def _dispute_context(
         refunds = PaymentRefund.objects.filter(
             idempotency_key__startswith=f"settlement:dispute_resolution:{dispute.pk}:attempt:"
         ).order_by("pk")
+    may_view_evidence = may("view_evidence") and not own_case
+    media_expired = delivery_media_expired(deal=deal, staff_review=True)
+    decided = not dispute.is_active
+    frozen = bool(dispute.is_active and payout and payout.status == Payout.Status.FROZEN)
     return {
         "title": f"{dispute.get_category_display()} · {tracking.for_deal(deal)}",
+        "head": console_dispute_page.head_tag(dispute, preview),
+        "opened_line": console_dispute_page.opened_line(dispute),
+        "answered_line": console_dispute_page.answered_line(dispute),
+        "route_nodes": request_route_nodes(deal.delivery_request),
+        "decided": console_dispute_page.decided_block(dispute) if decided else None,
+        "resolver": console_dispute_page.resolver(dispute) if decided else None,
+        "frozen": frozen,
+        "sides": console_dispute_page.sides(dispute, media_expired=media_expired)
+        if may_view_evidence else [],
+        "money_rows": console_dispute_page.money_rows(
+            refunds, orders, payout if may("view_payouts") else None
+        ),
+        "history": console_dispute_page.history(dispute, audits),
+        "linked": case_records(request, deal, "disputes"),
+        "sender_name": display_name(deal.sender),
+        "traveler_name": display_name(deal.traveler),
         "dispute": dispute,
         "preservation": preservation_panel(request.user, deal=deal),
         "tracking_number": tracking.for_deal(deal),
@@ -2470,19 +2496,13 @@ def _dispute_context(
         "may_manage": may("manage_disputes") and not own_case,
         "may_resolve": may("resolve_disputes") and not own_case,
         "own_case": own_case,
-        "may_view_evidence": may("view_evidence") and not own_case,
+        "may_view_evidence": may_view_evidence,
         "proof_lines": dispute_proof_lines(request.user, dispute),
-        "media_expired": delivery_media_expired(deal=deal, staff_review=True),
         "audits": audits,
         "terms": getattr(deal, "terms", None),
         "money": money,
-        "payout": payout if may("view_payouts") else None,
         "refunds": refunds,
-        "orders": orders,
         "may_view_refunds": may("issue_refunds") or may("settle_manual_refunds"),
-        "may_link_deal": may("view_deals"),
-        "may_link_trip": may("view_journeys"),
-        "may_link_parcel": may("view_requests"),
         "support_links": support_links(request.user, deal),
         "dispute_chat_url": (
             reverse("admin_console:dispute-chat", args=(dispute.pk,))
@@ -2510,7 +2530,13 @@ def _dispute_money(dispute):
 @capability_required("view_disputes")
 def dispute_detail(request, pk: int):
     dispute = get_object_or_404(
-        _dispute_queryset().prefetch_related(
+        _dispute_queryset()
+        .select_related(*(
+            f"deal__delivery_request__{end}_{part}"
+            for end in ("pickup", "delivery")
+            for part in ("place__country", "place__parent", "location")
+        ))
+        .prefetch_related(
             Prefetch("events", queryset=DisputeEvent.objects.select_related("actor")),
         ),
         pk=pk,

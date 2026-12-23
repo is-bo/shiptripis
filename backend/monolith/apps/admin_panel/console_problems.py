@@ -14,15 +14,19 @@ from __future__ import annotations
 from django import forms
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
-from django.db.models import Case, IntegerField, Prefetch, Value, When
+from django.db.models import Case, Count, IntegerField, Prefetch, Value, When
 from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.core.templatetags.console import parcel_icon
 from apps.deals.cancellation import CancellationError
 from apps.deals.models import Deal
+from apps.disputes.models import Dispute
+from apps.finance.models import Payout
 from apps.parcels import tracking
+from apps.parcels.projection import parcel_title
 from apps.problems.models import ShipmentProblem
 from apps.problems.services import (
     VIEW_PROBLEMS_PERMISSION,
@@ -38,7 +42,17 @@ from apps.problems.services import (
 from .console_account import preservation_panel
 from . import tracking_search
 from .console_forms import ConsoleForm
-from .console_presenters import age_label, ref_cell, status_cell, text_cell
+from .console_presenters import (
+    age_label,
+    build_table,
+    day_in_a_sentence,
+    lead_cell,
+    request_route_nodes,
+    status_cell,
+    text_cell,
+)
+from .console_records import audit_entries, case_records, next_step, record_item
+from .people_links import display_name
 from .models import AdminAuditLog
 from .permissions import has_admin_permission
 from .services import record_deal_no_show
@@ -49,6 +63,14 @@ PROBLEM_QUEUE_QUERY = {
     "status": frozenset(ShipmentProblem.Status.values),
     "attention": frozenset({"1"}),
     "page": positive_page,
+}
+
+#: A report's state in the console's words and colour, in the order of the tabs.
+STATES = {
+    ShipmentProblem.Status.ESCALATED: ("Waiting for staff", "needs", ""),
+    ShipmentProblem.Status.ACKNOWLEDGED: ("Seen by staff", "on", ""),
+    ShipmentProblem.Status.OPEN: ("With the two people", "", ""),
+    ShipmentProblem.Status.CLOSED: ("Closed", "", "off"),
 }
 
 #: Serious first, then the oldest: what a staff member should open next.
@@ -121,19 +143,18 @@ def no_show_recordable(deal: Deal) -> bool:
 
 
 def _queryset(request):
-    from .console_views import _filter_choice, _search
+    """Every report of the search, most urgent first; the tab narrows it."""
+
+    from .console_views import _search
 
     queryset = ShipmentProblem.objects.select_related(
-        "deal__delivery_request", "deal__sender", "deal__traveler", "reported_by"
+        "deal__delivery_request", "deal__sender", "deal__traveler", "reported_by",
+        "acknowledged_by", "closed_by",
     ).order_by(_URGENCY, "created_at", "pk")
     from apps.trips.schedule_changes import applied_consents
     queryset = queryset.prefetch_related(Prefetch(
         "deal__schedule_change_consents", queryset=applied_consents(), to_attr="applied_consents"
     ))
-    if request.GET.get("attention") == "1":
-        queryset = queryset.filter(status=ShipmentProblem.Status.ESCALATED)
-    else:
-        queryset = _filter_choice(queryset, request)
     return _search(
         queryset,
         request,
@@ -142,76 +163,121 @@ def _queryset(request):
     )
 
 
-def problems(request):
-    from .console_views import _page, _person_link, _table
+def _next_step(request, problem) -> str:
+    """What happens next with one report, as this role sees it."""
 
-    page_obj = _page(request, _queryset(request))
-    rows = []
-    for problem in page_obj.object_list:
-        deal = problem.deal
-        reporter, other = (
-            (deal.sender, deal.traveler)
-            if problem.reporter_role == ShipmentProblem.Role.SENDER
-            else (deal.traveler, deal.sender)
-        )
-        may_manage = has_admin_permission(request.user, MANAGE_PROBLEMS_PERMISSION) and (
-            request.user.pk not in (deal.sender_id, deal.traveler_id)
-        )
-        next_step = "Report closed"
-        if problem.status != ShipmentProblem.Status.CLOSED:
-            next_step = (
-                "Acknowledge or close" if acknowledgeable(problem) else "Review or close"
-            ) if may_manage else "Staff review"
-            if _no_show_link(problem, user=request.user) and request.user.pk not in (
-                deal.sender_id, deal.traveler_id
-            ):
-                next_step = "Review no-show decision"
-        state = status_cell(problem.status, problem.get_status_display())
-        state["secondary"] = next_step
-        rows.append(
+    deal = problem.deal
+    if problem.status == ShipmentProblem.Status.CLOSED:
+        return f"{display_name(problem.closed_by)}, {day_in_a_sentence(problem.closed_at)}"
+    own_case = request.user.pk in (deal.sender_id, deal.traveler_id)
+    if not own_case and _no_show_link(problem, user=request.user):
+        return "Decide the no-show"
+    if problem.status == ShipmentProblem.Status.ESCALATED:
+        may_manage = not own_case and has_admin_permission(request.user, MANAGE_PROBLEMS_PERMISSION)
+        return "Look at it" if may_manage else "Staff review"
+    if problem.status == ShipmentProblem.Status.ACKNOWLEDGED:
+        return f"{display_name(problem.acknowledged_by)}, {day_in_a_sentence(problem.acknowledged_at)}"
+    return "Not sent to staff"
+
+
+def _row(request, problem) -> dict:
+    from .console_views import _person_link
+
+    deal = problem.deal
+    parcel = deal.delivery_request
+    reporter, other = (
+        (deal.sender, deal.traveler)
+        if problem.reporter_role == ShipmentProblem.Role.SENDER
+        else (deal.traveler, deal.sender)
+    )
+    words, tone, drawing = STATES[problem.status]
+    return {
+        "cells": (
+            lead_cell(
+                problem.get_kind_display(),
+                f"{parcel_title(parcel)}, {tracking.for_deal(deal)}",
+                href=admin_url(
+                    request,
+                    "admin_console:problem-detail",
+                    route_kwargs={"pk": problem.pk},
+                    preserve_query=PROBLEM_QUEUE_QUERY,
+                ),
+                icon=parcel_icon(parcel),
+            ),
+            text_cell(
+                display_name(reporter),
+                display_name(other),
+                href=_person_link(request, reporter, "problems"),
+                secondary_before=f"{problem.get_reporter_role_display()}, about ",
+                secondary_href=_person_link(request, other, "problems"),
+            ),
             {
-                "cells": (
-                    ref_cell(
-                        tracking.for_deal(deal),
-                        f"Problem {problem.pk}",
-                        href=admin_url(
-                            request,
-                            "admin_console:problem-detail",
-                            route_kwargs={"pk": problem.pk},
-                            preserve_query=PROBLEM_QUEUE_QUERY,
-                        ),
-                        opens_row=True,
-                    ),
-                    text_cell(problem.get_kind_display(),
-                              f"{problem.get_stage_display()} · Delivery {deal.get_status_display()}"),
-                    text_cell(
-                        reporter.full_name or reporter.email,
-                        f"the {problem.get_reporter_role_display().lower()}, about "
-                        f"{other.full_name or other.email}",
-                        href=_person_link(request, reporter, "problems"),
-                        secondary_href=_person_link(request, other, "problems"),
-                    ),
-                    text_cell(f"{age_label(problem.created_at)} ago"),
-                    state,
-                )
-            }
+                **text_cell(
+                    problem.get_stage_display(), f"Delivery: {deal.get_status_display().lower()}"
+                ),
+                "css": "x",
+            },
+            {
+                **status_cell(problem.status, words, _next_step(request, problem)),
+                "tone": tone,
+                "icon": drawing,
+            },
+            {**text_cell(f"{age_label(problem.created_at)} ago"), "css": "k"},
         )
+    }
+
+
+def problems(request):
+    from .console_views import _choice_tabs, _filter_choice, _page, _table
+
+    matching = _queryset(request)
+    by_state = dict(
+        matching.order_by().values_list("status").annotate(total=Count("pk"))
+    )
+    # One rule for a tab's number and for its list: the state. The work list's
+    # ``attention`` is the first tab under another address.
+    attention = request.GET.get("attention") == "1"
+    queryset = (
+        matching.filter(status=ShipmentProblem.Status.ESCALATED)
+        if attention
+        else _filter_choice(matching, request)
+    )
+    page_obj = _page(request, queryset)
+    tabs = _choice_tabs(request, "status", [
+        ("", "All", sum(by_state.values())),
+        *((state.value, words, by_state.get(state, 0)) for state, (words, *_) in STATES.items()),
+    ])
+    if attention:
+        tabs[0]["current"], tabs[1]["current"] = False, True
+    rows, urgent, rest = [], [], []
+    for problem in page_obj.object_list:
+        row = _row(request, problem)
+        rows.append(row)
+        (urgent if problem.status == ShipmentProblem.Status.ESCALATED else rest).append(row)
+    columns = ("Problem", "Reported by", "Happened", "State", "Reported")
+    chosen = next((tab["label"] for tab in tabs[1:] if tab["current"]), "")
+    sections = [
+        {"title": title, "note": note, "table": build_table(columns, found)}
+        for title, note, found in (
+            ("Waiting for staff", "A parcel may be moving right now", urgent),
+            (chosen or ("Everything else" if urgent else "Reports"), "", rest),
+        )
+        if found
+    ]
     return _table(
         request,
         title="Problems",
-        description=(
-            "What senders and travelers reported on their deliveries. Escalated "
-            "reports are first; a report never changes a delivery or its money."
-        ),
-        columns=("Tracking number", "Problem", "Reported by", "Age", "State"),
+        description="A report never changes a delivery, its codes or its money by itself.",
+        columns=columns,
         rows=rows,
         page_obj=page_obj,
-        empty_title="No escalated problems"
-        if request.GET.get("attention") == "1"
-        else "No problems found",
+        empty_title="No escalated problems" if attention else "No problems found",
         empty_text="Nothing reported is waiting on staff.",
-        filter_choices=tuple(ShipmentProblem.Status.choices),
-        search_placeholder="Search tracking number or participant",
+        search_placeholder="Tracking number or email",
+        tabs=tabs,
+        kept=("status", "attention"),
+        template="admin/console/case_list.html",
+        context={"sections": sections, "list_css": "five"},
     )
 
 
@@ -245,13 +311,14 @@ def problem_detail(request, pk: int):
 
     problem = get_object_or_404(
         ShipmentProblem.objects.select_related(
-            "deal__delivery_request",
+            "deal__delivery_request__pickup_place__country",
+            "deal__delivery_request__delivery_place__country",
+            "deal__payout",
             "deal__sender",
             "deal__traveler",
             "reported_by",
             "acknowledged_by",
             "closed_by",
-            "closed_by_audit",
         ),
         pk=pk,
     )
@@ -309,26 +376,50 @@ def problem_detail(request, pk: int):
             target_type="problems.shipmentproblem", target_id=str(problem.pk)
         ).select_related("actor")[:20]
     live = problem.status != ShipmentProblem.Status.CLOSED
+    deal = problem.deal
+    sender, traveler = display_name(deal.sender), display_name(deal.traveler)
+    disputes = list(Dispute.objects.filter(deal=deal).select_related("opened_by"))
+    payout = getattr(deal, "payout", None)
+    words, tone, drawing = STATES[problem.status]
+    link = None if own_case else _no_show_link(problem, user=request.user, request=request)
     return _render(
         request,
         "admin/console/problem_detail.html",
         {
-            "title": f"{problem.get_kind_display()} · {tracking.for_deal(problem.deal)}",
+            "title": f"{problem.get_kind_display()} · {tracking.for_deal(deal)}",
             "problem": problem,
-            "preservation": preservation_panel(request.user, deal=problem.deal),
+            "head": {"words": words, "tone": tone, "icon": drawing},
+            "preservation": preservation_panel(request.user, deal=deal),
             "reported_ago": age_label(problem.created_at),
-            "deal": problem.deal,
-            "tracking_number": tracking.for_deal(problem.deal),
+            "deal": deal,
+            "tracking_number": tracking.for_deal(deal),
+            "route_nodes": request_route_nodes(deal.delivery_request),
+            "sender_name": sender,
+            "traveler_name": traveler,
+            "reporter_name": display_name(problem.reported_by),
+            "dispute": next((row for row in disputes if row.is_active), None),
+            "payout_frozen": bool(payout and payout.status == Payout.Status.FROZEN),
             "can_view_photo": may_view_photo and problem.has_photo,
-            "may_link_deal": has_admin_permission(request.user, "view_deals"),
-            "may_link_trip": has_admin_permission(request.user, "view_journeys"),
-            "may_link_parcel": has_admin_permission(request.user, "view_requests"),
             "can_acknowledge": may_manage and acknowledgeable(problem),
             "can_close": may_manage and live,
             "acknowledge_form": acknowledge_form,
             "close_form": close_form,
-            "no_show_link": None if own_case else _no_show_link(problem, user=request.user, request=request),
-            "audits": audits,
+            "no_show_link": link,
+            "next": _no_show_step(link, sender if link["party"] == "sender" else traveler)
+            if link else None,
+            "happened": _happened(problem, disputes),
+            "handling": _handling(problem, audits),
+            "linked": [
+                *case_records(request, deal, "problems"),
+                *(
+                    record_item(
+                        request, "view_disputes", "scales", "Dispute",
+                        f"{row.get_category_display()}, {row.get_status_display().lower()}",
+                        "dispute-detail", row.pk,
+                    )
+                    for row in disputes
+                ),
+            ],
             "queue_url": admin_url(
                 request, "admin_console:problems", preserve_query=PROBLEM_QUEUE_QUERY
             ),
@@ -398,6 +489,65 @@ def _no_show_record(request, deal, form, source) -> dict:
         "terms": getattr(deal, "terms", None)
         if has_admin_permission(request.user, "view_finance_summary") else None,
     }
+
+
+def _no_show_step(link: dict, name: str) -> dict:
+    return next_step(
+        "person", f"Decide whether {name} failed to come",
+        "Check what a no-show changes before you confirm it. Recording it closes this report.",
+        (link["label"], link["url"]),
+    )
+
+
+def _happened(problem, disputes) -> list[dict]:
+    """The delivery's moments around this report, newest first."""
+
+    deal = problem.deal
+    moments = [
+        (deal.pickup_confirmed_at, "Pickup confirmed"),
+        (deal.delivery_confirmed_at, "Delivery confirmed"),
+        (
+            problem.created_at,
+            f"{display_name(problem.reported_by)} reported: {problem.get_kind_display()}",
+        ),
+        (problem.escalated_at, "Report sent to staff"),
+        *(
+            (row.opened_at, f"{display_name(row.opened_by)} opened a dispute")
+            for row in disputes
+        ),
+    ]
+    return [
+        {"at": at, "title": title}
+        for at, title in sorted(
+            (moment for moment in moments if moment[0]), key=lambda moment: moment[0], reverse=True
+        )
+    ]
+
+
+def _handling(problem, audits) -> list[dict]:
+    """What staff did: the report's own record, plus the other audited actions on it."""
+
+    rows = []
+    if problem.acknowledged_at:
+        rows.append({
+            "at": problem.acknowledged_at,
+            "title": f"Seen by {display_name(problem.acknowledged_by)}",
+            "note": problem.acknowledged_reason,
+        })
+    if problem.closed_at:
+        rows.append({
+            "at": problem.closed_at,
+            "title": f"Closed by {display_name(problem.closed_by)}",
+            "text": f"No-show recorded, audit {problem.closed_by_audit_id}"
+            if problem.closed_by_audit_id else "",
+            "note": problem.closed_reason,
+        })
+    # The two decisions above are on the report itself, for every reader.
+    rows.extend(audit_entries(
+        entry for entry in audits
+        if entry.action not in ("problem.acknowledged", "problem.closed")
+    ))
+    return sorted(rows, key=lambda row: row["at"], reverse=True)
 
 
 def deal_no_show(request, pk: int):

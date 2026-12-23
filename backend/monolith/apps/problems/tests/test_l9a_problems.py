@@ -383,6 +383,52 @@ class StaffTests(ProblemWorld, TestCase):
         overview = self.client.get(reverse("admin_console:overview")).content.decode()
         assert "A parcel may be moving right now." in overview
 
+    def test_the_list_opens_exactly_the_state_it_counts(self):
+        self.report(self.traveler_client, Kind.CUSTOMS_DELAY)
+        self.report(self.sender_client, Kind.OTHER, "Seen")
+        acknowledge_problem(
+            problem_id=ShipmentProblem.objects.get(kind=Kind.OTHER).pk,
+            actor=self.ops, reason="Calling both",
+        )
+        staff_login(self.client, self.support)
+        listing = reverse("admin_console:problems")
+        labels = ["All", "Waiting for staff", "Seen by staff", "With the two people", "Closed"]
+
+        def shown(page):
+            return sum(len(section["table"]["rows"]) for section in page.context["sections"])
+
+        for query in ("", f"?q={tracking.for_deal(self.deal)}", "?q=nobody"):
+            tabs = self.client.get(listing + query).context["tabs"]
+            assert [tab["label"] for tab in tabs] == labels
+            assert tabs[0]["count"] == sum(tab["count"] for tab in tabs[1:])
+            for tab in tabs:
+                assert shown(self.client.get(listing + tab["url"])) == tab["count"], (query, tab)
+        page = self.client.get(listing)
+        assert [tab["count"] for tab in page.context["tabs"]] == [3, 1, 1, 1, 0]
+        assert [section["title"] for section in page.context["sections"]] == [
+            "Waiting for staff", "Everything else",
+        ]
+        attention = self.client.get(listing, {"attention": "1"})
+        assert [tab["label"] for tab in attention.context["tabs"] if tab["current"]] == [
+            "Waiting for staff"
+        ]
+        assert shown(attention) == 1
+
+    def test_the_report_page_says_what_happened_and_what_staff_did(self):
+        url = reverse("admin_console:problem-detail", args=(self.problem.pk,))
+        staff_login(self.client, self.ops)
+        page = self.client.get(url)
+        assert page.context["next"]["title"].startswith("Decide whether ")
+        assert page.context["dispute"] is None
+        assert "Nobody has looked at this report yet." in page.content.decode()
+        acknowledge_problem(problem_id=self.problem.pk, actor=self.ops, reason="Calling both")
+        close_problem(problem_id=self.problem.pk, actor=self.ops, reason="Sorted out")
+        # Every reader sees who did what and why, once each.
+        staff_login(self.client, self.support)
+        page = self.client.get(url)
+        assert [row["note"] for row in page.context["handling"]] == ["Sorted out", "Calling both"]
+        assert page.context["next"] is None
+
     def test_the_queue_finds_a_report_by_tracking_number(self):
         staff_login(self.client, self.support)
         number = tracking.for_deal(self.deal)
@@ -639,7 +685,7 @@ class StaffNoShowWindowTests(ProblemWorld, TestCase):
         assert "?party=" not in self.client.get(problem_page).content.decode()
 
     def test_a_rescheduled_pickup_moves_the_window_for_staff_and_the_console(self):
-        from django.utils.dateformat import format as date_format
+        from apps.core.templatetags.console import when
 
         self.report(self.sender_client, Kind.CUSTOMS_DELAY)
         problem = ShipmentProblem.objects.get(deal=self.deal)
@@ -676,8 +722,8 @@ class StaffNoShowWindowTests(ProblemWorld, TestCase):
             reverse("admin_console:problem-detail", args=(problem.pk,))
         ).content.decode()
         # The console speaks Algeria time.
-        local = timezone.localtime(effective, ZoneInfo("Africa/Algiers"))
-        assert date_format(local, "d M Y, H:i") in html
+        with timezone.override(ZoneInfo("Africa/Algiers")):
+            assert when(effective) in html
         detail = self.api.get(reverse("admin-deal-detail", args=(self.deal.pk,))).json()
         assert datetime.fromisoformat(detail["agreed_pickup_at"]) == effective
 

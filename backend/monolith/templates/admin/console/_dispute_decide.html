@@ -1,0 +1,11 @@
+{% load console %}{% comment %}The decision form. It only asks the server for the result; nothing moves.{% endcomment %}
+<form method="post" action="#st-dispute-resolution">{% csrf_token %}
+<input type="hidden" name="action" value="preview-resolution">
+{% include "admin/console/_form_errors.html" with form=resolution_form %}
+<fieldset class="field"><legend class="hid">Decision</legend><div class="opts">{% for value, label in resolution_form.fields.resolution.choices %}<label for="resolution-{{ value }}"><input type="radio" id="resolution-{{ value }}" name="resolution" value="{{ value }}" required{% if resolution_form.resolution.value == value %} checked{% endif %}><div><b>{{ label }}</b><p>{% if value == "full_sender_refund" %}{{ sender_name }} gets everything back. {{ traveler_name }} is not paid.{% elif value == "full_traveler_payout" %}{{ traveler_name }} is paid in full. {{ sender_name }} gets nothing back.{% else %}You set what {{ sender_name }} gets back.{% endif %}</p></div></label>{% endfor %}</div>{% for error in resolution_form.resolution.errors %}<p class="err">{% icon "alert" 17 %}{{ error }}</p>{% endfor %}</fieldset>
+{% field resolution_form.sender_refund_eur unit="€" label="Refund to "|add:sender_name help="Needed to split the money." optional=False %}
+{% field resolution_form.traveler_payout_eur unit="€" label="Pay to "|add:traveler_name help="Only to split the money. Leave empty and Wassla works it out." %}
+{% field resolution_form.note label="Your words to both" help="Both people read this in the app. It is also saved in the audit log." %}
+<div class="btns"><button class="btn wide" type="submit">See the result</button></div>
+<p class="help">Nothing is paid or refunded yet. You confirm on the next step.</p>
+</form>
