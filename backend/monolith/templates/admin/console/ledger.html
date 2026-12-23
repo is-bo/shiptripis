@@ -1,0 +1,8 @@
+{% extends "admin/console/base.html" %}
+{% load console %}
+{% block content %}
+<header class="head"><div class="head-t"><h1>Accounting</h1><div class="sub"><span>Every movement of money, newest first</span><span>Written once, never changed</span></div></div></header>
+{% section_tabs %}
+<form class="tools" method="get"><div class="field"><label for="ledger-mode">Environment</label><div class="pick"><select class="in" id="ledger-mode" name="mode">{% for value, label in modes %}<option value="{{ value }}"{% if mode == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% icon "down" 18 %}</div></div><button class="btn sec" type="submit">Show</button></form>
+<div class="card">{% if table.rows %}{% include "admin/console/_table.html" %}{% include "admin/console/_pagination.html" with pagination_aria_label="Ledger pages" %}{% else %}{% include "admin/console/_empty.html" with heading="No ledger transactions" text="No financial facts have been posted yet." %}{% endif %}</div>
+{% endblock %}

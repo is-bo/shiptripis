@@ -1,82 +1,27 @@
-{% extends "admin/base_site.html" %}
-{% load shiptrip_admin %}
-
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a> &rsaquo; Finance &rsaquo; Exports</div>{% endblock %}
-
+{% extends "admin/console/base.html" %}
+{% load console %}
 {% block content %}
-<main class="st-console">
-  <header class="st-page-head">
-    <div>
-      <p class="st-eyebrow">Finance</p>
-      <h1>Finance exports</h1>
-      <p>Download what was recorded as a spreadsheet file that opens in Excel. Amounts are the stored ones, in euros with two decimals, with the dinar amount where the Algerian rail was used. Nothing is recalculated.</p>
-    </div>
-  </header>
-
-  <div class="st-grid st-grid-2">
-    <section class="st-card" aria-labelledby="st-export-head">
-      <p class="st-eyebrow">New export</p>
-      <h2 id="st-export-head">Choose what and when</h2>
-      {% if form.non_field_errors %}
-      <div class="st-form-errors" role="alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>
-      {% endif %}
-      <form method="post" class="st-form st-export-form" novalidate>{% csrf_token %}
-        <fieldset class="st-export-kinds">
-          <legend>{{ form.kind.label }}</legend>
-          {% for choice in form.kind %}
-          <label class="st-export-kind" for="{{ choice.id_for_label }}">{{ choice.tag }}<span>{{ choice.choice_label }}</span></label>
-          {% endfor %}
-          {% for error in form.kind.errors %}<p class="st-field-error">{{ error }}</p>{% endfor %}
-        </fieldset>
-        <p>{{ form.mode.label_tag }} {{ form.mode }}<small class="helptext">{{ form.mode.help_text }}</small>{% for error in form.mode.errors %}<span class="st-field-error">{{ error }}</span>{% endfor %}</p>
-        <div class="st-export-dates">
-          <p>{{ form.start.label_tag }} {{ form.start }}{% for error in form.start.errors %}<span class="st-field-error">{{ error }}</span>{% endfor %}</p>
-          <p>{{ form.end.label_tag }} {{ form.end }}{% for error in form.end.errors %}<span class="st-field-error">{{ error }}</span>{% endfor %}</p>
-        </div>
-        <p class="st-muted">Dates are whole days in UTC, both included, at most {{ max_days }} days. Every download is written to the audit log with its range and number of lines.</p>
-        <div class="st-split-actions"><button type="submit">Download CSV</button></div>
-      </form>
-    </section>
-
-    <section class="st-card" aria-labelledby="st-export-columns">
-      <p class="st-eyebrow">What each file holds</p>
-      <h2 id="st-export-columns">Columns</h2>
-      <p>People appear by their Wassla id and name only. No email, phone, address, bank detail or document data is ever in a file.</p>
-      <div class="st-role-list">
-        {% for label, names in columns %}
-        <details>
-          <summary><strong>{{ label }}</strong><span>{{ names|length }} columns</span></summary>
-          <p>{{ names|join:", " }}</p>
-        </details>
-        {% endfor %}
-      </div>
-    </section>
-  </div>
-
-  <section class="st-card st-export-recent" aria-labelledby="st-export-recent">
-    <div class="st-card-head">
-      <div><p class="st-eyebrow">Audit log</p><h2 id="st-export-recent">Recent downloads</h2></div>
-    </div>
-    {% if recent %}
-    <div class="st-table-scroll">
-      <table class="st-data-table">
-        <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Export</th><th scope="col">Range</th><th scope="col">Lines</th></tr></thead>
-        <tbody>
-        {% for row in recent %}
-        <tr>
-          <td>{{ row.created_at|date:"d M Y, H:i" }}</td>
-          <td>{{ row.actor.full_name|default:row.actor.email|default:"—" }}</td>
-          <td>{{ row.after.kind|capfirst }} <small>{{ row.mode_label }}</small></td>
-          <td>{{ row.after.from }} to {{ row.after.to }}</td>
-          <td class="st-num">{{ row.after.lines }}</td>
-        </tr>
-        {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    {% else %}
-    <p class="st-muted">No finance export has been downloaded yet.</p>
-    {% endif %}
-  </section>
-</main>
+<header class="head"><div class="head-t"><h1>Accounting</h1><div class="sub"><span>Files that open in Excel</span><span>Amounts as they were recorded, in euros with two decimals, with the dinar amount where dinars were used. Nothing is worked out again.</span></div></div></header>
+{% section_tabs %}
+<div class="fin-pair">
+<section class="card panel" aria-labelledby="export-new"><h2 id="export-new">New file</h2>
+{% include "admin/console/_form_errors.html" %}
+<form method="post" novalidate>{% csrf_token %}
+<fieldset class="field{% if form.kind.errors %} wrong{% endif %}"><legend>{{ form.kind.label }}</legend><div class="opts">{% for choice in form.kind %}<label for="{{ choice.id_for_label }}">{{ choice.tag }}<div><b>{{ choice.choice_label }}</b></div></label>{% endfor %}</div>{% for error in form.kind.errors %}<p class="err">{% icon "alert" 17 %}{{ error }}</p>{% endfor %}</fieldset>
+{% field form.mode %}
+<div class="grid2 gap">{% field form.start %}{% field form.end %}</div>
+<p class="help">Whole days in UTC, both included, at most {{ max_days }} days.</p>
+<div class="btns"><button class="btn" type="submit">{% icon "download" 18 %}Download the CSV file</button></div>
+<p class="help">Every download is written to the audit log, with its dates and number of lines.</p>
+</form></section>
+<section aria-labelledby="export-columns"><div class="sec-h"><h2 id="export-columns">What is in each file</h2></div>
+<div class="card">{% for label, names in columns %}<details class="more"><summary>{{ label }}<span class="q">{{ names|length }} columns</span></summary><div class="in-more"><p class="q">{{ names|join:", " }}</p></div></details>{% endfor %}
+<div class="foot">People appear by their Wassla id and name only. No email, phone, address, bank detail or document data is ever in a file.</div></div></section>
+</div>
+<div class="gap"></div>
+<section aria-labelledby="export-recent"><div class="sec-h"><h2 id="export-recent">Downloaded lately</h2></div>
+<div class="card">{% if recent %}<div class="box"><table class="stackable"><thead><tr><th scope="col">File</th><th scope="col">Dates (UTC)</th><th scope="col" class="r">Lines</th><th scope="col">Who</th><th scope="col">When</th></tr></thead><tbody>
+{% for row in recent %}<tr><td><b>{{ row.after.kind|capfirst }}</b><span class="t2">{{ row.mode_label }}</span></td><td><span class="lb">Dates (UTC) </span><div>{{ row.after.from }} to {{ row.after.to }}</div></td><td class="r"><span class="lb">Lines </span><div>{{ row.after.lines }}</div></td><td><span class="lb">Who </span><div dir="auto">{{ row.actor.full_name|default:row.actor.email|default:"—" }}</div></td><td><span class="lb">When </span><div>{{ row.created_at|when }}</div></td></tr>
+{% endfor %}</tbody></table></div>{% else %}{% include "admin/console/_empty.html" with name="file" heading="Nothing downloaded yet" text="No finance export has been downloaded yet." %}{% endif %}
+{% if audit_url %}<div class="foot"><a class="link" href="{{ audit_url }}">Full audit log</a></div>{% endif %}</div></section>
 {% endblock %}

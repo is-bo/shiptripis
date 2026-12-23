@@ -26,6 +26,7 @@ Three rules hold the boundary:
 
 from __future__ import annotations
 
+from datetime import datetime
 from urllib.parse import urlencode
 
 from django.conf import settings
@@ -67,37 +68,6 @@ SCOPE_FIELDS = (
     "search",
 )
 
-_DRILLDOWN_COLUMN_ORDER = (
-    "payout_reference",
-    "tracking_number",
-    "traveler_reference",
-    "order_reference",
-    "source_attempt_order_reference",
-    "row_reference",
-    "amount_eur_cents",
-    "settlement",
-    "status",
-    "bucket",
-    "operation_stage",
-    "rail",
-    "funding_mix",
-    "account",
-    "transaction_kind",
-    "provider",
-    "purpose",
-    "markers",
-    "connected",
-    "transit",
-    "attempt_succeeded_at",
-    "succeeded_at",
-    "settlement_at",
-    "recognition_at",
-    "effective_at",
-    "transaction_created_at",
-    "fx_rate_micros",
-    "fx_snapshot_at",
-)
-
 _NUMERIC_FIELDS = frozenset({"amount_eur_cents", "connected", "transit", "settlement"})
 
 _TIME_FIELDS = frozenset(
@@ -111,6 +81,66 @@ _TIME_FIELDS = frozenset(
         "fx_snapshot_at",
     }
 )
+
+#: The rows table shows related fields in one column; a field named in none keeps its own.
+_ROW_GROUPS = {
+    "Reference": (
+        "payout_reference",
+        "order_reference",
+        "source_attempt_order_reference",
+        "tracking_number",
+        "traveler_reference",
+        "row_reference",
+    ),
+    "Amount": (
+        "amount_eur_cents",
+        "settlement",
+        "fx_rate_micros",
+        "fx_snapshot_at",
+        "connected",
+        "transit",
+    ),
+    "State": ("status", "operation_stage", "bucket"),
+    "Method": ("rail", "funding_mix", "provider", "purpose"),
+    "Needs a person": ("needs_attention", "attention_owner", "block_reason"),
+    "Ledger": ("account", "transaction_kind"),
+    "Dates": (
+        "transaction_created_at",
+        "attempt_succeeded_at",
+        "succeeded_at",
+        "settlement_at",
+        "recognition_at",
+        "effective_at",
+    ),
+    "Marks": ("markers",),
+}
+
+#: Values their column's heading already names, so they carry no label of their own.
+_UNLABELLED = frozenset(
+    {
+        "payout_reference",
+        "order_reference",
+        "amount_eur_cents",
+        "status",
+        "rail",
+        "provider",
+        "account",
+        "needs_attention",
+        "markers",
+    }
+)
+
+#: What the "Figure" filter offers, in plain words. A link may ask for any other H5 metric,
+#: which is then listed under its own definition name.
+_ROW_FIGURES = {
+    "traveler_outstanding": "Owed to travelers",
+    "gross_funded": "Paid by senders",
+    "recognized_revenue": "Earned by Wassla",
+    "pending_earnings": "Not yet earned",
+    "payouts_settled": "Paid to travelers",
+    "refunds_finalized": "Returned to senders",
+    "payout_attention": "Payouts that need a person",
+}
 
 _ENUM_FIELDS = {
     "bucket": words.LIABILITY_LABELS,
@@ -248,12 +278,12 @@ def _filter_state(params, scope):
         "range_text": _range_text(scope),
         "mode_choices": tuple(words.MODES.items()),
         "period_choices": words.PERIODS,
-        "provider_choices": (("", "All providers"), *words.PROVIDERS.items()),
-        "rail_choices": (("", "All rails"), *words.RAILS.items()),
-        "state_choices": (("", "All payout states"), *Payout.Status.choices),
+        "provider_choices": (("", "All"), *words.PROVIDERS.items()),
+        "rail_choices": (("", "All"), *words.RAILS.items()),
+        "state_choices": (("", "All"), *Payout.Status.choices),
         "held_choices": words.HELD_CHOICES,
-        "currency_choices": (("", "Any currency"), ("EUR", "EUR"), ("DZD", "DZD")),
-        "operation_choices": (("", "All stages"), *_operation_choices()),
+        "currency_choices": (("", "All"), ("EUR", "EUR"), ("DZD", "DZD")),
+        "operation_choices": (("", "All"), *_operation_choices()),
     }
 
 
@@ -273,7 +303,6 @@ def _operation_choices():
 def _read_at(value):
     """A snapshot timestamp in the reporting timezone an operator works in."""
 
-    from datetime import datetime
     from zoneinfo import ZoneInfo
 
     from apps.finance.control_plane.definitions import REPORTING_TIMEZONE
@@ -361,7 +390,8 @@ def _format_field(field, raw):
     if field in _NUMERIC_FIELDS:
         return format_eur(raw) if raw is not None else "Not available"
     if field in _TIME_FIELDS:
-        return str(raw).replace("T", " ")[:16] if raw else "—"
+        # The template's `when` shows it in the console's time zone.
+        return datetime.fromisoformat(str(raw)) if raw else "—"
     if field in _ENUM_FIELDS:
         return _ENUM_FIELDS[field].get(raw) or words.humanise(raw)
     if field == "status":
@@ -373,21 +403,44 @@ def _format_field(field, raw):
     return str(raw)
 
 
-def _ordered(row):
-    ranking = {field: index for index, field in enumerate(_DRILLDOWN_COLUMN_ORDER)}
-    return sorted(row, key=lambda field: (ranking.get(field, len(ranking)), field))
+def _field_label(field):
+    return words.FIELD_LABELS.get(field) or words.humanise(field).replace(" eur cents", "")
 
 
-def _kind(field):
-    if field in _NUMERIC_FIELDS:
-        return "money"
-    if field in _TIME_FIELDS:
-        return "time"
-    if field.endswith("_reference"):
-        return "ref"
-    if field in ("status", "bucket", "operation_stage"):
-        return "status"
-    return "text"
+def _columns(rows):
+    """`(heading, fields)` for the table: every field some row has, related ones together."""
+
+    present = {field for row in rows for field in row}
+    grouped = {field for fields in _ROW_GROUPS.values() for field in fields}
+    columns = [
+        (heading, [field for field in fields if field in present])
+        for heading, fields in _ROW_GROUPS.items()
+    ]
+    columns += [(_field_label(field), [field]) for field in sorted(present - grouped)]
+    return [(heading, fields) for heading, fields in columns if fields]
+
+
+def _cell(row, heading, fields):
+    items = []
+    for field in fields:
+        if field not in row:
+            continue
+        if field == "markers":
+            text = ", ".join(row[field]) or "None"
+        elif field in ("settlement", "fx_rate_micros"):
+            text = row[field]
+        else:
+            text = _format_field(field, row[field])
+        if text == "—":
+            continue
+        items.append(
+            {
+                "label": "" if field in _UNLABELLED else _field_label(field),
+                "text": text,
+                "time": field in _TIME_FIELDS,
+            }
+        )
+    return {"heading": heading, "numeric": fields[0] in _NUMERIC_FIELDS, "items": items}
 
 
 def build_rows(result, params, *, user):
@@ -404,7 +457,7 @@ def build_rows(result, params, *, user):
     # "Processing or externally committed" beside a stage of "Paid" reads as a
     # contradiction. The stage is the authoritative column there.
     liability_bucket = result["metric"] not in ("payout_operations", "payout_attention")
-    fields, rows = [], []
+    prepared = []
     for raw in result["rows"]:
         row = dict(raw)
         if not liability_bucket:
@@ -425,23 +478,12 @@ def build_rows(result, params, *, user):
             row["settlement"] = _settlement_cell(derived)
         if "fx_rate_micros" in row:
             row["fx_rate_micros"] = _rate_cell({**derived, **raw})
-        markers = _marker_cell(derived)
         if any(key in raw for key in ("has_hold", "has_user_dispute")):
-            row["markers"] = markers
-        cells = []
-        for field in _ordered(row):
-            if field == "markers":
-                cells.append({"field": field, "kind": "markers", "markers": markers})
-                continue
-            cells.append(
-                {
-                    "field": field,
-                    "kind": _kind(field),
-                    "text": row[field]
-                    if field in ("settlement", "fx_rate_micros")
-                    else _format_field(field, row[field]),
-                }
-            )
+            row["markers"] = _marker_cell(derived)
+        prepared.append((raw, row))
+    columns = _columns([row for _, row in prepared])
+    rows = []
+    for raw, row in prepared:
         payout_pk = _row_pk(raw, "PAYOUT")
         refund_pk = _row_pk(raw, "REFUND")
         link = ""
@@ -451,7 +493,7 @@ def build_rows(result, params, *, user):
             link = reverse("admin_console:refund-detail", args=[refund_pk])
         rows.append(
             {
-                "cells": cells,
+                "cells": [_cell(row, heading, fields) for heading, fields in columns],
                 "open_url": link,
                 # Fifty rows whose only link says "open this row" is fifty
                 # identical stops for a screen reader. The tracking number is
@@ -460,20 +502,9 @@ def build_rows(result, params, *, user):
                 + (raw.get("tracking_number") or raw.get("row_reference") or "this row"),
             }
         )
-        if not fields:
-            fields = _ordered(row)
-    columns = [
-        {
-            "field": field,
-            "label": words.FIELD_LABELS.get(field)
-            or words.humanise(field).replace(" eur cents", ""),
-            "numeric": field in _NUMERIC_FIELDS,
-        }
-        for field in fields
-    ]
     page = result["page"]
     return {
-        "columns": columns,
+        "columns": [heading for heading, _ in columns],
         "rows": rows,
         "page": page,
         "page_size": result["page_size"],
@@ -519,11 +550,8 @@ def _render(request, template, context, *, status=200):
 
 def _page_context(request, params, scope=None):
     return {
-        "title": "Finance control plane",
-        "eyebrow": "Finance · read-only",
+        "title": "Accounting",
         "filters": _filter_state(params, scope),
-        "query": _query(params),
-        "dashboard_url": reverse("admin_console:finance-dashboard"),
         "rows_url": reverse("admin_console:finance-rows"),
         "reset_url": reverse("admin_console:finance-dashboard"),
     }
@@ -537,13 +565,15 @@ def finance_rows(request):
 
     _guard(request)
     params = scope_params(request)
-    metric = params.get("metric", "")
+    # The "Behind a figure" tab names no figure: it opens on what is owed.
+    metric = params["metric"] = params.get("metric") or "traveler_outstanding"
     dashboard = reverse("admin_console:finance-dashboard")
     back_url = f"{dashboard}?{_query(params, metric='', page='')}"
     context = {
         **_page_context(request, params),
         "metric": metric,
         "metric_label": "",
+        "figures": _ROW_FIGURES.items(),
         "back_url": back_url,
     }
     try:
@@ -571,10 +601,14 @@ def finance_rows(request):
     from apps.finance.control_plane.definitions import DEFINITIONS
 
     definition = DEFINITIONS.get(metric)
+    label = _ROW_FIGURES.get(metric) or (
+        definition.name if definition else words.humanise(metric)
+    )
     context.update(
         _page_context(request, params, scope),
         metric=metric,
-        metric_label=definition.name if definition else words.humanise(metric),
+        metric_label=label,
+        figures={**_ROW_FIGURES, metric: label}.items(),
         metric_definition=definition.definition if definition else "",
         metric_time_basis=definition.time_basis if definition else "",
         metric_exclusion=definition.exclusion if definition else "",

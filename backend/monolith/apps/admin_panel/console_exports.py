@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from django import forms
 from django.http import StreamingHttpResponse
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 
@@ -17,6 +18,7 @@ from . import exports
 from .console_forms import ConsoleForm
 from .console_views import _render, capability_required
 from .models import AdminAuditLog
+from .permissions import has_admin_permission
 from .services import record_admin_action
 
 EXPORT_PERMISSION = "export_finance"
@@ -125,6 +127,9 @@ def finance_exports(request):
             "title": "Finance exports",
             "form": form,
             "max_days": exports.MAX_RANGE_DAYS,
+            "audit_url": reverse("admin_console:audit")
+            if has_admin_permission(request.user, "view_audit_log")
+            else "",
             "recent": _recent_exports(),
             "columns": [
                 (kind.capitalize(), exports.COLUMNS[kind]) for kind in exports.KINDS

@@ -1,0 +1,31 @@
+{% extends "admin/console/base.html" %}
+{% load console %}
+{% comment %}
+One payment: the money, what can be given back, and the two audited actions, which post to
+their own addresses. Those addresses show this same page with their form.
+{% endcomment %}
+{% block content %}
+{% include "admin/console/_back.html" with url=back_url label="Payments" %}
+<header class="head"><div class="head-t"><h1>{{ title }}</h1><div class="sub">{% if tracking_number %}<span>{% code tracking_number %}</span>{% endif %}{% if parcel_name %}<span dir="auto">{{ parcel_name }}</span>{% endif %}<span>{{ purpose }}</span><span>{{ environment|upper }} record</span></div></div><div class="head-end">{% tag state state_tone %}</div></header>
+{% if read_only %}<div class="say needs">{% icon "lock" 20 %}<div class="t"><p>This financial environment is read-only in the console.</p></div></div><div class="gap"></div>{% endif %}
+{% include "admin/console/_next.html" %}
+<div class="cols{% if resolve_form %} review{% endif %}"><div class="stack">
+<section><div class="sec-h"><h2>The money</h2></div><div class="card pad"><dl class="facts">{% for label, value in facts %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>{% if reported %}<div class="foot" dir="auto">What the provider reported: {{ reported }}</div>{% endif %}</div></section>
+{% if tries %}<section><div class="sec-h"><h2>Tries to pay</h2><span class="sec-n">{{ tries|length }}</span></div><div class="card">{% include "admin/console/_rows.html" with rows=tries %}</div></section>{% endif %}
+{% if refund_url or refund_refused %}<section><div class="sec-h"><h2>Give money back</h2></div><div class="card pad">{% if refund_url %}<p>A refund asks for money to go back to the person who paid, all of it or part of it.</p><div class="gap"><a class="btn sec" href="{{ refund_url }}">Request refund</a></div>{% else %}<div class="say">{% icon "lock" 20 %}<div class="t"><p>{{ refund_refused }}</p></div></div>{% endif %}</div></section>{% endif %}
+{% if refunds %}<section><div class="sec-h"><h2>Refund history</h2></div><div class="card">{% include "admin/console/_rows.html" with rows=refunds %}</div></section>{% endif %}
+{% if reconcile_form %}<div class="card"><details class="more"{% if held or panel == "reconcile" %} open{% endif %}><summary>Ask {{ attempt.get_provider_display }} again<span class="q">If the answer seems old</span></summary><div class="in-more">
+<p class="q">Reads this payment and its refunds again. It does not mark the payment as paid.</p>
+<form method="post" action="{{ reconcile_url }}">{% csrf_token %}{% include "admin/console/_form.html" with form=reconcile_form %}<div class="gap"></div><div class="btns"><button class="btn sec" type="submit">Queue reconciliation</button>{% if panel == "reconcile" %}<a class="link" href="{{ detail_url }}">Cancel</a>{% endif %}</div></form></div></details></div>{% endif %}
+<div class="card"><details class="more"><summary>Provider details</summary><div class="in-more"><dl class="facts">{% for label, value in details %}<div><dt>{{ label }}</dt><dd dir="auto">{{ value }}</dd></div>{% endfor %}</dl></div></details></div>
+{% if not reconcile_form and not resolve_form and not refund_url %}<p class="help">No action is available in this state, or your role cannot take it.</p>{% endif %}
+<p class="help">Provider reconciliation may discover money, but this screen cannot mark an order paid.</p>
+</div>
+<div class="stack side-col">
+{% if resolve_form %}<section class="card panel"><h2>{% if held %}Close held payment{% else %}Archive this item{% endif %}</h2>
+<p class="lead-p">{% if held %}The provider reported this payment but it could not be verified, so the order takes no payment until you record what became of the money. Check at the provider first; this calls no provider.{% else %}This changes only the operations queue. Unapplied money cannot be dismissed until its full refund has succeeded.{% endif %}</p>
+<form method="post" action="{{ resolve_url }}">{% csrf_token %}{% include "admin/console/_form.html" with form=resolve_form %}<div class="btns"><button class="btn wide" type="submit">{% if held %}Record outcome{% else %}Archive attention item{% endif %}</button>{% if panel == "resolve" %}<a class="link" href="{{ detail_url }}">Cancel</a>{% endif %}</div></form></section>{% endif %}
+{% include "admin/console/_linked.html" %}
+</div>
+</div>
+{% endblock %}

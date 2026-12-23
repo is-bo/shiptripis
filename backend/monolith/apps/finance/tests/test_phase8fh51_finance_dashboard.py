@@ -16,16 +16,21 @@ change, is still asserted here in full.
 """
 
 import re
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import pytest
 from django.db import connection
 from django.test import Client, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.parcels import tracking
+from apps.admin_panel import finance_dashboard_labels as words
 from apps.admin_panel.finance_dashboard import default_mode
 from apps.admin_panel.permissions import assign_admin_roles
 from apps.core.admin_display import format_eur
+from apps.core.templatetags.console import when
 from apps.finance.control_plane.drilldown import drilldown
 from apps.finance.control_plane.filters import Scope
 from apps.finance.control_plane.snapshot import build_snapshot
@@ -166,10 +171,10 @@ def test_dashboard_is_read_only(world):
         content = main(response)
         assert 'method="post"' not in content.lower()
         assert "csrfmiddlewaretoken" not in content
-        # A GET-only scope Apply button is navigation, not a money action.
+        # A GET-only scope button is navigation, not a money action.
         assert "<button" not in content.lower().replace(
-            '<button class="button" type="submit">apply</button>', ""
-        )
+            '<button class="btn sec" type="submit">show</button>', ""
+        ).replace('<button class="button" type="submit">apply</button>', "")
         assert "no-store" in response["Cache-Control"]
 
 
@@ -190,8 +195,8 @@ def test_every_headline_figure_is_the_snapshot_value(world):
     for key in ("gross_funded", "recognized_revenue", "traveler_outstanding"):
         assert format_eur(snapshot["metrics"][key]["amount_eur_cents"]) in page, key
     assert format_eur(capture.amount_eur_cents) in page
-    assert "Money processed" in page and "Wassla earned" in page
-    assert "Owed to Travelers" in page
+    assert "Paid by senders" in page and "Earned by Wassla" in page
+    assert "Owed to travelers" in page
     # The accounting decomposition is not gone; it is on the audit surface.
     for key in ("liability_eligible", "pending_earnings", "net_funded"):
         assert format_eur(snapshot["metrics"][key]["amount_eur_cents"]) in audit, key
@@ -220,7 +225,7 @@ def test_rail_stages_and_frozen_dinars_come_from_the_snapshot(world):
     # Euro stays the canonical accounting currency; dinars are an instruction.
     assert "never a conversion of the euro column at today" in page
     # The frozen settlement column itself moved to the audit surface intact.
-    assert "Frozen settlement" in audit
+    assert "To send" in audit
 
 
 def test_unknown_amounts_are_words_and_never_zero(world):
@@ -268,14 +273,14 @@ def test_integrity_is_explicit_on_the_reconciliation_surface(world):
         healthy = body(client.get(AUDIT, {"mode": "test"}))
         overview = body(client.get(DASHBOARD, {"mode": "test"}))
     assert build_snapshot(scope())["integrity"]["status"] == "ok"
-    assert "Finance data reconciles" in healthy
+    assert "Yes, the books agree" in healthy
     # K3 makes the operational Overview a narrow read. It links to the
     # comprehensive proof without claiming that proof was run implicitly.
     assert "Finance reconciled" not in overview
-    assert "Full accounting detail" in overview
-    assert "Payout state vs ledger payable" not in overview
-    assert "is-ok" in healthy
-    assert "Payout state vs ledger payable" in healthy
+    assert "Check the books" in overview
+    assert "Unpaid payouts, one by one" not in overview
+    assert 'class="next wait"' in healthy and 'class="say bad"' not in healthy
+    assert "Unpaid payouts, one by one" in healthy
     assert "Agrees" in healthy
 
     # Break the state/ledger agreement exactly the way H5's own reconciliation
@@ -303,15 +308,15 @@ def test_integrity_is_explicit_on_the_reconciliation_surface(world):
     with override_settings(**ENABLED):
         broken_audit = body(client.get(AUDIT, {"mode": "test"}))
         broken = body(client.get(DASHBOARD, {"mode": "test"}))
-    assert "Finance data does not reconcile" in broken_audit
-    assert "is-bad" in broken_audit
+    assert "No, the books do not agree" in broken_audit
+    assert 'class="say bad"' in broken_audit
     assert "Disagrees" in broken_audit
     # The narrow page does not publish a stale or uncomputed verdict. The
     # mismatch and its evidence remain explicit on Reconciliation.
     assert "investigation required" not in broken
     assert "Disagrees" not in broken
     # And the page keeps working: a mismatch is disclosed, not a dead console.
-    assert "Money processed" in broken
+    assert "Paid by senders" in broken
 
 
 def test_holds_and_disputes_are_counted_separately(world):
@@ -402,7 +407,7 @@ def test_a_bad_filter_is_answered_not_raised(world, query):
     assert "These filters could not be used" in page
     assert "Traceback" not in page
     # No stale figure is left on screen next to the refusal.
-    assert "Money processed" not in page
+    assert "Paid by senders" not in page
 
 
 def test_drilldown_rows_page_and_link_to_the_operational_record(world):
@@ -418,6 +423,46 @@ def test_drilldown_rows_page_and_link_to_the_operational_record(world):
     assert tracking.for_deal(payout.deal) in page
     assert reverse("admin_console:payout-detail", args=[payout.pk]) in page
     assert "Back to the dashboard" in page
+
+
+def test_the_rows_tab_opens_on_what_is_owed(world):
+    """The "Behind a figure" tab links the page without naming a figure."""
+
+    s, _, _, _ = world
+    client = signed_in(s.admin)
+    expected = drilldown(scope(), metric="traveler_outstanding")
+    with override_settings(**ENABLED):
+        page = client.get(ROWS, {"mode": "test"})
+    assert page.status_code == 200
+    content = main(page)
+    assert '<option value="traveler_outstanding" selected>Owed to travelers</option>' in content
+    assert format_eur(expected["totals"]["amount_eur_cents"]) in content
+
+
+def test_a_row_keeps_every_value_the_server_gives(world):
+    """Related fields share a column; none may be lost on the way."""
+
+    s, _, _, _ = world
+    client = signed_in(s.admin)
+    funded = drilldown(scope(), metric="gross_funded")["rows"][0]
+    owed = drilldown(scope(), metric="traveler_outstanding")["rows"][0]
+    with override_settings(**ENABLED):
+        ledger = main(client.get(ROWS, {"mode": "test", "metric": "gross_funded"}))
+        rows = main(client.get(ROWS, {"mode": "test", "metric": "traveler_outstanding"}))
+    # Row times are the console's (Algeria), as on every staff page.
+    with timezone.override(ZoneInfo("Africa/Algiers")):
+        for key in ("transaction_created_at", "attempt_succeeded_at"):
+            assert when(datetime.fromisoformat(funded[key])) in ledger, key
+    for key in ("order_reference", "tracking_number", "row_reference"):
+        assert str(funded[key]) in ledger, key
+    assert words.LEDGER_ACCOUNTS[funded["account"]] in ledger
+    assert words.TRANSACTION_KINDS[funded["transaction_kind"]] in ledger
+    assert format_eur(funded["amount_eur_cents"]) in ledger
+    for key in ("payout_reference", "tracking_number", "traveler_reference", "row_reference"):
+        assert str(owed[key]) in rows, key
+    assert words.STAGE_LABELS[owed["operation_stage"]] in rows
+    assert words.RAILS[owed["rail"]] in rows
+    assert f"Liability bucket: {words.LIABILITY_LABELS[owed['bucket']]}" in rows
 
 
 def test_a_settled_row_is_not_labelled_as_still_owing(world):

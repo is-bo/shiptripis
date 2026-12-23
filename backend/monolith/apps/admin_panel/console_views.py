@@ -113,8 +113,12 @@ from apps.finance.providers import (
     MODE_UNKNOWN,
     available_providers,
 )
+from apps.finance.money import format_rate
 from apps.finance.services import (
     complete_manual_payout,
+    deal_backing_refusal,
+    refund_capacity_refusal,
+    refuse_own_payment,
     settle_refund_manually,
 )
 from apps.finance.settlement import read_deal_money
@@ -2813,10 +2817,73 @@ FINANCE_QUEUE_QUERY = {
     ),
     "mode": frozenset(("test", "live", "legacy_unknown")),
     "attention": frozenset({"1"}),
+    "group": frozenset({"open", "ended", "provider"}),
     "manual": frozenset({"1"}),
     "unresolved": frozenset({"1"}),
     "page": positive_page,
 }
+
+
+#: The list's tabs: the words staff use, and the address that shows each.
+PAYMENT_TABS = (
+    ("All", {}),
+    ("To check", {"attention": "1"}),
+    ("Paid", {"status": "succeeded"}),
+    ("Not finished", {"group": "open"}),
+    ("Failed", {"status": "failed"}),
+    ("Expired or cancelled", {"group": "ended"}),
+)
+PAYMENT_GROUPS = {"open": PaymentAttempt.OPEN_STATUSES, "ended": ("expired", "cancelled")}
+PAYMENT_WORDS = {
+    "checkout_pending": "Payment page open",
+    "processing": "Being processed",
+    "succeeded": "Paid",
+}
+
+
+def _payment_word(attempt) -> str:
+    return PAYMENT_WORDS.get(attempt.status, attempt.get_status_display())
+
+
+def _payment_parcel(order):
+    if order.delivery_request_id:
+        return order.delivery_request
+    return order.deal.delivery_request if order.deal_id else None
+
+
+def _parcel_name(parcel) -> str:
+    return (parcel.title or parcel.get_category_display()) if parcel else ""
+
+
+def _payer_name(attempt) -> str:
+    return display_name(attempt.payer) if attempt.payer_id else "Guest payer"
+
+
+def _payment_url(request, attempt, route: str = "admin_console:payment-detail") -> str:
+    return admin_url(
+        request, route, route_kwargs={"pk": attempt.pk}, preserve_query=FINANCE_QUEUE_QUERY
+    )
+
+
+def _payment_next(request, to_check: list[int]) -> dict | None:
+    """The oldest payment that waits for a decision, over the list."""
+
+    if not to_check:
+        return None
+    first = PaymentAttempt.objects.select_related("order", "payer").get(pk=to_check[0])
+    held = PaymentAttempt.objects.filter(HELD_PAYMENT, pk=first.pk).exists()
+    name = _payer_name(first) if first.payer_id else "a guest payer"
+    return next_step(
+        "card",
+        f"Check one payment from {name}"
+        if len(to_check) == 1
+        else f"{len(to_check)} payments need a decision, the oldest from {name}",
+        "The provider reported a payment that could not be verified. "
+        "The order takes no new payment until you decide."
+        if held
+        else "Check the linked refunds and provider state before resolving the unapplied capture.",
+        ("Check it", _payment_url(request, first)),
+    )
 
 
 @capability_required("view_payment_attempts", "view_payment_orders")
@@ -2828,10 +2895,19 @@ def payments(request):
         "payer",
     ).order_by("-created_at")
     queryset = _finance_scope(queryset, request)
-    if request.GET.get("attention") == "1":
+    # The tabs count the whole environment, whatever is searched for.
+    by_status = dict(queryset.order_by().values_list("status").annotate(Count("pk")))
+    to_check = list(
+        payment_attention_queryset(queryset).order_by("created_at").values_list("pk", flat=True)
+    )
+    attention = request.GET.get("attention") == "1"
+    group = "" if attention else request.GET.get("group", "")
+    if attention:
         queryset = payment_attention_queryset(queryset)
     else:
         queryset = _filter_choice(queryset, request)
+        if group:
+            queryset = queryset.filter(status__in=PAYMENT_GROUPS.get(group, ()))
     queryset = _search(
         queryset,
         request,
@@ -2844,86 +2920,89 @@ def payments(request):
         tracking_paths=tracking_search.ATTEMPT,
     )
     page_obj = _page(request, queryset)
+    needs = set(to_check)
     rows = []
     for attempt in page_obj.object_list:
-        payer = (
-            attempt.payer.email
-            if attempt.payer_id
-            else (attempt.guest_email or "Guest payer")
-        )
-        actions = admin_url(
-            request,
-            "admin_console:payment-detail",
-            route_kwargs={"pk": attempt.pk},
-            preserve_query=FINANCE_QUEUE_QUERY,
-        )
-        settlement = format_minor_amount(
-            attempt.provider_amount_minor,
-            attempt.provider_amount_exponent,
-            attempt.payment_currency,
+        order = attempt.order
+        parcel = _payment_parcel(order)
+        email = attempt.payer.email if attempt.payer_id else attempt.guest_email
+        dzd = (
+            format_minor_amount(
+                attempt.provider_amount_minor,
+                attempt.provider_amount_exponent,
+                attempt.payment_currency,
+            )
+            if attempt.payment_currency != "EUR"
+            else ""
         )
         rows.append(
             {
                 "cells": (
-                    ref_cell(
-                        attempt.order.tracking_number,
-                        f"{PURPOSES.get(attempt.order.purpose, attempt.order.get_purpose_display())} · "
-                        f"{attempt.order.public_reference}",
-                    ),
-                    text_cell(
-                        attempt.get_provider_display(),
-                        payer,
-                        secondary_href=_person_link(request, attempt.payer),
-                    ),
-                    money_cell(
-                        attempt.amount_eur_cents,
-                        f"order expects {format_eur(attempt.order.amount_eur_cents)}",
-                    ),
-                    text_cell(
-                        settlement
-                        if attempt.payment_currency != "EUR"
-                        else "Charged in EUR",
-                        "provider settlement"
-                        if attempt.payment_currency != "EUR"
-                        else "",
-                    ),
-                    status_cell(attempt.status, attempt.get_status_display()),
-                    ref_cell(
-                        attempt.provider_payment_id
-                        or attempt.provider_session_id
-                        or "—"
-                    ),
-                    datetime_cell(attempt.updated_at),
-                    open_cell(
-                        "Review",
-                        href=actions,
+                    lead_cell(
+                        _parcel_name(parcel) or f"Payment {attempt.pk}",
+                        f"{order.tracking_number} · "
+                        f"{PURPOSES.get(order.purpose, order.get_purpose_display())} · "
+                        f"{order.public_reference}",
+                        href=_payment_url(request, attempt),
+                        icon=parcel_icon(parcel),
                         aria_label=f"Review payment attempt {attempt.pk}",
                     ),
+                    text_cell(
+                        _payer_name(attempt),
+                        ", ".join(filter(None, (f"Through {attempt.get_provider_display()}", email))),
+                        href=_person_link(request, attempt.payer),
+                    ),
+                    {**money_cell(order.amount_eur_cents), "css": "r k"},
+                    {
+                        **money_cell(attempt.amount_eur_cents, f"{dzd} at the provider" if dzd else ""),
+                        "css": "r k",
+                    },
+                    status_cell(
+                        "needs_review" if attempt.pk in needs else attempt.status,
+                        "Needs finance review" if attempt.pk in needs else _payment_word(attempt),
+                        attempt.provider_payment_id or attempt.provider_session_id,
+                    ),
+                    datetime_cell(attempt.updated_at),
                 )
             }
         )
+    chosen = {key: request.GET[key] for key in ("attention", "status", "group") if request.GET.get(key)}
+    kept = {key: request.GET[key] for key in ("q", "mode") if request.GET.get(key)}
+    counts = (
+        sum(by_status.values()),
+        len(to_check),
+        by_status.get("succeeded", 0),
+        sum(by_status.get(state, 0) for state in PAYMENT_GROUPS["open"]),
+        by_status.get("failed", 0),
+        sum(by_status.get(state, 0) for state in PAYMENT_GROUPS["ended"]),
+    )
     return _table(
         request,
         title="Payments",
-        description="The canonical EUR obligation leads; what a provider actually moved sits beside it.",
-        columns=(
-            "Tracking number",
-            "Provider / payer",
-            "Canonical EUR",
-            "Provider settlement",
-            "State",
-            "Provider reference",
-            "Updated",
-        ),
+        description="Every time a sender tried to pay, newest first.",
+        columns=("Parcel", "Paid by", "Order expects", "This try", "State", "Updated"),
         rows=rows,
         page_obj=page_obj,
-        empty_title="No payments require attention"
-        if request.GET.get("attention") == "1"
-        else "No payments found",
+        empty_title="No payments require attention" if attention else "No payments found",
         empty_text="No payment attempt matches this view.",
-        filter_choices=tuple(PaymentAttempt.Status.choices),
+        filter_choices=tuple(
+            (value, PAYMENT_WORDS.get(value, label))
+            for value, label in PaymentAttempt.Status.choices
+        ),
         extra_filters=_finance_filters(request),
-        search_placeholder="Search tracking number, payer or reference",
+        search_placeholder="Tracking number, payer or reference",
+        tabs=[
+            {
+                "label": label,
+                "count": count,
+                "current": params == chosen,
+                "url": "?" + urlencode({**params, **kept}),
+            }
+            for (label, params), count in zip(PAYMENT_TABS, counts)
+        ],
+        kept=("attention", "group"),
+        template="admin/console/payments.html",
+        context={"next": _payment_next(request, to_check)},
     )
 
 
@@ -2946,9 +3025,8 @@ def _finance_related(request, *, order=None, deal=None, person=None):
     return links
 
 
-@capability_required("view_payment_attempts", "view_payment_orders")
-def payment_detail(request, pk: int):
-    attempt = get_object_or_404(
+def _payment(pk: int) -> PaymentAttempt:
+    return get_object_or_404(
         PaymentAttempt.objects.select_related(
             "order__delivery_request",
             "order__deal__delivery_request",
@@ -2957,148 +3035,205 @@ def payment_detail(request, pk: int):
         ),
         pk=pk,
     )
+
+
+def _resolution_form(data, attempt, held: bool):
+    if not held:
+        return PaymentAttentionResolutionForm(data)
+    form = PaymentDispositionForm(
+        data,
+        initial={"failure_code": attempt.failure_code},
+        returned_only=attempt.failure_code == PAID_AFTER_DISPOSITION,
+    )
+    unit = "EUR cents" if attempt.payment_currency == "EUR" else "DZD"
+    form.fields["returned_amount_minor"].label = f"Amount returned in {unit} (if returned)"
+    return form
+
+
+def _render_payment(request, attempt, *, panel: str = "", form=None):
+    """The page of one payment. ``panel`` names the action whose own address was asked for
+    (``reconcile`` or ``resolve``); ``form`` is its form, bound after a refusal."""
+
+    order = attempt.order
     is_actionable = payment_attention_queryset(
         PaymentAttempt.objects.filter(pk=attempt.pk)
     ).exists()
     held = PaymentAttempt.objects.filter(HELD_PAYMENT, pk=attempt.pk).exists()
     if attempt.operational_resolution:
-        payment_state = attempt.get_operational_resolution_display()
-        payment_state_code = attempt.operational_resolution
+        state = attempt.get_operational_resolution_display()
+        state_code = attempt.operational_resolution
     elif is_actionable:
-        payment_state = "Needs finance review"
-        payment_state_code = "needs_review"
+        state, state_code = "Needs finance review", "needs_review"
     else:
-        payment_state = attempt.get_status_display()
-        payment_state_code = attempt.status
-    actions = []
-    if _finance_can_act(request, attempt.provider_mode) and has_admin_permission(
-        request.user, "reconcile_finance"
+        state, state_code = _payment_word(attempt), attempt.status
+    acting = _finance_can_act(request, attempt.provider_mode)
+    reconciling = acting and has_admin_permission(request.user, "reconcile_finance")
+    reconcile_form = resolve_form = None
+    if panel == "reconcile":
+        reconcile_form = form
+    elif reconciling and (
+        attempt.status != PaymentAttempt.Status.SUCCEEDED or attempt.is_unapplied
     ):
-        if attempt.status != PaymentAttempt.Status.SUCCEEDED or attempt.is_unapplied:
-            actions.append(
-                {
-                    "label": "Retry reconciliation",
-                    "url": admin_url(
-                        request,
-                        "admin_console:payment-reconcile",
-                        route_kwargs={"pk": attempt.pk},
-                        preserve_query=FINANCE_QUEUE_QUERY,
-                    ),
-                }
+        # Its own ids: the resolution form on the same page also has a reason and a tick.
+        reconcile_form = PaymentReconcileForm(auto_id="reconcile_%s")
+    if panel == "resolve":
+        resolve_form = form
+    elif reconciling and is_actionable:
+        resolve_form = _resolution_form(None, attempt, held)
+
+    refund_url = refund_refused = ""
+    if acting and has_admin_permission(request.user, "issue_refunds") and refund_offered(attempt):
+        refund_refused = refund_refusal(request.user, attempt)
+        if not refund_refused:
+            refund_url = admin_url(
+                request,
+                "admin_console:refund-new",
+                route_kwargs={"attempt_id": attempt.pk},
+                preserve_query=FINANCE_QUEUE_QUERY,
             )
-        if is_actionable:
-            actions.append(
-                {
-                    "label": "Close held payment" if held else "Resolve attention item",
-                    "url": admin_url(
-                        request,
-                        "admin_console:payment-resolve",
-                        route_kwargs={"pk": attempt.pk},
-                        preserve_query=FINANCE_QUEUE_QUERY,
-                    ),
-                    "variant": "quiet",
-                }
-            )
-    if (
-        _finance_can_act(request, attempt.provider_mode)
-        and has_admin_permission(request.user, "issue_refunds")
-        and refund_offered(attempt)
-    ):
-        actions.append(
-            {
-                "label": "Request refund",
-                "url": admin_url(
-                    request,
-                    "admin_console:refund-new",
-                    route_kwargs={"attempt_id": attempt.pk},
-                    preserve_query=FINANCE_QUEUE_QUERY,
+    refunds = []
+    if any(has_admin_permission(request.user, cap) for cap in
+           ("issue_refunds", "settle_manual_refunds")):
+        refunds = [
+            linked_row(
+                "refund",
+                f"Refund {refund.pk}",
+                refund.get_status_display(),
+                admin_url(request, "admin_console:refund-detail",
+                          route_kwargs={"pk": refund.pk}, preserve_query=FINANCE_QUEUE_QUERY),
+                end=format_minor_amount(
+                    refund.provider_amount_minor,
+                    attempt.provider_amount_exponent,
+                    attempt.payment_currency,
                 ),
-                "variant": "quiet",
-            }
+            )
+            for refund in attempt.refunds.filter(provider_mode=attempt.provider_mode).order_by("-created_at")
+        ]
+    attempts = list(
+        order.attempts.filter(provider_mode=attempt.provider_mode).order_by("-created_at")
+    )
+    tries = [
+        linked_row(
+            "card",
+            _payment_word(other),
+            f"{when(other.created_at)}, through {other.get_provider_display()}"
+            + (", this page" if other.pk == attempt.pk else ""),
+            "" if other.pk == attempt.pk else _payment_url(request, other),
+            end=format_eur(other.amount_eur_cents),
         )
+        for other in attempts
+    ] if len(attempts) > 1 else []
+
+    parcel = _payment_parcel(order)
+    related = _finance_related(request, order=order, person=attempt.payer)
+    if attempt.payer_id:
+        payer_row = person_item(request, attempt.payer, "Payer")
+    else:
+        payer_row = linked_row("person", "Guest payer", attempt.guest_email or "Email unavailable")
+    linked = [payer_row] + [
+        linked_row(
+            "box" if label == "Delivery" else parcel_icon(parcel),
+            label,
+            _parcel_name(parcel),
+            url,
+        )
+        for label, url in related
+        if label != "Person profile"
+    ]
+
+    dzd = attempt.payment_currency != "EUR"
+    facts = [
+        ("Order expects", format_eur(order.amount_eur_cents)),
+        ("This try", format_eur(attempt.amount_eur_cents)),
+        ("Provider amount", format_minor_amount(
+            attempt.provider_amount_minor, attempt.provider_amount_exponent, attempt.payment_currency
+        )),
+        ("Paid by", _payer_name(attempt)),
+        ("Provider", attempt.get_provider_display()),
+        ("Capture state", attempt.get_status_display()),
+        ("Order paid so far", format_eur(order.paid_eur_cents)),
+        ("Order refunded so far", format_eur(order.refunded_eur_cents)),
+        ("Order", f"{PURPOSES.get(order.purpose, order.get_purpose_display())}, "
+                  f"{order.get_status_display().lower()}"),
+    ]
+    if dzd and attempt.fx_rate_micros:
+        facts.insert(3, ("Rate", f"{format_rate(attempt.fx_rate_micros)} DZD per euro"))
+
+    if held and is_actionable:
+        next_ = next_step("alert", "Decide what became of this payment",
+                          "Check the provider for a debit before closing this held payment.")
+    elif attempt.is_unapplied and is_actionable:
+        next_ = next_step("alert", "Check the money that matched no order",
+                          "Check the linked refunds and provider state before resolving the unapplied capture.")
+    elif is_actionable:
+        next_ = next_step("alert", "Review this payment", "Review the provider state.")
+    else:
+        next_ = next_step("done", "Nothing to decide",
+                          "This payment has no outstanding finance decision.", waiting=True)
+
     return _render(
         request,
-        "admin/console/operations_detail.html",
+        "admin/console/payment_detail.html",
         {
-            "title": f"Payment attempt {attempt.pk}",
-            "tracking_number": attempt.order.tracking_number,
-            "eyebrow": "Finance recovery",
-            "description": (
-                "Provider reconciliation may discover money, but this screen "
-                "cannot mark an order paid."
-            ),
-            "state": payment_state,
-            "state_tone": tone_for(payment_state_code),
-            "related_links": _finance_related(
-                request, order=attempt.order, person=attempt.payer
-            ),
-            "next_step": (
-                "Check the provider for a debit before closing this held payment."
-                if held and is_actionable else
-                "Check the linked refunds and provider state before resolving the unapplied capture."
-                if attempt.is_unapplied and is_actionable else
-                "This payment has no outstanding finance decision."
-                if not is_actionable else "Review the provider state."
-            ),
-            "refund_links": [
-                (
-                    f"Refund {refund.pk} · {refund.get_status_display()} · "
-                    f"{format_minor_amount(refund.provider_amount_minor, attempt.provider_amount_exponent, attempt.payment_currency)}",
-                    admin_url(request, "admin_console:refund-detail",
-                              route_kwargs={"pk": refund.pk}, preserve_query=FINANCE_QUEUE_QUERY),
-                )
-                for refund in attempt.refunds.filter(provider_mode=attempt.provider_mode).order_by("-created_at")
-            ] if any(has_admin_permission(request.user, cap) for cap in
-                     ("issue_refunds", "settle_manual_refunds")) else [],
-            "facts": (
-                ("Provider", attempt.get_provider_display()),
-                ("Provider amount", format_minor_amount(
-                    attempt.provider_amount_minor, attempt.provider_amount_exponent, attempt.payment_currency
-                )),
-                ("Canonical amount", format_eur(attempt.amount_eur_cents)),
-                ("Payer", (attempt.payer.full_name or attempt.payer.email)
-                 if attempt.payer_id else f"Guest payer · {attempt.guest_email or 'Email unavailable'}"),
-                ("Order", f"{PURPOSES.get(attempt.order.purpose, attempt.order.get_purpose_display())} · {attempt.order.get_status_display()}"),
-                ("Capture state", attempt.get_status_display()),
-                ("Order reference", str(attempt.order.public_reference)),
-                ("Attention reason", attempt.failure_code or ("Held payment" if held else "Unapplied capture"))
-                if is_actionable else ("Attention state", "Historical / clear"),
-                ("Unapplied capture", "Yes" if attempt.is_unapplied else "No"),
-                (
-                    "Resolution reason",
-                    attempt.operational_resolution_reason or "Not resolved",
-                ),
-                (
-                    "Resolved by",
-                    attempt.operational_resolved_by.get_username()
-                    if attempt.operational_resolved_by_id
-                    else "Not resolved",
-                ),
-                (
-                    "Resolved at",
-                    attempt.operational_resolved_at or "Not resolved",
-                ),
-            ),
-            "technical_facts": (
+            "title": f"{format_eur(attempt.amount_eur_cents)} from "
+                     + (_payer_name(attempt) if attempt.payer_id else "a guest payer"),
+            "attempt": attempt,
+            "tracking_number": order.tracking_number,
+            "parcel_name": _parcel_name(parcel),
+            "purpose": PURPOSES.get(order.purpose, order.get_purpose_display()),
+            "state": state,
+            "state_tone": tone_for(state_code),
+            "next": next_,
+            "facts": facts,
+            # The provider's own words about a payment that could not be verified.
+            "reported": attempt.failure_message if held else "",
+            "tries": tries,
+            "refunds": refunds,
+            "refund_url": refund_url,
+            "refund_refused": refund_refused,
+            "related_links": related,
+            "linked": linked,
+            "details": (
                 ("Failure category", attempt.failure_code or "None"),
                 ("Provider reference", attempt.provider_payment_id
                  or attempt.provider_session_id or "Not assigned"),
+                ("Order reference", str(order.public_reference)),
+                ("Attention reason", attempt.failure_code or ("Held payment" if held else "Unapplied capture"))
+                if is_actionable else ("Attention state", "Historical / clear"),
+                ("Unapplied capture", "Yes" if attempt.is_unapplied else "No"),
+                ("Resolution reason", attempt.operational_resolution_reason or "Not resolved"),
+                ("Resolved by", attempt.operational_resolved_by.get_username()
+                 if attempt.operational_resolved_by_id else "Not resolved"),
+                ("Resolved at", when(attempt.operational_resolved_at)
+                 if attempt.operational_resolved_at else "Not resolved"),
             ),
-            "actions": actions,
+            "held": held,
+            "panel": panel,
+            "reconcile_form": reconcile_form,
+            "resolve_form": resolve_form,
+            "reconcile_url": _payment_url(request, attempt, "admin_console:payment-reconcile"),
+            "resolve_url": _payment_url(request, attempt, "admin_console:payment-resolve"),
+            "detail_url": _payment_url(request, attempt),
             "back_url": admin_url(
                 request, "admin_console:payments", preserve_query=FINANCE_QUEUE_QUERY
             ),
             "environment": attempt.provider_mode,
-            "read_only": not _finance_can_act(request, attempt.provider_mode),
+            "read_only": not acting,
         },
     )
 
 
+@capability_required("view_payment_attempts", "view_payment_orders")
+def payment_detail(request, pk: int):
+    return _render_payment(request, _payment(pk))
+
+
+@capability_required("view_payment_attempts", "view_payment_orders")
 @capability_required("reconcile_finance")
 def payment_reconcile(request, pk: int):
-    attempt = get_object_or_404(PaymentAttempt.objects.select_related("order"), pk=pk)
+    attempt = _payment(pk)
     _require_finance_mode(request, attempt.provider_mode)
-    form = PaymentReconcileForm(request.POST or None)
+    form = PaymentReconcileForm(request.POST or None, auto_id="reconcile_%s")
     if request.method == "POST" and form.is_valid():
         try:
             with transaction.atomic():
@@ -3122,44 +3257,16 @@ def payment_reconcile(request, pk: int):
             )
         except Exception as exc:
             _operation_error(request, "Payment reconciliation", exc)
-    return _render(
-        request,
-        "admin/console/action_form.html",
-        {
-            "title": "Retry payment reconciliation",
-            "description": (
-                f"Attempt {attempt.pk} · {attempt.get_provider_display()} · "
-                "the worker will re-check provider and financial state."
-            ),
-            "form": form,
-            "submit_label": "Queue reconciliation",
-            "back_url": admin_url(
-                request,
-                "admin_console:payment-detail",
-                route_kwargs={"pk": attempt.pk},
-                preserve_query=FINANCE_QUEUE_QUERY,
-            ),
-        },
-    )
+    return _render_payment(request, attempt, panel="reconcile", form=form)
 
 
+@capability_required("view_payment_attempts", "view_payment_orders")
 @capability_required("reconcile_finance")
 def payment_resolve(request, pk: int):
-    attempt = get_object_or_404(PaymentAttempt, pk=pk)
+    attempt = _payment(pk)
     _require_finance_mode(request, attempt.provider_mode)
     held = PaymentAttempt.objects.filter(HELD_PAYMENT, pk=attempt.pk).exists()
-    if held:
-        form = PaymentDispositionForm(
-            request.POST or None,
-            initial={"failure_code": attempt.failure_code},
-            returned_only=attempt.failure_code == PAID_AFTER_DISPOSITION,
-        )
-        unit = "EUR cents" if attempt.payment_currency == "EUR" else "DZD"
-        form.fields[
-            "returned_amount_minor"
-        ].label = f"Amount returned in {unit} (if returned)"
-    else:
-        form = PaymentAttentionResolutionForm(request.POST or None)
+    form = _resolution_form(request.POST or None, attempt, held)
     if request.method == "POST" and form.is_valid():
         try:
             # One transaction: the attempt's row lock, the decision and its
@@ -3217,30 +3324,7 @@ def payment_resolve(request, pk: int):
             )
         except Exception as exc:
             _operation_error(request, "Payment attention resolution", exc)
-    return _render(
-        request,
-        "admin/console/action_form.html",
-        {
-            "title": "Close held payment" if held else "Resolve payment attention item",
-            "description": (
-                "The provider reported this payment but it could not be verified, "
-                "so the order takes no payment until you record what became of "
-                "the money. Check at the provider first; this calls no provider."
-                if held
-                else "This changes only the operations queue. Unapplied money "
-                "cannot be dismissed until its full refund has succeeded."
-            ),
-            "form": form,
-            "submit_label": "Record outcome" if held else "Archive attention item",
-            "danger": True,
-            "back_url": admin_url(
-                request,
-                "admin_console:payment-detail",
-                route_kwargs={"pk": attempt.pk},
-                preserve_query=FINANCE_QUEUE_QUERY,
-            ),
-        },
-    )
+    return _render_payment(request, attempt, panel="resolve", form=form)
 
 
 def refund_offered(attempt: PaymentAttempt) -> bool:
@@ -3250,10 +3334,28 @@ def refund_offered(attempt: PaymentAttempt) -> bool:
     return attempt.status == PaymentAttempt.Status.SUCCEEDED and not attempt.is_unapplied
 
 
+def refund_refusal(user, attempt: PaymentAttempt) -> str:
+    """Why the server would refuse every refund of this payment by this person, "" if it
+    would not. `request_refund` decides again under its locks; one cent asks whether
+    anything at all can go back."""
+
+    try:
+        refuse_own_payment(user.pk, attempt)
+    except PermissionDenied as exc:
+        return str(exc)
+    refusal = refund_capacity_refusal(attempt, 1) or deal_backing_refusal(attempt, 1)
+    return str(refusal) if refusal else ""
+
+
 @capability_required("issue_refunds")
 def refund_request(request, attempt_id: int):
     attempt = get_object_or_404(
-        PaymentAttempt.objects.select_related("order__owner", "order__deal"),
+        PaymentAttempt.objects.select_related(
+            "order__owner",
+            "order__delivery_request",
+            "order__deal__delivery_request",
+            "payer",
+        ),
         pk=attempt_id,
     )
     _require_finance_mode(request, attempt.provider_mode)
@@ -3279,22 +3381,96 @@ def refund_request(request, attempt_id: int):
             )
         except Exception as exc:
             _operation_error(request, "Refund request", exc)
+    order = attempt.order
+    parcel = _payment_parcel(order)
+    may_open = any(
+        has_admin_permission(request.user, cap)
+        for cap in ("view_payment_attempts", "view_payment_orders")
+    )
+    linked = [
+        linked_row(
+            "card",
+            "Payment",
+            f"{format_eur(attempt.amount_eur_cents)}, {_payment_word(attempt).lower()}",
+            _payment_url(request, attempt) if may_open else "",
+        )
+    ]
+    if parcel:
+        linked.append(
+            record_item(
+                request, "view_requests", parcel_icon(parcel), "Parcel",
+                _parcel_name(parcel), "request-detail", parcel.pk,
+            )
+        )
     return _render(
         request,
-        "admin/console/action_form.html",
+        "admin/console/refund_new.html",
         {
-            "title": "Request refund",
-            "description": (
-                f"Payment {attempt.pk} · {format_eur(attempt.amount_eur_cents)} "
-                f"canonical EUR · {attempt.get_provider_display()}"
+            "title": "New refund",
+            "tracking_number": order.tracking_number,
+            "parcel_name": _parcel_name(parcel),
+            "environment": attempt.provider_mode,
+            # The page stops offering what `request_refund` would refuse.
+            "refused": refund_refusal(request.user, attempt)
+            if refund_offered(attempt)
+            else "",
+            "facts": (
+                ("Paid by", _payer_name(attempt)),
+                ("Amount", format_eur(attempt.amount_eur_cents)),
+                ("Provider amount", format_minor_amount(
+                    attempt.provider_amount_minor,
+                    attempt.provider_amount_exponent,
+                    attempt.payment_currency,
+                )),
+                ("Provider", attempt.get_provider_display()),
+                ("Capture state", attempt.get_status_display()),
+                ("Order refunded so far", format_eur(order.refunded_eur_cents)),
             ),
+            "linked": linked,
             "form": form,
-            "submit_label": "Request refund",
-            "danger": True,
             "back_url": admin_url(
                 request, "admin_console:payments", preserve_query=FINANCE_QUEUE_QUERY
             ),
         },
+    )
+
+
+#: The list's tabs, as on Payments.
+REFUND_TABS = (
+    ("All", {}),
+    ("To finish by hand", {"manual": "1"}),
+    ("With the provider", {"group": "provider"}),
+    ("Returned", {"status": "succeeded"}),
+    ("Failed", {"status": "failed"}),
+)
+REFUND_WORDS = {"succeeded": "Returned"}
+OPEN_REFUNDS = (PaymentRefund.Status.PENDING, PaymentRefund.Status.PROCESSING)
+
+
+def _refund_url(request, refund) -> str:
+    return admin_url(
+        request, "admin_console:refund-detail",
+        route_kwargs={"pk": refund.pk}, preserve_query=FINANCE_QUEUE_QUERY,
+    )
+
+
+def _refund_next(request, by_hand) -> dict | None:
+    """The oldest refund the system could not return, over the list."""
+
+    count = by_hand.count()
+    if not count:
+        return None
+    first = by_hand.select_related("attempt__payer").order_by("created_at").first()
+    name = _payer_name(first.attempt) if first.attempt.payer_id else "a guest payer"
+    amount = format_eur(first.amount_eur_cents)
+    return next_step(
+        "refund",
+        f"Send {amount} back to {name}"
+        if count == 1
+        else f"{count} refunds to finish by hand, the oldest {amount} to {name}",
+        f"{first.failure_message or 'The system could not return this money.'} "
+        f"Asked {when(first.created_at)}.",
+        ("Open the refund", _refund_url(request, first)),
     )
 
 
@@ -3304,19 +3480,34 @@ def refunds(request):
         "order__owner",
         "order__delivery_request",
         "order__deal__delivery_request",
-        "attempt",
+        "attempt__payer",
     ).order_by("-created_at")
     queryset = _finance_scope(queryset, request)
+    # The tabs count the whole environment, whatever is searched for.
+    by_state = {
+        (row["status"], row["requires_manual_action"]): row["n"]
+        for row in queryset.order_by()
+        .values("status", "requires_manual_action")
+        .annotate(n=Count("pk"))
+    }
+    by_hand = queryset.filter(requires_manual_action=True, status__in=OPEN_REFUNDS)
     queryset = _filter_choice(queryset, request)
     queryset = _search(queryset, request, (), tracking_paths=tracking_search.REFUND)
-    if request.GET.get("manual") == "1":
-        queryset = queryset.filter(
-            requires_manual_action=True,
-            status__in=(PaymentRefund.Status.PENDING, PaymentRefund.Status.PROCESSING),
+    manual = request.GET.get("manual") == "1"
+    if manual:
+        queryset = queryset.filter(requires_manual_action=True, status__in=OPEN_REFUNDS)
+    group = request.GET.get("group", "")
+    if group:
+        queryset = (
+            queryset.filter(requires_manual_action=False, status__in=OPEN_REFUNDS)
+            if group == "provider"
+            else queryset.none()
         )
     page_obj = _page(request, queryset)
     rows = []
     for refund in page_obj.object_list:
+        order, attempt = refund.order, refund.attempt
+        parcel = _payment_parcel(order)
         returned = (
             refund.amount_eur_cents
             if refund.status == PaymentRefund.Status.SUCCEEDED
@@ -3325,53 +3516,71 @@ def refunds(request):
         rows.append(
             {
                 "cells": (
-                    ref_cell(
-                        refund.order.tracking_number,
-                        str(refund.order.public_reference),
-                        href=admin_url(
-                            request,
-                            "admin_console:refund-detail",
-                            route_kwargs={"pk": refund.pk},
-                            preserve_query=FINANCE_QUEUE_QUERY,
+                    lead_cell(
+                        _parcel_name(parcel) or f"Refund {refund.pk}",
+                        f"{order.tracking_number} · {order.public_reference}",
+                        href=_refund_url(request, refund),
+                        icon=parcel_icon(parcel),
+                        aria_label=f"Open refund {refund.pk}",
+                    ),
+                    text_cell(
+                        _payer_name(attempt),
+                        f"Paid through {refund.get_provider_display()}",
+                        href=_person_link(request, attempt.payer),
+                    ),
+                    {**money_cell(refund.amount_eur_cents), "css": "r k"},
+                    {
+                        **money_cell(
+                            returned,
+                            "Manual required" if refund.requires_manual_action else "Automatic",
                         ),
-                        opens_row=True,
-                    ),
-                    text_cell(refund.get_reason_display()),
-                    money_cell(refund.amount_eur_cents),
-                    money_cell(returned),
-                    text_cell(refund.get_provider_display()),
+                        "css": "r k",
+                    },
                     status_cell(
-                        "manual_required" if refund.requires_manual_action else "none",
-                        "Manual required"
-                        if refund.requires_manual_action
-                        else "Automatic",
+                        refund.status,
+                        REFUND_WORDS.get(refund.status, refund.get_status_display()),
+                        refund.get_reason_display(),
                     ),
-                    status_cell(refund.status, refund.get_status_display()),
+                    datetime_cell(refund.created_at),
                 )
             }
         )
+    chosen = {key: request.GET[key] for key in ("manual", "status", "group") if request.GET.get(key)}
+    kept = {key: request.GET[key] for key in ("q", "mode") if request.GET.get(key)}
+    counts = (
+        sum(by_state.values()),
+        sum(by_state.get((state, True), 0) for state in OPEN_REFUNDS),
+        sum(by_state.get((state, False), 0) for state in OPEN_REFUNDS),
+        by_state.get(("succeeded", False), 0) + by_state.get(("succeeded", True), 0),
+        by_state.get(("failed", False), 0) + by_state.get(("failed", True), 0),
+    )
     return _table(
         request,
         title="Refunds",
-        description="Requested and returned amounts, provider capability and what an operator still has to do.",
-        columns=(
-            "Tracking number",
-            "Reason",
-            "Requested",
-            "Returned",
-            "Provider",
-            "Settlement",
-            "State",
-        ),
+        description="Money going back to senders.",
+        columns=("Parcel", "Goes back to", "Asked", "Returned", "State", "Asked on"),
         rows=rows,
         page_obj=page_obj,
-        empty_title="No refunds requiring action"
-        if request.GET.get("manual") == "1"
-        else "No refunds found",
+        empty_title="No refunds requiring action" if manual else "No refunds found",
         empty_text="No money is waiting to go back to a Sender.",
-        filter_choices=tuple(PaymentRefund.Status.choices),
+        filter_choices=tuple(
+            (value, REFUND_WORDS.get(value, label))
+            for value, label in PaymentRefund.Status.choices
+        ),
         extra_filters=_finance_filters(request),
-        search_placeholder="Search tracking number",
+        search_placeholder="Tracking number",
+        tabs=[
+            {
+                "label": label,
+                "count": count,
+                "current": params == chosen,
+                "url": "?" + urlencode({**params, **kept}),
+            }
+            for (label, params), count in zip(REFUND_TABS, counts)
+        ],
+        kept=("manual", "group"),
+        template="admin/console/payments.html",
+        context={"next": _refund_next(request, by_hand)},
     )
 
 
@@ -3427,39 +3636,84 @@ def refund_detail(request, pk: int):
                 )
             except Exception as exc:
                 _operation_error(request, "Manual refund settlement", exc)
+    attempt = refund.attempt
+    parcel = _payment_parcel(refund.order)
+    same_mode = attempt.provider_mode == refund.provider_mode
+    payment_url = _payment_url(request, attempt) if same_mode and any(
+        has_admin_permission(request.user, cap)
+        for cap in ("view_payment_attempts", "view_payment_orders")
+    ) else ""
+    acting = mode_matches and _finance_can_act(request, refund.provider_mode)
+    may_settle = has_admin_permission(request.user, "settle_manual_refunds")
+    may_act = (
+        may_settle and acting and refund.requires_manual_action and refund.status in OPEN_REFUNDS
+    )
+    amount_sent = format_minor_amount(
+        refund.provider_amount_minor,
+        attempt.provider_amount_exponent,
+        attempt.payment_currency,
+    )
+    returned = refund.status == PaymentRefund.Status.SUCCEEDED
+    if returned:
+        settlement = "Returned"
+    elif refund.status == PaymentRefund.Status.FAILED:
+        settlement = "Failed"
+    else:
+        settlement = "Manual settlement required" if refund.requires_manual_action else "Automatic"
+    facts = [
+        ("Payer", (attempt.payer.full_name or attempt.payer.email)
+         if attempt.payer_id else f"Guest payer · {attempt.guest_email or 'Email unavailable'}"),
+        ("Reason", refund.get_reason_display()),
+        ("Provider", refund.get_provider_display()),
+        ("Settlement", settlement),
+        ("Amount", format_eur(refund.amount_eur_cents)),
+        ("Provider amount", amount_sent),
+        ("Settlement state", "Returned" if returned else "Return not confirmed"),
+        ("Order reference", str(refund.order.public_reference)),
+    ]
+    if may_settle:
+        if refund.settlement_reference:
+            facts.append(("Settlement reference", refund.settlement_reference))
+        if refund.settled_by_id:
+            facts.append(("Recorded by", str(refund.settled_by)))
+        if refund.settlement_note:
+            facts.append(("Settlement note", refund.settlement_note))
+    if refund.succeeded_at:
+        facts.append(("Returned at", when(refund.succeeded_at)))
+    if refund.failure_message:
+        facts.append(("What went wrong", refund.failure_message))
+    related = _finance_related(request, order=refund.order, person=attempt.payer)
+    linked = [linked_row("card", "Original payment", format_eur(attempt.amount_eur_cents), payment_url)] + [
+        linked_row(
+            {"Delivery": "box", "Person profile": "person"}.get(label, parcel_icon(parcel)),
+            label,
+            _payer_name(attempt) if label == "Person profile" else _parcel_name(parcel),
+            url,
+        )
+        for label, url in related
+    ]
     return _render(
         request,
-        "admin/console/finance_detail.html",
+        "admin/console/refund_detail.html",
         {
-            "title": f"Refund {refund.pk}",
-            "kind": "refund",
+            "title": f"{format_eur(refund.amount_eur_cents)} back to "
+            + (_payer_name(attempt) if attempt.payer_id else "a guest payer"),
             "record": refund,
-            "related_links": _finance_related(request, order=refund.order, person=refund.attempt.payer),
-            "payment_url": admin_url(
-                request, "admin_console:payment-detail",
-                route_kwargs={"pk": refund.attempt_id}, preserve_query=FINANCE_QUEUE_QUERY,
-            ) if refund.attempt.provider_mode == refund.provider_mode and any(has_admin_permission(request.user, cap) for cap in
-                     ("view_payment_attempts", "view_payment_orders")) else "",
-            "payer_label": (refund.attempt.payer.full_name or refund.attempt.payer.email)
-            if refund.attempt.payer_id else f"Guest payer · {refund.attempt.guest_email or 'Email unavailable'}",
-            "may_view_settlement": has_admin_permission(request.user, "settle_manual_refunds"),
-            "refund_amount": format_minor_amount(
-                refund.provider_amount_minor,
-                refund.attempt.provider_amount_exponent,
-                refund.attempt.payment_currency,
-            ),
             "tracking_number": refund.order.tracking_number,
+            "parcel_name": _parcel_name(parcel),
+            "state": REFUND_WORDS.get(refund.status, refund.get_status_display()),
+            "state_tone": tone_for(refund.status),
+            "facts": facts,
+            "related_links": related,
+            "linked": linked,
+            "payment_url": payment_url,
+            "refund_amount": amount_sent,
             "form": form,
+            "may_act": may_act,
+            "read_only": not acting,
             "back_url": admin_url(
                 request, "admin_console:refunds", preserve_query=FINANCE_QUEUE_QUERY
             ),
-            "read_only": not mode_matches or not _finance_can_act(request, refund.provider_mode),
-            "may_act": has_admin_permission(request.user, "settle_manual_refunds")
-            and mode_matches
-            and _finance_can_act(request, refund.provider_mode)
-            and refund.requires_manual_action
-            and refund.status
-            in (PaymentRefund.Status.PENDING, PaymentRefund.Status.PROCESSING),
         },
     )
 
@@ -4021,6 +4275,9 @@ def payout_accounts(request):
     )
 
 
+LEDGER_ICONS = {"customer_payment": "card", "refund": "refund", "payout": "wallet"}
+
+
 @capability_required("reconcile_finance")
 def ledger(request):
     queryset = LedgerTransaction.objects.prefetch_related(
@@ -4045,11 +4302,19 @@ def ledger(request):
         rows.append(
             {
                 "cells": (
-                    text_cell(TRANSACTION_KINDS.get(item.kind, item.get_kind_display()), item.key, kind="strong"),
+                    {
+                        **text_cell(
+                            TRANSACTION_KINDS.get(item.kind, item.get_kind_display()),
+                            item.key,
+                            kind="lead",
+                        ),
+                        "icon": LEDGER_ICONS.get(item.kind, "book"),
+                    },
                     money_cell(amount),
-                    text_cell(
-                        f"{len(entries)} entries",
+                    status_cell(
+                        "succeeded" if balanced else "needs_review",
                         "Balances" if balanced else "Balance not established",
+                        f"{len(entries)} entries",
                     ),
                     text_cell(
                         f"Reverses {item.reverses_id}"
@@ -4060,16 +4325,18 @@ def ledger(request):
                 )
             }
         )
-    return _table(
+    return _render(
         request,
-        title="Ledger & reconciliation",
-        description="Append-only accounting transactions first; technical entries remain available by transaction.",
-        columns=("Transaction", "Economic amount", "Entries", "Correction", "Created"),
-        rows=rows,
-        page_obj=page_obj,
-        empty_title="No ledger transactions",
-        empty_text="No financial facts have been posted yet.",
-        extra_filters=_finance_filters(request),
+        "admin/console/ledger.html",
+        {
+            "title": "Ledger",
+            "table": build_table(
+                ("Transaction", "Amount", "Entries", "Correction", "Written"), rows
+            ),
+            "page_obj": page_obj,
+            "mode": _finance_mode(request),
+            "modes": _finance_filters(request)[0]["choices"],
+        },
     )
 
 

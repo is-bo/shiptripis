@@ -241,7 +241,7 @@ class FinanceOperationsTests(TestCase):
         ).content.decode()
 
         self.assertIn("Needs finance review", body)
-        self.assertIn("st-attn", body)
+        self.assertIn('class="tag needs"', body)
 
     def test_retry_and_resolution_are_row_locked_state_changes_only(self):
         job = ScheduledJob.objects.create(

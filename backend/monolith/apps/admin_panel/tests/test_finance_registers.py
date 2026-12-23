@@ -16,6 +16,7 @@ from apps.finance.models import (
     PaymentRefund,
     StripePayoutAccount,
 )
+from apps.finance.tests.factories import refundable_deposit
 from apps.finance.tests.payout_execution_harness import H3_SETTINGS, build_stripe_payout
 from apps.finance.tests.test_phase8fh5_control_plane import no_provider_network  # noqa: F401
 
@@ -112,7 +113,7 @@ def test_foreign_records_are_readable_but_direct_actions_are_denied(finance_worl
     assert response.status_code == 200
     assert b"read-only in the console" in response.content
     assert b"mode=test" in response.content and b"attention=1" in response.content
-    assert b"Retry reconciliation" not in response.content
+    assert reverse("admin_console:payment-reconcile", args=[attempt.pk]).encode() not in response.content
     assert (
         client.get(
             reverse("admin_console:payout-detail", args=[payout.pk]), {"mode": "test"}
@@ -289,3 +290,32 @@ def test_legacy_and_mismatched_refunds_cannot_be_settled(finance_world):
     assert not response.context["payment_url"]
     assert b"read-only in the console" in response.content
     assert client.post(url, {}).status_code == 403
+
+
+def test_a_refund_the_server_would_refuse_is_not_offered(finance_world):
+    client, _, funded, admin = finance_world
+    free = refundable_deposit("register-free")
+
+    def assert_offer(attempt, refusal=""):
+        url = reverse("admin_console:refund-new", args=[attempt.pk])
+        page = client.get(reverse("admin_console:payment-detail", args=[attempt.pk])).content.decode()
+        form = client.get(url).content.decode()
+        assert (url in page) is (not refusal)
+        assert ('name="amount_eur"' in form) is (not refusal)
+        assert refusal in page and refusal in form
+
+    assert_offer(free)
+    assert_offer(funded, "This payment is part of a paid delivery.")
+    PaymentRefund.objects.create(
+        order=free.order,
+        attempt=free,
+        provider=free.provider,
+        provider_mode="test",
+        amount_eur_cents=free.amount_eur_cents,
+        provider_amount_minor=free.provider_amount_minor,
+        idempotency_key="register-all-back",
+        reason=PaymentRefund.Reason.ADMIN,
+    )
+    assert_offer(free, "A refund cannot exceed the captured amount.")
+    PaymentAttempt.objects.filter(pk=free.pk).update(payer=admin)
+    assert_offer(free, "You cannot decide a case about your own account.")

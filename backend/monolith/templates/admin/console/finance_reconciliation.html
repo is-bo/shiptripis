@@ -1,201 +1,72 @@
-{% extends "admin/base_site.html" %}
-
+{% extends "admin/console/base.html" %}
+{% load console %}
 {% comment %}
-  The audit surface. Every Level-3 thing H5.1 put on the operator's homepage is
-  here, complete: all six comparisons with their differences and mismatched-row
-  counts, ledger conservation, the data issues, the conditional warnings, the
-  provenance, the exclusive liability buckets, the same liability by rail and
-  funding source, provider attribution, the metric dictionary and the stated
-  limitations of the snapshot.
-
-  Nothing was weakened to move it. The register stays technical on purpose,
-  because the reader here is a Finance lead, a CFO, an auditor or an engineer
-  in the middle of an investigation — not someone trying to settle a transfer
-  before lunch. It is the one Finance page where a wide table is the right
-  answer, and its tables keep bounded horizontal scrolling on a phone rather
-  than pretending to be cards.
+Do Wassla's records and the ledger agree? Every comparison, limit and definition H5 publishes.
+Nothing here moves money.
 {% endcomment %}
 
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Overview</a> &rsaquo; <a href="{% url 'admin_console:finance-dashboard' %}">Finance</a> &rsaquo; Reconciliation</div>{% endblock %}
-
 {% block content %}
-<main class="st-console st-finops st-finaudit">
-  {% include "admin/console/_finance_head.html" %}
+{% include "admin/console/_money_head.html" %}
+{% section_tabs %}
+{% if errors %}
+<div class="cols"><div class="stack">{% include "admin/console/_money_find.html" with heading="Show" %}</div></div>
+{% elif unavailable %}
+<div class="card"><div class="empty" role="alert"><span class="i plain">{% icon "alert" 26 %}</span><h2>These figures could not be read</h2><p>The Finance snapshot is temporarily unavailable. The figures are unknown, not zero, and nothing was changed. Try again, or choose a shorter period.</p><a class="btn" href="{{ scope.refresh_url }}">{% icon "again" 18 %}Try again</a></div></div>
+{% else %}
+<section class="next{% if verdict.status != 'mismatch' %} wait{% endif %}" role="status" aria-label="Do the books agree?"><span class="i">{% if verdict.status == 'mismatch' %}{% icon "warn" 26 %}{% else %}{% icon "done" 26 %}{% endif %}</span><div class="t"><b>{{ verdict.title }}</b><p>{{ verdict.summary }}</p></div><div class="btns"><a class="btn{% if verdict.status != 'mismatch' %} sec{% endif %}" href="{{ scope.refresh_url }}">{% icon "again" 18 %}Check again</a></div></section>
+{% if verdict.status == 'mismatch' %}<div class="say bad" role="alert">{% icon "alert" 20 %}<div class="t"><b>Do not trust the totals on the Finance pages for now</b><p>{% if disagreeing %}{{ disagreeing }} of the {{ comparisons|length }} checks disagree{{ disagreeing|pluralize:"s," }}.{% else %}The checks agree, and a record below does not.{% endif %} The figures stay unverified until this is resolved. Nothing was changed.</p></div></div><div class="gap"></div>{% endif %}
+<div class="stack">
+<section aria-labelledby="checks"><div class="sec-h"><h2 id="checks">Six checks</h2>{% if disagreeing %}<span class="n">{{ disagreeing }} disagree{{ disagreeing|pluralize:"s," }}</span>{% endif %}</div>
+<div class="fin-six"><div class="card"><div class="box"><table class="stackable nums"><thead><tr><th scope="col">Check</th><th scope="col" class="r">Reported</th><th scope="col" class="r">Independent record</th><th scope="col" class="r">Difference</th><th scope="col" class="r">Lines that differ</th><th scope="col">Result</th></tr></thead><tbody>
+{% for row in comparisons %}<tr><td><b>{{ row.label }}</b><span class="t2">{{ row.help }}</span></td><td class="r"><span class="lb">Reported </span><div>{{ row.reported }}</div></td><td class="r"><span class="lb">Independent record </span><div>{{ row.authority }}</div></td><td class="r"><span class="lb">Difference </span><div>{% if row.agrees %}{{ row.difference }}{% else %}<b>{{ row.difference }}</b>{% endif %}</div></td><td class="r"><span class="lb">Lines that differ </span><div>{{ row.row_mismatches }}</div></td><td><span class="lb">Result </span><div>{% if row.agrees %}{% st "Agrees" "ok" %}{% else %}{% st "Disagrees" "bad" %}{% endif %}</div></td></tr>
+{% endfor %}</tbody></table></div>
+<div class="foot">Both sides must be the same to the cent. If a check disagrees, look at the environment and the period, then at its difference, the lines that differ, the ledger and the limits below.</div></div></div></section>
 
-  {% if not errors and not unavailable %}
+<div class="cols"><div class="stack">
+{% if buckets %}<section aria-labelledby="owed"><div class="sec-h"><h2 id="owed">Owed to travelers, by state</h2></div>
+<div class="fin-num"><div class="card"><div class="box"><table class="stackable flow"><thead><tr><th scope="col">State</th><th scope="col" class="r">Payouts</th><th scope="col" class="r">Amount</th></tr></thead><tbody>
+{% for row in buckets %}<tr><td><div class="lead"><div><div><b>{{ row.label }}</b></div><span class="t2">{{ row.help }}</span></div></div></td><td class="r k"><span class="lb">Payouts </span><div>{% if row.value.count %}{{ row.value.count }}{% else %}—{% endif %}</div></td><td class="r k"><span class="lb">Amount </span><div>{% if row.tone and row.value.count %}{% st row.value.text "bad" %}{% else %}{{ row.value.text }}{% endif %}</div></td></tr>
+{% endfor %}</tbody></table></div>
+<div class="foot">{% if outstanding.count_text %}{{ outstanding.count_text }}, {% endif %}{{ outstanding.text }}. Each payout is in one state only. Money at a connected account or in bank transit is that same money, and is never added to it.</div></div></div></section>{% endif %}
+{% if providers %}<section aria-labelledby="providers"><div class="sec-h"><h2 id="providers">By payment provider</h2></div>
+<p class="sec-n">{{ snapshot.provider_semantics }}</p>
+<div class="fin-num"><div class="card"><div class="box"><table class="stackable flow"><thead><tr><th scope="col">Amount</th>{% for name in providers %}<th scope="col" class="r">{{ name }}</th>{% endfor %}</tr></thead><tbody>
+{% for row in provider_rows %}<tr><td><div class="lead"><div><div><b>{{ row.label }}</b></div>{% if row.hint %}<span class="t2">{{ row.hint }}</span>{% endif %}</div></div></td>{% for name, cell in row.values %}<td class="r k"><span class="lb">{{ name }} </span><div>{{ cell.text }}</div></td>{% endfor %}</tr>
+{% endfor %}<tr><td><div class="lead"><div><div><b>Balance at the provider</b></div><span class="t2">Wassla makes no balance request to a provider</span></div></div></td>{% for name, text in balances %}<td class="r k"><span class="lb">{{ name }} </span><div><span class="q">{{ text }}</span></div></td>{% endfor %}</tr>
+</tbody></table></div>
+<div class="foot">Provider costs and fees: <strong>{{ provider_costs_text }}</strong>. Wassla stores no fee data from either provider, and this page does not estimate one. Earned figures for deliveries and Boosts apart are {% if revenue_categories_available %}available{% else %}<strong>not available</strong>{% endif %}. {{ revenue_categories_reason }}</div></div></div></section>{% endif %}
+</div>
+<div class="stack side-col">
+<section aria-labelledby="ledger"><div class="sec-h"><h2 id="ledger">The ledger itself</h2></div>
+<div class="card pad"><dl class="lines"><div><dt>Transactions that do not balance</dt><dd>{% if unbalanced %}{% st unbalanced "bad" %}{% else %}{% st unbalanced "ok" %}{% endif %}</dd></div>
+{% for issue in data_issues %}<div><dt>{{ issue.label }}</dt><dd>{% st issue.count "needs" %}</dd></div>{% empty %}<div><dt>Record-level data issues</dt><dd>{% st "0" "ok" %}</dd></div>{% endfor %}</dl>
+<div class="foot">Every transaction must add up to zero.</div></div></section>
+<section aria-labelledby="limits"><div class="sec-h"><h2 id="limits">What this page cannot prove</h2></div>
+<div class="card pad"><ul class="fin-dots">{% for warning in warnings %}<li><b>{{ warning }}</b></li>{% endfor %}{% for limitation in snapshot.limitations %}<li>{{ limitation }}</li>{% endfor %}</ul>{% if not warnings %}<p class="help">No conditional warning applies to this scope.</p>{% endif %}
+<div class="foot">Payments, refunds and payouts are never changed from here.</div></div></section>
+{% include "admin/console/_money_find.html" with heading="Show" %}
+</div></div>
 
-  <div class="st-integrity is-{{ verdict.tone }}" role="status">
-    <div>
-      <strong>{{ verdict.title }}</strong>
-      <p>{{ verdict.summary }}</p>
-    </div>
-  </div>
-
-  <section class="st-zone" aria-labelledby="comparisons-title">
-    <div class="st-zone-head"><h2 id="comparisons-title">The six comparisons</h2></div>
-    <p class="st-zone-says">Each comparison checks a reported figure against an independent record. A difference of zero with no mismatched rows means the two agree exactly.</p>
-    <p class="st-fin-note">If a comparison disagrees, check the selected environment and period, then review its difference, mismatched rows, data issues and stated limits below.</p>
-    <section class="st-table-card">
-      <div class="st-table-scroll" role="region" aria-labelledby="comparisons-title" tabindex="0">
-        <table class="st-data-table">
-          <thead>
-            <tr>
-              <th scope="col">Comparison</th>
-              <th scope="col" class="is-numeric">Reported</th>
-              <th scope="col" class="is-numeric">Independent record</th>
-              <th scope="col" class="is-numeric">Difference</th>
-              <th scope="col" class="is-numeric">Rows that disagree</th>
-              <th scope="col">Result</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for row in comparisons %}
-            <tr>
-              <td>{{ row.label }}<small class="st-stage-help">{{ row.help }}</small></td>
-              <td class="is-numeric"><span class="st-money">{{ row.reported }}</span></td>
-              <td class="is-numeric"><span class="st-money">{{ row.authority }}</span></td>
-              <td class="is-numeric"><span class="st-money{% if not row.agrees %} st-tone-bad{% endif %}">{{ row.difference }}</span></td>
-              <td class="is-numeric">{{ row.row_mismatches }}</td>
-              <td>{% if row.agrees %}<span class="st-chip st-ok">Agrees</span>{% else %}<span class="st-chip st-bad">Disagrees</span>{% endif %}</td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <div class="st-grid st-grid-2 st-fin-gap">
-      <section class="st-card">
-        <p class="st-eyebrow">Conservation</p>
-        <h2>Ledger balance</h2>
-        <ul class="st-reading-list">
-          <li>
-            <div><strong>Transactions that do not balance</strong><small>Every leg of every selected transaction must sum to zero.</small></div>
-            <span class="st-chip {% if unbalanced %}st-bad{% else %}st-ok{% endif %}">{{ unbalanced }}</span>
-          </li>
-          {% for issue in data_issues %}
-          <li><div><strong>{{ issue.label }}</strong></div><span class="st-chip st-attn">{{ issue.count }}</span></li>
-          {% empty %}
-          <li><div><strong>No record-level data issues</strong><small>Timestamps and settlement evidence are present on every row that needs them.</small></div><span class="st-chip st-ok">0</span></li>
-          {% endfor %}
-        </ul>
-      </section>
-      <section class="st-card">
-        <p class="st-eyebrow">Stated limits</p>
-        <h2>What this reconciliation does not prove</h2>
-        {% if warnings %}
-        <ul class="st-reading-list">{% for warning in warnings %}<li><div><strong>{{ warning }}</strong></div></li>{% endfor %}</ul>
-        {% else %}
-        <p>No conditional warning applies to this scope.</p>
-        {% endif %}
-        <dl class="st-facts st-fin-gap-sm">
-          <div><dt>Revenue basis</dt><dd>{{ revenue_basis }}</dd></div>
-          <div><dt>Provider cash</dt><dd>{{ provider_cash }}</dd></div>
-          <div><dt>Ledger rows attributed from an agreeing pair</dt><dd>{{ attributed_legacy_entries }}</dd></div>
-          {% for row in provenance %}<div><dt>{{ row.label }}</dt><dd>{{ row.entry_count }} entries &middot; {{ row.status }}</dd></div>{% endfor %}
-        </dl>
-      </section>
-    </div>
-  </section>
-
-  {% if buckets %}
-  <section class="st-zone" aria-labelledby="buckets-title">
-    <div class="st-zone-head"><h2 id="buckets-title">Outstanding liability, by state</h2></div>
-    <p class="st-zone-says">One outstanding obligation appears in exactly one bucket, and the buckets add up to the outstanding total. Connected-account funds and bank transit describe where that same money sits and are never added to it.</p>
-    <section class="st-table-card">
-      <div class="st-table-scroll" role="region" aria-labelledby="buckets-title" tabindex="0">
-        <table class="st-data-table">
-          <thead><tr><th scope="col">State</th><th scope="col" class="is-numeric">Payouts</th><th scope="col" class="is-numeric">Amount</th></tr></thead>
-          <tbody>
-            {% for row in buckets %}
-            <tr>
-              <td>{{ row.label }}<small class="st-stage-help">{{ row.help }}</small></td>
-              <td class="is-numeric">{% if row.value.count %}{{ row.value.count }}{% else %}&mdash;{% endif %}</td>
-              <td class="is-numeric"><span class="st-money{% if row.tone %} st-tone-{{ row.tone }}{% endif %}{% if not row.value.available %} st-unknown{% endif %}">{{ row.value.text }}</span></td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  </section>
-  {% endif %}
-
-  {% if split %}
-  <section class="st-zone" aria-labelledby="split-title">
-    <div class="st-zone-head"><h2 id="split-title">The same liability, by rail and funding source</h2></div>
-    <section class="st-table-card">
-      <div class="st-table-scroll" role="region" aria-labelledby="split-title" tabindex="0">
-        <table class="st-data-table st-liability-split">
-          <thead>
-            <tr>
-              <th scope="col">Rail</th><th scope="col">State</th><th scope="col">Funding source</th>
-              <th scope="col" class="is-numeric">Payouts</th><th scope="col" class="is-numeric">Canonical EUR</th><th scope="col" class="is-numeric">Frozen settlement</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for row in split %}
-            <tr>
-              <td>{{ row.rail }}</td><td>{{ row.bucket }}</td><td>{{ row.funding }}</td>
-              <td class="is-numeric">{{ row.value.count }}</td>
-              <td class="is-numeric"><span class="st-money">{{ row.value.text }}</span></td>
-              <td class="is-numeric">{% if row.is_manual %}<span class="st-money{% if not row.value.dzd_text %} st-unknown{% endif %}">{{ row.value.dzd_text|default:"Not recorded" }}</span>{% if row.value.dzd_missing %}<small>{{ row.value.dzd_missing }} without a stored amount</small>{% endif %}{% else %}<span class="st-unknown">Not applicable</span>{% endif %}</td>
-            </tr>
-            {% empty %}
-            <tr><td colspan="6">Nothing is outstanding in this scope.</td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  </section>
-  {% endif %}
-
-  {% if providers %}
-  <section class="st-zone" aria-labelledby="providers-title">
-    <div class="st-zone-head"><h2 id="providers-title">Exposure by provider</h2></div>
-    <p class="st-zone-says">Cash, refunds and reservations are attributed to the provider that actually took the money. {{ snapshot.provider_semantics }}</p>
-    <div class="st-provider-grid">
-      {% for provider in providers %}
-      <section class="st-card st-provider" aria-labelledby="provider-{{ provider.provider }}-title">
-        <h2 id="provider-{{ provider.provider }}-title">{{ provider.label }}</h2>
-        <dl>
-          {% for row in provider.metrics %}<dt>{{ row.label }}</dt><dd class="{% if not row.value.available %}st-unknown{% endif %}">{{ row.value.text }}</dd>{% endfor %}
-        </dl>
-        <p class="st-provider-balance">{% if provider.balance_available %}Provider-reported balance: {{ provider.balance_text }}{% else %}<strong>{{ provider.balance_text }}.</strong> Wassla makes no balance request to this provider, so nothing here is a claim about what the provider is holding.{% endif %}</p>
-      </section>
-      {% endfor %}
-    </div>
-    <p class="st-fin-note">Provider costs and fees: <strong>{{ provider_costs_text }}</strong>. Wassla stores no authoritative fee data for either provider, and this page will not estimate one from an assumed percentage.
-      Per-category earned figures (delivery versus Boost) are {% if revenue_categories_available %}available{% else %}<strong>not available</strong>{% endif %}. {{ revenue_categories_reason }}</p>
-  </section>
-  {% endif %}
-
-  {% if definitions %}
-  <details class="st-card st-disclosure">
-    <summary id="dictionary-title"><strong>Metric dictionary</strong> &mdash; what each figure counts, and what it deliberately leaves out</summary>
-    <div class="st-table-scroll st-fin-gap-sm" role="region" aria-labelledby="dictionary-title" tabindex="0">
-      <table class="st-data-table">
-        <thead><tr><th scope="col">Metric</th><th scope="col">Definition</th><th scope="col">Excludes</th><th scope="col">Counted on</th></tr></thead>
-        <tbody>
-          {% for row in definitions %}<tr><td>{{ row.label }}</td><td>{{ row.definition }}</td><td>{{ row.exclusion }}</td><td>{{ row.time_basis }}</td></tr>{% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </details>
-  {% endif %}
-
-  <footer class="st-finops-foot">
-    <p>Read at {{ snapshot.as_of }} under one consistent database snapshot &middot; contract {{ snapshot.version }} &middot; reporting timezone {{ snapshot.timezone }} &middot; balances are {{ snapshot.balance_basis }}, not reconstructed as at a past date. Period selection changes flows only.</p>
-    {% if snapshot.limitations %}
-    <p><strong>Stated limitations of this data:</strong></p>
-    <ul>{% for limitation in snapshot.limitations %}<li>{{ limitation }}</li>{% endfor %}</ul>
-    {% endif %}
-    <p>Every total on this page and on every Finance page covers the <strong>{{ scope.mode_label }}</strong> environment only.
-      Historical rows whose environment was never recorded belong to neither TEST nor LIVE and are reported separately on purpose &mdash;
-      <a href="{{ legacy_url }}">open the legacy / unknown cohort</a>. H5 publishes no residual count for them, so this disclosure names the cohort rather than inventing a number for it.</p>
-    <p>This page is read-only. Payouts, refunds, transfers and holds are acted on from their own authorised screens.</p>
-  </footer>
-  {% endif %}
-</main>
+<div class="fin-more"><div class="card">
+<details class="more"><summary>The same debt, by way of paying and by provider<span class="q">{{ split|length }} line{{ split|length|pluralize }}</span></summary><div class="in-more"><div class="fin-inner"><div class="card"><div class="box"><table class="stackable flow"><thead><tr><th scope="col">How it is paid</th><th scope="col">State</th><th scope="col">Sender paid through</th><th scope="col" class="r">Payouts</th><th scope="col" class="r">In the books</th><th scope="col" class="r">To send</th></tr></thead><tbody>
+{% for row in split %}<tr><td><div class="lead"><div><div>{{ row.rail }}</div></div></div></td><td><span class="lb">State </span><div>{{ row.bucket }}</div></td><td><span class="lb">Sender paid through </span><div>{{ row.funding }}</div></td><td class="r k"><span class="lb">Payouts </span><div>{{ row.value.count }}</div></td><td class="r k"><span class="lb">In the books </span><div>{{ row.value.text }}</div></td><td class="r k"><span class="lb">To send </span><div>{% if row.to_send %}<span class="q">{{ row.to_send }}</span>{% else %}{{ row.value.dzd_text|default:"Not recorded" }}{% if row.value.dzd_missing %}<span class="t2">{{ row.value.dzd_missing }} without a stored amount</span>{% endif %}{% endif %}</div></td></tr>
+{% empty %}<tr><td colspan="6">Nothing is outstanding in this scope.</td></tr>{% endfor %}</tbody></table></div></div></div></div></details>
+{% if definitions %}<details class="more"><summary>What each figure counts<span class="q">{{ definitions|length }} figures</span></summary><div class="in-more"><div class="fin-inner"><div class="card"><div class="box"><table class="stackable"><thead><tr><th scope="col">Figure</th><th scope="col">It counts</th><th scope="col">It leaves out</th><th scope="col">Dated by</th></tr></thead><tbody>
+{% for row in definitions %}<tr><td><b>{{ row.label }}</b></td><td><span class="lb">It counts </span><div>{{ row.definition }}</div></td><td><span class="lb">It leaves out </span><div>{{ row.exclusion }}</div></td><td><span class="lb">Dated by </span><div>{{ row.time_basis }}</div></td></tr>
+{% endfor %}</tbody></table></div></div></div></div></details>{% endif %}
+<details class="more"><summary>How this page is made</summary><div class="in-more"><dl class="facts">
+<div><dt>Read at</dt><dd>{{ snapshot.as_of }}, all figures in one moment</dd></div>
+<div><dt>Time zone</dt><dd>{{ snapshot.timezone }}</dd></div>
+<div><dt>Debts</dt><dd>As they are now, not rebuilt as at a past date</dd></div>
+<div><dt>Period changes</dt><dd>Only what was paid, returned and earned</dd></div>
+<div><dt>Rules version</dt><dd>{{ snapshot.version }}</dd></div>
+<div><dt>Revenue basis</dt><dd>{{ revenue_basis }}</dd></div>
+<div><dt>Provider cash</dt><dd>{{ provider_cash }}</dd></div>
+<div><dt>Ledger rows attributed from an agreeing pair</dt><dd>{{ attributed_legacy_entries }}</dd></div>
+{% for row in provenance %}<div><dt>{{ row.label }}</dt><dd>{{ row.entry_count }} entries, {{ row.status }}</dd></div>{% endfor %}
+<div><dt>Old records</dt><dd>Historical rows whose environment was never recorded belong to neither TEST nor LIVE. They are reported separately on purpose, and no count is published for them. <a class="link" href="{{ legacy_url }}">Open the legacy / unknown cohort</a></dd></div>
+</dl></div></details>
+</div></div>
+</div>
+{% endif %}
 {% endblock %}

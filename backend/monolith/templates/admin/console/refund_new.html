@@ -1,0 +1,12 @@
+{% extends "admin/console/base.html" %}
+{% load console %}
+{% block content %}
+{% include "admin/console/_back.html" with url=back_url label="Payments" %}
+<header class="head"><div class="head-t"><h1>{{ title }}</h1><div class="sub">{% if tracking_number %}<span>{% code tracking_number %}</span>{% endif %}{% if parcel_name %}<span dir="auto">{{ parcel_name }}</span>{% endif %}<span>{{ environment|upper }} record</span></div></div></header>
+<div class="cols review"><div class="stack"><section><div class="sec-h"><h2>The payment</h2></div><div class="card pad"><dl class="facts">{% for label, value in facts %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl></div></section></div>
+<div class="stack side-col">
+{% if refused %}<section class="card panel"><h2>No refund can be asked for</h2><div class="say">{% icon "lock" 20 %}<div class="t"><p>{{ refused }}</p></div></div></section>
+{% else %}<section class="card panel"><h2>Give money back</h2><form method="post">{% csrf_token %}{% include "admin/console/_form.html" %}<div class="btns"><button class="btn wide" type="submit">Request refund</button></div></form><p class="help">The provider may receive the request at once. The refund stays open until the money is confirmed as returned.</p></section>{% endif %}
+{% include "admin/console/_linked.html" %}
+</div></div>
+{% endblock %}
