@@ -154,7 +154,7 @@ func run() error {
 	// Mount it explicitly on our service mux so the metric scrape target is
 	// the admin port, not the default mux that's never served.
 	mux.Handle("/debug/vars", expvar.Handler())
-	mux.HandleFunc("/ws/notifications", notification.WSHandler(rootCtx, validator, hub, presence, log, m, &connWG))
+	mux.HandleFunc("/ws/notifications", notification.WSHandler(rootCtx, validator, auth.LiveSignIns(pool), hub, presence, log, m, &connWG))
 
 	srv := &http.Server{
 		Addr:              config.HTTPAddr(httpAddrKey, httpAddrFallback),

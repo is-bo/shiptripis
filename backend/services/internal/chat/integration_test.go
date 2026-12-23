@@ -93,6 +93,9 @@ func itToken(t *testing.T, userID int64) string {
 	return signed
 }
 
+// itSignedIn is a sign-in that never ends.
+func itSignedIn(context.Context, *auth.Claims) (bool, error) { return true, nil }
+
 // itServer starts a real HTTP server mounting the production WSHandler.
 func itServer(t *testing.T, hub *Hub) *httptest.Server {
 	t.Helper()
@@ -104,7 +107,7 @@ func itServer(t *testing.T, hub *Hub) *httptest.Server {
 	var connWG sync.WaitGroup
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/ws/chat", WSHandler(ctx, validator, hub, discardLogger(), &connWG))
+	mux.HandleFunc("/ws/chat", WSHandler(ctx, validator, itSignedIn, hub, discardLogger(), &connWG))
 	srv := httptest.NewServer(mux)
 
 	t.Cleanup(func() {

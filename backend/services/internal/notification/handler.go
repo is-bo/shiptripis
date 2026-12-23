@@ -44,6 +44,7 @@ const initialPresenceRetryDelay = 50 * time.Millisecond
 func WSHandler(
 	parentCtx context.Context,
 	validator *auth.Validator,
+	live auth.SignInCheck,
 	hub *Hub,
 	presence *Presence,
 	log *slog.Logger,
@@ -51,7 +52,7 @@ func WSHandler(
 	connWG *sync.WaitGroup,
 ) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		conn, err := wsproto.Upgrade(w, r, validator, log)
+		conn, err := wsproto.Upgrade(w, r, validator, live, log)
 		if err != nil {
 			// Upgrade already wrote the HTTP error.
 			log.Debug("ws upgrade failed", "err", err)
@@ -71,7 +72,10 @@ func WSHandler(
 		ctx, cancel := context.WithCancel(parentCtx)
 		defer cancel()
 
-		hub.Register(conn)
+		if oldest := hub.Register(conn); oldest != nil {
+			// Its close handshake can take seconds; its own handler cleans up.
+			go oldest.Close(websocket.StatusPolicyViolation, "too many connections")
+		}
 		// One retry on the initial presence write. A first-tick failure
 		// would otherwise leave the user with a live WS but no
 		// presence:<uid> key — the FCM consumer would then push a

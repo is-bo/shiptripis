@@ -45,7 +45,17 @@ const (
 	// large WS frames; uploads use HTTP. Keeps a misbehaving client
 	// from OOMing the pod.
 	MaxMessageBytes = 64 << 10 // 64 KiB
+
+	// MaxConnsPerUser bounds the sockets a hub holds for one user: a phone,
+	// a tablet and a few reconnect races. One more replaces the oldest.
+	MaxConnsPerUser = 5
+
+	// SignInCheckTimeout bounds one read of the sign-in's row.
+	SignInCheckTimeout = 5 * time.Second
 )
+
+// signInCheckInterval is how soon a socket closes after its sign-in ends.
+var signInCheckInterval = 30 * time.Second
 
 // Envelope is the wire format for every message in either direction.
 // `EventID` and `Ts` are required on server→client (for G1 receipts);
@@ -85,11 +95,12 @@ func Upgrade(
 	w http.ResponseWriter,
 	r *http.Request,
 	v *auth.Validator,
+	live auth.SignInCheck,
 	log *slog.Logger,
 ) (*Conn, error) {
-	if v == nil {
+	if v == nil || live == nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
-		return nil, errors.New("wsproto: nil validator")
+		return nil, errors.New("wsproto: nil validator or sign-in check")
 	}
 	if log == nil {
 		log = slog.Default()
@@ -104,6 +115,17 @@ func Upgrade(
 	if err != nil {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return nil, fmt.Errorf("wsproto: token validation: %w", err)
+	}
+	checkCtx, checkCancel := context.WithTimeout(r.Context(), SignInCheckTimeout)
+	ok, err := live(checkCtx, claims)
+	checkCancel()
+	if err != nil {
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+		return nil, fmt.Errorf("wsproto: %w", err)
+	}
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return nil, errors.New("wsproto: sign-in has ended")
 	}
 
 	ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{
@@ -130,23 +152,42 @@ func Upgrade(
 
 	go c.writer()
 	go c.pinger()
-	go c.closeAt(claims.ValidUntil())
+	go c.closeWithSignIn(claims, live)
 
 	return c, nil
 }
 
-// closeAt ends the connection when the access token that opened it stops
-// being valid. The handshake checks the token once; without this a socket
-// opened by a token whose sign-in then ended would keep receiving the
-// account's events for as long as it stayed up. The app reconnects with a
-// fresh token, which a live sign-in can always get.
-func (c *Conn) closeAt(deadline time.Time) {
-	t := time.NewTimer(time.Until(deadline))
-	defer t.Stop()
-	select {
-	case <-c.done:
-	case <-t.C:
-		c.Close(websocket.StatusPolicyViolation, "token expired")
+// closeWithSignIn ends the connection when the access token that opened it
+// stops being valid, or its sign-in ends (signed out, banned, new password).
+// The handshake checks both once; without this a socket would keep receiving
+// the account's events for as long as it stayed up. The app reconnects with
+// a fresh token, which a live sign-in can always get.
+//
+// A failed read of the sign-in keeps the connection: a database restart must
+// not drop every member, and the token's expiry still bounds the socket.
+func (c *Conn) closeWithSignIn(claims *auth.Claims, live auth.SignInCheck) {
+	expiry := time.NewTimer(time.Until(claims.ValidUntil()))
+	defer expiry.Stop()
+	check := time.NewTicker(signInCheckInterval)
+	defer check.Stop()
+	for {
+		select {
+		case <-c.done:
+			return
+		case <-expiry.C:
+			c.Close(websocket.StatusPolicyViolation, "token expired")
+			return
+		case <-check.C:
+			ctx, cancel := context.WithTimeout(c.connCtx, SignInCheckTimeout)
+			ok, err := live(ctx, claims)
+			cancel()
+			if err != nil {
+				c.log.Warn("ws sign-in check failed", "err", err)
+			} else if !ok {
+				c.Close(websocket.StatusPolicyViolation, "sign-in ended")
+				return
+			}
+		}
 	}
 }
 

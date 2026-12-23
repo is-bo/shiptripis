@@ -142,7 +142,7 @@ func run() error {
 	// Mount explicitly on our service mux so the scrape target is the
 	// admin port, not the default mux that's never served.
 	mux.Handle("/debug/vars", expvar.Handler())
-	mux.HandleFunc("/ws/chat", chat.WSHandler(rootCtx, validator, hub, log, &connWG))
+	mux.HandleFunc("/ws/chat", chat.WSHandler(rootCtx, validator, auth.LiveSignIns(pool), hub, log, &connWG))
 
 	srv := &http.Server{
 		Addr:              config.HTTPAddr(httpAddrKey, httpAddrFallback),

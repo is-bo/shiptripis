@@ -224,6 +224,9 @@ func itToken(t *testing.T, userID int64) string {
 	return signed
 }
 
+// itSignedIn is a sign-in that never ends.
+func itSignedIn(context.Context, *auth.Claims) (bool, error) { return true, nil }
+
 // itServer starts a real HTTP server mounting the production WSHandler,
 // including the real Presence writer so presence:<uid> lands in Redis.
 func itServer(t *testing.T, hub *Hub, presence *Presence) *httptest.Server {
@@ -239,7 +242,7 @@ func itServer(t *testing.T, hub *Hub, presence *Presence) *httptest.Server {
 	// nil metrics: every use in handler.go is nil-guarded, and
 	// metrics.Register publishes into the process-global expvar registry,
 	// which panics on a duplicate name under -count>1.
-	mux.HandleFunc("/ws/notifications", WSHandler(ctx, validator, hub, presence, discardLogger(), nil, &connWG))
+	mux.HandleFunc("/ws/notifications", WSHandler(ctx, validator, itSignedIn, hub, presence, discardLogger(), nil, &connWG))
 	srv := httptest.NewServer(mux)
 
 	t.Cleanup(func() {

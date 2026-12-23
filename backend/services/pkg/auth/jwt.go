@@ -32,6 +32,8 @@ type Claims struct {
 	UserID int64  `json:"user_id,string"`
 	Role   string `json:"role"`
 	Type   string `json:"typ"`
+	// SignInID names the accounts_sign_in_session row the token came from.
+	SignInID string `json:"sid"`
 	jwt.RegisteredClaims
 }
 
