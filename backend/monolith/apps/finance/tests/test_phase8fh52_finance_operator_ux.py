@@ -628,7 +628,7 @@ def test_names_and_titles_need_view_payouts(configured_h4):  # noqa: F811
             assert private not in hidden, (path, private)
 
 
-def test_the_lists_do_not_query_once_per_row(configured_h4):  # noqa: F811
+def test_the_lists_do_not_query_once_per_row(configured_h4, monkeypatch):  # noqa: F811
     s, _, _ = build_manual(prefix="h52q1")
     client = signed_in(s.admin)
     pages = ((DZD, {}), (PAYOUTS, {"rail": "manual_dzd"}))
@@ -646,6 +646,13 @@ def test_the_lists_do_not_query_once_per_row(configured_h4):  # noqa: F811
     build_manual(prefix="h52q2")
     assert len(get(client, DZD).context["groups"][0]["rows"]) == 2
     assert queries() == one
+
+    # Past a list's length the heading still counts them all and links to every row.
+    monkeypatch.setattr(ops, "LIST_LIMIT", 1)
+    cut = get(client, DZD)
+    group = cut.context["groups"][0]
+    assert (group["count"], len(group["rows"]), group["more"]) == (2, 1, True)
+    assert "Open every row behind this stage" in main(cut)
 
 
 def test_by_stripe_keeps_to_stripe_and_counts_the_old_records_it_leaves_out(
