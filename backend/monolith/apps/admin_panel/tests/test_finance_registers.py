@@ -112,7 +112,7 @@ def test_foreign_records_are_readable_but_direct_actions_are_denied(finance_worl
     assert response.status_code == 200
     assert b"read-only in the console" in response.content
     assert b"mode=test" in response.content and b"attention=1" in response.content
-    assert b"Retry reconciliation" not in response.content
+    assert reverse("admin_console:payment-reconcile", args=[attempt.pk]).encode() not in response.content
     assert (
         client.get(
             reverse("admin_console:payout-detail", args=[payout.pk]), {"mode": "test"}

@@ -968,7 +968,7 @@ class ConsoleDisputeFinanceTests(ConsoleHttpMixin, TestCase):
         finance = self.staff_user(AdminRole.FINANCE)
         response = self.dispatch("/admin/finance/payments/", user=finance)
         self.assertEqual(response.status_code, 200)
-        self.assertIn("Canonical EUR", response.content.decode())
+        self.assertIn("Order expects", response.content.decode())
         self.assertIn("€", response.content.decode())
         payout = self.scenario.deal.payout
         response = self.dispatch(f"/admin/finance/payouts/{payout.pk}/", user=finance)
