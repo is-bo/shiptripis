@@ -31,6 +31,7 @@ import pytest
 from django.db import connection
 from django.test import Client, override_settings
 from django.urls import reverse
+from django.utils.html import escape
 
 from apps.parcels import tracking
 from apps.admin_panel import finance_operations as ops
@@ -382,10 +383,10 @@ def test_overview_is_five_calm_zones_in_operator_words(world):
     # Level-3 detail moved; it did not get a smaller font on the homepage.
     for banned in (
         "Independent record",
-        "Rows that disagree",
-        "Metric dictionary",
-        "Stated limitations",
-        "by rail and funding source",
+        "Lines that differ",
+        "What each figure counts",
+        "cannot prove",
+        "by way of paying",
         "Provider-reported balance unavailable",
         "Transactions that do not balance",
     ):
@@ -634,11 +635,13 @@ def test_reconciliation_keeps_every_comparison_and_a_mismatch_escalates(
     for row in snapshot["integrity"]["comparisons"].values():
         assert format_eur(row["reported_eur_cents"]) in markup
         assert format_eur(row["authority_eur_cents"]) in markup
-    assert "Rows that disagree" in markup
+    assert "Lines that differ" in markup
     assert "Transactions that do not balance" in markup
-    assert "Metric dictionary" in markup
-    assert "Stated limitations of this data" in markup
-    assert "by rail and funding source" in markup
+    assert "What each figure counts" in markup
+    assert "What this page cannot prove" in markup
+    for limitation in snapshot["limitations"]:
+        assert escape(limitation) in markup, limitation
+    assert "The same debt, by way of paying and by provider" in markup
 
     real = ops.build_snapshot
 
@@ -658,7 +661,7 @@ def test_reconciliation_keeps_every_comparison_and_a_mismatch_escalates(
     # mismatch and its evidence remain explicit on Reconciliation.
     overview = main(get(client, OVERVIEW))
     assert "investigation required" not in overview
-    assert "Rows that disagree" not in overview
+    assert "Lines that differ" not in overview
     assert "Check the books" in overview
 
 

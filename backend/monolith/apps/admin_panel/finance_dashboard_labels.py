@@ -221,37 +221,23 @@ STAGE_HELP = {
 
 #: `integrity.comparisons`.
 COMPARISON_LABELS = {
-    "traveler_state_to_ledger": "Payout state vs ledger payable",
-    "traveler_dashboard_to_ledger": "Reported Traveler liability vs ledger payable",
-    "applied_funding": "Applied funding vs captured ledger",
-    "finalized_refunds": "Finalised refunds vs refund ledger",
-    "paid_settlements": "Paid settlements vs discharge ledger",
-    "platform_recognition_partition": "Recognised + pending vs allocated platform share",
+    "traveler_state_to_ledger": "Unpaid payouts, one by one",
+    "traveler_dashboard_to_ledger": "Owed to travelers, in total",
+    "applied_funding": "Paid by senders",
+    "finalized_refunds": "Returned to senders",
+    "paid_settlements": "Paid to travelers",
+    "platform_recognition_partition": "Wassla’s fee",
 }
 
 COMPARISON_HELP = {
     "traveler_state_to_ledger": (
-        "Each unpaid award compared with its own delivery's ledger balance, so two "
-        "opposite gaps cannot cancel each other out."
+        "Each payout against its own delivery, so two opposite gaps cannot hide each other"
     ),
-    "traveler_dashboard_to_ledger": (
-        "The liability reported above compared with the complete scoped ledger, "
-        "which catches payable that no award owns."
-    ),
-    "applied_funding": (
-        "Successful applied captures compared with the money legs they wrote."
-    ),
-    "finalized_refunds": (
-        "Successful refund records compared with the refund legs they wrote."
-    ),
-    "paid_settlements": (
-        "Paid bank allocations and manual paid records compared with the "
-        "payable actually discharged."
-    ),
-    "platform_recognition_partition": (
-        "Recognised revenue plus pending earnings must equal the whole "
-        "platform-share ledger."
-    ),
+    "traveler_dashboard_to_ledger": "Also finds money in the ledger that no payout claims",
+    "applied_funding": "Payments used for an order against the money that came in",
+    "finalized_refunds": "Finished refunds against the refunds in the ledger",
+    "paid_settlements": "Payouts marked paid against the debts that were cleared",
+    "platform_recognition_partition": "Earned and not yet earned, against the whole fee account",
 }
 
 WARNING_LABELS = {
@@ -291,22 +277,20 @@ DATA_ISSUE_LABELS = {
 
 INTEGRITY_STATES = {
     "ok": (
-        "Finance data reconciles",
+        "Yes, the books agree",
         "ok",
-        "Every required comparison agrees and every selected ledger transaction "
-        "balances.",
+        "All six checks match to the cent, and every transaction in the ledger balances.",
     ),
     "warning": (
-        "Reconciled, with a stated limitation",
+        "Yes, with limits stated below",
         "wait",
         "The totals reconcile. One or more explicit limitations apply to how "
         "they were derived.",
     ),
     "mismatch": (
-        "Finance data does not reconcile",
+        "No, the books do not agree",
         "bad",
-        "At least one required comparison disagrees. Treat the totals on this "
-        "page as unreliable until it is resolved.",
+        "A check or a record disagrees. Look at it before anyone sends money again.",
     ),
 }
 

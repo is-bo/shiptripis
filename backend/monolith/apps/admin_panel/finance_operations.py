@@ -167,26 +167,6 @@ METHODS = {
 
 MANUAL_RAILS = ("manual_dzd", "manual_eur")
 
-#: Finance health in one line. The six comparisons live on the reconciliation
-#: page; this is the only reading the operational surfaces carry.
-HEALTH = {
-    "ok": (
-        "Finance reconciled",
-        "ok",
-        "Every comparison agrees and the ledger balances.",
-    ),
-    "warning": (
-        "Finance warning — review",
-        "wait",
-        "Totals still agree. A stated condition needs a person to read it.",
-    ),
-    "mismatch": (
-        "Finance mismatch — investigation required",
-        "bad",
-        "A reported total disagrees with its independent record.",
-    ),
-}
-
 # ---------------------------------------------------------------------------
 # Operational cohorts
 # ---------------------------------------------------------------------------
@@ -414,7 +394,7 @@ def _url(name):
     return reverse(f"admin_console:{name}")
 
 
-def _scope_bar(params, scope, *, here, health=None, refine=()):
+def _scope_bar(params, scope, *, here, refine=()):
     """Three controls, not ten.
 
     Environment and the reference lookup are a form, because both are chosen or
@@ -478,7 +458,6 @@ def _scope_bar(params, scope, *, here, health=None, refine=()):
         "action": here,
         "reset_url": here,
         "refresh_url": f"{here}?{_link(params)}",
-        "health": health,
     }
 
 
@@ -517,33 +496,6 @@ def _range_text(scope):
     if first == last:
         return first.strftime("%d %b %Y")
     return f"{first.strftime('%d %b %Y')} – {last.strftime('%d %b %Y')}"
-
-
-def _health(snapshot):
-    """The reconciliation verdict as one line, with the table left behind."""
-
-    integrity = snapshot["integrity"]
-    status = integrity["status"]
-    title, tone, says = HEALTH.get(status, (words.humanise(status), "mute", ""))
-    disagreeing = [
-        words.COMPARISON_LABELS.get(key) or words.humanise(key)
-        for key, row in integrity["comparisons"].items()
-        if row["difference_eur_cents"] or row["row_mismatches"]
-    ]
-    return {
-        "status": status,
-        "title": title,
-        "tone": tone,
-        "says": says,
-        "ok": status == "ok",
-        "serious": status == "mismatch",
-        "disagreeing": disagreeing,
-        "warnings": [
-            words.WARNING_LABELS.get(code) or words.humanise(code)
-            for code in integrity["warnings"]
-        ],
-        "url": _url("finance-reconciliation"),
-    }
 
 
 # ---------------------------------------------------------------------------
@@ -1274,31 +1226,36 @@ def build_reconciliation(snapshot, params, scope):
         }
         for key, row in integrity["comparisons"].items()
     ]
-    providers = []
-    for provider, block in snapshot["providers"].items():
-        balance = block.get("balance") or {}
-        providers.append(
-            {
-                "provider": provider,
-                "label": words.PROVIDERS.get(provider) or words.humanise(provider),
-                "metrics": [
-                    {"label": label, "value": value(block[key], key)}
-                    for key, label in (
-                        ("gross_funded", "Funded through this provider"),
-                        ("refunds_outstanding", "Refunds outstanding"),
-                        ("refunds_finalized", "Refunds finalised in this period"),
-                        ("source_reserved", "Funding reserved against payouts"),
-                    )
-                    if key in block
-                ],
-                "balance_available": balance.get("status") == "available",
-                "balance_text": (
-                    format_eur(balance.get("amount"))
-                    if balance.get("status") == "available"
-                    else "Provider-reported balance unavailable"
-                ),
-            }
+    blocks = snapshot["providers"]
+    providers = [
+        words.PROVIDERS.get(name) or words.humanise(name) for name in blocks
+    ]
+    provider_rows = [
+        {
+            "label": label,
+            "hint": hint,
+            "values": [
+                (name, value(block[key], key))
+                for name, block in zip(providers, blocks.values())
+            ],
+        }
+        for key, label, hint in (
+            ("gross_funded", "Funded through this provider", "In this period"),
+            ("refunds_outstanding", "Refunds outstanding", "Now"),
+            ("refunds_finalized", "Refunds finalised in this period", ""),
+            ("source_reserved", "Funding reserved against payouts", ""),
         )
+        if blocks and all(key in block for block in blocks.values())
+    ]
+    balances = [
+        (
+            name,
+            format_eur(block["balance"]["amount"])
+            if block["balance"]["status"] == "available"
+            else "Provider-reported balance unavailable",
+        )
+        for name, block in zip(providers, blocks.values())
+    ]
     provider_costs = snapshot.get("provider_costs") or {}
     categories = snapshot.get("revenue_categories") or {}
     metrics = snapshot["metrics"]
@@ -1320,7 +1277,11 @@ def build_reconciliation(snapshot, params, scope):
             or words.humanise(row["bucket"]),
             "funding": words.FUNDING_MIX.get(row["funding_mix"])
             or words.humanise(row["funding_mix"]),
-            "is_manual": row["rail"] == "manual_dzd",
+            # H5 totals the amount to send for dinars only (`payout_groups`). A euro
+            # payout by hand has one too, so say it is not totalled, never "not needed".
+            "to_send": {"manual_dzd": "", "manual_eur": "Not totalled here"}.get(
+                row["rail"], "Not needed"
+            ),
             "value": value(row, "traveler_outstanding"),
         }
         for row in snapshot["payouts"]
@@ -1333,6 +1294,8 @@ def build_reconciliation(snapshot, params, scope):
             "summary": summary,
         },
         "comparisons": comparisons,
+        "disagreeing": sum(not row["agrees"] for row in comparisons),
+        "outstanding": value(metrics["traveler_outstanding"], "traveler_outstanding"),
         "unbalanced": integrity["unbalanced_transaction_count"],
         "warnings": [
             words.WARNING_LABELS.get(code) or words.humanise(code)
@@ -1360,6 +1323,8 @@ def build_reconciliation(snapshot, params, scope):
         "buckets": buckets,
         "split": split,
         "providers": providers,
+        "provider_rows": provider_rows,
+        "balances": balances,
         "provider_costs_available": provider_costs.get("status") == "available",
         "provider_costs_text": (
             format_eur(provider_costs.get("amount_eur_cents"))
@@ -1433,7 +1398,6 @@ def _page(
         if operational_metrics is None:
             snapshot = build_snapshot(scope)
             page_body = build(snapshot, params, scope)
-            health = _health(snapshot)
         else:
             # One short consistent snapshot covers the counts and the bounded
             # first rows displayed together.  Reconciliation remains the only
@@ -1446,7 +1410,6 @@ def _page(
                     include_payout_attention=include_payout_attention,
                 )
                 page_body = build(snapshot, params, scope, queries)
-            health = None
     except (OperationalError, FinanceSnapshotUnavailable):
         return _render(
             request,
@@ -1463,10 +1426,7 @@ def _page(
         template,
         {
             **base,
-            "scope": _scope_bar(
-                params, scope, here=_url(current), health=health, refine=refine
-            ),
-            "health": health,
+            "scope": _scope_bar(params, scope, here=_url(current), refine=refine),
             "in_legacy_mode": scope.mode == "legacy_unknown",
             "legacy_url": f"{_url(current)}?{_link(params, mode='legacy_unknown')}",
             "as_of": _read_at(snapshot["as_of"]),
@@ -1578,8 +1538,7 @@ def finance_reconciliation(request):
     return _page(
         request,
         "admin/console/finance_reconciliation.html",
-        title="Reconciliation",
-        eyebrow="Finance · audit",
+        title="Accounting",
         current="finance-reconciliation",
         build=build_reconciliation,
     )

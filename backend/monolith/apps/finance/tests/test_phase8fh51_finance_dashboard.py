@@ -220,7 +220,7 @@ def test_rail_stages_and_frozen_dinars_come_from_the_snapshot(world):
     # Euro stays the canonical accounting currency; dinars are an instruction.
     assert "never a conversion of the euro column at today" in page
     # The frozen settlement column itself moved to the audit surface intact.
-    assert "Frozen settlement" in audit
+    assert "To send" in audit
 
 
 def test_unknown_amounts_are_words_and_never_zero(world):
@@ -268,14 +268,14 @@ def test_integrity_is_explicit_on_the_reconciliation_surface(world):
         healthy = body(client.get(AUDIT, {"mode": "test"}))
         overview = body(client.get(DASHBOARD, {"mode": "test"}))
     assert build_snapshot(scope())["integrity"]["status"] == "ok"
-    assert "Finance data reconciles" in healthy
+    assert "Yes, the books agree" in healthy
     # K3 makes the operational Overview a narrow read. It links to the
     # comprehensive proof without claiming that proof was run implicitly.
     assert "Finance reconciled" not in overview
     assert "Check the books" in overview
-    assert "Payout state vs ledger payable" not in overview
-    assert "is-ok" in healthy
-    assert "Payout state vs ledger payable" in healthy
+    assert "Unpaid payouts, one by one" not in overview
+    assert 'class="next wait"' in healthy and 'class="say bad"' not in healthy
+    assert "Unpaid payouts, one by one" in healthy
     assert "Agrees" in healthy
 
     # Break the state/ledger agreement exactly the way H5's own reconciliation
@@ -303,8 +303,8 @@ def test_integrity_is_explicit_on_the_reconciliation_surface(world):
     with override_settings(**ENABLED):
         broken_audit = body(client.get(AUDIT, {"mode": "test"}))
         broken = body(client.get(DASHBOARD, {"mode": "test"}))
-    assert "Finance data does not reconcile" in broken_audit
-    assert "is-bad" in broken_audit
+    assert "No, the books do not agree" in broken_audit
+    assert 'class="say bad"' in broken_audit
     assert "Disagrees" in broken_audit
     # The narrow page does not publish a stale or uncomputed verdict. The
     # mismatch and its evidence remain explicit on Reconciliation.
