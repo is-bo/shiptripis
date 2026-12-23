@@ -65,6 +65,7 @@ from .utils import parse_positive_id
 from .finance_dashboard import (
     SCOPE_FIELDS,
     _guard,
+    _moment,
     _read_at,
     _render,
     scope_params,
@@ -137,9 +138,9 @@ def _scope_only(params, **overrides):
 #: The three amounts the Overview leads with. H5's own definition sentence
 #: stays available on the reconciliation surface, not on the card face.
 HEADLINE = (
-    ("gross_funded", "Paid by senders", "Funded through Wassla in this period"),
-    ("recognized_revenue", "Earned by Wassla", "Platform revenue earned in this period"),
-    ("traveler_outstanding", "Owed to travelers", "Outstanding now. Never Wassla’s"),
+    ("gross_funded", "Paid by senders", "Used for orders in this period, before refunds"),
+    ("recognized_revenue", "Earned by Wassla", "Wassla’s own share, earned in this period"),
+    ("traveler_outstanding", "Owed to travelers", "Not paid out yet, and never Wassla’s"),
 )
 
 #: Rail stages as an operator reads them. `words.STAGE_LABELS` remains the
@@ -280,100 +281,30 @@ STAND_ROWS = (
     ("legacy_unclassified", "alert", "Unclassified method", "Older payouts with no stored method"),
 )
 
-#: The Overview's needs-attention list. Each row is one authoritative H5 value,
-#: the words for it, who acts next, and how strongly it is drawn. `metric` reads
-#: an H5 metric; `stage` reads rail-operations instead, and carries no amount
-#: because it can span both payout methods.
-ATTENTION = (
-    {
-        "key": "blocked",
-        "metric": "liability_blocked",
-        "label": "Payouts blocked or failed",
-        "says": "Payment could not be made. The Traveler is still owed.",
-        "owner": "Finance",
-        "tone": "bad",
-        "cohort": "attention",
-    },
-    {
-        "key": "returned",
-        "stage": "failed_or_returned",
-        "label": "Payouts returned by the bank",
-        "says": "The bank refused the payout or sent the money back.",
-        "owner": "Finance",
-        "tone": "bad",
-        "cohort": "attention",
-    },
-    {
-        "key": "refunds_failed",
-        "metric": "refunds_failed",
-        "label": "Refunds that failed to execute",
-        "says": "Entitlement is unresolved. A person has to decide these.",
-        "owner": "Finance",
-        "tone": "bad",
-        "exceptions": True,
-    },
-    {
-        "key": "inconsistent",
-        "metric": "liability_inconsistent",
-        "label": "Payouts whose state and balance disagree",
-        "says": "A reconciliation defect, not a work queue. Investigate before acting.",
-        "owner": "Finance lead",
-        "tone": "bad",
-        "cohort": "attention",
-    },
-    {
-        "key": "holds",
-        "metric": "held_payouts",
-        "label": "Payouts under a Finance hold",
-        "says": "Finance froze these deliberately, and Finance has to clear them.",
-        "owner": "Finance",
-        "tone": "attn",
-        "exceptions": True,
-    },
-    {
-        "key": "disputes",
-        "metric": "user_disputed_payouts",
-        "label": "Payouts frozen by a Wassla dispute",
-        "says": "The payout stays frozen until the dispute is resolved.",
-        "owner": "Support / Ops",
-        "tone": "attn",
-        "exceptions": True,
-    },
-    {
-        "key": "provider_disputes",
-        "metric": "provider_disputed_payouts",
-        "label": "Payouts touched by a provider dispute",
-        "says": "Raised at the card network against the money that funded the delivery.",
-        "owner": "Finance / Risk",
-        "tone": "attn",
-        "exceptions": True,
-    },
-)
-
 #: Existing `AdminAuditLog` actions — the immutable record the console already
 #: writes when an operator changes a payout or a refund. No new event is emitted
 #: for this feed and no total is derived from it. Access events are deliberately
 #: absent: a dashboard line naming who opened a Traveler's bank details is
 #: surveillance, not finance activity.
 ACTIVITY = {
-    "payout.hold_opened": "Finance hold opened",
-    "payout.hold_cleared": "Finance hold cleared",
-    "payout.instruction_confirmed": "Payout instruction confirmed",
-    "payout.instruction_amended": "Payout instruction amended",
-    "payout.manually_completed": "Payout marked settled by hand",
-    "payout.bank_payout_retry": "Bank payout retried",
+    "payout.hold_opened": "Payout put on hold",
+    "payout.hold_cleared": "Hold lifted",
+    "payout.instruction_confirmed": "Traveler confirmed where to be paid",
+    "payout.instruction_amended": "Payment details changed",
+    "payout.manually_completed": "Marked as paid by hand",
+    "payout.bank_payout_retry": "Bank payout tried again",
     "payout.operation_flagged": "Payout flagged for recovery",
-    "payout.reconcile_refreshed": "Payout refreshed against the provider",
-    "payout.manual_instruction_created": "Manual payout claimed",
-    "payout.manual_instruction_committed": "Manual transfer started",
-    "payout.manual_preparation_released": "Manual transfer released",
-    "payout.manual_transfer_sent": "Manual transfer receipt recorded",
-    "payout.manual_transfer_settled": "Manual transfer attested as paid",
-    "payout.manual_transfer_cancelled": "Manual transfer cancelled",
+    "payout.reconcile_refreshed": "Payout checked with Stripe",
+    "payout.manual_instruction_created": "Payout claimed",
+    "payout.manual_instruction_committed": "Transfer started",
+    "payout.manual_preparation_released": "Claim released",
+    "payout.manual_transfer_sent": "Marked as sent",
+    "payout.manual_transfer_settled": "Marked as paid",
+    "payout.manual_transfer_cancelled": "Transfer cancelled",
     "payout_evidence.uploaded": "Payout receipt uploaded",
-    "payout_profile.reviewed": "Payout profile reviewed",
-    "refund.requested": "Refund requested",
-    "refund.manually_settled": "Refund settled by hand",
+    "payout_profile.reviewed": "Payout method reviewed",
+    "refund.requested": "Refund asked for",
+    "refund.manually_settled": "Refund returned by hand",
 }
 
 ACTIVITY_EXCLUDED = (
@@ -802,58 +733,50 @@ def build_overview(snapshot, params, scope, *, user):
     """Five zones. Nothing on this page can move money."""
 
     metrics = snapshot["metrics"]
-    index = _stage_index(snapshot)
     payouts_url = _url("finance-payouts")
     exceptions_url = _url("finance-exceptions")
 
     attention = []
     payout_attention = snapshot.get("payout_attention")
     owner_words = {
-        "traveler": ("Traveler action required", "Traveler"),
-        "finance": ("Finance review required", "Finance"),
-        "provider": ("Provider action required", "Provider"),
-        None: ("Payout review required", ""),
+        "traveler": (
+            "Payouts waiting on the traveler",
+            "Traveler",
+            "The traveler has to do something first.",
+        ),
+        "finance": (
+            "Payouts that need Finance",
+            "Finance",
+            "Open them to see what to do next.",
+        ),
+        "provider": ("Payouts waiting on Stripe", "Stripe", "Stripe has to act first."),
+        None: ("Payouts to look at", "", "Open them to see what is needed."),
     }
     for group in (payout_attention or {}).get("groups", []):
-        label, owner = owner_words[group["attention_owner"]]
+        label, owner, says = owner_words[group["attention_owner"]]
         attention.append(
             {
                 "label": label,
                 "owner": owner,
                 "count": group["count"],
-                "says": "Review the payout’s next required action.",
-                "tone": "bad",
+                "says": says,
                 "amount": "",
                 "url": f"{_url('finance-rows')}?{_link(params, metric='payout_attention', operation='', page='')}",
             }
         )
-    for spec in ATTENTION:
-        # Payout groups above are exclusive. Refund executions are independent
-        # issues and never added to the unique payout headline.
-        if spec["key"] != "refunds_failed":
-            continue
-        if "metric" in spec:
-            entry = metrics.get(spec["metric"])
-            if entry is None:
-                continue
-            count = entry.get("count") or 0
-            reading = value(entry, spec["metric"])
-            amount = reading["text"] if reading["available"] else ""
-        else:
-            rows = index.get(spec["stage"], [])
-            count = sum(row["count"] for row in rows)
-            # Spans both payout methods, so H5 published no single amount for
-            # it and this row deliberately carries none.
-            amount = ""
-        if not count:
-            continue
-        target = exceptions_url if spec.get("exceptions") else payouts_url
+    # Payout groups above are exclusive. A failed refund is an independent issue
+    # and is never added to the unique payout headline.
+    failed = metrics.get("refunds_failed")
+    if failed and failed.get("count"):
+        reading = value(failed, "refunds_failed")
         attention.append(
             {
-                **spec,
-                "count": count,
-                "amount": amount,
-                "url": f"{target}?{_link(params, cohort=spec.get('cohort', ''), page='')}",
+                "label": "Refunds that failed",
+                "says": "The money did not reach the sender. Someone has to decide what to do.",
+                "owner": "Finance",
+                "count": failed["count"],
+                "amount": reading["text"] if reading["available"] else "",
+                "url": f"{exceptions_url}?{_link(params, cohort='', page='')}",
             }
         )
 
@@ -879,11 +802,9 @@ def build_overview(snapshot, params, scope, *, user):
         attention.insert(
             0,
             {
-                "key": "payout_reviews",
-                "label": "Payout methods awaiting approval",
-                "says": "No payment by hand until approved. This queue covers all environments.",
+                "label": "Payout methods to approve",
+                "says": "No payment by hand until approved. Counts TEST and LIVE together.",
                 "owner": "Finance",
-                "tone": "bad",
                 "count": awaiting,
                 "amount": "",
                 "url": _url("payout-reviews"),
@@ -894,25 +815,28 @@ def build_overview(snapshot, params, scope, *, user):
         _stage_index(snapshot, rail="manual_dzd"), ("waiting_for_finance",)
     )
     queues = [
-        {"picture": picture, "label": label, "url": reverse(route) + query}
-        for picture, label, route, capabilities, query in (
+        {"picture": picture, "label": label, "text": text, "url": reverse(route) + query}
+        for picture, label, text, route, capabilities, query in (
             (
                 "card",
-                "Unresolved payments",
+                "Payments to check",
+                "",
                 "admin_console:payments",
                 ("view_payment_attempts", "view_payment_orders"),
                 f"?attention=1&{_link({'mode': params['mode']})}",
             ),
             (
                 "refund",
-                "Manual refunds",
+                "Refunds to finish by hand",
+                "",
                 "admin_console:refunds",
                 ("issue_refunds", "settle_manual_refunds"),
                 f"?manual=1&{_link({'mode': params['mode']})}",
             ),
             (
                 "bank",
-                "Payout method reviews · all environments",
+                "Payout methods to approve",
+                "TEST and LIVE together",
                 "admin_console:payout-reviews",
                 ("review_payout_profiles",),
                 "",
@@ -928,7 +852,7 @@ def build_overview(snapshot, params, scope, *, user):
         },
         {
             "picture": "wallet",
-            "label": "All payout cohorts",
+            "label": "All payouts",
             "url": f"{payouts_url}?{_link(params, cohort='', page='')}",
         },
     ]
@@ -1432,6 +1356,7 @@ def _page(
             "in_legacy_mode": scope.mode == "legacy_unknown",
             "legacy_url": f"{_url(current)}?{_link(params, mode='legacy_unknown')}",
             "as_of": _read_at(snapshot["as_of"]),
+            "read_at": _moment(snapshot["as_of"]),
             **page_body,
         },
     )
