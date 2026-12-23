@@ -695,7 +695,9 @@ class StaffSearchTests(TestCase):
                 page = self.client.get(url)
                 assert page.status_code == 200, url
                 html = page.content.decode()
-                start = html.index('<header class="st-page-head">')
+                # A page of the new look heads with "head"; one not converted yet, "st-page-head".
+                new_look = '<header class="head">' in html
+                start = html.index('<header class="head">' if new_look else '<header class="st-page-head">')
                 header = html[start : html.index("</header>", start)]
                 assert self.number in header, url
 
