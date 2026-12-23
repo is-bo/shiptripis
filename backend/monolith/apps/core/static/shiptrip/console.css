@@ -263,8 +263,6 @@ img.av{object-fit:cover;overflow:hidden}
 .work .w{color:var(--ink-2);font-size:13.5px;line-height:18px}
 .work .w .st{font-size:13.5px}
 .work .do{display:flex;align-items:center;justify-content:flex-end;gap:4px;font-weight:600;color:var(--link);text-align:right}
-.group-h{display:flex;align-items:center;gap:9px;margin-bottom:10px}
-.group-h .q{font-size:14px}
 .clear li{display:flex;align-items:flex-start;gap:10px}
 .clear li a{display:block;padding:7px 0}
 .clear li>div{padding:7px 0}
@@ -436,9 +434,6 @@ html[data-theme="dark"] .check input:checked{background-image:url("data:image/sv
 .ev{display:block}
 .doc{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:200px;border:1px solid var(--line);border-radius:14px;background:var(--tile);color:var(--ink-3);padding:26px}
 .doc .paper{width:100%;max-width:400px;min-height:210px;border-radius:10px;background:var(--surface);border:1px solid var(--line);padding:22px;display:grid;grid-template-columns:96px minmax(0,1fr);gap:18px;align-content:center}
-.doc .ph{display:flex;align-items:center;justify-content:center;height:122px;border-radius:8px;background:var(--tile)}
-.doc .ln{height:9px;border-radius:5px;background:var(--tile);margin:0 0 12px}
-.doc .paper .w1{width:90%} .doc .paper .w2{width:62%} .doc .paper .w3{width:78%} .doc .paper .w4{width:45%;margin-bottom:0}
 .doc .mark{font-size:13px;font-weight:500}
 .doc img{display:block;max-width:100%;max-height:460px;border-radius:8px}
 .ev figcaption{display:flex;align-items:center;gap:10px;padding-top:8px}
@@ -656,7 +651,6 @@ dialog.ask.fin-evidence{max-width:760px}
 html[data-theme="dark"] .ask,html[data-theme="dark"] .me .pop{border:1px solid var(--line-strong)}
 .card hr{border:0;border-top:1px solid var(--line);margin:18px 0}
 .legs .t p.late{color:var(--needs)}
-.rows>li>a.in-row{display:contents}
 @media (max-width:899px){
   .say{flex-wrap:wrap}
   .say .t{flex:1 1 70%}
@@ -675,12 +669,9 @@ html[data-theme="dark"] .ask,html[data-theme="dark"] .me .pop{border:1px solid v
   .card table td .route{flex-wrap:wrap}
   .card table td .t-link{white-space:normal}
 }
-.rows>li.has-a{padding:0}.rows>li.has-a>a{display:flex;align-items:center;gap:14px;flex:1;padding:13px 18px}
 /* the page behind a question stays still */
 .frame.asked{height:100vh;min-height:0;overflow:hidden}
 @media (max-width:899px){.frame.asked{height:calc(100vh - 128px)}}
-
-/* Administration pages (group adm). Only tokens of console.css. */
 
 /* a setting: what it is on the left, its number on the right. same line as .switch */
 .adm-sets>.switch:first-child{padding-top:0}
@@ -722,14 +713,7 @@ html[data-theme="dark"] .ask,html[data-theme="dark"] .me .pop{border:1px solid v
 .adm-line>span{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:500}
 .adm-code{color:var(--ink-2);font-size:13.5px;overflow-wrap:anywhere}
 
-/* from one state to another */
-.adm-move{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;font-size:15.5px}
-.adm-move>svg{color:var(--ink-3)}
-.adm-move b{font-weight:650}
-
 /* a question kept on the page and opened by its link (#id) */
-.adm-q{display:none}
-.adm-q:target{display:block}
 
 .t2.adm-small{display:none}
 @media (max-width:1180px){
@@ -769,8 +753,6 @@ html[data-theme="dark"] .ask,html[data-theme="dark"] .me .pop{border:1px solid v
 .adm-way{display:flex;align-items:center;gap:12px}
 .adm-way .t2{margin:0 0 0 auto;font-weight:400}
 @media (min-width:900px){.adm-way .t2.adm-small{display:none}}
-
-/* support, trust and safety, people: only what console.css does not have */
 
 /* two lists of one page keep the same columns */
 .care-list{margin-top:26px}
@@ -824,14 +806,10 @@ html[data-theme="dark"] .ask,html[data-theme="dark"] .me .pop{border:1px solid v
 /* phone: long words go under, not beside */
 @media (max-width:899px){
   .care-h{flex-wrap:wrap;gap:0 12px}
-  .care-say .say{flex-wrap:wrap}
-  .care-say .t{flex:1 1 70%}
-  .care-say .link{flex:0 0 100%;min-height:44px;padding-left:34px}
   .care-photo{flex-wrap:wrap}
   .care-photo>div{flex:1 1 40%}
   .care-photo>.doc{flex:none}
   .care-photo>.st{flex:0 0 100%}
-  .care-wrap .route{flex-wrap:wrap}
   .care-list.words .flow td:first-child>.lead>div:last-child>.t-link{flex:0 0 100%}
 }
 
@@ -844,8 +822,6 @@ html[data-theme="dark"] .ask,html[data-theme="dark"] .me .pop{border:1px solid v
   .care-list.seven th:nth-child(3),.care-list.seven td:nth-child(3),.care-list.seven th:nth-child(7),.care-list.seven td:nth-child(7){display:none}
   .care-list.trips th:nth-child(4),.care-list.trips td:nth-child(4){display:none}
 }
-
-/* Finance pages. Only what console.css does not have. */
 
 /* a step on the progress line that waits for this member of staff */
 .prog li.fin-mine .dot{background:var(--needs);border-color:var(--needs)}
@@ -898,27 +874,15 @@ html[data-theme="dark"] .ask,html[data-theme="dark"] .me .pop{border:1px solid v
 }
 
 /* payout methods */
-.fin-m table{table-layout:fixed}
-.fin-m th:nth-child(1){width:34%}
-.fin-m th:nth-child(2){width:20%}
-.fin-m th:nth-child(3){width:16%}
-.fin-m th:last-child{width:44px}
 .fin-four{grid-template-columns:repeat(4,minmax(0,1fr))}
 .fin-cheque .doc{min-height:280px}
-@media (max-width:899px){.fin-m table{table-layout:auto}.fin-four{grid-template-columns:repeat(2,minmax(0,1fr))}.fin-cheque .doc{min-height:0}}
-
-/* front, back and selfie of an ID in one line */
-@media (min-width:900px){.fin-id{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.fin-id .doc{min-height:266px;padding:14px}}
+@media (max-width:899px){.fin-four{grid-template-columns:repeat(2,minmax(0,1fr))}.fin-cheque .doc{min-height:0}}
 
 /* a closed part inside a form */
 .fin-in{margin:16px -22px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .fin-in .more>summary{padding:0 22px}
 .fin-in .in-more{padding:2px 22px 18px}
 @media (max-width:899px){.fin-in{margin:16px -18px 0}.fin-in .more>summary{padding:0 18px}.fin-in .in-more{padding:2px 18px 18px}}
-
-/* a row whose form follows it: no line between the two, one line before the next row */
-.rows.fin-next{border-top:1px solid var(--line)}
-@media (max-width:899px){.fin-next .e{padding-left:52px}}
 
 /* accounting */
 .fin-six table{table-layout:fixed}
@@ -1060,17 +1024,11 @@ html[data-theme="dark"]{--note:#2C2A22;--note-line:#5B5441}
 .msg-means li+li{margin-top:10px}
 .msg-means svg{margin-top:1px;color:var(--ink-3)}
 
-/* the two private chats on the dispute page */
-.msg-do{color:var(--link);font-weight:600}
-
 /* the sender and traveler's own chat, closed */
 .msg-closed{display:flex;gap:12px}
 .msg-closed>svg{margin-top:1px;color:var(--ink-3)}
 .msg-closed .t{flex:1;min-width:0}
 .msg-closed p{margin-top:3px;color:var(--ink-2);font-size:14px;line-height:20px}
-
-/* what happened between two lines of the sender and traveler's own chat */
-.care-talk li.msg-event{align-items:center;gap:10px;padding:9px 18px 9px 28px;background:var(--sunken);color:var(--ink-2);font-size:13.5px;line-height:19px}
 
 /* the reply box when it is closed */
 .msg-shut{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:0 0 15px 15px;border-top:1px solid var(--line);background:var(--surface)}
@@ -1170,12 +1128,9 @@ html[data-theme="dark"]{--note:#2C2A22;--note-line:#5B5441}
   .msg-top-say{margin-bottom:9px}
   .msg-top-say .say{padding:10px 13px;gap:10px}
   .msg-talk>.msg-start{padding:24px 12px}
-  .care-talk li.msg-event{padding:9px 16px}
   .msg-shut{flex-wrap:wrap;padding:14px 16px 16px}
   .msg-shut .btns,.msg-shut .btns .btn{width:100%}
 }
-
-/* ops: access, search, parcels */
 
 /* two-step setup: the code to scan and the key to type */
 .ops-wide .gate-card{max-width:540px}
@@ -1208,10 +1163,6 @@ html[data-theme="dark"]{--note:#2C2A22;--note-line:#5B5441}
 .ops-found .rows>a{min-height:66px}
 .ops-found .rows>a:hover{border-radius:0}
 
-/* a short list of checks, two beside each other */
-.ops-two{columns:2;column-gap:28px}
-.ops-two li{break-inside:avoid}
-
 /* the sender's own words above the facts of a parcel */
 .ops-words{margin-bottom:18px;padding-bottom:18px;border-bottom:1px solid var(--line);font-size:15.5px;line-height:24px}
 .ops-pad{padding:18px 20px 20px;border-top:1px solid var(--line)}
@@ -1221,23 +1172,12 @@ html[data-theme="dark"]{--note:#2C2A22;--note-line:#5B5441}
   .ops-found h2{padding:14px 16px 0}
   .ops-found .rows>a{padding-top:8px}
   .ops-pad{padding:16px}
-  .ops-two{columns:1}
-  td .ops-way{flex-wrap:wrap}
 }
 @media (max-width:440px){
   .ops-codes{grid-template-columns:minmax(0,1fr)}
   .ops-codes li:nth-child(2){border-top:1px solid var(--line)}
   .ops-codes li:nth-child(2n){border-left:0}
 }
-
-/* a stop of a trip keeps its plane, car or boat */
-.route .ops-hop{display:inline-flex;align-items:center;gap:7px}
-.route .ops-hop>svg{color:var(--ink-3)}
-.route .ops-hop>span{display:inline-flex;align-items:center;gap:6px}
-
-/* the page behind a question stays still */
-.ops-asked{height:100vh;overflow:hidden}
-@media (max-width:899px){.frame.ops-asked{height:calc(100vh - 128px);min-height:0}}
 
 /* a list of six columns on a small desktop: no pictures, no arrow, and routes take two lines, so no column is out of sight */
 @media (min-width:900px) and (max-width:1180px){

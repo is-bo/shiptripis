@@ -26,66 +26,6 @@ def place_label(place: Place | None, fallback: str = "") -> str:
     return " · ".join(parts)
 
 
-def request_route(delivery_request) -> str:
-    return " → ".join(
-        (
-            place_label(
-                getattr(delivery_request, "pickup_place", None),
-                getattr(
-                    getattr(delivery_request, "pickup_location", None),
-                    "public_label",
-                    "",
-                ),
-            ),
-            place_label(
-                getattr(delivery_request, "delivery_place", None),
-                getattr(
-                    getattr(delivery_request, "delivery_location", None),
-                    "public_label",
-                    "",
-                ),
-            ),
-        )
-    )
-
-
-def journey_route(journey) -> str:
-    legs = list(journey.legs.all())
-    if not legs:
-        return " → ".join(
-            (
-                place_label(
-                    getattr(journey, "start_place", None),
-                    getattr(
-                        getattr(journey, "start_location", None), "public_label", ""
-                    ),
-                ),
-                place_label(
-                    getattr(journey, "destination_place", None),
-                    getattr(
-                        getattr(journey, "destination_location", None),
-                        "public_label",
-                        "",
-                    ),
-                ),
-            )
-        )
-    nodes = [
-        place_label(
-            getattr(legs[0], "origin_place", None),
-            getattr(getattr(legs[0], "origin", None), "public_label", ""),
-        )
-    ]
-    nodes.extend(
-        place_label(
-            getattr(leg, "destination_place", None),
-            getattr(getattr(leg, "destination", None), "public_label", ""),
-        )
-        for leg in legs
-    )
-    return " → ".join(nodes)
-
-
 def place_node(place: Place | None, fallback: str = "") -> dict:
     """One stop on a route, split into the parts an operator reads separately.
 
@@ -267,31 +207,6 @@ def lead_cell(
     }
 
 
-def open_cell(label: str, *, href: str, aria_label: str = "") -> dict:
-    """The row's own record, for a list with no column to hang its link on.
-
-    ``build_table`` lifts it out of the row's cells and into the arrow at the
-    row's edge, so the target is always visible.
-    """
-
-    return {
-        "primary": label,
-        "kind": "open",
-        "href": href,
-        "secondary": "",
-        "aria_label": aria_label or label,
-        "is_primary": bool(href),
-    }
-
-
-def ref_cell(value, secondary: str = "", *, href: str = "", opens_row: bool = False) -> dict:
-    """A reference; the first cell of its row when it opens the record."""
-
-    if opens_row:
-        return lead_cell(value or "—", secondary, href=href)
-    return text_cell(value or "—", secondary, href=href)
-
-
 def money_cell(cents: int | None, secondary: str = "") -> dict:
     """The canonical euro amount; under it, what a provider moved or what became of it."""
 
@@ -327,8 +242,7 @@ def build_table(columns: tuple[str, ...], rows: list[dict], *, labelled: bool = 
                 f"A row declared {len(primaries)} primary cells; "
                 "exactly one cell may open the row."
             )
-        opener = next((cell for cell in row["cells"] if cell.get("kind") == "open"), None)
-        cells = [cell for cell in row["cells"] if cell is not opener]
+        cells = row["cells"]
         built.append({
             **row,
             "cells": tuple(
@@ -339,7 +253,6 @@ def build_table(columns: tuple[str, ...], rows: list[dict], *, labelled: bool = 
                 }
                 for index, cell in enumerate(cells)
             ),
-            "open": opener,
             "openable": bool(primaries),
         })
         has_row_links = has_row_links or bool(primaries)

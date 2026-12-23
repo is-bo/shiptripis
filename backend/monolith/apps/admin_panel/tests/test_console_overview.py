@@ -129,11 +129,10 @@ def test_age_label_uses_singular_day():
     assert age_label(timezone.now() - timedelta(days=2, minutes=1)) == "2 days"
 
 
-def test_table_labels_follow_columns_after_lifting_open_control():
+def test_table_labels_and_numbers_follow_the_columns():
     request = request_for("support")
     rows = [{"cells": [
         {"kind": "text", "value": "Name", "is_primary": True},
-        {"kind": "open", "href": "/admin/example", "aria_label": "Open"},
         {"kind": "money", "value": "12"},
     ]}]
     with patch.object(console_views, "_render") as render:
@@ -143,6 +142,5 @@ def test_table_labels_follow_columns_after_lifting_open_control():
         )
     context = render.call_args.args[2]
     assert [cell["label"] for cell in context["table"]["rows"][0]["cells"]] == ["Person", "Amount"]
-    assert context["table"]["rows"][0]["open"]["href"] == "/admin/example"
     assert context["table"]["rows"][0]["openable"]
     assert context["table"]["columns"][1]["numeric"]
