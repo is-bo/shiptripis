@@ -575,6 +575,7 @@ def _cohorts(snapshot, specs, *, rail=None, here="", params=None):
                         "help": words.STAGE_HELP.get(row["operation_stage"], ""),
                         "count": row["count"],
                         "amount": format_eur(row["amount_eur_cents"]),
+                        "rail": row["rail"],
                         "method": METHODS.get(row["rail"])
                         or words.humanise(row["rail"]),
                         "dzd": _dzd_text(row),
@@ -1001,9 +1002,10 @@ def build_payouts(snapshot, params, scope, *, user, requested, queries=None):
     groups = [
         {
             **stage,
-            "rows_url": _drilldown_url(params, stage=stage["stage"]),
+            "rows_url": _drilldown_url(params, stage=stage["stage"], rail=stage["rail"]),
+            # A stage has one entry per rail: each lists its own, or rows show twice.
             "queue": _queue_rows(
-                params, stage=stage["stage"], user=user, queries=queries
+                params, stage=stage["stage"], rail=stage["rail"], user=user, queries=queries
             ),
         }
         for stage in current["stages"]
@@ -1035,13 +1037,13 @@ def build_dzd(snapshot, params, scope, *, user, requested, queries=None):
     groups = [
         {
             **stage,
-            "rows_url": _drilldown_url(params, stage=stage["stage"], rail="manual"),
+            "rows_url": _drilldown_url(params, stage=stage["stage"], rail=stage["rail"]),
             "queue": _queue_rows(
                 params,
                 stage=stage["stage"],
                 user=user,
                 manual=True,
-                rail="manual",
+                rail=stage["rail"],
                 queries=queries,
             ),
         }

@@ -451,7 +451,8 @@ def test_dzd_queue_shows_four_cohorts_with_safe_rows_and_names_what_cannot_move(
         assert label in markup, label
 
     # The row carries what an operator needs and nothing they must not have.
-    assert str(payout.public_reference) in markup
+    # Once: a stage holds one entry per rail and each lists only its own.
+    assert markup.count(f'title="{payout.public_reference}"') == 1
     assert tracking.for_deal(payout.deal) in markup
     assert f"TR-{payout.traveler_id}" in markup
     assert format_eur(payout.amount_eur_cents) in markup
@@ -553,7 +554,7 @@ def test_an_amount_h5_refuses_to_assert_is_words_and_never_zero(world, monkeypat
     monkeypatch.setattr(ops, "build_operational_snapshot", partial)
     markup = main(get(signed_in(s.admin), EXCEPTIONS))
     assert "Partial" in markup
-    assert "st-unknown" in markup
+    assert "<b data-unknown>Partial</b>" in markup
 
 
 # ---------------------------------------------------------------------------
@@ -618,8 +619,12 @@ def test_no_destination_leaks_a_sensitive_field_or_explodes_into_tables(
             assert not re.search(field, text, re.I), f"{field} in {path}"
 
     # Wide tables are the audit surface's answer, never a queue's.
-    for path in (OVERVIEW, PAYOUTS, DZD, EXCEPTIONS):
+    for path in (OVERVIEW, EXCEPTIONS):
         assert "<table" not in main(get(client, path)), path
+    # A queue is a list: its table lays each row out as a block on a phone.
+    for path in (PAYOUTS, DZD):
+        for table in re.findall(r"<table[^>]*>", main(get(client, path))):
+            assert 'class="stackable' in table, path
     assert "<table" in main(get(client, RECONCILIATION))
 
     # A bad filter is answered, not raised, and leaves no stale figure behind.
