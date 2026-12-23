@@ -105,7 +105,7 @@
           </span>
           {% if message.body %}<p dir="auto">{{ message.body|linebreaksbr }}</p>{% endif %}
           {% if message.photo_url %}
-          <p><a href="{{ message.photo_url }}"><img src="{{ message.photo_url }}" alt="Photo from {{ message.author }}, {{ message.at|date:'H:i' }}" style="max-width:320px;max-height:320px;aspect-ratio:4/3;object-fit:contain"></a></p>
+          <p><a href="{{ message.photo_url }}"><img src="{{ message.photo_url }}" alt="Photo from {{ message.author }}, {{ message.at|date:'H:i' }}" style="max-width:min(100%,320px);max-height:320px;aspect-ratio:4/3;object-fit:contain"></a></p>
           {% elif message.photo_expired %}
           <p class="st-muted">Photo expired (removed by retention).</p>
           {% endif %}
