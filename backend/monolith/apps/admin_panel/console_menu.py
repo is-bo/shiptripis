@@ -224,6 +224,19 @@ def _reachable(user, page: Page) -> bool:
     return test(has_admin_permission(user, code) for code in page.capabilities)
 
 
+def line_of(route: str) -> Line:
+    """The menu line that holds the page named ``route``."""
+
+    return next(
+        line
+        for menu in (MENU, ADMINISTRATION)
+        for _heading, lines in menu
+        for line in lines
+        for page in line.pages
+        if page.route == route
+    )
+
+
 def may_open(user, route: str) -> bool:
     """Whether the page of the menu named ``route`` is there for this user."""
 

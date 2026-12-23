@@ -1,34 +1,12 @@
-{% extends "admin/base_site.html" %}
-
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a> &rsaquo; Technical records</div>{% endblock %}
-
+{% extends "admin/console/base.html" %}
+{% load console %}
 {% block content %}
-<main class="st-console">
-  <header class="st-page-head">
-    <div>
-      <p class="st-eyebrow">Owner-only escape hatch</p>
-      <h1>Technical records</h1>
-      <p>Raw Django model screens. Use them only when no audited operations view can answer the question.</p>
-    </div>
-  </header>
-  <div class="st-warning-panel">
-    <strong>These screens bypass the guided actions</strong>
-    <p>Editing a record here can skip the checks the operations console runs, and can affect production invariants. Prefer the role-aware console wherever it can answer the question.</p>
-  </div>
-  <section class="st-table-card">
-    <div class="st-table-scroll">
-      <table class="st-data-table">
-        <thead><tr><th scope="col">Area</th><th scope="col">Models</th></tr></thead>
-        <tbody>
-          {% for app in apps %}
-          <tr>
-            <td><strong>{{ app.name }}</strong></td>
-            <td><div class="st-technical-links">{% for model in app.models %}<a href="{{ model.admin_url }}">{{ model.name }}</a>{% empty %}No registered models{% endfor %}</div></td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </section>
-</main>
+<header class="head"><div class="head-t"><h1>Technical records</h1><div class="sub"><span>The raw lists of the database. Only a Super Admin can open them.</span></div></div></header>
+<div class="say needs">{% icon "alert" 20 %}<div class="t"><b>These lists skip the console’s checks</b><p>A change here can break a rule that the normal pages protect, also for real money. Use them only when no other page answers the question.</p></div></div>
+<div class="gap"></div>
+<div class="card"><div class="box"><table class="stackable flow pic"><thead><tr><th scope="col">Area</th><th scope="col">Raw lists</th><th scope="col">Try this page first</th></tr></thead><tbody>
+{% for area in areas %}<tr><td><div class="lead">{% tile area.icon %}<div><b>{{ area.name }}</b><span class="t2">{{ area.models|length }} list{{ area.models|length|pluralize }}</span></div></div></td>
+<td><span class="lb">Raw lists </span><div><div class="adm-links">{% for model in area.models %}<a class="link" href="{{ model.admin_url }}">{{ model.name }}</a>{% endfor %}</div></div></td>
+<td class="{% if area.first %}k{% else %}x{% endif %}">{% if area.first %}<span class="lb">Try this page first </span><div><a class="link" href="{{ area.first.url }}">{{ area.first.label }}</a></div>{% endif %}</td></tr>
+{% endfor %}</tbody></table></div></div>
 {% endblock %}

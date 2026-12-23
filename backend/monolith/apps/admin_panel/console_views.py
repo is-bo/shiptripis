@@ -5504,17 +5504,48 @@ def audit_log(request):
     )
 
 
+#: Django app: its name here, and the console page to try before its raw lists.
+_TECHNICAL_AREAS = {
+    "accounts": ("Accounts", "users"),
+    "admin_panel": ("Staff and audit", "audit"),
+    "boosts": ("Boosts", "requests"),
+    "core": ("Settings and events", "settings"),
+    "deals": ("Deliveries", "deals"),
+    "disputes": ("Disputes", "disputes"),
+    "finance": ("Money", "finance-dashboard"),
+    "handover": ("Handover codes", "deals"),
+    "kyc": ("ID checks", "kyc-queue"),
+    "locations": ("Places", "geography"),
+    "matching": ("Matching", "requests"),
+    "notifications": ("Notifications", "email"),
+    "parcels": ("Parcels", "requests"),
+    "ratings": ("Ratings", "reviews"),
+    "trips": ("Trips", "journeys"),
+}
+
+
 @staff_member_required
 def technical_records(request):
     if not admin.site.has_permission(request) or not request.user.is_superuser:
         raise PermissionDenied(
             "Technical records are limited to the owner/Super Admin."
         )
+    areas = []
+    for app in admin.site.get_app_list(request):
+        name, route = _TECHNICAL_AREAS.get(app["app_label"], (app["name"], ""))
+        line = console_menu.line_of(route) if route else None
+        areas.append(
+            {
+                "name": name,
+                "models": app["models"],
+                "icon": line.icon if line else "records",
+                "first": {"label": line.label, "url": reverse(f"admin_console:{route}")}
+                if line and console_menu.may_open(request.user, route)
+                else None,
+            }
+        )
     return _render(
         request,
         "admin/console/technical.html",
-        {
-            "title": "Technical records",
-            "apps": admin.site.get_app_list(request),
-        },
+        {"title": "Technical records", "areas": areas},
     )
