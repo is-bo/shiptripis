@@ -248,16 +248,17 @@ ROLE_DESCRIPTIONS = {
         "lifecycle incidents, ratings and boosts."
     ),
     AdminRole.SUPPORT: (
-        "Views users, deliveries and disputes for support. Cannot review private "
-        "verification evidence or change finance settings."
+        "Answers Wassla Support messages and views users, deliveries and disputes "
+        "for support. Cannot review private verification evidence or change finance "
+        "settings."
     ),
     AdminRole.FINANCE: (
         "Handles payments, refunds, payouts, reconciliation and finance jobs. "
         "Can review authorized payout evidence."
     ),
     AdminRole.TRUST: (
-        "Reviews KYC, ticket proofs and dispute evidence, with relevant user "
-        "and delivery context."
+        "Reviews KYC, ticket proofs, dispute evidence and Wassla Support messages, "
+        "with relevant user and delivery context."
     ),
     AdminRole.SUPER_ADMIN: (
         "Owner access to every console area, staff roles and business settings."
@@ -717,6 +718,12 @@ def overview_context(request) -> dict:
             for item in attention if item["code"] in verification_codes
         }
     )
+    if "support" in unavailable:
+        request._support_waiting = 0
+    else:
+        support_row = next((item for item in attention if item["code"] == "support"), None)
+        if support_row is not None:
+            request._support_waiting = support_row["count"]
     # "Nothing to do" and "not checked" must never look the same, so a cleared
     # queue stays on the page - filed below the work rather than mixed into it.
     raised_items = [item for item in attention if item["count"]]

@@ -41,6 +41,12 @@ from .console_payout_reviews import (
     payout_reviews,
 )
 from .console_sea import sea_crossing_new, sea_crossing_toggle
+from .console_support import (
+    support_chat,
+    support_inbox,
+    support_messages,
+    support_photo,
+)
 from .console_views import capability_required
 from .finance_control_plane import finance_control_plane
 from .finance_dashboard import finance_rows
@@ -276,6 +282,14 @@ urlpatterns = [
         "marketplace/deals/<int:pk>/no-show/",
         capability_required("record_no_show")(deal_no_show),
         name="deal-no-show",
+    ),
+    path("support/", support_inbox, name="support"),
+    path("support/<int:person_id>/", support_chat, name="support-chat"),
+    path("support/<int:person_id>/messages/", support_messages, name="support-messages"),
+    path(
+        "support/<int:person_id>/photos/<int:message_id>/",
+        support_photo,
+        name="support-photo",
     ),
     path("disputes/", views.disputes, name="disputes"),
     path("disputes/<int:pk>/", views.dispute_detail, name="dispute-detail"),

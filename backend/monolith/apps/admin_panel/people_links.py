@@ -57,6 +57,7 @@ RETURN_CONTEXTS: dict[str, tuple[tuple[str, str], ...]] = {
     "deals": (("Deliveries", "admin_console:deals"),),
     "disputes": (("Disputes", "admin_console:disputes"),),
     "problems": (("Disputes", "admin_console:disputes"), ("Problems", "admin_console:problems")),
+    "support": (("Messages", "admin_console:support"),),
     "kyc": (("Trust & safety", "admin_console:verification"), ("ID", "admin_console:kyc-queue")),
     "reviews": (
         ("Trust & safety", "admin_console:verification"),

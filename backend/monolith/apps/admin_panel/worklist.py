@@ -63,6 +63,7 @@ from apps.finance.operations import payment_attention_queryset
 from apps.notifications.models import OutboundMessage
 from apps.parcels.models import DeliveryRequest
 from apps.ratings.models import Rating, RatingReport
+from apps.support.models import SupportThread
 
 from . import verification_inbox as inbox
 from .permissions import has_admin_permission
@@ -224,6 +225,13 @@ def _measure_listing_reports(admin=None):
     return totals["count"], totals["oldest"]
 
 
+def _support(admin=None):
+    queryset = SupportThread.objects.filter(state=SupportThread.State.WAITING_US)
+    if admin is not None:
+        queryset = queryset.exclude(member=admin)
+    return queryset
+
+
 def _deletion_requests(admin=None):
     return _since(
         AccountDeletionRequest.objects.filter(
@@ -373,6 +381,19 @@ QUEUES: tuple[_Queue, ...] = (
         severity=Severity(URGENT),
         rows=_problems,
         queue_type="problem",
+    ),
+    _Queue(
+        code="support",
+        permission=("answer_support",),
+        title="Members waiting for an answer",
+        hint="Members wrote to Wassla Support and are waiting for a reply.",
+        next_step="Open each conversation, read what the member wrote and answer or solve it.",
+        route="admin_console:support",
+        query="state=waiting_us",
+        # Same-day reply promise: urgent once the oldest waited over 2 hours.
+        severity=Severity(TODAY, urgent_after=timedelta(hours=2)),
+        rows=_support,
+        # A count and a link only: chat contents never reach the AI helper.
     ),
     _Queue(
         code="reviews",
@@ -583,6 +604,7 @@ _OWN_CASE_LOOKUPS: dict[str, tuple[str, ...]] = {
     "tickets": ("leg__journey__traveler",),
     "disputes": ("deal__sender", "deal__traveler"),
     "problems": ("deal__sender", "deal__traveler"),
+    "support": ("member",),
     "reviews": ("rater", "ratee"),
     "chat_reports": ("message__sender",),
     "listing_reports": ("subject",),

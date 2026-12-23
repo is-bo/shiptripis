@@ -4,7 +4,7 @@ from uuid import UUID
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.urls import reverse
 from django.views.decorators.http import require_GET
 
@@ -12,6 +12,7 @@ from apps.deals.models import Deal
 from apps.disputes.models import Dispute
 from apps.finance.models import PaymentAttempt, Payout
 from apps.parcels.models import DeliveryRequest
+from apps.support.models import SupportMessage, SupportThread
 from apps.trips.models import Journey
 
 from . import tracking_search
@@ -21,7 +22,7 @@ from .permissions import has_admin_permission
 
 SEARCH_CAPABILITIES = (
     "view_users", "view_requests", "view_journeys", "view_deals", "view_disputes",
-    "view_payment_attempts", "view_payment_orders", "view_payouts",
+    "view_payment_attempts", "view_payment_orders", "view_payouts", "answer_support",
 )
 LIMIT = 10
 
@@ -114,6 +115,34 @@ def search(request):
         add("Payouts", "view_payouts", payouts,
             "payout-detail", lambda row: f"Payout {row.pk} · {row.public_reference}",
             paths=tracking_search.PAYOUT, references=("public_reference",), numeric=True)
+        if not typed_group and has_admin_permission(request.user, "answer_support"):
+            threads = (
+                SupportThread.objects.exclude(member=request.user)
+                .select_related("member")
+                .only("pk", "member_id", "member__full_name", "member__email")
+            )
+            condition = Q(member__email__icontains=query) | Q(member__full_name__icontains=query)
+            by_number = tracking_search.tracking_number_condition(
+                query, ("deal__delivery_request__tracking_number",)
+            )
+            if by_number is not None:
+                condition |= Exists(
+                    SupportMessage.objects.filter(by_number, thread_id=OuterRef("pk"))
+                )
+            rows = threads.filter(condition).order_by("-last_message_at", "-pk")[:LIMIT]
+            results = [
+                {
+                    "label": (
+                        f"{row.member.full_name} · {row.member.email}"
+                        if row.member.full_name
+                        else row.member.email
+                    ),
+                    "url": reverse("admin_console:support-chat", args=(row.member_id,)),
+                }
+                for row in rows
+            ]
+            if results:
+                groups.append({"label": "Support messages", "results": results})
     return _render(request, "admin/console/search.html", {
         "title": "Console search", "query": request.GET.get("q", "").strip()[:200], "groups": groups,
         "valid_query": valid,
