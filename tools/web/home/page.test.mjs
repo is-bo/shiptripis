@@ -62,6 +62,12 @@ const worn = q => q.all('[data-photo]').map(e => e.innerHTML.includes('/assets/h
   const q = start(PC); q.run(400); const first = worn(q); q.input('kg', 7); q.run(400);
   ok('the T-shirts have their photo, the other parcels an icon', first.length > 0 && first.every(Boolean) && !worn(q).some(Boolean) && q.all('[data-photo]').every(e => e.innerHTML.includes('<svg') && e.classList.contains('kind')));
 }
+{
+  const q = start({ W: 360, H: 640 }), name = () => q.one('.town-from span'); q.run(400);
+  const size = name().styles.fontSize; go(q, 'valencia', 'algiers');
+  ok('on a small phone a long city name takes smaller type and is whole: ' + name().textContent, !size && name().styles.fontSize && name().scrollWidth <= name().clientWidth);
+  go(q, 'paris', 'algiers'); ok('  and a short one has its size back', !name().styles.fontSize);
+}
 ok('six steps, named: ' + p.all('.stop b').map(e => e.textContent).join(' / '), p.all('.stop').length === 6 && p.all('.stop b').every(e => e.textContent));
 {
   const at = [plane(p)];

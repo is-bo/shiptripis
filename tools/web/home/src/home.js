@@ -739,7 +739,7 @@
     write(E.parts.sky1.plane, '<path d="' + (f.road ? CAR : PLANE) + '"/>');
     ['from', 'to'].forEach(function (end) {
       var city = CITIES[trip[end]], place = E.ends[end], choice = E.picks[end];
-      if (write(one('span', place), (city.long && city.long[lang]) || city[lang])) place.wide = 0;
+      if (write(one('span', place), (city.long && city.long[lang]) || city[lang])) { place.wide = 0; fitName(end); }
       write(E.at[end], city[lang]);
       write(one('b', choice), city[lang]); write(one('i', choice), LANDS[city.land][lang]);
       choice.setAttribute('aria-pressed', String(state.end === end && state.view !== 'trip'));
@@ -1722,7 +1722,13 @@
     E.named = false; rail.i = rail.looks = undefined;
     if (held && held !== document.body && held.focus && document.activeElement !== held) held.focus({ preventScroll: true });
   }
-  function unmeasure() { E.ends.from.wide = E.ends.to.wide = 0; names.forEach(function (o) { o.w = 0; o.ox = null; }); E.named = false; }
+  // A long city name takes smaller type on a narrow phone, never an ellipsis.
+  function fitName(end) {
+    var el = one('span', E.ends[end]);
+    el.style.fontSize = '';
+    if (L && !L.wide && el.scrollWidth > el.clientWidth) el.style.fontSize = Math.floor(parseFloat(window.getComputedStyle(el).fontSize) * el.clientWidth / el.scrollWidth) + 'px';
+  }
+  function unmeasure() { E.ends.from.wide = E.ends.to.wide = 0; fitName('from'); fitName('to'); names.forEach(function (o) { o.w = 0; o.ox = null; }); E.named = false; }
 
   function mount() {
     var glass = one('.glass');

@@ -71,7 +71,7 @@ T = {
     'd7_v': ('Vous voyez votre argent, puis le versement.', 'You see your money, then the payout.', 'ترى أموالك ثم تحويلها.'),
 
     # The end -------------------------------------------------------------------------
-    'end_soon': ('Bientôt sur iPhone et~Android', 'Coming soon to iPhone and~Android', 'قريبًا على iPhone وAndroid'),
+    'end_soon': ('Bientôt sur Android, puis~sur~iPhone', 'Coming soon to Android, then~iPhone', 'قريبًا على Android ثم~iPhone'),
     'know': ('Bon à savoir', 'Good to know', 'معلومات مهمة'),
     'k1': ('Le prix est fixé par Wassla. Les frais s’ajoutent à ce que reçoit le voyageur.', 'Wassla sets the price. The fee is added on top of what the traveler receives.', 'تحدد Wassla السعر. تُضاف الرسوم إلى ما يحصل عليه المسافر.'),
     'k2': ('Si personne ne prend votre colis à temps, vous prolongez ou tout vous est rendu, frais compris.', 'If nobody takes your parcel in time, you extend the date or get everything back, fee included.', 'إذا لم يأخذ أحد طردك في الوقت المحدد، تمدد المهلة أو تسترد المبلغ كاملًا مع الرسوم.'),

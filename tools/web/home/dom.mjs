@@ -99,8 +99,12 @@ export class Node {
     return rows * 36;
   }
   get offsetLeft() { let x = 0; for (const b of this.parent.children) { if (b === this) break; if (b.tagName) x += b.offsetWidth; } return x; }
+  // A city's name on a phone, in the type home.css gives it or a smaller one, and the room beside its label and the swap button.
+  get fontSize() { return parseFloat(this.styles.fontSize) || Math.min(36, Math.max(26, Node.size.W * .082)); }
+  get scrollWidth() { return typed(this.textContent, this.fontSize) - 8; }
   get clientWidth() {
     const root = this.closest('html');
+    if (this.parent?.classList.contains('town')) return Node.size.W - 183;
     return this.classList.contains('lands') && root.classList.contains('wide') ? parseFloat(root.styles['--room']) + 16 : Node.size.W;
   }
   scrollTo(o) { this.scrollLeft = Math.max(0, o.left); }
@@ -192,7 +196,7 @@ export function open(code, htmlText, { W = 390, H = 844, fit = H, past = visits(
   const listen = m => (t, f) => (m[t] ??= []).push(f);
   const document = { readyState: 'loading', documentElement: root, hidden: false, addEventListener: listen(on.doc), createElement: t => new Node(t),
     querySelector: s => doc.querySelector(s), querySelectorAll: s => doc.querySelectorAll(s), getElementById: id => doc.querySelector('#' + id) };
-  const window = { console: { error: e => { failed.push(e); if (!quiet) console.error(e); } }, innerWidth: W, innerHeight: fit, scrollY, devicePixelRatio: dpr, performance: { now: () => now }, addEventListener: listen(on.win), get innerHeightNow() { return Node.size.fit; }, matchMedia: () => ({ matches: calm }),
+  const window = { console: { error: e => { failed.push(e); if (!quiet) console.error(e); } }, innerWidth: W, innerHeight: fit, scrollY, devicePixelRatio: dpr, performance: { now: () => now }, addEventListener: listen(on.win), get innerHeightNow() { return Node.size.fit; }, matchMedia: () => ({ matches: calm }), getComputedStyle: el => ({ fontSize: el.fontSize + 'px' }),
     requestAnimationFrame: f => { frames.push(f); return serial++; }, cancelAnimationFrame() { frames.length = 0; },
     setTimeout: (f, d = 0) => { timers.push({ id: serial, f, at: now + d }); return serial++; }, clearTimeout: id => { const i = timers.findIndex(t => t.id === id); if (i >= 0) timers.splice(i, 1); },
     scrollTo: o => { p.asked = o; if (o.behavior === 'instant') p.scroll(o.top); } };

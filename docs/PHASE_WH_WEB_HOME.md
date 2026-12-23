@@ -11,7 +11,7 @@ code, no migration, no deployment.
 - The app on a phone, playing one delivery in six steps, as a sender or as a traveler, with the visitor's own
   trip.
 - The app's dotted Earth, which turns to choose a country and a city.
-- "Coming soon to iPhone and Android" in words, a short "Good to know", and links to every other page.
+- "Coming soon to Android, then iPhone" in words, a short "Good to know", and links to every other page.
 
 ## How it is built
 
@@ -39,11 +39,22 @@ The WebGL globe with its scripts, pictures, generator and tests, the old home pa
 run the built pages in a small stand-in for the browser, in three languages, on phone and computer sizes.
 `check_static_web.py` asks the home pages for their own stylesheet and every other page for `site.css`.
 
-## Before it goes live
+## Checked before the merge
 
-- The 19 countries must be open in the live app: the page names them all.
-- The stores' links and official badge files, once the app is there. The page says iPhone too, and no iPhone app
-  is released yet.
-- A look on a real phone and in real browsers, the back button and back gesture included.
+In Chromium, served with the live site's security policy, in the three languages at 320, 360, 390, 430, 820, 844
+(landscape), 1024, 1280, 1440 and 1920 px: every step on both sides, the city chooser, back, the slider, reduced
+motion, no script, every link. No error, no sideways scroll, 60 pictures a second on a processor slowed four times.
+Found and fixed there: long city names were cut on small phones ("الجزائر العاصمة" in the opening trip), and
+"Given to {name}" ran into "Delivered" in English on a phone. All 70 cities are in the catalogue that each release
+imports, with its 19 countries open.
+
+## When the app is in the stores
+
+- Their links and official badges take the place of the words. The page says Android first, then iPhone: the
+  Android app is in closed testing, the iPhone app waits for the Apple account.
+
+## Still open
+
+- A look on a real phone and in Safari and Firefox, the back gesture included.
 - French and Arabic read by a native speaker.
-- The legal pages are still drafts.
+- The legal pages are still drafts; the page says so.

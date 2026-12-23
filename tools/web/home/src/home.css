@@ -466,7 +466,10 @@ html:not(.js) .scene h2 { font-size: 30px; }
 .hand .ticket { margin-top: 20u; }
 .hand .tick-a p { font-size: 15.6u; }
 .hand .tick-b strong { font-size: 17u; }
+.hand .tick-b { gap: 10u; }
 .hand .tick-b small, .hand .tick-b em { font-size: 15u; }
+.hand .tick-b small { white-space: normal; }
+.hand .tick-b em { padding-inline: 8u; }
 .hand .s-given .big { margin-top: calc(var(--u) * (18 + var(--free) * .24)); }
 .hand .mid { margin-inline: 20u; font-size: 16.4u; text-wrap: balance; }
 .hand.travel .tick-a svg:not(.ic):not(.flag), .hand.travel .s-given .mid { display: none; }
