@@ -1,0 +1,18 @@
+{% load static console %}<!doctype html>
+<html {% block language %}lang="en"{% endblock %}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>{% block title %}{{ title }}{% endblock %} | Wassla staff console</title>
+<link rel="icon" href="{% static 'shiptrip/branding/favicon.svg' %}" type="image/svg+xml">
+<link rel="preload" as="font" type="font/woff2" href="{% static 'shiptrip/fonts/dmsans.woff2' %}" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="{% static 'shiptrip/fonts/fraunces.woff2' %}" crossorigin>
+<link rel="stylesheet" href="{% static 'shiptrip/console.css' %}">
+{% comment %}Before the first paint, so a dark console never flashes white. Same key and values as Django's own admin pages.{% endcomment %}
+<script{% if nonce %} nonce="{{ nonce }}"{% endif %}>(function(){var t=null;try{t=localStorage.getItem("theme")}catch(e){}if(t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.setAttribute("data-theme","dark")})()</script>
+<script src="{% static 'shiptrip/console.js' %}" defer{% if nonce %} nonce="{{ nonce }}"{% endif %}></script>
+{% block head %}{% endblock %}
+</head>
+<body>{% block body %}{% endblock %}</body>
+</html>

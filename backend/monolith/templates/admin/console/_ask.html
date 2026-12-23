@@ -1,0 +1,13 @@
+{% load console %}{% comment %}
+One question over the record it is about, before something that is hard to undo.
+`ask`: title, text, form, submit, danger, cancel_url, and action when the form posts
+to another address. Without a form there is nothing to decide: it says why.
+{% endcomment %}
+<div class="over"><div class="ask" role="dialog" aria-modal="true" aria-labelledby="ask-title" data-ask>
+<h2 id="ask-title" tabindex="-1">{{ ask.title }}</h2><p>{{ ask.text }}</p>
+{% if ask.preview %}{% include ask.preview %}{% endif %}
+{% if ask.form %}<form method="post"{% if ask.action %} action="{{ ask.action }}"{% endif %}>{% csrf_token %}
+<div class="gap">{% include "admin/console/_form.html" with form=ask.form %}</div>
+<div class="btns"><a class="btn sec" href="{{ ask.cancel_url }}" data-cancel>Cancel</a><button class="btn{% if ask.danger %} danger fill{% endif %}" type="submit">{{ ask.submit }}</button></div></form>
+{% else %}<div class="btns"><a class="btn sec" href="{{ ask.cancel_url }}" data-cancel>Back</a></div>{% endif %}
+</div></div>

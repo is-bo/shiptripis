@@ -1,12 +1,1 @@
-<ul class="st-overview-rows">
-  {% for item in items %}
-  <li>
-    <a class="st-overview-row{% if item.tone == 'bad' %} is-urgent{% endif %}" href="{{ item.url }}">
-      <span class="st-overview-count">{{ item.count }}</span>
-      <span class="st-overview-description"><strong>{{ item.title }}</strong><small>{{ item.hint }}</small></span>
-      {% if item.oldest %}<span class="st-overview-age">Oldest {{ item.oldest }}</span>{% endif %}
-      <span class="st-overview-arrow" aria-hidden="true">›</span>
-    </a>
-  </li>
-  {% endfor %}
-</ul>
+{% load console %}<div class="card"><div class="work">{% for item in items %}<a href="{{ item.url }}"><span class="c">{{ item.count }}</span><div class="t"><b>{{ item.label }}</b><p>{{ item.hint }}</p></div><span class="w">{% if item.late %}<span class="st needs">{% icon "clock" 17 %}{{ item.oldest_waiting_since|age }}, late</span>{% elif item.oldest_waiting_since %}Oldest {{ item.oldest_waiting_since|age }}{% endif %}</span><span class="do"><span>{{ item.verb }}</span>{% icon "go" 18 %}</span></a>{% endfor %}</div></div>

@@ -10,8 +10,10 @@ from contextlib import ExitStack
 from django.conf import settings
 from django.db import connections
 from django.http import HttpRequest, HttpResponse
-from django.utils import translation
+from django.utils import timezone, translation
 from django.utils.cache import patch_vary_headers
+
+from apps.support.hours import ZONE
 
 logger = logging.getLogger("shiptrip.request")
 performance_logger = logging.getLogger("shiptrip.performance")
@@ -72,6 +74,23 @@ class RequestLanguageMiddleware:
         # The same URL answers per language: no cache may reuse one for another.
         patch_vary_headers(response, ("Accept-Language",))
         return response
+
+
+class ConsoleTimeMiddleware:
+    """The staff console shows and reads every time in Algeria time.
+
+    Stored moments stay UTC; only what a page under ``/admin/`` prints, and what a
+    person types into it, changes zone. The member API is untouched.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request: HttpRequest) -> HttpResponse:
+        if not request.path_info.startswith("/admin/"):
+            return self.get_response(request)
+        with timezone.override(ZONE):
+            return self.get_response(request)
 
 
 class RequestIDMiddleware:

@@ -25,7 +25,7 @@ NEW_PASSWORD = "Quartz-Lantern-58-Bridge"
 REQUEST_URL = "/admin/password-recovery/"
 SENT_URL = "/admin/password-recovery/sent/"
 CONFIRM_URL = "/admin/password-recovery/confirm/"
-SENT_TEXT = "If an active staff account matches that email"
+SENT_TEXT = "If an active staff account has that email"
 
 
 def make_staff(email: str = "ops-recovery@example.test"):
@@ -86,7 +86,7 @@ def test_login_page_links_to_recovery_and_paths_are_exact(client):
     assert page.status_code == 200
     html = page.content.decode()
     assert 'id="login-form"' in html
-    assert f'href="{REQUEST_URL}"' in html and "Forgot password?" in html
+    assert f'href="{REQUEST_URL}"' in html and "Forgot your password?" in html
 
 
 def test_client_ip_trusts_the_first_forwarded_hop_only_behind_the_configured_proxy():
@@ -185,7 +185,7 @@ def test_full_recovery_flow_returns_to_sign_in_with_two_step_still_required(clie
     assert mismatch.status_code == 400
     body = mismatch.content.decode()
     assert "do not match" in body
-    assert 'aria-describedby="error-password-confirm"' in body
+    assert 'aria-describedby="id_password_confirm_error"' in body
     assert code not in body and NEW_PASSWORD not in body
 
     wrong_code = f"{(int(code) + 1) % 100_000_000:08d}"

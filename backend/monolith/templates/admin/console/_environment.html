@@ -1,0 +1,1 @@
+{% load console %}{% if live %}<span class="env live"><i></i>LIVE{% if words %}<small>real money</small>{% endif %}</span>{% else %}<span class="env test">{% icon "flask" 15 %}TEST{% if words %}<small>no real money</small>{% endif %}</span>{% endif %}

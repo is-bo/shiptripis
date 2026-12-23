@@ -1,24 +1,11 @@
 {% extends "admin/two_step/base.html" %}
-
-{% block eyebrow %}{% if confirming %}Fresh code needed{% else %}Step 2 of 2{% endif %}{% endblock %}
-
-{% block card %}
-{% if confirming %}
-<p>This change needs a code entered in the last {{ fresh_minutes }} minutes. Open your authenticator app and enter the code it shows now.</p>
-{% else %}
-<p>Open your authenticator app and enter the code it shows for Wassla Operations.</p>
-{% endif %}
-<form method="post" novalidate>{% csrf_token %}
-  <input type="hidden" name="next" value="{{ next_url }}">
-  <div class="form-row">
-    <label for="{{ form.code.id_for_label }}">{{ form.code.label }}</label>
-    {{ form.code }}
-    {% for err in form.code.errors %}<p class="st-field-error">{{ err }}</p>{% endfor %}
-  </div>
-  <div class="submit-row"><input type="submit" value="{% if confirming %}Confirm{% else %}Continue{% endif %}"></div>
-</form>
+{% load console %}
+{% block step %}
+<p class="lead-p">{% if confirming %}This change needs a code from the last {{ fresh_minutes }} minutes. Type the one your authenticator app shows now.{% else %}Open your authenticator app. Type the code it shows for Wassla.{% endif %}</p>
+<form method="post" novalidate>{% csrf_token %}<input type="hidden" name="next" value="{{ next_url }}">
+{% field form.code %}
+<button class="btn wide" type="submit">{% if confirming %}Confirm{% else %}Continue{% endif %}</button></form>
+{% if confirming %}<p class="help">You go back to the page you came from. Then make the change again.</p>
+<a class="btn sec wide" href="{{ next_url }}">Go back, change nothing</a>{% endif %}
 {% endblock %}
-
-{% block foot_links %}
-<a href="{% url 'admin_console:two-step-recovery' %}?next={{ next_url|urlencode }}">Lost your phone? Use a recovery code</a>
-{% endblock %}
+{% block links %}<a class="link" href="{% url 'admin_console:two-step-recovery' %}?next={{ next_url|urlencode }}">Lost your phone?</a>{% endblock %}

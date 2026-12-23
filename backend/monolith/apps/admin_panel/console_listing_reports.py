@@ -230,7 +230,6 @@ def listing_reports(request):
             "open reports come first; act on each within a day. The person reported is "
             "never told who reported."
         ),
-        eyebrow="Trust",
         columns=("Listing", "Member", "Reports", "Last report", "State"),
         rows=rows,
         page_obj=page_obj,

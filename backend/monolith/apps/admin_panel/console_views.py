@@ -13,6 +13,7 @@ from copy import deepcopy
 from contextlib import nullcontext
 from datetime import timedelta
 from functools import wraps
+from urllib.parse import urlencode
 
 import redis
 from django.conf import settings
@@ -61,6 +62,7 @@ from apps.core.retention_policy import (
     InvalidRetentionPolicy,
     parse_retention_days,
 )
+from apps.core.templatetags.console import parcel_icon
 from apps.core.storage import readable_many, store_for_bucket, storage_for
 from apps.deals.models import Deal
 from apps.disputes.models import Dispute, DisputeEvidence, DisputeEvent
@@ -155,13 +157,14 @@ from .console_forms import (
 )
 from .console_presenters import (
     age_label,
+    build_table,
     datetime_cell,
     decimal_eur,
     decimal_micros,
     format_minor_amount,
     journey_route_nodes,
+    lead_cell,
     money_cell,
-    money_pair_cell,
     open_cell,
     parcel_summary,
     percent_from_bps,
@@ -173,6 +176,9 @@ from .console_presenters import (
     status_cell,
     text_cell,
 )
+from . import console_menu
+from .console_operations import STAGES as DELIVERY_STAGES
+from .console_operations import stage_counts, with_delivery_state
 from . import staff_actions
 from . import tracking_search
 from . import two_step
@@ -190,6 +196,7 @@ from .models import AdminAuditLog, AdminInvitation, AdminNote, AdminTwoStep, Sta
 from .ops_serializers import AdminSettingsCreateSerializer
 from .people_links import may_open_people, person_href, support_links
 from .permissions import (
+    has_admin_access,
     AdminRole,
     ROLE_GROUP_NAMES,
     ROLE_PERMISSIONS,
@@ -287,7 +294,6 @@ def capability_required(*codes: str):
 def _render(request, template: str, context: dict | None = None, *, status=200):
     payload = {
         **admin.site.each_context(request),
-        "is_console": True,
         "request_id": getattr(request, "request_id", ""),
         # Every console page may print a person's name; this is what decides
         # whether that name is a link to their profile or plain text.
@@ -309,7 +315,9 @@ def permission_denied(request, exception=None):
     if request.path.startswith("/admin/"):
         return _render(
             request,
-            "admin/console/403.html",
+            "admin/console/403.html"
+            if has_admin_access(request.user)
+            else "admin/gate/no_access.html",
             {
                 "title": "Permission required",
                 "permission_message": (
@@ -371,82 +379,71 @@ def _table(
     filter_choices: tuple[tuple[str, str], ...] = (),
     search_placeholder: str = "Search",
     actions: tuple[dict, ...] = (),
-    eyebrow: str = "Operations",
     bulk_action_url: str = "",
     bulk_form=None,
     extra_filters: tuple[dict, ...] = (),
     tabs: list[dict] = (),
+    kept: tuple[str, ...] = (),
+    template: str = "admin/console/table.html",
+    context: dict | None = None,
 ):
-    # A column of amounts has to line up under a header that agrees with it, or
-    # the alignment reads as an accident. The cell kind already says which
-    # columns hold money, so nothing has to be declared twice.
-    numeric_kinds = {"money", "money-lead", "money-pair"}
-    # A row that stands for one record is clickable across its whole width.
-    # The declaration lives on the cell that already carries the link
-    # (`opens_row=True`), so a list cannot end up with a click surface that
-    # opens something other than the anchor an operator can see and tab to.
-    has_row_links = False
-    for row in rows:
-        primaries = [cell for cell in row["cells"] if cell.get("is_primary")]
-        if len(primaries) > 1:
-            raise ValueError(
-                f"{title}: a row declared {len(primaries)} primary cells; "
-                "exactly one cell may open the row."
-            )
-        # An `open_cell` is a control, not data: it is lifted out of the row's
-        # columns and into the pinned affordance at the row's edge, so a wide
-        # table cannot scroll its own primary target off the screen.
-        opener = next(
-            (cell for cell in row["cells"] if cell.get("kind") == "open"), None
-        )
-        if opener is not None:
-            row["cells"] = tuple(cell for cell in row["cells"] if cell is not opener)
-        row["cells"] = tuple(
-            {**cell, "label": columns[index] if index < len(columns) else ""}
-            for index, cell in enumerate(row["cells"])
-        )
-        row["open"] = opener
-        row["openable"] = bool(primaries)
-        has_row_links = has_row_links or row["openable"]
-    first = rows[0]["cells"] if rows else ()
-    column_specs = [
-        {
-            "label": label,
-            "numeric": index < len(first)
-            and first[index].get("kind", "") in numeric_kinds,
-        }
-        for index, label in enumerate(columns)
-    ]
+    """One list page. ``tabs`` come from `_choice_tabs`; ``kept`` names the address
+    keys the search form must carry along (the tab it was opened from)."""
+
+    filters = list(extra_filters)
+    if filter_choices:
+        filters.insert(0, {
+            "name": "status",
+            "label": "Exact state",
+            "all_label": "All states",
+            "choices": filter_choices,
+            "current": request.GET.get("status", ""),
+        })
+    kept_values = [(name, request.GET[name]) for name in kept if request.GET.get(name)]
     return _render(
         request,
-        "admin/console/table.html",
+        template,
         {
             "title": title,
-            "eyebrow": eyebrow,
             "description": description,
-            "columns": column_specs,
-            "rows": rows,
-            "has_row_links": has_row_links,
+            "table": build_table(columns, rows),
             "page_obj": page_obj,
-            "query_without_page": _query_without_page(request),
             "empty_title": empty_title,
             "empty_text": empty_text,
-            "filter_choices": filter_choices,
-            "extra_filters": extra_filters,
+            "extra_filters": filters,
             "has_filter": bool(
-                request.GET.get("q")
-                or request.GET.get("status")
-                or any(item["current"] for item in extra_filters)
+                request.GET.get("q") or any(item["current"] for item in filters)
             ),
-            "current_status": request.GET.get("status", ""),
+            "kept": kept_values,
+            "clear_url": f"?{urlencode(kept_values)}" if kept_values else "",
             "query": request.GET.get("q", ""),
             "search_placeholder": search_placeholder,
             "actions": actions,
             "bulk_action_url": bulk_action_url,
             "bulk_form": bulk_form,
             "tabs": tabs,
+            **(context or {}),
         },
     )
+
+
+def _choice_tabs(request, name: str, choices) -> list[dict]:
+    """Tabs that narrow one list: ``(value, label, count or None)`` for the address key
+    ``name``. An empty value is the whole list. Changing tab keeps the search."""
+
+    current = request.GET.get(name, "")
+    search = request.GET.get("q", "")
+    return [
+        {
+            "label": label,
+            "count": count,
+            "current": value == current,
+            "url": "?" + urlencode(
+                {key: item for key, item in ((name, value), ("q", search)) if item}
+            ),
+        }
+        for value, label, count in choices
+    ]
 
 
 def _leg_route_nodes(leg) -> list[dict]:
@@ -661,46 +658,20 @@ def _provider_rows(settings_version=None) -> list[dict]:
     return rows
 
 
-#: How a work item's severity reads on the overview (spec 20.5).
-_SEVERITY_TONE = {worklist.URGENT: "bad", worklist.TODAY: "attn", worklist.INFO: "mute"}
-_SEVERITY_LABEL = {worklist.URGENT: "Urgent", worklist.TODAY: "Today", worklist.INFO: ""}
-
-
-def _work_rows(items) -> list[dict]:
-    """The shared work list (`worklist.work_items`) as overview rows."""
-
-    return [
-        {
-            "code": item.code,
-            "title": item.title,
-            "hint": item.hint,
-            "count": item.count,
-            "url": item.url,
-            "tone": _SEVERITY_TONE[item.severity],
-            "severity": _SEVERITY_LABEL[item.severity],
-            "oldest": age_label(item.oldest_waiting_since) if item.oldest_waiting_since else "",
-        }
-        for item in items
-    ]
-
-
 def overview_context(request) -> dict:
-    """The overview's context. The AI helper's key creation renders the same
-    page, with the new key on its card, from this."""
-
-    from apps.admin_helper import console as helper_console
+    """The overview: one read of the work list, shared with the menu beside it."""
 
     from django.core.cache import cache
     from apps.core.retention import MEDIA_BACKLOG_KEY
 
-    try:
-        settings_version = get_active_business_settings()
-    except NoActiveBusinessSettings:
-        settings_version = None
+    from . import console_start
+
     unavailable = {}
     provider_rows = []
     if worklist.sees_providers(request.user):
-        if settings_version is None:
+        try:
+            settings_version = get_active_business_settings()
+        except NoActiveBusinessSettings:
             unavailable["providers"] = "Unavailable"
         else:
             try:
@@ -708,45 +679,29 @@ def overview_context(request) -> dict:
                     provider_rows = _provider_rows(settings_version)
             except DatabaseError:
                 unavailable["providers"] = "Failed to load"
-    attention = _work_rows(
-        worklist.work_items(request.user, provider_rows=provider_rows, unavailable=unavailable)
+    now = timezone.now()
+    items = worklist.work_items(
+        request.user, provider_rows=provider_rows, unavailable=unavailable, now=now
     )
-    verification_codes = {"id_checks": "id", "tickets": "tickets"}
-    request._verification_waiting = (
-        {} if any(code in unavailable for code in verification_codes) else {
-            verification_codes[item["code"]]: item["count"]
-            for item in attention if item["code"] in verification_codes
-        }
-    )
-    if "support" in unavailable:
-        request._support_waiting = 0
-    else:
-        support_row = next((item for item in attention if item["code"] == "support"), None)
-        if support_row is not None:
-            request._support_waiting = support_row["count"]
-    # "Nothing to do" and "not checked" must never look the same, so a cleared
-    # queue stays on the page - filed below the work rather than mixed into it.
-    raised_items = [item for item in attention if item["count"]]
-    clear_items = [item for item in attention if not item["count"]]
-    raised = len(raised_items)
-    alert_setting = StaffAlertSetting.objects.filter(user=request.user).first()
+    request._console_waiting = {item.code: item.count for item in items}
+    raised = [item for item in items if item.raised]
     return {
         "title": "What needs attention",
-        "alert_modes": StaffAlertSetting.Mode.choices,
-        "alert_mode": alert_setting.mode if alert_setting else StaffAlertSetting.default_mode(request.user),
+        "now": now,
         "media_backlog": has_admin_permission(request.user, "view_settings")
         and cache.get(MEDIA_BACKLOG_KEY, False),
-        "attention": attention,
-        "raised_items": raised_items,
-        "clear_items": clear_items,
-        "urgent_items": [item for item in raised_items if item["tone"] == "bad"],
-        "routine_items": [item for item in raised_items if item["tone"] != "bad"],
+        "items": items,
+        "start": console_start.first(request.user, raised, now),
+        "urgent_items": [item for item in raised if item.severity == worklist.URGENT],
+        "today_items": [item for item in raised if item.severity != worklist.URGENT],
+        # "Nothing to do" and "not checked" must never look the same, so a cleared
+        # queue stays on the page, beside the work.
+        "clear_items": [item for item in items if not item.raised],
         "unavailable_items": [
-            {"code": queue.code, "title": queue.title, "state": unavailable[queue.code]}
+            {"code": queue.code, "label": queue.label, "url": queue.url,
+             "state": unavailable[queue.code]}
             for queue in worklist.QUEUES if queue.code in unavailable
         ],
-        "raised": raised,
-        "helper": helper_console.card(request, settings_version=settings_version),
     }
 
 
@@ -757,23 +712,28 @@ def overview(request):
 
 @capability_required("view_dashboard")
 def staff_alerts(request):
-    """Save the admin's own choice of work emails (`apps.admin_panel.staff_alerts`)."""
+    """The admin's own choice of work emails (`apps.admin_panel.staff_alerts`)."""
 
-    if request.method != "POST":
-        return redirect("admin_console:overview")
-    mode = request.POST.get("mode", "")
-    if mode not in StaffAlertSetting.Mode.values:
-        messages.error(request, "Choose one of the email options. Nothing was changed.")
-    else:
-        with transaction.atomic():
-            setting, _ = StaffAlertSetting.objects.select_for_update().get_or_create(user=request.user)
-            if setting.mode != mode:
-                setting.mode = mode
-                setting.notified = {}
-                setting.last_checked_at = None
-                setting.save(update_fields=("mode", "notified", "last_checked_at"))
-        messages.success(request, "Your work emails are saved.")
-    return redirect(f"{reverse('admin_console:overview')}#st-work-emails")
+    if request.method == "POST":
+        mode = request.POST.get("mode", "")
+        if mode not in StaffAlertSetting.Mode.values:
+            messages.error(request, "Choose one of the email options. Nothing was changed.")
+        else:
+            with transaction.atomic():
+                setting, _ = StaffAlertSetting.objects.select_for_update().get_or_create(user=request.user)
+                if setting.mode != mode:
+                    setting.mode = mode
+                    setting.notified = {}
+                    setting.last_checked_at = None
+                    setting.save(update_fields=("mode", "notified", "last_checked_at"))
+            messages.success(request, "Your work emails are saved.")
+        return redirect("admin_console:staff-alerts")
+    setting = StaffAlertSetting.objects.filter(user=request.user).first()
+    return _render(request, "admin/console/work_emails.html", {
+        "title": "Work emails",
+        "alert_mode": setting.mode if setting else StaffAlertSetting.default_mode(request.user),
+        "answers_support": has_admin_permission(request.user, "answer_support"),
+    })
 
 
 @capability_required("view_users")
@@ -877,7 +837,7 @@ def users(request):
                     text_cell(activity, f"{user.active_sent + user.active_carried} active "
                               + ("delivery" if user.active_sent + user.active_carried == 1 else "deliveries")),
                     text_cell(user.deletion_open or "No open request"),
-                    datetime_cell(user.date_joined, relative=True),
+                    datetime_cell(user.date_joined),
                 )
             }
         )
@@ -885,7 +845,6 @@ def users(request):
         request,
         title="Users",
         description="Identity, marketplace role, verification state and account restrictions.",
-        eyebrow="People",
         columns=(
             "Person",
             "Marketplace role",
@@ -1001,7 +960,7 @@ def _kyc_queryset(request):
 def verification(request):
     """Spec 13's one inbox entry: open the first tab with work waiting, else ID."""
 
-    return redirect(inbox.landing_url(request))
+    return redirect(console_menu.ids_and_tickets_url(request))
 
 
 @capability_required("view_kyc")
@@ -1055,7 +1014,7 @@ def kyc_queue(request):
                             else ""
                         ),
                     ),
-                    datetime_cell(submission.created_at, relative=True),
+                    datetime_cell(submission.created_at),
                 )
             }
         )
@@ -1063,7 +1022,6 @@ def kyc_queue(request):
         request,
         title="Verification",
         description="Review a Traveler's identity evidence without leaving the submission.",
-        eyebrow="Trust",
         columns=("Applicant", "Document", "State", "Previous attempt", "Submitted"),
         rows=rows,
         page_obj=page_obj,
@@ -1079,7 +1037,6 @@ def kyc_queue(request):
         ),
         filter_choices=tuple(KycSubmission.Status.choices),
         search_placeholder="Search applicant",
-        tabs=inbox.inbox_header(request, "id"),
     )
 
 
@@ -1395,7 +1352,7 @@ def flight_proof_queue(request):
                         f"Departs {leg.depart_at.strftime('%d %b %Y, %H:%M')}",
                     ),
                     status_cell(*inbox.decision_label(proof, requested)),
-                    datetime_cell(proof.created_at, relative=True),
+                    datetime_cell(proof.created_at),
                 )
             }
         )
@@ -1405,7 +1362,6 @@ def flight_proof_queue(request):
         description=(
             "Review each flight or ferry ticket next to its Traveler, route and date."
         ),
-        eyebrow="Trust",
         columns=("Traveler", "Leg route", "Mode", "Ticket", "State", "Submitted"),
         rows=rows,
         page_obj=page_obj,
@@ -1419,7 +1375,6 @@ def flight_proof_queue(request):
             if request.GET.get("status") == inbox.WAITING_STATUS
             else "No ticket matches these filters."
         ),
-        tabs=inbox.inbox_header(request, "tickets"),
         filter_choices=tuple(JourneyLegProof.Status.choices),
         extra_filters=(
             {
@@ -1620,7 +1575,7 @@ def delivery_requests(request):
                 ),
                 route_cell(request_route_nodes(item)),
                 status_cell(item.status, item.get_status_display()),
-                datetime_cell(item.created_at, relative=True),
+                datetime_cell(item.created_at),
             )
         }
         for item in page_obj.object_list
@@ -1638,7 +1593,6 @@ def delivery_requests(request):
             if approval_queue
             else "Parcel requests and their routes."
         ),
-        eyebrow="Trust & safety" if approval_queue else "Marketplace",
         columns=("Tracking number", "Sender", "Route", "State", "Created"),
         rows=rows,
         page_obj=page_obj,
@@ -1785,7 +1739,6 @@ def journeys(request):
         request,
         title="Trips",
         description="Ordered flight, road and sea legs, segment capacity and ticket readiness in one queue.",
-        eyebrow="Operations",
         columns=(
             "Trip / Traveler",
             "Route",
@@ -2003,8 +1956,6 @@ def _journey_schedule_changes(journey) -> list:
 
 
 def _deal_queryset(request):
-    from .console_operations import with_delivery_state
-
     queryset = with_delivery_state(Deal.objects.select_related(
         "sender", "traveler",
         "delivery_request__pickup_place__parent",
@@ -2026,26 +1977,47 @@ def _deal_queryset(request):
 DEAL_QUEUE_QUERY = {
     "q": bounded_query_text,
     "status": frozenset(Deal.Status.values),
+    "stage": frozenset(DELIVERY_STAGES),
     "user_id": REQUEST_QUEUE_QUERY["user_id"],
     "page": positive_page,
 }
 
 
+#: A stage in the colour and drawing of who moves next.
+STAGE_LOOK = {
+    "Issue": {"tone": "bad", "icon": "failed"},
+    "Awaiting confirmation": {"tone": "", "icon": "clock"},
+    "To collect": {"tone": "on", "icon": "clock"},
+    "With the traveler": {"tone": "on", "icon": "plane"},
+    "Delivered": {"tone": "ok", "icon": "done"},
+    "Closed": {"tone": "", "icon": "off"},
+}
+
+
+def _stage_cell(deal) -> dict:
+    reason = deal.get_status_display()
+    if deal.stage == "Issue":
+        reason = "Dispute open" if deal.has_open_dispute else "Problem reported"
+    return {
+        **status_cell(deal.status, deal.stage, "" if reason == deal.stage else reason),
+        **STAGE_LOOK[deal.stage],
+    }
+
+
 @capability_required("view_deals")
 def deals(request):
-    from .console_operations import delivery_stage
-
     queryset = _deal_queryset(request)
+    stage = request.GET.get("stage", "")
+    if stage:
+        queryset = queryset.filter(stage=stage)
     summary = has_admin_permission(request.user, "view_finance_summary")
-    payout_access = has_admin_permission(request.user, "view_payouts")
     if summary:
         queryset = queryset.select_related("terms")
-    if payout_access:
-        queryset = queryset.select_related("payout")
     page_obj = _page(request, queryset)
-    rows = []
-    finance = any(has_admin_permission(request.user, cap) for cap in
-                  ("view_payment_attempts", "view_payment_orders", "view_finance_summary"))
+    finance = summary or any(
+        has_admin_permission(request.user, cap)
+        for cap in ("view_payment_attempts", "view_payment_orders")
+    )
     deals_on_page = list(page_obj.object_list)
     if finance:
         from apps.finance.models import PaymentOrder
@@ -2055,63 +2027,72 @@ def deals(request):
             "payment_orders", queryset=PaymentOrder.objects.only("id", "deal_id", "status"),
             to_attr="console_payment_states",
         ))
+    rows = []
     for deal in deals_on_page:
-        url = admin_url(request, "admin_console:deal-detail", route_kwargs={"pk": deal.pk},
-                        preserve_query=DEAL_QUEUE_QUERY)
-        payment = "Restricted"
+        payment = ""
         if finance:
-            payment = ", ".join(dict.fromkeys(order.get_status_display() for order in deal.console_payment_states)) or "No order"
+            payment = ", ".join(dict.fromkeys(
+                order.get_status_display() for order in deal.console_payment_states
+            )) or "No order"
             if deal.has_open_dispute:
-                payment += " · Payout frozen"
+                payment += ", payout frozen"
             elif deal.protection_ends_at and deal.protection_ends_at > timezone.now():
-                payment += " · Protected"
+                payment += ", protected"
         terms = getattr(deal, "terms", None) if summary else None
-        payout = getattr(deal, "payout", None) if payout_access else None
-        payout_state = payout.get_status_display() if payout else "No payout"
-        breakdown = []
-        if terms:
-            breakdown.extend([
-                ("Traveler reward", money_cell(terms.traveler_total_minor)["primary"]),
-                ("Wassla fee", money_cell(terms.platform_total_minor)["primary"]),
-            ])
-        if payout_access:
-            breakdown.append(("Payout", payout_state))
-        payment_cell = {
-            "kind": "delivery-payment",
-            "primary": payment,
-            "total": money_cell(terms.sender_total_with_boost_minor)["primary"] if terms else "",
-            "breakdown": breakdown,
-        } if summary or payout_access else text_cell(payment)
-        stage = delivery_stage(deal)
-        stage_cell = status_cell(deal.status, stage)
-        if stage == "Issue":
-            stage_cell["tone"] = "bad"
-        elif stage == "Awaiting confirmation":
-            stage_cell["tone"] = "wait"
-        rows.append({"cells": (
-            ref_cell(tracking.for_deal(deal), parcel_summary(deal.delivery_request),
-                     href=url, opens_row=True),
-            text_cell(deal.sender.full_name or deal.sender.email,
-                      f"to {deal.traveler.full_name or deal.traveler.email}",
-                      href=_person_link(request, deal.sender, "deals"),
-                      secondary_href=_person_link(request, deal.traveler, "deals")),
+        cells = [
+            lead_cell(
+                deal.delivery_request.title or deal.delivery_request.get_category_display(),
+                tracking.for_deal(deal),
+                href=admin_url(request, "admin_console:deal-detail",
+                               route_kwargs={"pk": deal.pk}, preserve_query=DEAL_QUEUE_QUERY),
+                icon=parcel_icon(deal.delivery_request),
+            ),
+            text_cell(
+                deal.sender.full_name or deal.sender.email,
+                deal.traveler.full_name or deal.traveler.email,
+                href=_person_link(request, deal.sender, "deals"),
+                secondary_before="to ",
+                secondary_href=_person_link(request, deal.traveler, "deals"),
+            ),
             route_cell(request_route_nodes(deal.delivery_request)),
-            stage_cell,
-            payment_cell,
-            datetime_cell(deal.updated_at, relative=True),
-        )})
-    return _table(request, title="Deliveries", description="Delivery stage, route and latest update.",
-                  eyebrow="Operations", columns=("Tracking number", "Sender to Traveler", "Route",
-                  "Stage", "Payment", "Updated"), rows=rows, page_obj=page_obj,
-                  empty_title="No deliveries found", empty_text="There are no deliveries in this state or search.",
-                  filter_choices=tuple((key, "Request to carry accepted" if key == Deal.Status.OFFER_ACCEPTED else label)
-                                       for key, label in Deal.Status.choices),
-                  search_placeholder="Search tracking number, Sender or Traveler")
+            _stage_cell(deal),
+        ]
+        if summary:
+            cells.append(money_cell(terms.sender_total_with_boost_minor if terms else None, payment))
+        elif finance:
+            cells.append(text_cell(payment))
+        rows.append({"cells": (*cells, datetime_cell(deal.updated_at))})
+    counts = stage_counts()
+    return _table(
+        request,
+        title="Deliveries",
+        description="Every parcel that has a traveler.",
+        columns=(
+            "Parcel", "People", "Route", "Stage",
+            *(("Sender pays",) if summary else ("Payment",) if finance else ()),
+            "Updated",
+        ),
+        rows=rows,
+        page_obj=page_obj,
+        tabs=_choice_tabs(request, "stage", [
+            ("", "All", sum(counts.values())),
+            *((name, name, counts.get(name, 0)) for name in DELIVERY_STAGES),
+        ]),
+        kept=("stage", "user_id"),
+        empty_title="No deliveries found",
+        empty_text="There are no deliveries in this state or search.",
+        filter_choices=tuple(
+            (key, "Request to carry accepted" if key == Deal.Status.OFFER_ACCEPTED else label)
+            for key, label in Deal.Status.choices
+        ),
+        search_placeholder="Tracking number, sender or traveler",
+        context={"list_css": "ops-list ops-when"},
+    )
 
 
 @capability_required("view_deals")
 def deal_detail(request, pk: int):
-    from .console_operations import delivery_stage, handover_actions, with_delivery_state
+    from .console_operations import handover_actions
     from .console_problems import no_show_recordable
 
     tab = request.GET.get("tab", "overview")
@@ -2141,7 +2122,7 @@ def deal_detail(request, pk: int):
             if gates[key]]
     context = {
         "title": tracking.for_deal(deal), "deal": deal, "tracking_number": tracking.for_deal(deal),
-        "tab": tab, "tabs": tabs, "stage": delivery_stage(deal),
+        "tab": tab, "tabs": tabs, "stage": deal.stage,
         "route_nodes": request_route_nodes(deal.delivery_request),
         "parcel_url": reverse("admin_console:request-detail", args=(deal.delivery_request_id,))
         if has_admin_permission(request.user, "view_requests") else "",
@@ -2287,7 +2268,7 @@ def disputes(request):
                                    getattr(dispute.deal, "payout", None) and
                                    dispute.deal.payout.status == Payout.Status.FROZEN
                                    else "Review needed" if dispute.is_active else "Decision recorded")},
-                    money_cell(_money_at_stake(dispute), emphasis=True),
+                    money_cell(_money_at_stake(dispute)),
                 )
             }
         )
@@ -2295,7 +2276,6 @@ def disputes(request):
         request,
         title="Disputes",
         description="One queue for age, participants, claim, evidence and the money held against it.",
-        eyebrow="Disputes",
         columns=(
             "Tracking number",
             "Sender against Traveler",
@@ -2652,7 +2632,7 @@ def payments(request):
                         payer,
                         secondary_href=_person_link(request, attempt.payer),
                     ),
-                    money_pair_cell(
+                    money_cell(
                         attempt.amount_eur_cents,
                         f"order expects {format_eur(attempt.order.amount_eur_cents)}",
                     ),
@@ -2670,7 +2650,7 @@ def payments(request):
                         or attempt.provider_session_id
                         or "—"
                     ),
-                    datetime_cell(attempt.updated_at, relative=True),
+                    datetime_cell(attempt.updated_at),
                     open_cell(
                         "Review",
                         href=actions,
@@ -2683,7 +2663,6 @@ def payments(request):
         request,
         title="Payments",
         description="The canonical EUR obligation leads; what a provider actually moved sits beside it.",
-        eyebrow="Finance",
         columns=(
             "Tracking number",
             "Provider / payer",
@@ -3115,7 +3094,7 @@ def refunds(request):
                         opens_row=True,
                     ),
                     text_cell(refund.get_reason_display()),
-                    money_cell(refund.amount_eur_cents, emphasis=True),
+                    money_cell(refund.amount_eur_cents),
                     money_cell(returned),
                     text_cell(refund.get_provider_display()),
                     status_cell(
@@ -3132,7 +3111,6 @@ def refunds(request):
         request,
         title="Refunds",
         description="Requested and returned amounts, provider capability and what an operator still has to do.",
-        eyebrow="Finance",
         columns=(
             "Tracking number",
             "Reason",
@@ -3369,11 +3347,11 @@ def payouts(request):
                     # EUR stays the larger line even on the DZD rail: the
                     # settlement figure is what gets typed into a bank, but the
                     # obligation is euros and always was.
-                    money_pair_cell(payout.amount_eur_cents, settlement),
+                    money_cell(payout.amount_eur_cents, settlement),
                     text_cell(rail),
                     status_cell(payout.status, payout.get_status_display()),
                     text_cell(readiness, why, kind="strong" if actionable else ""),
-                    datetime_cell(payout.paid_at or payout.eligible_at, relative=True),
+                    datetime_cell(payout.paid_at or payout.eligible_at),
                 )
             }
         )
@@ -3381,7 +3359,6 @@ def payouts(request):
         request,
         title="Payouts",
         description="What Wassla owes each Traveler, whether it can move yet, and what is holding it.",
-        eyebrow="Finance",
         columns=(
             "Tracking number",
             "Traveler",
@@ -3766,7 +3743,7 @@ def payout_accounts(request):
                         else "No EUR bank",
                         account.payout_schedule_interval or "schedule unknown",
                     ),
-                    datetime_cell(account.readiness_checked_at, relative=True),
+                    datetime_cell(account.readiness_checked_at),
                 )
             }
         )
@@ -3777,7 +3754,6 @@ def payout_accounts(request):
             "Stripe Connect setup for Traveler EUR payouts. Setup state only — "
             "no money moves from this page, and no bank details are held here."
         ),
-        eyebrow="Finance",
         columns=(
             "Traveler",
             "Connected account",
@@ -3827,7 +3803,7 @@ def ledger(request):
             {
                 "cells": (
                     text_cell(TRANSACTION_KINDS.get(item.kind, item.get_kind_display()), item.key, kind="strong"),
-                    money_cell(amount, emphasis=True),
+                    money_cell(amount),
                     text_cell(
                         f"{len(entries)} entries",
                         "Balances" if balanced else "Balance not established",
@@ -3837,7 +3813,7 @@ def ledger(request):
                         if item.reverses_id
                         else "Original transaction"
                     ),
-                    datetime_cell(item.created_at, relative=True),
+                    datetime_cell(item.created_at),
                 )
             }
         )
@@ -3845,7 +3821,6 @@ def ledger(request):
         request,
         title="Ledger & reconciliation",
         description="Append-only accounting transactions first; technical entries remain available by transaction.",
-        eyebrow="Finance",
         columns=("Transaction", "Economic amount", "Entries", "Correction", "Created"),
         rows=rows,
         page_obj=page_obj,
@@ -4781,7 +4756,7 @@ def background_jobs(request):
                     text_cell(related_label, href=related_url),
                     status_cell(state_code, state),
                     text_cell(f"{job.attempts} / {job.max_attempts}"),
-                    datetime_cell(job.last_attempt_at, relative=True),
+                    datetime_cell(job.last_attempt_at),
                     datetime_cell(
                         job.run_at
                         if job.status == ScheduledJob.Status.PENDING
@@ -5241,7 +5216,7 @@ def audit_log(request):
                     f"#{item.target_id}" if item.target_id else "",
                 ),
                 text_cell(item.reason or "—", item.reference),
-                datetime_cell(item.created_at, relative=True),
+                datetime_cell(item.created_at),
             )
         }
         for item in page_obj.object_list
@@ -5250,7 +5225,6 @@ def audit_log(request):
         request,
         title="Audit log",
         description="Who did what, to which record, and when. The immutable log keeps the safe before/after context behind each row.",
-        eyebrow="Reference",
         columns=("Who", "Action", "Object", "Reason / reference", "When"),
         rows=rows,
         page_obj=page_obj,

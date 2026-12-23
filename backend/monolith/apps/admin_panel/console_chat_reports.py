@@ -214,7 +214,6 @@ def chat_reports(request):
             "Messages members reported. Open reports come first; act on each within a "
             "day. The sender is never told who reported."
         ),
-        eyebrow="Trust",
         columns=("Message", "Sent by", "Tracking number", "Reports", "Last report", "State"),
         rows=rows,
         page_obj=page_obj,

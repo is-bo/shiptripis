@@ -36,30 +36,49 @@ REFUSED = "That email or code did not work. Check the details and try again."
 THROTTLED = "Too many attempts. Wait a few minutes and try again."
 
 
+class _CodeInput(forms.PasswordInput):
+    """Readable while typed; like a password, a refused code is never shown back."""
+
+    input_type = "text"
+
+
+_NEW_PASSWORD = forms.PasswordInput(attrs={"autocomplete": "new-password"})
+_EMAIL = forms.EmailInput(attrs={"autocomplete": "email", "autocapitalize": "none"})
+
+
 class RecoveryRequestForm(forms.Form):
-    email = forms.EmailField(max_length=254, label="Work email")
+    email = forms.EmailField(max_length=254, label="Work email", widget=_EMAIL)
 
     def clean_email(self):
         return self.cleaned_data["email"].strip().lower()
 
 
 class RecoveryConfirmForm(forms.Form):
-    email = forms.EmailField(max_length=254, label="Work email")
+    email = forms.EmailField(max_length=254, label="Work email", widget=_EMAIL)
     code = forms.RegexField(
         r"\A[0-9]{8}\Z",
         max_length=8,
         strip=True,
         label="8-digit code",
+        widget=_CodeInput(
+            attrs={
+                "class": "digits",
+                "inputmode": "numeric",
+                "autocomplete": "one-time-code",
+                "autocapitalize": "none",
+                "dir": "ltr",
+            }
+        ),
         error_messages={"invalid": "Enter the 8-digit code from the email."},
     )
     password = forms.CharField(
-        max_length=256, strip=False, label="New password", widget=forms.PasswordInput
+        max_length=256, strip=False, label="New password", widget=_NEW_PASSWORD
     )
     password_confirm = forms.CharField(
         max_length=256,
         strip=False,
-        label="Repeat new password",
-        widget=forms.PasswordInput,
+        label="Repeat the new password",
+        widget=_NEW_PASSWORD,
     )
 
     def clean_email(self):

@@ -1,0 +1,1 @@
+{% load console %}{% for error in form.non_field_errors %}<div class="say bad" role="alert">{% icon "alert" 20 %}<div class="t"><p>{{ error }}</p></div></div>{% endfor %}{% for hidden in form.hidden_fields %}{% for error in hidden.errors %}<div class="say bad" role="alert">{% icon "alert" 20 %}<div class="t"><p>{{ error }}</p></div></div>{% endfor %}{% endfor %}

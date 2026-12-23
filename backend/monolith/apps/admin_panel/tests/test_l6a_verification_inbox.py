@@ -1,13 +1,13 @@
 """L6A: the staff verification inbox (spec 13).
 
-One inbox with two tabs, ID and Tickets, under one header with counters; one
-navigation entry with the total; one review screen for both kinds with three
+One menu line, IDs and tickets, with the total; its tabs carry their own counters; one review screen for both kinds with three
 decisions: approve, ask for a new upload, reject.
 """
 
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -19,6 +19,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework.test import APIClient
 
+from apps.admin_panel import console_menu
 from apps.admin_panel import verification_inbox as inbox
 from apps.admin_panel.models import AdminAuditLog
 from apps.admin_panel.permissions import has_admin_permission
@@ -116,55 +117,61 @@ class InboxCountTests(InboxWorld, TestCase):
         response = self.get(user, reverse(route), status=inbox.WAITING_STATUS)
         return self.body(response).count("data-row-link")
 
+    def menu_line(self, user):
+        request = self.request_for(user)
+        for section in console_menu.menu(request)["sections"]:
+            for item in section["items"]:
+                if item["label"] == "IDs and tickets":
+                    return item, console_menu.waiting(request)
+        return None, console_menu.waiting(request)
+
     def test_each_counter_and_the_total_equal_the_queues_own_rows_for_every_role(self):
         for user, expected in (
-            (self.trust, {"id": 3, "tickets": 1}),
-            (self.root, {"id": 3, "tickets": 1}),
-            (self.kyc_only, {"id": 3}),
+            (self.trust, {"id_checks": 3, "tickets": 1}),
+            (self.root, {"id_checks": 3, "tickets": 1}),
+            (self.kyc_only, {"id_checks": 3}),
             (self.tickets_only, {"tickets": 1}),
             (self.support, {}),
             (self.ops, {}),
         ):
             with self.subTest(user.email):
-                request = self.request_for(user)
-                counts = inbox.waiting_counts(request)
-                self.assertEqual(counts, expected)
+                line, counts = self.menu_line(user)
                 self.assertEqual(
-                    inbox.waiting_total(request),
-                    sum(expected.values()) if expected else None,
+                    {code: counts[code] for code in ("id_checks", "tickets") if code in counts},
+                    expected,
                 )
-                for tab in inbox.TABS:
-                    if tab.key in counts:
-                        self.assertEqual(self.queue_rows(user, tab.route), counts[tab.key])
+                if expected:
+                    self.assertEqual(line["count"], sum(expected.values()))
+                else:
+                    self.assertIsNone(line)
+                for code, tab in zip(("id_checks", "tickets"), inbox.TABS):
+                    if code in expected:
+                        self.assertEqual(self.queue_rows(user, tab.route), counts[code])
 
-    def test_the_navigation_has_one_verification_entry_with_the_total(self):
+    def test_the_menu_has_one_line_with_the_total(self):
         body = self.body(self.get(self.trust, reverse("admin_console:overview")))
 
         self.assertNotIn("KYC review", body)
         self.assertNotIn(">Ticket proofs<", body)
         self.assertIn(
-            '<span>Verification</span><span class="st-nav-count">4<span class="st-visually-hidden"> waiting</span></span>',
+            '<span class="t">IDs and tickets</span><span class="n">4<span class="hid"> waiting</span></span>',
             body,
         )
-        # Payout identity checks stay their own entry (a step of dinar payouts).
-        self.assertIn("Payout identity checks", body)
 
-    def test_the_navigation_total_falls_when_a_decision_is_saved(self):
+    def test_the_menu_total_falls_when_a_decision_is_saved(self):
         pending = KycSubmission.objects.filter(status="pending").first()
         review_kyc_submission(actor=self.trust, submission_id=pending.pk, decision="approved")
 
-        body = self.body(self.get(self.trust, reverse("admin_console:overview")))
-
-        self.assertIn('<span class="st-nav-count">3<span', body)
+        self.assertEqual(self.menu_line(self.trust)[0]["count"], 3)
 
     def test_a_role_with_one_capability_sees_only_that_tab(self):
         body = self.body(self.get(self.kyc_only, reverse("admin_console:kyc-queue")))
-        self.assertIn("><span>ID</span><b>3", body)
-        self.assertNotIn("><span>Tickets</span>", body)
+        self.assertNotIn('aria-label="Sections"', body)
+        self.assertNotIn(reverse("admin_console:proof-queue"), body)
 
         body = self.body(self.get(self.tickets_only, reverse("admin_console:proof-queue")))
-        self.assertIn("><span>Tickets</span><b>1", body)
-        self.assertNotIn("><span>ID</span>", body)
+        self.assertNotIn('aria-label="Sections"', body)
+        self.assertNotIn(reverse("admin_console:kyc-queue"), body)
         self.assertEqual(
             self.get(self.tickets_only, reverse("admin_console:kyc-queue")).status_code, 403
         )
@@ -178,7 +185,8 @@ class InboxCountTests(InboxWorld, TestCase):
 
         self.assertIn('href="/admin/verification/kyc/?status=pending"', body)
         self.assertIn('href="/admin/verification/flight-proofs/?status=pending"', body)
-        self.assertIn('aria-current="page"><span>Tickets</span>', body)
+        self.assertIn('ID checks<span class="n">3</span>', body)
+        self.assertIn('aria-current="page">Tickets<span class="n">1</span>', body)
 
     def test_opening_verification_lands_on_the_first_tab_with_work(self):
         landing = reverse("admin_console:verification")
@@ -214,21 +222,23 @@ class InboxCountTests(InboxWorld, TestCase):
     def test_the_overview_keeps_one_work_item_per_tab_from_the_same_counts(self):
         body = self.body(self.get(self.trust, reverse("admin_console:overview")))
 
-        self.assertIn("ID checks to review", body)
-        self.assertIn("Tickets to review", body)
-        self.assertNotIn("KYC submissions to review", body)
+        self.assertEqual(body.count("<b>ID checks</b>"), 1)
+        self.assertEqual(body.count("<b>Tickets</b>"), 1)
+        self.assertNotIn("KYC", body)
 
-    def test_the_inbox_header_costs_one_query_per_visible_tab_whatever_reads_it(self):
-        request = self.request_for(self.trust)
+    def test_the_counts_cost_one_measure_whatever_reads_them(self):
+        request = self.request_for(self.kyc_only)
+        request.resolver_match = SimpleNamespace(url_name="kyc-queue")
         # The user's permission cache is warm on every real console request
         # (the view's own guard reads it first), so it is not counted here.
-        self.assertTrue(has_admin_permission(self.trust, "view_kyc"))
+        self.assertTrue(has_admin_permission(self.kyc_only, "view_kyc"))
         with CaptureQueriesContext(connection) as queries:
-            inbox.inbox_header(request, "id")
-            inbox.waiting_total(request)
-            inbox.landing_url(request)
-            inbox.inbox_header(request, "tickets")
-        self.assertEqual(len(queries.captured_queries), 2)
+            console_menu.waiting(request)
+        with self.assertNumQueries(0):
+            console_menu.menu(request)
+            console_menu.tabs(request)
+            console_menu.ids_and_tickets_url(request)
+        self.assertLessEqual(len(queries.captured_queries), 4)
 
     def test_the_queue_page_costs_the_same_however_many_rows_wait(self):
         def cost() -> int:
@@ -424,7 +434,7 @@ class ResubmissionTests(InboxWorld, TestCase):
         self.assertTrue(response.created)
         again = KycSubmission.objects.get(pk=response.submission_id)
         self.assertEqual(again.status, "pending")
-        self.assertEqual(inbox.waiting_counts(self.request_for(self.trust))["id"], 1)
+        self.assertEqual(console_menu.waiting(self.request_for(self.trust))["id_checks"], 1)
 
     def test_a_traveler_can_upload_a_new_ticket_after_ask_for_more(self):
         from apps.trips.tests.test_phase8fa_journey_editing import PNG_2x2

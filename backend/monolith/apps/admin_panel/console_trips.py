@@ -7,17 +7,7 @@ from apps.deals.models import Deal
 from apps.disputes.models import Dispute
 from apps.problems.models import ShipmentProblem
 
-from .console_operations import delivery_stage, with_delivery_state
-
-
-STAGES = (
-    "Issue",
-    "Awaiting confirmation",
-    "To collect",
-    "With the traveler",
-    "Delivered",
-    "Closed",
-)
+from .console_operations import STAGES, with_delivery_state
 
 
 def journey_metrics(queryset):
@@ -85,5 +75,5 @@ def journey_deliveries(journey, leg=None, *, may_view_cases=False):
         )
     groups = {stage: [] for stage in STAGES}
     for deal in queryset:
-        groups[delivery_stage(deal)].append(deal)
+        groups[deal.stage].append(deal)
     return [(stage, rows) for stage, rows in groups.items() if rows]

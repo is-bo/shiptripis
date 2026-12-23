@@ -1,0 +1,9 @@
+{% load console %}{% comment %}
+The search and filters over a list. `filters`: name, label, all_label, choices, current.
+Every other key of the address (a tab, a period) is kept.
+{% endcomment %}
+<details class="fold" open><summary>{% icon "search" 18 %}<span>Search and filter</span>{% icon "down" 18 %}</summary><form class="tools" method="get">
+{% for name, value in kept %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+<div class="field grow"><label class="lbl" for="q">Search</label><input class="in" id="q" type="search" name="q" value="{{ query }}" placeholder="{{ search_placeholder }}"></div>
+{% for filter in filters %}<div class="field"><label for="filter-{{ filter.name }}">{{ filter.label }}</label><div class="pick"><select id="filter-{{ filter.name }}" class="in" name="{{ filter.name }}"><option value="">{{ filter.all_label }}</option>{% for value, label in filter.choices %}<option value="{{ value }}"{% if filter.current == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% icon "down" 18 %}</div></div>{% endfor %}
+<button class="btn sec" type="submit">Apply</button>{% if has_filter %}<a class="btn sec" href="{{ clear_url|default:request.path }}">Clear</a>{% endif %}</form></details>

@@ -1,0 +1,1 @@
+{% load console %}<div class="empty"><span class="i{% if plain %} plain{% endif %}">{% if plain %}{% icon name|default:"search" 26 %}{% else %}{% icon name|default:"check" 26 %}{% endif %}</span><h2>{{ heading }}</h2><p>{{ text }}</p>{% if url %}<a class="btn" href="{{ url }}">{{ label }}</a>{% endif %}</div>

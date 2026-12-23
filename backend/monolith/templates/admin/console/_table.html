@@ -1,0 +1,8 @@
+{% load console %}{% comment %}
+`table` is what `console_presenters.build_table` returns. On a phone each row
+lays itself out as a block (`.stackable.flow` in console.css). The whole row opens its
+record through the anchor inside it (`data-row-primary`, see console.js).
+{% endcomment %}
+<div class="box"><table class="stackable flow{% if table.has_pictures %} pic{% endif %}{% if table.has_row_links %} opens{% endif %}"><thead><tr>{% if bulk_action_url %}<th scope="col">Select</th>{% endif %}{% for column in table.columns %}<th scope="col"{% if column.numeric %} class="r"{% endif %}>{{ column.label }}</th>{% endfor %}{% if table.has_row_links %}<th><span class="hid">Open</span></th>{% endif %}</tr></thead><tbody>
+{% for row in table.rows %}<tr{% if row.openable %} data-row-link{% endif %}>{% if bulk_action_url %}<td>{% if row.select_id %}<label class="check"><input type="checkbox" name="job_ids" value="{{ row.select_id }}" aria-label="Select job {{ row.select_id }}"></label>{% endif %}</td>{% endif %}{% for cell in row.cells %}<td{% if cell.css %} class="{{ cell.css }}"{% endif %}>{% if not forloop.first %}<span class="lb">{{ cell.label }} </span>{% endif %}{% include "admin/console/_cell.html" %}</td>{% endfor %}{% if table.has_row_links %}<td class="go">{% if row.open %}<a href="{{ row.open.href }}" aria-label="{{ row.open.aria_label }}" data-row-primary>{% icon "go" 18 %}</a>{% elif row.openable %}{% icon "go" 18 %}{% endif %}</td>{% endif %}</tr>
+{% endfor %}</tbody></table></div>

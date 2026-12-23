@@ -27,7 +27,7 @@ def _measure(client, urls):
         rows = (
             sum(len(group) for _, group in page.context["delivery_groups"])
             if name == "trip"
-            else len(page.context["rows"])
+            else len(page.context["table"]["rows"])
         )
         counts[name] = (rows, len(captured), [query["sql"] for query in captured])
     return counts

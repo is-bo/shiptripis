@@ -19,6 +19,7 @@ from django.views.decorators.http import require_http_methods
 from rest_framework.throttling import ScopedRateThrottle
 
 from apps.core.languages import normalize_communication_language
+from apps.finance.guest_web import LANGUAGE_NAMES
 from .models import AdminInvitation
 from .services import accept_admin_invitation
 
@@ -96,6 +97,7 @@ def invitation_accept_page(request):
             {
                 "lang": language,
                 "dir": "rtl" if language == "ar" else "ltr",
+                "languages": LANGUAGE_NAMES.items(),
                 "t": {"title": _("Accept your invitation"), "languages": _("Language")},
                 "form": form,
                 "accepted": accepted,

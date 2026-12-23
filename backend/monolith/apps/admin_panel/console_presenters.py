@@ -6,7 +6,8 @@ from decimal import Decimal
 
 from django.utils import timezone
 
-from apps.core.admin_display import format_eur, tone_for
+from apps.core.admin_display import STATUS_TONES, TONE_MUTE, format_eur, tone_for
+from apps.core.templatetags.console import day_label
 from apps.locations.models import Place
 
 
@@ -99,6 +100,7 @@ def place_node(place: Place | None, fallback: str = "") -> dict:
             "name": fallback or "Location not catalogued",
             "code": "",
             "context": "",
+            "country": "",
         }
     context = []
     if place.parent_id and place.parent and place.parent.name != place.name:
@@ -109,6 +111,7 @@ def place_node(place: Place | None, fallback: str = "") -> dict:
         "name": place.name,
         "code": place.iata_code or "",
         "context": " · ".join(context),
+        "country": place.country_id or "",
     }
 
 
@@ -183,11 +186,22 @@ def parcel_summary(delivery_request) -> str:
     return f"{title} · {weight} kg" if weight is not None else title
 
 
-def status_cell(value: str, label: str | None = None) -> dict:
+def state_look(value) -> dict:
+    """The colour and drawing of a stored state (`_state` in templatetags/console.py)."""
+
+    # A state listed as inert is over; an unlisted one is only on its way.
+    over = STATUS_TONES.get(str(value or "").strip().lower()) == TONE_MUTE
+    return {"tone": tone_for(value), "icon": "off" if over else ""}
+
+
+def status_cell(value: str, label: str | None = None, secondary: str = "") -> dict:
+    """A state: a word in the colour of what staff should do about it, and why."""
+
     return {
         "primary": label or str(value or "—").replace("_", " ").title(),
+        "secondary": secondary,
         "kind": "status",
-        "tone": tone_for(value),
+        **state_look(value),
     }
 
 
@@ -200,6 +214,7 @@ def text_cell(
     opens_row: bool = False,
     aria_label: str = "",
     secondary_href: str = "",
+    secondary_before: str = "",
 ) -> dict:
     """One cell.
 
@@ -208,7 +223,7 @@ def text_cell(
     everywhere rather than on one word: the anchor stays exactly where it was
     and keeps doing the navigating, and the row around it becomes a surface
     that activates it. A row may declare at most one — a second one would make
-    "click the row" ambiguous, and ``_table`` refuses it.
+    "click the row" ambiguous, and ``build_table`` refuses it.
     """
 
     return {
@@ -223,24 +238,34 @@ def text_cell(
         # begins with the visible word, which is what label-in-name asks for.
         "aria_label": aria_label,
         # J6.4: the secondary line can name a second person (a Deal's Traveler
-        # beside its Sender) and link to them too.
+        # beside its Sender) and link to them too, after a plain word.
         "secondary_href": secondary_href,
+        "secondary_before": secondary_before,
+    }
+
+
+def lead_cell(
+    primary, secondary: str = "", *, href: str, icon: str = "", person=None, aria_label: str = ""
+) -> dict:
+    """The first cell of a list: what the row is, and the record it opens.
+
+    With ``icon`` or ``person`` the row starts with a drawing or a person's letters.
+    """
+
+    return {
+        **text_cell(
+            primary, secondary, href=href, kind="lead", opens_row=True, aria_label=aria_label
+        ),
+        "icon": icon,
+        "person": person,
     }
 
 
 def open_cell(label: str, *, href: str, aria_label: str = "") -> dict:
-    """The row's own record, as a control rather than as a column of data.
+    """The row's own record, for a list with no column to hang its link on.
 
-    Some queues have no natural identity column to hang the link on — a payment
-    is identified by its provider, its order and its amount together, none of
-    which is "the payment". Those used to carry a trailing ``Action`` column
-    holding the word *Review*, which is a control wearing a column's clothes:
-    it costs real width in an already wide table, and once the table has to
-    scroll it is the first thing to leave the screen.
-
-    This is the same link with the column removed. ``_table`` lifts it out of
-    the row's cells and into the pinned open affordance at the row's edge, so
-    the target is always visible and there is one of it rather than two.
+    ``build_table`` lifts it out of the row's cells and into the arrow at the
+    row's edge, so the target is always visible.
     """
 
     return {
@@ -253,46 +278,77 @@ def open_cell(label: str, *, href: str, aria_label: str = "") -> dict:
     }
 
 
-def money_cell(cents: int | None, *, emphasis: bool = False) -> dict:
-    return text_cell(format_eur(cents), kind="money-lead" if emphasis else "money")
+def ref_cell(value, secondary: str = "", *, href: str = "", opens_row: bool = False) -> dict:
+    """A reference; the first cell of its row when it opens the record."""
+
+    if opens_row:
+        return lead_cell(value or "—", secondary, href=href)
+    return text_cell(value or "—", secondary, href=href)
 
 
-def datetime_cell(value, *, relative: bool = False) -> dict:
-    """A timestamp, optionally with the age an operator actually triages on."""
+def money_cell(cents: int | None, secondary: str = "") -> dict:
+    """The canonical euro amount; under it, what a provider moved or what became of it."""
+
+    return text_cell(format_eur(cents), secondary, kind="money")
+
+
+def datetime_cell(value) -> dict:
+    """A moment: "Today" or "20 Dec", then the hour, in Algeria time."""
 
     if value is None:
         return text_cell("—")
-    stamp = timezone.localtime(value).strftime("%d %b %Y, %H:%M")
-    # `time` keeps the stamp on one line with tabular figures. A timestamp that
-    # wraps to "04 Sep 2026," / "12:22" costs a second look on every row, and a
-    # column of times that do not line up cannot be scanned for the odd one.
-    return text_cell(
-        stamp, f"{age_label(value)} ago" if relative else "", kind="time"
-    )
+    return text_cell(day_label(value), f"{timezone.localtime(value):%H:%M}", kind="time")
 
 
-def ref_cell(
-    value, secondary: str = "", *, href: str = "", opens_row: bool = False
-) -> dict:
-    """An identifier that is quoted rather than read, set in the mono face."""
-
-    return text_cell(
-        value or "—", secondary, href=href, kind="ref", opens_row=opens_row
-    )
+#: Where a cell goes when a row becomes a block on a phone (`.stackable.flow` in
+#: console.css): state beside the name, moment beside the reference, amount last.
+_CELL_CSS = {"status": "s", "time": "w", "money": "r a"}
 
 
-def money_pair_cell(canonical_cents: int | None, provider_text: str = "") -> dict:
-    """The canonical EUR obligation, with what a provider actually moved under it.
+def build_table(columns: tuple[str, ...], rows: list[dict]) -> dict:
+    """A list for ``admin/console/_table.html``. Each row is ``{"cells": (...)}``."""
 
-    EUR is the business currency and stays the larger of the two lines; the
-    provider settlement is never allowed to read as the authority.
-    """
-
+    has_row_links = has_pictures = False
+    built = []
+    for row in rows:
+        primaries = [cell for cell in row["cells"] if cell.get("is_primary")]
+        if len(primaries) > 1:
+            raise ValueError(
+                f"A row declared {len(primaries)} primary cells; "
+                "exactly one cell may open the row."
+            )
+        opener = next((cell for cell in row["cells"] if cell.get("kind") == "open"), None)
+        cells = [cell for cell in row["cells"] if cell is not opener]
+        built.append({
+            **row,
+            "cells": tuple(
+                {
+                    **cell,
+                    "label": columns[index] if index < len(columns) else "",
+                    "css": cell.get("css", _CELL_CSS.get(cell.get("kind", ""), "")),
+                }
+                for index, cell in enumerate(cells)
+            ),
+            "open": opener,
+            "openable": bool(primaries),
+        })
+        has_row_links = has_row_links or bool(primaries)
+        has_pictures = has_pictures or any(
+            cell.get("icon") or cell.get("person") for cell in cells if cell["kind"] == "lead"
+        )
+    first = built[0]["cells"] if built else ()
     return {
-        "primary": format_eur(canonical_cents),
-        "secondary": provider_text or "",
-        "kind": "money-pair",
-        "href": "",
+        "columns": [
+            # The heading of a column of amounts lines up with its amounts.
+            {
+                "label": label,
+                "numeric": index < len(first) and "r" in first[index]["css"].split(),
+            }
+            for index, label in enumerate(columns)
+        ],
+        "rows": built,
+        "has_row_links": has_row_links,
+        "has_pictures": has_pictures,
     }
 
 
@@ -324,12 +380,15 @@ def decimal_micros(value: int) -> Decimal:
 
 
 def age_label(value) -> str:
+    """How long ago, in one unit: "40 min", "5 hours", "3 days"."""
+
     if value is None:
         return "—"
     seconds = max(0, int((timezone.now() - value).total_seconds()))
     if seconds < 3_600:
         return f"{max(1, seconds // 60)} min"
     if seconds < 86_400:
-        return f"{seconds // 3_600} hr"
+        hours = seconds // 3_600
+        return "1 hour" if hours == 1 else f"{hours} hours"
     days = seconds // 86_400
-    return f"{days} day" if days == 1 else f"{days} days"
+    return "1 day" if days == 1 else f"{days} days"

@@ -91,7 +91,6 @@ from .console_presenters import (
     format_minor_amount,
     journey_route_nodes,
     money_cell,
-    money_pair_cell,
     parcel_summary,
     ref_cell,
     request_route_nodes,
@@ -885,7 +884,7 @@ def _offers_list(request, person, caps, source):
                 (text_cell("Legacy DZD request") if legacy else money_cell(offer.traveler_reward_minor)),
                 (money_cell(projection["boost_amount_minor"]) if projection["boost_amount_minor"]
                  else text_cell("No Boost" if projection["boost_amount_minor"] == 0 else "—")),
-                (money_cell(projection["traveler_total_minor"], emphasis=True)
+                (money_cell(projection["traveler_total_minor"])
                  if projection["traveler_total_minor"] is not None else text_cell("—")),
                 text_cell(_date_text(offer.created_at, "%d %b %Y, %H:%M"),
                           f"{offer.get_status_display().lower()} {_date_text(offer.responded_at)}" if offer.responded_at else ""),
@@ -1069,7 +1068,7 @@ def build_payments(request, person, caps, header, source):
             "cells": (
                 text_cell("Delivery payment" if order.purpose == PaymentOrder.Purpose.DEAL_BALANCE
                           else order.get_purpose_display(), subject, kind="strong", href=href, opens_row=bool(href)),
-                money_cell(order.amount_eur_cents, emphasis=True),
+                money_cell(order.amount_eur_cents),
                 text_cell(f"Paid {format_eur(order.paid_eur_cents)}",
                           f"Refunded {format_eur(order.refunded_eur_cents)}" if order.refunded_eur_cents else
                           (f"Credited {format_eur(order.credited_eur_cents)}" if order.credited_eur_cents else "")),
@@ -1190,7 +1189,7 @@ def build_payouts(request, person, caps, header, source):
                     ref_cell(tracking.for_deal(payout.deal), str(payout.public_reference)[:8],
                              href=reverse("admin_console:payout-detail", args=(payout.pk,)),
                              opens_row=True),
-                    money_pair_cell(payout.amount_eur_cents, settlement),
+                    money_cell(payout.amount_eur_cents, settlement),
                     text_cell(rail, payout.provider_mode.upper()),
                     status_cell(payout.status, payout.get_status_display()),
                     text_cell(_date_text(payout.paid_at, "%d %b %Y, %H:%M") or "Not paid",

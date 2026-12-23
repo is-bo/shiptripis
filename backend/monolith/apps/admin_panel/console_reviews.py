@@ -221,7 +221,6 @@ def reviews(request):
             "Reviews members reported. Open reports come first. Decide each with a "
             "reason; the author is never told who reported."
         ),
-        eyebrow="Trust",
         columns=("Review", "About", "Tracking number", "Reports", "Last report", "State"),
         rows=rows,
         page_obj=page_obj,

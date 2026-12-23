@@ -1,0 +1,3 @@
+{% extends "admin/gate/base.html" %}
+{% block heading %}This page is for the Wassla team{% endblock %}
+{% block card %}<p class="lead-p">This account has no staff access.</p><form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="btn wide" type="submit">Sign in with a staff account</button></form>{% endblock %}

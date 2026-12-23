@@ -202,7 +202,6 @@ def problems(request):
             "What senders and travelers reported on their deliveries. Escalated "
             "reports are first; a report never changes a delivery or its money."
         ),
-        eyebrow="Disputes",
         columns=("Tracking number", "Problem", "Reported by", "Age", "State"),
         rows=rows,
         page_obj=page_obj,

@@ -1,24 +1,10 @@
-{% extends "admin/base_site.html" %}
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Overview</a> &rsaquo; Console search</div>{% endblock %}
+{% extends "admin/console/base.html" %}
+{% load console %}
 {% block content %}
-<main class="st-console st-narrow">
-  <header class="st-page-head">
-    <div><p class="st-eyebrow">Console</p><h1>Search</h1>
-      {% if query %}<p>Results for <strong>{{ query }}</strong></p>{% endif %}
-      <p>{% if may_search_people %}Search by name or email, or enter{% else %}Enter{% endif %} an exact reference or parcel tracking number. Numeric record IDs match exactly.</p>
-    </div>
-  </header>
-  {% if valid_query %}
-    {% if groups %}<p>Up to 10 matches per section.</p>{% endif %}
-    {% for group in groups %}
-    <section class="st-card st-search-results">
-      <h2>{{ group.label }}</h2>
-      <ul>{% for result in group.results %}<li><a href="{{ result.url }}">{{ result.label }}</a></li>{% endfor %}</ul>
-    </section>
-    {% empty %}
-    <p>No matching records in the areas you can access.</p>
-    {% endfor %}
-  {% elif query %}<p>Enter at least two characters or a numeric record ID.</p>
-  {% else %}<p>Use the search field in the header to find a record.</p>{% endif %}
-</main>
+<header class="head"><div class="head-t"><h1 dir="auto">{{ title }}</h1><div class="sub"><span>Up to 10 of each kind, and only what your role may open.</span></div></div></header>
+<div class="cols"><div class="stack">{% if query %}<section><div class="sec-h"><h2>Found</h2><span class="n">{{ found }} record{{ found|pluralize }}</span></div>
+<div class="card{% if groups %} ops-found{% endif %}">{% for group in groups %}<section><h2>{{ group.label }}</h2><div class="rows">{% for result in group.results %}<a href="{{ result.url }}">{% if result.person %}{% avatar result.person verified=result.verified %}{% else %}{% tile result.picture %}{% endif %}<div class="t"><b dir="auto">{{ result.label }}</b>{% if result.text %}<p>{{ result.text }}</p>{% endif %}</div>{% if result.state %}<div class="e long">{% st result.state result.tone result.icon %}</div>{% endif %}<span class="go">{% icon "go" 18 %}</span></a>{% endfor %}</div></section>
+{% empty %}{% if valid_query %}{% include "admin/console/_empty.html" with plain=True heading="No matching records" text="Check the spelling, or type only a part of the name." %}{% else %}{% include "admin/console/_empty.html" with plain=True heading="Type a little more" text="Enter at least two characters, or a record number." %}{% endif %}{% endfor %}</div></section>
+{% else %}<div class="card">{% include "admin/console/_empty.html" with plain=True heading="Find a record" text="Type in the search field at the top of the page." %}</div>{% endif %}</div>
+<div class="stack side-col"><section><div class="sec-h"><h2>What you can type</h2></div><div class="card pad"><dl class="lines">{% if may_search_people %}<div><dt>A name</dt><dd>Finds people</dd></div>{% endif %}<div><dt>An email</dt><dd>Finds what belongs to that person</dd></div><div><dt>A tracking number</dt><dd><span class="code">WSL-7K3M9QXD</span></dd></div><div><dt>A payment or case reference</dt><dd>Exact</dd></div><div><dt>A number alone</dt><dd>That exact record</dd></div><div><dt>“Trip 2841”</dt><dd>That trip only</dd></div></dl><div class="foot">“Delivery”, “dispute”, “payment” and “payout” with a number work the same way.</div></div></section></div></div>
 {% endblock %}

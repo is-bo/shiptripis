@@ -1,0 +1,17 @@
+{% extends "admin/console/base.html" %}
+{% load console %}
+
+{% block content %}
+<header class="head"><div class="head-t"><h1>Work emails</h1><div class="sub"><span>Sent to {{ user.email }}. Only you see and change this.</span></div></div></header>
+<div class="cols"><div class="stack"><form class="card panel" method="post">{% csrf_token %}<h2 id="when">When should we email you?</h2>
+<div class="opts" role="radiogroup" aria-labelledby="when">
+<label><input type="radio" name="mode" value="immediate_daily"{% if alert_mode == "immediate_daily" %} checked{% endif %}><div><b>New work right away, and a daily summary</b><p>One email for all the new work of the last moments, ID checks and tickets too. Usually within 30 seconds.</p></div></label>
+<label><input type="radio" name="mode" value="urgent_daily"{% if alert_mode == "urgent_daily" %} checked{% endif %}><div><b>Urgent work, and a daily summary</b><p>Urgent emails wait until something is urgent, and come at most every 30 minutes.</p></div></label>
+<label><input type="radio" name="mode" value="urgent"{% if alert_mode == "urgent" %} checked{% endif %}><div><b>Urgent work only</b><p>At most every 30 minutes. No summary.</p></div></label>
+<label><input type="radio" name="mode" value="off"{% if alert_mode == "off" %} checked{% endif %}><div><b>No emails</b><p>You find the work on the overview.</p></div></label>
+</div>
+{% if answers_support %}<p class="help">When a member writes to Wassla Support you get an email at once, whatever you choose here, unless you choose no emails.</p>{% endif %}
+<div class="btns"><button class="btn" type="submit">Save</button></div></form></div>
+<div class="stack side-col"><section><div class="sec-h"><h2>The daily summary</h2></div><div class="card pad"><dl class="lines"><div><dt>When</dt><dd>9:00, Algeria time</dd></div><div><dt>What</dt><dd>Work still waiting</dd></div><div><dt>Nothing waiting</dt><dd>No email that day</dd></div></dl></div></section>
+<section><div class="sec-h"><h2>What an email says</h2></div><div class="card"><ul class="rows tight"><li><div class="t"><b>It says</b><p>Which queue, how many, and how long they wait</p></div></li>{% if answers_support %}<li><div class="t"><b>For Wassla Support</b><p>What it is about and a link</p></div></li>{% endif %}<li><div class="t"><b>It never says</b><p>The name of a person, the words of a message, or a record</p></div></li></ul></div></section></div></div>
+{% endblock %}

@@ -1,11 +1,9 @@
 {% extends "admin/two_step/base.html" %}
-
-{% block eyebrow %}Two-step sign-in is set up{% endblock %}
-
-{% block card %}
-<p>If you lose your phone, each of these codes lets you sign in once instead of a code from the app. <strong>This is the only time they are shown.</strong> Save them somewhere safe, such as a password manager.</p>
-<ol class="st-recovery-codes" dir="ltr" aria-label="Recovery codes">
-  {% for code in codes %}<li><code>{{ code }}</code></li>{% endfor %}
-</ol>
-<div class="submit-row"><a class="st-two-step-continue" href="{{ next_url }}">I've saved them. Continue</a></div>
+{% load console %}
+{% block gate_class %} ops-wide{% endblock %}
+{% block step %}
+<p class="lead-p">Two-step sign-in is ready. If you lose your phone, each code signs you in once, in place of the app.</p>
+<div class="say needs">{% icon "alert" 20 %}<div class="t"><b>This is the only time you see them</b><p>Keep them somewhere safe, such as a password manager.</p></div></div>
+<ol class="ops-codes" dir="ltr" aria-label="Recovery codes">{% for code in codes %}<li>{{ code }}</li>{% endfor %}</ol>
+<a class="btn wide" href="{{ next_url }}">I saved them, continue</a>
 {% endblock %}
