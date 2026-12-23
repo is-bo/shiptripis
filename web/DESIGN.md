@@ -1,119 +1,59 @@
 ---
 name: Wassla public web
-description: Warm Mediterranean travel, with the route as the product motif.
+description: The app itself, playing one delivery over its own dotted Earth.
 colors:
-  canvas: "#f4efe6"
-  surface: "#faf6ee"
-  surface-raised: "#fffcf5"
-  text-primary: "#0e1f2c"
-  text-secondary: "#2a3b49"
-  brand: "#0e5a4f"
-  brand-strong: "#0a4a40"
-  accent: "#fbbc04"
-  attention-print: "#9b4318"
+  ivory: "#F8F6F1"
+  navy: "#042D49"
+  ink: "#0E1F2C"
+  text: "#4B5B68"
+  blue: "#2A62A6"
+  sun: "#FFCD28"
+  green: "#0B5D4B"
 typography:
-  display:
+  title:
     fontFamily: "Fraunces, Georgia, serif"
     fontWeight: 600
-    letterSpacing: "-.02em"
   body:
-    fontFamily: "DM Sans, Segoe UI, sans-serif"
-    fontSize: "1rem"
-    lineHeight: 1.62
-  arabic:
-    fontFamily: "Noto Sans Arabic, Segoe UI, sans-serif"
-rounded:
-  sm: "8px"
-  md: "14px"
-  lg: "20px"
-  pill: "999px"
-components:
-  button-primary:
-    backgroundColor: "{colors.accent}"
-    textColor: "{colors.text-primary}"
-    rounded: "{rounded.pill}"
-    height: "48px"
-  button-secondary:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.text-primary}"
-    rounded: "{rounded.pill}"
-  card:
-    backgroundColor: "{colors.surface-raised}"
-    rounded: "{rounded.md}"
+    fontFamily: "DM Sans, system-ui, sans-serif"
+  arabicTitle:
+    fontFamily: "El Messiri"
+    fontWeight: 600
+  arabicBody:
+    fontFamily: "Noto Sans Arabic"
 ---
 
-# Design System: Wassla public web
+# Design: Wassla public web
 
-## Overview
+This covers `web/`; the root DESIGN.md covers the app, whose look the home page follows.
 
-**Creative North Star: "Editorial Mediterranean travel."**
+## Home page
 
-The public site keeps Wassla's warm paper, deep ink, brand navy,
-terracotta identity seal, yellow primary action, and serif display voice.
-The route is a meaningful motif: people already travel, and parcels can share
-their journeys. Geographic visuals use recognizable places and restrained
-natural tones. This document covers `web/`; root DESIGN.md covers Flutter.
+- **One idea:** the visitor sees what a parcel costs, and the app playing that very delivery. Few
+  words; nothing to read before the price.
+- **Ivory and navy**, one yellow action at a time, green for money received and done. Titles in the
+  app's serif, El Messiri in Arabic. The supplied bilingual logo, never redrawn.
+- **The Earth** is the app's: dotted land on navy, seen low over its edge, with a wide flat flight
+  line. It turns only to choose a trip. Names stand on it, never on one another.
+- **The film** has six named steps for the sender and six for the traveler. It plays by itself in
+  view, stops on a tap, and rests on the last step. Nothing moves with reduced motion.
+- **The phone** shows the app's real screens and words (`mobile/lib/l10n`), with the visitor's own
+  trip, weight and price. The showcase parcel, two T-shirts, has a
+  photo; the other example parcels wear the app's icons.
+- **On a computer** the words, the trip and the phone share the first window. **On a phone** each has
+  its own: the words over the Earth, the app, then the trip and its price. Cities are chosen in a sheet
+  over the whole window, and the back button closes it.
+- **Arabic** mirrors the page and the flight, never the geography or the row of countries.
+- **Light:** once the Earth stands it is one picture. What moves is a layer the browser moves without
+  drawing again; nothing runs while the page is out of view or paused.
 
-**Key Characteristics:**
+## Legal, support and account pages
 
-- Warm, human, travel-oriented typography and materials.
-- Geographic illustration grounded in real coastlines and country shapes.
-- Restrained borders, supporting captions, and clear sender/traveler actions.
+They keep the earlier paper look of `assets/site.css`: parchment, a stamp above the title, a contents
+rail, one dashed notice while the text is a draft.
 
-## Colors
+## Always
 
-Paper and navy provide the ground and readable content. Emerald carries brand
-emphasis and international routes. Yellow identifies the sender's primary
-action; terracotta appears in the existing seal and local Algerian road routes.
-Take values from `assets/site.css`; local hero styles reference those tokens.
-
-## Typography
-
-Fraunces sets display headings and the featured journey. DM Sans carries
-Latin body text and controls. Noto Sans Arabic carries Arabic, with heavier
-display weight instead of synthetic italics. All fonts are bundled locally.
-JetBrains Mono remains available to existing reference/code components.
-Display type is large and editorial; labels recede without competing with it.
-
-## Layout
-
-The existing header and downstream page sections retain the shared 1140px
-shell. The hero extends to 1280px, with more room for the globe than the copy.
-The globe is capped at 700px and stays within its column. Below 760px, copy and
-actions precede a full-width globe; short landscape surfaces use two columns.
-Arabic mirrors content placement and directional arrows, never geography.
-
-## Elevation & Depth
-
-The globe earns depth through perspective, directional light, horizon shading,
-and a soft ground shadow. Its single journey card has a restrained paper edge
-and shallow shadow. Keep imagery readable; do not add neon, glass, or dramatic
-space lighting. Existing paper texture remains part of the supplied identity.
-
-## Shapes
-
-Controls retain the established pill silhouette, cards the existing medium
-radius, and navigation the terracotta circular seal. Use fine country borders,
-small endpoint dots, and light route halos on the globe.
-
-## Components
-
-The sender button uses the incumbent yellow primary treatment and links to
-the existing sender section. The ghost button links to the traveler section.
-Focus outlines and hover states come from the shared site stylesheet.
-
-The globe is a progressive enhancement: local static sphere first, then
-native WebGL geography with a separate canvas route layer. Its journey card
-follows an active illustrative route without announcing continuous changes
-to assistive technology. A labeled pause/resume control stops ambient motion;
-reduced motion produces a complete still network with no spawning loop.
-
-## Do's and Don'ts
-
-- **Do** reuse the existing wordmark, paper, fonts, colors, and buttons.
-- **Do** label synthetic journeys as illustrative in each locale.
-- **Do** keep Algeria prominent and route density subordinate to geography.
-- **Do** preserve local assets and the existing self-only CSP.
-- **Don't** present simulated routes as actual bookings or departures.
-- **Don't** mirror country geometry in RTL or add active Morocco/Tunisia routes.
-- **Don't** replace flight/car symbols with people, emoji, or unrelated vehicles.
+- Show only what the app does. Say that people, parcels and prices are examples.
+- No bitmap picture but the T-shirts' photo, no hosted asset, no inline style or script: the site's policy is
+  `default-src 'self'`.
+- Every tap target is a finger wide; every action works from the keyboard.

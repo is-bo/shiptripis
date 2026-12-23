@@ -96,8 +96,8 @@
 	handle @public {
 		header Content-Security-Policy "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'"
 		header ?Cache-Control "public, max-age=300"
-		# Fonts and globe pictures are kept 30 days: give a changed one a new name.
-		@still path /assets/fonts/* /assets/globe/*
+		# Fonts are kept 30 days: give a changed one a new name.
+		@still path /assets/fonts/* /assets/home/fonts/*
 		header @still Cache-Control "public, max-age=2592000"
 		root * /web
 		rewrite /terms /terms.html

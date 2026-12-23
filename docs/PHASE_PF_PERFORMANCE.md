@@ -27,4 +27,4 @@ bug, no break and no change of price, match, status, right or look. It must run 
 - Python collects cyclic garbage less often after the application has loaded.
 - A repeated city or airport search answers from the worker's memory for 10 minutes. It is the public catalogue only,
   keyed by language and address, never in Redis.
-- The public proxy compresses the API's answers and the pages; fonts and the globe stay 30 days on the device.
+- The public proxy compresses the API's answers and the pages; fonts stay 30 days on the device.

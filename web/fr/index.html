@@ -1,592 +1,286 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" dir="ltr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Wassla — confiez votre colis à quelqu’un qui part déjà</title>
-  <meta name="description" content="Wassla met en relation des expéditeurs et des voyageurs vérifiés sur le corridor Europe ↔ Algérie. Le paiement reste bloqué jusqu’à la confirmation de livraison et les adresses exactes restent privées jusqu’au financement.">
-  <meta name="theme-color" content="#F4EFE6">
+  <title>Wassla, envoyez un colis avec un voyageur</title>
+  <meta name="description" content="Une personne qui fait déjà le trajet emporte votre colis, entre 19 pays. Voyez le prix tout de suite et l’application, étape par étape. Et si vous voyagez, voyez ce que vous gagnez.">
+  <meta name="theme-color" content="#F8F6F1">
+  <meta name="color-scheme" content="light">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="canonical" href="/fr/">
-  <link rel="alternate" hreflang="en" href="/en/">
   <link rel="alternate" hreflang="fr" href="/fr/">
+  <link rel="alternate" hreflang="en" href="/en/">
   <link rel="alternate" hreflang="ar" href="/ar/">
   <link rel="alternate" hreflang="x-default" href="/en/">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Wassla — confiez votre colis à quelqu’un qui part déjà">
-  <meta property="og:description" content="La marketplace de colis pensée pour les trajets Europe ↔ Algérie.">
+  <meta property="og:title" content="Wassla, envoyez un colis avec un voyageur">
+  <meta property="og:description" content="Une personne qui fait déjà le trajet emporte votre colis, entre 19 pays. Voyez le prix tout de suite et l’application, étape par étape. Et si vous voyagez, voyez ce que vous gagnez.">
   <meta property="og:url" content="/fr/">
   <meta property="og:locale" content="fr">
   <meta property="og:site_name" content="Wassla">
   <link rel="preload" href="/assets/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/dmsans.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/site.css">
-  <link rel="stylesheet" href="/assets/hero.css">
-  <script type="module" src="/assets/hero-globe.mjs"></script>
+  <link rel="stylesheet" href="/assets/home/home.css">
+  <script src="/assets/home/home.js"></script>
 </head>
 <body>
-  <a class="skip-link" href="#main">Aller au contenu</a>
+<a class="skip" href="#main">Aller au contenu</a>
+<header class="top">
+  <a class="logo" href="/fr/" aria-label="Wassla, accueil"><img src="/assets/branding/wassla-primary-navy.svg" width="1360" height="346" alt=""></a>
+  <a class="soon" href="#app">Bientôt sur Android, puis sur iPhone</a>
+  <nav class="langs" aria-label="Langue">
+    <a href="/fr/" lang="fr" hreflang="fr" aria-label="Français" aria-current="true">FR</a>
+    <a href="/en/" lang="en" hreflang="en" aria-label="English">EN</a>
+    <a href="/ar/" lang="ar" hreflang="ar" aria-label="العربية">عربي</a>
+  </nav>
+</header>
 
-  <header class="site-header">
-    <nav class="nav shell" aria-label="Navigation principale">
-      <a class="brand" href="/fr/" aria-label="Accueil Wassla">
-        <img class="brand-logo" src="/assets/branding/wassla-primary-navy.svg" width="1360" height="346" alt="Wassla">
-      </a>
-      <div class="nav-menu">
-        <a href="#journey">Trajets</a>
-        <a href="#roles">Envoyer ou transporter</a>
-        <a href="#mechanics">Fonctionnement</a>
-        <a href="#money">Tarif</a>
-        <a href="#faq">FAQ</a>
+<main id="main" tabindex="-1">
+<div class="stage" id="stage">
+  <div class="fit"></div>
+  <div class="hello">
+    <h1>Envoyez un colis avec un voyageur</h1>
+    <p class="line">Il fait déjà le trajet, entre 19 pays.</p>
+    <div class="plain"><p data-t="{what}, {kg}, {of_from} à {to}. Vous payez {pay}, le voyageur reçoit {get}.">Deux T-shirts, 1,5 kg, d’Istanbul à Alger. Vous payez <bdi dir="ltr">30,00 €</bdi>, le voyageur reçoit <bdi dir="ltr">24,00 €</bdi>.</p></div>
+    <div class="ways">
+      <div class="which" role="group" aria-label="Vous envoyez ou vous voyagez">
+        <label><input type="radio" name="mode" value="send" checked><span>J’envoie</span></label>
+        <label><input type="radio" name="mode" value="travel"><span>Je voyage<i> et je gagne</i></span></label>
       </div>
-      <div class="nav-side">
-        <span class="language">
-          <span class="sr-only">Langue</span>
-          <a href="/fr/" hreflang="fr" aria-current="page">FR</a>
-          <a href="/ar/" lang="ar" hreflang="ar">عربي</a>
-          <a href="/en/" lang="en" hreflang="en">EN</a>
-        </span>
-        <a class="button button-ghost" href="/support.html">Contact</a>
-      </div>
-    </nav>
-  </header>
-
-  <main id="main">
-
-    <!-- Hero ------------------------------------------------------------- -->
-    <section class="hero shell" aria-labelledby="hero-title">
-      <div class="hero-grid">
-        <div class="hero-copy">
-          <h1 id="hero-title">Votre colis a<br>déjà <em>son voyage.</em></h1>
-          <p class="lede">Envoyez vos colis entre l’Algérie et l’Europe avec des voyageurs de confiance qui font déjà le trajet — ou gagnez de l’argent en transportant un colis lors d’un voyage déjà prévu.</p>
-          <div class="hero-actions">
-            <a class="button button-sun" href="#sender">Envoyer un colis<svg viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 8h15m-5-5 5 5-5 5"/></svg></a>
-            <a class="button button-ghost" href="#traveler">Je voyage</a>
-          </div>
-          <ul class="hero-trust">
-            <li>Identité des voyageurs vérifiée</li>
-            <li>Paiement bloqué jusqu’à la livraison</li>
-            <li>Adresses exactes privées jusqu’au financement</li>
-          </ul>
-        </div>
-        <figure class="hero-globe" data-hero-globe aria-label="Un globe en relief centré sur l’Algérie et l’Europe occidentale, avec des trajets illustratifs en avion et en voiture. Le Maroc et la Tunisie servent uniquement de contexte géographique.">
-          <div class="globe-stage" aria-hidden="true">
-            <img class="globe-fallback" src="/assets/globe/fallback.webp" width="960" height="960" alt="" fetchpriority="high">
-            <canvas class="globe-terrain"></canvas>
-            <svg class="globe-labels"></svg>
-            <canvas class="globe-journeys"></canvas>
-          </div>
-          <div class="journey-card">
-            <p class="journey-card-label">Un voyage déjà prévu</p>
-            <p class="journey-card-route"><bdi data-journey-from>Alger</bdi><svg viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 8h15m-5-5 5 5-5 5"/></svg><bdi data-journey-to>Paris</bdi></p>
-            <p class="journey-card-note">De la place pour un colis</p>
-          </div>
-          <button class="globe-pause" type="button" aria-pressed="false" aria-label="Mettre l’animation en pause" data-pause="Mettre l’animation en pause" data-resume="Reprendre l’animation" hidden>
-            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path class="pause-symbol" d="M4 2h3v12H4zM10 2h3v12h-3z"/><path class="play-symbol" d="m4 2 10 6-10 6z"/></svg>
-          </button>
-          <figcaption class="globe-caption"><strong>Algérie ↔ Europe</strong><span>Trajets illustratifs</span></figcaption>
-        </figure>
-      </div>
-    </section>
-
-    <!-- Le trajet -------------------------------------------------------- -->
-    <section class="section section-sunken" id="journey" aria-labelledby="journey-title">
-      <div class="shell">
-        <div class="section-head">
-          <p class="eyebrow">L’unité du produit</p>
-          <h2 id="journey-title">Un trajet est une suite d’étapes.</h2>
-          <p>
-            Un voyageur ne publie pas « Paris–Jijel ». Il publie les étapes
-            qu’il fait réellement, dans l’ordre, avec la place dont il dispose
-            sur chacune. La mise en relation se fait ensuite étape par étape :
-            un colis qui s’arrête à Alger n’a pas besoin d’un voyageur qui
-            continue vers l’est.
-          </p>
-        </div>
-        <div class="mechanics">
-          <article class="mechanic">
-            <span class="mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16l7-3 5 5 3-1-4-6 6-4a2 2 0 0 0-2-3l-5 3-8-3-2 1 5 5-4 2-3-2-1 1z"/></svg>
-            </span>
-            <h3>Étapes en avion</h3>
-            <p>
-              Les vols entre les aéroports du corridor. Une étape aérienne
-              n’est proposée qu’une fois la preuve de transport approuvée.
-            </p>
-          </article>
-          <article class="mechanic">
-            <span class="mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16v2a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-2m8 0v2a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-2"/><path d="M3 16h18l-1.5-5.5A2 2 0 0 0 17.6 9H6.4a2 2 0 0 0-1.9 1.5z"/><path d="M7 13h.01M17 13h.01"/></svg>
-            </span>
-            <h3>Étapes en voiture</h3>
-            <p>
-              La partie routière du même voyage — d’Alger vers une wilaya comme
-              Jijel ou Sétif. Aucun document de véhicule n’est exigé au
-              lancement.
-            </p>
-          </article>
-          <article class="mechanic">
-            <span class="mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h9"/><circle cx="18" cy="17" r="2.4"/></svg>
-            </span>
-            <h3>Capacité par étape</h3>
-            <p>
-              La place est réservée sur le segment que le colis parcourt
-              réellement. Deux colis peuvent partager un trajet sans se disputer
-              le même espace.
-            </p>
-          </article>
-          <article class="mechanic">
-            <span class="mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6M8.5 11h5M11 8.5v5"/></svg>
-            </span>
-            <h3>La compatibilité d’abord</h3>
-            <p>
-              Horaires, capacité, poids, distance et détour sont vérifiés avant
-              même qu’une opportunité soit affichée. Une mise en avant payante
-              modifie uniquement le classement : elle ne crée jamais une
-              compatibilité qui n’existe pas.
-            </p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- Les deux rôles --------------------------------------------------- -->
-    <section class="section" id="roles" aria-labelledby="roles-title">
-      <div class="shell">
-        <div class="section-head">
-          <p class="eyebrow">Un compte, deux usages</p>
-          <h2 id="roles-title">Envoyer et transporter, c’est le même produit.</h2>
-          <p>
-            Vous ne choisissez pas un camp à l’inscription. Le même compte envoie
-            un colis ce mois-ci et en transporte un le mois prochain, et chaque
-            usage a son parcours, court et ordonné.
-          </p>
-        </div>
-
-        <div class="roles">
-          <article class="pass" id="sender" aria-labelledby="sender-title">
-            <div class="pass-head">
-              <span class="seal" aria-hidden="true">E</span>
-              <div>
-                <h3 id="sender-title">Envoyer un colis</h3>
-                <p>Demande → mise en relation → accord → paiement → remise → protection</p>
-              </div>
-            </div>
-            <div class="pass-body">
-              <ol class="steps">
-                <li>
-                  <strong>Décrivez le colis et le corridor</strong>
-                  <p>Contenu, poids et les villes de départ et d’arrivée. Les adresses exactes viennent plus tard, et seulement dans une transaction financée.</p>
-                </li>
-                <li>
-                  <strong>Publiez avec un dépôt de publication</strong>
-                  <p>Un petit dépôt place votre demande devant les voyageurs. Il est crédité sur ce que vous payez, jamais facturé deux fois.</p>
-                </li>
-                <li>
-                  <strong>Comparez les voyageurs compatibles</strong>
-                  <p>Seuls les trajets qui correspondent réellement au colis, aux dates et à l’itinéraire apparaissent, avec leurs étapes et leur état de vérification.</p>
-                </li>
-                <li>
-                  <strong>Proposez une récompense, puis négociez</strong>
-                  <p>C’est l’expéditeur qui propose en premier. Les deux parties peuvent poser des questions et faire une contre-proposition.</p>
-                </li>
-                <li>
-                  <strong>Payez — et les fonds sont bloqués</strong>
-                  <p>Le paiement est prélevé à l’acceptation puis conservé jusqu’à la confirmation de livraison. C’est seulement là que les adresses exactes se débloquent.</p>
-                </li>
-                <li>
-                  <strong>Remettez le colis avec le code de retrait</strong>
-                  <p>Vous donnez le code de retrait au voyageur au moment de la remise. C’est ce qui marque le colis comme collecté.</p>
-                </li>
-                <li>
-                  <strong>Livraison confirmée, puis période de protection</strong>
-                  <p>Le code du destinataire confirme la livraison. Une période de protection s’ouvre avant le versement au voyageur ; vous pouvez ouvrir une contestation pendant ce délai.</p>
-                </li>
-              </ol>
-            </div>
-          </article>
-
-          <article class="pass pass-traveler" id="traveler" aria-labelledby="traveler-title">
-            <div class="pass-head">
-              <span class="seal" aria-hidden="true">V</span>
-              <div>
-                <h3 id="traveler-title">Transporter en voyageant</h3>
-                <p>Vérification → trajet → offres → transport → confirmation → versement</p>
-              </div>
-            </div>
-            <div class="pass-body">
-              <ol class="steps">
-                <li>
-                  <strong>Faites vérifier votre identité</strong>
-                  <p>La vérification précède toute publication. Un trajet ne peut pas être mis en relation tant qu’elle n’est pas approuvée.</p>
-                </li>
-                <li>
-                  <strong>Composez le trajet étape par étape</strong>
-                  <p>Ajoutez chaque étape que vous faites réellement, dans l’ordre, avec la place dont vous disposez.</p>
-                </li>
-                <li>
-                  <strong>Justifiez les étapes en avion</strong>
-                  <p>Chaque vol demande une preuve de transport approuvée. Les étapes routières n’exigent aucun document de véhicule au lancement.</p>
-                </li>
-                <li>
-                  <strong>Examinez les demandes qui correspondent</strong>
-                  <p>Les expéditeurs vous proposent une récompense. Vous acceptez, refusez ou contre-proposez : rien n’est automatique.</p>
-                </li>
-                <li>
-                  <strong>Collectez avec le code de retrait</strong>
-                  <p>Vous pouvez inspecter le colis avant de l’accepter, et vous devez refuser tout ce qui semble dangereux ou non conforme.</p>
-                </li>
-                <li>
-                  <strong>Livrez contre le code du destinataire</strong>
-                  <p>Le destinataire vous lit son propre code à la remise. Vous ne le détenez jamais à l’avance et vous ne pouvez pas le consulter.</p>
-                </li>
-                <li>
-                  <strong>Versement après la période de protection</strong>
-                  <p>Votre récompense devient éligible une fois la période de protection close sans contestation. Certains modes de versement se règlent manuellement.</p>
-                </li>
-              </ol>
-            </div>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- Mécanique -------------------------------------------------------- -->
-    <section class="section section-sunken" id="mechanics" aria-labelledby="mechanics-title">
-      <div class="shell">
-        <div class="section-head">
-          <p class="eyebrow">Ce qui protège les deux parties</p>
-          <h2 id="mechanics-title">Deux codes, un paiement bloqué, une horloge.</h2>
-          <p>
-            Presque tout ce que Wassla apporte face à un groupe de discussion
-            tient en quatre choses : ce qui reste privé, quand l’argent bouge,
-            qui peut prouver qu’une remise a eu lieu, et combien de temps vous
-            avez pour signaler un problème.
-          </p>
-        </div>
-
-        <div class="mechanics">
-          <article class="mechanic">
-            <span class="mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-4.6 7-10a7 7 0 1 0-14 0c0 5.4 7 10 7 10z"/><circle cx="12" cy="11" r="2.4"/></svg>
-            </span>
-            <h3>Privé jusqu’au financement</h3>
-            <p>
-              Avant le financement, chacun voit des villes et des zones
-              générales. Les détails exacts de retrait et de livraison ne
-              s’ouvrent qu’à cette transaction.
-            </p>
-          </article>
-
-          <article class="mechanic">
-            <span class="mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg>
-            </span>
-            <h3>Un dépôt pour publier</h3>
-            <p>
-              Publier une demande coûte un petit dépôt. Il garantit des intentions
-              réelles et il est crédité sur le total que vous payez : ce n’est pas
-              un second frais.
-            </p>
-          </article>
-
-          <article class="mechanic">
-            <span class="mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3.2-6.9"/><path d="M8 12l3 3 5-6"/></svg>
-            </span>
-            <h3>L’expéditeur propose</h3>
-            <p>
-              Les offres partent de l’expéditeur et se négocient ouvertement.
-              Rien n’engage tant que les deux parties n’ont pas accepté les
-              conditions et que le paiement n’a pas eu lieu.
-            </p>
-          </article>
-
-          <article class="mechanic">
-            <span class="mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
-            </span>
-            <h3>Deux codes, deux moments</h3>
-            <p>
-              Le code de retrait de l’expéditeur marque la collecte. Le code de
-              livraison du destinataire marque l’arrivée. Ils servent uniquement à
-              la remise physique et ne se partagent jamais à l’avance.
-            </p>
-            <p class="code-tiles" aria-hidden="true">
-              <span>A</span><span>7</span><span>K</span><span>2</span><span>Q</span><span>9</span>
-            </p>
-          </article>
-
-          <article class="mechanic">
-            <span class="mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg>
-            </span>
-            <h3>Un délai volontaire</h3>
-            <p>
-              Le code de livraison n’est pas libéré à l’instant de la collecte. Un
-              court délai s’écoule avant que l’expéditeur puisse le voir et que le
-              destinataire reçoive le sien — et le voyageur ne peut l’obtenir à
-              aucun moment.
-            </p>
-          </article>
-
-          <article class="mechanic">
-            <span class="mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.4-3.2 7.9-8 9-4.8-1.1-8-4.6-8-9V6z"/><path d="M12 9v4"/><path d="M12 16h.01"/></svg>
-            </span>
-            <h3>La période de protection</h3>
-            <p>
-              La confirmation de livraison ouvre une période de protection avant
-              le versement de la récompense. Elle existe pour qu’un problème
-              constaté après la remise ait encore une voie de recours.
-            </p>
-          </article>
-
-          <article class="mechanic">
-            <span class="mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M7 20V9l5-5 5 5v11"/><path d="M10 20v-5h4v5"/></svg>
-            </span>
-            <h3>Si quelque chose se passe mal</h3>
-            <p>
-              Ouvrir une contestation gèle le versement pendant l’examen des
-              preuves. Les deux parties peuvent transmettre ce qu’elles ont, et
-              l’issue est consignée sur la livraison.
-            </p>
-          </article>
-
-          <article class="mechanic">
-            <span class="mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18v10H3z"/><circle cx="12" cy="12" r="2.6"/><path d="M6 12h.01M18 12h.01"/></svg>
-            </span>
-            <h3>Puis le versement</h3>
-            <p>
-              Une fois la période close et sans contestation ouverte, la
-              récompense du voyageur devient éligible au versement. Certains modes
-              se règlent manuellement et sont signalés comme tels.
-            </p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- Tarif ------------------------------------------------------------ -->
-    <section class="section" id="money" aria-labelledby="money-title">
-      <div class="shell money">
-        <div>
-          <p class="eyebrow">Une économie claire</p>
-          <h2 id="money-title">La récompense du voyageur reste entière.</h2>
-          <p class="lede">
-            La commission Wassla s’ajoute à la récompense convenue, elle n’en
-            est pas retirée. Le voyageur qui accepte 30,00 € reçoit 30,00 €.
-          </p>
-          <p class="fineprint">
-            L’euro est la monnaie de la marketplace et tous les montants sont
-            calculés par le serveur. Lorsque Chargily est proposé, le montant en
-            DZD affiché au paiement est une conversion configurée par la
-            plateforme à partir du montant en euros : un règlement propre au
-            moyen de paiement, ni un taux de marché ni un second prix. Aucun
-            prestataire n’est présenté ici comme actif ; chacun est annoncé une
-            fois son activation terminée.
-          </p>
-        </div>
-
-        <div class="ledger">
-          <p class="ledger-caption"><span>Exemple de calcul</span><span>EUR</span></p>
-          <table>
-            <caption class="sr-only">Exemple de décomposition des frais Wassla pour une récompense de 30,00 €</caption>
-            <tbody>
-              <tr>
-                <th scope="row">Le voyageur reçoit</th>
-                <td>30,00 €</td>
-              </tr>
-              <tr>
-                <th scope="row">Frais Wassla</th>
-                <td>+ 7,50 €</td>
-              </tr>
-              <tr class="total">
-                <th scope="row">Vous payez</th>
-                <td>37,50 €</td>
-              </tr>
-            </tbody>
-          </table>
-          <p class="ledger-note">
-            Un dépôt de publication déjà réglé est crédité sur ce total, il ne
-            s’y ajoute pas.
-          </p>
-        </div>
-      </div>
-    </section>
-
-    <!-- Confiance -------------------------------------------------------- -->
-    <section class="section section-sunken" id="safety" aria-labelledby="safety-title">
-      <div class="shell">
-        <div class="section-head">
-          <p class="eyebrow">La confiance, dite simplement</p>
-          <h2 id="safety-title">Ce qui est vérifié, et ce qui ne l’est pas.</h2>
-          <p>
-            Ces vérifications soutiennent les personnes qui utilisent la
-            marketplace. Elles ne remplacent pas votre jugement, ne constituent
-            pas une assurance et ne garantissent pas qu’une livraison se passera
-            bien.
-          </p>
-        </div>
-        <div class="trust">
-          <div class="trust-item">
-            <h3>Vérification d’identité</h3>
-            <p>Un voyageur valide son identité avant que l’un de ses trajets puisse être mis en relation.</p>
-          </div>
-          <div class="trust-item">
-            <h3>Preuve de vol</h3>
-            <p>Chaque étape aérienne exige une preuve de transport approuvée. Sans elle, l’étape n’est pas proposée.</p>
-          </div>
-          <div class="trust-item">
-            <h3>Confidentialité des adresses</h3>
-            <p>Localisation approximative avant le financement, détails exacts uniquement dans la transaction financée.</p>
-          </div>
-          <div class="trust-item">
-            <h3>Codes de remise</h3>
-            <p>Deux codes distincts, utilisés aux deux moments physiques. Ne partagez jamais un code à l’avance.</p>
-          </div>
-          <div class="trust-item">
-            <h3>Période de protection</h3>
-            <p>Un délai entre la confirmation de livraison et le versement, pour qu’un problème ait encore une voie.</p>
-          </div>
-          <div class="trust-item">
-            <h3>Contestations et examen</h3>
-            <p>Une contestation gèle le versement. Les preuves sont examinées et l’issue est consignée.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- FAQ -------------------------------------------------------------- -->
-    <section class="section" id="faq" aria-labelledby="faq-title">
-      <div class="shell">
-        <div class="section-head">
-          <p class="eyebrow">Avant le premier trajet</p>
-          <h2 id="faq-title">Bon à savoir.</h2>
-        </div>
-        <div class="faq">
-          <details>
-            <summary>Que puis-je envoyer&nbsp;?</summary>
-            <p>
-              Uniquement des objets légaux, décrits avec exactitude et conformes à
-              la <a class="textlink" href="/prohibited-items.html">politique des articles interdits</a>
-              ainsi qu’aux règles douanières des pays concernés. L’expéditeur reste
-              responsable de la déclaration et du contenu du colis.
-            </p>
-          </details>
-          <details>
-            <summary>Qui a le droit de transporter un colis&nbsp;?</summary>
-            <p>
-              Un voyageur doit valider son identité avant de publier un trajet
-              susceptible d’être mis en relation, et chaque étape aérienne exige en
-              plus une preuve de transport approuvée. Les étapes routières
-              n’exigent aucun document de véhicule au lancement.
-            </p>
-          </details>
-          <details>
-            <summary>Quand le voyageur est-il réellement payé&nbsp;?</summary>
-            <p>
-              La confirmation de livraison ouvre une période de protection. La
-              récompense devient éligible au versement une fois cette période close
-              sans contestation ouverte. Une contestation en cours la gèle jusqu’à
-              la résolution, et certains modes de versement se règlent
-              manuellement.
-            </p>
-          </details>
-          <details>
-            <summary>Que se passe-t-il en cas d’annulation&nbsp;?</summary>
-            <p>
-              Cela dépend de l’étape atteinte et de la politique d’annulation
-              affichée à l’acceptation. Tout remboursement dû est traité sur le
-              paiement d’origine et apparaît dans votre historique. Après le
-              retrait, la contestation est la voie normale.
-            </p>
-          </details>
-          <details>
-            <summary>Pourquoi le voyageur ne voit-il pas le code de livraison&nbsp;?</summary>
-            <p>
-              Parce que ce code est la preuve, pour le destinataire, que le colis
-              est arrivé. Si la personne qui le transporte pouvait le lire, il ne
-              prouverait rien. Il est délivré au destinataire, et aucun écran,
-              aucune requête et aucun enregistrement ne le révèle au voyageur.
-            </p>
-          </details>
-          <details>
-            <summary>Wassla est-il disponible&nbsp;?</summary>
-            <p>
-              Ce site décrit le périmètre de lancement Europe ↔ Algérie. Les
-              applications mobiles et les prestataires de paiement sont annoncés au
-              fur et à mesure de leur activation ; rien ici ne doit être lu comme
-              une affirmation qu’un prestataire est actif aujourd’hui.
-            </p>
-          </details>
-        </div>
-      </div>
-    </section>
-
-    <!-- Clôture ---------------------------------------------------------- -->
-    <section class="section shell" aria-labelledby="contact-title">
-      <div class="cta-band">
-        <div>
-          <p class="eyebrow">Écrivez-nous</p>
-          <h2 id="contact-title">Prêts quand votre trajet l’est.</h2>
-          <p>
-            Une question sur le corridor, un partenariat ou le lancement —
-            écrivez à l’équipe. Aucun détail de colis n’est nécessaire pour dire
-            bonjour.
-          </p>
-        </div>
-        <a class="button button-sun" href="/support.html">Contacter l’équipe <span class="arrow" aria-hidden="true">→</span></a>
-      </div>
-    </section>
-
-  </main>
-
-  <footer class="site-footer">
-    <div class="shell">
-      <div class="footer-grid">
-        <div>
-          <a class="brand" href="/fr/"><img class="brand-logo" src="/assets/branding/wassla-primary-navy.svg" width="1360" height="346" alt="Wassla"></a>
-          <p class="fineprint">
-            La marketplace de colis pensée pour les trajets entre l’Europe et
-            l’Algérie. Livraison uniquement.
-          </p>
-        </div>
-        <div>
-          <h3>Explorer</h3>
-          <a href="#journey">Trajets</a>
-          <a href="#roles">Envoyer ou transporter</a>
-          <a href="#mechanics">Fonctionnement</a>
-          <a href="#money">Tarif</a>
-        </div>
-        <div>
-          <h3>Lire</h3>
-          <a href="/terms.html">Conditions d’utilisation</a>
-          <a href="/privacy.html">Confidentialité</a>
-          <a href="/prohibited-items.html">Articles interdits</a>
-        </div>
-        <div>
-          <h3>Aide</h3>
-          <a href="/support.html">Support et contact</a>
-          <a href="/delete-account.html#fr">Supprimer votre compte</a>
-          <a href="/en/" lang="en" hreflang="en">English</a>
-          <a href="/ar/" lang="ar" hreflang="ar">العربية</a>
-        </div>
-      </div>
-      <p class="footer-note">
-        © <span data-year>2026</span> Wassla. Les pages produit et juridiques
-        sont des brouillons, en attente de la revue juridique française,
-        européenne et algérienne. Les pages juridiques sont publiées en anglais
-        pour l’instant.
-      </p>
+      <button class="go trip" type="button" aria-expanded="false">Choisir mon trajet</button>
     </div>
-  </footer>
+  </div>
+  <div class="price" id="price" role="group" aria-label="Votre colis">
+    <div class="route"></div>
+    <p class="sum"><span>Vous payez</span><b class="amount"><bdi dir="ltr">30,00 €</bdi></b></p>
+    <a class="go how" href="#film">Comment ça marche</a>
+    <div class="weigh"><label class="unseen" for="kg">Poids du colis</label>
+    <input id="kg" type="range" min="0.5" max="15" step="0.5" value="1.5" autocomplete="off">
+    <b class="kg">1,5 kg</b></div>
+    <p class="note">Exemple. L’application donne le prix exact.</p>
+    <p class="unseen" id="said" role="status"></p>
+  </div>
+  <div class="film" id="film" role="group" aria-label="Un envoi, étape par étape">
+    <div class="earth">
+      <canvas class="ball" aria-hidden="true"></canvas>
+      <div class="flight" aria-hidden="true"><svg class="way"></svg><div class="lane"><div class="fly"><svg class="trail"></svg><svg class="jet" viewBox="0 0 24 24"></svg></div></div><svg class="spots"></svg></div>
+      <span class="at at-from" aria-hidden="true">Istanbul</span><span class="at at-to" aria-hidden="true">Alger</span>
+    </div>
+    <button class="town town-from" type="button"><small>De</small> <span>Istanbul</span></button>
+    <button class="swap" type="button" aria-label="Inverser le sens"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 8h15M19.5 8l-3.6-3.6M19.5 8l-3.6 3.6M19.5 16h-15M4.5 16l3.6-3.6M4.5 16l3.6 3.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button class="town town-to" type="button"><small>Vers</small> <span>Alger</span></button>
+    <div class="open">
+    <canvas class="back2" aria-hidden="true"></canvas>
+    <canvas class="dots" aria-hidden="true"></canvas>
+    <canvas class="fine" aria-hidden="true"></canvas>
+    <canvas class="air" aria-hidden="true"></canvas>
+    <div class="sky" id="sky"></div>
+    <div class="picker" role="group" aria-label="Choisir mon trajet">
+      <div class="ends">
+        <button class="pick pick-from" type="button" aria-pressed="true"><small>De <i></i></small><b></b></button>
+        <button class="swap" type="button" aria-label="Inverser le sens"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 8h15M19.5 8l-3.6-3.6M19.5 8l-3.6 3.6M19.5 16h-15M4.5 16l3.6-3.6M4.5 16l3.6 3.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button class="pick pick-to" type="button" aria-pressed="false"><small>Vers <i></i></small><b></b></button>
+      </div>
+      <div class="lands" role="radiogroup" aria-label="Pays" dir="ltr"><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="us"><bdi>États-Unis</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="ca"><bdi>Canada</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="pt"><bdi>Portugal</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="ma"><bdi>Maroc</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="es"><bdi>Espagne</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="gb"><bdi>Royaume-Uni</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="fr"><bdi>France</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="dz"><bdi>Algérie</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="be"><bdi>Belgique</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="nl"><bdi>Pays-Bas</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="ch"><bdi>Suisse</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="de"><bdi>Allemagne</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="tn"><bdi>Tunisie</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="it"><bdi>Italie</bdi></button><button type="button" role="radio" aria-checked="true" tabindex="0" data-land="tr"><bdi>Turquie</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="sa"><bdi>Arabie saoudite</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="qa"><bdi>Qatar</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="ae"><bdi>Émirats arabes unis</bdi></button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-land="cn"><bdi>Chine</bdi></button></div>
+      <div class="names"></div>
+      <button class="go enough" type="button">C’est bon <b class="cost"></b></button>
+    </div>
+    </div>
+    <div class="rail">
+      <svg aria-hidden="true"><path class="todo" fill="none" stroke="#7C8894" stroke-width="2" stroke-linecap="round" stroke-dasharray="2.6 6"/></svg>
+      <div class="cut"><div><svg aria-hidden="true"><path class="did" fill="none" stroke="#F2B600" stroke-width="4" stroke-linecap="round"/></svg></div></div>
+      <ol><li><button class="stop" type="button"><b>Prix fixe</b><i></i></button></li><li><button class="stop" type="button"><b>Voyageur vérifié</b><i></i></button></li><li><button class="stop" type="button"><b>Rendez-vous</b><i></i></button></li><li><button class="stop" type="button"><b>Code secret</b><i></i></button></li><li><button class="stop" type="button"><b>En route</b><i></i></button></li><li><button class="stop" type="button"><b>Livré</b><i></i></button></li></ol>
+      <i class="arrival"><svg class="ic i18" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4L18.5 8"/></g></svg></i>
+      <i class="craft"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 15.2c0-.5-.3-1-.7-1.3L13.5 9.3V3.5a1.5 1.5 0 0 0-3 0v5.8l-7.3 4.6c-.4.3-.7.8-.7 1.3 0 .6.6 1 1.2.8l6.8-2.1v5.1l-1.7 1.3a.8.8 0 0 0 1 1.1L12 20.8l2.2.6a.8.8 0 0 0 .7-1.1L13.5 19v-5.1l6.8 2.1c.6.2 1.2-.2 1.2-.8z"/></svg></i>
+    </div>
+    <button class="play" type="button" data-does="pause" aria-label="Pause"><svg class="p-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6v12M15.5 6v12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><svg class="p-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.8v12.4L18.4 12z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><svg class="p-next flip" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13.4M13 6.6l5.4 5.4-5.4 5.4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="p-again" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.4A7.2 7.2 0 1 1 4.8 13M5.6 4.4v4.4H10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="scenes">
+      <section class="scene" id="s-price"><div class="say"><h2 data-t="Prix fixe, argent mis de côté">Prix fixe, argent mis de côté</h2><p class="unseen" data-t="Dans l’application, vous voyez le prix et vous payez. L’argent est mis de côté jusqu’à 48 heures après la livraison. Sans voyageur, tout vous est rendu.">Dans l’application, vous voyez le prix et vous payez. L’argent est mis de côté jusqu’à 48 heures après la livraison. Sans voyageur, tout vous est rendu.</p></div>
+<div data-s="pay" class="screen s-pay" aria-hidden="true">
+  <div class="bar" aria-hidden="true"><span>10:21</span><i><svg class="ic i15" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="2" y="14" width="3.6" height="6" rx="1"/><rect x="7.6" y="11" width="3.6" height="9" rx="1"/><rect x="13.2" y="7.5" width="3.6" height="12.5" rx="1"/><rect x="18.8" y="4" width="3.6" height="16" rx="1"/></g></svg><svg class="ic i17" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5a13.5 13.5 0 0 1 19 0M6 13.3a8.6 8.6 0 0 1 12 0M9.5 17a3.6 3.6 0 0 1 5 0"/></g></svg><b></b></i></div>
+  <div class="c-top"><svg class="ic i24 back" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg></div>
+  <div class="hero"><p>Vous payez</p><b class="sumup"><span data-t="{pay}"><bdi dir="ltr">30,00 €</bdi></span></b><p><span data-t="{get} voyageur + {fee} Wassla"><bdi dir="ltr">24,00 €</bdi> voyageur + <bdi dir="ltr">6,00 €</bdi> Wassla</span></p></div>
+  <div class="card what"><span class="thumb" data-photo><img src="/assets/home/tshirts.webp" width="220" height="220" alt=""></span><div><strong data-t="{what}">Deux T-shirts</strong><small data-t="{from}{arrow}{to} · {kg}">Istanbul<svg class="ic i17 flip arr" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg>Alger · 1,5 kg</small></div></div>
+  <div class="card story3">
+    <div class="trio"><span><svg class="ic i28" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="5.4" width="18.4" height="13.4" rx="2.6"/><path d="M3 9.8h18"/></g><g fill="#FFCD28"><path d="M13 11.8q.38 4.37 5.7 4.94-2.85-2.28-5.7-4.94"/></g></svg>Vous payez</span><svg class="ic i20 flip" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#C2C8CC" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg><span><svg class="ic i28" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.9l7.6 2.8v5.7c0 4.8-3.2 8.2-7.6 9.8-4.4-1.6-7.6-5-7.6-9.8V5.7z"/><path d="M8.4 11.6l2.6 2.6 4.6-5"/></g><g fill="#FFCD28"><path d="M13 14.6q.3 3 3.6 3.4-1.9-1.6-3.6-3.4"/></g></svg>Argent mis de côté</span><svg class="ic i20 flip" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#C2C8CC" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg><span><svg class="ic i28 flip" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.2" cy="6.4" r="2.6"/><path d="M1.8 20.4V16a3.4 3.4 0 0 1 6.8 0v4.4"/><circle cx="18.8" cy="6.4" r="2.6"/><path d="M15.4 20.4V16a3.4 3.4 0 0 1 6.8 0v4.4M9.4 4.6h5.2M12.7 2.8l2 1.8-2 1.8"/></g><g fill="#FFCD28"><path d="M9.6 9.6q.33 3.77 4.92 4.26-2.46-1.97-4.92-4.26"/></g></svg>C’est livré</span></div>
+    <p><svg class="ic i20" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#525E69" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.7"/><path d="M12 7.2V12l3.3 2"/></g></svg><span>Voyageur payé 48 h après la livraison.</span></p>
+    <p class="ok"><svg class="ic i20 flip" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0B5D4B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 4.5 4.5 8.5l4 4M4.8 8.5h9.4a5 5 0 0 1 0 10H8"/></g></svg><span>Pas de voyageur ? Tout vous est rendu.</span></p>
+  </div>
+  <span class="btn"><span data-t="Payer {pay} pour publier">Payer <bdi dir="ltr">30,00 €</bdi> pour publier</span></span>
+</div></section>
+      <section class="scene" id="s-yes"><div class="say"><h2 data-t="Un voyageur vérifié dit oui" data-v="Vous dites oui ou non">Un voyageur vérifié dit oui</h2><p class="unseen" data-t="Le voyageur accepte, avec ses heures de départ et d’arrivée." data-v="L’expéditeur vous demande de transporter son colis. Vous voyez ce que vous gagnez, puis vous répondez.">Le voyageur accepte, avec ses heures de départ et d’arrivée.</p></div>
+<div data-s="ask" class="screen s-ask only-travel" aria-hidden="true">
+  <div class="bar" aria-hidden="true"><span>20:41</span><i><svg class="ic i15" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="2" y="14" width="3.6" height="6" rx="1"/><rect x="7.6" y="11" width="3.6" height="9" rx="1"/><rect x="13.2" y="7.5" width="3.6" height="12.5" rx="1"/><rect x="18.8" y="4" width="3.6" height="16" rx="1"/></g></svg><svg class="ic i17" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5a13.5 13.5 0 0 1 19 0M6 13.3a8.6 8.6 0 0 1 12 0M9.5 17a3.6 3.6 0 0 1 5 0"/></g></svg><b></b></i></div>
+  <div class="c-top"><svg class="ic i24 back" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg></div>
+  <div class="deal"><div><b class="t24" data-t="{what}">Deux T-shirts</b><small data-t="{kg}">1,5 kg</small></div><div><strong>Vous gagnez</strong><b data-t="{get}"><bdi dir="ltr">24,00 €</bdi></b></div></div>
+  <div class="card lines" data-part="asked">
+    <div><span class="mark" data-t="{mark_from}"><svg class="flag" viewBox="0 0 20 14" aria-hidden="true"><path fill="#E30A17" d="M0 0h20v14h-20z"/><circle cx="7" cy="7" r="3.5" fill="#fff"/><circle cx="7.88" cy="7" r="2.8" fill="#E30A17"/><path fill="#fff" d="M9.74 7L10.95 6.61L10.95 5.34L11.7 6.36L12.91 5.97L12.16 7L12.91 8.03L11.7 7.64L10.95 8.66L10.95 7.39z"/></svg></span><div><strong data-t="À récupérer à {from}">À récupérer à Istanbul</strong></div></div>
+    <div><span class="mark" data-t="{mark_to}"><svg class="flag" viewBox="0 0 20 14" aria-hidden="true"><path fill="#fff" d="M0 0h20v14h-20z"/><path fill="#0B6B3A" d="M0 0h10v14h-10z"/><path fill="#D21034" d="M12.1 9.9a3.5 3.5 0 1 1 0-5.8 2.9 2.9 0 1 0 0 5.8zM9.5 7L10.74 6.6L10.74 5.29L11.51 6.35L12.76 5.94L11.99 7L12.76 8.06L11.51 7.65L10.74 8.71L10.74 7.4z"/></svg></span><div><strong data-t="À livrer à {to}">À livrer à Alger</strong></div></div>
+    <div><span class="who mint"><span data-t="{sender_initial}">K</span></span><div><strong data-t="{sender} vous demande de transporter ce colis">Kerem vous demande de transporter ce colis</strong><small>A déjà payé</small></div></div>
+  </div>
+  <p class="hint"><svg class="ic i20" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#525E69" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.7"/><path d="M12 7.2V12l3.3 2"/></g></svg><span>Paiement 48 h après la livraison. Vous pourrez lui écrire après avoir dit oui.</span></p>
+  <span class="btn quiet no">Non</span><span class="btn yes">Oui, je le prends</span>
+</div>
+<div data-s="yes" class="screen s-yes" aria-hidden="true">
+  <div class="bar" aria-hidden="true"><span>20:47</span><i><svg class="ic i15" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="2" y="14" width="3.6" height="6" rx="1"/><rect x="7.6" y="11" width="3.6" height="9" rx="1"/><rect x="13.2" y="7.5" width="3.6" height="12.5" rx="1"/><rect x="18.8" y="4" width="3.6" height="16" rx="1"/></g></svg><svg class="ic i17" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5a13.5 13.5 0 0 1 19 0M6 13.3a8.6 8.6 0 0 1 12 0M9.5 17a3.6 3.6 0 0 1 5 0"/></g></svg><b></b></i></div>
+  <div class="face"><b data-part="face"><span data-t="{initial}" data-v="{sender_initial}">Z</span></b><i class="only-send" data-part="seal"><svg class="ic i44" viewBox="0 0 24 24" aria-hidden="true"><g fill="#0B5D4B"><path d="M23 12l-2.44-2.79.34-3.69-3.61-.82-1.89-3.2L12 2.96 8.6 1.5 6.71 4.69 3.1 5.5l.34 3.7L1 12l2.44 2.79-.34 3.7 3.61.82L8.6 22.5l3.4-1.47 3.4 1.46 1.89-3.19 3.61-.82-.34-3.69zM10.09 16.72l-3.8-3.81 1.48-1.48 2.32 2.33 5.85-5.87 1.48 1.48z"/></g></svg></i></div>
+  <p class="big"><span data-t="{name} a dit oui" data-v="Réservé.">Zineb a dit oui</span></p>
+  <p class="mid only-send"><span data-t="Votre colis part le {day_off} à {leaves}.">Votre colis part le 16 janv. à 15:25.</span></p>
+  <div class="card times"><span data-t="&lt;i&gt;{flag_from}{from}&lt;b&gt;{leaves}&lt;/b&gt;&lt;/i&gt;&lt;i&gt;{flag_to}{to}&lt;b&gt;{lands}&lt;/b&gt;{next_day}&lt;/i&gt;"><i><svg class="flag" viewBox="0 0 20 14" aria-hidden="true"><path fill="#E30A17" d="M0 0h20v14h-20z"/><circle cx="7" cy="7" r="3.5" fill="#fff"/><circle cx="7.88" cy="7" r="2.8" fill="#E30A17"/><path fill="#fff" d="M9.74 7L10.95 6.61L10.95 5.34L11.7 6.36L12.91 5.97L12.16 7L12.91 8.03L11.7 7.64L10.95 8.66L10.95 7.39z"/></svg>Istanbul<b>15:25</b></i><i><svg class="flag" viewBox="0 0 20 14" aria-hidden="true"><path fill="#fff" d="M0 0h20v14h-20z"/><path fill="#0B6B3A" d="M0 0h10v14h-10z"/><path fill="#D21034" d="M12.1 9.9a3.5 3.5 0 1 1 0-5.8 2.9 2.9 0 1 0 0 5.8zM9.5 7L10.74 6.6L10.74 5.29L11.51 6.35L12.76 5.94L11.99 7L12.76 8.06L11.51 7.65L10.74 8.71L10.74 7.4z"/></svg>Alger<b>16:50</b></i></span><em data-t="{ic_line}"><svg class="ic i21 turn" viewBox="0 0 24 24" aria-hidden="true"><g fill="#0E1F2C"><path d="M21.5 15.2c0-.5-.3-1-.7-1.3L13.5 9.3V3.5a1.5 1.5 0 0 0-3 0v5.8l-7.3 4.6c-.4.3-.7.8-.7 1.3 0 .6.6 1 1.2.8l6.8-2.1v5.1l-1.7 1.3a.8.8 0 0 0 1 1.1L12 20.8l2.2.6a.8.8 0 0 0 .7-1.1L13.5 19v-5.1l6.8 2.1c.6.2 1.2-.2 1.2-.8z"/></g></svg></em></div>
+  <span class="btn low">Voir quand se retrouver</span>
+</div></section>
+      <section class="scene" id="s-held"><div class="say"><h2 data-t="Vous retrouvez {name}">Vous retrouvez Zineb</h2><p class="unseen" data-t="L’heure et le lieu du rendez-vous. Le paiement reste chez Wassla jusqu’à 48 heures après la livraison.">L’heure et le lieu du rendez-vous. Le paiement reste chez Wassla jusqu’à 48 heures après la livraison.</p></div>
+<div data-s="held" class="screen s-held" aria-hidden="true">
+  <div class="bar" aria-hidden="true"><span data-t="{bar_meet}">13:02</span><i><svg class="ic i15" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="2" y="14" width="3.6" height="6" rx="1"/><rect x="7.6" y="11" width="3.6" height="9" rx="1"/><rect x="13.2" y="7.5" width="3.6" height="12.5" rx="1"/><rect x="18.8" y="4" width="3.6" height="16" rx="1"/></g></svg><svg class="ic i17" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5a13.5 13.5 0 0 1 19 0M6 13.3a8.6 8.6 0 0 1 12 0M9.5 17a3.6 3.6 0 0 1 5 0"/></g></svg><b></b></i></div>
+  <div class="c-top"><svg class="ic i24 back" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg><span>Un souci ?</span></div>
+  <b class="t30"><span data-t="Donnez-le à {name}">Donnez-le à Zineb</span></b>
+  <div class="card lines">
+    <div><span class="who mint"><span data-t="{initial}" data-v="{sender_initial}">Z</span><i><svg class="ic i18" viewBox="0 0 24 24" aria-hidden="true"><g fill="#0B5D4B"><path d="M23 12l-2.44-2.79.34-3.69-3.61-.82-1.89-3.2L12 2.96 8.6 1.5 6.71 4.69 3.1 5.5l.34 3.7L1 12l2.44 2.79-.34 3.7 3.61.82L8.6 22.5l3.4-1.47 3.4 1.46 1.89-3.19 3.61-.82-.34-3.69zM10.09 16.72l-3.8-3.81 1.48-1.48 2.32 2.33 5.85-5.87 1.48 1.48z"/></g></svg></i></span><div><strong data-t="{name}" data-v="{sender}">Zineb</strong><small>Identité vérifiée</small></div><svg class="ic i24" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#2A62A6" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 4.2h16.8v12.6H8l-4.4 3.6z"/></g></svg></div>
+    <div><svg class="ic i26" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.7"/><path d="M12 7.2V12l3.3 2"/></g></svg><div><strong data-t="Aujourd’hui à {meet}">Aujourd’hui à 13:10</strong><small data-t="{w_takes_off}">Zineb décolle à 15:25</small></div></div>
+    <div><svg class="ic i26" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21.3c-3.8-4.3-6.7-8-6.7-11.5a6.7 6.7 0 0 1 13.4 0c0 3.5-2.9 7.2-6.7 11.5z"/><circle cx="12" cy="9.7" r="2.2"/></g></svg><div><strong data-t="{w_airport_t}">Aéroport d’Istanbul</strong><small data-t="{w_entrance}">Entrée principale</small></div><svg class="ic i22 flip" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#525E69" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6.5 15 12l-5.5 5.5"/></g></svg></div>
+  </div>
+  <div class="card what"><span class="thumb" data-photo><img src="/assets/home/tshirts.webp" width="220" height="220" alt=""></span><div><strong data-t="{what}">Deux T-shirts</strong><small data-t="{from}{arrow}{to}">Istanbul<svg class="ic i17 flip arr" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg>Alger</small></div><svg class="ic i22 flip" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#525E69" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6.5 15 12l-5.5 5.5"/></g></svg></div>
+  <p class="money" data-part="money"><svg class="ic i22" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0B5D4B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.9l7.6 2.8v5.7c0 4.8-3.2 8.2-7.6 9.8-4.4-1.6-7.6-5-7.6-9.8V5.7z"/><path d="M8.4 11.6l2.6 2.6 4.6-5"/></g></svg><span data-t="Vos {pay} restent chez nous jusqu’à 48 h après la livraison.">Vos <bdi dir="ltr">30,00 €</bdi> restent chez nous jusqu’à 48 h après la livraison.</span></p>
+  <span class="btn"><span data-t="Je suis avec {name}">Je suis avec Zineb</span></span>
+  <small class="under">Ensuite, votre code secret.</small>
+</div></section>
+      <section class="scene" id="s-code"><div class="say"><h2 data-t="Un code secret à la remise" data-v="Un code secret à la remise">Un code secret à la remise</h2><p class="unseen" data-t="Vous montrez un code de huit caractères quand le voyageur tient le colis. Il le saisit et la page devient verte." data-v="L’expéditeur vous montre un code de huit caractères. Vous le saisissez et le colis est avec vous.">Vous montrez un code de huit caractères quand le voyageur tient le colis. Il le saisit et la page devient verte.</p></div>
+<div data-s="code" class="screen s-code" aria-hidden="true">
+  <div class="bar" aria-hidden="true"><span data-t="{met}">13:14</span><i><svg class="ic i15" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="2" y="14" width="3.6" height="6" rx="1"/><rect x="7.6" y="11" width="3.6" height="9" rx="1"/><rect x="13.2" y="7.5" width="3.6" height="12.5" rx="1"/><rect x="18.8" y="4" width="3.6" height="16" rx="1"/></g></svg><svg class="ic i17" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5a13.5 13.5 0 0 1 19 0M6 13.3a8.6 8.6 0 0 1 12 0M9.5 17a3.6 3.6 0 0 1 5 0"/></g></svg><b></b></i></div>
+  <div class="c-top"><svg class="ic i24 back" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg></div>
+  <div class="ask" data-part="ask"><span class="photo" data-photo><img src="/assets/home/tshirts.webp" width="220" height="220" alt=""></span><b class="t30"><span data-t="Montrez ceci à {name}">Montrez ceci à Zineb</span></b><p><span data-t="Seulement quand {name} tient le colis.">Seulement quand Zineb tient le colis.</span></p></div>
+  <div class="got" data-part="got"><i data-part="gotcheck"><svg class="ic i50" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4L18.5 8"/></g></svg></i><b class="t30"><span data-t="{name} a votre colis">Zineb a votre colis</span></b><p data-t="Fait aujourd’hui à {met}">Fait aujourd’hui à 13:14</p></div>
+  <div class="tiles" dir="ltr" data-part="tiles"><b>7<u>7</u></b><b>R<u>R</u></b><b>2<u>2</u></b><b>H<u>H</u></b><b>W<u>W</u></b><b>4<u>4</u></b><b>K<u>K</u></b><b>9<u>9</u></b></div>
+  <strong data-part="hint"><span data-t="{name} saisit le code. Puis cette page devient verte.">Zineb saisit le code. Puis cette page devient verte.</span></strong>
+  <p class="never" data-part="never"><svg class="ic i20" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.2" width="14" height="10.4" rx="2.4"/><path d="M8.2 10V7.4a3.8 3.8 0 0 1 7.6 0V10M12 14.4v2"/></g></svg>N’envoyez jamais ce code par message</p>
+  <span class="btn sun" data-part="goon">Suivre le trajet</span>
+</div>
+<div data-s="type" class="screen s-type only-travel" aria-hidden="true">
+  <div class="bar" aria-hidden="true"><span data-t="{bar_type}">13:13</span><i><svg class="ic i15" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="2" y="14" width="3.6" height="6" rx="1"/><rect x="7.6" y="11" width="3.6" height="9" rx="1"/><rect x="13.2" y="7.5" width="3.6" height="12.5" rx="1"/><rect x="18.8" y="4" width="3.6" height="16" rx="1"/></g></svg><svg class="ic i17" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5a13.5 13.5 0 0 1 19 0M6 13.3a8.6 8.6 0 0 1 12 0M9.5 17a3.6 3.6 0 0 1 5 0"/></g></svg><b></b></i></div>
+  <div class="c-top"><svg class="ic i24 back" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg><span>Un souci ?</span></div>
+  <b class="t30" data-t="Demandez le code à {sender}">Demandez le code à Kerem</b><p data-t="{sender} l’a sur son téléphone. &lt;span class=&quot;whole&quot;&gt;Saisissez-le ici.&lt;/span&gt;">Kerem l’a sur son téléphone. <span class="whole">Saisissez-le ici.</span></p>
+  <strong>Code de remise</strong>
+  <div class="tiles" dir="ltr"><b><i>7</i></b><b><i>R</i></b><b><i>2</i></b><b><i>H</i></b><b><i>W</i></b><b><i>4</i></b><b><i>K</i></b><b><i>9</i></b></div>
+  <div class="card what"><span class="thumb" data-photo><img src="/assets/home/tshirts.webp" width="220" height="220" alt=""></span><div><strong data-t="{what}">Deux T-shirts</strong><small data-t="{from}{arrow}{to} · {kg}">Istanbul<svg class="ic i17 flip arr" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg>Alger · 1,5 kg</small></div></div>
+  <span class="btn" data-part="confirm">Confirmer la récupération</span>
+</div>
+<div data-s="taken" class="screen s-taken only-travel" aria-hidden="true">
+  <div class="bar" aria-hidden="true"><span data-t="{met}">13:14</span><i><svg class="ic i15" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="2" y="14" width="3.6" height="6" rx="1"/><rect x="7.6" y="11" width="3.6" height="9" rx="1"/><rect x="13.2" y="7.5" width="3.6" height="12.5" rx="1"/><rect x="18.8" y="4" width="3.6" height="16" rx="1"/></g></svg><svg class="ic i17" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5a13.5 13.5 0 0 1 19 0M6 13.3a8.6 8.6 0 0 1 12 0M9.5 17a3.6 3.6 0 0 1 5 0"/></g></svg><b></b></i></div>
+  <div class="c-top"><svg class="ic i24 back" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg></div>
+  <i class="mark" data-part="takencheck"><svg class="ic i50" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4L18.5 8"/></g></svg></i>
+  <p class="big">Colis récupéré</p><p class="mid">Ce colis est désormais sous votre garde.</p>
+  <div class="card what"><span class="thumb" data-photo><img src="/assets/home/tshirts.webp" width="220" height="220" alt=""></span><div><strong data-t="{what}">Deux T-shirts</strong><small data-t="{from}{arrow}{to} · {kg}">Istanbul<svg class="ic i17 flip arr" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg>Alger · 1,5 kg</small></div></div>
+  <span class="btn">Retour à mon trajet</span>
+</div></section>
+      <section class="scene" id="s-way"><div class="say"><h2 data-t="Vous suivez chaque étape" data-v="Le colis voyage avec vous">Vous suivez chaque étape</h2><p class="unseen" data-t="Le départ, le trajet, l’arrivée : chaque étape s’affiche.">Le départ, le trajet, l’arrivée : chaque étape s’affiche.</p></div>
+<div data-s="fly" class="screen s-way" aria-hidden="true">
+  <div class="bar" aria-hidden="true"><span data-part="clock">15:25</span><i><svg class="ic i15" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="2" y="14" width="3.6" height="6" rx="1"/><rect x="7.6" y="11" width="3.6" height="9" rx="1"/><rect x="13.2" y="7.5" width="3.6" height="12.5" rx="1"/><rect x="18.8" y="4" width="3.6" height="16" rx="1"/></g></svg><svg class="ic i17" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5a13.5 13.5 0 0 1 19 0M6 13.3a8.6 8.6 0 0 1 12 0M9.5 17a3.6 3.6 0 0 1 5 0"/></g></svg><b></b></i></div>
+  <div class="heads">
+    <div data-part="boarded"><div class="c-top"><svg class="ic i24 back" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg><em><svg class="ic i18" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0B5D4B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4L18.5 8"/></g></svg><span data-t="{w_on_board}">À bord</span></em><svg class="ic i24" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 5.6v14l5.7-2.3 5.6 2.3 5.7-2.3v-14l-5.7 2.3-5.6-2.3zM9.2 3.3v14M14.8 5.6v14"/></g></svg></div><b class="t30"><span data-t="{w_boarded_t}" data-v="{w_boarded_t_v}">Zineb est dans l’avion</span></b><p><span data-t="{w_nothing1}">Rien à faire. Le vol part à 15:25.</span></p></div>
+    <div data-part="air"><div class="c-top"><svg class="ic i24 back" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg><em data-t="{ic_chip}{w_in_air}"><svg class="ic i16" viewBox="0 0 24 24" aria-hidden="true"><g fill="#0B5D4B"><path d="M21.5 15.2c0-.5-.3-1-.7-1.3L13.5 9.3V3.5a1.5 1.5 0 0 0-3 0v5.8l-7.3 4.6c-.4.3-.7.8-.7 1.3 0 .6.6 1 1.2.8l6.8-2.1v5.1l-1.7 1.3a.8.8 0 0 0 1 1.1L12 20.8l2.2.6a.8.8 0 0 0 .7-1.1L13.5 19v-5.1l6.8 2.1c.6.2 1.2-.2 1.2-.8z"/></g></svg>En vol</em><svg class="ic i24" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 5.6v14l5.7-2.3 5.6 2.3 5.7-2.3v-14l-5.7 2.3-5.6-2.3zM9.2 3.3v14M14.8 5.6v14"/></g></svg></div><b class="t30"><span data-t="{w_flying_t}">En vol vers Alger</span></b><p><span data-t="Rien à faire avant {lands} environ.">Rien à faire avant 16:50 environ.</span></p></div>
+  </div>
+  <div class="card times"><span data-t="&lt;i&gt;{flag_from}{from}&lt;b&gt;{leaves}&lt;/b&gt;&lt;/i&gt;&lt;i&gt;{flag_to}{to}&lt;b&gt;{lands}&lt;/b&gt;{next_day}&lt;/i&gt;"><i><svg class="flag" viewBox="0 0 20 14" aria-hidden="true"><path fill="#E30A17" d="M0 0h20v14h-20z"/><circle cx="7" cy="7" r="3.5" fill="#fff"/><circle cx="7.88" cy="7" r="2.8" fill="#E30A17"/><path fill="#fff" d="M9.74 7L10.95 6.61L10.95 5.34L11.7 6.36L12.91 5.97L12.16 7L12.91 8.03L11.7 7.64L10.95 8.66L10.95 7.39z"/></svg>Istanbul<b>15:25</b></i><i><svg class="flag" viewBox="0 0 20 14" aria-hidden="true"><path fill="#fff" d="M0 0h20v14h-20z"/><path fill="#0B6B3A" d="M0 0h10v14h-10z"/><path fill="#D21034" d="M12.1 9.9a3.5 3.5 0 1 1 0-5.8 2.9 2.9 0 1 0 0 5.8zM9.5 7L10.74 6.6L10.74 5.29L11.51 6.35L12.76 5.94L11.99 7L12.76 8.06L11.51 7.65L10.74 8.71L10.74 7.4z"/></svg>Alger<b>16:50</b></i></span></div>
+  <div class="card lines">
+    <div><span class="who mint"><span data-t="{initial}" data-v="{sender_initial}">Z</span><i class="only-send"><svg class="ic i18" viewBox="0 0 24 24" aria-hidden="true"><g fill="#0B5D4B"><path d="M23 12l-2.44-2.79.34-3.69-3.61-.82-1.89-3.2L12 2.96 8.6 1.5 6.71 4.69 3.1 5.5l.34 3.7L1 12l2.44 2.79-.34 3.7 3.61.82L8.6 22.5l3.4-1.47 3.4 1.46 1.89-3.19 3.61-.82-.34-3.69zM10.09 16.72l-3.8-3.81 1.48-1.48 2.32 2.33 5.85-5.87 1.48 1.48z"/></g></svg></i></span><div><strong data-t="{name}" data-v="{sender}">Zineb</strong><small data-t="Identité vérifiée" data-v="Expéditeur">Identité vérifiée</small></div><svg class="ic i24" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#2A62A6" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 4.2h16.8v12.6H8l-4.4 3.6z"/></g></svg></div>
+    <div><svg class="ic i26" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.6" y="5" width="4.8" height="14" rx="1.7"/><rect x="9.6" y="5" width="4.8" height="14" rx="1.7"/><rect x="16.6" y="5" width="4.8" height="14" rx="1.7"/></g></svg><div><strong data-t="Code secret pour {recipient}">Code secret pour Fouad</strong><small data-t="À montrer à la livraison" data-v="À demander à la livraison">À montrer à la livraison</small></div><svg class="ic i22 flip" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#525E69" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6.5 15 12l-5.5 5.5"/></g></svg></div>
+    <div><svg class="ic i24" viewBox="0 0 24 24" aria-hidden="true"><g fill="#0E1F2C"><path d="M8 16h8v2H8zm0-4h8v2H8zm6-10H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8zm4 18H6V4h7v5h5z"/></g></svg><div><strong>Détails</strong></div><svg class="ic i22 flip" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#525E69" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6.5 15 12l-5.5 5.5"/></g></svg></div>
+  </div>
+  <img class="globe" src="/assets/home/app-earth.svg" width="360" height="300" alt="">
+  <div class="arc" data-part="sky1"><svg viewBox="0 0 360 90" aria-hidden="true"><path d="M26.0 69.9L32.4 64.7L39.0 59.6L45.7 54.7L52.6 50.0L59.6 45.4L66.8 41.0L74.1 36.9L81.6 33.0L89.3 29.3L97.1 25.9L105.0 22.8L113.0 20.0L121.1 17.4L129.3 15.2L137.7 13.3L146.0 11.8L154.5 10.6L163.0 9.7L171.5 9.2L180.0 9.0L188.5 9.2L197.0 9.7L205.5 10.6L214.0 11.8L222.3 13.3L230.7 15.2L238.9 17.4L247.0 20.0L255.0 22.8L262.9 25.9L270.7 29.3L278.4 33.0L285.9 36.9L293.2 41.0L300.4 45.4L307.4 50.0L314.3 54.7L321.0 59.6L327.6 64.7L334.0 69.9" fill="none" stroke="#6B7785" stroke-width="1.9" stroke-linecap="round" stroke-dasharray="2.8 5.2"/><circle cx="26.0" cy="69.9" r="7.7" fill="#042D49"/><circle cx="26.0" cy="69.9" r="6.3" fill="#fff"/><circle cx="26.0" cy="69.9" r="3.7" fill="#F2B600"/><circle cx="334.0" cy="69.9" r="7.7" fill="#042D49"/><circle cx="334.0" cy="69.9" r="6.3" fill="#fff"/><circle cx="334.0" cy="69.9" r="3.7" fill="#042D49"/></svg><div class="cut"><div><svg viewBox="0 0 360 90" aria-hidden="true"><path class="done" d="M31.7 65.2L32.4 64.7L39.0 59.6L45.7 54.7L52.6 50.0L59.6 45.4L66.8 41.0L74.1 36.9L81.6 33.0L89.3 29.3L97.1 25.9L105.0 22.8L113.0 20.0L121.1 17.4L129.3 15.2L137.7 13.3L146.0 11.8L154.5 10.6L163.0 9.7L171.5 9.2L180.0 9.0L188.5 9.2L197.0 9.7L205.5 10.6L214.0 11.8L222.3 13.3L230.7 15.2L238.9 17.4L247.0 20.0L255.0 22.8L262.9 25.9L270.7 29.3L278.4 33.0L285.9 36.9L293.2 41.0L300.4 45.4L307.4 50.0L314.3 54.7L321.0 59.6L327.6 64.7L328.3 65.2" fill="none" stroke="#F2B600" stroke-width="3.4" stroke-linecap="butt"/></svg></div></div><svg class="ring" viewBox="-15 -15 30 30" aria-hidden="true"><circle r="13" fill="none" stroke="#F2B600" stroke-width="2"/></svg><svg class="plane" viewBox="0 0 24 24" fill="#0E1F2C" aria-hidden="true"><path d="M21.5 15.2c0-.5-.3-1-.7-1.3L13.5 9.3V3.5a1.5 1.5 0 0 0-3 0v5.8l-7.3 4.6c-.4.3-.7.8-.7 1.3 0 .6.6 1 1.2.8l6.8-2.1v5.1l-1.7 1.3a.8.8 0 0 0 1 1.1L12 20.8l2.2.6a.8.8 0 0 0 .7-1.1L13.5 19v-5.1l6.8 2.1c.6.2 1.2-.2 1.2-.8z"/></svg></div>
+</div>
+<div data-s="landed" class="screen s-way s-landed" aria-hidden="true">
+  <div class="bar" aria-hidden="true"><span data-t="{bar_landed}">18:56</span><i><svg class="ic i15" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="2" y="14" width="3.6" height="6" rx="1"/><rect x="7.6" y="11" width="3.6" height="9" rx="1"/><rect x="13.2" y="7.5" width="3.6" height="12.5" rx="1"/><rect x="18.8" y="4" width="3.6" height="16" rx="1"/></g></svg><svg class="ic i17" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5a13.5 13.5 0 0 1 19 0M6 13.3a8.6 8.6 0 0 1 12 0M9.5 17a3.6 3.6 0 0 1 5 0"/></g></svg><b></b></i></div>
+  <div class="heads"><div><div class="c-top"><svg class="ic i24 back" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg><em><svg class="ic i18" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0B5D4B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4L18.5 8"/></g></svg><span data-t="{w_arrived_chip}">Arrivé</span></em><svg class="ic i24" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 5.6v14l5.7-2.3 5.6 2.3 5.7-2.3v-14l-5.7 2.3-5.6-2.3zM9.2 3.3v14M14.8 5.6v14"/></g></svg></div><b class="t30"><span data-t="{name} est à {to}" data-v="Vous êtes à {to}">Zineb est à Alger</span></b></div></div>
+  <div class="next"><svg class="ic i24 flip" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0B5D4B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.2" cy="6.4" r="2.6"/><path d="M1.8 20.4V16a3.4 3.4 0 0 1 6.8 0v4.4"/><circle cx="18.8" cy="6.4" r="2.6"/><path d="M15.4 20.4V16a3.4 3.4 0 0 1 6.8 0v4.4M9.4 4.6h5.2M12.7 2.8l2 1.8-2 1.8"/></g><g fill="#0B5D4B"><path d="M9.6 9.6q.33 3.77 4.92 4.26-2.46-1.97-4.92-4.26"/></g></svg><span data-t="Ensuite : {name} retrouve {recipient}" data-v="Ensuite : retrouvez {recipient}">Ensuite : Zineb retrouve Fouad</span></div>
+  <div class="card times"><span data-t="&lt;i&gt;{flag_from}{from}&lt;b&gt;{leaves}&lt;/b&gt;&lt;/i&gt;&lt;i&gt;{flag_to}{to}&lt;b&gt;{landed}&lt;/b&gt;{next_day}&lt;/i&gt;"><i><svg class="flag" viewBox="0 0 20 14" aria-hidden="true"><path fill="#E30A17" d="M0 0h20v14h-20z"/><circle cx="7" cy="7" r="3.5" fill="#fff"/><circle cx="7.88" cy="7" r="2.8" fill="#E30A17"/><path fill="#fff" d="M9.74 7L10.95 6.61L10.95 5.34L11.7 6.36L12.91 5.97L12.16 7L12.91 8.03L11.7 7.64L10.95 8.66L10.95 7.39z"/></svg>Istanbul<b>15:25</b></i><i><svg class="flag" viewBox="0 0 20 14" aria-hidden="true"><path fill="#fff" d="M0 0h20v14h-20z"/><path fill="#0B6B3A" d="M0 0h10v14h-10z"/><path fill="#D21034" d="M12.1 9.9a3.5 3.5 0 1 1 0-5.8 2.9 2.9 0 1 0 0 5.8zM9.5 7L10.74 6.6L10.74 5.29L11.51 6.35L12.76 5.94L11.99 7L12.76 8.06L11.51 7.65L10.74 8.71L10.74 7.4z"/></svg>Alger<b>16:56</b></i></span></div>
+  <div class="card lines">
+    <div><span class="who mint"><span data-t="{initial}" data-v="{sender_initial}">Z</span><i class="only-send"><svg class="ic i18" viewBox="0 0 24 24" aria-hidden="true"><g fill="#0B5D4B"><path d="M23 12l-2.44-2.79.34-3.69-3.61-.82-1.89-3.2L12 2.96 8.6 1.5 6.71 4.69 3.1 5.5l.34 3.7L1 12l2.44 2.79-.34 3.7 3.61.82L8.6 22.5l3.4-1.47 3.4 1.46 1.89-3.19 3.61-.82-.34-3.69zM10.09 16.72l-3.8-3.81 1.48-1.48 2.32 2.33 5.85-5.87 1.48 1.48z"/></g></svg></i></span><div><strong data-t="{name}" data-v="{sender}">Zineb</strong><small data-t="Identité vérifiée" data-v="Expéditeur">Identité vérifiée</small></div><svg class="ic i24" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#2A62A6" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 4.2h16.8v12.6H8l-4.4 3.6z"/></g></svg></div>
+    <div><svg class="ic i26" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.6" y="5" width="4.8" height="14" rx="1.7"/><rect x="9.6" y="5" width="4.8" height="14" rx="1.7"/><rect x="16.6" y="5" width="4.8" height="14" rx="1.7"/></g></svg><div><strong data-t="Code secret pour {recipient}">Code secret pour Fouad</strong><small data-t="À montrer à la livraison" data-v="À demander à la livraison">À montrer à la livraison</small></div><svg class="ic i22 flip" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#525E69" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6.5 15 12l-5.5 5.5"/></g></svg></div>
+    <div><svg class="ic i24" viewBox="0 0 24 24" aria-hidden="true"><g fill="#0E1F2C"><path d="M8 16h8v2H8zm0-4h8v2H8zm6-10H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8zm4 18H6V4h7v5h5z"/></g></svg><div><strong>Détails</strong></div><svg class="ic i22 flip" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#525E69" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6.5 15 12l-5.5 5.5"/></g></svg></div>
+  </div>
+  <img class="globe" src="/assets/home/app-earth.svg" width="360" height="300" alt="">
+  <div class="arc" data-part="sky2"><svg viewBox="0 0 360 90" aria-hidden="true"><path d="M26.0 69.9L32.4 64.7L39.0 59.6L45.7 54.7L52.6 50.0L59.6 45.4L66.8 41.0L74.1 36.9L81.6 33.0L89.3 29.3L97.1 25.9L105.0 22.8L113.0 20.0L121.1 17.4L129.3 15.2L137.7 13.3L146.0 11.8L154.5 10.6L163.0 9.7L171.5 9.2L180.0 9.0L188.5 9.2L197.0 9.7L205.5 10.6L214.0 11.8L222.3 13.3L230.7 15.2L238.9 17.4L247.0 20.0L255.0 22.8L262.9 25.9L270.7 29.3L278.4 33.0L285.9 36.9L293.2 41.0L300.4 45.4L307.4 50.0L314.3 54.7L321.0 59.6L327.6 64.7L334.0 69.9" fill="none" stroke="#6B7785" stroke-width="1.9" stroke-linecap="round" stroke-dasharray="2.8 5.2"/><path class="done" d="M26.0 69.9L32.4 64.7L39.0 59.6L45.7 54.7L52.6 50.0L59.6 45.4L66.8 41.0L74.1 36.9L81.6 33.0L89.3 29.3L97.1 25.9L105.0 22.8L113.0 20.0L121.1 17.4L129.3 15.2L137.7 13.3L146.0 11.8L154.5 10.6L163.0 9.7L171.5 9.2L180.0 9.0L188.5 9.2L197.0 9.7L205.5 10.6L214.0 11.8L222.3 13.3L230.7 15.2L238.9 17.4L247.0 20.0L255.0 22.8L262.9 25.9L270.7 29.3L278.4 33.0L285.9 36.9L293.2 41.0L300.4 45.4L307.4 50.0L314.3 54.7L321.0 59.6L327.6 64.7L334.0 69.9" fill="none" stroke="#F2B600" stroke-width="3.4" stroke-linecap="round"/><circle cx="26.0" cy="69.9" r="7.7" fill="#042D49"/><circle cx="26.0" cy="69.9" r="6.3" fill="#fff"/><circle cx="26.0" cy="69.9" r="3.7" fill="#F2B600"/><circle cx="334.0" cy="69.9" r="7.7" fill="#042D49"/><circle cx="334.0" cy="69.9" r="6.3" fill="#fff"/><circle cx="334.0" cy="69.9" r="3.7" fill="#042D49"/></svg><svg class="tick" viewBox="-15 -15 30 30" aria-hidden="true"><circle r="14" fill="#fff"/><circle r="12" fill="#0B5D4B"/><path d="M-5 .4l3.6 3.6L5.4-3.8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+</div></section>
+      <section class="scene" id="s-given"><div class="say"><h2 data-t="Et c’est livré">Et c’est livré</h2><p class="unseen" data-t="Le colis est remis à son destinataire." data-v="Vous remettez le colis à son destinataire.">Le colis est remis à son destinataire.</p></div>
+<div data-s="given" class="screen s-given" aria-hidden="true">
+  <div class="bar" aria-hidden="true"><span data-t="{bar_given}">20:10</span><i><svg class="ic i15" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="2" y="14" width="3.6" height="6" rx="1"/><rect x="7.6" y="11" width="3.6" height="9" rx="1"/><rect x="13.2" y="7.5" width="3.6" height="12.5" rx="1"/><rect x="18.8" y="4" width="3.6" height="16" rx="1"/></g></svg><svg class="ic i17" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5a13.5 13.5 0 0 1 19 0M6 13.3a8.6 8.6 0 0 1 12 0M9.5 17a3.6 3.6 0 0 1 5 0"/></g></svg><b></b></i></div>
+  <div class="ticket" data-part="ticket">
+    <div class="tick-a"><p data-t="{ic_head}{day_off}"><svg class="ic i22 flip" viewBox="0 0 24 24" aria-hidden="true"><g fill="#FFCD28"><path d="M3.5 19h17a1 1 0 0 1 0 2h-17a1 1 0 0 1 0-2zM22.07 9.64c-.21-.8-1.04-1.28-1.84-1.06L14.92 10 9 4.48c-.4-.4-1-.5-1.5-.4-.9.2-1.4 1.2-.9 2l3.1 5.2L4.77 12.6 3.3 11.45c-.3-.2-.6-.3-.9-.2-.5.1-.8.7-.5 1.2l1.9 3.2c.3.5.8.7 1.3.6L21 11.49c.81-.23 1.28-1.05 1.07-1.85z"/></g></svg>16 janv.</p>
+      <svg viewBox="0 0 276 60"><path d="M8 48Q138 -28 268 48" fill="none" stroke="#FFCD28" stroke-width="2.4" stroke-linecap="round"/><g class="ends"><circle cx="8" cy="48" r="6" fill="#fff"/><circle cx="8" cy="48" r="3.6" fill="#F2B600"/><circle cx="268" cy="48" r="11" fill="#fff"/><circle cx="268" cy="48" r="9.4" fill="#1C7A6B"/><path class="mark" d="M264 48.4l2.8 2.8 5.4-5.8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
+      <div class="times"><span data-t="&lt;i&gt;{flag_from}{from}&lt;b&gt;{leaves}&lt;/b&gt;&lt;/i&gt;&lt;i&gt;{flag_to}{to}&lt;b&gt;{landed}&lt;/b&gt;{next_day}&lt;/i&gt;"><i><svg class="flag" viewBox="0 0 20 14" aria-hidden="true"><path fill="#E30A17" d="M0 0h20v14h-20z"/><circle cx="7" cy="7" r="3.5" fill="#fff"/><circle cx="7.88" cy="7" r="2.8" fill="#E30A17"/><path fill="#fff" d="M9.74 7L10.95 6.61L10.95 5.34L11.7 6.36L12.91 5.97L12.16 7L12.91 8.03L11.7 7.64L10.95 8.66L10.95 7.39z"/></svg>Istanbul<b>15:25</b></i><i><svg class="flag" viewBox="0 0 20 14" aria-hidden="true"><path fill="#fff" d="M0 0h20v14h-20z"/><path fill="#0B6B3A" d="M0 0h10v14h-10z"/><path fill="#D21034" d="M12.1 9.9a3.5 3.5 0 1 1 0-5.8 2.9 2.9 0 1 0 0 5.8zM9.5 7L10.74 6.6L10.74 5.29L11.51 6.35L12.76 5.94L11.99 7L12.76 8.06L11.51 7.65L10.74 8.71L10.74 7.4z"/></svg>Alger<b>16:56</b></i></span></div></div>
+    <div class="tick-b"><span class="thumb" data-photo><img src="/assets/home/tshirts.webp" width="220" height="220" alt=""></span><div><strong data-t="{what}">Deux T-shirts</strong><small data-t="Remis à {recipient}">Remis à Fouad</small></div><em data-part="delivered"><svg class="ic i18" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0B5D4B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4L18.5 8"/></g></svg>Livré</em></div>
+  </div>
+  <div data-part="arrivedWords"><p class="big" data-t="Colis arrivé" data-v="Bravo">Colis arrivé</p><p class="mid" data-t="{name} l’a remis à {recipient} le {day_in} à {given}." data-v="{recipient} a le colis.">Zineb l’a remis à Fouad le 16 janv. à 18:10.</p><div class="only-travel earned"><b data-t="{get}"><bdi dir="ltr">24,00 €</bdi></b><p data-t="À vous le {day_out} à {given}, après 48 h de protection, si aucun problème n’est signalé.">À vous le 18 janv. à 18:10, après 48 h de protection, si aucun problème n’est signalé.</p></div></div>
+  <img class="globe" src="/assets/home/app-earth.svg" width="360" height="300" alt="">
+  <span class="btn sun low" data-t="Terminé" data-v="Retour à mon trajet">Terminé</span>
+</div></section>
+      <section class="scene" id="s-paid"><div class="say"><h2 data-t="Le voyageur est payé 48 h après" data-v="Votre argent, 48 h après">Le voyageur est payé 48 h après</h2><p class="unseen" data-t="Le voyageur voit son argent, puis le versement." data-v="Vous voyez votre argent, puis le versement.">Le voyageur voit son argent, puis le versement.</p></div>
+<div data-s="coming" class="screen s-paid" aria-hidden="true">
+  <div class="bar" aria-hidden="true"><span data-t="{bar_given}">20:10</span><i><svg class="ic i15" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="2" y="14" width="3.6" height="6" rx="1"/><rect x="7.6" y="11" width="3.6" height="9" rx="1"/><rect x="13.2" y="7.5" width="3.6" height="12.5" rx="1"/><rect x="18.8" y="4" width="3.6" height="16" rx="1"/></g></svg><svg class="ic i17" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5a13.5 13.5 0 0 1 19 0M6 13.3a8.6 8.6 0 0 1 12 0M9.5 17a3.6 3.6 0 0 1 5 0"/></g></svg><b></b></i></div>
+  <div class="c-top"><svg class="ic i24 back" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg></div>
+  <div class="hero"><p>Bientôt à vous</p><b class="sumup" data-part="coming"><bdi dir="ltr">24,00 €</bdi></b><p><span data-t="{get} après les 48 heures"><bdi dir="ltr">24,00 €</bdi> après les 48 heures</span></p></div>
+  <b class="t16">Vos livraisons</b>
+  <div class="card lines pays">
+    <div><span class="thumb" data-photo><img src="/assets/home/tshirts.webp" width="220" height="220" alt=""></span><div><strong data-t="{sender}">Kerem</strong><small data-t="De côté jusqu’au {day_out}">De côté jusqu’au 18 janv.</small></div><b data-t="{get}"><bdi dir="ltr">24,00 €</bdi></b></div>
+    <div><span class="thumb kind"><svg class="ic i24" viewBox="0 0 24 24" aria-hidden="true"><g fill="#0E1F2C"><path d="M8 16h8v2H8zm0-4h8v2H8zm6-10H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8zm4 18H6V4h7v5h5z"/></g></svg></span><div><strong data-t="{older_name}">Meriem</strong><small>Versé le 6 janv.</small></div><b data-t="{older}"><bdi dir="ltr">21,00 €</bdi></b></div>
+  </div>
+  <div class="card what sofar"><strong>Déjà versé</strong><b data-t="{older}"><bdi dir="ltr">21,00 €</bdi></b></div>
+</div>
+<div data-s="paid" class="screen s-paid" aria-hidden="true">
+  <div class="bar" aria-hidden="true"><span>10:05</span><i><svg class="ic i15" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="2" y="14" width="3.6" height="6" rx="1"/><rect x="7.6" y="11" width="3.6" height="9" rx="1"/><rect x="13.2" y="7.5" width="3.6" height="12.5" rx="1"/><rect x="18.8" y="4" width="3.6" height="16" rx="1"/></g></svg><svg class="ic i17" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5a13.5 13.5 0 0 1 19 0M6 13.3a8.6 8.6 0 0 1 12 0M9.5 17a3.6 3.6 0 0 1 5 0"/></g></svg><b></b></i></div>
+  <div class="c-top"><svg class="ic i24 back" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg></div>
+  <b class="t30">Votre argent</b>
+  <b class="t16">Vos livraisons</b>
+  <div class="card lines pays">
+    <div><span class="thumb" data-photo><img src="/assets/home/tshirts.webp" width="220" height="220" alt=""></span><div><strong data-t="{sender}">Kerem</strong><small class="ok"><i data-part="paidmark"><svg class="ic i18" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0B5D4B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4L18.5 8"/></g></svg></i><span data-t="Versé le {day_paid}">Versé le 19 janv.</span></small></div><b data-t="{get}"><bdi dir="ltr">24,00 €</bdi></b></div>
+    <div><span class="thumb kind"><svg class="ic i24" viewBox="0 0 24 24" aria-hidden="true"><g fill="#0E1F2C"><path d="M8 16h8v2H8zm0-4h8v2H8zm6-10H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8zm4 18H6V4h7v5h5z"/></g></svg></span><div><strong data-t="{older_name}">Meriem</strong><small>Versé le 6 janv.</small></div><b data-t="{older}"><bdi dir="ltr">21,00 €</bdi></b></div>
+  </div>
+  <div class="card what sofar"><strong>Déjà versé</strong><b data-part="sofar"><bdi dir="ltr">45,00 €</bdi></b></div>
+  <span class="btn quiet">Comment on me paie</span>
+</div></section>
+      <section class="scene" id="s-carry"><div class="say"><h2><span data-t="Vous voyagez ? Gagnez " data-v="Au total, ">Vous voyagez ? Gagnez </span><span class="total"><bdi dir="ltr">21,00 €</bdi></span></h2><p class="unseen" data-t="Des colis à transporter et ce que chacun rapporte. Touchez ceux que vous prendriez.">Des colis à transporter et ce que chacun rapporte. Touchez ceux que vous prendriez.</p></div>
+<div data-s="carry" class="screen s-carry">
+  <div class="bar" aria-hidden="true"><span>9:12</span><i><svg class="ic i15" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><rect x="2" y="14" width="3.6" height="6" rx="1"/><rect x="7.6" y="11" width="3.6" height="9" rx="1"/><rect x="13.2" y="7.5" width="3.6" height="12.5" rx="1"/><rect x="18.8" y="4" width="3.6" height="16" rx="1"/></g></svg><svg class="ic i17" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5a13.5 13.5 0 0 1 19 0M6 13.3a8.6 8.6 0 0 1 12 0M9.5 17a3.6 3.6 0 0 1 5 0"/></g></svg><b></b></i></div>
+  <div class="c-top" aria-hidden="true"><svg class="ic i24 back" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#0E1F2C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg><span><svg class="ic i22" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#2A62A6" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6h9M16.5 6h4M3.5 12h4M11.5 12h9M3.5 18h7M14.5 18h6M16.5 3.7v4.6M7.5 9.7v4.6M14.5 15.7v4.6"/></g></svg>Filtrer</span></div>
+  <b class="t30">Colis à transporter</b>
+  <div class="chips" aria-hidden="true"><span class="on" data-t="{land_from}{arrow}{land_to}">Turquie<svg class="ic i17 flip arr" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg>Algérie</span><span>Tous les itinéraires</span></div>
+  <button class="card c-row" type="button" aria-pressed="false"><span class="kind tile" data-t="{icon1}"><svg class="ic i28" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4v9.8L12 21l-8-4.2V7z"/><path d="M4.2 7.2l7.8 4 7.8-4M12 11.4v9.4"/></g><g fill="#FFCD28"><path d="M13.4 13q.38 4.37 5.7 4.94-2.85-2.28-5.7-4.94"/></g></svg></span><span><strong data-t="{item1}">Lunettes</strong><span class="r" data-t="{from}{arrow}{to}">Istanbul<svg class="ic i17 flip arr" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg>Alger</span><small><span data-t="{kg1}">0,5 kg</span> · d’ici au 20 janv.</small></span><b data-t="{get1}"><bdi dir="ltr">21,00 €</bdi></b><svg class="ic i22 flip" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#525E69" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6.5 15 12l-5.5 5.5"/></g></svg><i class="picked"><svg class="ic i20" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4L18.5 8"/></g></svg></i></button>
+  <button class="card c-row" type="button" aria-pressed="false"><span class="kind tile" data-t="{icon2}"><svg class="ic i28" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5a8 8.5 0 0 1 16 0"/><rect x="3" y="12.6" width="4.4" height="7.4" rx="1.8"/><rect x="16.6" y="12.6" width="4.4" height="7.4" rx="1.8"/></g><g fill="#FFCD28"><path d="M9.2 14.6q.36 4.14 5.4 4.68-2.7-2.16-5.4-4.68"/></g></svg></span><span><strong data-t="{item2}">Casque audio</strong><span class="r" data-t="{from}{arrow}{to}">Istanbul<svg class="ic i17 flip arr" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg>Alger</span><small><span data-t="{kg2}">0,9 kg</span> · d’ici au 22 janv.</small></span><b data-t="{get2}"><bdi dir="ltr">22,50 €</bdi></b><svg class="ic i22 flip" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#525E69" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6.5 15 12l-5.5 5.5"/></g></svg><i class="picked"><svg class="ic i20" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4L18.5 8"/></g></svg></i></button>
+  <button class="card c-row" type="button" aria-pressed="false"><span class="kind tile" data-t="{icon3}"><svg class="ic i28" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.6 4 4 6.2 2.8 11l3.6.6v8.8h11.2v-8.8l3.6-.6L20 6.2 15.4 4"/><path d="M8.6 4q3.4 4.4 6.8 0"/></g><g fill="#FFCD28"><path d="M11 14.4q.38 4.37 5.7 4.94-2.85-2.28-5.7-4.94"/></g></svg></span><span><strong data-t="{item3}">Manteau</strong><span class="r" data-t="{from}{arrow}{to}">Istanbul<svg class="ic i17 flip arr" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg>Alger</span><small><span data-t="{kg3}">2,4 kg</span> · d’ici au 25 janv.</small></span><b data-t="{get3}"><bdi dir="ltr">27,00 €</bdi></b><svg class="ic i22 flip" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#525E69" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6.5 15 12l-5.5 5.5"/></g></svg><i class="picked"><svg class="ic i20" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4L18.5 8"/></g></svg></i></button>
+  <button class="card c-row" type="button" aria-pressed="false"><span class="kind tile" data-t="{icon4}"><svg class="ic i28" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4v9.8L12 21l-8-4.2V7z"/><path d="M4.2 7.2l7.8 4 7.8-4M12 11.4v9.4"/></g><g fill="#FFCD28"><path d="M13.4 13q.38 4.37 5.7 4.94-2.85-2.28-5.7-4.94"/></g></svg></span><span><strong data-t="{item4}">Cafetière</strong><span class="r" data-t="{from}{arrow}{to}">Istanbul<svg class="ic i17 flip arr" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></g></svg>Alger</span><small><span data-t="{kg4}">3,8 kg</span> · d’ici au 27 janv.</small></span><b data-t="{get4}"><bdi dir="ltr">31,50 €</bdi></b><svg class="ic i22 flip" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#525E69" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6.5 15 12l-5.5 5.5"/></g></svg><i class="picked"><svg class="ic i20" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4L18.5 8"/></g></svg></i></button>
+</div></section>
+    </div>
+    <div class="phone" id="phone"><div class="glass"></div></div>
+  </div>
+</div>
+<section class="end" id="app" aria-labelledby="end-t">
+  <h2 id="end-t">Bientôt sur Android, puis sur iPhone</h2>
+</section>
+</main>
 
-  <script src="/assets/site.js" defer></script>
+<footer class="foot">
+  <div class="foot-in">
+    <details class="know"><summary>Bon à savoir</summary>
+      <ul>
+        <li>Le prix est fixé par Wassla. Les frais s’ajoutent à ce que reçoit le voyageur.</li>
+        <li>Si personne ne prend votre colis à temps, vous prolongez ou tout vous est rendu, frais compris.</li>
+        <li>Un problème signalé dans les 48 h suspend le versement.</li>
+        <li>Une personne contrôle l’identité de chaque voyageur. Chaque vol demande un billet vérifié.</li>
+        <li>L’expéditeur déclare ce qu’il envoie. <a href="/prohibited-items.html">Voir les articles interdits</a></li>
+      </ul>
+    </details>
+    <ul class="foot-links">
+      <li><a href="/support.html">Support et contact</a></li>
+      <li><a href="/terms.html">Conditions d’utilisation</a></li>
+      <li><a href="/privacy.html">Confidentialité</a></li>
+      <li><a href="/prohibited-items.html">Articles interdits</a></li>
+      <li><a href="/delete-account.html#fr">Supprimer votre compte</a></li>
+    </ul>
+    <p class="small">Les personnes, les colis et les prix montrés sur cette page sont des exemples. Les pages produit et juridiques sont des brouillons, en attente de la relecture juridique française, européenne et algérienne. Les pages juridiques sont publiées en anglais pour l’instant. © 2026 Wassla.</p>
+  </div>
+</footer>
+
 </body>
 </html>

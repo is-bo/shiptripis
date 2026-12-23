@@ -452,8 +452,11 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Public hero geography and ambient journey rules
-        run: node --test tools/web/globe.test.mjs
+      - name: Public home page, its source, prices and behaviour
+        run: |
+          python tools/web/home/build.py --check
+          python tools/web/home/test_prices.py
+          node --test tools/web/home/*.test.mjs
 
       - name: Validate Caddy configurations
         run: |

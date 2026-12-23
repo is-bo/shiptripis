@@ -14,7 +14,7 @@ newer use an adaptive launcher icon made of vector layers: the app icon's navy
 surface, the ivory-and-yellow W inside the 66 dp safe circle, and a one-colour
 W that Android 13 tints for themed icons.
 
-The landing page and email retain their existing light presentation even under
+The public pages and email retain their existing light presentation even under
 a dark system preference. Flutter, the admin and hosted payment pages retain
 their existing light/dark behavior and select artwork for the actual background.
 Email uses a PNG from the existing `FRONTEND_BASE_URL` origin, with alt text and
@@ -30,8 +30,7 @@ strings retain Waçla byte-for-byte; the app's guest-payment description convert
 both historical names to Wassla only at the presentation boundary.
 
 Checks: Flutter analyze/tests, Django notification/admin/payment-presentation
-tests, `python tools/check_static_web.py`, and
-`node --test tools/web/globe.test.mjs`. Local Django tests must run with
+tests and `python tools/check_static_web.py`. Local Django tests must run with
 `EMAIL_ENABLED=false`, matching CI's default; a workspace SMTP configuration
 otherwise changes expected guest-receipt and provider-readiness behavior.
 
