@@ -151,6 +151,7 @@ h1{font-family:var(--serif);font-weight:600;font-size:29px;line-height:36px;lett
 .seg a{white-space:nowrap;display:flex;align-items:center;gap:6px;min-height:34px;padding:0 13px;border-radius:9px;color:var(--ink-2);font-weight:500;font-size:14px}
 .seg a[aria-current]{background:var(--surface);color:var(--heading);font-weight:600;box-shadow:0 1px 3px rgba(4,45,73,.12)}
 html[data-theme="dark"] .seg a[aria-current]{background:#27414F}
+nav.seg+.fold{margin-top:14px}
 
 /* ------------------------------------------------------------------ page body */
 .cols{display:grid;grid-template-columns:minmax(0,1fr) 336px;gap:32px;align-items:start}

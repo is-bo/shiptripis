@@ -3456,6 +3456,7 @@ def _payout_state(payout, *, holds: int) -> dict:
 
     status = payout.status
     manual = payout.method == Payout.Method.MANUAL and payout.payout_currency in ("DZD", "EUR")
+    stripe = payout.method == Payout.Method.STRIPE_TRANSFER
     tone, icon = TAG_LOOKS.get(status, ("", "clock"))
     if holds:
         tone, icon = "needs", "pause"
@@ -3472,14 +3473,14 @@ def _payout_state(payout, *, holds: int) -> dict:
         why = "Blocked before release"
     elif status == Payout.Status.ELIGIBLE:
         label = "Ready to send" if manual else "Ready"
-        why = "Nobody has claimed it" if manual else "Waiting for Stripe"
-        if not manual:
-            tone, icon = "on", "clock"
+        why = "Nobody has claimed it" if manual else "Old manual record"
+        if stripe:
+            why, tone, icon = "Waiting for Stripe", "on", "clock"
     elif status == Payout.Status.SCHEDULED:
         label, why = "Claimed", "Not started"
     elif status == Payout.Status.PROCESSING:
         label = "Being sent"
-        why = "Waiting for the receipt" if manual else "With Stripe"
+        why = "Waiting for the receipt" if manual else "With Stripe" if stripe else ""
         if manual:
             tone, icon = "needs", "alert"
     elif status == Payout.Status.SENT:
