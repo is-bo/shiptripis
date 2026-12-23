@@ -66,7 +66,6 @@ def header_action(request, person) -> dict | None:
     return {
         "label": "Restore account" if person.is_banned else "Ban account",
         "url": reverse("admin_console:user-ban", args=(person.pk,)),
-        "primary": False,
         "danger": not person.is_banned,
     }
 
