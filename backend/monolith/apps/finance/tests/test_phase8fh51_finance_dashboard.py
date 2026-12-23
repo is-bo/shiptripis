@@ -16,16 +16,21 @@ change, is still asserted here in full.
 """
 
 import re
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import pytest
 from django.db import connection
 from django.test import Client, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.parcels import tracking
+from apps.admin_panel import finance_dashboard_labels as words
 from apps.admin_panel.finance_dashboard import default_mode
 from apps.admin_panel.permissions import assign_admin_roles
 from apps.core.admin_display import format_eur
+from apps.core.templatetags.console import when
 from apps.finance.control_plane.drilldown import drilldown
 from apps.finance.control_plane.filters import Scope
 from apps.finance.control_plane.snapshot import build_snapshot
@@ -418,6 +423,46 @@ def test_drilldown_rows_page_and_link_to_the_operational_record(world):
     assert tracking.for_deal(payout.deal) in page
     assert reverse("admin_console:payout-detail", args=[payout.pk]) in page
     assert "Back to the dashboard" in page
+
+
+def test_the_rows_tab_opens_on_what_is_owed(world):
+    """The "Behind a figure" tab links the page without naming a figure."""
+
+    s, _, _, _ = world
+    client = signed_in(s.admin)
+    expected = drilldown(scope(), metric="traveler_outstanding")
+    with override_settings(**ENABLED):
+        page = client.get(ROWS, {"mode": "test"})
+    assert page.status_code == 200
+    content = main(page)
+    assert '<option value="traveler_outstanding" selected>Owed to travelers</option>' in content
+    assert format_eur(expected["totals"]["amount_eur_cents"]) in content
+
+
+def test_a_row_keeps_every_value_the_server_gives(world):
+    """Related fields share a column; none may be lost on the way."""
+
+    s, _, _, _ = world
+    client = signed_in(s.admin)
+    funded = drilldown(scope(), metric="gross_funded")["rows"][0]
+    owed = drilldown(scope(), metric="traveler_outstanding")["rows"][0]
+    with override_settings(**ENABLED):
+        ledger = main(client.get(ROWS, {"mode": "test", "metric": "gross_funded"}))
+        rows = main(client.get(ROWS, {"mode": "test", "metric": "traveler_outstanding"}))
+    # Row times are the console's (Algeria), as on every staff page.
+    with timezone.override(ZoneInfo("Africa/Algiers")):
+        for key in ("transaction_created_at", "attempt_succeeded_at"):
+            assert when(datetime.fromisoformat(funded[key])) in ledger, key
+    for key in ("order_reference", "tracking_number", "row_reference"):
+        assert str(funded[key]) in ledger, key
+    assert words.LEDGER_ACCOUNTS[funded["account"]] in ledger
+    assert words.TRANSACTION_KINDS[funded["transaction_kind"]] in ledger
+    assert format_eur(funded["amount_eur_cents"]) in ledger
+    for key in ("payout_reference", "tracking_number", "traveler_reference", "row_reference"):
+        assert str(owed[key]) in rows, key
+    assert words.STAGE_LABELS[owed["operation_stage"]] in rows
+    assert words.RAILS[owed["rail"]] in rows
+    assert f"Liability bucket: {words.LIABILITY_LABELS[owed['bucket']]}" in rows
 
 
 def test_a_settled_row_is_not_labelled_as_still_owing(world):
