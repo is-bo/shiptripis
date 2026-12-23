@@ -3717,6 +3717,32 @@ def refund_detail(request, pk: int):
     )
 
 
+def _with_holds(payouts):
+    """Each payout with its active holds, read with the page rather than once per row.
+
+    Deal-scoped holds count too: a dispute hold is written against the Deal, and a row
+    that does not show it reads as ready when it is not.
+    """
+    return payouts.annotate(
+        payout_holds=Count("holds", filter=Q(holds__cleared_at__isnull=True), distinct=True),
+        deal_holds=Count(
+            "deal__finance_holds",
+            filter=Q(deal__finance_holds__cleared_at__isnull=True),
+            distinct=True,
+        ),
+    )
+
+
+def _payout_how(payout) -> str:
+    """How the traveler is paid, as every payout list says it."""
+
+    if payout.method == Payout.Method.MANUAL and payout.payout_currency in ("DZD", "EUR"):
+        return ("Dinar" if payout.payout_currency == "DZD" else "Euro") + ", by hand"
+    if payout.method == Payout.Method.STRIPE_TRANSFER:
+        return "Euro, by Stripe"
+    return payout.get_method_display()
+
+
 def _payout_state(payout, *, holds: int) -> dict:
     """The state cell of a payout row: a word, its colour and what it waits for."""
 
@@ -3731,6 +3757,8 @@ def _payout_state(payout, *, holds: int) -> dict:
         label, why = "On hold", "%d active hold%s" % (holds, "s" if holds > 1 else "")
     elif status == Payout.Status.FROZEN:
         label, why = "Frozen by a dispute", "Decide the dispute first"
+    elif status == Payout.Status.NOT_ELIGIBLE and not payout.deal.delivery_confirmed_at:
+        label, why = "Not delivered yet", ""
     elif status == Payout.Status.NOT_ELIGIBLE:
         label, why = "Protection period", "48-hour window has not closed"
     elif status == Payout.Status.BLOCKED:
@@ -3769,20 +3797,7 @@ def payouts(request):
     unanswered = Q(pk__in=worklist.unresolved_payouts().values("pk"))
     view = next((key for key in ("attention", "unresolved") if request.GET.get(key) == "1"), "")
     queryset = _finance_scope(
-        Payout.objects.select_related("traveler", "deal__delivery_request")
-        # One query for the page rather than a hold lookup per row. Deal-scoped
-        # holds count too: a dispute hold is written against the Deal, and a row
-        # that does not show it reads as ready when it is not.
-        .annotate(
-            payout_holds=Count(
-                "holds", filter=Q(holds__cleared_at__isnull=True), distinct=True
-            ),
-            deal_holds=Count(
-                "deal__finance_holds",
-                filter=Q(deal__finance_holds__cleared_at__isnull=True),
-                distinct=True,
-            ),
-        )
+        _with_holds(Payout.objects.select_related("traveler", "deal__delivery_request"))
         .order_by("-created_at"),
         request,
     )
@@ -3794,13 +3809,6 @@ def payouts(request):
     page_obj = _page(request, queryset)
     rows = []
     for payout in page_obj.object_list:
-        manual = payout.method == Payout.Method.MANUAL and payout.payout_currency in ("DZD", "EUR")
-        if manual:
-            how = ("Dinar" if payout.payout_currency == "DZD" else "Euro") + ", by hand"
-        elif payout.method == Payout.Method.STRIPE_TRANSFER:
-            how = "Euro, by Stripe"
-        else:
-            how = payout.get_method_display()
         settlement = (
             format_minor_amount(payout.payout_amount_minor, 0, payout.payout_currency)
             if payout.payout_currency and payout.payout_currency != "EUR"
@@ -3827,7 +3835,7 @@ def payouts(request):
                     # EUR stays the larger line on the DZD rail too: the
                     # obligation is euros and always was.
                     money_cell(payout.amount_eur_cents, settlement),
-                    text_cell(how),
+                    text_cell(_payout_how(payout)),
                     _payout_state(payout, holds=payout.payout_holds + payout.deal_holds),
                     datetime_cell(payout.paid_at or payout.eligible_at),
                 )
