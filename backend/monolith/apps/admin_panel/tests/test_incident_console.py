@@ -77,7 +77,7 @@ class IncidentConsoleTests(ProblemWorld, TestCase):
         url = "https://evidence.invalid/one-time-link"
         store.return_value.presigned_get.return_value = url
         page = client.get(self.url, {"action": "view_photo"})
-        self.assertContains(page, "View private photo")
+        self.assertContains(page, 'value="view_photo"')
         self.assertNotContains(page, self.problem.photo_key)
         self.assertNotContains(page, url)
         assert client.post(self.url, {"action": "view_photo"}).status_code == 403
@@ -96,11 +96,11 @@ class IncidentConsoleTests(ProblemWorld, TestCase):
     @patch("apps.problems.photos.store_for_bucket")
     def test_a_deleted_photo_cannot_be_opened_from_a_stale_page(self, store):
         staff_login(self.client, self.trust)
-        self.assertContains(self.client.get(self.url), "View private photo")
+        self.assertContains(self.client.get(self.url), 'value="view_photo"')
         ShipmentProblem.objects.filter(pk=self.problem.pk).update(photo_deleted_at=timezone.now())
         response = self.client.post(self.url, {"action": "view_photo"})
         self.assertRedirects(response, self.url)
-        self.assertNotContains(self.client.get(self.url), "View private photo")
+        self.assertNotContains(self.client.get(self.url), 'value="view_photo"')
         store.assert_not_called()
         assert not AdminAuditLog.objects.filter(action="problem.photo_viewed").exists()
 
@@ -112,7 +112,7 @@ class IncidentConsoleTests(ProblemWorld, TestCase):
             assign_admin_roles(actor, [AdminRole.TRUST])
             staff_login(self.client, actor)
             page = self.client.get(self.url)
-            self.assertNotContains(page, "View private photo")
+            self.assertNotContains(page, 'value="view_photo"')
             self.assertNotContains(page, "close-claim_outcome")
             for action in ("view_photo", "close", "acknowledge"):
                 response = self.client.post(self.url, {
@@ -130,7 +130,7 @@ class IncidentConsoleTests(ProblemWorld, TestCase):
         for role in (AdminRole.SUPPORT, AdminRole.OPS):
             staff_login(self.client, self.staff_user(f"incident-{role}@example.test", role))
             page = self.client.get(self.url)
-            self.assertNotContains(page, "View private photo")
+            self.assertNotContains(page, 'value="view_photo"')
             self.assertNotContains(page, self.problem.photo_key)
             assert self.client.post(self.url, {"action": "view_photo"}).status_code == 403
         store.assert_not_called()

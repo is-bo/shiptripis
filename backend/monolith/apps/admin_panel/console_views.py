@@ -200,7 +200,7 @@ from .console_notes import notes_panel
 from .models import AdminAuditLog, AdminInvitation, AdminNote, AdminTwoStep, StaffAlertSetting
 from .ops_serializers import AdminSettingsCreateSerializer
 from .people_links import display_name, may_open_people, person_href, support_links
-from .console_records import audit_entries
+from .console_records import audit_entries, case_records
 from .permissions import (
     has_admin_access,
     AdminRole,
@@ -2375,7 +2375,7 @@ def _dispute_context(
             refunds, orders, payout if may("view_payouts") else None
         ),
         "history": console_dispute_page.history(dispute, audits),
-        "linked": console_dispute_page.linked(request, deal),
+        "linked": case_records(request, deal, "disputes"),
         "sender_name": display_name(deal.sender),
         "traveler_name": display_name(deal.traveler),
         "dispute": dispute,

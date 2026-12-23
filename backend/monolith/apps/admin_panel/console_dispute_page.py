@@ -16,12 +16,11 @@ from .console_presenters import (
     age_label,
     lead_cell,
     money_cell,
-    request_route_nodes,
     state_look,
     status_cell,
     text_cell,
 )
-from .console_records import audit_entries, item, person_item, record_item
+from .console_records import audit_entries, item
 from .people_links import display_name
 from .permissions import ROLE_GROUP_NAMES, user_admin_roles
 
@@ -256,25 +255,3 @@ def history(dispute, audits) -> list[dict]:
         for event in dispute.events.all()
     ]
     return sorted(events + audit_entries(audits), key=lambda row: row["at"], reverse=True)
-
-
-def linked(request, deal) -> list[dict]:
-    parcel = deal.delivery_request
-    nodes = request_route_nodes(parcel)
-    between = f"{nodes[0]['name']} to {nodes[-1]['name']}"
-    return [
-        person_item(request, deal.sender, "Sender", "disputes"),
-        person_item(request, deal.traveler, "Traveler", "disputes"),
-        record_item(
-            request, "view_requests", parcel_icon(parcel), "Parcel", parcel_title(parcel),
-            "request-detail", parcel.pk,
-        ),
-        record_item(
-            request, "view_deals", "box", "Delivery",
-            f"{between}, {deal.get_status_display().lower()}", "deal-detail", deal.pk,
-        ),
-        record_item(
-            request, "view_journeys", "trip", f"Trip {deal.journey_id}", "",
-            "journey-detail", deal.journey_id,
-        ),
-    ]

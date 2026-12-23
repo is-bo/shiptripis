@@ -1,118 +1,45 @@
-{% extends "admin/base_site.html" %}
-{% load shiptrip_admin %}
-
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a> &rsaquo; <a href="{{ queue_url }}">Problems</a> &rsaquo; {{ problem.get_kind_display }}</div>{% endblock %}
-
+{% extends "admin/console/base.html" %}
+{% load console shiptrip_admin %}
 {% block content %}
-<main class="st-console st-problem-detail">
-  <header class="st-page-head">
-    <div>
-      <p class="st-eyebrow">Problem report &middot; parcel <span class="st-tracking-number">{{ tracking_number }}</span></p>
-      <h1>{{ problem.get_kind_display }}</h1>
-      <p>Reported {{ reported_ago }} ago by the {{ problem.get_reporter_role_display|lower }}, {{ problem.reported_by.full_name|default:problem.reported_by.email }}.</p>
-    </div>
-    <div class="st-page-aside">
-      <span class="st-chip st-{{ problem.status|status_tone }}">{{ problem.get_status_display }}</span>
-    </div>
-  </header>
-  {% include "admin/console/_preservation.html" %}
-
-  <div class="st-alert st-alert-info">
-    <strong>Check the report with both people</strong>
-    <span>Reporting or closing a problem leaves the delivery, codes, refunds and payouts unchanged. Review any cancellation, no-show or dispute separately.</span>
-  </div>
-
-  {% if no_show_link %}
-  <section class="st-card st-decision-card">
-    <p class="st-eyebrow">No-show report</p>
-    <h2>Decide whether the {{ no_show_link.party }} failed to come</h2>
-    <p class="st-muted">Check the no-show decision and its financial effects before confirming. Recording a no-show closes this report.</p>
-    <div class="st-split-actions"><a class="button" href="{{ no_show_link.url }}">{{ no_show_link.label }}</a></div>
-  </section>
-  {% endif %}
-
-  <div class="st-grid st-grid-2">
-    <section class="st-card">
-      <p class="st-eyebrow">What was reported</p>
-      <h2>In the {{ problem.get_reporter_role_display|lower }}'s words</h2>
-      {% if problem.note %}<p class="st-case-reason">{{ problem.note }}</p>{% else %}<p class="st-muted">No note was added.</p>{% endif %}
-      <dl class="st-facts">
-        <div><dt>Sender</dt><dd>{% person_link deal.sender "problems" %}<small>{{ deal.sender.email }}</small></dd></div>
-        <div><dt>Traveler</dt><dd>{% person_link deal.traveler "problems" %}<small>{{ deal.traveler.email }}</small></dd></div>
-        <div><dt>Reported</dt><dd>{{ problem.created_at|date:"d M Y, H:i" }}</dd></div>
-        {% if problem.stage %}<div><dt>Stage at report</dt><dd>{{ problem.get_stage_display }}</dd></div>{% endif %}
-        <div><dt>Delivery state</dt><dd>{{ deal.get_status_display }}</dd></div>
-        <div><dt>Agreed pickup</dt><dd>{{ deal.effective_pickup_at|date:"d M Y, H:i"|default:"Not recorded" }}</dd></div>
-        <div><dt>Pickup confirmed</dt><dd>{{ deal.pickup_confirmed_at|date:"d M Y, H:i"|default:"Not yet" }}</dd></div>
-      </dl>
-      {% if can_view_photo %}
-      <form method="post" class="st-form">{% csrf_token %}
-        <input type="hidden" name="action" value="view_photo">
-        <button type="submit">View private photo</button>
-        <p class="st-muted">Opening this photo is recorded in the audit log.</p>
-      </form>
-      {% endif %}
-      <div class="st-split-actions">
-        {% if may_link_deal %}<a class="button st-button-quiet" href="{% url 'admin_console:deal-detail' deal.pk %}">Open delivery</a>{% endif %}
-        {% if may_link_trip %}<a class="button st-button-quiet" href="{% url 'admin_console:journey-detail' deal.journey_id %}">Open trip</a>{% endif %}
-        {% if may_link_parcel %}<a class="button st-button-quiet" href="{% url 'admin_console:request-detail' deal.delivery_request_id %}">Open parcel</a>{% endif %}
-      </div>
-    </section>
-
-    <section class="st-card">
-      <p class="st-eyebrow">Handling</p>
-      <h2>Who has looked at it</h2>
-      <dl class="st-facts">
-        {% if problem.claim_eur_cents %}
-        <div><dt>Parcel value claimed</dt><dd>{{ problem.claim_eur_cents|eur }}<small>{{ problem.get_claim_outcome_display }}</small></dd></div>
-        {% endif %}
-        <div><dt>Went to staff</dt><dd>{{ problem.escalated_at|date:"d M Y, H:i"|default:"Not escalated" }}</dd></div>
-        <div><dt>Acknowledged</dt><dd>{% if problem.acknowledged_at %}{{ problem.acknowledged_at|date:"d M Y, H:i" }}<small>{{ problem.acknowledged_by.email }} &middot; {{ problem.acknowledged_reason }}</small>{% else %}Not yet{% endif %}</dd></div>
-        <div><dt>Closed</dt><dd>{% if problem.closed_at %}{{ problem.closed_at|date:"d M Y, H:i" }}<small>{{ problem.closed_by.email }} &middot; {{ problem.closed_reason }}</small>{% else %}Not yet{% endif %}</dd></div>
-        {% if problem.closed_by_audit %}<div><dt>Decision</dt><dd>No-show recorded<small>Audit {{ problem.closed_by_audit.pk }}</small></dd></div>{% endif %}
-      </dl>
-    </section>
-  </div>
-
-  {% if can_acknowledge or can_close %}
-  <div class="st-grid st-grid-2">
-    {% if can_acknowledge %}
-    <section class="st-card">
-      <p class="st-eyebrow">Audited action</p>
-      <h2>Acknowledge report</h2>
-      <p class="st-muted">Let both people know staff are reviewing this report. The delivery remains unchanged.</p>
-      <form method="post" class="st-form">{% csrf_token %}
-        <input type="hidden" name="action" value="acknowledge">
-        {{ acknowledge_form.as_p }}
-        <div class="st-split-actions"><span class="st-spacer"></span><button type="submit">Acknowledge</button></div>
-      </form>
-    </section>
-    {% endif %}
-    {% if can_close %}
-    <section class="st-card">
-      <p class="st-eyebrow">Audited action</p>
-      <h2>Close report</h2>
-      <p class="st-muted">Record the review outcome. A no-show, refund or payout decision uses its own action.</p>
-      <form method="post" class="st-form">{% csrf_token %}
-        <input type="hidden" name="action" value="close">
-        {{ close_form.as_p }}
-        <div class="st-split-actions"><span class="st-spacer"></span><button type="submit">Close report</button></div>
-      </form>
-    </section>
-    {% endif %}
-  </div>
-  {% endif %}
-
-  {% if audits %}
-  <section class="st-card">
-    <p class="st-eyebrow">Audit</p>
-    <h2>Staff actions on this report</h2>
-    <ol class="st-timeline">
-      {% for audit in audits %}
-      <li><strong>{{ audit.action|admin_action }}</strong><span>{{ audit.created_at|date:"d M Y, H:i" }} &middot; {{ audit.actor.email|default:"System" }} &middot; {{ audit.reason }}</span></li>
-      {% endfor %}
-    </ol>
-  </section>
-  {% endif %}
-</main>
+{% include "admin/console/_back.html" with url=queue_url label="Problems" %}
+<header class="head"><div class="head-t"><h1>{{ problem.get_kind_display }}</h1><div class="sub"><span>{% code tracking_number %}</span><span>{% route route_nodes %}</span><span>Reported {{ reported_ago }} ago by the {{ problem.get_reporter_role_display|lower }}</span></div></div><div class="head-end">{% tag head.words head.tone head.icon %}</div></header>
+{% include "admin/console/_preservation.html" %}
+{% include "admin/console/_next.html" %}
+<div class="cols review has-rest">
+<div class="stack">
+<section><div class="sec-h"><h2>What <span dir="auto">{{ reporter_name }}</span> reported</h2></div><div class="card"><div class="says">{% avatar problem.reported_by verified=problem.reported_by.is_kyc_verified %}<div class="t"><b dir="auto">{{ reporter_name }}</b> <span class="q">· {{ problem.get_reporter_role_display }} · {{ problem.created_at|when }}</span>{% if problem.note %}<blockquote dir="auto">{{ problem.note|linebreaksbr }}</blockquote>{% else %}<p class="q">No note was added.</p>{% endif %}</div></div></div>
+{% if can_view_photo %}<div class="gap"></div><div class="card"><ul class="rows"><li>{% tile "lock" %}<div class="t"><b>Private photo</b><p>Opening it is recorded in the audit log.</p></div><div class="e"><form method="post">{% csrf_token %}<input type="hidden" name="action" value="view_photo"><button class="btn sec sm" type="submit">Open the photo</button></form></div></li></ul></div>{% endif %}</section>
+{% if dispute %}<div class="say">{% icon "info" 20 %}<div class="t"><b>The money is decided in the dispute</b><p>{% if payout_frozen %}<span dir="auto">{{ traveler_name }}</span>’s payout is frozen there. {% endif %}Closing this report does not release it.</p></div><a class="link" href="{% url 'admin_console:dispute-detail' dispute.pk %}">Open the dispute{% icon "go" 15 %}</a></div>{% endif %}
+<section><div class="sec-h"><h2>The report</h2></div><div class="card pad"><dl class="facts two">
+<div><dt>Happened</dt><dd>{{ problem.get_stage_display|default:"Not recorded" }}</dd></div>
+{% if problem.claim_eur_cents %}<div><dt>Parcel value claimed</dt><dd>{{ problem.claim_eur_cents|eur }}<small>{{ problem.get_claim_outcome_display }}</small></dd></div>{% endif %}
+<div><dt>Delivery</dt><dd>{% st deal.get_status_display deal.status|status_tone %}</dd></div>
+<div><dt>Went to staff</dt><dd>{% if problem.escalated_at %}{{ problem.escalated_at|when }}{% else %}<span class="q">Not sent to staff</span>{% endif %}</dd></div>
+<div><dt>Agreed pickup</dt><dd>{% with pickup=deal.effective_pickup_at %}{% if pickup %}{{ pickup|when }}{% else %}<span class="q">Not recorded</span>{% endif %}{% endwith %}</dd></div>
+<div><dt>Pickup confirmed</dt><dd>{% if deal.pickup_confirmed_at %}{{ deal.pickup_confirmed_at|when }}{% else %}<span class="q">Not yet</span>{% endif %}</dd></div>
+{% if deal.protection_ends_at %}<div><dt>Protection ends</dt><dd>{{ deal.protection_ends_at|when }}</dd></div>{% endif %}
+</dl></div></section>
+<section><div class="sec-h"><h2>What happened</h2></div><div class="card">{% include "admin/console/_log.html" with entries=happened %}</div></section>
+</div>
+<div class="stack side-col">
+{% if can_acknowledge %}<section class="card panel"><h2>Say that you are on it</h2><p class="lead-p"><span dir="auto">{{ sender_name }}</span> and <span dir="auto">{{ traveler_name }}</span> are told that staff are reviewing the report. The delivery does not change.</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="action" value="acknowledge">
+{% include "admin/console/_form_errors.html" with form=acknowledge_form %}
+{% field acknowledge_form.reason label="What you will check" help="Saved in the audit log. Neither person sees it." %}
+<div class="btns"><button class="btn{% if next %} sec{% endif %} wide" type="submit">I am looking into it</button></div></form></section>{% endif %}
+{% if can_close %}<section class="card panel"><h2>Close the report</h2><p class="lead-p">{% if next %}Only if this is not a no-show. Recording a no-show closes the report by itself.{% else %}Check the report with both people first. Closing leaves the delivery, codes, refund and payout as they are.{% endif %}</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="action" value="close">
+{% include "admin/console/_form_errors.html" with form=close_form %}
+{% if close_form.claim_outcome %}<fieldset class="field"><legend>The {{ problem.claim_eur_cents|eur }} claimed for the parcel</legend><div class="opts">
+<label for="claim-recorded"><input type="radio" id="claim-recorded" name="close-claim_outcome" value="recorded" required{% if close_form.claim_outcome.value == "recorded" %} checked{% endif %}><div><b>Record the claim</b><p>Kept with the report.</p></div></label>
+<label for="claim-declined"><input type="radio" id="claim-declined" name="close-claim_outcome" value="declined" required{% if close_form.claim_outcome.value == "declined" %} checked{% endif %}><div><b>Decline the claim</b><p>Kept with the report as declined.</p></div></label>
+</div><p class="help">Neither choice pays compensation or changes the delivery fee.</p>{% for error in close_form.claim_outcome.errors %}<p class="err">{% icon "alert" 17 %}{{ error }}</p>{% endfor %}</fieldset>{% endif %}
+{% field close_form.reason label="What you found" help="Saved in the audit log. Neither person sees it." %}
+<div class="btns"><button class="btn sec wide" type="submit">Close the report</button></div></form></section>{% endif %}
+{% include "admin/console/_linked.html" %}
+</div>
+<div class="stack rest">
+<section><div class="sec-h"><h2>What staff did</h2></div><div class="card">{% if handling %}{% include "admin/console/_log.html" with entries=handling %}{% else %}<p class="q in-card">Nobody has looked at this report yet.</p>{% endif %}</div></section>
+</div>
+</div>
 {% endblock %}
