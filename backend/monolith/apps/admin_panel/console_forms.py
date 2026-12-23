@@ -62,44 +62,53 @@ class SettingsSwitch(forms.CheckboxInput):
 class JobRetryForm(ConsoleForm):
     reason = forms.CharField(
         max_length=500,
-        label="Why retry this job now?",
+        label="Why try again now?",
         widget=forms.Textarea(attrs={"rows": 3}),
+        help_text="Saved in the audit log.",
     )
     confirm = forms.BooleanField(
-        label="Queue one retry through the existing idempotent handler."
+        label="Queue this job again. The facts are checked first, so nothing is done twice."
     )
 
 
 class JobResolutionForm(ConsoleForm):
     resolution = forms.ChoiceField(
-        choices=ScheduledJob.Resolution.choices, label="Resolution"
+        choices=(
+            (ScheduledJob.Resolution.RESOLVED, "Solved another way"),
+            (ScheduledJob.Resolution.DISMISSED, "Not needed any more"),
+            (ScheduledJob.Resolution.SUPERSEDED, "Replaced by a newer job"),
+        ),
+        label="How it ends",
     )
     reason = forms.CharField(
         max_length=500,
         label="Reason",
         widget=forms.Textarea(attrs={"rows": 3}),
+        help_text="Saved in the audit log.",
     )
     confirm = forms.BooleanField(
         label=(
-            "Archive this failure without deleting it. Dismissing an email job "
-            "also cancels its still-pending message obligation."
+            "Close this job without deleting it. “Not needed any more” also "
+            "cancels its email, if it is still waiting."
         )
     )
 
 
 class JobBulkActionForm(ConsoleForm):
     action = forms.ChoiceField(
-        choices=(("retry", "Retry now"), ("dismiss", "Dismiss")), label="Action"
+        choices=(("retry", "Try again"), ("dismiss", "Close without trying again")),
+        label="Action",
     )
     reason = forms.CharField(
         max_length=500,
         label="Reason for every selected job",
         widget=forms.Textarea(attrs={"rows": 3}),
+        help_text="Saved in the audit log.",
     )
     confirm = forms.BooleanField(
         label=(
-            "I reviewed the selected terminal jobs and understand this is audited; "
-            "dismissing email jobs cancels their pending message obligations."
+            "I looked at the selected jobs and understand this is audited. Closing an "
+            "email job also cancels its message, if it is still waiting."
         )
     )
 

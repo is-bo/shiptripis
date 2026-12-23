@@ -175,6 +175,7 @@ ADMINISTRATION: tuple[tuple[str, tuple[Line, ...]], ...] = (
             "Background jobs", "again", "jobs",
             ("view_scheduled_jobs", "view_operational_incidents"),
             "job-detail", "job-bulk", "job-retry", "job-resolve",
+            query="attention=1",
         ),
         _line("Email queue", "mail", "email", ("view_provider_health",)),
         _line(

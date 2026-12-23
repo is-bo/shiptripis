@@ -181,6 +181,7 @@ from .console_presenters import (
     request_route_nodes,
     route_cell,
     state_look,
+    state_cell,
     status_cell,
     text_cell,
 )
@@ -400,8 +401,6 @@ def _table(
     filter_choices: tuple[tuple[str, str], ...] = (),
     search_placeholder: str = "Search",
     actions: tuple[dict, ...] = (),
-    bulk_action_url: str = "",
-    bulk_form=None,
     extra_filters: tuple[dict, ...] = (),
     tabs: list[dict] = (),
     kept: tuple[str, ...] = (),
@@ -440,8 +439,6 @@ def _table(
             "query": request.GET.get("q", ""),
             "search_placeholder": search_placeholder,
             "actions": actions,
-            "bulk_action_url": bulk_action_url,
-            "bulk_form": bulk_form,
             "tabs": tabs,
             **(context or {}),
         },
@@ -4946,18 +4943,21 @@ def system_status(request):
 @capability_required("view_scheduled_jobs", "view_operational_incidents")
 def background_jobs(request):
     queryset = ScheduledJob.objects.order_by("run_at", "pk")
-    attention = request.GET.get("attention") == "1"
+    status = request.GET.get("status", "").strip()
     history = request.GET.get("history", "")
-    if attention:
-        queryset = queryset.filter(status=ScheduledJob.Status.FAILED, resolution="")
+    if request.GET.get("attention") == "1":
+        current = "attention"
     elif history == "resolved":
-        queryset = queryset.filter(status=ScheduledJob.Status.FAILED).exclude(
-            resolution=""
-        )
+        current = "resolved"
+    else:
+        current = "attention" if status == ScheduledJob.Status.FAILED else status
+    failed = Q(status=ScheduledJob.Status.FAILED)
+    if current == "attention":
+        queryset = queryset.filter(failed, resolution="")
+    elif current == "resolved":
+        queryset = queryset.filter(failed).exclude(resolution="")
     else:
         queryset = _filter_choice(queryset, request)
-        if request.GET.get("status") == ScheduledJob.Status.FAILED:
-            queryset = queryset.filter(resolution="")
     query = request.GET.get("q", "").strip()[:200]
     if query:
         queryset = queryset.filter(
@@ -4966,87 +4966,100 @@ def background_jobs(request):
             | Q(last_result__icontains=query)
         )
     page_obj = _page(request, queryset)
+    may_bulk = current == "attention" and (
+        has_admin_permission(request.user, "reconcile_finance")
+        or has_admin_permission(request.user, "manage_lifecycle")
+    )
+    with_state = current != "attention"
+    with_next = current in ("", ScheduledJob.Status.PENDING)
     rows = []
     for job in page_obj.object_list:
         related_label, related_url = _job_related_object(job, request.user)
-        state, state_code = _job_operational_state(job)
-        category = _job_error_category(job)
-        rows.append(
-            {
-                "select_id": (
-                    job.pk
-                    if job.status == ScheduledJob.Status.FAILED and not job.resolution
-                    else None
-                ),
-                "cells": (
-                    text_cell(_job_kind_label(job), kind="strong"),
-                    text_cell(related_label, href=related_url),
-                    status_cell(state_code, state),
-                    text_cell(f"{job.attempts} / {job.max_attempts}"),
-                    datetime_cell(job.last_attempt_at),
-                    datetime_cell(
-                        job.run_at
-                        if job.status == ScheduledJob.Status.PENDING
-                        else None,
-                    ),
-                    text_cell(category or "None"),
-                    open_cell(
-                        "Review",
-                        href=reverse("admin_console:job-detail", args=(job.pk,)),
-                        aria_label=f"Review background job {job.pk}",
-                    ),
-                ),
-            }
+        kind = _job_kind_label(job)
+        first = lead_cell(
+            kind,
+            f"Job {job.pk}",
+            href=reverse("admin_console:job-detail", args=(job.pk,)),
+            aria_label=f"{kind}, job {job.pk}",
         )
-    return _table(
+        first["select"] = job.pk if may_bulk and staff_actions.needs_decision(job) else None
+        about = "" if related_label == f"Job {job.pk}" else related_label
+        cells = [first, {**text_cell(about, href=related_url), "css": "" if about else "x"}]
+        if with_state:
+            cells.append(state_cell(*_job_operational_state(job)))
+        cells.append({**text_cell(
+            when(job.last_attempt_at) if job.last_attempt_at else "Never",
+            f"Tries {job.attempts} of {job.max_attempts}",
+        ), "css": "k"})
+        if with_next:
+            pending = job.status == ScheduledJob.Status.PENDING
+            cells.append({**datetime_cell(job.run_at if pending else None), "css": "k" if pending else "x"})
+        cells.append(text_cell(_job_error_words(job)))
+        rows.append({"cells": tuple(cells)})
+    counts = ScheduledJob.objects.aggregate(
+        attention=Count("pk", filter=failed & Q(resolution="")),
+        resolved=Count("pk", filter=failed & ~Q(resolution="")),
+        **{
+            state: Count("pk", filter=Q(status=state))
+            for state in ("pending", "running", "succeeded", "cancelled")
+        },
+    )
+    tabs = [
+        {
+            "label": label,
+            "count": counts.get(key),
+            "current": key == current,
+            "url": "?" + urlencode({**params, **({"q": query} if query else {})}),
+        }
+        for key, label, params in (
+            ("attention", "Need a decision", {"attention": "1"}),
+            ("pending", "Waiting", {"status": "pending"}),
+            ("running", "Running", {"status": "running"}),
+            ("succeeded", "Done", {"status": "succeeded"}),
+            ("cancelled", "Cancelled", {"status": "cancelled"}),
+            ("resolved", "Closed by staff", {"history": "resolved"}),
+            ("", "All", {}),
+        )
+    ]
+    kept = [
+        (name, request.GET[name])
+        for name in ("attention", "history", "status")
+        if request.GET.get(name)
+    ]
+    return _render(
         request,
-        title="Background jobs",
-        description="Durable obligations with safe error categories. Raw payloads and provider errors stay private.",
-        columns=(
-            "Work",
-            "Related object",
-            "Operational state",
-            "Attempts",
-            "Last attempt",
-            "Next attempt",
-            "Error category",
-        ),
-        rows=rows,
-        page_obj=page_obj,
-        empty_title="No background jobs in this state",
-        empty_text="No durable work matches the selected filter.",
-        filter_choices=tuple(ScheduledJob.Status.choices),
-        # These switch which slice of the queue is listed; neither commits
-        # anything. Rendering both as primary buttons made the page look like
-        # it was asking for a decision it is not asking for.
-        actions=(
-            {
-                "label": "Actionable failures",
-                "url": f'{reverse("admin_console:jobs")}?attention=1',
-                "variant": "quiet",
-                "current": attention,
-            },
-            {
-                "label": "Resolved history",
-                "url": f'{reverse("admin_console:jobs")}?history=resolved',
-                "variant": "quiet",
-                "current": request.GET.get("history") == "resolved",
-            },
-        ),
-        bulk_action_url=(
-            reverse("admin_console:job-bulk")
-            if (attention or request.GET.get("status") == ScheduledJob.Status.FAILED)
-            and (
-                has_admin_permission(request.user, "reconcile_finance")
-                or has_admin_permission(request.user, "manage_lifecycle")
-            )
-            else ""
-        ),
-        bulk_form=JobBulkActionForm(),
+        "admin/console/jobs.html",
+        {
+            "title": "Background jobs",
+            "tabs": tabs,
+            "table": build_table(
+                (
+                    "Job",
+                    "About",
+                    *(("State",) if with_state else ()),
+                    "Last try",
+                    *(("Next try",) if with_next else ()),
+                    "What went wrong",
+                ),
+                rows,
+            ),
+            "page_obj": page_obj,
+            "query": query,
+            "kept": kept,
+            "has_filter": bool(query),
+            "clear_url": f"?{urlencode(kept)}",
+            "needs_decision": current == "attention",
+            "bulk_form": JobBulkActionForm() if may_bulk else None,
+            "has_email_jobs": any(
+                job.kind == ScheduledJob.Kind.OUTBOUND_MESSAGE for job in page_obj.object_list
+            ),
+        },
     )
 
 
 def _job_kind_label(job: ScheduledJob) -> str:
+    if job.kind == ScheduledJob.Kind.OUTBOUND_MESSAGE:
+        return "Send an email"
     if job.kind == ScheduledJob.Kind.OFFER_RESPONSE_REMINDER:
         return "Request to carry response reminder"
     if job.kind == ScheduledJob.Kind.OFFER_EXPIRY:
@@ -5114,97 +5127,102 @@ def _job_related_object(job: ScheduledJob, user) -> tuple[str, str]:
 
 
 def _job_operational_state(job: ScheduledJob) -> tuple[str, str]:
+    """What the job is doing, in words, and the tone of that state."""
+
     if job.resolution:
-        return job.get_resolution_display(), "resolved"
+        return job.get_resolution_display(), ""
     if job.status == ScheduledJob.Status.FAILED:
-        return "Needs attention", "failed"
+        return "Needs a decision", "needs"
     if job.status == ScheduledJob.Status.PENDING and job.last_result.startswith(
         "deferred:"
     ):
-        return "Deferred", "deferred"
+        return "On hold", "on"
     if job.status == ScheduledJob.Status.PENDING and job.attempts:
-        return "Retrying", "retrying"
-    return job.get_status_display(), job.status
+        return "Trying again", "on"
+    return {
+        ScheduledJob.Status.PENDING: ("Waiting", "on"),
+        ScheduledJob.Status.RUNNING: ("Running", "on"),
+        ScheduledJob.Status.SUCCEEDED: ("Done", "ok"),
+    }.get(job.status, (job.get_status_display(), ""))
 
 
 def _job_error_category(job: ScheduledJob) -> str:
+    """The stored, safe error code; never the raw error or the payload."""
+
     if job.last_error_code:
         return job.last_error_code
     if job.last_result.startswith("deferred:"):
         return job.last_result.partition(":")[2]
     if job.status == ScheduledJob.Status.FAILED:
         return "legacy_failure"
-    return "None"
+    return ""
+
+
+def _job_error_words(job: ScheduledJob) -> str:
+    code = _job_error_category(job)
+    if code == "legacy_failure":
+        return "No reason was recorded"
+    if code == "outbound_EmailDeliveryError":
+        return "The email could not be sent"
+    words = code.replace("_", " ")
+    return words[:1].upper() + words[1:]
+
+
+def _job_page(request, job: ScheduledJob, *, retry_form=None, resolve_form=None):
+    """The job, with both decisions on it. `job-retry` and `job-resolve` draw it too,
+    so their refusals come back beside the field they are about."""
+
+    if not any(
+        has_admin_permission(request.user, code)
+        for code in ("view_scheduled_jobs", "view_operational_incidents")
+    ):
+        raise PermissionDenied("You do not have permission to use this operations area.")
+    related_label, related_url = _job_related_object(job, request.user)
+    state, tone = _job_operational_state(job)
+    may_act = staff_actions.needs_decision(job) and can_manage_job(request.user, job)
+    # A retried email job does not send a message that already failed
+    # (`outbox.dispatch_message`), so the page says so before anyone tries.
+    message_id = (job.payload or {}).get("message_id")
+    email_failed = bool(
+        may_act
+        and job.kind == ScheduledJob.Kind.OUTBOUND_MESSAGE
+        and isinstance(message_id, int)
+        and OutboundMessage.objects.filter(
+            pk=message_id, status=OutboundMessage.Status.FAILED
+        ).exists()
+    )
+    return _render(
+        request,
+        "admin/console/job_detail.html",
+        {
+            "title": f"Background job {job.pk}",
+            "job": job,
+            "kind": _job_kind_label(job),
+            "state": state,
+            "state_tone": tone,
+            "related_label": "" if related_label == f"Job {job.pk}" else related_label,
+            "related_url": related_url,
+            "pending": job.status == ScheduledJob.Status.PENDING,
+            "error_words": _job_error_words(job),
+            "error_code": _job_error_category(job),
+            "closed_by": (
+                job.resolved_by.get_username()
+                if job.resolved_by_id
+                else ("System" if job.resolution else "")
+            ),
+            "email_failed": email_failed,
+            "may_act": may_act,
+            "retry_form": retry_form or JobRetryForm(auto_id="retry_%s"),
+            "resolve_form": resolve_form or JobResolutionForm(auto_id="resolve_%s"),
+        },
+    )
 
 
 @capability_required("view_scheduled_jobs", "view_operational_incidents")
 def background_job_detail(request, pk: int):
-    job = get_object_or_404(ScheduledJob.objects.select_related("resolved_by"), pk=pk)
-    related_label, related_url = _job_related_object(job, request.user)
-    state, state_code = _job_operational_state(job)
-    may_act = staff_actions.needs_decision(job) and can_manage_job(request.user, job)
-    actions = []
-    if related_url:
-        actions.append(
-            {
-                "label": "View related object",
-                "url": related_url,
-                "variant": "quiet",
-            }
-        )
-    if may_act:
-        actions.extend(
-            (
-                {
-                    "label": "Retry now",
-                    "url": reverse("admin_console:job-retry", args=(job.pk,)),
-                },
-                # Closing a failure without re-running it is the deliberate
-                # second choice, and reads as one.
-                {
-                    "label": "Resolve or dismiss",
-                    "url": reverse("admin_console:job-resolve", args=(job.pk,)),
-                    "variant": "quiet",
-                },
-            )
-        )
-    return _render(
+    return _job_page(
         request,
-        "admin/console/operations_detail.html",
-        {
-            "title": f"Background job {job.pk}",
-            "eyebrow": "Durable work",
-            "description": (
-                "Payloads and raw errors are intentionally hidden. Retry invokes "
-                "the same idempotent handler used by the worker."
-            ),
-            "state": state,
-            "state_tone": tone_for(state_code),
-            "facts": (
-                ("Work", _job_kind_label(job)),
-                ("Related object", related_label),
-                ("Attempts", f"{job.attempts} / {job.max_attempts}"),
-                ("Error category", _job_error_category(job)),
-                ("Last attempt", job.last_attempt_at or "Not recorded"),
-                (
-                    "Next attempt",
-                    job.run_at
-                    if job.status == ScheduledJob.Status.PENDING
-                    else "Not scheduled",
-                ),
-                ("Resolution reason", job.resolution_reason or "Not resolved"),
-                (
-                    "Resolved by",
-                    job.resolved_by.get_username()
-                    if job.resolved_by_id
-                    else ("System" if job.resolution else "Not resolved"),
-                ),
-                ("Resolved at", job.resolved_at or "Not resolved"),
-            ),
-            "actions": actions,
-            "related_url": related_url,
-            "back_url": reverse("admin_console:jobs"),
-        },
+        get_object_or_404(ScheduledJob.objects.select_related("resolved_by"), pk=pk),
     )
 
 
@@ -5213,7 +5231,7 @@ def background_job_retry(request, pk: int):
     job = get_object_or_404(ScheduledJob, pk=pk)
     if not can_manage_job(request.user, job):
         raise PermissionDenied("Your role cannot retry this kind of job.")
-    form = JobRetryForm(request.POST or None)
+    form = JobRetryForm(request.POST or None, auto_id="retry_%s")
     if request.method == "POST" and form.is_valid():
         try:
             staff_actions.retry_job(
@@ -5223,20 +5241,7 @@ def background_job_retry(request, pk: int):
             return redirect("admin_console:job-detail", pk=job.pk)
         except Exception as exc:
             _operation_error(request, "Background job retry", exc)
-    return _render(
-        request,
-        "admin/console/action_form.html",
-        {
-            "title": "Retry background job",
-            "description": (
-                f"Job {job.pk} · {_job_kind_label(job)}. The worker will "
-                "re-check authoritative state before doing any work."
-            ),
-            "form": form,
-            "submit_label": "Queue retry",
-            "back_url": reverse("admin_console:job-detail", args=(job.pk,)),
-        },
-    )
+    return _job_page(request, job, retry_form=form)
 
 
 @capability_required("reconcile_finance", "manage_lifecycle")
@@ -5244,7 +5249,7 @@ def background_job_resolve(request, pk: int):
     job = get_object_or_404(ScheduledJob, pk=pk)
     if not can_manage_job(request.user, job):
         raise PermissionDenied("Your role cannot resolve this kind of job.")
-    form = JobResolutionForm(request.POST or None)
+    form = JobResolutionForm(request.POST or None, auto_id="resolve_%s")
     if request.method == "POST" and form.is_valid():
         try:
             staff_actions.resolve_job(
@@ -5259,22 +5264,7 @@ def background_job_resolve(request, pk: int):
             return redirect("admin_console:job-detail", pk=job.pk)
         except Exception as exc:
             _operation_error(request, "Background job resolution", exc)
-    return _render(
-        request,
-        "admin/console/action_form.html",
-        {
-            "title": "Resolve background job",
-            "description": (
-                "This archives the terminal failure from the active queue. It "
-                "does not delete the job or any related record. Dismissing an "
-                "email job cancels its still-pending message obligation."
-            ),
-            "form": form,
-            "submit_label": "Archive failure",
-            "danger": True,
-            "back_url": reverse("admin_console:job-detail", args=(job.pk,)),
-        },
-    )
+    return _job_page(request, job, resolve_form=form)
 
 
 @capability_required("reconcile_finance", "manage_lifecycle")
@@ -5345,6 +5335,15 @@ def background_job_bulk(request):
     return redirect(f'{reverse("admin_console:jobs")}?attention=1')
 
 
+#: A message state as staff say it: tabs and rows.
+_EMAIL_STATES = {
+    OutboundMessage.Status.PENDING: ("Waiting", "on"),
+    OutboundMessage.Status.DISPATCHED: ("Sent", "ok"),
+    OutboundMessage.Status.FAILED: ("Failed", "bad"),
+    OutboundMessage.Status.CANCELLED: ("Cancelled", ""),
+}
+
+
 @capability_required("view_provider_health")
 def email_queue(request):
     queryset = _filter_choice(OutboundMessage.objects.order_by("-created_at"), request)
@@ -5355,36 +5354,43 @@ def email_queue(request):
             condition |= Q(pk=message_id)
         queryset = queryset.filter(condition)
     page_obj = _page(request, queryset)
+    counts = dict(
+        OutboundMessage.objects.values_list("status").annotate(total=Count("pk"))
+    )
     return _table(
         request,
-        title="Transactional email",
-        description="Durable email obligations and transport state. Message bodies, tokens and raw transport errors are not displayed.",
-        columns=(
-            "Message",
-            "State",
-            "Attempts",
-            "Next attempt",
-            "Created",
-            "Reference",
-        ),
+        title="Email queue",
+        description="Every email Wassla must send. The words inside are never shown.",
+        columns=("Email", "State", "Tries", "Next try", "Asked for"),
         rows=[
             {
                 "cells": (
-                    text_cell(message.get_kind_display(), kind="strong"),
-                    status_cell(message.status, message.get_status_display()),
-                    text_cell(f"{message.attempts} / {message.max_attempts}"),
-                    datetime_cell(message.next_attempt_at),
-                    datetime_cell(message.created_at),
-                    text_cell(f"Message {message.pk}"),
+                    lead_cell(
+                        message.get_kind_display(), f"Message {message.pk}", href="", icon="mail"
+                    ),
+                    state_cell(*_EMAIL_STATES[message.status]),
+                    {**text_cell(f"{message.attempts} of {message.max_attempts}"), "css": "k"},
+                    {
+                        **datetime_cell(message.next_attempt_at),
+                        "css": "k" if message.next_attempt_at else "x",
+                    },
+                    {**datetime_cell(message.created_at), "css": "k"},
                 )
             }
             for message in page_obj.object_list
         ],
         page_obj=page_obj,
+        tabs=_choice_tabs(request, "status", [
+            ("", "All", sum(counts.values())),
+            *(
+                (state, label, counts.get(state, 0))
+                for state, (label, _tone) in _EMAIL_STATES.items()
+            ),
+        ]),
+        kept=("status",),
         empty_title="No email in this state",
-        empty_text="No email obligations match the selected filter.",
-        filter_choices=tuple(OutboundMessage.Status.choices),
-        search_placeholder="Search message reference or kind",
+        empty_text="No email obligations match this tab or search.",
+        search_placeholder="Message number or kind of email",
     )
 
 
@@ -5432,31 +5438,47 @@ def audit_log(request):
         ("action", "target_type", "target_id", "reason", "reference", "actor__email"),
     )
     page_obj = _page(request, queryset)
-    rows = [
-        {
+    rows = []
+    records = []
+    for item in page_obj.object_list:
+        rows.append({
             "cells": (
-                text_cell(item.actor.email if item.actor else "System", kind="strong"),
-                text_cell(humanize_action(item.action), item.action),
+                lead_cell(
+                    humanize_action(item.action),
+                    display_name(item.actor),
+                    href="",
+                    person=item.actor,
+                    icon="" if item.actor else "sliders",
+                ),
                 text_cell(
                     humanize_object(item.target_type),
                     f"#{item.target_id}" if item.target_id else "",
                 ),
-                text_cell(item.reason or "—", item.reference),
+                {
+                    **text_cell(item.reason, item.reference),
+                    "css": "" if item.reason or item.reference else "x",
+                },
                 datetime_cell(item.created_at),
             )
-        }
-        for item in page_obj.object_list
-    ]
+        })
+        records.append({"cells": (
+            datetime_cell(item.created_at),
+            text_cell(item.actor.email if item.actor else "System"),
+            text_cell(item.action),
+            text_cell(f"{item.target_type} {item.target_id}".strip()),
+        )})
     return _table(
         request,
         title="Audit log",
-        description="Who did what, to which record, and when. The immutable log keeps the safe before/after context behind each row.",
-        columns=("Who", "Action", "Object", "Reason / reference", "When"),
+        description="Who did what, on which record, when and why. Nothing here can be changed or deleted.",
+        columns=("What was done", "On", "Reason", "When"),
         rows=rows,
         page_obj=page_obj,
         empty_title="No administrative actions",
         empty_text="No audited operator action matches this search.",
-        search_placeholder="Search actor, action or reference",
+        search_placeholder="Staff email, record number or reason",
+        template="admin/console/audit.html",
+        context={"records": build_table(("When", "Who", "Stored action", "Record"), records)},
     )
 
 

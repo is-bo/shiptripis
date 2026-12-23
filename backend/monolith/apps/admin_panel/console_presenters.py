@@ -205,6 +205,12 @@ def status_cell(value: str, label: str | None = None, secondary: str = "") -> di
     }
 
 
+def state_cell(label: str, tone: str, secondary: str = "") -> dict:
+    """A state whose words and colour the page chooses (`_state` in templatetags/console.py)."""
+
+    return {"primary": label, "secondary": secondary, "kind": "status", "tone": tone, "icon": ""}
+
+
 def text_cell(
     primary,
     secondary: str = "",
@@ -338,7 +344,7 @@ def build_table(columns: tuple[str, ...], rows: list[dict], *, labelled: bool = 
         })
         has_row_links = has_row_links or bool(primaries)
         has_pictures = has_pictures or any(
-            cell.get("icon") or cell.get("person") for cell in cells if cell["kind"] == "lead"
+            cell.get("icon") or cell.get("person") or cell.get("select") for cell in cells if cell["kind"] == "lead"
         )
     first = built[0]["cells"] if built else ()
     return {

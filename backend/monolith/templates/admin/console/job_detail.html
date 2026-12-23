@@ -1,0 +1,29 @@
+{% extends "admin/console/base.html" %}
+{% load console %}
+{% block content %}
+{% url 'admin_console:jobs' as jobs_url %}
+{% include "admin/console/_back.html" with url=jobs_url|add:"?attention=1" label="Background jobs" %}
+<header class="head"><div class="head-t"><h1>{{ kind }}</h1><div class="sub"><span>Job {{ job.pk }}</span></div></div><div class="head-end">{% tag state state_tone %}</div></header>
+<section><div class="sec-h"><h2>What happened</h2></div><div class="card pad"><dl class="facts">
+<div><dt>Work</dt><dd>{{ kind }}</dd></div>
+<div><dt>About</dt><dd>{% if related_url %}<a class="link" href="{{ related_url }}">{{ related_label }}</a>{% else %}{{ related_label|default:"—" }}{% endif %}</dd></div>
+<div><dt>Tries</dt><dd>{{ job.attempts }} of {{ job.max_attempts }}</dd></div>
+<div><dt>Last try</dt><dd>{% if job.last_attempt_at %}{{ job.last_attempt_at|when }}{% else %}Never{% endif %}</dd></div>
+<div><dt>Next try</dt><dd>{% if pending %}{{ job.run_at|when }}{% else %}None planned{% endif %}</dd></div>
+<div><dt>What went wrong</dt><dd>{{ error_words|default:"—" }}</dd></div>
+{% if job.resolution %}<div><dt>Closed by</dt><dd>{{ closed_by }}</dd></div>
+<div><dt>Closed at</dt><dd>{{ job.resolved_at|when }}</dd></div>
+<div><dt>Reason</dt><dd dir="auto">{{ job.resolution_reason|default:"—" }}</dd></div>{% endif %}
+</dl><div class="foot">What the job carried and the raw error are hidden on purpose.</div></div></section>
+{% if email_failed %}<div class="gap"></div><div class="say needs">{% icon "alert" 20 %}<div class="t"><b>This email failed</b><p>Trying the job again does not send it.</p></div></div>{% endif %}
+<div class="gap"></div>
+{% if may_act %}<div class="cols even">
+<form class="card panel" method="post" action="{% url 'admin_console:job-retry' job.pk %}">{% csrf_token %}<h2>Try again</h2><p class="lead-p">Starts again with a new set of tries. Good when the cause is gone.</p>{% include "admin/console/_form.html" with form=retry_form %}<div class="btns"><button class="btn sec" type="submit">Try again</button></div></form>
+<form class="card panel" method="post" action="{% url 'admin_console:job-resolve' job.pk %}">{% csrf_token %}<h2>Close without trying again</h2><p class="lead-p">It leaves the list and stays in the history.</p>{% include "admin/console/_form.html" with form=resolve_form %}<div class="btns"><button class="btn" type="submit">Close without trying again</button></div></form>
+</div>{% else %}<p class="q">No action is available in this state, or your role cannot take it.</p>{% endif %}
+<div class="gap"></div>
+<div class="card"><details class="more"><summary>Technical details</summary><div class="in-more"><dl class="lines">
+<div><dt>Stored error</dt><dd><span class="adm-code" translate="no">{{ error_code|default:"none" }}</span></dd></div>
+<div><dt>Stored kind</dt><dd><span class="adm-code" translate="no">{{ job.kind }}</span></dd></div>
+</dl></div></details></div>
+{% endblock %}

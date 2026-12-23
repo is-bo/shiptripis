@@ -1,0 +1,16 @@
+{% extends "admin/console/base.html" %}
+{% load console %}
+{% comment %}The background jobs. With the right to decide, failed jobs are picked here and decided together.{% endcomment %}
+{% block content %}
+<header class="head"><div class="head-t"><h1>{{ title }}</h1><div class="sub"><span>Work the server does by itself, now or later.</span><span>Read at {% now "H:i" %}</span></div></div></header>
+{% include "admin/console/_tabs.html" with tabs_label="Which jobs" %}
+{% include "admin/console/_tools.html" with search_placeholder="Job key or what went wrong" %}
+{% if bulk_form and table.rows %}<form method="post" action="{% url 'admin_console:job-bulk' %}">{% csrf_token %}<div class="adm-stack"><div class="cols review"><div class="stack">{% endif %}
+<div class="card">{% if table.rows %}{% include "admin/console/_table.html" %}{% include "admin/console/_pagination.html" with pagination_aria_label="Background jobs pages" %}{% if needs_decision %}<div class="foot">A job stops after a final error or when its tries are used up. What it carried and the raw error stay private.</div>{% endif %}{% elif has_filter %}{% include "admin/console/_empty.html" with plain=True heading="No background jobs found" text="No job matches this search." %}{% else %}{% include "admin/console/_empty.html" with heading="No background jobs in this state" text="No durable work matches this tab." %}{% endif %}</div>
+{% if bulk_form and table.rows %}</div>
+<div class="stack side-col"><section class="card panel"><h2 id="bulk">With the selected jobs</h2><div class="adm-gap"></div>
+{% if has_email_jobs %}<div class="say needs">{% icon "alert" 20 %}<div class="t"><p>Trying an email job again does not send an email that already failed.</p></div></div><div class="adm-gap"></div>{% endif %}
+<div class="opts" role="radiogroup" aria-labelledby="bulk"><label><input type="radio" name="action" value="retry" checked><div><b>Try again</b><p>Starts again with a new set of tries. The facts are checked first, so nothing is done twice.</p></div></label><label><input type="radio" name="action" value="dismiss"><div><b>Close without trying again</b><p>The job leaves this list and stays in the history.</p></div></label></div>
+<div class="adm-gap"></div>{% field bulk_form.reason %}{% field bulk_form.confirm %}
+<div class="btns"><button class="btn wide" type="submit">Apply to the selected jobs</button></div></section></div></div></div></form>{% endif %}
+{% endblock %}
