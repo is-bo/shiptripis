@@ -1,93 +1,29 @@
-{% extends "admin/base_site.html" %}
-{% load shiptrip_admin %}
-
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Overview</a> &rsaquo; <a href="{{ queue_url }}">Reported listings</a> &rsaquo; {{ kind_label }} {{ target.label }}</div>{% endblock %}
-
+{% extends "admin/console/base.html" %}
+{% load console shiptrip_admin %}
+{% comment %}
+A reported public profile, trip or parcel: what it is, every report about it, where to act on it,
+and the two decisions, which close all its open reports together.
+{% endcomment %}
 {% block content %}
-<main class="st-console">
-  <header class="st-page-head">
-    <div>
-      <p class="st-eyebrow">Trust &middot; reported {{ kind_label|lower }}</p>
-      <h1>{{ target.label }}</h1>
-      <p>Listed by {% person_link subject "listing-reports" %} ({{ subject.email }}).</p>
-    </div>
-    <div class="st-page-aside">
-      {% if open_reports %}
-        <span class="st-chip st-attn">{{ open_reports }} open report{{ open_reports|pluralize }}</span>
-      {% else %}
-        <span class="st-chip st-mute">Reports decided</span>
-      {% endif %}
-    </div>
-  </header>
-
-  <div class="st-alert st-alert-info">
-    <strong>Staff only</strong>
-    <span>The person reported is never told who reported. Every decision closes all the target’s open reports together, with a reason that is audited and stays internal. Hiding a listing is the listing’s own console action.</span>
-  </div>
-
-  <section class="st-card">
-    <p class="st-eyebrow">The listing</p>
-    <h2>What was reported</h2>
-    <dl class="st-facts">
-      <div><dt>Kind</dt><dd>{{ kind_label }}</dd></div>
-      <div><dt>Listed by</dt><dd>{% person_link subject "listing-reports" %}<small>{{ subject.email }}</small></dd></div>
-      <div><dt>Open the listing</dt><dd>{% if target.url %}<a href="{{ target.url }}">{{ target.label }}</a>{% else %}{{ target.label }}{% if not target.exists %} &mdash; no longer available{% endif %}{% endif %}</dd></div>
-    </dl>
-    {% if target.photo_url %}<div class="st-split-actions"><a class="button st-button-quiet" href="{{ target.photo_url }}">Remove photo</a></div>{% endif %}
-  </section>
-
-  <section class="st-card">
-    <p class="st-eyebrow">Reports &middot; staff only</p>
-    <h2>{{ reports|length }} report{{ reports|length|pluralize }}</h2>
-    <ol class="st-timeline">
-      {% for report in reports %}
-      <li>
-        <strong>{{ report.get_reason_display }} &middot; {{ report.get_status_display }}</strong>
-        <span>{{ report.created_at|date:"d M Y, H:i" }} &middot; {% person_link report.reporter "listing-reports" %} ({{ report.reporter.email }}){% if report.decided_at %} &middot; decided {{ report.decided_at|date:"d M Y, H:i" }} by {{ report.decided_by.email|default:"—" }}{% endif %}</span>
-        {% if report.note %}<span class="st-muted">“{{ report.note }}”</span>{% endif %}
-        {% if report.decision_reason %}<span class="st-muted">Reason: “{{ report.decision_reason }}”</span>{% endif %}
-      </li>
-      {% endfor %}
-    </ol>
-  </section>
-
-  {% if decisions %}
-  <div class="st-grid st-grid-2">
-    {% for decision in decisions %}
-    <section class="st-card">
-      <p class="st-eyebrow">Audited action</p>
-      <h2>{{ decision.title }}</h2>
-      <p class="st-muted">{{ decision.help }} Its {{ open_reports }} open report{{ open_reports|pluralize }} {{ open_reports|pluralize:"is,are" }} closed with this decision.</p>
-      <form method="post" class="st-form">{% csrf_token %}
-        <input type="hidden" name="action" value="{{ decision.action }}">
-        {{ decision.form.as_p }}
-        <div class="st-split-actions"><span class="st-spacer"></span><button type="submit"{% if decision.danger %} class="st-button-danger"{% endif %}>{{ decision.title }}</button></div>
-      </form>
-    </section>
-    {% endfor %}
-  </div>
-  {% elif own_case %}
-  <p class="st-muted">Another staff member must decide a case involving your account.</p>
-  {% elif not may_moderate %}
-  <p class="st-muted">You can read these reports but not decide on them.</p>
-  {% else %}
-  <p class="st-muted">There is nothing open to decide on this listing.</p>
-  {% endif %}
-
-  {% if audits %}
-  <section class="st-card">
-    <p class="st-eyebrow">Audit</p>
-    <h2>Staff decisions on this listing</h2>
-    <ol class="st-timeline">
-      {% for audit in audits %}
-      <li><strong>{{ audit.action|admin_action }}</strong><span>{{ audit.created_at|date:"d M Y, H:i" }} &middot; {{ audit.actor.email|default:"System" }} &middot; {{ audit.reason }}</span></li>
-      {% endfor %}
-    </ol>
-  </section>
-  {% endif %}
-  <p><a class="button" href="{{ queue_url }}">Back to queue</a>
-    {% if next_url %}<a class="button" href="{{ next_url }}">Next waiting listing</a>{% endif %}
-    {% if deletion_url %}<a class="button st-button-quiet" href="{{ deletion_url }}">Account deletion requests</a>{% endif %}
-  </p>
-</main>
+{% include "admin/console/_back.html" with url=queue_url label="Reported listings" %}
+<header class="head"><div class="head-t"><h1 dir="auto">{{ title }}</h1><div class="sub"><span>{{ subject.email }}</span></div></div><div class="head-end">{% tag state.label state.tone state.icon %}</div></header>
+{% if place or next_url %}<div class="btns">{% if place %}<span class="q">{% if place.total == 1 %}The only one waiting{% else %}{{ place.position }} of {{ place.total }} waiting{% endif %}</span>{% endif %}{% if next_url %}<a class="link" href="{{ next_url }}">Next waiting listing{% icon "go" 15 %}</a>{% endif %}</div><div class="gap"></div>{% endif %}
+<div class="cols review{% if audits is not None %} has-rest{% endif %}"><div class="stack">
+<section><div class="sec-h"><h2>What was reported</h2></div><div class="card pad"><dl class="facts">
+<div><dt>Kind</dt><dd>{{ kind_label }}</dd></div>
+<div><dt>Listed by</dt><dd>{% person_link subject "listing-reports" %}<small>{{ subject.email }}</small></dd></div>
+<div><dt>Listing</dt><dd>{{ target.label }}{% if not target.exists %}<small>No longer available</small>{% elif target.hidden %}<small>Hidden by staff</small>{% endif %}</dd></div>
+</dl><div class="foot">Every decision closes all the open reports about it, with a reason that is audited and stays internal. Hiding it is its own action.</div></div></section>
+{% include "admin/console/_reports.html" with source="listing-reports" footnote="Only staff see who reported. The person reported is never told." %}
+</div>
+<div class="stack side-col">
+{% if actions %}<section><div class="sec-h"><h2>Act on it</h2></div><div class="card">{% include "admin/console/_rows.html" with rows=actions tight=True %}</div></section>{% endif %}
+{% if decisions %}{% include "admin/console/_decisions.html" %}
+{% elif own_case %}<div class="say">{% icon "lock" 20 %}<div class="t"><p>Another staff member must decide a case involving your account.</p></div></div>
+{% elif not may_moderate %}<div class="say">{% icon "lock" 20 %}<div class="t"><p>You can read these reports but not decide on them.</p></div></div>
+{% else %}<div class="say">{% icon "done" 20 %}<div class="t"><p>There is nothing open to decide on this listing.</p></div></div>{% endif %}
+{% include "admin/console/_linked.html" %}
+</div>
+{% if audits is not None %}<div class="stack rest"><section><div class="sec-h"><h2>What staff did</h2></div><div class="card">{% include "admin/console/_log.html" with entries=audits %}</div></section></div>{% endif %}
+</div>
 {% endblock %}

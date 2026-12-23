@@ -1,113 +1,27 @@
-{% extends "admin/base_site.html" %}
-{% load shiptrip_admin %}
-
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Overview</a> &rsaquo; <a href="{{ queue_url }}">Reported chat messages</a> &rsaquo; Message {{ message.pk }}</div>{% endblock %}
-
+{% extends "admin/console/base.html" %}
+{% load console %}
+{% comment %}
+A reported message in its conversation, every report about it, and the decisions. Photos open only
+through the audited staff address, and not at all on a case of the reviewer's own.
+{% endcomment %}
 {% block content %}
-<main class="st-console">
-  <header class="st-page-head">
-    <div>
-      <p class="st-eyebrow">Chat &middot; parcel <span class="st-tracking-number">{{ tracking_number }}</span></p>
-      <h1>Message from {{ message.sender.full_name|default:message.sender.email }}</h1>
-      <p>Sent {{ message.created_at|date:"d M Y, H:i" }} in the conversation between {{ message.match.sender.full_name|default:message.match.sender.email }} (sender) and {{ message.match.traveler.full_name|default:message.match.traveler.email }} (traveler).</p>
-    </div>
-    <div class="st-page-aside">
-      {% if message.removed_at %}
-        <span class="st-chip st-bad">Removed</span>
-      {% elif open_reports %}
-        <span class="st-chip st-attn">{{ open_reports }} open report{{ open_reports|pluralize }}</span>
-      {% else %}
-        <span class="st-chip st-mute">Shown as written</span>
-      {% endif %}
-    </div>
-  </header>
-
-  <div class="st-alert st-alert-info">
-    <strong>Staff only</strong>
-    <span>Only reported messages and the few around them are shown here. Members see “Removed by Wassla” in place of a removed message. The sender is never told who reported. To stop someone who keeps sending abuse, suspend them from their person page.</span>
-  </div>
-
-  <div class="st-grid st-grid-2">
-    <section class="st-card">
-      <p class="st-eyebrow">The message</p>
-      <h2>As written</h2>
-      <p class="st-case-reason">{% if message.body %}{{ message.body }}{% elif message.photo_key %}Photo{% elif message.photo_width %}Photo (expired){% endif %}</p>
-      {% if message.photo_key and not own_case %}
-      <p><img src="{% url 'admin_console:chat-report-photo' message.pk message.pk %}" alt="Photo attached to the reported message"></p>
-      {% endif %}
-      <dl class="st-facts">
-        <div><dt>Sent by</dt><dd>{% person_link message.sender "chat-reports" %}<small>{{ message.sender.email }}</small></dd></div>
-        <div><dt>Shown to members</dt><dd>{% if message.removed_at %}No, removed {{ message.removed_at|date:"d M Y, H:i" }}<small>{{ message.removed_by.email|default:"—" }}</small>{% else %}Yes{% endif %}</dd></div>
-      </dl>
-      {% if may_view_deal %}<div class="st-split-actions"><a class="button st-button-quiet" href="{% url 'admin_console:deal-detail' deal.pk %}">Open the delivery</a></div>{% endif %}
-    </section>
-
-    <section class="st-card">
-      <p class="st-eyebrow">In its conversation</p>
-      <h2>Messages around it</h2>
-      <ol class="st-timeline">
-        {% for line in conversation %}
-        <li>
-          <strong>{% if line.pk == message.pk %}Reported &middot; {% endif %}{{ line.sender.full_name|default:line.sender.email }}</strong>
-          <span>{{ line.created_at|date:"d M Y, H:i" }}{% if line.removed_at %} &middot; removed{% endif %}</span>
-          <span{% if line.pk != message.pk %} class="st-muted"{% endif %}>{% if line.body %}{{ line.body }}{% elif line.photo_key %}Photo{% elif line.photo_width %}Photo (expired){% endif %}</span>
-          {% if line.photo_key and not own_case %}
-          <img src="{% url 'admin_console:chat-report-photo' message.pk line.pk %}" alt="Photo attached to message from {{ line.sender.full_name|default:line.sender.email }}">
-          {% endif %}
-        </li>
-        {% endfor %}
-      </ol>
-    </section>
-  </div>
-
-  <section class="st-card">
-    <p class="st-eyebrow">Reports &middot; staff only</p>
-    <h2>{{ reports|length }} report{{ reports|length|pluralize }}</h2>
-    <ol class="st-timeline">
-      {% for report in reports %}
-      <li>
-        <strong>{{ report.get_reason_display }} &middot; {{ report.get_status_display }}</strong>
-        <span>{{ report.created_at|date:"d M Y, H:i" }} &middot; {% person_link report.reporter "chat-reports" %} ({{ report.reporter.email }}){% if report.decided_at %} &middot; decided {{ report.decided_at|date:"d M Y, H:i" }} by {{ report.decided_by.email|default:"—" }}{% endif %}</span>
-        {% if report.note %}<span class="st-muted">“{{ report.note }}”</span>{% endif %}
-      </li>
-      {% endfor %}
-    </ol>
-  </section>
-
-  {% if decisions %}
-  <div class="st-grid st-grid-2">
-    {% for decision in decisions %}
-    <section class="st-card">
-      <p class="st-eyebrow">Audited action</p>
-      <h2>{{ decision.title }}</h2>
-      <p class="st-muted">{{ decision.help }}{% if open_reports %} Its {{ open_reports }} open report{{ open_reports|pluralize }} {{ open_reports|pluralize:"is,are" }} closed with this decision.{% endif %}</p>
-      <form method="post" class="st-form">{% csrf_token %}
-        <input type="hidden" name="action" value="{{ decision.action }}">
-        {{ decision.form.as_p }}
-        <div class="st-split-actions"><span class="st-spacer"></span><button type="submit"{% if decision.danger %} class="st-button-danger"{% endif %}>{{ decision.title }}</button></div>
-      </form>
-    </section>
-    {% endfor %}
-  </div>
-  {% elif own_case %}
-  <p class="st-muted">Another staff member must decide a case involving your account.</p>
-  {% elif not may_moderate %}
-  <p class="st-muted">You can read this message but not decide on it.</p>
-  {% endif %}
-
-  {% if audits %}
-  <section class="st-card">
-    <p class="st-eyebrow">Audit</p>
-    <h2>Staff decisions on this message</h2>
-    <ol class="st-timeline">
-      {% for audit in audits %}
-      <li><strong>{{ audit.action|admin_action }}</strong><span>{{ audit.created_at|date:"d M Y, H:i" }} &middot; {{ audit.actor.email|default:"System" }} &middot; {{ audit.reason }}</span></li>
-      {% endfor %}
-    </ol>
-  </section>
-  {% endif %}
-  <p><a class="button" href="{{ queue_url }}">Back to queue</a>
-    {% if next_url %}<a class="button" href="{{ next_url }}">Next waiting message</a>{% endif %}
-  </p>
-</main>
+{% include "admin/console/_back.html" with url=queue_url label="Reported messages" %}
+<header class="head"><div class="head-t"><h1 dir="auto">{{ title }}</h1><div class="sub"><span>{% code tracking_number %}</span><span>To {{ recipient_name }}</span><span>Sent {{ message.created_at|when }}</span></div></div><div class="head-end">{% tag state.label state.tone state.icon %}</div></header>
+{% if place or next_url %}<div class="btns">{% if place %}<span class="q">{% if place.total == 1 %}The only one waiting{% else %}{{ place.position }} of {{ place.total }} waiting{% endif %}</span>{% endif %}{% if next_url %}<a class="link" href="{{ next_url }}">Next waiting message{% icon "go" 15 %}</a>{% endif %}</div><div class="gap"></div>{% endif %}
+<div class="cols review{% if audits is not None %} has-rest{% endif %}"><div class="stack">
+<section><div class="sec-h care-h"><h2>In the conversation</h2><span class="n">{{ sender_name }} is the sender, {{ traveler_name }} the traveler</span></div><div class="card"><ol class="care-talk">{% for line in conversation %}<li{% if line.pk == message.pk %} class="told"{% endif %}>{% avatar line.sender %}<div class="t"><div class="care-line"><span class="w"><b dir="auto">{{ line.sender.full_name|default:line.sender.email }}</b> <span class="q">· {{ line.created_at|when }}{% if line.removed_at %} · removed{% endif %}</span></span>{% if line.pk == message.pk %}{% st "Reported" "needs" "report" %}{% endif %}</div>
+{% if line.body %}<p dir="auto">{{ line.body }}</p>{% elif line.photo_key %}<p>Photo</p>{% elif line.photo_width %}<p>Photo (expired)</p>{% endif %}
+{% if line.photo_key and not own_case %}<div class="doc"><img src="{% url 'admin_console:chat-report-photo' message.pk line.pk %}" alt="{% if line.pk == message.pk %}Photo attached to the reported message{% else %}Photo attached to message from {{ line.sender.full_name|default:line.sender.email }}{% endif %}"></div>{% endif %}</div></li>{% endfor %}</ol>
+<div class="foot">Only the few messages around it are shown. {% if message.removed_at %}Members see “Removed by Wassla” in its place; removed {{ message.removed_at|when }} by {{ message.removed_by.email|default:"—" }}.{% else %}Both people still see it as written.{% endif %}</div></div></section>
+{% include "admin/console/_reports.html" with source="chat-reports" footnote="Only staff see who reported. The sender is never told." %}
+</div>
+<div class="stack side-col">
+{% if decisions %}{% include "admin/console/_decisions.html" %}
+{% elif own_case %}<div class="say">{% icon "lock" 20 %}<div class="t"><p>Another staff member must decide a case involving your account.</p></div></div>
+{% elif not may_moderate %}<div class="say">{% icon "lock" 20 %}<div class="t"><p>You can read this message but not decide on it.</p></div></div>{% endif %}
+<section><div class="sec-h"><h2>If it does not stop</h2></div><div class="card">{% include "admin/console/_rows.html" with rows=stop tight=True %}</div></section>
+{% include "admin/console/_linked.html" %}
+</div>
+{% if audits is not None %}<div class="stack rest"><section><div class="sec-h"><h2>What staff did</h2></div><div class="card">{% include "admin/console/_log.html" with entries=audits %}</div></section></div>{% endif %}
+</div>
 {% endblock %}

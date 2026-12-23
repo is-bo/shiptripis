@@ -36,7 +36,6 @@ from apps.parcels.moderation import RequestModerationError, set_request_hidden
 from .console_forms import ConsoleForm
 from .console_presenters import (
     age_label,
-    build_table,
     lead_cell,
     parcel_summary,
     request_route,
@@ -45,7 +44,7 @@ from .console_presenters import (
     text_cell,
 )
 from .console_records import item as linked_row
-from .console_records import person_item
+from .console_records import person_item, queue_place, queue_sections
 from .console_views import capability_required
 from .people_links import display_name
 from .permissions import has_admin_permission
@@ -653,20 +652,18 @@ def parcel_approvals(request):
             state_cell(parcel, waiting),
         )}
 
-    waiting = [row(parcel) for parcel in parcels if parcel.status == pending]
-    done = [row(parcel) for parcel in parcels if parcel.status != pending]
-    sections = []
-    if waiting or page_obj.number == 1:
-        sections.append({
-            "heading": "Waiting",
-            "note": "A rejected parcel is refunded in full" if waiting else "",
-            "table": build_table(columns, waiting),
-            "empty_title": "No paid parcels awaiting approval",
-            "empty_text": "No paid request you may decide is waiting for approval.",
-        })
-    if done:
-        sections.append({"heading": "Decided", "table": build_table(columns, done)})
-    sections[-1]["pager"] = True
+    sections = queue_sections(
+        columns,
+        parcels,
+        row,
+        is_waiting=lambda parcel: parcel.status == pending,
+        show_waiting=page_obj.number == 1,
+        note="A rejected parcel is refunded in full",
+        waiting_empty=(
+            "No paid parcels awaiting approval",
+            "No paid request you may decide is waiting for approval.",
+        ),
+    )
     return _table(
         request,
         title="Parcel approvals",
@@ -691,13 +688,7 @@ def _approval_place(request, parcel):
     from . import worklist
 
     rows = _approval_search(request, worklist.rows("parcel_approvals", request.user))
-    ids = list(dict.fromkeys(rows.values_list("pk", flat=True)))
-    place = None
-    next_id = ids[0] if ids else None
-    if parcel.pk in ids:
-        index = ids.index(parcel.pk)
-        place = {"position": index + 1, "total": len(ids)}
-        next_id = ids[(index + 1) % len(ids)] if len(ids) > 1 else None
+    place, next_id = queue_place(rows.values_list("pk", flat=True), parcel.pk)
     url = _request_url(request, "admin_console:request-detail", next_id) if next_id else ""
     return place, url
 

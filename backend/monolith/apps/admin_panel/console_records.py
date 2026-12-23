@@ -10,6 +10,7 @@ from django.urls import reverse
 
 from apps.core.admin_display import humanize_action
 
+from .console_presenters import build_table
 from .people_links import display_name, may_open_people, person_href
 from .permissions import has_admin_permission
 
@@ -50,6 +51,51 @@ def next_step(icon: str, title: str, text: str, *buttons, waiting: bool = False)
     """What staff do next, as ``(label, url)`` buttons. ``waiting``: somebody else moves."""
 
     return {"icon": icon, "title": title, "text": text, "buttons": buttons, "waiting": waiting}
+
+
+def queue_sections(
+    columns, records, row_for, *, is_waiting, show_waiting, note, waiting_empty,
+    empty=("", ""), every_state_url="",
+) -> list[dict]:
+    """One page of a queue for `console/queue.html`: what waits, then what was decided.
+    The pager goes under the last part."""
+
+    waiting = [record for record in records if is_waiting(record)]
+    decided = [record for record in records if not is_waiting(record)]
+    sections = []
+    if waiting or show_waiting:
+        sections.append({
+            "heading": "Waiting",
+            "note": note if waiting else "",
+            "link": {"label": "Every state", "url": every_state_url} if every_state_url else None,
+            "table": build_table(columns, [row_for(record) for record in waiting]),
+            "empty_title": waiting_empty[0],
+            "empty_text": waiting_empty[1],
+        })
+    if decided:
+        sections.append({
+            "heading": "Decided",
+            "table": build_table(columns, [row_for(record) for record in decided]),
+        })
+    if not sections:
+        sections.append({
+            "table": build_table(columns, []),
+            "empty_title": empty[0],
+            "empty_text": empty[1],
+        })
+    sections[-1]["pager"] = True
+    return sections
+
+
+def queue_place(ids, current) -> tuple[dict | None, int | None]:
+    """Where ``current`` stands in the ``ids`` that wait, and the one after it."""
+
+    ids = list(dict.fromkeys(ids))
+    if current not in ids:
+        return None, ids[0] if ids else None
+    index = ids.index(current)
+    place = {"position": index + 1, "total": len(ids)}
+    return place, ids[(index + 1) % len(ids)] if len(ids) > 1 else None
 
 
 def audit_entries(entries) -> list[dict]:

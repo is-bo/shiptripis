@@ -201,7 +201,14 @@ from .console_notes import notes_panel
 from .models import AdminAuditLog, AdminInvitation, AdminNote, AdminTwoStep, StaffAlertSetting
 from .ops_serializers import AdminSettingsCreateSerializer
 from .people_links import display_name, may_open_people, person_href, support_links
-from .console_records import audit_entries, item as linked_row, person_item, record_item
+from .console_records import (
+    audit_entries,
+    item as linked_row,
+    person_item,
+    queue_place,
+    queue_sections,
+    record_item,
+)
 from .permissions import (
     has_admin_access,
     AdminRole,
@@ -1027,39 +1034,21 @@ def _verification_sections(request, page_obj, columns, row_for, *, waiting_empty
 
     status = request.GET.get("status", "")
     records = list(page_obj.object_list)
-    waiting = [record for record in records if record.status == inbox.WAITING_STATUS]
-    decided = [record for record in records if record.status != inbox.WAITING_STATUS]
-    sections = []
-    if (
-        waiting
-        or status == inbox.WAITING_STATUS
-        or (not status and records and page_obj.number == 1)
-    ):
-        every_state = request.GET.copy()
-        every_state.pop("status", None)
-        every_state.pop("page", None)
-        sections.append({
-            "heading": "Waiting",
-            "note": "Longest wait first" if waiting else "",
-            "link": {"label": "Every state", "url": f"?{every_state.urlencode()}"}
-            if status else None,
-            "table": build_table(columns, [row_for(record) for record in waiting]),
-            "empty_title": waiting_empty[0],
-            "empty_text": waiting_empty[1],
-        })
-    if decided:
-        sections.append({
-            "heading": "Decided",
-            "table": build_table(columns, [row_for(record) for record in decided]),
-        })
-    if not sections:
-        sections.append({
-            "table": build_table(columns, []),
-            "empty_title": empty[0],
-            "empty_text": empty[1],
-        })
-    sections[-1]["pager"] = True
-    return sections
+    every_state = request.GET.copy()
+    every_state.pop("status", None)
+    every_state.pop("page", None)
+    return queue_sections(
+        columns,
+        records,
+        row_for,
+        is_waiting=lambda record: record.status == inbox.WAITING_STATUS,
+        show_waiting=status == inbox.WAITING_STATUS
+        or (not status and bool(records) and page_obj.number == 1),
+        note="Longest wait first",
+        waiting_empty=waiting_empty,
+        empty=empty,
+        every_state_url=f"?{every_state.urlencode()}" if status else "",
+    )
 
 
 def _state_filter(request, choices) -> dict:
@@ -1209,17 +1198,12 @@ def _waiting_place(request, record, *, kind):
             leg__journey__traveler_id=request.user.pk
         )
         route, rules = "admin_console:proof-detail", PROOF_QUEUE_QUERY
-    ids = list(
+    place, next_pk = queue_place(
         queryset.filter(status=inbox.WAITING_STATUS)
         .order_by("created_at", "pk")
-        .values_list("pk", flat=True)
+        .values_list("pk", flat=True),
+        record.pk,
     )
-    place = None
-    next_pk = ids[0] if ids else None
-    if record.pk in ids:
-        index = ids.index(record.pk)
-        place = {"position": index + 1, "total": len(ids)}
-        next_pk = ids[(index + 1) % len(ids)] if len(ids) > 1 else None
     url = admin_url(request, route, route_kwargs={"pk": next_pk}, preserve_query=rules)         if next_pk else ""
     return place, url
 
