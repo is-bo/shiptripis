@@ -123,6 +123,7 @@ from apps.locations.models import (
 from apps.notifications.delivery_policy import email_transport_configured
 from apps.notifications.models import OutboundMessage
 from apps.parcels import tracking
+from apps.parcels.projection import parcel_title
 from apps.parcels.models import DeliveryRequest, ParcelCategory, ParcelRequest
 from apps.routing.providers import route_provider_status
 from apps.trips.models import Journey, JourneyLeg, JourneyLegProof, JourneyLegProgress
@@ -3448,60 +3449,57 @@ def refund_detail(request, pk: int):
     )
 
 
-def _payout_readiness(payout, *, holds: int) -> tuple[str, str, bool]:
-    """What a payout row is waiting for, and whether *a person* is what it waits for.
+def _payout_state(payout, *, holds: int) -> dict:
+    """The state cell of a payout row: a word, its colour and what it waits for."""
 
-    The boolean is the point of the column. An operator scanning this queue is
-    looking for the rows that will not move unless they move them, and every
-    other row is noise until those are done.
-    """
+    from .console_manual_presenter import BLOCK_REASONS, TAG_LOOKS
 
-    from .console_manual_presenter import BLOCK_REASONS
-
+    status = payout.status
     manual = payout.method == Payout.Method.MANUAL and payout.payout_currency in ("DZD", "EUR")
-    manual_label = f"Manual {payout.payout_currency} transfer"
+    tone, icon = TAG_LOOKS.get(status, ("", "clock"))
     if holds:
-        return (
-            "On hold",
-            "%d active hold%s stop progression" % (holds, "s" if holds > 1 else ""),
-            True,
-        )
-    if payout.status == Payout.Status.FROZEN:
-        return "Frozen by a dispute", "Resolve the dispute first", False
-    if payout.status == Payout.Status.NOT_ELIGIBLE:
-        return "Protection period", "48-hour window has not closed", False
-    if payout.status == Payout.Status.BLOCKED:
-        title = BLOCK_REASONS.get(
+        tone, icon = "needs", "pause"
+        label, why = "On hold", "%d active hold%s" % (holds, "s" if holds > 1 else "")
+    elif status == Payout.Status.FROZEN:
+        label, why = "Frozen by a dispute", "Decide the dispute first"
+    elif status == Payout.Status.NOT_ELIGIBLE:
+        label, why = "Protection period", "48-hour window has not closed"
+    elif status == Payout.Status.BLOCKED:
+        label = BLOCK_REASONS.get(
             payout.block_reason,
             (payout.block_reason.replace("_", " ").capitalize() or "Blocked", ""),
         )[0]
-        return title, "Blocked before eligibility", True
-    if payout.status == Payout.Status.ELIGIBLE:
-        return (
-            "Ready - claim and send" if manual else "Ready for settlement",
-            manual_label if manual else "Awaiting the payout rail",
-            manual,
-        )
-    if payout.status == Payout.Status.SCHEDULED:
-        return "Claimed, not started", "An operator owns the instruction", True
-    if payout.status == Payout.Status.PROCESSING:
-        return (
-            "Transfer in progress" if manual else "With the provider",
-            "Receipt still owed" if manual else "Awaiting the provider",
-            manual,
-        )
-    if payout.status == Payout.Status.SENT:
-        return "Transfer sent", "Settlement not yet confirmed", manual
-    if payout.status == Payout.Status.PAID:
-        return "Paid", "Settled against the ledger", False
-    if payout.status == Payout.Status.FAILED:
-        return "Failed", "Needs recovery review", True
-    return payout.get_status_display(), "", False
+        why = "Blocked before release"
+    elif status == Payout.Status.ELIGIBLE:
+        label = "Ready to send" if manual else "Ready"
+        why = "Nobody has claimed it" if manual else "Waiting for Stripe"
+        if not manual:
+            tone, icon = "on", "clock"
+    elif status == Payout.Status.SCHEDULED:
+        label, why = "Claimed", "Not started"
+    elif status == Payout.Status.PROCESSING:
+        label = "Being sent"
+        why = "Waiting for the receipt" if manual else "With Stripe"
+        if manual:
+            tone, icon = "needs", "alert"
+    elif status == Payout.Status.SENT:
+        label, why = "Sent, not confirmed", ""
+    else:
+        label, why = payout.get_status_display(), ""
+        if status == Payout.Status.FAILED:
+            why = "Needs recovery review"
+    return {"primary": label, "secondary": why, "kind": "status", "tone": tone, "icon": icon}
 
 
 @capability_required("view_payouts")
 def payouts(request):
-    queryset = (
+    scoped = _finance_scope(Payout.objects.all(), request)
+    needs_person = Q(status=Payout.Status.FAILED) | Q(
+        status=Payout.Status.ELIGIBLE, method=Payout.Method.MANUAL
+    )
+    unanswered = Q(pk__in=worklist.unresolved_payouts().values("pk"))
+    view = next((key for key in ("attention", "unresolved") if request.GET.get(key) == "1"), "")
+    queryset = _finance_scope(
         Payout.objects.select_related("traveler", "deal__delivery_request")
         # One query for the page rather than a hold lookup per row. Deal-scoped
         # holds count too: a dispute hold is written against the Deal, and a row
@@ -3516,48 +3514,37 @@ def payouts(request):
                 distinct=True,
             ),
         )
-        .order_by("-created_at")
+        .order_by("-created_at"),
+        request,
     )
-    queryset = _finance_scope(queryset, request)
-    if request.GET.get("attention") == "1":
-        queryset = queryset.filter(
-            Q(status=Payout.Status.FAILED)
-            | Q(status=Payout.Status.ELIGIBLE, method=Payout.Method.MANUAL)
-        )
-    elif request.GET.get("unresolved") == "1":
-        queryset = queryset.filter(
-            pk__in=worklist.unresolved_payouts().values("pk")
-        )
+    if view:
+        queryset = queryset.filter(needs_person if view == "attention" else unanswered)
     else:
         queryset = _filter_choice(queryset, request)
     queryset = _search(queryset, request, (), tracking_paths=tracking_search.PAYOUT)
     page_obj = _page(request, queryset)
     rows = []
     for payout in page_obj.object_list:
-        readiness, why, actionable = _payout_readiness(
-            payout, holds=payout.payout_holds + payout.deal_holds
-        )
-        # The rail, not the enum: "Manual settlement" is equally true of a legacy
-        # EUR payout, and the operator's next move there is a different one.
-        rail = (
-            f"Manual {payout.payout_currency} transfer"
-            if payout.method == Payout.Method.MANUAL
-            and payout.payout_currency in ("DZD", "EUR")
-            else payout.get_method_display()
-        )
+        manual = payout.method == Payout.Method.MANUAL and payout.payout_currency in ("DZD", "EUR")
+        if manual:
+            how = ("Dinar" if payout.payout_currency == "DZD" else "Euro") + ", by hand"
+        elif payout.method == Payout.Method.STRIPE_TRANSFER:
+            how = "Euro, by Stripe"
+        else:
+            how = payout.get_method_display()
         settlement = (
             format_minor_amount(payout.payout_amount_minor, 0, payout.payout_currency)
             if payout.payout_currency and payout.payout_currency != "EUR"
             else ""
         )
+        number = tracking.for_deal(payout.deal)
+        title = parcel_title(payout.deal.delivery_request)
         rows.append(
             {
                 "cells": (
-                    # The tracking number is how an operator finds the parcel
-                    # behind a payout; the payout reference is what they quote
-                    # to a bank. Both, in one column.
-                    ref_cell(
-                        tracking.for_deal(payout.deal),
+                    # The payout reference is what staff quote to a bank.
+                    lead_cell(
+                        payout.traveler.full_name or payout.traveler.email,
                         str(payout.public_reference)[:8],
                         href=admin_url(
                             request,
@@ -3565,45 +3552,47 @@ def payouts(request):
                             route_kwargs={"pk": payout.pk},
                             preserve_query=FINANCE_QUEUE_QUERY,
                         ),
-                        opens_row=True,
+                        person=payout.traveler,
                     ),
-                    text_cell(
-                        payout.traveler.full_name or payout.traveler.email,
-                        payout.traveler.email,
-                    ),
-                    # EUR stays the larger line even on the DZD rail: the
-                    # settlement figure is what gets typed into a bank, but the
+                    text_cell(title or number, number if title else ""),
+                    # EUR stays the larger line on the DZD rail too: the
                     # obligation is euros and always was.
                     money_cell(payout.amount_eur_cents, settlement),
-                    text_cell(rail),
-                    status_cell(payout.status, payout.get_status_display()),
-                    text_cell(readiness, why, kind="strong" if actionable else ""),
+                    text_cell(how),
+                    _payout_state(payout, holds=payout.payout_holds + payout.deal_holds),
                     datetime_cell(payout.paid_at or payout.eligible_at),
                 )
             }
         )
+    keep = [(key, request.GET[key]) for key in ("mode", "q") if request.GET.get(key)]
+    tabs = [
+        {
+            "label": label,
+            "count": (scoped.filter(where) if where else scoped).count(),
+            "current": view == key,
+            "url": "?" + urlencode(keep + ([(key, "1")] if key else [])),
+        }
+        for key, label, where in (
+            ("", "Every payout", None),
+            ("attention", "Needs a person", needs_person),
+            ("unresolved", "No answer from Stripe", unanswered),
+        )
+    ]
     return _table(
         request,
         title="Payouts",
-        description="What Wassla owes each Traveler, whether it can move yet, and what is holding it.",
-        columns=(
-            "Tracking number",
-            "Traveler",
-            "Owed",
-            "Rail",
-            "State",
-            "Waiting on",
-            "Relevant time",
-        ),
+        description="What Wassla owes travelers, and where each amount is now.",
+        columns=("Traveler", "Parcel", "Amount", "How", "State", "Date"),
         rows=rows,
         page_obj=page_obj,
-        empty_title="No payouts requiring action"
-        if request.GET.get("attention") == "1"
-        else "No payouts found",
+        empty_title="No payouts requiring action" if view == "attention" else "No payouts found",
         empty_text="No Traveler settlement is waiting.",
         filter_choices=tuple(Payout.Status.choices),
         extra_filters=_finance_filters(request),
         search_placeholder="Search tracking number",
+        tabs=tabs,
+        kept=(view,) if view else (),
+        context={"tabs_class": "seg"},
     )
 
 
