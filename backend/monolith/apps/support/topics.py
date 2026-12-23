@@ -51,6 +51,8 @@ def active_dispute(deal_id: int) -> Dispute | None:
 def cards(deals: list[Deal], member_id: int, now: datetime | None = None) -> dict[int, dict]:
     """One card per delivery, by id. The dispute rule is the dispute service's own."""
 
+    if not deals:
+        return {}
     now = now or timezone.now()
     attach_served_mappings(
         place
@@ -58,13 +60,20 @@ def cards(deals: list[Deal], member_id: int, now: datetime | None = None) -> dic
         for place in (deal.delivery_request.pickup_place, deal.delivery_request.delivery_place)
     )
     disputes: dict[int, Dispute] = {}
+    disputes_by_deal: dict[int, list[Dispute]] = {}
     for dispute in Dispute.objects.filter(deal__in=deals).order_by("pk"):
         disputes[dispute.deal_id] = dispute
+        disputes_by_deal.setdefault(dispute.deal_id, []).append(dispute)
     result = {}
     for deal in deals:
         request = deal.delivery_request
         dispute = disputes.get(deal.pk)
-        openable = can_open_dispute(deal=deal, viewer_id=member_id, at=now)
+        openable = can_open_dispute(
+            deal=deal,
+            viewer_id=member_id,
+            at=now,
+            disputes=disputes_by_deal.get(deal.pk, ()),
+        )
         result[deal.pk] = {
             "id": deal.pk,
             "tracking_number": tracking.for_deal(deal),

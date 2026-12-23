@@ -242,7 +242,15 @@ def _assert_dispute_window_open(deal: Deal, *, at: datetime) -> None:
     )
 
 
-def can_open_dispute(*, deal: Deal, viewer_id: int | None, at=None) -> bool:
+_REOPEN_BLOCKING_STATUSES = (
+    Dispute.Status.OPEN,
+    Dispute.Status.AWAITING_EVIDENCE,
+    Dispute.Status.UNDER_REVIEW,
+    Dispute.Status.RESOLVED,
+)
+
+
+def can_open_dispute(*, deal: Deal, viewer_id: int | None, at=None, disputes=None) -> bool:
     """Read projection of the same party, window and prior-dispute gates."""
     if not _party_role(deal, viewer_id):
         return False
@@ -250,10 +258,9 @@ def can_open_dispute(*, deal: Deal, viewer_id: int | None, at=None) -> bool:
         _assert_dispute_window_open(deal, at=at or timezone.now())
     except DisputeError:
         return False
-    return not deal.disputes.filter(status__in=[
-        Dispute.Status.OPEN, Dispute.Status.AWAITING_EVIDENCE,
-        Dispute.Status.UNDER_REVIEW, Dispute.Status.RESOLVED,
-    ]).exists()
+    if disputes is not None:
+        return not any(row.status in _REOPEN_BLOCKING_STATUSES for row in disputes)
+    return not deal.disputes.filter(status__in=_REOPEN_BLOCKING_STATUSES).exists()
 
 
 def _assert_already_resolved(aggregate: LockedLifecycleAggregate) -> None:
