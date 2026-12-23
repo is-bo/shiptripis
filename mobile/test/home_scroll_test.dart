@@ -28,16 +28,9 @@ FakeBackend _longHome() {
         });
       }
       return senderMatches([
-        senderMatchGroup(5, [
-          travelerCandidateFixture(101, name: 'Karim'),
-          travelerCandidateFixture(102, name: 'Nadia'),
-          travelerCandidateFixture(103, name: 'Omar'),
-        ]),
-        senderMatchGroup(6, [
-          travelerCandidateFixture(104, name: 'Lina'),
-          travelerCandidateFixture(105, name: 'Samir'),
-        ]),
-        senderMatchGroup(7, [travelerCandidateFixture(106, name: 'Yasmine')]),
+        senderMatchGroup(5, 3),
+        senderMatchGroup(6, 2),
+        senderMatchGroup(7, 1),
       ]);
     })
     ..on(

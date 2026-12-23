@@ -1,14 +1,19 @@
-"""L2A Matches tier: a fan-in over the existing engines, never a second one."""
+"""The Matches tier counts what the existing engines show, never a second one."""
 
 from __future__ import annotations
 
 from dataclasses import replace
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.test import TestCase
 from django.urls import reverse
 
-from apps.matching.discovery import compatible_requests_for_journey, phase2_policy
+from apps.matching.discovery import (
+    compatible_requests_for_journey,
+    evaluate_candidate,
+    phase2_policy,
+)
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 from apps.trips.models import Journey
 
@@ -26,33 +31,89 @@ class MatchesTierTests(DiscoveryWorld, TestCase):
         self.assertEqual(response.status_code, 200, response.data)
         return response.data
 
-    def test_a_senders_group_is_the_find_travelers_first_page(self):
+    def assertCounts(self, group, total):
+        self.assertEqual(
+            (group["fits"], group["more_available"]), (min(total, 3), total > 3)
+        )
+
+    def travelers_for(self, request):
+        response = client_for(self.sender).get(
+            reverse("matches-find-travelers-v1"), {"parcel_id": request.pk}
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        return response.data
+
+    def requests_for(self, journey):
+        response = client_for(self.traveler).get(
+            reverse("matches-compatible-requests-v1"), {"journey_id": journey.pk}
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        return response.data
+
+    def test_a_senders_group_counts_what_find_travelers_shows(self):
         payload = self.matches(self.sender, "sender")
 
         self.assertEqual(payload["state"], "results")
         [group] = payload["groups"]
         self.assertEqual(group["request"]["id"], self.request.pk)
         self.assertEqual(group["request"]["pickup"]["label"], "Paris")
-        engine = client_for(self.sender).get(
-            reverse("matches-find-travelers-v1"),
-            {"parcel_id": self.request.pk, "limit": 3},
-        )
-        self.assertEqual(group["results"], engine.data["results"])
+        # A count names nobody.
+        self.assertEqual(set(group), {"request", "fits", "more_available"})
+        engine = self.travelers_for(self.request)
         self.assertEqual(
-            [row["journey_id"] for row in group["results"]], [self.journey.pk]
+            [row["journey_id"] for row in engine["results"]], [self.journey.pk]
         )
-        self.assertFalse(group["more_available"])
+        self.assertCounts(group, engine["page"]["total"])
 
-    def test_a_travelers_group_is_the_compatible_requests_head(self):
+    def test_a_travelers_group_counts_the_compatible_requests(self):
         payload = self.matches(self.traveler, "traveler")
 
         [group] = payload["groups"]
         self.assertEqual(group["journey"]["id"], self.journey.pk)
-        engine = client_for(self.traveler).get(
-            reverse("matches-compatible-requests-v1"), {"journey_id": self.journey.pk}
+        self.assertEqual(set(group), {"journey", "fits", "more_available"})
+        self.assertEqual(self.requests_for(self.journey)["count"], 1)
+        self.assertCounts(group, 1)
+
+    def test_the_count_is_the_engines_however_the_scan_is_split(self):
+        # A trip that boards elsewhere is scanned and fits nothing.
+        self.drive_journey(self.new_traveler("l2a-away@example.com"), days=2)
+        requests = [
+            self.request,
+            self._request(self.algiers, self.jijel, title="Second"),
+        ]
+        for total in range(5):
+            if total:
+                self.drive_journey(
+                    self.new_traveler(f"l2a-n{total}@example.com"), days=2
+                )
+            for first in (1, 2, 10):
+                with (
+                    self.subTest(total=total, first=first),
+                    patch("apps.discovery.matches.FIRST_LOOK", first),
+                ):
+                    groups = {
+                        group["request"]["id"]: group
+                        for group in self.matches(self.sender, "sender")["groups"]
+                    }
+                    for request in requests:
+                        self.assertCounts(
+                            groups[request.pk],
+                            self.travelers_for(request)["page"]["total"],
+                        )
+
+    def test_counting_stops_once_a_screen_has_its_number(self):
+        for index in range(6):
+            self.drive_journey(self.new_traveler(f"l2a-s{index}@example.com"), days=2)
+        self._request(self.algiers, self.jijel, title="Popular")
+        DeliveryRequest.objects.filter(pk=self.request.pk).update(
+            status=ParcelRequest.Status.CANCELLED
         )
-        self.assertEqual(group["results"], engine.data["results"][:3])
-        self.assertEqual(len(group["results"]), 1)
+        with patch(
+            "apps.matching.discovery.evaluate_candidate", wraps=evaluate_candidate
+        ) as judged:
+            [group] = self.matches(self.sender, "sender")["groups"]
+        self.assertCounts(group, 7)
+        self.assertEqual(judged.call_count, 4)
 
     def test_handover_before_departure_surfaces_whole_trips_and_subroutes(self):
         self.request.ready_window_end = self.flight_leg.depart_at - timedelta(minutes=30)
@@ -65,25 +126,21 @@ class MatchesTierTests(DiscoveryWorld, TestCase):
         sender_matches = self.matches(self.sender, "sender")
         self.assertEqual(sender_matches["state"], "results")
         sender_groups = {group["request"]["id"]: group for group in sender_matches["groups"]}
-        sender = client_for(self.sender)
         for request, fit, start_leg in (
             (self.request, "excellent", self.flight_leg),
             (transfer, "good", self.drive_leg),
         ):
             with self.subTest(fit=fit):
-                response = sender.get(
-                    reverse("matches-find-travelers-v1"), {"parcel_id": request.pk}
-                )
-                self.assertEqual(response.status_code, 200, response.data)
-                self.assertEqual(response.data["page"]["total"], 1)
-                [candidate] = response.data["results"]
+                engine = self.travelers_for(request)
+                self.assertEqual(engine["page"]["total"], 1)
+                [candidate] = engine["results"]
                 self.assertEqual(candidate["route_fit"], fit)
                 self.assertEqual(candidate["proposal"], {
                     "journey_id": self.journey.pk,
                     "start_leg_id": start_leg.pk,
                     "end_leg_id": self.drive_leg.pk,
                 })
-                self.assertEqual(sender_groups[request.pk]["results"], [candidate])
+                self.assertCounts(sender_groups[request.pk], 1)
 
         twin = self._request(self.paris_twin, self.jijel, title="Different pickup city")
         late = self._request(self.algiers, self.jijel, title="Transfer deadline missed")
@@ -94,13 +151,10 @@ class MatchesTierTests(DiscoveryWorld, TestCase):
         late.ready_window_start = late.deadline_at - timedelta(hours=2)
         late.ready_window_end = late.deadline_at - timedelta(hours=1)
         late.save(update_fields=["ready_window_start", "ready_window_end", "deadline_at"])
-        response = client_for(self.traveler).get(
-            reverse("matches-compatible-requests-v1"), {"journey_id": self.journey.pk}
-        )
-        self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(response.data["count"], 4)
-        direct = response.data["results"][:2]
-        date_conflict, alternative = response.data["results"][2:]
+        engine = self.requests_for(self.journey)
+        self.assertEqual(engine["count"], 4)
+        direct = engine["results"][:2]
+        date_conflict, alternative = engine["results"][2:]
         self.assertCountEqual(
             [row["delivery_request"]["id"] for row in direct],
             [self.request.pk, transfer.pk],
@@ -118,8 +172,7 @@ class MatchesTierTests(DiscoveryWorld, TestCase):
             alternative["route_difference"]["pickup"]["place"]["name"], "Paris"
         )
         [traveler_group] = self.matches(self.traveler, "traveler")["groups"]
-        self.assertEqual(traveler_group["results"], response.data["results"][:3])
-        self.assertTrue(traveler_group["more_available"])
+        self.assertCounts(traveler_group, 4)
 
         candidates = compatible_requests_for_journey(
             journey=self.journey,
@@ -131,8 +184,7 @@ class MatchesTierTests(DiscoveryWorld, TestCase):
         )
 
     def test_a_traveler_sees_a_past_pickup_parcel_flagged_as_passed(self):
-        [group] = self.matches(self.traveler, "traveler")["groups"]
-        [before] = group["results"]
+        [before] = self.requests_for(self.journey)["results"]
         self.assertFalse(before["delivery_request"]["pickup_window_passed"])
 
         self.request.ready_window_start = self.now - timedelta(hours=3)
@@ -142,7 +194,8 @@ class MatchesTierTests(DiscoveryWorld, TestCase):
         )
 
         [group] = self.matches(self.traveler, "traveler")["groups"]
-        [row] = group["results"]
+        self.assertCounts(group, 1)
+        [row] = self.requests_for(self.journey)["results"]
         self.assertEqual(row["delivery_request"]["id"], self.request.pk)
         self.assertTrue(row["delivery_request"]["pickup_window_passed"])
 
@@ -153,7 +206,8 @@ class MatchesTierTests(DiscoveryWorld, TestCase):
         )
         payload = self.matches(self.sender, "sender")
         self.assertEqual(payload["state"], "results")
-        [candidate] = payload["groups"][0]["results"]
+        self.assertCounts(payload["groups"][0], 1)
+        [candidate] = self.travelers_for(self.request)["results"]
         self.assertEqual(candidate["journey_id"], self.journey.pk)
         self.assertIsNone(candidate["timing_fit"])
         self.assertEqual(candidate["differences"], ["pickup_within_ready_window"])
@@ -165,7 +219,7 @@ class MatchesTierTests(DiscoveryWorld, TestCase):
         payload = self.matches(self.sender, "sender")
 
         self.assertEqual(payload["state"], "none")
-        self.assertEqual(payload["groups"][0]["results"], [])
+        self.assertCounts(payload["groups"][0], 0)
 
     def test_no_open_items_answers_no_active_items(self):
         DeliveryRequest.objects.filter(pk=self.request.pk).update(
@@ -176,7 +230,7 @@ class MatchesTierTests(DiscoveryWorld, TestCase):
         )
         self.assertEqual(self.matches(self.other, "traveler")["state"], "no_active_items")
 
-    def test_at_most_three_items_and_three_results_each(self):
+    def test_at_most_three_items_and_a_count_of_three_and_more(self):
         for index in range(4):
             self._request(self.algiers, self.jijel, title=f"Extra {index}")
         for index in range(4):
@@ -185,9 +239,8 @@ class MatchesTierTests(DiscoveryWorld, TestCase):
         payload = self.matches(self.sender, "sender")
 
         self.assertEqual(len(payload["groups"]), 3)
-        newest = payload["groups"][0]
-        self.assertEqual(len(newest["results"]), 3)
-        self.assertTrue(newest["more_available"])
+        self.assertEqual(payload["groups"][0]["fits"], 3)
+        self.assertTrue(payload["groups"][0]["more_available"])
 
     def test_role_is_required(self):
         response = client_for(self.sender).get(reverse(MATCHES))

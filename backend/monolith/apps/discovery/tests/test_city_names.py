@@ -255,7 +255,7 @@ class PublicCityNameTests(DiscoveryWorld, TestCase):
         self.assertCitiesOnly(payload, expect={"Paris", "Alger", "Jijel"})
 
     def test_compatible_request_rows_name_cities_even_with_preferred_points(self):
-        # The rows of the traveler's journey screen and of "Matches for you".
+        # The rows of the traveler's journey screen.
         self._attach_preferred_points()
         payload = self._get(
             self.traveler, "matches-compatible-requests-v1", journey_id=self.journey.pk
@@ -286,7 +286,7 @@ class PublicCityNameTests(DiscoveryWorld, TestCase):
         )
         self.assertCitiesOnly(payload, expect={"Paris", "Alger", "Jijel"})
         matches = self._get(self.traveler, "discovery-matches", role="traveler")
-        self.assertCitiesOnly(matches, expect={"Paris", "Alger", "Jijel"})
+        self.assertCitiesOnly(matches, expect={"Paris", "Jijel"})
 
     # -- detail pages keep the catalogue place (owner's rule) -----------------
 

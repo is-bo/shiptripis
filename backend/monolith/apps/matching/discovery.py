@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 from decimal import Decimal
+from itertools import islice
 
 from django.db.models import (
     BooleanField,
@@ -535,19 +537,37 @@ def evaluate_candidate(
     )
 
 
-def compatible_journeys_for_request(
+#: The best-ranked candidates `count_fits` reads before the rest of the scan.
+#: Where many fit, these answer it.
+FIRST_LOOK = 10
+
+
+def count_fits(evaluations: Iterator[CandidateEvaluation], *, most: int) -> int:
+    """How many of these candidates fit, reading no further than `most`."""
+
+    fits = (row for row in evaluations if row.compatibility.discoverable)
+    return sum(1 for _ in islice(fits, most))
+
+
+def journey_evaluations(
     *,
     delivery_request: DeliveryRequest,
     policy: Phase2Policy,
-    at=None,
-) -> list[CandidateEvaluation]:
-    at = at or timezone.now()
+    at,
+    first: int | None = None,
+) -> Iterator[CandidateEvaluation]:
+    """Every scanned trip, judged for this request, likeliest fits first.
+
+    With `first`, that many trips are loaded and judged before the others, for a
+    caller that may stop early.
+    """
+
     if (
         delivery_request.ready_window_start is None
         or delivery_request.ready_window_end is None
         or delivery_request.deadline_at is None
     ):
-        return []
+        return
     delivery_request.has_active_deal_value = delivery_request.deals.filter(
         status__in=ACTIVE_DEAL_STATUSES
     ).exists()
@@ -586,7 +606,7 @@ def compatible_journeys_for_request(
         ).first()
         delivery_locality = mapping.locality if mapping else None
     if pickup_locality is None or delivery_locality is None:
-        return []
+        return
     pickup_node, delivery_node = (
         JourneyLeg.objects.filter(journey_id=OuterRef("pk")).filter(
             _canonical_place_in_localities_q(
@@ -637,21 +657,30 @@ def compatible_journeys_for_request(
         "-published_at",
         "pk",
     )
-    journeys = ranked_journeys(
-        queryset.values_list("pk", flat=True)[: policy.candidate_scan_limit], at=at
+    ids = list(queryset.values_list("pk", flat=True)[: policy.candidate_scan_limit])
+    for chunk in (ids[:first], ids[first:]) if first else (ids,):
+        journeys = ranked_journeys(chunk, at=at)
+        _attach_sea_switch(journeys)
+        for journey in journeys:
+            yield evaluate_candidate(
+                delivery_request=delivery_request,
+                journey=journey,
+                policy=policy,
+                at=at,
+                route_provider=route_provider,
+                alternatives=True,
+            )
+
+
+def compatible_journeys_for_request(
+    *,
+    delivery_request: DeliveryRequest,
+    policy: Phase2Policy,
+    at=None,
+) -> list[CandidateEvaluation]:
+    evaluations = journey_evaluations(
+        delivery_request=delivery_request, policy=policy, at=at or timezone.now()
     )
-    _attach_sea_switch(journeys)
-    evaluations = [
-        evaluate_candidate(
-            delivery_request=delivery_request,
-            journey=journey,
-            policy=policy,
-            at=at,
-            route_provider=route_provider,
-            alternatives=True,
-        )
-        for journey in journeys
-    ]
     discoverable_rows = [row for row in evaluations if row.compatibility.discoverable]
     discoverable_rows.sort(
         key=lambda row: (
@@ -665,13 +694,11 @@ def compatible_journeys_for_request(
     return discoverable_rows[: policy.result_limit]
 
 
-def compatible_requests_for_journey(
-    *,
-    journey: Journey,
-    policy: Phase2Policy,
-    at=None,
-) -> list[CandidateEvaluation]:
-    at = at or timezone.now()
+def request_evaluations(
+    *, journey: Journey, policy: Phase2Policy, at, first: int | None = None
+) -> Iterator[CandidateEvaluation]:
+    """Every scanned request, judged for this trip, as `journey_evaluations`."""
+
     journey = _matching_journey(journey.pk, at=at)
     route_provider = get_route_provider(
         external_call_budget=settings.ROUTE_PROVIDER_MAX_EXTERNAL_CALLS_PER_MATCHING_REQUEST
@@ -679,7 +706,7 @@ def compatible_requests_for_journey(
     legs = list(journey._matching_legs)
     future_departures = [leg.depart_at for leg in legs if leg.depart_at > at]
     if not future_departures:
-        return []
+        return
     _attach_sea_switch([journey])
     route_nodes = [legs[0].origin_place, *[leg.destination_place for leg in legs]]
     route_localities = {
@@ -771,20 +798,28 @@ def compatible_requests_for_journey(
             "pk",
         )
     )
-    evaluations = [
-        evaluate_candidate(
-            delivery_request=delivery_request,
-            journey=journey,
-            policy=policy,
-            at=at,
-            route_provider=route_provider,
-            alternatives=True,
-        )
-        for delivery_request in ranked_requests(
-            loader,
-            queryset.values_list("pk", flat=True)[: policy.candidate_scan_limit],
-        )
-    ]
+    ids = list(queryset.values_list("pk", flat=True)[: policy.candidate_scan_limit])
+    for chunk in (ids[:first], ids[first:]) if first else (ids,):
+        for delivery_request in ranked_requests(loader, chunk):
+            yield evaluate_candidate(
+                delivery_request=delivery_request,
+                journey=journey,
+                policy=policy,
+                at=at,
+                route_provider=route_provider,
+                alternatives=True,
+            )
+
+
+def compatible_requests_for_journey(
+    *,
+    journey: Journey,
+    policy: Phase2Policy,
+    at=None,
+) -> list[CandidateEvaluation]:
+    evaluations = request_evaluations(
+        journey=journey, policy=policy, at=at or timezone.now()
+    )
     discoverable_rows = [row for row in evaluations if row.compatibility.discoverable]
     discoverable_rows.sort(
         key=lambda row: (

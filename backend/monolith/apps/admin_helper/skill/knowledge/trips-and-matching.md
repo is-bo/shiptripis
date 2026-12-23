@@ -191,7 +191,7 @@ Check in order:
 <!-- src: matching/ranking.py, parcels/models.py -->
 
 ## What does a traveler see for matching requests?
-- Home "Matches" tier shows, for the sender, up to 3 of their open requests each with up to 3 best trips; for the traveler, up to 3 of their next journeys each with up to 3 best requests. States: `results`, `none`, `no_active_items`.
+- The "Matches" tier counts, for the sender, how many trips fit each of up to 3 of their open requests; for the traveler, how many requests fit each of up to 3 of their next journeys. The count stops at 3 "and more"; the rows are on Find Travelers and on the trip's own screen. Partial matches count. States: `results`, `none`, `no_active_items`.
 - Traveler matching scans open, untargeted-or-targeted-at-them requests whose pickup city is in a country where the journey boards and whose delivery city is in a country where it arrives, with a deadline and weight set, no active deal, sender active and not banned. Partial matches are listed there too, after direct fits and labelled.
 - A trip card shows the space left as `free_weight_kg`: the smallest free weight on the legs still ahead, in whole kilos rounded down (0 means under 1 kg). The app reads "14 kg left"; 0 reads "Less than 1 kg left".
 <!-- src: discovery/matches.py, discovery/listings.py -->

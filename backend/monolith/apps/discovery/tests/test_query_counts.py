@@ -178,7 +178,7 @@ class QueryCountTests(DiscoveryWorld, TestCase):
         def results(data):
             [group] = data["groups"]
             self.assertEqual(group["request"]["id"], request.pk)
-            return group["results"]
+            return range(group["fits"])
 
         self.drive_journey(self.new_traveler("l2a-qc-m@example.com"), days=2)
         self.journey.delete()
@@ -193,8 +193,7 @@ class QueryCountTests(DiscoveryWorld, TestCase):
             ],
             results=results,
             most=3,
-            # O2's one negotiation read per request group, flat in candidates.
-            pinned=11,
+            pinned=8,
             role="sender",
         )
 
@@ -207,7 +206,7 @@ class QueryCountTests(DiscoveryWorld, TestCase):
         def results(data):
             [group] = data["groups"]
             self.assertEqual(group["journey"]["id"], journey.pk)
-            return group["results"]
+            return range(group["fits"])
 
         def grow():
             for index in range(ROWS - 1):

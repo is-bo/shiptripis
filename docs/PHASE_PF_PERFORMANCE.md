@@ -11,6 +11,10 @@ bug, no break and no change of price, match, status, right or look. It must run 
 - The trip list walks the departures ahead in time order (new index `journey_leg_departure_idx`) and stops when the
   page is full, instead of sorting every trip. Its rows are loaded after the page is chosen.
 - Find Travelers, "Requests for your trip" and the discovery lists rank ids first, then load only the rows they show.
+- The places of a list are read once each (`attach_places`), not once per row.
+- Home's "some fit you" hints and the counts on the browse screens (`GET /api/discovery/matches`) are counts now:
+  the server stops at the fourth fit instead of ranking 200 candidates, and sends `fits` instead of rows no screen
+  shows. App and server change together, in the same release.
 - A trip that has finished or stopped is left out by its stored status first; `with_lifecycle` still decides the rest.
 - An airport that serves two cities no longer lists a parcel twice in "Requests for your trip".
 - Trips, matches and proposals read their places in the same query, and a match builds its proposal fields once.
