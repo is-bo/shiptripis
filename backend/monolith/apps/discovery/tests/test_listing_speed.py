@@ -18,11 +18,11 @@ from apps.discovery.listings import (
     listable_journeys,
     soonest_departures,
 )
-from apps.discovery.places import place_ids_for_locality
 from apps.locations.models import AirportLocalityMapping
 from apps.matching.discovery import (
     compatible_requests_for_journey,
     phase2_policy,
+    places_of_localities,
 )
 from apps.matching.v1_services import accept_offer
 from apps.trips.lifecycle import discoverable, with_lifecycle
@@ -75,8 +75,8 @@ class SoonestDeparturesTests(DiscoveryWorld, TestCase):
         self.trip(4, 6, stops=[self.paris, self.algiers, self.jijel])
         at = self.now
         journeys = listable_journeys(at=at, sea_legs_enabled=False)
-        algiers = place_ids_for_locality(self.algiers.pk)
-        jijel = place_ids_for_locality(self.jijel.pk)
+        algiers = places_of_localities(self.algiers.pk)[self.algiers.pk]
+        jijel = places_of_localities(self.jijel.pk)[self.jijel.pk]
         routes = (
             RouteFilter(),
             RouteFilter(origin_place_ids=algiers),

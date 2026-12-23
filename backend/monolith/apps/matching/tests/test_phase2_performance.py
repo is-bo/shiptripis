@@ -219,9 +219,9 @@ class Phase2DiscoveryQueryCountTests(TestCase):
         assert len(small_results) == SMALL_CANDIDATE_COUNT
         assert len(large_results) == LARGE_CANDIDATE_COUNT
         assert small_queries == large_queries
-        # The canonical scan ranks ids in one read, loads their rows in the next,
-        # and loads two served-airport mapping prefetches.
-        assert large_queries <= 6
+        # The canonical scan reads the two cities' airports, ranks ids, loads their
+        # rows, and loads two served-airport mapping prefetches.
+        assert large_queries <= 7
         assert provider.call_counts["directions"] == 0
 
     def test_journey_to_requests_query_count_is_constant_across_candidate_volume(self):

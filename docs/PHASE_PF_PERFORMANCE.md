@@ -20,6 +20,13 @@ bug, no break and no change of price, match, status, right or look. It must run 
 - Trips, matches and proposals read their places in the same query, and a match builds its proposal fields once.
 - The first page of a list is read before it is counted; a list that fits one page is not counted at all.
 - Notifications read only the rules of the channels a member has.
+- **SQL written once per process.** More than half of the server's work per request was Django writing the same SQL
+  again. `prepared_read` (`apps/core/prepared.py`) keeps the SQL of a read and binds each call's values. The hints,
+  the browse lists, the member's trips, parcels, deals, offers and chats, the ratings on a card and the business
+  settings use it. It keeps no answer: every call reads the database. It refuses a clock, a switch or a calculation
+  hidden inside a read, and the test suite compares the SQL of every call with a freshly built one (`conftest.py`).
+- The hints look first at the trips (or parcels) between the same two cities and dates. They head the order the full
+  search gives, so three of them answer the question without that search.
 
 **Server settings**
 

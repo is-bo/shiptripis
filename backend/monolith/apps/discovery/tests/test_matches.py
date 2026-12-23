@@ -8,11 +8,14 @@ from unittest.mock import patch
 
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.matching.discovery import (
     compatible_requests_for_journey,
     evaluate_candidate,
+    journey_evaluations,
     phase2_policy,
+    request_evaluations,
 )
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 from apps.trips.models import Journey
@@ -100,6 +103,44 @@ class MatchesTierTests(DiscoveryWorld, TestCase):
                             groups[request.pk],
                             self.travelers_for(request)["page"]["total"],
                         )
+
+    def test_a_split_scan_reads_everyone_once_in_the_same_order(self):
+        # To the city, elsewhere in the country, and too late, newest first.
+        for index, (origin, days) in enumerate(
+            [(None, 2), (self.jijel, 2), (None, 40), (None, 3), (None, 2)]
+        ):
+            self.drive_journey(
+                self.new_traveler(f"l2a-o{index}@example.com"),
+                origin=origin,
+                destination=self.algiers if origin else None,
+                days=days,
+            )
+        request = self._request(self.algiers, self.jijel, title="Ordered")
+        trip = self.drive_journey(self.traveler, days=2)
+        for index in range(4):
+            row = self._request(self.algiers, self.jijel, title=f"Row {index}")
+            DeliveryRequest.objects.filter(pk=row.pk).update(
+                sender=self.new_traveler(f"l2a-r{index}@example.com"),
+                pickup_place=self.jijel if index % 2 else self.algiers,
+            )
+        policy, at = phase2_policy(), timezone.now()
+
+        def trips(first):
+            rows = journey_evaluations(
+                delivery_request=request, policy=policy, at=at, first=first
+            )
+            return [row.journey.pk for row in rows]
+
+        def requests(first):
+            rows = request_evaluations(journey=trip, policy=policy, at=at, first=first)
+            return [row.delivery_request.pk for row in rows]
+
+        for read, found in ((trips, 7), (requests, 5)):
+            whole = read(None)
+            self.assertEqual(len(whole), found)
+            for first in (1, 2, 3, 10):
+                with self.subTest(read=read.__name__, first=first):
+                    self.assertEqual(read(first), whole)
 
     def test_counting_stops_once_a_screen_has_its_number(self):
         for index in range(6):

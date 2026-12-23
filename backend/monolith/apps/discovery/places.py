@@ -6,7 +6,7 @@ an airport id given by a client is resolved to its matching locality with
 `Place.resolve_matching_locality()`, and a filter matches every catalogue row
 that resolves to that locality: the locality itself and each airport whose
 active primary served mapping points at it. That is exactly the node identity
-`apps.matching.discovery` matches on (`airports_serving`), so a city
+`apps.matching.discovery` matches on (`places_of_localities`), so a city
 filter can never disagree with the match the same city would produce.
 """
 
@@ -14,7 +14,6 @@ from __future__ import annotations
 
 from apps.locations.city_names import city_name
 from apps.locations.models import Place
-from apps.matching.discovery import airports_serving
 
 
 class PlaceNotFound(ValueError):
@@ -34,16 +33,6 @@ def resolve_locality(place_id: int) -> Place:
     if locality is None:
         raise PlaceNotFound("No active catalogue city matches this place.")
     return locality
-
-
-def place_ids_for_locality(locality_id: int) -> list[int]:
-    """Every catalogue row that resolves to this locality, for a SQL filter.
-
-    One query, through matching's own `airports_serving`.
-    """
-
-    airports = airports_serving([locality_id]).values_list("airport_id", flat=True)
-    return [locality_id, *airports]
 
 
 def locality_block(place: Place | None) -> dict | None:

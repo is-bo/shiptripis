@@ -68,12 +68,16 @@
 
 	@chat path /ws/chat /ws/chat/*
 	handle @chat {
-		reverse_proxy 127.0.0.1:8081
+		reverse_proxy 127.0.0.1:8081 {
+			stream_buffer_size 4KB
+		}
 	}
 
 	@notif path /ws/notifications /ws/notifications/*
 	handle @notif {
-		reverse_proxy 127.0.0.1:8082
+		reverse_proxy 127.0.0.1:8082 {
+			stream_buffer_size 4KB
+		}
 	}
 
 	@kyc path /kyc/* /api/kyc/*

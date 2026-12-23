@@ -15,6 +15,7 @@ from datetime import datetime
 
 from django.db.models import OuterRef, Subquery
 
+from apps.core.prepared import prepared_read
 from apps.locations.models import attach_places
 from apps.matching.discovery import (
     FIRST_LOOK,
@@ -54,21 +55,42 @@ def _fits(evaluations: Iterator[CandidateEvaluation], policy: Phase2Policy) -> d
     return {"fits": fits, "more_available": found > fits}
 
 
-def sender_matches(*, user, policy: Phase2Policy, at: datetime) -> dict:
-    requests = list(
+@prepared_read
+def _open_requests(*, sender_id, at):
+    return (
         DeliveryRequest.objects.select_related(
             "sender",
             "pickup_location",
             "delivery_location",
         )
         .filter(
-            sender=user,
+            sender_id=sender_id,
             kind=ParcelRequest.Kind.DELIVERY,
             status=ParcelRequest.Status.OPEN,
             deadline_at__gt=at,
         )
-        .order_by("-created_at", "-pk")[:MAX_ITEMS]
+        .order_by("-created_at", "-pk")
     )
+
+
+@prepared_read
+def _departing_journeys(*, traveler_id, at):
+    next_departure = (
+        JourneyLeg.objects.filter(journey_id=OuterRef("pk"), depart_at__gt=at)
+        .order_by("depart_at", "pk")
+        .values("depart_at")[:1]
+    )
+    return (
+        discoverable(Journey.objects.all(), at=at)
+        .filter(traveler_id=traveler_id)
+        .annotate(next_departure=Subquery(next_departure))
+        .filter(next_departure__isnull=False)
+        .order_by("next_departure", "pk")
+    )
+
+
+def sender_matches(*, user, policy: Phase2Policy, at: datetime) -> dict:
+    requests = _open_requests(sender_id=user.pk, at=at)[:MAX_ITEMS]
     attach_places((requests, "pickup_place", "delivery_place"))
     groups = []
     for delivery_request in requests:
@@ -95,18 +117,7 @@ def sender_matches(*, user, policy: Phase2Policy, at: datetime) -> dict:
 
 
 def traveler_matches(*, user, policy: Phase2Policy, at: datetime) -> dict:
-    next_departure = (
-        JourneyLeg.objects.filter(journey_id=OuterRef("pk"), depart_at__gt=at)
-        .order_by("depart_at", "pk")
-        .values("depart_at")[:1]
-    )
-    journeys = list(
-        discoverable(Journey.objects.all(), at=at)
-        .filter(traveler=user)
-        .annotate(next_departure=Subquery(next_departure))
-        .filter(next_departure__isnull=False)
-        .order_by("next_departure", "pk")[:MAX_ITEMS]
-    )
+    journeys = _departing_journeys(traveler_id=user.pk, at=at)[:MAX_ITEMS]
     attach_places((journeys, "start_place", "destination_place"))
     groups = []
     for journey in journeys:

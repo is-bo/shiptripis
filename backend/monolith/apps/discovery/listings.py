@@ -69,8 +69,8 @@ class RouteFilter:
     """Where a listing must go, as catalogue rows and country codes.
 
     `origin_place_ids` / `destination_place_ids` are already expanded with
-    `places.place_ids_for_locality`, so a filter on a city matches the city and
-    every airport that serves it.
+    `matching.discovery.places_of_localities`, so a filter on a city matches the
+    city and every airport that serves it.
     """
 
     origin_place_ids: list[int] | None = None

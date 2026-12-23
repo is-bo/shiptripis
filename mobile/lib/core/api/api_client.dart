@@ -75,11 +75,14 @@ class ApiClient {
   static String _english() => 'en';
 
   /// Dio drops an idle connection after 3 seconds, so nearly every screen paid
-  /// two extra round trips to connect again. The server keeps one 5 minutes.
+  /// two extra round trips to connect again. The server keeps one 75 seconds.
+  /// Opening the app asks twelve things at once: over 6 connections, as in a
+  /// browser, not over twelve new ones.
   static Dio _keptAlive() => Dio()
     ..httpClientAdapter = IOHttpClientAdapter(
-      createHttpClient: () =>
-          HttpClient()..idleTimeout = const Duration(minutes: 1),
+      createHttpClient: () => HttpClient()
+        ..idleTimeout = const Duration(minutes: 1)
+        ..maxConnectionsPerHost = 6,
     );
 
   final Dio _dio;

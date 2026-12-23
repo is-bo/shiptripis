@@ -26,6 +26,7 @@ import re
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache, update_wrapper
 
+from django.core.exceptions import EmptyResultSet
 from django.db import connections
 from django.db.models import Prefetch
 
@@ -65,7 +66,10 @@ class Rows:
         self._values = values
 
     def __getitem__(self, page: slice) -> list:
-        queryset, compiler = self._read.bind(page, self._values)
+        try:
+            queryset, compiler = self._read.bind(page, self._values)
+        except EmptyResultSet:
+            return []
         reader = queryset._chain()
         reader.query.get_compiler = lambda *args, **kwargs: compiler
         return list(reader)
@@ -95,13 +99,16 @@ class prepared_read:  # noqa: N801 - used as a decorator
         """The queryset kept for this shape, and a compiler with this call's SQL."""
 
         kinds = {name: _kind(name, value) for name, value in values.items()}
-        queryset, prepared, pieces, slots = self._shape(
+        kept = self._shape(
             page,
             tuple(
                 (name, kind, None if kind else () if values[name] == [] else values[name])
                 for name, kind in kinds.items()
             ),
         )
+        if kept is None:  # an empty list among the arguments leaves no row
+            raise EmptyResultSet
+        queryset, prepared, pieces, slots = kept
         sql, params = [pieces[0]], []
         for piece, (name, cast, constant) in zip(pieces[1:], slots, strict=True):
             if name is None:
@@ -131,7 +138,10 @@ class prepared_read:  # noqa: N801 - used as a decorator
             fixed = {name: [] if value == () else value for name, kind, value in shape if not kind}
             queryset = self.fresh(page, marked | fixed)
             compiler = queryset.query.get_compiler(queryset.db)
-            versions.append((queryset, compiler, *compiler.as_sql(), marked))
+            try:
+                versions.append((queryset, compiler, *compiler.as_sql(), marked))
+            except EmptyResultSet:
+                return None
         (queryset, compiler, sql, params, marked), again = versions
         queryset_again, _, sql_again, params_again, _ = again
         names = {

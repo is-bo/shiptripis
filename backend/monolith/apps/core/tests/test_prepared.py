@@ -61,6 +61,10 @@ def test_every_call_binds_its_own_values(members):
     assert _pks([first, fourth], word="member0") == [first]
 
 
+def test_an_empty_list_finds_nothing(members):
+    assert _pks([]) == []
+
+
 def test_pages_and_count(members):
     ids = [member.pk for member in members]
     rows = _members(ids=ids, names=[], before=None, active=False, word=None)

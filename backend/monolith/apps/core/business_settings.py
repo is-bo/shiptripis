@@ -4,6 +4,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .models import BusinessSettingsVersion
+from .prepared import prepared_read
 from .retention_policy import parse_retention_days
 
 
@@ -13,13 +14,18 @@ class NoActiveBusinessSettings(RuntimeError):
     code = "business_settings_unavailable"
 
 
-def get_active_business_settings() -> BusinessSettingsVersion:
-    settings_version = BusinessSettingsVersion.objects.filter(
+@prepared_read
+def _active_settings():
+    return BusinessSettingsVersion.objects.filter(
         status=BusinessSettingsVersion.Status.ACTIVE
-    ).first()
-    if settings_version is None:
+    )
+
+
+def get_active_business_settings() -> BusinessSettingsVersion:
+    active = _active_settings()[:1]
+    if not active:
         raise NoActiveBusinessSettings("No active business settings version exists.")
-    return settings_version
+    return active[0]
 
 
 @transaction.atomic

@@ -180,22 +180,25 @@ class QueryCountTests(DiscoveryWorld, TestCase):
             self.assertEqual(group["request"]["id"], request.pk)
             return range(group["fits"])
 
-        self.drive_journey(self.new_traveler("l2a-qc-m@example.com"), days=2)
+        def travelers(indexes):
+            for index in indexes:
+                self.drive_journey(self.new_traveler(f"l2a-qc-m{index}@example.com"), days=2)
+
+        travelers([0])
         self.journey.delete()
+        # One read finds the cities' airports, one the likeliest trips, one the others.
         self.assertFlat(
             "discovery-matches",
             viewer=self.sender,
-            grow=lambda: [
-                self.drive_journey(
-                    self.new_traveler(f"l2a-qc-m{index}@example.com"), days=2
-                )
-                for index in range(ROWS - 1)
-            ],
+            grow=lambda: travelers([1]),
             results=results,
-            most=3,
-            pinned=8,
+            most=2,
+            pinned=10,
             role="sender",
         )
+        # Enough likely trips answer it: the others are not read at all.
+        travelers(range(2, ROWS))
+        self.assertEqual(self.count("discovery-matches", viewer=self.sender, role="sender"), 9)
 
     def test_traveler_matches_do_not_grow_with_candidates(self):
         journey = self.drive_journey(self.traveler, days=2)
@@ -208,8 +211,8 @@ class QueryCountTests(DiscoveryWorld, TestCase):
             self.assertEqual(group["journey"]["id"], journey.pk)
             return range(group["fits"])
 
-        def grow():
-            for index in range(ROWS - 1):
+        def requests(indexes):
+            for index in indexes:
                 sender = self.new_traveler(f"l2a-qc-r{index}@example.com")
                 row = self._request(self.algiers, self.jijel, title=f"R{index}")
                 DeliveryRequest.objects.filter(pk=row.pk).update(sender=sender)
@@ -218,11 +221,15 @@ class QueryCountTests(DiscoveryWorld, TestCase):
         self.assertFlat(
             "discovery-matches",
             viewer=self.traveler,
-            grow=grow,
+            grow=lambda: requests([1]),
             results=results,
-            most=3,
-            pinned=9,
+            most=2,
+            pinned=11,
             role="traveler",
+        )
+        requests(range(2, ROWS))
+        self.assertEqual(
+            self.count("discovery-matches", viewer=self.traveler, role="traveler"), 10
         )
 
     def test_alerts(self):

@@ -42,6 +42,7 @@ from django.db.models import (
 )
 
 from apps.accounts.blocks import not_blocked_with
+from apps.core.prepared import prepared_read
 
 from .models import Rating, RatingModeration, RatingReport
 
@@ -105,6 +106,18 @@ def _summary(average, count: int) -> dict:
     return {"state": RATING_RATED, "average": round(float(average), 1), "count": count}
 
 
+@prepared_read
+def _rated(*, user_ids, by_senders, at):
+    scope = Rating.objects.filter(ratee_id__in=user_ids)
+    if by_senders:
+        scope = scope.filter(rater_role=Rating.RaterRole.SENDER)
+    return (
+        countable(scope, at=at)
+        .values("ratee_id")
+        .annotate(average=Avg("score"), rated_count=Count("id"))
+    )
+
+
 def rating_summaries(user_ids: list[int], *, at: datetime, side: str | None) -> dict[int, dict]:
     """The rating block of a card, `{state, average, count}`, for each person.
 
@@ -116,16 +129,9 @@ def rating_summaries(user_ids: list[int], *, at: datetime, side: str | None) -> 
 
     if not user_ids:
         return {}
-    scope = Rating.objects.filter(ratee_id__in=user_ids)
-    if side == SIDE_TRAVELER:
-        scope = scope.filter(rater_role=Rating.RaterRole.SENDER)
-    elif side is not None:
+    if side not in (SIDE_TRAVELER, None):
         raise ValueError(f"Unknown review side {side!r}.")
-    rows = (
-        countable(scope, at=at)
-        .values("ratee_id")
-        .annotate(average=Avg("score"), rated_count=Count("id"))
-    )
+    rows = _rated(user_ids=user_ids, by_senders=side == SIDE_TRAVELER, at=at)
     found = {row["ratee_id"]: (row["average"], row["rated_count"]) for row in rows}
     return {user_id: _summary(*found.get(user_id, (None, 0))) for user_id in user_ids}
 

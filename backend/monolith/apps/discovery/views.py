@@ -47,6 +47,7 @@ from apps.core.throttles import PUBLIC_READ_THROTTLES, MemberScopedRateThrottle
 from apps.locations.models import attach_places
 from apps.matching.discovery import (
     phase2_policy,
+    places_of_localities,
     ranked_journeys,
     ranked_rows,
 )
@@ -76,7 +77,7 @@ from .listings import (
     window,
 )
 from .matches import sender_matches, traveler_matches
-from .places import PlaceNotFound, place_ids_for_locality, resolve_locality
+from .places import PlaceNotFound, resolve_locality
 from .reports import block_target, file_report
 from .profiles import (
     PROFILE_CONSENT_VERSION,
@@ -155,7 +156,8 @@ def _route_filter(values: dict) -> RouteFilter:
         place_id = values.get(key)
         if place_id is None:
             return None
-        return place_ids_for_locality(resolve_locality(place_id).pk)
+        locality_id = resolve_locality(place_id).pk
+        return places_of_localities(locality_id)[locality_id]
 
     def country(key: str):
         return [values[key]] if key in values else None
