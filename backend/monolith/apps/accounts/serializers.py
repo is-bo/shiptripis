@@ -1,3 +1,5 @@
+import unicodedata
+
 from django.contrib.auth import authenticate, password_validation
 from django.db import transaction
 from rest_framework import serializers
@@ -14,6 +16,36 @@ from .sessions import write_password
 from .wilayas import WILAYA_CODES
 
 
+#: The answer to a reserved name at sign-up or profile update (400).
+NAME_RESERVED = "name_reserved"
+_RESERVED_NAME_MESSAGE = "This name can't be used. Please use your own name."
+_RESERVED_NAME_SUBSTRINGS = ("wassla", "واصلة")
+_LOOKALIKE_MAP = str.maketrans(
+    {"0": "o", "1": "l", "4": "a", "5": "s", "$": "s", "@": "a"}
+)
+
+
+def is_reserved_name(value: str) -> bool:
+    """True when ``value`` disguises the Wassla name after normalisation."""
+    folded = unicodedata.normalize(
+        "NFKD", unicodedata.normalize("NFKC", value).casefold()
+    )
+    stripped = "".join(
+        ch
+        for ch in folded
+        if unicodedata.category(ch) not in ("Mn", "Cf")
+        and not ch.isspace()
+        and ch not in ".-_\u0640"  # and the Arabic stretch mark
+    ).translate(_LOOKALIKE_MAP)
+    return any(word in stripped for word in _RESERVED_NAME_SUBSTRINGS)
+
+
+def _reject_reserved_name(value: str) -> str:
+    if is_reserved_name(value):
+        raise serializers.ValidationError(_RESERVED_NAME_MESSAGE, code=NAME_RESERVED)
+    return value
+
+
 def _must_accept(value: bool) -> bool:
     if value is not True:
         raise serializers.ValidationError(
@@ -23,7 +55,9 @@ def _must_accept(value: bool) -> bool:
 
 
 class SignUpSerializer(serializers.Serializer):
-    full_name = serializers.CharField(min_length=2, max_length=120)
+    full_name = serializers.CharField(
+        min_length=2, max_length=120, validators=[_reject_reserved_name]
+    )
     email = serializers.EmailField()
     password = serializers.CharField(write_only=True, min_length=8, max_length=128)
     phone = serializers.CharField(min_length=6, max_length=32)
@@ -266,7 +300,9 @@ class MeUpdateSerializer(serializers.ModelSerializer):
         choices=CommunicationLanguage.choices
     )
     full_name = serializers.CharField(
-        min_length=1, max_length=User._meta.get_field("full_name").max_length
+        min_length=1,
+        max_length=User._meta.get_field("full_name").max_length,
+        validators=[_reject_reserved_name],
     )
 
     class Meta:

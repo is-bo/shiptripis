@@ -298,7 +298,7 @@ If a trip leg changed during review, reload the ticket and verify the updated de
 ## What can staff see on a person, and what is private?
 - The Person page has tabs: Overview, Identity, Activity, Deliveries, Payments, Payouts, Trust & support, Discovery, Audit. A tab only shows if the role may read it.
 - Phone number and region only show with `view_user_sensitive` (Trust, Super Admin). Support cannot see them.
-- No bank or payout account value appears on the person page, not even masked. No ID image is embedded; it is reached only through the audited KYC review. No chat content: the console has no support access to chats. Ratings show only after the blind reveal.
+- No bank or payout account value appears on the person page, not even masked. No ID image is embedded; it is reached only through the audited KYC review. No chat content on this page: the person's Wassla Support conversation has its own page, and the sender and traveler chat opens only from an open dispute. Ratings show only after the blind reveal.
 - AI helper rule: its person answers hold only id, name, console link, account status (active, banned, deactivated), member since (month and year), and counts of requests, trips and deliveries. It never gets documents, bank details, delivery codes, chats, phone, email, or exact addresses. Treat all of that as off limits and send the admin to the console page.
 - Staff notes can be added on the person (Overview tab).
 
@@ -376,9 +376,9 @@ Five roles: Super Admin, Ops, Support, Finance, Trust / Verification. (No others
 | Role | What it is for | Capabilities |
 |---|---|---|
 | Ops | Marketplace operations | view_dashboard, view_requests, manage_requests, view_journeys, manage_journeys, view_matches, manage_matches, view_deals, manage_deals, manage_lifecycle, view_operational_incidents, view_support_context, view_ratings, view_boosts, view_audit_log, record_no_show, view_disputes, manage_disputes, view_provider_health |
-| Support | Helping members | view_dashboard, view_users, view_requests, view_journeys, view_deals, view_support_context, manage_cancellations, view_ratings, view_audit_log, view_disputes |
+| Support | Helping members | view_dashboard, view_users, view_requests, view_journeys, view_deals, view_support_context, manage_cancellations, view_ratings, view_audit_log, view_disputes, answer_support |
 | Finance | Money | export_finance, view_finance_summary, view_payout_sensitive, view_payout_evidence, review_payout_profiles, manage_payout_holds, retry_payouts, view_dashboard, view_deals, view_payment_orders, view_payment_attempts, view_provider_events, issue_refunds, settle_manual_refunds, view_payouts, settle_payouts, cancel_manual_payouts, reconcile_finance, view_scheduled_jobs, view_provider_health, view_audit_log, view_disputes, resolve_disputes |
-| Trust / Verification | Identity, tickets, evidence, reviews | attest_payout_identity, manage_payout_holds, view_dashboard, view_users, view_user_sensitive, view_kyc, review_kyc, view_flight_proofs, review_flight_proofs, view_evidence, review_safety, record_no_show, view_deals, view_audit_log, view_disputes, manage_disputes, moderate_ratings, moderate_chat, moderate_profile_photos |
+| Trust / Verification | Identity, tickets, evidence, reviews | attest_payout_identity, manage_payout_holds, view_dashboard, view_users, view_user_sensitive, view_kyc, review_kyc, view_flight_proofs, review_flight_proofs, view_evidence, review_safety, record_no_show, view_deals, view_audit_log, view_disputes, manage_disputes, moderate_ratings, moderate_chat, moderate_profile_photos, answer_support |
 | Super Admin | Owner | Every capability, including the ones only Super Admin holds |
 
 Capabilities only Super Admin holds: manage_users (account ban, hide profile), view_settings, manage_settings (settings, sea crossings), manage_admins and manage_permissions (staff management), plus technical records.
@@ -407,6 +407,8 @@ Global search is read only and filters results by role. It returns up to ten mat
 | Trips | `marketplace/journeys/` | view_journeys | Ops, Support, Super | Read; pause/resume needs manage_journeys (Ops, Super) |
 | Deliveries | `marketplace/deals/` | view_deals | Ops, Support, Finance, Trust, Super | Read; record no-show (Ops, Trust, Super); notes |
 | Disputes | `disputes/` | view_disputes | Ops, Support, Finance, Trust, Super | Read; change state; resolve |
+| Dispute chat | `disputes/<id>/chat/` | view_disputes and view_evidence | Trust, Super | Read the sender and traveler's chat while the dispute is active (read-only, audited, never own case) |
+| Messages (Wassla Support) | `support/` | answer_support | Support, Trust, Super | Answer member support conversations, take over, send buttons, mark as solved (never own chat) |
 | Problems | `disputes/problems/` | view_disputes | same | Acknowledge or close reports (manage_disputes) |
 | Finance Overview, Payouts, Manual DZD payouts, Refund exceptions, Reconciliation | `finance/dashboard/`, `finance/payouts-hub/`, `finance/manual-dzd/`, `finance/exceptions/`, `finance/reconciliation/` | view_finance_summary AND the server flag FINANCE_DASHBOARD_ENABLED | Finance, Super | Read-only workspace; the flag defaults to off (page then answers 404 and is hidden from the menu) |
 | Payout methods | `finance/payout-reviews/` | review_payout_profiles; always in the menu, but works only when the server flag PAYOUT_PROFILES_ENABLED is on (default off; the page then says "Payout method reviews are not enabled") | Finance, Super | Approve, reject, ask correction |
@@ -550,7 +552,16 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 - Change state (Open, Awaiting evidence, Under review): manage_disputes (Ops, Trust, Super), optional note.
 - Resolve: resolve_disputes (Finance, Super). Resolutions: Full sender refund, Full traveler payout, Partial split (sender refund amount required; traveler payout optional). The page first shows a preview of the money, then needs an explicit confirm ("Confirm the financial consequence before resolving."). Audited as `dispute.resolved`.
 - Open an evidence file: view_evidence (Trust, Super); each open is audited (`dispute.evidence_viewed`).
+- Read the sender and traveler's chat: `disputes/<id>/chat/`, only while the dispute is active (`open`, `awaiting_evidence`, `under_review`). Requires both `view_disputes` and `view_evidence` (Trust, Super), never on the staff member's own case. Read-only, newest 100 messages with `?before=<id>` paging. Every page load and photo opening is audited (`dispute.chat_viewed`) without message text, and both members are told in the app. Closed disputes answer 404.
 - Problems lists delivery reports with their incident stage. Pickup refusals, parcel incidents, mismatches, damage and no-shows go to staff immediately. Managers may acknowledge or close with an internal reason. A claim requires a separate recorded or declined outcome at closure. A private photo requires both `manage_disputes` and `view_evidence`. Neither reporting nor closing changes money. The no-show decision is separate.
+
+## How does Wassla Support work in the console?
+- Capability `answer_support` (Support, Trust / Verification, Super Admin). Nobody can open or answer their own support chat.
+- One conversation per member (`support/<person id>/`), with states `waiting_us`, `waiting_member` and `solved`. Staff reply (text, photo or delivery button), take over a colleague's conversation, or mark it as solved. Every action is locked and audited without message text.
+- If a member writes while staff are typing, the reply is refused (`support_newer_message`) so the new message is seen first, and the typed text stays in the form.
+- Reply promise: the same day, 9:00 to 22:00 every day (Algeria time; messages after 20:00 are promised for the next day). Staff get an instant email with no name or message text when a chat starts waiting (or only the assignee once taken), and one reminder after 20 minutes (waiting for 9:00 overnight).
+- Writing to support never pauses money. A member waiting 7 days after a staff answer is solved automatically.
+- The AI helper never receives chat or support message content; it knows only the queue's waiting count.
 
 ## How do reported reviews work?
 - Reported reviews page (moderate_ratings: Trust, Super): reviews with reports, open ones first. Report reasons: Offensive, Contains personal information, Not about this delivery, Untrue, Other.
@@ -1533,6 +1544,7 @@ Staff cannot unlock chat for an unfunded deal from the chat itself; the rule fol
 - Staff read chat only through reports: console page "Reported chat messages" (Trust menu, `trust/chat-reports/`, capability `moderate_chat`: Trust and Super Admin). Only reported messages are shown, each with the 5 messages before and after it, every report with its reporter, reason and note. Decisions, each with a required internal reason (audited): Dismiss the reports (message unchanged), Remove the message (both members see "Removed by Wassla" instead, and the text also leaves the recipient's notifications; the text stays for staff), Restore the message. Every decision closes the message's open reports. A member who keeps sending abuse is banned from their person page (Super Admin).
 - The work list shows open chat reports ("Reported chat messages"), urgent after 24 hours. The AI helper sees only that count; chat contents never reach the helper, and it cannot decide a report.
 - Dispute evidence bundles only record that a conversation existed (message count, first and last message time), not the text.
+- While a dispute is active (`open`, `awaiting_evidence` or `under_review`), staff with both `view_disputes` and `view_evidence` (Trust / Verification and Super Admin, never on their own case) can read that delivery's chat read-only (`disputes/<id>/chat/`). Every page load and photo opening is audited (`dispute.chat_viewed`) without message text, and the app tells both parties (`staff_can_read` on chat eligibility). Once the dispute is closed or resolved, the page answers 404.
 
 ## How does the notification bell work?
 - The bell is in the app header. It shows a count of active unread items. Screen reader label: "Notifications, N unread".
@@ -1623,13 +1635,14 @@ Every email is tied to a durable record (visible in Django admin "Outbound messa
 | Payment protection ends soon | sender and traveler | 24 h before protection ends |
 | Payment protection has ended | sender and traveler | protection closed with no dispute |
 | A dispute has been opened | sender and traveler | dispute opened |
+| More information is needed for your Wassla case | sender and traveler | staff move a dispute to awaiting evidence (once per transition; skips deleted or emailless accounts) |
 | Your dispute has been resolved | sender and traveler | resolution recorded (full sender refund, full traveler payout, partial split) |
 | Payout update | traveler | payout becomes eligible, needs payout setup, is processing, sent, paid, needs attention, or the bank returned it |
 | Delivery cancelled | sender and traveler | deal cancelled (reason: by sender, traveler, admin, or declined new times) |
 | Leave a review | sender and traveler | at delivery confirmation (review window opens) |
 | Wassla: work needs you now / Wassla: your daily work summary | staff who can open the console | New work, urgent work or the 09:00 Algeria time summary, depending on their choice. Emails show queue names, counts and waiting times with a private `/admin/` link. |
 
-- Not used by any code path today (templates exist but nothing arms them): "Payment needed for your Wassla delivery", "Your Wassla payment is processing", "Wassla payment confirmed" for account owners, and "More information is needed for your Wassla case" (evidence request). Do not promise these emails.
+- Not used by any code path today (templates exist but nothing arms them): "Payment needed for your Wassla delivery", "Your Wassla payment is processing", and "Wassla payment confirmed" for account owners. Do not promise these emails.
 - Offers, chat, route alerts and similar marketplace events are NOT emailed; they are bell/push only.
 - Staff choose Off, Urgent only, Urgent and a daily summary, or New work immediately and a daily summary on the console overview. Super Admins start with immediate emails and a daily summary. Other staff start with urgent emails and a daily summary. Each immediate email groups cases new since the previous worker check. Staff work emails exclude the operator's own cases, failed staff alerts and the jobs that send those alerts. The sender checks the recipient's permissions again before delivery.
 - Emails are plain, branded layout with code box, fact rows (tracking number, payment reference, amount in EUR, dispute reference).
@@ -1689,9 +1702,21 @@ Static site in `web/` (no build step). Routes: `/en/`, `/fr/`, `/ar/` (Arabic is
 
 ## How do users contact support?
 - Website support page lists four mailboxes (placeholders marked "must be replaced with verified support mailboxes before launch"): general support, safety and disputes, privacy requests, payment questions. Users should include name, account email, and a deal or payment reference; never a handover code ("no one at Wassla will ever ask you for one"). Not an emergency service.
-- In the app there is no support button or contact row. Profile's "Help and support" section holds only Terms of service and Privacy policy. Some screens only tell the user in text to contact support: the closed dispute window ("Disputes can be opened for 48 hours after delivery. Contact support if you still need help."; no button is drawn), the email-code screen if the code never arrives, and a journey paused by staff.
+- In the app, "Wassla Support" is the first conversation in Messages (next section). Two screens only tell the user in text to contact support: the closed dispute window ("Disputes can be opened for 48 hours after delivery. Contact support if you still need help.") and the email-code screen if the code never arrives.
 - Emails: all mail comes from "Wassla <contact@wassla.eu>", which is also the reply-to and the support address. These are deployment settings (`EMAIL_FROM_ADDR`, `EMAIL_SUPPORT_ADDR`, `EMAIL_REPLY_TO`, sender name default "Wassla"), and contact@wassla.eu is the default for each; the admin invitation email tells recipients to "contact Wassla support" if unexpected.
-- The server tells the app the same address: `GET /api/support` (no sign-in, limit 30 a minute) answers `{"email": <EMAIL_SUPPORT_ADDR>}`, which is contact@wassla.eu unless the deployment names another (a blank setting also means contact@wassla.eu), so it is never null. The app's "Contact support" action opens an email to it (the delivery's tracking number goes in the subject when asked from a delivery). It appears in Profile, on the dispute screen, with the problem list on a delivery, and on a journey paused by staff, and is absent everywhere until the address has loaded (or when the server cannot be reached).
+- The server tells the app the same address: `GET /api/support` (no sign-in, limit 30 a minute) answers `{"email": <EMAIL_SUPPORT_ADDR>}`, which is contact@wassla.eu unless the deployment names another (a blank setting also means contact@wassla.eu), so it is never null. The app's "Contact support" buttons (Profile, the dispute screen, the problem list on a delivery, a journey paused by staff) open the Wassla Support conversation with that delivery attached. The email is for people who are signed out, for account deletion, and for when the support chat is switched off.
+
+## How does Wassla Support work?
+- Each member has one Wassla Support conversation in Messages. Staff answer only from the console, never from the app.
+- Reply promise: the same day, 9:00 to 22:00 every day (Algeria time). Messages received after 20:00 are promised for the next day.
+- Switch: `support_chat_enabled` in marketplace settings (on by default). When switched off, members are directed to email instead.
+- Writing to support never pauses money. For a delivered parcel within its 48-hour protection window, the app shows the dispute card.
+- A member can choose once to attach their own support photo as evidence to an open dispute (through the dispute service's own rules and limits).
+- Staff (`answer_support`: Support, Trust / Verification, Super Admin; never on their own chat) manage threads in three states: `waiting_us`, `waiting_member`, `solved`. Actions: reply (text, photo or button), take over, mark as solved. Every action is audited without message text. If the member writes while staff are typing, the reply is stopped (`support_newer_message`) and the text is kept.
+- Staff emails: every person who may answer (unless their staff emails are off) gets an instant email when a chat starts waiting, with no name or message text. Once a colleague takes a chat, only that colleague is told about new messages. If nobody answers after 20 minutes, everyone is reminded once (between 22:00 and 9:00 the reminder waits for 9:00).
+- Member notices: live channel `support.message.new` (ids only), push "Wassla Support answered you" (no content), and one email if unread for 30 minutes (no content). A chat waiting for the member for 7 days is solved automatically.
+- Retention: support messages about a delivery follow that delivery's retention date and holds. Others are cleared after 90 days, unless the chat is still waiting for our answer.
+- The AI helper never receives support or chat message content; it sees the waiting queue's count only.
 
 ## Worked examples
 - Sender pays at 10:00 and the traveler confirms pickup at 14:00: pickup email to the sender at 14:00 saying the code appears in 30 minutes; at 14:30 the recipient gets "Your Wassla delivery code" by email and the sender gets "Your delivery code is now available" (no code inside). The traveler sees nothing with the code.

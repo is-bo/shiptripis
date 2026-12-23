@@ -574,6 +574,25 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
             "ar": ("رسالة جديدة", "افتح Wassla لقراءتها والردّ عليها."),
         },
     ),
+    "support.message.new": (
+        "messages",
+        "messages",
+        "shiptrip_messages",
+        {
+            "en": ("Wassla Support answered you", "Open Wassla to read the answer."),
+            "fr": (
+                "Le support Wassla vous a répondu",
+                "Ouvrez Wassla pour lire la réponse.",
+            ),
+            "ar": ("ردّ عليك دعم Wassla", "افتح Wassla لقراءة الردّ."),
+        },
+    ),
+}
+
+_CHAT_PHOTO_PUSH_COPY: dict[str, tuple[str, str]] = {
+    "en": ("New message", "Photo"),
+    "fr": ("Nouveau message", "Photo"),
+    "ar": ("رسالة جديدة", "صورة"),
 }
 
 _STATUS_PUSH_COPY: dict[
@@ -1132,6 +1151,12 @@ def enqueue_fcm_for_event(
         progress_kind = str(payload.get("progress_kind", "")).strip().lower()
         mode = str(payload.get("mode", "")).strip().upper()
         localized = _REMINDER_PUSH_COPY.get((progress_kind, mode), localized)
+    if (
+        channel == channels.CHAT_MESSAGE_NEW
+        and payload.get("has_photo")
+        and not payload.get("body")
+    ):
+        localized = _CHAT_PHOTO_PUSH_COPY
     pending_entries: list[dict[str, str]] = []
     for user_id, user_devices in by_user.items():
         if not _preference_allows(user_id, category, preferences):

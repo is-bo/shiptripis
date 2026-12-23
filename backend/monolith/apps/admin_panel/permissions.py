@@ -107,6 +107,8 @@ ADMIN_PERMISSION_CODES: tuple[str, ...] = (
     # P3A, spec 21: remove a member's profile photo, with a reason the member
     # is shown. Granted where ID review is.
     "moderate_profile_photos",
+    # SC: read and answer the Wassla Support conversations.
+    "answer_support",
 )
 
 # Explicit least-privilege matrix.  ``super_admin`` receives every code in the
@@ -148,6 +150,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
             "view_ratings",
             "view_audit_log",
             "view_disputes",
+            "answer_support",
         }
     ),
     AdminRole.FINANCE: frozenset(
@@ -198,6 +201,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
             "moderate_ratings",
             "moderate_chat",
             "moderate_profile_photos",
+            "answer_support",
         }
     ),
     AdminRole.SUPER_ADMIN: frozenset(ADMIN_PERMISSION_CODES),

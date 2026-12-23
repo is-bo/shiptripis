@@ -8,7 +8,7 @@ and audit to the server. If a page needs data that is not listed here, ask for i
 Screens drawn for reference: https://claude.ai/artifact/AmwyPyPgjTMFyRfPwM1HW4 (staff screens 15 to 22).
 Where a drawing and this file differ, this file is right. The differences are listed at the end.
 
-Status: this file is the agreed shape. The server pull request marks here anything it changed.
+Status: built. The pages exist with plain templates; this file describes what they really receive.
 
 ## Words on screen
 
@@ -67,7 +67,7 @@ One row:
 | `has_photo` | the last message carries a photo |
 | `from_staff` | the last message is ours |
 | `last_message_at`, `waiting_since` | datetimes; `waiting_since` only while waiting for us |
-| `waiting_label` | "15 min", "2 h" |
+| `waiting_label` | "15 min", "2 hr", "1 day" (from `age_label`) |
 | `late` | true once the promise (the same day, 9:00 to 22:00 Algeria time) is missed |
 | `assignee` | name of the colleague who took it, or empty; `mine` when it is the viewer |
 | `topic` | what it is about, or `None`: `{label, kind, tracking_number, deadline}` |
@@ -83,7 +83,7 @@ waiting for us: parcels on their way and running deadlines first, then the longe
 | `chat` | `{state, waiting_since, late, assignee, mine, assigned_to_other}`, or `None` before the first message |
 | `messages_list` | the newest 50 messages, oldest first (see "A message") |
 | `older_url` | link to earlier messages (`?before=<id>`), or empty |
-| `last_message_id` | send it back with a reply and use it to poll |
+| `last_message_id` | send it back with a reply and use it to poll (`0` before the first message) |
 | `poll_url` | the JSON address |
 | `deal` | the delivery this is about, or `None` (see "The delivery") |
 | `other_deals` | the member's other recent deliveries `{id, tracking_number, title, route, status_label, choose_url}` |
@@ -104,7 +104,7 @@ waiting for us: parcels on their way and running deadlines first, then the longe
 | `body` | plain text, or empty |
 | `photo_url` | the photo's page address, or empty; `photo_expired` when it was removed by the retention rule |
 | `tracking_number` | set when the message is about a delivery |
-| `button` | for `button`: `{action, label, done}`; `done` is true once the member used it |
+| `button` | for `button`: `{action, label, done}`; `done` is true only for `open_dispute`, once a dispute exists for that delivery |
 | `read` | our message was opened by the member |
 
 **The delivery**
@@ -120,7 +120,7 @@ without the right to open deliveries.
 
 | `action` | Fields | What happens |
 | --- | --- | --- |
-| `reply` | `body` (4000 characters at most), `photo` (one image, optional), `deal` (optional), `seen` = `last_message_id`, `client_message_id` | sends; the first reply takes the chat |
+| `reply` | `body` (2000 characters at most, `MAX_BODY` in `apps/support/services.py`), `photo` (one image, optional), `deal` (optional), `seen` = `last_message_id`, `client_message_id` | sends; the first reply takes the chat |
 | `button` | `button` = `open_dispute`, `add_evidence` or `open_delivery`, `deal`, `seen`, `client_message_id` | sends the button |
 | `take` | none | the chat becomes yours, also from a colleague |
 | `solve` | `seen` | the member sees "Solved"; writing again reopens it |
@@ -129,7 +129,8 @@ without the right to open deliveries.
 same message is sent again: a double tap then sends once. The form must be `multipart/form-data`.
 
 On success the server redirects back to the chat with a success message. **On a refusal the page is
-shown again with status 409 (or 400), `refusal` set and the typed text still in the form.** A browser never
+shown again with status 409 (or 400; 410 for a deleted account, 404 for an unknown delivery, 503 if
+photo storage is unavailable), `refusal` set and the typed text still in the form.** A browser never
 puts back a chosen photo: say so next to the photo button after a refusal.
 
 | `refusal.code` | Meaning | What the page says |
@@ -138,12 +139,17 @@ puts back a chosen photo: say so next to the photo button after a refusal.
 | `support_taken` | a colleague took the chat meanwhile | "Lina is answering. Take over to reply." |
 | `support_button_unavailable` | the delivery no longer allows that button | "This button no longer applies." |
 | `support_message_empty` | no text and no photo | "Write something or add a photo." |
+| `support_message_too_long` | text exceeds `MAX_BODY` (2000 characters) | "Keep the message under 2000 characters." |
 | `support_photo_invalid` | not an image, or over 10 MB | "This photo can't be used." |
-| `support_member_unavailable` | the account is deleted | "This account was deleted." |
+| `support_member_unavailable` | the account is deleted (HTTP 410) | "This account was deleted." |
+| `support_delivery_unknown` | delivery does not belong to this member (HTTP 404) | "This delivery isn't theirs." |
+| `support_idempotency_conflict` | same `client_message_id` reused with different content (HTTP 409) | "This message was already sent with different content." |
+| `support_nothing_open` | take or solve with no open conversation (HTTP 409) | "Nothing is waiting here." |
 
 **Polling.** `GET poll_url?after=<last id>` answers
 `{"messages": [...], "last_message_id": 12, "state": "waiting_us", "assignee": "Lina", "mine": false}`, with the
-message fields above and ISO dates. Every 10 seconds while the page is visible is enough. Reading never
+message fields above (including `photo_expired`) and ISO dates. Before the first message, `state` is `null`,
+`last_message_id` is `0`, `assignee` is `""`, and `mine` is `false`. Every 10 seconds while the page is visible is enough. Reading never
 marks anything. `403` or a redirect to sign-in means the session ended: stop and say so.
 
 ### 3. The sender and traveler's chat during a dispute (`dispute_chat.html`)

@@ -63,6 +63,7 @@ from apps.finance.operations import payment_attention_queryset
 from apps.notifications.models import OutboundMessage
 from apps.parcels.models import DeliveryRequest
 from apps.ratings.models import Rating, RatingReport
+from apps.support.models import SupportThread
 
 from . import verification_inbox as inbox
 from .permissions import has_admin_permission
@@ -224,6 +225,13 @@ def _measure_listing_reports(admin=None):
     return totals["count"], totals["oldest"]
 
 
+def _support(admin=None):
+    queryset = SupportThread.objects.filter(state=SupportThread.State.WAITING_US)
+    if admin is not None:
+        queryset = queryset.exclude(member=admin)
+    return queryset
+
+
 def _deletion_requests(admin=None):
     return _since(
         AccountDeletionRequest.objects.filter(
@@ -373,6 +381,19 @@ QUEUES: tuple[_Queue, ...] = (
         severity=Severity(URGENT),
         rows=_problems,
         queue_type="problem",
+    ),
+    _Queue(
+        code="support",
+        permission=("answer_support",),
+        title="Members waiting for an answer",
+        hint="Members wrote to Wassla Support and are waiting for a reply.",
+        next_step="Open each conversation, read what the member wrote and answer or solve it.",
+        route="admin_console:support",
+        query="state=waiting_us",
+        # Same-day reply promise: urgent once the oldest waited over 2 hours.
+        severity=Severity(TODAY, urgent_after=timedelta(hours=2)),
+        rows=_support,
+        # A count and a link only: chat contents never reach the AI helper.
     ),
     _Queue(
         code="reviews",
@@ -576,6 +597,12 @@ _BY_CODE = {queue.code: queue for queue in QUEUES}
 _BY_TITLE = {queue.title: queue for queue in QUEUES}
 CODES = tuple(_BY_CODE)
 
+#: Alert emails whose failures must not loop back into another alert email.
+_ALERT_MAIL_KINDS = (
+    OutboundMessage.Kind.STAFF_ALERT,
+    OutboundMessage.Kind.SUPPORT_WAITING,
+)
+
 #: The lookups of rows about the admin's own account (S6): alert emails never
 #: ask staff to decide a case about themselves.
 _OWN_CASE_LOOKUPS: dict[str, tuple[str, ...]] = {
@@ -583,6 +610,7 @@ _OWN_CASE_LOOKUPS: dict[str, tuple[str, ...]] = {
     "tickets": ("leg__journey__traveler",),
     "disputes": ("deal__sender", "deal__traveler"),
     "problems": ("deal__sender", "deal__traveler"),
+    "support": ("member",),
     "reviews": ("rater", "ratee"),
     "chat_reports": ("message__sender",),
     "listing_reports": ("subject",),
@@ -659,12 +687,12 @@ def _alert_rows(
         ]
     queryset = queue.rows(admin)
     if queue.code == "email":
-        queryset = queryset.exclude(kind=OutboundMessage.Kind.STAFF_ALERT)
+        queryset = queryset.exclude(kind__in=_ALERT_MAIL_KINDS)
     elif queue.code == "jobs":
         staff_alert_mail = OutboundMessage.objects.annotate(
             identity_text=Cast("pk", TextField())
         ).filter(
-            kind=OutboundMessage.Kind.STAFF_ALERT,
+            kind__in=_ALERT_MAIL_KINDS,
             identity_text=Cast(OuterRef("payload__message_id"), TextField()),
         )
         queryset = queryset.exclude(

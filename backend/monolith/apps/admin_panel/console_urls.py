@@ -24,7 +24,8 @@ from .console_people import person_profile
 from .console_search import search
 from .console_photos import photo_remove
 from .console_problems import deal_no_show, problem_detail, problems
-from .console_chat_reports import chat_report_detail, chat_reports
+from .console_chat_reports import chat_report_detail, chat_report_photo, chat_reports
+from .console_dispute_chat import dispute_chat, dispute_chat_photo
 from .console_listing_reports import listing_report_detail, listing_reports
 from .console_requests import (
     dispute_proof,
@@ -41,6 +42,12 @@ from .console_payout_reviews import (
     payout_reviews,
 )
 from .console_sea import sea_crossing_new, sea_crossing_toggle
+from .console_support import (
+    support_chat,
+    support_inbox,
+    support_messages,
+    support_photo,
+)
 from .console_views import capability_required
 from .finance_control_plane import finance_control_plane
 from .finance_dashboard import finance_rows
@@ -215,6 +222,11 @@ urlpatterns = [
         capability_required(CHAT_MODERATE_PERMISSION)(chat_report_detail),
         name="chat-report-detail",
     ),
+    path(
+        "trust/chat-reports/<int:pk>/photo/<int:message_id>/",
+        capability_required(CHAT_MODERATE_PERMISSION)(chat_report_photo),
+        name="chat-report-photo",
+    ),
     # A2. Public profiles, trips and requests members reported, decided by Trust.
     path(
         "trust/listing-reports/",
@@ -272,6 +284,14 @@ urlpatterns = [
         capability_required("record_no_show")(deal_no_show),
         name="deal-no-show",
     ),
+    path("support/", support_inbox, name="support"),
+    path("support/<int:person_id>/", support_chat, name="support-chat"),
+    path("support/<int:person_id>/messages/", support_messages, name="support-messages"),
+    path(
+        "support/<int:person_id>/photos/<int:message_id>/",
+        support_photo,
+        name="support-photo",
+    ),
     path("disputes/", views.disputes, name="disputes"),
     path("disputes/<int:pk>/", views.dispute_detail, name="dispute-detail"),
     # L9A problem reports. Seen by everyone who sees disputes; acknowledging
@@ -290,6 +310,16 @@ urlpatterns = [
         "disputes/<int:pk>/evidence/<int:evidence_id>/",
         views.dispute_evidence,
         name="dispute-evidence",
+    ),
+    path(
+        "disputes/<int:pk>/chat/",
+        dispute_chat,
+        name="dispute-chat",
+    ),
+    path(
+        "disputes/<int:pk>/chat/photos/<int:message_id>/",
+        dispute_chat_photo,
+        name="dispute-chat-photo",
     ),
     # Private product proof of a disputed parcel. POST only.
     path(

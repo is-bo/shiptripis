@@ -199,6 +199,7 @@ class MarketplaceFormTests(TestCase):
             "trip_fit_alerts_enabled": "on",
             "trip_fit_max_travelers": "30",
             "trip_fit_daily_cap": "5",
+            "support_chat_enabled": "on",
             "response_deadline_enabled": "on",
             "response_hours": "6",
             "reminder_before_hours": "1",
@@ -233,6 +234,7 @@ class MarketplaceFormTests(TestCase):
                     "trip_fit_daily_cap": 5,
                 },
                 "sea_legs_enabled": False,
+                "support_chat_enabled": True,
                 "offers": {
                     "response_deadline_enabled": True,
                     "response_hours": 6,

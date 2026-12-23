@@ -100,3 +100,7 @@ JOURNEY_SCHEDULE_CHANGE_WITHDRAWN = "journey.schedule_change_withdrawn"
 
 # chat (Django owns persistence; Go chat-service relays this to live sockets)
 CHAT_MESSAGE_NEW = "chat.message.new"
+
+#: Wassla Support answered this member. Ids only; the member reads the text and
+#: the photo from the support chat (docs/SUPPORT_CHAT_PLAN.md).
+SUPPORT_MESSAGE_NEW = "support.message.new"

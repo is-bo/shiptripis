@@ -288,6 +288,13 @@ class AppleSignInViewTests(APITestCase):
         self.assertEqual(response.data["user"]["full_name"], "")
         self.assertEqual(user.preferred_language, "en")
 
+    def test_a_reserved_name_from_apple_creates_an_account_with_an_empty_name(self):
+        response = self.sign_in(full_name="Wassla Official")
+        self.assertEqual(response.status_code, 200, response.data)
+        user = User.objects.get(email=EMAIL)
+        self.assertEqual(user.full_name, "")
+        self.assertEqual(response.data["user"]["full_name"], "")
+
     def test_a_known_identity_signs_in_with_a_token_without_an_email(self):
         first = self.sign_in(full_name="Amina Benali")
         again = self.sign_in(identity_token(email=DROP, email_verified=DROP))

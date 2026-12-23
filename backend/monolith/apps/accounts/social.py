@@ -36,6 +36,7 @@ from rest_framework import status
 
 from . import terms
 from .models import OAuthIdentity, User
+from .serializers import is_reserved_name
 from .sessions import write_password
 
 #: Stable refusal codes, sent with a `detail` the app may show.
@@ -89,7 +90,8 @@ def sign_in_with_identity(
             f"The {label} account could not be identified.",
         )
     email = email.strip().lower() if isinstance(email, str) else ""
-    name = name.strip()[:_NAME_MAX_LENGTH] if isinstance(name, str) else ""
+    name = name.strip() if isinstance(name, str) else ""
+    name = "" if is_reserved_name(name) else name[:_NAME_MAX_LENGTH]
 
     attempt = 1
     while True:

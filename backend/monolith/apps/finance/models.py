@@ -1518,6 +1518,7 @@ class ScheduledJob(models.Model):
         ADMIN_HELPER_ACTION_EXPIRY = "admin_helper_action_expiry", "AI helper prepared change expiry"
         # --- P3A profile photos ---
         PROFILE_PHOTO_OBJECT_DELETE = "profile_photo_object_delete", "Profile photo object delete"
+        SUPPORT_FOLLOW_UP = "support_follow_up", "Wassla Support follow-up"
 
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"

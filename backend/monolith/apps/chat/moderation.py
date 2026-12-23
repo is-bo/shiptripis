@@ -78,7 +78,12 @@ def file_report(
         return existing, False
     try:
         with transaction.atomic():
-            if not ChatMessage.objects.select_for_update().values_list("body", flat=True).get(pk=message.pk):
+            body, photo_key = (
+                ChatMessage.objects.select_for_update()
+                .values_list("body", "photo_key")
+                .get(pk=message.pk)
+            )
+            if not body and not photo_key:
                 raise ChatModerationError("message_expired", "This message has expired.", status=410)
             report = ChatMessageReport.objects.create(
                 message=message,
@@ -104,7 +109,7 @@ class Decision:
 def available_decisions(message: ChatMessage, open_reports: int) -> dict[str, bool]:
     """Which decisions the message page offers now."""
 
-    if not message.body:
+    if not message.body and not message.photo_key:
         return dict.fromkeys(ACTIONS, False)
     return {
         ACTION_DISMISS: bool(open_reports) and message.removed_at is None,
@@ -145,8 +150,12 @@ def forget_text_in_inbox(message_id: int) -> None:
         channel=channels.CHAT_MESSAGE_NEW, payload__message_id=message_id
     )
     for row in rows:
-        if "body" in row.payload:
-            row.payload = {key: value for key, value in row.payload.items() if key != "body"}
+        if "body" in row.payload or "has_photo" in row.payload:
+            row.payload = {
+                key: value
+                for key, value in row.payload.items()
+                if key not in ("body", "has_photo")
+            }
             row.save(update_fields=["payload"])
 
 

@@ -77,9 +77,12 @@ _SECRET_PROVIDER_KINDS = frozenset(
     }
 )
 #: Kinds Django sends directly through its trusted email backend: the
-#: secret-bearing kinds and the staff work alerts, which need no secret but
+#: secret-bearing kinds and the staff alerts, which need no secret but
 #: re-check the recipient's fresh permissions under the send lock.
-_DIRECT_PROVIDER_KINDS = _SECRET_PROVIDER_KINDS | {OutboundMessage.Kind.STAFF_ALERT}
+_DIRECT_PROVIDER_KINDS = _SECRET_PROVIDER_KINDS | {
+    OutboundMessage.Kind.STAFF_ALERT,
+    OutboundMessage.Kind.SUPPORT_WAITING,
+}
 
 
 class SecretUnavailable(RuntimeError):
@@ -386,6 +389,9 @@ def _staff_console_message(message: OutboundMessage) -> bool:
     if message.kind == OutboundMessage.Kind.STAFF_ALERT:
         # Generic localized previews have no queue items. Staff work is English.
         return isinstance(message.context, dict) and bool(message.context.get("items"))
+    if message.kind == OutboundMessage.Kind.SUPPORT_WAITING:
+        # Generic localized previews have no thread. Staff work is English.
+        return isinstance(message.context, dict) and bool(message.context.get("thread_id"))
     if message.kind == OutboundMessage.Kind.PASSWORD_RESET:
         return str(message.key).startswith("staff_password_reset:")
     return (
@@ -450,6 +456,15 @@ def _recipient_delivery_code(context: dict, secret: str) -> EmailDocument:
     )
 
 
+def _console_base_url() -> str:
+    base = str(getattr(settings, "FRONTEND_BASE_URL", "") or "").rstrip("/")
+    try:
+        origin = urlsplit(base)
+        return base if origin.scheme == "https" and origin.hostname else ""
+    except ValueError:
+        return ""
+
+
 def _staff_alert(context: dict) -> EmailDocument:
     """A staff member's work list: queue names, counts and waiting times only."""
 
@@ -475,13 +490,8 @@ def _staff_alert(context: dict) -> EmailDocument:
             if since
             else _("%(count)s waiting") % values,
         ))
-    base = str(getattr(settings, "FRONTEND_BASE_URL", "") or "").rstrip("/")
-    try:
-        origin = urlsplit(base)
-        available = origin.scheme == "https" and bool(origin.hostname)
-    except ValueError:
-        available = False
-    links = tuple((queue.title, f"{base}{queue.url}") for queue in queues) if available else ()
+    base = _console_base_url()
+    links = tuple((queue.title, f"{base}{queue.url}") for queue in queues) if base else ()
     console = (
         ("Open the queue", links[0][1])
         if len(links) == 1
@@ -509,6 +519,60 @@ def _staff_alert(context: dict) -> EmailDocument:
         footnote=(
             "You can change these emails under Administration in the console."
             if queues else _("You can change these emails on the console's front page.")
+        ),
+    )
+
+
+def _support_waiting(context: dict) -> EmailDocument:
+    """Staff alert for a waiting Wassla Support chat: no names, no messages."""
+
+    from apps.admin_panel.people_links import support_chat_href
+    from apps.support import follow_ups
+    from apps.support.models import SupportThread
+
+    reminder = bool(context.get("reminder"))
+    subject = (
+        _("Still waiting for Wassla Support")
+        if reminder
+        else _("Someone is waiting for Wassla Support")
+    )
+    thread = None
+    thread_id = context.get("thread_id")
+    if thread_id:
+        thread = SupportThread.objects.filter(pk=thread_id).first()
+        if thread is None:
+            raise SecretUnavailable("Unknown support thread.")
+    kind, deadline = follow_ups.about(thread) if thread is not None else ("none", None)
+    if kind == "in_dispute":
+        about = _("In a dispute")
+    elif kind == "delivered":
+        about = _("Delivered, dispute possible until %(moment)s") % {
+            "moment": _moment(deadline)
+        }
+    elif kind == "on_the_way":
+        about = _("On its way")
+    else:
+        about = _("No delivery")
+    base = _console_base_url()
+    action = (
+        (_("Open the chat"), f"{base}{support_chat_href(thread.member_id)}")
+        if thread is not None and base
+        else None
+    )
+    return EmailDocument(
+        subject=subject,
+        preheader=_("A member is waiting in Wassla Support."),
+        eyebrow=_("Support"),
+        heading=subject,
+        paragraphs=(_("Open the chat in the console to answer."),),
+        action=action,
+        facts=(
+            (_("Waiting since"), _moment(context.get("waiting_since"))),
+            (_("About"), about),
+        ),
+        footnote=_(
+            "Page doesn't open? Turn on Tailscale, then tap again. "
+            "No names or messages in this email, on purpose."
         ),
     )
 
@@ -1142,6 +1206,16 @@ def _build_document(message: OutboundMessage) -> EmailDocument:
         )
     if kind == OutboundMessage.Kind.STAFF_ALERT:
         return _staff_alert(context)
+    if kind == OutboundMessage.Kind.SUPPORT_WAITING:
+        return _support_waiting(context)
+    if kind == OutboundMessage.Kind.SUPPORT_ANSWER:
+        return EmailDocument(
+            subject=_("Wassla Support answered you"),
+            preheader=_("Open the app to read the answer."),
+            eyebrow=_("Support"),
+            heading=_("Wassla Support answered you"),
+            paragraphs=(_("Open the app to read the answer."),),
+        )
     raise SecretUnavailable(f"No template for outbound message kind {kind!r}.")
 
 
@@ -1411,6 +1485,56 @@ def _staff_alert_refusal(message: OutboundMessage) -> str:
     return ""
 
 
+def _support_waiting_refusal(message: OutboundMessage) -> str:
+    """Why a Wassla Support alert must not be sent now, or ``""`` when it may go.
+
+    Called inside the send-lock transaction with the staff row and email choice
+    locked, so role revocation, email changes, opt-out and an answer that just
+    landed cancel it on the first try and on retries.
+    """
+
+    from django.contrib.auth import get_user_model
+
+    from apps.admin_panel.models import StaffAlertSetting
+    from apps.admin_panel.permissions import has_admin_permission
+    from apps.support import follow_ups
+    from apps.support.services import ANSWER_PERMISSION
+
+    if message.recipient_user_id is None:
+        return "support_waiting_recipient_missing"
+    user = (
+        get_user_model()
+        .objects.select_for_update(no_key=True)
+        .filter(pk=message.recipient_user_id)
+        .first()
+    )
+    if user is None or not has_admin_permission(user, ANSWER_PERMISSION):
+        return "support_waiting_recipient_inactive"
+    if not user.email or user.email != message.to_email:
+        return "support_waiting_email_changed"
+    setting = (
+        StaffAlertSetting.objects.select_for_update()
+        .filter(user_id=user.pk)
+        .first()
+    )
+    mode = setting.mode if setting else StaffAlertSetting.default_mode(user)
+    if mode == StaffAlertSetting.Mode.OFF:
+        return "support_waiting_opted_out"
+    context = message.context if isinstance(message.context, dict) else {}
+    thread_id = context.get("thread_id")
+    waiting_since = context.get("waiting_since")
+    if (
+        isinstance(thread_id, bool)
+        or not isinstance(thread_id, int)
+        or not isinstance(waiting_since, str)
+        or not waiting_since
+    ):
+        return "support_waiting_context_invalid"
+    if not follow_ups.still_waiting(thread_id, waiting_since):
+        return "support_waiting_answered"
+    return ""
+
+
 def _dispatch_message_locked(*, message_id: int) -> str:
     """Render and transport one obligation. Idempotent and safe to retry."""
 
@@ -1438,16 +1562,19 @@ def _dispatch_message_locked(*, message_id: int) -> str:
         now = timezone.now()
         if message.last_error and message.next_attempt_at and message.next_attempt_at > now:
             return "retry_wait"
+        refusal = ""
         if message.kind == OutboundMessage.Kind.STAFF_ALERT:
             refusal = _staff_alert_refusal(message)
-            if refusal:
-                message.status = OutboundMessage.Status.CANCELLED
-                message.last_error = refusal
-                message.next_attempt_at = None
-                message.save(
-                    update_fields=("status", "last_error", "next_attempt_at", "updated_at")
-                )
-                return "cancelled"
+        elif message.kind == OutboundMessage.Kind.SUPPORT_WAITING:
+            refusal = _support_waiting_refusal(message)
+        if refusal:
+            message.status = OutboundMessage.Status.CANCELLED
+            message.last_error = refusal
+            message.next_attempt_at = None
+            message.save(
+                update_fields=("status", "last_error", "next_attempt_at", "updated_at")
+            )
+            return "cancelled"
         if message.kind in _DIRECT_PROVIDER_KINDS and rate_limited():
             return "rate_limited"
         if (

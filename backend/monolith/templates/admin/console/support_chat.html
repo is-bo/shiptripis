@@ -1,0 +1,203 @@
+{% extends "admin/base_site.html" %}
+{% load shiptrip_admin %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Overview</a> &rsaquo; <a href="{% url 'admin_console:support' %}">Messages</a> &rsaquo; <span dir="auto">{{ person.name }}</span></div>
+{% endblock %}
+
+{% block content %}
+<main class="st-console">
+  <header class="st-page-head">
+    <div>
+      <p class="st-eyebrow">Support</p>
+      <h1 dir="auto">{{ person.name }}</h1>
+      <p>
+        {{ person.email }} &middot; {{ person.language_label }}
+        {% if person.verified %}&middot; <span class="st-chip st-ok">Verified</span>{% endif %}
+        &middot; {{ person.deliveries_count }} deliver{{ person.deliveries_count|pluralize:"y,ies" }}
+        {% if person.url %}&middot; <a href="{{ person.url }}">Open profile</a>{% endif %}
+      </p>
+    </div>
+    <div class="st-page-aside">
+      {% if chat %}
+        {% if chat.state == "waiting_us" %}
+        <span class="st-chip {% if chat.late %}st-bad{% else %}st-attn{% endif %}">Waiting for us{% if chat.late %} &middot; Late{% endif %}</span>
+        {% elif chat.state == "waiting_member" %}
+        <span class="st-chip st-wait">Waiting for them</span>
+        {% else %}
+        <span class="st-chip st-mute">Solved</span>
+        {% endif %}
+        {% if chat.assignee %}
+        <span class="st-chip {% if chat.mine %}st-ok{% else %}st-info{% endif %}">{% if chat.mine %}Assigned to you{% else %}{{ chat.assignee }}{% endif %}</span>
+        {% endif %}
+      {% else %}
+        <span class="st-chip st-mute">No messages yet</span>
+      {% endif %}
+    </div>
+  </header>
+
+  {% if person.is_deleted %}
+  <div class="st-alert st-alert-bad" role="status">
+    <strong>This account was deleted.</strong>
+    <span>You can still read the history below, but no new message can be sent.</span>
+  </div>
+  {% endif %}
+
+  {% if refusal %}
+  <div class="st-alert st-alert-bad" role="alert">
+    <strong>Not sent</strong>
+    <span>{{ refusal.message }}</span>
+  </div>
+  {% endif %}
+
+  {% if chat and chat.assigned_to_other and not person.is_deleted %}
+  <div class="st-alert st-alert-info" role="status">
+    <strong>Assigned to {{ chat.assignee }}</strong>
+    <span>{{ chat.assignee }} is answering. Take over to reply.</span>
+  </div>
+  {% endif %}
+
+  <div class="st-grid st-grid-main">
+    <section class="st-card" aria-label="Conversation" data-poll-url="{{ poll_url }}" data-last-message-id="{{ last_message_id }}">
+      <div class="st-card-head">
+        <div>
+          <p class="st-eyebrow">Conversation</p>
+          <h2>Messages</h2>
+        </div>
+        <div class="st-split-actions">
+          {% if chat and chat.state != "solved" and not person.is_deleted and may_reply %}
+            {% if not chat.mine %}
+            <form method="post">{% csrf_token %}
+              <input type="hidden" name="action" value="take">
+              {% if deal %}<input type="hidden" name="deal" value="{{ deal.id }}">{% endif %}
+              <button type="submit" class="button st-button-quiet">Take over</button>
+            </form>
+            {% endif %}
+            {% if not chat.assigned_to_other %}
+            <form method="post">{% csrf_token %}
+              <input type="hidden" name="action" value="solve">
+              <input type="hidden" name="seen" value="{{ last_message_id }}">
+              {% if deal %}<input type="hidden" name="deal" value="{{ deal.id }}">{% endif %}
+              <button type="submit" class="button st-button-quiet">Mark as solved</button>
+            </form>
+            {% endif %}
+          {% endif %}
+        </div>
+      </div>
+
+      {% if older_url %}
+      <p><a class="button st-button-quiet" href="{{ older_url }}">Earlier messages</a></p>
+      {% endif %}
+
+      {% if messages_list %}
+      <ol class="st-timeline" aria-live="polite">
+        {% for message in messages_list %}
+        <li>
+          {% if message.kind == "solved" %}
+          <strong>Solved by {{ message.author }}</strong>
+          <span>{{ message.at|date:"d M Y, H:i" }}</span>
+          {% else %}
+          <strong>{% if message.from_staff %}Wassla Support ({{ message.author }}){% else %}<span dir="auto">{{ message.author }}</span>{% endif %}</strong>
+          <span>
+            {{ message.at|date:"d M Y, H:i" }}
+            {% if message.tracking_number %}&middot; <span class="st-tracking-number">{{ message.tracking_number }}</span>{% endif %}
+            {% if message.from_staff and message.read %}&middot; Read{% endif %}
+          </span>
+          {% if message.body %}<p dir="auto">{{ message.body|linebreaksbr }}</p>{% endif %}
+          {% if message.photo_url %}
+          <p><a href="{{ message.photo_url }}"><img src="{{ message.photo_url }}" alt="Photo from {{ message.author }}, {{ message.at|date:'H:i' }}" style="max-width:min(100%,320px);max-height:320px;aspect-ratio:4/3;object-fit:contain"></a></p>
+          {% elif message.photo_expired %}
+          <p class="st-muted">Photo expired (removed by retention).</p>
+          {% endif %}
+          {% if message.button %}
+          <p>
+            <span class="st-chip {% if message.button.done %}st-ok{% else %}st-info{% endif %}">Button: {{ message.button.label }}{% if message.button.done %} &middot; Used{% endif %}</span>
+          </p>
+          {% endif %}
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+      {% else %}
+      <p class="st-muted">No messages yet. Write the first message below.</p>
+      {% endif %}
+
+      {% if may_reply and not person.is_deleted %}
+      <form method="post" enctype="multipart/form-data" class="st-form" aria-label="Reply">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="reply">
+        {{ form.deal }}
+        {{ form.seen }}
+        {{ form.client_message_id }}
+        <div class="st-field">
+          <label for="{{ form.body.id_for_label }}">{{ form.body.label }}</label>
+          {{ form.body }}
+        </div>
+        <div class="st-field">
+          <label for="{{ form.photo.id_for_label }}">{{ form.photo.label }}</label>
+          {{ form.photo }}
+          {% if refusal %}<small class="st-muted">If you chose a photo, select it again before sending.</small>{% endif %}
+        </div>
+        <div class="st-split-actions">
+          <button type="submit">Send</button>
+        </div>
+      </form>
+      {% endif %}
+    </section>
+
+    <aside class="st-grid">
+      <section class="st-card" aria-label="Delivery">
+        <p class="st-eyebrow">Topic</p>
+        <h2>Delivery</h2>
+        {% if deal %}
+        <dl class="st-facts">
+          <div><dt>Tracking</dt><dd><span class="st-tracking-number">{{ deal.tracking_number }}</span>{% if deal.url %} <a href="{{ deal.url }}">Open delivery</a>{% endif %}</dd></div>
+          {% if deal.title %}<div><dt>Parcel</dt><dd dir="auto">{{ deal.title }}</dd></div>{% endif %}
+          {% if deal.route %}<div><dt>Route</dt><dd>{{ deal.route }}</dd></div>{% endif %}
+          <div><dt>Status</dt><dd>{{ deal.status_label }}</dd></div>
+          <div><dt>Member is</dt><dd>{{ deal.role|title }}</dd></div>
+          <div><dt>Other side</dt><dd dir="auto">{{ deal.other_name }}</dd></div>
+          {% if deal.delivered_at %}<div><dt>Delivered</dt><dd>{{ deal.delivered_at|date:"d M Y, H:i" }}</dd></div>{% endif %}
+          {% if deal.can_open_dispute and deal.dispute_deadline %}<div><dt>Dispute deadline</dt><dd>{{ deal.dispute_deadline|date:"d M Y, H:i" }}</dd></div>{% endif %}
+          {% if deal.dispute %}
+          <div><dt>Dispute</dt><dd>{{ deal.dispute.status_label }}{% if deal.dispute.active %} (active){% endif %}{% if deal.dispute.url %} &middot; <a href="{{ deal.dispute.url }}">Open dispute</a>{% endif %}</dd></div>
+          {% endif %}
+        </dl>
+        {% if buttons and may_reply and not person.is_deleted %}
+        <h3>Send a button</h3>
+        <div class="st-grid">
+          {% for button in buttons %}
+          <form method="post">{% csrf_token %}
+            <input type="hidden" name="action" value="button">
+            <input type="hidden" name="button" value="{{ button.action }}">
+            <input type="hidden" name="deal" value="{{ deal.id }}">
+            <input type="hidden" name="seen" value="{{ last_message_id }}">
+            <input type="hidden" name="client_message_id" value="{{ form.client_message_id.value }}">
+            <button type="submit" class="button st-button-quiet">{{ button.label }}</button>
+            <small class="st-muted">{{ button.help }}</small>
+          </form>
+          {% endfor %}
+        </div>
+        {% endif %}
+        {% else %}
+        <p class="st-muted">No delivery selected.</p>
+        {% endif %}
+
+        {% if other_deals %}
+        <h3>Other recent deliveries</h3>
+        <ul>
+          {% for item in other_deals %}
+          <li>
+            <a href="{{ item.choose_url }}"><span class="st-tracking-number">{{ item.tracking_number }}</span>{% if item.title %} &middot; <span dir="auto">{{ item.title }}</span>{% endif %}</a>
+            <small class="st-muted">{{ item.route }} &middot; {{ item.status_label }}</small>
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+      </section>
+
+      {% include "admin/console/_notes.html" with notes=notes_panel %}
+    </aside>
+  </div>
+</main>
+{% endblock %}

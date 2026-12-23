@@ -1,5 +1,14 @@
 # Waçla V1 Implementation Status
 
+## Wassla Support chat and photos in chat, server (2026-12-23)
+
+Members write to Wassla Support from Messages and staff answer from the console, with an instant email
+when somebody waits. Both chats take photos. During an open dispute staff can read the sender and
+traveler's chat, and each opening is recorded. New right `answer_support`, new switch
+`support_chat_enabled`. Money rules are unchanged. New migrations in `support`, `chat`, `admin_panel`
+0015, `finance` 0049 and `notifications` 0011. The app part follows in its own pull request. No
+deployment. See the [phase record](PHASE_SC_SUPPORT_CHAT.md).
+
 ## Audit and design review fixes (2026-12-22)
 
 Fixes from the audit of `codex/wassla-next` and the review of the new design. Payouts resume after a

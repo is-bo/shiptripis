@@ -188,7 +188,7 @@ from .health import storage_health
 from .console_notes import notes_panel
 from .models import AdminAuditLog, AdminInvitation, AdminNote, AdminTwoStep, StaffAlertSetting
 from .ops_serializers import AdminSettingsCreateSerializer
-from .people_links import may_open_people, person_href
+from .people_links import may_open_people, person_href, support_links
 from .permissions import (
     AdminRole,
     ROLE_GROUP_NAMES,
@@ -248,16 +248,17 @@ ROLE_DESCRIPTIONS = {
         "lifecycle incidents, ratings and boosts."
     ),
     AdminRole.SUPPORT: (
-        "Views users, deliveries and disputes for support. Cannot review private "
-        "verification evidence or change finance settings."
+        "Answers Wassla Support messages and views users, deliveries and disputes "
+        "for support. Cannot review private verification evidence or change finance "
+        "settings."
     ),
     AdminRole.FINANCE: (
         "Handles payments, refunds, payouts, reconciliation and finance jobs. "
         "Can review authorized payout evidence."
     ),
     AdminRole.TRUST: (
-        "Reviews KYC, ticket proofs and dispute evidence, with relevant user "
-        "and delivery context."
+        "Reviews KYC, ticket proofs, dispute evidence and Wassla Support messages, "
+        "with relevant user and delivery context."
     ),
     AdminRole.SUPER_ADMIN: (
         "Owner access to every console area, staff roles and business settings."
@@ -717,6 +718,12 @@ def overview_context(request) -> dict:
             for item in attention if item["code"] in verification_codes
         }
     )
+    if "support" in unavailable:
+        request._support_waiting = 0
+    else:
+        support_row = next((item for item in attention if item["code"] == "support"), None)
+        if support_row is not None:
+            request._support_waiting = support_row["count"]
     # "Nothing to do" and "not checked" must never look the same, so a cleared
     # queue stays on the page - filed below the work rather than mixed into it.
     raised_items = [item for item in attention if item["count"]]
@@ -2139,6 +2146,7 @@ def deal_detail(request, pk: int):
         "parcel_url": reverse("admin_console:request-detail", args=(deal.delivery_request_id,))
         if has_admin_permission(request.user, "view_requests") else "",
         "back_url": admin_url(request, "admin_console:deals", preserve_query=DEAL_QUEUE_QUERY),
+        "support_links": support_links(request.user, deal),
         "preservation": preservation_panel(request.user, deal=deal) if tab == "overview" else None,
     }
     if tab == "overview":
@@ -2363,6 +2371,15 @@ def _dispute_context(
         "may_link_deal": may("view_deals"),
         "may_link_trip": may("view_journeys"),
         "may_link_parcel": may("view_requests"),
+        "support_links": support_links(request.user, deal),
+        "dispute_chat_url": (
+            reverse("admin_console:dispute-chat", args=(dispute.pk,))
+            if dispute.is_active
+            and not own_case
+            and may("view_disputes")
+            and may("view_evidence")
+            else ""
+        ),
         "notes": notes_panel(request, AdminNote.TargetType.DISPUTE, dispute.pk),
         "queue_url": admin_url(
             request, "admin_console:disputes", preserve_query=DISPUTE_QUEUE_QUERY
@@ -4257,6 +4274,7 @@ def business_settings(request):
             "trip_fit_max_travelers": marketplace.discovery.trip_fit_max_travelers,
             "trip_fit_daily_cap": marketplace.discovery.trip_fit_daily_cap,
             "sea_legs_enabled": marketplace.sea_legs_enabled,
+            "support_chat_enabled": marketplace.support_chat_enabled,
             "response_deadline_enabled": marketplace.offers.response_deadline_enabled,
             "response_hours": marketplace.offers.response_hours,
             "reminder_before_hours": marketplace.offers.reminder_before_hours,
@@ -4400,6 +4418,7 @@ def business_settings(request):
                             "trip_fit_daily_cap"
                         ],
                         "marketplace.sea_legs_enabled": data["sea_legs_enabled"],
+                        "marketplace.support_chat_enabled": data["support_chat_enabled"],
                         "marketplace.offers.response_deadline_enabled": data[
                             "response_deadline_enabled"
                         ],

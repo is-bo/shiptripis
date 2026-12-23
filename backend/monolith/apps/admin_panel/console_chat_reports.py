@@ -15,7 +15,7 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count, IntegerField, Max, OuterRef, Subquery, Value
 from django.db.models.functions import Coalesce
-from django.http import Http404
+from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 
 from apps.chat.models import ChatMessage, ChatMessageReport
@@ -29,6 +29,7 @@ from apps.chat.moderation import (
     available_decisions,
     decide,
 )
+from apps.core.stored_photos import PhotoStorageUnavailable, staff_url
 from apps.parcels import tracking
 
 from . import tracking_search
@@ -36,6 +37,7 @@ from .console_presenters import age_label, ref_cell, text_cell
 from .console_reviews import DecisionForm
 from .models import AdminAuditLog
 from .permissions import has_admin_permission, refuse_own_subject
+from .services import record_admin_action
 from .utils import admin_redirect, admin_url, bounded_query_text, positive_page
 
 STATE_OPEN = "open"
@@ -141,9 +143,23 @@ def _state_cell(message) -> dict:
     return {"primary": "Reports dismissed", "kind": "status", "tone": "mute"}
 
 
-def _excerpt(text: str, limit: int = 90) -> str:
-    text = " ".join((text or "").split())
-    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+def _excerpt(message: ChatMessage, limit: int = 90) -> str:
+    text = " ".join((message.body or "").split())
+    if not text:
+        if message.photo_key:
+            return "Photo"
+        return "Photo (expired)" if message.photo_width is not None else ""
+    suffix = " (photo)" if message.photo_key else ""
+    max_text = limit - len(suffix)
+    short = text if len(text) <= max_text else text[: max_text - 1].rstrip() + "…"
+    return short + suffix
+
+
+def _context_messages(message: ChatMessage) -> list[ChatMessage]:
+    thread = ChatMessage.objects.filter(match_id=message.match_id).select_related("sender")
+    before = list(thread.filter(pk__lt=message.pk).order_by("-pk")[:CONTEXT_MESSAGES])
+    after = list(thread.filter(pk__gt=message.pk).order_by("pk")[:CONTEXT_MESSAGES])
+    return [*reversed(before), message, *after]
 
 
 def _name(user) -> str:
@@ -163,7 +179,7 @@ def chat_reports(request):
             {
                 "cells": (
                     text_cell(
-                        _excerpt(message.body),
+                        _excerpt(message),
                         message.created_at.strftime("%d %b %Y, %H:%M"),
                         href=admin_url(
                             request,
@@ -265,10 +281,7 @@ def chat_report_detail(request, pk: int):
                     route_kwargs={"pk": message.pk}, preserve_query=QUEUE_QUERY,
                 )
 
-    thread = ChatMessage.objects.filter(match=match).select_related("sender")
-    before = list(thread.filter(pk__lt=message.pk).order_by("-pk")[:CONTEXT_MESSAGES])
-    after = list(thread.filter(pk__gt=message.pk).order_by("pk")[:CONTEXT_MESSAGES])
-    conversation = [*reversed(before), message, *after]
+    conversation = _context_messages(message)
 
     available = available_decisions(message, open_reports)
     decisions = [
@@ -329,3 +342,45 @@ def chat_report_detail(request, pk: int):
             ),
         },
     )
+
+
+def chat_report_photo(request, pk: int, message_id: int):
+    """Redirect to a short-lived signed URL for a photo on a chat report page."""
+
+    reported = get_object_or_404(
+        ChatMessage.objects.select_related("match__parcel")
+        .filter(reports__isnull=False)
+        .distinct(),
+        pk=pk,
+    )
+    reporter_ids = ChatMessageReport.objects.filter(message=reported).values_list(
+        "reporter_id", flat=True
+    )
+    refuse_own_subject(
+        request.user.pk,
+        reported.sender_id,
+        reported.match.sender_id,
+        reported.match.traveler_id,
+        *reporter_ids,
+    )
+    target = next(
+        (row for row in _context_messages(reported) if row.pk == message_id), None
+    )
+    if target is None or not target.photo_key:
+        raise Http404
+    try:
+        url = staff_url(target)
+    except PhotoStorageUnavailable as exc:
+        return HttpResponse(str(exc), status=503)
+    record_admin_action(
+        actor=request.user,
+        action="chat.photo_viewed",
+        target=target,
+        reason="Review reported chat message",
+        reference=tracking.for_request(reported.match.parcel),
+        metadata={"reported_message_id": reported.pk, "match_id": reported.match_id},
+    )
+    response = HttpResponseRedirect(url)
+    response["Cache-Control"] = "no-store"
+    response["Referrer-Policy"] = "no-referrer"
+    return response

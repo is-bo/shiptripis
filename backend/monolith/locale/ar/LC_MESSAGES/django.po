@@ -675,3 +675,46 @@ msgstr "أدخل هذا الرمز الإضافي في الشاشة التي ط�
 
 msgid "Never share this code. If you did not request it, secure your account."
 msgstr "لا تشارك هذا الرمز مع أي شخص. إذا لم تطلبه، فاتخذ خطوات لحماية حسابك."
+
+msgid "Wassla Support answered you"
+msgstr "ردّ عليك دعم Wassla"
+
+msgid "Open the app to read the answer."
+msgstr "افتح التطبيق لقراءة الردّ."
+
+msgid "Someone is waiting for Wassla Support"
+msgstr "هناك شخص ينتظر دعم Wassla"
+
+msgid "Still waiting for Wassla Support"
+msgstr "ما زال هناك شخص ينتظر دعم Wassla"
+
+msgid "A member is waiting in Wassla Support."
+msgstr "هناك عضو ينتظر في دعم Wassla."
+
+msgid "Open the chat in the console to answer."
+msgstr "افتح المحادثة في لوحة التحكم للردّ."
+
+msgid "Open the chat"
+msgstr "افتح المحادثة"
+
+msgid "Waiting since"
+msgstr "في الانتظار منذ"
+
+msgid "About"
+msgstr "بخصوص"
+
+msgid "In a dispute"
+msgstr "في نزاع"
+
+#, python-format
+msgid "Delivered, dispute possible until %(moment)s"
+msgstr "تم التسليم، يمكن فتح نزاع حتى %(moment)s"
+
+msgid "On its way"
+msgstr "في الطريق"
+
+msgid "No delivery"
+msgstr "بدون توصيل"
+
+msgid "Page doesn't open? Turn on Tailscale, then tap again. No names or messages in this email, on purpose."
+msgstr "لم تُفتح الصفحة؟ شغّل Tailscale ثم اضغط مجددًا. لا أسماء ولا رسائل في هذا البريد عن قصد."

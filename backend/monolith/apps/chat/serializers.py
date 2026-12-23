@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from apps.accounts.photos import public_photo
+from apps.core.stored_photos import is_expired, member_view
 from apps.discovery.profiles import is_visible, profiles_enabled_in
 from apps.locations.city_names import request_city
 from apps.matching.find_travelers import first_name
@@ -11,13 +12,15 @@ from .models import ChatMessage, ChatMessageReport
 
 class ChatMessageSerializer(serializers.ModelSerializer):
     """One message. A message staff removed keeps its place in the thread
-    with `removed` true and an empty body: what it said never leaves the
-    server again (`apps.chat.moderation`)."""
+    with `removed` true, an empty body and no photo: what it held never leaves
+    the server again (`apps.chat.moderation`)."""
 
     sender_id = serializers.IntegerField(read_only=True)
     match_id = serializers.IntegerField(read_only=True)
     body = serializers.SerializerMethodField()
     removed = serializers.SerializerMethodField()
+    photo = serializers.SerializerMethodField()
+    photo_expired = serializers.SerializerMethodField()
 
     class Meta:
         model = ChatMessage
@@ -27,6 +30,8 @@ class ChatMessageSerializer(serializers.ModelSerializer):
             "sender_id",
             "body",
             "removed",
+            "photo",
+            "photo_expired",
             "client_message_id",
             "created_at",
             "read_at",
@@ -38,6 +43,12 @@ class ChatMessageSerializer(serializers.ModelSerializer):
 
     def get_removed(self, obj) -> bool:
         return obj.removed_at is not None
+
+    def get_photo(self, obj) -> dict | None:
+        return None if obj.removed_at is not None else member_view(obj)
+
+    def get_photo_expired(self, obj) -> bool:
+        return is_expired(obj)
 
 
 class ChatReportSerializer(serializers.Serializer):
@@ -51,10 +62,26 @@ class ChatReportSerializer(serializers.Serializer):
 
 
 class ChatSendSerializer(serializers.Serializer):
-    """Validate an inbound message. `body` is trimmed; empty is rejected."""
+    """Validate an inbound message. `body` is trimmed; empty is rejected unless a photo is attached."""
 
-    body = serializers.CharField(max_length=2000, trim_whitespace=True)
+    body = serializers.CharField(
+        max_length=2000,
+        trim_whitespace=True,
+        required=False,
+        allow_blank=True,
+        default="",
+    )
     client_message_id = serializers.UUIDField(required=False)
+
+    def validate_body(self, value: str) -> str:
+        if not self.context.get("has_photo") and not value:
+            raise serializers.ValidationError("This field may not be blank.")
+        return value
+
+    def validate(self, attrs):
+        if not self.context.get("has_photo") and not attrs.get("body"):
+            raise serializers.ValidationError({"body": ["This field is required."]})
+        return attrs
 
 
 class ChatThreadSerializer(serializers.Serializer):
@@ -91,6 +118,7 @@ class ChatThreadSerializer(serializers.Serializer):
     can_send = serializers.SerializerMethodField()
     last_message = serializers.SerializerMethodField()
     last_message_removed = serializers.SerializerMethodField()
+    last_message_has_photo = serializers.SerializerMethodField()
     counterparty_deleted = serializers.SerializerMethodField()
     blocked_by_me = serializers.BooleanField(source="blocked_by_viewer", read_only=True)
     last_message_at = serializers.DateTimeField(source="last_at", read_only=True)
@@ -166,3 +194,6 @@ class ChatThreadSerializer(serializers.Serializer):
 
     def get_last_message_removed(self, obj) -> bool:
         return bool(obj.last_removed)
+
+    def get_last_message_has_photo(self, obj) -> bool:
+        return bool(not obj.last_removed and obj.last_photo_key)

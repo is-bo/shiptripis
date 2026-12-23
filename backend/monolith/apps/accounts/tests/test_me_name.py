@@ -161,6 +161,34 @@ class SetNameOnceTests(APITestCase):
         response = APIClient().patch(URL, {"full_name": "Amina"}, format="json")
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
+    def test_a_reserved_name_is_rejected_without_writing_anything(self):
+        member = make_member()
+        for name in (
+            "Wassla Support",
+            "W.a.s.s.l.a",
+            "W@55l4",
+            "w\u200bassla",
+            "واصلة",
+        ):
+            with self.subTest(name=name):
+                response = client_for(member).patch(
+                    URL, {"full_name": name, "preferred_language": "ar"}, format="json"
+                )
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(response.data["full_name"][0].code, "name_reserved")
+                self.assertEqual(
+                    str(response.data["full_name"][0]),
+                    "This name can't be used. Please use your own name.",
+                )
+                member.refresh_from_db()
+                self.assertEqual((member.full_name, member.preferred_language), ("", ""))
+
+        allowed = client_for(member).patch(
+            URL, {"full_name": "Wassila"}, format="json"
+        )
+        self.assertEqual(allowed.status_code, status.HTTP_200_OK, allowed.data)
+        self.assertEqual(self.stored_name(member), "Wassila")
+
 
 class ConcurrentSetNameTests(TransactionTestCase):
     """Two requests that both read a blank name: exactly one sets it."""

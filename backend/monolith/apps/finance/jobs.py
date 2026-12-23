@@ -892,9 +892,17 @@ def handle_admin_helper_action_expiry(payload: dict) -> str:
 
 
 def handle_profile_photo_object_delete(payload: dict) -> str:
-    """P3A: delete a stored profile photo once no photo row names it."""
+    """P3A/SC: delete a stored photo once no owner row names it."""
 
-    from apps.accounts.photos import handle_object_delete_job as run
+    from apps.core.stored_photos import handle_object_delete_job as run
+
+    return run(payload)
+
+
+def handle_support_follow_up(payload: dict) -> str:
+    """SC: remind staff, email an unread answer, or end a silent conversation."""
+
+    from apps.support.follow_ups import handle_job as run
 
     return run(payload)
 
@@ -925,6 +933,7 @@ HANDLERS = {
     ScheduledJob.Kind.ADMIN_HELPER_CALL_PRUNE: handle_admin_helper_call_prune,
     ScheduledJob.Kind.ADMIN_HELPER_ACTION_EXPIRY: handle_admin_helper_action_expiry,
     ScheduledJob.Kind.PROFILE_PHOTO_OBJECT_DELETE: handle_profile_photo_object_delete,
+    ScheduledJob.Kind.SUPPORT_FOLLOW_UP: handle_support_follow_up,
 }
 
 

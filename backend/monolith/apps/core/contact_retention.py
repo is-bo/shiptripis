@@ -1,5 +1,7 @@
 """Expire case contacts and chat copies while preserving financial identities."""
 
+from datetime import timedelta
+
 from django.db import transaction
 from django.db.models import Exists, OuterRef, Q
 
@@ -14,6 +16,7 @@ from apps.core.case_retention import (
     payments_due,
     request_due,
 )
+from apps.core.stored_photos import release_object
 from apps.deals.models import Deal, DealRecipient
 from apps.finance.models import (
     GuestPaymentLink,
@@ -28,7 +31,7 @@ from apps.parcels.models import ParcelRequest
 def purge_chat(*, cutoff, now, limit):
     messages = ChatMessage.objects.filter(
         match__deal__status__in=CLOSED_DEALS, created_at__lte=cutoff
-    ).exclude(body="")
+    ).exclude(body="", photo_key="")
     for pk in candidate_ids("chat", messages, limit):
         with transaction.atomic():
             deal = Deal.objects.select_for_update(no_key=True, of=("self",)).get(
@@ -39,10 +42,83 @@ def purge_chat(*, cutoff, now, limit):
                 continue
             forget_text_in_inbox(row.pk)
             row.reports.update(note="", decision_reason="")
-            # Keep the message id and tombstone for retry and moderation history.
+            if row.photo_key:
+                release_object(row.photo_bucket, row.photo_key)
+            # Keep the message id, dimensions (so photo_expired stays true) and
+            # tombstone for retry and moderation history.
             row.body = ""
+            row.photo_bucket = ""
+            row.photo_key = ""
+            row.photo_sha256 = ""
             row.removed_at = row.removed_at or now
-            row.save(update_fields=("body", "removed_at"))
+            row.save(
+                update_fields=(
+                    "body",
+                    "photo_bucket",
+                    "photo_key",
+                    "photo_sha256",
+                    "removed_at",
+                )
+            )
+
+
+SUPPORT_NO_DEAL_RETENTION = timedelta(days=90)
+
+
+def purge_support(*, cutoff, now, limit):
+    from apps.support.models import SupportMessage, SupportThread
+    from apps.support.services import clear_message
+
+    plain_cutoff = now - SUPPORT_NO_DEAL_RETENTION
+    messages = SupportMessage.objects.filter(
+        Q(deal__status__in=CLOSED_DEALS, created_at__lte=cutoff)
+        | Q(
+            deal__isnull=True,
+            created_at__lte=plain_cutoff,
+            thread__state__in=(
+                SupportThread.State.WAITING_MEMBER,
+                SupportThread.State.SOLVED,
+            ),
+        )
+    ).exclude(body="", photo_key="")
+    for pk in candidate_ids("support", messages, limit):
+        with transaction.atomic():
+            snapshot = (
+                SupportMessage.objects.values("thread_id", "deal_id")
+                .filter(pk=pk)
+                .first()
+            )
+            if snapshot is None:
+                continue
+            if snapshot["deal_id"] is not None:
+                deal = Deal.objects.select_for_update(no_key=True, of=("self",)).get(
+                    pk=snapshot["deal_id"]
+                )
+                row = (
+                    SupportMessage.objects.select_for_update(of=("self",))
+                    .filter(pk=pk, deal_id=deal.pk, created_at__lte=cutoff)
+                    .exclude(body="", photo_key="")
+                    .first()
+                )
+                if not row or not deal_due(deal, cutoff=cutoff, now=now):
+                    continue
+            else:
+                thread = SupportThread.objects.select_for_update(of=("self",)).get(
+                    pk=snapshot["thread_id"]
+                )
+                if thread.state == SupportThread.State.WAITING_US or on_hold(
+                    thread.member_id
+                ):
+                    continue
+                row = (
+                    SupportMessage.objects.select_for_update(of=("self",))
+                    .filter(pk=pk, deal__isnull=True, created_at__lte=plain_cutoff)
+                    .exclude(body="", photo_key="")
+                    .first()
+                )
+                if not row:
+                    continue
+            clear_message(row, now=now)
 
 
 def _clear_mail(messages, cutoff):

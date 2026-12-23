@@ -2,6 +2,8 @@ from django.conf import settings
 from django.db import models
 from django.db.models import Q
 
+CHAT_PHOTO_PREFIX = "chat-photos"
+
 
 class ChatMessage(models.Model):
     """A single 1:1 chat message tied to a Match.
@@ -34,13 +36,18 @@ class ChatMessage(models.Model):
         on_delete=models.CASCADE,
         related_name="chat_messages",
     )
-    body = models.TextField(max_length=2000)
+    body = models.TextField(max_length=2000, blank=True, default="")
+    photo_bucket = models.CharField(max_length=128, blank=True, default="")
+    photo_key = models.CharField(max_length=256, blank=True, default="")
+    photo_sha256 = models.CharField(max_length=64, blank=True, default="")
+    photo_width = models.PositiveIntegerField(null=True, blank=True)
+    photo_height = models.PositiveIntegerField(null=True, blank=True)
     client_message_id = models.UUIDField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     read_at = models.DateTimeField(null=True, blank=True, db_index=True)
     #: Staff removed the message after a report (`apps.chat.moderation`). The
-    #: body stays for staff and the audit trail; members see that it was
-    #: removed, never what it said.
+    #: body and photo stay for staff and the audit trail; members see that it
+    #: was removed, never what it held.
     removed_at = models.DateTimeField(null=True, blank=True)
     removed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -56,6 +63,19 @@ class ChatMessage(models.Model):
             models.UniqueConstraint(
                 fields=("match", "sender", "client_message_id"),
                 name="chat_sender_client_message_uniq",
+            ),
+            # Both dimensions stay set after retention clears `photo_key` and
+            # marks `removed_at`, so `photo_expired` stays distinguishable from
+            # a text-only message.
+            models.CheckConstraint(
+                condition=(
+                    Q(photo_width__isnull=True, photo_height__isnull=True, photo_key="")
+                    | (
+                        Q(photo_width__isnull=False, photo_height__isnull=False)
+                        & (~Q(photo_key="") | Q(removed_at__isnull=False))
+                    )
+                ),
+                name="chat_message_photo_shape",
             ),
         ]
         indexes = [

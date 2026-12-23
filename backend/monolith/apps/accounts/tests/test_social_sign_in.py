@@ -221,6 +221,25 @@ class RuleTests(TestCase):
         user.refresh_from_db()
         self.assertEqual(user.full_name, "Later Name")
 
+    def test_a_reserved_provider_name_becomes_empty_instead_of_refusing(self):
+        user = self.sign_in(name="Wassla Support")
+        self.assertEqual(user.full_name, "")
+        again = self.sign_in(name="W@55l4")
+        self.assertEqual(again.pk, user.pk)
+        self.assertEqual(again.full_name, "")
+        allowed = self.sign_in(name="Wassila")
+        self.assertEqual(allowed.full_name, "Wassila")
+
+    def test_a_reserved_provider_name_clears_an_unconfirmed_account_name(self):
+        User.objects.create_user(
+            username=EMAIL,
+            email=EMAIL,
+            password=PASSWORD,
+            full_name="Whoever Typed This",
+        )
+        claimed = self.sign_in(name="واصلة")
+        self.assertEqual(claimed.full_name, "")
+
     def test_a_linked_confirmed_account_with_an_empty_name_takes_the_providers_name(self):
         owner = User.objects.create_user(
             username=EMAIL, email=EMAIL, password=PASSWORD, is_email_verified=True

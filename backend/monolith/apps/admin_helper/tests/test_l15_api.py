@@ -353,6 +353,8 @@ class AnswerTests(TestCase):
         # requests Support can act on, a count and a link to People.
         assert queues == {
             "disputes": False,
+            # Members waiting in Wassla Support: a count and a link, never the messages.
+            "support": True,
             "problems": False,
             "deletion_requests": True,
             "helper_changes": True,

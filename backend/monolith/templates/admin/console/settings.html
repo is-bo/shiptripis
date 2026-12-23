@@ -150,6 +150,9 @@
         {% include "admin/console/_settings_fields.html" with field=marketplace_form.response_hours %}
         {% include "admin/console/_settings_fields.html" with field=marketplace_form.reminder_before_hours %}
       </fieldset>
+      <fieldset><legend>Wassla Support</legend>
+        {% include "admin/console/_settings_fields.html" with field=marketplace_form.support_chat_enabled %}
+      </fieldset>
       <fieldset><legend>Save marketplace settings</legend>
         {% include "admin/console/_settings_fields.html" with field=marketplace_form.reason %}
         {% include "admin/console/_settings_fields.html" with field=marketplace_form.confirm %}

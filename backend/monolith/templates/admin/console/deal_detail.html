@@ -33,6 +33,11 @@
       <div><dt>Parcel</dt><dd>{% if parcel_url %}<a href="{{ parcel_url }}">{{ deal.delivery_request.title }}</a>{% else %}{{ deal.delivery_request.title }}{% endif %}<small>Parcel {{ deal.delivery_request_id }}</small></dd></div>
       <div><dt>Trip</dt><dd>{% if perms.admin_panel.view_journeys %}<a href="{% url 'admin_console:journey-detail' deal.journey_id %}">Trip {{ deal.journey_id }}</a>{% else %}Trip {{ deal.journey_id }}{% endif %}</dd></div>
     </dl>
+    {% if support_links %}
+    <div class="st-split-actions">
+      {% for link in support_links %}<a class="button st-button-quiet" href="{{ link.url }}">Write to {{ link.name }}</a>{% endfor %}
+    </div>
+    {% endif %}
   </section>
   <div class="st-grid st-grid-2">
     <section class="st-card">

@@ -86,6 +86,12 @@ NAVIGATION = (
         "Support",
         (
             (
+                "Messages",
+                "admin_console:support",
+                ("answer_support",),
+                ("support", "support-chat", "support-messages", "support-photo"),
+            ),
+            (
                 "Disputes",
                 "admin_console:disputes",
                 ("view_disputes",),
@@ -328,17 +334,22 @@ def _is_enabled(route: str) -> bool:
 
 
 def _waiting_count(request, route: str) -> int:
-    """How many items wait behind a destination; 0 for one that counts nothing.
+    """How many items wait behind a destination; 0 for one that counts nothing."""
 
-    Only the verification inbox counts, and it counts through its own module,
-    so this number is the sum of the tab counters on the page it opens.
-    """
+    if route == "admin_console:verification":
+        from apps.admin_panel.verification_inbox import waiting_total
 
-    if route != "admin_console:verification":
-        return 0
-    from apps.admin_panel.verification_inbox import waiting_total
+        return waiting_total(request) or 0
+    if route == "admin_console:support":
+        cached = getattr(request, "_support_waiting", None)
+        if cached is None:
+            from apps.admin_panel.worklist import work_item
 
-    return waiting_total(request) or 0
+            item = work_item("support", request.user)
+            cached = item.count if item is not None else 0
+            request._support_waiting = cached
+        return cached
+    return 0
 
 
 def _navigation_sections(request):

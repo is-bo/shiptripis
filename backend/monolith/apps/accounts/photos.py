@@ -30,31 +30,19 @@ photo or unread notice can never take the removal notice down; and a removal
 that lands first leaves nothing visible, because the removed object is deleted
 and a later upload is a new photo.
 
-**Stored objects: one cleanup rule.** "Delete object K once no photo row
-names it", run by a durable `ScheduledJob` (``profile_photo_object_delete``),
-so no lost response, failed delete or dead worker can leave an image behind:
-
-- an upload records its job (an hour later) before the object is written, which
-  covers a failed write, a lost commit acknowledgement and a crash;
-- replacing and staff removal record the job for the old object in the same
-  transaction as the decision; deleting a row (the member's removal, account
-  deletion, a cascade or a bulk delete) records it from `post_delete`;
-- after commit, one immediate attempt is the fast path; the job retries until
-  storage confirms, an object already gone counts as deleted, and an object a
-  row names is never deleted.
+**Stored objects.** Cleaned up by `apps.core.stored_photos`: replacing and staff
+removal release the old object in the decision's transaction, and deleting a
+row (the member's removal, account deletion, a cascade or a bulk delete)
+releases it from `post_delete`.
 """
 
 from __future__ import annotations
 
 import logging
 import secrets
-from datetime import timedelta
-from io import BytesIO
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.core.files.uploadedfile import InMemoryUploadedFile
-from django.core.files.uploadhandler import FileUploadHandler
 from django.db import transaction
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
@@ -69,29 +57,25 @@ from apps.core.storage import (
     storage_for,
     store_for_bucket,
 )
+from apps.core.stored_photos import (
+    MAX_UPLOAD_BYTES,
+    PHOTO_STORE,
+    UPLOAD_CHECK_DELAY,
+    PhotoRefused,
+    delete_now_if_unreferenced,
+    release_object,
+    schedule_object_check,
+    too_large,
+)
 
 from .models import ProfilePhoto
 
 logger = logging.getLogger(__name__)
 
-#: The private media store, Django's own credential (G4).
-PHOTO_STORE = "media"
 #: Object keys are ``profile-photos/<random>.jpg``: nothing in them names a person.
 KEY_PREFIX = "profile-photos"
 #: The side of the stored square, in pixels.
 PHOTO_SIZE = 512
-#: The upload limit, the same as a parcel photo's.
-MAX_UPLOAD_BYTES = 10 * 1024 * 1024
-
-#: What a multipart body may add around the photo (boundaries, part headers).
-MULTIPART_ALLOWANCE = 64 * 1024
-#: An upload's own cleanup job runs this long after it starts: by then the
-#: upload has long committed (the object is named, so it stays) or failed.
-UPLOAD_CHECK_DELAY = timedelta(hours=1)
-#: The cleanup job's retry budget. With the job loop's backoff (capped at six
-#: hours) that is about ten days, then a failed job staff see and can retry.
-CLEANUP_MAX_ATTEMPTS = 48
-OBJECT_JOB_PREFIX = "profile_photo_object"
 
 #: The audit action of a staff removal.
 AUDIT_REMOVED = "profile_photo.removed"
@@ -100,75 +84,12 @@ MODERATE_PERMISSION = "moderate_profile_photos"
 
 # Stable refusal codes. The app words them; `detail` is for logs and tests.
 PHOTO_MISSING = "profile_photo_missing"
-PHOTO_TOO_LARGE = "profile_photo_too_large"
 PHOTO_TYPE_UNSUPPORTED = "profile_photo_media_type_unsupported"
 PHOTO_STORAGE_UNAVAILABLE = "profile_photo_storage_unavailable"
 PHOTO_NOT_ACTIVE = "profile_photo_not_active"
 PHOTO_CHANGED = "profile_photo_changed"
 REASON_REQUIRED = "reason_required"
 ACCOUNT_INACTIVE = "account_inactive"
-
-
-class PhotoRefused(Exception):
-    """A refused photo write, with a stable code, an HTTP status and extras."""
-
-    def __init__(self, code: str, detail: str, *, status: int = 400, **extra):
-        super().__init__(detail)
-        self.code = code
-        self.detail = detail
-        self.status = status
-        self.extra = extra
-
-    @property
-    def payload(self) -> dict:
-        return {"code": self.code, "detail": self.detail, **self.extra}
-
-
-class PhotoUploadHandler(FileUploadHandler):
-    """The upload handler of `PUT /api/me/photo`: memory only, never a temp file.
-
-    Django's default handlers spill a file part to a temporary file once the
-    body passes `FILE_UPLOAD_MAX_MEMORY_SIZE`, which a valid photo near the limit
-    does, so the original, metadata and all, would touch the disk. This one
-    keeps every byte in memory and refuses with `profile_photo_too_large` as
-    soon as the body or the files in it pass the limit, before reading on.
-    """
-
-    def __init__(self, request=None):
-        super().__init__(request)
-        self.received = 0
-
-    def handle_raw_input(self, input_data, META, content_length, boundary, encoding=None):
-        if content_length > MAX_UPLOAD_BYTES + MULTIPART_ALLOWANCE:
-            raise _too_large()
-
-    def new_file(self, *args, **kwargs):
-        super().new_file(*args, **kwargs)
-        self.file = BytesIO()
-
-    def receive_data_chunk(self, raw_data, start):
-        self.received += len(raw_data)
-        if self.received > MAX_UPLOAD_BYTES:
-            raise _too_large()
-        self.file.write(raw_data)
-
-    def file_complete(self, file_size):
-        self.file.seek(0)
-        return InMemoryUploadedFile(
-            file=self.file,
-            field_name=self.field_name,
-            name=self.file_name,
-            content_type=self.content_type,
-            size=file_size,
-            charset=self.charset,
-            content_type_extra=self.content_type_extra,
-        )
-
-
-def _too_large() -> PhotoRefused:
-    return PhotoRefused(
-        PHOTO_TOO_LARGE, "File exceeds 10 MiB.", status=413, max_bytes=MAX_UPLOAD_BYTES
-    )
 
 
 def _new_version() -> str:
@@ -298,7 +219,7 @@ def prepare_upload(upload) -> bytes:
     if upload is None:
         raise PhotoRefused(PHOTO_MISSING, "Send the image under the 'photo' field.")
     if upload.size > MAX_UPLOAD_BYTES:
-        raise _too_large()
+        raise too_large()
     ext = ext_for_content_type(upload.content_type or "")
     if ext is None:
         raise PhotoRefused(
@@ -342,7 +263,7 @@ def replace_photo(user, upload, *, version: str | None = None) -> ProfilePhoto:
         logger.exception("profile photo storage is not configured")
         raise _storage_unavailable() from None
     key = make_key(KEY_PREFIX, "jpg")
-    _schedule_object_check(
+    schedule_object_check(
         bucket, key, purpose="upload", run_at=timezone.now() + UPLOAD_CHECK_DELAY
     )
     try:
@@ -382,7 +303,7 @@ def replace_photo(user, upload, *, version: str | None = None) -> ProfilePhoto:
         # Refused before anything committed, so no row names the object: try
         # now. Any other failure may follow a commit whose acknowledgement was
         # lost, so it is left to the job, which keeps an object a row names.
-        _delete_now(bucket, key)
+        delete_now_if_unreferenced(bucket, key)
         raise
     return photo
 
@@ -495,82 +416,9 @@ def _storage_unavailable() -> PhotoRefused:
     )
 
 
-def _already_gone(exc: Exception) -> bool:
-    response = getattr(exc, "response", None) or {}
-    return str(response.get("Error", {}).get("Code", "")) in {"NoSuchKey", "404"}
-
-
-def delete_if_unreferenced(bucket: str, key: str) -> str:
-    """Delete object ``key`` unless a photo row names it. Raises if storage fails.
-
-    Keys are random and never reused, so a key no row names now will never be
-    named again (an upload's own key is checked an hour after it starts).
-    """
-
-    if ProfilePhoto.objects.filter(object_key=key).exists():
-        return "referenced"
-    try:
-        store_for_bucket(bucket, default=PHOTO_STORE).delete(key)
-    except Exception as exc:
-        if not _already_gone(exc):
-            raise
-    return "deleted"
-
-
-def _delete_now(bucket: str, key: str) -> None:
-    try:
-        delete_if_unreferenced(bucket, key)
-    except Exception:  # noqa: BLE001 - the durable job retries it
-        logger.warning("profile photo object delete failed; its job retries", exc_info=True)
-
-
-def _schedule_object_check(bucket: str, key: str, *, purpose: str, run_at) -> None:
-    from apps.finance.models import ScheduledJob
-    from apps.finance.services import schedule_job
-
-    schedule_job(
-        kind=ScheduledJob.Kind.PROFILE_PHOTO_OBJECT_DELETE,
-        key=f"{OBJECT_JOB_PREFIX}:{purpose}:{key}",
-        run_at=run_at,
-        payload={"bucket": bucket, "key": key},
-        max_attempts=CLEANUP_MAX_ATTEMPTS,
-    )
-
-
-def release_object(bucket: str, key: str) -> None:
-    """A row stopped naming ``key``: delete the object once nothing does.
-
-    The job is recorded in the caller's transaction, so it exists exactly when
-    the decision does; after commit, one immediate attempt is the fast path.
-    """
-
-    if not key:
-        return
-    _schedule_object_check(bucket, key, purpose="release", run_at=timezone.now())
-    transaction.on_commit(lambda: _delete_now(bucket, key))
-
-
 @receiver(post_delete, sender=ProfilePhoto, dispatch_uid="accounts.photos.release_deleted")
 def _release_deleted_photo(sender, instance: ProfilePhoto, **kwargs) -> None:
     """Every deleted row releases its object: the member's removal, account
     deletion, a cascade from the user, or a bulk delete."""
 
     release_object(instance.bucket, instance.object_key)
-
-
-def handle_object_delete_job(payload: dict) -> str:
-    """The ``profile_photo_object_delete`` job. Retried until storage confirms."""
-
-    from apps.finance.jobs import PermanentJobError, RetryableJobError
-
-    key = payload.get("key")
-    if not isinstance(key, str) or not key.startswith(f"{KEY_PREFIX}/"):
-        raise PermanentJobError("Not a profile photo key.", code="profile_photo_key_invalid")
-    try:
-        return delete_if_unreferenced(str(payload.get("bucket") or ""), key)
-    except Exception:
-        logger.warning("profile photo object delete failed", exc_info=True)
-        raise RetryableJobError(
-            "Photo storage did not confirm the delete.",
-            code="profile_photo_storage_unavailable",
-        ) from None

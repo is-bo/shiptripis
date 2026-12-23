@@ -169,6 +169,7 @@ class ChatEligibilityTests(APITestCase):
             "reason": "not_a_party",
             "match_id": self.match.id,
             "blocked_by_me": False,
+            "staff_can_read": False,
         }
 
     def test_party_with_no_accepted_offer_blocked(self):
@@ -198,6 +199,7 @@ class ChatEligibilityTests(APITestCase):
             "reason": "ok",
             "match_id": self.match.id,
             "blocked_by_me": False,
+            "staff_can_read": False,
         }
 
     def test_funded_deal_unlocks_chat_for_traveler(self):
