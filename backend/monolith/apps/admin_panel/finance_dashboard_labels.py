@@ -79,10 +79,10 @@ HELD_CHOICES = (
 )
 
 FUNDING_MIX = {
-    "stripe": "Stripe-funded",
-    "chargily": "Chargily-funded",
-    "mixed": "Mixed funding",
-    "unclassified": "Unclassified funding",
+    "stripe": "Stripe",
+    "chargily": "Chargily",
+    "mixed": "Stripe and Chargily",
+    "unclassified": "Not known",
 }
 
 #: Exclusive Traveler-liability buckets, ordered the way an obligation normally
@@ -273,9 +273,9 @@ WARNING_LABELS = {
     ),
 }
 
-#: The server's standing limits of the books check, each in plain words. Its own
-#: sentence stays on the page too, under "How this page is made".
-LIMITATIONS = {
+#: What the server says about the books check in its own terms, each in plain
+#: words. The server's sentences stay on the page too, under "How this page is made".
+PLAIN = {
     "No physical provider cash or available-to-spend assertion.": (
         "It cannot say how much money Stripe or Chargily really hold for Wassla, "
         "or how much of it can be spent."
@@ -292,6 +292,25 @@ LIMITATIONS = {
     "Legacy/unknown mode requires its own explicit query; no name-based QA exclusions.": (
         "Old records with no TEST or LIVE mark are shown only when you choose "
         "them. No record is left out because its name looks like a test."
+    ),
+    "Exact source for cash/refunds/reservations; any-source Deal cohort for revenue/liability. Mixed cohorts overlap and are not additive.": (
+        "Money in, refunds and money set aside are counted under the provider they "
+        "came through. Earned and owed figures filtered to one provider count every "
+        "delivery that used it at all, so a delivery paid through both counts under "
+        "each and the two must not be added."
+    ),
+    "Existing ledger does not preserve category attribution of final settlement corrections.": (
+        "The ledger does not keep which of the two a final settlement correction "
+        "belongs to."
+    ),
+    "read_only_evidence_projection_of_existing_platform_share_ledger": (
+        "Worked out from Wassla’s share in the ledger when the page is opened"
+    ),
+    "unavailable_no_provider_balance_observation": (
+        "Not known: Wassla asks no provider for its balance"
+    ),
+    "derived_from_authoritative_payment_attempt": (
+        "Old lines that took TEST or LIVE from their payment"
     ),
 }
 
@@ -314,14 +333,10 @@ ATTENTION_OWNERS = {
 }
 
 DATA_ISSUE_LABELS = {
-    "successful_capture_missing_timestamp": (
-        "Successful captures with no success timestamp"
-    ),
-    "successful_refund_missing_timestamp": (
-        "Successful refunds with no success timestamp"
-    ),
+    "successful_capture_missing_timestamp": "Payments that succeeded with no date",
+    "successful_refund_missing_timestamp": "Finished refunds with no date",
     "discharge_without_payout_evidence": (
-        "Payable discharged with no paid evidence on the payout"
+        "Debts cleared with no proof of payment on the payout"
     ),
 }
 
@@ -334,8 +349,8 @@ INTEGRITY_STATES = {
     "warning": (
         "Yes, with limits stated below",
         "wait",
-        "The totals reconcile. One or more explicit limitations apply to how "
-        "they were derived.",
+        "The totals match. Some limits, listed below, apply to how they were "
+        "worked out.",
     ),
     "mismatch": (
         "No, the books do not agree",
@@ -446,21 +461,6 @@ def humanise(value) -> str:
 
     text = str(value if value is not None else "").replace("_", " ").strip()
     return text[:1].upper() + text[1:] if text else "—"
-
-
-def definition_text(text: str) -> str:
-    """Wording for displayed definitions, preserving technical references."""
-    for old, new in (
-        ("Deposits Collected", "Posting payments collected"),
-        ("Deposits ", "Posting payments "),
-        ("Deposit credit ledger posting time", "Posting payment credit ledger posting time"),
-        ("recognised with the Deal", "recognised with the delivery"),
-        ("posting-deposit orders", "posting payment orders"),
-        ("deposit credit and Boost", "posting payment credit and Boost"),
-        ("no invented deposit forfeiture state", "no invented posting payment forfeiture state"),
-    ):
-        text = text.replace(old, new)
-    return text
 
 
 _NOW = "As it stands now"

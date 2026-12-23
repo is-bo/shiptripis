@@ -34,6 +34,7 @@ from django.urls import reverse
 from django.utils.html import escape
 
 from apps.parcels import tracking
+from apps.admin_panel import finance_dashboard_labels as words
 from apps.admin_panel import finance_operations as ops
 from apps.admin_panel.permissions import assign_admin_roles
 from apps.core.admin_display import format_eur
@@ -387,7 +388,7 @@ def test_overview_is_five_calm_zones_in_operator_words(world):
 
     # Level-3 detail moved; it did not get a smaller font on the homepage.
     for banned in (
-        "Independent record",
+        "Checked against",
         "Lines that differ",
         "What each figure counts",
         "cannot prove",
@@ -673,6 +674,18 @@ def test_reconciliation_keeps_every_comparison_and_a_mismatch_escalates(
     assert "investigation required" not in overview
     assert "Lines that differ" not in overview
     assert "Check the books" in overview
+
+
+def test_reconciliation_speaks_plainly_and_keeps_the_servers_own_sentences(world):
+    s, _, _, _ = world
+    markup = main(get(signed_in(s.admin), RECONCILIATION))
+    shown, recorded = markup.split("How this page is made")
+    text = re.sub(r"<[^>]+>", " ", shown)
+    jargon = r"\b(cohort|canonical|H0|rails?|semantics|provenance)\b"
+    assert not re.search(jargon, text, re.I), re.search(jargon, text, re.I)
+    for limitation in build_snapshot(Scope.parse({"mode": "test"}))["limitations"]:
+        assert escape(words.PLAIN[limitation]) in shown
+        assert escape(limitation) in recorded
 
 
 # ---------------------------------------------------------------------------

@@ -142,8 +142,6 @@ _STAGE_ADDS = (
     "transfer_committed_or_unknown",
 )
 
-_SENDER_PAID_BY = {"stripe": "Stripe", "chargily": "Chargily", "mixed": "Stripe and Chargily"}
-
 #: What the "Figure" filter offers. A link may ask for any other H5 metric,
 #: which is then listed under its own name.
 _ROW_FIGURES = {
@@ -565,7 +563,7 @@ def _payout_table(rows, *, user):
                     {**_money(amount, sent), "nowrap": True},
                     {**text_cell(_payout_how(payout), rate), "nowrap": True},
                     {**state, "secondary": " · ".join(notes)},
-                    {**text_cell(_SENDER_PAID_BY.get(raw["funding_mix"], "Not known")), "css": "x"},
+                    {**text_cell(words.FUNDING_MIX.get(raw["funding_mix"], "Not known")), "css": "x"},
                     # An empty mark is not worth a line on a phone.
                     {**text_cell(", ".join(marks) or "None"), "css": "" if marks else "x"},
                 )

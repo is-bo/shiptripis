@@ -710,10 +710,10 @@ def test_the_legacy_cohort_is_disclosed_and_reachable(world):
     # A standing, generic disclosure: H5 publishes no residual count per mode,
     # so the page says the cohort exists and links to it rather than inventing
     # a number for it.
-    assert "Historical rows whose environment was never recorded" in page
+    assert "Records from before TEST and LIVE were marked belong to neither" in page
     assert "mode=legacy_unknown" in page
-    assert "This is the legacy / unknown cohort" in legacy
-    assert "reported separately on purpose" in legacy
+    assert "These are old records, not marked TEST or LIVE" in legacy
+    assert "kept apart on purpose" in legacy
 
 
 def test_the_page_loads_one_snapshot_and_does_not_poll(world):

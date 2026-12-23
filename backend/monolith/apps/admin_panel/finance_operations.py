@@ -1166,10 +1166,10 @@ def build_reconciliation(snapshot, params, scope):
             ],
         }
         for key, label, hint in (
-            ("gross_funded", "Funded through this provider", "In this period"),
-            ("refunds_outstanding", "Refunds outstanding", "Now"),
-            ("refunds_finalized", "Refunds finalised in this period", ""),
-            ("source_reserved", "Funding reserved against payouts", ""),
+            ("gross_funded", "Paid by senders", "In this period"),
+            ("refunds_outstanding", "Still to return", "Now"),
+            ("refunds_finalized", "Returned to senders", "In this period"),
+            ("source_reserved", "Set aside for payouts", "Paid ones included, released ones not"),
         )
         if blocks and all(key in block for block in blocks.values())
     ]
@@ -1239,13 +1239,17 @@ def build_reconciliation(snapshot, params, scope):
             "source_attributed_legacy_entry_count", 0
         ),
         "provenance": [
-            {"label": words.humanise(key), **row}
+            {
+                **row,
+                "label": words.PLAIN.get(key) or words.humanise(key),
+                "status": {"verified": "checked"}.get(row["status"], row["status"]),
+            }
             for key, row in (integrity.get("provenance") or {}).items()
         ],
-        "revenue_basis": words.humanise(integrity.get("revenue_basis", "")),
-        "provider_cash": words.humanise(
-            integrity.get("provider_cash_reconciliation", "")
-        ),
+        "revenue_basis": words.PLAIN.get(integrity.get("revenue_basis"))
+        or words.humanise(integrity.get("revenue_basis", "")),
+        "provider_cash": words.PLAIN.get(integrity.get("provider_cash_reconciliation"))
+        or words.humanise(integrity.get("provider_cash_reconciliation", "")),
         "buckets": buckets,
         "split": split,
         "providers": providers,
@@ -1258,25 +1262,36 @@ def build_reconciliation(snapshot, params, scope):
             else "Not available"
         ),
         "revenue_categories_available": categories.get("status") == "available",
-        "revenue_categories_reason": categories.get("reason", ""),
+        "revenue_categories_reason": words.PLAIN.get(categories.get("reason"))
+        or categories.get("reason", ""),
         "definitions": sorted(
             (
-                {"key": key, "label": words.definition_text(row["name"]), **row,
-                 **{field: words.definition_text(row[field])
-                    for field in ("definition", "exclusion", "time_basis")}}
+                dict(zip(
+                    ("label", "definition", "exclusion", "time_basis"),
+                    words.figure_words(key, row),
+                ))
                 for key, row in snapshot["definitions"].items()
             ),
             key=lambda row: row["label"],
         ),
         "snapshot": {
-            "as_of": _read_at(snapshot["as_of"]),
             "version": snapshot["definition_version"],
             "timezone": snapshot["reporting_timezone"],
-            "balance_basis": snapshot["balance_basis"],
-            "provider_semantics": snapshot["provider_filter_semantics"].replace(
-                "any-source Deal cohort", "delivery cohort with any source"
-            ),
-            "limitations": snapshot["limitations"],
+            "provider_semantics": words.PLAIN.get(snapshot["provider_filter_semantics"])
+            or snapshot["provider_filter_semantics"],
+            "limitations": [
+                words.PLAIN.get(line, line) for line in snapshot["limitations"]
+            ],
+            # The server's own sentences, kept whole beside the plain ones.
+            "as_recorded": [
+                line
+                for line in (
+                    *snapshot["limitations"],
+                    snapshot["provider_filter_semantics"],
+                    categories.get("reason"),
+                )
+                if line
+            ],
         },
     }
 
