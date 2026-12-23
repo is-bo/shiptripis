@@ -103,7 +103,7 @@
 <div class="adm-gap"></div>
 {% include "admin/console/_settings_save.html" with form=retention_form %}
 </section>
-{% csrf_token %}<input type="hidden" name="action" value="retention">{{ retention_form.expected_version }}
+{% csrf_token %}<input type="hidden" name="action" value="retention">
 </form>
 <section><div class="sec-h"><h2>What a change does</h2></div>
 <div class="card pad"><div class="adm-touch"><div><h3>It changes</h3><ul><li>{% icon "arrow" 18 %}<span>What is already stored, not only new data</span></li></ul></div>

@@ -15,11 +15,11 @@
 <div><dt>Closed at</dt><dd>{{ job.resolved_at|when }}</dd></div>
 <div><dt>Reason</dt><dd dir="auto">{{ job.resolution_reason|default:"—" }}</dd></div>{% endif %}
 </dl><div class="foot">What the job carried and the raw error are hidden on purpose.</div></div></section>
-{% if email_failed %}<div class="gap"></div><div class="say needs">{% icon "alert" 20 %}<div class="t"><b>This email failed</b><p>Trying the job again does not send it.</p></div></div>{% endif %}
+{% if email_failed %}<div class="gap"></div><div class="say needs">{% icon "alert" 20 %}<div class="t"><b>This email was not sent</b>{% if resend_refusal %}<p>{{ resend_refusal }}{% if may_act %} Close the job instead.{% endif %}</p>{% elif may_act %}<p>Try again to send it once more.</p>{% endif %}</div></div>{% endif %}
 <div class="gap"></div>
 {% if may_act %}<div class="cols even">
-<form class="card panel" method="post" action="{% url 'admin_console:job-retry' job.pk %}">{% csrf_token %}<h2>Try again</h2><p class="lead-p">Starts again with a new set of tries. Good when the cause is gone.</p>{% include "admin/console/_form.html" with form=retry_form %}<div class="btns"><button class="btn{% if email_failed %} sec{% endif %}" type="submit">Try again</button></div></form>
-<form class="card panel" method="post" action="{% url 'admin_console:job-resolve' job.pk %}">{% csrf_token %}<h2>Close without trying again</h2><p class="lead-p">It leaves the list and stays in the history.</p>{% include "admin/console/_form.html" with form=resolve_form %}<div class="btns"><button class="btn{% if not email_failed %} sec{% endif %}" type="submit">Close without trying again</button></div></form>
+<form class="card panel" method="post" action="{% url 'admin_console:job-retry' job.pk %}">{% csrf_token %}<h2>Try again</h2><p class="lead-p">Starts again with a new set of tries. Good when the cause is gone.</p>{% include "admin/console/_form.html" with form=retry_form %}<div class="btns"><button class="btn{% if resend_refusal %} sec{% endif %}" type="submit">Try again</button></div></form>
+<form class="card panel" method="post" action="{% url 'admin_console:job-resolve' job.pk %}">{% csrf_token %}<h2>Close without trying again</h2><p class="lead-p">It leaves the list and stays in the history.</p>{% include "admin/console/_form.html" with form=resolve_form %}<div class="btns"><button class="btn{% if not resend_refusal %} sec{% endif %}" type="submit">Close without trying again</button></div></form>
 </div>{% else %}<p class="q">No action is available in this state, or your role cannot take it.</p>{% endif %}
 <div class="gap"></div>
 <div class="card"><details class="more"><summary>Technical details</summary><div class="in-more"><dl class="lines">

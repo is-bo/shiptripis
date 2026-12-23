@@ -24,7 +24,6 @@ from django.utils import timezone
 from apps.admin_panel.console_forms import (
     BoostEconomicsSettingsForm,
     FxSettingsForm,
-    ManualPayoutForm,
     PricingSettingsForm,
 )
 from apps.admin_panel.console_views import _proof_summary
@@ -565,6 +564,7 @@ class ConsoleOwnerWorkflowTests(ConsoleHttpMixin, TestCase):
         fx = FxSettingsForm(
             current_rate=Decimal("150"),
             data={
+                "expected_version": 1,
                 "eur_dzd_rate": "145.250000",
                 "reason": "Treasury quote",
                 "confirm": "on",
@@ -592,6 +592,7 @@ class ConsoleOwnerWorkflowTests(ConsoleHttpMixin, TestCase):
             "post",
             {
                 "action": "boost_economics",
+                "expected_version": previous.version,
                 "boost_commission_percent": "12.50",
                 "reason": "Lower the platform cut on boosts",
                 "confirm": "on",
@@ -609,30 +610,14 @@ class ConsoleOwnerWorkflowTests(ConsoleHttpMixin, TestCase):
         audit = AdminAuditLog.objects.get(action="settings.version_created")
         self.assertEqual(audit.after["boost.commission_rate_bps"], 1_250)
 
-    def test_manual_payout_respects_currency_units_and_rejects_fractional_dinars(self):
-        data = {
-            "payout_currency": "DZD",
-            "payout_amount": "1500",
-            "fx_rate": "150",
-            "reference": "bank-123",
-            "confirm": "on",
-        }
-        form = ManualPayoutForm(data)
-        self.assertTrue(form.is_valid(), form.errors)
-        self.assertEqual(form.service_values()["payout_amount_minor"], 1500)
-        invalid = ManualPayoutForm({**data, "payout_amount": "1500.50"})
-        self.assertFalse(invalid.is_valid())
-        euro = ManualPayoutForm(
-            {**data, "payout_currency": "EUR", "payout_amount": "10.25"}
-        )
-        self.assertTrue(euro.is_valid(), euro.errors)
-        self.assertEqual(euro.service_values()["payout_amount_minor"], 1025)
-
     def test_fx_form_rate_bounds_and_exact_ten_percent_threshold(self):
         def form(rate):
             return FxSettingsForm(
                 current_rate=Decimal("280"),
-                data={"eur_dzd_rate": rate, "reason": "Treasury quote", "confirm": "on"},
+                data={
+                    "expected_version": 1, "eur_dzd_rate": rate,
+                    "reason": "Treasury quote", "confirm": "on",
+                },
             )
 
         for rate in ("99.999999", "500.000001"):
@@ -650,6 +635,7 @@ class ConsoleOwnerWorkflowTests(ConsoleHttpMixin, TestCase):
         BusinessSettingsVersion.objects.filter(pk=previous.pk).update(policy=previous.policy)
         data = {
             "action": "fx",
+            "expected_version": previous.version,
             "eur_dzd_rate": "350",
             "reason": "Treasury quote",
             "confirm": "on",
@@ -678,11 +664,18 @@ class ConsoleOwnerWorkflowTests(ConsoleHttpMixin, TestCase):
         BusinessSettingsVersion.objects.filter(pk=active.pk).update(policy=active.policy)
         data = {"action": "fx", "reason": "Treasury quote", "confirm": "on"}
         url = "/admin/settings/"
-        response = self.client.post(url, {**data, "eur_dzd_rate": "300"})
+        response = self.client.post(
+            url, {**data, "expected_version": active.version, "eur_dzd_rate": "300"}
+        )
         assert response.status_code == 302
         stale = self.client.post(
             url,
-            {**data, "eur_dzd_rate": "350", "confirm_fx_280000000_350000000": "on"},
+            {
+                **data,
+                "expected_version": active.version + 1,
+                "eur_dzd_rate": "350",
+                "confirm_fx_280000000_350000000": "on",
+            },
         )
         self.assertContains(stale, "from 300 to 350 DZD")
         active = BusinessSettingsVersion.objects.get(status="active")
@@ -701,6 +694,7 @@ class ConsoleOwnerWorkflowTests(ConsoleHttpMixin, TestCase):
                 "/admin/settings/",
                 {
                     "action": "fx",
+                    "expected_version": stale.version,
                     "eur_dzd_rate": "300",
                     "reason": "Treasury quote",
                     "confirm": "on",
@@ -717,6 +711,7 @@ class ConsoleOwnerWorkflowTests(ConsoleHttpMixin, TestCase):
             "/api/admin/settings",
             {
                 "activate": True,
+                "expected_version": active.version,
                 "commission_rate_bps": active.commission_rate_bps,
                 "pricing_version": active.pricing_version,
                 "policy": active.policy,
@@ -734,6 +729,7 @@ class ConsoleOwnerWorkflowTests(ConsoleHttpMixin, TestCase):
             method="post",
             data={
                 "action": "fx",
+                "expected_version": BusinessSettingsVersion.objects.get(status="active").version,
                 "eur_dzd_rate": "145.250000",
                 "reason": "Treasury quote",
                 "confirm": "on",

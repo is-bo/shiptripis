@@ -42,6 +42,7 @@ SEED_MIGRATIONS = (
         "apps.core.migrations.0012_seed_refund_policy_2026_12_03",
         "seed_refund_policy",
     ),
+    ("apps.core.migrations.0014_seed_boost_limit", "seed_boost_limit"),
 )
 
 #: The last seeded revision stamps this, so it is the honest "the chain is

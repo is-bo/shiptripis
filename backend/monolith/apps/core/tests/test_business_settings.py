@@ -11,7 +11,8 @@ from apps.core.business_settings import (
 )
 from apps.core.models import BusinessSettingsVersion
 
-#: The owner's refund policy of 2026-12-03, seeded last; unwound first.
+#: The largest Boost of 2026-12-23, seeded last; unwound first.
+BOOST_LIMIT = import_module("apps.core.migrations.0014_seed_boost_limit")
 REFUND_POLICY = import_module(
     "apps.core.migrations.0012_seed_refund_policy_2026_12_03"
 )
@@ -30,10 +31,11 @@ class BusinessSettingsTests(TestCase):
     def test_seeded_revision_and_minor_unit_rounding(self):
         active = get_active_business_settings()
 
-        assert active.version == 9
-        # The last seed is the owner's refund policy of 2026-12-03; S2's
-        # 6,000 cm³ per kg divisor is still carried by it.
-        assert active.pricing_version == "v1-refund-policy-2026-12-03"
+        assert active.version == 10
+        # The last seed is the largest Boost of 2026-12-23; S2's 6,000 cm³ per
+        # kg divisor and the refund policy of 2026-12-03 are still carried by it.
+        assert active.pricing_version == "v1-boost-limit-2026-12-23"
+        assert active.policy["boost"]["maximum_intent_eur_cents"] == 50_000
         assert active.policy["pricing"]["volumetric_divisor"] == 6_000
         assert active.policy["cancellation"]["sender_late_compensation_bps"] == 2_500
         assert (
@@ -112,6 +114,7 @@ class BusinessSettingsTests(TestCase):
         s2 = import_module(
             "apps.core.migrations.0011_seed_volumetric_divisor_6000"
         )
+        BOOST_LIMIT.unseed_boost_limit(django_apps, None)
         REFUND_POLICY.unseed_refund_policy(django_apps, None)
         s2.unseed_divisor(django_apps, None)
         seeded = get_active_business_settings()
@@ -147,10 +150,18 @@ class BusinessSettingsTests(TestCase):
         )
         activate_business_settings(later)
 
+        BOOST_LIMIT.unseed_boost_limit(django_apps, None)
         REFUND_POLICY.unseed_refund_policy(django_apps, None)
 
         assert get_active_business_settings().pk == later.pk
         assert BusinessSettingsVersion.objects.filter(status="active").count() == 1
+
+    def test_boost_limit_seed_reverse_restores_the_previous_revision(self):
+        seeded = get_active_business_settings()
+        BOOST_LIMIT.unseed_boost_limit(django_apps, None)
+        active = get_active_business_settings()
+        assert active.version == seeded.version - 1
+        assert active.policy["boost"]["maximum_intent_eur_cents"] == 100_000_000
 
     def test_revisions_are_append_only(self):
         active = get_active_business_settings()
@@ -177,8 +188,9 @@ class BusinessSettingsTests(TestCase):
             "apps.core.migrations.0004_seed_phase2_business_settings"
         )
 
-        # Migrations unwind newest first: the refund policy, S2, J2, Boost
-        # economics, pre-launch, Phase 4, then Phase 3.
+        # Migrations unwind newest first: the Boost limit, the refund policy, S2, J2,
+        # Boost economics, pre-launch, Phase 4, then Phase 3.
+        BOOST_LIMIT.unseed_boost_limit(django_apps, None)
         REFUND_POLICY.unseed_refund_policy(django_apps, None)
         s2.unseed_divisor(django_apps, None)
         j2.unseed_j2(django_apps, None)
@@ -213,10 +225,11 @@ class BusinessSettingsTests(TestCase):
         j2.seed_j2(django_apps, None)
         s2.seed_divisor(django_apps, None)
         REFUND_POLICY.seed_refund_policy(django_apps, None)
-        # Re-seeding appends rather than reusing: Boost economics, J2, S2
-        # and the refund policy each add a revision on the way back up, so the
-        # chain lands past where it started. Nothing was rewritten.
-        assert get_active_business_settings().version == 13
+        BOOST_LIMIT.seed_boost_limit(django_apps, None)
+        # Re-seeding appends rather than reusing: Boost economics, J2, S2,
+        # the refund policy and the Boost limit each add a revision on the way back
+        # up, so the chain lands past where it started. Nothing was rewritten.
+        assert get_active_business_settings().version == 15
 
     def test_phase3_seed_reverse_forward_roundtrip_is_non_destructive(self):
         """Rolling the payment revision back hands activation to Phase 2."""
@@ -234,6 +247,7 @@ class BusinessSettingsTests(TestCase):
         )
         phase3 = import_module("apps.core.migrations.0005_seed_phase3_payment_settings")
 
+        BOOST_LIMIT.unseed_boost_limit(django_apps, None)
         REFUND_POLICY.unseed_refund_policy(django_apps, None)
         s2.unseed_divisor(django_apps, None)
         j2.unseed_j2(django_apps, None)
@@ -262,10 +276,11 @@ class BusinessSettingsTests(TestCase):
         j2.seed_j2(django_apps, None)
         s2.seed_divisor(django_apps, None)
         REFUND_POLICY.seed_refund_policy(django_apps, None)
-        # Re-seeding appends rather than reusing: Boost economics, J2, S2
-        # and the refund policy each add a revision on the way back up, so the
-        # chain lands past where it started. Nothing was rewritten.
-        assert get_active_business_settings().version == 13
+        BOOST_LIMIT.seed_boost_limit(django_apps, None)
+        # Re-seeding appends rather than reusing: Boost economics, J2, S2,
+        # the refund policy and the Boost limit each add a revision on the way back
+        # up, so the chain lands past where it started. Nothing was rewritten.
+        assert get_active_business_settings().version == 15
 
     def test_phase3_seed_rejects_a_conflicting_existing_version_three(self):
         phase3 = import_module("apps.core.migrations.0005_seed_phase3_payment_settings")
@@ -313,6 +328,7 @@ class BusinessSettingsTests(TestCase):
             "apps.core.migrations.0006_seed_phase4_business_settings"
         )
 
+        BOOST_LIMIT.unseed_boost_limit(django_apps, None)
         REFUND_POLICY.unseed_refund_policy(django_apps, None)
         s2.unseed_divisor(django_apps, None)
         j2.unseed_j2(django_apps, None)
@@ -333,8 +349,9 @@ class BusinessSettingsTests(TestCase):
         j2.seed_j2(django_apps, None)
         s2.seed_divisor(django_apps, None)
         REFUND_POLICY.seed_refund_policy(django_apps, None)
+        BOOST_LIMIT.seed_boost_limit(django_apps, None)
 
-        assert get_active_business_settings().version == 13
+        assert get_active_business_settings().version == 15
         assert BusinessSettingsVersion.objects.filter(status="active").count() == 1
 
     def test_phase4_seed_rejects_a_conflicting_existing_version_four(self):
@@ -361,6 +378,7 @@ class BusinessSettingsTests(TestCase):
             "apps.core.migrations.0011_seed_volumetric_divisor_6000"
         )
 
+        BOOST_LIMIT.unseed_boost_limit(django_apps, None)
         REFUND_POLICY.unseed_refund_policy(django_apps, None)
         s2.unseed_divisor(django_apps, None)
         j2.unseed_j2(django_apps, None)
@@ -376,10 +394,11 @@ class BusinessSettingsTests(TestCase):
         j2.seed_j2(django_apps, None)
         s2.seed_divisor(django_apps, None)
         REFUND_POLICY.seed_refund_policy(django_apps, None)
-        # Re-seeding appends rather than reusing: Boost economics, J2, S2
-        # and the refund policy each add a revision on the way back up, so the
-        # chain lands past where it started. Nothing was rewritten.
-        assert get_active_business_settings().version == 13
+        BOOST_LIMIT.seed_boost_limit(django_apps, None)
+        # Re-seeding appends rather than reusing: Boost economics, J2, S2,
+        # the refund policy and the Boost limit each add a revision on the way back
+        # up, so the chain lands past where it started. Nothing was rewritten.
+        assert get_active_business_settings().version == 15
         assert BusinessSettingsVersion.objects.filter(status="active").count() == 1
 
     def test_prelaunch_seed_rejects_a_conflicting_existing_version_five(self):

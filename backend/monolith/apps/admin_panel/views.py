@@ -1018,6 +1018,10 @@ class AdminSettingsView(StaffAPIView):
                     active = BusinessSettingsVersion.objects.select_for_update(
                         no_key=True
                     ).get(status=BusinessSettingsVersion.Status.ACTIVE)
+                    if data.get("expected_version") != active.version:
+                        raise serializers.ValidationError(
+                            {"expected_version": "Send the version in use that this change starts from."}
+                        )
                     if active.policy.get("retention_days") != data["policy"].get("retention_days"):
                         raise serializers.ValidationError(
                             {"policy": "Confirm retention changes in Business settings."}

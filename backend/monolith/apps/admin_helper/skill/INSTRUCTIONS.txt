@@ -2208,7 +2208,7 @@ Server-side, per parcel and route. At posting no journey exists yet, so the dist
 
 ## What is a boost, and how is it priced?
 - A boost is extra reward the sender adds on a request. The traveler receives 100% of it. Wassla's fee on the boost is charged on top to the sender, at its own rate (default 25%, separate from the delivery commission), rounded up to the cent.
-- Smallest boost 1.00 EUR, largest 1,000,000.00 EUR (100,000,000 cents). 0 means no boost. Refusals: `boost_amount_below_minimum`, `boost_amount_above_maximum` ("That boost is below the minimum." / "above the maximum.").
+- Smallest boost 1.00 EUR, largest 500.00 EUR (50,000 cents). 0 means no boost. Refusals: `boost_amount_below_minimum`, `boost_amount_above_maximum` ("That boost is below the minimum." / "above the maximum.").
 - Worked example: reward 24.00 EUR, boost 5.00 EUR. Boost fee = 1.25. Traveler gets 24.00 + 5.00 = 29.00. Sender pays 30.00 (reward + fee) + 5.00 + 1.25 = 36.25.
 - Only verified payment activates a Boost. Its ranking lasts while the request is open and before its deadline. Extending the deadline keeps the paid amount for free.
 - The sender can only increase the paid Boost while the request is open before its deadline. An equal or lower total, including zero, is refused with `boost_increase_required`. After acceptance the refusal is `boost_request_not_active`, after the deadline `boost_request_expired`, and when switched off `boost_disabled`.
@@ -2696,12 +2696,13 @@ Important for the assistant: the helper has NO endpoint that reads business sett
 - Exactly one version is active at any time. A retired version can never be activated again.
 - A saved version can never be edited or deleted. Values are frozen at creation.
 - Each console form copies the active version, changes only its own keys, validates the whole result, then saves. Every form needs a reason (max 500 characters) and a confirm tick.
+- A form remembers the version it was opened on. If a colleague saved in the meantime, nothing is saved and the page says "Settings changed. Reload this page and review the current values."
 - Validation runs all the strict readers (matching, payments, lifecycle, marketplace, data retention, AI helper). A bad value is refused and nothing is saved.
 - The staff API refuses any setting name containing secret, password, token, private_key or webhook ("Provider credentials and secrets are environment-only."). The console forms only write fixed names.
 - Activation also refuses pricing distance bands finer than the public distance privacy ladder (100, 300, 750, 1500, 3000, 5000 km maxima, then open). Finer bands would leak location.
 - Audit: one audit entry "settings.version_created" with who, reason, before and after values.
 - Pricing changes apply to requests posted from then on. Prices already frozen on a posting payment, and funded deliveries' handover, protection, cancellation and review terms, keep their values. Retention changes also apply to existing data at the next cleanup.
-- A staff API also exists: list the last 50 versions (`view_settings`) and create a version (`manage_settings`). Create takes a full policy object, a commission in basis points, a pricing version label, "activate" and a reason (max 500). Sent without "activate", the version is saved as a draft, and no route activates a draft later.
+- A staff API also exists: list the last 50 versions (`view_settings`) and create a version (`manage_settings`). Create takes a full policy object, a commission in basis points, a pricing version label, "activate", "expected_version" (needed with "activate": the version in use that the change starts from) and a reason (max 500). Sent without "activate", the version is saved as a draft, and no route activates a draft later.
 - A missing or unreadable active version makes money and lifecycle actions refuse (fail closed, a 503-style "settings unavailable" answer).
 
 ## Which forms does the Settings page have?
@@ -2791,7 +2792,7 @@ Rank only orders results after compatibility. A boost never bypasses compatibili
 
 ## Boost settings (section "boost")
 - The traveler receives the full Boost. Wassla adds its commission on top (default 25%, 2500 bps). The console sets the rate on new Boosts between 0 and 100%. The first paid Boost fixes the rate for later increases on that request.
-- Smallest non-zero boost 1.00 EUR (limits 0.01 to 1,000 EUR); largest 1,000,000.00 EUR (the ceiling). Zero means no boost.
+- Smallest non-zero boost 1.00 EUR (limits 0.01 to 1,000 EUR); largest 500.00 EUR. Zero means no boost.
 - Ranking weight: weight = boost amount divided by 5.00 EUR (rounded up, at least 1), capped at 30 (max allowed 100). Only affects ranking, after compatibility.
 - The stored visibility packages and traveler share settings are inactive. Paid Boosts use the extra reward and commission rules above.
 
@@ -3085,7 +3086,7 @@ See problems-and-disputes.md and money.md.
 | Parcel side length | 0.01 to 500 cm | Fixed |
 | Declared value | 0 to 1,000,000.00 EUR (100,000,000 cents) | Fixed |
 | Fixed price | Set by the server: Wassla minimum (global floor 7.00 EUR) x fixed price multiplier + urgency, plus commission; paid in full before publishing | Floor and multiplier: Business settings |
-| Boost | 1.00 EUR minimum when used; ceiling 1,000,000.00 EUR | Business settings (minimum) |
+| Boost | 1.00 EUR minimum when used; largest 500.00 EUR | Business settings (minimum) |
 | Choice after a missed deadline | 7 days to extend the deadline or cancel for a full refund | Fixed |
 | Legs per journey | 20 | Fixed |
 | Leg capacity | 0.01 to 20,000 kg (typo guard, not a business cap) | Fixed |

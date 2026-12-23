@@ -221,6 +221,21 @@ def test_a_super_admin_sees_the_whole_person_from_one_page(world):
     assert labels[-3:-1] == ["Boost", "Traveler total"]
     assert offer_row["cells"][labels.index("Traveler total")]["primary"] != "—"
 
+    # Amounts are for staff with finance rights; support reads the rest.
+    support = client_for(staff("j64-amounts-support@example.com", "support"))
+    for view, columns in (
+        ("requests", {"Reward"}), ("offers", {"Base reward", "Boost", "Traveler total"}),
+    ):
+        url = profile_url(sender, tab="activity", view=view)
+        for viewer, shown in ((client, columns), (support, set())):
+            page = viewer.get(url)
+            assert page.context["body"]["list"]["rows"]
+            table = page.context["body"]["list"]["table"]
+            assert columns & {column["label"] for column in table["columns"]} == shown
+            body = page.content.decode()
+            assert ("€" in body) is bool(shown), view
+            assert "boost" not in body.lower() or shown, view
+
     deliveries = tab(sender, "deliveries").content.decode()
     assert deal.delivery_request.tracking_number in deliveries
     # The counterparty is a link to their own profile.

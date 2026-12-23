@@ -46,7 +46,7 @@ The seeded shape is::
       "traveler_share_bps": 7500,
       "commission_rate_bps": 2500,
       "minimum_intent_eur_cents": 100,
-      "maximum_intent_eur_cents": 100000000,
+      "maximum_intent_eur_cents": 50000,
       "ranking_weight_step_eur_cents": 500,
       "ranking_weight_max": 30,
       "packages": [{"code", "label", "duration_seconds",
@@ -459,7 +459,7 @@ class Phase4Policy:
                 maximum=100_000,
             ),
             maximum_intent_eur_cents=_int(
-                boost.get("maximum_intent_eur_cents", 100_000_000),
+                boost.get("maximum_intent_eur_cents", 50_000),
                 "boost.maximum_intent_eur_cents",
                 minimum=1,
                 # The same ceiling every other sender-chosen money field on a

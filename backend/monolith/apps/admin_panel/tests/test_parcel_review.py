@@ -12,6 +12,7 @@ from datetime import datetime, timedelta
 from datetime import timezone as dt_timezone
 from html import escape
 from urllib.parse import urlencode
+from uuid import uuid4
 
 import pytest
 from django.contrib.messages import get_messages
@@ -22,11 +23,12 @@ from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.admin_helper import actions
-from apps.admin_panel import staff_alerts, worklist
+from apps.admin_panel import staff_actions, staff_alerts, worklist
 from apps.admin_panel.models import AdminAuditLog
 from apps.admin_panel.permissions import AdminRole, assign_admin_roles
 from apps.admin_panel.tests.two_step_helpers import staff_login
-from apps.finance.models import PaymentOrder, PaymentRefund
+from apps.finance.models import PaymentAttempt, PaymentOrder, PaymentRefund
+from apps.finance.services import RefundNotPermitted
 from apps.finance.tests.factories import build_scenario, pay_posting_in_full
 from apps.notifications import outbox
 from apps.notifications.models import OutboundMessage
@@ -836,3 +838,38 @@ def test_approval_page_says_why_a_parcel_was_hidden():
     ).content.decode()
     assert "Hidden by staff" in html
     assert "Reason (internal): Looks like a repeat." in html
+
+
+@override_settings(STORAGES=TEST_STORAGES)
+def test_a_payment_awaiting_approval_offers_no_refund():
+    """`request_refund`, the payment page, the refund page and the AI helper give one answer."""
+    scenario, order = pending_request("pr-refund")
+    attempt = order.attempts.get(status=PaymentAttempt.Status.SUCCEEDED)
+    owner = make_staff("pr-refund-owner@example.test", AdminRole.SUPER_ADMIN)
+    client = signed_in(owner)
+    refund_url = reverse("admin_console:refund-new", args=(attempt.pk,))
+    words = "awaiting approval cannot be refunded by staff"
+    fields = {
+        "amount_eur_cents": 100,
+        "refund_reason": PaymentRefund.Reason.ADMIN,
+    }
+
+    page = client.get(reverse("admin_console:payment-detail", args=(attempt.pk,)))
+    assert refund_url not in page.content.decode()
+    assert words in page.content.decode()
+    assert words in client.get(refund_url).content.decode()
+    with pytest.raises(RefundNotPermitted, match=words):
+        staff_actions.request_refund(
+            actor=owner, attempt_id=attempt.pk, amount_eur_cents=100,
+            reason=fields["refund_reason"], idempotency_key=str(uuid4()),
+        )
+    with pytest.raises(actions.Refused, match=words):
+        actions._refund_check(owner, attempt, fields, "Sender asked")
+
+    # Once the parcel is approved the same payment offers its refund again.
+    ParcelRequest.objects.filter(pk=scenario.delivery_request.pk).update(
+        status=ParcelRequest.Status.OPEN
+    )
+    page = client.get(reverse("admin_console:payment-detail", args=(attempt.pk,)))
+    assert refund_url in page.content.decode()
+    actions._refund_check(owner, attempt, fields, "Sender asked")

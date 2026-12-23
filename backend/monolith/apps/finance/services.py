@@ -3036,6 +3036,25 @@ def refuse_own_payment(actor_id, attempt: PaymentAttempt) -> None:
     )
 
 
+def awaiting_approval_refusal(attempt) -> RefundNotPermitted | None:
+    """A posting payment stays whole while staff still have to approve its parcel:
+    refusing the parcel is what returns it."""
+    order = attempt.order
+    if (
+        order.purpose == PaymentOrder.Purpose.POSTING_DEPOSIT
+        and not attempt.is_unapplied
+        and order.delivery_request_id is not None
+        and ParcelRequest.objects.filter(
+            pk=order.delivery_request_id,
+            status=ParcelRequest.Status.PENDING_APPROVAL,
+        ).exists()
+    ):
+        return RefundNotPermitted(
+            "A posting payment awaiting approval cannot be refunded by staff."
+        )
+    return None
+
+
 def deal_backing_refusal(attempt, amount_eur_cents):
     """A staff refund cannot spend money already applied to a delivery."""
     if attempt.is_unapplied:
@@ -3148,19 +3167,8 @@ def request_refund(
         attempt.order = order
         if standalone:
             refuse_own_payment(requested_by_id, attempt)
-        if (
-            standalone
-            and order.purpose == PaymentOrder.Purpose.POSTING_DEPOSIT
-            and not attempt.is_unapplied
-            and order.delivery_request_id is not None
-            and ParcelRequest.objects.filter(
-                pk=order.delivery_request_id,
-                status=ParcelRequest.Status.PENDING_APPROVAL,
-            ).exists()
-        ):
-            raise RefundNotPermitted(
-                "A posting payment awaiting approval cannot be refunded by staff."
-            )
+        if standalone and (refusal := awaiting_approval_refusal(attempt)) is not None:
+            raise refusal
         existing = PaymentRefund.objects.select_for_update(no_key=True).filter(
             idempotency_key=key
         ).first()
