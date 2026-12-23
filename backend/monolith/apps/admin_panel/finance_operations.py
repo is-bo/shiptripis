@@ -722,7 +722,7 @@ _HEADINGS = {
     "claimed": ("Send exactly", "Due for"),
     "sent": ("Send exactly", "Due for"),
     "completed": ("Sent", "Paid"),
-    "attention": ("Owed", "Due"),
+    "attention": ("Owed", "Would be due"),
     "ready": ("Owed", "Due since"),
     "moving": ("Owed", "Due since"),
     "not_due": ("Owed", "Due on"),
