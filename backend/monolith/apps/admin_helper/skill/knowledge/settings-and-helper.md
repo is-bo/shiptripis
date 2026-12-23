@@ -137,6 +137,7 @@ Section `marketplace`. Absent means the defaults below. Unknown names are refuse
 | trip_fit_max_travelers | Travelers told about one request, best ranked first | 30 | 1 to 100 |
 | trip_fit_daily_cap | "A parcel fits your trip" alerts per traveler per 24 h | 5 | 1 to 50 |
 | sea_legs_enabled | Allow sea legs | OFF | on/off |
+| minimum_android_build | Oldest Android build that still works | 0 (stops nobody) | 0 to 100,000 |
 | offers.response_deadline_enabled | Requests to carry need an answer by a deadline | on | on/off |
 | offers.response_hours | Hours to answer | 6 | 1 to 168 |
 | offers.reminder_before_hours | Reminder to the answerer this long before the deadline; 0 means none | 1 | 0 to 167; must be below response_hours |
@@ -147,7 +148,8 @@ Effects:
 - Sea legs OFF: no sea leg can be created, published or matched; Trips with any sea leg cannot receive new requests to carry. Funded deliveries are never touched. Owner must confirm legal and customs rules before ON. An unreadable setting counts as OFF.
 - Request to carry deadline: time sent plus response_hours, or pickup time if sooner. An unanswered request expires for both parties. The sender has already paid the full posting payment. Check the Parcel status and available refund or extension options. After the deadline it cannot be accepted, declined or withdrawn ("offer_expired"). Off: new requests to carry have no deadline; existing deadlines remain.
 - Daily cap reached: "You have reached today's limit. Try again tomorrow."
-<!-- src: core/marketplace_policy.py, console_forms.py MarketplaceFeaturesForm, matching/offer_deadlines.py, discovery/interest.py, trips/progress.py -->
+- App updates: an Android app whose build number (in brackets at the bottom of its Profile) is lower than `minimum_android_build` shows only "Update Wassla to continue", from its next launch or return to the screen. Raise it only once that build is on Google Play for everyone: a number too high locks every member out until it is lowered. Apps older than build 7 do not have this check, and no iPhone app is stopped. Separately, the app offers a new version once by itself when Google Play has one; no setting is needed for that.
+<!-- src: core/marketplace_policy.py, core/app_version.py, console_forms.py MarketplaceFeaturesForm, matching/offer_deadlines.py, discovery/interest.py, trips/progress.py -->
 
 ## What AI helper settings exist?
 Section `admin_helper`, form "Admins' own AI assistants". Absent means defaults. The helper ships ON.

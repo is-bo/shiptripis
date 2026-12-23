@@ -1,7 +1,8 @@
 /// The phone's own keys: the interface language, the appearance choice, a
 /// random installation ID, a pending push token, the count of notification
-/// permission requests and the number of the newest push registration. They
-/// belong to the phone rather than to a sign-in, so they survive a sign-out.
+/// permission requests, the number of the newest push registration and the last
+/// app version offered. They belong to the phone rather than to a sign-in, so
+/// they survive a sign-out.
 ///
 /// The sign-in itself (its tokens and the account snapshot) is not here: it is
 /// one record with one writer, `SessionCore`.
@@ -42,6 +43,7 @@ class TokenStore {
   static const _kPendingPushToken = 'push.pending_token';
   static const _kPushPermissionRequests = 'push.permission_requests';
   static const _kPushBindingSequence = 'push.binding_sequence';
+  static const _kOfferedUpdate = 'app.offered_update';
 
   /// Keys written by the retired build. Removed on every start.
   static const _legacyKeys = <String>['handover.codes', 'app.role'];
@@ -182,6 +184,18 @@ class TokenStore {
           return false;
         }
       });
+
+  /// Whether to offer the app version numbered [build] now: true once for each
+  /// new version. Any keystore failure answers no.
+  Future<bool> claimUpdateOffer(int build) => _serializePhoneWrite(() async {
+    try {
+      if (await _storage.read(key: _kOfferedUpdate) == '$build') return false;
+      await _storage.write(key: _kOfferedUpdate, value: '$build');
+      return true;
+    } catch (_) {
+      return false;
+    }
+  });
 
   Future<String?> readPendingPushToken() =>
       _storage.read(key: _kPendingPushToken);

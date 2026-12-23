@@ -4297,6 +4297,27 @@ class LFr extends L {
   String get setupVerifyIdentity => 'Vérifier mon identité';
 
   @override
+  String get updateOfferTitle => 'Une nouvelle version est disponible';
+
+  @override
+  String get updateOfferBody =>
+      'Mettez Wassla à jour pour profiter des dernières améliorations.';
+
+  @override
+  String get updateAction => 'Mettre à jour';
+
+  @override
+  String get updateRequiredTitle => 'Mettez Wassla à jour pour continuer';
+
+  @override
+  String get updateRequiredBody =>
+      'Cette version ne fonctionne plus. Votre compte, vos colis et vos trajets vous attendent dans la nouvelle.';
+
+  @override
+  String get updateOpenFailed =>
+      'Google Play ne s’est pas ouvert. Ouvrez-le et cherchez Wassla.';
+
+  @override
   String get browseTripsTitle => 'Voyageurs au départ';
 
   @override

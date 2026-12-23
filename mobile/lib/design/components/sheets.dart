@@ -121,7 +121,7 @@ class AppSheet extends StatelessWidget {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(
+          padding: const EdgeInsetsDirectional.fromSTEB(
             AppSpace.gutter,
             AppSpace.lg,
             AppSpace.sm,

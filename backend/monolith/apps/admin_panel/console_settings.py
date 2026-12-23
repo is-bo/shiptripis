@@ -71,6 +71,7 @@ SETTING_WORDS = {
     "marketplace.discovery.trip_fit_daily_cap": ("Alerts per traveler a day", ""),
     "marketplace.sea_legs_enabled": ("Trips by sea", "switch"),
     "marketplace.support_chat_enabled": ("Wassla Support chat", "switch"),
+    "marketplace.minimum_android_build": ("Oldest Android build that still works", ""),
     "marketplace.offers.response_deadline_enabled": ("Time limit on a request to carry", "switch"),
     "marketplace.offers.response_hours": ("Time to answer", "hour"),
     "marketplace.offers.reminder_before_hours": ("Reminder before the limit", "hour"),

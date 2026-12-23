@@ -611,6 +611,17 @@ class MarketplaceFeaturesForm(ConsoleForm):
             "already open can still be read and answered."
         ),
     )
+    minimum_android_build = forms.IntegerField(
+        min_value=0,
+        max_value=100_000,
+        label="Oldest Android build that still works",
+        help_text=(
+            "The number in brackets at the bottom of the app\u2019s Profile: 7 in 1.0.6 (7). "
+            "An older app shows only \u201cUpdate Wassla to continue\u201d. Raise it only once that "
+            "build is on Google Play for everyone: a number too high locks every "
+            "member out. 0 stops nobody."
+        ),
+    )
     response_deadline_enabled = forms.BooleanField(
         required=False,
         widget=SettingsSwitch,

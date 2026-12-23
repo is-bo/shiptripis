@@ -7,6 +7,7 @@ import '../core/session/session_core.dart';
 import '../design/theme.dart';
 import '../features/chat/chat_outbox.dart';
 import '../features/requests/request_draft_store.dart';
+import '../features/update/app_update_screens.dart';
 import '../core/push/push_coordinator.dart';
 import 'app_state.dart';
 import 'app_settings.dart';
@@ -166,7 +167,9 @@ class ShipTripApp extends ConsumerWidget {
               maxScaleFactor: 1.6,
             ),
           ),
-          child: ResumeRefresher(child: child ?? const SizedBox.shrink()),
+          child: ResumeRefresher(
+            child: UpdateGate(child: child ?? const SizedBox.shrink()),
+          ),
         );
       },
     );
