@@ -86,9 +86,12 @@ class SupportChatView(APIView):
         unread_count = 0
         last_message = None
         if thread is not None:
-            unread_count = thread.messages.filter(
-                from_staff=True, read_at__isnull=True
-            ).count()
+            # "Solved" is a line in the chat, not an answer to come and read.
+            unread_count = (
+                thread.messages.filter(from_staff=True, read_at__isnull=True)
+                .exclude(kind=SupportMessage.Kind.SOLVED)
+                .count()
+            )
             last = thread.messages.order_by("-id").first()
             if last is not None:
                 last_message = {
