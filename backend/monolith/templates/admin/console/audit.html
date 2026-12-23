@@ -1,0 +1,3 @@
+{% extends "admin/console/table.html" %}
+{% load console %}
+{% block below %}{% if records.rows %}<div class="gap"></div><div class="card"><details class="more"><summary>Technical details<span class="q">Stored action and record number of these lines</span></summary><div class="in-more">{% include "admin/console/_table.html" with table=records %}</div></details></div>{% endif %}{% endblock %}

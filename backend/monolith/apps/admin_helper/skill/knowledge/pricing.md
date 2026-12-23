@@ -16,7 +16,7 @@ All money is stored in EUR cents. The numbers below are the defaults of the seed
 
 ## How is the Wassla fee calculated?
 - Fee = reward x 25% (2,500 basis points), rounded UP to the next cent. Sender total = reward + fee.
-- The 25% is the "commission" setting (Settings > "Commission and the fixed price" > "Wassla commission (%)"). Changing it affects requests posted from then on only.
+- The 25% is the "commission" setting (Business settings > "Commission and the fixed price" > "Wassla commission (%)"). Changing it affects requests posted from then on only.
 - Example: reward 13.33 EUR (1333 cents): fee = 333.25 -> 334 cents. Sender pays 16.67 EUR.
 - Example: reward 30.00 EUR: fee 7.50, sender pays 37.50.
 <!-- src: backend/monolith/apps/core/business_settings.py, core/migrations/0003_seed_v1_business_settings.py -->
@@ -120,7 +120,7 @@ Server-side, per parcel and route. At posting no journey exists yet, so the dist
 - The rate comes only from Wassla settings (admin types it, with a source or reason); there is no automatic rate feed. The seeded 150 DZD is a placeholder an operator must set before real use. Enter 100 to 500 DZD per euro. Confirm any change over 10% in the console.
 - A new rate applies only to Chargily attempts started afterwards. Each attempt keeps its own frozen rate and DZD amount; refunds use that frozen rate (full refund returns the exact dinars charged).
 - Minimum Chargily charge 75 DZD; below that: "The converted amount is below the provider's minimum charge." (`amount_below_provider_minimum`).
-- Default state: the shipped seed settings have Stripe, Chargily and new Chargily checkouts switched OFF until an admin enables them. The live values are on Settings > "Provider availability" (admins can change them: "Accept new Stripe payments", "Allow Chargily", "Accept new Chargily checkouts").
+- Default state: the shipped seed settings have Stripe, Chargily and new Chargily checkouts switched OFF until an admin enables them. The live values are on Business settings > "Provider availability" (admins can change them: "Accept new Stripe payments", "Allow Chargily", "Accept new Chargily checkouts").
 - DZD payouts to travelers also use a rate frozen at payout creation (rounded up whole dinars). For a parcel paid with Chargily, the whole posting payment, every Boost payment and the DZD payout use that posting attempt's frozen rate.
 <!-- src: backend/monolith/apps/finance/money.py, finance/services.py, finance/policy.py, core/migrations/0008_seed_prelaunch_provider_settings.py, finance/payout_snapshots.py -->
 
@@ -133,7 +133,7 @@ Server-side, per parcel and route. At posting no journey exists yet, so the dist
 <!-- src: backend/monolith/apps/deals/serializers.py, l10n/app_en.arb, admin_panel/exports.py -->
 
 ## Which price settings can an admin change, and where?
-All in the admin console, Settings page. Each save creates a new audited settings version (needs a reason), affecting prices posted from then on only.
+All in the admin console, Business settings page. Each save creates a new audited settings version (needs a reason), affecting prices posted from then on only.
 | Setting | Default | Where |
 |---|---|---|
 | Wassla commission | 25% | "Commission and the fixed price" |

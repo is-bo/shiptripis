@@ -175,6 +175,7 @@ ADMINISTRATION: tuple[tuple[str, tuple[Line, ...]], ...] = (
             "Background jobs", "again", "jobs",
             ("view_scheduled_jobs", "view_operational_incidents"),
             "job-detail", "job-bulk", "job-retry", "job-resolve",
+            query="attention=1",
         ),
         _line("Email queue", "mail", "email", ("view_provider_health",)),
         _line(
@@ -221,6 +222,19 @@ def _reachable(user, page: Page) -> bool:
         return bool(user.is_superuser)
     test = all if page.needs_all else any
     return test(has_admin_permission(user, code) for code in page.capabilities)
+
+
+def line_of(route: str) -> Line:
+    """The menu line that holds the page named ``route``."""
+
+    return next(
+        line
+        for menu in (MENU, ADMINISTRATION)
+        for _heading, lines in menu
+        for line in lines
+        for page in line.pages
+        if page.route == route
+    )
 
 
 def may_open(user, route: str) -> bool:

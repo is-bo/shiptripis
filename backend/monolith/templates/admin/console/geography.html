@@ -1,84 +1,30 @@
-{% extends "admin/base_site.html" %}
-
-{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a> &rsaquo; Geography catalogue</div>{% endblock %}
-
+{% extends "admin/console/base.html" %}
+{% load console %}
 {% block content %}
-<main class="st-console">
-  <header class="st-page-head">
-    <div>
-      <p class="st-eyebrow">Canonical locations</p>
-      <h1>Geography catalogue</h1>
-      <p>The place names Wassla actually matches on, used across delivery requests and ordered trip legs. Exact delivery addresses stay private and are never listed here.</p>
-    </div>
-  </header>
-  <div class="st-stat-grid">
-    <div><strong>{{ countries|length }}</strong><span>Countries</span></div>
-    <div><strong>{{ places }}</strong><span>Places</span></div>
-    <div><strong>{{ active_places }}</strong><span>Selectable today</span></div>
-    <div><strong>{{ airports }}</strong><span>Active airports</span></div>
-    <div><strong>{{ primary_mappings }}</strong><span>Airport-to-locality links</span></div>
-  </div>
-  <section class="st-card">
-    <h2>Applied catalogue</h2>
-    {% if catalogue_import %}
-      <dl class="st-facts">
-        <div><dt>Reviewed manifest</dt><dd><span class="st-ref">{{ catalogue_import.content_sha256|slice:":16" }}</span></dd></div>
-        <div><dt>Applied</dt><dd>{{ catalogue_import.applied_at }}</dd></div>
-        <div><dt>By release</dt><dd>{{ catalogue_import.applied_by_release|default:"Not recorded" }}</dd></div>
-      </dl>
-      <p>Counts above are what this database holds now. The digest is the reviewed manifest it was built from, so a superseded or partial import is visible rather than inferred from row counts.</p>
-    {% else %}
-      <p><strong>No catalogue import is recorded.</strong> Canonical place selection is unavailable, so senders and travellers cannot create a parcel request or a trip. The release applies its bundled catalogue on first boot; if this persists, check the deployment log for <span class="st-ref">geography catalogue import FAILED</span>.</p>
-    {% endif %}
-  </section>
-  <section class="st-card" id="st-sea-crossings">
-    <p class="st-eyebrow">Ferry lines</p>
-    <h2>Sea crossings</h2>
-    <p>The ferry lines travelers can build a sea leg on. A crossing is one direction between two catalogue cities; the return direction is its own row. Turning one off stops new sea legs and requests to carry on trips that use it, from the next request. Funded deliveries are unaffected.</p>
-    {% if sea_switch is None %}
-      <p><span class="st-chip st-bad">Sea legs: unknown</span> The business settings cannot be read, so sea legs are treated as off.</p>
-    {% elif sea_switch %}
-      <p><span class="st-chip st-ok">Sea legs: on</span> Members can use the crossings that are on. The switch is in <a href="{% url 'admin_console:settings' %}#st-settings-marketplace">Settings</a>.</p>
-    {% else %}
-      <p><span class="st-chip st-mute">Sea legs: off</span> No sea leg can be created or matched, whatever is listed below. The switch is in <a href="{% url 'admin_console:settings' %}#st-settings-marketplace">Settings</a>.</p>
-    {% endif %}
-    {% if may_manage_crossings %}<div class="st-split-actions"><a class="button" href="{% url 'admin_console:sea-crossing-new' %}">Add a crossing</a></div>{% endif %}
-    <div class="st-table-scroll">
-      <table class="st-data-table">
-        <thead><tr><th scope="col">From</th><th scope="col">To</th><th scope="col" class="is-numeric">Distance</th><th scope="col">State</th>{% if may_manage_crossings %}<th scope="col"><span class="st-visually-hidden">Change</span></th>{% endif %}</tr></thead>
-        <tbody>
-          {% for crossing in sea_crossings %}
-          <tr>
-            <td><strong>{{ crossing.origin.name }}</strong><small>{{ crossing.origin.country_id }}</small></td>
-            <td><strong>{{ crossing.destination.name }}</strong><small>{{ crossing.destination.country_id }}</small></td>
-            <td class="is-numeric">{{ crossing.kilometres }} km</td>
-            <td><span class="st-chip st-{% if crossing.is_active %}ok{% else %}mute{% endif %}">{% if crossing.is_active %}On{% else %}Off{% endif %}</span></td>
-            {% if may_manage_crossings %}<td><a href="{{ crossing.action.url }}">{{ crossing.action.label }}</a></td>{% endif %}
-          </tr>
-          {% empty %}
-          <tr><td colspan="{% if may_manage_crossings %}5{% else %}4{% endif %}">No sea crossings exist yet. The release seeds the reviewed list; add one here if it did not.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </section>
-  <section class="st-table-card">
-    <div class="st-table-scroll">
-      <table class="st-data-table">
-        <thead><tr><th scope="col">Country</th><th scope="col" class="is-numeric">Places</th><th scope="col" class="is-numeric">Selectable</th></tr></thead>
-        <tbody>
-          {% for country in countries %}
-          <tr>
-            <td><strong>{{ country.name }}</strong><small>{{ country.code }}</small></td>
-            <td class="is-numeric">{{ country.place_count }}</td>
-            <td class="is-numeric">{{ country.active_place_count }}</td>
-          </tr>
-          {% empty %}
-          <tr><td colspan="3">The geography catalogue has not been imported.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </section>
-</main>
+<header class="head"><div class="head-t"><h1>Places and routes</h1><div class="sub"><span>The places people can choose for a parcel or a trip. Exact addresses are private and never shown here.</span></div></div></header>
+{% if not catalogue_import %}<div class="say bad">{% icon "alert" 20 %}<div class="t"><b>No catalogue import is recorded</b><p>People cannot pick a place, so they cannot post a parcel or a trip. A release loads its own list on first start. If this stays, look in the deployment log for <span class="adm-code" translate="no">geography catalogue import FAILED</span>.</p></div></div><div class="gap"></div>{% endif %}
+<div class="adm-stack"><div class="cols review"><div class="stack">
+<section id="st-sea-crossings"><div class="sec-h"><h2>Ferry crossings that are on</h2><span class="n">{{ lines_on|length }}</span></div>
+<div class="card">{% if lines_on %}{% include "admin/console/_crossings.html" with lines=lines_on %}{% elif lines_off %}<p class="q adm-pad">No crossing is on.</p>{% else %}<p class="q adm-pad">No sea crossings exist yet. A release adds the reviewed list; add one here if it did not.</p>{% endif %}<div class="foot">Turning one off stops new sea legs and new requests on it. Paid deliveries go on.</div></div></section>
+{% if lines_off %}<div class="card"><details class="more"><summary>{{ lines_off|length }} line{{ lines_off|length|pluralize }} that {{ lines_off|length|pluralize:"is,are" }} off</summary><div class="in-more">{% include "admin/console/_crossings.html" with lines=lines_off %}</div></details></div>{% endif %}
+</div>
+<div class="stack side-col">
+<section><div class="sec-h"><h2>Trips by sea</h2>{% if may_settings %}<span class="end"><a class="link" href="{% url 'admin_console:settings' %}#st-settings-marketplace">Change</a></span>{% endif %}</div>
+<div class="card pad"><dl class="lines"><div><dt>In the whole app</dt><dd>{% if sea_switch is None %}{% st "Unknown" "needs" %}{% elif sea_switch %}{% st "On" "ok" %}{% else %}{% st "Off" %}{% endif %}</dd></div></dl>
+<p class="q s">{% if sea_switch is None %}The business settings cannot be read, so sea legs are treated as off.{% elif sea_switch %}Sea legs are on. People can use the lines that are on.{% else %}Sea legs are off. No sea leg can be used, whatever is on in this list.{% endif %}</p></div></section>
+{% if add_form %}<section class="card panel" id="st-add-crossing"><h2>Add a crossing</h2><p class="lead-p">One direction of a ferry line. Add the way back as its own crossing.</p>
+<form method="post" action="{% url 'admin_console:sea-crossing-new' %}#st-add-crossing">{% csrf_token %}
+{% include "admin/console/_form_errors.html" with form=add_form %}
+<div class="grid2">{% field add_form.origin_country %}{% field add_form.origin_city placeholder="Marseille" help="" %}{% field add_form.destination_country %}{% field add_form.destination_city placeholder="Algiers" help="" %}</div>
+<p class="help">City names as in the catalogue.</p>
+{% field add_form.start_active %}{% field add_form.reason %}
+<div class="btns"><button class="btn wide" type="submit">Add the crossing</button></div></form></section>{% endif %}
+</div></div></div>
+<div class="gap"></div>
+<section><div class="sec-h"><h2>Places by country</h2></div>
+{% if country_columns %}<p class="sec-n">{{ places }} places, {% if selectable_places %}{{ selectable_places }} of them can be chosen{% else %}all of them can be chosen{% endif %}. {{ airports }} active airports, with {{ primary_mappings }} links to the city they serve.</p>
+<div class="card pad"><div class="adm-two">{% for column in country_columns %}<dl class="lines">{% for country in column %}<div><dt>{% flag country.code %} {{ country.name }} <span class="q s">{{ country.code }}</span></dt><dd>{{ country.places }}{% if country.selectable %} <span class="q s">{{ country.selectable }} can be chosen</span>{% endif %}</dd></div>{% endfor %}</dl>{% endfor %}</div></div>
+{% else %}<div class="card pad"><p class="q">The geography catalogue has not been imported.</p></div>{% endif %}</section>
+{% if catalogue_import %}<div class="gap"></div>
+<div class="card"><details class="more"><summary>Technical details<span class="q">Which list of places this console holds</span></summary><div class="in-more"><dl class="lines"><div><dt>Catalogue in use</dt><dd><span class="adm-code" translate="no">{{ catalogue_import.content_sha256|slice:":16" }}</span></dd></div><div><dt>Applied</dt><dd>{{ catalogue_import.applied_at|when }}</dd></div><div><dt>By release</dt><dd><span class="adm-code" translate="no">{{ catalogue_import.applied_by_release|default:"Not recorded" }}</span></dd></div></dl></div></details></div>{% endif %}
 {% endblock %}

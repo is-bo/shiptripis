@@ -406,13 +406,13 @@ class ConfirmTests(TestCase):
         queue = Client().get(API + "queues/helper_changes", **bearer(new_key(self.owner))).json()
         assert queue["count_only"] is True and queue["rows"] is None
 
-    def test_the_card_creates_a_change_key_and_shows_it_once_with_its_expiry(self):
+    def test_the_page_creates_a_change_key_and_shows_it_once_with_its_expiry(self):
         response = self.console.post(reverse("admin_console:ai-helper-create"), {"kind": "change"})
         assert response.status_code == 200
         page = response.content.decode()
         line = page.split('id="st-helper-line" translate="no">', 1)[1].split("</code>", 1)[0]
         assert line.startswith("/wassla http://testserver/api/admin/helper/v1 wslw_")
-        assert "It is your change key" in page and "It works until" in page
+        assert "Your new change key" in page and "It works until" in page
         key = AdminHelperKey.objects.filter(admin=self.owner, kind="change", revoked_at__isnull=True).get()
         assert key.expires_at - key.created_at == timedelta(minutes=30)
         assert self.console.post(reverse("admin_console:ai-helper-create"), {"kind": "admin"}).status_code == 404

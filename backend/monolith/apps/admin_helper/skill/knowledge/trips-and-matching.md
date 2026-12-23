@@ -60,7 +60,7 @@ Journey statuses (field `status`):
 - Sea legs need a ticket proof like flights. The sea leg distance is the great-circle distance between the two port cities, stored at write time.
 - Turning the switch off, or deactivating a crossing, closes the whole journey that uses it to new offers and removes it from listings (not only parcels that would sail). Funded deals are untouched.
 - Seeded crossings (reviewed list, each in both directions). Active, 12 lines: Marseille to Algiers, Bejaia, Skikda, Oran, Annaba; Valencia to Mostaganem, Algiers, Oran; Almeria to Oran, Ghazaouet; Alicante to Algiers; Barcelona to Algiers. Seeded but inactive (7 lines, waiting for staff confirmation): Sete to Algiers, Bejaia, Oran, Skikda, Annaba; Alicante to Oran; Barcelona to Oran. Live state is in the database, so staff may have changed it.
-- Staff manage crossings in the console under System, Geography, Sea crossings (add, activate/deactivate). Needs the `manage_settings` permission and a reason; each change is audited. There is no edit: add a new crossing and deactivate the wrong one. The AI helper can prepare `sea_crossing.activate` / `sea_crossing.deactivate` for an admin with `manage_settings` to confirm.
+- Staff manage crossings in the console under Administration, Places and routes (add, turn on, turn off). Needs the `manage_settings` permission and a reason; each change is audited. There is no edit: add a new crossing and deactivate the wrong one. The AI helper can prepare `sea_crossing.activate` / `sea_crossing.deactivate` for an admin with `manage_settings` to confirm.
 - The app reads `GET /api/geography/sea-crossings` (enabled flag plus active crossings).
 <!-- src: trips/transport_rules.py, locations/sea_crossings.py, locations/data/sea_crossings.json, admin_panel/console_urls.py -->
 
@@ -77,7 +77,7 @@ Journey statuses (field `status`):
 - Upload: photo field, JPEG, PNG or WebP only, max 10 MiB. Kinds: `ticket`, `boarding_pass`, `booking_confirmation`. The server never keeps the uploaded file: it stores a new JPEG made from the pixels, upright, at most 2560 px on the longer side, with no hidden data (no location, camera or date). An animated image is refused. Upload only while the journey is `draft` or `pending_verification` (`journey_proof_upload_closed`: "Proof can only be added before journey publication.").
 - Errors: `proof_file_too_large` (413, "File exceeds 10 MiB."), `proof_media_type_unsupported` (415), `proof_not_required` (drive leg), `proof_kind_unknown`, `proof_storage_unavailable` (503). A retry with the same idempotency key does not create a duplicate.
 - Proof statuses: `pending`, `approved`, `rejected`. Per leg the app shows `proof_state`: `not_required`, `missing`, `pending`, `approved`, `rejected` (approved beats pending beats rejected).
-- Staff review in the console: Verification, Tickets tab (page "Verification", flight-proofs queue). Decisions: Approve, "Ask for a new upload", Reject. A reason (max 2,000 characters) is required for the last two and the traveler reads it exactly. "Ask for a new upload" stores the proof as `rejected` too; the audit records that a new upload was asked for. Needs `view_flight_proofs` to see and `review_flight_proofs` to decide. The traveler gets an email and an in-app update.
+- Staff review in the console: IDs and tickets, Tickets tab (flight-proofs queue). Decisions: Approve, "Ask for a new upload", Reject. A reason (max 2,000 characters) is required for the last two and the traveler reads it exactly. "Ask for a new upload" stores the proof as `rejected` too; the audit records that a new upload was asked for. Needs `view_flight_proofs` to see and `review_flight_proofs` to decide. The traveler gets an email and an in-app update.
 - Editing a draft route: changing mode, places, flight number or times of a ticket leg sends its approved/pending proofs back to `pending` (history kept). Rejected proofs stay rejected. Removed legs lose their proofs. The edit response says how many were reset.
 <!-- src: trips/views.py, trips/proofs.py, trips/services.py, admin_panel/services.py, admin_panel/console_forms.py -->
 
@@ -96,7 +96,7 @@ Journey statuses (field `status`):
 ## How does pausing a journey work?
 - Pausing hides the journey from discovery and refuses new offers. Offers already pending cannot be accepted while paused. Funded deals continue untouched.
 - Traveler: pause/resume own journey (statuses `active`, `in_progress` only; else `journey_not_pausable`). No reason needed. Idempotent.
-- Staff: console, Operations, Trips, trip page, "Pause trip" / "Resume trip" ("Take over the pause" if the traveler already paused). Needs `manage_journeys` and a reason (max 500 characters, audited, never shown to the traveler). Staff may also pause drafts.
+- Staff: console, Operations, Trips, trip page, "Pause this trip" / "Resume this trip" ("Take over the pause" if the traveler already paused). Needs `manage_journeys` and a reason (max 500 characters, audited, never shown to the traveler). Staff may also pause drafts.
 - A staff pause can only be lifted by staff. The traveler sees: "Wassla staff paused this journey; contact support to resume it." (`journey_paused_by_staff`). Staff cannot lift a traveler's own pause: "The traveler paused this journey; only they can resume it."
 - The AI helper can prepare `journey.pause` / `journey.resume` (an admin with `manage_journeys` confirms it on the console; a reason is required).
 <!-- src: trips/services.py, admin_panel/console_journey_pause.py, admin_helper/actions.py -->
@@ -248,7 +248,7 @@ Settings (console Business settings, "Marketplace features" card; stored under `
 
 ## Which places can a traveler's Home "route" search find, and what can staff see?
 - A city filter matches the city and every airport serving it.
-- Console Operations, Trips list (needs `view_journeys`): columns Journey, Traveler, Ordered route, Capacity (smallest leg), Departs, Tickets, State; filter by stored journey status; search by traveler. Each trip page shows stops, pause state and status. Ticket proofs are decided on Trust & safety, Verification (Tickets tab).
+- Console Operations, Trips list (needs `view_journeys`): columns Journey, Traveler, Ordered route, Capacity (smallest leg), Departs, Tickets, State; filter by stored journey status; search by traveler. Each trip page shows stops, pause state and status. Ticket proofs are decided on Trust & safety, IDs and tickets, Tickets tab.
 <!-- src: admin_panel/console_views.py -->
 
 ## Not covered here

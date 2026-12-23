@@ -70,7 +70,7 @@ Related files: money.md (payout protection, how payouts are released, refunds), 
 <!-- src: backend/monolith/apps/problems/models.py, backend/monolith/apps/problems/services.py, mobile/lib/l10n/app_en.arb -->
 
 ## How does staff handle a problem report? (console)
-- Console page: Disputes, then "Problems" (path `disputes/problems/`). Detail page shows the report, the delivery, and the audit trail.
+- Console page: Support, then Problems (path `disputes/problems/`). Detail page shows the report, the delivery, and the audit trail.
 - The queue requires `view_disputes`. Ops, Trust and Super Admin can handle reports with `manage_disputes`. A member of staff cannot handle their own case.
 - Only a case manager with `view_evidence` may choose "View private photo". The console records the action and issues a short-lived link. The helper cannot see the photo.
 - The queue shows escalated first, then open, acknowledged, closed; oldest first inside each. The "attention" filter shows only `escalated`. It can be searched by tracking number or participant email.
@@ -215,7 +215,7 @@ Three outcomes. All amounts are in EUR cents; every cent collected is refunded, 
 ## What can the AI helper do in this area?
 | Action | Mode | Needs | What it does |
 |---|---|---|---|
-| `note.add` | Direct (runs at once) | `view_deals` for a delivery, `view_disputes` for a dispute, a person-page capability for a person | Adds an internal note, up to 2,000 characters. Notes cannot be edited or deleted. Staff only. |
+| `note.add` | Direct (runs at once) | `view_deals` for a delivery, `view_disputes` for a dispute, a person-page capability for a person | Adds a staff note, up to 2,000 characters. Notes cannot be edited or deleted. Staff only. |
 | `problem.acknowledge` | Direct | `manage_disputes` | Acknowledges a report that is `open` or `escalated`; needs a reason (max 500). Both people then see that staff are on it. |
 | `dispute.set_status` | Prepared: admin confirms on the console | `manage_disputes` | Moves an active dispute to open, awaiting evidence or under review. |
 | `dispute.resolve` | Prepared | `resolve_disputes` | Resolution `full_sender_refund`, `full_traveler_payout` or `partial_split` (with `sender_refund_eur_cents`, optional `traveler_payout_eur_cents`). Shows the planner preview; if amounts change by the time of confirmation it says "This no longer applies". |
