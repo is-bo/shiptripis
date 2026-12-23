@@ -44,6 +44,8 @@ CHECK_EVERY = timedelta(minutes=5)
 URGENT_GAP = timedelta(minutes=30)
 SUMMARY_HOUR = 9
 SUMMARY_ZONE = ZoneInfo("Africa/Algiers")
+# Support sends its own instant emails and reminder (`apps.support.follow_ups`).
+OWN_EMAIL_QUEUES = frozenset({"support"})
 logger = logging.getLogger(__name__)
 
 
@@ -135,7 +137,7 @@ def _immediate(setting: StaffAlertSetting, user, cases, now: datetime) -> int:
     active = {
         code: sorted({identity for identity, _since in pairs})
         for code, pairs in cases.items()
-        if pairs
+        if pairs and code not in OWN_EMAIL_QUEUES
     }
     previous = setting.notified if isinstance(setting.notified, dict) else {}
     fresh: dict[str, set[str]] = {}
@@ -163,7 +165,11 @@ def _immediate(setting: StaffAlertSetting, user, cases, now: datetime) -> int:
 
 
 def _urgent(setting: StaffAlertSetting, user, raised, now: datetime) -> int:
-    urgent = [item for item in raised if item.severity == worklist.URGENT]
+    urgent = [
+        item
+        for item in raised
+        if item.severity == worklist.URGENT and item.code not in OWN_EMAIL_QUEUES
+    ]
     counts = {item.code: item.count for item in urgent}
     baseline = setting.notified if isinstance(setting.notified, dict) else {}
     new = False

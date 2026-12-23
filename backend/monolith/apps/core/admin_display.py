@@ -122,6 +122,7 @@ OBJECT_NAMES = {
     "preparedaction": "AI helper prepared change",
     "adminnote": "Internal note",
     "businesssettingsversion": "Business settings version",
+    "supportthread": "Support conversation",
 }
 
 
