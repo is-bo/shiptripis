@@ -1,8 +1,8 @@
 """Banning, restoring or deleting a member's account from the person page.
 
 Each is one audited action with a required reason, `manage_users` only (Super
-Admin). The rules live in `staff_actions` (`set_account_ban`, `delete_account`): staff accounts are changed
-on Staff & access and nobody bans their own account. A ban signs the person
+Admin). The rules live in `staff_actions` (`set_account_ban`, `delete_account`):
+staff accounts are changed on Staff & access and nobody bans their own account. A ban signs the person
 out; it does not cancel deliveries, move money or release a payout. A deletion is
 for a member who asked by email, as the public page promises; it is final.
 """

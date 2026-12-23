@@ -1,8 +1,9 @@
 """Expire ID and ticket photos 90 days after decision, or on account erasure.
 
 A ticket nobody reviewed expires 90 days after its departure. Parcel photos and
-proofs that were uploaded but never posted go after a short grace period. A case hold always takes precedence. Delivery evidence uses the active
-policy after the last linked case closes. Failed deletes remain retryable.
+proofs that were uploaded but never posted go after a short grace period. A case
+hold always takes precedence. Delivery evidence uses the active policy after the
+last linked case closes. Failed deletes remain retryable.
 """
 
 from __future__ import annotations
