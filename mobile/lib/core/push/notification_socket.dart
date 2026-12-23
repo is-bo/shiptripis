@@ -10,8 +10,11 @@ import '../env/app_config.dart';
 typedef NotificationSocketEvent =
     void Function(Map<String, dynamic> event, String path);
 typedef NotificationSocketConnected = void Function(String path);
+
+/// [expiring] is the bearer of a connection about to end with it: the answer
+/// is a newer one.
 typedef NotificationSocketToken =
-    Future<String?> Function({required bool refresh});
+    Future<String?> Function({required bool refresh, String? expiring});
 typedef NotificationSocketConnector =
     Future<NotificationSocketConnection> Function(
       Uri uri,
@@ -133,6 +136,7 @@ class NotificationSocket {
       final connection = endpoint.connection;
       if (connection != null) connections.add(connection);
       endpoint.connection = null;
+      endpoint.token = null;
       endpoint.attempt = 0;
       endpoint.connectedAt = null;
       endpoint.refreshBeforeConnect = false;
@@ -169,23 +173,12 @@ class NotificationSocket {
 
     NotificationSocketConnection? connection;
     try {
-      connection = await _connector(Uri.parse('${AppConfig.wsBaseUrl}$path'), {
-        'Authorization': 'Bearer $token',
-      });
+      connection = await _open(path, token);
       if (!_isCurrent(generation)) {
         await connection.close();
         return;
       }
-      endpoint.connection = connection;
-      endpoint.connectedAt = _now();
-      endpoint.refreshBeforeConnect = false;
-      endpoint.refreshedSinceConnected = false;
-      endpoint.subscription = connection.stream.listen(
-        (raw) => _handle(raw, path, generation),
-        onDone: () => _disconnected(path, generation, connection!),
-        onError: (_) => _disconnected(path, generation, connection!),
-        cancelOnError: true,
-      );
+      _adopt(connection, token, path, generation);
       _onConnected?.call(path);
     } on Object {
       if (connection != null) await connection.close();
@@ -200,11 +193,67 @@ class NotificationSocket {
     }
   }
 
+  void _adopt(
+    NotificationSocketConnection connection,
+    String token,
+    String path,
+    int generation,
+  ) {
+    _endpoints[path]!
+      ..connection = connection
+      ..token = token
+      ..connectedAt = _now()
+      ..refreshBeforeConnect = false
+      ..refreshedSinceConnected = false
+      ..subscription = connection.stream.listen(
+        (raw) => _handle(raw, path, generation),
+        onDone: () => _disconnected(path, generation, connection),
+        onError: (_) => _disconnected(path, generation, connection),
+        cancelOnError: true,
+      );
+  }
+
+  /// Opens the next connection before the server closes this one with its
+  /// token. No event falls between the two, so nothing on screen is read
+  /// again. If it fails, the old one ends on time and the usual retry follows.
+  Future<void> _renew(String path, int generation) async {
+    final endpoint = _endpoints[path]!;
+    final old = endpoint.connection;
+    final expiring = endpoint.token;
+    final NotificationSocketConnection next;
+    final String? token;
+    try {
+      token = await _accessToken?.call(refresh: false, expiring: expiring);
+      if (token == null || token == expiring || !_isCurrent(generation)) return;
+      next = await _open(path, token);
+    } on Object {
+      return;
+    }
+    if (!_isCurrent(generation) || !identical(endpoint.connection, old)) {
+      await next.close();
+      return;
+    }
+    final oldEvents = endpoint.subscription;
+    _adopt(next, token, path, generation);
+    // What the server sent just before the swap may still be on its way.
+    Timer(const Duration(seconds: 5), () {
+      unawaited(oldEvents?.cancel());
+      unawaited(old?.close());
+    });
+  }
+
+  Future<NotificationSocketConnection> _open(String path, String token) =>
+      _connector(Uri.parse('${AppConfig.wsBaseUrl}$path'), {
+        'Authorization': 'Bearer $token',
+      });
+
   void _handle(dynamic raw, String path, int generation) {
     if (!_isCurrent(generation) || raw is! String) return;
     try {
       final decoded = jsonDecode(raw);
-      if (decoded is Map) {
+      if (decoded case {'type': 'auth.expiring'}) {
+        unawaited(_renew(path, generation));
+      } else if (decoded is Map) {
         _onEvent?.call(Map<String, dynamic>.from(decoded), path);
       }
     } on FormatException {
@@ -277,6 +326,7 @@ class NotificationSocket {
 class _EndpointState {
   NotificationSocketConnection? connection;
   StreamSubscription<dynamic>? subscription;
+  String? token;
   Timer? retry;
   Duration? connectedAt;
   int attempt = 0;

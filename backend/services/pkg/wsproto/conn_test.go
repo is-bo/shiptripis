@@ -762,6 +762,37 @@ func TestUpgrade_ClosesWhenTheTokenExpires(t *testing.T) {
 	}
 }
 
+// The app hears a minute ahead that the connection ends with its token, and
+// not before: a token renewed early would be renewed for nothing.
+func TestConn_AnnouncesTheEndOfItsToken(t *testing.T) {
+	srv := upgradeServer(t, testValidator(t), func(c *Conn) { <-c.Done() })
+	for _, tc := range []struct {
+		name string
+		left time.Duration // until ValidUntil, 30s after exp
+		told bool
+	}{
+		{"in its last minute", 50 * time.Second, true},
+		{"with minutes left", 5 * time.Minute, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ws, _, err := dial(t, srv, "Bearer "+signedToken(t, testSecret, jwt.MapClaims{
+				"exp": time.Now().Add(tc.left - 30*time.Second).Unix(),
+			}))
+			if err != nil {
+				t.Fatalf("dial: %v", err)
+			}
+			defer func() { _ = ws.CloseNow() }()
+			ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+			defer cancel()
+			var env Envelope
+			err = wsjson.Read(ctx, ws, &env)
+			if told := err == nil && env.Type == TypeAuthExpiring; told != tc.told {
+				t.Fatalf("told = %v (%+v, %v), want %v", told, env, err, tc.told)
+			}
+		})
+	}
+}
+
 // TestUpgrade_RefusesATokenWithoutExpiry: such a token would never stop
 // authenticating, and nothing would bound the connection it opened.
 func TestUpgrade_RefusesATokenWithoutExpiry(t *testing.T) {

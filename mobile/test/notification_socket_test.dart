@@ -19,7 +19,7 @@ void main() {
     addTearDown(socket.stop);
 
     await socket.start(
-      accessToken: ({required refresh}) async => 'current-access',
+      accessToken: ({required refresh, expiring}) async => 'current-access',
       onEvent: (_, _) {},
       onConnected: (_) {},
     );
@@ -40,7 +40,7 @@ void main() {
     );
 
     final starting = socket.start(
-      accessToken: ({required refresh}) async => 'old-account-token',
+      accessToken: ({required refresh, expiring}) async => 'old-account-token',
       onEvent: (_, _) {},
       onConnected: connected.add,
     );
@@ -72,7 +72,7 @@ void main() {
     addTearDown(socket.stop);
 
     await socket.start(
-      accessToken: ({required refresh}) async {
+      accessToken: ({required refresh, expiring}) async {
         refreshFlags.add(refresh);
         return refresh ? 'rotated-access' : 'expired-access';
       },
@@ -84,6 +84,103 @@ void main() {
     expect(attempts.values, everyElement(2));
     expect(refreshFlags.where((value) => value), hasLength(2));
     expect(connected.toSet(), NotificationSocket.paths.toSet());
+  });
+
+  group('when the server announces the end of the token', () {
+    late List<_FakeConnection> opened;
+    late List<String> connected;
+    late List<Object?> events;
+    late NotificationSocket socket;
+
+    Future<void> start(Future<String?> Function(String expiring) renewed) {
+      opened = [];
+      connected = [];
+      events = [];
+      socket = NotificationSocket(
+        connector: (uri, headers) async {
+          final connection = _FakeConnection(
+            uri.path,
+            headers['Authorization']!,
+          );
+          opened.add(connection);
+          return connection;
+        },
+      );
+      addTearDown(() => socket.stop());
+      return socket.start(
+        accessToken: ({required refresh, expiring}) async =>
+            expiring == null ? 'first' : renewed(expiring),
+        onEvent: (event, _) => events.add(event['event_id']),
+        onConnected: connected.add,
+      );
+    }
+
+    testWidgets('the next connection opens first and nothing is read again', (
+      tester,
+    ) async {
+      unawaited(start((expiring) async => 'after $expiring'));
+      await tester.pump();
+      final old = opened.first;
+      old.receive('{"type":"auth.expiring"}');
+      await tester.pump();
+
+      final next = opened.last;
+      expect(opened, hasLength(3));
+      expect((next.path, next.bearer), (old.path, 'Bearer after first'));
+      expect(connected, hasLength(2), reason: 'no catch-up was asked for');
+      expect(old.closed, isFalse);
+
+      old.receive('{"type":"chat.message.new","event_id":"late"}');
+      next.receive('{"type":"chat.message.new","event_id":"new"}');
+      await tester.pump();
+      expect(events, ['late', 'new']);
+
+      await tester.pump(const Duration(seconds: 5));
+      expect((old.closed, next.closed), (true, false));
+      // The replaced connection's end is not a disconnection.
+      await tester.pump(const Duration(minutes: 1));
+      expect(opened, hasLength(3));
+
+      unawaited(socket.stop());
+      await tester.pump();
+      expect(opened.every((connection) => connection.closed), isTrue);
+    });
+
+    testWidgets('without a newer token the old connection simply runs out', (
+      tester,
+    ) async {
+      var asked = 0;
+      unawaited(
+        start((expiring) async {
+          asked++;
+          if (asked == 1) throw StateError('no network');
+          return expiring;
+        }),
+      );
+      await tester.pump();
+      for (final connection in [...opened]) {
+        connection.receive('{"type":"auth.expiring"}');
+      }
+      await tester.pump(const Duration(seconds: 10));
+      expect(asked, 2);
+      expect(opened, hasLength(2));
+      expect(opened.any((connection) => connection.closed), isFalse);
+    });
+
+    testWidgets('a sign-out during the renewal leaves nothing open', (
+      tester,
+    ) async {
+      final token = Completer<String?>();
+      unawaited(start((_) => token.future));
+      await tester.pump();
+      opened.first.receive('{"type":"auth.expiring"}');
+      await tester.pump();
+      unawaited(socket.stop());
+      token.complete('newer');
+      await tester.pump(const Duration(seconds: 10));
+      expect(opened, hasLength(2));
+      expect(opened.every((connection) => connection.closed), isTrue);
+    });
   });
 
   test(
@@ -101,7 +198,7 @@ void main() {
       addTearDown(socket.stop);
 
       await socket.start(
-        accessToken: ({required refresh}) async {
+        accessToken: ({required refresh, expiring}) async {
           tokenReads++;
           if (tokenReads <= 2) throw StateError('keystore unavailable');
           return 'access';
@@ -118,11 +215,17 @@ void main() {
 }
 
 class _FakeConnection implements NotificationSocketConnection {
+  _FakeConnection([this.path = '', this.bearer = '']);
+
+  final String path;
+  final String bearer;
   final _events = StreamController<dynamic>();
   bool closed = false;
 
   @override
   Stream<dynamic> get stream => _events.stream;
+
+  void receive(String frame) => _events.add(frame);
 
   @override
   Future<void> close() async {

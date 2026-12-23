@@ -19,7 +19,6 @@ library;
 
 import 'dart:async';
 
-import 'package:country_flags/country_flags.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,6 +27,7 @@ import '../../core/format/sentences.dart';
 import '../../app/app_settings.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
+import '../../design/components/flag.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/place.dart';
 import '../../design/components/primitives.dart';
@@ -633,7 +633,7 @@ class _SelectedCountryRow extends StatelessWidget {
                     child: SizedBox(
                       height: 16,
                       width: 24,
-                      child: CountryFlag.fromCountryCode(code),
+                      child: CountryFlag(code),
                     ),
                   ),
                   const SizedBox(width: AppSpace.sm),

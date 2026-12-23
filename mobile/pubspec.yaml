@@ -50,9 +50,8 @@ dependencies:
   # the original expressed it and keeps the call sites declarative.
   flutter_animate: ^4.5.2
 
-  # Flag glyphs for the DZ/FR corridor pills. Drawn as vectors, so they stay
-  # crisp and carry no per-country asset.
-  country_flags: ^4.1.2
+  # Draws the vector flags of the launch countries (assets/flags).
+  jovial_svg: ^1.1.30
 
   cupertino_icons: ^1.0.8
   firebase_core: ^4.14.0
@@ -87,6 +86,7 @@ flutter:
   assets:
     - assets/fonts/
     - assets/branding/
+    - assets/flags/
 
   # Bundled variable fonts. Flutter maps FontWeight to the weight axis.
   fonts:

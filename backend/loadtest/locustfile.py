@@ -20,10 +20,10 @@ repositories.dart``, ``discovery_repository.dart`` and the providers in
 
 Populations: senders 60 %, travelers 38 %, operators 2 %. A person looks at a
 screen for 10 to 30 seconds (``--think-min``/``--think-max``), and their app
-drops its connection after 15 idle seconds (``--idle-seconds``), as Dart's
-HttpClient does. Per-user endpoint throttles stay at production values; task
-weights keep one user inside them, so a 429 here is a real error. Relative
-screen frequencies are an assumption (there is no production analytics yet).
+drops its connection after a minute without a request (``--idle-seconds``).
+Per-user endpoint throttles stay at production values; task weights keep one
+user inside them, so a 429 here is a real error. Relative screen frequencies
+are an assumption (there is no production analytics yet).
 
 Seed first (``seed.py``), then for example::
 
@@ -78,7 +78,7 @@ def _(parser):  # noqa: ANN001
     )
     parser.add_argument("--think-min", type=float, default=10)
     parser.add_argument("--think-max", type=float, default=30)
-    parser.add_argument("--idle-seconds", type=float, default=15)
+    parser.add_argument("--idle-seconds", type=float, default=60)
     parser.add_argument("--operators", type=int, default=0, help="Exactly this many; 0 keeps 2 %%.")
 
 
