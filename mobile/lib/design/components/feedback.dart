@@ -115,6 +115,16 @@ FailureCopy describeFailure(BuildContext context, Object? error) {
     );
   }
 
+  if (error.code == ApiErrorCode.accountDeletionRestricted) {
+    return FailureCopy(
+      title: l.deleteAccountBeingDeletedTitle,
+      body: l.deleteAccountRestrictedBody,
+      icon: Icons.pending_actions_rounded,
+      tone: StatusTone.waiting,
+      canRetry: false,
+    );
+  }
+
   if (error.code == ApiErrorCode.maintenance) {
     return FailureCopy(
       title: l.stateMaintenanceTitle,

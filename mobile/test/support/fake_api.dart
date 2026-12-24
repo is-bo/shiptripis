@@ -555,6 +555,7 @@ Map<String, dynamic> meFixture({
   int id = 42,
   Map<String, dynamic>? photo,
   bool termsAccepted = true,
+  String? deletionConfirmedAt,
 }) => {
   'id': id,
   'email': 'sender@example.com',
@@ -570,6 +571,7 @@ Map<String, dynamic> meFixture({
   'kyc_status': 'verified',
   'kyc_rejection_reason': null,
   'date_joined': '2026-01-04T09:00:00Z',
+  'deletion_confirmed_at': deletionConfirmedAt,
   'photo': photo,
 };
 

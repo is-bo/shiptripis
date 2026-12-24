@@ -208,6 +208,7 @@ def listable_journeys(*, at: datetime, sea_legs_enabled: bool) -> QuerySet:
             current_id_check("traveler_id", at=at),
             traveler__is_active=True,
             traveler__is_banned=False,
+            traveler__deletion_confirmed_at__isnull=True,
         )
         .alias(
             proof_gap=proof_gap_exists(),
@@ -362,6 +363,7 @@ def listable_requests(*, at: datetime, viewer_id: int | None = None) -> QuerySet
             hidden_at__isnull=True,
             sender__is_active=True,
             sender__is_banned=False,
+            sender__deletion_confirmed_at__isnull=True,
             deadline_at__gt=at,
             actual_weight_kg__isnull=False,
         )

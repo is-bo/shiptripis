@@ -6441,19 +6441,37 @@ class LAr extends L {
 
   @override
   String get deleteAccountKeptBody =>
-      'تبقى السجلات التي يحتاجها الآخرون ويفرضها القانون، دون بيانات التواصل الخاصة بك: التوصيلات السابقة والمدفوعات وتحويلات الأرباح وقرارات التحقق من الهوية والتقييمات والنزاعات ورسائل المحادثة.';
+      'تبقى السجلات التي يحتاجها الآخرون ويفرضها القانون، دون بيانات التواصل الخاصة بك: التوصيلات السابقة والمدفوعات وتحويلات الأرباح وقرارات التحقق من الهوية والتقييمات والنزاعات ورسائل المحادثة. إذا سبق أن دفعت أو تلقيت أموالًا، يبقى اسمك مقفلًا مع سجلات الدفع هذه لمدة عشر سنوات.';
 
   @override
-  String get deleteAccountBlockedTitle => 'أنهِ هذه أولًا';
+  String get deleteAccountBeingDeletedTitle => 'جارٍ حذف حسابك';
 
   @override
-  String get deleteAccountBlockedBody =>
-      'يمكن حذف حسابك عندما لا يبقى شيء مفتوح.';
+  String get deleteAccountHomeNoticeBody =>
+      'ملفك الشخصي مخفي ولا يمكنك بدء أي شيء جديد. يُحذف حسابك تلقائيًا بعد انتهاء كل ما هو مفتوح.';
 
   @override
-  String deleteAccountRequestSaved(String reference, String date) {
-    return 'طلب حذف حسابك محفوظ (المرجع $reference، $date). أنهِ أو ألغِ ما هو مذكور أدناه، ثم عُد إلى هنا لحذف حسابك. يمكن لفريقنا الاطلاع على طلبك.';
+  String get deleteAccountViewDetails => 'عرض الحالة';
+
+  @override
+  String get deleteAccountRestrictedBody =>
+      'جارٍ حذف حسابك، لذا لا يمكنك بدء أي شيء جديد.';
+
+  @override
+  String get deleteAccountFinishOpenTitle => 'ما سيحدث عند التأكيد';
+
+  @override
+  String get deleteAccountFinishOpenBody =>
+      'يختفي ملفك الشخصي ولا يمكن بدء أي شيء جديد. تُلغى الطرود التي لم يقبلها أحد، وتُسترد المدفوعة بالكامل. تُلغى الرحلات التي لا تتضمن توصيلًا. يجب إنهاء التوصيلات الجارية. بعد ذلك يُحذف حسابك تلقائيًا.';
+
+  @override
+  String deleteAccountConfirmedNotice(String reference, String date) {
+    return 'بدأ في $date.\nالمرجع: $reference';
   }
+
+  @override
+  String get deleteAccountFinishingSoon =>
+      'انتهى كل شيء. سيُحذف حسابك خلال ساعة.';
 
   @override
   String get deleteAccountCopyReference => 'نسخ المرجع';
@@ -6465,31 +6483,67 @@ class LAr extends L {
   String get deleteAccountBlockerDeliveries => 'توصيل لم ينتهِ بعد';
 
   @override
+  String get deleteAccountBlockerDeliveriesStep =>
+      'أنهِه أو ألغِه من طرودي أو رحلاتي.';
+
+  @override
   String get deleteAccountBlockerDisputes => 'نزاع لا يزال مفتوحًا';
+
+  @override
+  String get deleteAccountBlockerDisputesStep => 'بانتظار إغلاقه من فريقنا.';
+
+  @override
+  String get deleteAccountBlockerProblems => 'بلاغ يراجعه فريقنا';
+
+  @override
+  String get deleteAccountBlockerProblemsStep =>
+      'بانتظار انتهاء فريقنا من مراجعته.';
 
   @override
   String get deleteAccountBlockerPayouts => 'تحويل أرباح لم يصلك بعد';
 
   @override
+  String get deleteAccountBlockerPayoutsStep => 'بانتظار وصوله إلى حسابك.';
+
+  @override
   String get deleteAccountBlockerRefunds => 'استرداد لم يصلك بعد';
 
   @override
-  String get deleteAccountBlockerRequests =>
-      'طلب إرسال طرد لا يزال مفتوحًا. ألغِه من طرودي.';
+  String get deleteAccountBlockerRefundsStep => 'بانتظار إتمامه.';
 
   @override
-  String get deleteAccountBlockerJourneys =>
-      'رحلة منشورة أو جارية. ألغِها أو أنهِها من رحلاتي.';
+  String get deleteAccountBlockerPayments => 'دفعة قيد التسوية أو محل اعتراض';
+
+  @override
+  String get deleteAccountBlockerPaymentsStep =>
+      'بانتظار تسويتها من مزود الدفع.';
+
+  @override
+  String get deleteAccountBlockerRequests => 'طلب إرسال طرد لا يزال مفتوحًا';
+
+  @override
+  String get deleteAccountBlockerRequestsStep => 'ألغِه من طرودي.';
+
+  @override
+  String get deleteAccountBlockerJourneys => 'رحلة منشورة أو جارية';
+
+  @override
+  String get deleteAccountBlockerJourneysStep => 'ألغِها أو أنهِها من رحلاتي.';
 
   @override
   String get deleteAccountBlockerPreservation =>
-      'علينا الاحتفاظ ببياناتك حاليًا. تواصل مع الدعم للمساعدة.';
+      'علينا الاحتفاظ بسجلاتك حاليًا';
+
+  @override
+  String get deleteAccountBlockerPreservationStep =>
+      'تواصل مع الدعم إذا كانت لديك أسئلة.';
 
   @override
   String get deleteAccountBlockerOther => 'شيء لا يزال مفتوحًا في حسابك';
 
   @override
-  String get deleteAccountOpenDeliveries => 'فتح طرودي';
+  String get deleteAccountBlockerOtherStep =>
+      'تواصل مع الدعم إذا كنت بحاجة إلى مساعدة.';
 
   @override
   String get deleteAccountCheckAgain => 'التحقق من جديد';
@@ -6530,6 +6584,10 @@ class LAr extends L {
   @override
   String get deleteAccountConfirmBody =>
       'لا يمكن التراجع عن ذلك. سيُسجَّل خروجك من كل أجهزتك.';
+
+  @override
+  String get deleteAccountConfirmOpenBody =>
+      'لا يمكن التراجع عن ذلك. يُقيَّد وصولك الآن، وسيُحذف حسابك بعد انتهاء كل ما هو مفتوح.';
 
   @override
   String get deleteAccountConfirm => 'حذف';

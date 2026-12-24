@@ -8,6 +8,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.permissions import AccountNotLeavingToWrite
 from apps.core.pagination import paginated_array_response
 
 from .models import Location
@@ -35,7 +36,7 @@ def _address_book(user):
 
 
 class LocationListCreateView(APIView):
-    permission_classes = (IsAuthenticated,)
+    permission_classes = (IsAuthenticated, AccountNotLeavingToWrite)
 
     def get(self, request: Request) -> Response:
         locations = _address_book(request.user).order_by("-created_at", "-pk")

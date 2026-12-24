@@ -887,18 +887,23 @@ def _bind_bank_payout_by_metadata(operation, disbursement, *, gateway) -> str:
     return apply_bank_payout_accepted(operation, disbursement, found, gateway=gateway)
 
 
-def settled_bank_allocations(cutoff):
-    """Active bank payments confirmed by the cutoff, with no outstanding event."""
+def settled_bank_allocations(cutoff=None):
+    """Active bank payments confirmed by the cutoff (or any time if None), with no outstanding event."""
     events = PaymentProviderEvent.objects.filter(
         provider="stripe", endpoint_scope="connect", signature_verified=True,
         provider_mode=OuterRef("disbursement__provider_mode"),
         provider_account_id=OuterRef("disbursement__account__provider_account_id"),
         object_id=OuterRef("disbursement__provider_payout_id"),
     ).exclude(processing_result__in=("applied", "ignored"))
+    paid_filter = (
+        {"disbursement__paid_at__lte": cutoff}
+        if cutoff is not None
+        else {"disbursement__paid_at__isnull": False}
+    )
     return StripeDisbursementAllocation.objects.filter(
         active=True,
         disbursement__status=StripeDisbursement.Status.PAID,
-        disbursement__paid_at__lte=cutoff,
+        **paid_filter,
         disbursement__provider_payout_id=F("payout__provider_payout_id"),
         disbursement__operations__kind="bank_payout_create",
         disbursement__operations__status="accepted",

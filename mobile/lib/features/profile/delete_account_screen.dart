@@ -11,6 +11,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/router.dart';
 import '../../core/api/api_exception.dart';
@@ -49,8 +50,8 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
   bool _busy = false;
   String? _passwordError;
 
-  /// The request a 409 reported, until the refreshed check carries it.
-  AccountDeletionRequest? _savedRequest;
+  /// The 202 answer, kept until the member taps "Check again".
+  AccountDeletionCheck? _confirmed;
 
   @override
   void dispose() {
@@ -73,7 +74,9 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     final confirmed = await confirmAction(
       context,
       title: l.deleteAccountConfirmTitle,
-      body: l.deleteAccountConfirmBody,
+      body: check.canDelete
+          ? l.deleteAccountConfirmBody
+          : l.deleteAccountConfirmOpenBody,
       confirmLabel: l.deleteAccountConfirm,
       isDestructive: true,
     );
@@ -98,17 +101,24 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
         // The person closed Apple's sheet: nothing happens.
         if (!mounted || appleCode == null) return;
       }
-      await ref
+      final result = await ref
           .read(authRepositoryProvider)
           .deleteAccount(
             password: check.passwordRequired ? _password.text : null,
             appleAuthorizationCode: appleCode,
             googleIdToken: googleToken,
+            finishOpen: !check.canDelete,
           );
       if (!mounted) return;
-      // The member's screens end with the account: the next ones open on
-      // Home, which says the account was deleted.
-      await ref.read(sessionProvider.notifier).accountDeleted();
+      if (result == null) {
+        // The member's screens end with the account: the next ones open on
+        // Home, which says the account was deleted.
+        await ref.read(sessionProvider.notifier).accountDeleted();
+      } else {
+        _password.clear();
+        setState(() => _confirmed = result);
+        await ref.read(sessionProvider.notifier).refreshAccount();
+      }
     } on SocialSignInFailure catch (error) {
       if (mounted) {
         AppSnack.info(
@@ -133,14 +143,9 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     if (code == ApiErrorCode.passwordIncorrect) {
       setState(() => _passwordError = l.deleteAccountPasswordIncorrect);
     } else if (code == ApiErrorCode.accountDeletionBlocked) {
-      // The server kept the attempt: say so, and read the list again.
-      setState(
-        () => _savedRequest = AccountDeletionRequest.tryParse(
-          error.extras['request_reference'],
-          error.extras['requested_at'],
-        ),
-      );
+      // Something opened since the screen read the list: read it again.
       ref.invalidate(accountDeletionCheckProvider);
+      AppSnack.info(context, l.deleteAccountChanged);
     } else if (code == ApiErrorCode.googleAuthorizationRefused) {
       AppSnack.info(context, l.deleteAccountGoogleNote);
     } else if (code == ApiErrorCode.googleAuthorizationUnavailable) {
@@ -161,11 +166,18 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     }
   }
 
+  void _refresh() {
+    setState(() => _confirmed = null);
+    ref.invalidate(accountDeletionCheckProvider);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final check = ref.watch(accountDeletionCheckProvider);
+    final fetched = ref.watch(accountDeletionCheckProvider);
+    final check = _confirmed != null ? AsyncData(_confirmed!) : fetched;
     final ready = check.value;
+    final isConfirmed = ready?.request != null;
     final appleBlocked =
         ready != null && ready.appleAuthorizationRequired && !_canAskApple;
     final googleBlocked =
@@ -173,82 +185,100 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
         ready.googleAuthorizationRequired &&
         !ref.read(socialSignInProvider).offersGoogle;
     final mayDelete =
-        ready != null && ready.canDelete && !appleBlocked && !googleBlocked;
+        ready != null && !isConfirmed && !appleBlocked && !googleBlocked;
 
     return DismissKeyboardOnTap(
       child: AppScaffold(
-        topBar: AppTopBar(title: l.deleteAccountTitle, showBack: true),
+        topBar: AppTopBar(
+          title: isConfirmed
+              ? l.deleteAccountBeingDeletedTitle
+              : l.deleteAccountTitle,
+          showBack: true,
+        ),
         body: AsyncView<AccountDeletionCheck>(
           value: check,
-          onRetry: () => ref.invalidate(accountDeletionCheckProvider),
+          onRetry: _refresh,
           loading: () => const Padding(
             padding: EdgeInsets.all(AppSpace.gutter),
             child: SkeletonDetail(),
           ),
           data: (value) => ListView(
             padding: AppScrollPadding.pageWithFooter(context),
-            children: [
-              _Explanation(),
-              const SizedBox(height: AppSpace.lg),
-              if (!value.canDelete)
-                _Blockers(
-                  blockers: value.blockers,
-                  request: value.request ?? _savedRequest,
-                  onRefresh: () {
-                    setState(() => _savedRequest = null);
-                    ref.invalidate(accountDeletionCheckProvider);
-                  },
-                )
-              else if (googleBlocked)
-                InfoNotice(
-                  message: l.socialGoogleUnavailable,
-                  icon: Icons.lock_outline_rounded,
-                )
-              else if (appleBlocked)
-                _AppleElsewhere()
-              else ...[
-                if (value.googleAuthorizationRequired) ...[
-                  InfoNotice(
-                    message: l.deleteAccountGoogleNote,
-                    icon: Icons.lock_outline_rounded,
-                  ),
-                  const SizedBox(height: AppSpace.lg),
-                ],
-                if (value.appleAuthorizationRequired) ...[
-                  InfoNotice(
-                    message: l.deleteAccountAppleNote,
-                    icon: Icons.apple,
-                  ),
-                  const SizedBox(height: AppSpace.lg),
-                ],
-                if (value.passwordRequired)
-                  AppTextField(
-                    label: l.deleteAccountPasswordLabel,
-                    helper: l.deleteAccountPasswordHelp,
-                    controller: _password,
-                    errorText: _passwordError,
-                    isRequired: true,
-                    enabled: !_busy,
-                    obscureText: _obscure,
-                    textInputAction: TextInputAction.done,
-                    autofillHints: const [AutofillHints.password],
-                    prefixIcon: Icons.lock_outline_rounded,
-                    onChanged: (_) {
-                      if (_passwordError != null) {
-                        setState(() => _passwordError = null);
-                      }
-                    },
-                    onSubmitted: (_) => _delete(value),
-                    suffix: AppIconButton(
-                      icon: _obscure
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
-                      label: _obscure ? l.authShowPassword : l.authHidePassword,
-                      onPressed: () => setState(() => _obscure = !_obscure),
+            children: value.request != null
+                ? [
+                    _ConfirmedState(
+                      request: value.request!,
+                      blockers: value.blockers,
+                      onRefresh: _refresh,
                     ),
-                  ),
-              ],
-            ],
+                  ]
+                : [
+                    _Explanation(),
+                    const SizedBox(height: AppSpace.lg),
+                    if (!value.canDelete) ...[
+                      InfoNotice(
+                        title: l.deleteAccountFinishOpenTitle,
+                        message: l.deleteAccountFinishOpenBody,
+                        tone: StatusTone.action,
+                        icon: Icons.pending_actions_rounded,
+                      ),
+                      const SizedBox(height: AppSpace.md),
+                      _BlockerList(blockers: value.blockers, confirmed: false),
+                      const SizedBox(height: AppSpace.lg),
+                    ],
+                    if (googleBlocked)
+                      InfoNotice(
+                        message: l.socialGoogleUnavailable,
+                        icon: Icons.lock_outline_rounded,
+                      )
+                    else if (appleBlocked)
+                      _AppleElsewhere()
+                    else ...[
+                      if (value.googleAuthorizationRequired) ...[
+                        InfoNotice(
+                          message: l.deleteAccountGoogleNote,
+                          icon: Icons.lock_outline_rounded,
+                        ),
+                        const SizedBox(height: AppSpace.lg),
+                      ],
+                      if (value.appleAuthorizationRequired) ...[
+                        InfoNotice(
+                          message: l.deleteAccountAppleNote,
+                          icon: Icons.apple,
+                        ),
+                        const SizedBox(height: AppSpace.lg),
+                      ],
+                      if (value.passwordRequired)
+                        AppTextField(
+                          label: l.deleteAccountPasswordLabel,
+                          helper: l.deleteAccountPasswordHelp,
+                          controller: _password,
+                          errorText: _passwordError,
+                          isRequired: true,
+                          enabled: !_busy,
+                          obscureText: _obscure,
+                          textInputAction: TextInputAction.done,
+                          autofillHints: const [AutofillHints.password],
+                          prefixIcon: Icons.lock_outline_rounded,
+                          onChanged: (_) {
+                            if (_passwordError != null) {
+                              setState(() => _passwordError = null);
+                            }
+                          },
+                          onSubmitted: (_) => _delete(value),
+                          suffix: AppIconButton(
+                            icon: _obscure
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                            label: _obscure
+                                ? l.authShowPassword
+                                : l.authHidePassword,
+                            onPressed: () =>
+                                setState(() => _obscure = !_obscure),
+                          ),
+                        ),
+                    ],
+                  ],
           ),
         ),
         footer: mayDelete
@@ -287,82 +317,17 @@ class _Explanation extends StatelessWidget {
   }
 }
 
-/// What has to be finished first, each worded with where to finish it.
-class _Blockers extends StatelessWidget {
-  const _Blockers({
-    required this.blockers,
+/// The confirmed deletion state: reference, remaining items, and support.
+class _ConfirmedState extends StatelessWidget {
+  const _ConfirmedState({
     required this.request,
+    required this.blockers,
     required this.onRefresh,
   });
 
-  final List<AccountDeletionBlocker> blockers;
-  final AccountDeletionRequest? request;
-  final VoidCallback onRefresh;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (request != null) ...[
-          _SavedRequestNotice(request: request!),
-          const SizedBox(height: AppSpace.md),
-        ],
-        InfoNotice(
-          title: l.deleteAccountBlockedTitle,
-          message: l.deleteAccountBlockedBody,
-          tone: StatusTone.action,
-          icon: Icons.pending_actions_rounded,
-        ),
-        const SizedBox(height: AppSpace.md),
-        AppRowCard(
-          children: [
-            for (final blocker in blockers)
-              AppRow(
-                icon: Icons.pending_outlined,
-                title: _blockerLabel(l, blocker),
-              ),
-          ],
-        ),
-        const SizedBox(height: AppSpace.md),
-        AppButton(
-          label: l.deleteAccountOpenDeliveries,
-          variant: AppButtonVariant.secondary,
-          icon: Icons.inventory_2_outlined,
-          onPressed: () => context.goParcels(),
-        ),
-        const SizedBox(height: AppSpace.sm),
-        AppButton(
-          label: l.deleteAccountCheckAgain,
-          variant: AppButtonVariant.tertiary,
-          icon: Icons.refresh_rounded,
-          onPressed: onRefresh,
-        ),
-      ],
-    );
-  }
-
-  static String _blockerLabel(L l, AccountDeletionBlocker blocker) =>
-      switch (blocker) {
-        AccountDeletionBlocker.openDeliveries =>
-          l.deleteAccountBlockerDeliveries,
-        AccountDeletionBlocker.openDisputes => l.deleteAccountBlockerDisputes,
-        AccountDeletionBlocker.pendingPayouts => l.deleteAccountBlockerPayouts,
-        AccountDeletionBlocker.pendingRefunds => l.deleteAccountBlockerRefunds,
-        AccountDeletionBlocker.openRequests => l.deleteAccountBlockerRequests,
-        AccountDeletionBlocker.activeJourneys => l.deleteAccountBlockerJourneys,
-        AccountDeletionBlocker.preservationOrder =>
-          l.deleteAccountBlockerPreservation,
-        AccountDeletionBlocker.unknown => l.deleteAccountBlockerOther,
-      };
-}
-
-/// The saved request behind a blocked deletion, with its copyable reference.
-class _SavedRequestNotice extends StatelessWidget {
-  const _SavedRequestNotice({required this.request});
-
   final AccountDeletionRequest request;
+  final List<AccountDeletionBlocker> blockers;
+  final VoidCallback onRefresh;
 
   Future<void> _copy(BuildContext context) async {
     final l = L.of(context);
@@ -379,17 +344,114 @@ class _SavedRequestNotice extends StatelessWidget {
       Localizations.localeOf(context),
       request.requestedAt,
     );
-    return InfoNotice(
-      // Isolated left to right, so Arabic does not split the reference at its dash.
-      message: l.deleteAccountRequestSaved(
-        '\u2066${request.reference}\u2069',
-        date,
-      ),
-      icon: Icons.bookmark_added_outlined,
-      actionLabel: l.deleteAccountCopyReference,
-      onAction: () => _copy(context),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InfoNotice(
+          // Isolated left to right, so Arabic does not split the reference at its dash.
+          message: l.deleteAccountConfirmedNotice(
+            '\u2066${request.reference}\u2069',
+            date,
+          ),
+          tone: StatusTone.action,
+          icon: Icons.pending_actions_rounded,
+          actionLabel: l.deleteAccountCopyReference,
+          onAction: () => _copy(context),
+        ),
+        const SizedBox(height: AppSpace.md),
+        if (blockers.isEmpty)
+          InfoNotice(
+            message: l.deleteAccountFinishingSoon,
+            tone: StatusTone.good,
+            icon: Icons.check_circle_outline_rounded,
+          )
+        else
+          _BlockerList(blockers: blockers, confirmed: true),
+        const SizedBox(height: AppSpace.lg),
+        AppButton(
+          label: l.deleteAccountCheckAgain,
+          variant: AppButtonVariant.secondary,
+          icon: Icons.refresh_rounded,
+          onPressed: onRefresh,
+        ),
+        const SizedBox(height: AppSpace.sm),
+        const ContactSupportButton(),
+      ],
     );
   }
+}
+
+/// What is still open, with next steps once deletion has been confirmed.
+class _BlockerList extends StatelessWidget {
+  const _BlockerList({required this.blockers, required this.confirmed});
+
+  final List<AccountDeletionBlocker> blockers;
+  final bool confirmed;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    return AppRowCard(
+      children: [
+        for (final blocker in blockers)
+          AppRow(
+            icon: Icons.pending_outlined,
+            title: _blockerLabel(l, blocker),
+            subtitle: confirmed ? _blockerStep(l, blocker) : null,
+            onTap: confirmed ? _blockerAction(context, blocker) : null,
+          ),
+      ],
+    );
+  }
+
+  static String _blockerLabel(
+    L l,
+    AccountDeletionBlocker blocker,
+  ) => switch (blocker) {
+    AccountDeletionBlocker.openDeliveries => l.deleteAccountBlockerDeliveries,
+    AccountDeletionBlocker.openDisputes => l.deleteAccountBlockerDisputes,
+    AccountDeletionBlocker.openProblems => l.deleteAccountBlockerProblems,
+    AccountDeletionBlocker.pendingPayouts => l.deleteAccountBlockerPayouts,
+    AccountDeletionBlocker.pendingRefunds => l.deleteAccountBlockerRefunds,
+    AccountDeletionBlocker.pendingPayments => l.deleteAccountBlockerPayments,
+    AccountDeletionBlocker.openRequests => l.deleteAccountBlockerRequests,
+    AccountDeletionBlocker.activeJourneys => l.deleteAccountBlockerJourneys,
+    AccountDeletionBlocker.preservationOrder =>
+      l.deleteAccountBlockerPreservation,
+    AccountDeletionBlocker.unknown => l.deleteAccountBlockerOther,
+  };
+
+  static String _blockerStep(
+    L l,
+    AccountDeletionBlocker blocker,
+  ) => switch (blocker) {
+    AccountDeletionBlocker.openDeliveries =>
+      l.deleteAccountBlockerDeliveriesStep,
+    AccountDeletionBlocker.openDisputes => l.deleteAccountBlockerDisputesStep,
+    AccountDeletionBlocker.openProblems => l.deleteAccountBlockerProblemsStep,
+    AccountDeletionBlocker.pendingPayouts => l.deleteAccountBlockerPayoutsStep,
+    AccountDeletionBlocker.pendingRefunds => l.deleteAccountBlockerRefundsStep,
+    AccountDeletionBlocker.pendingPayments =>
+      l.deleteAccountBlockerPaymentsStep,
+    AccountDeletionBlocker.openRequests => l.deleteAccountBlockerRequestsStep,
+    AccountDeletionBlocker.activeJourneys => l.deleteAccountBlockerJourneysStep,
+    AccountDeletionBlocker.preservationOrder =>
+      l.deleteAccountBlockerPreservationStep,
+    AccountDeletionBlocker.unknown => l.deleteAccountBlockerOtherStep,
+  };
+
+  static VoidCallback? _blockerAction(
+    BuildContext context,
+    AccountDeletionBlocker blocker,
+  ) => switch (blocker) {
+    AccountDeletionBlocker.openDeliveries ||
+    AccountDeletionBlocker.openRequests => () => context.goParcels(),
+    AccountDeletionBlocker.activeJourneys => () => context.goNamed(
+      Routes.trips,
+    ),
+    AccountDeletionBlocker.preservationOrder => () => context.openSupport(),
+    _ => null,
+  };
 }
 
 /// An account that signs in with Apple, on a phone that cannot ask Apple.

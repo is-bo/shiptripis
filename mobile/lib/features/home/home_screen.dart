@@ -22,6 +22,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/app_state.dart';
 import '../../app/discovery_state.dart';
@@ -32,6 +33,7 @@ import '../../design/components/feedback.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/route.dart';
+import '../../design/components/status.dart';
 import '../../design/icons.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
@@ -125,17 +127,30 @@ class HomeScreen extends ConsumerWidget {
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: AppScrollPadding.page(context),
-            child: const Column(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _LeadSection(),
-                _PrimaryActions(),
-                _AttentionSection(),
-                _InProgressSection(),
-                _LookAround(),
-                _NewHereSection(),
-                HomeSetupPrompt(),
-                ProfileOptInCard(),
+                if (account.deletionConfirmedAt != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpace.lg),
+                    child: InfoNotice(
+                      title: l.deleteAccountBeingDeletedTitle,
+                      message: l.deleteAccountHomeNoticeBody,
+                      tone: StatusTone.action,
+                      icon: Icons.pending_actions_rounded,
+                      actionLabel: l.deleteAccountViewDetails,
+                      onAction: () =>
+                          context.pushNamed(Routes.profileDeleteAccount),
+                    ),
+                  ),
+                const _LeadSection(),
+                const _PrimaryActions(),
+                const _AttentionSection(),
+                const _InProgressSection(),
+                const _LookAround(),
+                const _NewHereSection(),
+                const HomeSetupPrompt(),
+                const ProfileOptInCard(),
               ],
             ),
           ),

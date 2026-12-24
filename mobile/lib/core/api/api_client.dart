@@ -46,11 +46,13 @@ class ApiClient {
     Dio? dio,
     String Function()? acceptLanguage,
     void Function()? onTermsRequired,
+    void Function()? onDeletionRestricted,
   }) : _session = session,
        _sid = sid,
        _dio = dio ?? _keptAlive(),
        _acceptLanguage = acceptLanguage ?? _english,
-       _onTermsRequired = onTermsRequired {
+       _onTermsRequired = onTermsRequired,
+       _onDeletionRestricted = onDeletionRestricted {
     _dio.options = _dio.options.copyWith(
       baseUrl: AppConfig.apiBaseUrl,
       connectTimeout: AppConfig.connectTimeout,
@@ -97,6 +99,10 @@ class ApiClient {
   /// the session account is read again, which moves the router to the Terms
   /// screen. One handler, not one per screen.
   final void Function()? _onTermsRequired;
+
+  /// Runs when a limited account (deletion confirmed) tries something new, so
+  /// the session reads `/api/me` again if it does not know it yet.
+  final void Function()? _onDeletionRestricted;
 
   /// The bearer of this client's sign-in, while it is current: for the
   /// sockets, which do not go through Dio.
@@ -276,6 +282,20 @@ class ApiClient {
     path,
   );
 
+  /// Writes and returns the decoded JSON object, or null on 204.
+  Future<Json?> postOptionalObject(
+    String path, {
+    Object? body,
+    CancelToken? cancelToken,
+  }) async {
+    final response = await _writeResponse(
+      () => _dio.post<dynamic>(path, data: body, cancelToken: cancelToken),
+    );
+    return response.statusCode == 204
+        ? null
+        : _expectObject(response.data, path);
+  }
+
   /// For endpoints whose success is a 204, or whose body the caller ignores.
   Future<void> postVoid(
     String path, {
@@ -368,10 +388,15 @@ class ApiClient {
   }) async => (await _sendResponse(call, retries: retries)).data;
 
   /// Every write goes through here, never retried and never shared.
-  Future<dynamic> _write(Future<Response<dynamic>> Function() call) async {
+  Future<dynamic> _write(Future<Response<dynamic>> Function() call) async =>
+      (await _writeResponse(call)).data;
+
+  Future<Response<dynamic>> _writeResponse(
+    Future<Response<dynamic>> Function() call,
+  ) async {
     _writeEpoch++;
     try {
-      return await _send(call);
+      return await _sendResponse(call);
     } finally {
       _writeEpoch++;
     }
@@ -432,6 +457,13 @@ class ApiClient {
           // first, then the account read opens the Terms screen.
           final onTermsRequired = _onTermsRequired;
           if (onTermsRequired != null) scheduleMicrotask(onTermsRequired);
+        }
+        if (_sid != null &&
+            failure.code == ApiErrorCode.accountDeletionRestricted) {
+          final onDeletionRestricted = _onDeletionRestricted;
+          if (onDeletionRestricted != null) {
+            scheduleMicrotask(onDeletionRestricted);
+          }
         }
         throw failure;
       } on ApiException {

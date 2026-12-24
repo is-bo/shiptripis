@@ -71,6 +71,7 @@ class Account {
     required this.kycStatus,
     this.kycRejectionReason,
     this.dateJoined,
+    this.deletionConfirmedAt,
     this.photo,
   });
 
@@ -95,6 +96,7 @@ class Account {
     kycStatus: KycStatus.parse(json['kyc_status']),
     kycRejectionReason: readString(json['kyc_rejection_reason']),
     dateJoined: readDate(json['date_joined']),
+    deletionConfirmedAt: readDate(json['deletion_confirmed_at']),
     photo: OwnPhoto.maybe(json['photo']),
   );
 
@@ -118,6 +120,7 @@ class Account {
     'kyc_status': kycStatus.name,
     'kyc_rejection_reason': kycRejectionReason,
     'date_joined': dateJoined?.toUtc().toIso8601String(),
+    'deletion_confirmed_at': deletionConfirmedAt?.toUtc().toIso8601String(),
   };
 
   final int id;
@@ -152,6 +155,9 @@ class Account {
 
   final DateTime? dateJoined;
 
+  /// When the member confirmed account deletion; non-null means limited.
+  final DateTime? deletionConfirmedAt;
+
   /// The member's own photo, or null when they have none.
   final OwnPhoto? photo;
 
@@ -177,8 +183,10 @@ class Account {
 enum AccountDeletionBlocker {
   openDeliveries,
   openDisputes,
+  openProblems,
   pendingPayouts,
   pendingRefunds,
+  pendingPayments,
   openRequests,
   activeJourneys,
   preservationOrder,

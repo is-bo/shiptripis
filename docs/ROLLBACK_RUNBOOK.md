@@ -64,6 +64,8 @@ Restore only from a verified encrypted backup into a **new** PostgreSQL database
 
 Calculate the recovery-point gap. Reconcile every provider payment/refund/payout and any handover/dispute event created after the backup. A restored database that omits a provider success can double-charge or strand money if exposed without reconciliation.
 
+**Preserving account deletions across a restore.** Before cutover and before opening access to the restored copy, extract every user ID with `deletion_confirmed_at` set from the damaged database if it can still be read (otherwise gather the user IDs from completed deletion records known to staff). Set `deletion_confirmed_at` again on those IDs in the restored database before opening traffic: they stay limited at once and the hourly pass erases them again as soon as nothing blocks them.
+
 Cutover requires explicit database, finance, security, and incident approval. Update secrets/reference variables atomically, deploy the known-compatible application, require readiness/deep health, then reopen traffic gradually. Retain the old database read-only for the approved forensic/retention period.
 
 ## Validation and closure

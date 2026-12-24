@@ -114,6 +114,11 @@ class ApiErrorCode {
     'account_deletion_blocked',
   );
 
+  /// A limited account (deletion confirmed) tried to start something new.
+  static const accountDeletionRestricted = ApiErrorCode(
+    'account_deletion_restricted',
+  );
+
   static const googleAuthorizationRequired = ApiErrorCode(
     'google_authorization_required',
   );
