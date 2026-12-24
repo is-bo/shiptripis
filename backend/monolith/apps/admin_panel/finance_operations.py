@@ -1370,6 +1370,10 @@ def build_exceptions(snapshot, params, scope, *, user):
     }
 
 
+#: The figures the Accounting page shows beside the ones its checks read.
+BOOKS_METRICS = tuple(f"liability_{bucket}" for bucket in words.LIABILITY_ORDER)
+
+
 def build_reconciliation(snapshot, params, scope):
     """H5.1's audit surface, intact.
 
@@ -1581,7 +1585,7 @@ def _page(
         )
     try:
         if operational_metrics is None:
-            snapshot = build_snapshot(scope)
+            snapshot = build_snapshot(scope, metric_names=BOOKS_METRICS)
             page_body = build(snapshot, params, scope)
         else:
             # One short consistent snapshot covers the counts and the bounded
