@@ -321,6 +321,11 @@ class AppNotification {
       final int id => OpenJourney(id),
       _ => null,
     },
+    // An approval that touched a trip names it.
+    NotificationChannel.kycStatusChanged => switch (journeyId) {
+      final int id => OpenJourney(id),
+      _ => const OpenKyc(),
+    },
     NotificationChannel.deliveryCodeAvailable ||
     NotificationChannel.deliveryConfirmed ||
     NotificationChannel.dealUpdated ||
@@ -336,7 +341,6 @@ class AppNotification {
       (_, final int id) => OpenDeal(id),
       _ => null,
     },
-    NotificationChannel.kycStatusChanged => const OpenKyc(),
     NotificationChannel.discoveryRouteAlert => OpenRouteAlert(
       alertId: alertId,
       journeyId: journeyId,

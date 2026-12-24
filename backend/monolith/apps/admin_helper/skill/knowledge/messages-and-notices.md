@@ -138,8 +138,8 @@ Every email is tied to a durable record (visible in Django admin "Outbound messa
 | Reset your Wassla password (code) | user | password reset request |
 | Wassla security notice | user | after password reset completes |
 | You have been invited to Wassla Operations (private one-time link) | invited staff | admin invites staff |
-| Wassla identity verification update | traveler | staff approve, reject, or ask for new upload of ID |
-| Wassla flight ticket update / Wassla ferry ticket update | traveler | staff decide on a ticket proof |
+| Wassla identity verification update | traveler | staff approve, reject, or ask for new upload of ID; says when the approval put a trip live |
+| Wassla flight ticket update / Wassla ferry ticket update | traveler | staff decide on a ticket proof; an approval also says whether the trip is now live or not yet |
 | Your Wassla payment needs attention (failed) | payer account | a payment attempt truly failed (not expiry/cancel); withdrawn if later success is proven |
 | Your Wassla payment receipt / Your Wassla guest payment needs attention | guest payer (no account) | guest-link payment succeeded or failed |
 | Wassla refund update | account owner (+ guest payer if they paid) | refund started or completed |

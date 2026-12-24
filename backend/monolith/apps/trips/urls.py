@@ -3,6 +3,7 @@ from django.urls import path
 from .views import (
     DealScheduleChangeAnswerView,
     DealScheduleChangeView,
+    JourneyAutoPublishView,
     JourneyScheduleChangePreviewView,
     JourneyScheduleChangesView,
     JourneyScheduleChangeWithdrawView,
@@ -29,6 +30,11 @@ urlpatterns = [
         "journeys/<int:pk>/publish",
         JourneyPublishView.as_view(),
         name="journeys-publish",
+    ),
+    path(
+        "journeys/<int:pk>/auto-publish",
+        JourneyAutoPublishView.as_view(),
+        name="journeys-auto-publish",
     ),
     path(
         "journeys/<int:pk>/cancel",

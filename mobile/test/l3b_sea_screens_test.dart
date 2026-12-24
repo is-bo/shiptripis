@@ -140,8 +140,10 @@ Map<String, dynamic> _journey({
   Map<String, dynamic>? pause,
   String ferryProof = 'approved',
   String secondMode = 'SEA',
+  bool autoPublish = false,
 }) => {
   'id': 7,
+  'auto_publish': autoPublish,
   'traveler_id': 42,
   'traveler_name': 'Amina Bouzid',
   'status': status,
@@ -975,6 +977,7 @@ void main() {
       WidgetTester tester, {
       required int legId,
       String secondMode = 'SEA',
+      bool autoPublish = false,
       Locale locale = const Locale('en'),
     }) async {
       final backend = FakeBackend()
@@ -987,6 +990,7 @@ void main() {
               status: 'draft',
               ferryProof: 'missing',
               secondMode: secondMode,
+              autoPublish: autoPublish,
             ),
           ),
         );
@@ -1023,6 +1027,25 @@ void main() {
       await _scrollTo(tester, find.text(l.proofExplainerFlight));
       expect(find.text(l.proofExplainerSea), findsNothing);
     });
+
+    testWidgets(
+      'says the trip goes live by itself when the traveler chose it',
+      (tester) async {
+        await pumpProof(
+          tester,
+          legId: 101,
+          secondMode: 'FLIGHT',
+          autoPublish: true,
+        );
+        final l = _l(tester);
+        await _scrollTo(tester, find.text(l.proofExplainerFlightAuto));
+        expect(find.text(l.proofExplainerFlight), findsNothing);
+
+        await pumpProof(tester, legId: 101, autoPublish: true);
+        await _scrollTo(tester, find.text(l.proofExplainerSeaAuto));
+        expect(find.text(l.proofExplainerSea), findsNothing);
+      },
+    );
 
     testWidgets('a road leg needs nothing, and the server says so', (
       tester,

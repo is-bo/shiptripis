@@ -147,6 +147,22 @@ def _then(en: str, fr: str, ar: str) -> dict[str, str]:
     return {"en": en, "fr": fr, "ar": ar}
 
 
+_TRIP_LIVE_NEXT = _then(
+    "Everything is approved. Senders on this route can now ask you to carry a parcel.",
+    "Tout est approuvé. Les expéditeurs sur ce trajet peuvent vous demander de transporter un colis.",
+    "تمت الموافقة على كل شيء. يمكن للمُرسِلين على هذا المسار أن يطلبوا منك نقل طرد.",
+)
+_TRIP_LIVE = _say(
+    "Your trip to {city} is live",
+    "Votre trajet vers {city} est en ligne",
+    "رحلتك إلى {city} منشورة الآن",
+    _TRIP_LIVE_NEXT,
+)
+#: The same news when the catalogue names no city for the arrival.
+_TRIP_LIVE_NO_CITY = _say(
+    "Your trip is live", "Votre trajet est en ligne", "رحلتك منشورة الآن", _TRIP_LIVE_NEXT
+)
+
 #: Notice key -> language -> (title, next step). A key is a channel, or a
 #: channel and the variant `_variant` picks from the payload and the reader.
 _COPY: dict[str, dict[str, tuple[str, str]]] = {
@@ -626,6 +642,8 @@ _COPY: dict[str, dict[str, tuple[str, str]]] = {
         "نحتاج إلى صورة جديدة لوثيقة هويتك",
         _UPLOAD_AGAIN,
     ),
+    "kyc.status_changed:trip_live": _TRIP_LIVE,
+    "leg_proof.status_changed:trip_live": _TRIP_LIVE,
     "leg_proof.status_changed": _say(
         "Your ticket was checked",
         "Votre billet a été vérifié",
@@ -803,6 +821,51 @@ _COPY: dict[str, dict[str, tuple[str, str]]] = {
     ),
 }
 
+#: What an approved check did for the trip (`apps.trips.services`), said in
+#: place of the usual next step. A trip that went live has a title of its own.
+_TRIPS = {
+    "ready": _then(
+        "Everything is approved. Publish your trip when you want.",
+        "Tout est approuvé. Publiez votre trajet quand vous voulez.",
+        "تمت الموافقة على كل شيء. انشر رحلتك متى شئت.",
+    ),
+    "id_missing": _then(
+        "Your trip is not live yet: verify your identity.",
+        "Votre trajet n’est pas encore en ligne : vérifiez votre identité.",
+        "لم تُنشر رحلتك بعد: تحقق من هويتك.",
+    ),
+    "id_review": _then(
+        "Your trip is not live yet: we are still checking your ID.",
+        "Votre trajet n’est pas encore en ligne : nous vérifions encore votre identité.",
+        "لم تُنشر رحلتك بعد: ما زلنا نتحقق من هويتك.",
+    ),
+    "ticket_missing": _then(
+        "Your trip is not live yet: add the missing ticket.",
+        "Votre trajet n’est pas encore en ligne : ajoutez le billet manquant.",
+        "لم تُنشر رحلتك بعد: أضف التذكرة الناقصة.",
+    ),
+    "ticket_review": _then(
+        "Your trip is not live yet: we are still checking a ticket.",
+        "Votre trajet n’est pas encore en ligne : nous vérifions encore un billet.",
+        "لم تُنشر رحلتك بعد: ما زلنا نراجع إحدى التذاكر.",
+    ),
+    "arrival_missing": _then(
+        "Your trip is not live yet: add the arrival time.",
+        "Votre trajet n’est pas encore en ligne : ajoutez l’heure d’arrivée.",
+        "لم تُنشر رحلتك بعد: أضف وقت الوصول.",
+    ),
+    "departed": _then(
+        "Your trip was not posted: its departure time has passed.",
+        "Votre trajet n’a pas été publié : l’heure de départ est passée.",
+        "لم تُنشر رحلتك: فات موعد المغادرة.",
+    ),
+    "blocked": _then(
+        "Your trip is not live yet. Open it to see why.",
+        "Votre trajet n’est pas encore en ligne. Ouvrez-le pour voir pourquoi.",
+        "لم تُنشر رحلتك بعد. افتحها لمعرفة السبب.",
+    ),
+}
+
 #: What a problem report says, as the start of the notice's next step.
 _PROBLEMS = {
     "sender_unavailable": _then(
@@ -976,6 +1039,11 @@ def _variant(event: Event, *, as_sender: bool, counterpart_id: int | None) -> st
         return f"{_lower(payload, 'progress_kind')}:{str(payload.get('mode') or '').upper()}"
     if channel == channels.JOURNEY_SCHEDULE_CHANGE_ANSWERED:
         return _lower(payload, "consent_state")
+    if (
+        channel in (channels.KYC_STATUS_CHANGED, channels.LEG_PROOF_STATUS_CHANGED)
+        and _lower(payload, "trip") == "live"
+    ):
+        return "trip_live"
     if channel == channels.KYC_STATUS_CHANGED:
         return _lower(payload, "outcome") or status
     if channel == channels.LEG_PROOF_STATUS_CHANGED:
@@ -1087,6 +1155,10 @@ def _word(event: Event, facts: _Facts, *, lock_screen: bool) -> Notice:
         city = city_name(
             leg.destination_place if variant == "arrived" else leg.origin_place
         )
+    if variant == "trip_live" and legs:
+        city = city_name(legs[-1].destination_place)
+    if copy is _TRIP_LIVE and not city:
+        copy = _TRIP_LIVE_NO_CITY
     if channel == channels.DEAL_PROGRESS_REPORTED and "{city}" in copy["en"][0] and not city:
         copy = _COPY[channel]
     name = _clean(first_name(member.full_name)) if member is not None else ""
@@ -1101,6 +1173,10 @@ def _word(event: Event, facts: _Facts, *, lock_screen: bool) -> Notice:
         problem = _PROBLEMS.get(_lower(event.payload, "problem_kind"))
         if problem:
             next_step = f"{problem[language]} {next_step}"
+    if channel in (channels.KYC_STATUS_CHANGED, channels.LEG_PROOF_STATUS_CHANGED):
+        trip = _TRIPS.get(_lower(event.payload, "trip"))
+        if trip:
+            next_step = trip[language]
 
     if leg is not None and channel == channels.JOURNEY_LEG_REMINDER:
         about = _route(city_name(leg.origin_place), city_name(leg.destination_place), language)

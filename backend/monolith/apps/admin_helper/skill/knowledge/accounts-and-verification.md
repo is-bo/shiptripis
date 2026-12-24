@@ -98,6 +98,7 @@ Related files: admin-console.md, money.md, trips-and-matching.md, deliveries.md,
 ## What is ID verification and who needs it?
 - A traveler must have a current approved ID before a journey can be published, listed, matched or accepted. App text: "You need to be verified before you can publish a journey." and "You're verified. You can publish journeys and carry parcels."
 - Senders do not need ID verification: no sender action checks it.
+- Approving an ID also posts the traveler's saved journeys whose "Go live automatically" switch is on, when nothing else is missing. The traveler gets one message per journey: live, or what is still missing.
 - It is rechecked when offers are created or accepted, not only at publish. If the approval expires, the journey stops matching. Error code `traveler_kyc_not_approved`: "Current traveler KYC approval is required for this journey."
 - Payout identity checks (below) also need an approved ID.
 <!-- src: backend/monolith/apps/trips/services.py, matching/compatibility.py, mobile/lib/l10n/app_en.arb -->
@@ -152,6 +153,7 @@ If a trip leg changed during review, reload the ticket and verify the updated de
 - Publish refusal if a leg lacks an approved proof: `flight_proof_not_approved` "Every flight leg requires a currently approved ticket proof." or `sea_proof_not_approved` (same, "sea leg"). Rechecked on offers and acceptance.
 - If the traveler changes what the ticket proves (mode, from/to place, flight number, departure or arrival time) an approved or pending proof goes back to pending and must be reviewed again. Changing only capacity does not. A rejected proof stays rejected.
 - Staff: IDs and tickets, Tickets tab. Filters: status, mode (Flight, Sea), search traveler or flight number. Same three decisions, same reason rule, permission `review_flight_proofs`. The page shows route nodes and "Flight ticket" or "Ferry ticket".
+- Approving the last missing check posts the journey when its "Go live automatically" switch is on: senders see it at once. An edited journey whose ticket is checked again follows the same switch.
 <!-- src: backend/monolith/apps/trips/proofs.py, views.py, services.py, console_views.py, admin_panel/services.py -->
 
 ## What does "verified" unlock and show?

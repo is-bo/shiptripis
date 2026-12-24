@@ -120,6 +120,17 @@ void main() {
       expect(find.textContaining('rejected'), findsNothing);
     });
 
+    test('an identity decision opens the trip it touched, or the ID page', () {
+      AppNotification parsed(Map<String, dynamic> payload) =>
+          AppNotification.fromJson({
+            ..._row(1, payload, title: 'Your trip to Algiers is live'),
+            'channel': 'kyc.status_changed',
+          });
+      final onTrip = parsed({'status': 'approved', 'journey_id': 11});
+      expect((onTrip.destination! as OpenJourney).journeyId, 11);
+      expect(parsed({'status': 'approved'}).destination, isA<OpenKyc>());
+    });
+
     testWidgets('parses server wording and opens the journey on tap', (
       tester,
     ) async {

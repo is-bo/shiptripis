@@ -947,6 +947,40 @@ void main() {
     });
   });
 
+  testWidgets('a draft that goes live by itself says so and has no publish '
+      'button', (tester) async {
+    final backend = _backend(
+      journey: {
+        ..._journey(
+          status: 'draft',
+          editable: true,
+          editBlockedCode: null,
+          legs: _draftLegs,
+          notes: '',
+          startName: 'Lyon',
+        ),
+        'auto_publish': true,
+      },
+      currentDeals: const [],
+      historyDeals: const [],
+      matches: const [],
+      kycVerified: false,
+    );
+    final l = await _pump(tester, backend, device: _phone);
+    expect(find.text(l.tripAutoPublishChecklistBody), findsOneWidget);
+    expect(find.text(l.journeyPublish), findsNothing);
+    final choice = find.byKey(const ValueKey('trip-auto-publish'));
+    await tester.scrollUntilVisible(
+      choice,
+      200,
+      scrollable: _verticalScroll.first,
+    );
+    expect(tester.widget<SwitchListTile>(choice).value, isTrue);
+
+    await openTripDetails(tester);
+    expect(find.text(l.journeyDraftNextStepsAuto), findsOneWidget);
+  });
+
   group('Arabic right-to-left at 360 x 760, 1.3x text', () {
     testWidgets('the trip page, the requests and the details fit', (
       tester,
