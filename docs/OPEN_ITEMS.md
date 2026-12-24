@@ -12,7 +12,7 @@ The live server runs release `20269959` (#221). Follow the [deployment runbook](
 [server instructions](../infra/vps/README.md); these points are particular to this release.
 
 1. **The app and the server go out together.** The new server refuses parcel posting from app 1.0.5 (build 6), and
-   Home's hints changed shape. The next Android build number is 7 or higher.
+   Home's hints changed shape. It goes with app 1.0.6 (build 7).
 2. Plan 10 to 15 minutes of downtime: the place import grows from 91,890 to 106,743 places, about 7 minutes.
 3. In Stripe Connect, allow Belgium, the Netherlands, Italy and Switzerland and check Portugal, the United Kingdom,
    the United States and Canada. Add the same countries to `STRIPE_CONNECT_ALLOWED_COUNTRIES`, then make one test

@@ -37,9 +37,9 @@ class ChatMessage(models.Model):
         related_name="chat_messages",
     )
     body = models.TextField(max_length=2000, blank=True, default="")
-    photo_bucket = models.CharField(max_length=128, blank=True, default="")
-    photo_key = models.CharField(max_length=256, blank=True, default="")
-    photo_sha256 = models.CharField(max_length=64, blank=True, default="")
+    photo_bucket = models.CharField(max_length=128, blank=True, default="", db_default="")
+    photo_key = models.CharField(max_length=256, blank=True, default="", db_default="")
+    photo_sha256 = models.CharField(max_length=64, blank=True, default="", db_default="")
     photo_width = models.PositiveIntegerField(null=True, blank=True)
     photo_height = models.PositiveIntegerField(null=True, blank=True)
     client_message_id = models.UUIDField(null=True, blank=True)
