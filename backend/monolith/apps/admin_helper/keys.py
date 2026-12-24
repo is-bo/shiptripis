@@ -48,7 +48,6 @@ PREFIXES = {
 }
 #: 32 random bytes in URL-safe base64 without padding: exactly 43 characters.
 RANDOM_BYTES = 32
-RANDOM_LENGTH = 43
 _FORMAT = re.compile(r"wsl[rw]_[A-Za-z0-9_-]{43}")
 
 #: Who may stop another admin's key: the capability only Super Admin holds.

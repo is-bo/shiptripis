@@ -208,28 +208,3 @@ def validate_connect_configuration(
             "STRIPE_CONNECT_ONBOARDING_RETURN_URL and "
             "STRIPE_CONNECT_ONBOARDING_REFRESH_URL must be different routes."
         )
-
-
-def validate_from_settings(settings_module) -> None:
-    """Adapter for a Django settings namespace (module or object)."""
-
-    def value(name, default=None):
-        return getattr(settings_module, name, default)
-
-    validate_connect_configuration(
-        enabled=bool(value("STRIPE_CONNECT_ENABLED", False)),
-        expected_mode=str(value("STRIPE_CONNECT_EXPECTED_MODE", "test") or ""),
-        platform_account_id=str(value("STRIPE_CONNECT_PLATFORM_ACCOUNT_ID", "") or ""),
-        api_version=str(value("STRIPE_CONNECT_API_VERSION", "") or ""),
-        webhook_secret=str(value("STRIPE_CONNECT_WEBHOOK_SECRET", "") or ""),
-        allowed_countries=value("STRIPE_CONNECT_ALLOWED_COUNTRIES", ()),
-        return_url=str(value("STRIPE_CONNECT_ONBOARDING_RETURN_URL", "") or ""),
-        refresh_url=str(value("STRIPE_CONNECT_ONBOARDING_REFRESH_URL", "") or ""),
-        public_base_url=str(value("PAYMENTS_PUBLIC_BASE_URL", "") or ""),
-        stripe_secret_key=str(value("STRIPE_SECRET_KEY", "") or ""),
-        payouts_enabled=bool(value("STRIPE_CONNECT_PAYOUTS_ENABLED", False)),
-        payment_environment=value("PAYMENTS_ENVIRONMENT", "test"),
-        non_stripe_funding_enabled=bool(
-            value("STRIPE_CONNECT_NON_STRIPE_FUNDING_ENABLED", False)
-        ),
-    )

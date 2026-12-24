@@ -456,20 +456,6 @@ class Journey {
   /// the journey cannot go live.
   List<JourneyLeg> get legsNeedingProof =>
       legs.where((l) => l.needsProof).toList(growable: false);
-
-  /// The smallest declared capacity along the chain, which is the practical
-  /// limit on what the journey can carry end to end.
-  ///
-  /// Presentation only — the server decides what actually fits, per leg, at
-  /// proposal and again at acceptance.
-  double? get narrowestCapacityKg {
-    final values = legs
-        .map((l) => l.capacityKg)
-        .whereType<double>()
-        .toList(growable: false);
-    if (values.isEmpty) return null;
-    return values.reduce((a, b) => a < b ? a : b);
-  }
 }
 
 /// What one route edit did, as the server reports it.

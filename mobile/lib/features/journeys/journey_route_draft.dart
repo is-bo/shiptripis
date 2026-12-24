@@ -53,7 +53,6 @@ library;
 
 import 'package:flutter/widgets.dart';
 
-import '../../core/format/locale_formats.dart';
 import '../../data/repositories.dart';
 import '../../design/components/forms.dart' show parseDecimalInput;
 import '../../domain/canonical_place.dart';
@@ -139,35 +138,6 @@ List<String> refusedCategoryLabels({
   }
   return labels;
 }
-
-/// The offered journey times per mode, as the traveller thinks of them.
-const Map<LegMode, List<Duration>> journeyDurationChips = {
-  LegMode.flight: [
-    Duration(hours: 1),
-    Duration(hours: 1, minutes: 30),
-    Duration(hours: 2),
-    Duration(hours: 2, minutes: 30),
-    Duration(hours: 3),
-    Duration(hours: 4),
-  ],
-  LegMode.drive: [
-    Duration(minutes: 30),
-    Duration(hours: 1),
-    Duration(hours: 2),
-    Duration(hours: 3),
-    Duration(hours: 4),
-    Duration(hours: 6),
-    Duration(hours: 8),
-  ],
-  LegMode.sea: [
-    Duration(hours: 6),
-    Duration(hours: 8),
-    Duration(hours: 10),
-    Duration(hours: 12),
-    Duration(hours: 15),
-    Duration(hours: 20),
-  ],
-};
 
 /// The offered gaps between one leg landing and the next leaving, starting
 /// with "On arrival".
@@ -1795,18 +1765,3 @@ typedef RouteCopy = ({
   String windowOutside,
   String required,
 });
-
-/// Formats a segment's supporting detail for the route preview.
-String? segmentDetailLabel(
-  Locale locale,
-  RouteSegmentDraft segment, {
-  required String departsLabel,
-}) {
-  final parts = <String>[
-    if (segment.mode.isFlight && segment.flightNumber.text.trim().isNotEmpty)
-      segment.flightNumber.text.trim(),
-    if (segment.departAt != null)
-      '$departsLabel ${LocaleFormats.dateTime(locale, segment.departAt!)}',
-  ];
-  return parts.isEmpty ? null : parts.join(' · ');
-}

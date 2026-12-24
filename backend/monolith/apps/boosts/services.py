@@ -49,12 +49,6 @@ class NotAuthorized(BoostError):
     code = "not_authorized"
 
 
-#: The only columns a boost may ever write on a `DeliveryRequest`. Anything a
-#: future change wants to add here has to argue with the module docstring first.
-BOOST_FIELDS = ("boost_eur_cents", "ranking_boost_weight", "ranking_boost_expires_at")
-#: The two ranking columns alone, under the name earlier phases used.
-RANKING_FIELDS = ("ranking_boost_weight", "ranking_boost_expires_at")
-
 #: The request statuses before any Traveler is committed: the sender's own
 #: unpublished request and the published unmatched one. Boost editing uses
 #: `open` alone; these decide when the request is still the sender's to cancel

@@ -41,7 +41,6 @@ from .base import (
     AttemptSnapshot,
     CheckoutRequest,
     CheckoutResult,
-    PayoutCapability,
     ProviderCheckoutRejected,
     ProviderError,
     ProviderEvent,
@@ -664,42 +663,6 @@ class StripeGateway:
                 ((obj.get("last_payment_error") or {}) or {}).get("code") or ""
             ),
             payload=_scrub(event),
-        )
-
-    # -- payout capability -------------------------------------------------
-
-    def payout_capability(self, *, account_id: str) -> PayoutCapability:
-        """Ask Stripe what this connected account can actually receive.
-
-        Deliberately no country heuristics: the answer is whatever Stripe
-        reports for `payouts_enabled` and the `transfers` capability. An
-        unreachable Stripe yields `available=False`, so the manual queue is the
-        safe default rather than the error case.
-        """
-
-        if not account_id:
-            return PayoutCapability(available=False, reason="no_connected_account")
-        try:
-            body = self._request(
-                "GET", f"/v1/accounts/{account_id}", operation="account_capability"
-            )
-        except ProviderError as exc:
-            return PayoutCapability(
-                available=False,
-                reason=f"provider_unavailable:{exc.code}",
-                account_id=account_id,
-            )
-        capabilities = body.get("capabilities") or {}
-        transfers_active = (
-            isinstance(capabilities, dict) and capabilities.get("transfers") == "active"
-        )
-        payouts_enabled = bool(body.get("payouts_enabled"))
-        return PayoutCapability(
-            available=bool(payouts_enabled and transfers_active),
-            reason="" if (payouts_enabled and transfers_active) else "capability_inactive",
-            account_id=account_id,
-            country_code=str(body.get("country") or ""),
-            raw=_scrub(body),
         )
 
 

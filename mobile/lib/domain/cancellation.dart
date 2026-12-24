@@ -51,11 +51,6 @@ class CancellationAvailability {
   /// `""`, `not_authorized`, `cancellation_not_available_after_pickup`,
   /// `use_pre_funding_cancellation` or `deal_not_cancellable`.
   final String refusalCode;
-
-  /// The one refusal that has a different next step rather than no next step:
-  /// the parcel is already travelling, so a dispute is the route.
-  bool get isAfterPickup =>
-      refusalCode == 'cancellation_not_available_after_pickup';
 }
 
 /// `GET /api/deals/<id>/cancellation` — the priced consequence.

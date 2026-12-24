@@ -234,7 +234,6 @@ class ApiErrorCode {
   static const candidateNotFound = ApiErrorCode('candidate_not_found');
   static const invalidLegRange = ApiErrorCode('invalid_leg_range');
   static const matchNotPending = ApiErrorCode('match_not_pending');
-  static const matchLegRangeMissing = ApiErrorCode('match_leg_range_missing');
   static const offerNotPending = ApiErrorCode('offer_not_pending');
 
   /// A second proposal to the same trip while one already waits. The body

@@ -97,16 +97,6 @@ String formatDuration(BuildContext context, Duration duration) {
   return l.unitDurationHm(hours, minutes);
 }
 
-/// A boost package's length, in whole days where it divides cleanly.
-String formatBoostDuration(BuildContext context, int seconds) {
-  final l = L.of(context);
-  final duration = Duration(seconds: seconds);
-  if (duration.inHours >= 24 && duration.inHours % 24 == 0) {
-    return l.boostDurationDays(duration.inDays);
-  }
-  return formatDuration(context, duration);
-}
-
 /// Initials for an avatar, from whatever name the API gave.
 ///
 /// Deliberately grapheme-aware: an Arabic or accented name must not be sliced

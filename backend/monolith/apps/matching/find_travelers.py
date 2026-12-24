@@ -78,19 +78,10 @@ from .v1_services import decline_history_rows
 ROUTE_FIT_EXCELLENT = "excellent"
 ROUTE_FIT_GOOD = "good"
 ROUTE_FIT_COMPATIBLE = "compatible"
-ROUTE_FIT_VALUES: tuple[str, ...] = (
-    ROUTE_FIT_EXCELLENT,
-    ROUTE_FIT_GOOD,
-    ROUTE_FIT_COMPATIBLE,
-)
 
 #: Frozen timing-fit vocabulary. Ordered best first. See `classify_timing_fit`.
 TIMING_FIT_COMFORTABLE = "comfortable"
 TIMING_FIT_FITS = "fits"
-TIMING_FIT_VALUES: tuple[str, ...] = (
-    TIMING_FIT_COMFORTABLE,
-    TIMING_FIT_FITS,
-)
 
 #: A full day of margin between the carrying route's published arrival and the
 #: sender's own deadline. Both numbers are already the sender's to see, so this

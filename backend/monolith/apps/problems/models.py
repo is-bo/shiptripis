@@ -194,9 +194,5 @@ class ShipmentProblem(models.Model):
     def has_photo(self) -> bool:
         return bool(self.photo_key and not self.photo_deleted_at)
 
-    @property
-    def is_no_show(self) -> bool:
-        return self.kind in self.NO_SHOW_KINDS
-
     def __str__(self) -> str:
         return f"Problem #{self.pk} {self.kind} on deal #{self.deal_id} ({self.status})"

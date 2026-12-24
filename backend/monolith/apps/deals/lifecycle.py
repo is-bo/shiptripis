@@ -78,12 +78,6 @@ IN_CARRIAGE_STATUSES = (
     Deal.Status.IN_TRANSIT,
     Deal.Status.DELIVERY_READY,
 )
-#: Statuses after a confirmed delivery, before the Deal is closed out.
-POST_DELIVERY_STATUSES = (
-    Deal.Status.DELIVERY_CONFIRMED,
-    Deal.Status.PROTECTION_WINDOW,
-    Deal.Status.DISPUTED,
-)
 
 
 # --- timeline ----------------------------------------------------------------

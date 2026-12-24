@@ -364,8 +364,6 @@ class ChatOutbox extends ChangeNotifier with WidgetsBindingObserver {
 
   Stream<ChatOutboxOutcome> get outcomes => _outcomes.stream;
 
-  bool get isStopped => _stopped;
-
   List<PendingChatMessage> pendingFor(String conversationKey) => [
     for (final entry in _entries)
       if (entry.conversationKey == conversationKey) entry,
@@ -384,9 +382,6 @@ class ChatOutbox extends ChangeNotifier with WidgetsBindingObserver {
         entry.state == PendingMessageState.waiting &&
         entry.offline,
   );
-
-  bool get hasWaiting =>
-      _entries.any((entry) => entry.state == PendingMessageState.waiting);
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {

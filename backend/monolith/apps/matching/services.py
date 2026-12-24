@@ -20,7 +20,6 @@ REASON_NOT_A_PARTY = "not_a_party"
 REASON_NO_ACCEPTED_OFFER = "no_accepted_offer"
 REASON_PAYMENT_PENDING = "payment_pending"
 REASON_MATCH_CLOSED = "match_closed"
-REASON_V1_PAYMENT_UNAVAILABLE = "v1_payment_unavailable"
 #: One of the two members blocks the other (`apps.accounts.blocks`).
 REASON_BLOCKED = "blocked"
 

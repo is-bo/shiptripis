@@ -47,8 +47,6 @@ class DealHandoverCode(models.Model):
         SUPERSEDED = "superseded", "Superseded by a rotation"
         CANCELLED = "cancelled", "Cancelled with the deal"
 
-    #: Statuses a submission may be checked against.
-    SUBMITTABLE_STATUSES = ("active",)
     #: Statuses that still occupy the one-live-code-per-kind slot.
     LIVE_STATUSES = ("buffered", "active")
 

@@ -81,20 +81,6 @@ class Entrance extends StatelessWidget {
   }
 }
 
-/// Convenience for a run of children that should enter one after another.
-///
-/// `step` is the gap between neighbours; `from` shifts the whole run later so
-/// a section can follow the headline above it.
-List<Widget> staggered(
-  List<Widget> children, {
-  Duration step = const Duration(milliseconds: 70),
-  Duration from = Duration.zero,
-  double rise = 10,
-}) => [
-  for (var i = 0; i < children.length; i++)
-    Entrance(delay: from + step * i, rise: rise, child: children[i]),
-];
-
 // ---------------------------------------------------------------------------
 // The ticket
 // ---------------------------------------------------------------------------
