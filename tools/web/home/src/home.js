@@ -71,7 +71,7 @@
   // (HOME, in this order), names come from there on both sides and for the traveler. Between two others,
   // each end has its own, and the traveler is from the Gulf or from the western one. A person belongs to a place: swapping the trip swaps sender and recipient.
   var HOME = ['dz', 'ma', 'tn', 'tr', 'pt', 'cn'], ORDER = Object.keys(LANDS);
-  var FLAGS = 'dz fr es de gb pt be nl it ch ma tn tr ae qa sa cn ca us'.split(' '); // under the headline, as Ismail chose them
+  var FLAGS = 'dz fr es de gb pt be nl it ch ma tn tr ae qa sa cn ca us'.split(' '); // their order under the headline
   function people(from, to) {
     var a = CITIES[from].land, b = CITIES[to].land;
     function rank(land) { var i = HOME.indexOf(land); return i >= 0 ? i : /sa|qa|ae/.test(land) ? 8 : 9; }
