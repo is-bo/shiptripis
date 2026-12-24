@@ -274,6 +274,9 @@ class NotificationsScreen extends ConsumerWidget {
       case OpenScheduleChange(:final dealId):
         ref.invalidate(dealScheduleChangeProvider(dealId));
         context.openScheduleChange(dealId);
+      case OpenPickup(:final dealId):
+        ref.invalidate(dealDetailProvider(dealId));
+        context.openPickup(dealId);
       case OpenRequest(:final requestId):
         context.openRequest(requestId);
       case OpenPayments():
@@ -475,6 +478,7 @@ class _InboxContext {
       NotificationChannel.matchCompleted ||
       NotificationChannel.deliveryCodeAvailable ||
       NotificationChannel.deliveryConfirmed ||
+      NotificationChannel.pickupDifference ||
       NotificationChannel.dealUpdated ||
       NotificationChannel.dealCancelled ||
       NotificationChannel.dealProblemReported ||
@@ -993,6 +997,12 @@ class _Row extends StatelessWidget {
             ? l.notificationDeliveryConfirmed
             : l.notificationDelivered,
         Icons.local_shipping_rounded,
+      ),
+      NotificationChannel.pickupDifference => (
+        named == null
+            ? l.notificationPickupDifference
+            : personSentence(l.notificationPickupDifferenceNamed(named)),
+        Icons.photo_camera_outlined,
       ),
       NotificationChannel.dealUpdated => (
         l.notificationDealUpdated,

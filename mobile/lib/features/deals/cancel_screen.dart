@@ -31,12 +31,6 @@ import '../../design/tokens.dart';
 import '../../domain/cancellation.dart';
 import '../../l10n/app_localizations.dart';
 
-final _quoteProvider = FutureProvider.autoDispose
-    .family<CancellationQuote, int>((ref, dealId) async {
-      final repo = ref.watch(dealRepositoryProvider);
-      return repo.cancellationQuote(dealId, cancelToken: cancelOnDispose(ref));
-    });
-
 class CancelScreen extends ConsumerStatefulWidget {
   const CancelScreen({required this.dealId, super.key});
 
@@ -91,7 +85,7 @@ class _CancelScreenState extends ConsumerState<CancelScreen> {
     } on ApiException catch (error) {
       if (!mounted) return;
       if (error.code.impliesStaleClientState) refreshVolatileState(ref);
-      ref.invalidate(_quoteProvider(widget.dealId));
+      ref.invalidate(dealCancellationQuoteProvider(widget.dealId));
       AppSnack.failure(context, error);
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -102,13 +96,14 @@ class _CancelScreenState extends ConsumerState<CancelScreen> {
   Widget build(BuildContext context) {
     final l = L.of(context);
     final locale = Localizations.localeOf(context);
-    final quote = ref.watch(_quoteProvider(widget.dealId));
+    final quote = ref.watch(dealCancellationQuoteProvider(widget.dealId));
 
     return AppScaffold(
       topBar: AppTopBar(title: l.cancelTitle, showBack: true),
       body: AsyncView<CancellationQuote>(
         value: quote,
-        onRetry: () => ref.invalidate(_quoteProvider(widget.dealId)),
+        onRetry: () =>
+            ref.invalidate(dealCancellationQuoteProvider(widget.dealId)),
         loading: () => const Padding(
           padding: EdgeInsets.all(AppSpace.gutter),
           child: SkeletonDetail(),

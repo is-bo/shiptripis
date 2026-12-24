@@ -5403,9 +5403,6 @@ class LEn extends L {
   String get problemKindParcelDamaged => 'The parcel is damaged';
 
   @override
-  String get problemRefuseAction => 'Refuse parcel';
-
-  @override
   String get problemKindPickupRefused => 'Parcel refused at pickup';
 
   @override
@@ -5422,17 +5419,6 @@ class LEn extends L {
 
   @override
   String get problemKindNotDelivered => 'The parcel was not delivered';
-
-  @override
-  String get problemRefuseReason => 'Why are you refusing the parcel?';
-
-  @override
-  String get problemRefuseBody =>
-      'Leave the parcel with the sender. Do not enter the pickup code. This report does not cancel the delivery or change refunds or payouts.';
-
-  @override
-  String get problemRefuseNext =>
-      'To cancel, check the amounts in the delivery’s cancellation screen first. If the sender did not come, use the no-show option instead.';
 
   @override
   String get problemClaimLabel => 'Parcel value claim (optional)';
@@ -9883,4 +9869,453 @@ class LEn extends L {
 
   @override
   String get notificationSupportMessage => 'Wassla Support answered you';
+
+  @override
+  String get nextActionCheckNewPhoto => 'Check the new photo';
+
+  @override
+  String get situationNewPhoto => 'A new photo was taken';
+
+  @override
+  String situationNewPhotoNamed(String name) {
+    return '$name took a new photo';
+  }
+
+  @override
+  String get notificationPickupDifference => 'New parcel photo to confirm';
+
+  @override
+  String notificationPickupDifferenceNamed(String name) {
+    return '$name took a new photo of your parcel';
+  }
+
+  @override
+  String get differentParcelSheetTitle =>
+      'It’s different. What do you want to do?';
+
+  @override
+  String get differentParcelTakeTitle => 'Take it anyway';
+
+  @override
+  String differentParcelTakeSubtitle(String name) {
+    return 'New photo, then $name confirms';
+  }
+
+  @override
+  String get differentParcelRefuseTitle => 'Refuse it';
+
+  @override
+  String differentParcelRefuseSubtitle(String name) {
+    return 'Leave the parcel with $name';
+  }
+
+  @override
+  String get differentParcelWarning =>
+      'Never take something forbidden, or a parcel you can’t open and look inside.';
+
+  @override
+  String get takeDifferentTitle => 'What are you taking?';
+
+  @override
+  String get takeDifferentTakePhoto => 'Take a photo';
+
+  @override
+  String get takeDifferentRetakePhoto => 'Tap to retake photo';
+
+  @override
+  String takeDifferentYourPhotoAt(String time) {
+    return 'Your photo, $time';
+  }
+
+  @override
+  String get takeDifferentWhatsDifferent => 'What’s different?';
+
+  @override
+  String get takeDifferentChipPackaging => 'Packaging';
+
+  @override
+  String get takeDifferentChipItems => 'Number of items';
+
+  @override
+  String get takeDifferentChipWeight => 'Weight';
+
+  @override
+  String get takeDifferentChipAnotherItem => 'Another item';
+
+  @override
+  String get takeDifferentItemsLabel => 'Items';
+
+  @override
+  String get takeDifferentWeightLabel => 'Weight';
+
+  @override
+  String get takeDifferentCategoryLabel => 'Kind of item';
+
+  @override
+  String get takeDifferentCategoryPlaceholder =>
+      'Choose what kind of item it is';
+
+  @override
+  String get takeDifferentAgreeLead =>
+      'I looked inside. I agree to carry this parcel as it is in my photo, and ';
+
+  @override
+  String get takeDifferentAgreeBold =>
+      'I’m responsible for it until it’s delivered';
+
+  @override
+  String get takeDifferentAgreeEnd => '.';
+
+  @override
+  String takeDifferentSubmit(String name) {
+    return 'Ask $name to confirm';
+  }
+
+  @override
+  String get takeDifferentMissingPhoto => 'Take a photo of the parcel first.';
+
+  @override
+  String get takeDifferentMissingChange =>
+      'Select at least one thing that’s different.';
+
+  @override
+  String get takeDifferentMissingItems =>
+      'Enter the number of items (1 to 999).';
+
+  @override
+  String get takeDifferentMissingWeight => 'Enter the parcel’s weight.';
+
+  @override
+  String get takeDifferentMissingCategory => 'Choose what kind of item it is.';
+
+  @override
+  String get takeDifferentMissingAgree =>
+      'Tick the box to agree before sending.';
+
+  @override
+  String get takeDifferentErrorInvalid =>
+      'Check what you entered and try again.';
+
+  @override
+  String get takeDifferentErrorPhotoTooLarge =>
+      'That photo is too large. Take it again and try once more.';
+
+  @override
+  String get takeDifferentErrorPhotoUnavailable =>
+      'Photos could not be saved right now. Try again in a moment.';
+
+  @override
+  String get cannotTakeTitle => 'You can’t take this one';
+
+  @override
+  String cannotTakeNeedsApproval(String name) {
+    return 'This kind of item needs a check by Wassla before it travels. Leave it with $name.';
+  }
+
+  @override
+  String cannotTakeUnavailable(String name) {
+    return 'This kind of item is not allowed on this delivery. Leave it with $name.';
+  }
+
+  @override
+  String cannotTakeTooHeavy(String max, String name) {
+    return 'This parcel is heavier than the $max limit for this delivery. Leave it with $name.';
+  }
+
+  @override
+  String cannotTakeTooHeavyGeneric(String name) {
+    return 'This parcel is too heavy for this delivery. Leave it with $name.';
+  }
+
+  @override
+  String get cannotTakeListTitle => 'You can’t take';
+
+  @override
+  String get cannotTakeRuleForbidden => 'Forbidden items';
+
+  @override
+  String get cannotTakeRuleApproval => 'Items Wassla must approve first';
+
+  @override
+  String get cannotTakeRuleWeight => 'More than 1 kg heavier than posted';
+
+  @override
+  String get cannotTakeRefuseAction => 'Refuse the parcel';
+
+  @override
+  String waitingForPerson(String name) {
+    return 'Waiting for $name';
+  }
+
+  @override
+  String waitingForPersonBody(String name) {
+    return '$name is checking your photo on their phone. The code page opens by itself.';
+  }
+
+  @override
+  String waitingCodeLockedNote(String name) {
+    return 'The pickup code doesn’t work until $name says yes. Don’t leave with the parcel yet.';
+  }
+
+  @override
+  String get waitingRefuseInstead => 'Refuse it instead';
+
+  @override
+  String differenceDeclinedNotice(String name) {
+    return '$name said this is not their parcel. Refuse it, or take a new photo.';
+  }
+
+  @override
+  String get confirmDifferenceTitle => 'Is this your parcel?';
+
+  @override
+  String confirmDifferenceSubtitle(String name) {
+    return '$name says it’s not the one in your photo, but will take it.';
+  }
+
+  @override
+  String get confirmDifferenceYourPhoto => 'Your photo';
+
+  @override
+  String get confirmDifferencePackagingChanged => 'Changed';
+
+  @override
+  String get confirmDifferenceItemLabel => 'Item';
+
+  @override
+  String get confirmDifferencePriceLabel => 'Price';
+
+  @override
+  String get confirmDifferencePriceNoChange => 'No change';
+
+  @override
+  String differenceChangedA11y(String label, String before, String after) {
+    return '$label: was $before, now $after';
+  }
+
+  @override
+  String confirmDifferenceCounts(String name) {
+    return 'From now on, $name’s photo is the one that counts.';
+  }
+
+  @override
+  String get confirmDifferenceYes => 'Yes, show the pickup code';
+
+  @override
+  String get confirmDifferenceNo => 'No, that’s wrong';
+
+  @override
+  String get confirmDifferenceWaitPhoto =>
+      'Wait for the new photo to load before confirming.';
+
+  @override
+  String get confirmDifferenceClosedRefresh =>
+      'This changed meanwhile. Look at the latest state.';
+
+  @override
+  String confirmDifferenceDeclinedTitle(String name) {
+    return '$name has been told';
+  }
+
+  @override
+  String get confirmDifferenceDeclinedBody =>
+      'Bring the parcel in your photo so the pickup code works, or cancel the delivery.';
+
+  @override
+  String get takenAsDifferentTitle => 'Taken as different';
+
+  @override
+  String get takenAsDifferentRowSubtitle => 'See both photos and what changed';
+
+  @override
+  String get takenAsDifferentBefore => 'Before';
+
+  @override
+  String takenAsDifferentAfter(String name, String time) {
+    return '$name, $time';
+  }
+
+  @override
+  String get takenAsDifferentYouShort => 'You';
+
+  @override
+  String takenAsDifferentTravelerAgreed(String name) {
+    return '$name took a new photo and agreed to carry it and be responsible';
+  }
+
+  @override
+  String get takenAsDifferentYouAgreed =>
+      'You took a new photo and agreed to carry it and be responsible';
+
+  @override
+  String takenAsDifferentSenderConfirmed(String name) {
+    return '$name confirmed it’s their parcel';
+  }
+
+  @override
+  String get takenAsDifferentYouConfirmed => 'You confirmed it’s your parcel';
+
+  @override
+  String get takenAsDifferentPickupEntered => 'Pickup code entered';
+
+  @override
+  String get takenAsDifferentStaffNote =>
+      'Wassla staff see both photos and these times if there is a dispute.';
+
+  @override
+  String get photoNoLongerKept => 'This photo is no longer kept';
+
+  @override
+  String get refuseParcelTitle => 'Refuse the parcel';
+
+  @override
+  String refuseParcelSubtitle(String name) {
+    return 'Leave it with $name. Don’t type the pickup code.';
+  }
+
+  @override
+  String get refuseParcelWhy => 'Why?';
+
+  @override
+  String get refusalReasonAnotherItem => 'It’s another item';
+
+  @override
+  String get refusalReasonTooBig => 'Too big or heavy';
+
+  @override
+  String get refusalReasonForbidden => 'Forbidden';
+
+  @override
+  String get refusalReasonCannotInspect => 'I can’t look inside';
+
+  @override
+  String get refusalReasonOther => 'Other';
+
+  @override
+  String get refuseParcelPhotoLabel => 'Photo of the parcel';
+
+  @override
+  String get refuseParcelPhotoCaption =>
+      'Only Wassla staff see it. It shows them that the parcel was different.';
+
+  @override
+  String get refuseParcelNoPhotoNote =>
+      'Wassla can only pay you for coming if your photo shows the parcel was different.';
+
+  @override
+  String get refuseParcelNoteOptional => 'Add a note (optional)';
+
+  @override
+  String get refuseParcelNoteRequired => 'Add a note';
+
+  @override
+  String refuseParcelNoteHint(String name) {
+    return '$name can read it too.';
+  }
+
+  @override
+  String get refuseParcelPickReason => 'Choose a reason first.';
+
+  @override
+  String get refuseParcelOtherNeedsNote => 'Write a short note explaining why.';
+
+  @override
+  String get refuseParcelContinueWithoutPhoto => 'Continue without photo';
+
+  @override
+  String get refusedTravelerTitle => 'You refused the parcel';
+
+  @override
+  String refusedTravelerSubtitle(String name) {
+    return '$name and Wassla have been told. The delivery is still open and nobody has been refunded.';
+  }
+
+  @override
+  String refusedTravelerBringsTitle(String name) {
+    return '$name brings the right parcel';
+  }
+
+  @override
+  String get refusedTravelerBringsBody =>
+      'Check it again. The same pickup code works.';
+
+  @override
+  String get refusedTravelerWasslaTitle => 'Wassla checks your photo';
+
+  @override
+  String refusedTravelerWasslaBody(String amount) {
+    return 'If the parcel was different, the delivery is cancelled and you get $amount for coming.';
+  }
+
+  @override
+  String get refusedTravelerNoPhotoTitle => 'No photo was sent';
+
+  @override
+  String get refusedTravelerNoPhotoBody =>
+      'Add a photo so Wassla can check it. Without one, you cannot be paid for coming.';
+
+  @override
+  String get refusedAddPhotoAction => 'Add a photo';
+
+  @override
+  String get refusedTravelerCancelTitle => 'Or you cancel';
+
+  @override
+  String refusedTravelerCancelFullRefund(String name) {
+    return '$name gets a full refund and you are not paid. It is better to wait for Wassla’s check.';
+  }
+
+  @override
+  String get refusedTravelerCancelGeneric =>
+      'Check the cancellation details before cancelling.';
+
+  @override
+  String refusedSenderTitle(String name) {
+    return '$name refused the parcel';
+  }
+
+  @override
+  String refusedSenderSubtitleWithReason(String reason) {
+    return 'Reason: $reason. You keep the parcel, and nothing has been refunded yet.';
+  }
+
+  @override
+  String get refusedSenderSubtitle =>
+      'You keep the parcel, and nothing has been refunded yet.';
+
+  @override
+  String get refusedSenderBringTitle => 'Bring the parcel in your photo';
+
+  @override
+  String refusedSenderBringBody(String name) {
+    return '$name checks it again. Your pickup code still works.';
+  }
+
+  @override
+  String get refusedSenderCancelTitle => 'Or cancel';
+
+  @override
+  String get refusedMoneyYouPaid => 'You paid';
+
+  @override
+  String refusedMoneyToTraveler(String name) {
+    return 'To $name, for coming';
+  }
+
+  @override
+  String get refusedMoneyWasslaFee => 'Wassla’s fee';
+
+  @override
+  String get refusedMoneyBackToYou => 'Back to you';
+
+  @override
+  String refusedMessagePerson(String name) {
+    return 'Message $name';
+  }
+
+  @override
+  String get refusedCancelDelivery => 'Cancel the delivery';
+
+  @override
+  String get refusedSeeWhatHappensNext => 'See what happens next';
 }

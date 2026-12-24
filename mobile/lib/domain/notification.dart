@@ -34,6 +34,7 @@ enum NotificationChannel {
   supportMessage,
   deliveryCodeAvailable,
   deliveryConfirmed,
+  pickupDifference,
   kycStatusChanged,
   legProofStatusChanged,
   dealUpdated,
@@ -71,6 +72,7 @@ enum NotificationChannel {
     'support.message.new' => supportMessage,
     'handover.delivery_code_available' => deliveryCodeAvailable,
     'handover.delivery_confirmed' => deliveryConfirmed,
+    'handover.pickup_difference' => pickupDifference,
     'kyc.status_changed' => kycStatusChanged,
     'leg_proof.status_changed' => legProofStatusChanged,
     'deal.updated' => dealUpdated,
@@ -117,6 +119,12 @@ class OpenDeal extends NotificationDestination {
 /// A sender is asked about new times: opens the screen that answers.
 class OpenScheduleChange extends NotificationDestination {
   const OpenScheduleChange(this.dealId);
+  final int dealId;
+}
+
+/// The traveler took a new photo at pickup: opens the deal's pickup page.
+class OpenPickup extends NotificationDestination {
+  const OpenPickup(this.dealId);
   final int dealId;
 }
 
@@ -366,6 +374,10 @@ class AppNotification {
     },
     NotificationChannel.legProofStatusChanged => switch (journeyId) {
       final int id => OpenJourney(id),
+      _ => null,
+    },
+    NotificationChannel.pickupDifference => switch (dealId) {
+      final int id => OpenPickup(id),
       _ => null,
     },
     NotificationChannel.deliveryCodeAvailable ||

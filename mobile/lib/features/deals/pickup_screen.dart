@@ -55,6 +55,7 @@ import '../requests/product_lines.dart';
 import '../requests/request_labels.dart';
 import 'code_page.dart';
 import 'deal_parts.dart';
+import 'pickup_difference.dart';
 
 class PickupScreen extends ConsumerStatefulWidget {
   const PickupScreen({required this.dealId, super.key});
@@ -70,6 +71,13 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
 
   /// The traveler has looked at the parcel and says it is the one described.
   bool _checked = false;
+
+  /// Back leaves pickup instead of returning to the comparison (after a
+  /// confirmed different parcel).
+  bool _skipCheck = false;
+
+  /// The sender declined the traveler's different parcel photo on this visit.
+  bool _senderDeclined = false;
 
   /// Sender-only plaintext, for as long as this screen is on screen.
   RevealedCode? _revealed;
@@ -162,9 +170,10 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
     }
   }
 
-  // -------------------------------------------------------------------------
-  // Traveller action
-  // -------------------------------------------------------------------------
+  Future<void> _afterDifferenceConfirmed() async {
+    await _reveal(allowed: true);
+    if (mounted) refreshVolatileState(ref);
+  }
 
   Future<void> _submit() async {
     if (_busy || _isLockedOut) return;
@@ -246,6 +255,7 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
         deal != null && viewerId != null && deal.isSender(viewerId);
     final blocking = switch (error.code) {
       ApiErrorCode.pickupAlreadyConfirmed => l.pickupAlreadyConfirmedBody,
+      ApiErrorCode.pickupDifferenceWaiting => l.confirmDifferenceClosedRefresh,
       ApiErrorCode.dealNotFunded => l.pickupNotFundedBody,
       ApiErrorCode.dealNotPickupReady => l.pickupNotReadyBody,
       ApiErrorCode.recipientRequired =>
@@ -291,6 +301,36 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
   Widget build(BuildContext context) {
     final l = L.of(context);
     final viewerId = ref.watch(accountProvider.select((a) => a?.id));
+    ref.listen<AsyncValue<Deal>>(dealDetailProvider(widget.dealId), (
+      prev,
+      next,
+    ) {
+      final deal = next.value;
+      if (deal == null || viewerId == null) return;
+      final prevDiff = prev?.value?.handover?.difference;
+      final nextDiff = deal.handover?.difference;
+      if (deal.isSender(viewerId)) {
+        if ((deal.handover?.canAnswerDifference ?? false) &&
+            nextDiff?.id != prevDiff?.id) {
+          setState(() {
+            _senderDeclined = false;
+            _revealed = null;
+          });
+        }
+        return;
+      }
+      if (prevDiff?.isWaiting == true && nextDiff?.isConfirmed == true) {
+        setState(() {
+          _checked = true;
+          _skipCheck = true;
+        });
+      } else if (prevDiff?.isWaiting == true && nextDiff?.isDeclined == true) {
+        setState(() {
+          _checked = false;
+          _skipCheck = false;
+        });
+      }
+    });
     final value = ref.watch(dealDetailProvider(widget.dealId));
     final deal = value.value;
 
@@ -313,18 +353,43 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
     final handover = deal.handover;
     if (deal.isSender(viewerId)) {
       if (confirmed) return _handedOver(deal);
+      if (_revealed != null) {
+        return _showCode(
+          deal,
+          canReveal: handover?.canRevealPickupCode ?? false,
+        );
+      }
+      if (_senderDeclined) return _senderDeclinedView(deal);
+      if ((handover?.canAnswerDifference ?? false) &&
+          handover?.difference != null) {
+        return SenderConfirmDifference(
+          deal: deal,
+          difference: handover!.difference!,
+          onConfirmed: _afterDifferenceConfirmed,
+          onDeclined: () => setState(() => _senderDeclined = true),
+        );
+      }
       // The reveal is gated on both facts, and the same expression feeds the
       // button and the action it calls.
       final canReveal = handover?.canRevealPickupCode ?? false;
-      return canReveal || _revealed != null
+      return canReveal
           ? _showCode(deal, canReveal: canReveal)
           : _notYet(deal, isSender: true);
     }
     if (confirmed) return _collected(deal);
+    if (handover?.difference?.isWaiting == true) {
+      return TravelerWaitingDifference(
+        deal: deal,
+        difference: handover!.difference!,
+      );
+    }
     if (!(handover?.canSubmitPickupCode ?? false)) {
       return _notYet(deal, isSender: false);
     }
-    return _checked ? _typeCode(deal) : _check(deal);
+    final confirmedDifference = handover?.difference?.isConfirmed ?? false;
+    return (_checked || confirmedDifference)
+        ? _typeCode(deal, canPopBack: _skipCheck || confirmedDifference)
+        : _check(deal);
   }
 
   /// Why the server would not go on, when the deal moved under the screen.
@@ -414,6 +479,51 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
     );
   }
 
+  Widget _senderDeclinedView(Deal deal) {
+    final l = L.of(context);
+    final name = otherPerson(l, deal, isSender: true);
+    final canReveal = deal.handover?.canRevealPickupCode ?? false;
+    final canCancel = deal.cancellation?.allowed ?? false;
+    return AppScaffold(
+      topBar: AppTopBar(
+        title: personSentence(l.confirmDifferenceDeclinedTitle(name)),
+        subtitle: l.confirmDifferenceDeclinedBody,
+        showBack: true,
+        actions: [DeliveryHelpLink(deal: deal)],
+      ),
+      footer: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (canReveal)
+            AppButton(
+              label: l.pickupSenderReveal,
+              onPressed: () => setState(() => _senderDeclined = false),
+            )
+          else
+            AppButton(
+              label: l.handoverViewDeliveryAction,
+              onPressed: () => _viewDelivery(deal),
+            ),
+          if (canCancel) ...[
+            const SizedBox(height: AppSpace.sm),
+            AppButton(
+              label: l.refusedCancelDelivery,
+              variant: AppButtonVariant.destructive,
+              onPressed: () => context.openCancel(deal.id),
+            ),
+          ],
+        ],
+      ),
+      body: ListView(
+        padding: AppScrollPadding.pageWithFooter(context, top: AppSpace.xs),
+        children: [
+          AppRowCard(children: [ParcelRow(deal: deal)]),
+        ],
+      ),
+    );
+  }
+
   Widget _handedOver(Deal deal) {
     final l = L.of(context);
     final locale = Localizations.localeOf(context);
@@ -457,7 +567,17 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
     final c = context.colors;
     final parcel = deal.parcel;
     final products = parcel?.products ?? const <ParcelProduct>[];
-    final notice = _blockingNotice();
+    final name = otherPerson(l, deal, isSender: false);
+    final declined = deal.handover?.difference?.isDeclined ?? false;
+    final notice =
+        _blockingNotice() ??
+        (declined
+            ? InfoNotice(
+                message: personSentence(l.differenceDeclinedNotice(name)),
+                tone: StatusTone.action,
+                icon: Icons.info_outline_rounded,
+              )
+            : null);
     var items = 0;
     for (final product in products) {
       items += product.quantity;
@@ -476,7 +596,7 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
           onPressed: () => setState(() => _checked = true),
         ),
         const SizedBox(height: AppSpace.md),
-        RefuseParcelAction(deal: deal),
+        DifferentParcelAction(deal: deal),
       ],
     );
     final figures = facts.isEmpty
@@ -654,15 +774,16 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
     );
   }
 
-  Widget _typeCode(Deal deal) {
+  Widget _typeCode(Deal deal, {bool canPopBack = false}) {
     final l = L.of(context);
     final locale = Localizations.localeOf(context);
     final name = otherPerson(l, deal, isSender: false);
     final notice = _blockingNotice();
     final lockedUntil = _attempt?.lockedUntil;
-    // Back is one step: to the parcel, not out of the pickup.
+    // Back returns to the parcel check unless a confirmed difference already
+    // settled it, in which case Back leaves pickup.
     return PopScope(
-      canPop: false,
+      canPop: canPopBack,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) setState(() => _checked = false);
       },

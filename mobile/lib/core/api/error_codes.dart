@@ -367,6 +367,32 @@ class ApiErrorCode {
   static const pickupAlreadyConfirmed = ApiErrorCode(
     'pickup_already_confirmed',
   );
+  static const pickupDifferenceWaiting = ApiErrorCode(
+    'pickup_difference_waiting',
+  );
+  static const pickupDifferenceNotAllowed = ApiErrorCode(
+    'pickup_difference_not_allowed',
+  );
+  static const pickupDifferenceInvalid = ApiErrorCode(
+    'pickup_difference_invalid',
+  );
+  static const pickupDifferenceClosed = ApiErrorCode(
+    'pickup_difference_closed',
+  );
+  static const pickupDifferenceNotFound = ApiErrorCode(
+    'pickup_difference_not_found',
+  );
+  static const mediaExpired = ApiErrorCode('media_expired');
+  static const problemPhotoInvalid = ApiErrorCode('problem_photo_invalid');
+  static const problemPhotoTooLarge = ApiErrorCode('problem_photo_too_large');
+  static const problemPhotoUnavailable = ApiErrorCode(
+    'problem_photo_unavailable',
+  );
+  static const problemRefusalReasonInvalid = ApiErrorCode(
+    'problem_refusal_reason_invalid',
+  );
+  static const problemReportConflict = ApiErrorCode('problem_report_conflict');
+  static const reasonRequired = ApiErrorCode('reason_required');
   static const pickupNotConfirmed = ApiErrorCode('pickup_not_confirmed');
   static const deliveryAlreadyConfirmed = ApiErrorCode(
     'delivery_already_confirmed',
@@ -558,6 +584,8 @@ class ApiErrorCode {
     'deal_not_cancellable',
     'deal_closed',
     'pickup_already_confirmed',
+    'pickup_difference_waiting',
+    'pickup_difference_closed',
     'pickup_not_confirmed',
     'delivery_already_confirmed',
     'delivery_not_confirmed',
