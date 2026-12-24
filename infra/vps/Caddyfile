@@ -1,5 +1,7 @@
 {
-	admin off
+	# Loopback inside this container only: `vps deploy` reloads the configuration
+	# and reads the requests in progress here.
+	admin localhost:2019
 	email {$ACME_EMAIL}
 	servers {
 		timeouts {
@@ -42,6 +44,10 @@
 
 {$SITE_ADDRESS} {
 	{$TLS_DIRECTIVE}
+	# `vps deploy --maintenance` reloads this file with MAINTENANCE=on, so an
+	# update that needs the application stopped says so instead of failing.
+	@maintenance expression `"{$MAINTENANCE:off}" == "on"`
+	error @maintenance 503
 	# The only public listener. No raw access logs: URLs may carry guest tokens.
 	@internal path /debug/* /metrics /metrics/*
 	respond @internal 404
@@ -77,7 +83,9 @@
 		X-Frame-Options DENY
 		Strict-Transport-Security "max-age=2592000; includeSubDomains"
 	}
-	reverse_proxy app:8080 {
+	# `vps deploy` reloads this file with APP_UPSTREAM=app-next while it
+	# replaces `app`.
+	reverse_proxy {$APP_UPSTREAM:app}:8080 {
 		# A slowly sent body waits here, not on an application thread.
 		request_buffers 1MB
 		# Each live connection holds two of these; 32 KB by default.
@@ -93,6 +101,45 @@
 	handle_errors {
 		header Referrer-Policy no-referrer
 		header Cache-Control "private, no-store"
+		# Only the maintenance switch above answers 503 here; a failed proxy is 502.
+		@updating expression `{err.status_code} == 503`
+		handle @updating {
+			header Retry-After 120
+			@browser header Accept *text/html*
+			handle @browser {
+				header Content-Type "text/html; charset=utf-8"
+				respond <<HTML
+				<!doctype html>
+				<html lang="en">
+				<head>
+				<meta charset="utf-8">
+				<meta name="viewport" content="width=device-width, initial-scale=1">
+				<meta http-equiv="refresh" content="60">
+				<title>Wassla</title>
+				<style>
+				body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f4efe6; color: #0e1f2c; font: 1.05rem/1.6 system-ui, sans-serif; }
+				main { max-width: 30rem; padding: 1.5rem; text-align: center; }
+				h1 { font-size: 1.6rem; margin: 0 0 1.5rem; }
+				p { margin: 0 0 1.25rem; }
+				@media (prefers-color-scheme: dark) { body { background: #0e1f2c; color: #faf6ee; } }
+				</style>
+				</head>
+				<body>
+				<main>
+				<h1>Wassla</h1>
+				<p>Wassla is being updated. It will be back in a few minutes.</p>
+				<p lang="fr">Wassla est en cours de mise à jour. Le service revient dans quelques minutes.</p>
+				<p lang="ar" dir="rtl">يجري تحديث Wassla. ستعود الخدمة خلال بضع دقائق.</p>
+				</main>
+				</body>
+				</html>
+				HTML 503
+			}
+			handle {
+				header Content-Type application/json
+				respond `{"code": "maintenance", "detail": "Wassla is being updated. Try again in a few minutes."}` 503
+			}
+		}
 	}
 }
 

@@ -109,22 +109,40 @@ class ReleaseRecoveryTests(unittest.TestCase):
             "previous": {"APP_IMAGE": "wacla:" + "c" * 40, "RELEASE_ID": "c" * 40}}))
         self.calls = []
 
-    def execute(self, arguments, fail_ready=False, health_failures=0):
+    def execute(self, arguments, fail_ready=False, health_failures=0, fails=lambda args: False,
+                running_hash="same", requests_in_progress=0, free_memory=2 * cli.STAND_IN_MEMORY_BYTES):
         failures = [health_failures]
+        waiting = [requests_in_progress]
 
         def record(args, **kwargs):
             self.calls.append((list(args), dict(kwargs.get("env", {}))))
-            if fail_ready and "up" in args and "app" in args:
+            if (fail_ready and "up" in args and "app" in args) or fails(args):
                 raise subprocess.CalledProcessError(1, args)
             if "exec" in args and args[-1] == "health" and failures[0]:
                 failures[0] -= 1
                 raise subprocess.CalledProcessError(1, args)
             return subprocess.CompletedProcess(args, 0)
 
+        def output(args, **kwargs):
+            if "--hash" in args:
+                return "postgres same\nredis same\ncaddy same\n"
+            if "ps" in args:
+                return "container-id\n"
+            if "inspect" in args:
+                return running_hash + "\n"
+            if "wget" in args:
+                waiting[0] -= 1
+                return json.dumps([{"address": "app:8080", "num_requests": max(0, waiting[0] + 1)},
+                                   {"address": "app-next:8080", "num_requests": 0}])
+            return b"" if "status" in args else "b" * 40
+
+        meminfo = self.state / "meminfo"
+        meminfo.write_text(f"MemTotal: 8000000 kB\nMemAvailable: {free_memory // 1024} kB\n")
         with patch.object(cli, "STATE", self.state), patch.object(cli, "validate"), \
              patch.object(cli, "read_env", return_value=self.config), patch.object(cli, "run", side_effect=record), \
              patch.object(cli, "reviewed_source", return_value=self.state / "reviewed-source"), \
-             patch.object(cli.subprocess, "check_output", side_effect=["b" * 40, b""]), \
+             patch.object(cli.subprocess, "check_output", side_effect=output), \
+             patch.object(cli, "MEMINFO", meminfo), \
              patch.object(cli.subprocess, "run", return_value=subprocess.CompletedProcess([], 1)), \
              patch.object(sys, "argv", ["vps", *arguments]):
             cli.main()
@@ -152,6 +170,93 @@ class ReleaseRecoveryTests(unittest.TestCase):
         app_starts = [env for args, env in self.calls if "up" in args and "app" in args]
         self.assertEqual(app_starts[-1]["APP_IMAGE"], self.old["APP_IMAGE"])
         self.assertFalse((self.state / "deployment-pending.json").exists())
+
+    def steps(self):
+        """What happened to the containers, in order."""
+        steps = []
+        for args, _env in self.calls:
+            text = " ".join(args)
+            for name, mark in (("maintenance on", "MAINTENANCE=on"), ("to stand-in", "APP_UPSTREAM=app-next"),
+                               ("to app", "APP_UPSTREAM=app -e MAINTENANCE=off"), ("backup", "-T backup backup"),
+                               ("migrate", "maintenance migrate"), ("import", "import_geography"), ("stop", " stop app app-next"),
+                               ("start stand-in", "180 app-next"), ("start app", "180 app"), ("remove stand-in", "--force app-next")):
+                if mark in text and not (name == "start app" and "180 app-next" in text):
+                    steps.append(name)
+        return steps
+
+    DEPLOY = ("deploy", "wacla:" + "b" * 40, "b" * 40)
+
+    def current(self):
+        return json.loads((self.state / "release.json").read_text())["current"]
+
+    def test_deploy_moves_traffic_to_a_stand_in_and_never_stops_serving(self):
+        self.execute(self.DEPLOY)
+        self.assertEqual(self.steps(), [
+            "to app", "backup", "migrate", "start stand-in", "to stand-in", "start app", "to app", "remove stand-in", "import"])
+        self.assertTrue(all(env["RELEASE_ID"] == self.new["RELEASE_ID"] for args, env in self.calls if "up" in args))
+        self.assertEqual(self.current(), self.new)
+        self.assertFalse((self.state / "deployment-pending.json").exists())
+
+    def test_the_running_app_is_replaced_only_when_its_requests_are_done(self):
+        clock = SimpleNamespace(monotonic=lambda: 0, time=lambda: 0, sleep=lambda seconds: self.calls.append((["sleep"], {})))
+        with patch.object(cli, "time", clock):
+            self.execute(self.DEPLOY, requests_in_progress=2)
+        names = [args for args, _env in self.calls]
+        replaced = next(index for index, args in enumerate(names) if args[-1] == "app" and "up" in args)
+        self.assertEqual([args for args in names[replaced - 2:replaced]], [["sleep"], ["sleep"]])
+
+    def test_deploy_refuses_what_needs_the_application_stopped_before_changing_anything(self):
+        for reason, options in (
+            ("container itself changes", {"running_hash": "other"}),
+            ("not enough free memory", {"free_memory": cli.STAND_IN_MEMORY_BYTES - 4096}),
+            ("refuses this Caddyfile", {"fails": lambda args: "reload" in args}),
+            ("migrations need", {"fails": lambda args: "check_rolling_migrations" in args}),
+        ):
+            with self.subTest(reason=reason):
+                self.calls.clear()
+                with self.assertRaisesRegex(ValueError, f"{reason}.*--maintenance"):
+                    self.execute(self.DEPLOY, **options)
+                self.assertLessEqual(set(self.steps()), {"to app"})
+                self.assertFalse((self.state / "deployment-pending.json").exists())
+
+    def test_a_failure_before_the_switch_leaves_the_running_release_serving(self):
+        for step, fails in (
+            ("still serves", lambda args: "migrate" in args),
+            ("still serves", lambda args: "up" in args and args[-1] == "app-next"),
+        ):
+            with self.subTest(step=step):
+                self.calls.clear()
+                with self.assertRaisesRegex(ValueError, step):
+                    self.execute(self.DEPLOY, fails=fails)
+                self.assertNotIn("to stand-in", self.steps())
+                self.assertNotIn("start app", self.steps())
+                self.assertFalse((self.state / "deployment-pending.json").exists())
+                self.assertEqual(self.current(), self.old)
+
+    def test_a_failed_place_import_keeps_the_new_release(self):
+        with self.assertRaisesRegex(ValueError, "vps catalogue"):
+            self.execute(self.DEPLOY, fails=lambda args: "import_geography" in args)
+        self.assertEqual(self.current(), self.new)
+        self.assertFalse((self.state / "deployment-pending.json").exists())
+
+    def test_maintenance_deploy_says_so_before_it_stops_the_application(self):
+        self.execute([*self.DEPLOY, "--maintenance"])
+        self.assertEqual(self.steps(), [
+            "maintenance on", "stop", "backup", "migrate", "start app", "to app", "remove stand-in", "import"])
+
+    def test_rollback_moves_traffic_without_a_new_backup(self):
+        self.execute(["rollback", "--schema-compatibility-reviewed"])
+        self.assertEqual(self.steps(), [
+            "to app", "migrate", "start stand-in", "to stand-in", "start app", "to app", "remove stand-in"])
+        self.assertEqual(self.current()["RELEASE_ID"], "c" * 40)
+
+    def test_an_unfinished_rollback_is_finished_by_the_next_one(self):
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.execute(["rollback", "--schema-compatibility-reviewed"], fail_ready=True)
+        self.calls.clear()
+        self.execute(["rollback", "--schema-compatibility-reviewed"])
+        self.assertEqual(self.steps()[:2], ["maintenance on", "stop"])
+        self.assertEqual(self.current()["RELEASE_ID"], "c" * 40)
 
     def test_rollback_requires_reviewed_schema_compatibility(self):
         with self.assertRaises(ValueError):
@@ -197,7 +302,7 @@ class ReleaseRecoveryTests(unittest.TestCase):
 
     def test_deploy_whose_health_never_passes_keeps_the_pending_marker(self):
         with self.assertRaises(subprocess.CalledProcessError):
-            self.run_with_clock(10 ** 6, ["deploy", self.new["APP_IMAGE"], self.new["RELEASE_ID"]])
+            self.run_with_clock(10 ** 6, [*self.DEPLOY, "--maintenance"])
         self.assertTrue((self.state / "deployment-pending.json").exists())
         self.assertEqual(json.loads((self.state / "release.json").read_text())["current"], self.old)
 

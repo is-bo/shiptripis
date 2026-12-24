@@ -8,6 +8,7 @@ proxy refused it.
 from __future__ import annotations
 
 import http.client
+import json
 import os
 import re
 import shutil
@@ -82,10 +83,53 @@ class EdgeLimitTests(unittest.TestCase):
                 self.assertEqual(self.send(path), 400)
 
 
+@unittest.skipUnless(
+    os.environ.get("CADDY_BIN") or shutil.which("caddy") or shutil.which("docker"),
+    "needs a caddy binary or Docker",
+)
+class MaintenanceTests(unittest.TestCase):
+    def test_every_request_is_told_that_wassla_is_being_updated(self):
+        port = _free_port()
+        with _Caddy(
+            HERE / "Caddyfile",
+            {
+                "SITE_ADDRESS": f"http://:{port}",
+                "TLS_DIRECTIVE": "",
+                "ACME_EMAIL": "owner@example.invalid",
+                "ADMIN_CIDRS": "127.0.0.1/32",
+                "WEBSOCKET_ORIGINS": "https://localhost",
+                "MAINTENANCE": "on",
+            },
+            port,
+        ):
+            for method, path, accept in (
+                ("GET", "/api/me", "application/json"),
+                ("POST", "/api/payments/webhooks/stripe", "*/*"),
+                ("GET", "/readyz", "*/*"),
+                ("GET", "/admin/", "text/html"),
+                ("GET", "/", "text/html,application/xhtml+xml"),
+            ):
+                with self.subTest(path=path):
+                    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=15)
+                    self.addCleanup(connection.close)
+                    connection.request(method, path, headers={"Accept": accept})
+                    response = connection.getresponse()
+                    body = response.read().decode()
+                    self.assertEqual(response.status, 503)
+                    self.assertEqual(response.headers["Retry-After"], "120")
+                    self.assertIn("no-store", response.headers["Cache-Control"])
+                    if "text/html" in accept:
+                        self.assertIn("text/html", response.headers["Content-Type"])
+                        for text in ("being updated", "mise à jour", "يجري تحديث"):
+                            self.assertIn(text, body)
+                    else:
+                        self.assertEqual(json.loads(body)["code"], "maintenance")
+
+
 class ComposeLimitTests(unittest.TestCase):
     def test_a_service_that_crashed_always_comes_back(self):
         policies = re.findall(r"^\s*restart: (.+)$", (HERE / "compose.yml").read_text(), re.M)
-        self.assertEqual(policies.count("unless-stopped"), 4)
+        self.assertEqual(policies.count("unless-stopped"), 5)
         self.assertEqual(set(policies), {"unless-stopped", "'no'"})
 
 

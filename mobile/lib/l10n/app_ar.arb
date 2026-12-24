@@ -57,6 +57,8 @@
   "stateTimeoutBody": "لم يستجب الخادم في الوقت المحدد. لم يُفقد أي شيء — أعد المحاولة.",
   "stateServerErrorTitle": "حدث خطأ من جانبنا",
   "stateServerErrorBody": "هذا ليس خطأك. أعد المحاولة بعد قليل.",
+  "stateMaintenanceTitle": "يجري تحديث Wassla",
+  "stateMaintenanceBody": "سيعود خلال دقائق قليلة. لم يُفقد أي شيء: أعد المحاولة بعد قليل.",
   "stateNotFoundTitle": "غير موجود",
   "stateNotFoundBody": "ربما تمت إزالة هذا، أو أنه لم يكن مخصصًا لك أصلاً.",
   "stateForbiddenTitle": "لا يمكنك فعل ذلك هنا",

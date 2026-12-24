@@ -26,7 +26,7 @@ flowchart LR
 `app` retains the K6 single-unit decision, with four Gunicorn workers and two
 threads, Django KYC gRPC, one reservation releaser, one finance worker, Go chat,
 notification, KYC and email, and the existing internal Caddy/static website.
-It is deliberately **one replica**. The finance loop already owns notification
+It is deliberately **one replica**; a second one, `app-next`, exists only during a deploy. The finance loop already owns notification
 dispatch, email outbox retries, FCM results and all database-scheduled lifecycle,
 refund, reconciliation and payout work. Do not add another scheduler for those.
 Email remains parked (`EMAIL_ENABLED=false`). An exited child fails the unit;
@@ -180,11 +180,43 @@ and invoke:
 $VPS deploy wacla-app:FULL_NEW_GIT_SHA FULL_NEW_GIT_SHA
 ```
 
-The CLI validates/probes the repository before quiescing the edge and application,
-takes an encrypted backup, runs production checks, serial migrations and catalogue
-import, then starts and waits for readiness. This is a short maintenance-window
-update, **not zero downtime**. There are never overlapping finance writers.
-Image rollback does not reverse migrations:
+The site keeps answering while this runs:
+
+1. It refuses, before changing anything, what needs the application stopped (see below).
+2. It takes the encrypted backup and applies the migrations while the running release serves.
+3. It starts the new release beside it as `app-next`, without the finance and reservation
+   loops: two releases never run them at the same time. If `app-next` does not become
+   healthy it is removed, and the running release was never touched.
+4. It reloads the edge so that new requests go to `app-next`, waits until `app` has no
+   request in progress (at most 5 minutes), and recreates `app` on the new release. Then it
+   moves the traffic back the same way and removes `app-next`.
+5. It imports the place catalogue, if it changed, while the new release serves.
+
+Live chat and notification connections close at each move and the app reconnects by itself.
+Money jobs pause for about a minute during step 4; their table is the queue.
+Keep the terminal open until the command ends: if it dies after step 3, run `vps rollback`.
+
+A deploy is refused, and says so, when it needs `--maintenance`:
+
+- a pending migration could break the running release, or lock a large table.
+  `check_rolling_migrations` decides: it accepts new tables, new columns that are nullable or
+  have a `db_default`, and indexes on small tables. A reviewed migration it cannot judge sets
+  `works_with_previous_release = True`;
+- the `postgres`, `redis` or `caddy` container itself changes in `compose.yml` or `stack.env`;
+- the running edge refuses the new Caddyfile;
+- less than 1.5 GB of memory is free for the second application container.
+
+```sh
+$VPS deploy wacla-app:FULL_NEW_GIT_SHA FULL_NEW_GIT_SHA --maintenance
+```
+
+With `--maintenance` the application stops for the backup, the migrations and the start.
+Meanwhile the edge answers 503: a page in three languages for browsers, the code
+`maintenance` for the app. The first deploy with this script needs it, because the edge
+that runs before it cannot be reloaded.
+
+A change to `postgresql.conf` or `redis.conf` applies only when that container restarts,
+which no deploy does. Image rollback does not reverse migrations:
 
 For registry releases, obtain the reviewed image with `docker pull` by digest
 before invoking deploy; deploy itself requires the exact image to be present.
@@ -194,7 +226,8 @@ Never build using a digest as a tag or replace an existing SHA tag with new byte
 $VPS rollback --schema-compatibility-reviewed
 ```
 
-Use that flag only after rehearsal proves the stored recovery image supports the
+It moves the traffic the same way, without stopping the site; `--maintenance` works here
+too, and is implied after an unfinished deploy. Use the first flag only after rehearsal proves the stored recovery image supports the
 current database schema. If incompatible, keep writes stopped and use the reviewed
 recovery plan; do not restore over the live database. Release state records current,
 previous and unfinished-deploy source/target. A failed deploy blocks ordinary start

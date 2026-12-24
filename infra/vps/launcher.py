@@ -454,8 +454,11 @@ def connection_budget() -> dict[str, int]:
     }
 
 
-def run() -> int:
+def run(jobs: bool = True) -> int:
     """Start every child and supervise them until a stop is requested.
+
+    `jobs=False` leaves out the reservation and finance loops: it is the
+    stand-in that serves while a rolling deploy replaces the main container.
 
     Migrations and the geography catalogue are deliberately not applied here:
     on the VPS they are explicit, locked maintenance operations
@@ -527,36 +530,37 @@ def run() -> int:
     )
     wait_for_port(grpc, 50051)
 
-    spawn(
-        "reservation-releaser",
-        [
-            sys.executable,
-            "manage.py",
-            "run_reservation_releaser",
-            "--interval",
-            os.environ.get("RESERVATION_RELEASE_INTERVAL_SECONDS", "60"),
-        ],
-        env=base_env,
-    )
+    if jobs:
+        spawn(
+            "reservation-releaser",
+            [
+                sys.executable,
+                "manage.py",
+                "run_reservation_releaser",
+                "--interval",
+                os.environ.get("RESERVATION_RELEASE_INTERVAL_SECONDS", "60"),
+            ],
+            env=base_env,
+        )
 
-    # Durable financial work: deposit expiry refunds, checkout expiry, provider
-    # reconciliation for webhooks that never arrived, and the Phase 4 payout
-    # release gate. The `finance_scheduled_job` table is the obligation store,
-    # so this process holds no state — killing it loses nothing, and a second
-    # one is safe because claiming is row-locked.
-    spawn(
-        "finance-jobs",
-        [
-            sys.executable,
-            "manage.py",
-            "run_finance_worker",
-            "--interval",
-            os.environ.get("FINANCE_JOB_INTERVAL_SECONDS", "30"),
-            "--heartbeat-file",
-            FINANCE_HEARTBEAT_FILE,
-        ],
-        env=base_env,
-    )
+        # Durable financial work: deposit expiry refunds, checkout expiry, provider
+        # reconciliation for webhooks that never arrived, and the Phase 4 payout
+        # release gate. The `finance_scheduled_job` table is the obligation store,
+        # so this process holds no state — killing it loses nothing, and a second
+        # one is safe because claiming is row-locked.
+        spawn(
+            "finance-jobs",
+            [
+                sys.executable,
+                "manage.py",
+                "run_finance_worker",
+                "--interval",
+                os.environ.get("FINANCE_JOB_INTERVAL_SECONDS", "30"),
+                "--heartbeat-file",
+                FINANCE_HEARTBEAT_FILE,
+            ],
+            env=base_env,
+        )
 
     chat = spawn(
         "chat",

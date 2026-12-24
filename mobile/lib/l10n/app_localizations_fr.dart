@@ -193,6 +193,13 @@ class LFr extends L {
       'Ce n’est pas de votre faute. Réessayez dans un instant.';
 
   @override
+  String get stateMaintenanceTitle => 'Wassla est en cours de mise à jour';
+
+  @override
+  String get stateMaintenanceBody =>
+      'Nous serons de retour dans quelques minutes. Rien n’a été perdu : réessayez sous peu.';
+
+  @override
   String get stateNotFoundTitle => 'Introuvable';
 
   @override

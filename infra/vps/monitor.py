@@ -31,6 +31,9 @@ def main():
     by_service = {r["Service"]: r for r in rows}
     for service in ("app", "caddy", "postgres", "redis"):
         row = by_service.get(service, {})
+        if service == "app" and row.get("Health") != "healthy":
+            # The stand-in serves while `vps deploy` replaces `app`.
+            row = by_service.get("app-next", row)
         if row.get("State") != "running" or row.get("Health") != "healthy":
             problems.append(f"{service}_unhealthy")
     disk = shutil.disk_usage("/var/lib/docker")

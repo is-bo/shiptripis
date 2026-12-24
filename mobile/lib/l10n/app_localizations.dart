@@ -441,6 +441,18 @@ abstract class L {
   /// **'This isn\'t your fault. Try again in a moment.'**
   String get stateServerErrorBody;
 
+  /// No description provided for @stateMaintenanceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wassla is being updated'**
+  String get stateMaintenanceTitle;
+
+  /// No description provided for @stateMaintenanceBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It will be back in a few minutes. Nothing was lost: try again shortly.'**
+  String get stateMaintenanceBody;
+
   /// No description provided for @stateNotFoundTitle.
   ///
   /// In en, this message translates to:

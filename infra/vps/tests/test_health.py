@@ -34,11 +34,11 @@ class _Opener:
 
 
 class HealthTests(unittest.TestCase):
-    def health(self, heartbeat: Path) -> None:
+    def health(self, heartbeat: Path, **options) -> None:
         with patch.object(
             runtime.urllib.request, "build_opener", return_value=_Opener()
         ), patch.object(launcher, "FINANCE_HEARTBEAT_FILE", str(heartbeat)):
-            runtime.health()
+            runtime.health(**options)
 
     def test_a_fresh_heartbeat_passes(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -58,6 +58,9 @@ class HealthTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaisesRegex(RuntimeError, "heartbeat stale"):
                 self.health(Path(directory) / "missing.heartbeat")
+
+    def test_the_stand_in_has_no_finance_worker_to_check(self):
+        self.health(Path("/nonexistent/heartbeat"), jobs=False)
 
 
 if __name__ == "__main__":

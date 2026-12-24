@@ -130,6 +130,8 @@ The live server runs release `20269959` (#221). Follow the [deployment runbook](
 - Flutter's test font is one em wide per letter, so a long text can overflow only in tests.
 
 **Server code**
+- A new column needs `null=True` or a `db_default`, and a backfill must leave valid the rows the previous release still
+  writes until the switch: it serves on the new schema during a deploy.
 - `select_for_update()` with `select_related()` locks the joined rows too: add `of=("self",)`.
 - A database `CHECK` passes on NULL; "both or neither" needs an explicit test.
 - `eur_bank_present` means a bank account in the payout currency, whichever it is.
