@@ -14,6 +14,7 @@ import http.client
 import os
 from pathlib import Path
 import secrets
+import select
 import socket
 import ssl
 import subprocess
@@ -36,7 +37,7 @@ REPO = HERE.parents[1]
 class Traffic:
     """Members using the site during an update: every answer, and every failure to get one."""
 
-    PATHS = (("GET", "/readyz"), ("GET", "/api/matches"), ("GET", "/en/"), ("POST", "/api/auth/login"))
+    PATHS = (("GET", "/readyz"), ("GET", "/api/matches"), ("GET", "/en/"), ("POST", "/api/auth/sign-in"))
 
     def __init__(self, ca: Path):
         self.context = ssl.create_default_context(cafile=str(ca))
@@ -51,6 +52,10 @@ class Traffic:
         while not self.done.is_set():
             method, path = self.PATHS[number % len(self.PATHS)]
             started = time.monotonic()
+            # The edge closes idle connections when it reloads. Like the app and a
+            # browser, notice that before sending on one.
+            if connection and connection.sock and select.select([connection.sock], [], [], 0)[0]:
+                connection = None
             try:
                 connection = connection or http.client.HTTPSConnection("localhost", 18443, timeout=30, context=self.context)
                 connection.request(method, path, body="{}" if method == "POST" else None, headers={"Content-Type": "application/json"})

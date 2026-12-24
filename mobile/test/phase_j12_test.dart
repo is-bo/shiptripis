@@ -13,7 +13,7 @@ import 'package:shiptrip/core/env/app_config.dart';
 import 'package:shiptrip/core/live/live_updates.dart';
 import 'package:shiptrip/design/components/feedback.dart';
 import 'package:shiptrip/design/components/route.dart';
-import 'package:shiptrip/design/components/status.dart';
+import 'package:shiptrip/design/components/status.dart' show StatusTone;
 import 'package:shiptrip/domain/discovery.dart';
 import 'package:shiptrip/domain/transport_mode.dart';
 import 'package:shiptrip/features/profile/payout_methods_screen.dart';

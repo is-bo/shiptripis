@@ -194,7 +194,8 @@ The site keeps answering while this runs:
 
 Live chat and notification connections close at each move and the app reconnects by itself.
 Money jobs pause for about a minute during step 4; their table is the queue.
-Keep the terminal open until the command ends: if it dies after step 3, run `vps rollback`.
+Keep the terminal open until the command ends. If it dies, run it again; when it answers that a
+deploy is unfinished, run `vps rollback`.
 
 A deploy is refused, and says so, when it needs `--maintenance`:
 

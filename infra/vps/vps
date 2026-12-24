@@ -277,12 +277,13 @@ def operate(resources: ExitStack) -> None:
     def replace_running_app(mark_pending) -> None:
         """Put the target release in place of the running one while the edge keeps
         answering. The stand-in runs no finance loop: two releases never do."""
+        mark_pending()  # Before the stand-in exists: an interrupted deploy needs `rollback`.
         try:
             dc("up", "-d", "--no-deps", "--no-build", "--wait", "--wait-timeout", "180", "app-next")
         except subprocess.CalledProcessError:
             dc("rm", "--stop", "--force", "app-next")
+            pending_file.unlink()
             raise ValueError("the new release did not become healthy; the running one still serves") from None
-        mark_pending()
         edge("app-next")
         drain("app")
         dc("up", "-d", "--no-deps", "--no-build", "--wait", "--wait-timeout", "180", "app")
@@ -369,7 +370,7 @@ def operate(resources: ExitStack) -> None:
         rest = [item for item in rest if item != "--maintenance"]
         if command == "deploy":
             if pending_file.exists():
-                raise ValueError("recover the unfinished deploy before starting another release")
+                raise ValueError("an earlier deploy is unfinished: run `vps rollback` first")
             if len(rest) != 2 or not immutable(rest[0]) or not re.fullmatch("[0-9a-f]{40}", rest[1]):
                 raise ValueError("deploy IMAGE FULL_REVIEWED_GIT_SHA [--maintenance]")
             target = {"APP_IMAGE": rest[0], "RELEASE_ID": rest[1]}
