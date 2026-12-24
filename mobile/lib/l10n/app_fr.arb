@@ -57,6 +57,8 @@
   "stateTimeoutBody": "Le serveur n’a pas répondu à temps. Rien n’a été perdu — réessayez.",
   "stateServerErrorTitle": "Une erreur est survenue de notre côté",
   "stateServerErrorBody": "Ce n’est pas de votre faute. Réessayez dans un instant.",
+  "stateMaintenanceTitle": "Wassla est en cours de mise à jour",
+  "stateMaintenanceBody": "Nous serons de retour dans quelques minutes. Rien n’a été perdu : réessayez sous peu.",
   "stateNotFoundTitle": "Introuvable",
   "stateNotFoundBody": "Cette page n’existe plus, ou elle ne vous est pas destinée.",
   "stateForbiddenTitle": "Vous ne pouvez pas faire cela ici",

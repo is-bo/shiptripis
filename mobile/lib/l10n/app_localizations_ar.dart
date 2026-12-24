@@ -189,6 +189,13 @@ class LAr extends L {
   String get stateServerErrorBody => 'هذا ليس خطأك. أعد المحاولة بعد قليل.';
 
   @override
+  String get stateMaintenanceTitle => 'يجري تحديث Wassla';
+
+  @override
+  String get stateMaintenanceBody =>
+      'سيعود خلال دقائق قليلة. لم يُفقد أي شيء: أعد المحاولة بعد قليل.';
+
+  @override
   String get stateNotFoundTitle => 'غير موجود';
 
   @override

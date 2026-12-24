@@ -115,6 +115,15 @@ FailureCopy describeFailure(BuildContext context, Object? error) {
     );
   }
 
+  if (error.code == ApiErrorCode.maintenance) {
+    return FailureCopy(
+      title: l.stateMaintenanceTitle,
+      body: l.stateMaintenanceBody,
+      icon: Icons.build_circle_outlined,
+      tone: StatusTone.waiting,
+    );
+  }
+
   if (error.code.isProviderUnavailable) {
     return FailureCopy(
       title: l.paymentProviderUnavailable,
