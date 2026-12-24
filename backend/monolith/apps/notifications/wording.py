@@ -984,7 +984,9 @@ def _variant(event: Event, *, as_sender: bool, counterpart_id: int | None) -> st
     if channel == channels.PAYOUT_STATUS_CHANGED:
         return _lower(payload, "event") or status
     if channel == channels.DISCOVERY_ROUTE_ALERT:
-        return "trip" if "journey_id" in event.ids else "parcel"
+        if "journey_id" in event.ids:
+            return "trip"
+        return "parcel" if "request_id" in event.ids else ""
     if channel == channels.CHAT_MESSAGE_NEW:
         return "photo" if payload.get("has_photo") else ""
     return ""

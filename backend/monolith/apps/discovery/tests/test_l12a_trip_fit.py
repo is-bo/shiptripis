@@ -24,6 +24,7 @@ from apps.finance.models import ScheduledJob
 from apps.matching.discovery import compatible_journeys_for_request, phase2_policy
 from apps.notifications.models import Notification
 from apps.notifications.push import _PUSH_SPECS
+from apps.notifications.wording import _COPY
 from apps.trips.models import Journey
 
 from .support import DiscoveryWorld, activate_marketplace
@@ -223,10 +224,12 @@ class TripFitTests(TripFitWorld, TestCase):
         self.assertEqual(self.told(), [])
 
     def test_the_channel_is_a_marketplace_push_in_three_languages(self):
-        category, android_channel, _, copy = _PUSH_SPECS[channels.DISCOVERY_REQUEST_FITS_TRIP]
+        category, android_channel = _PUSH_SPECS[channels.DISCOVERY_REQUEST_FITS_TRIP]
         self.assertEqual(category, "marketplace")
         self.assertEqual(android_channel, "deliveries")
-        self.assertEqual(set(copy), {"en", "fr", "ar"})
+        self.assertEqual(
+            set(_COPY[channels.DISCOVERY_REQUEST_FITS_TRIP]), {"en", "fr", "ar"}
+        )
 
 
 class TripFitQueryCountTests(TripFitWorld, TestCase):

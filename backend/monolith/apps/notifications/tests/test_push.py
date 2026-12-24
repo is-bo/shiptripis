@@ -654,9 +654,9 @@ class PushPublicationTests(TestCase):
         self.assertEqual(
             {payload["title"] for payload in payloads},
             {
-                "A sender asks you to carry a parcel",
-                "Un expéditeur vous demande de transporter un colis",
-                "يطلب منك أحد المُرسِلين نقل طرد",
+                "The sender asks you to carry a parcel",
+                "L’expéditeur vous demande de transporter un colis",
+                "يطلب منك المُرسِل نقل طرد",
             },
         )
         serialized = json.dumps(payloads, ensure_ascii=False)
@@ -709,7 +709,7 @@ class PushPublicationTests(TestCase):
         get_client.return_value = recorder
         for language, title in (
             ("en", "The sender lowered the Boost"),
-            ("fr", "L'expéditeur a réduit le Boost"),
+            ("fr", "L’expéditeur a réduit le Boost"),
             ("ar", "خفّض المُرسِل قيمة التعزيز"),
         ):
             user = _user(f"total-{language}@example.com", language)
@@ -752,7 +752,7 @@ class PushPublicationTests(TestCase):
         )
 
         payload = json.loads(recorder.entries[0][1]["payload"])
-        self.assertEqual(payload["title"], "Identité vérifiée")
+        self.assertEqual(payload["title"], "Votre identité est vérifiée")
         self.assertNotIn("status", payload["data"])
 
     @patch("apps.core.redis_bus.get_client")
@@ -762,29 +762,29 @@ class PushPublicationTests(TestCase):
         rejected = {
             "en": (
                 "Your request was not approved",
-                "A full refund has been started. Open Wassla to see the details.",
+                "A full refund has been started.",
             ),
             "fr": (
-                "Votre demande n'a pas été approuvée",
-                "Un remboursement complet a été lancé. Ouvrez Wassla pour voir les détails.",
+                "Votre demande n’a pas été approuvée",
+                "Un remboursement complet a été lancé.",
             ),
             "ar": (
                 "لم تتم الموافقة على طلبك",
-                "بدأ استرداد المبلغ كاملًا. افتح Wassla لمعرفة التفاصيل.",
+                "بدأ استرداد المبلغ كاملًا.",
             ),
         }
         pending = {
             "en": (
-                "Payment received",
-                "Your request is paid and awaiting staff review. Open Wassla to follow it.",
+                "Payment received: we are checking your parcel",
+                "Travelers will see it once our team approves it.",
             ),
             "fr": (
-                "Paiement reçu",
-                "Votre demande est payée et en attente de l'examen de notre équipe. Ouvrez Wassla pour suivre son état.",
+                "Paiement reçu : nous vérifions votre colis",
+                "Les voyageurs le verront dès que notre équipe l’aura approuvé.",
             ),
             "ar": (
-                "تم استلام الدفع",
-                "تم دفع طلبك وهو بانتظار مراجعة فريقنا. افتح Wassla لمتابعة حالته.",
+                "تم استلام الدفع ونحن نراجع طردك",
+                "سيراه المسافرون بعد موافقة فريقنا.",
             ),
         }
         default_payment_titles = {
