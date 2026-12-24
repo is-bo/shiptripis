@@ -127,6 +127,13 @@ Map<String, dynamic> _row(
 ) => {
   'id': id,
   'channel': channel,
+  'title': switch (channel) {
+    'offer.response_reminder' => 'Amina is waiting for your answer',
+    'discovery.request_fits_trip' => 'A new parcel fits your trip',
+    _ => 'Wassla update',
+  },
+  'about': '',
+  'next_step': '',
   'payload': payload,
   'read_at': null,
   'created_at': '2026-11-14T09:00:00Z',
@@ -563,10 +570,10 @@ void main() {
       ]);
       await _pump(tester, const NotificationsScreen(), backend);
 
-      expect(find.text('A sender is waiting for your answer'), findsOneWidget);
-      expect(find.text('A parcel fits your trip'), findsOneWidget);
+      expect(find.text('Amina is waiting for your answer'), findsOneWidget);
+      expect(find.text('A new parcel fits your trip'), findsOneWidget);
 
-      await tester.tap(find.text('A sender is waiting for your answer'));
+      await tester.tap(find.text('Amina is waiting for your answer'));
       await tester.pumpAndSettle();
       expect(find.textContaining('at negotiation {id: 77}'), findsOneWidget);
     });
@@ -582,7 +589,7 @@ void main() {
       ]);
       await _pump(tester, const NotificationsScreen(), backend);
 
-      await tester.tap(find.text('A parcel fits your trip'));
+      await tester.tap(find.text('A new parcel fits your trip'));
       await tester.pumpAndSettle();
       expect(find.textContaining('at browse-requests'), findsOneWidget);
       expect(find.textContaining('focus: 31'), findsOneWidget);
@@ -779,8 +786,6 @@ void main() {
           (en.offerExpiredActionTraveler, other.offerExpiredActionTraveler),
           (en.offerDeadlinePassed, other.offerDeadlinePassed),
           (en.offerAnswerWithin('x'), other.offerAnswerWithin('x')),
-          (en.notificationOfferReminder, other.notificationOfferReminder),
-          (en.notificationFitsTrip, other.notificationFitsTrip),
           (
             en.discoveryFocusGoneRequestTitle,
             other.discoveryFocusGoneRequestTitle,

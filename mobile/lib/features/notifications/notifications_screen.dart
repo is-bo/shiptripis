@@ -1,12 +1,12 @@
 /// The notification inbox, reached from the header bell.
 ///
 /// Every row navigates from **structured data** — the dotted channel plus the
-/// ids in the payload — resolved by `AppNotification.destination`. No English
-/// message string is ever parsed to decide where a tap goes, which is also
-/// what lets the whole inbox be translated.
+/// ids in the payload — resolved by `AppNotification.destination`. Notice text
+/// (`title`, `about`, `next_step`) is written by the server in the reader's
+/// language.
 ///
 /// The newest notice that still waits for the person opens the page: its
-/// sentence is the title and its button the one thing to press. Everything
+/// title is the page title and its button the one thing to press. Everything
 /// else is one list under it.
 ///
 /// Push and WebSocket delivery both reconcile back to this authoritative list.
@@ -17,7 +17,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/format/sentences.dart';
 import '../../app/app_state.dart';
 import '../../app/router.dart';
 import '../../core/format/locale_formats.dart';
@@ -38,12 +37,10 @@ import '../../domain/json.dart';
 import '../../domain/money_perspective.dart';
 import '../../domain/notification.dart';
 import '../../domain/offer.dart';
-import '../../domain/progress.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/delivery_card.dart';
 import '../common/formatters.dart';
 import '../common/next_step.dart';
-import '../journeys/progress_actions.dart';
 import '../offers/offer_deadline.dart';
 import '../requests/request_labels.dart';
 import '../support/support_widgets.dart';
@@ -161,7 +158,7 @@ class NotificationsScreen extends ConsumerWidget {
         title: history
             ? l.deliveriesFilterHistory
             : lead != null
-            ? _Row._describe(l, lead, inbox.resolve(l, lead)).$1
+            ? lead.title
             : l.notificationsTitle,
         showBack: true,
         actions: [
@@ -424,7 +421,6 @@ class _InboxContext {
       }
     }
     return _RowContext(
-      deal: deal,
       match: match,
       category:
           deal?.parcel?.category ??
@@ -511,7 +507,6 @@ String _requestParcelName(L l, DeliveryRequest request) =>
 
 class _RowContext {
   const _RowContext({
-    this.deal,
     this.match,
     this.category = ItemCategory.unknown,
     this.counterparty,
@@ -521,7 +516,6 @@ class _RowContext {
     this.to,
   });
 
-  final Deal? deal;
   final Match? match;
   final ItemCategory category;
   final String? counterparty;
@@ -696,6 +690,19 @@ class _LeadCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: AppSpace.lg),
+          ] else if (notification.about.isNotEmpty) ...[
+            Text(
+              notification.about,
+              style: text.bodySmall?.copyWith(color: c.textSecondary),
+            ),
+            const SizedBox(height: AppSpace.md),
+          ],
+          if (notification.nextStep.isNotEmpty) ...[
+            Text(
+              notification.nextStep,
+              style: text.bodyMedium?.copyWith(color: c.textSecondary),
+            ),
+            const SizedBox(height: AppSpace.lg),
           ],
           AppButton(
             label: asked != null
@@ -750,29 +757,12 @@ class _Row extends StatelessWidget {
     final when = notification.createdAt;
     final navigable = notification.destination != null;
     final resolved = inbox.resolve(l, notification);
-    final (title, icon) = _describe(l, notification, resolved);
     final actionNeeded = inbox.needsAction(notification);
-    final from = resolved.from?.trim() ?? '';
-    final to = resolved.to?.trim() ?? '';
-    final hasRoute = from.isNotEmpty && to.isNotEmpty;
-    final contextText = resolved.hasContextLine
-        ? [
-            if (resolved.parcelName?.trim().isNotEmpty ?? false)
-              resolved.parcelName!.trim(),
-            if (hasRoute)
-              routeSemanticLabel(
-                stops: [
-                  InlineRouteStop(label: from),
-                  InlineRouteStop(label: to),
-                ],
-                locale: Localizations.localeOf(context),
-              ),
-          ].join(' · ')
-        : null;
     final name = resolved.counterparty?.trim() ?? '';
     final semantics = [
-      title,
-      ?contextText,
+      notification.title,
+      if (notification.about.isNotEmpty) notification.about,
+      if (notification.nextStep.isNotEmpty) notification.nextStep,
       if (actionNeeded) l.notificationActionNeeded,
     ].join('. ');
 
@@ -812,7 +802,7 @@ class _Row extends StatelessWidget {
                               NotificationChannel.deliveryCodeAvailable =>
                                 const WasslaIcon(WasslaGlyph.code),
                               _ => Icon(
-                                icon,
+                                _icon(notification.channel),
                                 size: AppIconSize.large,
                                 color: c.textPrimary,
                               ),
@@ -824,18 +814,28 @@ class _Row extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(title, style: text.titleSmall),
-                        Text(
-                          [
-                            if (when != null) _noticeTime(context, when),
-                            if (resolved.parcelName case final parcel?
-                                when parcel.trim().isNotEmpty)
-                              parcel.trim(),
-                          ].join(' · '),
-                          style: text.bodySmall?.copyWith(
-                            color: c.textSecondary,
+                        Text(notification.title, style: text.titleSmall),
+                        if (notification.about.isNotEmpty)
+                          Text(
+                            notification.about,
+                            style: text.bodySmall?.copyWith(
+                              color: c.textSecondary,
+                            ),
                           ),
-                        ),
+                        if (notification.nextStep.isNotEmpty)
+                          Text(
+                            notification.nextStep,
+                            style: text.bodySmall?.copyWith(
+                              color: c.textSecondary,
+                            ),
+                          ),
+                        if (when != null)
+                          Text(
+                            _noticeTime(context, when),
+                            style: text.bodySmall?.copyWith(
+                              color: c.textTertiary,
+                            ),
+                          ),
                         if (actionNeeded)
                           Padding(
                             padding: const EdgeInsets.only(top: AppSpace.xs),
@@ -883,275 +883,49 @@ class _Row extends StatelessWidget {
       ),
     );
   }
-
-  /// Copy chosen from the channel, payload and the lists already loaded.
-  static (String, IconData) _describe(
-    L l,
-    AppNotification n,
-    _RowContext resolved,
-  ) {
-    final name = resolved.counterparty?.trim();
-    final named = name == null || name.isEmpty ? null : name;
-    String? status() {
-      final raw = readString(n.payload['status'])?.toLowerCase();
-      return raw == null || raw.isEmpty ? null : raw;
-    }
-
-    return switch (n.channel) {
-      NotificationChannel.offerUpdated
-          when n.payload['kind'] == 'offer_total_changed' =>
-        (l.notificationOfferTotalChanged, Icons.price_change_outlined),
-      NotificationChannel.offerCreated => (
-        named == null
-            ? l.notificationOfferCreated
-            : l.offerTravelerHeading(named),
-        Icons.swap_horiz_rounded,
-      ),
-      NotificationChannel.offerUpdated => (
-        switch (status()) {
-          'expired' => l.notificationOfferExpired,
-          'declined' =>
-            named == null
-                ? l.notificationOfferDeclined
-                : l.notificationOfferDeclinedNamed(named),
-          'withdrawn' => l.notificationOfferWithdrawn,
-          'cancelled' => l.notificationOfferCancelled,
-          _ => l.notificationOfferChanged,
-        },
-        Icons.swap_horiz_rounded,
-      ),
-      NotificationChannel.offerEconomicsChanged => (
-        l.notificationOfferBoostChanged,
-        Icons.swap_horiz_rounded,
-      ),
-      NotificationChannel.offerAccepted => (
-        named == null
-            ? l.notificationOfferAccepted
-            : l.notificationOfferAcceptedNamed(named),
-        Icons.handshake_outlined,
-      ),
-      NotificationChannel.offerResponseReminder => (
-        named == null
-            ? l.notificationOfferReminder
-            : l.notificationOfferReminderNamed(named),
-        Icons.hourglass_bottom_rounded,
-      ),
-      NotificationChannel.paymentCaptured => (
-        resolved.deal != null && resolved.viewerIsSender == false
-            ? l.notificationPaymentReceived
-            : l.notificationPaymentCaptured,
-        Icons.credit_card_rounded,
-      ),
-      NotificationChannel.paymentRefunded => (
-        l.notificationPaymentRefunded,
-        Icons.currency_exchange_rounded,
-      ),
-      NotificationChannel.paymentFailed => (
-        l.notificationPaymentFailed,
-        Icons.credit_card_off_rounded,
-      ),
-      NotificationChannel.chatMessage => (
-        named == null
-            ? l.notificationChat
-            : personSentence(l.notificationChatFrom(named)),
-        Icons.forum_rounded,
-      ),
-      NotificationChannel.supportMessage => (
-        l.notificationSupportMessage,
-        Icons.support_agent_rounded,
-      ),
-      NotificationChannel.parcelCreated => (
-        l.notificationParcelCreated,
-        Icons.inventory_2_rounded,
-      ),
-      NotificationChannel.parcelCancelled => (
-        n.reason == 'approval_rejected'
-            ? l.parcelRejected
-            : l.notificationParcelCancelled,
-        Icons.inventory_2_rounded,
-      ),
-      NotificationChannel.parcelDeadlinePassed => (
-        l.notificationParcelDeadlinePassed,
-        Icons.timer_off_rounded,
-      ),
-      NotificationChannel.matchInTransit => (
-        named != null && resolved.viewerIsSender != false
-            ? l.notificationParcelCollectedNamed(named)
-            : l.notificationParcelCollected,
-        Icons.local_shipping_rounded,
-      ),
-      NotificationChannel.matchCompleted => (
-        l.notificationDeliveryComplete,
-        Icons.local_shipping_rounded,
-      ),
-      NotificationChannel.deliveryCodeAvailable => (
-        l.notificationDeliveryCodeReady,
-        Icons.local_shipping_rounded,
-      ),
-      NotificationChannel.deliveryConfirmed => (
-        resolved.viewerIsSender == false
-            ? l.notificationDeliveryConfirmed
-            : l.notificationDelivered,
-        Icons.local_shipping_rounded,
-      ),
-      NotificationChannel.dealUpdated => (
-        l.notificationDealUpdated,
-        Icons.local_shipping_rounded,
-      ),
-      NotificationChannel.dealCancelled => (
-        l.notificationDealCancelled,
-        Icons.local_shipping_rounded,
-      ),
-      NotificationChannel.disputeOpened => (
-        named == null
-            ? l.notificationDisputeOpened
-            : l.notificationDisputeOpenedNamed(named),
-        Icons.gavel_outlined,
-      ),
-      NotificationChannel.disputeResolved => (
-        l.notificationDisputeResolved,
-        Icons.gavel_outlined,
-      ),
-      NotificationChannel.kycStatusChanged => (
-        _kycTitle(l, n),
-        Icons.verified_user_outlined,
-      ),
-      NotificationChannel.legProofStatusChanged => (
-        _ticketTitle(l, n) ?? l.notificationTicketUpdated,
-        Icons.verified_user_outlined,
-      ),
-      NotificationChannel.payoutStatusChanged => (
-        _payoutTitle(l, n),
-        Icons.account_balance_wallet_outlined,
-      ),
-      NotificationChannel.discoveryRouteAlert => (
-        l.notificationRouteAlert,
-        Icons.add_alert_outlined,
-      ),
-      NotificationChannel.discoveryTravelerInterested => (
-        l.notificationTravelerInterested,
-        Icons.back_hand_outlined,
-      ),
-      NotificationChannel.discoveryRequestFitsTrip => (
-        l.notificationFitsTrip,
-        Icons.inventory_2_outlined,
-      ),
-      NotificationChannel.dealProgressReported =>
-        n.isTravelerEstimate
-            ? (
-                named == null
-                    ? l.notificationProgressEstimate
-                    : l.notificationProgressEstimateNamed(named),
-                Icons.schedule_rounded,
-              )
-            : (
-                named == null
-                    ? l.notificationProgressReported
-                    : l.notificationProgressReportedNamed(named),
-                Icons.flag_outlined,
-              ),
-      NotificationChannel.journeyLegReminder => (
-        switch ((n.progressKind, n.progressMode)) {
-          (final ProgressKind kind, final TransportMode mode) =>
-            progressQuestionLabel(l, mode, kind, ''),
-          _ => l.notificationLegReminder,
-        },
-        Icons.flight_takeoff_rounded,
-      ),
-      NotificationChannel.dealProblemReported => (
-        named == null
-            ? l.notificationProblemReported
-            : l.notificationProblemReportedNamed(named),
-        Icons.report_problem_outlined,
-      ),
-      NotificationChannel.journeyScheduleChangeProposed => (
-        l.notificationScheduleChangeProposed,
-        Icons.schedule_rounded,
-      ),
-      NotificationChannel.journeyScheduleChangeAnswered => (
-        l.notificationScheduleChangeAnswered,
-        Icons.how_to_reg_outlined,
-      ),
-      NotificationChannel.journeyScheduleChangeApplied => (
-        l.notificationScheduleChangeApplied,
-        Icons.event_available_outlined,
-      ),
-      NotificationChannel.journeyScheduleChangeWithdrawn => (
-        l.notificationScheduleChangeWithdrawn,
-        Icons.event_busy_outlined,
-      ),
-      NotificationChannel.unknown => (
-        l.notificationOther,
-        Icons.notifications_none_rounded,
-      ),
-    };
-  }
-
-  static String _kycTitle(L l, AppNotification notification) {
-    final decision =
-        (readString(notification.payload['outcome']) ??
-                readString(notification.payload['status']) ??
-                '')
-            .toLowerCase();
-    return switch (decision) {
-      'approved' => l.notificationKycApproved,
-      'resubmission_requested' => l.notificationKycResubmit,
-      'rejected' => l.notificationKycRejected,
-      _ => l.notificationKycUpdated,
-    };
-  }
-
-  /// "Flight ticket approved" and its siblings, from the mode and decision the
-  /// server published. Null when either is missing or unknown, so the row
-  /// keeps its generic label.
-  static String? _ticketTitle(L l, AppNotification notification) =>
-      switch ((notification.ticketMode, notification.ticketDecision)) {
-        (TicketMode.flight, TicketDecision.approved) =>
-          l.notificationFlightTicketApproved,
-        (TicketMode.flight, TicketDecision.rejected) =>
-          l.notificationFlightTicketRejected,
-        (TicketMode.flight, TicketDecision.resubmissionRequested) =>
-          l.notificationFlightTicketResubmit,
-        (TicketMode.ferry, TicketDecision.approved) =>
-          l.notificationFerryTicketApproved,
-        (TicketMode.ferry, TicketDecision.rejected) =>
-          l.notificationFerryTicketRejected,
-        (TicketMode.ferry, TicketDecision.resubmissionRequested) =>
-          l.notificationFerryTicketResubmit,
-        _ => null,
-      };
-
-  static String _payoutTitle(L l, AppNotification notification) {
-    final event = (readString(notification.payload['event']) ?? '')
-        .toLowerCase();
-    final key = (readString(notification.payload['message_key']) ?? '')
-        .toLowerCase();
-    return switch (event) {
-      'eligible' => l.notificationPayoutReady,
-      'setup_required' => l.notificationPayoutSetupNeeded,
-      'profile_ready' => l.notificationPayoutMethodReady,
-      'profile_needs_attention' => l.notificationPayoutMethodNeedsAttention,
-      'needs_attention' => l.notificationPayoutNeedsAttention,
-      'processing' => l.notificationPayoutProcessing,
-      'sent' => l.notificationPayoutSent,
-      'paid' => l.notificationPayoutPaid,
-      'returned' => l.notificationPayoutReturned,
-      _ => switch (key) {
-        'payout.ready' => l.notificationPayoutReady,
-        'payout.setup_required' => l.notificationPayoutSetupNeeded,
-        'payout.needs_attention' => l.notificationPayoutNeedsAttention,
-        'payout.profile_ready' => l.notificationPayoutMethodReady,
-        'payout.profile_needs_attention' =>
-          l.notificationPayoutMethodNeedsAttention,
-        'payout.processing' => l.notificationPayoutProcessing,
-        'payout.sent' => l.notificationPayoutSent,
-        'payout.paid' => l.notificationPayoutPaid,
-        'payout.returned' => l.notificationPayoutReturned,
-        _ => l.notificationPayoutUpdated,
-      },
-    };
-  }
 }
+
+IconData _icon(NotificationChannel channel) => switch (channel) {
+  NotificationChannel.offerCreated ||
+  NotificationChannel.offerUpdated ||
+  NotificationChannel.offerEconomicsChanged => Icons.swap_horiz_rounded,
+  NotificationChannel.offerAccepted => Icons.handshake_outlined,
+  NotificationChannel.offerResponseReminder => Icons.hourglass_bottom_rounded,
+  NotificationChannel.paymentCaptured => Icons.credit_card_rounded,
+  NotificationChannel.paymentRefunded => Icons.currency_exchange_rounded,
+  NotificationChannel.paymentFailed => Icons.credit_card_off_rounded,
+  NotificationChannel.chatMessage => Icons.forum_rounded,
+  NotificationChannel.supportMessage => Icons.support_agent_rounded,
+  NotificationChannel.parcelCreated ||
+  NotificationChannel.parcelCancelled => Icons.inventory_2_rounded,
+  NotificationChannel.parcelDeadlinePassed => Icons.timer_off_rounded,
+  NotificationChannel.matchInTransit ||
+  NotificationChannel.matchCompleted ||
+  NotificationChannel.deliveryCodeAvailable ||
+  NotificationChannel.deliveryConfirmed ||
+  NotificationChannel.dealUpdated ||
+  NotificationChannel.dealCancelled => Icons.local_shipping_rounded,
+  NotificationChannel.disputeOpened ||
+  NotificationChannel.disputeResolved => Icons.gavel_outlined,
+  NotificationChannel.kycStatusChanged ||
+  NotificationChannel.legProofStatusChanged => Icons.verified_user_outlined,
+  NotificationChannel.payoutStatusChanged =>
+    Icons.account_balance_wallet_outlined,
+  NotificationChannel.discoveryRouteAlert => Icons.add_alert_outlined,
+  NotificationChannel.discoveryTravelerInterested => Icons.back_hand_outlined,
+  NotificationChannel.discoveryRequestFitsTrip => Icons.inventory_2_outlined,
+  NotificationChannel.dealProgressReported => Icons.flag_outlined,
+  NotificationChannel.journeyLegReminder => Icons.flight_takeoff_rounded,
+  NotificationChannel.dealProblemReported => Icons.report_problem_outlined,
+  NotificationChannel.journeyScheduleChangeProposed => Icons.schedule_rounded,
+  NotificationChannel.journeyScheduleChangeAnswered =>
+    Icons.how_to_reg_outlined,
+  NotificationChannel.journeyScheduleChangeApplied =>
+    Icons.event_available_outlined,
+  NotificationChannel.journeyScheduleChangeWithdrawn =>
+    Icons.event_busy_outlined,
+  NotificationChannel.unknown => Icons.notifications_none_rounded,
+};
 
 /// The way of the parcel a notice is about.
 class _NoticeRoute extends StatelessWidget {

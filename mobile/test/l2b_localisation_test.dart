@@ -36,7 +36,7 @@ String _prose(String message) => message
 final _discoveryKeys = RegExp(
   r'^(alert|browse|carry|corridor|discovery|focus|optIn|person|public|reject'
   r'|trip|homeMatches|homeTrips|homeRequests|homeListings|homePeople'
-  r'|notificationRouteAlert|notificationTravelerInterested|requestCarry'
+  r'|requestCarry'
   r'|requestCard|requestOffered)',
 );
 

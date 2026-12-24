@@ -20,9 +20,19 @@ import 'support/photo_rig.dart';
 const _inbox = '/api/notifications';
 final _l = lookupL(const Locale('en'));
 
+const _paymentTitle = 'Payment confirmed';
+const _chatTitle = 'Amina sent you a message';
+
 Map<String, dynamic> _row(int id, String channel) => {
   'id': id,
   'channel': channel,
+  'title': switch (channel) {
+    'payment.captured' => _paymentTitle,
+    'chat.message.new' => _chatTitle,
+    _ => 'Notice $id',
+  },
+  'about': '',
+  'next_step': '',
   'payload': {'deal_id': 7, 'match_id': 9},
 };
 
@@ -67,15 +77,15 @@ void main() {
         );
         await tester.scrollUntilVisible(find.byType(InlineFailure), 360);
         await tester.pumpAndSettle();
-        expect(find.text(_l.notificationPaymentCaptured), findsOneWidget);
+        expect(find.text(_paymentTitle), findsOneWidget);
         expect(attempts, 1);
         final retry = find.text(_l.actionRetry);
         await tester.ensureVisible(retry);
         await tester.tap(retry);
         await tester.pumpAndSettle();
         expect(find.byType(InlineFailure), findsNothing);
-        expect(find.text(_l.notificationPaymentCaptured), findsOneWidget);
-        expect(find.text(_l.notificationChat), findsOneWidget);
+        expect(find.text(_paymentTitle), findsOneWidget);
+        expect(find.text(_chatTitle), findsOneWidget);
         final requests = backend.to('GET', _inbox);
         expect(requests.map((r) => r.query['bucket']), everyElement(bucket));
         expect(requests.map((r) => r.query['page']), [null, 2, 2]);
@@ -102,10 +112,7 @@ void main() {
       const NotificationsScreen(),
       backend,
     );
-    await tester.scrollUntilVisible(
-      find.text(_l.notificationPaymentCaptured),
-      360,
-    );
+    await tester.scrollUntilVisible(find.text(_paymentTitle), 360);
     await tester.pump();
     final pending = backend.to('GET', _inbox).last;
     expect(pending.query['page'], 2);
@@ -118,8 +125,8 @@ void main() {
     second.complete(_last);
     await tester.pumpAndSettle();
     expect(reads, 2);
-    expect(find.text(_l.notificationPaymentCaptured), findsOneWidget);
-    expect(find.text(_l.notificationChat), findsNothing);
+    expect(find.text(_paymentTitle), findsOneWidget);
+    expect(find.text(_chatTitle), findsNothing);
   });
 
   testWidgets(
