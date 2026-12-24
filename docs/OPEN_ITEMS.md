@@ -44,8 +44,10 @@ For the next deploy:
 - Remove the demo data. Give the application a database role that does not own the schema. Set recovery targets, and
   keep test tools out of the production image.
 - After `bootstrap_super_admin`, remove `SHIPTRIP_SUPER_ADMIN_PASSWORD` from the environment.
-- Legal: operator details on the Terms and Privacy pages, the privacy page in French and Arabic, how long payment
-  records, chats and ID files are kept, and the rules for China and the Gulf.
+- Legal: operator details on the Terms and Privacy pages, the privacy page in French and Arabic, the Algerian data
+  protection declaration, the EU platform tax report question (DAC7: ask an accountant, Stripe does not take the duty
+  over), and the rules for China and the Gulf. Payment records are kept ten years (published on the site); erasing
+  records older than ten years is needed from 2036.
 - Google Play's Data safety form must mention the optional profile photo.
 - Replace "Coming soon" on the home page with the store links.
 - Never tried on a real device: the iPhone code (reminder buttons included), the Android reminder buttons, Google
@@ -57,8 +59,6 @@ For the next deploy:
 
 ## Waiting for Ismail
 
-- Staged account deletion: the [design](parked/STAGED_ACCOUNT_DELETION.md) waits for a legal answer on what must be
-  kept. Today an account is deleted only when nothing is open on it.
 - May staff open a dispute? Must different people check, approve and send a payout once the team is larger?
 - Sea legs are built and off. The legal position and the crossings were not checked.
 - Should a drive into Switzerland show a customs warning?

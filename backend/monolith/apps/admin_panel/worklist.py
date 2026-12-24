@@ -49,6 +49,7 @@ from django.db.models.functions import Cast, Coalesce, Concat, Now
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.accounts.deletion import DELETION_FOLLOWUP_AFTER, DELETION_FOLLOWUP_NOTICE
 from apps.accounts.models import AccountDeletionRequest
 from apps.chat.models import ChatMessageReport
 from apps.discovery.models import ListingReport
@@ -146,6 +147,8 @@ class _Queue:
     #: Overrides measuring ``rows``: ``(admin) -> (count, oldest)``.
     measure: Callable[..., tuple[int, datetime | None]] | None = None
     queue_type: str | None = None
+    #: Optional replacement for ``hint`` once the oldest item passes ``urgent_after``.
+    late_hint: str = ""
 
     @property
     def url(self) -> str:
@@ -493,12 +496,17 @@ QUEUES: tuple[_Queue, ...] = (
         label="Account deletion requests",
         hint="Something open still stands in the way of their deletion.",
         verb="Open",
-        next_step="Open each person, read what blocks the deletion, and see it through. Then they delete the account in the app, or a Super Admin does if they asked by email.",
+        next_step=(
+            "Open each person, read what blocks the deletion, and see it through. "
+            "An account marked Being deleted deletes itself within an hour of the last one finishing; "
+            "an unconfirmed request waits for them to confirm in the app, or for a Super Admin if they asked by email."
+        ),
         route="admin_console:users",
         query="status=deletion",
-        # A store obligation and a member waiting: urgent after 24 hours.
-        severity=Severity(TODAY, urgent_after=timedelta(hours=24)),
+        # Flag requests still open after 25 days so staff write to the member.
+        severity=Severity(TODAY, urgent_after=DELETION_FOLLOWUP_AFTER),
         rows=_deletion_requests,
+        late_hint=DELETION_FOLLOWUP_NOTICE,
         # A count and a link only: the console person page carries the detail.
     ),
     _Queue(
@@ -809,18 +817,19 @@ class WorkSourceUnavailable(LookupError):
 
 def _work_item(queue: _Queue, count: int, oldest: datetime | None, now: datetime) -> WorkItem:
     severity = queue.severity.level(count, oldest, now)
+    late = severity == URGENT and queue.severity.base != URGENT
     return WorkItem(
         code=queue.code,
         permission=queue.permission,
         title=queue.title,
         label=queue.label,
-        hint=queue.hint,
+        hint=queue.late_hint if late and queue.late_hint else queue.hint,
         verb=queue.verb,
         next_step=queue.next_step,
         count=count,
         oldest_waiting_since=oldest if count else None,
         severity=severity,
-        late=severity == URGENT and queue.severity.base != URGENT,
+        late=late,
         route=queue.route,
         query=queue.query,
         queue_type=queue.queue_type,

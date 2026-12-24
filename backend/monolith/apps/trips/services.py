@@ -235,9 +235,10 @@ def publish_journey(*, journey: Journey, actor) -> Journey:
             "journey_not_owned",
             "Only the journey owner can publish it.",
         )
-    from apps.accounts.deletion import hold_active_member
+    from apps.accounts.deletion import refuse_leaving
 
-    if not hold_active_member(actor.pk):
+    member = refuse_leaving(actor.pk)
+    if member is None or not member.is_active:
         raise JourneyDomainError("account_inactive", "This account is no longer active.")
     if locked.status not in {
         Journey.Status.DRAFT,

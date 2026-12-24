@@ -76,6 +76,7 @@ def is_visible(profile: PublicProfile | None, *, profiles_enabled: bool) -> bool
         and profile.hidden_at is None
         and profile.user.is_active
         and not profile.user.is_banned
+        and profile.user.deletion_confirmed_at is None
     )
 
 
@@ -108,6 +109,7 @@ def visible_profiles() -> QuerySet:
             hidden_at__isnull=True,
             user__is_active=True,
             user__is_banned=False,
+            user__deletion_confirmed_at__isnull=True,
         )
         .annotate(identity_verified=Exists(current_kyc()))
     )

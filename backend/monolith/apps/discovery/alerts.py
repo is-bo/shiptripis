@@ -114,7 +114,11 @@ def handle_route_alert_fanout(payload: dict) -> str:
         route |= Q(origin_locality_id=origin_id, destination_locality_id=destination_id)
     alerts = list(
         RouteAlert.objects.filter(route, subject, watches=watches, is_active=True)
-        .filter(user__is_active=True, user__is_banned=False)
+        .filter(
+            user__is_active=True,
+            user__is_banned=False,
+            user__deletion_confirmed_at__isnull=True,
+        )
         .exclude(user_id=owner_id)
         .exclude(user_id__in=told_trip_fit)
         .filter(not_blocked_with(owner_id, "user_id"))

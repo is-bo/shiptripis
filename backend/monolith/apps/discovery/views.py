@@ -37,7 +37,7 @@ from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts.blocks import not_blocked_with
-from apps.accounts.permissions import TermsAcceptedToWrite
+from apps.accounts.permissions import AccountNotLeavingToWrite, TermsAcceptedToWrite
 from apps.core.business_settings import NoActiveBusinessSettings
 from apps.core.marketplace_policy import (
     InvalidMarketplacePolicy,
@@ -295,7 +295,7 @@ class RequestsView(_PublicDiscoveryView):
 class InterestView(_MemberDiscoveryView):
     """`POST /api/discovery/requests/<id>/interest`: "I can carry this"."""
 
-    permission_classes = (IsAuthenticated, TermsAcceptedToWrite)
+    permission_classes = (IsAuthenticated, AccountNotLeavingToWrite, TermsAcceptedToWrite)
 
     def post(self, request: Request, pk: int) -> Response:
         body = InterestCreateSerializer(data=request.data)
@@ -552,6 +552,8 @@ class TripReviewsView(_PublicDiscoveryView):
 class OwnProfileView(_MemberDiscoveryView):
     """`GET`/`PUT /api/discovery/profile/me`: settings and the exact public card."""
 
+    permission_classes = (IsAuthenticated, AccountNotLeavingToWrite)
+
     def _payload(self, user) -> dict:
         policy = marketplace_policy()
         enabled = policy.discovery.profiles_enabled
@@ -598,6 +600,8 @@ class OwnProfileView(_MemberDiscoveryView):
 
 class AlertsView(_MemberDiscoveryView):
     """`GET`/`POST /api/discovery/alerts`."""
+
+    permission_classes = (IsAuthenticated, AccountNotLeavingToWrite)
 
     def get(self, request: Request) -> Response:
         return Response(

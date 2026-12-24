@@ -15,7 +15,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from apps.accounts.permissions import EmailVerifiedToWrite
+from apps.accounts.permissions import AccountNotLeavingToWrite, EmailVerifiedToWrite
 from apps.core.pdf import validate_pdf
 from apps.core.storage import (
     ImageRejected,
@@ -112,7 +112,7 @@ def attach_product_proofs(
 
 
 class ParcelProofStageView(APIView):
-    permission_classes = (IsAuthenticated, EmailVerifiedToWrite)
+    permission_classes = (IsAuthenticated, AccountNotLeavingToWrite, EmailVerifiedToWrite)
     parser_classes = (MultiPartParser,)
     throttle_classes = (ScopedRateThrottle,)
     throttle_scope = "media_upload"

@@ -114,6 +114,11 @@ ApiClient signInClient(Ref ref, [Dio? dio]) {
     // account is enough: the router's one redirect opens the Terms screen.
     onTermsRequired: () =>
         unawaited(container.read(sessionProvider.notifier).refreshAccount()),
+    onDeletionRestricted: () {
+      if (container.read(accountProvider)?.deletionConfirmedAt == null) {
+        unawaited(container.read(sessionProvider.notifier).refreshAccount());
+      }
+    },
   );
   ref.onDispose(() => client.raw.close(force: true));
   return client;

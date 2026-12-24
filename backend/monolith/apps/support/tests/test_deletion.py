@@ -6,13 +6,14 @@ import uuid
 
 import pytest
 from django.core.cache import cache
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
 from apps.accounts.tests.test_p3a_profile_photos import StoreRecorder
+from apps.admin_helper.tests.world import PAYOUT_KEYS
 from apps.core.storage import make_key, storage_for
 from apps.core.tests.business_settings_seed import seed_business_settings
 from apps.deals.models import Deal
@@ -36,6 +37,7 @@ def _client(user: User) -> APIClient:
     return client
 
 
+@override_settings(**PAYOUT_KEYS)  # a member who paid keeps a sealed name
 class SupportAccountDeletionTests(TestCase):
     def setUp(self):
         super().setUp()

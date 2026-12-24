@@ -61,8 +61,8 @@ MENU: tuple[tuple[str, tuple[Line, ...]], ...] = (
         _line("Overview", "home", "overview", ("view_dashboard",)),
         _line(
             "People", "people", "users", ("view_users",),
-            "user-detail", "user-ban", "user-delete", "user-photo-remove", "user-profile-visibility",
-            "preservation-place", "preservation-lift",
+            "user-detail", "user-ban", "user-delete", "user-retained-name", "user-photo-remove",
+            "user-profile-visibility", "preservation-place", "preservation-lift",
         ),
     )),
     ("Operations", (

@@ -39,6 +39,20 @@ chat content is embedded here: each has its own audited screen, linked from this
 <div class="gap"></div>
 {% include "admin/console/_person_list.html" with list=body.list paged=True list_css="free seven" %}
 {% elif tab == "payments" %}
+{% if body.retained_name %}<section><div class="sec-h"><h2>Name kept for the accounts</h2></div><div class="card pad">
+{% if body.retained_name.revealed %}
+<div class="fin-secret" data-reveal-panel data-hide-after="300">
+<header>{% icon "eye" 18 %}<span data-reveal-countdown>Hidden again in 5:00</span><a class="btn sec sm" href="{{ body.retained_name.hide_url }}">{% icon "eye-off" 18 %}Hide now</a></header>
+<ul><li><span>Name kept for the accounts</span><b id="st-secret-retained-name" dir="auto">{{ body.retained_name.revealed }}</b></li></ul>
+</div>
+<p class="help">Revealed, and this open was audited. To see the name again later, give a reason again.</p>
+{% else %}
+<form method="post" action="{{ body.retained_name.reveal_url }}" data-once>{% csrf_token %}
+<div class="field"><label for="st-retained-name-reason">Why you need the name kept for the accounts</label><input class="in" id="st-retained-name-reason" name="reason" required maxlength="500"><p class="help">Shown for five minutes, on this page only. Your name and this reason go in the audit log.</p></div>
+<div class="gap"><button class="btn sec" type="submit">{% icon "eye" 18 %}Show the name</button></div>
+</form>
+{% endif %}
+</div></section><div class="gap"></div>{% endif %}
 {% include "admin/console/_person_list.html" with list=body.list paged=True list_css="free" %}
 {% if body.references %}<div class="gap"></div><div class="card"><details class="more"><summary>Technical details</summary><div class="in-more"><dl class="lines">{% for name, value in body.references %}<div><dt>{{ name }}</dt><dd><code>{{ value }}</code></dd></div>{% endfor %}</dl></div></details></div>{% endif %}
 {% elif tab == "audit" %}
