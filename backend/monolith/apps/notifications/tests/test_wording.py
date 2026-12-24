@@ -241,6 +241,8 @@ class EverySentenceTests(WordingWorld, TestCase):
                 self.assertEqual(slots["en"], slots["ar"])
                 self.assertLessEqual(set(slots["en"]), {"who", "city"})
                 self.assertTrue(all(copy[language][0] for language in LANGUAGES))
+                # The price is paid in full: no text speaks of a deposit.
+                self.assertNotRegex(str(copy).lower(), "deposit|acompte|dépôt|عربون")
 
     def test_a_problem_report_says_what_the_problem_is(self):
         self.assertEqual(
