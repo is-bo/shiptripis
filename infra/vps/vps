@@ -240,6 +240,12 @@ def operate(resources: ExitStack) -> None:
         In its volume, so that a restarted or recreated edge still sees it."""
         dc("run", "--rm", "--no-deps", "-T", "caddy", change, "-f", f"/data/{flag}")
 
+    def configure_edge() -> None:
+        # Read here: the container's mount still shows the file it started with.
+        # Does nothing when the running edge has this configuration already.
+        with (HERE / "Caddyfile").open("rb") as caddyfile:
+            dc("exec", "-T", "caddy", "caddy", "reload", "--config", "-", "--adapter", "caddyfile", stdin=caddyfile)
+
     def drain(service: str) -> None:
         """Wait until the edge has no request in progress on `service`. Its live
         connections do not count: they close when it stops, and the app reconnects."""
@@ -256,7 +262,9 @@ def operate(resources: ExitStack) -> None:
         for line in captured("config", "--hash", "postgres,redis,caddy").splitlines():
             service, wanted = line.split()
             running = captured("ps", "-q", service).split()
-            if len(running) != 1 or wanted != subprocess.check_output(["docker", "inspect", "--format",
+            if len(running) != 1:
+                raise ValueError(f"the {service} container is not running: run `vps start` first")
+            if wanted != subprocess.check_output(["docker", "inspect", "--format",
                     '{{index .Config.Labels "com.docker.compose.config-hash"}}', *running], text=True).strip():
                 raise ValueError(f"the {service} container itself changes: deploy with --maintenance")
         available = next(int(line.split()[1]) * 1024 for line in MEMINFO.read_text().splitlines()
@@ -269,10 +277,7 @@ def operate(resources: ExitStack) -> None:
             except subprocess.CalledProcessError:
                 raise ValueError("pending migrations need the application stopped: deploy with --maintenance") from None
         try:
-            # Read here: the container's mount still shows the file it started with.
-            # Does nothing when the running edge has this configuration already.
-            with (HERE / "Caddyfile").open("rb") as caddyfile:
-                dc("exec", "-T", "caddy", "caddy", "reload", "--config", "-", "--adapter", "caddyfile", stdin=caddyfile)
+            configure_edge()
         except subprocess.CalledProcessError:
             raise ValueError("the running edge refuses this Caddyfile: deploy with --maintenance") from None
 
@@ -407,8 +412,9 @@ def operate(resources: ExitStack) -> None:
         else:
             mark_pending()
             edge("touch", "maintenance")
-            # Recreated, so that it runs this checkout's configuration.
-            dc("up", "-d", "--no-deps", "--force-recreate", "--wait", "caddy")
+            dc("up", "-d", "--no-deps", "--wait", "caddy")  # Recreated only if its container changes.
+            configure_edge()
+            drain("app")
             dc("stop", "app", "app-next")
             backup_now()
             dc("up", "-d", "--wait", "postgres", "redis")

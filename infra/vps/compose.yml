@@ -102,8 +102,8 @@ services:
       start_period: 90s
 
   # The new release's stand-in: it takes the traffic while `vps deploy` replaces
-  # `app`, then goes away. Without the finance and reservation loops, so two
-  # releases never run them at the same time.
+  # `app`, then goes away. Without the finance and reservation loops and
+  # the email sender, so two releases never run them at the same time.
   app-next:
     <<: *app
     networks:

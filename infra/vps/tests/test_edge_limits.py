@@ -107,6 +107,7 @@ class DeployFlagTests(unittest.TestCase):
         self.addCleanup(caddy.__exit__, None, None, None)
         caddy.__enter__()
         subprocess.run(["docker", "exec", caddy.name, "touch", f"/data/{flag}"], check=True)
+        return caddy
 
     def answer(self, method, path, accept="*/*", **headers):
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=15)
@@ -116,13 +117,14 @@ class DeployFlagTests(unittest.TestCase):
         return response, response.read().decode()
 
     def test_maintenance_tells_every_request_that_wassla_is_being_updated(self):
-        self.edge("maintenance")
+        caddy = self.edge("maintenance")
         for method, path, accept in (
             ("GET", "/api/me", "application/json"),
             ("POST", "/api/payments/webhooks/stripe", "*/*"),
             ("GET", "/readyz", "*/*"),
             ("GET", "/admin/", "text/html"),
             ("GET", "/", "text/html,application/xhtml+xml"),
+            ("GET", "/pay/guest/synthetic-token", "text/html"),
         ):
             with self.subTest(path=path):
                 response, body = self.answer(method, path, accept)
@@ -139,6 +141,8 @@ class DeployFlagTests(unittest.TestCase):
                         self.assertIn(text, body)
                 else:
                     self.assertEqual(json.loads(body)["code"], "maintenance")
+        self.assertIn("http.log.error", caddy._read())
+        self.assertNotIn("synthetic-token", caddy._read())
 
     def test_the_stand_in_is_behind_the_same_refusals(self):
         self.edge("stand-in")

@@ -119,12 +119,7 @@
 		}
 		path /ws/*
 	}
-	@live {
-		not file /stand-in {
-			root /data
-		}
-		path /ws/*
-	}
+	@live path /ws/*
 	import application @stand_in app-next
 	import application @stand_in_live app-next-live
 	import application @live app-live

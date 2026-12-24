@@ -110,7 +110,7 @@ class ReleaseRecoveryTests(unittest.TestCase):
         self.calls = []
 
     def execute(self, arguments, fail_ready=False, health_failures=0, fails=lambda args: False,
-                running_hash="same", requests_in_progress=0, free_memory=2 * cli.STAND_IN_MEMORY_BYTES):
+                running_hash="same", running="container-id\n", requests_in_progress=0, free_memory=2 * cli.STAND_IN_MEMORY_BYTES):
         failures = [health_failures]
         waiting = [requests_in_progress]
 
@@ -127,7 +127,7 @@ class ReleaseRecoveryTests(unittest.TestCase):
             if "--hash" in args:
                 return "postgres same\nredis same\ncaddy same\n"
             if "ps" in args:
-                return "container-id\n"
+                return running
             if "inspect" in args:
                 return running_hash + "\n"
             if "wget" in args:
@@ -176,7 +176,7 @@ class ReleaseRecoveryTests(unittest.TestCase):
         steps = []
         for args, _env in self.calls:
             text = " ".join(args)
-            for name, mark in (("edge configuration", "caddy reload"), ("recreate edge", "--force-recreate"),
+            for name, mark in (("edge configuration", "caddy reload"),
                                ("maintenance on", "touch -f /data/maintenance"), ("maintenance off", "rm -f /data/maintenance"),
                                ("to stand-in", "touch -f /data/stand-in"), ("to app", "rm -f /data/stand-in"),
                                ("backup", "-T backup backup"),
@@ -221,6 +221,11 @@ class ReleaseRecoveryTests(unittest.TestCase):
                 self.assertEqual(self.steps(), ["edge configuration"] if "Caddyfile" in reason else [])
                 self.assertFalse((self.state / "deployment-pending.json").exists())
 
+    def test_deploy_refuses_a_service_that_is_not_running(self):
+        with self.assertRaisesRegex(ValueError, "not running: run `vps start`"):
+            self.execute(self.DEPLOY, running="")
+        self.assertEqual(self.steps(), [])
+
     def test_a_failure_before_the_switch_leaves_the_running_release_serving(self):
         for step, fails in (
             ("still serves", lambda args: "migrate" in args),
@@ -244,7 +249,7 @@ class ReleaseRecoveryTests(unittest.TestCase):
     def test_maintenance_deploy_says_so_before_it_stops_the_application(self):
         self.execute([*self.DEPLOY, "--maintenance"])
         self.assertEqual(self.steps(), [
-            "maintenance on", "recreate edge", "stop", "backup", "migrate", "start app",
+            "maintenance on", "edge configuration", "stop", "backup", "migrate", "start app",
             "to app", "maintenance off", "remove stand-in", "import"])
 
     def test_the_checks_run_before_a_maintenance_deploy_stops_anything(self):
@@ -278,7 +283,7 @@ class ReleaseRecoveryTests(unittest.TestCase):
             self.execute(["rollback", "--schema-compatibility-reviewed"], fail_ready=True)
         self.calls.clear()
         self.execute(["rollback", "--schema-compatibility-reviewed"])
-        self.assertEqual(self.steps()[:3], ["maintenance on", "recreate edge", "stop"])
+        self.assertEqual(self.steps()[:3], ["maintenance on", "edge configuration", "stop"])
         self.assertEqual(self.current()["RELEASE_ID"], "c" * 40)
 
     def test_rollback_requires_reviewed_schema_compatibility(self):

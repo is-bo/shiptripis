@@ -480,7 +480,7 @@ else: raise RuntimeError('email worker not found')
 
         with Traffic(ca) as traffic:
             vps("deploy", *breaking, "--maintenance")
-        assert set(traffic.failures()) <= {503, "ConnectionRefusedError", "RemoteDisconnected", "ConnectionResetError", "SSLEOFError"}, traffic.answers
+        assert set(traffic.failures()) == {503}, traffic.answers
         assert traffic.codes == {"maintenance"}
         assert serving() == breaking[1]
         print(f"Maintenance deploy: {dict(traffic.answers)}", flush=True)
